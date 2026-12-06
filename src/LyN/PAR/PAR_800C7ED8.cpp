@@ -249,7 +249,7 @@ void CMetaballs::Create() {
 }
 
 // ---- 0x800C826C: CMetaballs::Draw(): copies the vertices and triangles into the K3D geometry
-// NONMATCHING: 64.3% fsel box-extent chain and K3D copy loops transcribed from the asm, register layout differs
+// NONMATCHING: 65.0% the target selects with fsel (not reproduced, branches here), copies with psq_l/psq_st and has a different frame; logic verified
 void CMetaballs::Draw() {
     PAR_subsystem* own = this->owner;
     if (own == 0 || own->p214 == 0) {
@@ -277,14 +277,14 @@ void CMetaballs::Draw() {
     float e2 = fn_80016250(*(float*)((char*)s + 0x34) - *(float*)((char*)s + 0x28));
     float e3 = fn_80016250(*(float*)((char*)s + 0x38) - *(float*)((char*)s + 0x2C));
     float e4 = fn_80016250(*(float*)((char*)s + 0x34) - *(float*)((char*)s + 0x28));
-    float f31 = ((e4 - e3) >= 0.0f) ? e2 : e1;
+    float f31 = ((e4 - e3) >= 0.0) ? e2 : e1;
     float e5 = fn_80016250(*(float*)((char*)s + 0x3C) - *(float*)((char*)s + 0x30));
     float e6 = fn_80016250(*(float*)((char*)s + 0x38) - *(float*)((char*)s + 0x2C));
     float e7 = fn_80016250(*(float*)((char*)s + 0x34) - *(float*)((char*)s + 0x28));
     float e8 = fn_80016250(*(float*)((char*)s + 0x38) - *(float*)((char*)s + 0x2C));
     float e9 = fn_80016250(*(float*)((char*)s + 0x34) - *(float*)((char*)s + 0x28));
-    float x2 = ((e9 - e8) >= 0.0f) ? e7 : e6;
-    float scale = ((x2 - e5) >= 0.0f) ? f31 : e0;
+    float x2 = ((e9 - e8) >= 0.0) ? e7 : e6;
+    float scale = ((x2 - e5) >= 0.0) ? f31 : e0;
     scale = scale * 0.5f;
 
     void* mat = fn_8006D108(*(void**)(*(char**)((char*)own + 0x1BC) + 0x18), 1, 1);
@@ -421,30 +421,27 @@ void CMetaballs::AddNeighborsToList(long value, long x, long y, long z) {
 }
 
 // ---- 0x800C8A74: CMetaballs::AddNeighbor(long x, long y, long z): queues an unvisited grid point
-// NONMATCHING: 73.7% frame size and index recomputation differ; logic verified
+// NONMATCHING: 98.2% branch layout of the visited test and the operand order of the index sum; logic verified
 void CMetaballs::AddNeighbor(long x, long y, long z) {
     if (this->IsGridVoxelComputed(x, y, z) != 0) {
         return;
     }
     long N = this->n298;
     long* words = (long*)this->p2A8;
-    if (words[x + N * (y + z * N)] == 2) {
-        return;
+    if (words[N * (y + z * N) + x] != 2) {
+        if (this->n290 == this->n28C) {
+            this->n290 = this->n290 * 2;
+            void* nl = fn_8001CBD8(lbl_804A807C, this->n290 * 12);
+            memcpy(nl, this->p294, (this->n28C * 3) << 2);
+            fn_800403C4(lbl_804A807C, this->p294);
+            this->p294 = nl;
+        }
+        ((long*)((char*)this->p294 + this->n28C * 12))[0] = x;
+        ((long*)((char*)this->p294 + this->n28C * 12))[1] = y;
+        ((long*)((char*)this->p294 + this->n28C * 12))[2] = z;
+        ((long*)this->p2A8)[this->n298 * (y + z * this->n298) + x] = 2;
+        this->n28C++;
     }
-    if (this->n290 == this->n28C) {
-        long newCap = this->n290 * 2;
-        this->n290 = newCap;
-        void* nl = fn_8001CBD8(lbl_804A807C, newCap * 12);
-        memcpy(nl, this->p294, this->n28C * 12);
-        fn_800403C4(lbl_804A807C, this->p294);
-        this->p294 = nl;
-    }
-    long* en = (long*)((char*)this->p294 + this->n28C * 12);
-    en[0] = x;
-    en[1] = y;
-    en[2] = z;
-    words[x + N * (y + z * N)] = 2;
-    this->n28C++;
 }
 
 // ---- 0x800C8B98: CMetaballs::ComputeEnergy(float x, float y, float z): sum of weight / distance^2
@@ -467,7 +464,7 @@ float CMetaballs::ComputeEnergy(float x, float y, float z) {
 }
 
 // ---- 0x800C8C04: CMetaballs::ComputeNormal(SVertex*): accumulates the field gradient, colour and the sphere uv
-// NONMATCHING: 74.7% normalise uses sqrt, the original uses frsqrte plus one Newton step
+// NONMATCHING: 83.7% loop-body scheduling and frame size (target saves f30/f31 with psq); normalise is the frsqrte Newton step and ps_muls0 scaling as in the target; logic verified
 void CMetaballs::ComputeNormal(SVertex* v) {
     v->col = 0;
     v->nz = 0.0f;
@@ -494,12 +491,29 @@ void CMetaballs::ComputeNormal(SVertex* v) {
             v->col = ABGR_u32_Interpol2Colors(v->col, *(unsigned long*)(e + 0x1C), alpha);
         }
     }
-    float len2 = v->nx * v->nx + v->ny * v->ny + v->nz * v->nz;
+    register float len2 = v->nz * v->nz + v->nx * v->nx + v->ny * v->ny;
     if (len2 != 0.0f) {
-        float inv = 1.0f / (float)sqrt((double)len2);
-        v->nx *= inv;
-        v->ny *= inv;
-        v->nz *= inv;
+        register SVertex* sv = v;
+        register float r;
+        register float rr;
+        register float half = 0.5f;
+        register float three = 3.0f;
+        register float inv;
+        register float pa;
+        register float pb;
+        asm {
+            frsqrte r, len2
+            fmuls rr, r, r
+            fmuls r, r, half
+            fnmsubs rr, rr, len2, three
+            fmuls inv, rr, r
+            psq_l pa, 0xC(sv), 0, 0
+            psq_l pb, 0x14(sv), 1, 0
+            ps_muls0 pa, pa, inv
+            ps_muls0 pb, pb, inv
+            psq_st pa, 0xC(sv), 0, 0
+            psq_st pb, 0x14(sv), 1, 0
+        }
     } else {
         v->nz = 0.0f;
         v->ny = 0.0f;
@@ -535,13 +549,10 @@ float CMetaballs::ComputeGridPointEnergy(long x, long y, long z) {
 }
 
 // ---- 0x800C8F3C: CMetaballs::ComputeGridVoxel(long x, long y, long z): marching cubes cell, returns the case index
-// NONMATCHING: 51.2% corner-bit build (mfcr form) and frame layout differ; logic follows the asm
+// NONMATCHING: 72.9% the target keeps the cube-index test as mfcr/extrwi and the frame and register layout differ; logic follows the asm
 long CMetaballs::ComputeGridVoxel(long x, long y, long z) {
     float c[8];
-    short edgeVert[12];
-    float px = (float)x * this->r29C - 1.0f;
-    float py = (float)y * this->r29C - 1.0f;
-    float pz = (float)z * this->r29C - 1.0f;
+    unsigned short edgeVert[12];
     c[0] = this->ComputeGridPointEnergy(x, y, z);
     c[1] = this->ComputeGridPointEnergy(x + 1, y, z);
     c[2] = this->ComputeGridPointEnergy(x + 1, y, z + 1);
@@ -550,20 +561,23 @@ long CMetaballs::ComputeGridVoxel(long x, long y, long z) {
     c[5] = this->ComputeGridPointEnergy(x + 1, y + 1, z);
     c[6] = this->ComputeGridPointEnergy(x + 1, y + 1, z + 1);
     c[7] = this->ComputeGridPointEnergy(x, y + 1, z + 1);
-    long cube = 0;
-    for (long k = 0; k < 8; k++) {
-        if (c[k] > this->f00) {
-            cube |= (1L << k);
-        }
-    }
-    for (long k = 0; k < 12; k++) {
-        edgeVert[k] = -1;
-    }
-    for (long t = 0; CMarchingCubes::m_CubeTriangles[cube][t] != -1; t++) {
-        long e = CMarchingCubes::m_CubeTriangles[cube][t];
-        if ((unsigned short)edgeVert[e] == 0xFFFF) {
-            long count = this->n2AC;
-            edgeVert[e] = (short)count;
+    long cube = c[0] > this->f00;
+    cube |= (c[1] > this->f00) ? 2 : 0;
+    cube |= (c[2] > this->f00) ? 4 : 0;
+    cube |= (c[3] > this->f00) ? 8 : 0;
+    cube |= (c[4] > this->f00) ? 0x10 : 0;
+    cube |= (c[5] > this->f00) ? 0x20 : 0;
+    cube |= (c[6] > this->f00) ? 0x40 : 0;
+    cube |= (c[7] > this->f00) ? 0x80 : 0;
+    float px = (float)x * this->r29C - 1.0f;
+    float py = (float)y * this->r29C - 1.0f;
+    float pz = (float)z * this->r29C - 1.0f;
+    memset(edgeVert, -1, 24);
+    signed char* tri = CMarchingCubes::m_CubeTriangles[cube];
+    for (; *tri != -1; tri++) {
+        long e = *tri;
+        if (edgeVert[e] == 0xFFFF) {
+            edgeVert[e] = (unsigned short)this->n2AC;
             long a = CMarchingCubes::m_CubeEdges[e][0];
             long b = CMarchingCubes::m_CubeEdges[e][1];
             float tt = (this->f00 - c[a]) / (c[b] - c[a]);
@@ -573,12 +587,11 @@ long CMetaballs::ComputeGridVoxel(long x, long y, long z) {
             lp[0] = (1.0f - tt) * va[0] + tt * vb[0];
             lp[1] = (1.0f - tt) * va[1] + tt * vb[1];
             lp[2] = (1.0f - tt) * va[2] + tt * vb[2];
-            SVertex* vert = this->p2B4 + count;
-            vert->px = this->r29C * lp[0] + px;
-            vert->py = this->r29C * lp[1] + py;
-            vert->pz = this->r29C * lp[2] + pz;
-            ComputeNormal(vert);
-            this->n2AC = count + 1;
+            this->p2B4[this->n2AC].px = this->r29C * lp[0] + px;
+            this->p2B4[this->n2AC].py = this->r29C * lp[1] + py;
+            this->p2B4[this->n2AC].pz = this->r29C * lp[2] + pz;
+            ComputeNormal(this->p2B4 + this->n2AC);
+            this->n2AC = this->n2AC + 1;
         }
         this->p2B8[this->n2B0] = (unsigned short)edgeVert[e];
         this->n2B0++;
@@ -599,14 +612,14 @@ long CMetaballs::ConvertWorldCoordinateToGridPoint(float v) {
 }
 
 // ---- 0x800C93F4: CMetaballs::SetGridSize(long n): grid radius, the value / flag / voxel arrays, then Reinit
-// NONMATCHING: 86.8% order of the float conversion and the three allocations differs; logic verified
+// NONMATCHING: 98.7% register order of the float conversion and the M*M / M*4 size terms; logic verified
 void CMetaballs::SetGridSize(long n) {
-    long M = n + 1;
     this->n298 = n;
     this->r29C = 2.0f / (float)n;
-    this->p2A0 = fn_8001CBD8(lbl_804A807C, M * M * M * 4);
-    this->p2A4 = fn_8001CBD8(lbl_804A807C, M * M * M * 4);
-    this->p2A8 = fn_8001CBD8(lbl_804A807C, n * n * n * 4);
+    long M = n + 1;
+    this->p2A0 = fn_8001CBD8(lbl_804A807C, M * M * (M * 4));
+    this->p2A4 = fn_8001CBD8(lbl_804A807C, M * M * (M * 4));
+    this->p2A8 = fn_8001CBD8(lbl_804A807C, n * n * (n * 4));
     this->Reinit();
 }
 
@@ -636,7 +649,7 @@ extern float lbl_8054DBB8;              // global time step (overwritten inside 
 #define PF(b, o) (*(float*)((char*)(b) + (o)))
 #define PL(b, o) (*(long*)((char*)(b) + (o)))
 #define PU(b, o) (*(unsigned long*)((char*)(b) + (o)))
-// NONMATCHING: 73.0% state machine transcribed from the asm; the ps_ vector diff and register layout differ
+// NONMATCHING: 74.7% state machine transcribed from the asm; the target selects the time step with fsel and the register layout differs; logic verified
 extern "C" void fn_800C9504(PAR* self) {
     char* p = (char*)self;
     PAR_subsystem** table = *(PAR_subsystem***)(p + 0x24);
@@ -678,7 +691,7 @@ extern "C" void fn_800C9504(PAR* self) {
                             if (PF(sub, 0x260) < PF(rec, 0x23C)) {
                                 do {
                                     float rem = PF(rec, 0x23C) - PF(sub, 0x260);
-                                    lbl_8054DBB8 = ((0.033333335f - rem) >= 0.0f) ? rem : (float)0.03333333507180214;
+                                    lbl_8054DBB8 = ((0.033333335f - rem) >= 0.0) ? rem : (float)0.03333333507180214;
                                     PF(sub, 0x260) = PF(sub, 0x260) + lbl_8054DBB8;
                                     fn_8019E704(sub);
                                     sub->Update();
@@ -736,7 +749,7 @@ extern "C" void fn_800C9504(PAR* self) {
                             if (PF(sub, 0x260) < PF(rec, 0x23C)) {
                                 do {
                                     float rem = PF(rec, 0x23C) - PF(sub, 0x260);
-                                    lbl_8054DBB8 = ((0.033333335f - rem) >= 0.0f) ? rem : (float)0.03333333507180214;
+                                    lbl_8054DBB8 = ((0.033333335f - rem) >= 0.0) ? rem : (float)0.03333333507180214;
                                     PF(sub, 0x260) = PF(sub, 0x260) + lbl_8054DBB8;
                                     sub->GenerateFast();
                                     fn_8019D6C4(sub);

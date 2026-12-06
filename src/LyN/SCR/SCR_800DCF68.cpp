@@ -455,26 +455,25 @@ void SCR::ApplyProcessRules() {
     }
 }
 
-// NONMATCHING: 87.4% group-selection loop branch layout and register allocation (logic verified)
+// NONMATCHING: 97.6% one extra zero load in the prologue and one register move in the default group loop (logic verified)
 void SCR::ApplyProcessRulesGroups() {
     char* self = (char*)this;
-    unsigned long i;
-    unsigned long off;
-    char* list2;
-    char* g;
     char* r27;
-    char* rec;
-    char* rule;
+    char* l8;
+    unsigned long fl;
+    unsigned long j;
+    unsigned long off;
+    long k;
+    unsigned long type;
     char* T;
     char* ex;
-    char* ent;
-    char* l8;
-    unsigned long idx;
-    unsigned long type;
-    unsigned long j;
-    unsigned long fl;
+    char* g;
+    char* rec;
+    char* rule;
     unsigned long cnt;
-    long k;
+    unsigned long i;
+    unsigned long idx;
+    char* list2;
 
     FLD(void*, self, 0xE8) = 0;
     list2 = 0;
@@ -487,16 +486,16 @@ body1:
     rule = FLD(char*, rec, 4);
     T = FLD(char*, rule, 0x20);
     idx = FLD(unsigned short, rule, 0xC);
-    if (idx >= FLD(unsigned long, T, 0x10)) goto e8app;
-    g = FLD(char*, T, 0xC) + idx * 0x14;
-    if (FLD(unsigned long, g, 8) & 0x10000) goto skip1;
-    FLD(void*, g, 0x10) = list2;
-    list2 = g;
-    FLD(unsigned long, g, 8) |= 0x10000;
-    goto skip1;
-e8app:
-    FLD(void*, rec, 0x14) = FLD(void*, self, 0xE8);
-    FLD(void*, self, 0xE8) = rec;
+    if (!(idx < FLD(unsigned long, T, 0x10))) {
+        FLD(void*, rec, 0x14) = FLD(void*, self, 0xE8);
+        FLD(void*, self, 0xE8) = rec;
+    } else {
+        g = FLD(char*, T, 0xC) + idx * 0x14;
+        if (FLD(unsigned long, g, 8) & 0x10000) goto skip1;
+        FLD(void*, g, 0x10) = list2;
+        list2 = g;
+        FLD(unsigned long, g, 8) |= 0x10000;
+    }
 skip1:
     i = i + 1;
     off += 0x18;
@@ -541,28 +540,29 @@ c1body:
     fl = FLD(unsigned long, ex, 0);
     if (!(fl & 1)) goto c1next;
     if (fl & 8) goto c1next;
-    ent = FLD(char*, self, 0xEC) + FLD(unsigned long, g, 0xC) * 8;
-    l8 = ent;
-    if (FLD(long, ent, 4) == -1) goto c1set;
-    if ((unsigned long)FLD(long, ent, 4) <= (unsigned long)FLD(unsigned short, rule, 0xE)) goto c1next;
+    l8 = FLD(char*, self, 0xEC) + FLD(unsigned long, g, 0xC) * 8;
+    if ((unsigned long)FLD(long, l8, 4) + 0x10000 == 0xFFFF) {
+        FLD(long, l8, 4) = FLD(unsigned short, rule, 0xE);
+        r27 = ex;
+        goto c1next;
+    }
+    if ((unsigned long)FLD(long, l8, 4) <= (unsigned long)FLD(unsigned short, rule, 0xE)) goto c1next;
     if (r27) RuleSetRunningFalse((SCR_tt_RuleExec_*)r27);
-    FLD(long, ent, 4) = FLD(unsigned short, rule, 0xE);
-    r27 = ex;
-    goto c1next;
-c1set:
-    FLD(long, ent, 4) = FLD(unsigned short, rule, 0xE);
+    FLD(long, l8, 4) = FLD(unsigned short, rule, 0xE);
     r27 = ex;
 c1next:
     j = j + 1;
 c1cond:
     if (j < FLD(unsigned long, g, 0)) goto c1body;
-    if (r27) goto endcase;
-    for (j = 0; j < FLD(unsigned long, g, 0); j++) {
-        rule = FLD(char*, FLD(char*, g, 4), j * 4);
-        ex = FLD(char*, self, 0xE0) + FLD(unsigned long, rule, 0x10) * 0x18;
-        FLD(unsigned long, ex, 0) &= ~8ul;
+    if (!r27) {
+        for (j = 0; j < FLD(unsigned long, g, 0); j++) {
+            rule = FLD(char*, FLD(char*, g, 4), j * 4);
+            ex = FLD(char*, self, 0xE0) + FLD(unsigned long, rule, 0x10) * 0x18;
+            FLD(unsigned long, ex, 0) &= ~8ul;
+        }
     }
-    goto c1loop;
+    if (!r27) goto c1loop;
+    goto endcase;
 
 case2:
     r27 = (char*)ResetApplyGrpRule((SCR_tt_RuleGroup_*)g, (SCR_tt_RuleGroupExec_**)&l8);
@@ -578,13 +578,12 @@ case2:
         rule = FLD(char*, FLD(char*, g, 4), j * 4);
         ex = FLD(char*, self, 0xE0) + FLD(unsigned long, rule, 0x10) * 0x18;
         if (!(FLD(unsigned long, ex, 0) & 1)) continue;
-        if (k != 0) {
-            k = k - 1;
-            continue;
+        if (k == 0) {
+            FLD(long, l8, 4) = FLD(unsigned short, rule, 0xE);
+            r27 = ex;
+            goto endcase;
         }
-        FLD(long, l8, 4) = FLD(unsigned short, rule, 0xE);
-        r27 = ex;
-        goto endcase;
+        k = k - 1;
     }
     goto endcase;
 
@@ -599,27 +598,26 @@ c3loop:
         fl = FLD(unsigned long, ex, 0);
         if ((fl & 1) && !(fl & 8)) cnt++;
     }
-    if (cnt != 0) goto c3choose;
-    for (j = 0; j < FLD(unsigned long, g, 0); j++) {
-        rule = FLD(char*, FLD(char*, g, 4), j * 4);
-        ex = FLD(char*, self, 0xE0) + FLD(unsigned long, rule, 0x10) * 0x18;
-        FLD(unsigned long, ex, 0) &= ~8ul;
+    if (cnt == 0) {
+        for (j = 0; j < FLD(unsigned long, g, 0); j++) {
+            rule = FLD(char*, FLD(char*, g, 4), j * 4);
+            ex = FLD(char*, self, 0xE0) + FLD(unsigned long, rule, 0x10) * 0x18;
+            FLD(unsigned long, ex, 0) &= ~8ul;
+        }
     }
-    goto c3loop;
-c3choose:
+    if (cnt == 0) goto c3loop;
     k = fn_80035C10(0, (long)cnt);
     for (j = 0; j < FLD(unsigned long, g, 0); j++) {
         rule = FLD(char*, FLD(char*, g, 4), j * 4);
         ex = FLD(char*, self, 0xE0) + FLD(unsigned long, rule, 0x10) * 0x18;
         fl = FLD(unsigned long, ex, 0);
         if (!((fl & 1) && !(fl & 8))) continue;
-        if (k != 0) {
-            k = k - 1;
-            continue;
+        if (k == 0) {
+            FLD(long, l8, 4) = FLD(unsigned short, rule, 0xE);
+            r27 = ex;
+            goto endcase;
         }
-        FLD(long, l8, 4) = FLD(unsigned short, rule, 0xE);
-        r27 = ex;
-        goto endcase;
+        k = k - 1;
     }
     goto endcase;
 

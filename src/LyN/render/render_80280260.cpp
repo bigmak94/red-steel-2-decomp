@@ -166,13 +166,12 @@ void K3D::DO_NeedGeom(K3D_tt_DumObj_* d, unsigned long a, unsigned long b, unsig
 }
 
 // ---- 0x80280440 ----
-// NONMATCHING: 72% entry-buffer reload order and register allocation; logic verified
 void K3D::DO_NeedElem(K3D_tt_DumObj_* d, unsigned long idx, unsigned long n) {
     if (idx < d->count) {
+        K3D_geometric* g = d->geo;
         if (d->arr[idx] < n) {
-            K3D_geometric* g = d->geo;
-            F<void*>((char*)F<void*>(g, 0x60) + idx * 0x18, 8) =
-                fn_800404E8(lbl_804A807C, F<void*>((char*)F<void*>(g, 0x60) + idx * 0x18, 8), n * 12);
+            void* p = fn_800404E8(lbl_804A807C, F<void*>((char*)F<void*>(g, 0x60) + idx * 0x18, 8), n * 12);
+            F<void*>((char*)F<void*>(g, 0x60) + idx * 0x18, 8) = p;
             d->arr[idx] = n;
         }
     }
@@ -289,12 +288,12 @@ bool K3D_GizmosArray::b_CopyGizmos2Matrix44(unsigned char idx, MTH_tt_Matrix44* 
 }
 
 // ---- 0x8028094C ----
-// NONMATCHING: 87% register allocation and scheduling of the 4x4 product; logic verified
+// NONMATCHING: 88% register allocation and scheduling of the 4x4 product and zero stores; logic verified
 void K3D_GizmosArray::Compute(unsigned short flags) {
+    unsigned short cur = F<unsigned short>(this, 2);
     long f = (unsigned short)flags;
-    long cur = F<unsigned short>(this, 2);
     if (f == (f & cur)) return;
-    long r = f;
+    unsigned short r = flags;
     if (f & 1) r = (unsigned short)(flags | 2);
     if ((r & 2) && !(cur & 2)) {
         MTH_TrMatrixInvert__FP15MTH_tt_TrMatrixPC15MTH_tt_TrMatrix((MTH_tt_TrMatrix*)((char*)this + 0x98),
@@ -302,11 +301,10 @@ void K3D_GizmosArray::Compute(unsigned short flags) {
         F<unsigned short>(this, 2) = (unsigned short)(F<unsigned short>(this, 2) | 2);
     }
     if ((r & 1) && !(F<unsigned short>(this, 2) & 1)) {
-        float zero = lbl_8054F060;
         float one = lbl_8054F078;
-        // this 3x3 at +0x98 (rows +0x98/+0xA8/+0xB8, stride 0x10), translation at +0x118..+0x120
-        for (unsigned long i = 0; i < F<unsigned long>(this, 4); i++) {
-            float* M = (float*)((char*)F<void*>(this, 0x22C) + i * 0x40);
+        float zero = lbl_8054F060;
+        for (unsigned long off = 0, i = 0; i < F<unsigned long>(this, 4); i++, off += 0x40) {
+            float* M = (float*)((char*)F<void*>(this, 0x22C) + off);
             float s[4][4];
             // translation row: out[j] = tv[j] + sum_k T[k][j] * M[3][k]
             float t;
@@ -370,7 +368,7 @@ void K3D_GizmosArray::Compute(unsigned short flags) {
 
 
 // ---- 0x80280BF8 ----
-// NONMATCHING: 73% register allocation (this kept in r30 not r31) and float constant scheduling; logic verified
+// NONMATCHING: 76% store scheduling and register allocation (this in r30 not r31, 0xFF00 constant rebuilt per store); store offsets verified against asm
 K3D::K3D() {
     *(void**)this = (void*)lbl_80470F00;
     fn_80025028((char*)this + 4);
@@ -437,10 +435,10 @@ K3D::K3D() {
     F<unsigned long>(this, 0x41C) = 0;
     F<unsigned long>(this, 0x424) = 0;
     F<unsigned long>(this, 0x420) = 0;
-    F<long>(this, 0x46C) = -0x100;
-    F<long>(this, 0x474) = -0x100;
-    F<long>(this, 0x470) = -0x100;
-    F<long>(this, 0x478) = -0x100;
+    F<unsigned long>(this, 0x46C) = 0xFF00;
+    F<unsigned long>(this, 0x474) = 0xFF00;
+    F<unsigned long>(this, 0x470) = 0xFF00;
+    F<unsigned long>(this, 0x478) = 0xFF00;
     F<long>(this, 0x468) = -0x100;
     F<unsigned long>(this, 0x484) = 0;
     F<unsigned long>(this, 0x494) = 0;

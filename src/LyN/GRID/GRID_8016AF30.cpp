@@ -10,7 +10,11 @@ struct GRID_CapFilter {
 };
 
 struct GRI {
-    char pad00[0x30];
+    void* vptr;                  // 0x00
+    unsigned long flags04;       // 0x04 (bit 0x2 = active grid)
+    char pad08[0x20 - 0x08];
+    GRI* next20;                 // 0x20 grid list link (lbl_8054DF70 = head)
+    char pad24[0x30 - 0x24];
     unsigned char* cellFlags;    // 0x30 (one byte per cell, bit 0x20 = blocked)
     unsigned short width;        // 0x34
     unsigned short length;       // 0x36
@@ -168,9 +172,11 @@ extern "C" long fn_8016B1F4(GRI* g, MTH_tt_Vector3* p) {
 }
 
 // ---- 0x8016B460: flag byte of the cell (x, y)
-// NONMATCHING: 24% instruction order (scaleX loaded first in the target); logic verified
+// NONMATCHING: 96% register assignment of the scaleX/cellFlags loads (logic verified)
 extern "C" unsigned char* fn_8016B460(GRI* g, unsigned long x, unsigned long y) {
-    return g->cellFlags + x + (g->scaleX * y) * g->width;
+    unsigned long t = (unsigned char)g->scaleX;
+    t = t * y;
+    return g->cellFlags + x + t * g->width;
 }
 
 // ---- 0x8016B480: cell indices of the position p, clamped to the grid (true when inside)
@@ -259,11 +265,69 @@ extern "C" unsigned char* fn_8016B6E0(GRI* g, long x, long y) {
 extern "C" unsigned long fn_8016B758(GRI* g) {
     return (g->width * g->scaleX) * (g->length * g->scaleY);
 }
+// ---- 0x8016C154: grid of the list (lbl_8054DF70) whose cell range holds p, the nearest by z then by corner ratio
+// (0 when no grid qualifies).
+// NONMATCHING: 40% stack frame and unsigned-to-float conversion schedule (the target converts with the 0x4330 magic
+// words); selection logic transcribed from the asm (Branch A when no best yet, z tolerance 0.01 otherwise)
+extern GRI* lbl_8054DF70;
+extern float lbl_8054F060;                           // 0.0f
+extern float lbl_8054FB64;                           // 9999999.0f
+extern "C" float fn_80016250(float);                 // fabsf
+extern "C" void fn_80010CE0(MTH_tt_Vector3* out, MTH_tt_Vector3* a, MTH_tt_Vector3* b);   // out = a - b
+extern "C" float fn_8001B77C(MTH_tt_Vector3* v);     // dot(v, v)
+extern "C" GRI* fn_8016C154(MTH_tt_Vector3* p) {
+    GRI* best = 0;
+    GRI* g;
+    unsigned long ix;
+    unsigned long iy;
+    float bestZ = lbl_8054F060;
+    float bestRatio = lbl_8054FB64;
+    MTH_tt_Vector3 d;
+    MTH_tt_Vector3 a;
+    float zd;
+    float ratio;
+    float W;
+    float H;
+    float c;
+
+    for (g = lbl_8054DF70; g != 0; g = g->next20) {
+        if ((g->flags04 & 2) == 0) {
+            continue;
+        }
+        if (fn_8016B05C(g, p, &ix, &iy) == 0) {
+            continue;
+        }
+        zd = fn_80016250(p->z - g->startPos->z);
+        c = g->cellSize;
+        W = (float)(unsigned long)(g->unitX * g->scaleX);
+        H = (float)(unsigned long)(g->unitY * g->scaleY);
+        a.x = g->startPos->x + c * W;
+        a.y = g->startPos->y + c * H;
+        a.z = p->z;
+        fn_80010CE0(&d, &a, p);
+        ratio = fn_8001B77C(&d) / (0.25f * c * c * (W * W + H * H));
+        if (best == 0) {
+            bestZ = zd;
+            bestRatio = ratio;
+        } else if (fn_80016250(bestZ - zd) >= 0.01) {
+            if (bestZ > zd) {
+                bestZ = zd;
+                bestRatio = ratio;
+                best = g;
+            }
+        } else if (bestRatio > ratio) {
+            bestRatio = ratio;
+            bestZ = zd;
+            best = g;
+        }
+    }
+    return best;
+}
+
 // ---- 0x8016C534: collects the grid flag bytes of the cells around the point a + b within radius r
 // NONMATCHING: 86.5% float radius/half-cell expression schedule; 8 bytes short (logic verified)
 // (out-of-grid cells read through fn_8016C154 with their world position)
 void MTH_Vec3Add(MTH_tt_Vector3* out, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
-extern "C" long fn_8016C154(MTH_tt_Vector3* p);
 extern "C" long fn_8016C534(GRI* g, MTH_tt_Vector3* a, MTH_tt_Vector3* b, long* out, long cap, float r) {
     MTH_tt_Vector3 p;
     unsigned long ix = 0;
@@ -438,6 +502,97 @@ extern "C" void fn_8016E7A0(GRI* g, long x, long y) {
         g->curPosX = g->startPos->x + (float)(unsigned long)(g->offX * g->scaleX);
         g->curPosY = g->startPos->y + (float)(unsigned long)(g->offY * g->scaleY);
     }
+}
+
+// ---- 0x8016E8D4: sweeps the cells beside a step from p along dir (the minor axis gets the two side cells, the major
+// axis the diagonal cells); returns 1 when blocked cells lie on both sides, 0 otherwise.
+// NONMATCHING: 98.5% register order of the two side counters (logic verified block by block)
+extern "C" long fn_8016FADC(GRI* g, MTH_tt_Vector3* p);     // low 6 cell bits at p, 0 outside
+#define GRID_BLK(xe, ye) ((q.x = (xe)), (q.y = (ye)), (fn_8016FADC(g, &q) & 0x20) != 0)
+extern "C" long fn_8016E8D4(GRI* g, MTH_tt_Vector3* p, MTH_tt_Vector3* dir) {
+    long sideA = 0;
+    long sideB = 0;
+    MTH_tt_Vector3 q;
+
+    fn_8016B018();
+    if (fn_80016250(dir->y) > fn_80016250(dir->x)) {
+        if (GRID_BLK(p->x - g->cellSize, p->y)) {
+            sideA = 1;
+        }
+        if (GRID_BLK(p->x + g->cellSize, p->y)) {
+            sideB = 1;
+        }
+        if (sideA != 0 && sideB != 0) {
+            return 1;
+        }
+        if (dir->y > lbl_8054F060) {
+            if (GRID_BLK(p->x - g->cellSize, p->y + g->cellSize)) {
+                sideA += 1;
+            }
+            if (sideA != 0 && sideB != 0) {
+                return 1;
+            }
+            if (GRID_BLK(p->x + g->cellSize, p->y + g->cellSize)) {
+                sideB += 1;
+            }
+            if (sideA != 0 && sideB != 0) {
+                return 1;
+            }
+        }
+        if (dir->y < lbl_8054F060) {
+            if (GRID_BLK(p->x - g->cellSize, p->y - g->cellSize)) {
+                sideA += 1;
+            }
+            if (sideA != 0 && sideB != 0) {
+                return 1;
+            }
+            if (GRID_BLK(p->x + g->cellSize, p->y - g->cellSize)) {
+                sideB += 1;
+            }
+            if (sideA != 0 && sideB != 0) {
+                return 1;
+            }
+        }
+        return 0;
+    }
+    if (GRID_BLK(p->x, p->y + g->cellSize)) {
+        sideA = 1;
+    }
+    if (GRID_BLK(p->x, p->y - g->cellSize)) {
+        sideB = 1;
+    }
+    if (sideA != 0 && sideB != 0) {
+        return 1;
+    }
+    if (dir->x > lbl_8054F060) {
+        if (GRID_BLK(p->x + g->cellSize, p->y + g->cellSize)) {
+            sideA += 1;
+        }
+        if (sideA != 0 && sideB != 0) {
+            return 1;
+        }
+        if (GRID_BLK(p->x + g->cellSize, p->y - g->cellSize)) {
+            sideB += 1;
+        }
+        if (sideA != 0 && sideB != 0) {
+            return 1;
+        }
+    }
+    if (dir->x < lbl_8054F060) {
+        if (GRID_BLK(p->x - g->cellSize, p->y + g->cellSize)) {
+            sideA += 1;
+        }
+        if (sideA != 0 && sideB != 0) {
+            return 1;
+        }
+        if (GRID_BLK(p->x - g->cellSize, p->y - g->cellSize)) {
+            sideB += 1;
+        }
+        if (sideA != 0 && sideB != 0) {
+            return 1;
+        }
+    }
+    return 0;
 }
 
 // ---- 0x8016ED14: clears the capacity filters (same body as fn_8016AF30)

@@ -54,7 +54,6 @@ struct ZDE {
     long b_GetAABox(MTH_tt_Box*, unsigned long);
     long u32_TestSpecific1(unsigned long, unsigned long, unsigned long);
     long RegisterToSnPIfApplyable();
-    static long Load(OBJ*, unsigned long, void**);
     void ComputingPass();
     static ZDE* p_Callback_LoadZDE(LOA_tt_Ref*);
     static ZDE* spo_GetNewZDEInstance(OBJ*, unsigned long, MDF*);
@@ -76,7 +75,7 @@ extern "C" void* fn_801216E8(void* zde, void* buf, unsigned long ref4);
 extern "C" void fn_801217E8(void* zde, unsigned long ref4);
 extern "C" long fn_800312A4(void* a, void* b, void* cb, unsigned long ul, unsigned long z);
 extern "C" unsigned long fn_8002CCDC(void*, long, long, long);
-extern "C" unsigned long fn_8002C964(void*, long, long);
+extern "C" unsigned char fn_8002C964(void*, long, long);
 extern "C" void fn_8002DD9C(void*, void*, unsigned char, const char*);
 extern "C" void* fn_80076DE4(void* universe, void* pool, unsigned long index, unsigned short gen);
 extern "C" long fn_8007E2C0();              // pop long
@@ -95,7 +94,9 @@ unsigned char* MTH_pu8_LoadSphereFromBuffer(MTH_tt_Sphere*, unsigned char*);
 unsigned char* MTH_pu8_LoadBoxFromBuffer(MTH_tt_Box*, unsigned char*);
 
 // Callbacks registered in fn_8010D468 (defined later in other packets).
+// NONMATCHING: 87.5% register allocation and schedule of the inlined handle-take sequence
 extern "C" char* fn_8010DA78(char* pc);
+// NONMATCHING: 87.5% register allocation and schedule of the inlined handle-take sequence
 extern "C" char* fn_8010DB5C(char* pc);
 extern "C" void fn_8010DC40(void);
 extern "C" void fn_8010DD64(void);
@@ -129,12 +130,11 @@ extern "C" void fn_8010F7D0(void);
 extern "C" void fn_8010CC58(ZDE* self, MTH_tt_Vector3* out);
 
 // ---- 0x8010C9D4: recomputes the world box (and the SnP reference) of the zone from its owner matrix
-// NONMATCHING: 84% box temporaries in different stack slots, register allocation of the switch arms
 extern "C" void fn_8010C9D4(ZDE* self) {
     char* s = (char*)self;
     MTH_tt_Box box;
     MTH_tt_TrMatrix tm;
-    unsigned long mode = ZU8(s, 0x25);
+    long mode = ZU8(s, 0x25);
     switch (mode) {
     case 0: {
         unsigned long flag = (ZU8(s, 0x26) & 1) ? 0 : 1;
@@ -149,20 +149,18 @@ extern "C" void fn_8010C9D4(ZDE* self) {
         break;
     }
     case 2: {
-        unsigned long flag = (ZU8(s, 0x26) & 1) ? 0 : 1;
         char* m = fn_8006D108(ZPTRAT(s, 0x18), 1, 1);
         if ((char*)&tm != m) memcpy(&tm, m, 0x90);
         MTH_TrMatrixResetRotation(&tm);
-        MTH_ComputeAABoxBox((const MTH_tt_Box*)ZPTR(s, 0x34), &box, &tm, flag);
+        MTH_ComputeAABoxBox((const MTH_tt_Box*)ZPTR(s, 0x34), &box, &tm, (ZU8(s, 0x26) & 1) ? 0 : 1);
         break;
     }
     }
     if (ZPTRAT(s, 0x20) != 0) {
-        SnP_Reference* ref = (SnP_Reference*)ZPTRAT(s, 0x20);
-        ref->SetAABBox(&box);
+        ((SnP_Reference*)ZPTRAT(s, 0x20))->SetAABBox(&box);
         SnP_Manager* mgr = SnP_Manager::po_GetManager();
         SnP* snp = mgr->po_GetSnP(ZU8(s, 0x24));
-        snp->RefIsDirty(ref, 1);
+        snp->RefIsDirty((SnP_Reference*)ZPTRAT(s, 0x20), 1);
     }
 }
 
@@ -173,19 +171,16 @@ long ZDE::b_GetOOBox(MTH_tt_Box* out) {
 }
 
 // ---- 0x8010CB34: ZDE::b_GetAABox(MTH_tt_Box*, unsigned long): box from the SnP reference, moved by the owner position
-// NONMATCHING: 73% instruction schedule of the paired-single box copies and matrix reloads
+inline const MTH_tt_Vector3* ZDE_OwnerPos80(char* m) { return (const MTH_tt_Vector3*)(m + 0x80); }
+// NONMATCHING: 93.6% owner-matrix argument: target adds 0x80 straight to the call result, we copy it to a temporary first
 long ZDE::b_GetAABox(MTH_tt_Box* out, unsigned long flag) {
-    char* s = (char*)this;
     if (flag != 0) return 0;
-    if (ZPTRAT(s, 0x20) == 0) return 0;
+    if (ZPTRAT((char*)this, 0x20) == 0) return 0;
     fn_8010C9D4(this);
-    char* ref = ZPTRAT(s, 0x20);
-    MTH_M_VecCopy(&out->lo, (const MTH_tt_Vector3*)(ref + 0x14));
-    char* m = fn_8006D108(ZPTRAT(s, 0x18), 1, 1);
-    MTH_Vec3Add(&out->lo, &out->lo, (const MTH_tt_Vector3*)(m + 0x80));
-    MTH_M_VecCopy(&out->hi, (const MTH_tt_Vector3*)(ref + 0x20));
-    m = fn_8006D108(ZPTRAT(s, 0x18), 1, 1);
-    MTH_Vec3Add(&out->hi, &out->hi, (const MTH_tt_Vector3*)(m + 0x80));
+    MTH_M_VecCopy(&out->lo, (const MTH_tt_Vector3*)(ZPTRAT((char*)this, 0x20) + 0x14));
+    MTH_Vec3Add(&out->lo, &out->lo, ZDE_OwnerPos80(fn_8006D108(ZPTRAT((char*)this, 0x18), 1, 1)));
+    MTH_M_VecCopy(&out->hi, (const MTH_tt_Vector3*)(ZPTRAT((char*)this, 0x20) + 0x20));
+    MTH_Vec3Add(&out->hi, &out->hi, ZDE_OwnerPos80(fn_8006D108(ZPTRAT((char*)this, 0x18), 1, 1)));
     return 1;
 }
 
@@ -224,7 +219,7 @@ extern "C" void fn_8010CCB4(ZDE* self, MTH_tt_Vector3* v) {
 }
 
 // ---- 0x8010CD68: box mode sets lo/hi from center +- 0.5 * v; sphere mode sets the radius from v.x
-// NONMATCHING: 79% half-size constant reloaded per use in the target scheduling
+// NONMATCHING: 78.8% half-size constant reloaded per use in the target scheduling
 extern "C" void fn_8010CD68(ZDE* self, const MTH_tt_Vector3* v) {
     char* s = (char*)self;
     unsigned long mode = ZU8(s, 0x25);
@@ -242,7 +237,6 @@ extern "C" void fn_8010CD68(ZDE* self, const MTH_tt_Vector3* v) {
 }
 
 // ---- 0x8010CDE8: float: largest box extent (box modes), the radius (sphere), or 0
-// NONMATCHING: 56% max-of-extents: target uses fsel with a different operand order and register allocation
 extern "C" float fn_8010CDE8(ZDE* self) {
     char* s = (char*)self;
     unsigned long mode = ZU8(s, 0x25);
@@ -254,8 +248,9 @@ extern "C" float fn_8010CDE8(ZDE* self) {
     float dx = ZF32(s, 0x4c) - ZF32(s, 0x40);
     float dy = ZF32(s, 0x50) - ZF32(s, 0x44);
     float dz = ZF32(s, 0x54) - ZF32(s, 0x48);
-    float m1 = (dx - dy >= 0.0) ? dx : dy;
-    r = (m1 - dz >= 0.0) ? m1 : dz;
+    double t1 = __fsel(dx - dy, dx, dy);
+    float m1 = (float)t1;
+    r = (float)__fsel(m1 - dz, m1, dz);
     return r;
 }
 
@@ -264,7 +259,7 @@ extern "C" void fn_8010CE4C(void) {
 }
 
 // ---- 0x8010CE50: box modes store lo/hi; sphere mode stores the radius (a.x)
-// NONMATCHING: 99% register choice for the sphere radius load
+// NONMATCHING: 99.4% register choice for the sphere radius load
 extern "C" void fn_8010CE50(ZDE* self, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b) {
     char* s = (char*)self;
     unsigned long mode = ZU8(s, 0x25);
@@ -277,16 +272,17 @@ extern "C" void fn_8010CE50(ZDE* self, const MTH_tt_Vector3* a, const MTH_tt_Vec
 }
 
 // ---- 0x8010CE98: out = lo (box modes), or (radius, 0, 0) for the sphere
-// NONMATCHING: 81% store order of the sphere-radius fill and register choice
+// NONMATCHING: 98.7% constant load order in the sphere-radius fill
 extern "C" void fn_8010CE98(ZDE* self, MTH_tt_Vector3* out) {
     char* s = (char*)self;
     unsigned long mode = ZU8(s, 0x25);
     if (mode - 1 > 1) {
         if (mode == 0) {
             float r = ZF32(s, 0x40);
+            float z = lbl_8054F060;
             out->x = r;
-            out->z = lbl_8054F060;
-            out->y = lbl_8054F060;
+            out->z = z;
+            out->y = z;
         }
     } else {
         MTH_M_VecCopy(out, (const MTH_tt_Vector3*)ZPTR(s, 0x40));
@@ -294,16 +290,17 @@ extern "C" void fn_8010CE98(ZDE* self, MTH_tt_Vector3* out) {
 }
 
 // ---- 0x8010CEDC: out = hi (box modes), or (radius, 0, 0) for the sphere
-// NONMATCHING: 81% store order of the sphere-radius fill and register choice
+// NONMATCHING: 98.7% constant load order in the sphere-radius fill
 extern "C" void fn_8010CEDC(ZDE* self, MTH_tt_Vector3* out) {
     char* s = (char*)self;
     unsigned long mode = ZU8(s, 0x25);
     if (mode - 1 > 1) {
         if (mode == 0) {
             float r = ZF32(s, 0x40);
+            float z = lbl_8054F060;
             out->x = r;
-            out->z = lbl_8054F060;
-            out->y = lbl_8054F060;
+            out->z = z;
+            out->y = z;
         }
     } else {
         MTH_M_VecCopy(out, (const MTH_tt_Vector3*)ZPTR(s, 0x4c));
@@ -311,13 +308,12 @@ extern "C" void fn_8010CEDC(ZDE* self, MTH_tt_Vector3* out) {
 }
 
 // ---- 0x8010CF20: ZDE::u32_TestSpecific1(a, b, c): (flags & a) != 0 && (flags & b) == 0 (c unused)
-// NONMATCHING: 46% target keeps the flags word in r6 (r3 holds the return value); register allocation only
 long ZDE::u32_TestSpecific1(unsigned long a, unsigned long b, unsigned long c) {
     unsigned long flags = ZU32(this, 0x28);
     long r = 0;
-    if ((flags & a) == 0) return r;
-    if ((flags & b) != 0) return r;
-    r = 1;
+    if ((flags & a) != 0) {
+        if ((flags & b) == 0) r = 1;
+    }
     return r;
 }
 
@@ -327,33 +323,38 @@ extern "C" unsigned long fn_8010CF48(void) {
 }
 
 // ---- 0x8010CF50: ZDE::RegisterToSnPIfApplyable(): registers the zone in the SnP when the owner is applicable
-// NONMATCHING: 83% register allocation and order of the SnP reference setup
+// NONMATCHING: 93.9% owner pointer in r29 (target r30); b_OBJCanApply gets an unset r5 in the target, passed as an uninitialized argument here
 long ZDE::RegisterToSnPIfApplyable() {
     char* s = (char*)this;
+    char* obj;
     long result = 0;
-    long applies = ((ViD*)lbl_8054DD84)->b_OBJCanApply((OBJ*)ZPTRAT(s, 0x18), 0);
+    unsigned char* unset;   // the target passes whatever r5 holds (never set in this function)
+    long applies = ((ViD*)lbl_8054DD84)->b_OBJCanApply((OBJ*)ZPTRAT(s, 0x18), unset);
     if (applies && ZPTRAT(s, 0x20) == 0 && ZU8(s, 0x24) != 0) {
         SnP* snp = SnP_Manager::po_GetManager()->po_GetSnP(ZU8(s, 0x24));
-        SnP_Reference* ref = snp->po_GetFreeReference();
-        ZPTRAT(s, 0x20) = (char*)ref;
-        char* obj = ZPTRAT(s, 0x18);
+        ZPTRAT(s, 0x20) = (char*)snp->po_GetFreeReference();
+        obj = ZPTRAT(s, 0x18);
         if (ZU32(obj, 0x18) & 0x08000000) fn_801109FC(obj, 1, 1);
-        ref->SetPosOffset((const MTH_tt_Vector3*)(*(char**)obj + 0x80));
-        ref->SetOldPosOffset((const MTH_tt_Vector3*)(((OBJ*)obj)->pt_GetMatrixOld() + 0x80));
-        *(char**)ref = obj;
+        ((SnP_Reference*)ZPTRAT(s, 0x20))->SetPosOffset((const MTH_tt_Vector3*)(*(char**)obj + 0x80));
+        ((SnP_Reference*)ZPTRAT(s, 0x20))->SetOldPosOffset((const MTH_tt_Vector3*)(((OBJ*)ZPTRAT(s, 0x18))->pt_GetMatrixOld() + 0x80));
+        char* ref = ZPTRAT(s, 0x20);
+        *(char**)ref = ZPTRAT(s, 0x18);
         *((char**)ref + 1) = s;
         result = 1;
     }
-    if (!applies && ZPTRAT(s, 0x20) != 0) {
-        SnP* snp = SnP_Manager::po_GetManager()->po_GetSnP(ZU8(s, 0x24));
-        snp->DestroyRef((SnP_Reference*)ZPTRAT(s, 0x20), 0);
-        ZPTRAT(s, 0x20) = 0;
+    if (!applies) {
+        SnP_Reference* ref = (SnP_Reference*)ZPTRAT(s, 0x20);
+        if (ref != 0) {
+            SnP* snp = SnP_Manager::po_GetManager()->po_GetSnP(ZU8(s, 0x24));
+            snp->DestroyRef(ref, 0);
+            ZPTRAT(s, 0x20) = 0;
+        }
     }
     return result;
 }
 
 // ---- 0x8010D058: mirrors the box (modes 1, 2) or the sphere center (mode 0) by the axis bits of a ^ b
-// NONMATCHING: 95% register allocation of the axis-swap temporaries
+// NONMATCHING: 95.5% register allocation of the axis-swap temporaries
 extern "C" long fn_8010D058(ZDE* self, unsigned long a, unsigned long b) {
     char* s = (char*)self;
     unsigned long mode = ZU8(s, 0x25);
@@ -390,11 +391,12 @@ extern "C" long fn_8010D140(ZDE* self) {
 }
 
 // ---- 0x8010D144: static load callback: reads one zone record and creates the ZDE (0 on failure)
-// NONMATCHING: 80% branch layout of the record reader and stack slots (604 vs 592 bytes)
+// NONMATCHING: 96.6% extra saved register for the cell-byte address (target 2 saved, we 3)
 ZDE* ZDE::p_Callback_LoadZDE(LOA_tt_Ref* ref) {
     char* r = (char*)ref;
-    unsigned long tmp = 0;
-    char* buf = (char*)fn_8003101C(lbl_8054DD80, r, &tmp, 0, 0, -1);
+    char* buf;
+    unsigned long tmp;
+    buf = (char*)fn_8003101C(lbl_8054DD80, r, &tmp, 0, 0, -1);
     if (buf == 0) return 0;
     ZDE* z = spo_GetNewZDEInstance((OBJ*)ZPTRAT(r, 0x8), 1, 0);
     buf = (char*)fn_801216E8(z, buf, ZU32(r, 0x4));
@@ -402,61 +404,56 @@ ZDE* ZDE::p_Callback_LoadZDE(LOA_tt_Ref* ref) {
         if (z != 0) z->vfDelete(1);
         return 0;
     }
-    unsigned short count = ZU16(z, 0x8);
-    char* zs = (char*)z;
-    if (count >= 1) {
+    if (ZU16(z, 0x8) >= 1) {
         unsigned long bits = fn_8002CCDC(&buf, 2, 0, 0);
-        if ((unsigned char)bits == 0) {
-            ZU8(zs, 0x24) = 0;
-        } else {
+        if ((unsigned char)bits != 0) {
             unsigned long i = 0;
             while ((bits & (1UL << i)) == 0) i++;
-            ZU8(zs, 0x24) = (unsigned char)i;
+            ZU8(z, 0x24) = (unsigned char)i;
+        } else {
+            ZU8(z, 0x24) = 0;
         }
-        unsigned long mgrWord = *(unsigned long*)SnP_Manager::po_GetManager();
-        if (!(ZU8(zs, 0x24) < mgrWord)) ZU8(zs, 0x24) = 1;
+        if (!(ZU8(z, 0x24) < *(unsigned long*)SnP_Manager::po_GetManager())) ZU8(z, 0x24) = 1;
     }
-    ZU8(zs, 0x25) = (unsigned char)fn_8002C964(&buf, 2, 0);
-    if (count == 1) {
-        if (ZU8(zs, 0x25) == 3) ZU8(zs, 0x25) = 2;
-        if (ZU8(zs, 0x25) == 2) ZU8(zs, 0x25) = 1;
+    ZU8(z, 0x25) = fn_8002C964(&buf, 2, 0);
+    if (ZU16(z, 0x8) == 1) {
+        if (ZU8(z, 0x25) == 3) ZU8(z, 0x25) = 2;
+        if (ZU8(z, 0x25) == 2) ZU8(z, 0x25) = 1;
     }
-    ZU8(zs, 0x26) = (unsigned char)fn_8002C964(&buf, 2, 0);
-    if (count > 3) {
-        ZU8(zs, 0x27) = (unsigned char)fn_8002C964(&buf, 2, 0);
+    ZU8(z, 0x26) = fn_8002C964(&buf, 2, 0);
+    if (ZU16(z, 0x8) > 3) {
+        ZU8(z, 0x27) = fn_8002C964(&buf, 2, 0);
     } else {
-        ZU8(zs, 0x27) = 0;
+        ZU8(z, 0x27) = 0;
     }
     unsigned long v28 = fn_8002CCDC(&buf, 2, 0, 0);
-    ZU32(zs, 0x28) = v28;
-    ZU32(zs, 0x2c) = v28;
-    if (count > 2) fn_8002DD9C(0, &buf, 1, 0);
-    unsigned long mode = ZU8(zs, 0x25);
-    if (mode - 1 <= 1) {
-        buf = (char*)MTH_pu8_LoadBoxFromBuffer((MTH_tt_Box*)ZPTR(zs, 0x34), (unsigned char*)buf);
-    } else if (mode == 0) {
-        buf = (char*)MTH_pu8_LoadSphereFromBuffer((MTH_tt_Sphere*)ZPTR(zs, 0x34), (unsigned char*)buf);
+    ZU32(z, 0x28) = v28;
+    ZU32(z, 0x2c) = v28;
+    if (ZU16(z, 0x8) > 2) fn_8002DD9C(0, &buf, 1, 0);
+    unsigned long mode = ZU8(z, 0x25);
+    if (mode - 1 > 1) {
+        if (mode == 0) buf = (char*)MTH_pu8_LoadSphereFromBuffer((MTH_tt_Sphere*)ZPTR((char*)z, 0x34), (unsigned char*)buf);
+    } else {
+        buf = (char*)MTH_pu8_LoadBoxFromBuffer((MTH_tt_Box*)ZPTR((char*)z, 0x34), (unsigned char*)buf);
     }
-    ZU32(zs, 0x30) = fn_8002CCDC(&buf, 2, 0, 0);
+    ZU32(z, 0x30) = fn_8002CCDC(&buf, 2, 0, 0);
     fn_801217E8(z, ZU32(r, 0x4));
     return z;
 }
 
 // ---- 0x8010D394: ZDE::Load(OBJ*, unsigned long, void**): registers the loader callback, returns 1
-// NONMATCHING: 72% the caller's r6 (4th register argument) is passed on to fn_800312A4; the mangled name only declares three parameters, so it is passed as 0 here
-long ZDE::Load(OBJ* obj, unsigned long ul, void** pp) {
-    fn_800312A4((void*)pp, 0, (void*)p_Callback_LoadZDE, ul, 0);
+// The target forwards a fourth register argument (r6) as well; the symbol is the 3-parameter mangled name, so it is
+// defined as a C function with that exact symbol and the fourth argument read from r6.
+extern "C" long Load__3ZDEFP3OBJUlPPv(OBJ* obj, unsigned long ul, void** pp, void* r6) {
+    fn_800312A4((void*)pp, r6, (void*)ZDE::p_Callback_LoadZDE, ul, 0);
     return 1;
 }
 
 // ---- 0x8010D3D4: ZDE::ComputingPass(): feeds this zone's path nodes to every NET whose group matches
-// NONMATCHING: 75% loop layout and reload of the list object per iteration
 void ZDE::ComputingPass() {
     char* s = (char*)this;
     if (ZU32(s, 0x30) == 0) return;
-    char* list = ZPTRAT(lbl_8054DD84, 0xc);
-    unsigned long count = ZU32(list, 0x24);
-    for (unsigned long i = 0; i < count; i++) {
+    for (unsigned long i = 0; i < ZU32(ZPTRAT(lbl_8054DD84, 0xc), 0x24); i++) {
         char* list2 = ZPTRAT(lbl_8054DD84, 0xc);
         char* elem = *(char**)(ZPTRAT(list2, 0x18) + i * ZU32(list2, 0x1c));
         if (elem != 0 && ZU16(elem, 0xa) == 5 && ZU32(elem, 0x48) == ZU32(s, 0x30)) {
@@ -503,20 +500,22 @@ extern "C" void fn_8010D468(ZDE* self) {
 
 // Script-VM native: takes the current handle (see ACT_8008DB5C.cpp), pops a value and calls its slot 6.
 #define ZDE_TAKE_CUR(dst) { \
-    unsigned long v = *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c); \
+    char* s_ = (char*)lbl_8054DDF0 + 0x20000; \
+    unsigned long v = *(unsigned long*)(s_ + 0x380c); \
     if (v & 1) { \
         if (v & 0x10000) { \
-            *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DD84 + 0xc) + 0x18, (v & 0xFFFF0000) >> 17, (v & 0xFFFF) >> 1); \
+            *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DD84 + 0xc) + 0x18, (v & 0xFFFF0000) >> 17, (unsigned short)((v & 0xFFFF) >> 1)); \
         } else { \
-            *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DDF0 + 0x23804) + 0x2c, (v & 0xFFFF0000) >> 17, (v & 0xFFFF) >> 1); \
+            *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)(s_ + 0x3804) + 0x2c, (v & 0xFFFF0000) >> 17, (unsigned short)((v & 0xFFFF) >> 1)); \
         } \
     } \
     dst = *(char**)((char*)lbl_8054DDF0 + 0x2380c); \
     *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = *(unsigned long*)((char*)lbl_8054DDF0 + 0x23810); \
 }
 
+
 // ---- 0x8010DA78: native, pops a value and calls the current message's slot 6 with it
-// NONMATCHING: 87% register allocation and schedule of the inlined handle-take sequence
+// NONMATCHING: 87.5% register allocation and schedule of the inlined handle-take sequence
 extern "C" char* fn_8010DA78(char* pc) {
     long v = fn_8007E2C0();
     char* cur;
@@ -526,7 +525,7 @@ extern "C" char* fn_8010DA78(char* pc) {
 }
 
 // ---- 0x8010DB5C: same body as fn_8010DA78 (identical code in the target)
-// NONMATCHING: 87% register allocation and schedule of the inlined handle-take sequence
+// NONMATCHING: 87.5% register allocation and schedule of the inlined handle-take sequence
 extern "C" char* fn_8010DB5C(char* pc) {
     long v = fn_8007E2C0();
     char* cur;

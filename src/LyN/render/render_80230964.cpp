@@ -818,18 +818,18 @@ long WGL_material_MultiLevelNfo::GetSwapModeTable(enum _GXTevColorChan chan, uns
     return ret;
 }
 
-// NONMATCHING: 74% float conversion scheduling and register allocation of the indirect matrix buffer
+// NONMATCHING: 75% float conversion scheduling and register allocation of the indirect matrix buffer (calls and branches match)
 void WGL_material_ApplyIndirectTexture(const K3D_material_template_WiiBasicLevelDesc_& d, WGL_material_MultiLevelNfo& nfo, const K3D_material_template_WiiBasicLevelDesc_* base) {
     K3D_texture* tex = d.f48;
     float w = (float)tex->s8;
-    float h = (float)tex->sA;
     float sp10 = d.f3c * (w * lbl_8054FE4C);
+    float h = (float)tex->sA;
     float buf[7];                             // buf[0] = sp14, buf[1..6] = indirect matrix
     buf[0] = d.f40 * (h * lbl_8054FE4C);
     float* q = &buf[0];
     for (int k = 0; k < 3; k++) {
-        q[1] = 0;
-        q[2] = 0;
+        *(unsigned long*)&q[1] = 0;
+        *(unsigned long*)&q[2] = 0;
         q += 2;
     }
     buf[3] = sp10;
@@ -869,6 +869,443 @@ void WGL_material_ApplyIndirectTexture(const K3D_material_template_WiiBasicLevel
     volatile unsigned long spC = 0;
     GXSetTevIndirect(nfo.f00, ord, 0, 7, 1, 0, 0, (unsigned char)(d.f38 != 0));
     nfo.f0c = nfo.f0c + 1;
+}
+
+// NONMATCHING: 94% register allocation and block layout of the per-blend-mode stage calls (logic checked against the asm: same 148 calls in order, same arguments)
+void WGL_material_StartLevelTEVBlendDesc(const K3D_material_template_WiiBasicLevelDesc_& d, WGL_material_MultiLevelNfo& nfo, const K3D_material_template_WiiBasicLevelDesc_* base, unsigned long stage) {
+    unsigned long f04 = d.f04;
+    if ((f04 & 0x80000000) == 0) {
+        return;
+    }
+    unsigned long s = nfo.f00;                // current TEV stage (r31)
+    unsigned long r29 = nfo.f04;
+    unsigned long r28 = nfo.f08;
+    unsigned long r27 = nfo.f3c;
+    unsigned long r26 = nfo.f38;
+    unsigned long A = 0;                      // r25
+    unsigned long B = 0;                      // r24
+    enum _GXTevKColorSel kc;
+    enum _GXTevKAlphaSel ka;
+    bool r30 = false;
+    if (f04 & 0x40000000) {
+        if (!(f04 & 0x40000) && d.f30 != 0 && d.f38 != 0) {
+            r30 = true;
+        }
+    }
+    if (r30) {
+        unsigned long t = nfo.f00;
+        GXSetTevKAlphaSel(t, 0);
+        fn_8033F820(t, 0xf, 0xf, 0xc, 0);
+        fn_8033F860(t, 7, 7, 6, 0);
+        fn_8033F8A0(t, 0, 0, 0, 1, 0);
+        fn_8033F900(t, 0, 0, 0, 1, 0);
+        fn_8033FCC0(t, *(unsigned long*)((char*)&nfo + 0x70 + (d.f38 - 1) * 4), r28, 0xff);
+        s = nfo.f00 + 1;
+        nfo.f00 = s;
+    }
+    if ((d.f04 & 0x40000000) || (d.f04 & 0x40000)) {
+        float z = lbl_8054F060;
+        unsigned long u = WGL_StartLevel_SetUV((const K3D_material_tt_UVParams*)((const char*)&d + 8), (enum _GXTexCoordID)r29, z, z);
+        nfo.f10 |= u;
+        *(unsigned long*)((char*)&nfo + 0x70 + stage * 4) = r29;
+        nfo.f04 = nfo.f04 + 1;
+        if (d.f04 & 0x40000) {
+            return;
+        }
+        nfo.f38 = r29;
+    }
+    {
+        const unsigned char* pb = (const unsigned char*)&d;
+        unsigned char kb[4];
+        kb[0] = pb[0];
+        kb[1] = pb[1];
+        kb[2] = pb[2];
+        kb[3] = pb[3];
+        unsigned long word = *(unsigned long*)kb;
+        kc = _GX_TKCS_NONE;
+        ka = _GX_TKAS_NONE;
+        A = 0xe;
+        B = 0xe;
+        stage = 6;
+        nfo.KColorSet(kc, ka, word, false);
+        GXSetTevKAlphaSel(s, ka);
+        GXSetTevKColorSel(s, kc);
+    }
+    if (d.f48 != 0 && (d.f04 & 0x40000000)) {
+        ((K3D_S*)lbl_8054E178)->SetSampler(d.f48, nfo.f08);
+        nfo.f08 = nfo.f08 + 1;
+    }
+    if ((d.f04 & 0x80000000) && d.f4c != 0 && (d.f04 & 0x200000)) {
+        ((K3D_S*)lbl_8054E178)->SetSampler(d.f4c, nfo.f08);
+        nfo.f3c = nfo.f08;
+        nfo.f08 = nfo.f08 + 1;
+    }
+    bool p1 = false;
+    bool p2 = false;
+    if ((d.f04 & 0x200000) && !r30) {
+        if (d.f4c != 0) {
+            p1 = true;
+        } else if (d.f04 & 0x400000) {
+            p2 = true;
+        }
+    }
+    if (p1 || p2) {
+        if (p1) {
+            if (!(d.f04 & 0x40000000) || d.f48 == 0) {
+                nfo.f38 = r29;
+                float z = lbl_8054F060;
+                unsigned long u = WGL_StartLevel_SetUV((const K3D_material_tt_UVParams*)((const char*)&d + 8), (enum _GXTexCoordID)r29, z, z);
+                nfo.f10 |= u;
+                nfo.f04 = nfo.f04 + 1;
+            } else if (!(d.f48->s8 == d.f4c->s8 && d.f48->sA == d.f4c->sA)) {
+                nfo.f38 = r29 + 1;
+                float z = lbl_8054F060;
+                unsigned long u = WGL_StartLevel_SetUV((const K3D_material_tt_UVParams*)((const char*)&d + 8), (enum _GXTexCoordID)(r29 + 1), z, z);
+                nfo.f10 |= u;
+                nfo.f04 = nfo.f04 + 1;
+            }
+            unsigned long mode = (d.f04 >> 16) & 3;
+            if (d.f4c->b10 == 0x1b) {
+                mode = 2;
+            }
+            nfo.f4c = mode;
+            if ((d.f04 & 0x800000) && !(d.f04 & 0x400000) && mode != 0) {
+                long chan;
+                switch (mode) {
+                case 3:
+                    chan = 0;
+                    break;
+                case 2:
+                    chan = 1;
+                    break;
+                default:
+                    chan = 2;
+                    break;
+                }
+                long idx = nfo.GetSwapModeTable((enum _GXTevColorChan)chan, 1);
+                fn_80231C6C(s, 0, idx);
+                unsigned long m = lbl_8054E080;
+                if (m < s + 1) {
+                    m = s + 1;
+                }
+                lbl_8054E080 = m;
+            }
+        }
+        // block H
+        bool h480 = false;
+        if (d.f04 & 0x800000) {
+            fn_8033FCC0(s, nfo.f38, nfo.f3c, 0xff);
+            h480 = true;
+        } else if (d.f04 & 0x400000) {
+            fn_8033FCC0(s, r26, r27, 0xff);
+            if (nfo.f4c != 0) {
+                long chan;
+                switch (nfo.f4c) {
+                case 3:
+                    chan = 0;
+                    break;
+                case 2:
+                    chan = 1;
+                    break;
+                default:
+                    chan = 2;
+                    break;
+                }
+                long idx = nfo.GetSwapModeTable((enum _GXTevColorChan)chan, 1);
+                fn_80231C6C(s, 0, idx);
+                unsigned long m = lbl_8054E080;
+                if (m < s + 1) {
+                    m = s + 1;
+                }
+                lbl_8054E080 = m;
+            }
+            h480 = true;
+        }
+        if (h480) {
+            fn_8033F820(s, 0xf, 0xe, 0xc, 0xf);
+            if (d.f04 & 0x4000000) {
+                fn_8033F860(s, 6, 7, 4, 7);
+            } else {
+                fn_8033F860(s, 7, 6, 4, 7);
+            }
+            fn_8033F8A0(s, 0, 0, 0, 1, 2);
+            fn_8033F900(s, 0, 0, 0, 1, 2);
+            A = 4;
+            B = 5;
+            stage = 2;
+            s = nfo.f00 + 1;
+            nfo.f00 = s;
+        }
+    } else {
+        if (d.f04 & 0x8000) {
+            stage = 0;
+        } else {
+            nfo.f4c = 0;
+        }
+    }
+    // L80232550: indirect / swap-table block (bit 1)
+    if (d.f04 & 0x40000000) {
+        if (d.f30 != 0) {
+            WGL_material_ApplyIndirectTexture(d, nfo, base);
+        }
+        unsigned long m2 = (d.f04 >> 12) & 3;
+        if (m2 != 0) {
+            long chan;
+            switch (m2) {
+            case 3:
+                chan = 0;
+                break;
+            case 2:
+                chan = 1;
+                break;
+            default:
+                chan = 2;
+                break;
+            }
+            long idx = nfo.GetSwapModeTable((enum _GXTevColorChan)chan, 0);
+            fn_80231C6C(s, 0, idx);
+            unsigned long m = lbl_8054E080;
+            if (m < s + 1) {
+                m = s + 1;
+            }
+            lbl_8054E080 = m;
+        }
+        unsigned long w22 = (d.f48 != 0 && d.f48->b10 != 0x11) ? 8 : 0xc;
+        fn_8033FCC0(s, r29, r28, nfo.f2c);
+        if (d.f04 & 0x2000000) {
+            fn_8033F820(s, A, 0xf, w22, 0xf);
+        } else {
+            fn_8033F820(s, 0xf, A, w22, 0xf);
+        }
+        if (d.f04 & 0x1000000) {
+            fn_8033F860(s, 7, 7, 7, nfo.f34);
+        } else if (d.f04 & 0x800000) {
+            fn_8033F860(s, 7, 7, 7, stage);
+        } else if (d.f04 & 0x8000000) {
+            fn_8033F860(s, stage, 7, 4, 7);
+        } else {
+            fn_8033F860(s, 7, stage, 4, 7);
+        }
+        fn_8033F8A0(s, 0, 0, 0, 1, 2);
+        fn_8033F900(s, 0, 0, 0, 1, 2);
+        A = 4;
+        B = 5;
+        stage = 2;
+        s = nfo.f00 + 1;
+        nfo.f00 = s;
+    }
+    // L80232754
+    if (!((d.f04 & 0x20000000) && (d.f04 & 0x10000000))) {
+        fn_8033FCC0(s, 0xff, 0xff, nfo.f2c);
+        if (d.f04 & 0x20000000) {
+            fn_8033F820(s, 0xf, 0xf, 0xf, A);
+        } else {
+            fn_8033F820(s, 0xf, A, nfo.f30, 0xf);
+        }
+        if (d.f04 & 0x10000000) {
+            fn_8033F860(s, 7, 7, 7, stage);
+        } else {
+            fn_8033F860(s, 7, stage, nfo.f34, 7);
+        }
+        fn_8033F8A0(s, 0, 0, 0, 1, 2);
+        fn_8033F900(s, 0, 0, 0, 1, 2);
+        A = 4;
+        B = 5;
+        stage = 2;
+        s = nfo.f00 + 1;
+        nfo.f00 = s;
+    }
+    // L8023285C
+    if (nfo.f1c != 0 && (d.f04 & 0x800000)) {
+        GXSetTevKAlphaSel(s, ka);
+        fn_8033FCC0(s, 0xff, 0xff, 0xff);
+        fn_8033F820(s, 0xf, 0xf, 0xf, A);
+        fn_8033F860(s, 7, stage, 6, 7);
+        fn_8033F8A0(s, 0, 0, 0, 1, 2);
+        fn_8033F900(s, 0, 0, 0, 1, 2);
+        A = 4;
+        B = 5;
+        stage = 2;
+        s = nfo.f00 + 1;
+        nfo.f00 = s;
+        if (!(d.f04 & 0x10000000)) {
+            fn_8033FCC0(s, 0xff, 0xff, nfo.f2c);
+            fn_8033F820(s, 0xf, 0xf, 0xf, 4);
+            fn_8033F860(s, 7, nfo.f34, 2, 7);
+            fn_8033F8A0(s, 0, 0, 0, 1, 2);
+            fn_8033F900(s, 0, 0, 0, 1, 2);
+            s = nfo.f00 + 1;
+            nfo.f00 = s;
+        }
+    }
+    // L802329B0
+    if (B == 0xe) {
+        fn_8033FCC0(s, 0xff, 0xff, 0xff);
+        fn_8033F820(s, 0xf, 0xf, 0xc, A);
+        fn_8033F860(s, 7, 7, 7, stage);
+        fn_8033F8A0(s, 0, 0, 0, 1, 2);
+        fn_8033F900(s, 0, 0, 0, 1, 2);
+        A = 4;
+        B = 5;
+        stage = 2;
+        s = nfo.f00 + 1;
+        nfo.f00 = s;
+    }
+    // switch on the blend mode (jump table, cases 0..30); bodies in address order
+    switch (d.b44) {
+    case 1:   // 80232A70
+        fn_8033FCC0(s, 0xff, 0xff, 0xff);
+        fn_8033F820(s, 0, A, B, 0xf);
+        fn_8033F860(s, 0, 7, stage, stage);
+        fn_8033F8A0(s, 0, 0, 0, 1, 0);
+        fn_8033F900(s, 0, 0, 0, 1, 0);
+        s = nfo.f00 + 1;
+        nfo.f00 = s;
+        break;
+    case 7:   // 80232AFC
+        fn_8033FCC0(s, 0xff, 0xff, 0xff);
+        fn_8033F820(s, A, 0, B, 0xf);
+        fn_8033F860(s, stage, 0, stage, 7);
+        fn_8033F8A0(s, 0, 0, 0, 1, 0);
+        fn_8033F900(s, 0, 0, 0, 1, 0);
+        s = nfo.f00 + 1;
+        nfo.f00 = s;
+        break;
+    case 14:  // 80232B88
+        fn_8033FCC0(s, 0xff, 0xff, 0xff);
+        fn_8033F820(s, 0xf, A, B, 0);
+        fn_8033F860(s, stage, 7, 7, 0);
+        fn_8033F8A0(s, 0, 0, 0, 1, 0);
+        fn_8033F900(s, 0, 0, 0, 1, 0);
+        s = nfo.f00 + 1;
+        nfo.f00 = s;
+        break;
+    case 12:  // 80232C14
+        fn_8033FCC0(s, 0xff, 0xff, 0xff);
+        fn_8033F820(s, 0xf, 0, B, 0xf);
+        fn_8033F860(s, 7, 0, stage, 7);
+        fn_8033F8A0(s, 0, 0, 0, 1, 0);
+        fn_8033F900(s, 0, 0, 0, 1, 0);
+        s = nfo.f00 + 1;
+        nfo.f00 = s;
+        break;
+    case 29:  // 80232CA0 (two stages)
+        fn_8033FCC0(s, 0xff, 0xff, 0xff);
+        fn_8033F820(s, 0xf, 0, A, 0xf);
+        fn_8033F860(s, 7, 7, 7, stage);
+        fn_8033F8A0(s, 0, 0, 0, 1, 2);
+        fn_8033F900(s, 0, 0, 0, 1, 2);
+        s = nfo.f00 + 1;
+        nfo.f00 = s;
+        fn_8033FCC0(s, 0xff, 0xff, 0xff);
+        fn_8033F820(s, 0, A, B, 0xf);
+        fn_8033F860(s, 7, 0, stage, 7);
+        fn_8033F8A0(s, 0, 0, 0, 1, 0);
+        fn_8033F900(s, 0, 0, 0, 1, 0);
+        s = nfo.f00 + 1;
+        nfo.f00 = s;
+        break;
+    case 30:  // 80232DB4 (two stages)
+        fn_8033FCC0(s, 0xff, 0xff, 0xff);
+        fn_8033F820(s, 0xf, 0, A, 0xf);
+        fn_8033F860(s, 7, 7, 7, stage);
+        fn_8033F8A0(s, 0, 0, 1, 1, 2);
+        fn_8033F900(s, 0, 0, 0, 1, 2);
+        s = nfo.f00 + 1;
+        nfo.f00 = s;
+        fn_8033FCC0(s, 0xff, 0xff, 0xff);
+        fn_8033F820(s, 0, A, B, 0xf);
+        fn_8033F860(s, 7, 0, stage, 7);
+        fn_8033F8A0(s, 0, 0, 0, 1, 0);
+        fn_8033F900(s, 0, 0, 0, 1, 0);
+        s = nfo.f00 + 1;
+        nfo.f00 = s;
+        break;
+    case 11:  // 80232EC8
+        fn_8033FCC0(s, 0xff, 0xff, 0xff);
+        fn_8033F820(s, 0xf, 0, A, 0xf);
+        fn_8033F860(s, 7, 0, stage, 7);
+        fn_8033F8A0(s, 0, 0, 0, 1, 0);
+        fn_8033F900(s, 0, 0, 0, 1, 0);
+        s = nfo.f00 + 1;
+        nfo.f00 = s;
+        break;
+    case 15:  // 80232F54
+        fn_8033FCC0(s, 0xff, 0xff, 0xff);
+        fn_8033F820(s, 0xf, 0, A, 0xf);
+        fn_8033F860(s, 7, 0, stage, 7);
+        fn_8033F8A0(s, 0, 0, 1, 1, 0);
+        fn_8033F900(s, 0, 0, 1, 1, 0);
+        s = nfo.f00 + 1;
+        nfo.f00 = s;
+        break;
+    case 5:   // 80232FE0
+        fn_8033FCC0(s, 0xff, 0xff, 0xff);
+        fn_8033F820(s, 0xf, 0xc, A, 0);
+        fn_8033F860(s, stage, 7, 7, 0);
+        fn_8033F8A0(s, 0, 0, 0, 1, 0);
+        fn_8033F900(s, 0, 0, 0, 1, 0);
+        s = nfo.f00 + 1;
+        nfo.f00 = s;
+        break;
+    case 6:   // 8023306C
+        fn_8033FCC0(s, 0xff, 0xff, 0xff);
+        fn_8033F820(s, 0xf, 0xc, A, 0);
+        fn_8033F860(s, stage, 7, 7, 0);
+        fn_8033F8A0(s, 1, 0, 0, 1, 0);
+        fn_8033F900(s, 1, 0, 0, 1, 0);
+        s = nfo.f00 + 1;
+        nfo.f00 = s;
+        break;
+    case 2:   // 802330F8
+        fn_8033FCC0(s, 0xff, 0xff, 0xff);
+        fn_8033F820(s, 0, 0xf, B, A);
+        fn_8033F860(s, 0, 7, stage, stage);
+        fn_8033F8A0(s, 0, 0, 0, 1, 0);
+        fn_8033F900(s, 0, 0, 0, 1, 0);
+        s = nfo.f00 + 1;
+        nfo.f00 = s;
+        break;
+    case 3:   // 80233184
+        fn_8033FCC0(s, 0xff, 0xff, 0xff);
+        fn_8033F820(s, 0, A, 1, 0xf);
+        fn_8033F860(s, 7, 7, 7, 0);
+        fn_8033F8A0(s, 0, 0, 0, 1, 0);
+        fn_8033F900(s, 0, 0, 0, 1, 0);
+        s = nfo.f00 + 1;
+        nfo.f00 = s;
+        break;
+    case 4:   // 80233210
+        fn_8033FCC0(s, 0xff, 0xff, 0xff);
+        fn_8033F820(s, 0xf, A, 1, 0);
+        fn_8033F860(s, 7, 7, 7, 0);
+        fn_8033F8A0(s, 0, 0, 0, 1, 0);
+        fn_8033F900(s, 0, 0, 0, 1, 0);
+        s = nfo.f00 + 1;
+        nfo.f00 = s;
+        break;
+    case 25:  // 8023329C
+        fn_8033FCC0(s, 0xff, 0xff, 0xff);
+        fn_8033F820(s, 0xf, A, 1, 0);
+        fn_8033F860(s, 7, 7, 7, 0);
+        fn_8033F8A0(s, 0, 0, 1, 1, 0);
+        fn_8033F900(s, 0, 0, 0, 1, 0);
+        s = nfo.f00 + 1;
+        nfo.f00 = s;
+        break;
+    case 27:  // 80233328
+        GXSetTevKAlphaSel(s, 0);
+        fn_8033FCC0(s, 0xff, 0xff, 0xff);
+        fn_8033F820(s, 0xc, 0xf, A, 0);
+        fn_8033F860(s, 6, 7, stage, 0);
+        fn_8033F8A0(s, 1, 1, 0, 1, 0);
+        fn_8033F900(s, 1, 1, 0, 1, 0);
+        s = nfo.f00 + 1;
+        nfo.f00 = s;
+        break;
+    default:  // 0, 8-10, 13, 16-24, 26, 28: no body (end)
+        break;
+    }
 }
 
 void WGL_material_Mul2X(WGL_material_MultiLevelNfo& nfo, bool b) {

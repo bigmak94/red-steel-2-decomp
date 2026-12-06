@@ -37,6 +37,7 @@ struct TXT_tt_DialogItem_ {
     void** l30;                      // 0x30
     void** l34;                      // 0x34
     void** l38;                      // 0x38
+    char p3C[4];                     // 0x3C
     unsigned long m40;               // 0x40
     unsigned long m44;               // 0x44
     unsigned long k48[8];            // 0x48
@@ -100,7 +101,7 @@ extern unsigned long lbl_8054DE58;           // dialog context capacity
 extern "C" void fn_80025170(void* list);
 extern "C" void fn_80025B18(void* map, unsigned long key, void* value);
 extern "C" void* fn_80025A9C(void* map, unsigned long key, unsigned long zero);
-extern "C" void fn_80025C5C(void* map, unsigned long key, void* value);
+extern "C" void fn_80025C5C(void* map, unsigned long key);
 extern "C" void* fn_80040290(char* heap, unsigned long size);
 extern "C" void fn_80040488(char* heap, void* p);
 extern "C" void fn_800403C4(char* heap, void* p);
@@ -114,18 +115,13 @@ extern "C" void fn_800F50C4();
 extern "C" void fn_800F50D0();
 extern "C" long fn_800F50DC();
 extern "C" long fn_800FC36C(void* ctx, unsigned long key);
-// NONMATCHING: 49% state store is a stack-struct copy in the target, not three stores
-extern "C" void fn_800FC7DC(unsigned long key, unsigned long flags, unsigned long mode, float time);
-// NONMATCHING: 92% list-building loop register allocation differs
+extern "C" void fn_800FC7DC(unsigned long key, unsigned long flags, unsigned char mode, float time);
+extern "C" float __fabsf(float);
 extern "C" long fn_800FD238(void* unused, TXT_tt_DialogItem_* it, unsigned long* out);
-// NONMATCHING: 77% flat-scan and group-scan loop layout
-extern "C" unsigned long fn_800FD4D0(TXT* self, void* ctx, unsigned char mode, unsigned long* out, unsigned long max);
-// NONMATCHING: 90% recursive-check branch layout and the fabs test
+extern "C" unsigned long fn_800FD4D0(TXT* self, void* ctx, unsigned long mode, unsigned long* out, unsigned long max);
 extern "C" long fn_800FD9F0(TXT* self, void* ctx, TXT_tt_DialogItem_* it, long flag);
-// NONMATCHING: 94% return-value register choice (li r0,-1 / clrlwi)
 extern "C" unsigned char fn_800FC878(unsigned long key);
-// NONMATCHING: 88% candidate-list loops and r27/r29 allocation
-extern "C" long fn_800FCD54(TXT* self, void* ctx, TXT_tt_DialogItem_* it, unsigned char arg3, unsigned long* out);
+extern "C" long fn_800FCD54(TXT* self, void* ctx, TXT_tt_DialogItem_* it, unsigned long arg3, unsigned long* out);
 
 #define FIRST_WORD(p) (*(unsigned long*)(p))
 
@@ -139,24 +135,21 @@ extern "C" long fn_800FC3E8(TXT_DialogCtx* ctx, unsigned long id) {
     return 0;
 }
 
-// NONMATCHING: 32% key load/address order differs (target tail-calls with lis/lwz/addi first)
 void TXT::GlobalResetDialogItem(TXT_tt_DialogItem_* item) {
     unsigned long key = FIRST_WORD(item);
-    fn_80025C5C(&lbl_804B297C, key, &lbl_804B297C);
+    fn_80025C5C(&lbl_804B297C, key);
 }
 
-// NONMATCHING: 70% loop body order and record-pointer temporaries differ
 void TXT::UpdateItemPointerTable() {
-    fn_80025170((char*)this + 0x4C);
-    fn_80025170((char*)this + 0x30);
+    fn_80025170(map4C);
+    fn_80025170(map30);
     for (unsigned long i = 0; i < gcount; i++) {
         TXT_Group_* g = groups[i];
         if (g != NULL && g->count != 0) {
-            for (unsigned long j = 0; j < g->count; j++) {
-                TXT_tt_DialogItem_* rec = (TXT_tt_DialogItem_*)((char*)g->recs + j * 0xA0);
-                void* v = rec;
-                fn_80025B18((char*)this + 0x4C, FIRST_WORD(rec), &v);
-                fn_80025B18((char*)this + 0x30, FIRST_WORD(rec), (char*)g + 0x1C);
+            for (unsigned long j = 0; j < groups[i]->count; j++) {
+                void* v = (char*)groups[i]->recs + j * 0xA0;
+                fn_80025B18(map4C, FIRST_WORD((char*)groups[i]->recs + j * 0xA0), &v);
+                fn_80025B18(map30, FIRST_WORD((char*)groups[i]->recs + j * 0xA0), (char*)groups[i] + 0x1C);
             }
         }
     }
@@ -235,28 +228,21 @@ extern "C" long fn_800FC5D4(TXT* self, unsigned long id, void* out, long n) {
     return r28;
 }
 
-// fn_800FC7DC: store a state record {time, flags, mode} for key in lbl_804B2954.
-extern "C" void fn_800FC7DC(unsigned long key, unsigned long flags, unsigned long mode, float time) {
-    TXT_State s;
-    s.time = time;
-    s.flags = flags;
-    s.mode = (unsigned char)mode;
-    fn_80025B18(&lbl_804B2954, key, &s);
-}
-
 // fn_800FC818: count every state time down by dt (clamped at zero).
-// NONMATCHING: 86% clamp branch shape (target uses cror/<=)
+// NONMATCHING: 92% clamp loop: target hoists the zero constant before the state load
 extern "C" void fn_800FC818(float dt) {
     for (unsigned long i = 0; i < lbl_804B2954.count; i++) {
         TXT_StateNode* n = (TXT_StateNode*)(lbl_804B2954.base + i * lbl_804B2954.stride);
-        if (n->st.time > lbl_8054F060) {
+        float zero = lbl_8054F060;
+        if (n->st.time > zero) {
             n->st.time = n->st.time - dt;
-            if (n->st.time <= lbl_8054F060) n->st.time = lbl_8054F060;
+            if (n->st.time <= zero) n->st.time = zero;
         }
     }
 }
 
 // fn_800FC878: the mode byte of the state for key, or 0xFF when none.
+// NONMATCHING: 94% return-value register choice (li r0,-1 / clrlwi)
 extern "C" unsigned char fn_800FC878(unsigned long key) {
     TXT_State* st = (TXT_State*)fn_80025A9C(&lbl_804B2954, key, 0);
     unsigned char r;
@@ -278,7 +264,7 @@ void TXT::HistoryResetItem(unsigned long key) {
     }
 }
 
-// NONMATCHING: 73% realloc/mode branch layout and context field stores differ
+// NONMATCHING: 99% register allocation of the global context reloads
 TXT_DialogCtx* TXT::CreateDialogContext(TXT* src, unsigned long* ids, unsigned long n) {
     if (src == NULL && lbl_8054DE54 != 0) {
         return lbl_8054DE50[0];
@@ -298,26 +284,25 @@ TXT_DialogCtx* TXT::CreateDialogContext(TXT* src, unsigned long* ids, unsigned l
         c = (TXT_DialogCtx*)__ct__Q23TXT12DIAL_ContextFv(c);
     }
     lbl_8054DE50[lbl_8054DE54] = c;
-    c->owner = src;
+    lbl_8054DE50[lbl_8054DE54]->owner = src;
     if (src != NULL) {
-        if (n == 0) {
-            c->items = src->groups;
-            c->count = src->gcount;
-            c->flag = 1;
+        if (ids == NULL) {
+            lbl_8054DE50[lbl_8054DE54]->items = src->groups;
+            lbl_8054DE50[lbl_8054DE54]->count = src->gcount;
+            lbl_8054DE50[lbl_8054DE54]->flag = 1;
         } else {
             unsigned long m = 0;
-            c->items = (TXT_Group_**)fn_8001CBD8(lbl_804A807C, n * 4);
+            lbl_8054DE50[lbl_8054DE54]->items = (TXT_Group_**)fn_8001CBD8(lbl_804A807C, n * 4);
             for (unsigned long i = 0; i < n; i++) {
                 for (unsigned long j = 0; j < src->gcount; j++) {
                     TXT_Group_* g = src->groups[j];
                     if (g->id == ids[i]) {
-                        c->items[m] = g;
-                        m += 1;
+                        lbl_8054DE50[lbl_8054DE54]->items[m++] = g;
                         break;
                     }
                 }
             }
-            c->count = m;
+            lbl_8054DE50[lbl_8054DE54]->count = m;
         }
     }
     long idx = lbl_8054DE54;
@@ -326,41 +311,34 @@ TXT_DialogCtx* TXT::CreateDialogContext(TXT* src, unsigned long* ids, unsigned l
 }
 
 // fn_800FCB38: release the context that is this pointer (swap-remove from the list).
-// NONMATCHING: 79% swap-remove loop shape (target is a counted loop with early return)
+// NONMATCHING: 99% list-slot and loop register allocation
 extern "C" void fn_800FCB38(TXT_DialogCtx* ctx) {
     if (ctx->owner != NULL) {
-        unsigned long i = 0;
-        unsigned long left = (unsigned long)lbl_8054DE54;
-        if (left > 0) {
-            do {
-                TXT_DialogCtx* t = lbl_8054DE50[i];
-                if (t == ctx) {
-                    if (t->flag == 0) {
-                        fn_800403C4(lbl_804A807C, t->items);
-                    }
-                    t->items = NULL;
-                    __dt__Q23TXT12DIAL_ContextFv(lbl_8054DE50[i], 1);
-                    lbl_8054DE54 = lbl_8054DE54 - 1;
-                    lbl_8054DE50[i] = lbl_8054DE50[lbl_8054DE54];
-                    lbl_8054DE50[lbl_8054DE54] = NULL;
-                    return;
+        for (unsigned long i = 0; i < (unsigned long)lbl_8054DE54; i++) {
+            TXT_DialogCtx* t = lbl_8054DE50[i];
+            if (t == ctx) {
+                if (t->flag == 0) {
+                    fn_800403C4(lbl_804A807C, t->items);
                 }
-                i += 1;
-                left -= 1;
-            } while (left != 0);
+                lbl_8054DE50[i]->items = NULL;
+                __dt__Q23TXT12DIAL_ContextFv(lbl_8054DE50[i], 1);
+                lbl_8054DE54 = lbl_8054DE54 - 1;
+                lbl_8054DE50[i] = lbl_8054DE50[lbl_8054DE54];
+                lbl_8054DE50[lbl_8054DE54] = NULL;
+                return;
+            }
         }
     }
 }
 
 // fn_800FCC00: release the context at list index idx (owner-set contexts only).
-// NONMATCHING: 89% swap-remove tail register allocation
 extern "C" void fn_800FCC00(long idx) {
     TXT_DialogCtx* t = lbl_8054DE50[idx];
     if (t->owner != NULL) {
         if (t->flag == 0) {
             fn_800403C4(lbl_804A807C, t->items);
         }
-        t->items = NULL;
+        lbl_8054DE50[idx]->items = NULL;
         __dt__Q23TXT12DIAL_ContextFv(lbl_8054DE50[idx], 1);
         lbl_8054DE54 = lbl_8054DE54 - 1;
         lbl_8054DE50[idx] = lbl_8054DE50[lbl_8054DE54];
@@ -369,8 +347,8 @@ extern "C" void fn_800FCC00(long idx) {
 }
 
 // fn_800FCCA4: expand n u32 keys (packed at stride 4) into {key, value} pairs (stride 8).
-// NONMATCHING: 97% expansion loop register allocation
-extern "C" unsigned long fn_800FCCA4(TXT* self, void* a1, unsigned char a2, unsigned long* out, unsigned long max) {
+// NONMATCHING: 99% expansion loop register allocation
+extern "C" unsigned long fn_800FCCA4(TXT* self, void* a1, unsigned long a2, unsigned long* out, unsigned long max) {
     unsigned long n = fn_800FD4D0(self, a1, a2, out, max);
     for (unsigned long k = 0; k < n; k++) {
         unsigned long idx = n - 1 - k;
@@ -385,7 +363,8 @@ extern "C" unsigned long fn_800FCCA4(TXT* self, void* a1, unsigned char a2, unsi
 }
 
 // fn_800FCD54: choose one of the item's candidate entries (by mode bits) and return its key via out.
-extern "C" long fn_800FCD54(TXT* self, void* ctx, TXT_tt_DialogItem_* it, unsigned char arg3, unsigned long* out) {
+// NONMATCHING: 89% candidate-list loops and r27/r29 allocation (logic verified)
+extern "C" long fn_800FCD54(TXT* self, void* ctx, TXT_tt_DialogItem_* it, unsigned long arg3, unsigned long* out) {
     long r27 = 0;
     unsigned long fl = it->flags;
     void** list = NULL;
@@ -419,7 +398,7 @@ extern "C" long fn_800FCD54(TXT* self, void* ctx, TXT_tt_DialogItem_* it, unsign
         list = (void**)fn_80040290(lbl_804A807C, it->c9B * 4);
         TXT_State* st = (TXT_State*)fn_80025A9C(&lbl_804B2954, it->key, 0);
         unsigned long cur = (st != NULL) ? st->flags : (unsigned long)-1;
-        if ((unsigned long)(cur + 0x10000) == (unsigned long)-1) cur = 0;
+        if (cur == (unsigned long)-1) cur = 0;
         if (cur == (unsigned long)((1 << it->c9B) - 1)) cur = 0;
         long cnt = 0;
         for (unsigned long i = 0; i < it->c9B; i++) {
@@ -434,7 +413,7 @@ extern "C" long fn_800FCD54(TXT* self, void* ctx, TXT_tt_DialogItem_* it, unsign
         list = (void**)fn_80040290(lbl_804A807C, it->c9B * 4);
         TXT_State* st = (TXT_State*)fn_80025A9C(&lbl_804B2954, it->key, 0);
         unsigned long cur = (st != NULL) ? st->flags : (unsigned long)-1;
-        if ((unsigned long)(cur + 0x10000) == (unsigned long)-1) cur = 0;
+        if (cur == (unsigned long)-1) cur = 0;
         if (cur == (unsigned long)((1 << it->c9B) - 1)) return 0;
         long cnt = 0;
         for (unsigned long i = 0; i < it->c9B; i++) {
@@ -447,15 +426,15 @@ extern "C" long fn_800FCD54(TXT* self, void* ctx, TXT_tt_DialogItem_* it, unsign
         *out = FIRST_WORD(list[fn_80035C10(0, cnt)]);
     } else if (fl & 0x10) {
         TXT_State* st = (TXT_State*)fn_80025A9C(&lbl_804B2954, it->key, 0);
-        long cur = (st != NULL) ? (long)st->flags : -1;
-        long next = (cur + 1) % it->c9B;
+        unsigned long cur = (st != NULL) ? st->flags : (unsigned long)-1;
+        unsigned long next = (cur + 1) % it->c9B;
         if (fn_800FD9F0(self, ctx, (TXT_tt_DialogItem_*)it->l2C[next], 1) != 0) {
             r27 = 1;
             *out = FIRST_WORD(it->l2C[next]);
         }
     } else {
         for (unsigned long i = 0; i < it->c9B; i++) {
-            if (((arg3 + 0x10000) == (unsigned long)-1 || arg3 == ((TXT_tt_DialogItem_*)it->l2C[i])->type98) &&
+            if ((arg3 == (unsigned long)-1 || (unsigned char)arg3 == ((TXT_tt_DialogItem_*)it->l2C[i])->type98) &&
                 fn_800FD9F0(self, ctx, (TXT_tt_DialogItem_*)it->l2C[i], 1) != 0) {
                 out[r27] = FIRST_WORD(it->l2C[i]);
                 r27 += 1;
@@ -469,6 +448,7 @@ extern "C" long fn_800FCD54(TXT* self, void* ctx, TXT_tt_DialogItem_* it, unsign
 }
 
 // fn_800FD238: pick a value of the item's candidate list (random or by mode) into *out.
+// NONMATCHING: 92% list-building loop register allocation differs
 extern "C" long fn_800FD238(void* unused, TXT_tt_DialogItem_* it, unsigned long* out) {
     unsigned long fl = it->flags;
     void** list = NULL;
@@ -523,7 +503,8 @@ extern "C" long fn_800FD238(void* unused, TXT_tt_DialogItem_* it, unsigned long*
 }
 
 // fn_800FD4D0: collect the keys of the items that pass fn_800FD9F0 (up to max) into out.
-extern "C" unsigned long fn_800FD4D0(TXT* self, void* ctx, unsigned char mode, unsigned long* out, unsigned long max) {
+// NONMATCHING: 94% flat-scan and group-scan loop register allocation
+extern "C" unsigned long fn_800FD4D0(TXT* self, void* ctx, unsigned long mode, unsigned long* out, unsigned long max) {
     unsigned long r27 = 0;
     unsigned long gid = *(unsigned long*)((char*)ctx + 0x1C);
     if (gid != 0) {
@@ -534,23 +515,22 @@ extern "C" unsigned long fn_800FD4D0(TXT* self, void* ctx, unsigned char mode, u
     }
     for (unsigned long i = 0; i < lbl_804B297C.count; i++) {
         char* node = lbl_804B297C.base + i * lbl_804B297C.stride;
-        if (fn_800FC36C(ctx, FIRST_WORD(node + 4)) != 0 &&
-            ((unsigned long)(mode + 0x10000) == (unsigned long)-1 || ((TXT_tt_DialogItem_*)(node + 4))->type98 == mode) &&
-            fn_800FD9F0(self, ctx, (TXT_tt_DialogItem_*)(node + 4), 1) != 0) {
-            out[r27] = FIRST_WORD(node + 4);
-            r27 += 1;
+        TXT_tt_DialogItem_* it = (TXT_tt_DialogItem_*)(node + 4);
+        if (fn_800FC36C(ctx, it->key) != 0 &&
+            (mode == (unsigned long)-1 || (unsigned char)mode == it->type98) &&
+            fn_800FD9F0(self, ctx, it, 1) != 0) {
+            out[r27++] = it->key;
             if (r27 >= max) return r27;
         }
     }
     for (unsigned long gi = 0; gi < self->gcount; gi++) {
         TXT_Group_* g = self->groups[gi];
         if (g != NULL && fn_800FC3E8((TXT_DialogCtx*)ctx, g->id) != 0) {
-            for (unsigned long k = 0; k < g->kcount; k++) {
-                TXT_tt_DialogItem_* kid = g->kids[k];
-                if (((unsigned long)(mode + 0x10000) == (unsigned long)-1 || kid->type98 == mode) &&
+            for (unsigned long k = 0; k < self->groups[gi]->kcount; k++) {
+                TXT_tt_DialogItem_* kid = self->groups[gi]->kids[k];
+                if ((mode == (unsigned long)-1 || (unsigned char)mode == kid->type98) &&
                     fn_800FD9F0(self, ctx, kid, 1) != 0) {
-                    out[r27] = kid->key;
-                    r27 += 1;
+                    out[r27++] = kid->key;
                     if (r27 >= max) return r27;
                 }
             }
@@ -560,7 +540,7 @@ extern "C" unsigned long fn_800FD4D0(TXT* self, void* ctx, unsigned char mode, u
 }
 
 // fn_800FD6C4: apply a ref (key, group) to the dialog context; returns 1 when the item was applied.
-// NONMATCHING: 85% previous-item selection loop and trigger loops
+// NONMATCHING: 94% register allocation in the trigger and flag loops; the target does not null-check prev
 extern "C" long fn_800FD6C4(TXT* self, TXT_DialogCtx* ctx, TXT_Ref* ref) {
     if (fn_800FC3E8(ctx, ref->groupId) == 0) return 0;
     TXT_tt_DialogItem_* it = self->ItemGetPointer(ref->key);
@@ -573,19 +553,21 @@ extern "C" long fn_800FD6C4(TXT* self, TXT_DialogCtx* ctx, TXT_Ref* ref) {
         prev = self->ItemGetPointer(ctx->cur1C);
         if (prev != NULL) {
             for (k = 0; k < prev->c9B; k++) {
-                if (prev->l2C[k] == it) break;
-            }
-            unsigned long pf = prev->flags;
-            if (pf & 0x40) {
-                sel = 1 << k;
-            } else if ((pf & 0x80) || (pf & 0x400)) {
-                TXT_State* st = (TXT_State*)fn_80025A9C(&lbl_804B2954, prev->key, 0);
-                unsigned long v = (st != NULL) ? st->flags : (unsigned long)-1;
-                if ((unsigned long)(v + 0x10000) == (unsigned long)-1) v = 0;
-                if (v == (unsigned long)((1 << prev->c9B) - 1)) v = 0;
-                sel = v | (1 << k);
-            } else if (pf & 0x10) {
-                sel = k;
+                if (prev->l2C[k] == it) {
+                    unsigned long pf = prev->flags;
+                    if (pf & 0x40) {
+                        sel = 1 << k;
+                    } else if ((pf & 0x80) || (pf & 0x400)) {
+                        TXT_State* st = (TXT_State*)fn_80025A9C(&lbl_804B2954, prev->key, 0);
+                        unsigned long v = (st != NULL) ? st->flags : (unsigned long)-1;
+                        if (v == (unsigned long)-1) v = 0;
+                        if (v == (unsigned long)((1 << prev->c9B) - 1)) v = 0;
+                        sel = v | (1 << k);
+                    } else if (pf & 0x10) {
+                        sel = k;
+                    }
+                    break;
+                }
             }
             TXT_State* st2 = (TXT_State*)fn_80025A9C(&lbl_804B2954, prev->key, 0);
             float f1 = (st2 != NULL) ? st2->time : lbl_8054F060;
@@ -595,14 +577,14 @@ extern "C" long fn_800FD6C4(TXT* self, TXT_DialogCtx* ctx, TXT_Ref* ref) {
     float tf = (it->flags & 2) ? lbl_8054F080 : it->defTime;
     fn_800FC7DC(it->key, 0, 0xFF, tf);
     for (unsigned long i = 0; i < 8; i++) {
-        if ((unsigned long)(it->k48[i] + 0x10000) == (unsigned long)-1) break;
+        if (it->k48[i] == (unsigned long)-1) break;
         fn_800F50D0();
     }
     for (unsigned long i = 0; i < 8; i++) {
-        if ((unsigned long)(it->k68[i] + 0x10000) == (unsigned long)-1) break;
+        if (it->k68[i] == (unsigned long)-1) break;
         fn_800F50C4();
     }
-    if (it->u90 != 0) CallTrigger__3SCRFP15SCR_tt_Trigger_Ul(NULL, 0);
+    if (it->u90 != 0) CallTrigger__3SCRFP15SCR_tt_Trigger_Ul((void*)it->u90, 0);
     unsigned long one = 1;
     for (unsigned long i = 0; i < it->c99; i++) {
         fn_80025B18(ctx, FIRST_WORD(it->l30[i]), &one);
@@ -622,11 +604,11 @@ extern "C" long fn_800FD6C4(TXT* self, TXT_DialogCtx* ctx, TXT_Ref* ref) {
 }
 
 // fn_800FD9F0: can this item be offered (state, key lists, and triggers)?
+// NONMATCHING: 92% recursive-check loop register allocation (logic verified)
 extern "C" long fn_800FD9F0(TXT* self, void* ctx, TXT_tt_DialogItem_* it, long flag) {
     TXT_State* st = (TXT_State*)fn_80025A9C(&lbl_804B2954, it->key, 0);
     float v = (st != NULL) ? st->time : lbl_8054F060;
-    float av = (v < lbl_8054F060) ? -v : v;
-    if (av > lbl_8054F270) return 0;
+    if (__fabsf(v) > lbl_8054F270) return 0;
     void* hit = fn_80025A9C(ctx, it->key, 0);
     if (hit != NULL) {
         if (FIRST_WORD(hit) == 0) return 0;
@@ -695,8 +677,8 @@ extern "C" long fn_800FD9F0(TXT* self, void* ctx, TXT_tt_DialogItem_* it, long f
         }
         if (fl & 0x10) {
             TXT_State* s5 = (TXT_State*)fn_80025A9C(&lbl_804B2954, it->key, 0);
-            long cur = (s5 != NULL) ? (long)s5->flags : -1;
-            long next = (cur + 1) % it->c9B;
+            unsigned long cur = (s5 != NULL) ? s5->flags : (unsigned long)-1;
+            unsigned long next = (cur + 1) % it->c9B;
             if (fn_800FD9F0(self, ctx, (TXT_tt_DialogItem_*)it->l2C[next], 0) == 0) return 0;
             return 1;
         }
@@ -710,7 +692,6 @@ extern "C" long fn_800FD9F0(TXT* self, void* ctx, TXT_tt_DialogItem_* it, long f
 }
 
 // fn_800FDE54: refresh the state of the ref's item when its group is in the context.
-// NONMATCHING: 84% state read/store order
 extern "C" void fn_800FDE54(TXT* self, TXT_DialogCtx* ctx, TXT_Ref* ref) {
     if (fn_800FC3E8(ctx, ref->groupId) != 0) {
         TXT_tt_DialogItem_* it = self->ItemGetPointer(ref->key);
@@ -721,3 +702,30 @@ extern "C" void fn_800FDE54(TXT* self, TXT_DialogCtx* ctx, TXT_Ref* ref) {
         }
     }
 }
+
+// fn_800FC7DC is defined after its callers so they call it out of line (as the target does).
+// fn_800FC7DC: store a state record {time, flags, mode} for key in lbl_804B2954.
+extern "C" void fn_800FC7DC(unsigned long key, unsigned long flags, unsigned char mode, float time) {
+    TXT_State s;
+    s.mode = mode;
+    s.flags = flags;
+    s.time = time;
+    fn_80025B18(&lbl_804B2954, key, &s);
+}
+
+// fn_800FDEF0: static initializer of this unit (__sinit_\TXT_dialog_cpp, scored on a copy named TXT_dialog.cpp).
+// Constructs the two TOOsarray-based globals lbl_804B2954 and lbl_804B297C and registers their destructors.
+extern "C" void __dt__9TOOsarrayFv(void*);
+extern "C" void fn_80025884(void*);
+extern "C" void __register_global_object(void* obj, void (*dtor)(void*), void* handle);
+extern char lbl_804B2948[0xC];               // dso handle of the unit (static initializer base)
+#pragma pool_data on
+// NONMATCHING: 92% handle argument of the first registration (addi r5,r30,0 base form)
+extern "C" void fn_800FDEF0() {
+    char* b = lbl_804B2948;
+    fn_80025884(b + 0xC);
+    __register_global_object(b + 0xC, __dt__9TOOsarrayFv, lbl_804B2948);
+    fn_80025884(b + 0x34);
+    __register_global_object(b + 0x34, __dt__9TOOsarrayFv, lbl_804B2948 + 0x28);
+}
+#pragma pool_data off

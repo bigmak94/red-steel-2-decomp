@@ -95,27 +95,25 @@ float MTH_f32_Vec3DotProduct(const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
 // Object init: base ctor, vtable, flags word, two links cleared, float at +0x28.
 extern "C" char* fn_800B5B70(char* self) {
     fn_80120F20(self);
+    unsigned long z = 0;
     unsigned long w = *(unsigned long*)(self + 0x4);
     float f = lbl_8054F078;
     *(void**)self = lbl_8044B0F0;
     *(short*)(self + 0xa) = 12;
-    *(unsigned long*)(self + 0x20) = 0;
-    *(unsigned long*)(self + 0x24) = 0;
+    *(unsigned long*)(self + 0x20) = z;
+    *(unsigned long*)(self + 0x24) = z;
     *(float*)(self + 0x28) = f;
     *(unsigned long*)(self + 0x4) = w | 0x240000;
     return self;
 }
 
-// NONMATCHING: 78% pool-allocation branch laid out in place (target puts the alloc block out of line)
+// NONMATCHING: 97% target lays the allocation block out behind a `beq` plus a `b` to the tail (goto-like layout)
 // Owner-linked allocation: reuses obj, or takes a fresh record from the pool (type index at pool+0x388).
 extern "C" char* fn_800B5BD4(char* owner, char* obj) {
     if (obj == 0) {
         char* tbl = fn_802CC540(0);
         char* pool = lbl_804A807C;
-        unsigned long ent = 0;
-        if (tbl) {
-            ent = ((unsigned long*)tbl)[*(unsigned long*)(pool + 0x388)];
-        }
+        unsigned long ent = tbl ? ((unsigned long*)tbl)[*(unsigned long*)(pool + 0x388)] : 0;
         char* rec = pool + ent * 0x2c;
         obj = fn_800400DC(pool, 0x2c, *(void**)(rec + 0x3c));
         if (obj != 0) {
@@ -247,7 +245,7 @@ extern "C" long fn_800B5E30(OBJ* a, OBJ* b, OBJ* c, unsigned long flags) {
     return 1;
 }
 
-// NONMATCHING: 47% the paired-single vector math (ps_muls0/ps_madds) and the 4x4 matrix copies are written as scalar C
+// NONMATCHING: 82% logic verified block by block; paired-single R transform and matrix copy in asm, stack frame layout and psq scheduling differ
 // Pose step for one link (a, b): rotates the axis of b's frame toward the lbl_80424200 axis and rewrites a's
 // orientation with fn_8010FF28. flag enables the rotation.
 extern "C" void fn_800B61A4(OBJ* ao, OBJ* bo, unsigned long flag) {
@@ -256,7 +254,9 @@ extern "C" void fn_800B61A4(OBJ* ao, OBJ* bo, unsigned long flag) {
     float ang = lbl_8054F060;
     MTH_tt_Vector3* bP = (MTH_tt_Vector3*)(bb + 0x80);
     MTH_tt_Vector3* aP = (MTH_tt_Vector3*)(ab + 0x80);
-    MTH_tt_Vector3 v20, v14, v8, v90, v80, v70;
+    MTH_tt_Vector3 v90, v80, v70;
+    MTH_tt_Matrix44 Mx;
+    MTH_tt_Vector3 v20, v14, v8;
     if (flag) {
         char* mi = (char*)bo->pt_GetMatrixInit();
         fn_80033584(&v20, (MTH_tt_Vector3*)(mi + 0x80));
@@ -264,10 +264,30 @@ extern "C" void fn_800B61A4(OBJ* ao, OBJ* bo, unsigned long flag) {
         if (dt < lbl_8054F338) {
             ang = (float)fn_802B8440(dt);
             MTH_Vec3CrossProduct(&v14, &lbl_80424200, &v20);
-            float (*R)[4] = (float(*)[4])fn_8006D108(ao, 1, 1);
-            v8.x = R[0][0] * v14.x + R[1][0] * v14.y + R[2][0] * v14.z;
-            v8.y = R[0][1] * v14.x + R[1][1] * v14.y + R[2][1] * v14.z;
-            v8.z = R[0][2] * v14.x + R[1][2] * v14.y + R[2][2] * v14.z;
+            char* R = fn_8006D108(ao, 1, 1);
+            register char* pR = R;
+            register char* pV = (char*)&v14;
+            register char* pO = (char*)&v8;
+            asm {
+                psq_l f0, 0(pV), 0, 0
+                psq_l f2, 0(pR), 0, 0
+                psq_l f1, 8(pV), 1, 0
+                ps_muls0 f3, f2, f0
+                psq_l f2, 0x10(pR), 0, 0
+                ps_madds1 f3, f2, f0, f3
+                psq_l f2, 0x20(pR), 0, 0
+                ps_madds0 f3, f2, f1, f3
+                psq_st f3, 0(pO), 0, 0
+                psq_l f3, 8(pR), 1, 0
+                psq_l f2, 0x18(pR), 1, 0
+                ps_merge00 f4, f3, f2
+                psq_l f2, 0x28(pR), 1, 0
+                ps_mul f3, f0, f4
+                ps_mul f4, f1, f2
+                ps_sum0 f0, f3, f2, f3
+                ps_add f0, f4, f0
+                psq_st f0, 8(pO), 1, 0
+            }
         }
     }
     fn_80010CE0(&v90, bP, aP);
@@ -275,7 +295,30 @@ extern "C" void fn_800B61A4(OBJ* ao, OBJ* bo, unsigned long flag) {
         MTH_Vec3Rotate(&v90, &v90, ang, &v8);
     }
     fn_80033584(&v90, &v90);
-    MTH_tt_Matrix44 Mx = *(MTH_tt_Matrix44*)(ab + 0x40);
+    {
+        register char* pS = ab + 0x40;
+        register char* pD = (char*)&Mx;
+        register float qB;
+        register float qA;
+        asm {
+            psq_l qA, 0(pS), 0, 0
+            psq_l qB, 8(pS), 0, 0
+            psq_st qA, 0(pD), 0, 0
+            psq_st qB, 8(pD), 0, 0
+            psq_l qA, 0x10(pS), 0, 0
+            psq_l qB, 0x18(pS), 0, 0
+            psq_st qA, 0x10(pD), 0, 0
+            psq_st qB, 0x18(pD), 0, 0
+            psq_l qA, 0x20(pS), 0, 0
+            psq_l qB, 0x28(pS), 0, 0
+            psq_st qA, 0x20(pD), 0, 0
+            psq_st qB, 0x28(pD), 0, 0
+            psq_l qA, 0x30(pS), 0, 0
+            psq_l qB, 0x38(pS), 0, 0
+            psq_st qA, 0x30(pD), 0, 0
+            psq_st qB, 0x38(pD), 0, 0
+        }
+    }
     float dt2 = MTH_f32_Vec3DotProduct(&v90, (const MTH_tt_Vector3*)Mx.m[0]);
     if (fn_80016250(dt2) > lbl_8054F338) {
         MTH_M_VecCopy(&v80, (MTH_tt_Vector3*)Mx.m[1]);

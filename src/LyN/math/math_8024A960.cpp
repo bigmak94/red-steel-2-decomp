@@ -103,6 +103,9 @@ struct K3D_geometric {
     void ProximityAllocate();
     void ProximityComputeFast();
     unsigned long u32_GetNumberOfTriangles();
+    void InitRLI(unsigned long flag);
+    long bComputeBV(MTH_tt_TrMatrix* m, MTH_tt_Vector3* oMinL, MTH_tt_Vector3* oMaxL, MTH_tt_Vector3* oMinW, MTH_tt_Vector3* oMaxW, unsigned long flags);
+    long b_CollisionAgainstSphere(MTH_tt_Vector3* c, float r, unsigned long flags);
 };
 
 // Proximity (navigation) grid: +0x24 record count, +0x5C cell count, +0x60 cell array (0x18 bytes),
@@ -374,3 +377,299 @@ extern "C" long fn_8024B39C(void* self, long cell, long node) {
 // ---- 0x8024C0EC: empty (the asm is a bare blr)
 extern "C" void fn_8024C0EC(void) {
 }
+
+// NONMATCHING: 89% logic verified; register allocation and the copy/loop scheduling differ (604 vs 564 bytes)
+// ---- 0x8024C71C: K3D_geometric::bComputeBV(m, minL, maxL, minW, maxW, flags)
+// Bounds of the vertex array (+0x28, +0x24 entries): local-space min/max of the negated vertices
+// (flags 0x10000000/0x20000000/0x40000000 negate x/y/z) and world-space min/max of the transformed
+// vertices; each output is widened by +-0.001.
+struct K3D_bv_ {
+    char p0[0x24];
+    unsigned long n24;                                      // +0x24 vertex count
+    MTH_tt_Vector3* v28;                                    // +0x28 vertex array
+};
+void MTH_TrMatrixVec3Transform(MTH_tt_Vector3* d, const MTH_tt_TrMatrix* m, const MTH_tt_Vector3* v);
+void MTH_Vec3Min(MTH_tt_Vector3* d, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
+void MTH_Vec3Max(MTH_tt_Vector3* d, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
+void MTH_Vec3Add(MTH_tt_Vector3* d, const MTH_tt_Vector3* a, float f);
+void MTH_Vec3Add(MTH_tt_Vector3* d, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
+
+long K3D_geometric::bComputeBV(MTH_tt_TrMatrix* m, MTH_tt_Vector3* oMinL, MTH_tt_Vector3* oMaxL,
+                               MTH_tt_Vector3* oMinW, MTH_tt_Vector3* oMaxW, unsigned long flags) {
+    K3D_bv_* g = (K3D_bv_*)this;
+    if (g->n24 != 0 && g->v28 != 0) {
+    MTH_tt_Vector3 p;
+    MTH_M_VecCopy(&p, g->v28);
+    if (flags & 0x10000000) {
+        p.x = -p.x;
+    }
+    if (flags & 0x20000000) {
+        p.y = -p.y;
+    }
+    if (flags & 0x40000000) {
+        p.z = -p.z;
+    }
+    MTH_tt_Vector3 w;
+    MTH_TrMatrixVec3Transform(&w, m, &p);
+    MTH_Vec3Add(&w, &w, (MTH_tt_Vector3*)((char*)m + 0x80));
+    MTH_tt_Vector3 mnL;
+    MTH_tt_Vector3 mxL;
+    MTH_tt_Vector3 mnW;
+    MTH_tt_Vector3 mxW;
+    MTH_M_VecCopy(&mnL, &p);
+    MTH_M_VecCopy(&mxL, &p);
+    MTH_M_VecCopy(&mnW, &w);
+    MTH_M_VecCopy(&mxW, &w);
+    MTH_tt_Vector3* it = g->v28 + 1;
+    MTH_tt_Vector3* end = g->v28 + g->n24;
+    for (; it < end; it++) {
+        MTH_tt_Vector3 q;
+        MTH_M_VecCopy(&q, it);
+        if (flags & 0x10000000) {
+            q.x = -q.x;
+        }
+        if (flags & 0x20000000) {
+            q.y = -q.y;
+        }
+        if (flags & 0x40000000) {
+            q.z = -q.z;
+        }
+        MTH_Vec3Min(&mnL, &mnL, &q);
+        MTH_Vec3Max(&mxL, &mxL, &q);
+        MTH_tt_Vector3 wv;
+        MTH_TrMatrixVec3Transform(&wv, m, &q);
+        MTH_Vec3Add(&wv, &wv, (MTH_tt_Vector3*)((char*)m + 0x80));
+        MTH_Vec3Min(&mnW, &mnW, &wv);
+        MTH_Vec3Max(&mxW, &mxW, &wv);
+    }
+    MTH_Vec3Add(oMinL, &mnL, -0.001f);
+    MTH_Vec3Add(oMaxL, &mxL, 0.001f);
+    MTH_Vec3Add(oMinW, &mnW, -0.001f);
+    MTH_Vec3Add(oMaxW, &mxW, 0.001f);
+    return 1;
+    }
+    return 0;
+}
+
+// NONMATCHING: 93% logic verified; edge-normal normalisation order and register allocation differ (1300 vs 1288 bytes)
+// ---- 0x8024C950: K3D_geometric::b_CollisionAgainstSphere(center, radius, flags)
+// Sphere against the triangles of every cell (ProxCell_ records at +0x60, count +0x5C): an AABB reject per
+// axis, the triangle plane distance, then the in-plane edge distances and vertex-region tests. Returns 1 on
+// the first hit. The flag bits 0x10000000/0x20000000/0x40000000 negate the centre's x/y/z.
+struct K3D_geo_ {
+    char p0[0x24];
+    unsigned long n24;                                      // +0x24 vertex count
+    MTH_tt_Vector3* v28;                                    // +0x28 vertex array
+    char p2C[0x5C - 0x2C];
+    unsigned long cellCount;                                // +0x5C
+    ProxCell_* cells;                                       // +0x60
+};
+extern "C" void fn_80010CE0(MTH_tt_Vector3* d, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);  // d = a - b
+extern "C" void fn_80015FD4(MTH_tt_Vector3* d, const MTH_tt_Vector3* v, float f);                  // d = v * f
+extern "C" float fn_8001B77C(const MTH_tt_Vector3* v);                                              // |v|^2
+void MTH_Vec3NormalizeEqual(MTH_tt_Vector3* v);
+void MTH_Vec3CrossProduct(MTH_tt_Vector3* d, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
+float MTH_f32_Vec3DotProduct(const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
+
+long K3D_geometric::b_CollisionAgainstSphere(MTH_tt_Vector3* center, float r, unsigned long flags) {
+    K3D_geo_* g = (K3D_geo_*)this;
+    MTH_tt_Vector3 c;
+    MTH_M_VecCopy(&c, center);
+    if (flags & 0x10000000) {
+        c.x = -c.x;
+    }
+    if (flags & 0x20000000) {
+        c.y = -c.y;
+    }
+    if (flags & 0x40000000) {
+        c.z = -c.z;
+    }
+    ProxCell_* cell = g->cells;
+    ProxCell_* cellEnd = g->cells + g->cellCount;
+    for (; cell < cellEnd; cell++) {
+        unsigned char* tri = cell->tris;
+        unsigned char* triEnd = cell->tris + cell->count * 0xC;
+        for (; tri < triEnd; tri += 0xC) {
+            unsigned short* ix = (unsigned short*)tri;
+            MTH_tt_Vector3* v0 = g->v28 + ix[0];
+            MTH_tt_Vector3* v1 = g->v28 + ix[1];
+            MTH_tt_Vector3* v2 = g->v28 + ix[2];
+            // axis-aligned rejects: z, then x, then y (all three vertices on one side)
+            if (c.z > v0->z + r && c.z > v1->z + r && c.z > v2->z + r) continue;
+            if (c.z < v0->z - r && c.z < v1->z - r && c.z < v2->z - r) continue;
+            if (c.x > v0->x + r && c.x > v1->x + r && c.x > v2->x + r) continue;
+            if (c.x < v0->x - r && c.x < v1->x - r && c.x < v2->x - r) continue;
+            if (c.y > v0->y + r && c.y > v1->y + r && c.y > v2->y + r) continue;
+            if (c.y < v0->y - r && c.y < v1->y - r && c.y < v2->y - r) continue;
+            // triangle edges and plane normal
+            MTH_tt_Vector3 e1;
+            MTH_tt_Vector3 e2;
+            MTH_tt_Vector3 e3;
+            fn_80010CE0(&e1, v1, v0);
+            fn_80010CE0(&e2, v2, v0);
+            fn_80010CE0(&e3, v2, v1);
+            MTH_Vec3NormalizeEqual(&e1);
+            MTH_Vec3NormalizeEqual(&e2);
+            MTH_tt_Vector3 n;
+            MTH_Vec3CrossProduct(&n, &e1, &e2);
+            MTH_tt_Vector3 d0;
+            fn_80010CE0(&d0, &c, v0);
+            float dd = MTH_f32_Vec3DotProduct(&d0, &n);
+            if (dd < -r) continue;
+            if (dd > r) continue;
+            // centre projected on the plane
+            MTH_tt_Vector3 P;
+            fn_80015FD4(&P, &n, dd);
+            fn_80010CE0(&P, &d0, &P);
+            MTH_Vec3Add(&P, &P, v0);
+            float rr = r * r - dd * dd;
+            MTH_tt_Vector3 q;
+            fn_80010CE0(&q, &P, v0);
+            MTH_tt_Vector3 dp1;
+            fn_80010CE0(&dp1, &P, v1);
+            MTH_tt_Vector3 dp2;
+            fn_80010CE0(&dp2, &P, v2);
+            MTH_Vec3NormalizeEqual(&e3);
+            // edge 1
+            MTH_tt_Vector3 cr1;
+            MTH_Vec3CrossProduct(&cr1, &e1, &q);
+            MTH_tt_Vector3 nn;
+            MTH_Vec3CrossProduct(&nn, &e2, &e1);
+            float dot1 = MTH_f32_Vec3DotProduct(&cr1, &nn);
+            float m1;
+            if (dot1 >= 0.0f) {
+                m1 = fn_8001B77C(&cr1);
+            } else {
+                m1 = 0.0f;
+            }
+            if (m1 > rr) continue;
+            // edge 2
+            MTH_tt_Vector3 cr2;
+            MTH_Vec3CrossProduct(&cr2, &e2, &q);
+            float dot2 = MTH_f32_Vec3DotProduct(&cr2, &nn);
+            float m2;
+            if (dot2 <= 0.0f) {
+                m2 = fn_8001B77C(&cr2);
+            } else {
+                m2 = 0.0f;
+            }
+            if (m2 > rr) continue;
+            // edge 3
+            MTH_tt_Vector3 cr3;
+            MTH_Vec3CrossProduct(&cr3, &e3, &dp1);
+            MTH_tt_Vector3 nn2;
+            MTH_Vec3CrossProduct(&nn2, &e3, &e1);
+            float dot3 = MTH_f32_Vec3DotProduct(&cr3, &nn2);
+            float m3;
+            if (dot3 <= 0.0f) {
+                m3 = fn_8001B77C(&cr3);
+            } else {
+                m3 = 0.0f;
+            }
+            if (m3 > rr) continue;
+            // vertex regions
+            float a0 = MTH_f32_Vec3DotProduct(&q, &e1);
+            float b0 = MTH_f32_Vec3DotProduct(&q, &e2);
+            if (a0 < 0.0f && b0 < 0.0f) {
+                if (a0 * a0 + b0 * b0 > rr) continue;
+            }
+            float a1 = MTH_f32_Vec3DotProduct(&dp1, &e1);
+            float b1 = MTH_f32_Vec3DotProduct(&dp1, &e3);
+            if (a1 > 0.0f && b1 < 0.0f) {
+                if (a1 * a1 + b1 * b1 > rr) continue;
+            }
+            float a2 = MTH_f32_Vec3DotProduct(&dp2, &e2);
+            float b2 = MTH_f32_Vec3DotProduct(&dp2, &e3);
+            if (a2 > 0.0f && b2 > 0.0f) {
+                if (a2 * a2 + b2 * b2 > rr) continue;
+            }
+            return 1;
+        }
+    }
+    return 0;
+}
+// NONMATCHING: 92% logic verified; the state-root reloads and the copy loop schedule differ (644 vs 620 bytes)
+// ---- 0x8024DF0C: K3D_geometric::InitRLI(unsigned long flag)
+// Per-frame light/colour blend setup: blends the record's colour arrays into the K3D table at +0x89C
+// (or copies the base colours when no blend is needed) and publishes the result at +0x460 / +0x45C.
+// The (u16 index, stride 4) table at +0x44C selects the entries of +0x460 for the output.
+struct RLI_ {
+    char p0[0x104];
+    long i104;                                              // +0x104 first source entry (-1 = none)
+    long i108;                                              // +0x108 second source entry (-1 = none)
+    float f10C;                                             // +0x10C weight 1
+    float f110;                                             // +0x110 weight 2
+    char p114[4];
+    float f118;                                             // +0x118 blend alpha
+};
+struct RLIEnt_ {
+    char p0[0xC];
+    void* data;                                             // +0x0C colour array
+    char p10[4];
+};
+extern void* lbl_8054DBD8;
+extern unsigned long ABGR_gau32_LinearTable[0x100];
+void ABGR_ArrayMulKeepAlpha(unsigned long* d, unsigned long* s, unsigned long n, float f);
+void ABGR_ArrayAddMulNoAlpha(unsigned long* d, unsigned long* s, unsigned long n, float f);
+void ABGR_ArrayBlendAlpha(unsigned long* d, unsigned long* s, unsigned long n, float f);
+
+#define RLI_K(off) (*(unsigned long*)((char*)lbl_8054E178 + (off)))
+#define RLI_KP(off) (*(void**)((char*)lbl_8054E178 + (off)))
+#define RLI_TAB (*(RLIEnt_**)((char*)this + 0x48))
+
+void K3D_geometric::InitRLI(unsigned long flag) {
+    if (flag != 0) {
+        if (RLI_K(0x41C) & 0x40000) {
+            return;
+        }
+    }
+    if (RLI_K(0x41C) & 0x20000) {
+        return;
+    }
+    RLI_K(0x41C) |= 0x20000;
+    if (flag == 0) {
+        RLI_KP(0x45C) = RLI_KP(0x460);
+        return;
+    }
+    RLI_K(0x41C) |= 0x40000;
+    RLI_* r = 0;
+    if (RLI_TAB != 0 && (RLI_K(0x418) & 0x40)) {
+        r = (RLI_*)RLI_KP(0x430);
+    }
+    if (r == 0 || r->i104 == -1) {
+        memset_generic(RLI_KP(0x89C), 0xff, *(unsigned long*)((char*)this + 0x3C) << 2);
+        RLI_KP(0x460) = RLI_KP(0x89C);
+        RLI_KP(0x45C) = RLI_KP(0x89C);
+        return;
+    }
+    float f118 = r->f118;
+    if (r->i108 == -1) {
+        if (r->f10C >= 0.9999f) {
+            RLI_KP(0x460) = RLI_TAB[r->i104].data;
+        } else {
+            RLI_KP(0x460) = RLI_KP(0x898);
+            lbl_8054DBD8 = ABGR_gau32_LinearTable;
+            ABGR_ArrayMulKeepAlpha((unsigned long*)RLI_KP(0x898), (unsigned long*)RLI_TAB[r->i104].data,
+                                   *(unsigned long*)((char*)this + 0x24), r->f10C);
+        }
+    } else {
+        void* d = RLI_KP(0x898);
+        RLI_KP(0x460) = d;
+        lbl_8054DBD8 = ABGR_gau32_LinearTable;
+        ABGR_ArrayMulKeepAlpha((unsigned long*)d, (unsigned long*)RLI_TAB[r->i104].data,
+                               *(unsigned long*)((char*)this + 0x24), r->f10C);
+        ABGR_ArrayAddMulNoAlpha((unsigned long*)d, (unsigned long*)RLI_TAB[r->i108].data,
+                                *(unsigned long*)((char*)this + 0x24), r->f110);
+        ABGR_ArrayBlendAlpha((unsigned long*)d, (unsigned long*)RLI_TAB[r->i108].data,
+                             *(unsigned long*)((char*)this + 0x24), f118);
+    }
+    unsigned char* src = (unsigned char*)RLI_KP(0x44C);
+    unsigned char* end = src + (RLI_K(0x43C) << 2);
+    unsigned long* dst = (unsigned long*)RLI_KP(0x89C);
+    for (; src < end; src += 4) {
+        *dst++ = ((unsigned long*)RLI_KP(0x460))[*(unsigned short*)src];
+    }
+    RLI_KP(0x460) = RLI_KP(0x89C);
+    RLI_KP(0x45C) = RLI_KP(0x89C);
+}
+

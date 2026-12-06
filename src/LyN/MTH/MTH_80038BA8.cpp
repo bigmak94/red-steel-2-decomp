@@ -63,6 +63,108 @@ void Local::ZYX(float a, float b, float c, float d, float e, float f, MTH_tt_Mat
     p[9] = f * t4 - b * e;
 }
 
+extern "C" float fn_80016250(float);
+extern "C" double fn_802B8444(float);
+extern "C" double fn_802B8448(float, float);
+
+// Euler angles of a rotation matrix for one of six axis orders (order 1..6 selects the formula); near a gimbal
+// lock (|sin| > 0.999) the third angle is set to zero and the first one absorbs the rotation.
+// NONMATCHING: 99.4% register allocation of the case 3 gimbal branch differs (same stores and calls)
+void MTH_Matrix44ComputeRotAngles(const MTH_tt_Matrix44* mm, MTH_tt_Vector3* out, unsigned short order) {
+    const float* m = (const float*)mm;
+    float t;
+    switch (order) {
+    case 1:
+        if (fn_80016250(m[2]) > 0.999f) {
+            out->x = (float)fn_802B8448(-m[9], m[5]);
+            out->y = 1.5707964f * m[2];
+            out->z = 0.0f;
+            return;
+        }
+        out->x = (float)fn_802B8448(m[6], m[10]);
+        out->y = (float)fn_802B8444(m[2]);
+        out->z = (float)fn_802B8448(m[1], m[0]);
+        return;
+    case 4:
+        if (fn_80016250(m[8]) > 0.999f) {
+            out->x = 0.0f;
+            out->y = -1.5707964f * m[8];
+            out->z = (float)fn_802B8448(m[0], m[4]);
+            return;
+        }
+        t = (float)fn_802B8448(-m[9], m[10]);
+        out->x = t;
+        t = (float)fn_802B8444(-m[8]);
+        out->y = t;
+        out->z = (float)fn_802B8448(-m[4], m[0]);
+        return;
+    case 2:
+        if (m[4] > 0.999f) {
+            out->x = 0.0f;
+            out->y = (float)fn_802B8448(m[2], m[0]);
+            out->z = -1.5707964f * m[4];
+            return;
+        }
+        if (m[4] < -0.999f) {
+            out->x = 0.0f;
+            out->y = (float)fn_802B8448(-m[2], -m[0]);
+            out->z = -1.5707964f * m[4];
+            return;
+        }
+        t = (float)fn_802B8448(m[6], m[5]);
+        out->x = t;
+        t = (float)fn_802B8448(-m[8], m[0]);
+        out->y = t;
+        out->z = (float)fn_802B8444(-m[4]);
+        return;
+    case 5:
+        if (fn_80016250(m[1]) > 0.999f) {
+            out->x = (float)fn_802B8448(m[6], m[10]);
+            out->y = 0.0f;
+            out->z = 1.5707964f * m[1];
+            return;
+        }
+        out->x = (float)fn_802B8448(-m[9], m[5]);
+        out->y = (float)fn_802B8448(m[2], m[0]);
+        out->z = (float)fn_802B8444(m[1]);
+        return;
+    case 3:
+        if (m[9] > 0.999f) {
+            out->y = 0.0f;
+            out->x = -1.5707964f * m[9];
+            out->z = (float)fn_802B8448(m[2], m[6]);
+            return;
+        }
+        if (m[9] < -0.999f) {
+            t = -1.5707964f * m[9];
+            out->x = t;
+            out->y = 0.0f;
+            out->z = (float)fn_802B8448(-m[2], -m[6]);
+            return;
+        }
+        t = (float)fn_802B8444(-m[9]);
+        out->x = t;
+        t = (float)fn_802B8448(-m[8], m[10]);
+        out->y = t;
+        out->z = (float)fn_802B8448(m[1], m[5]);
+        return;
+    case 6:
+        if (fn_80016250(m[6]) > 0.999f) {
+            t = 1.5707964f * m[6];
+            out->x = t;
+            t = (float)fn_802B8448(-m[4], m[0]);
+            out->z = 0.0f;
+            out->y = t;
+            return;
+        }
+        out->x = (float)fn_802B8444(m[6]);
+        t = (float)fn_802B8448(m[2], m[10]);
+        out->y = t;
+        out->z = (float)fn_802B8448(-m[4], m[5]);
+        return;
+    }
+}
+
 void MTH_Matrix44ToQuaternion(MTH_tt_Quaternion* q, const MTH_tt_Matrix44* m);
 void MTH_QuaternionBlend(MTH_tt_Quaternion* q, const MTH_tt_Quaternion* a, const MTH_tt_Quaternion* b, float t);
 void MTH_QuaternionBlend(MTH_tt_Matrix44* m, const MTH_tt_Quaternion* a, const MTH_tt_Quaternion* b, float t);
@@ -109,7 +211,7 @@ extern "C" double tan(double);
 
 
 // out[i] = src[i] * M (row vector, translation in row 3) for n points; paired-single loop.
-// NONMATCHING: 63.0% loop control (ctr) and register allocation differ; logic follows the asm
+// NONMATCHING: 90.0% register allocation differs (loop control matches: ctr loop)
 void MTH_Matrix44Vertex3TransformArray(MTH_tt_Vector3* out, const MTH_tt_Matrix44* m, const MTH_tt_Vector3* src,
                                        unsigned long n) {
     register MTH_tt_Vector3* _o;
@@ -118,7 +220,7 @@ void MTH_Matrix44Vertex3TransformArray(MTH_tt_Vector3* out, const MTH_tt_Matrix4
     register float a, b, c, d, e, f, g, h;
     _o = out;
     _s = src;
-    if (n > 0) do {
+    for (; n > 0; n--) {
         register MTH_tt_Vector3* o = _o;
         register const MTH_tt_Vector3* sv = _s;
         _o++;
@@ -147,7 +249,7 @@ void MTH_Matrix44Vertex3TransformArray(MTH_tt_Vector3* out, const MTH_tt_Matrix4
             ps_add h, f, h
             psq_st h, 8(o), 1, 0
         }
-    } while (--n != 0);
+    }
 }
 // Left-handed perspective projection: fovy in radians.
 // NONMATCHING: 99.2% scheduling of the tan/divide sequence differs
@@ -168,7 +270,7 @@ void MTH_Matrix44OrthoOffCenterLH(MTH_tt_Matrix44* m, float l, float r, float b,
 void MTH_Matrix44SetIdentity(MTH_tt_Matrix44* m);
 
 // General 4x4 inverse by 2x2 sub-determinants; singular input gives the identity.
-// NONMATCHING: 55.8% register allocation of the cofactor sequence differs; inverse verified numerically
+// NONMATCHING: 55.8% register allocation and fmuls/fmsubs contraction of the cofactor sequence differ; inverse verified numerically
 void MTH_Matrix44InvertReal(MTH_tt_Matrix44* out, const MTH_tt_Matrix44* mm) {
     const float* a = (const float*)mm;
     float* o = (float*)out;
@@ -226,10 +328,30 @@ void MTH_Matrix44InvertReal(MTH_tt_Matrix44* out, const MTH_tt_Matrix44* mm) {
 extern "C" float fn_80038310(float);
 
 // Spherical interpolation; invSin = 1 / sin(theta) is passed in by the caller. theta == 0 copies a.
-// NONMATCHING: 67.0% paired-single adds and register layout differ
+// NONMATCHING: 93.7% register layout differs
 void MTH_QuaternionSlerp(MTH_tt_Quaternion* out, float t, const MTH_tt_Quaternion* a, const MTH_tt_Quaternion* b,
                          float theta, float invSin) {
-    if (theta == 0.0f) {
+    if (theta != 0.0f) {
+        float wa = fn_80038310((1.0f - t) * theta) * invSin;
+        float wb = fn_80038310(t * theta) * invSin;
+        MTH_tt_Quaternion tmp;
+        MTH_QuaternionScale(&tmp, a, wa);
+        MTH_QuaternionScale(out, b, wb);
+        register MTH_tt_Quaternion* _o = out;
+        register const MTH_tt_Quaternion* _t = &tmp;
+        register float o01, o23, t01, t23;
+        asm {
+            psq_l o01, 0(_o), 0, 0
+            psq_l t01, 0(_t), 0, 0
+            psq_l o23, 8(_o), 0, 0
+            psq_l t23, 8(_t), 0, 0
+            ps_add o01, o01, t01
+            ps_add o23, o23, t23
+            psq_st o01, 0(_o), 0, 0
+            psq_st o23, 8(_o), 0, 0
+        }
+        MTH_QuaternionNormalize(out, out);
+    } else {
         register const MTH_tt_Quaternion* _a = a;
         register MTH_tt_Quaternion* _o = out;
         register float p0, p1;
@@ -239,18 +361,7 @@ void MTH_QuaternionSlerp(MTH_tt_Quaternion* out, float t, const MTH_tt_Quaternio
             psq_st p0, 0(_o), 0, 0
             psq_st p1, 8(_o), 0, 0
         }
-        return;
     }
-    float wa = fn_80038310((1.0f - t) * theta) * invSin;
-    float wb = fn_80038310(t * theta) * invSin;
-    MTH_tt_Quaternion tmp;
-    MTH_QuaternionScale(&tmp, a, wa);
-    MTH_QuaternionScale(out, b, wb);
-    out->x = out->x + tmp.x;
-    out->y = out->y + tmp.y;
-    out->z = out->z + tmp.z;
-    out->w = out->w + tmp.w;
-    MTH_QuaternionNormalize(out, out);
 }
 
 // out = in * s (both quaternion halves as paired singles).
@@ -290,10 +401,25 @@ extern "C" float fn_80016250(float);
 extern "C" double fn_802B8440(float);
 
 // Quaternion blend along the shortest arc (negates b when the dot product is negative).
-// NONMATCHING: 32.5% paired-single dot product and negation differ; logic follows the asm
+// NONMATCHING: 62.4% stack frame and the theta/invsqrt scheduling differ; logic follows the asm
 void MTH_QuaternionBlend(MTH_tt_Quaternion* out, const MTH_tt_Quaternion* a, const MTH_tt_Quaternion* b, float t) {
     MTH_tt_Quaternion nb = *b;
-    float dot = (a->x * b->x + a->y * b->y) + (a->z * b->z + a->w * b->w);
+    float dot;
+    {
+        register const float* pa = (const float*)a;
+        register const float* pb = (const float*)b;
+        register float a01, b01, a23, b23, s01, sum;
+        asm {
+            psq_l a01, 0(pa), 0, 0
+            psq_l b01, 0(pb), 0, 0
+            psq_l a23, 8(pa), 0, 0
+            psq_l b23, 8(pb), 0, 0
+            ps_mul s01, a01, b01
+            ps_madd s01, a23, b23, s01
+            ps_sum0 sum, s01, s01, s01
+        }
+        dot = sum;
+    }
     if (dot > 1.0f) {
         dot = 1.0f;
     } else if (dot < -1.0f) {
@@ -403,56 +529,73 @@ void MTH_Matrix44ToQuaternion(MTH_tt_Quaternion* q, const MTH_tt_Matrix44* mm) {
 }
 
 // Unpacks a 64-bit smallest-three quaternion: 2 bits select the largest component, three 20-bit fields follow.
-// NONMATCHING: 30.3% per-branch stack and store order of the original differ
+// NONMATCHING: 87.6% register use of the per-branch field recomputation differs
 extern "C" void fn_80039E34(MTH_tt_Quaternion* q, const unsigned long* p) {
     unsigned long hi = p[0];
-    unsigned long lo = p[1];
     unsigned long sel = hi & 0xC0000000;
-    unsigned long mid = ((hi & 0xFF) << 12) | ((lo & 0xFFF00000) >> 20);
     if (sel == 0) {
-        float fa = 0.0000013487005f * (float)((hi & 0x0FFFFF00) >> 8) - 0.70710677f;
-        float fb = 0.0000013487005f * (float)mid - 0.70710677f;
-        float fc = 0.0000013487005f * (float)(lo & 0xFFFFF) - 0.70710677f;
-        q->x = f32_Sqrt(1.0f - ((fa * fa + fb * fb) + fc * fc));
+        unsigned long lo = p[1];
+        float fa = 0.0000013487005f * (float)((hi & 0x0FFFFF00) >> 8);
+        fa -= 0.70710677f;
+        float fb = 0.0000013487005f * (float)(((hi & 0xFF) << 12) | ((lo & 0xFFF00000) >> 20));
+        fb -= 0.70710677f;
+        float fc = 0.0000013487005f * (float)(lo & 0xFFFFF);
+        fc -= 0.70710677f;
         q->y = fa;
         q->z = fb;
         q->w = fc;
+        q->x = f32_Sqrt(1.0f - fa * fa - fb * fb - fc * fc);
     } else if (sel == 0x40000000) {
-        float fa = 0.0000013487005f * (float)((hi & 0x0FFFFF00) >> 8) - 0.70710677f;
-        float fb = 0.0000013487005f * (float)mid - 0.70710677f;
-        float fc = 0.0000013487005f * (float)(lo & 0xFFFFF) - 0.70710677f;
+        unsigned long lo = p[1];
+        float fa = 0.0000013487005f * (float)((hi & 0x0FFFFF00) >> 8);
+        fa -= 0.70710677f;
+        float fb = 0.0000013487005f * (float)(((hi & 0xFF) << 12) | ((lo & 0xFFF00000) >> 20));
+        fb -= 0.70710677f;
+        float fc = 0.0000013487005f * (float)(lo & 0xFFFFF);
+        fc -= 0.70710677f;
         q->x = fa;
-        q->y = f32_Sqrt(1.0f - ((fa * fa + fb * fb) + fc * fc));
         q->z = fb;
         q->w = fc;
+        q->y = f32_Sqrt(1.0f - fa * fa - fb * fb - fc * fc);
     } else if (sel == 0x80000000) {
-        float fa = 0.0000013487005f * (float)((hi & 0x0FFFFF00) >> 8) - 0.70710677f;
-        float fb = 0.0000013487005f * (float)mid - 0.70710677f;
-        float fc = 0.0000013487005f * (float)(lo & 0xFFFFF) - 0.70710677f;
+        unsigned long lo = p[1];
+        float fa = 0.0000013487005f * (float)((hi & 0x0FFFFF00) >> 8);
+        fa -= 0.70710677f;
+        float fb = 0.0000013487005f * (float)(((hi & 0xFF) << 12) | ((lo & 0xFFF00000) >> 20));
+        fb -= 0.70710677f;
+        float fc = 0.0000013487005f * (float)(lo & 0xFFFFF);
+        fc -= 0.70710677f;
         q->x = fa;
         q->y = fb;
-        q->z = f32_Sqrt(1.0f - ((fa * fa + fb * fb) + fc * fc));
         q->w = fc;
+        q->z = f32_Sqrt(1.0f - fa * fa - fb * fb - fc * fc);
     } else {
-        float fa = 0.0000013487005f * (float)((hi & 0x0FFFFF00) >> 8) - 0.70710677f;
-        float fb = 0.0000013487005f * (float)mid - 0.70710677f;
-        float fc = 0.0000013487005f * (float)(lo & 0xFFFFF) - 0.70710677f;
+        unsigned long lo = p[1];
+        float fa = 0.0000013487005f * (float)((hi & 0x0FFFFF00) >> 8);
+        fa -= 0.70710677f;
+        float fb = 0.0000013487005f * (float)(((hi & 0xFF) << 12) | ((lo & 0xFFF00000) >> 20));
+        fb -= 0.70710677f;
+        float fc = 0.0000013487005f * (float)(lo & 0xFFFFF);
+        fc -= 0.70710677f;
         q->x = fa;
         q->y = fb;
         q->z = fc;
-        q->w = f32_Sqrt(1.0f - ((fa * fa + fb * fb) + fc * fc));
+        q->w = f32_Sqrt(1.0f - fa * fa - fb * fb - fc * fc);
     }
 }
 
-struct MTH_tt_Quaternion48 { unsigned short a; unsigned short b; short c; };
+struct MTH_tt_Quaternion48 { short a; short b; short c; };
 
 // Smallest-three quaternion decompression: the sign bits of a and b say where the implied (largest) component goes.
-// NONMATCHING: 82.1% scheduling differs (8 bytes)
+// NONMATCHING: 91.9% scheduling of the four quaternion stores differs
 void MTH_QuaternionUncompress48(MTH_tt_Quaternion* q, const MTH_tt_Quaternion48* c) {
-    float f31 = 4.315969e-5f * (float)(c->a & 0x7FFF) - 0.70710677f;
-    float f30 = 4.315969e-5f * (float)(c->b & 0x7FFF) - 0.70710677f;
-    float f29 = 4.315969e-5f * (float)c->c - 0.70710677f;
-    float f1 = f32_Sqrt(1.0f - ((f31 * f31) + (f30 * f30) + (f29 * f29)));
+    float f31 = 4.315969e-5f * (float)(c->a & 0x7FFF);
+    f31 -= 0.70710677f;
+    float f30 = 4.315969e-5f * (float)(c->b & 0x7FFF);
+    f30 -= 0.70710677f;
+    float f29 = 4.315969e-5f * (float)c->c;
+    f29 -= 0.70710677f;
+    float f1 = f32_Sqrt(1.0f - f31 * f31 - f30 * f30 - f29 * f29);
     if ((c->a & 0x8000) != 0 && (c->b & 0x8000) != 0) {
         q->x = f31;
         q->y = f30;
@@ -477,58 +620,71 @@ void MTH_QuaternionUncompress48(MTH_tt_Quaternion* q, const MTH_tt_Quaternion48*
 }
 
 // Unpacks a 32-bit smallest-three quaternion: 2 bits select the largest component, three 10-bit fields follow.
-// NONMATCHING: 38.0% per-branch stack and store order of the original differ
+// The three stored fields come first; the implied component is 1 - a^2 - b^2 - c^2 (summed left to right).
+// NONMATCHING: 97.2% register allocation of the four branches differs
 extern "C" void fn_8003A260(MTH_tt_Quaternion* q, const unsigned long* p) {
     unsigned long v = *p;
     unsigned long sel = v & 0xC0000000;
     if (sel == 0) {
-        float fa = 0.0013810679f * (float)((v & 0x3FF00000) >> 20) - 0.70710677f;
-        float fb = 0.0013810679f * (float)((v & 0xFFC00) >> 10) - 0.70710677f;
-        float fc = 0.0013810679f * (float)(v & 0x3FF) - 0.70710677f;
-        q->x = f32_Sqrt(1.0f - ((fa * fa + fb * fb) + fc * fc));
+        float fa = 0.0013810679f * (float)(float)((v & 0x3FF00000) >> 20);
+        fa -= 0.70710677f;
+        float fb = 0.0013810679f * (float)(float)((v & 0xFFC00) >> 10);
+        fb -= 0.70710677f;
+        float fc = 0.0013810679f * (float)(float)(v & 0x3FF);
+        fc -= 0.70710677f;
         q->y = fa;
         q->z = fb;
         q->w = fc;
+        q->x = f32_Sqrt(1.0f - fa * fa - fb * fb - fc * fc);
     } else if (sel == 0x40000000) {
-        float fa = 0.0013810679f * (float)((v & 0x3FF00000) >> 20) - 0.70710677f;
-        float fb = 0.0013810679f * (float)((v & 0xFFC00) >> 10) - 0.70710677f;
-        float fc = 0.0013810679f * (float)(v & 0x3FF) - 0.70710677f;
+        float fa = 0.0013810679f * (float)(float)((v & 0x3FF00000) >> 20);
+        fa -= 0.70710677f;
+        float fb = 0.0013810679f * (float)(float)((v & 0xFFC00) >> 10);
+        fb -= 0.70710677f;
+        float fc = 0.0013810679f * (float)(float)(v & 0x3FF);
+        fc -= 0.70710677f;
         q->x = fa;
-        q->y = f32_Sqrt(1.0f - ((fa * fa + fb * fb) + fc * fc));
         q->z = fb;
         q->w = fc;
+        q->y = f32_Sqrt(1.0f - fa * fa - fb * fb - fc * fc);
     } else if (sel == 0x80000000) {
-        float fa = 0.0013810679f * (float)((v & 0x3FF00000) >> 20) - 0.70710677f;
-        float fb = 0.0013810679f * (float)((v & 0xFFC00) >> 10) - 0.70710677f;
-        float fc = 0.0013810679f * (float)(v & 0x3FF) - 0.70710677f;
+        float fa = 0.0013810679f * (float)(float)((v & 0x3FF00000) >> 20);
+        fa -= 0.70710677f;
+        float fb = 0.0013810679f * (float)(float)((v & 0xFFC00) >> 10);
+        fb -= 0.70710677f;
+        float fc = 0.0013810679f * (float)(float)(v & 0x3FF);
+        fc -= 0.70710677f;
         q->x = fa;
         q->y = fb;
-        q->z = f32_Sqrt(1.0f - ((fa * fa + fb * fb) + fc * fc));
         q->w = fc;
+        q->z = f32_Sqrt(1.0f - fa * fa - fb * fb - fc * fc);
     } else {
-        float fa = 0.0013810679f * (float)((v & 0x3FF00000) >> 20) - 0.70710677f;
-        float fb = 0.0013810679f * (float)((v & 0xFFC00) >> 10) - 0.70710677f;
-        float fc = 0.0013810679f * (float)(v & 0x3FF) - 0.70710677f;
+        float fa = 0.0013810679f * (float)(float)((v & 0x3FF00000) >> 20);
+        fa -= 0.70710677f;
+        float fb = 0.0013810679f * (float)(float)((v & 0xFFC00) >> 10);
+        fb -= 0.70710677f;
+        float fc = 0.0013810679f * (float)(float)(v & 0x3FF);
+        fc -= 0.70710677f;
         q->x = fa;
         q->y = fb;
         q->z = fc;
-        q->w = f32_Sqrt(1.0f - ((fa * fa + fb * fb) + fc * fc));
+        q->w = f32_Sqrt(1.0f - fa * fa - fb * fb - fc * fc);
     }
 }
 
 // Unit vector from three quantized shorts (x, y, z / 32767) plus the implied w = sqrt(1 - |v|^2).
-// NONMATCHING: 56.6% scheduling and register allocation differ
+// x and y are reloaded from out[] (the target does the same).
 extern "C" void fn_8003A4CC(float* out, const unsigned short* in) {
     out[0] = fn_8003A570(in) / 32767.0f;
     out[1] = fn_8003A570(in + 1) / 32767.0f;
-    float y = out[1];
     float z = fn_8003A570(in + 2) / 32767.0f;
-    float x = out[0];
     out[2] = z;
-    float s = (z * z) + ((x * x) + (y * y));
-    float w = 0.0f;
+    float s = (z * z) + ((out[0] * out[0]) + (out[1] * out[1]));
+    float w;
     if (s < 1.0f) {
         w = f32_Sqrt(1.0f - s);
+    } else {
+        w = 0.0f;
     }
     out[3] = w;
 }

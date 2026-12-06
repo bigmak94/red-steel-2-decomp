@@ -187,7 +187,6 @@ public:
     static void CreateExtendedParam(EVE_tt_Param* p);
     static void GetRankObjTrl(EVE_tt_ListTracks* lt, EVE_tt_ListParams* lp, OBJ* o, unsigned long& a, unsigned long& b, unsigned long& c);
     static void GetRankChannelTrl(EVE_tt_ListTracks* lt, EVE_tt_ListParams* lp, unsigned short ch, unsigned long& a, unsigned long& b, unsigned long& c);
-    static void SwapTrlParams(EVE_tt_ListTracks* lt, EVE_tt_ListParams* lp, EVE_tt_Track* a, EVE_tt_Param* b, unsigned long idx);
     static unsigned long* pu32_LoadEventTrl(EVE_tt_ListTracks* lt, EVE_tt_Track* tr, unsigned long* pu);
     static unsigned long* pu32_LoadTrlSpecific(EVE_tt_Track* tr, unsigned long* pu);
     static void LoadTrl(EVE_tt_ListTracks* lt, unsigned long* pu);
@@ -499,7 +498,9 @@ void EVE::CreateExtendedParam(EVE_tt_Param* p) {
 }
 
 // ---- 0x80193F10 ----
-// NONMATCHING: 89% object/param resolve: register order and branch layout differ
+// NONMATCHING: 96% object/param resolve: the target recomputes o+0x2c per call (ours keeps it in r30 and lp in r26) and tests o != 0 once more
+struct EVE_ObjMod { char pad[0x2c]; char tbl; };
+inline char* EVE_ObjModTbl(OBJ* o) { return &((EVE_ObjMod*)o)->tbl; }
 extern "C" void fn_80193F10(EVE_tt_ListTracks* lt, EVE_tt_ListParams* lp, EVE_tt_Track* tr, EVE_tt_Param* p) {
     OBJ* o = lp->obj0;
     if (lp->p1c != 0) {
@@ -510,16 +511,18 @@ extern "C" void fn_80193F10(EVE_tt_ListTracks* lt, EVE_tt_ListParams* lp, EVE_tt
     SKL* m1 = 0;
     char* m2 = 0;
     if (o != 0) {
-        m1 = (SKL*)fn_80076DE4(lbl_8054DD84, (char*)o + 0x2c, 6, tr->b0f);
-        m2 = fn_80076DE4(lbl_8054DD84, (char*)o + 0x2c, 4, 0);
+        m1 = (SKL*)fn_80076DE4(lbl_8054DD84, EVE_ObjModTbl(o), 6, tr->b0f);
+    }
+    if (o != 0) {
+        m2 = fn_80076DE4(lbl_8054DD84, EVE_ObjModTbl(o), 4, 0);
     }
     unsigned char c = tr->chanE;
     if (c != 0xff) {
         if (m1 != 0) {
-            if ((int)c < (int)*(unsigned short*)((char*)m1 + 0x4c)) {
-                o = ((OBJ**)*(char**)((char*)m1 + 0x50))[c];
-            } else {
+            if ((int)c >= (int)*(unsigned short*)((char*)m1 + 0x4c)) {
                 o = 0;
+            } else {
+                o = ((OBJ**)*(char**)((char*)m1 + 0x50))[c];
             }
         } else if (c == 0) {
             o = lp->obj0;
@@ -533,11 +536,13 @@ extern "C" void fn_80193F10(EVE_tt_ListTracks* lt, EVE_tt_ListParams* lp, EVE_tt
     }
     p->o08 = o;
     p->c0c = 0;
+    unsigned long rank;
     if (m1 != 0) {
-        p->rank10 = m1->u32_GetBoneRank(o);
+        rank = m1->u32_GetBoneRank(o);
     } else {
-        p->rank10 = (unsigned long)-1;
+        rank = (unsigned long)-1;
     }
+    p->rank10 = rank;
     if (o != 0) {
         unsigned long f = tr->u10;
         if (f & 1) {
@@ -548,7 +553,7 @@ extern "C" void fn_80193F10(EVE_tt_ListTracks* lt, EVE_tt_ListParams* lp, EVE_tt
                 if (flA & 0x40) {
                     p->c0c = lbl_8054DD84->po_ModifierFindByWorldID(type, idx);
                 } else {
-                    p->c0c = lbl_8054DD84->po_ModifierFindByID((TOOarray*)((char*)o + 0x2c), type, idx);
+                    p->c0c = lbl_8054DD84->po_ModifierFindByID((TOOarray*)EVE_ObjModTbl(o), type, idx);
                 }
             } else {
                 if (flA & 0x40) {
@@ -559,7 +564,7 @@ extern "C" void fn_80193F10(EVE_tt_ListTracks* lt, EVE_tt_ListParams* lp, EVE_tt
                         p->c0c = 0;
                     }
                 } else {
-                    p->c0c = fn_80076DE4(lbl_8054DD84, (char*)o + 0x2c, type, idx);
+                    p->c0c = fn_80076DE4(lbl_8054DD84, EVE_ObjModTbl(o), type, idx);
                 }
             }
         }
@@ -619,12 +624,12 @@ void EVE::GetRankChannelTrl(EVE_tt_ListTracks* lt, EVE_tt_ListParams* lp, unsign
 }
 
 // ---- 0x80194218 ----
-// NONMATCHING: 0% packet symbol SwapTrlParams__..UlUl (4 args) does not match the 5-arg body; the symbol must be renamed to the 5-arg mangling
-// NOTE: the asm takes FIVE arguments (r3..r7): lt, lp, a (Track*), b (Param*), idx. The packet symbol
-// SwapTrlParams__3EVEFP17EVE_tt_ListTracksP17EVE_tt_ListParamsUlUl (4 args) does not match the body.
-void EVE::SwapTrlParams(EVE_tt_ListTracks* lt, EVE_tt_ListParams* lp, EVE_tt_Track* a, EVE_tt_Param* b, unsigned long idx) {
-    EVE_tt_Track tmpT;
+// The packet symbol SwapTrlParams__3EVEFP17EVE_tt_ListTracksP17EVE_tt_ListParamsUlUl names 4 arguments, but the
+// body takes 5 (r3..r7: lt, lp, a (Track*), b (Param*), idx). It is kept as extern "C" under the packet symbol so
+// the address and callers stay the same.
+extern "C" void SwapTrlParams__3EVEFP17EVE_tt_ListTracksP17EVE_tt_ListParamsUlUl(EVE_tt_ListTracks* lt, EVE_tt_ListParams* lp, EVE_tt_Track* a, EVE_tt_Param* b, unsigned long idx) {
     EVE_tt_Param tmpP;
+    EVE_tt_Track tmpT;
     memcpy(&tmpT, a, 0x20);
     memcpy(&tmpP, b, 0x1c);
     memcpy(a, &lt->tracks[idx], 0x20);
@@ -634,7 +639,7 @@ void EVE::SwapTrlParams(EVE_tt_ListTracks* lt, EVE_tt_ListParams* lp, EVE_tt_Tra
 }
 
 // ---- 0x801942C8 ----
-// NONMATCHING: 91% rank pass: bl targets use the 5-arg SwapTrlParams symbol, not the packet symbol
+// NONMATCHING: 91% rank pass: register order and branch layout differ
 // Rank fix-up pass over one ListParams/ListTracks pair (argument order as in the asm: lp first, lt second).
 extern "C" void fn_801942C8(EVE_tt_ListParams* lp, EVE_tt_ListTracks* lt) {
     int r26;
@@ -642,13 +647,13 @@ extern "C" void fn_801942C8(EVE_tt_ListParams* lp, EVE_tt_ListTracks* lt) {
         unsigned long A, B, C;
         EVE::GetRankChannelTrl(lt, lp, 0, A, B, C);
         if (A != 0 && A != (unsigned long)-1) {
-            EVE::SwapTrlParams(lt, lp, &lt->tracks[0], &lp->params[0], A);
+            SwapTrlParams__3EVEFP17EVE_tt_ListTracksP17EVE_tt_ListParamsUlUl(lt, lp, &lt->tracks[0], &lp->params[0], A);
             r26 = 1;
         } else if (B != 1 && B != (unsigned long)-1) {
-            EVE::SwapTrlParams(lt, lp, &lt->tracks[1], &lp->params[1], B);
+            SwapTrlParams__3EVEFP17EVE_tt_ListTracksP17EVE_tt_ListParamsUlUl(lt, lp, &lt->tracks[1], &lp->params[1], B);
             r26 = 1;
         } else if (C != 2 && C != (unsigned long)-1) {
-            EVE::SwapTrlParams(lt, lp, &lt->tracks[2], &lp->params[2], C);
+            SwapTrlParams__3EVEFP17EVE_tt_ListTracksP17EVE_tt_ListParamsUlUl(lt, lp, &lt->tracks[2], &lp->params[2], C);
             r26 = 1;
         } else {
             r26 = 0;
@@ -662,19 +667,19 @@ extern "C" void fn_801942C8(EVE_tt_ListParams* lp, EVE_tt_ListTracks* lt) {
                 EVE::GetRankObjTrl(lt, lp, o, A, B, C);
                 if (A == (unsigned long)-1) continue;
                 if (A > i) {
-                    EVE::SwapTrlParams(lt, lp, T, P, A);
+                    SwapTrlParams__3EVEFP17EVE_tt_ListTracksP17EVE_tt_ListParamsUlUl(lt, lp, T, P, A);
                     i--;
                     r26 = 1;
                     continue;
                 }
                 if (B != (unsigned long)-1 && B > i) {
-                    EVE::SwapTrlParams(lt, lp, T, P, B);
+                    SwapTrlParams__3EVEFP17EVE_tt_ListTracksP17EVE_tt_ListParamsUlUl(lt, lp, T, P, B);
                     i--;
                     r26 = 1;
                     continue;
                 }
                 if (C != (unsigned long)-1 && C > i) {
-                    EVE::SwapTrlParams(lt, lp, T, P, C);
+                    SwapTrlParams__3EVEFP17EVE_tt_ListTracksP17EVE_tt_ListParamsUlUl(lt, lp, T, P, C);
                     r26 = 1;
                     i--;
                 }

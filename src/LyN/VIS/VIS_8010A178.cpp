@@ -83,15 +83,14 @@ extern "C" char* fn_8010A178(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 75% clamp: target uses fsel, ours compiles to fcmpo branches; logic verified
+// NONMATCHING: 91.9% pending-request prologue register allocation (same as ACT natives); clamp via two __fsel matches; logic verified
 extern "C" char* fn_8010A25C(char* pc) {
     VIS_RESOLVE_PENDING();
     char* v;
     VIS_DEQUEUE(v);
     float f = fn_8007F238();
-    double t = (f <= 0.0f) ? 0.0 : f;
-    float c = (float)t;
-    FLT(v, 0x138) = (float)((c >= 1.0f) ? 1.0 : c);
+    float t = (float)__fsel(-f, 0.0, f);
+    FLT(v, 0x138) = (float)__fsel(t - 1.0f, 1.0, t);
     return pc + 4;
 }
 

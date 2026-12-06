@@ -176,50 +176,72 @@ extern "C" BV_Sphere* __ct__9BV_SphereFRC9BV_Sphere(BV_Sphere* self, const BV_Sp
 }
 
 // Destructor with the deleting flag: flag > 0 releases the item to its pool (free-list insert, the header is freed
-// when its last item goes). The original's dead "destroy live items" loop (only reached with used != 0, which
-// already returned) is not reproduced.
-// NONMATCHING: 57.7% the original destroys the live items in a loop that is unreachable at this point (kept out); pool free path logic verified
+// when its last item goes). The "destroy live items" loop is only reachable through a header whose used count is
+// nonzero, which the earlier test already returned on, so it never runs; it is kept as in the original.
+// NONMATCHING: 99.0% register allocation of the insert path differs, logic verified
 extern "C" BV_Sphere* __dt__9BV_SphereFv(BV_Sphere* self, short flag) {
-    if (self == 0) {
-        return 0;
-    }
-    __dt__17BV_BoundingVolumeFv(self, 0);
-    if (flag <= 0) {
-        return self;
-    }
-    TOOdynpool<BV_Sphere>* P = lbl_8054DB58;
-    for (unsigned long i = 0; i < P->count; i++) {
-        TOOdynpool<BV_Sphere>::PoolHeader* H = P->headers[i];
-        unsigned long idx = (unsigned long)((char*)self - H->items) >> 5;
-        if (idx < H->cap) {
-            char* items = H->items;
-            if (H->head == 0xFFFFFFFFul || idx < H->head) {
-                *(unsigned long*)(items + idx * 0x20) = H->head;
-                H->head = idx;
-            } else {
-                unsigned long prev = H->head;
-                unsigned long cur = *(unsigned long*)(items + prev * 0x20);
-                while (cur != 0xFFFFFFFFul && cur < idx) {
-                    prev = cur;
-                    cur = *(unsigned long*)(items + prev * 0x20);
+    if (self != 0) {
+        __dt__17BV_BoundingVolumeFv(self, 0);
+        if (flag > 0) {
+            unsigned long i = 0;
+            TOOdynpool<BV_Sphere>* P = lbl_8054DB58;
+            for (; i < P->count; i++) {
+                TOOdynpool<BV_Sphere>::PoolHeader* H = P->headers[i];
+                unsigned long idx = (unsigned long)((char*)self - H->items) >> 5;
+                bool ok;
+                if (idx < H->cap) {
+                    if (H->head == 0xFFFFFFFFul || idx < H->head) {
+                        *(unsigned long*)(H->items + idx * 0x20) = H->head;
+                        H->head = idx;
+                    } else {
+                        unsigned long prev = H->head;
+                        unsigned long cur = *(unsigned long*)(H->items + prev * 0x20);
+                        while (cur != 0xFFFFFFFFul && cur < idx) {
+                            prev = cur;
+                            cur = *(unsigned long*)(H->items + prev * 0x20);
+                        }
+                        *(unsigned long*)(H->items + prev * 0x20) = idx;
+                        *(unsigned long*)(H->items + idx * 0x20) = cur;
+                    }
+                    ok = true;
+                    H->used = H->used - 1;
+                } else {
+                    ok = false;
                 }
-                *(unsigned long*)(items + prev * 0x20) = idx;
-                *(unsigned long*)(items + idx * 0x20) = cur;
+                if (ok) {
+                    if (H->used != 0) {
+                        goto done;
+                    }
+                    unsigned long k;
+                    unsigned long head;
+                    TOOdynpool<BV_Sphere>::PoolHeader* H2 = P->headers[i];
+                    if (H2 != 0 && H2->used != 0) {
+                        head = H2->head;
+                        for (k = 0; k < H2->cap; k++) {
+                            if (head == 0xFFFFFFFFul || k < head) {
+                                char* it = H2->items + k * 0x20;
+                                void** vt = *(void***)(it + 4);
+                                ((void (*)(void*, short))vt[3])(it, -1);
+                            } else {
+                                head = *(unsigned long*)(H2->items + head * 0x20);
+                            }
+                        }
+                        H2->head = 0;
+                        H2->used = 0;
+                    }
+                    fn_800403C4(lbl_804A807C, P->headers[i]);
+                    unsigned long last = P->count - 1;
+                    if (i != last) {
+                        memcpy(&P->headers[i], &P->headers[last], 4);
+                    }
+                    fn_8001AD30(P, P->count - 1);
+                    goto done;
+                }
             }
-            H->used = H->used - 1;
-            if (H->used != 0) {
-                return self;
-            }
-            fn_800403C4(lbl_804A807C, H);
-            unsigned long last = P->count - 1;
-            if (i != last) {
-                memcpy(&P->headers[i], &P->headers[last], 4);
-            }
-            fn_8001AD30(P, P->count - 1);
-            return self;
+            fn_800068C0(lbl_804495C0);
         }
     }
-    fn_800068C0(lbl_804495C0);
+done:
     return self;
 }
 
@@ -252,65 +274,75 @@ extern "C" long fn_8001AD70(TOOdynpool<BV_Sphere>* v, unsigned long n) {
 
 // BV_Sphere::po_Duplicate: take an item from the first pool block with a free one, else open a new block (its items
 // start after a 16-byte header, padded to the pool alignment) and take from it; then copy-construct from self.
-// NONMATCHING: 68.2% logic verified (new-block setup, free-list init, grow); register allocation and block order differ
+// NONMATCHING: 86.2% logic verified (new-block setup, free-list init, grow); register allocation and block order differ
 extern "C" BV_Sphere* fn_8001ADF4(const BV_Sphere* self) {
+    unsigned long i = 0;
     TOOdynpool<BV_Sphere>* P = lbl_8054DB58;
     BV_Sphere* item = 0;
-    for (unsigned long i = 0; i < P->count; i++) {
+    for (; i < P->count; i++) {
         item = P->headers[i]->po_AllocItem();
-        if (item != 0) {
-            return __ct__9BV_SphereFRC9BV_Sphere(item, self);
+        if (item == 0) {
+            continue;
         }
+        goto found;
     }
-    unsigned long align = P->align;
-    unsigned long rem = 16 - (16 / align) * align;
-    unsigned long pad = rem != 0 ? align - rem : 0;
-    unsigned long off = pad + 16;
-    unsigned long total = off + (P->itemsPerHeader << 5);
-    void* tbl = fn_802CC540();
-    unsigned long h = 0;
-    if (tbl != 0) {
-        h = ((unsigned long*)tbl)[*(unsigned long*)(lbl_804A807C + 0x388)];
-    }
-    void* handle = *(void**)(lbl_804A807C + h * 0x2C + 0x3C);
-    TOOdynpool<BV_Sphere>::PoolHeader* H = (TOOdynpool<BV_Sphere>::PoolHeader*)fn_800401B0(lbl_804A807C, total, align, handle);
-    if (H != 0) {
-        H->head = 0;
-        H->cap = P->itemsPerHeader;
-        H->used = 0;
-        char* it = (char*)H + off;
-        if (it == 0) {
-            it = (char*)H + 0x10;
+    {
+        unsigned long align = P->align;
+        unsigned long total;
+        unsigned long off;
+        unsigned long rem = 16 - (16 / align) * align;
+        unsigned long pad = rem != 0 ? align - rem : 0;
+        off = pad + 16;
+        total = off + (P->itemsPerHeader << 5);
+        void* tbl = fn_802CC540();
+        unsigned char* heap = lbl_804A807C;
+        unsigned long h = 0;
+        if (tbl != 0) {
+            h = ((unsigned long*)tbl)[*(unsigned long*)(heap + 0x388)];
         }
-        H->items = it;
-        for (unsigned long k = 0; k + 1 < H->cap; k++, it += 0x20) {
-            *(unsigned long*)it = k + 1;
+        void* handle = *(void**)(heap + h * 0x2C + 0x3C);
+        TOOdynpool<BV_Sphere>::PoolHeader* H = (TOOdynpool<BV_Sphere>::PoolHeader*)fn_800401B0(heap, total, align, handle);
+        if (H != 0) {
+            unsigned long cap = P->itemsPerHeader;
+            H->head = 0;
+            H->cap = cap;
+            H->used = 0;
+            char* it = (char*)H + off;
+            if (it == 0) {
+                it = (char*)H + 0x10;
+            }
+            H->items = it;
+            for (unsigned long k = 0; k < cap - 1; k++, it += 0x20) {
+                *(unsigned long*)it = k + 1;
+            }
+            *(unsigned long*)it = 0xFFFFFFFFul;
         }
-        *(unsigned long*)it = 0xFFFFFFFFul;
-    }
-    bool ok;
-    if (P->headers == 0 || P->count == P->capacity) {
-        unsigned long c = P->capacity;
-        unsigned long nc = ((c * 3) >> 1) + 4;
-        if (nc > c * 2) {
-            nc = c * 2;
+        long ok;
+        if (P->headers == 0 || P->count == P->capacity) {
+            unsigned long c = P->capacity;
+            unsigned long nc = ((c * 3) >> 1) + 4;
+            if (nc > c * 2) {
+                nc = c * 2;
+            }
+            if (nc < 4) {
+                nc = 4;
+            }
+            ok = fn_8001AD70(P, nc);
+        } else {
+            ok = 1;
         }
-        if (nc < 4) {
-            nc = 4;
+        if (ok) {
+            P->headers[P->count] = H;
+            fn_8001AD30(P, P->count + 1);
         }
-        ok = fn_8001AD70(P, nc) != 0;
-    } else {
-        ok = true;
+        unsigned long last = P->count - 1;
+        item = P->headers[last]->po_AllocItem();
     }
-    if (ok) {
-        P->headers[P->count] = H;
-        fn_8001AD30(P, P->count + 1);
-    }
-    item = P->headers[P->count - 1]->po_AllocItem();
+found:
     if (item != 0) {
         return __ct__9BV_SphereFRC9BV_Sphere(item, self);
     }
-    return 0;
+    return item;
 }
 
 template<class T> T* TOOdynpool<T>::PoolHeader::po_AllocItem() {
@@ -388,35 +420,31 @@ bool BV_Sphere::b_InVisiRegion(const MTH_tt_TrMatrix& m, const BV_VisibilityRegi
     return true;
 }
 
-// out = m * v (rotation rows at +0x00/+0x10/+0x20), then out += translation (+0x80). The original is paired-single
-// asm with the add as a tail call.
-// NONMATCHING: 27.2% paired-single asm is scheduled by the compiler in a different order (logic verified)
-void MTH_TrMatrixVertex3Transform(MTH_tt_Vector3* out, const MTH_tt_TrMatrix* m, const MTH_tt_Vector3* v) {
-    register MTH_tt_Vector3* _o = out;
-    register const MTH_tt_TrMatrix* _m = m;
-    register const MTH_tt_Vector3* _v = v;
-    register float vxy, vz, m0, m1, m2, a, b1, b2, b3, c4;
-    asm {
-        psq_l vxy, 0(_v), 0, 0
-        psq_l m0, 0(_m), 0, 0
-        psq_l vz, 8(_v), 1, 0
-        ps_muls0 a, m0, vxy
-        psq_l m1, 0x10(_m), 0, 0
-        ps_madds1 a, m1, vxy, a
-        psq_l m2, 0x20(_m), 0, 0
-        ps_madds0 a, m2, vz, a
-        psq_st a, 0(_o), 0, 0
-        psq_l b1, 0x8(_m), 1, 0
-        psq_l b2, 0x18(_m), 1, 0
-        ps_merge00 c4, b1, b2
-        psq_l b3, 0x28(_m), 1, 0
-        ps_mul b1, vxy, c4
-        ps_mul b2, vz, b3
-        ps_sum0 vxy, b1, b1, b3
-        ps_add vxy, b2, vxy
-        psq_st vxy, 0x8(_o), 1, 0
-    }
-    MTH_Vec3Add(out, out, TRM_V(*m, 0x80));
+// out = m * v (rotation rows at +0x00/+0x10/+0x20), then out += translation (+0x80). Paired-single asm with no frame;
+// the original ends with a tail branch to MTH_Vec3Add(out, out, m + 0x80).
+asm void MTH_TrMatrixVertex3Transform(MTH_tt_Vector3* out, const MTH_tt_TrMatrix* m, const MTH_tt_Vector3* v) {
+    nofralloc
+    psq_l f0, 0x0(r5), 0, 0
+    psq_l f2, 0x0(r4), 0, 0
+    psq_l f1, 0x8(r5), 1, 0
+    addi r5, r4, 0x80
+    ps_muls0 f3, f2, f0
+    psq_l f2, 0x10(r4), 0, 0
+    ps_madds1 f3, f2, f0, f3
+    psq_l f2, 0x20(r4), 0, 0
+    ps_madds0 f3, f2, f1, f3
+    psq_st f3, 0x0(r3), 0, 0
+    psq_l f3, 0x8(r4), 1, 0
+    psq_l f2, 0x18(r4), 1, 0
+    ps_merge00 f4, f3, f2
+    psq_l f2, 0x28(r4), 1, 0
+    mr r4, r3
+    ps_mul f3, f0, f4
+    ps_mul f4, f1, f2
+    ps_sum0 f0, f3, f2, f3
+    ps_add f0, f4, f0
+    psq_st f0, 0x8(r3), 1, 0
+    b MTH_Vec3Add
 }
 
 void BV_Sphere::GetWorldCenter(MTH_tt_Vector3& out, const MTH_tt_TrMatrix& m) const {

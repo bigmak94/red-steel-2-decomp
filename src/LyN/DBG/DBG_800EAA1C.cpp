@@ -8,7 +8,7 @@ struct SCR;
 struct DBG_Universe_ { char pad[0x0c]; void* x0c; };
 extern DBG_Universe_* lbl_8054DD84;                                // universe (pool owner)
 extern void* lbl_8054DDF0;                                         // engine state pointer; slots at +0x20000
-extern "C" void* fn_80076DE4(DBG_Universe_* u, void* pool, unsigned long index, unsigned short gen);
+extern "C" unsigned long fn_80076DE4(void* universe, void* table, unsigned short type, unsigned long index);  // ViD::po_ModifierGetByType in R4
 extern "C" long fn_8007E2C0();                                     // pop long
 extern "C" MTH_tt_Vector3* fn_8007E678();                          // pop vector
 extern "C" float fn_8007F238();                                    // pop float
@@ -18,22 +18,13 @@ extern long lbl_8054DE20;                                          // record sta
 extern long lbl_8054DE24;                                          // record stack count
 extern void** lbl_8054DE1C;                                        // record stack entries
 
+// Engine slot block at lbl_8054DDF0: pool pointer +0x23804, current slot +0x2380C, pending slot +0x23810.
+struct DBG_Slots_ { char pad[0x23804]; char* pool; char pad2[4]; unsigned long cur; unsigned long pending; };
+
 // Takes the current slot value (bit 0: resolve a handle through one of two pools, bit 16 selects the
 // universe pool), then the pending slot at +0x23810 becomes current.
-#define DBG_SLOT_TAKE() { \
-    char* ep = (char*)lbl_8054DDF0 + 0x20000; \
-    unsigned long v = *(unsigned long*)(ep + 0x380c); \
-    if (v & 1) { \
-        if (v & 0x10000) { \
-            *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, (char*)lbl_8054DD84->x0c + 0x18, (v & 0xFFFF0000) >> 17, (v & 0xFFFF) >> 1); \
-        } else { \
-            *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)(ep + 0x3804) + 0x2c, (v & 0xFFFF0000) >> 17, (v & 0xFFFF) >> 1); \
-        } \
-    } \
-    *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = *(unsigned long*)((char*)lbl_8054DDF0 + 0x23810); \
-}
+#define DBG_SLOT_TAKE() {     char* s_ = (char*)lbl_8054DDF0 + 0x20000;     unsigned long v = *(unsigned long*)(s_ + 0x380c);     if (v & 1) {         if (v & 0x10000) {             *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, (char*)lbl_8054DD84->x0c + 0x18, (v & 0xffff0000) >> 17, (unsigned short)((v & 0xffff) >> 1));         } else {             *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)(s_ + 0x3804) + 0x2c, (v & 0xffff0000) >> 17, (unsigned short)((v & 0xffff) >> 1));         }     }     ((DBG_Slots_*)lbl_8054DDF0)->cur = ((DBG_Slots_*)lbl_8054DDF0)->pending; }
 
-// NONMATCHING: 86.0% take-block register allocation (slot base r3/r4, gen/index order); logic verified
 extern "C" char* fn_800EAA1C(char* pc) {
     fn_80090490();
     fn_8007E2C0();
@@ -44,7 +35,6 @@ extern "C" char* fn_800EAA1C(char* pc) {
 void DBG_TraceMdf_C(SCR* scr, long id, MDF* mdf) {
 }
 
-// NONMATCHING: 86.0% record-stack touch and take-block register allocation; logic verified
 extern "C" char* fn_800EAAEC(char* pc) {
     long sp = lbl_8054DE20 - 4;
     lbl_8054DE20 = sp;
@@ -53,10 +43,10 @@ extern "C" char* fn_800EAAEC(char* pc) {
     unsigned long v = *(unsigned long*)lbl_8054DE1C[c];
     if (v & 1) {
         if (v & 0x10000) {
-            fn_80076DE4(lbl_8054DD84, (char*)lbl_8054DD84->x0c + 0x18, (v & 0xFFFF0000) >> 17, (v & 0xFFFF) >> 1);
+            fn_80076DE4(lbl_8054DD84, (char*)lbl_8054DD84->x0c + 0x18, (v & 0xFFFF0000) >> 17, (unsigned short)((v & 0xFFFF) >> 1));
         } else {
             char* ep = (char*)lbl_8054DDF0 + 0x20000;
-            fn_80076DE4(lbl_8054DD84, *(char**)(ep + 0x3804) + 0x2c, (v & 0xFFFF0000) >> 17, (v & 0xFFFF) >> 1);
+            fn_80076DE4(lbl_8054DD84, *(char**)(ep + 0x3804) + 0x2c, (v & 0xFFFF0000) >> 17, (unsigned short)((v & 0xFFFF) >> 1));
         }
     }
     fn_8007E2C0();
@@ -85,7 +75,6 @@ extern "C" char* fn_800EACB4(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 86.0% take-block register allocation (slot base r3/r4, gen/index order); logic verified
 extern "C" char* fn_800EACBC(char* pc) {
     DBG_SLOT_TAKE();
     fn_8007E2C0();
@@ -94,7 +83,6 @@ extern "C" char* fn_800EACBC(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 86.0% take-block register allocation (slot base r3/r4, gen/index order); logic verified
 extern "C" char* fn_800EAD8C(char* pc) {
     DBG_SLOT_TAKE();
     fn_8007E2C0();
@@ -104,7 +92,6 @@ extern "C" char* fn_800EAD8C(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 86.0% take-block register allocation (slot base r3/r4, gen/index order); logic verified
 extern "C" char* fn_800EAE64(char* pc) {
     DBG_SLOT_TAKE();
     fn_8007E2C0();
@@ -116,7 +103,6 @@ extern "C" char* fn_800EAE64(char* pc) {
 void DBG_RenderVector_C(SCR* scr, MTH_tt_Vector3* a, MTH_tt_Vector3* b, unsigned long color) {
 }
 
-// NONMATCHING: 86.0% take-block register allocation (slot base r3/r4, gen/index order); logic verified
 extern "C" char* fn_800EAF34(char* pc) {
     DBG_SLOT_TAKE();
     fn_8007E2C0();
@@ -128,7 +114,6 @@ extern "C" char* fn_800EAF34(char* pc) {
 void DBG_RenderCircle_C(SCR* scr, MTH_tt_Vector3* a, MTH_tt_Vector3* b, float radius, unsigned long color) {
 }
 
-// NONMATCHING: 86.0% take-block register allocation (slot base r3/r4, gen/index order); logic verified
 extern "C" char* fn_800EB008(char* pc) {
     DBG_SLOT_TAKE();
     fn_8007E2C0();
@@ -141,7 +126,6 @@ extern "C" char* fn_800EB008(char* pc) {
 void DBG_RenderDisc_C(SCR* scr, MTH_tt_Vector3* a, MTH_tt_Vector3* b, float radius, unsigned long color) {
 }
 
-// NONMATCHING: 86.0% take-block register allocation (slot base r3/r4, gen/index order); logic verified
 extern "C" char* fn_800EB0E0(char* pc) {
     DBG_SLOT_TAKE();
     fn_8007E2C0();
@@ -154,7 +138,6 @@ extern "C" char* fn_800EB0E0(char* pc) {
 void DBG_RenderSphere_C(SCR* scr, MTH_tt_Vector3* center, float radius, unsigned long color) {
 }
 
-// NONMATCHING: 86.0% take-block register allocation (slot base r3/r4, gen/index order); logic verified
 extern "C" char* fn_800EB1B8(char* pc) {
     DBG_SLOT_TAKE();
     fn_8007E2C0();
@@ -163,7 +146,6 @@ extern "C" char* fn_800EB1B8(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 86.0% take-block register allocation (slot base r3/r4, gen/index order); logic verified
 extern "C" char* fn_800EB288(char* pc) {
     DBG_SLOT_TAKE();
     fn_8007E2C0();
@@ -174,7 +156,6 @@ extern "C" char* fn_800EB288(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 86.0% take-block register allocation (slot base r3/r4, gen/index order); logic verified
 extern "C" char* fn_800EB360(char* pc) {
     DBG_SLOT_TAKE();
     fn_8007E2C0();
@@ -184,7 +165,6 @@ extern "C" char* fn_800EB360(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 86.0% take-block register allocation (slot base r3/r4, gen/index order); logic verified
 extern "C" char* fn_800EB434(char* pc) {
     DBG_SLOT_TAKE();
     fn_8007E2C0();
@@ -197,7 +177,6 @@ extern "C" char* fn_800EB434(char* pc) {
 void DBG_RenderTriangle_C(SCR* scr, MTH_tt_Vector3* a, MTH_tt_Vector3* b, MTH_tt_Vector3* c, unsigned long color) {
 }
 
-// NONMATCHING: 86.0% take-block register allocation (slot base r3/r4, gen/index order); logic verified
 extern "C" char* fn_800EB50C(char* pc) {
     DBG_SLOT_TAKE();
     fn_8007E2C0();
@@ -207,7 +186,6 @@ extern "C" char* fn_800EB50C(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 86.0% take-block register allocation (slot base r3/r4, gen/index order); logic verified
 extern "C" char* fn_800EB5E0(char* pc) {
     DBG_SLOT_TAKE();
     fn_8007E2C0();

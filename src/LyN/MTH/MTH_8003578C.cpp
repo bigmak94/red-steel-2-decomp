@@ -120,7 +120,7 @@ void MTH_InitCRC() {
 }
 
 // 0x80035A74: one-time engine setup (identity matrices, asin table, rounding constant, GQRs)
-// NONMATCHING: 35.5% identity matrices and the 1.5*2^52 constant are built with paired-single stores in the target; logic checked against the asm
+// NONMATCHING: 52.1% identity matrices are built with paired-single stores (ps_merge/psq_st) interleaved with the TrMatrix stores in the target; logic checked against the asm
 void MTH_FirstInit() {
     lbl_8054DCC8 = 3.0 * fn_802B845C(2.0, 51.0);
     memset(&MTH_gt_TrMatrixIdentity, 0, 0x90);
@@ -146,19 +146,21 @@ void MTH_FirstInit() {
     q[8] = 1.0f;
     MTH_InitCRC();
     for (unsigned long i = 0; i < 0x400; i++) {
-        double x = (double)i * 0.0009765625;
+        float x = 0.0009765625f * (float)i;
         MTH_gf32_TableASin[i] = (float)fn_802B8444(x);
     }
-    register unsigned long g2 = 0x00040004;
-    register unsigned long g3 = 0x00050005;
-    register unsigned long g4 = 0x00060006;
-    register unsigned long g5 = 0x00070007;
-    asm {
-        mtspr GQR2, g2
-        mtspr GQR3, g3
-        mtspr GQR4, g4
-        mtspr GQR5, g5
-    }
+    register unsigned long g = 4;
+    g |= g << 16;
+    asm { mtspr GQR2, g }
+    g = 5;
+    g |= g << 16;
+    asm { mtspr GQR3, g }
+    g = 6;
+    g |= g << 16;
+    asm { mtspr GQR4, g }
+    g = 7;
+    g |= g << 16;
+    asm { mtspr GQR5, g }
 }
 
 // 0x80035BF0
@@ -197,12 +199,12 @@ long u32_Log2(unsigned long v) {
 }
 
 // 0x80035C94: CRC-32 of a buffer (len < 0: strlen)
-// NONMATCHING: 83.9% loop layout and register choice (target keeps only one saved register)
 extern "C" unsigned long fn_80035C94(const unsigned char* data, long len) {
-    unsigned long crc = 0xFFFFFFFF;
     const unsigned char* p = data;
-    long n = len;
-    if (n < 0) n = fn_8003C0FC((const char*)data);
+    long n;
+    if (len < 0) n = fn_8003C0FC((const char*)data);
+    else n = len;
+    unsigned long crc = 0xFFFFFFFF;
     while (n != 0) {
         crc = (crc >> 8) ^ au32_CRCTable[(crc & 0xFF) ^ *p];
         p++;
@@ -212,7 +214,7 @@ extern "C" unsigned long fn_80035C94(const unsigned char* data, long len) {
 }
 
 // 0x80035D14: toggle bit idx
-// NONMATCHING: 83.8% register allocation of the word and mask (nor/and in the target)
+// NONMATCHING: 83.8% register allocation of the word index (target writes srawi into the dead idx register)
 extern "C" void fn_80035D14(unsigned long* bits, long idx) {
     long w = (idx & ~31L) >> 5;
     unsigned long v = bits[w];
@@ -246,7 +248,6 @@ extern "C" long fn_80035DAC(unsigned long* bits, long idx) {
 }
 
 // 0x80035DD8: clear bits a..b (inclusive)
-// NONMATCHING: 87.6% register allocation of the range masks and the zero loop
 extern "C" void fn_80035DD8(unsigned long* bits, long a, long b) {
     unsigned long* pa = bits + ((a & ~31L) >> 5);
     unsigned long* pb = bits + ((b & ~31L) >> 5);
@@ -255,8 +256,7 @@ extern "C" void fn_80035DD8(unsigned long* bits, long a, long b) {
         *pa &= nm;
         return;
     }
-    *pa &= ~(-(1L << (a & 31)));
-    pa++;
+    *pa++ &= ~(-(1L << (a & 31)));
     *pb &= ~((2L << (b & 31)) - 1);
     while (pa != pb) {
         *pa = 0;
@@ -265,7 +265,6 @@ extern "C" void fn_80035DD8(unsigned long* bits, long a, long b) {
 }
 
 // 0x80035E94: set bits a..b (inclusive)
-// NONMATCHING: 86.5% register allocation of the range masks and the store order
 extern "C" void fn_80035E94(unsigned long* bits, long a, long b) {
     unsigned long* pa = bits + ((a & ~31L) >> 5);
     unsigned long* pb = bits + ((b & ~31L) >> 5);
@@ -273,8 +272,7 @@ extern "C" void fn_80035E94(unsigned long* bits, long a, long b) {
         *pa |= (2UL << (b & 31)) - (1UL << (a & 31));
         return;
     }
-    *pa |= -(1UL << (a & 31));
-    pa++;
+    *pa++ |= -(1UL << (a & 31));
     *pb |= (2UL << (b & 31)) - 1;
     while (pa != pb) {
         *pa = 0xFFFFFFFF;
@@ -397,25 +395,33 @@ void MTH_Matrix44SetExtra(MTH_tt_Matrix44* m) {
 }
 
 // 0x800363D0: out = M^T * diag(1/s) * M for the upper 3x3, translation row zeroed
-// NONMATCHING: 68.3% the target spills the scaled products to the stack and fuses the sums differently
+// NONMATCHING: 91.9% register allocation of the scaled products (target keeps 8 FPRs live and schedules the sums differently)
 void MTH_Matrix44ComposeScaleInverse(MTH_tt_Matrix44* out, const MTH_tt_Matrix44* m, const MTH_tt_Vector3* s) {
-    float ix = 1.0f / s->x;
-    float iy = 1.0f / s->y;
-    float iz = 1.0f / s->z;
+    float inv[3];
+    inv[0] = 1.0f / s->x;
+    inv[1] = 1.0f / s->y;
+    inv[2] = 1.0f / s->z;
     float* M = (float*)m;
     float* O = (float*)out;
-    float s00 = M[0] * ix, s01 = M[1] * ix, s02 = M[2] * ix;
-    float s10 = M[4] * iy, s11 = M[5] * iy, s12 = M[6] * iy;
-    float s20 = M[8] * iz, s21 = M[9] * iz, s22 = M[10] * iz;
-    O[0] = (s20 * M[8]) + ((s00 * M[0]) + (s10 * M[4]));
-    O[1] = (s20 * M[9]) + ((s00 * M[1]) + (s10 * M[5]));
-    O[2] = (s20 * M[10]) + ((s00 * M[2]) + (s10 * M[6]));
-    O[4] = (s21 * M[8]) + ((s01 * M[0]) + (s11 * M[4]));
-    O[5] = (s21 * M[9]) + ((s01 * M[1]) + (s11 * M[5]));
-    O[6] = (s21 * M[10]) + ((s01 * M[2]) + (s11 * M[6]));
-    O[8] = (s22 * M[8]) + ((s02 * M[0]) + (s12 * M[4]));
-    O[9] = (s22 * M[9]) + ((s02 * M[1]) + (s12 * M[5]));
-    O[10] = (s22 * M[10]) + ((s02 * M[2]) + (s12 * M[6]));
+    float T[4][4];
+    T[0][1] = M[4] * inv[1];
+    T[1][1] = M[5] * inv[1];
+    T[0][0] = M[0] * inv[0];
+    T[1][0] = M[1] * inv[0];
+    T[0][2] = M[8] * inv[2];
+    T[1][2] = M[9] * inv[2];
+    T[2][0] = M[2] * inv[0];
+    T[2][1] = M[6] * inv[1];
+    T[2][2] = M[10] * inv[2];
+    O[0] = (T[0][2] * M[8]) + ((T[0][0] * M[0]) + (T[0][1] * M[4]));
+    O[1] = (T[0][2] * M[9]) + ((T[0][0] * M[1]) + (T[0][1] * M[5]));
+    O[2] = (T[0][2] * M[10]) + ((T[0][0] * M[2]) + (T[0][1] * M[6]));
+    O[4] = (T[1][2] * M[8]) + ((T[1][0] * M[0]) + (T[1][1] * M[4]));
+    O[5] = (T[1][2] * M[9]) + ((T[1][0] * M[1]) + (T[1][1] * M[5]));
+    O[6] = (T[1][2] * M[10]) + ((T[1][0] * M[2]) + (T[1][1] * M[6]));
+    O[8] = (T[2][2] * M[8]) + ((T[2][0] * M[0]) + (T[2][1] * M[4]));
+    O[9] = (T[2][2] * M[9]) + ((T[2][0] * M[1]) + (T[2][1] * M[5]));
+    O[10] = (T[2][2] * M[10]) + ((T[2][0] * M[2]) + (T[2][1] * M[6]));
     fn_8001594C((MTH_tt_Vector3*)out->m[3]);
     MTH_Matrix44SetExtra(out);
 }

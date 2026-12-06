@@ -19,6 +19,7 @@ extern char lbl_804A807C[0x480];
 // 0x80269CE4: component-wise minimum of two ABGR colours (one byte per channel).
 struct ABGR_ {
     unsigned char b[4];        // +0 low byte .. +3 top byte
+    ABGR_& operator=(const ABGR_& o);   // out of line (__as__5ABGR_FRC5ABGR_)
 };
 ABGR_ ABGR_Min(ABGR_ a, ABGR_ b) {
     ABGR_ r;
@@ -53,9 +54,14 @@ struct K3D_LightInstance {
     unsigned char b9;          // +0xB9 group
     char pBA[2];
     unsigned long bc;          // +0xBC exclusion mask
-    char pC0[4];
+    char pC0[1];
+    unsigned char c1;          // +0xC1 (score weights: c1 + c2 + c3)
+    unsigned char c2;          // +0xC2
+    unsigned char c3;          // +0xC3
     unsigned char c4;          // +0xC4 flags
-    char pC5[0xD0 - 0xC5];
+    char pC5[3];
+    float c8;                  // +0xC8 score scale
+    char pCC[4];
     void* d0;                  // +0xD0 type data (first word 100 = skip)
 };
 struct K3D_RenderList { char p0[4]; K3D_LightInstance** arr; unsigned long count; };
@@ -68,6 +74,9 @@ public:
                                    unsigned long a8, unsigned short a9) const;
     unsigned long LIG_u32_Select(K3D_LightInstance** pp, unsigned long a2, unsigned long a3, unsigned long a4,
                                  unsigned long a5, unsigned long a6);
+    unsigned long LIG_u32_Select(unsigned long* n1, K3D_LightInstance** p1, unsigned long* n2, K3D_LightInstance** p2,
+                                 unsigned long maxc, unsigned long flag, unsigned long mask, unsigned long c4,
+                                 unsigned long c5, unsigned long c6, float* out);
     unsigned long LIG_u32_FindMostInfluentLights(const K3D_RenderList& rl, unsigned long a, unsigned long b,
                                                  unsigned long c, unsigned short d, MTH_tt_Box box,
                                                  K3D_LightInstance** out, unsigned long e, unsigned long f, float* g);
@@ -116,6 +125,12 @@ inline void LIG_ShapeQuery(void* obj, unsigned long slot, void* in, void* out) {
     ((void (*)(void*, void*, void*))(*(void**)((char*)vt + slot)))(obj, in, out);
 }
 
+// Virtual shape test (slot 0x54): the sphere variant of LIG_ShapeTest.
+inline unsigned long LIG_SphereTest(void* obj, void* pos, void* sph) {
+    void* vt = ((K3D_LightObj_*)obj)->vptr;
+    return ((unsigned long (*)(void*, void*, void*))(*(void**)((char*)vt + 0x54)))(obj, pos, sph);
+}
+
 // NONMATCHING: 94.0% register allocation of the arguments and the clrlwi on the us argument (logic verified)
 // 0x80269DA0 (sphere or box from the source, then FindMostInfluentLights)
 unsigned long K3D::LIG_u32_Select(K3D_LightInstance** pp, unsigned long a2, unsigned long a3, unsigned long a4,
@@ -158,6 +173,120 @@ unsigned long K3D::LIG_u32_Select(K3D_LightInstance** pp, unsigned long a2, unsi
     return lbl_8054E178->LIG_u32_FindMostInfluentLights(*list, a4, a5, r29, src->ce, boxCopy, pp, a2, a3, 0);
 }
 
+// NONMATCHING: 83.6% argument register and frame layout, extra struct copies (logic from the asm and m2c)
+// 0x80269F94: two-list selection of the lights of the current source. flag == 0: collect the lights that pass the
+// shape test into p1 (mask bit set in mask) or p2; otherwise score the lights (FindMostInfluentLights) into both.
+unsigned long K3D::LIG_u32_Select(unsigned long* n1, K3D_LightInstance** p1, unsigned long* n2, K3D_LightInstance** p2,
+                                  unsigned long maxc, unsigned long flag, unsigned long mask, unsigned long c4,
+                                  unsigned long c5, unsigned long c6, float* out) {
+    K3D_LightSrc* src = (K3D_LightSrc*)lbl_8054E178->r430;
+    const K3D_RenderList* list = (const K3D_RenderList*)((char*)lbl_8054E178->r8E8 + 0x3F8);
+    *n1 = 0;
+    *n2 = 0;
+    unsigned long rmask = mask | c4;
+    unsigned long excl = c6 | 0xC;
+    if (src == 0) return 0;
+    if (flag == 0) {
+        unsigned long idx = 0;
+        K3D_LightInstance* L = LIG_EnumBy_(*list, &idx, rmask, (unsigned char)c5, excl, src->ce);
+        if (L == 0) return 0;
+        void* obj = src->obj;
+        if (obj == 0) return 0;
+        if (((K3D_LightObj_*)obj)->flags & 1) {
+            MTH_tt_Sphere sph;
+            LIG_ShapeQuery(obj, 0x4C, src->pos, &sph);
+            while (L != 0) {
+                if (L->obj == 0 || LIG_SphereTest(L->obj, L->pos, &sph) != 0) {
+                    if ((1UL << L->b8) & mask) {
+                        if (*n1 < maxc) {
+                            p1[*n1] = L;
+                            *n1 = *n1 + 1;
+                        }
+                    } else {
+                        if (*n2 < maxc) {
+                            p2[*n2] = L;
+                            *n2 = *n2 + 1;
+                        }
+                    }
+                    if (*n1 >= maxc && *n2 >= maxc) return *n1 + *n2;
+                }
+                L = LIG_EnumBy_(*list, &idx, rmask, (unsigned char)c5, excl, src->ce);
+            }
+            return *n1 + *n2;
+        }
+        MTH_tt_Box box;
+        LIG_ShapeQuery(obj, 0x40, src->pos, &box);
+        float* f = (float*)&box;
+        if (src->flags & 1) {
+            float a = f[6];
+            float b = f[3];
+            f[3] = -a;
+            f[6] = -b;
+        }
+        if (src->flags & 2) {
+            float a = f[7];
+            float b = f[4];
+            f[4] = -a;
+            f[7] = -b;
+        }
+        if (src->flags & 4) {
+            float a = f[8];
+            float b = f[5];
+            f[5] = -a;
+            f[8] = -b;
+        }
+        while (L != 0) {
+            if (L->obj == 0 || LIG_ShapeTest(L->obj, L->pos, &box) != 0) {
+                if ((1UL << L->b8) & mask) {
+                    if (*n1 < maxc) {
+                        p1[*n1] = L;
+                        *n1 = *n1 + 1;
+                    }
+                } else {
+                    if (*n2 < maxc) {
+                        p2[*n2] = L;
+                        *n2 = *n2 + 1;
+                    }
+                }
+                if (*n1 >= maxc && *n2 >= maxc) return *n1 + *n2;
+            }
+            L = LIG_EnumBy_(*list, &idx, rmask, (unsigned char)c5, excl, src->ce);
+        }
+        return *n1 + *n2;
+    }
+    MTH_tt_Box box1;
+    if (((K3D_LightObj_*)src->obj)->flags & 1) {
+        MTH_tt_Sphere sph;
+        LIG_ShapeQuery(src->obj, 0x4C, src->pos, &sph);
+        *n1 = lbl_8054E178->LIG_u32_FindMostInfluentLights(*list, mask, c5, excl, src->ce, sph, p1, maxc, flag, out);
+        *n2 = lbl_8054E178->LIG_u32_FindMostInfluentLights(*list, c4, c5, excl, src->ce, sph, p2, maxc, flag, 0);
+        return *n1 + *n2;
+    }
+    LIG_ShapeQuery(src->obj, 0x40, src->pos, &box1);
+    float* f = (float*)&box1;
+    if (src->flags & 1) {
+        float a = f[6];
+        float b = f[3];
+        f[3] = -a;
+        f[6] = -b;
+    }
+    if (src->flags & 2) {
+        float a = f[7];
+        float b = f[4];
+        f[4] = -a;
+        f[7] = -b;
+    }
+    if (src->flags & 4) {
+        float a = f[8];
+        float b = f[5];
+        f[5] = -a;
+        f[8] = -b;
+    }
+    *n1 = lbl_8054E178->LIG_u32_FindMostInfluentLights(*list, mask, c5, excl, src->ce, box1, p1, maxc, flag, out);
+    *n2 = lbl_8054E178->LIG_u32_FindMostInfluentLights(*list, c4, c5, excl, src->ce, box1, p2, maxc, flag, 0);
+    return *n1 + *n2;
+}
+
 // 0x8026A550
 void K3D::LIG_InitLights() {
     r464 = r460;
@@ -166,6 +295,94 @@ void K3D::LIG_InitLights() {
 }
 
 // NONMATCHING: 88.6% loop register allocation (logic verified)
+// Light attenuation block filled by the LIG_Compute*_Wii helpers (0x18 bytes on the stack): coefficients at +0xC/+0x10/+0x14.
+struct WII_tt_LightAttn_ { char p0[0xC]; float a0; float a1; float a2; char p1[4]; };
+struct LIG_TypeData_ { char p0[0x6C]; unsigned char b6C; unsigned char b6D; };
+extern unsigned long lbl_8054E108;        // accumulated ABGR colour of the current light (4 bytes)
+extern "C" unsigned long fn_80026B40(unsigned long c);
+unsigned long ABGR_u32_Mul(unsigned long c, float t);
+unsigned long ABGR_u32_Interpol2ColorsLerp(unsigned long a, unsigned long b, float t);
+unsigned long K3D_u32MulColor(unsigned long a, unsigned long b);
+void LIG_ComputeOmni_Wii(K3D_LightInstance* light, WII_tt_LightAttn_* out);
+void LIG_ComputeDirectAttenuate_Wii(K3D_LightInstance* light, WII_tt_LightAttn_* out);
+void LIG_ComputeDirect_Wii(K3D_LightInstance* light, WII_tt_LightAttn_* out);
+void LIG_ComputeSpot_Wii(K3D_LightInstance* light, WII_tt_LightAttn_* out);
+
+// NONMATCHING: 90.2% register allocation of the locals and the zero-initialised channel stores (logic verified)
+// 0x8026A560: accumulates the lights of one object (per light: the emissive/colour objects in objs, then the
+// attenuation of the light at dist[k]) into four float channels and stores the packed ABGR result at self+0xA4.
+extern "C" void fn_8026A560(void* self, K3D_LightInstance** lights, float* dist, unsigned long nLights,
+                            unsigned long nObj, K3D_LightInstance** objs, float* t) {
+    unsigned long outw = 0;
+    float sf[4];
+    sf[0] = 0.0f;
+    sf[1] = 0.0f;
+    sf[2] = 0.0f;
+    sf[3] = 0.0f;
+    if (nLights != 0) {
+        for (unsigned long k = 0; k < nLights; k++) {
+            lbl_8054E108 = 0xFFFFFFFF;
+            for (unsigned long j = 0; j < nObj; j++) {
+                K3D_LightInstance* o = objs[j];
+                if (o->b8 == 0xB) {
+                    LIG_TypeData_* d = (LIG_TypeData_*)o->d0;
+                    unsigned char fl = d->b6D;
+                    if (((fl & 0x10) == 0) && ((d->b6C & lights[k]->c4) != 0)) {
+                        unsigned long m = ABGR_u32_Mul(*(unsigned long*)((char*)o + 0xC0), o->c8);
+                        unsigned long tmp = ABGR_u32_Interpol2ColorsLerp(0xFFFFFFFF, fn_80026B40(m), t[j]);
+                        if ((fl & 8) != 0) {
+                            unsigned long mn = *(unsigned long*)&lbl_8054E108;
+                            *(ABGR_*)&lbl_8054E108 = ABGR_Min(*(ABGR_*)&mn, *(ABGR_*)&tmp);
+                        } else {
+                            lbl_8054E108 = K3D_u32MulColor(lbl_8054E108, tmp);
+                        }
+                    }
+                }
+            }
+            float att;
+            if (dist[k] <= 0.0f) {
+                att = 0.0f;
+            } else {
+                WII_tt_LightAttn_ a;
+                switch (lights[k]->b8) {
+                case 0:
+                    LIG_ComputeOmni_Wii(lights[k], &a);
+                    break;
+                case 3:
+                case 12:
+                    LIG_ComputeDirectAttenuate_Wii(lights[k], &a);
+                    break;
+                case 4:
+                    LIG_ComputeSpot_Wii(lights[k], &a);
+                    break;
+                default:
+                    LIG_ComputeDirect_Wii(lights[k], &a);
+                    break;
+                }
+                if (0.0f == a.a0 && 0.0f == a.a1 && 0.0f == a.a2) {
+                    att = 1.0f;
+                } else {
+                    float x = dist[k];
+                    att = 1.0f / ((a.a2 * x) * x + (a.a1 * x + a.a0));
+                }
+            }
+            lbl_8054E108 = K3D_u32MulColor(fn_80026B40(*(unsigned long*)((char*)lights[k] + 0xC0)), lbl_8054E108);
+            for (int i = 0; i < 4; i++) {
+                sf[i] = att * (float)((unsigned char*)&lbl_8054E108)[i] + sf[i];
+            }
+        }
+    }
+    for (int i = 0; i < 4; i++) {
+        float v = sf[i];
+        if (v > 255.0f) {
+            ((unsigned char*)&outw)[i] = 0xFF;
+        } else {
+            ((unsigned char*)&outw)[i] = (unsigned char)(int)v;
+        }
+    }
+    *(unsigned long*)((char*)self + 0xA4) = outw;
+}
+
 // 0x8026A880 (const member; scans the render list from *idx with a group/flag filter)
 K3D_LightInstance* K3D::LIG_EnumBy_(const K3D_RenderList& rl, unsigned long* idx, unsigned long a6, unsigned long a7,
                                     unsigned long a8, unsigned short a9) const {
@@ -184,6 +401,150 @@ K3D_LightInstance* K3D::LIG_EnumBy_(const K3D_RenderList& rl, unsigned long* idx
     }
     *idx = 0;
     return 0;
+}
+
+extern "C" void fn_80010CE0(MTH_tt_Vector3* out, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);  // out = a - b
+extern "C" double PSVECMag(const MTH_tt_Vector3* v);
+float MTH_f32_Vec3DotProduct(const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
+
+// NONMATCHING: 90.1% switch layout and fsel/float register allocation (logic verified block by block)
+// 0x8026A940 (light score by the kind in +0xB8; writes the distance to *out; returns the score, FLT_MAX = none).
+// Kind 0/7: distance / type radius / scale; 4: radial with a dot-product falloff; 5: distance offset by a
+// radius; 6: largest of three extents; 10/11: distance over a stored radius; default: 1/scale, *out = 1.
+float f32_ComputeLightScore(K3D_LightInstance* L, const MTH_tt_Vector3* v, float* out) {
+    float res = 3.402823466e+38f;
+    MTH_tt_Vector3 d;
+    switch (L->b8) {
+    case 0: {
+        float s = L->c8 * (float)(L->c3 + L->c1 + L->c2);
+        if (0.0f != s) {
+            fn_80010CE0(&d, (const MTH_tt_Vector3*)((char*)L + 0xA8), v);
+            double dist = PSVECMag(&d);
+            *out = dist;
+            float den = *(float*)((char*)L->d0 + 0x1C);
+            if (0.0f != den) {
+                res = ((float)dist / den) / s;
+            } else {
+                *out = 3.402823466e+38f;
+            }
+        }
+    break;
+    }
+    case 4: {
+        float s = L->c8 * (float)(L->c3 + L->c1 + L->c2);
+        if (0.0f != s) {
+            fn_80010CE0(&d, (const MTH_tt_Vector3*)((char*)L + 0xA8), v);
+            double dist = PSVECMag(&d);
+            *out = dist;
+            float den = *(float*)((char*)L->d0 + 0x1C);
+            if (0.0f != den) {
+                float q = (float)dist / den;
+                float dot = MTH_f32_Vec3DotProduct((const MTH_tt_Vector3*)((char*)L + 0x78), &d);
+                float m = (float)__fsel(-dot, 0.0, dot);
+                res = (q / s) * (1.0f - m);
+            } else {
+                *out = 3.402823466e+38f;
+            }
+        }
+    break;
+    }
+    case 5: {
+        float s = L->c8 * (float)(L->c3 + L->c1 + L->c2);
+        if (0.0f != s) {
+            fn_80010CE0(&d, (const MTH_tt_Vector3*)((char*)L + 0xA8), v);
+            double dist = PSVECMag(&d);
+            *out = dist;
+            float q = (float)dist - *(float*)((char*)L->d0 + 0x10);
+            float dot = MTH_f32_Vec3DotProduct((const MTH_tt_Vector3*)((char*)L + 0x78), &d);
+            if (0.0f != *(float*)((char*)L->d0 + 0x10)) {
+                float m = (float)__fsel(-dot, 0.0, dot);
+                res = (q / s) * (1.0f - m);
+            } else {
+                *out = 3.402823466e+38f;
+            }
+        }
+    break;
+    }
+    case 7: {
+        float s = L->c8 * (float)(L->c3 + L->c1 + L->c2);
+        if (0.0f != s) {
+            fn_80010CE0(&d, (const MTH_tt_Vector3*)((char*)L + 0xA8), v);
+            double dist = PSVECMag(&d);
+            *out = dist;
+            float den = *(float*)((char*)L->d0 + 0x1C);
+            if (0.0f != den) {
+                res = ((float)dist / den) / s;
+            } else {
+                *out = 3.402823466e+38f;
+            }
+        }
+    break;
+    }
+    case 6: {
+        float s = L->c8 * (float)(L->c3 + L->c1 + L->c2);
+        if (0.0f != s) {
+            char* D = (char*)L->d0;
+            fn_80010CE0(&d, (const MTH_tt_Vector3*)((char*)L + 0xA8), v);
+            float a = *(float*)(D + 0xC);
+            float b = *(float*)(D + 0x10);
+            float c = *(float*)(D + 0x14);
+            float mx = (float)__fsel(a - b, a, b);
+            float ext = (float)__fsel(mx - c, mx, c);
+            double dist = PSVECMag(&d);
+            *out = dist;
+            if (0.0f != ext) {
+                res = ((float)dist / ext) / s;
+            } else {
+                *out = 3.402823466e+38f;
+            }
+        }
+    break;
+    }
+    case 0xB: {
+        char* D = (char*)L->d0;
+        float cap;
+        if (*(unsigned long*)D == 0) {
+            cap = *(float*)(D + 0x10);
+        } else {
+            cap = (float)PSVECMag((const MTH_tt_Vector3*)(D + 0x3C));
+        }
+        if (0.0f != cap) {
+            fn_80010CE0(&d, (const MTH_tt_Vector3*)((char*)L + 0xA8), v);
+            double dist = PSVECMag(&d);
+            *out = dist;
+            res = (float)dist / cap;
+        } else {
+            *out = 3.402823466e+38f;
+        }
+    break;
+    }
+    case 0xA: {
+        char* D = (char*)L->d0;
+        float cap;
+        if (*(unsigned long*)D == 0) {
+            cap = *(float*)(D + 0x10);
+        } else {
+            cap = (float)PSVECMag((const MTH_tt_Vector3*)(D + 0x2C));
+        }
+        if (0.0f != cap) {
+            fn_80010CE0(&d, (const MTH_tt_Vector3*)((char*)L + 0xA8), v);
+            double dist = PSVECMag(&d);
+            *out = dist;
+            res = (float)dist / cap;
+        } else {
+            *out = 3.402823466e+38f;
+        }
+    break;
+    }
+    default: {
+        float s = L->c8 * (float)(L->c3 + L->c1 + L->c2);
+        if (0.0f != s) {
+            res = (float)__fres(s);
+        }
+        *out = 1.0f;
+    }
+    }
+    return res;
 }
 
 // NONMATCHING: 98.5% float compare form (logic verified)
@@ -217,9 +578,7 @@ void LIG_InsertLight(K3D_LightInstance* L, float a, float b, unsigned long* cnt,
     }
 }
 
-float f32_ComputeLightScore(K3D_LightInstance* L, const MTH_tt_Vector3* v, float* out);
-
-// NONMATCHING: 83.6% parameter register order and frame layout (alloca frame, logic verified)
+// NONMATCHING: 85.1% parameter register order and frame layout (alloca frame, logic verified)
 // 0x8026AF00 (box query; the scored branch is taken when a3 != 0, otherwise lights are collected as they come)
 unsigned long K3D::LIG_u32_FindMostInfluentLights(const K3D_RenderList& rl, unsigned long a, unsigned long b,
                                                   unsigned long c, unsigned short d, MTH_tt_Box box,
@@ -245,8 +604,7 @@ unsigned long K3D::LIG_u32_FindMostInfluentLights(const K3D_RenderList& rl, unsi
             }
         }
         b = (unsigned char)b;
-        d = (unsigned char)d;
-        for (; L != 0; L = LIG_EnumBy_(rl, &idx, a, b, c, d)) {
+        for (; L != 0; L = LIG_EnumBy_(rl, &idx, a, b, c, (unsigned char)d)) {
             if (L->obj != 0) {
                 if (!LIG_ShapeTest(L->obj, L->pos, &box)) continue;
             }
@@ -259,8 +617,7 @@ unsigned long K3D::LIG_u32_FindMostInfluentLights(const K3D_RenderList& rl, unsi
         return cnt;
     }
     b = (unsigned char)b;
-    d = (unsigned char)d;
-    for (; L != 0; L = LIG_EnumBy_(rl, &idx, a, b, c, d)) {
+    for (; L != 0; L = LIG_EnumBy_(rl, &idx, a, b, c, (unsigned char)d)) {
         if (L->obj != 0) {
             if (!LIG_ShapeTest(L->obj, L->pos, &box)) continue;
         }
@@ -269,12 +626,6 @@ unsigned long K3D::LIG_u32_FindMostInfluentLights(const K3D_RenderList& rl, unsi
         if (cnt >= e) return cnt;
     }
     return cnt;
-}
-
-// Virtual shape test (slot 0x54): the sphere variant of LIG_ShapeTest.
-inline unsigned long LIG_SphereTest(void* obj, void* pos, void* sph) {
-    void* vt = ((K3D_LightObj_*)obj)->vptr;
-    return ((unsigned long (*)(void*, void*, void*))(*(void**)((char*)vt + 0x54)))(obj, pos, sph);
 }
 
 // NONMATCHING: 82.5% parameter register order and frame layout (alloca frame, logic verified)
@@ -297,8 +648,7 @@ unsigned long K3D::LIG_u32_FindMostInfluentLights(const K3D_RenderList& rl, unsi
             B[i] = 3.402823466e+38f;
         }
         b = (unsigned char)b;
-        d = (unsigned char)d;
-        for (; L != 0; L = LIG_EnumBy_(rl, &idx, a, b, c, d)) {
+        for (; L != 0; L = LIG_EnumBy_(rl, &idx, a, b, c, (unsigned char)d)) {
             if (L->obj != 0) {
                 if (!LIG_SphereTest(L->obj, L->pos, &sph)) continue;
             }
@@ -308,8 +658,7 @@ unsigned long K3D::LIG_u32_FindMostInfluentLights(const K3D_RenderList& rl, unsi
         return cnt;
     }
     b = (unsigned char)b;
-    d = (unsigned char)d;
-    for (; L != 0; L = LIG_EnumBy_(rl, &idx, a, b, c, d)) {
+    for (; L != 0; L = LIG_EnumBy_(rl, &idx, a, b, c, (unsigned char)d)) {
         if (L->obj != 0) {
             if (!LIG_SphereTest(L->obj, L->pos, &sph)) continue;
         }

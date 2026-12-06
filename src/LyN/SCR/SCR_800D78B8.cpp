@@ -1144,5 +1144,25 @@ extern "C" void fn_800DA49C(SCR_tt_Var_* a0, SCR_Ctx_* a1, unsigned long a2, uns
     }
 }
 
-// SCR::ResolveVarsRefs (0x800DA6C0, 196 bytes): not written. The asm takes five arguments (r3-r7; r7 is passed on as
-// r9 to fn_800DA49C) but the config name ResolveVarsRefs__3SCRFP11SCR_tt_Var_PvPUcUl has four parameters.
+// SCR::ResolveVarsRefs (0x800DA6C0, 196 bytes). The asm takes five arguments (r3-r7; r7 is passed on as r9 to
+// fn_800DA49C) but the config name ResolveVarsRefs__3SCRFP11SCR_tt_Var_PvPUcUl has four parameters: the symbol is
+// defined extern "C" under that exact name so the fifth argument is real and the link name is unchanged.
+struct SCR_VarRec_ { unsigned long w0; unsigned long w4; unsigned long size; unsigned char* ptr; };  // +0x8 size, +0xC ptr
+extern "C" unsigned long fn_800CECB8(SCR_tt_Var_* v, void* e);
+// NONMATCHING: 83% loop counter registers and the entry reloads after the call; the logic follows the asm
+extern "C" void ResolveVarsRefs__3SCRFP11SCR_tt_Var_PvPUcUl(SCR_tt_Var_* a, SCR_tt_Var_* b, unsigned char* c, unsigned long d, unsigned long e) {
+    unsigned long off = 0;
+    unsigned long i = 0;
+    for (; i < b->count; i++, off += 0x2C) {
+        unsigned char* rv = c + fn_800CECB8(b, b->entries + off);
+        unsigned char* tbl = (unsigned char*)b->entries;
+        if (((SCR_VarEnt_*)(tbl + off))->w0 == 0x4D0000) {
+            SCR_VarRec_* rec = (SCR_VarRec_*)rv;
+            if (rec->size != 0) {
+                fn_800DA49C(a, (SCR_Ctx_*)(tbl + off), ((SCR_VarEnt_*)(tbl + off))->w4, rec->size, rec->ptr, (unsigned long)rec->ptr + rec->size, e);
+            }
+        } else {
+            fn_800DA49C(a, (SCR_Ctx_*)(tbl + off), ((SCR_VarEnt_*)(tbl + off))->w0, ((SCR_VarEnt_*)(tbl + off))->wC, rv, d, e);
+        }
+    }
+}

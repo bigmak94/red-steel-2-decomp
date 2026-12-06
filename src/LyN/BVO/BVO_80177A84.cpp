@@ -13,7 +13,7 @@ struct MTH_tt_Vector2 { float x; float y; };
 
 // Zone bind (ZON_ASlot_SNDFxBind), same layout as BVO_80176688.cpp
 struct MTH_tt_Box { float f[9]; };   // 0x24 bytes
-struct K3D_geometric { unsigned long GMatID(unsigned long, unsigned long, unsigned long); };
+struct K3D_geometric { unsigned short GMatID(unsigned long, unsigned long, unsigned long); };
 struct ZON_tt_Area;
 struct ZON_Zon {
     char pad_0000[0x30];
@@ -95,7 +95,7 @@ public:
     void Global_RegisterActiveBind(unsigned long idx);
     void Global_UnregisterActiveBind(unsigned long idx);
     void ClearCurrentResult(unsigned long k);
-    unsigned long Occluder_u_GetFrequencyFromGlobalPosition(const SLib_instance* inst);
+    static unsigned long Occluder_u_GetFrequencyFromGlobalPosition(const SLib_instance* inst);
 
     char p0[0x24];
     ZON_Zon* zon;                 // 0x24 (zone manager, its +0x30 is the K3D geometry)
@@ -184,6 +184,171 @@ extern "C" float fn_80038310(float f);
 extern "C" double fn_802B8440(double d);
 
 struct SNF_Node { MTH_tt_Box box; SNF_Node* kid[2]; unsigned short* x2c; };   // 0x34 bytes: box, two children, u16 table
+// ---- 0x80177DB4 ----
+// NONMATCHING: 82.9% branch tree follows the asm; register and stack order of the temporaries differ
+float SNF::GetDoorProgression(ZON_ASlot_SNDFxBind* bind) {
+    MTH_tt_Vector3 pos = pos168;
+    pos.z = 0.0f;
+    MTH_tt_Vector3* pts = bind->pts14;
+    MTH_tt_Vector3 P0 = pts[0];
+    P0.z = 0.0f;
+    MTH_tt_Vector3 P1 = pts[1];
+    P1.z = 0.0f;
+    MTH_tt_Vector3 P2 = pts[2];
+    P2.z = 0.0f;
+    MTH_tt_Vector3 P3 = pts[3];
+    P3.z = 0.0f;
+
+    float f31;
+    if (MTH_u32_InsideQuad2D(V2(&pos), V2(&P0), V2(&P1), V2(&P3), V2(&P2)) != 0) {
+        f31 = 0.5f;
+    } else {
+        MTH_tt_Vector3 e;
+        fn_80010CE0(&e, &P1, &P0);
+        float len = PSVECMag(&e);
+        f31 = len;
+        if (0.0f == len) f31 = 0.00001f;
+        fn_8012AB60(&e, f31);
+        MTH_tt_Vector3 n;
+        MTH_Vec3CrossProduct(&n, &lbl_80424200, &e);
+        n.z = 0.0f;
+        MTH_tt_Vector3 q0;
+        MTH_Vec3AddScale(&q0, &P0, &n, bind->f34[0]);
+        MTH_tt_Vector3 q1;
+        MTH_Vec3AddScale(&q1, &P1, &n, bind->f34[1]);
+        if (MTH_u32_InsideQuad2D(V2(&pos), V2(&P0), V2(&q0), V2(&q1), V2(&P1)) != 0) {
+            MTH_tt_Vector3 w;
+            fn_80010CE0(&w, &pos, &P0);
+            float t = MTH_f32_Vec3DotProduct(&w, &e) / f31;
+            if (t < 0.0f) {
+                t = 0.0f;
+            } else if (t > 1.0f) {
+                t = 1.0f;
+            }
+            MTH_tt_Vector3* slot = (MTH_tt_Vector3*)((char*)this + cur1b8 * 0x90 + 0x9c);
+            fn_80015FD4(slot, &P0, 1.0f - t);
+            MTH_Vec3AddScaleEqual(slot, &P1, t);
+            MTH_tt_TrMatrix* m = fn_80128430(zon);
+            MTH_tt_Vector3 o;
+            MTH_TrMatrixVec3Transform(&o, m, slot);
+            MTH_Vec3Add(&o, &o, &m->t);
+            MTH_M_VecCopy(slot, &o);
+            float d = MTH_f32_Vec3DotProduct(&w, &n);
+            float den = bind->f34[0] * (1.0f - t) + bind->f34[1] * t;
+            if (0.0f == den) den = 0.00001f;
+            float v = d / den;
+            if (v < 0.0f) {
+                v = 0.0f;
+            } else if (v > 1.0f) {
+                v = 1.0f;
+            }
+            f31 = 0.5f * (1.0f - v);
+        } else {
+            fn_80010CE0(&e, &P2, &P3);
+            float len2 = PSVECMag(&e);
+            f31 = len2;
+            if (0.0f == len2) f31 = 0.00001f;
+            fn_8012AB60(&e, f31);
+            MTH_Vec3CrossProduct(&n, &lbl_80424200, &e);
+            n.z = 0.0f;
+            MTH_tt_Vector3 q2;
+            MTH_Vec3AddScale(&q2, &P2, &n, bind->f34[2]);
+            MTH_tt_Vector3 q3;
+            MTH_Vec3AddScale(&q3, &P3, &n, bind->f34[3]);
+            if (MTH_u32_InsideQuad2D(V2(&pos), V2(&q2), V2(&P2), V2(&P3), V2(&q3)) != 0) {
+                MTH_tt_Vector3 w;
+                fn_80010CE0(&w, &pos, &P3);
+                float t = MTH_f32_Vec3DotProduct(&w, &e) / f31;
+                if (t < 0.0f) {
+                    t = 0.0f;
+                } else if (t > 1.0f) {
+                    t = 1.0f;
+                }
+                MTH_tt_Vector3* slot = (MTH_tt_Vector3*)((char*)this + cur1b8 * 0x90 + 0x90);
+                fn_80015FD4(slot, &P3, 1.0f - t);
+                MTH_Vec3AddScaleEqual(slot, &P2, t);
+                MTH_tt_TrMatrix* m = fn_80128430(zon);
+                MTH_tt_Vector3 o;
+                MTH_TrMatrixVec3Transform(&o, m, slot);
+                MTH_Vec3Add(&o, &o, &m->t);
+                MTH_M_VecCopy(slot, &o);
+                float d = MTH_f32_Vec3DotProduct(&w, &n);
+                float den = bind->f34[3] * (1.0f - t) + bind->f34[2] * t;
+                if (0.0f == den) den = 0.00001f;
+                float v = d / den;
+                if (v < 0.0f) {
+                    v = 0.0f;
+                } else if (v > 1.0f) {
+                    v = 1.0f;
+                }
+                f31 = (0.5f * v) + 0.5f;
+            } else {
+                if (fn_8003AE74(&pos, &P0, &q0, bind->f38, bind->f34[0], bind->f38[0]) != 0) {
+                    MTH_tt_Vector3 w;
+                    fn_80010CE0(&w, &P0, &pos);
+                    float t = 1.0f - (PSVECMag(&w) / bind->f34[0]);
+                    f31 = 0.5f * t;
+                    MTH_tt_Vector3* slot = (MTH_tt_Vector3*)((char*)this + cur1b8 * 0x90 + 0x9c);
+                    MTH_tt_TrMatrix* m = fn_80128430(zon);
+                    MTH_TrMatrixVec3Transform(slot, m, &P0);
+                    MTH_Vec3Add(slot, slot, &m->t);
+                } else if (fn_8003AE74(&pos, &P1, &q1, bind->f34, bind->f34[1], -bind->f38[1]) != 0) {
+                    MTH_tt_Vector3 w;
+                    fn_80010CE0(&w, &P1, &pos);
+                    float t = 1.0f - (PSVECMag(&w) / bind->f34[1]);
+                    f31 = 0.5f * t;
+                    MTH_tt_Vector3* slot = (MTH_tt_Vector3*)((char*)this + cur1b8 * 0x90 + 0x9c);
+                    MTH_tt_TrMatrix* m = fn_80128430(zon);
+                    MTH_TrMatrixVec3Transform(slot, m, &P1);
+                    MTH_Vec3Add(slot, slot, &m->t);
+                } else if (fn_8003AE74(&pos, &P2, &q2, bind->f34, bind->f34[2], -bind->f38[2]) != 0) {
+                    MTH_tt_Vector3 w;
+                    fn_80010CE0(&w, &P2, &pos);
+                    float t = PSVECMag(&w) / bind->f34[2];
+                    f31 = (0.5f * t) + 0.5f;
+                    MTH_tt_Vector3* slot = (MTH_tt_Vector3*)((char*)this + cur1b8 * 0x90 + 0x90);
+                    MTH_tt_TrMatrix* m = fn_80128430(zon);
+                    MTH_TrMatrixVec3Transform(slot, m, &P2);
+                    MTH_Vec3Add(slot, slot, &m->t);
+                } else if (fn_8003AE74(&pos, &P3, &q3, bind->f38, bind->f34[3], bind->f38[3]) != 0) {
+                    MTH_tt_Vector3 w;
+                    fn_80010CE0(&w, &P3, &pos);
+                    float t = PSVECMag(&w) / bind->f34[3];
+                    f31 = (0.5f * t) + 0.5f;
+                    MTH_tt_Vector3* slot = (MTH_tt_Vector3*)((char*)this + cur1b8 * 0x90 + 0x90);
+                    MTH_tt_TrMatrix* m = fn_80128430(zon);
+                    MTH_TrMatrixVec3Transform(slot, m, &P3);
+                    MTH_Vec3Add(slot, slot, &m->t);
+                } else {
+                    MTH_tt_Vector3 mid1;
+                    MTH_Vec3Add(&mid1, &P0, &P2);
+                    fn_80015FD4(&mid1, &mid1, 0.5f);
+                    MTH_tt_Vector3 mid2;
+                    MTH_Vec3Add(&mid2, &P1, &P3);
+                    fn_80015FD4(&mid2, &mid2, 0.5f);
+                    fn_80010CE0(&e, &mid2, &mid1);
+                    fn_80033584(&e, &e);
+                    MTH_Vec3CrossProduct(&n, &lbl_80424200, &e);
+                    n.z = 0.0f;
+                    MTH_tt_Vector3 w;
+                    fn_80010CE0(&w, &pos, &mid1);
+                    f31 = 0.0f;
+                    if (MTH_f32_Vec3DotProduct(&w, &n) > f31) {
+                    } else {
+                        f31 = 1.0f;
+                    }
+                }
+            }
+        }
+    }
+    if ((*(unsigned long*)((char*)bind + 0xc) & 1) != 0) {
+        MTH_tt_Vector3* pp = bind->pts14;
+        *(float*)((char*)this + cur1b8 * 0x90 + 0x5c) = GetDoorAngle(&pp[0], &pp[1], &pp[2], &pp[3], f31);
+    }
+    *(float*)((char*)this + cur1b8 * 0x90 + 0x38) = f31;
+    return f31;
+}
+
 // ---- 0x801785D8 ----
 // NONMATCHING: 58.9% vector copies via stack and call order differ
 float SNF::GetOccluderDoorProgression(ZON_ASlot_SNDFxBind* bind) {
@@ -378,14 +543,19 @@ long SNF::b_PointInBorder(MTH_tt_Vector3* p, ZON_ASlot_SNDFxBind* bind) {
 }
 
 // ---- 0x80179038 ----
-// NONMATCHING: 49.0% vector copies done with lwz/stw, logic verified
+// NONMATCHING: 56.2% stack layout and register order of the point copies (logic follows the asm)
 long SNF::b_PointInOccluderDoor(MTH_tt_Vector3* p, ZON_ASlot_SNDFxBind* bind) {
-    MTH_tt_Vector3 pt = {p->x, p->y, 0.0f};
+    MTH_tt_Vector3 pt = *p;
+    pt.z = 0.0f;
     MTH_tt_Vector3* pts = bind->pts14;
-    MTH_tt_Vector3 P0 = {pts[0].x, pts[0].y, 0.0f};
-    MTH_tt_Vector3 P1 = {pts[1].x, pts[1].y, 0.0f};
-    MTH_tt_Vector3 P2 = {pts[2].x, pts[2].y, 0.0f};
-    MTH_tt_Vector3 P3 = {pts[3].x, pts[3].y, 0.0f};
+    MTH_tt_Vector3 P0 = pts[0];
+    P0.z = 0.0f;
+    MTH_tt_Vector3 P1 = pts[1];
+    P1.z = 0.0f;
+    MTH_tt_Vector3 P2 = pts[2];
+    P2.z = 0.0f;
+    MTH_tt_Vector3 P3 = pts[3];
+    P3.z = 0.0f;
 
     MTH_tt_Vector3 e;
     fn_80010CE0(&e, &P1, &P0);
@@ -639,11 +809,18 @@ long SNF::b_PointInPerimeter(MTH_tt_Vector3* p, ZON_ASlot_SNDFxBind* bind) {
 }
 
 // ---- 0x80179E1C ----
-// NONMATCHING: 59.1% target uses paired-single ps_ ops
 float MTH_f32_Vec2Distance(const MTH_tt_Vector2* a, const MTH_tt_Vector2* b) {
-    float dx = a->x - b->x;
-    float dy = a->y - b->y;
-    float d2 = dx * dx + dy * dy;
+    register float d2;
+    register float t0, t2;
+    register const MTH_tt_Vector2* pa = a;
+    register const MTH_tt_Vector2* pb = b;
+    asm {
+        psq_l t0, 0(pa), 0, 0
+        psq_l t2, 0(pb), 0, 0
+        ps_sub t0, t0, t2
+        ps_mul t0, t0, t0
+        ps_sum0 d2, t0, t2, t0
+    }
     if (d2 > 0.0f) {
         float r = fn_80032FAC(d2);
         return d2 * r;
@@ -651,10 +828,233 @@ float MTH_f32_Vec2Distance(const MTH_tt_Vector2* a, const MTH_tt_Vector2* b) {
     return 0.0f;
 }
 
+// ---- 0x80179E78 ----
+// NONMATCHING: 76.1% call order matches; extra register saves and vertex-slot reloads differ
+float MTH_f32_Vec3Angle(const MTH_tt_Vector3* a, const MTH_tt_Vector3* b, const MTH_tt_Vector3* c);
+float SNF::GetPerimeterProgression(ZON_ASlot_SNDFxBind* bind) {
+    unsigned long cur = cur1b8;
+    SNF_Node* node = (SNF_Node*)b1bc[cur];
+    unsigned long* u = u1d4[cur];
+    MTH_tt_Vector3 pt;
+    MTH_M_VecCopy(&pt, &pos168);
+    pt.z = 0.0f;
+    unsigned short* tbl = node->x2c;
+    MTH_tt_Vector3* pts = bind->pts14;
+    unsigned long n = bind->n10;
+    float f29 = 0.0f;
+
+    if (u[0] == 1) {
+        float mx = (float)__fsel(bind->f34[1] - bind->f34[3], bind->f34[1], bind->f34[3]);
+        float r2 = mx * mx;
+        float bestD2 = 0.0f;
+        float bestCz = 0.0f;
+        float bestT = 0.0f;
+        unsigned long bestJ = (unsigned long)-1;
+        for (unsigned long k = u[1]; k < tbl[0]; k++) {
+            unsigned long j = tbl[k + 1];
+            unsigned long j2 = (j + 1) % n;
+            MTH_tt_Vector3 e;
+            fn_80010CE0(&e, &pts[j], &pts[j2]);
+            e.z = 0.0f;
+            fn_80033584(&e, &e);
+            MTH_tt_Vector3 w;
+            fn_80010CE0(&w, &pts[j], &pt);
+            w.z = 0.0f;
+            MTH_tt_Vector3 c;
+            MTH_Vec3CrossProduct(&c, &w, &e);
+            float d2 = fn_8001B77C(&c);
+            if (d2 > r2) continue;
+            float t = GetAxisProgression(&pt, &pts[j], &pts[j2]);
+            if (0.0f <= t && t <= 1.0f) {
+                if (bestJ == (unsigned long)-1) {
+                    bestD2 = d2;
+                    bestCz = c.z;
+                    bestT = t;
+                    bestJ = j;
+                } else if (d2 < bestD2) {
+                    bestD2 = d2;
+                    bestCz = c.z;
+                    bestT = t;
+                    bestJ = j;
+                }
+            }
+        }
+        float dist = 0.0f;
+        if (bestD2 > 0.0f) dist = bestD2 * fn_80032FAC(bestD2);
+        float f27;
+        float f28;
+        if (bestCz > 0.0f) {
+            f27 = bind->f34[2];
+            f28 = bind->f34[3];
+        } else {
+            f27 = bind->f34[0];
+            f28 = bind->f34[1];
+        }
+        unsigned long jn = (bestJ + 1) % n;
+        MTH_tt_Vector3 wa;
+        fn_80010CE0(&wa, &pt, &pts[bestJ]);
+        MTH_tt_Vector3 wb;
+        fn_80010CE0(&wb, &pts[jn], &pts[bestJ]);
+        if (MTH_Vec2CrossProduct(V2(&wa), V2(&wb)) > 0.0f) {
+            if (dist > f28) {
+            } else if (dist < f27) {
+                f29 = 0.5f;
+            } else {
+                f29 = (f28 - dist) / (2.0f * (f28 - f27));
+                MTH_tt_Vector3 p8c;
+                MTH_Vec3AddScale(&p8c, &pts[bestJ], &wb, bestT);
+                MTH_tt_Vector3 n80;
+                MTH_Vec3CrossProduct(&n80, &lbl_80424200, &wb);
+                fn_80033584(&n80, &n80);
+                fn_80015FD4(&n80, &n80, f27);
+                fn_80010CE0(&p8c, &p8c, &n80);
+                MTH_tt_TrMatrix* m = fn_80128430(zon);
+                MTH_tt_Vector3* slot = (MTH_tt_Vector3*)((char*)this + cur * 0x90 + 0x9c);
+                MTH_TrMatrixVec3Transform(slot, m, &p8c);
+                MTH_Vec3Add(slot, slot, &m->t);
+            }
+        } else {
+            if (dist > f28) {
+                f29 = 1.0f;
+            } else if (dist < f27) {
+                f29 = 0.5f;
+            } else {
+                f29 = ((f28 + dist) - 2.0f * f27) / (2.0f * (f28 - f27));
+                MTH_tt_Vector3 p74;
+                MTH_Vec3AddScale(&p74, &pts[bestJ], &wb, bestT);
+                MTH_tt_Vector3 n68;
+                MTH_Vec3CrossProduct(&n68, &lbl_80424200, &wb);
+                fn_80033584(&n68, &n68);
+                fn_80015FD4(&n68, &n68, f27);
+                MTH_Vec3Add(&p74, &p74, &n68);
+                MTH_tt_TrMatrix* m = fn_80128430(zon);
+                MTH_tt_Vector3* slot = (MTH_tt_Vector3*)((char*)this + cur * 0x90 + 0x90);
+                MTH_TrMatrixVec3Transform(slot, m, &p74);
+                MTH_Vec3Add(slot, slot, &m->t);
+            }
+        }
+        if ((*(unsigned long*)((char*)bind + 0xc) & 1) != 0) {
+            MTH_tt_Vector3 p44;
+            MTH_M_VecCopy(&p44, &pos184);
+            MTH_tt_TrMatrix inv;
+            MTH_TrMatrixInvert(&inv, fn_80128430(zon));
+            MTH_tt_Vector3 p50;
+            MTH_TrMatrixVec3Transform(&p50, &inv, &p44);
+            p50.z = 0.0f;
+            MTH_tt_Vector3 p5c;
+            MTH_Vec3CrossProduct(&p5c, &lbl_80424200, &wb);
+            p5c.z = 0.0f;
+            *(float*)((char*)this + cur * 0x90 + 0x5c) = 57.29578f * MTH_f32_Vec3Angle(&p50, &p5c, &lbl_80424200);
+        }
+    } else {
+        float mx = (bind->f34[1] >= bind->f34[3]) ? bind->f34[1] : bind->f34[3];
+        float bestD = 0.0f;
+        unsigned long bestJ = (unsigned long)-1;
+        for (unsigned long k = u[1]; k < tbl[0]; k++) {
+            unsigned long j = tbl[k + 1];
+            float d = MTH_f32_Vec2Distance(V2(&pt), V2(&pts[j]));
+            if (d <= mx) {
+                if (bestJ == (unsigned long)-1) {
+                    bestD = d;
+                    bestJ = j;
+                } else if (d < bestD) {
+                    bestJ = j;
+                    bestD = d;
+                }
+            }
+            unsigned long j2 = (j + 1) % n;
+            float d2 = MTH_f32_Vec2Distance(V2(&pt), V2(&pts[j2]));
+            if (d2 <= mx) {
+                if (bestJ == (unsigned long)-1) {
+                    bestD = d2;
+                    bestJ = j2;
+                } else if (d2 < bestD) {
+                    bestJ = j2;
+                    bestD = d2;
+                }
+            }
+        }
+        MTH_tt_Vector3 wa;
+        fn_80010CE0(&wa, &pt, &pts[bestJ]);
+        wa.z = 0.0f;
+        fn_80033584(&wa, &wa);
+        unsigned long jn = (bestJ + 1) % n;
+        unsigned long jp = (bestJ + n - 1) % n;
+        MTH_tt_Vector3 wb;
+        fn_80010CE0(&wb, &pts[jn], &pts[jp]);
+        wb.z = 0.0f;
+        fn_80033584(&wb, &wb);
+        unsigned long r28 = 0;
+        f29 = 0.0f;
+        if (MTH_Vec2CrossProduct(V2(&wa), V2(&wb)) > 0.0f) {
+            if (bestD > bind->f34[3]) {
+            } else if (bestD < bind->f34[2]) {
+                f29 = 0.5f;
+            } else {
+                f29 = (bind->f34[3] - bestD) / (2.0f * (bind->f34[3] - bind->f34[2]));
+                MTH_tt_Vector3 p38;
+                MTH_Vec3AddScale(&p38, &pts[bestJ], &wa, bind->f34[2]);
+                MTH_tt_TrMatrix* m = fn_80128430(zon);
+                MTH_tt_Vector3* slot = (MTH_tt_Vector3*)((char*)this + cur * 0x90 + 0x9c);
+                MTH_TrMatrixVec3Transform(slot, m, &p38);
+                MTH_Vec3Add(slot, slot, &m->t);
+            }
+        } else {
+            r28 = 1;
+            if (bestD > bind->f34[1]) {
+                f29 = 1.0f;
+            } else if (bestD < bind->f34[0]) {
+                f29 = 0.5f;
+            } else {
+                f29 = ((bind->f34[1] + bestD) - 2.0f * bind->f34[0]) / (2.0f * (bind->f34[1] - bind->f34[0]));
+                MTH_tt_Vector3 p2c;
+                MTH_Vec3AddScale(&p2c, &pts[bestJ], &wa, bind->f34[0]);
+                MTH_tt_TrMatrix* m = fn_80128430(zon);
+                MTH_tt_Vector3* slot = (MTH_tt_Vector3*)((char*)this + cur * 0x90 + 0x90);
+                MTH_TrMatrixVec3Transform(slot, m, &p2c);
+                MTH_Vec3Add(slot, slot, &m->t);
+            }
+        }
+        if ((*(unsigned long*)((char*)bind + 0xc) & 1) != 0) {
+            MTH_tt_Vector3 p8;
+            MTH_M_VecCopy(&p8, &pos184);
+            MTH_tt_TrMatrix inv;
+            MTH_TrMatrixInvert(&inv, fn_80128430(zon));
+            MTH_tt_Vector3 p14;
+            MTH_TrMatrixVec3Transform(&p14, &inv, &p8);
+            p14.z = 0.0f;
+            MTH_tt_Vector3 wa2;
+            fn_80010CE0(&wa2, &pt, &pts[bestJ]);
+            MTH_tt_Vector3 p20;
+            if (r28 != 0) {
+                p20.x = -wa2.x;
+                p20.y = -wa2.y;
+            } else {
+                p20.x = wa2.x;
+                p20.y = wa2.y;
+            }
+            p20.z = 0.0f;
+            *(float*)((char*)this + cur * 0x90 + 0x5c) = (57.29578f * MTH_f32_Vec3Angle(&p14, &p20, &lbl_80424200)) + -180.0f;
+        }
+    }
+    *(float*)((char*)this + cur * 0x90 + 0x38) = f29;
+    return f29;
+}
+
 // ---- 0x8017A740 ----
-// NONMATCHING: 33.3% target uses paired-single ps_muls1
 float MTH_Vec2CrossProduct(const MTH_tt_Vector2* a, const MTH_tt_Vector2* b) {
-    return a->x * b->y - a->y * b->x;
+    register float r;
+    register float t0, t1, t2;
+    register const MTH_tt_Vector2* pa = a;
+    register const MTH_tt_Vector2* pb = b;
+    asm {
+        psq_l t0, 0(pa), 0, 0
+        psq_l t1, 0(pb), 0, 0
+        ps_muls1 t2, t0, t1
+        ps_muls1 t1, t1, t0
+        fsubs r, t2, t1
+    }
+    return r;
 }
 
 // ---- 0x8017A758 ----
@@ -677,14 +1077,12 @@ long SNF::b_PointInzCylinder(MTH_tt_Vector3* p, ZON_ASlot_SNDFxBind* bind) {
 }
 
 // ---- 0x8017A840 ----
-// NONMATCHING: 76.6% extra stack temp for the clamp argument
 extern "C" float fn_8017A840(SNF* self, ZON_ASlot_SNDFxBind* bind) {
     MTH_tt_Vector3* pts = bind->pts14;
     float t = self->GetAxisProgression(&self->pos168, &pts[0], &pts[1]);
     SLib_Clamp<float>(t, 0.0f, 1.0f);
-    unsigned long cur = self->cur1b8;
-    self->LocalToGlobal((MTH_tt_Vector3*)((char*)self + cur * 0x90 + 0x90), &pts[0]);
-    self->LocalToGlobal((MTH_tt_Vector3*)((char*)self + cur * 0x90 + 0x9c), &pts[1]);
+    self->LocalToGlobal((MTH_tt_Vector3*)((char*)self + self->cur1b8 * 0x90 + 0x90), &bind->pts14[0]);
+    self->LocalToGlobal((MTH_tt_Vector3*)((char*)self + self->cur1b8 * 0x90 + 0x9c), &bind->pts14[1]);
     *(float*)((char*)self + self->cur1b8 * 0x90 + 0x38) = t;
     return t;
 }
@@ -724,5 +1122,122 @@ void SNF::ClearCurrentResult(unsigned long k) {
 }
 
 
-// Not written yet (packet D0340): GetDoorProgression 0x80177DB4, GetPerimeterProgression 0x80179E78,
-// Occluder_u_GetFrequencyFromGlobalPosition 0x8017AA1C (large, use the bind tree and the ray/zone helpers).
+// ---- 0x8017AA1C ----
+// NONMATCHING: 84.6% logic follows the asm; stack and register layout of the search loop differ
+// static: the instance arrives in r3 (no this pointer)
+struct SNF_Rec { void* p; long a; unsigned long b; unsigned long c; };          // lookup record (count at +0xC)
+struct SNF_Ent { void* p; long idx; unsigned long mat; unsigned long cnt; };     // 16-byte result on the stack
+struct SNF_Tab { char* base; unsigned long stride; char p8[4]; unsigned long count; };   // table: base, stride, count (+0xC)
+extern "C" void* fn_80025A9C(void* tbl, void* key, long create);
+extern "C" void fn_80025B18(void* tbl, void* key, void* ent);
+extern "C" void fn_80025C5C(void* tbl, void* key);
+extern SNF_Tab lbl_804B2A84;
+extern char lbl_804B2AAC[0x1C];
+extern unsigned long lbl_8054D180;
+extern unsigned long lbl_8054D184;
+template unsigned long SLib_Blend<unsigned long>(unsigned long a, unsigned long b, float t);
+
+unsigned long SNF::Occluder_u_GetFrequencyFromGlobalPosition(const SLib_instance* inst) {
+    unsigned long var27 = 0;
+    SNF_Ent ent;
+    ent.p = 0;
+    ent.idx = -1;
+    ent.mat = (unsigned long)-1;
+    ent.cnt = lbl_8054D184;
+    SNF_Rec* found = (SNF_Rec*)fn_80025A9C(lbl_804B2AAC, (void*)inst, 0);
+    if (found != 0 && found->c != 0) {
+        if (fn_80025A9C(&lbl_804B2A84, found->p, 0) != 0) {
+            ent.p = found->p;
+            ent.idx = found->a;
+            ent.mat = found->b;
+            ent.cnt = found->c;
+        } else {
+            fn_80025C5C(lbl_804B2AAC, (void*)inst);
+        }
+    }
+    if (ent.p == 0) {
+        long var26 = 1;
+        MTH_tt_Vector3 sp14;
+        fn_80017540(&sp14, 0.0f, 0.0f, -500.0f);
+        MTH_tt_Vector3 sp8;
+        fn_80033584(&sp8, &sp14);
+        MTH_tt_Vector3 sp20;
+        fn_80017540(&sp20, 0.0f, 0.0f, 0.0f);
+        for (unsigned long i = 0; i < lbl_804B2A84.count; i++) {
+            SNF* e = *(SNF**)(lbl_804B2A84.base + i * lbl_804B2A84.stride);
+            unsigned long fl = *(unsigned long*)((char*)e + 0x20);
+            long var21;
+            if (fl & 4) {
+                var21 = 0;
+            } else if (fl & 8) {
+                var21 = 1;
+            } else {
+                continue;
+            }
+            char* slot = (char*)e + var21 * 0x90;
+            if (*(unsigned long*)(slot + 0x3c) != (unsigned long)inst && *(unsigned long*)(slot + 0x40) != (unsigned long)inst) {
+                ViD_tt_RayCast ray;
+                ((ViD*)lbl_8054DD84)->InitRayCast(&ray, 0, &sp14, 1);
+                typedef long (*OccFn)(SNF*, MTH_tt_Vector3*, MTH_tt_Vector3*, ViD_tt_RayCast*);
+                void** vt = *(void***)e;
+                OccFn vf = (OccFn)(vt[0x78 / 4]);
+                long hit = vf(e, (MTH_tt_Vector3*)((char*)inst + 0xd8), &sp8, &ray);
+                fn_8006C02C(lbl_8054DD84);
+                if (hit != 0 && (var26 != 0 || ray.hit.z >= sp20.z)) {
+                    ent.p = e;
+                    var26 = 0;
+                    ent.idx = var21;
+                    ent.mat = e->zon->x30->GMatID(var21, ray.a30, ray.a34);
+                    MTH_M_VecCopy(&sp20, &ray.hit);
+                }
+                continue;
+            }
+            ent.p = e;
+            ent.idx = var21;
+            unsigned short t = *(unsigned short*)(slot + 0x4c);
+            if (t == 1) {
+                ent.mat = *(unsigned short*)(slot + 0x4e);
+            } else if (*(unsigned long*)(slot + 0x3c) == (unsigned long)inst) {
+                ent.mat = **(unsigned long**)(slot + 0x44);
+            } else {
+                ent.mat = **(unsigned long**)(slot + 0x48);
+            }
+            break;
+        }
+    }
+    if (ent.p != 0) {
+        char* slot = (char*)ent.p + ent.idx * 0x90;
+        unsigned short t = *(unsigned short*)(slot + 0x4c);
+        if (t != 0 && ent.mat != (unsigned long)*(unsigned short*)(slot + 0x4e)) {
+            if (t == 1) {
+                var27 = lbl_8054D180;
+            } else if (t == 2) {
+                unsigned long* p44 = *(unsigned long**)(slot + 0x44);
+                if (p44 != 0 && ent.mat == *p44) {
+                    var27 = SLib_Blend<unsigned long>(lbl_8054D180, 0x4E20UL, 1.0f - *(float*)(slot + 0x38));
+                } else {
+                    unsigned long* p48 = *(unsigned long**)(slot + 0x48);
+                    if (p48 != 0 && ent.mat == *p48) {
+                        var27 = SLib_Blend<unsigned long>(lbl_8054D180, 0x4E20UL, *(float*)(slot + 0x38));
+                    } else {
+                        var27 = lbl_8054D180;
+                    }
+                }
+            } else if (t == 3) {
+                unsigned long* p44 = *(unsigned long**)(slot + 0x44);
+                if (p44 != 0 && ent.mat == *p44) {
+                    var27 = SLib_Blend<unsigned long>(lbl_8054D180, 0x4E20UL, 1.0f - *(float*)(slot + 0x38));
+                } else {
+                    unsigned long* p48 = *(unsigned long**)(slot + 0x48);
+                    if (p48 != 0 && ent.mat == *p48) {
+                        var27 = SLib_Blend<unsigned long>(lbl_8054D180, 0x4E20UL, *(float*)(slot + 0x38));
+                    } else {
+                        var27 = lbl_8054D180;
+                    }
+                }
+            }
+        }
+    }
+    fn_80025B18(lbl_804B2AAC, (void*)inst, &ent);
+    return var27;
+}

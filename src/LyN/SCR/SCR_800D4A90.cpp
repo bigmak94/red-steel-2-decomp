@@ -32,7 +32,7 @@ struct SCR_Var_ {
 extern "C" long fn_8007E2C0();                              // VM pop (long)
 extern "C" void* fn_80076DE4(void* universe, void* pool, unsigned long index, unsigned short gen);
 
-extern void* lbl_8054DDF0;                                  // script-VM frame stack / pending scope state
+extern char* lbl_8054DDF0;                                // script-VM frame stack / pending scope state
 extern void* lbl_8054DD84;                                  // universe (ViD singleton)
 extern long lbl_8054DE10;                                   // frame base offset for locals
 extern char** lbl_8054DE1C;                                 // VM stack: pointer per slot
@@ -58,7 +58,7 @@ void SCR_PushE(void* p, unsigned long n);
 
 // Takes the current SCR: resolves the packed pending request at +0x2380C, then dequeues it (+0x23810 becomes head).
 #define SCR_TAKE_CUR(dst) { \
-    char* s_ = (char*)lbl_8054DDF0 + 0x20000; \
+    char* s_ = lbl_8054DDF0 + 0x20000; \
     unsigned long v_ = U32AT(s_, 0x380c); \
     if (v_ & 1) { \
         if (v_ & 0x10000) { \
@@ -154,18 +154,17 @@ unsigned long* SCR_eval_KEYWORD_localvar_intdecaffect(unsigned long* pc) {
     return pc + 2;
 }
 
-// NONMATCHING: 84.2% per-owner record index and indirect push arithmetic order (logic verified)
+// NONMATCHING: 93.7% per-owner record index and indirect push arithmetic order (logic verified)
 unsigned long* SCR_eval_KEYWORD_localvar_a1(unsigned long* pc) {
     unsigned long idx = fn_8007E2C0();
     char* ctx = SCR_CTX();
     SCR_CTX_REC(ctx, pc[1], rec);
-    unsigned long size = rec->size;
-    unsigned long off = rec->off;
     if (rec->flags & 0x4000) {
-        SCR_PushE(*(char**)(PTRAT(ctx, 0x20) + (off + lbl_8054DE10)) + size * idx, size);
+        SCR_PushE(*(char**)(PTRAT(ctx, 0x20) + (rec->off + lbl_8054DE10)) + rec->size * idx, rec->size);
     } else {
-        unsigned long elem = size / rec->d0;
-        SCR_PushE(lbl_8054DE10 + (PTRAT(ctx, 0x20) + (elem * idx + off)), elem);
+        unsigned long off = rec->off;
+        unsigned long elem = rec->size / rec->d0;
+        SCR_PushE((char*)((elem * idx + off) + (unsigned long)PTRAT(ctx, 0x20)) + lbl_8054DE10, elem);
     }
     return pc + 2;
 }
@@ -302,34 +301,38 @@ extern "C" unsigned long* fn_800D566C(unsigned long* pc) {
     return pc + 3 + pc[2];
 }
 
-// NONMATCHING: 80.4% scope resolve inline register allocation and call setup order (logic verified)
+// NONMATCHING: 87.2% scope resolve inline register allocation; pc[2] held across the call (logic verified)
 extern "C" unsigned long* fn_800D57BC(unsigned long* pc) {
     SCR* cur;
     SCR_TAKE_CUR(cur);
+    unsigned long n = pc[2];
     void* addr = cur->GetModelVarAdress(pc[1], 1);
-    SCR_PushE(addr, pc[2]);
+    SCR_PushE(addr, n);
     return pc + 3;
 }
 
-// NONMATCHING: 81.9% pop result kept in a callee-saved register (logic verified)
+// NONMATCHING: 81.9% pop result and q live ranges: target keeps cur in r29 and q in r30 (logic verified)
 extern "C" unsigned long* fn_800D589C(unsigned long* pc) {
     SCR* cur;
     SCR_TAKE_CUR(cur);
+    unsigned long q;
     unsigned long idx = fn_8007E2C0();
-    unsigned long q = pc[2] / pc[3];
+    q = pc[2] / pc[3];
     void* addr = cur->GetModelVarAdress(pc[1] + q * idx, 1);
     SCR_PushE(addr, q);
     return pc + 4;
 }
 
-// NONMATCHING: 85.5% pop register assignment and index arithmetic order (logic verified)
+// NONMATCHING: 85.5% index arithmetic and q register after the pops (logic verified)
 extern "C" unsigned long* fn_800D5994(unsigned long* pc) {
     SCR* cur;
     SCR_TAKE_CUR(cur);
+    unsigned long q;
     unsigned long a = fn_8007E2C0();
     unsigned long b = fn_8007E2C0();
-    unsigned long q = pc[2] / (pc[3] * pc[4]);
-    void* addr = cur->GetModelVarAdress(pc[1] + q * (a + pc[4] * b), 1);
+    unsigned long t = a + pc[4] * b;
+    q = pc[2] / (pc[3] * pc[4]);
+    void* addr = cur->GetModelVarAdress(pc[1] + q * t, 1);
     SCR_PushE(addr, q);
     return pc + 5;
 }

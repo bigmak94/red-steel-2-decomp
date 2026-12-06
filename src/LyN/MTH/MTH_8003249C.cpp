@@ -165,8 +165,8 @@ void MTH_MergeBox(MTH_tt_Box* out, const MTH_tt_Box* a, const MTH_tt_Box* b) {
     fn_80017540(&out->center, 0.0f, 0.0f, 0.0f);
 }
 
-// NONMATCHING: 87.2% final test materialised via mfcr instead of a shared exit branch
-// 80032CC0: point inside box (inclusive)
+// NONMATCHING: 95.8% exit-branch layout of the final test (compiler keeps the r = 1/0 select as a shared exit)
+// 80032CC0: point inside box (inclusive); NaN on the hi.z test still counts as inside, as in the asm
 bool MTH_b_PointInBox(const MTH_tt_Box* b, const MTH_tt_Vector3* p) {
     bool r = false;
     if (b->lo.x > p->x) goto out;
@@ -174,27 +174,24 @@ bool MTH_b_PointInBox(const MTH_tt_Box* b, const MTH_tt_Vector3* p) {
     if (b->lo.y > p->y) goto out;
     if (b->hi.y < p->y) goto out;
     if (b->lo.z > p->z) goto out;
-    if (b->hi.z < p->z) goto out;
-    else r = true;
+    r = true;
+    if (b->hi.z < p->z) r = false;
 out:
     return r;
 }
 
-// NONMATCHING: 88.6% final test materialised via mfcr instead of a shared exit branch
+// NONMATCHING: 88.6% exit-branch layout of the final test (compiler keeps the r = 1/0 select as a shared exit)
 // 80032D24: boxes overlap (inclusive)
 bool MTH_b_BoxInBox(const MTH_tt_Box* a, const MTH_tt_Box* b) {
     bool r = false;
-    if (!(a->lo.x > b->hi.x)) {
-        if (!(a->hi.x < b->lo.x)) {
-            if (!(a->lo.y > b->hi.y)) {
-                if (!(a->hi.y < b->lo.y)) {
-                    if (!(a->lo.z > b->hi.z)) {
-                        if (!(a->hi.z < b->lo.z)) r = true;
-                    }
-                }
-            }
-        }
-    }
+    if (a->lo.x > b->hi.x) goto out;
+    if (a->hi.x < b->lo.x) goto out;
+    if (a->lo.y > b->hi.y) goto out;
+    if (a->hi.y < b->lo.y) goto out;
+    if (a->lo.z > b->hi.z) goto out;
+    r = true;
+    if (a->hi.z < b->lo.z) r = false;
+out:
     return r;
 }
 
@@ -211,17 +208,24 @@ float MTH_f32_BoxSqDistToOutPoint(const MTH_tt_Box* b, const MTH_tt_Vector3* p) 
 }
 
 // NONMATCHING: 88.5% register allocation of the six squared terms; logic matches
+// NONMATCHING: 95.8% register allocation of the squared terms (x min first, then y/z); logic matches
 // 80032E2C: squared distance from an inside point to the nearest box face (minimum of the six)
 float MTH_f32_BoxSqDistToInPoint(const MTH_tt_Box* b, const MTH_tt_Vector3* p) {
-    float dxl = p->x - b->lo.x, dxh = p->x - b->hi.x;
-    float dyl = p->y - b->lo.y, dyh = p->y - b->hi.y;
-    float dzl = p->z - b->lo.z, dzh = p->z - b->hi.z;
-    float xl = dxl * dxl, xh = dxh * dxh;
-    float yl = dyl * dyl, yh = dyh * dyh;
-    float zl = dzl * dzl, zh = dzh * dzh;
+    float dxl = p->x - b->lo.x;
+    float xl = dxl * dxl;
+    float dxh = p->x - b->hi.x;
+    float xh = dxh * dxh;
     float m = MTH_MinF(xl, xh);
+    float dyl = p->y - b->lo.y;
+    float yl = dyl * dyl;
+    float dyh = p->y - b->hi.y;
+    float yh = dyh * dyh;
     m = MTH_MinF(m, yl);
     m = MTH_MinF(m, yh);
+    float dzl = p->z - b->lo.z;
+    float zl = dzl * dzl;
+    float dzh = p->z - b->hi.z;
+    float zh = dzh * dzh;
     m = MTH_MinF(m, zl);
     m = MTH_MinF(m, zh);
     return m;
@@ -294,11 +298,136 @@ float f32_Sqrt(float x) {
     return 0.0f;
 }
 
-// 8003305C MTH_ConvertPointListToPolygon (1320 bytes): NOT WRITTEN (hard: point dedupe, plane fit, projection, sort; needs an Opus pass)
 // 8003303C: sort key compare on the float at +0xC (1 when a < b, else -1)
 long MTH_PolySort(const void* a, const void* b) {
     if (*(const float*)((const char*)a + 0xc) < *(const float*)((const char*)b + 0xc)) return 1;
     return -1;
+}
+
+// 8003305C MTH_ConvertPointListToPolygon: copy the points, drop near-duplicates (|p[i]-p[j]| < eps, memmove), fit the
+// normal (Newton-like sum of plane normals, sign kept with the running sum), project onto the plane through the centroid,
+// sort the points by a pseudo-angle around the first edge, then drop collinear points.
+extern "C" void fn_80010CE0(MTH_tt_Vector3* out, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);   // out = a - b
+float MTH_f32_Vec3DotProduct(const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
+void MTH_Vec3CrossProduct(MTH_tt_Vector3* d, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
+struct MTH_tt_Plane { MTH_tt_Vector3 n; float d; };     // 0x10: normal at +0, d at +0xC (as PlaneSetFrom3Points writes it)
+void MTH_PlaneSetFrom3Points(MTH_tt_Plane* pl, const MTH_tt_Vector3* c, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
+extern "C" void fn_80033584(MTH_tt_Vector3* d, const MTH_tt_Vector3* s);
+extern "C" float PSVECMag(const MTH_tt_Vector3* v);
+extern "C" void* fn_8001CBD8(void* heap, unsigned long size);
+extern "C" void fn_8003DF10(void* base, unsigned long n, unsigned long size, long (*cmp)(const void*, const void*));
+extern "C" void* memcpy(void* d, const void* s, unsigned long n);
+extern "C" void __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(MTH_tt_Vector3* d, const MTH_tt_Vector3* s);
+
+// NONMATCHING: 93.8% register allocation of the loops and the collinear-pass spills; logic matches the asm
+void MTH_ConvertPointListToPolygon(MTH_tt_Vector3* arg0, unsigned short* arg1, const MTH_tt_Vector3* arg2, unsigned short arg3, float farg0) {
+    unsigned short n;
+    unsigned short i;
+    unsigned short j;
+    MTH_tt_Vector3 dv;
+    MTH_tt_Plane pl;
+    MTH_tt_Vector3 cen;
+    MTH_tt_Vector3 acc;
+    MTH_tt_Vector3 u;
+    MTH_tt_Vector3 v;
+    MTH_tt_Vector3 tmp;
+    char* alloc;
+
+    memcpy(arg0, arg2, arg3 * 12);
+    n = arg3;
+    for (i = 0; i < n; i++) {
+        for (j = i + 1; j < n;) {
+            fn_80010CE0(&dv, &arg0[i], &arg0[j]);
+            if (PSVECMag(&dv) < farg0) {
+                if ((int)(j + 1) < (int)n) {
+                    char* d = (char*)&arg0[j];
+                    fn_802AB9F8(d, d + 12, (n - j - 1) * 12);
+                }
+                n--;
+            } else {
+                j++;
+            }
+        }
+    }
+    if (arg3 < 3) {
+        *arg1 = 0;
+        return;
+    }
+
+    fn_8001594C(&cen);
+    for (i = 0; i < n; i++) MTH_Vec3AddEqual(&cen, &arg0[i]);
+    fn_80015FD4(&cen, &cen, 1.0f / (float)n);
+
+    fn_8001594C(&acc);
+    for (i = 0; i < n; i++) {
+        MTH_PlaneSetFrom3Points(&pl, &cen, &arg0[i], &arg0[(i + 1) % n]);
+        if (MTH_f32_Vec3DotProduct(&acc, &pl.n) >= 0.0f) MTH_Vec3AddEqual(&acc, &pl.n);
+        else fn_80010CE0(&acc, &acc, &pl.n);
+    }
+    fn_80033584(&acc, &acc);
+    __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&pl.n, &acc);
+    pl.d = -MTH_f32_Vec3DotProduct(&acc, &cen);
+
+    if (n != 0) {
+        for (i = 0; i < n; i++) {
+            float t = -(pl.d + MTH_f32_Vec3DotProduct(&pl.n, &arg0[i]));
+            register float sr = t;
+            register const MTH_tt_Vector3* ra = &arg0[i];
+            register const MTH_tt_Vector3* rb = &pl.n;
+            register MTH_tt_Vector3* rd = &arg0[i];
+            register float axy;
+            register float bxy;
+            register float az;
+            register float bz;
+            asm {
+                psq_l axy, 0(ra), 0, 0
+                psq_l bxy, 0(rb), 0, 0
+                lfs az, 8(ra)
+                lfs bz, 8(rb)
+                ps_madds0 axy, bxy, sr, axy
+                fmadds az, bz, sr, az
+                psq_st axy, 0(rd), 0, 0
+                stfs az, 8(rd)
+            }
+        }
+    }
+
+    alloc = (char*)fn_8001CBD8(lbl_804A807C, n * 16);
+    fn_80010CE0(&u, &arg0[0], &cen);
+    fn_80033584(&u, &u);
+    MTH_Vec3CrossProduct(&v, &u, &pl.n);
+    fn_80033584(&v, &v);
+    for (i = 0; i < n; i++) {
+        MTH_tt_Vector3* e = (MTH_tt_Vector3*)(alloc + i * 16);
+        __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(e, &arg0[i]);
+        fn_80010CE0(&tmp, &arg0[i], &cen);
+        fn_80033584(&tmp, &tmp);
+        if (MTH_f32_Vec3DotProduct(&tmp, &v) >= 0.0f) {
+            ((float*)e)[3] = -1.0f - MTH_f32_Vec3DotProduct(&tmp, &u);
+        } else {
+            ((float*)e)[3] = 1.0f + MTH_f32_Vec3DotProduct(&tmp, &u);
+        }
+    }
+    fn_8003DF10(alloc, n, 0x10, &MTH_PolySort);
+    for (i = 0; i < n; i++) __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&arg0[i], (MTH_tt_Vector3*)(alloc + i * 16));
+    fn_800403C4(lbl_804A807C, alloc);
+
+    for (i = 0; n > i; i++) {
+        MTH_tt_Vector3 sp18;
+        unsigned short t = (i + 1) % n;
+        fn_80010CE0(&u, &arg0[(i + 2) % n], &arg0[i]);
+        MTH_Vec3CrossProduct(&v, &u, &pl.n);
+        fn_80033584(&v, &v);
+        __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&sp18, &v);
+        float k = -MTH_f32_Vec3DotProduct(&v, &arg0[i]);
+        if (k + MTH_f32_Vec3DotProduct(&sp18, &arg0[t]) <= 0.0f) {
+            char* d = (char*)&arg0[t];
+            if ((int)(t + 1) < (int)n) fn_802AB9F8(d, d + 12, (n - t - 1) * 12);
+            n--;
+            i = 0;
+        }
+    }
+    *arg1 = n;
 }
 
 // 800335E8 MTH_ConvertPointListToPolyhedron (4024 bytes): NOT WRITTEN (hard: polyhedron build with per-face edge lists; needs an Opus pass)

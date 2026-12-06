@@ -1,6 +1,6 @@
 // K3D vegetation (LyN engine) 0x80247C4C-0x8024A960 (packet D0281): K3D_VegUnit and K3D_veg methods, the vg
 // generator loader and the vertex colour packing helper. K3D_VegUnit is 0x144 bytes; K3D_veg is 0x2D0+ bytes
-// and keeps its K3D_visual at +0x23C. Not written: K3D_veg::DrawVeg (0x80248E54), fn_80249A9C (0x80249A9C).
+// and keeps its K3D_visual at +0x23C. Not written: fn_80249A9C (0x80249A9C).
 #include "LyN/lyn.h"
 
 struct K3D_VisualInstance;
@@ -111,11 +111,29 @@ class K3D_VisualInstance {
 public:
     void ForceUseFirstRLI();
     void Duplicate(const K3D_VisualInstance& o);
+    void UpdateInternalDrawMask();
+    void ForceUseNoRLI();
+    void SetOneRLI(long v);
 };
 
 class K3D_GraphicInstance {
 public:
     void SetBV(BV_BoundingVolume* bv);
+    void SetMatrix(const MTH_tt_TrMatrix& m);
+};
+
+class K3D_S {
+public:
+    void SetWorldMatrix(const MTH_tt_TrMatrix* m);
+};
+
+// point-block pool (lbl_8054DF60): block pointers, count, capacity, objects per block, object size / alignment
+struct K3D_VisPool {
+    void** table;
+    unsigned long count;
+    unsigned long cap;
+    unsigned long perBlock;
+    unsigned long align;
 };
 
 // K3D_visual: slot k is at vtable offset 8 + 4k (slot 1 = +0x0C, 9 = +0x2C, 12 = +0x38, 13 = +0x3C)
@@ -289,31 +307,32 @@ unsigned long K3D_veg::GetRenderMask(K3D_VisualInstance* vi, K3D_material* m) {
 }
 
 // ---- 0x80247D70: K3D_VegUnit::GetRenderMask(K3D_material*)
-// NONMATCHING: 83% register order of the count and mask locals; index test branch layout
+// NONMATCHING: 88.6% the layout of the 0x70000 test (target falls through to the return 0 after it)
 unsigned long K3D_VegUnit::GetRenderMask(K3D_material* m) {
     K3D_matTable* mat = (K3D_matTable*)m;
     unsigned long flags = this->e0;
-    if ((flags & 0x20) != 0 && (flags & 0x3C0) != 0) {
-        if ((flags & 0x70000) != 0) {
-            unsigned long n = mat->n2;
-            unsigned long mask = 0;
-            unsigned long last = n - 1;
-            for (int i = 0; i < 4; i++) {
-                unsigned long idx = this->e[i].a;
-                K3D_matSub* s;
-                if (idx >= n) {
-                    s = mat->t4[last];
-                } else {
-                    s = mat->t4[idx];
-                }
-                if (s != 0) {
-                    mask |= s->m18;
-                }
-            }
-            return mask;
+    if ((flags & 0x20) == 0 || (flags & 0x3C0) == 0) {
+        return 0;
+    }
+    if ((flags & 0x70000) == 0) {
+        return 0;
+    }
+    unsigned long n = mat->n2;
+    unsigned long mask = 0;
+    unsigned long last = n - 1;
+    for (int i = 0; i < 4; i++) {
+        unsigned long idx = this->e[i].a;
+        K3D_matSub* s;
+        if (idx >= n) {
+            s = mat->t4[last];
+        } else {
+            s = mat->t4[idx];
+        }
+        if (s != 0) {
+            mask |= s->m18;
         }
     }
-    return 0;
+    return mask;
 }
 
 // ---- 0x80247E04: K3D_VegUnit::vClearPoints()
@@ -676,6 +695,195 @@ void K3D_veg::Render(K3D_VisualInstance* vi) {
     this->DrawVeg(vi);
 }
 
+// ---- 0x80248E54: K3D_veg::DrawVeg(K3D_VisualInstance*): sets the render root from vi and the veg matrix, then for
+// every unit makes (or reuses) its K3D_VisualInstance from the pool lbl_8054DF60, updates it, and runs the entry
+// callbacks through the render device at root+0x104.
+// NONMATCHING: 85% block layout of the pool search and the entry loops; register allocation of the unit pointers
+extern void* lbl_8054DF60;
+extern "C" void* memcpy(void* d, const void* s, unsigned long n);
+extern "C" void fn_80280050(void* root, void* mat, float f);
+extern "C" void* fn_800401B0(void* heap, unsigned long size, unsigned long align, void* owner);
+extern "C" void* fn_80168918(void* block);
+extern "C" long fn_80168958(void* pool, unsigned long n);
+extern "C" unsigned long* fn_802CC540(long idx);
+extern "C" void* fn_8022AAD8(void* table, unsigned long k, unsigned long a, void* vi);
+extern "C" void* fn_802817DC(void* root, void* vi);
+extern "C" void* __ct__18K3D_VisualInstanceFv(void* self);
+#define K3D_ROOT_P(off) (*(void**)((char*)lbl_8054E178 + (off)))
+#define K3D_ROOT_W(off) (*(unsigned long*)((char*)lbl_8054E178 + (off)))
+#define DEV_VT(obj, off) (*(void**)((char*)*(void**)(obj) + (off)))
+
+void K3D_veg::DrawVeg(K3D_VisualInstance* vi) {
+    unsigned long r19 = K3D_ROOT_W(0xD2C);
+    *(unsigned long*)((char*)((K3D_visual*)this->vis)->s2(0) + 0xB8) = r19;
+    K3D_ROOT_W(0x454) = *(unsigned long*)((char*)vi + 0xC0);
+    K3D_ROOT_W(0x42C) = *(unsigned long*)((char*)vi + 0xBC);
+    K3D_ROOT_W(0x418) = *(unsigned long*)((char*)vi + 0xC4);
+
+    float f2 = this->f4c;
+    float f1 = f2 - this->f274;
+    if (this->f288 > f1) {
+        float f0 = this->f288 - f1;
+        float f31 = f0 / f2;
+        if ((char*)this + 0x1AC != (char*)this + 0x54) {
+            memcpy((char*)this + 0x1AC, (char*)this + 0x54, 0x90);
+        }
+        float f1b = this->f278;
+        *(float*)((char*)this + 0x234) = *(float*)((char*)this + 0x234) - f31 * f1b;
+        K3D_ROOT_P(0x440) = (char*)this + 0x1AC;
+        fn_80280050(lbl_8054E178, (char*)this + 0x1AC, f1b);
+        ((K3D_S*)lbl_8054E178)->SetWorldMatrix((const MTH_tt_TrMatrix*)((char*)this + 0x1AC));
+    } else {
+        K3D_ROOT_P(0x440) = (char*)vi + 0x28;
+        fn_80280050(lbl_8054E178, (char*)this + 0x54, f1);
+        ((K3D_S*)lbl_8054E178)->SetWorldMatrix((const MTH_tt_TrMatrix*)((char*)vi + 0x28));
+    }
+    if (this->fmt28 == 0) {
+        this->vf6();
+    }
+    if (vi != 0 && *(unsigned long*)((char*)vi + 0x148) == 0) {
+        vi = 0;
+    }
+    K3D_ROOT_P(0x430) = vi;
+    {
+        void* t = K3D_ROOT_P(0x430);
+        K3D_ROOT_W(0x428) = t ? *(unsigned char*)((char*)t + 0xCC) : 0;
+    }
+    K3D_ROOT_W(0x41C) = K3D_ROOT_W(0x41C) & 0xF3F9F7E3;
+    K3D_ROOT_W(0x19E5C) = (unsigned long)this->fmt28;
+    K3D_ROOT_P(0x42C) = this;
+
+    unsigned long off = 0;
+    for (unsigned long i = 0; i < this->nunits; i++, off += 0x144) {
+        K3D_VegUnit* uu = (K3D_VegUnit*)((char*)this->units + off);
+        char* u = (char*)uu;
+        if ((*(unsigned long*)(u + 0xE0) & this->i28c) != 0) {
+            if (*(void**)(u + 0x20) != 0) {
+                if (*(void**)(u + 0x1C) == 0) {
+                    K3D_VisPool* pool = (K3D_VisPool*)lbl_8054DF60;
+                    void* elem = 0;
+                    unsigned long idx = 0;
+                    for (;;) {
+                        if (idx >= pool->count) {
+                            unsigned long e = pool->align;
+                            unsigned long r6 = 0x10 - ((0x10 / e) * e);
+                            unsigned long pad = (r6 != 0) ? (e - r6) : 0;
+                            unsigned long hdr = pad + 0x10;
+                            unsigned long size = hdr + pool->perBlock * 0x180;
+                            unsigned long* tbl = fn_802CC540(0);
+                            unsigned long oidx = tbl ? tbl[*(unsigned long*)((char*)lbl_804A807C + 0x388)] : 0;
+                            void* owner = *(void**)((char*)lbl_804A807C + oidx * 0x2C + 0x3C);
+                            char* blk = (char*)fn_800401B0(lbl_804A807C, size, e, owner);
+                            if (blk != 0) {
+                                *(unsigned long*)(blk + 0) = 0;
+                                *(unsigned long*)(blk + 4) = pool->perBlock;
+                                *(unsigned long*)(blk + 8) = 0;
+                                char* first = blk + hdr;
+                                *(char**)(blk + 0xC) = (first != 0) ? first : blk + 0x10;
+                                char* it = *(char**)(blk + 0xC);
+                                unsigned long n = pool->perBlock - 1;
+                                for (unsigned long j = 0; j < n; j++) {
+                                    *(unsigned long*)it = j + 1;
+                                    it += 0x180;
+                                }
+                                *(long*)it = -1;
+                            }
+                            long grow_ok = 1;
+                            if (pool->table == 0 || pool->count == pool->cap) {
+                                unsigned long cap = pool->cap;
+                                unsigned long nn = ((cap * 3) >> 1) + 4;
+                                unsigned long c2 = cap * 2;
+                                if (nn > c2) {
+                                    nn = c2;
+                                }
+                                if (nn < 4) {
+                                    nn = 4;
+                                }
+                                grow_ok = fn_80168958(pool, nn);
+                            }
+                            if (grow_ok != 0) {
+                                pool->table[pool->count] = blk;
+                                unsigned long n2 = pool->count + 1;
+                                if (n2 > pool->cap) {
+                                    fn_80168958(pool, n2);
+                                }
+                                pool->count = n2;
+                            }
+                            elem = fn_80168918(pool->table[pool->count - 1]);
+                            break;
+                        }
+                        elem = fn_80168918(pool->table[idx]);
+                        if (elem != 0) {
+                            break;
+                        }
+                        idx++;
+                    }
+                    if (elem != 0) {
+                        elem = __ct__18K3D_VisualInstanceFv(elem);
+                    }
+                    *(void**)(u + 0x1C) = elem;
+                    K3D_VisualInstance* nv = (K3D_VisualInstance*)elem;
+                    nv->Duplicate(*(const K3D_VisualInstance*)((char*)this + 0x2C));
+                    *(unsigned long*)((char*)elem + 0x14) = 0xC42F5;
+                    nv->UpdateInternalDrawMask();
+                    if (*(unsigned long*)(u + 0xDC) != 0) {
+                        nv->SetOneRLI((long)*(unsigned long*)(u + 0xDC));
+                        *(unsigned long*)((char*)elem + 0x10) |= 0x40000000;
+                    } else {
+                        nv->ForceUseNoRLI();
+                        *(unsigned long*)((char*)elem + 0x10) &= 0xBFFFFFFF;
+                    }
+                    ((K3D_GraphicInstance*)elem)->SetBV((BV_BoundingVolume*)*(void**)((char*)this + 0x30));
+                }
+                ((K3D_GraphicInstance*)*(void**)(u + 0x1C))->SetMatrix(*(const MTH_tt_TrMatrix*)((char*)vi + 0x28));
+                ((void (*)(void*, void*))DEV_VT(*(void**)(u + 0x20), 0x48))(*(void**)(u + 0x20), *(void**)(u + 0x1C));
+                K3D_ROOT_P(0x430) = vi;
+                K3D_ROOT_W(0x418) = *(unsigned long*)((char*)vi + 0xC4);
+                {
+                    void* t = K3D_ROOT_P(0x430);
+                    K3D_ROOT_W(0x428) = t ? *(unsigned char*)((char*)t + 0xCC) : 0;
+                }
+            }
+            if (*(unsigned long*)(u + 0x140) != 0 && (*(unsigned long*)(u + 0xE0) & this->i28c) != 0) {
+                K3D_ROOT_P(0x430) = vi;
+                {
+                    void* t = K3D_ROOT_P(0x430);
+                    K3D_ROOT_W(0x428) = t ? *(unsigned char*)((char*)t + 0xCC) : 0;
+                }
+                uu->SetVegGeometry((K3D_VertexFormat*)this->fmt28);
+                void* dev = K3D_ROOT_P(0x104);
+                ((void (*)(void*))DEV_VT(dev, 0x2C))(dev);
+                unsigned short* ep = (unsigned short*)(u + 8);
+                unsigned short* eend = (unsigned short*)(u + 0x18);
+                K3D_ROOT_W(0x410) = *(unsigned long*)(u + 4);
+                unsigned long k = 0;
+                if (K3D_ROOT_P(0x454) == 0 || *(unsigned short*)((char*)K3D_ROOT_P(0x454) + 2) == 0) {
+                    for (; ep < eend; ep += 2, k++) {
+                        if (ep[1] != 0) {
+                            void* x = fn_802817DC(lbl_8054E178, vi);
+                            void* d = K3D_ROOT_P(0x104);
+                            ((void (*)(void*, unsigned long, void*, void*))DEV_VT(d, 0x34))(d, k, x, lbl_8054E178);
+                        }
+                    }
+                } else {
+                    for (; ep < eend; ep += 2, k++) {
+                        if (ep[1] != 0) {
+                            void* obj = fn_8022AAD8(K3D_ROOT_P(0x454), k, ep[0], vi);
+                            void* d = K3D_ROOT_P(0x104);
+                            if ((*(unsigned long*)((char*)obj + 0x18) & *(unsigned long*)((char*)d + 0x14)) != 0) {
+                                ((void (*)(void*, unsigned long, void*, void*))DEV_VT(d, 0x34))(d, k, obj, lbl_8054E178);
+                            }
+                        }
+                    }
+                }
+                void* dv = K3D_ROOT_P(0x104);
+                ((void (*)(void*))DEV_VT(dv, 0x30))(dv);
+            }
+        }
+    }
+    K3D_ROOT_P(0x430) = 0;
+}
+
 // ---- 0x80249484: K3D_VegUnit::SetVegGeometry(K3D_VertexFormat*)
 // NONMATCHING: 99.8% argument register order of the K3D vtable call
 void K3D_VegUnit::SetVegGeometry(K3D_VertexFormat* fmt) {
@@ -696,9 +904,11 @@ void K3D_VegUnit::SetVegGeometry(K3D_VertexFormat* fmt) {
 
 // ---- 0x80249534: fn_80249534(self, geom, buf, nrm, count, cb, arg, pass): hashed jitter test per vertex,
 // pass 0 counts the points, pass 1 writes them into self's point buffer (0x1C per point)
-// NONMATCHING: 69% loop-variable register allocation (hash, pointer and offset locals)
+// NONMATCHING: 81% loop-variable register allocation and the a3/a4/cb parameter spill slots
 extern "C" void fn_80249534(void* self, void* geom, void* buf, long a3, long a4, void (*cb)(), long a6, long a7) {
     unsigned char* s = (unsigned char*)self;
+    long sp8 = a6;
+    long spC = a7;
     unsigned long ar27 = 0;
     unsigned long ar26 = 0;
     unsigned long ar25 = 0;
@@ -782,14 +992,14 @@ extern "C" void fn_80249534(void* self, void* geom, void* buf, long a3, long a4,
         seed += 0x2000;
         w29 += 4;
     }
-    if (a7 != 0) {
-        ((void (*)(void*, long))cb)(self, a6);
-    } else {
+    if (spC == 0) {
         if (k >= 0x2710) {
             k = 0x2710;
         }
         fn_802499DC((char*)self + 0xD0, k);
-        fn_80249534(self, geom, buf, a3, a4, cb, a6, 1);
+        fn_80249534(self, geom, buf, a3, a4, cb, sp8, 1);
+    } else {
+        ((void (*)(void*, long))cb)(self, sp8);
     }
 }
 
@@ -841,7 +1051,7 @@ extern "C" long fn_80249A1C(void* buf, unsigned long n) {
     return 1;
 }
 
-// ---- 0x80249A9C and K3D_veg::DrawVeg (0x80248E54) are not written yet.
+// ---- 0x80249A9C is not written yet.
 
 // ---- 0x8024A668: fn_8024A668(self, vi, geom, cb, arg): picks the vertex source, then runs the generator
 extern "C" void fn_8024A668(void* self, K3D_VisualInstance* vi, K3D_geometric* geom, void (*cb)(void*, void*), void* arg) {

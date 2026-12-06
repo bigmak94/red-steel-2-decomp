@@ -202,7 +202,8 @@ SCR_tt_ComLinkChannel_::~SCR_tt_ComLinkChannel_() {
 }
 
 // 0x800CD22C / 0x800CD248 (__arraydtor$53541 / $53551): compiler-generated array destructors of the two
-// SCR_tt_ComLinkChannel_ tables (__destroy_arr, 0x38 x 0x80). Not written: the compiler's '$' names cannot be spelled.
+// SCR_tt_ComLinkChannel_ tables (__destroy_arr(base, __dt__22SCR_tt_ComLinkChannel_Fv, 0x38, 0x80)). Not written:
+// the '$' in the symbol name is rejected by the compiler and an asm label override is not accepted either.
 
 // ---- 0x800CD264: SCR::IFVSeti(long, long) -----------------------------------------------------------------
 void SCR::IFVSeti(long idx, long v) {

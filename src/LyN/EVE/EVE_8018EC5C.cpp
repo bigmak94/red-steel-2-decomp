@@ -912,7 +912,7 @@ identity:
 }
 
 // ---- 8019080C ----
-// NONMATCHING: 86% register allocation of the 1332-byte writer (more live pointers than the target); logic verified
+// NONMATCHING: 99% register allocation and scheduling of the short conversions; logic verified
 // Script-track item writer (counterpart of fn_8018FA44): stores the item's values into the stream cursor.
 extern "C" unsigned long* fn_8019080C(EVE_tt_LoadCtx* ctx, EVE_tt_Track* tr, unsigned short idx,
                                       unsigned long* cur, unsigned short* ps) {
@@ -945,7 +945,7 @@ extern "C" unsigned long* fn_8019080C(EVE_tt_LoadCtx* ctx, EVE_tt_Track* tr, uns
             } else if (tr->u18 & 0x04000000) {
                 fn_80017540(p29, 1.0f, 1.0f, 1.0f);
             } else if (tr->u18 & 0x08000000) {
-                for (long i = 0; i < 9; i++) p28[i] = 0;
+                p28[0] = 0; p28[1] = 0; p28[2] = 0; p28[3] = 0; p28[4] = 0; p28[5] = 0; p28[6] = 0; p28[7] = 0; p28[8] = 0;
             } else {
                 fn_801904D0(p31);
             }
@@ -954,16 +954,23 @@ extern "C" unsigned long* fn_8019080C(EVE_tt_LoadCtx* ctx, EVE_tt_Track* tr, uns
             float v1 = fn_8002CE54(&sp8, 2, 0);
             float v2 = fn_8002CE54(&sp8, 2, 0);
             if (tr->u18 & 0x02000000) {
-                p30[0] = (short)(lbl_8054F098 * (v0 - 1.0f) + lbl_8054F0DC);
-                p30[1] = (short)(lbl_8054F098 * (v1 - 1.0f) + lbl_8054F0DC);
-                p30[2] = (short)(lbl_8054F098 * (v2 - 1.0f) + lbl_8054F0DC);
+                short c0 = (short)(lbl_8054F098 * (v0 - 1.0f) + lbl_8054F0DC);
+                short c1 = (short)(lbl_8054F098 * (v1 - 1.0f) + lbl_8054F0DC);
+                short c2 = (short)(lbl_8054F098 * (v2 - 1.0f) + lbl_8054F0DC);
+                p30[0] = c0;
+                p30[1] = c1;
+                p30[2] = c2;
             } else if (tr->u18 & 0x04000000) {
                 fn_80017540(p29, v0, v1, v2);
             } else if (tr->u18 & 0x08000000) {
-                for (long i = 0; i < 9; i++) p28[i] = 0;
-                p28[0] = (short)(lbl_8054F098 * (v0 - 1.0f) + lbl_8054F0DC);
-                p28[4] = (short)(lbl_8054F098 * (v1 - 1.0f) + lbl_8054F0DC);
-                p28[8] = (short)(lbl_8054F098 * (v2 - 1.0f) + lbl_8054F0DC);
+                short c0 = (short)(lbl_8054F098 * (v0 - 1.0f) + lbl_8054F0DC);
+                short c1 = (short)(lbl_8054F098 * (v1 - 1.0f) + lbl_8054F0DC);
+                short c2 = (short)(lbl_8054F098 * (v2 - 1.0f) + lbl_8054F0DC);
+                p28[0] = c0;
+                p28[1] = 0; p28[2] = 0; p28[3] = 0;
+                p28[4] = c1;
+                p28[5] = 0; p28[6] = 0; p28[7] = 0;
+                p28[8] = c2;
             } else {
                 fn_801904D0(p31);
                 p31->m[0][0] = v0;
@@ -1019,21 +1026,22 @@ void EVE::ScriptEvent_Destroy(EVE_tt_Track* tr, unsigned short idx) {
 }
 
 // ---- 80190D94 ----
-// NONMATCHING: 81% register allocation around the lbl_804B2904 pool lookup; logic verified
+// NONMATCHING: 89% register allocation (count/var31 swapped) and the lbl_804A807C address materialization around the pool lookup; logic verified
 extern "C" unsigned long* fn_80190D94(void* lt, EVE_tt_Track* tr, unsigned short idx, unsigned long* cur,
                                       unsigned short* ps) {
     unsigned long* sp8 = cur;
     sp8 = fn_8018A2FC(tr, idx, cur, ps);
-    unsigned long var31 = 0;
     EVE_tt_SItem* it = (EVE_tt_SItem*)(tr->items + (unsigned long)idx * 8);
     unsigned long count = fn_8002CCDC(&sp8, 2, 0, 0);
     it->p4 = 0;
+    unsigned long var31 = 0;
     if (count != 0) {
         unsigned long* pool = (unsigned long*)fn_802CC540(0);
+        char* heap = lbl_804A807C;
         if (pool != 0) {
-            var31 = pool[*(unsigned long*)(lbl_804A807C + 0x388)];
+            var31 = pool[*(unsigned long*)(heap + 0x388)];
         }
-        it->p4 = (unsigned long*)fn_800400DC(lbl_804A807C, count * 4, *(void**)(lbl_804A807C + var31 * 0x2c + 0x3c));
+        it->p4 = (unsigned long*)fn_800400DC(heap, count * 4, *(void**)(heap + var31 * 0x2c + 0x3c));
         it->p4[0] = count;
         fn_8002D9B8(it->p4 + 1, &sp8, count - 1, 2, 0);
     }
@@ -1050,7 +1058,7 @@ void EVE::ScriptTrack_Resolve(EVE_tt_ListTracks* lt, EVE_tt_Track* tr) {
 }
 
 // ---- 80190EE4 ----
-// NONMATCHING: 88% scheduling of the script-VM save/restore loads and the frame buffer; logic verified
+// NONMATCHING: 98% register allocation of the script-VM save/restore loads; logic verified
 // Script event: saves the script-VM frame (depth at +0, frames of 0x238 bytes at +4, state at +0x23804..+0x23814),
 // runs the event's opcode chain through the table lbl_804B2904 (record: +4 = function, +8 = tag), then restores it.
 extern char* lbl_8054DDF0;
@@ -1075,33 +1083,36 @@ void EVE::ScriptEvent_Play(EVE_tt_Track* tr, EVE_tt_BaseEvent* ev, EVE_tt_ListPa
         memcpy(sp8, lbl_8054DDF0 + 4, (depth + 1) * 0x238);
     } else {
         var24 = (unsigned long*)fn_80040290(lbl_804A807C, (depth + 1) * 0x238);
-        memcpy(var24, lbl_8054DDF0 + 4, (depth + 1) * 0x238);
+        memcpy(var24, lbl_8054DDF0 + 4, (*(unsigned long*)lbl_8054DDF0 + 1) * 0x238);
     }
     *(unsigned long*)(lbl_8054DDF0 + 0x23810) = 0;
     *(unsigned long*)(lbl_8054DDF0 + 0x2380C) = 0;
     *(unsigned long*)(lbl_8054DDF0 + 0x23814) = 0;
     *(unsigned long*)lbl_8054DDF0 = 0;
-    *(unsigned long*)(lbl_8054DDF0 + 0x23808) = *(unsigned long*)((char*)p + 8);
-    *(unsigned long*)(lbl_8054DDF0 + 0x23804) = *(unsigned long*)((char*)p + 8);
+    unsigned long pv8 = *(unsigned long*)((char*)p + 8);
+    *(unsigned long*)(lbl_8054DDF0 + 0x23808) = pv8;
+    *(unsigned long*)(lbl_8054DDF0 + 0x23804) = pv8;
     memset(lbl_8054DDF0 + 4, 0, 0x238);
     unsigned long* v3 = block + 1;
-    unsigned long n = block[0];
+    unsigned long n = (*(unsigned long**)((char*)ev + 4))[0];   // reloaded after the memset call
     unsigned long flag = 0;
-    unsigned long count = *(unsigned long*)(lbl_804B2904 + 0xc);
-    char* base = *(char**)lbl_804B2904;
-    unsigned long stride = *(unsigned long*)(lbl_804B2904 + 4);
     if (n > 3) {
         unsigned long a = v3[2];
-        if (a < count && *(unsigned long*)(base + a * stride + 8) == 0x080C0000) {
-            if (n > 6) {
-                unsigned long b = v3[5];
-                if (b < count && *(unsigned long*)(base + b * stride + 8) == 0x080D0000 && v3[4] == 0) {
-                    v3 += 6;
-                    flag = 1;
-                    *(unsigned long*)(lbl_8054DDF0 + 0x2380C) = *(unsigned long*)((char*)p + 0xc);
+        unsigned long count = *(unsigned long*)(lbl_804B2904 + 0xc);
+        if (a < count) {
+            unsigned long stride = *(unsigned long*)(lbl_804B2904 + 4);
+            char* base = *(char**)lbl_804B2904;
+            if (*(unsigned long*)(base + a * stride + 8) == 0x080C0000) {
+                if (n > 6) {
+                    unsigned long b = v3[5];
+                    if (b < count && *(unsigned long*)(base + b * stride + 8) == 0x080D0000 && v3[4] == 0) {
+                        v3 += 6;
+                        flag = 1;
+                        *(unsigned long*)(lbl_8054DDF0 + 0x2380C) = *(unsigned long*)((char*)p + 0xc);
+                    }
                 }
+                if (v3[1] == 0 && flag == 0) v3 += 3;
             }
-            if (v3[1] == 0 && flag == 0) v3 += 3;
         }
     }
     while ((unsigned long)v3 > 6 && *v3 != 0) {

@@ -269,13 +269,12 @@ public:
 };
 
 // ---- 0x801BE294: SLib_insert_3dVolume::SLib_insert_3dVolume() (out of line, returns this)
-// NONMATCHING: 72.5% field store order and float constant registers differ
 extern "C" void* __ct__20SLib_insert_3dVolumeFv(void* self) {
     SLib_insert_3dVolume* o = (SLib_insert_3dVolume*)self;
     fn_801BDF08((char*)self);
     *(void**)self = lbl_8044F42C;
-    o->type = 3;
     o->param = 6;
+    o->type = 3;
     o->n0C = 1;
     o->a40 = 0.0f;
     o->rng[0][0] = 20.0f;
@@ -284,6 +283,18 @@ extern "C" void* __ct__20SLib_insert_3dVolumeFv(void* self) {
     o->k44[0] = 2.8205557f;
     o->k50[0] = 0.00014975155f;
     o->k5c[0] = 0.049717516f;
+    o->rng[1][0] = 20.0f;
+    o->rng[1][1] = 168.0f;
+    o->rng[1][2] = 500.0f;
+    o->rng[2][0] = 20.0f;
+    o->rng[2][1] = 168.0f;
+    o->rng[2][2] = 500.0f;
+    o->k44[1] = 2.8205557f;
+    o->k44[2] = 2.8205557f;
+    o->k50[1] = 0.00014975155f;
+    o->k50[2] = 0.00014975155f;
+    o->k5c[1] = 0.049717516f;
+    o->k5c[2] = 0.049717516f;
     for (unsigned long i = 0; i < 3; i++) o->crv[i] = 0;
     return self;
 }
@@ -309,10 +320,9 @@ unsigned long SLib_insert_3dVolume::u_GetRAMSize(unsigned long ul) const {
 }
 
 // ---- 0x801BE740: SLib_insert_3dVolume::po_Duplicate()
-// NONMATCHING: 73.3% heap-index expression and the Copy call sequence differ
 SLib_insert_3dVolume* SLib_insert_3dVolume::po_Duplicate() {
-    char* heap = lbl_804A807C;
     char* tbl = fn_802CC540(0);
+    char* heap = lbl_804A807C;
     unsigned long idx = tbl ? *(unsigned long*)(tbl + (*(unsigned long*)(heap + 0x388) << 2)) : 0;
     void* o = fn_800400DC(heap, 0x68, *(unsigned long*)(heap + idx * 0x2C + 0x3C));
     if (o) o = __ct__20SLib_insert_3dVolumeFv(o);
@@ -321,22 +331,22 @@ SLib_insert_3dVolume* SLib_insert_3dVolume::po_Duplicate() {
 }
 
 // ---- 0x801BE7DC: SLib_insert_3dVolume::Copy(SLib_insert*)
-// NONMATCHING: 15.6% asm copies every field unrolled in address order; loops here do not match
 void SLib_insert_3dVolume::Copy(SLib_insert* src) {
     SLib_insert_3dVolume* s = (SLib_insert_3dVolume*)src;
     n0C = s->n0C;
-    for (int r = 0; r < 3; r++) {
-        for (int a = 0; a < 3; a++) rng[r][a] = s->rng[r][a];
-    }
+    rng[0][0] = s->rng[0][0]; rng[0][1] = s->rng[0][1]; rng[0][2] = s->rng[0][2];
+    rng[1][0] = s->rng[1][0]; rng[1][1] = s->rng[1][1]; rng[1][2] = s->rng[1][2];
+    rng[2][0] = s->rng[2][0]; rng[2][1] = s->rng[2][1]; rng[2][2] = s->rng[2][2];
+    a40 = s->a40;
+    k44[0] = s->k44[0]; k44[1] = s->k44[1]; k44[2] = s->k44[2];
+    k50[0] = s->k50[0]; k50[1] = s->k50[1]; k50[2] = s->k50[2];
+    k5c[0] = s->k5c[0]; k5c[1] = s->k5c[1]; k5c[2] = s->k5c[2];
+    w08 = s->w08;
     for (unsigned long i = 0; i < 3; i++) {
         if (crv[i]) MTH_CurveDestroyFile__FP12MTH_tt_Curve(crv[i]);
         crv[i] = s->crv[i];
         if (crv[i]) LOA_AddRefToAddress__FPvl(crv[i], 1);
     }
-    a40 = s->a40;
-    for (int i = 0; i < 3; i++) k44[i] = s->k44[i];
-    for (int i = 0; i < 3; i++) k50[i] = s->k50[i];
-    for (int i = 0; i < 3; i++) k5c[i] = s->k5c[i];
 }
 
 // ---- 0x801BE474: SLib_insert_3dVolume::Load(loader, version) (unnamed in the packet)
@@ -403,25 +413,30 @@ public:
 };
 
 // ---- 0x801BE908: SLib_insert_instance_3dVolume::SLib_insert_instance_3dVolume(SLib_insert*) (out of line, returns this)
-// NONMATCHING: 84.5% store order around the sub-object ctor and memset differ
+// NONMATCHING: 85.1% the target builds flags 1|2|8 with ori after the sub-object ctor (store after the li r4,0); folded here
 extern "C" void* __ct__29SLib_insert_instance_3dVolumeFP11SLib_insert(void* self, SLib_insert* src) {
     SLib_insert_instance_3dVolume* o = (SLib_insert_instance_3dVolume*)self;
-    *(void**)self = __vt__29SLib_insert_instance_3dVolume;
     o->flags = 0;
+    *(void**)self = __vt__29SLib_insert_instance_3dVolume;
     *(SLib_insert**)((char*)self + 8) = src;
     fn_8001594C((char*)self + 0x0C);
-    o->flags = 0xB;
+    unsigned long f = 1;
+    f |= 2;
+    f |= 8;
+    o->flags = f;
     memset((char*)self + 0x18, 0, 0x40);
     return self;
 }
 
 // ---- 0x801BE974: SLib_insert_instance_3dVolume::Notify(te_Notification, void*, unsigned long)
-// NONMATCHING: 66.0% tail-call form and the CalcOffset pointer load differ
 void SLib_insert_instance_3dVolume::Notify(SLib_insert_instance::te_Notification n, void* data, unsigned long ul) {
-    if (n == 0) {
+    switch (n) {
+    case 0:
         SetCalcOffsetFunction__17SLib_set_instanceFPFP14MTH_tt_Vector3P13SLib_instanceUllPv_vPv(data, (void*)&CalcOffset, this);
-    } else if (n == 1) {
+        break;
+    case 1:
         fn_801BE9B0(this, data, (void*)ul);
+        break;
     }
 }
 
@@ -431,28 +446,29 @@ extern "C" void* GetNextActiveMicro__4SLibFRl(void* slib, long* idx);
 extern "C" void SLib_ApplyMicroBalance__FP13SLib_tt_MicroRf(void* micro, float& f);
 extern "C" void fn_801BF1A0(void* self, float* a, float* b, float* c, float* d, void* set, void* micro);
 extern "C" long u_GetLfeRank__13SLib_instanceCFv(void* set);
-// NONMATCHING: 80.9% mask/loop structure and float operation order differ
+// NONMATCHING: 93.1% logic verified; register allocation of the loop pointers and mask differs
 extern "C" void fn_801BE9B0(void* selfv, void* setv, void* slib) {
     char* self = (char*)selfv;
     char* set = (char*)setv;
-    float f30 = 0.0f;
-    float f31 = 0.0f;
-    float d18[8];
-    float a38[8];
-    float b58[8];
+    float num = 0.0f;
+    float den = 0.0f;
     float c78[8];
-    for (int i = 0; i < 8; i++) { b58[i] = 0.0f; c78[i] = 0.0f; }
+    float b58[8];
+    float a38[8];
+    float d18[8];
     unsigned long n = *(unsigned short*)(set + 0x1E0);
+    memset(c78, 0, 0x20);
+    memset(b58, 0, 0x20);
     unsigned long mask = GetOutputFromRouting__4SLibFUl(slib, *(unsigned long*)(set + 0x19C));
     long idx = 0;
     char* micro = (char*)GetNextActiveMicro__4SLibFRl(slib, &idx);
     while (micro) {
         if (mask & (1ul << *(unsigned long*)(micro + 4))) {
-            float out12, out8;
+            float out8, out12;
             fn_801BF1A0(self, &out12, &out8, a38, d18, set, micro);
             SLib_ApplyMicroBalance__FP13SLib_tt_MicroRf(micro, out8);
-            f30 += out8;
-            f31 = out12 * out8 + f31;
+            den += out8;
+            num = out12 * out8 + num;
             for (unsigned long i = 0; i < n; i++) {
                 SLib_ApplyMicroBalance__FP13SLib_tt_MicroRf(micro, d18[i]);
                 b58[i] = a38[i] * d18[i] + b58[i];
@@ -462,8 +478,8 @@ extern "C" void fn_801BE9B0(void* selfv, void* setv, void* slib) {
         micro = (char*)GetNextActiveMicro__4SLibFRl(slib, &idx);
     }
     long r30 = 0;
-    if (f30 != 0.0f) {
-        r30 = (long)(0.5f + f31 / f30);
+    if (den != 0.0f) {
+        r30 = (long)(0.5f + num / den);
         *(long*)(set + 0x78) += r30;
     }
     if (*(unsigned long*)(set + 0x220) > 1) {
@@ -503,7 +519,10 @@ extern "C" void* pt_GetChannelItem__13SLib_instanceFUl(void* inst, unsigned long
 extern "C" void* pt_GetMicroOrientation__4SLibFl(void* slib, long ch);
 extern "C" void fn_80010CE0(void* out, const void* in, const void* m);
 extern "C" float MTH_f32_Vec3DotProduct__FPC14MTH_tt_Vector3PC14MTH_tt_Vector3(const void* a, const void* b);
-// NONMATCHING: 40.3% branch layout and fsel clamp expression order differ; logic transcribed from the asm
+// Paired-single 3-float copy (same asm as MTH_M_VecCopy in lyn.h, which this file does not include)
+#define SLib_VecCopy(d, s) { register float* _d = (d); register const float* _s = (s); asm { psq_l f0, 0(_s), 0, 0; psq_st f0, 0(_d), 0, 0; psq_l f0, 8(_s), 1, 0; psq_st f0, 8(_d), 1, 0 } }
+#define SLib_VecCopyF1(d, s) { register float* _d = (d); register const float* _s = (s); asm { psq_l f1, 0(_s), 0, 0; psq_st f1, 0(_d), 0, 0; psq_l f0, 8(_s), 1, 0; psq_st f0, 8(_d), 1, 0 } }
+// NONMATCHING: 96.7% logic verified block by block; the target keeps the second copy in f0 and a few reloads differ in register choice
 void SLib_insert_instance_3dVolume::CalcOffset(MTH_tt_Vector3* out, SLib_instance* inst, unsigned long ul, long l, void* p) {
     char* I = (char*)inst;
     char* m26 = I + 0xD8;
@@ -513,55 +532,70 @@ void SLib_insert_instance_3dVolume::CalcOffset(MTH_tt_Vector3* out, SLib_instanc
     }
     fn_8001594C(out);
     float* o = (float*)out;
-    char* ins = *(char**)((char*)p + 0x08);
-    unsigned long n = *(unsigned long*)(ins + 0x0C);
+    float vA[3];
     float tmp[3];
     float t[3];
+    unsigned long n = *(unsigned long*)(*(char**)((char*)p + 0x08) + 0x0C);
     if (n & 1) {
-        float a40 = *(float*)(ins + 0x40);
+        float a40 = *(float*)(*(char**)((char*)p + 0x08) + 0x40);
         if (a40 == 0.0f) return;
-        float* src;
-        if (n & 2) src = (float*)(I + 0xE4);
-        else if (n & 4) src = (float*)(I + 0xF4);
-        else if (n & 8) src = (float*)(I + 0x104);
+        if (n & 2) { SLib_VecCopyF1(vA, (const float*)(I + 0xE4)); }
+        else if (n & 4) { SLib_VecCopyF1(vA, (const float*)(I + 0xF4)); }
+        else if (n & 8) { SLib_VecCopyF1(vA, (const float*)(I + 0x104)); }
         else return;
-        tmp[0] = src[0]; tmp[1] = src[1]; tmp[2] = src[2];
+        SLib_VecCopyF1(tmp, vA);
         fn_80010CE0(t, pt_GetMicroOrientation__4SLibFl(*(void**)(I + 0x04), l), m26);
         float d = MTH_f32_Vec3DotProduct__FPC14MTH_tt_Vector3PC14MTH_tt_Vector3(t, tmp);
-        float h = 0.5f * a40;
         float f;
-        if (d >= 0.0f) f = (h - d >= 0.0f) ? d : h;
-        else f = (h + d >= 0.0f) ? d : -h;
+        if (d >= 0.0f) {
+            float A = *(float*)(*(char**)((char*)p + 0x08) + 0x40);
+            f = (float)__fsel(0.5f * A - d, d, 0.5f * A);
+        } else {
+            float na = -*(float*)(*(char**)((char*)p + 0x08) + 0x40);
+            f = (float)__fsel(-(0.5f * na - d), d, 0.5f * na);
+        }
         o[0] = tmp[0] * f;
         o[1] = tmp[1] * f;
         o[2] = tmp[2] * f;
     } else {
         fn_80010CE0(t, pt_GetMicroOrientation__4SLibFl(*(void**)(I + 0x04), l), m26);
-        if (!(n & 2)) {
-            tmp[0] = *(float*)(I + 0xE4); tmp[1] = *(float*)(I + 0xE8); tmp[2] = *(float*)(I + 0xEC);
+        if (!(*(unsigned long*)(*(char**)((char*)p + 0x08) + 0x0C) & 2)) {
+            SLib_VecCopy(tmp, (const float*)(I + 0xE4));
             float d = MTH_f32_Vec3DotProduct__FPC14MTH_tt_Vector3PC14MTH_tt_Vector3(t, tmp);
-            float r = *(float*)(ins + 0x10);
             float f;
-            if (d >= 0.0f) f = (r - d >= 0.0f) ? d : r;
-            else f = (d + r >= 0.0f) ? d : -r;
+            if (d >= 0.0f) {
+                float r = *(float*)(*(char**)((char*)p + 0x08) + 0x10);
+                f = (float)__fsel(r - d, d, r);
+            } else {
+                float nr = -*(float*)(*(char**)((char*)p + 0x08) + 0x10);
+                f = (float)__fsel(d - nr, d, nr);
+            }
             o[0] = tmp[0] * f;
         }
-        if (!(n & 4)) {
-            tmp[0] = *(float*)(I + 0xF4); tmp[1] = *(float*)(I + 0xF8); tmp[2] = *(float*)(I + 0xFC);
+        if (!(*(unsigned long*)(*(char**)((char*)p + 0x08) + 0x0C) & 4)) {
+            SLib_VecCopy(tmp, (const float*)(I + 0xF4));
             float d = MTH_f32_Vec3DotProduct__FPC14MTH_tt_Vector3PC14MTH_tt_Vector3(t, tmp);
-            float r = *(float*)(ins + 0x1C);
             float f;
-            if (d >= 0.0f) f = (r - d >= 0.0f) ? d : r;
-            else f = (d + r >= 0.0f) ? d : -r;
+            if (d >= 0.0f) {
+                float r = *(float*)(*(char**)((char*)p + 0x08) + 0x1C);
+                f = (float)__fsel(r - d, d, r);
+            } else {
+                float nr = -*(float*)(*(char**)((char*)p + 0x08) + 0x1C);
+                f = (float)__fsel(d - nr, d, nr);
+            }
             o[1] = tmp[1] * f;
         }
-        if (!(n & 8)) {
-            tmp[0] = *(float*)(I + 0x104); tmp[1] = *(float*)(I + 0x108); tmp[2] = *(float*)(I + 0x10C);
+        if (!(*(unsigned long*)(*(char**)((char*)p + 0x08) + 0x0C) & 8)) {
+            SLib_VecCopy(tmp, (const float*)(I + 0x104));
             float d = MTH_f32_Vec3DotProduct__FPC14MTH_tt_Vector3PC14MTH_tt_Vector3(t, tmp);
-            float r = *(float*)(ins + 0x28);
             float f;
-            if (d >= 0.0f) f = (r - d >= 0.0f) ? d : r;
-            else f = (d + r >= 0.0f) ? d : -r;
+            if (d >= 0.0f) {
+                float r = *(float*)(*(char**)((char*)p + 0x08) + 0x28);
+                f = (float)__fsel(r - d, d, r);
+            } else {
+                float nr = -*(float*)(*(char**)((char*)p + 0x08) + 0x28);
+                f = (float)__fsel(d - nr, d, nr);
+            }
             o[2] = tmp[2] * f;
         }
     }
@@ -572,20 +606,24 @@ extern "C" void* pt_GetMicroOrientation__4SLibFl(void* slib, long ch);
 extern "C" long i_SphericComputing__29SLib_insert_instance_3dVolumeFP13SLib_instancePC14MTH_tt_Vector3PC14MTH_tt_Vector3(void* self, void* inst, const void* vec, const void* orient);
 extern "C" long i_AxisComputing__29SLib_insert_instance_3dVolumeFP13SLib_instancePC14MTH_tt_Vector3PC14MTH_tt_Vector3l(void* self, void* inst, const void* vec, const void* orient, long axis);
 extern "C" double PSVECMag(const void* v);
-// NONMATCHING: 70.2% sum/transform order and the axis loop differ
+// NONMATCHING: 99.2% logic verified; the stack slots of the tmp and t arrays and the frsp register differ
 extern "C" long fn_801BF024(void* self, float* pf, void* inst, const float* vec, void* micro) {
+    float off[3];
     float sum[3];
+    long tmp[3];
     float t[3];
     void* orient = pt_GetMicroOrientation__4SLibFl(*(void**)((char*)inst + 0x04), *(long*)((char*)micro + 0x04));
-    fn_8001594C(sum);
-    SLib_insert_instance_3dVolume::CalcOffset((MTH_tt_Vector3*)sum, (SLib_instance*)inst, 0xFFFFFFFFul, *(long*)((char*)micro + 0x04), self);
-    sum[0] = sum[0] + vec[0];
-    sum[1] = sum[1] + vec[1];
-    sum[2] = sum[2] + vec[2];
+    SLib_insert_instance_3dVolume::CalcOffset((MTH_tt_Vector3*)off, (SLib_instance*)inst, 0xFFFFFFFFul, *(long*)((char*)micro + 0x04), self);
+    {
+        register const float* _v = vec;
+        register const float* _o = off;
+        register float* _s = sum;
+        asm { psq_l f1, 0(_v), 0, 0; psq_l f3, 0(_o), 0, 0; psq_l f2, 8(_o), 1, 0; psq_l f0, 8(_v), 1, 0; ps_add f1, f3, f1; ps_add f0, f2, f0; psq_st f1, 0(_s), 0, 0; psq_st f0, 8(_s), 1, 0 }
+    }
     fn_80010CE0(t, orient, sum);
     float mag = (float)PSVECMag(t);
     *pf = mag;
-    *pf = (mag >= 100000.0f) ? (1.0f / mag) : 0.00001f;
+    *pf = (mag < 0.00001f) ? 100000.0f : 1.0f / mag;
     long ret = 0;
     char* ins = *(char**)((char*)self + 0x08);
     unsigned long n = *(unsigned long*)(ins + 0x0C);
@@ -593,23 +631,22 @@ extern "C" long fn_801BF024(void* self, float* pf, void* inst, const float* vec,
         return i_SphericComputing__29SLib_insert_instance_3dVolumeFP13SLib_instancePC14MTH_tt_Vector3PC14MTH_tt_Vector3(self, inst, sum, orient);
     }
     if (n & 0xE) {
-        long tmp[3];
         for (long i = 0; i < 3; i++) {
-            if (n & (2ul << i)) tmp[i] = i_AxisComputing__29SLib_insert_instance_3dVolumeFP13SLib_instancePC14MTH_tt_Vector3PC14MTH_tt_Vector3l(self, inst, vec, orient, i);
+            if (*(unsigned long*)(*(char**)((char*)self + 0x08) + 0x0C) & (2ul << i)) tmp[i] = i_AxisComputing__29SLib_insert_instance_3dVolumeFP13SLib_instancePC14MTH_tt_Vector3PC14MTH_tt_Vector3l(self, inst, vec, orient, i);
             else tmp[i] = 0;
         }
-        ret = tmp[0] + tmp[2] + tmp[1];
+        ret = tmp[1] + (tmp[2] + tmp[0]);
     }
     return ret;
 }
 
 // ---- 0x801BF1A0: per-micro sub-pass (unnamed); fills out12, out8 and the d18 / a38 arrays
 extern "C" long fn_801BF024(void* self, float* pf, void* inst, const float* vec, void* micro);
-// NONMATCHING: 85.8% loop codegen and the entry test order differ
+// NONMATCHING: 99.6% register allocation of the loop pointers differs
 extern "C" void fn_801BF1A0(void* self, float* out12, float* out8, float* a38, float* d18, void* setv, void* micro) {
     char* set = (char*)setv;
-    for (int i = 0; i < 8; i++) d18[i] = 0.0f;
     *out8 = 0.0f;
+    memset(d18, 0, 0x20);
     void* orient = pt_GetMicroOrientation__4SLibFl(*(void**)(set + 0x04), *(long*)((char*)micro + 0x04));
     if (!orient) return;
     long ret = fn_801BF024(self, out8, set, (const float*)(set + 0xD8), micro);
@@ -618,7 +655,7 @@ extern "C" void fn_801BF1A0(void* self, float* out12, float* out8, float* a38, f
     unsigned long mask = 0;
     for (unsigned long i = 0; i < n; i++) mask |= *(unsigned long*)(*(char**)(set + 0x224) + i * 0xB8 + 0x04);
     if (mask & 0x20) {
-        for (unsigned long i = 0; i < n; i++) {
+        for (unsigned long i = 0; i < *(unsigned long*)(set + 0x220); i++) {
             char* e = *(char**)(set + 0x224) + i * 0xB8;
             if (*(unsigned long*)(e + 0x04) & 0x20) {
                 unsigned long idx = *(unsigned long*)e;
@@ -638,50 +675,47 @@ extern "C" long iGetiVolFromfVol__4SLibFf(void* self, float f);
 extern "C" float MTH_f32_CurveInterpolate__FPC12MTH_tt_Curvef(const void* curve, float f);
 template <class T> void SLib_Clamp(T& v, T lo, T hi);
 template <class T> T SLib_Blend(T a, T b, float f);
-// NONMATCHING: 55.8% clamp branch layout differs; the asm passes ins (not slib) to iGetiVolFromfVol on some paths, kept as read
+// NONMATCHING: 82.4% logic verified block by block; block placement of the early-return and stable paths and one operand order differ
 extern "C" long i_SphericComputing__29SLib_insert_instance_3dVolumeFP13SLib_instancePC14MTH_tt_Vector3PC14MTH_tt_Vector3(void* selfv, void* inst, const void* vec, const void* orient) {
     char* self = (char*)selfv;
     char* slib = (char*)inst;
     float t[3];
     fn_80010CE0(t, orient, vec);
-    float dist = (float)PSVECMag(t);
-    char* ins = *(char**)(self + 0x08);
-    void* crv = *(void**)(ins + 0x34);
-    if (crv) {
-        float d = dist;
-        SLib_Clamp<float>(d, ((float*)crv)[0], ((float*)crv)[1]);
-        float v = MTH_f32_CurveInterpolate__FPC12MTH_tt_Curvef(crv, d);
-        return (long)(100.0f * v + 0.5f);
-    }
-    float f31 = *(float*)(ins + 0x10);
-    float f30 = *(float*)(ins + 0x14);
-    float f29 = *(float*)(ins + 0x18);
+    float dist = PSVECMag(t);
+    void* crv = *(void**)(*(char**)(self + 0x08) + 0x34);
+    if (crv) goto curve_path;
+    {
+    float f31 = *(float*)(*(char**)(self + 0x08) + 0x10);
+    float f30 = *(float*)(*(char**)(self + 0x08) + 0x14);
+    float f29 = *(float*)(*(char**)(self + 0x08) + 0x18);
     float f28 = 1.0f;
     void* grp = GetGroupInsert__4SLibFUll(*(void**)(slib + 0x04), *(unsigned long*)(slib + 0x19C), 2);
     if (grp) {
         float* g = (float*)grp;
-        f31 = SLib_Blend<float>(*(float*)(ins + 0x10), *(float*)(ins + 0x10) * g[3], g[2]);
-        f30 = SLib_Blend<float>(*(float*)(ins + 0x14), *(float*)(ins + 0x14) * g[4], g[2]);
-        f29 = SLib_Blend<float>(*(float*)(ins + 0x18), *(float*)(ins + 0x18) * g[5], g[2]);
+        f31 = SLib_Blend<float>(*(float*)(*(char**)(self + 0x08) + 0x10), *(float*)(*(char**)(self + 0x08) + 0x10) * g[3], g[2]);
+        f30 = SLib_Blend<float>(*(float*)(*(char**)(self + 0x08) + 0x14), *(float*)(*(char**)(self + 0x08) + 0x14) * g[4], g[2]);
+        f29 = SLib_Blend<float>(*(float*)(*(char**)(self + 0x08) + 0x18), *(float*)(*(char**)(self + 0x08) + 0x18) * g[5], g[2]);
         if (f30 < f31 || f29 < f30) {
-            f31 = *(float*)(ins + 0x10);
-            f30 = *(float*)(ins + 0x14);
-            f29 = *(float*)(ins + 0x18);
+            f31 = *(float*)(*(char**)(self + 0x08) + 0x10);
+            f30 = *(float*)(*(char**)(self + 0x08) + 0x14);
+            f29 = *(float*)(*(char**)(self + 0x08) + 0x18);
         }
         f28 = g[6];
     }
     if (dist > f31) return 0;
     if (dist > f30) {
         float r = fn_801BC674(f31 / dist);
-        return (long)(0.5f + (((1000.0f * r) * *(float*)(slib + 0x9DC)) * *(float*)(ins + 0x44)) * f28);
+        float xa = (1000.0f * r) * *(float*)(*(char**)(slib + 0x04) + 0x9DC);
+        float q = (xa * *(float*)(*(char**)(self + 0x08) + 0x44)) * f28;
+        return (long)(0.5f + q);
     }
-    if (!(f29 > 0.0f)) return iGetiVolFromfVol__4SLibFf(ins, *(float*)(ins + 0x5C));
-    f28 = f28 * *(float*)(slib + 0x9DC);
+    if (f29 <= 0.0f) return iGetiVolFromfVol__4SLibFf(*(char**)(self + 0x08), *(float*)(*(char**)(self + 0x08) + 0x5C));
+    f28 = f28 * *(float*)(*(char**)(slib + 0x04) + 0x9DC);
     if (fn_80016250(f28 - 1.0f) < 0.0000001f) {
-        float v = *(float*)(ins + 0x50) * (f30 - dist) + *(float*)(ins + 0x5C);
-        return iGetiVolFromfVol__4SLibFf(ins, v);
+        float v = *(float*)(*(char**)(self + 0x08) + 0x50) * (f30 - dist) + *(float*)(*(char**)(self + 0x08) + 0x5C);
+        return iGetiVolFromfVol__4SLibFf(*(char**)(self + 0x08), v);
     }
-    f28 = f28 * *(float*)(ins + 0x44);
+    f28 = f28 * *(float*)(*(char**)(self + 0x08) + 0x44);
     bool stable = fn_80016250(*(float*)(self + 0x18) - f28) < 0.0000001f
                && fn_80016250(*(float*)(self + 0x1C) - f31) < 0.0000001f
                && fn_80016250(*(float*)(self + 0x34) - f30) < 0.0000001f
@@ -696,5 +730,12 @@ extern "C" long i_SphericComputing__29SLib_insert_instance_3dVolumeFP13SLib_inst
         *(float*)(self + 0x40) = p / (f29 - f30);
     }
     float v = *(float*)(self + 0x40) * (f30 - dist) + *(float*)(self + 0x4C);
-    return iGetiVolFromfVol__4SLibFf(ins, v);
+    return iGetiVolFromfVol__4SLibFf(*(char**)(self + 0x08), v);
+    }
+curve_path:
+    SLib_Clamp<float>(dist, ((float*)crv)[0], ((float*)crv)[1]);
+    {
+        float v = MTH_f32_CurveInterpolate__FPC12MTH_tt_Curvef(crv, dist);
+        return (long)(100.0f * v + 0.5f);
+    }
 }

@@ -221,6 +221,9 @@ extern "C" void fn_80068814(char* self) {
     unsigned long n;
     unsigned long i;
     unsigned long w;
+    unsigned long k;
+    unsigned long j;
+    unsigned long m;
     char* buf;
     unsigned char bytes[12];
 
@@ -271,7 +274,21 @@ extern "C" void fn_80068814(char* self) {
         }
     }
     W32(0xC) = n;
-    for (i = 0; i < n; i++) {
+    i = 0;
+    if (n > 8) {
+        unsigned long cnt = (n - 8 + 7) >> 3;
+        unsigned long off = 0;
+        for (k = 0; k < cnt; k++) {
+            for (j = 0; j < 8; j++) {
+                char* e = (char*)W32(0x8) + off + j * 0xC;
+                *(unsigned long*)(e + 4) = W32(0x0);
+                *(unsigned long*)(e + 8) = W32(0x4);
+            }
+            i += 8;
+            off += 0x60;
+        }
+    }
+    for (; i < n; i++) {
         char* e = (char*)W32(0x8) + i * 0xC;
         *(unsigned long*)(e + 4) = W32(0x0);
         *(unsigned long*)(e + 8) = W32(0x4);
@@ -301,11 +318,27 @@ extern "C" void fn_80068814(char* self) {
         }
     }
     W32(0x30) = n;
-    for (i = 0; i < n; i++) {
+    i = 0;
+    if (n > 8) {
+        unsigned long cnt = (n - 8 + 7) >> 3;
+        unsigned long off = 0;
+        for (k = 0; k < cnt; k++) {
+            for (j = 0; j < 8; j++) {
+                char* e = (char*)W32(0x2C) + off + j * 0x10;
+                *(unsigned long*)(e + 4) = W32(0x20);
+                for (m = 0; m < 8; m++) {
+                    e[8 + m] = B8(0x24 + m);
+                }
+            }
+            i += 8;
+            off += 0x80;
+        }
+    }
+    for (; i < n; i++) {
         char* e = (char*)W32(0x2C) + i * 0x10;
         *(unsigned long*)(e + 4) = W32(0x20);
-        for (unsigned long k = 0; k < 8; k++) {
-            e[8 + k] = B8(0x24 + k);
+        for (m = 0; m < 8; m++) {
+            e[8 + m] = B8(0x24 + m);
         }
     }
     W32(0x38) = 0;
@@ -332,10 +365,27 @@ extern "C" void fn_80068814(char* self) {
         }
     }
     W32(0x58) = n;
-    for (i = 0; i < n; i++) {
+    i = 0;
+    if (n > 8) {
+        unsigned long cnt = (n - 8 + 7) >> 3;
+        unsigned long off = 0;
+        for (k = 0; k < cnt; k++) {
+            for (j = 0; j < 8; j++) {
+                char* e = (char*)W32(0x54) + off + j * 0x14;
+                for (m = 0; m < 8; m++) {
+                    e[4 + m] = B8(0x44 + m);
+                }
+                *(float*)(e + 0xC) = *(float*)(self + 0x4C);
+                *(unsigned long*)(e + 0x10) = W32(0x50);
+            }
+            i += 8;
+            off += 0xA0;
+        }
+    }
+    for (; i < n; i++) {
         char* e = (char*)W32(0x54) + i * 0x14;
-        for (unsigned long k = 0; k < 8; k++) {
-            e[4 + k] = B8(0x44 + k);
+        for (m = 0; m < 8; m++) {
+            e[4 + m] = B8(0x44 + m);
         }
         *(float*)(e + 0xC) = *(float*)(self + 0x4C);
         *(unsigned long*)(e + 0x10) = W32(0x50);
@@ -730,7 +780,7 @@ extern "C" void* fn_8006A188(void* self, unsigned long* init) {
 }
 
 // Deleting destructor of the preloader variant: base dtor, then free when flags > 0.
-// NONMATCHING: 87% register save order (stw pairs instead of stmw) and branch layout
+// NONMATCHING: 87% register save order (target uses individual stw, ours stmw) and branch layout
 extern "C" void* fn_8006A1C4(void* self, short flags) {
     if (self != 0) {
         fn_80067AE8(self, 0);
@@ -790,18 +840,23 @@ struct LOA_K3DRoot {
     virtual void v37();
     virtual void setViewRect(unsigned short a, unsigned short b, unsigned short c, unsigned short d,
                              float n, float f);                                   // slot 0xA0
-    virtual void setScissorRect(unsigned short x, unsigned short y, unsigned short w, unsigned short h);  // slot 0xA4
+    virtual void setScissorRect(long x, long y, long w, long h);                  // slot 0xA4
 };
 
 extern void* lbl_8054E178;
 
+// Flags byte at +0x90 of the render object: the bit 0x10 is the fourth field (first field = MSB).
+struct LOA_RenderFlags { unsigned char f80:1; unsigned char f40:1; unsigned char f20:1; unsigned char f10:1; unsigned char rest:4; };
+
 // Render state setter: the view rectangle and depth range from the descriptor (or the K3D defaults when bit 0
 // is clear), sent to the K3D root, then the descriptor copied into the object (+0x24B0..+0x24CC) with the
 // flag 0x10 of +0x90 set.
-// NONMATCHING: 64% the descriptor is copied through a second local set before the stores; register use
+// NONMATCHING: 73% stack slot layout of the two local copies, stw-vs-savegpr save choice, and copy order
 extern "C" void fn_8006A234(char* self, unsigned char* p) {
-    unsigned short q[4];
+    float fv2[2];
+    unsigned short q2[4];
     float fv[2];
+    unsigned short q[4];
     unsigned short* rect;
 
     if (p[0] & 1) {
@@ -825,22 +880,28 @@ extern "C" void fn_8006A234(char* self, unsigned char* p) {
 
     ((LOA_K3DRoot*)lbl_8054E178)->setViewRect(q[2], q[3], q[0], q[1], fv[0], fv[1]);
 
-    *(float*)(self + 0x2554) = fv[1];
-    *(float*)(self + 0x2550) = fv[0];
-    *(unsigned long*)(self + 0x2548) = *(unsigned long*)&q[0];
-    *(unsigned long*)(self + 0x254C) = *(unsigned long*)&q[2];
-    self[0x90] = self[0x90] | 0x10;
+    q2[0] = q[0];
+    q2[1] = q[1];
+    q2[2] = q[2];
+    q2[3] = q[3];
+    fv2[1] = fv[1];
+    fv2[0] = fv[0];
+    *(unsigned long*)(self + 0x2548) = *(unsigned long*)&q2[0];
+    *(unsigned long*)(self + 0x254C) = *(unsigned long*)&q2[2];
+    *(float*)(self + 0x2554) = fv2[1];
+    *(float*)(self + 0x2550) = fv2[0];
+    ((LOA_RenderFlags*)(self + 0x90))->f10 = 1;
 
     ((LOA_K3DRoot*)lbl_8054E178)->setScissorRect(rect[0], rect[1], rect[0] + rect[2], rect[1] + rect[3]);
 
-    self[0x24B0] = p[0];
-    self[0x24B1] = p[1];
+    ((unsigned char*)self)[0x24B0] = p[0];
+    ((unsigned char*)self)[0x24B1] = p[1];
     *(unsigned short*)(self + 0x24B2) = *(unsigned short*)(p + 2);
     *(float*)(self + 0x24B4) = *(float*)(p + 4);
     *(unsigned long*)(self + 0x24B8) = *(unsigned long*)(p + 8);
     *(unsigned long*)(self + 0x24BC) = *(unsigned long*)(p + 0xC);
-    *(float*)(self + 0x24C0) = *(float*)(p + 0x10);
-    *(float*)(self + 0x24C4) = *(float*)(p + 0x14);
+    *(unsigned long*)(self + 0x24C0) = *(unsigned long*)(p + 0x10);
+    *(unsigned long*)(self + 0x24C4) = *(unsigned long*)(p + 0x14);
     *(unsigned long*)(self + 0x24C8) = *(unsigned long*)(p + 0x18);
     *(unsigned long*)(self + 0x24CC) = *(unsigned long*)(p + 0x1C);
 }
@@ -857,17 +918,20 @@ struct LOA_Table64 {
 };
 
 // Constructor of the 64-slot table: 512-byte buffer, every slot's word at +4 set to the value at +0.
-// NONMATCHING: 36% the 8-slot unrolled fill loop and the tail loop differ in register use and layout
-extern "C" LOA_Table64* fn_8006A40C(LOA_Table64* t) {
+// NONMATCHING: 55% n is folded to a constant (target keeps 1 << 6 in a register), register use in the unrolled loop
+extern "C" LOA_Table64* fn_8006A40C(LOA_Table64* t0) {
     unsigned long n;
     unsigned long i;
+    unsigned long k;
     void* p;
+    LOA_Table64* t;
+    t = t0;
     t->f04 = 0;
-    n = 1 << 6;
     t->f08 = 0;
     t->f0C = 0;
     t->f10 = 0;
     t->f14 = 6;
+    n = 1 << t->f14;
     t->f18 = n - 1;
     t->f00 = 0;
     if (n != 0) {
@@ -882,7 +946,7 @@ extern "C" LOA_Table64* fn_8006A40C(LOA_Table64* t) {
     if (n > 8) {
         unsigned long cnt = (n - 8 + 7) >> 3;
         unsigned long off = 0;
-        do {
+        for (k = 0; k < cnt; k++) {
             unsigned char* e = (unsigned char*)t->f04 + off;
             i += 8;
             *(unsigned long*)(e + 0x04) = t->f00;
@@ -894,16 +958,14 @@ extern "C" LOA_Table64* fn_8006A40C(LOA_Table64* t) {
             *(unsigned long*)(e + 0x34) = t->f00;
             *(unsigned long*)(e + 0x3C) = t->f00;
             off += 0x40;
-        } while (--cnt != 0);
+        }
     }
-    {
+    if (i < n) {
+        unsigned long cnt = n - i;
         unsigned long off = i * 8;
-        if (i < n) {
-            unsigned long cnt = n - i;
-            do {
-                *(unsigned long*)((unsigned char*)t->f04 + off + 4) = t->f00;
-                off += 8;
-            } while (--cnt != 0);
+        for (k = 0; k < cnt; k++) {
+            *(unsigned long*)((unsigned char*)t->f04 + off + 4) = t->f00;
+            off += 8;
         }
     }
     t->f10 = 0;
@@ -948,10 +1010,13 @@ inline unsigned long LOA_HashKey(unsigned long key) {
 // Removes a key from the hash table with linear probing: the empty-key marker is at +0x00, the slots at +0x04,
 // the count at +0x10 and the mask at +0x18. The following entries of the cluster are shifted back (backward-shift
 // deletion, cyclic indices).
-// NONMATCHING: 43% the probe and backward-shift loops compile to a different layout; the hash and the move condition follow the asm
+// NONMATCHING: 66% the hash is inlined by macro (shift/add forms); the backward-shift test and the loop layout differ
+#define LOA_HASH_KEY(key, out) { unsigned long h_t = (~(key)) + ((key) << 15); unsigned long h_u = (h_t ^ (h_t >> 12)); h_u = h_u + (h_u << 2); unsigned long h_s11 = h_u << 11; unsigned long h_s3 = h_u << 3; h_s11 += h_u; h_s3 += h_s11; out = h_s3 ^ (h_s3 >> 16); }
 extern "C" void fn_8006A65C(LOA_Table64* t, unsigned long key) {
     LOA_HashEntry* base = (LOA_HashEntry*)t->f04;
-    unsigned long idx = t->f18 & LOA_HashKey(key);
+    unsigned long idx;
+    LOA_HASH_KEY(key, idx);
+    idx &= t->f18;
     LOA_HashEntry* e = base + idx;
     while (key != e->key && t->f00 != e->key) {
         idx = (idx + 1) & t->f18;
@@ -965,7 +1030,9 @@ extern "C" void fn_8006A65C(LOA_Table64* t, unsigned long key) {
         j = (idx + 1) & t->f18;
         ej = base + j;
         while (ej->key != t->f00) {
-            unsigned long home = t->f18 & LOA_HashKey(ej->key);
+            unsigned long home;
+            LOA_HASH_KEY(ej->key, home);
+            home &= t->f18;
             long A = home <= j;
             long B = idx <= j;
             long C = home <= idx;
@@ -989,16 +1056,21 @@ extern "C" void fn_8006A830(unsigned long* p) {
 }
 
 // Static initializer of the file layer: two records registered for destruction (fn_8006A8B8).
-// NONMATCHING: 60% register allocation of the record base and the zero value (stw pairs instead of stmw)
+// NONMATCHING: 75% stmw instead of individual stw for the saved registers, and register allocation of the record base
 extern "C" void fn_8006A83C() {
-    unsigned long z = 0;
-    char* b = lbl_804AAEA8;
+    unsigned long z;
+    char* b;
+    unsigned long* q;
+    b = lbl_804AAEA8;
+    z = 0;
     *(unsigned long*)(b + 0x0C) = z;
-    *(unsigned long*)(b + 0x10) = z;
-    *(unsigned long*)(b + 0x14) = z;
-    __register_global_object(b + 0x0C, fn_8006A8B8, b);
+    q = (unsigned long*)(b + 0x0C);
+    q[1] = z;
+    q[2] = z;
+    __register_global_object(q, fn_8006A8B8, b);
     *(unsigned long*)(b + 0x24) = z;
-    *(unsigned long*)(b + 0x28) = z;
-    *(unsigned long*)(b + 0x2C) = z;
-    __register_global_object(b + 0x24, fn_8006A8B8, b + 0x18);
+    q = (unsigned long*)(b + 0x24);
+    q[1] = z;
+    q[2] = z;
+    __register_global_object(q, fn_8006A8B8, b + 0x18);
 }

@@ -195,34 +195,34 @@ extern "C" void fn_80223FB8(WB_* self, Prim_* p, void* unused, MTH_tt_Matrix44* 
 }
 
 // 0x8022406C: out = transpose-style product of the inverse 3x3 of src with b (row/column order as in the target).
-// NONMATCHING: 82% register allocation and store scheduling (logic verified)
+// NONMATCHING: 87% register allocation and store scheduling (logic verified)
 extern "C" void fn_8022406C(void* self, const MTH_tt_Matrix44* src, const MTH_tt_Matrix44* b, MTH_tt_Matrix44* out) {
     MTH_tt_Matrix44 T;
     MTH_Matrix44Invert33(&T, src);
     { float t = T.m[1][0] * b->m[0][1];
       t = T.m[0][0] * b->m[0][0] + t;
       out->m[0][0] = T.m[2][0] * b->m[0][2] + t; }
-    { float t = T.m[1][0] * b->m[1][1];
-      t = T.m[0][0] * b->m[1][0] + t;
-      out->m[0][1] = T.m[2][0] * b->m[1][2] + t; }
-    { float t = T.m[1][0] * b->m[2][1];
-      t = T.m[0][0] * b->m[2][0] + t;
-      out->m[0][2] = T.m[2][0] * b->m[2][2] + t; }
     { float t = T.m[1][1] * b->m[0][1];
       t = T.m[0][1] * b->m[0][0] + t;
       out->m[1][0] = T.m[2][1] * b->m[0][2] + t; }
-    { float t = T.m[1][1] * b->m[1][1];
-      t = T.m[0][1] * b->m[1][0] + t;
-      out->m[1][1] = T.m[2][1] * b->m[1][2] + t; }
-    { float t = T.m[1][1] * b->m[2][1];
-      t = T.m[0][1] * b->m[2][0] + t;
-      out->m[1][2] = T.m[2][1] * b->m[2][2] + t; }
     { float t = T.m[1][2] * b->m[0][1];
       t = T.m[0][2] * b->m[0][0] + t;
       out->m[2][0] = T.m[2][2] * b->m[0][2] + t; }
+    { float t = T.m[1][0] * b->m[1][1];
+      t = T.m[0][0] * b->m[1][0] + t;
+      out->m[0][1] = T.m[2][0] * b->m[1][2] + t; }
+    { float t = T.m[1][1] * b->m[1][1];
+      t = T.m[0][1] * b->m[1][0] + t;
+      out->m[1][1] = T.m[2][1] * b->m[1][2] + t; }
     { float t = T.m[1][2] * b->m[1][1];
       t = T.m[0][2] * b->m[1][0] + t;
       out->m[2][1] = T.m[2][2] * b->m[1][2] + t; }
+    { float t = T.m[1][0] * b->m[2][1];
+      t = T.m[0][0] * b->m[2][0] + t;
+      out->m[0][2] = T.m[2][0] * b->m[2][2] + t; }
+    { float t = T.m[1][1] * b->m[2][1];
+      t = T.m[0][1] * b->m[2][0] + t;
+      out->m[1][2] = T.m[2][1] * b->m[2][2] + t; }
     { float t = T.m[1][2] * b->m[2][1];
       t = T.m[0][2] * b->m[2][0] + t;
       out->m[2][2] = T.m[2][2] * b->m[2][2] + t; }
@@ -412,10 +412,10 @@ extern "C" void fn_802247E4(WB_* self, unsigned char* col) {
                 unsigned char dv = d[(i >> 2) * 8 + (i & 3)];
                 float dn = (float)dv / scale;
                 float omd = one - dn;
-                p[0] = (unsigned char)(int)(omd * (float)p[0] + (float)col[0] * dn);
-                p[1] = (unsigned char)(int)(omd * (float)p[1] + (float)col[3] * dn);
-                p[0x20] = (unsigned char)(int)(omd * (float)p[0x20] + (float)col[2] * dn);
-                p[0x21] = (unsigned char)(int)(omd * (float)p[0x21] + (float)col[1] * dn);
+                p[0] = (int)(omd * (float)p[0] + (float)col[0] * dn);
+                p[1] = (int)(omd * (float)p[1] + (float)col[3] * dn);
+                p[0x20] = (int)(omd * (float)p[0x20] + (float)col[2] * dn);
+                p[0x21] = (int)(omd * (float)p[0x21] + (float)col[1] * dn);
             }
             src += 0x40;
         }
@@ -514,11 +514,10 @@ void K3D_material_WiiBrush::Drawer::DoDrawTriangleFlat(const unsigned short* a, 
                                                        const unsigned short* d, unsigned short& e, unsigned long f,
                                                        const unsigned short& g, const unsigned short& h,
                                                        const float (&m)[6]) const {
-    K3D_Layer* L = owner;
-    unsigned char* bits = (unsigned char*)L->bits54;
-    unsigned long W = L->v00.w1 + 1;
+    unsigned char* bits = (unsigned char*)owner->bits54;
+    unsigned long W = owner->v00.w1 + 1;
     unsigned short yy = g;
-    if (L->data58 != 0) {
+    if (owner->data58 != 0) {
         while (yy <= h) {
             unsigned short xl;
             unsigned short xr;
@@ -527,7 +526,7 @@ void K3D_material_WiiBrush::Drawer::DoDrawTriangleFlat(const unsigned short* a, 
                 xl = a[b];
             } else {
                 unsigned short t = a[b];
-                if (L->v00.w1 == t) {
+                if (owner->v00.w1 == t) {
                     span = false;
                 }
                 xl = (unsigned short)(t + 1);
@@ -556,9 +555,9 @@ void K3D_material_WiiBrush::Drawer::DoDrawTriangleFlat(const unsigned short* a, 
                     if ((*bp & mask) == 0) {
                         *bp = (unsigned char)(*bp | mask);
                         long ui = (long)u;
-                        if (ui >= -1 && ui <= (long)L->v14.w1) {
+                        if (ui >= -1 && ui <= (long)owner->v14.w1) {
                             long vi = (long)v;
-                            if (vi >= -1 && vi <= (long)L->v14.h1) {
+                            if (vi >= -1 && vi <= (long)owner->v14.h1) {
                                 ABGRf_ t[4];
                                 ItemTexelsForInterpo(t, ui, vi);
                                 float fu = u - (float)ui;
@@ -570,17 +569,17 @@ void K3D_material_WiiBrush::Drawer::DoDrawTriangleFlat(const unsigned short* a, 
                                 AddMulColor(dst, t[1], fu * ofv);
                                 AddMulColor(dst, t[2], ofu * fv);
                                 AddMulColor(dst, t[3], fu * fv);
-                                if (L->v28.flag14 != 0) {
+                                if (owner->v28.flag14 != 0) {
                                     dst.c3 = dst.c3 * ((float)u8_GetTexMaskAlpha(x, yy) / lbl_8054F1B0);
                                 }
                                 unsigned long even = ((x & 1) == 0) ? 1 : 0;
-                                unsigned long blk = (x >> 2) + (yy >> 2) * L->v00.blocks;
+                                unsigned long blk = (x >> 2) + (yy >> 2) * owner->v00.blocks;
                                 unsigned long off = blk * 0x40 + ((x & 3) >> 1) * 4 + (yy & 3) * 8;
                                 unsigned long sh0 = TXL_SHIFT__Q221K3D_material_WiiBrush6Drawer[even * 2];
                                 unsigned long sh1 = TXL_SHIFT__Q221K3D_material_WiiBrush6Drawer[even * 2 + 1];
                                 unsigned long keep = lbl_8054FE88[even];
-                                unsigned long* p58 = (unsigned long*)((char*)L->data58 + off);
-                                unsigned long* p4 = (unsigned long*)((char*)L->v00.data + off);
+                                unsigned long* p58 = (unsigned long*)((char*)owner->data58 + off);
+                                unsigned long* p4 = (unsigned long*)((char*)owner->v00.data + off);
                                 float s78 = (float)(unsigned char)(p58[0] >> sh0);
                                 float s84 = (float)(unsigned char)(p58[0] >> sh1);
                                 float s80 = (float)(unsigned char)(p58[8] >> sh0);
@@ -621,7 +620,7 @@ void K3D_material_WiiBrush::Drawer::DoDrawTriangleFlat(const unsigned short* a, 
                 xl = a[b];
             } else {
                 unsigned short t = a[b];
-                if (L->v00.w1 == t) {
+                if (owner->v00.w1 == t) {
                     span = false;
                 }
                 xl = (unsigned short)(t + 1);
@@ -650,9 +649,9 @@ void K3D_material_WiiBrush::Drawer::DoDrawTriangleFlat(const unsigned short* a, 
                     if ((*bp & mask) == 0) {
                         *bp = (unsigned char)(*bp | mask);
                         long ui = (long)u;
-                        if (ui >= -1 && ui <= (long)L->v14.w1) {
+                        if (ui >= -1 && ui <= (long)owner->v14.w1) {
                             long vi = (long)v;
-                            if (vi >= -1 && vi <= (long)L->v14.h1) {
+                            if (vi >= -1 && vi <= (long)owner->v14.h1) {
                                 ABGRf_ t[4];
                                 ItemTexelsForInterpo(t, ui, vi);
                                 float fu = u - (float)ui;
@@ -664,19 +663,19 @@ void K3D_material_WiiBrush::Drawer::DoDrawTriangleFlat(const unsigned short* a, 
                                 AddMulColor(dst, t[1], fu * ofv);
                                 AddMulColor(dst, t[2], ofu * fv);
                                 AddMulColor(dst, t[3], fu * fv);
-                                dst.c0 = dst.c0 * L->tint[0];
-                                dst.c1 = dst.c1 * L->tint[1];
-                                dst.c2 = dst.c2 * L->tint[2];
-                                if (L->v28.flag14 != 0) {
+                                dst.c0 = dst.c0 * owner->tint[0];
+                                dst.c1 = dst.c1 * owner->tint[1];
+                                dst.c2 = dst.c2 * owner->tint[2];
+                                if (owner->v28.flag14 != 0) {
                                     dst.c3 = dst.c3 * ((float)u8_GetTexMaskAlpha(x, yy) / lbl_8054F1B0);
                                 }
                                 unsigned long even = ((x & 1) == 0) ? 1 : 0;
-                                unsigned long blk = (x >> 2) + (yy >> 2) * L->v00.blocks;
+                                unsigned long blk = (x >> 2) + (yy >> 2) * owner->v00.blocks;
                                 unsigned long off = blk * 0x40 + ((x & 3) >> 1) * 4 + (yy & 3) * 8;
                                 unsigned long sh0 = TXL_SHIFT__Q221K3D_material_WiiBrush6Drawer[even * 2];
                                 unsigned long sh1 = TXL_SHIFT__Q221K3D_material_WiiBrush6Drawer[even * 2 + 1];
                                 unsigned long keep = lbl_8054FE88[even];
-                                unsigned long* p4 = (unsigned long*)((char*)L->v00.data + off);
+                                unsigned long* p4 = (unsigned long*)((char*)owner->v00.data + off);
                                 float s10 = lbl_8054F368 * (float)(unsigned char)(p4[0] >> sh1);
                                 float s14 = dst.c3 * lbl_8054F368;
                                 unsigned long r = BlendA(s10, s14);

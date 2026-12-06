@@ -196,13 +196,14 @@ extern "C" unsigned long fn_801DDE00(SLib_aux_user* self, unsigned long cur) {
 }
 
 // ---- SLib_aux_user::po_Duplicate() const ----
-// NONMATCHING: 70.0% pool lookup and Copy call order right, register allocation differs
 SLib_aux_user* SLib_aux_user::po_Duplicate() const {
     void* h = fn_802CC540(0);
-    unsigned long idx = 0;
-    if (h) idx = *(unsigned long*)((char*)h + 4 * *(unsigned long*)(lbl_804A807C + 0x388));
-    void* pool = *(void**)(lbl_804A807C + idx * 0x2C + 0x3C);
-    SLib_aux_user* p = (SLib_aux_user*)fn_800400DC(lbl_804A807C, 0x1C, pool);
+    char* base = lbl_804A807C;
+    unsigned long idx;
+    if (h) idx = *(unsigned long*)((char*)h + 4 * *(unsigned long*)(base + 0x388));
+    else idx = 0;
+    void* pool = *(void**)(base + idx * 0x2C + 0x3C);
+    SLib_aux_user* p = (SLib_aux_user*)fn_800400DC(base, 0x1C, pool);
     if (p) p = (SLib_aux_user*)fn_801DDD6C(p);
     p->Copy(this);
     return p;
@@ -216,10 +217,14 @@ void SLib_aux_user::Copy(const SLib_aux_user* src) {
     if (curve) MTH_CurveDestroyFile((MTH_tt_Curve*)curve);
     curve = src->curve;
     if (curve) LOA_AddRefToAddress(curve, 1);
-    f0c = src->f0c;
-    f10 = src->f10;
-    f14 = src->f14;
-    w0 = src->w0;
+    float t = src->f0c;
+    f0c = t;
+    t = src->f10;
+    f10 = t;
+    t = src->f14;
+    f14 = t;
+    unsigned long w = src->w0;
+    w0 = w;
     mode18 = src->mode18;
 }
 
@@ -598,7 +603,7 @@ void SLib_aux_user_instance::Notify(te_Notification n, const SLib_smx_instance* 
 }
 
 // ---- SLib_aux_user_instance::NotifyUpdate: advances the time/value of one aux user and writes the output ----
-// NONMATCHING: 70.2% branch layout and scheduling of the curve/wrap paths differ; logic verified
+// NONMATCHING: 73.0% the target reorders the mode-range compares and reloads user->curve in several paths; logic verified
 void SLib_aux_user_instance::NotifyUpdate(const SLib_smx_instance* smx, SLib_aux* aux) {
     SLib_aux_user* u = user;
     if (u->curve != 0) {
@@ -607,49 +612,52 @@ void SLib_aux_user_instance::NotifyUpdate(const SLib_smx_instance* smx, SLib_aux
             unsigned long mb = u->flags & 0xFF;
             if (mb >= 1 && mb <= 0x10) {
                 float f = *(const float*)((const char*)smx + 0x19C + mb * 4);
-                f4 = (u->f14 == 0.0f) ? f : f / u->f14;
+                if (u->f14 == 0.0f) f4 = f;
+                else f4 = f / u->f14;
             } else if (mb >= 0x11 && mb <= 0x30) {
                 float f = *(const float*)(lbl_804BF0D0 + mb * 4 - 0x44);
-                f4 = (u->f14 == 0.0f) ? f : f / u->f14;
+                if (u->f14 == 0.0f) f4 = f;
+                else f4 = f / u->f14;
             } else if (mb == 0x31) {
                 float dt = *(float*)((char*)lbl_8054E004 + 0x9D0);
-                f4 = (u->f14 == 0.0f) ? f4 + dt : f4 + dt / u->f14;
+                if (u->f14 == 0.0f) f4 = f4 + dt;
+                else f4 = f4 + dt / u->f14;
             }
             // range handling against the curve bounds
-            CRange_* c = (CRange_*)u->curve;
+            CRange_* c = (CRange_*)user->curve;
             unsigned long hi = u->flags & 0xFFF00000;
             float t = f4;
             if (t > c->hi) {
                 if (hi & 0x80000000u) {
                     f4 = c->hi;
-                    f8 = MTH_f32_CurveInterpolate((const MTH_tt_Curve*)u->curve, c->hi);
+                    f8 = MTH_f32_CurveInterpolate((const MTH_tt_Curve*)user->curve, c->hi);
                 } else if (hi & 0x20000000u) {
                     f4 = c->hi;
-                    f8 = MTH_f32_CurveInterpolate((const MTH_tt_Curve*)u->curve, c->hi);
+                    f8 = MTH_f32_CurveInterpolate((const MTH_tt_Curve*)user->curve, c->hi);
                     state = 3;
                 } else if (hi & 0x40000000u) {
                     f4 = (u->f10 - f8) / u->f0c;
                     state = 2;
                 } else if (hi & 0x10000000u) {
                     while (f4 > c->hi) f4 -= (c->hi - c->lo);
-                    f8 = MTH_f32_CurveInterpolate((const MTH_tt_Curve*)u->curve, f4);
+                    f8 = MTH_f32_CurveInterpolate((const MTH_tt_Curve*)user->curve, f4);
                 }
             } else if (t >= c->lo) {
-                f8 = MTH_f32_CurveInterpolate((const MTH_tt_Curve*)u->curve, t);
+                f8 = MTH_f32_CurveInterpolate((const MTH_tt_Curve*)user->curve, t);
             } else {
                 if (hi & 0x80000000u) {
                     f4 = c->lo;
-                    f8 = MTH_f32_CurveInterpolate((const MTH_tt_Curve*)u->curve, c->lo);
+                    f8 = MTH_f32_CurveInterpolate((const MTH_tt_Curve*)user->curve, c->lo);
                 } else if (hi & 0x20000000u) {
                     f4 = c->lo;
-                    f8 = MTH_f32_CurveInterpolate((const MTH_tt_Curve*)u->curve, c->lo);
+                    f8 = MTH_f32_CurveInterpolate((const MTH_tt_Curve*)user->curve, c->lo);
                     state = 3;
                 } else if (hi & 0x40000000u) {
                     f4 = (u->f10 - f8) / u->f0c;
                     state = 2;
                 } else if (hi & 0x10000000u) {
                     while (f4 < c->lo) f4 += (c->hi - c->lo);
-                    f8 = MTH_f32_CurveInterpolate((const MTH_tt_Curve*)u->curve, f4);
+                    f8 = MTH_f32_CurveInterpolate((const MTH_tt_Curve*)user->curve, f4);
                 }
             }
         } else if (state == 2) {
@@ -677,6 +685,8 @@ void SLib_aux_user_instance::NotifyUpdate(const SLib_smx_instance* smx, SLib_aux
     long iv = (long)(0.5f + f8);
     switch (mode) {
     case 0x1000:
+        *(long*)(base + off) = iv;
+        break;
     case 0x2000:
         *(long*)(base + off) = iv;
         break;
@@ -757,13 +767,14 @@ extern "C" void fn_801DF558() {}
 extern "C" unsigned long fn_801DF55C(const void* self, unsigned long n) { return 12; }
 
 // ---- SLib_insert_dirmic::po_Duplicate() ----
-// NONMATCHING: 72.3% ctor call and virtual Copy call order; vtable slot layout not verified
 void* SLib_insert_dirmic::po_Duplicate() {
     void* h = fn_802CC540(0);
-    unsigned long idx = 0;
-    if (h) idx = *(unsigned long*)((char*)h + 4 * *(unsigned long*)(lbl_804A807C + 0x388));
-    void* pool = *(void**)(lbl_804A807C + idx * 0x2C + 0x3C);
-    SLib_insert_dirmic* p = (SLib_insert_dirmic*)fn_800400DC(lbl_804A807C, 0xC, pool);
+    char* base = lbl_804A807C;
+    unsigned long idx;
+    if (h) idx = *(unsigned long*)((char*)h + 4 * *(unsigned long*)(base + 0x388));
+    else idx = 0;
+    void* pool = *(void**)(base + idx * 0x2C + 0x3C);
+    SLib_insert_dirmic* p = (SLib_insert_dirmic*)fn_800400DC(base, 0xC, pool);
     if (p) p = (SLib_insert_dirmic*)__ct__18SLib_insert_dirmicFv(p);
     p->Copy((SLib_insert*)this);
     return p;
@@ -785,18 +796,18 @@ extern "C" void* __ct__27SLib_insert_instance_dirmicFP11SLib_insert(void* self, 
 }
 
 // ---- SLib_insert_instance_dirmic::iComputeVol: volume in percent from the curves of one micro insert ----
-// NONMATCHING: 75.0% clamp and sum order differs from the target scheduling
+// NONMATCHING: 99.5% the stack slots of dist and angle are swapped (same logic)
 long SLib_insert_instance_dirmic::iComputeVol(SLib_tt_MicroInsert* mi, float dist, float angle) {
+    float d = dist;
+    float a = angle;
     long r = 0;
     SLib_tt_MicroInsert_* m = (SLib_tt_MicroInsert_*)mi;
     if (m->c0) {
-        float a = angle;
         CRange_* c = (CRange_*)m->c0;
         SLib_Clamp<float>(a, c->lo, c->hi);
         r = (long)(100.0f * MTH_f32_CurveInterpolate((const MTH_tt_Curve*)m->c0, a) + 0.5f);
     }
     if (m->c8) {
-        float d = dist;
         CRange_* c = (CRange_*)m->c8;
         SLib_Clamp<float>(d, c->lo, c->hi);
         r += (long)(100.0f * MTH_f32_CurveInterpolate((const MTH_tt_Curve*)m->c8, d) + 0.5f);
@@ -805,32 +816,38 @@ long SLib_insert_instance_dirmic::iComputeVol(SLib_tt_MicroInsert* mi, float dis
 }
 
 // ---- SLib_insert_instance_dirmic::fComputeFilter: frequency limit from the two filter curves ----
-// NONMATCHING: 56.1% min of the two curves compiled with a branch, target uses fsel
+// NONMATCHING: 99.7% the stack slots of dist and angle are swapped (same logic)
 float SLib_insert_instance_dirmic::fComputeFilter(SLib_tt_MicroInsert* mi, float dist, float angle) {
+    float d = dist;
+    float a = angle;
     float r = 20000.0f;
     SLib_tt_MicroInsert_* m = (SLib_tt_MicroInsert_*)mi;
     if (m->c4) {
-        float a = angle;
         CRange_* c = (CRange_*)m->c4;
         SLib_Clamp<float>(a, c->lo, c->hi);
         r = MTH_f32_CurveInterpolate((const MTH_tt_Curve*)m->c4, a);
     }
     if (m->cC) {
-        float d = dist;
         CRange_* c = (CRange_*)m->cC;
         SLib_Clamp<float>(d, c->lo, c->hi);
         float t = MTH_f32_CurveInterpolate((const MTH_tt_Curve*)m->cC, d);
-        if (r >= t) r = t;
+        r = (float)__fsel(r - t, t, r);
     }
     return r;
 }
 
 // ---- SLib_insert_instance_dirmic::ProcessMicroInsert: per active micro insert, volume/filter/cap update ----
-// NONMATCHING: 63.7% paired-single vector math written as plain float math; normal uses sqrtf, not frsqrte
+// NONMATCHING: 89.8% vector math is paired-single asm; the target allocates the float constants (f26-f31) in another order
 void SLib_insert_instance_dirmic::ProcessMicroInsert(SLib_instance* inst_, unsigned long id) {
     SLib_instance_* inst = (SLib_instance_*)inst_;
     long var23 = 0;
     unsigned long acc = 20000;
+    register float angle_r;
+    register float zero = 0.0f;
+    register float k57 = 57.29578f;
+    register float dist_r;
+    register float half = 0.5f;
+    register float three = 3.0f;
     if (inst) {
         long cursor = 0;
         SLib* sl_id = (SLib*)id;
@@ -841,46 +858,79 @@ void SLib_insert_instance_dirmic::ProcessMicroInsert(SLib_instance* inst_, unsig
                 float* orient = (float*)inst->sl->pt_GetMicroOrientation(m->index);
                 float* owner = (float*)inst->sl->pt_GetMicroOwner(m->index);
                 if (orient) {
-                    float a[3];
-                    if (owner) {
-                        a[0] = owner[4];
-                        a[1] = owner[5];
-                        a[2] = owner[6];
-                    }
+                    MTH_tt_Vector3 a;
                     MTH_tt_Vector3 vd;
-                    vd.x = inst->pos.x - orient[0];
-                    vd.y = inst->pos.y - orient[1];
-                    vd.z = inst->pos.z - orient[2];
-                    float dist = PSVECMag(&vd);
-                    // normal n = vd x a, normalized (zero stays zero)
                     MTH_tt_Vector3 n;
-                    n.x = vd.y * a[2] - a[1] * vd.z;
-                    n.y = a[0] * vd.z - vd.x * a[2];
-                    n.z = a[1] * vd.x - a[0] * vd.y;
-                    float s = (n.z * n.z + n.x * n.x) + n.y * n.y;
-                    if (s != 0.0f) {
-                        float inv = 1.0f / sqrtf(s);
-                        n.x *= inv;
-                        n.y *= inv;
-                        n.z *= inv;
-                    } else {
-                        n.x = 0.0f;
-                        n.y = 0.0f;
-                        n.z = 0.0f;
+                    if (owner) MTH_M_VecCopy(&a, (MTH_tt_Vector3*)((char*)owner + 0x10));
+                    register MTH_tt_Vector3* pp = &inst->pos;
+                    register MTH_tt_Vector3* pvd = &vd;
+                    register MTH_tt_Vector3* pn = &n;
+                    register MTH_tt_Vector3* pa = &a;
+                    register float* po = orient;
+                    asm {
+                        psq_l f1, 0(pp), 0, 0
+                        psq_l f0, 0(po), 0, 0
+                        ps_sub f0, f1, f0
+                        psq_st f0, 0(pvd), 0, 0
+                        psq_l f1, 8(pp), 1, 0
+                        psq_l f0, 8(po), 1, 0
+                        ps_sub f0, f1, f0
+                        psq_st f0, 8(pvd), 1, 0
                     }
-                    MTH_tt_Vector3 av;
-                    av.x = a[0];
-                    av.y = a[1];
-                    av.z = a[2];
-                    float angle = 57.29578f * MTH_f32_Vec3Angle(&av, &vd, &n);
+                    dist_r = PSVECMag(&vd);
+                    asm {
+                        psq_l f5, 0(pa), 0, 0
+                        lfs f0, 8(pvd)
+                        psq_l f6, 0(pvd), 0, 0
+                        ps_merge10 f2, f5, f5
+                        ps_mul f3, f5, f0
+                        lfs f4, 8(pa)
+                        ps_muls0 f0, f5, f6
+                        ps_msub f3, f6, f4, f3
+                        ps_msub f0, f6, f2, f0
+                        ps_merge11 f5, f3, f3
+                        ps_merge01 f6, f3, f0
+                        psq_st f5, 0(pn), 1, 0
+                        ps_neg f6, f6
+                        psq_st f6, 4(pn), 0, 0
+                        psq_l f1, 0(pn), 0, 0
+                        lfs f0, 8(pn)
+                        ps_mul f1, f1, f1
+                        ps_madd f0, f0, f0, f1
+                        ps_sum0 f0, f0, f1, f1
+                    }
+                    register float s_r;
+                    asm { fmr s_r, f0 }
+                    if (s_r != 0.0f) {
+                        asm {
+                            frsqrte f1, s_r
+                            psq_l f4, 0(pn), 0, 0
+                            psq_l f3, 8(pn), 1, 0
+                            fmuls f2, f1, f1
+                            fmuls f1, f1, half
+                            fnmsubs f2, f2, s_r, three
+                            fmuls f0, f2, f1
+                            ps_muls0 f1, f4, f0
+                            ps_muls0 f0, f3, f0
+                            psq_st f1, 0(pn), 0, 0
+                            psq_st f0, 8(pn), 1, 0
+                        }
+                    } else {
+                        n.z = 0.0f;
+                        n.y = 0.0f;
+                        n.x = 0.0f;
+                    }
+                    angle_r = k57 * MTH_f32_Vec3Angle(&a, &vd, &n);
                     SLib_tt_MicroInsert_* ins = (SLib_tt_MicroInsert_*)m->ins;
-                    if (ins->c0) var23 = iComputeVol((SLib_tt_MicroInsert*)ins, dist, angle);
+                    if (ins->c0) var23 = iComputeVol((SLib_tt_MicroInsert*)ins, dist_r, angle_r);
                     if (ins->c4) {
                         inst->flags8 |= 0x100;
-                        float fv = fComputeFilter((SLib_tt_MicroInsert*)ins, dist, angle);
+                        float fv = fComputeFilter((SLib_tt_MicroInsert*)ins, dist_r, angle_r);
                         long v = (long)(0.5f + fv);
-                        long lo = (v - 50 < 0) ? 50 : v;
-                        acc = (20000 - lo < 0) ? 20000 : lo;
+                        long mk = (v - 50) >> 31;
+                        long lo = (mk & 50) | (v & ~mk);
+                        mk = (20000 - lo) >> 31;
+                        acc = (mk & 20000) | (lo & ~mk);
                     }
                 }
             }

@@ -136,12 +136,11 @@ struct ACT_Pool {
     { unsigned long _k; for (_k = (i) + 1; _k < (COUNT); _k++) { ARR1[_k - 1] = ARR1[_k]; ARR2[_k - 1] = ARR2[_k]; } COUNT--; }
 
 // Holder constructor: base ctor, vptr, defaults.
-// NONMATCHING: 78.7% vptr/tag/-1 store order and register allocation
 extern "C" ACT_Holder* fn_801801E4(ACT_Holder* self) {
     fn_80120F20(self);
-    self->n34 = (unsigned long)-1;
     self->vptr = lbl_8044E280;
     self->tag = 0x31;
+    self->n34 = (unsigned long)-1;
     self->n30 = 0;
     self->n20 = 0;
     self->n38 = 0;
@@ -226,7 +225,7 @@ extern "C" void fn_801804B4(void* selfp, unsigned long key1, unsigned long key2,
 }
 
 // Visits the owner's OBJ list and creates the shadow nodes for each entry (pool allocation inline).
-// NONMATCHING: 77.7% pool block init and register allocation (logic per asm, not byte-exact)
+// NONMATCHING: 79.1% pool block init (8 bytes long: data pointer test) and register allocation
 extern "C" void fn_80180630(void* selfp, unsigned long key) {
     ACT_Holder* self = (ACT_Holder*)selfp;
     char* owner = self->owner;
@@ -278,8 +277,9 @@ extern "C" void fn_80180630(void* selfp, unsigned long key) {
                         U32AT(block, 0x0) = 0;
                         U32AT(block, 0x4) = pool->perBlock;
                         U32AT(block, 0x8) = 0;
-                        PTRAT(block, 0xC) = block + hdr;
-                        char* d = PTRAT(block, 0xC);
+                        char* d = block + hdr;
+                        if (!d) d = block + 0x10;
+                        PTRAT(block, 0xC) = d;
                         if (pool->perBlock > 1) {
                             unsigned long m;
                             for (m = 0; m < pool->perBlock - 1; m++) {
@@ -431,7 +431,7 @@ extern "C" unsigned long fn_80180AA0(void* selfp) {
 
 // Refreshes the holder's render instances: resolves keys, drops stale rows, duplicates shared instances, and
 // sets their vertex format and render keys. kind > 3 also runs the second array set and a de-dup pass.
-// NONMATCHING: 58.4% removal loops inlined differently, register allocation; about 200 bytes short
+// NONMATCHING: 59.7% removal loops inlined differently, register allocation; about 190 bytes short
 extern "C" void fn_80180F30(void* selfp) {
     ACT_Holder* self = (ACT_Holder*)selfp;
     unsigned long i;
@@ -439,8 +439,7 @@ extern "C" void fn_80180F30(void* selfp) {
     unsigned long k;
 
     // Pass 1: rows of (a28 = source key, a24 = instance).
-    i = 0;
-    while (i < self->n20) {
+    for (i = 0; i < self->n20; i++) {
         unsigned long tmp = self->a28[i];
         unsigned long key = tmp;
         if (key) LOA_ResolveKey__FP3BIGPUlUlPc(lbl_8054DD80, &tmp, 0, 0);
@@ -450,6 +449,7 @@ extern "C" void fn_80180F30(void* selfp) {
             if (inst) ((ACT_VCall*)inst)->s7();
             if (self->a24[i]) ((ACT_VCall*)self->a24[i])->s0(1);
             ACT_ROW_REMOVE(i, self->a28, self->a24, self->n20);
+            i--;
             continue;
         }
         self->a28[i] = (unsigned long)((ACT_VCall*)tmp)->s24();
@@ -459,12 +459,14 @@ extern "C" void fn_80180F30(void* selfp) {
             fn_800073FC(lbl_80428130 + 0x24);
             if (self->a24[i]) ((ACT_VCall*)self->a24[i])->s0(1);
             ACT_ROW_REMOVE(i, self->a28, self->a24, self->n20);
+            i--;
             continue;
         }
         if (U32AT(inst, 0x24) == 0) {
             ((ACT_VCall*)inst)->s7();
             if (self->a24[i]) ((ACT_VCall*)self->a24[i])->s0(1);
             ACT_ROW_REMOVE(i, self->a28, self->a24, self->n20);
+            i--;
             continue;
         }
         {
@@ -490,23 +492,23 @@ extern "C" void fn_80180F30(void* selfp) {
         char* src28 = (char*)self->a28[i];
         if (U32AT(src28, 0x134) == 0) {
             U32AT(src28, 0x134) = (unsigned long)ent;
-            i++;
         } else {
             if (self->a24[i]) ((ACT_VCall*)self->a24[i])->s0(1);
             ACT_ROW_REMOVE(i, self->a28, self->a24, self->n20);
+            i--;
         }
     }
 
     // Pass 2 (kind > 3): rows of (a40 = source key, a3C = instance).
     if (self->kind > 3) {
-        i = 0;
-        while (i < self->n38) {
+        for (i = 0; i < self->n38; i++) {
             unsigned long tmp = self->a40[i];
             unsigned long key = tmp;
             if (key) LOA_ResolveKey__FP3BIGPUlUlPc(lbl_8054DD80, &tmp, 0, 0);
             if (tmp == 0) {
                 fn_800073FC(lbl_80428130 + 0x54);
                 ACT_ROW_REMOVE(i, self->a40, self->a3C, self->n38);
+                i--;
                 continue;
             }
             self->a40[i] = (unsigned long)((ACT_VCall*)tmp)->s24();
@@ -516,6 +518,7 @@ extern "C" void fn_80180F30(void* selfp) {
                 fn_800073FC(lbl_80428130 + 0x80);
                 if (self->a3C[i]) ((ACT_VCall*)self->a3C[i])->s0(1);
                 ACT_ROW_REMOVE(i, self->a40, self->a3C, self->n38);
+                i--;
                 continue;
             }
             {
@@ -534,21 +537,18 @@ extern "C" void fn_80180F30(void* selfp) {
             U32AT(ent, 0x14) = 0x64805007;
             U32AT(ent, 0x8) |= 0x20000;
             U32AT(ent, 0x12C) = 1;
-            i++;
         }
     }
 
     // Pass 3: drop later rows that share an instance with an earlier row.
     for (j = 0; j < self->n20; j++) {
-        k = j + 1;
-        while (k < self->n20) {
+        for (k = j + 1; k < self->n20; k++) {
             if (self->a24[j] && self->a24[k] && U32AT(self->a24[j], 0xB8) == U32AT(self->a24[k], 0xB8)) {
                 U32AT(self->a28[k], 0x134) = 0;
                 if (self->a24[k]) ((ACT_VCall*)self->a24[k])->s0(1);
                 ACT_ROW_REMOVE(k, self->a28, self->a24, self->n20);
-                continue;
+                k--;
             }
-            k++;
         }
     }
     fn_80180630(self, 0);

@@ -49,13 +49,12 @@ void ZDE_SortRef_C(ZDE* self, long mask);
 // Takes the current handle: resolved when bit 0 is set (bit 16 selects the universe pool, otherwise the pool at
 // +0x23804); the pending handle at +0x23810 then becomes current.
 #define ZDE_TAKE_CUR(dst) { \
-    char* g = (char*)lbl_8054DDF0 + 0x20000; \
-    unsigned long v = *(unsigned long*)(g + 0x380c); \
+    unsigned long v = *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c); \
     if (v & 1) { \
         if (v & 0x10000) { \
             *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DD84 + 0xc) + 0x18, (v & 0xFFFF0000) >> 17, (v & 0xFFFF) >> 1); \
         } else { \
-            char* pool = *(char**)(g + 0x3804) + 0x2c; \
+            char* pool = *(char**)((char*)lbl_8054DDF0 + 0x23804) + 0x2c; \
             unsigned long idx = (v & 0xFFFF0000) >> 17; \
             *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, pool, idx, (v & 0xFFFF) >> 1); \
         } \

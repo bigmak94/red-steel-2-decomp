@@ -30,7 +30,7 @@ extern unsigned long lbl_8054DE20;          // float stack offset (bytes)
 extern unsigned long lbl_8054DE24;          // stack entry count
 extern char** lbl_8054DE1C;                 // stack of pointers into the float stack
 
-extern "C" void* fn_80076DE4(void* universe, void* pool, unsigned long index, unsigned short gen);
+extern "C" unsigned long fn_80076DE4(void* universe, void* pool, unsigned long index, unsigned short gen);
 extern "C" long fn_8007E2C0();              // pop long
 extern "C" MTH_tt_Vector3* fn_8007E678();   // pop vector
 extern "C" void fn_8007E434(long v);        // push long
@@ -49,22 +49,7 @@ extern "C" long fn_8010B580(void* zde, void* ref, long flag);
 
 // Takes the current handle: resolved when bit 0 is set (bit 16 selects the universe pool, otherwise the pool at
 // +0x23804); the pending handle at +0x23810 then becomes current.
-#define ZDE_TAKE_CUR(dst) { \
-    unsigned long v = *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c); \
-    if (v & 1) { \
-        if (v & 0x10000) { \
-            unsigned short g = (v & 0xFFFF) >> 1; unsigned long ix = (v & 0xFFFF0000) >> 17; \
-            char* pool = *(char**)((char*)lbl_8054DD84 + 0xc) + 0x18; \
-            *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, pool, ix, g); \
-        } else { \
-            unsigned short g = (v & 0xFFFF) >> 1; unsigned long ix = (v & 0xFFFF0000) >> 17; \
-            char* pool = *(char**)((char*)lbl_8054DDF0 + 0x23804) + 0x2c; \
-            *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, pool, ix, g); \
-        } \
-    } \
-    dst = (ZDE*)*(char**)((char*)lbl_8054DDF0 + 0x2380c); \
-    *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = *(unsigned long*)((char*)lbl_8054DDF0 + 0x23810); \
-}
+#define ZDE_TAKE_CUR(dst) {     char* s_ = (char*)lbl_8054DDF0 + 0x20000;     unsigned long v_ = *(unsigned long*)(s_ + 0x380c);     if (v_ & 1) {         if (v_ & 0x10000) {             *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DD84 + 0xc) + 0x18, (v_ & 0xffff0000) >> 17, (unsigned short)((v_ & 0xffff) >> 1));         } else {             *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)(s_ + 0x3804) + 0x2c, (v_ & 0xffff0000) >> 17, (unsigned short)((v_ & 0xffff) >> 1));         }     }     dst = (ZDE*)*(char**)((char*)lbl_8054DDF0 + 0x2380c);     *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = *(unsigned long*)((char*)lbl_8054DDF0 + 0x23810); }
 
 // ---- 0x8010DC40: native, pushes the long result of the virtual slot 0x1C of the taken zone
 // NONMATCHING: 87% take-current macro register allocation (base reg, pool temp), logic verified
@@ -144,7 +129,7 @@ float ZDE_SizeGet_C(ZDE* self) {
 }
 
 // ---- 0x8010E16C: native, pushes the size (float) of the taken zone
-// NONMATCHING: 85% take-current macro register allocation (base reg, pool temp), logic verified
+// NONMATCHING: 85% take-current macro base register (addis not in place) and push-tail register allocation, logic verified
 extern "C" char* fn_8010E16C(char* pc) {
     ZDE* cur;
     ZDE_TAKE_CUR(cur);

@@ -124,13 +124,15 @@ long DYN_ZDMCheckAndSet_C(DYN* d, long i, MTH_tt_Vector3* a, MTH_tt_Vector3* b) 
     return r;
 }
 
-// NONMATCHING: 88.0% handle-decode block register allocation differs (logic verified)
+// NONMATCHING: 88.3% handle-decode block register allocation differs (logic verified)
 extern "C" char* fn_800AB5F4(char* pc) {
     DYN* d;
     DYN_PENDING_RESOLVE();
     DYN_DEQUEUE(d);
-    MTH_tt_Vector3* first = fn_8007E678();
-    MTH_tt_Vector3* second = fn_8007E678();
+    MTH_tt_Vector3* second;
+    MTH_tt_Vector3* first;
+    first = fn_8007E678();
+    second = fn_8007E678();
     long i = fn_8007E2C0();
     fn_8007E434(DYN_ZDMCheckAndSet_C(d, i, second, first));
     return pc + 4;
@@ -143,13 +145,15 @@ extern "C" long fn_800AB6E8(DYN* d, long i, MTH_tt_Vector3* a, MTH_tt_Vector3* b
     return r;
 }
 
-// NONMATCHING: 88.0% handle-decode block register allocation differs (logic verified)
+// NONMATCHING: 88.3% handle-decode block register allocation differs (logic verified)
 extern "C" char* fn_800AB738(char* pc) {
     DYN* d;
     DYN_PENDING_RESOLVE();
     DYN_DEQUEUE(d);
-    MTH_tt_Vector3* first = fn_8007E678();
-    MTH_tt_Vector3* second = fn_8007E678();
+    MTH_tt_Vector3* second;
+    MTH_tt_Vector3* first;
+    first = fn_8007E678();
+    second = fn_8007E678();
     long i = fn_8007E2C0();
     fn_8007E434(fn_800AB6E8(d, i, second, first));
     return pc + 4;

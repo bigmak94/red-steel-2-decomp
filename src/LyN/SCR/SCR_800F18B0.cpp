@@ -18,7 +18,7 @@ extern void** lbl_8054DE1C;                 // pointer stack base
 extern unsigned long lbl_8054DE20;          // pointer stack byte cursor
 extern unsigned long lbl_8054DE24;          // pointer stack count
 
-extern "C" void* fn_80076DE4(void* universe, void* pool, unsigned long index, unsigned short gen);
+extern "C" unsigned long fn_80076DE4(void* universe, void* pool, unsigned short type, unsigned long index);
 extern "C" long fn_8007E2C0();              // pop long
 extern "C" void fn_8007E434(long v);        // push long
 extern "C" void fn_8007F080(MTH_tt_Vector3* v);   // push vector
@@ -31,7 +31,19 @@ void SCR_PushE(void* p, unsigned long n);
 void SCR_eval_KEYWORD_inprocstack(unsigned long* out);
 
 // Takes the current handle (resolves it when bit 0 is set, then the pending handle becomes current).
-#define SCR_TAKE_CUR(dst) {                                                                                      char* s_ = lbl_8054DDF0 + 0x20000;                                                                       unsigned long v_ = U32(s_, 0x380C);                                                                      if (v_ & 1) {                                                                                                if (v_ & 0x10000) {                                                                                          U32(lbl_8054DDF0 + 0x20000, 0x380C) = (unsigned long)fn_80076DE4(lbl_8054DD84,                                                   PTR(lbl_8054DD84, 0xc) + 0x18, (v_ & 0xFFFF0000) >> 17,                                                  (unsigned short)((v_ & 0xFFFF) >> 1));                                                           } else {                                                                                                     U32(lbl_8054DDF0 + 0x20000, 0x380C) = (unsigned long)fn_80076DE4(lbl_8054DD84,                                                   PTR(s_, 0x3804) + 0x2c, (v_ & 0xFFFF0000) >> 17,                                                         (unsigned short)((v_ & 0xFFFF) >> 1));                                                           }                                                                                                    }                                                                                                        dst = PTR(lbl_8054DDF0 + 0x20000, 0x380C);                                                               U32(lbl_8054DDF0 + 0x20000, 0x380C) = U32(lbl_8054DDF0 + 0x20000, 0x3810);                           }
+#define SCR_TAKE_CUR(dst) { \
+    char* s_ = lbl_8054DDF0 + 0x20000; \
+    unsigned long v_ = U32(s_, 0x380C); \
+    if (v_ & 1) { \
+        if (v_ & 0x10000) { \
+            U32(lbl_8054DDF0 + 0x20000, 0x380C) = (unsigned long)fn_80076DE4(lbl_8054DD84, PTR(lbl_8054DD84, 0xc) + 0x18, (v_ & 0xFFFF0000) >> 17, (unsigned short)((v_ & 0xFFFF) >> 1)); \
+        } else { \
+            U32(lbl_8054DDF0 + 0x20000, 0x380C) = (unsigned long)fn_80076DE4(lbl_8054DD84, PTR(s_, 0x3804) + 0x2c, (v_ & 0xFFFF0000) >> 17, (unsigned short)((v_ & 0xFFFF) >> 1)); \
+        } \
+    } \
+    dst = PTR(lbl_8054DDF0 + 0x20000, 0x380C); \
+    U32(lbl_8054DDF0 + 0x20000, 0x380C) = U32(lbl_8054DDF0 + 0x20000, 0x3810); \
+}
 
 class ViD {
 public:
@@ -49,7 +61,6 @@ extern "C" void fn_800F18B0(char* obj, long idx, MTH_tt_Vector3* out) {
 }
 
 // Native: push vector record idx of the current object (idx popped).
-// NONMATCHING: 87.5% handle-take register allocation (base pointer and resolve sequence)
 extern "C" char* fn_800F18CC(char* pc) {
     char* cur;
     SCR_TAKE_CUR(cur);
@@ -91,7 +102,6 @@ extern "C" void fn_800F1A48(char* scr, char* rec) {
 }
 
 // Native: allocates a 0x44 record and unpauses with it.
-// NONMATCHING: 87.0% handle-take register allocation (base pointer and resolve sequence)
 extern "C" char* fn_800F1AA8(char* pc) {
     char* cur;
     SCR_TAKE_CUR(cur);
@@ -118,7 +128,6 @@ void SCR_RulePause_C(SCR* scr, SCR_tt_TypeRule_* rule) {
 }
 
 // Native: allocates a 0x44 record, links it to the current handle and pauses the rule.
-// NONMATCHING: 87.9% handle-take register allocation (base pointer and resolve sequence)
 extern "C" char* fn_800F1C00(char* pc) {
     char* cur;
     SCR_TAKE_CUR(cur);
@@ -144,7 +153,6 @@ void SCR_RulePauseMe_C(SCR* scr) {
 }
 
 // Native: pauses the current context's rule, returns the step size 4.
-// NONMATCHING: 85.1% handle-take register allocation (base pointer and resolve sequence)
 extern "C" long fn_800F1D3C() {
     char* cur;
     SCR_TAKE_CUR(cur);
@@ -169,7 +177,6 @@ long SCR_IsModel_C(SCR* scr, unsigned long key) {
 }
 
 // Native: pops a key, pushes 1 if the current SCR has that model.
-// NONMATCHING: 87.0% handle-take register allocation (base pointer and resolve sequence)
 extern "C" char* fn_800F1E2C(char* pc) {
     char* cur;
     SCR_TAKE_CUR(cur);
@@ -186,7 +193,6 @@ unsigned long SCR_ModelKeyGet_C(SCR* scr) {
 }
 
 // Native: pushes the key of the first model of the current SCR.
-// NONMATCHING: 86.2% handle-take register allocation (base pointer and resolve sequence)
 extern "C" char* fn_800F1F24(char* pc) {
     char* cur;
     SCR_TAKE_CUR(cur);
@@ -208,7 +214,6 @@ long SCR_HasLib_C(SCR* scr, unsigned long key) {
 }
 
 // Native: pops a key, pushes 1 if the current SCR has the library.
-// NONMATCHING: 87.0% handle-take register allocation (base pointer and resolve sequence)
 extern "C" char* fn_800F2050(char* pc) {
     char* cur;
     SCR_TAKE_CUR(cur);
@@ -217,7 +222,6 @@ extern "C" char* fn_800F2050(char* pc) {
 }
 
 // Native: resolves the current handle, then calls fn_800D09A8(cur, 1).
-// NONMATCHING: 86.2% handle-take register allocation (base pointer and resolve sequence)
 extern "C" char* fn_800F212C(char* pc) {
     char* cur;
     SCR_TAKE_CUR(cur);
@@ -241,12 +245,11 @@ unsigned long SCR_CallTrigger_C(SCR_tt_Trigger_* trig) {
 
 
 SCR_tt_Trigger_* SCR_Pop_triggerptr();
-// NONMATCHING: 89.7% the trigger+0x54 address is shared (CSE) where the target recomputes it
 void SCR_CallTrigger(unsigned long* p) {
     SCR_tt_Trigger_* trig = SCR_Pop_triggerptr();
     SCR_eval_KEYWORD_inprocstack(p);
     SCR_PushE((char*)trig + 0x54, 0x8c);
-    SCR::CallSignal((SCR_tt_Signal_*)trig, (ViD_tt_Stock_*)((char*)trig + 0x54), p);
+    SCR::CallSignal((SCR_tt_Signal_*)trig, (ViD_tt_Stock_*)((unsigned long)trig + 0x54), p);
 }
 
 // Pops one trigger pointer from the pointer stack.

@@ -42,8 +42,26 @@ extern "C" void fn_8001594C(MTH_tt_Vector3* v);   // zero vector
 extern "C" void fn_800A5BBC(DYN* d, long a, long b, long c, MTH_tt_Vector3* out, float* f, long* i);
 
 // Resolve the pending request packed in the state word (common prologue of every native).
-#define DYN_PENDING_RESOLVE()                                                                         {                                                                                                     char* s_ = lbl_8054DDF0 + 0x20000;                                                                unsigned long v_ = U32AT(s_, 0x380C);                                                             if (v_ & 1) {                                                                                         if (v_ & 0x10000) {                                                                                   U32AT(lbl_8054DDF0 + 0x20000, 0x380C) = (unsigned long)fn_80076DE4(lbl_8054DD84,                                   PTRAT(lbl_8054DD84, 0xc) + 0x18,                                                                  (v_ & 0xFFFF0000) >> 17,                                                                          (unsigned short)(((unsigned long)(unsigned short)v_) >> 1));                 } else {                                                                                              U32AT(lbl_8054DDF0 + 0x20000, 0x380C) = (unsigned long)fn_80076DE4(lbl_8054DD84,                                   PTRAT(s_, 0x3804) + 0x2c,                                                                         (v_ & 0xFFFF0000) >> 17,                                                                          (unsigned short)(((unsigned long)(unsigned short)v_) >> 1));                 }                                                                                             }                                                                                             }
-
+#define DYN_PENDING_RESOLVE() \
+    { \
+        char* s_ = lbl_8054DDF0 + 0x20000; \
+        unsigned long v_ = U32AT(s_, 0x380C); \
+        if (v_ & 1) { \
+            if (v_ & 0x10000) { \
+                U32AT(lbl_8054DDF0 + 0x20000, 0x380C) = (unsigned long)fn_80076DE4(lbl_8054DD84, \
+                                 PTRAT(lbl_8054DD84, 0xc) + 0x18, \
+                                 (v_ & 0xFFFF0000) >> 17, \
+                                 (unsigned short)(((unsigned long)(unsigned short)v_) >> 1)); \
+            } else { \
+                char* t_ = PTRAT(s_, 0x3804) + 0x2c; \
+                unsigned long hi_ = (v_ & 0xFFFF0000) >> 17; \
+                U32AT(lbl_8054DDF0 + 0x20000, 0x380C) = (unsigned long)fn_80076DE4(lbl_8054DD84, \
+                                 t_, \
+                                 hi_, \
+                                 (unsigned short)(((unsigned long)(unsigned short)v_) >> 1)); \
+            } \
+        } \
+    }
 // Dequeue the current DYN (the next one moves into its place).
 #define DYN_DEQUEUE(dst)                                                                          \
     {                                                                                             \
@@ -61,35 +79,35 @@ void DYN_ReportGetV_C(DYN* d, long a, long b, long c, MTH_tt_Vector3* out) {
     fn_800A5BBC(d, a, b, c, out, &f, &i);
 }
 
-// NONMATCHING: 88.7% handle-decode block register allocation differs (logic verified)
+// NONMATCHING: 89.0% shared pending-request prologue: state pointer in r3 not r4 (logic verified)
 extern "C" char* fn_800AA2F8(char* pc) {
     DYN* d;
     DYN_PENDING_RESOLVE();
     DYN_DEQUEUE(d);
-    long a, b, c;
+    long a, c, b;
     c = fn_8007E2C0();
     b = fn_8007E2C0();
     a = fn_8007E2C0();
     MTH_tt_Vector3 v;
-    float f;
     long i;
+    float f;
     fn_800A5BBC(d, a, b, c, &v, &f, &i);
     fn_8007F080(&v);
     return pc + 4;
 }
 
-// NONMATCHING: 89.0% handle-decode block register allocation differs (logic verified)
+// NONMATCHING: 89.3% shared pending-request prologue: state pointer in r3 not r4 (logic verified)
 extern "C" char* fn_800AA3FC(char* pc) {
     DYN* d;
     DYN_PENDING_RESOLVE();
     DYN_DEQUEUE(d);
-    long a, b, c;
+    long a, c, b;
     c = fn_8007E2C0();
     b = fn_8007E2C0();
     a = fn_8007E2C0();
     MTH_tt_Vector3 v;
-    float f;
     long i;
+    float f;
     fn_800A5BBC(d, a, b, c, &v, &f, &i);
     fn_8007F298(f);
     return pc + 4;
@@ -103,18 +121,18 @@ long DYN_ReportGetI_C(DYN* d, long a, long b, long c) {
     return i;
 }
 
-// NONMATCHING: 88.6% handle-decode block register allocation differs (logic verified)
+// NONMATCHING: 89.0% shared pending-request prologue: state pointer in r3 not r4 (logic verified)
 extern "C" char* fn_800AA538(char* pc) {
     DYN* d;
     DYN_PENDING_RESOLVE();
     DYN_DEQUEUE(d);
-    long a, b, c;
+    long a, c, b;
     c = fn_8007E2C0();
     b = fn_8007E2C0();
     a = fn_8007E2C0();
     MTH_tt_Vector3 v;
-    float f;
     long i;
+    float f;
     fn_800A5BBC(d, a, b, c, &v, &f, &i);
     fn_8007E434(i);
     return pc + 4;
@@ -124,7 +142,7 @@ long DYN_HasWallReport_C(DYN* d) {
     return (U32AT(d, 0x34) & 1) != 0;
 }
 
-// NONMATCHING: 87.0% handle-decode block register allocation differs (logic verified)
+// NONMATCHING: 87.0% shared pending-request prologue: state pointer in r3 not r4 (logic verified)
 extern "C" char* fn_800AA650(char* pc) {
     DYN_PENDING_RESOLVE();
     DYN* d;
@@ -137,7 +155,7 @@ long DYN_HasGroundReport_C(DYN* d) {
     return (U32AT(d, 0x34) & 2) != 0;
 }
 
-// NONMATCHING: 87.0% handle-decode block register allocation differs (logic verified)
+// NONMATCHING: 87.0% shared pending-request prologue: state pointer in r3 not r4 (logic verified)
 extern "C" char* fn_800AA740(char* pc) {
     DYN_PENDING_RESOLVE();
     DYN* d;
@@ -146,7 +164,7 @@ extern "C" char* fn_800AA740(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 89.1% handle-decode block register allocation differs (logic verified)
+// NONMATCHING: 89.1% shared pending-request prologue: state pointer in r3 not r4 (logic verified)
 extern "C" char* fn_800AA81C(char* pc) {
     DYN_PENDING_RESOLVE();
     {
@@ -170,7 +188,7 @@ extern "C" char* fn_800AA81C(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 85.7% handle-decode block register allocation differs (logic verified)
+// NONMATCHING: 85.7% shared pending-request prologue: state pointer in r3 not r4 (logic verified)
 extern "C" char* fn_800AA978(char* pc) {
     DYN_PENDING_RESOLVE();
     U32AT(lbl_8054DDF0 + 0x20000, 0x380C) = U32AT(lbl_8054DDF0 + 0x20000, 0x3810);
@@ -178,7 +196,7 @@ extern "C" char* fn_800AA978(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 86.2% handle-decode block register allocation differs (logic verified)
+// NONMATCHING: 86.2% shared pending-request prologue: state pointer in r3 not r4 (logic verified)
 extern "C" char* fn_800AAA40(char* pc) {
     DYN_PENDING_RESOLVE();
     DYN* d;
@@ -187,7 +205,7 @@ extern "C" char* fn_800AAA40(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 86.2% handle-decode block register allocation differs (logic verified)
+// NONMATCHING: 86.2% shared pending-request prologue: state pointer in r3 not r4 (logic verified)
 extern "C" char* fn_800AAB10(char* pc) {
     DYN_PENDING_RESOLVE();
     DYN* d;
@@ -196,7 +214,7 @@ extern "C" char* fn_800AAB10(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 86.2% handle-decode block register allocation differs (logic verified)
+// NONMATCHING: 86.2% shared pending-request prologue: state pointer in r3 not r4 (logic verified)
 extern "C" char* fn_800AABE0(char* pc) {
     DYN_PENDING_RESOLVE();
     DYN* d;
@@ -205,7 +223,7 @@ extern "C" char* fn_800AABE0(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 86.2% handle-decode block register allocation differs (logic verified)
+// NONMATCHING: 86.2% shared pending-request prologue: state pointer in r3 not r4 (logic verified)
 extern "C" char* fn_800AACB0(char* pc) {
     DYN_PENDING_RESOLVE();
     DYN* d;
@@ -214,7 +232,7 @@ extern "C" char* fn_800AACB0(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 86.2% handle-decode block register allocation differs (logic verified)
+// NONMATCHING: 86.2% shared pending-request prologue: state pointer in r3 not r4 (logic verified)
 extern "C" char* fn_800AAD80(char* pc) {
     DYN_PENDING_RESOLVE();
     DYN* d;
@@ -223,7 +241,7 @@ extern "C" char* fn_800AAD80(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 86.2% handle-decode block register allocation differs (logic verified)
+// NONMATCHING: 86.2% shared pending-request prologue: state pointer in r3 not r4 (logic verified)
 extern "C" char* fn_800AAE50(char* pc) {
     DYN_PENDING_RESOLVE();
     DYN* d;
@@ -232,7 +250,7 @@ extern "C" char* fn_800AAE50(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 86.2% handle-decode block register allocation differs (logic verified)
+// NONMATCHING: 86.2% shared pending-request prologue: state pointer in r3 not r4 (logic verified)
 extern "C" char* fn_800AAF20(char* pc) {
     DYN_PENDING_RESOLVE();
     DYN* d;
@@ -249,7 +267,7 @@ void DYN_ZDMLocalPosSet_C(DYN* d, long i, MTH_tt_Vector3* v) {
     }
 }
 
-// NONMATCHING: 87.5% handle-decode block register allocation differs (logic verified)
+// NONMATCHING: 87.5% shared pending-request prologue: state pointer in r3 not r4 (logic verified)
 extern "C" char* fn_800AB044(char* pc) {
     DYN_PENDING_RESOLVE();
     DYN* d;
@@ -268,7 +286,7 @@ void DYN_ZDMLocalPosGet_C(DYN* d, long i, MTH_tt_Vector3* out) {
     d->GetLocalPos(i, out);
 }
 
-// NONMATCHING: 88.7% handle-decode block register allocation differs (logic verified)
+// NONMATCHING: 88.7% shared pending-request prologue: state pointer in r3 not r4 (logic verified)
 extern "C" char* fn_800AB140(char* pc) {
     DYN_PENDING_RESOLVE();
     DYN* d;

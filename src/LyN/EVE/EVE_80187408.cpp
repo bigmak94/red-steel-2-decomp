@@ -17,7 +17,8 @@ struct EVE_tt_Track {                  // stride 0x20
     unsigned short count8;             // +0x08
     unsigned short flagsA;             // +0x0A
     unsigned char kindC;               // +0x0C
-    char pad0d[7];
+    char pad0d[3];
+    unsigned long w10;                 // +0x10
     unsigned long u14;                 // +0x14
     unsigned long u18;                 // +0x18 bit 31 = skip on load
     unsigned short u1c;                // +0x1C
@@ -30,12 +31,14 @@ struct EVE_tt_ListTracks {
     unsigned char kindC;               // +0x0C
 };
 struct EVE_tt_ListParams {
-    char pad00[4];
+    void* o00;                         // +0x00 (an OBJ pointer for the animation events)
     unsigned long flags4;              // +0x04
     OBJ* obj8;                         // +0x08
     EVE_tt_Param* params;              // +0x0C
     unsigned long u10;                 // +0x10
-    char pad14[0xc];
+    float f14;                         // +0x14
+    float f18;                         // +0x18 list time
+    char pad1c[4];
     unsigned long u20;                 // +0x20
 };
 struct OBJ {
@@ -56,6 +59,7 @@ struct EVE_Snd {
     virtual void f6();
 };
 struct EVE_tt_CtrlPts { unsigned long numPts; float* p4; float* p8; };
+struct EVE_tt_BaseEvent;
 struct EVE {
     static void AllTracksBeforePlay(EVE_tt_ListTracks* lt, EVE_tt_ListParams* lp);
     static void OneTrackBeforePlay(EVE_tt_ListTracks* lt, EVE_tt_ListParams* lp, EVE_tt_Track* tr, EVE_tt_Param* p);
@@ -72,6 +76,22 @@ struct EVE {
     static void SetCurTimeTrl(const EVE_tt_ListTracks* lt, EVE_tt_ListParams* lp, float t, unsigned long a,
                               unsigned long b, unsigned long c, unsigned long d, unsigned long e);
     static void PlayTreEvts(EVE_tt_ListTracks* lt, EVE_tt_ListParams* lp, float t);
+    static void ScriptEvent_Play(EVE_tt_Track* tr, EVE_tt_BaseEvent* ev, EVE_tt_ListParams* lp, EVE_tt_Param* p);
+    static void ValueEvent_Play(EVE_tt_Track* tr, EVE_tt_BaseEvent* ev, EVE_tt_ListParams* lp, EVE_tt_Param* p);
+    static void CameraEvent_Play(EVE_tt_Track* tr, EVE_tt_BaseEvent* ev, EVE_tt_ListParams* lp, EVE_tt_Param* p);
+    static void RotationEvent_Play(EVE_tt_Track* tr, EVE_tt_BaseEvent* ev, EVE_tt_ListParams* lp, EVE_tt_Param* p,
+                                   MTH_tt_TrMatrix* m);
+    static void ScaleEvent_Play(EVE_tt_Track* tr, EVE_tt_BaseEvent* ev, EVE_tt_ListParams* lp, EVE_tt_Param* p,
+                                MTH_tt_TrMatrix* m);
+    static void MorphingEvent_Play(EVE_tt_ListTracks* lt, EVE_tt_Track* tr, EVE_tt_BaseEvent* ev, EVE_tt_ListParams* lp,
+                                   EVE_tt_Param* p);
+    static void ActionEvent_Play(EVE_tt_Track* tr, EVE_tt_BaseEvent* ev, EVE_tt_ListParams* lp, EVE_tt_Param* p, float t);
+    static void AnimSnapEvent_Play(EVE_tt_ListTracks* lt, EVE_tt_Track* tr, unsigned short idx, EVE_tt_ListParams* lp,
+                                   EVE_tt_Param* p, float t);
+    static void AnimationEvent_Play(EVE_tt_ListTracks* lt, EVE_tt_Track* tr, EVE_tt_BaseEvent* ev, EVE_tt_ListParams* lp,
+                                    EVE_tt_Param* p, OBJ* o, float t);
+    static void DialogEvent_Play(EVE_tt_ListTracks* lt, EVE_tt_Track* tr, unsigned short idx, EVE_tt_ListParams* lp,
+                                 EVE_tt_Param* p, float t);
 };
 
 extern "C" void fn_801972F8(EVE_tt_ListTracks* lt, EVE_tt_Track* tr, EVE_tt_Param* p);
@@ -80,8 +100,8 @@ extern "C" void fn_80196F4C(const EVE_tt_ListTracks* lt, EVE_tt_ListParams* lp, 
                             unsigned long d, long flag);
 extern "C" char* fn_80196688(EVE_tt_Track* tr, unsigned short idx);
 extern "C" unsigned long fn_8018A448(const void* tr, const void* item);
-extern "C" void fn_80187828(EVE_tt_ListTracks* lt, EVE_tt_ListParams* lp, EVE_tt_Track* tr, EVE_tt_Param* p, float t,
-                            long flag);
+extern "C" float fn_80187828(EVE_tt_ListTracks* lt, EVE_tt_ListParams* lp, EVE_tt_Track* tr, EVE_tt_Param* p, float t,
+                             long flag);
 extern "C" void* fn_800852EC(void* a, unsigned long idx);
 extern "C" void* fn_8006D108(void* obj, long a, long b);
 extern "C" void fn_8003A818(float* out, const void* src);
@@ -89,7 +109,7 @@ extern "C" float fn_80016250(float x);
 void MTH_Matrix33MulTr(MTH_tt_Matrix44* out, const MTH_tt_Matrix44* a, const MTH_tt_Vector3* v, const MTH_tt_Matrix44* b);
 void MTH_TrMatrixSetRotation(MTH_tt_TrMatrix* d, const MTH_tt_Matrix44* m);
 void MTH_Matrix44Mul33(MTH_tt_Matrix44* d, const MTH_tt_Matrix44* a, const MTH_tt_Matrix44* b);
-void* memcpy(void* d, const void* s, unsigned long n);
+extern "C" void* memcpy(void* d, const void* s, unsigned long n);
 extern "C" void fn_80189704(EVE_tt_ListTracks* lt, EVE_tt_ListParams* lp, MTH_tt_TrMatrix* out);
 extern "C" float fn_80188E6C(EVE_tt_ListTracks* lt, EVE_tt_ListParams* lp, unsigned char kind, void* skl,
                              MTH_tt_TrMatrix* in, float t);
@@ -175,7 +195,7 @@ extern "C" unsigned long fn_80188144(EVE_tt_Track* tr, unsigned long idx);
 
 // ---- 80187614 ----
 // Advances a track cursor over the entries whose time is still reached; returns 0 at the end of the track.
-// NONMATCHING: 87% item fetch branch layout and float scheduling differ
+// NONMATCHING: 87% register allocation of the float temporaries and a dead compare in the target
 extern "C" long fn_80187614(EVE_tt_ListTracks* lt, EVE_tt_Track* tr, char* item, EVE_tt_Param* p, EVE_tt_Param* st) {
     item = (item != 0) ? item : fn_80196688(tr, st->u4);
     float f28 = p->f18 + (st->f00 + (float)(unsigned short)fn_8018A448(tr, item) / (float)lt->kindC);
@@ -208,6 +228,271 @@ extern "C" long fn_80187614(EVE_tt_ListTracks* lt, EVE_tt_Track* tr, char* item,
     st->f00 = lbl_8054F060;
     st->u6 &= ~4;
     return 1;
+}
+
+// ---- 80187828 ----
+// Plays the events of one track entry at time t: updates the entry cursor (p->f00 / p->u4 / p->u6 / p->f18),
+// the list time (lp->f14 / lp->f18) and dispatches on the track kind (switch on tr->kindC). Loops while the
+// entry is still flagged (p->u6 bit 2). Returns the list time lp->f18.
+// NONMATCHING: 0% goto-form translation written block by block from the asm; the compiler layout differs
+extern "C" void fn_80193F10(EVE_tt_ListTracks* lt, EVE_tt_ListParams* lp, EVE_tt_Track* tr, EVE_tt_Param* p);
+extern "C" void fn_80191294(void* a, void* it, void* b, EVE_tt_Param* p);
+extern "C" void fn_80192A80(EVE_tt_Track* tr, void* ev, void* ctx, EVE_tt_Param* p, const MTH_tt_TrMatrix* m);
+extern "C" void fn_8018A90C(void* a, void* b, void* c, void* d);
+extern "C" void fn_8019277C(EVE_tt_ListTracks* lt, EVE_tt_Track* tr, void* ev, void* lp, EVE_tt_Param* p, void* o);
+extern "C" void fn_801982C0(EVE_tt_ListTracks* lt, EVE_tt_Track* tr, unsigned long idx, EVE_tt_ListParams* lp,
+                            EVE_tt_Param* p, float time);
+extern "C" void fn_801B0A78(void* unused, EVE_tt_Track* tr, unsigned short idx);
+extern float lbl_8054DF8C;             // current local time of the entry (ratio of the segment)
+extern "C" unsigned short fn_801880C8(EVE_tt_Track* tr, unsigned short idx);
+
+extern "C" float fn_80187828(EVE_tt_ListTracks* lt, EVE_tt_ListParams* lp, EVE_tt_Track* tr, EVE_tt_Param* p, float t,
+                             long flag) {
+    (void)flag;
+    long r25 = 0;
+    unsigned short dt = 0;
+    char* ev = 0;
+    void* o00 = lp->o00;
+    long nz = !(t < -0.0001f);
+    float f30 = 0.0f;
+    float ratio = 0.0f;
+    unsigned short fl = 0;
+    float lpf = 0.0f;
+    float f2 = 0.0f;
+    char* ev3 = 0;
+    char* ev4 = 0;
+    char* ev5 = 0;
+    unsigned short val = 0;
+    unsigned short dd = 0;
+    float rr = 0.0f;
+    OBJ* o = 0;
+    unsigned long idx = 0;
+
+L0:
+    o = p->obj8;
+    lp->f18 = t;
+    if (o == 0) goto L1;
+    if (!(*(unsigned long*)((char*)o + 0x18) & 0x20000000)) goto L1;
+    if (!(tr->w10 & 1)) goto L1;
+    fn_80193F10(lt, lp, tr, p);
+L1:
+    if (!(t > lbl_8054F060)) goto L2;
+    if ((int)p->u4 != (int)tr->count8 - 1) goto L2;
+    if (!(tr->flagsA & 0x200)) goto EXIT;
+    if (lp->u20 == 0) goto L4;
+    if (lbl_8054DBC4 != lbl_8054F060) goto L4;
+    idx = (unsigned long)(tr - lt->tracks);
+    if (lp->u20 - 1 == idx) goto L4;
+    goto EXIT;
+L4:
+    p->u4 = 0;
+    p->u6 &= ~4;
+    p->f00 = lbl_8054F060;
+L2:
+    if ((int)p->u4 >= (int)tr->count8 - 2) goto L5;
+    if (!(p->u6 & 4)) goto L5;
+    if (fn_801880C8(tr, p->u4) != 0) goto L5;
+    p->u4 = p->u4 + 1;
+    goto L2;
+L5:
+    p->u6 &= ~2;
+    ev = fn_80196688(tr, p->u4);
+    if (nz == 0) goto L7;
+    if ((int)p->u4 != (int)tr->count8 - 1) goto L7;
+    p->f18 = lbl_8054F060;
+    r25 = 1;
+    dt = 0;
+    goto L8;
+L7:
+    r25 = 0;
+    ev3 = fn_80196688(tr, (unsigned short)(p->u4 + 1));
+    if (ev3 == 0) {
+        dt = 0;
+    } else {
+        dt = (unsigned short)(*(unsigned short*)ev3 - *(unsigned short*)ev);
+    }
+L9:
+    p->f18 = (float)dt / (float)lt->kindC;
+L8:
+    lpf = lp->f18;
+    f30 = p->f00;
+    lp->f14 = t - lp->f18;
+    f2 = f30 + lp->f18;
+    if (!(f2 > p->f18 - lbl_8054F238)) goto L10;
+    lp->f18 = lpf - (p->f18 - p->f00);
+    if (lp->f18 < lbl_8054F238) lp->f18 = lbl_8054F060;
+    p->f00 = p->f18;
+    goto L11;
+L10:
+    if (!(f2 < lbl_8054F060)) goto L12;
+    lp->f18 = lpf + p->f00;
+    if (fn_80016250(lp->f18) < lbl_8054F238) lp->f18 = lbl_8054F060;
+    p->f00 = lbl_8054F060;
+    goto L11;
+L12:
+    p->f00 = p->f00 + lpf;
+    lp->f18 = lbl_8054F060;
+L11:
+    ratio = p->f00 - f30;
+    if (p->f18 != lbl_8054F060) ratio = ratio / p->f18;
+    lbl_8054DF8C = ratio;
+    if (ev != 0) {
+        fl = *(unsigned short*)(ev + 2);
+    } else {
+        fl = 2;
+    }
+    if (r25 != 0 && tr->kindC != 0x0a) goto D88;
+    if (fl & 0x2) goto D88;
+    if (fl & 0x4) goto D88;
+    if ((fl & 0x8) && (p->u6 & 4)) goto D88;
+    o = p->obj8;
+    if (o != 0 && *(void**)o == 0) goto D88;
+    if (tr->kindC > 0x16) goto D7C;
+    switch (tr->kindC) {
+    case 2:
+        fn_80192A80(tr, ev, lp, p, 0);
+        break;
+    case 3:
+        EVE::RotationEvent_Play(tr, (EVE_tt_BaseEvent*)ev, lp, p, 0);
+        break;
+    case 4:
+        EVE::ScaleEvent_Play(tr, (EVE_tt_BaseEvent*)ev, lp, p, 0);
+        break;
+    case 5:
+        EVE::MorphingEvent_Play(lt, tr, (EVE_tt_BaseEvent*)ev, lp, p);
+        break;
+    case 12:
+        EVE::CameraEvent_Play(tr, (EVE_tt_BaseEvent*)ev, lp, p);
+        break;
+    case 15:
+        fn_8018A90C(tr, ev, lp, p);
+        break;
+    case 16:
+        EVE::AnimSnapEvent_Play(lt, tr, p->u4, lp, p, t);
+        break;
+    case 10:
+        fn_80191294(tr, ev, lp, p);
+        break;
+    case 1:
+        EVE::ScriptEvent_Play(tr, (EVE_tt_BaseEvent*)ev, lp, p);
+        break;
+    case 7:
+    case 8:
+    case 9:
+        EVE::ValueEvent_Play(tr, (EVE_tt_BaseEvent*)ev, lp, p);
+        break;
+    case 13:
+        EVE::ActionEvent_Play(tr, (EVE_tt_BaseEvent*)ev, lp, p, t);
+        break;
+    case 17:
+        rr = ratio;
+        EVE::AnimationEvent_Play(lt, tr, (EVE_tt_BaseEvent*)ev, lp, p, (OBJ*)o00, t);
+        lbl_8054DF8C = rr;
+        break;
+    case 19:
+        rr = ratio;
+        fn_8019277C(lt, tr, ev, lp, p, o00);
+        lbl_8054DF8C = rr;
+        break;
+    case 20:
+        fn_801982C0(lt, tr, p->u4, lp, p, t);
+        break;
+    case 21:
+        EVE::DialogEvent_Play(lt, tr, p->u4, lp, p, t);
+        break;
+    case 22:
+        fn_801B0A78(lt, tr, p->u4);
+        break;
+    default:
+        break;
+    }
+D7C:
+    p->u6 |= 4;
+D88:
+    if (p->u6 & 2) goto L0;
+    if (fn_80016250(lp->f18) < lbl_8054F238) lp->f18 = lbl_8054F060;
+    if (lbl_8054F060 != t) goto DC8;
+    if ((float)dt > lbl_8054F238) goto EXIT;
+DC8:
+    if (nz == 0) goto DF0;
+    if (lbl_8054F060 != lp->f18) goto DF0;
+    if (p->f00 < p->f18 - lbl_8054F238) goto EXIT;
+DF0:
+    if (nz != 0) goto E10;
+    if (lbl_8054F060 != lp->f18) goto E10;
+    if (p->f00 > lbl_8054F238) goto EXIT;
+E10:
+    if (nz == 0) goto F60;
+    if ((int)p->u4 < (int)tr->count8 - 2) goto EF4;
+    if (!(tr->flagsA & 0x200)) goto ED8;
+    ev3 = fn_80196688(tr, (unsigned short)(tr->count8 - 1));
+    val = (unsigned short)fn_8018A448(tr, ev3);
+    if (val != 0) goto E80;
+    p->f00 = p->f18;
+    p->u6 &= ~1;
+    goto EXIT;
+E80:
+    if (lp->u20 == 0) goto EC0;
+    if (lbl_8054DBC4 != lbl_8054F060) goto EC0;
+    idx = (unsigned long)(tr - lt->tracks);
+    if (lp->u20 - 1 == idx) goto EC0;
+    p->f00 = p->f18;
+    goto EXIT;
+EC0:
+    p->u4 = 0;
+    p->u6 &= ~4;
+    goto F40;
+ED8:
+    p->u6 &= ~1;
+    p->f00 = p->f18;
+    goto EXIT;
+EF4:
+    p->u4 = p->u4 + 1;
+    ev4 = fn_80196688(tr, p->u4);
+    if (dt != 0) goto F30;
+    if (!(*(unsigned short*)(ev4 + 2) & 2)) goto F30;
+    p->u6 |= 4;
+    goto F40;
+F30:
+    p->u6 &= ~4;
+F40:
+    {
+        float a1 = p->f00;
+        float a0 = p->f18;
+        p->f00 = lbl_8054F060;
+        if (fn_80016250(a0 - a1) < lbl_8054F238) goto L2;
+    }
+    goto F50;
+DB:
+    dd = (unsigned short)fn_801880C8(tr, p->u4);
+    p->f00 = (float)dd / (float)lt->kindC;
+F50:
+    if (lp->f18 != lbl_8054F060) goto L2;
+    if (!((float)dt > lbl_8054F238)) goto L2;
+    goto EXIT;
+F60:
+    if (p->u4 != 0) goto F8004;
+    if (!(tr->flagsA & 0x200)) goto FE8;
+    ev5 = fn_80196688(tr, (unsigned short)(tr->count8 - 1));
+    val = (unsigned short)fn_8018A448(tr, ev5);
+    if (val != 0) goto FC4;
+    p->f00 = p->f18;
+    p->u6 &= ~1;
+    goto EXIT;
+FC4:
+    p->u4 = (unsigned short)(tr->count8 - 2);
+    p->u6 &= ~4;
+    goto DB;
+FE8:
+    p->f00 = lbl_8054F060;
+    p->u6 &= ~1;
+    goto EXIT;
+F8004:
+    p->u4 = p->u4 - 1;
+    p->u6 &= ~4;
+    goto DB;
+EXIT:
+    return lp->f18;
 }
 
 // ---- 801880C8 ----
@@ -389,52 +674,81 @@ extern "C" void fn_801893B4(EVE_tt_ListTracks* lt, EVE_tt_ListParams* lp, unsign
 // ---- 80189494 ----
 // Object transform update: copies the object matrix, adds the rotated source translation (doT), sets the rotation
 // part from the source 3x3 (doR) and, when the source 3x3 is the identity, swaps in the second 3x3 (doM).
-// NONMATCHING: 55% paired-single matrix blocks written as plain C (scheduling and frame layout differ)
+// NONMATCHING: 80% paired-single blocks are written as asm (scheduling and stack temp layout differ)
 extern "C" void fn_80189494(MTH_tt_TrMatrix* dst, void* obj, const MTH_tt_TrMatrix* src, long doT, long doR,
                             long doM) {
+    MTH_tt_Matrix44 sp;
     void* m0 = fn_8006D108(obj, 1, 1);
     if ((void*)dst != m0) {
         memcpy(dst, m0, 0x90);
     }
     if (doT != 0) {
-        char* m = (char*)fn_8006D108(obj, 1, 1);
-        char* s = (char*)src;
-        float tx = EVE_F(s, 0x80);
-        float ty = EVE_F(s, 0x84);
-        float tz = EVE_F(s, 0x88);
-        float ox = EVE_F(m, 0x40) * tx + EVE_F(m, 0x50) * ty + EVE_F(m, 0x60) * tz;
-        float oy = EVE_F(m, 0x44) * tx + EVE_F(m, 0x54) * ty + EVE_F(m, 0x64) * tz;
-        float oz = EVE_F(m, 0x48) * tx + EVE_F(m, 0x58) * ty + EVE_F(m, 0x68) * tz;
-        EVE_F(dst, 0x80) = EVE_F(dst, 0x80) + ox;
-        EVE_F(dst, 0x84) = EVE_F(dst, 0x84) + oy;
-        EVE_F(dst, 0x88) = EVE_F(dst, 0x88) + oz;
+        register char* m = (char*)fn_8006D108(obj, 1, 1);
+        register const char* s = (const char*)src;
+        register char* d = (char*)dst;
+        MTH_tt_Vector3 o;
+        register MTH_tt_Vector3* ot = &o;
+        asm {
+            psq_l f0, 0x80(s), 0, 0
+            psq_l f2, 0x40(m), 0, 0
+            psq_l f1, 0x88(s), 1, 0
+            ps_muls0 f3, f2, f0
+            psq_l f2, 0x50(m), 0, 0
+            psq_l f5, 0x58(m), 1, 0
+            psq_l f6, 0x80(d), 0, 0
+            ps_madds1 f4, f2, f0, f3
+            psq_l f2, 0x60(m), 0, 0
+            psq_l f7, 0x88(d), 1, 0
+            ps_madds0 f3, f2, f1, f4
+            psq_l f4, 0x48(m), 1, 0
+            ps_merge00 f2, f4, f5
+            psq_l f5, 0x68(m), 1, 0
+            ps_add f6, f6, f3
+            psq_st f3, 0x0(ot), 0, 0
+            ps_mul f4, f0, f2
+            psq_st f6, 0x80(d), 0, 0
+            ps_mul f2, f1, f5
+            ps_sum0 f0, f4, f5, f4
+            ps_add f0, f2, f0
+            psq_st f0, 0x8(ot), 1, 0
+            ps_add f0, f7, f0
+            psq_st f0, 0x88(d), 1, 0
+        }
     }
     if (doR != 0) {
-        void* m = fn_8006D108(obj, 1, 1);
-        MTH_tt_Matrix44 sp;
         MTH_Matrix33MulTr(&sp, (const MTH_tt_Matrix44*)((char*)src + 0x40), (const MTH_tt_Vector3*)((char*)src + 0x70),
-                          (const MTH_tt_Matrix44*)((char*)m + 0x40));
+                          (const MTH_tt_Matrix44*)((char*)fn_8006D108(obj, 1, 1) + 0x40));
         MTH_TrMatrixSetRotation(dst, &sp);
     }
     if (doM != 0) {
-        MTH_tt_Matrix44 sp;
         fn_8003A818((float*)&sp, src);
-        bool ident = true;
-        float diag[3] = {sp.m[0][0], sp.m[1][1], sp.m[2][2]};
-        for (int k = 0; k < 3; k++) {
-            if (!(fn_80016250(diag[k] - lbl_8054F078) < lbl_8054F238)) ident = false;
-        }
-        if (ident) {
-            if (!(fn_80016250(sp.m[0][1]) < lbl_8054F238) || !(fn_80016250(sp.m[0][2]) < lbl_8054F238) ||
-                !(fn_80016250(sp.m[1][0]) < lbl_8054F238) || !(fn_80016250(sp.m[1][2]) < lbl_8054F238) ||
-                !(fn_80016250(sp.m[2][0]) < lbl_8054F238) || !(fn_80016250(sp.m[2][1]) < lbl_8054F238)) {
-                ident = false;
+        if (fn_80016250(sp.m[0][0] - lbl_8054F078) < lbl_8054F238 &&
+            fn_80016250(sp.m[1][1] - lbl_8054F078) < lbl_8054F238 &&
+            fn_80016250(sp.m[2][2] - lbl_8054F078) < lbl_8054F238 &&
+            fn_80016250(sp.m[0][1]) < lbl_8054F238 && fn_80016250(sp.m[0][2]) < lbl_8054F238 &&
+            fn_80016250(sp.m[1][0]) < lbl_8054F238 && fn_80016250(sp.m[1][2]) < lbl_8054F238 &&
+            fn_80016250(sp.m[2][0]) < lbl_8054F238 && fn_80016250(sp.m[2][1]) < lbl_8054F238) {
+            unsigned long f = *(unsigned long*)((char*)dst + 0x8C);
+            register char* d = (char*)dst;
+            asm {
+                psq_l f0, 0x40(d), 0, 0
+                psq_l f1, 0x48(d), 0, 0
+                psq_l f2, 0x50(d), 0, 0
+                psq_l f3, 0x58(d), 0, 0
+                psq_l f4, 0x60(d), 0, 0
+                psq_l f5, 0x68(d), 0, 0
+                psq_l f6, 0x70(d), 0, 0
+                psq_l f7, 0x78(d), 0, 0
+                psq_st f0, 0x0(d), 0, 0
+                psq_st f1, 0x8(d), 0, 0
+                psq_st f2, 0x10(d), 0, 0
+                psq_st f3, 0x18(d), 0, 0
+                psq_st f4, 0x20(d), 0, 0
+                psq_st f5, 0x28(d), 0, 0
+                psq_st f6, 0x30(d), 0, 0
+                psq_st f7, 0x38(d), 0, 0
             }
-        }
-        if (ident) {
-            char* d = (char*)dst;
-            memcpy(d, d + 0x40, 0x40);
-            *(unsigned long*)(d + 0x8C) &= ~1UL;
+            *(unsigned long*)((char*)dst + 0x8C) = f & ~1UL;
         } else {
             MTH_Matrix44Mul33((MTH_tt_Matrix44*)dst, &sp, (const MTH_tt_Matrix44*)((char*)dst + 0x40));
             *(unsigned long*)((char*)dst + 0x8C) |= 1UL;

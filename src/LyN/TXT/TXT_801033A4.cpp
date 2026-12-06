@@ -71,6 +71,16 @@ public:
     void AfterLoading();
 };
 
+// A vtable-only view of a K3D node: slot 17 (offset 0x4C) is the instance-field setter.
+class VIS_Node {
+public:
+    virtual void s0(); virtual void s1(); virtual void s2(); virtual void s3(); virtual void s4();
+    virtual void s5(); virtual void s6(); virtual void s7(); virtual void s8(); virtual void s9();
+    virtual void s10(); virtual void s11(); virtual void s12(); virtual void s13(); virtual void s14();
+    virtual void s15(); virtual void s16();
+    virtual void Set(void* self_, unsigned long id, MTH_tt_Vector3* v);
+};
+
 class VIS {
 public:
     void IFVSetv(long id, MTH_tt_Vector3* v);
@@ -82,26 +92,26 @@ public:
 
 extern "C" void fn_801033A4() {}
 
-// NONMATCHING: 83% base-ctor call order and vtable store placement differ from the target
 extern "C" void* __ct__2VPFv(void* self) {
-    fn_80120F20(self);
-    *(void**)self = (void*)lbl_8044CF78;
-    VP_U16(self, 0xA) = 0x18;
-    memset((char*)self + 0x20, 0, 0x118);
-    VP_U32(self, 0x20) = 1;
-    VP_U32(self, 0xFC) = 0x80;
-    VP_U32(self, 0x100) = 0x80;
-    VP_F32(self, 0x104) = 1.2f;
-    VP_U32(self, 0x108) = 0;
-    VP_U32(self, 0x28) = 0;
-    VP_U32(self, 0x144) = 0;
-    VP_U32(self, 0x148) = 0;
-    VP_U32(self, 0x14C) = 0;
-    VP_U32(self, 0x150) = 0xFFFFFFFF;
-    VP_U32(self, 0x13C) = 0;
-    VP_U32(self, 0x140) = 0;
-    VP_U32(self, 0x154) = 0;
-    return self;
+    char* s = (char*)self;
+    fn_80120F20(s);
+    *(void**)s = (void*)lbl_8044CF78;
+    VP_U16(s, 0xA) = 0x18;
+    memset(s + 0x20, 0, 0x118);
+    VP_U32(s, 0x20) = 1;
+    VP_U32(s, 0xFC) = 0x80;
+    VP_U32(s, 0x100) = 0x80;
+    VP_F32(s, 0x104) = 1.2f;
+    VP_U32(s, 0x108) = 0;
+    VP_U32(s, 0x28) = 0;
+    VP_U32(s, 0x144) = 0;
+    VP_U32(s, 0x148) = 0;
+    VP_U32(s, 0x14C) = 0;
+    VP_U32(s, 0x150) = 0xFFFFFFFF;
+    VP_U32(s, 0x13C) = 0;
+    VP_U32(s, 0x140) = 0;
+    VP_U32(s, 0x154) = 0;
+    return s;
 }
 
 // spawn: a new VP (m == 0) or the given one, owner OBJ at +0x18
@@ -173,7 +183,7 @@ VP* VP::po_Duplicate(OBJ* o, unsigned long flags, MDF* m) {
 }
 
 // ---- per-frame render (viewpoint into the ViD, render-target texture binding) ----
-// NONMATCHING: 88% frame-gate and texture-manager branch layout is not verified against the asm
+// NONMATCHING: 91% texture-manager load/store order and register choice differ
 void VP::RenderVP() {
     char* self = (char*)this;
     unsigned long k = VP_U32(self, 0x28);
@@ -212,10 +222,8 @@ void VP::RenderVP() {
     void* r5 = VP_PTR(self, 0x140);
     if (r5 != 0) {
         unsigned long flags = VP_U32(r5, 0);
-        int keep = VP_U8(r5, 0x10) == 0 && VP_U16(r5, 8) == (unsigned short)w &&
-                   VP_U16(r5, 0xA) == (unsigned short)h &&
-                   ((flags & 0x800) | (flags & 0x200000)) == 0x800;
-        if (!keep) {
+        if (VP_U8(r5, 0x10) != 0 || VP_U16(r5, 8) != w || VP_U16(r5, 0xA) != h ||
+            ((flags & 0x800) | (flags & 0x200000)) != 0x800) {
             void* mgr = *(void**)(lbl_8054E178 + 0x19E54);
             void (*fp)(void*, void*) = *(void (**)(void*, void*))((char*)*(void**)mgr + 0x1C);
             fp(mgr, self + 0x140);
@@ -243,41 +251,95 @@ void VP::RenderVP() {
 }
 
 // Projects a world point (in) through the inverse of the object matrix; out = screen x, z (y = 1 after the divide).
-// NONMATCHING: 51% the inverse view matrix is a rigid-inverse guess; the asm builds it with a different product order
+// The inverse view matrix (rigid inverse of the object matrix, built in the v buffer) is written in paired-single asm.
+// NONMATCHING: 89% the inverse-matrix block is paired-single asm; scheduling and the fres branch layout differ
 extern "C" void fn_80103978(char* self, MTH_tt_Vector3* out, const MTH_tt_Vector3* in) {
-    float m[16];
-    float v[16];
     MTH_tt_Vector3 p;
+    float v[16];
+    float m[16];
     void* obj = fn_8006D108(VP_PTR(self, 0x18), 1, 1);
     fn_80103B94(m, (const char*)obj);
-    v[0] = m[0];  v[1] = m[4];  v[2] = m[8];  v[3] = 0.0f;
-    v[4] = m[1];  v[5] = m[5];  v[6] = m[9];  v[7] = 0.0f;
-    v[8] = m[2];  v[9] = m[6];  v[10] = m[10]; v[11] = 0.0f;
-    v[12] = -(m[0] * m[12] + m[1] * m[13] + m[2] * m[14]);
-    v[13] = -(m[4] * m[12] + m[5] * m[13] + m[6] * m[14]);
-    v[14] = -(m[8] * m[12] + m[9] * m[13] + m[10] * m[14]);
-    v[15] = 1.0f;
+    register const float* a = m;
+    register float* b = v;
+    register float q0, q1, q2, q3, q4, q5, q6, q7, q8, q9;
+    register float one = 1.0f;
+    q1 = 0.0f;
+    asm {
+        psq_l q3, 0x0(a), 0, 0
+        psq_l q4, 0x10(a), 0, 0
+        psq_l q2, 0x30(a), 0, 0
+        ps_merge00 q9, q3, q4
+        lfs q0, 0x38(a)
+        ps_merge11 q6, q3, q4
+        psq_l q3, 0x20(a), 0, 0
+        ps_neg q7, q2
+        psq_l q8, 0x8(a), 0, 0
+        ps_mr q2, q9
+        psq_st q6, 0x10(b), 0, 0
+        fneg q0, q0
+        psq_l q4, 0x18(a), 0, 0
+        ps_merge11 q6, q3, q3
+        psq_st q9, 0x0(b), 0, 0
+        ps_merge00 q9, q8, q4
+        stfs q0, 0x38(b)
+        ps_muls0 q5, q2, q7
+        psq_l q2, 0x10(b), 0, 0
+        stfs q6, 0x18(b)
+        ps_madds1 q4, q2, q7, q5
+        psq_l q6, 0x38(b), 1, 0
+        stfs q3, 0x8(b)
+        psq_l q8, 0x28(a), 0, 0
+        ps_madds0 q5, q9, q6, q4
+        psq_l q2, 0x18(b), 1, 0
+        psq_l q4, 0x8(b), 1, 0
+        stfs q8, 0x28(b)
+        ps_merge00 q3, q4, q2
+        psq_l q2, 0x28(b), 1, 0
+        stfs one, 0x3c(b)
+        ps_mul q4, q7, q3
+        ps_mul q3, q6, q2
+        stfs q1, 0xc(b)
+        ps_sum0 q2, q4, q2, q4
+        stfs q1, 0x1c(b)
+        stfs q1, 0x2c(b)
+        ps_add q0, q3, q2
+        psq_st q9, 0x20(b), 0, 0
+        psq_st q5, 0x30(b), 0, 0
+        psq_st q0, 0x38(b), 1, 0
+    }
     MTH_Matrix44Vertex3Transform(&p, (const MTH_tt_Matrix44*)v, in);
     if (p.y <= 0.0f) {
         out->x = 2147483600.0f;
         out->y = 2147483600.0f;
         return;
     }
-    float inv = (p.y == 1.0f) ? 1.0f : 1.0f / p.y;
+    float inv = 0.0f;
+    if (p.y == 0.0f) {
+        inv = 0.0f;
+    } else {
+        register float rp = p.y;
+        register float rr;
+        asm { fres rr, rp }
+        inv = rr;
+    }
     fn_80015FD4(&p, &p, inv);
     unsigned long w = VP_U32(self, 0xFC);
-    unsigned long h = VP_U32(self, 0x100);
-    if (w != 0 && h != 0) {
-        if (VP_U32(lbl_8054E178, 0x860) != 0) {
-            p.x = p.x / (float)(w / h);
-        } else {
-            p.z = p.z / (float)(h / w);
+    if (w != 0) {
+        unsigned long h = VP_U32(self, 0x100);
+        if (h != 0) {
+            if (VP_U32(lbl_8054E178, 0x860) != 0) {
+                p.x = p.x / (float)(w / h);
+            } else {
+                p.z = p.z / (float)(h / w);
+            }
         }
     }
     float t = (float)tan((double)(VP_F32(self, 0x104) * 0.5f));
     float neg = -t;
-    out->x = p.x / neg;
-    out->y = p.z / neg;
+    p.z = p.z / neg;
+    p.x = p.x / neg;
+    out->x = p.x;
+    out->y = p.z;
     out->z = 1.0f;
 }
 
@@ -509,11 +571,12 @@ unsigned long* VP::p_LoadViewpoint(unsigned long* stream) {
 }
 
 // Loader callback: builds one VP from a LOA record (ref+8 = OBJ, ref+4 = key).
-// NONMATCHING: 84% allocation and read-loop structure differ from the asm
+// NONMATCHING: 92% register choice for the VP and loop counters, and the stream-cursor reads, differ from the asm
 VP* VP::p_Callback_LoadVP(LOA_tt_Ref* ref) {
     char* r = (char*)ref;
-    unsigned long sz8 = 0;
-    unsigned long* cur = fn_8003101C(lbl_8054DD80, r, &sz8, 0, 0, -1);
+    unsigned long* cur;
+    unsigned long sz8;
+    cur = fn_8003101C(lbl_8054DD80, r, &sz8, 0, 0, -1);
     if (cur == 0) return 0;
     VP* vp = spo_GetNewVPInstance((OBJ*)VP_PTR(r, 8), (MDF*)0);
     cur = fn_801216E8(vp, cur, VP_U32(r, 4));
@@ -525,18 +588,18 @@ VP* VP::p_Callback_LoadVP(LOA_tt_Ref* ref) {
         return 0;
     }
     cur = vp->p_LoadViewpoint(cur);
-    void* c = cur;
-    unsigned long n = fn_8002CCDC(&c, 2, 0, 0);
+    unsigned long n = fn_8002CCDC(&cur, 2, 0, 0);
     VP_U32(vp, 0x144) = n;
-    if (n != 0) {
-        VP_PTR(vp, 0x148) = fn_8001CBD8(lbl_804A807C, n << 2);
-        for (unsigned long i = 0, off = 0; i < VP_U32(vp, 0x144); i++, off += 4) {
-            unsigned long e = fn_8002CCDC(&c, 2, 0, 0);
+    if (VP_U32(vp, 0x144) != 0) {
+        VP_PTR(vp, 0x148) = fn_8001CBD8(lbl_804A807C, VP_U32(vp, 0x144) << 2);
+        unsigned long off = 0;
+        for (unsigned long i = 0; i < VP_U32(vp, 0x144); i++, off += 4) {
+            unsigned long e = fn_8002CCDC(&cur, 2, 0, 0);
             VP_U32(VP_PTR(vp, 0x148), off) = e;
         }
         VP_PTR(vp, 0x14C) = fn_8001CBD8(lbl_804A807C, VP_U32(vp, 0x144) << 2);
     }
-    VP_U32(vp, 0x150) = fn_8002CCDC(&c, 2, 0, 0);
+    VP_U32(vp, 0x150) = fn_8002CCDC(&cur, 2, 0, 0);
     fn_80026B40();
     fn_801217E8(vp, VP_U32(r, 4));
     return vp;
@@ -560,7 +623,7 @@ void VP::AfterLoading() {
 
 // ---- VIS instance-field setters ----
 // Type-tagged ids walk the object's list (type 1 = head only); the 0x4C slot takes the value.
-// NONMATCHING: 89% vtable load and argument scheduling around the virtual call differ
+// NONMATCHING: 95% the vtable load register (r4 instead of r12) differs
 void VIS::IFVSetv(long id, MTH_tt_Vector3* v) {
     char* self = (char*)this;
     if (((unsigned long)id & 0xFFFF0000) == 0) return;
@@ -569,10 +632,7 @@ void VIS::IFVSetv(long id, MTH_tt_Vector3* v) {
     int first = (id >> 24) == 1;
     while (!first && node != 0) node = (char*)VP_PTR(node, 8);
     if (node == 0) return;
-    char* vt = *(char**)node;
-    void (*fp)(void*, void*, unsigned long, MTH_tt_Vector3*) =
-        *(void (**)(void*, void*, unsigned long, MTH_tt_Vector3*))(vt + 0x4C);
-    fp(node, self + 0x20, (unsigned short)id, v);
+    ((VIS_Node*)node)->Set(self + 0x20, (unsigned short)id, v);
 }
 
 // NONMATCHING: 97% switch case layout and the shadow-flag test differ slightly

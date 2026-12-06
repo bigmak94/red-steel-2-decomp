@@ -140,6 +140,7 @@ extern "C" void fn_802AB9F8(void* dst, void* src, unsigned long n);
 extern "C" void* fn_80007368(void* heap);
 extern "C" void* fn_800400DC(void* heap, unsigned long size, void* owner);
 extern "C" void* fn_800401B0(void* heap, unsigned long size, unsigned long align, void* owner);
+extern "C" unsigned long* fn_802CC540(long);
 extern "C" long fn_800179D0(void* pool, unsigned long n);
 extern "C" void* __ct__8BV_OOBoxFRC10MTH_tt_Box(void* self, const MTH_tt_Box* b);
 extern "C" void Release__17BV_BoundingVolumeFv(void* bv);
@@ -149,6 +150,8 @@ extern "C" void* memcpy(void* dst, const void* src, unsigned long n);
 extern "C" float PSVECMag(const MTH_tt_Vector3* v);
 void MTH_Vec3Add(MTH_tt_Vector3* d, const MTH_tt_Vector3* s, float f);
 void MTH_Vec3Add(MTH_tt_Vector3* d, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
+void MTH_Vec3Min(MTH_tt_Vector3* d, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
+void MTH_Vec3Max(MTH_tt_Vector3* d, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
 
 // ---- 0x80114AF0: first child (in the modifier list of o) whose virtual slot 0x80 accepts (f, p, s).
 // NONMATCHING: 91.5% vtable call setup and register order in the loop
@@ -203,8 +206,9 @@ extern "C" void fn_80114C68(OBJ* obj) {
 }
 
 // ---- 0x80114CE0: union of the bounds of the children (and of the modifier chain when flag 0x08000000 is set);
-// allocates the OBJ_AABB record. NONMATCHING: the register allocation and the heap push/pop order are reconstructed.
-// NONMATCHING: 9.6% logic reconstructed from the m2c draft; AABB centre/radius, heap push/pop and ps code not verified
+// allocates the OBJ_AABB record when at least one child reports bounds. Returns 1 when a record was built.
+// Accumulators from the asm: mn1/mx1 give the local centre and the radius, mn2/mx2 the box (mn/mx).
+// NONMATCHING: 97.4% register allocation of the bounds loop and the AABB record copy
 extern "C" long fn_80114CE0(OBJ* obj) {
     OBJ_V* o = (OBJ_V*)obj;
     long has = 0;
@@ -223,34 +227,47 @@ extern "C" long fn_80114CE0(OBJ* obj) {
             }
         }
     }
+    OBJ_V* cur = o;
     for (k = 0; k < nmod; k++) {
-        OBJ_V* cur;
-        if (k == 0) {
-            cur = o;
-        } else {
+        if (k != 0) {
             cur = (OBJ_V*)*(void**)(*(char**)((char*)mm + 0x24) + (k - 1) * *(unsigned long*)((char*)mm + 0x28));
         }
-        for (j = 0; j < cur->count; j++) {
+        unsigned long n = cur->count;
+        for (j = 0; j < n; j++) {
             void* ch = *(void**)(cur->items + j * cur->stride);
-            if (ch != 0 && ((VCallBoundsFn)VSLOT(ch, 0x88))(ch, &c1, &c2, &c3, &c4) != 0) {
+            if (((VCallBoundsFn)VSLOT(ch, 0x88))(ch, &c1, &c2, &c3, &c4) != 0) {
                 if (has) {
-                    mn1.x = (c1.x < mn1.x) ? c1.x : mn1.x;
-                    mn1.y = (c1.y < mn1.y) ? c1.y : mn1.y;
-                    mn1.z = (c1.z < mn1.z) ? c1.z : mn1.z;
-                    mx1.x = (c2.x > mx1.x) ? c2.x : mx1.x;
-                    mx1.y = (c2.y > mx1.y) ? c2.y : mx1.y;
-                    mx1.z = (c2.z > mx1.z) ? c2.z : mx1.z;
-                    mn2.x = (c3.x < mn2.x) ? c3.x : mn2.x;
-                    mn2.y = (c3.y < mn2.y) ? c3.y : mn2.y;
-                    mn2.z = (c3.z < mn2.z) ? c3.z : mn2.z;
-                    mx2.x = (c4.x > mx2.x) ? c4.x : mx2.x;
-                    mx2.y = (c4.y > mx2.y) ? c4.y : mx2.y;
-                    mx2.z = (c4.z > mx2.z) ? c4.z : mx2.z;
+                    MTH_Vec3Min(&mn1, &mn1, &c1);
+                    MTH_Vec3Max(&mx1, &mx1, &c2);
+                    MTH_Vec3Min(&mn2, &mn2, &c3);
+                    MTH_Vec3Max(&mx2, &mx2, &c4);
                 } else {
-                    mn1 = c1;
-                    mx1 = c2;
-                    mn2 = c3;
-                    mx2 = c4;
+                    register float* p1 = (float*)&c1;
+                    register float* p2 = (float*)&c2;
+                    register float* p3 = (float*)&c3;
+                    register float* p4 = (float*)&c4;
+                    register float* q1 = (float*)&mn1;
+                    register float* q2 = (float*)&mx1;
+                    register float* q3 = (float*)&mn2;
+                    register float* q4 = (float*)&mx2;
+                    asm {
+                        psq_l f1, 0x0(p1), 0, 0
+                        psq_l f0, 0x8(p1), 1, 0
+                        psq_l f3, 0x0(p2), 0, 0
+                        psq_l f2, 0x8(p2), 1, 0
+                        psq_l f5, 0x0(p3), 0, 0
+                        psq_l f4, 0x8(p3), 1, 0
+                        psq_l f7, 0x0(p4), 0, 0
+                        psq_l f6, 0x8(p4), 1, 0
+                        psq_st f1, 0x0(q1), 0, 0
+                        psq_st f0, 0x8(q1), 1, 0
+                        psq_st f3, 0x0(q2), 0, 0
+                        psq_st f2, 0x8(q2), 1, 0
+                        psq_st f5, 0x0(q3), 0, 0
+                        psq_st f4, 0x8(q3), 1, 0
+                        psq_st f7, 0x0(q4), 0, 0
+                        psq_st f6, 0x8(q4), 1, 0
+                    }
                 }
                 has = 1;
             }
@@ -274,15 +291,39 @@ extern "C" long fn_80114CE0(OBJ* obj) {
             *(void**)(hq + 0x24) = *(void**)(hq + (t2 - 1) * 4);
         }
         OBJ_AABB* a = (OBJ_AABB*)o->f94;
+        MTH_M_VecCopy(&a->mn, &mn2);
+        MTH_M_VecCopy(&a->mx, &mx2);
+        MTH_Vec3Add(&a->lc, &mn1, &mx1);
+        {
+            register float half = 0.5f;
+            register float* lc = (float*)&((OBJ_AABB*)o->f94)->lc;
+            asm {
+                psq_l f1, 0x0(lc), 0, 0
+                ps_muls0 f1, f1, half
+                psq_st f1, 0x0(lc), 0, 0
+                psq_l f1, 0x8(lc), 1, 0
+                ps_muls0 f0, f1, half
+                psq_st f0, 0x8(lc), 1, 0
+            }
+        }
         MTH_tt_Vector3 diff;
-        diff.x = mx1.x - mn1.x;
-        diff.y = mx1.y - mn1.y;
-        diff.z = mx1.z - mn1.z;
-        a->lc.x = (mn1.x + mx1.x) * 0.5f;
-        a->lc.y = (mn1.y + mx1.y) * 0.5f;
-        a->lc.z = (mn1.z + mx1.z) * 0.5f;
-        a->r = 0.5f * PSVECMag(&diff);
-        a->f28 = 0;
+        {
+            register float* pa = (float*)&mn1;
+            register float* pb = (float*)&mx1;
+            register float* pd = (float*)&diff;
+            asm {
+                psq_l f0, 0x0(pa), 0, 0
+                psq_l f1, 0x0(pb), 0, 0
+                psq_l f2, 0x8(pa), 1, 0
+                ps_sub f1, f0, f1
+                psq_l f3, 0x8(pb), 1, 0
+                ps_sub f0, f2, f3
+                psq_st f1, 0x0(pd), 0, 0
+                psq_st f0, 0x8(pd), 1, 0
+            }
+        }
+        ((OBJ_AABB*)o->f94)->r = 0.5f * PSVECMag(&diff);
+        ((OBJ_AABB*)o->f94)->f28 = 0;
     }
     return has;
 }
@@ -376,7 +417,7 @@ void OBJ::SetGizmo(K3D_GizmosArray* g, MDF* m) {
 }
 
 // ---- 0x801151A0: recompute the render state flags of this object and notify the children with flag.
-// NONMATCHING: 77.4% flag tests reconstructed from the asm; block layout and register use differ
+// NONMATCHING: 99.6% register allocation of the flag tests
 void OBJ::UpdateRenderState(unsigned char flag) {
     OBJ_V* o = (OBJ_V*)this;
     unsigned long f18 = o->f18;
@@ -386,18 +427,17 @@ void OBJ::UpdateRenderState(unsigned char flag) {
         }
     }
     void* a = o->f8C;
+    void* fl = o->f80;
     unsigned long v1 = 1;
     unsigned long v2 = 1;
     unsigned long v3 = 0;
-    void* fl = o->f80;
     if (a != 0) {
-        if (!(*(unsigned long*)((char*)a + 4) & 0x8)) {
+        unsigned long am = *(unsigned long*)((char*)a + 4);
+        if (!(am & 0x8) || !(*(unsigned long*)((char*)*(void**)((char*)a + 0x18) + 0x18) & 0x1000)) {
             v1 = 0;
+        }
+        if (!(am & 0x8) || !(*(unsigned long*)((char*)*(void**)((char*)a + 0x18) + 0x18) & 0x800)) {
             v2 = 0;
-        } else {
-            void* p = *(void**)((char*)a + 0x18);
-            v1 = (*(unsigned long*)((char*)p + 0x18) & 0x1000) ? 1 : 0;
-            v2 = (*(unsigned long*)((char*)p + 0x18) & 0x800) ? 1 : 0;
         }
     }
     unsigned long f14 = o->f14;
@@ -417,16 +457,15 @@ void OBJ::UpdateRenderState(unsigned char flag) {
         v2 = 0;
     }
     void* h = o->f84;
-    if (h != 0 && *(void**)h != 0) {
-        void* t = *(void**)h;
-        fl = ((OBJ_V*)t)->f80;
-        if (!(*(unsigned long*)((char*)t + 0x18) & 0x1000)) {
+    if ((h ? *(void**)h : 0) != 0) {
+        fl = ((OBJ_V*)(h ? *(void**)h : 0))->f80;
+        if (!(*(unsigned long*)((char*)(h ? *(void**)h : 0) + 0x18) & 0x1000)) {
             v1 = 0;
         }
-        if (!(*(unsigned long*)((char*)t + 0x18) & 0x800)) {
+        if (!(*(unsigned long*)((char*)(h ? *(void**)h : 0) + 0x18) & 0x800)) {
             v2 = 0;
         }
-        void* mod = fn_80076DE4(lbl_8054DD84, (char*)t + 0x2c, 6, 0);
+        void* mod = fn_80076DE4(lbl_8054DD84, (char*)(h ? *(void**)h : 0) + 0x2c, 6, 0);
         if (mod != 0) {
             if (!(*(unsigned long*)((char*)mod + 4) & 0x8)) {
                 v1 = 0;
@@ -456,8 +495,8 @@ void OBJ::UpdateRenderState(unsigned char flag) {
         o->f18 &= ~0x00800000u;
     }
     if (flag != 0) {
-        unsigned long count = o->count;
         unsigned long i;
+        unsigned long count = o->count;
         for (i = 0; i < count; i++) {
             void* e = *(void**)(o->items + i * o->stride);
             if (e != 0) {
@@ -468,8 +507,7 @@ void OBJ::UpdateRenderState(unsigned char flag) {
 }
 
 // ---- 0x80115454: the bounds of this object changed: rebuild/merge the current BV_OOBox.
-// NONMATCHING: pool-page growth is shared with GBV::po_GetNewInstance (ACT_801852A0) and the box union is reconstructed.
-// NONMATCHING: 51.1% box union verified, pool growth copied from GBV::po_GetNewInstance, centre of the union not set
+// NONMATCHING: 80.6% block layout of the pool-page allocation and register use; logic verified against the asm
 void OBJ::UpdateBVChange(BV_BoundingVolume* bv) {
     OBJ_V* o = (OBJ_V*)this;
     long changed = 0;
@@ -527,15 +565,38 @@ void OBJ::UpdateBVChange(BV_BoundingVolume* bv) {
         ((VCallBoxFn)BVSLOT(o->f90, 0x34))(o->f90, &oldb);
         ((VCallBoxFn)BVSLOT(nb, 0x34))(nb, &newb);
         MTH_tt_Box u;
-        u.lo.x = (newb.lo.x < oldb.lo.x) ? newb.lo.x : oldb.lo.x;
-        u.lo.y = (newb.lo.y < oldb.lo.y) ? newb.lo.y : oldb.lo.y;
-        u.lo.z = (newb.lo.z < oldb.lo.z) ? newb.lo.z : oldb.lo.z;
-        u.hi.x = (oldb.hi.x > newb.hi.x) ? oldb.hi.x : newb.hi.x;
-        u.hi.y = (oldb.hi.y > newb.hi.y) ? oldb.hi.y : newb.hi.y;
-        u.hi.z = (oldb.hi.z > newb.hi.z) ? oldb.hi.z : newb.hi.z;
-        if (changed != 0) {
-            ((VCallBoxFn)BVSLOT(o->f90, 0x10))(o->f90, &u);
-        } else {
+        {
+            // lo = min(old.lo, new.lo), hi = max(old.hi, new.hi) with ps_sel (as in the asm); u.center is not set
+            register float* ol = (float*)&oldb.lo;
+            register float* nl = (float*)&newb.lo;
+            register float* oh = (float*)&oldb.hi;
+            register float* nh = (float*)&newb.hi;
+            register float* ul = (float*)&u.lo;
+            register float* uh = (float*)&u.hi;
+            asm {
+                psq_l f5, 0x0(ol), 0, 0
+                psq_l f4, 0x0(nl), 0, 0
+                psq_l f2, 0x8(ol), 1, 0
+                psq_l f1, 0x8(nl), 1, 0
+                ps_sub f3, f5, f4
+                psq_l f8, 0x0(oh), 0, 0
+                ps_sub f0, f2, f1
+                psq_l f7, 0x0(nh), 0, 0
+                ps_sel f3, f3, f4, f5
+                psq_l f5, 0x8(oh), 1, 0
+                ps_sub f6, f8, f7
+                psq_l f4, 0x8(nh), 1, 0
+                ps_sel f0, f0, f1, f2
+                psq_st f3, 0x0(ul), 0, 0
+                ps_sub f1, f5, f4
+                ps_sel f6, f6, f8, f7
+                psq_st f0, 0x8(ul), 1, 0
+                ps_sel f1, f1, f5, f4
+                psq_st f6, 0x0(uh), 0, 0
+                psq_st f1, 0x8(uh), 1, 0
+            }
+        }
+        if (changed == 0) {
             Release__17BV_BoundingVolumeFv(o->f90);
             BVPool_* pool = lbl_8054DB48;
             BV_OOBox* item = 0;
@@ -551,7 +612,16 @@ void OBJ::UpdateBVChange(BV_BoundingVolume* bv) {
                 unsigned long pad = (rem != 0) ? align - rem : 0;
                 unsigned long hdr = pad + 0x10;
                 unsigned long size = hdr + pool->n * 0x28;
-                char* page = (char*)fn_800401B0(lbl_804A807C, size, align, *(void**)((char*)fn_80007368(lbl_804A807C) + 0x24));
+                // page from the heap with the per-table owner (inlined fn_80185D1C in the asm)
+                unsigned long* tbl = fn_802CC540(0);
+                unsigned long idx;
+                if (tbl != 0) {
+                    idx = tbl[*(unsigned long*)((char*)lbl_804A807C + 0x388)];
+                } else {
+                    idx = 0;
+                }
+                void* owner = *(void**)((char*)lbl_804A807C + idx * 0x2c + 0x3c);
+                char* page = (char*)fn_800401B0(lbl_804A807C, size, align, owner);
                 if (page != 0) {
                     TOOdynpool<BV_OOBox>::PoolHeader* ph = (TOOdynpool<BV_OOBox>::PoolHeader*)page;
                     ph->freeHead = 0;
@@ -590,19 +660,16 @@ void OBJ::UpdateBVChange(BV_BoundingVolume* bv) {
                     }
                     pool->count = c;
                 }
-                // retry through the first page with a free item
-                for (unsigned long pi = 0; pi < pool->count; pi++) {
-                    item = (BV_OOBox*)((TOOdynpool<BV_OOBox>::PoolHeader*)pool->data[pi])->po_AllocItem();
-                    if (item != 0) {
-                        break;
-                    }
-                }
+                // retry on the last page of the pool (data[count - 1], as in the asm)
+                item = (BV_OOBox*)((TOOdynpool<BV_OOBox>::PoolHeader*)pool->data[pool->count - 1])->po_AllocItem();
             }
             if (item != 0) {
                 __ct__8BV_OOBoxFRC10MTH_tt_Box(item, &u);
             }
             o->f90 = item;
             changed = 1;
+        } else {
+            ((VCallBoxFn)BVSLOT(o->f90, 0x10))(o->f90, &u);
         }
     }
 }
@@ -633,70 +700,63 @@ void OBJ::UpdateDisplayMatrix() {
 }
 
 // ---- 0x8011592C: recompute the sector list of this object (point or bounds query on the K3D scene) and propagate it.
-// NONMATCHING: 59.1% sector logic decoded from the asm; layout and register use differ
+// NONMATCHING: 97.3% register allocation of the sector search loops
 void OBJ::UpdateSecto() {
+    unsigned long k;
     OBJ_V* o = (OBJ_V*)this;
+    unsigned long off;
     unsigned long cnt = 0;
     unsigned short sec[8];
     MTH_tt_Vector3 pt;
-    bool body;
-    if (o->f18 & 0x00400000) {
-        void* p = o->f84 ? *(void**)o->f84 : 0;
-        body = (p == 0);
-    } else {
-        body = false;
-    }
-    if (!body) {
+    if (!(o->f18 & 0x00400000) || (o->f84 ? *(void**)o->f84 : 0) != 0) {
         if (*(unsigned short*)(lbl_8054E090 + 0x2c0) == 0) {
             return;
         }
     }
-    K3D_Scene* scene = ((K3D_Engine_*)lbl_8054E090)->scene;
     if (o->mode != 0) {
         void* bv = o->f90;
         if (bv != 0 && !(o->f14 & 0x04000000)) {
             if (*(unsigned long*)bv != 4) {
-                char* desc = fn_8006D108(this, 1, 1);
                 if (o->f14 & 0x00800000) {
-                    ((VCallPointFn)BVSLOT(bv, 0x18))(bv, &pt, desc);
-                    scene->ComputeSectorListFromPoint(o->mode, pt, 8, sec, cnt);
+                    char* desc = fn_8006D108(this, 1, 1);
+                    ((VCallPointFn)BVSLOT(o->f90, 0x18))(o->f90, &pt, desc);
+                    ((K3D_Engine_*)lbl_8054E090)->scene->ComputeSectorListFromPoint(o->mode, pt, 8, sec, cnt);
                 } else {
-                    scene->ComputeSectorListFromBV(o->mode, (const MTH_tt_TrMatrix*)desc, (const BV_BoundingVolume*)bv, 8, sec, cnt);
+                    char* desc = fn_8006D108(this, 1, 1);
+                    ((K3D_Engine_*)lbl_8054E090)->scene->ComputeSectorListFromBV(o->mode, (const MTH_tt_TrMatrix*)desc, (const BV_BoundingVolume*)bv, 8, sec, cnt);
                 }
             }
         } else {
             char* desc = fn_8006D108(this, 1, 1);
-            scene->ComputeSectorListFromPoint(o->mode, *(MTH_tt_Vector3*)(desc + 0x80), 8, sec, cnt);
+            ((K3D_Engine_*)lbl_8054E090)->scene->ComputeSectorListFromPoint(o->mode, *(MTH_tt_Vector3*)(desc + 0x80), 8, sec, cnt);
         }
     }
     if (o->secEdit != 0) {
-        unsigned long k;
-        unsigned long off = 0;
+        off = 0;
         for (k = 0; k < o->secEdit; k++) {
-            short id = *(short*)((char*)o->f98 + off);
-            if (id >= 0) {
-                if (id > 0 && cnt < 8) {
-                    unsigned long j;
-                    unsigned long found = 0;
-                    for (j = 0; j < cnt; j++) {
-                        if ((short)sec[j] == id) {
-                            break;
-                        }
-                        found++;
-                    }
-                    if (found >= cnt) {
-                        sec[cnt] = (unsigned short)id;
-                        cnt++;
+            long id = *(short*)((char*)o->f98 + off);
+            if (id < 0) {
+                long want = -id;
+                unsigned long j;
+                for (j = 0; j < cnt; j++) {
+                    if ((long)sec[j] == want) {
+                        unsigned short* dst = &sec[j];
+                        fn_802AB9F8(dst, dst + 1, (cnt - j - 1) * 2);
+                        cnt--;
+                        break;
                     }
                 }
             } else {
-                unsigned short want = (unsigned short)(-id);
-                unsigned long j;
-                for (j = 0; j < cnt; j++) {
-                    if (sec[j] == want) {
-                        fn_802AB9F8(&sec[j], &sec[j + 1], (cnt - j - 1) * 2);
-                        cnt--;
-                        break;
+                if (id > 0 && cnt < 8) {
+                    unsigned long j;
+                    for (j = 0; j < cnt; j++) {
+                        if ((long)sec[j] == id) {
+                            break;
+                        }
+                    }
+                    if (j >= cnt) {
+                        sec[cnt] = (unsigned short)id;
+                        cnt++;
                     }
                 }
             }
@@ -725,26 +785,26 @@ void OBJ::UpdateSecto() {
 }
 
 // ---- 0x80115C68: copy (or reuse) the sector list and hand it to the children.
-// NONMATCHING: 81.8% register use of the copy and the child loop
+// arr == 0: reuse the object's own list (count = secCount); else copy arr into the object's list.
+// NONMATCHING: 99.8% register allocation of the child loop
 void OBJ::PropagateSecto(unsigned short* arr, unsigned char n) {
     OBJ_V* o = (OBJ_V*)this;
-    unsigned short* list = o->sec;
-    unsigned char cnt = n;
     if (arr == 0) {
-        cnt = o->secCount;
+        n = o->secCount;
+        arr = o->sec;
     } else {
-        memcpy(o->sec, arr, cnt * 2);
-        memset((char*)o->sec + cnt * 2, 0, (8 - cnt) * 2);
-        o->secCount = cnt;
+        memcpy(o->sec, arr, n * 2);
+        unsigned long k = n;
+        memset((char*)o->sec + k * 2, 0, (8 - k) * 2);
+        o->secCount = n;
         o->f1C &= ~0x10000000u;
-        list = arr;   // the asm keeps the caller's array (r28 = arr) for the children
     }
-    unsigned long count = o->count;
     unsigned long i;
+    unsigned long count = o->count;
     for (i = 0; i < count; i++) {
         void* e = *(void**)(o->items + i * o->stride);
         if (e != 0) {
-            ((void (*)(void*, unsigned short*, unsigned char))VSLOT(e, 0x58))(e, list, cnt);
+            ((void (*)(void*, unsigned short*, unsigned char))VSLOT(e, 0x58))(e, arr, n);
         }
     }
 }

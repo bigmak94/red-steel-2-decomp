@@ -29,24 +29,12 @@ struct MAT_Grid_ { char pad0[0x10]; unsigned char n0; unsigned char n1; unsigned
 extern "C" void fn_801819C0(void* obj, void* morph, float value);
 extern "C" float fn_80181C70(void* obj, void* morph);
 extern "C" void fn_80182480(void* obj, void* morph, long idx, long val, float value);
-extern "C" unsigned char fn_8018289C(long unused, MAT_Grid_* g, long k);
+extern "C" long fn_8018289C(void* unused, MAT_Grid_* g, long k);
 // NONMATCHING: 90.4% cell index multiply order and zero-store register
 extern "C" void fn_80182A3C(void* self, MAT_Grid_* g, long a, long b, long c, MTH_tt_Vector3* dst);
 
 // Object pop: refill the slot from the universe pool when bit 0 is set, then pop the slot (slot[1] moves into slot[0]).
-#define MAT_SLOT_POP(o)                                                                              \
-    char* st = (char*)lbl_8054DDF0;                                                                  \
-    unsigned long sv = *(unsigned long*)(st + 0x2380c);                                              \
-    if (sv & 1) {                                                                                    \
-        if (sv & 0x10000) {                                                                          \
-            Universe_* su = lbl_8054DD84;                                                            \
-            *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(su, (char*)su->x0c + 0x18, (sv & 0xFFFF0000) >> 17, (unsigned short)((sv & 0xFFFF) >> 1)); \
-        } else {                                                                                     \
-            *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)(st + 0x23804) + 0x2c, (sv & 0xFFFF0000) >> 17, (unsigned short)((sv & 0xFFFF) >> 1)); \
-        }                                                                                            \
-    }                                                                                                \
-    void* o = *(void**)((char*)lbl_8054DDF0 + 0x2380c);                                              \
-    *(void**)((char*)lbl_8054DDF0 + 0x2380c) = *(void**)((char*)lbl_8054DDF0 + 0x23810);
+#define MAT_SLOT_POP(o)                                                                                  unsigned long sv = *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c);                                 if (sv & 1) {                                                                                            if (sv & 0x10000) {                                                                                      Universe_* su = lbl_8054DD84;                                                                        *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(su, (char*)su->x0c + 0x18, (sv & 0xFFFF0000) >> 17, (unsigned short)((sv & 0xFFFF) >> 1));         } else {                                                                                                 *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DDF0 + 0x23804) + 0x2c, (sv & 0xFFFF0000) >> 17, (unsigned short)((sv & 0xFFFF) >> 1));         }                                                                                                }                                                                                                    void* o = *(void**)((char*)lbl_8054DDF0 + 0x2380c);                                                  *(void**)((char*)lbl_8054DDF0 + 0x2380c) = *(void**)((char*)lbl_8054DDF0 + 0x23810);
 
 // First MDF in 0..5 whose geometric i is found under the morph g (break on the match).
 #define MAT_FIND_GEOM(o, g)                                                                          \
@@ -247,29 +235,25 @@ extern "C" void* fn_8018277C(void* self) {
     return (char*)self + 4;
 }
 
-// NONMATCHING: 81.4% loop result kept in r3 as the first argument; pointer-stack register order
 extern "C" void* fn_801828D8(void* self) {
     MAT_SLOT_POP(o)
-    long k = fn_8007E2C0();
-    void* g = (void*)fn_8007E2C0();
-    long hit = 0;
-    for (unsigned long i = 0; i < 6; i++) {
-        if (((MDF*)o)->po_GetGeometric(i)) {
-            hit = fn_80251254(((MDF*)o)->po_GetGeometric(i), g);
-            if (hit) break;
-        }
-    }
-    long v = fn_8018289C(hit, (MAT_Grid_*)g, k);
+    void* g;
+    long k;
+    k = fn_8007E2C0();
+    g = (void*)fn_8007E2C0();
+    MAT_FIND_GEOM(o, g)
+    long v = fn_8018289C(o, (MAT_Grid_*)g, k);
     *(long*)(lbl_8054DE18 + lbl_8054DE20) = v;
-    lbl_8054DE1C[lbl_8054DE24] = lbl_8054DE18 + lbl_8054DE20;
-    lbl_8054DE24 = lbl_8054DE24 + 1;
+    unsigned long n = lbl_8054DE24;
+    lbl_8054DE1C[n] = lbl_8054DE18 + lbl_8054DE20;
+    lbl_8054DE24 = n + 1;
     lbl_8054DE20 = lbl_8054DE20 + 4;
     return (char*)self + 4;
 }
 
 // Cell byte of the grid for k = 0, 1, 2 (dimension n0, n1, n2); 0 otherwise. The first argument is not read.
 // Defined after its caller (fn_801828D8).
-extern "C" unsigned char fn_8018289C(long unused, MAT_Grid_* g, long k) {
+extern "C" long fn_8018289C(void* unused, MAT_Grid_* g, long k) {
     switch (k) {
         case 0: return g->n0;
         case 1: return g->n1;
@@ -278,11 +262,11 @@ extern "C" unsigned char fn_8018289C(long unused, MAT_Grid_* g, long k) {
     return 0;
 }
 
-// NONMATCHING: 88.5% slot pop register order and 12-byte copy temporaries
+// NONMATCHING: 92.0% shared pop register (r3 vs r4); cell copy temporaries
 extern "C" void* fn_80182AC8(void* self) {
     MAT_SLOT_POP(o)
-    long a, b, c;
     void* g;
+    long a, b, c;
     c = fn_8007E2C0();
     b = fn_8007E2C0();
     a = fn_8007E2C0();
@@ -292,8 +276,9 @@ extern "C" void* fn_80182AC8(void* self) {
     fn_80182A3C(o, (MAT_Grid_*)g, a, b, c, &tmp);
     MTH_tt_Vector3* dst = (MTH_tt_Vector3*)(lbl_8054DE18 + lbl_8054DE20);
     MTH_M_VecCopy(dst, &tmp);
-    lbl_8054DE1C[lbl_8054DE24] = dst;
-    lbl_8054DE24 = lbl_8054DE24 + 1;
+    unsigned long n = lbl_8054DE24;
+    lbl_8054DE1C[n] = dst;
+    lbl_8054DE24 = n + 1;
     lbl_8054DE20 = lbl_8054DE20 + 12;
     return (char*)self + 4;
 }

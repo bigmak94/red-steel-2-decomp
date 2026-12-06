@@ -45,17 +45,17 @@ extern "C" void fn_8007E434(long);
 extern "C" OBJ* fn_80090490();
 
 // Handle resolve (encoded or raw pointer) followed by the consume (next -> current).
-#define MDF_RESOLVE_CONSUME(m) {                                                                   \
-    unsigned long h_ = *(unsigned long*)(lbl_8054DDF0 + 0x2380C);                                  \
-    if (h_ & 1) {                                                                                  \
-        if (h_ & 0x10000)                                                                          \
-            m = (MDF*)fn_80076DE4(lbl_8054DD84, *(char**)(lbl_8054DD84 + 0xC) + 0x18, (h_ & 0xFFFF0000UL) >> 17, (unsigned short)((unsigned long)(unsigned short)h_ >> 1)); \
-        else                                                                                       \
-            m = (MDF*)fn_80076DE4(lbl_8054DD84, *(char**)(lbl_8054DDF0 + 0x23804) + 0x2C, (h_ & 0xFFFF0000UL) >> 17, (unsigned short)((unsigned long)(unsigned short)h_ >> 1)); \
-    } else {                                                                                       \
-        m = (MDF*)h_;                                                                              \
-    }                                                                                              \
-    *(unsigned long*)(lbl_8054DDF0 + 0x2380C) = *(unsigned long*)(lbl_8054DDF0 + 0x23810);         \
+// The call result is kept in the handle variable (target keeps m in the handle's register).
+#define MDF_RESOLVE_CONSUME(m) { \
+    unsigned long h_ = *(unsigned long*)(lbl_8054DDF0 + 0x2380C); \
+    if (h_ & 1) { \
+        if (h_ & 0x10000) \
+            h_ = fn_80076DE4(lbl_8054DD84, *(char**)(lbl_8054DD84 + 0xC) + 0x18, (h_ & 0xFFFF0000UL) >> 17, (unsigned short)((unsigned long)(unsigned short)h_ >> 1)); \
+        else \
+            h_ = fn_80076DE4(lbl_8054DD84, *(char**)(lbl_8054DDF0 + 0x23804) + 0x2C, (h_ & 0xFFFF0000UL) >> 17, (unsigned short)((unsigned long)(unsigned short)h_ >> 1)); \
+    } \
+    m = (MDF*)h_; \
+    *(unsigned long*)(lbl_8054DDF0 + 0x2380C) = *(unsigned long*)(lbl_8054DDF0 + 0x23810); \
 }
 
 // VM vector push: 12 bytes copied to the value buffer, pointer pushed on the pointer stack.
@@ -98,7 +98,7 @@ extern "C" char* fn_80122AF8(char* pc) {
 
 void* MDF_OwnerGet_C(MDF* m) { return m->owner; }
 
-// NONMATCHING: 88% handle-resolve block scheduling and register choice (logic verified)
+// NONMATCHING: 89% handle-resolve block scheduling and register choice (logic verified)
 extern "C" char* fn_80122BEC(char* pc) {
     MDF* m;
     MDF_RESOLVE_CONSUME(m);
@@ -108,7 +108,7 @@ extern "C" char* fn_80122BEC(char* pc) {
 
 unsigned short MDF_GetType_C(MDF* m) { return m->type; }
 
-// NONMATCHING: 88% handle-resolve block scheduling and register choice (logic verified)
+// NONMATCHING: 89% handle-resolve block scheduling and register choice (logic verified)
 extern "C" char* fn_80122CB0(char* pc) {
     MDF* m;
     MDF_RESOLVE_CONSUME(m);
@@ -117,7 +117,7 @@ extern "C" char* fn_80122CB0(char* pc) {
 }
 
 // Resolves the handle (result unused) and pushes 0.
-// NONMATCHING: 88% handle-resolve block scheduling (logic verified)
+// NONMATCHING: 89% handle-resolve block scheduling and register choice (logic verified)
 extern "C" char* fn_80122D6C(char* pc) {
     MDF* m;
     MDF_RESOLVE_CONSUME(m);
@@ -126,7 +126,7 @@ extern "C" char* fn_80122D6C(char* pc) {
 }
 
 // Pops one value and discards it, then consumes the handle.
-// NONMATCHING: 88% handle-resolve block scheduling (logic verified)
+// NONMATCHING: 89% handle-resolve block scheduling and register choice (logic verified)
 extern "C" char* fn_80122E20(char* pc) {
     MDF* m;
     fn_8007E2C0();
@@ -136,7 +136,7 @@ extern "C" char* fn_80122E20(char* pc) {
 
 long MDF_IsRender_C(MDF* m) { return (m->flags & 0x8) != 0; }
 
-// NONMATCHING: 88% handle-resolve block scheduling (logic verified)
+// NONMATCHING: 90% handle-resolve block scheduling and register choice (logic verified)
 extern "C" char* fn_80122EE4(char* pc) {
     MDF* m;
     MDF_RESOLVE_CONSUME(m);
@@ -146,7 +146,7 @@ extern "C" char* fn_80122EE4(char* pc) {
 
 long MDF_IsApply_C(MDF* m) { return (m->flags & 0x2) != 0; }
 
-// NONMATCHING: 88% handle-resolve block scheduling (logic verified)
+// NONMATCHING: 90% handle-resolve block scheduling and register choice (logic verified)
 extern "C" char* fn_80122FC0(char* pc) {
     MDF* m;
     MDF_RESOLVE_CONSUME(m);
@@ -156,7 +156,7 @@ extern "C" char* fn_80122FC0(char* pc) {
 
 void MDF_Reinit_C(MDF* m) { m->s4(); }
 
-// NONMATCHING: 83% handle-resolve block scheduling: target keeps m in r5 across the join (logic verified)
+// NONMATCHING: 90% handle-resolve block scheduling and register choice (logic verified)
 extern "C" char* fn_80123098(char* pc) {
     MDF* m;
     MDF_RESOLVE_CONSUME(m);
@@ -164,7 +164,7 @@ extern "C" char* fn_80123098(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 88% handle-resolve block scheduling and OBJ pop order (logic verified)
+// NONMATCHING: 87% handle-resolve block scheduling and register choice (logic verified)
 extern "C" char* fn_80123160(char* pc) {
     MDF* m;
     OBJ* a;
@@ -181,7 +181,7 @@ void MDF_ApplyDistSet_C(MDF* m, long a, long b) {
     m->distB = (unsigned short)b;
 }
 
-// NONMATCHING: 88% handle-resolve block scheduling and pop register choice (logic verified)
+// NONMATCHING: 87% handle-resolve block scheduling and register choice (logic verified)
 extern "C" char* fn_80123250(char* pc) {
     MDF* m;
     long a, b;
@@ -192,7 +192,7 @@ extern "C" char* fn_80123250(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 84% handle-resolve block scheduling: m merge register and missing mr after the call (logic verified)
+// NONMATCHING: 90% handle-resolve block scheduling and register choice (logic verified)
 extern "C" char* fn_80123320(char* pc) {
     MDF* m;
     MDF_RESOLVE_CONSUME(m);

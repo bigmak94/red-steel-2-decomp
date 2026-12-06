@@ -188,15 +188,13 @@ extern "C" double tan(double x);
 extern float lbl_8054F0DC;      // 0.5f
 extern float lbl_8054F8F0;      // (the sentinel written to x and y when the point is behind the camera)
 
-// NONMATCHING: 69.6% register allocation and scheduling of the projection (logic verified against asm)
+// NONMATCHING: 75.9% register allocation and scheduling of the projection (logic verified against asm)
 extern "C" void fn_802A2B94(K3D_BasicCamera* self, MTH_tt_Vector3* out, const MTH_tt_Vector3* in, unsigned long flag,
                             float farg0, float farg1, float farg2, float farg3) {
-    unsigned long vw = *(unsigned long*)((char*)lbl_8054E178 + 0x870);
-    unsigned long r29 = fn_802A61DC(lbl_8054F0DC + (float)vw / fn_80282E9C(lbl_8054E178));
+    unsigned long r29 = fn_802A61DC(lbl_8054F0DC + (float)*(unsigned long*)((char*)lbl_8054E178 + 0x870) / fn_80282E9C(lbl_8054E178));
     MTH_Matrix44Vertex3Transform__FP14MTH_tt_Vector3PC15MTH_tt_Matrix44PC14MTH_tt_Vector3(out, &self->inv, in);
     if (flag != 0) {
         if (out->z <= lbl_8054F060) {
-        } else {
             out->y = lbl_8054F8F0;
             out->x = lbl_8054F8F0;
             return;
@@ -293,8 +291,8 @@ extern "C" void fn_802A2F68(K3D_BasicCamera* self, MTH_tt_Vector3* out, const MT
 
 // Box (MTH_tt_Box at +0x0C lo / +0x18 hi) -> 8 corners (centre +- half extents) transformed by the TrMatrix,
 // projected with fn_802A2B94; returns non-zero when a corner lies in the normalised screen rect with z > 0, and
-// widens lo (+inf start) / hi (-inf start) to the projected extents. Corner sign table derived from the asm.
-// NOTE: corners 1 and 5 come out with the same sign pattern in the asm reading (not re-verified).
+// widens lo (+FLT_MAX start) / hi (-FLT_MAX start) to the projected extents. Corner sign table from the asm.
+// NONMATCHING: 78.5% corner init copied from a hoisted asm loop, box loads recomputed per use, scheduling differs (logic verified)
 extern "C" void fn_80010CE0(MTH_tt_Vector3* d, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
 extern "C" void fn_800865BC(MTH_tt_Vector3* v, float s);
 extern "C" void MTH_Vec3Add__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(MTH_tt_Vector3* d, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
@@ -303,32 +301,40 @@ extern "C" void fn_80017540(MTH_tt_Vector3* v, float x, float y, float z);
 extern float lbl_8054F158;      // +FLT_MAX (initial lo)
 extern float lbl_8054F200;      // -FLT_MAX (initial hi)
 
-// NONMATCHING: 51.9% corner loops not unrolled as in the target; corner sign table not fully verified (corners 1 and 5)
 long K3D_BasicCamera::BV3Dto2DRect_4IA(const MTH_tt_Box* box, const MTH_tt_TrMatrix* m, float a, float b, float c, float d,
                                        MTH_tt_Vector3* lo, MTH_tt_Vector3* hi) const {
-    const MTH_tt_Vector3* blo = (const MTH_tt_Vector3*)((const char*)box + 0x0C);
-    const MTH_tt_Vector3* bhi = (const MTH_tt_Vector3*)((const char*)box + 0x18);
     MTH_tt_Vector3 half;
-    fn_80010CE0(&half, bhi, blo);
+    fn_80010CE0(&half, (const MTH_tt_Vector3*)((const char*)box + 0x18), (const MTH_tt_Vector3*)((const char*)box + 0x0C));
     fn_800865BC(&half, lbl_8054F0DC);
     MTH_tt_Vector3 ctr;
-    MTH_Vec3Add__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(&ctr, blo, &half);
+    MTH_Vec3Add__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(&ctr, (const MTH_tt_Vector3*)((const char*)box + 0x0C), &half);
+    // Matrix44 copy of the TrMatrix 4x4 part, with row 3 (translation) replaced by the TrMatrix translation (+0x80).
     MTH_tt_Matrix44 tm;
     fn_80036CC0(&tm, m);
+    MTH_M_VecCopy(CAM_VEC_AT(&tm, 0x30), CAM_CVEC_AT(m, 0x80));
     MTH_tt_Vector3 cn[8];
+    {
+        register const MTH_tt_Vector3* cs = &ctr;
+        register float pv0, pv1;
+        asm { psq_l pv0, 0(cs), 0, 0; psq_l pv1, 8(cs), 1, 0 }
+        for (unsigned long i = 0; i < 8; i++) {
+            register MTH_tt_Vector3* cd = &cn[i];
+            asm { psq_st pv0, 0(cd), 0, 0; psq_st pv1, 8(cd), 1, 0 }
+        }
+    }
     float hx = half.x, hy = half.y, hz = half.z;
-    cn[0].x = ctr.x - hx; cn[0].y = ctr.y - hy; cn[0].z = ctr.z - hz;
-    cn[1].x = ctr.x - hx; cn[1].y = ctr.y - hy; cn[1].z = ctr.z + hz;
-    cn[2].x = ctr.x - hx; cn[2].y = ctr.y + hy; cn[2].z = ctr.z + hz;
-    cn[3].x = ctr.x - hx; cn[3].y = ctr.y + hy; cn[3].z = ctr.z - hz;
-    cn[4].x = ctr.x + hx; cn[4].y = ctr.y - hy; cn[4].z = ctr.z - hz;
-    cn[5].x = ctr.x - hx; cn[5].y = ctr.y - hy; cn[5].z = ctr.z + hz;
-    cn[6].x = ctr.x + hx; cn[6].y = ctr.y - hy; cn[6].z = ctr.z + hz;
-    cn[7].x = ctr.x + hx; cn[7].y = ctr.y + hy; cn[7].z = ctr.z + hz;
+    cn[0].x = cn[0].x - hx; cn[0].y = cn[0].y - hy; cn[0].z = cn[0].z - hz;
+    cn[1].x = cn[1].x - hx; cn[1].y = cn[1].y - hy; cn[1].z = cn[1].z + hz;
+    cn[2].x = cn[2].x - hx; cn[2].y = cn[2].y + hy; cn[2].z = cn[2].z + hz;
+    cn[3].x = cn[3].x - hx; cn[3].y = cn[3].y + hy; cn[3].z = cn[3].z - hz;
+    cn[4].x = cn[4].x + hx; cn[4].y = cn[4].y - hy; cn[4].z = cn[4].z - hz;
+    cn[5].x = cn[5].x - hx; cn[5].y = cn[5].y - hy; cn[5].z = cn[5].z + hz;
+    cn[6].x = cn[6].x + hx; cn[6].y = cn[6].y - hy; cn[6].z = cn[6].z + hz;
+    cn[7].x = cn[7].x + hx; cn[7].y = cn[7].y + hy; cn[7].z = cn[7].z + hz;
     MTH_tt_Vector3 wc[8];
     MTH_Matrix44Vertex3TransformArray__FP14MTH_tt_Vector3PC15MTH_tt_Matrix44PC14MTH_tt_Vector3Ul(wc, &tm, cn, 8);
-    fn_80017540(lo, lbl_8054F158, lbl_8054F158, lbl_8054F158);
     fn_80017540(hi, lbl_8054F200, lbl_8054F200, lbl_8054F200);
+    fn_80017540(lo, lbl_8054F158, lbl_8054F158, lbl_8054F158);
     MTH_tt_Vector3 pj[8];
     for (unsigned long i = 0; i < 8; i++) {
         fn_802A2B94(const_cast<K3D_BasicCamera*>(this), &pj[i], &wc[i], 0, a, b, c, d);
@@ -345,8 +351,6 @@ long K3D_BasicCamera::BV3Dto2DRect_4IA(const MTH_tt_Box* box, const MTH_tt_TrMat
                 }
             }
         }
-    }
-    for (unsigned long i = 0; i < 8; i++) {
         if (lo->x >= pj[i].x) lo->x = pj[i].x;
         if (lo->y >= pj[i].y) lo->y = pj[i].y;
         if (lo->z >= pj[i].z) lo->z = pj[i].z;
@@ -380,7 +384,7 @@ extern "C" void fn_800403C4(void* heap, void* p);
 
 // Constructor: when the lookup says the table is needed, allocates it and fills 255 quantised normals
 // (x, y, z scaled by 64 and truncated to bytes). R4 exact: UniqueNormalArray::UniqueNormalArray().
-// NONMATCHING: 70.3% table fill uses scalar float math, target uses ps_muls0 paired-single and a stack temp
+// NONMATCHING: 83.7% table fill uses ps_muls0 via asm, byte-store masking and register order differ (logic verified)
 extern "C" UniqueNormalArray* __ct__17UniqueNormalArrayFv(UniqueNormalArray* self) {
     unsigned long ok;
     long r = fn_8002F8E4(lbl_8042DEB8, &ok);
@@ -391,17 +395,25 @@ extern "C" UniqueNormalArray* __ct__17UniqueNormalArrayFv(UniqueNormalArray* sel
         char* heap = fn_80007368(lbl_804A807C);
         void* pool = *(void**)(heap + 0x24);
         self->table = (unsigned char*)fn_800401B0(lbl_804A807C, 0x2FD, 0x20, pool);
+        register float sc = lbl_8054FDA8;
         unsigned long j = 0;
         for (unsigned long i = 0; i < 0xFF; i++) {
-            const MTH_tt_Vector3* v = &lbl_8042D2C0[i];
+            register const MTH_tt_Vector3* vp = &lbl_8042D2C0[i];
             MTH_tt_Vector3 s;
-            s.x = v->x * lbl_8054FDA8;
-            s.y = v->y * lbl_8054FDA8;
-            s.z = v->z * lbl_8054FDA8;
+            register MTH_tt_Vector3* dst = &s;
+            register float p0, p1;
+            asm {
+                psq_l p0, 0(vp), 0, 0
+                psq_l p1, 8(vp), 1, 0
+                ps_muls0 p0, p0, sc
+                ps_muls0 p1, p1, sc
+                psq_st p0, 0(dst), 0, 0
+                psq_st p1, 8(dst), 1, 0
+            }
             unsigned char* t = self->table + j;
-            t[0] = (int)s.x;
-            t[1] = (int)s.y;
-            t[2] = (int)s.z;
+            t[0] = (unsigned char)(int)s.x;
+            t[1] = (unsigned char)(int)s.y;
+            t[2] = (unsigned char)(int)s.z;
             j += 3;
         }
     } else {

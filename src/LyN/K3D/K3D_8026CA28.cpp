@@ -68,20 +68,19 @@ struct TOOhash {
 };
 
 // Member definitions of the templates (instantiated below for TOOhash<unsigned short, unsigned short, 2>).
-// NONMATCHING: 73% slot-fill loop scheduling (logic verified)
 // TOOhash::Create(unsigned long bitCount, K emptyKey): sets the table size (2^max(bitCount,3)) and empties it.
 template <class K, class V, int N>
 void TOOhash<K, V, N>::Create(unsigned long bitCount, K key) {
-    unsigned long b = (bitCount > 3) ? bitCount : 3;
     unsigned long slots;
+    unsigned long b = (bitCount > 3) ? bitCount : 3;
     bits = b;
     slots = 1UL << b;
-    if (slots > vec.maxSize) vec.SetMaxSize(slots);
-    emptyKey = key;
     mask = slots - 1;
+    emptyKey = key;
+    if (slots > vec.maxSize) vec.SetMaxSize(slots);
     vec.count = slots;
     for (unsigned long i = 0; i < slots; i++) {
-        vec.data[i].key = key;
+        vec.data[i].key = emptyKey;
     }
     count = 0;
 }
@@ -99,7 +98,7 @@ int TOOvector<T, U, N>::SetMaxSize(U n) {
     return 1;
 }
 
-// NONMATCHING: 79% hash mixing and probe loop scheduling (logic verified)
+// NONMATCHING: 94% mask reload and register allocation in the probe loop (logic verified)
 // TOOhash::bAddElement(KK key, VV value, unsigned long& idx): Jenkins one-at-a-time hash, linear probe.
 // Returns 1 when a new slot was taken, 0 when the key existed (value updated).
 template <class K, class V, int N>
@@ -117,20 +116,21 @@ unsigned long TOOhash<K, V, N>::bAddElement(KK key, VV value, unsigned long& idx
     h ^= h >> 11;
     h += h << 15;
     unsigned long slot = h & mask;
+    Element* e = &vec.data[slot];
     for (;;) {
-        Element* e = &vec.data[slot];
         if (e->key == emptyKey) {
-            e->key = (K)key;
-            e->value = (V)value;
+            e->key = key;
+            e->value = value;
             idx = slot;
             return 1;
         }
         if (e->key == (K)key) {
-            e->value = (V)value;
+            e->value = value;
             idx = slot;
             return 0;
         }
         slot = (slot + 1) & mask;
+        e = &vec.data[slot];
     }
 }
 
@@ -447,9 +447,9 @@ unsigned char K3D_texture::u8_GetNumMipMapLevel() {
 
 // K3D_texture::u32_GetMemNeeded(unsigned short w, unsigned short h, unsigned char fmt, unsigned long mip):
 // bytes of one mip level (static). fmt selects the bits per texel (switch below); fmt 9..11 and 27 are block-coded.
-// NONMATCHING: 75% switch jump-table scheduling and the block-coded path (452 bytes, target 484)
+// NONMATCHING: 80% switch jump-table scheduling, block-path ternaries and operand order (476 bytes, target 484)
 unsigned long K3D_texture::u32_GetMemNeeded(unsigned short w, unsigned short h, unsigned char fmt, unsigned long mip) {
-    unsigned long bpp;
+    unsigned short bpp;
     switch (fmt) {
     case 16: bpp = 0x20; break;
     case 0: bpp = 0x20; break;
@@ -479,18 +479,19 @@ unsigned long K3D_texture::u32_GetMemNeeded(unsigned short w, unsigned short h, 
     }
     if (((unsigned char)(fmt - 9) <= 2) || fmt == 0x1B) {
         long pitch = (mip != 0) ? 8 : 4;
-        unsigned long tiny = (unsigned char)((mip != 0) + 1);
-        unsigned short bw = ((long)(unsigned short)w < pitch) ? (unsigned short)tiny : (unsigned short)((unsigned short)w >> 2);
-        unsigned short bh = ((long)(unsigned short)h < pitch) ? (unsigned short)tiny : (unsigned short)((unsigned short)h >> 2);
+        unsigned char tiny = (unsigned char)((mip != 0) + 1);
+        unsigned short bw = ((long)(unsigned short)w < pitch) ? tiny : (unsigned short)((unsigned short)w >> 2);
+        unsigned short bh = ((long)(unsigned short)h < pitch) ? tiny : (unsigned short)((unsigned short)h >> 2);
         return (bpp * (unsigned long)(bw * bh)) << 1;
     }
     if (mip != 0) {
         if (fmt == 0x15) bpp = 8;
         unsigned long minW = (bpp == 8) ? 8 : 4;
-        if ((unsigned short)w < minW) w = (unsigned short)minW;
-        if ((unsigned short)h < 4) h = 4;
+        if ((unsigned short)w < minW) w = (bpp == 8) ? 8 : 4;
+        h = ((unsigned short)h < 4) ? 4 : h;
     }
-    return (bpp * (unsigned short)w * (unsigned short)h) >> 3;
+    long t = bpp * (unsigned short)w;
+    return (t * (unsigned short)h) >> 3;
 }
 
 // K3D_texture::u32_GetMemNeededMipMapLevel(unsigned long level, unsigned long mip): size of one mip level.
@@ -515,21 +516,20 @@ unsigned long K3D_texture::u32_GetMemNeeded(unsigned long level, unsigned long m
 }
 
 // Releases the contents of a texdata request (unnamed, called from DestroyTexData).
-// NONMATCHING: 85% loop structure of the entry release (logic verified)
 extern "C" void fn_8026D244(void* req) {
     K3D_texture_tt_Req* r = (K3D_texture_tt_Req*)req;
-    unsigned long n = (r->b2 & 1) ? 6 : 1;
+    long n = (r->b2 & 1) ? 6 : 1;
     if (r == 0) return;
     if (r->b2 & 2) {
         K3D_texture_tt_ReqEntry* e = (K3D_texture_tt_ReqEntry*)r->p08;
         if (e->p04 != 0) fn_800403C4(lbl_804A807C, e->p04);
         r->b2 = r->b2 & ~0x2;
     } else {
-        unsigned long g = 0;
+        unsigned short g = 0;
         while (g < n) {
-            unsigned long k = 0;
+            unsigned short k = 0;
             while (k < r->b1) {
-                K3D_texture_tt_ReqEntry* e = (K3D_texture_tt_ReqEntry*)((char*)r->p08 + ((r->b1 * g + k) << 3));
+                K3D_texture_tt_ReqEntry* e = (K3D_texture_tt_ReqEntry*)((char*)r->p08 + ((r->b1 * g) << 3) + (k << 3));
                 fn_800403C4(lbl_804A807C, e->p04);
                 k++;
             }
@@ -551,17 +551,18 @@ void K3D_texture::DestroyTexData() {
 }
 
 // Unnamed helper: entry pointer of request tex->u3C at (a, b): b * b1 + a entries of 8 bytes; NULL past the count.
-// NONMATCHING: 68% register allocation and reload order of the request pointer (logic verified)
 extern "C" void* fn_8026D3A0(K3D_texture* tex, unsigned long a, unsigned long b) {
     K3D_texture_tt_Req* r = (K3D_texture_tt_Req*)tex->u3C;
-    if (a >= r->b1) return 0;
-    K3D_texture_tt_ReqEntry* e = (K3D_texture_tt_ReqEntry*)((char*)r->p08 + ((b * r->b1 + a) << 3));
-    return e->p04;
+    if (a < r->b1) {
+        K3D_texture_tt_ReqEntry* e = (K3D_texture_tt_ReqEntry*)((char*)r->p08 + ((b * r->b1 + a) << 3));
+        return e->p04;
+    }
+    return 0;
 }
 
 // K3D_texture::CreateSamplerState(): builds the 16-byte sampler descriptor from the texture's wrap / filter bits
 // and (re)creates this->u14 when the descriptor changed.
-// NONMATCHING: 75% descriptor register allocation and the compare sequence (logic verified)
+// NONMATCHING: 99% register allocation in the descriptor compare (logic verified)
 void K3D_texture::CreateSamplerState() {
     unsigned long f = u00;
     unsigned char d[0x10];
@@ -578,28 +579,34 @@ void K3D_texture::CreateSamplerState() {
     case 2: d[2] = 2; break;
     case 3: d[2] = 3; break;
     }
-    if (!(f & 0x2000000)) {
-        d[0] = 1;
-    } else if (!(f & 0x4000000)) {
-        if (f & 0x800) d[0] = 3;
-        else d[0] = 4;
+    if (f & 0x2000000) {
+        if (f & 0x4000000) {
+            if (f & 0x8000000) d[0] = 6;
+            else d[0] = 5;
+        } else {
+            if (f & 0x800) d[0] = 3;
+            else d[0] = 4;
+        }
     } else {
-        if (f & 0x8000000) d[0] = 6;
-        else d[0] = 5;
+        d[0] = 1;
     }
     d[6] = (unsigned char)(*(unsigned long*)((char*)lbl_8054E178 + 0xF8));
     if (u14 != 0) {
         unsigned long* s = (unsigned long*)((char*)u14 + 4);
         unsigned long* dw = (unsigned long*)d;
-        if ((s[0] == dw[0]) && (s[1] == dw[1]) && (s[2] == dw[2]) && (s[3] == dw[3])) return;
-        ((GRD_SamplerState*)u14)->Destroy();
+        long same = 0;
+        if (((s[0] ^ dw[0]) | (s[1] ^ dw[1])) == 0) {
+            if (((s[2] ^ dw[2]) | (s[3] ^ dw[3])) == 0) same = 1;
+        }
+        if (same) return;
+        if (u14 != 0) ((GRD_SamplerState*)u14)->Destroy();
     }
     u14 = fn_80069454((char*)lbl_8054DD1C + 0x24, d);
 }
 
 // K3D_texture::p_Callback_LoadFont(LOA_tt_Ref* ref): loader callback that builds a K3D_texture_tt_FontDesc from the
 // stream (version 0..4; the magic 0xC0DE opens versioned data, anything else is an old glyph record) and returns it.
-// NONMATCHING: 77% glyph-hash grow path and loop scheduling (logic verified)
+// NONMATCHING: 87% fd / hash pointer register allocation and the tail layout (logic verified)
 K3D_texture_tt_FontDesc* K3D_texture::p_Callback_LoadFont(LOA_tt_Ref* ref) {
     unsigned long size = 0;
     void* cur = fn_8003101C(ref->f0, ref, &size, 0, 0, -1);
@@ -629,10 +636,10 @@ K3D_texture_tt_FontDesc* K3D_texture::p_Callback_LoadFont(LOA_tt_Ref* ref) {
             fd->p00 = fn_800400DC(lbl_804A807C, (unsigned long)fd->u10 << 5,
                                   *(unsigned long*)(fn_80007368(lbl_804A807C) + 0x24));
             size -= 4;
-            unsigned long count2 = fn_8002CC1C(&cur, 2, 0);
-            for (unsigned long j = 0; j < count2; j++) {
-                unsigned long code = fn_8002CC1C(&cur, 2, 0);
-                unsigned long value = fn_8002CC1C(&cur, 2, 0);
+            unsigned short count2 = fn_8002CC1C(&cur, 2, 0);
+            for (unsigned short j = 0; j < count2; j++) {
+                unsigned short code = fn_8002CC1C(&cur, 2, 0);
+                unsigned short value = fn_8002CC1C(&cur, 2, 0);
                 if (3 * h->vec.count < 4 * h->count) {
                     K3D_HashUs tmp;
                     tmp.vec.data = 0;
@@ -661,8 +668,8 @@ K3D_texture_tt_FontDesc* K3D_texture::p_Callback_LoadFont(LOA_tt_Ref* ref) {
                     fn_80031C30(&h->mask, &tmp.mask);
                     tmp.~K3D_HashUs();
                 }
-                unsigned long slot = 0;
-                if (h->bAddElement((unsigned short)code, (unsigned short)value, slot)) h->count++;
+                unsigned long slot;
+                if (h->bAddElement(code, value, slot)) h->count++;
             }
         } else {
             fd->u10 = 0x100;
@@ -675,12 +682,11 @@ K3D_texture_tt_FontDesc* K3D_texture::p_Callback_LoadFont(LOA_tt_Ref* ref) {
         fd->u10 = 0x100;
         fd->p00 = fn_800400DC(lbl_804A807C, 0x2000, *(unsigned long*)(fn_80007368(lbl_804A807C) + 0x24));
         memset(fd->p00, 0, 0x2000);
-        unsigned long idx = (unsigned short)magic;
-        float* g = (float*)((char*)fd->p00 + (idx << 5));
-        g[0] = fn_8002CE54(&cur, 2, 0);
-        g[1] = fn_8002CE54(&cur, 2, 0);
-        g[2] = fn_8002CE54(&cur, 2, 0);
-        g[3] = fn_8002CE54(&cur, 2, 0);
+        unsigned long off = (unsigned long)(unsigned short)magic << 5;
+        ((float*)((char*)fd->p00 + off))[0] = fn_8002CE54(&cur, 2, 0);
+        ((float*)((char*)fd->p00 + off))[1] = fn_8002CE54(&cur, 2, 0);
+        ((float*)((char*)fd->p00 + off))[2] = fn_8002CE54(&cur, 2, 0);
+        ((float*)((char*)fd->p00 + off))[3] = fn_8002CE54(&cur, 2, 0);
         fd->f08 = lbl_8054F078;
         fd->f0C = lbl_8054F078;
         size -= 0x12;
@@ -690,16 +696,16 @@ K3D_texture_tt_FontDesc* K3D_texture::p_Callback_LoadFont(LOA_tt_Ref* ref) {
     unsigned long j = first;
     while (j < fd->u10 && size != 0) {
         unsigned long idx = fn_8002CC1C(&cur, 2, 0);
-        float* g = (float*)((char*)fd->p00 + ((idx & 0xFFFF) << 5));
-        g[0] = fn_8002CE54(&cur, 2, 0);
-        g[1] = fn_8002CE54(&cur, 2, 0);
-        g[2] = fn_8002CE54(&cur, 2, 0);
-        g[3] = fn_8002CE54(&cur, 2, 0);
+        unsigned long off = (idx & 0xFFFF) << 5;
+        ((float*)((char*)fd->p00 + off))[0] = fn_8002CE54(&cur, 2, 0);
+        ((float*)((char*)fd->p00 + off))[1] = fn_8002CE54(&cur, 2, 0);
+        ((float*)((char*)fd->p00 + off))[2] = fn_8002CE54(&cur, 2, 0);
+        ((float*)((char*)fd->p00 + off))[3] = fn_8002CE54(&cur, 2, 0);
         if ((unsigned short)ver >= 3) {
-            g[4] = fn_8002CE54(&cur, 2, 0);
-            g[5] = fn_8002CE54(&cur, 2, 0);
-            g[6] = fn_8002CE54(&cur, 2, 0);
-            g[7] = fn_8002CE54(&cur, 2, 0);
+            ((float*)((char*)fd->p00 + off))[4] = fn_8002CE54(&cur, 2, 0);
+            ((float*)((char*)fd->p00 + off))[5] = fn_8002CE54(&cur, 2, 0);
+            ((float*)((char*)fd->p00 + off))[6] = fn_8002CE54(&cur, 2, 0);
+            ((float*)((char*)fd->p00 + off))[7] = fn_8002CE54(&cur, 2, 0);
             size -= 4;
         }
         size -= 0x12;
@@ -716,7 +722,7 @@ template K3D_HashUs::~TOOhash();
 
 // K3D_texture::LoadDesc(unsigned long*& cur, unsigned long ver, unsigned long skip): reads the texture header
 // from the stream. skip != 0 consumes the fields without storing them.
-// NONMATCHING: 88% register allocation and branch layout in the header reads (logic verified)
+// NONMATCHING: 94% register allocation in the header reads (logic verified)
 void K3D_texture::LoadDesc(unsigned long*& cur, unsigned long ver, unsigned long skip) {
     if (skip != 0) {
         fn_8002CC1C(&cur, 2, 0);
@@ -726,69 +732,73 @@ void K3D_texture::LoadDesc(unsigned long*& cur, unsigned long ver, unsigned long
         fn_8002CC1C(&cur, 2, 0);
         if (ver >= 8) fn_8002CCDC(&cur, 2, 0, 0);
         fn_8002CCDC(&cur, 2, 0, 0);
-        if (ver < 2) return;
+        if (ver >= 2) {
+            if (ver < 5) {
+                unsigned long n = fn_8002CCDC(&cur, 2, 0, 0);
+                for (unsigned long k = 0; k < n; k++) fn_8002CCDC(&cur, 2, 0, 0);
+            }
+            if (ver >= 5) fn_8002CCDC(&cur, 2, 0, 0);
+        }
+    } else {
+        u08 = fn_8002CC1C(&cur, 2, 0);
+        unsigned long h = fn_8002CC1C(&cur, 2, 0);
+        u0A = h;
+        if (u00 & 0x200000) {
+            if ((int)(unsigned short)h == u08 * 6) u0A = u08;
+        }
+        if (ver >= 6) {
+            u10 = fn_8002C964(&cur, 2, 0);
+        } else {
+            u10 = 0;
+            fn_8002C964(&cur, 2, 0);
+        }
+        u13 = fn_8002C964(&cur, 2, 0);
+        if (ver < 5) {
+            u00 = u00 | ((unsigned long)fn_8002CC1C(&cur, 2, 0) << 8);
+        } else {
+            if (ver < 6) {
+                fn_8002CC1C(&cur, 2, 0);
+            } else {
+                Priv_ReadDOEu8(0, (void**)&cur, 1, 0);
+                if (ver < 9) fn_8002C964(&cur, 2, 0);
+            }
+        }
+        if (ver >= 8) {
+            u11 = fn_8002C964(&cur, 2, 0);
+            u12 = fn_8002C964(&cur, 2, 0);
+            if (ver < 9) {
+                fn_8002C964(&cur, 2, 0);
+                fn_8002C964(&cur, 2, 0);
+            }
+        } else {
+            if (u00 & 0x400000) u11 = 0;
+            else u11 = 1;
+            if (u00 & 0x800000) u12 = 0;
+            else u12 = 1;
+        }
+        unsigned long cnt = fn_8002CCDC(&cur, 2, 0, 0);
+        if (cnt == 0) {
+            u34 = 0;
+        } else {
+            fn_800312A4(cnt, (void*)&u34, (void*)p_Callback_LoadFont, 0, 0);
+        }
+        if (ver >= 2) {
         if (ver < 5) {
             unsigned long n = fn_8002CCDC(&cur, 2, 0, 0);
             for (unsigned long k = 0; k < n; k++) fn_8002CCDC(&cur, 2, 0, 0);
         }
-        if (ver >= 5) fn_8002CCDC(&cur, 2, 0, 0);
-        CreateSamplerState();
-        return;
-    }
-    u08 = fn_8002CC1C(&cur, 2, 0);
-    unsigned long h = fn_8002CC1C(&cur, 2, 0);
-    u0A = (unsigned short)h;
-    if (u00 & 0x200000) {
-        if ((unsigned short)h == (unsigned short)(u08 * 6)) u0A = u08;
-    }
-    if (ver >= 6) {
-        u10 = fn_8002C964(&cur, 2, 0);
-    } else {
-        u10 = 0;
-        fn_8002C964(&cur, 2, 0);
-    }
-    u13 = fn_8002C964(&cur, 2, 0);
-    if (ver < 5) {
-        u00 = u00 | ((unsigned long)fn_8002CC1C(&cur, 2, 0) << 8);
-    } else {
-        if (ver < 6) {
-            fn_8002CC1C(&cur, 2, 0);
-        } else {
-            Priv_ReadDOEu8(0, (void**)&cur, 1, 0);
-            if (ver < 9) fn_8002C964(&cur, 2, 0);
+        if (ver >= 5) u28 = fn_8002CCDC(&cur, 2, 0, 0);
+        if (ver >= 9) u26 = fn_8002CC1C(&cur, 2, 0);
+        if (ver >= 0xA) u2C = fn_8002C964(&cur, 2, 0);
+        if (ver >= 0xB) {
+            float f = fn_8002CE54(&cur, 2, 0);
+            u0E = (unsigned short)(long)(lbl_8054FF40 * f);
         }
-    }
-    if (ver >= 8) {
-        u11 = fn_8002C964(&cur, 2, 0);
-        u12 = fn_8002C964(&cur, 2, 0);
-        if (ver < 9) {
-            fn_8002C964(&cur, 2, 0);
-            fn_8002C964(&cur, 2, 0);
         }
-    } else {
-        u11 = (u00 & 0x400000) ? 0 : 1;
-        u12 = (u00 & 0x800000) ? 0 : 1;
-    }
-    unsigned long cnt = fn_8002CCDC(&cur, 2, 0, 0);
-    if (cnt == 0) {
-        u34 = 0;
-    } else {
-        fn_800312A4(cnt, (void*)&u34, (void*)p_Callback_LoadFont, 0, 0);
-    }
-    if (ver < 2) return;
-    if (ver < 5) {
-        unsigned long n = fn_8002CCDC(&cur, 2, 0, 0);
-        for (unsigned long k = 0; k < n; k++) fn_8002CCDC(&cur, 2, 0, 0);
-    }
-    if (ver >= 5) u28 = fn_8002CCDC(&cur, 2, 0, 0);
-    if (ver >= 9) u26 = fn_8002CC1C(&cur, 2, 0);
-    if (ver >= 0xA) u2C = fn_8002C964(&cur, 2, 0);
-    if (ver >= 0xB) {
-        float f = fn_8002CE54(&cur, 2, 0);
-        u0E = (unsigned short)(long)(lbl_8054FF40 * f);
     }
     CreateSamplerState();
 }
+
 
 // K3D_texture::pu32_LoadFromBuffer(BIG_S* buf, unsigned long* stream): reads the texture from the stream and returns
 // the stream position after it (0 when the data version is too recent). The magic is the word 0xC0DEC0DE.

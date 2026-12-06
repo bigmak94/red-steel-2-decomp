@@ -153,15 +153,18 @@ extern "C" long fn_80106348() {
     return 1;
 }
 
-// NONMATCHING: 71% float argument passed through f1 is saved here (target never saves it); ray/root logic verified
-long VIS::b_RayCast(MTH_tt_Vector3* a, MTH_tt_Vector3* b, ViD_tt_RayCast* ray, float f) {
+// NONMATCHING: 72% the target passes the incoming f1 unchanged to the geometric call (no float saved, the value
+// is whatever f1 holds after the calls); we pass an uninitialized float. Register allocation of the saved
+// locals also differs (target keeps 8 GPRs, r24-r31). Ray/root logic verified block by block.
+long VIS::b_RayCast(MTH_tt_Vector3* a, MTH_tt_Vector3* b, ViD_tt_RayCast* ray, float) {
     char* r = (char*)ray;
+    float fz;
     char* ref = VIS_PTR(this, 0x18);
     if (!(VIS_U32(ref, 0x14) & 0x40)) {
         return 0;
     }
     unsigned long flags = VIS_U32(this, 0x4);
-    if (flags & 0x8) {
+    if (!(flags & 0x8)) {
         return 0;
     }
     if (flags & 0x10000) {
@@ -191,7 +194,7 @@ long VIS::b_RayCast(MTH_tt_Vector3* a, MTH_tt_Vector3* b, ViD_tt_RayCast* ray, f
     unsigned long (*skip)(unsigned long) = (VIS_U32(lbl_8054DD84, 0x7790) == 0) ? VIS_b_SkipElement : 0;
     long hit = this->po_GetGeometric(-1)->b_RayCast((MTH_tt_TrMatrix*)m, a, b, (INT_tt_RayCast*)ray,
         (unsigned long*)(r + 0x30), (unsigned long*)(r + 0x34), (unsigned long*)(r + 0x4c),
-        (unsigned long*)(r + 0x50), skip, 0, VIS_U32(ref, 0x14), f);
+        (unsigned long*)(r + 0x50), skip, 0, VIS_U32(ref, 0x14), fz);
     if (hit) {
         K3D_geometric* g = this->po_GetGeometric(-1);
         if (VIS_U32(g, 0x60)) {
@@ -272,17 +275,16 @@ long VIS::b_CollisionAgainstBox(MTH_tt_Vector3* a, MTH_tt_Vector3* b, MTH_tt_TrM
     return this->po_GetGeometric(-1)->b_CollisionAgainstBox(a, b, m, VIS_U32(VIS_PTR(this, 0x18), 0x14));
 }
 
-// NONMATCHING: 89% loop condition reloads the geometric and the manager lookup layout differs
+// NONMATCHING: 97% register allocation of the loop counters (target keeps the offset in r27 and the format in r30)
 void VIS::ComputeVertexFormat() {
-    char* root = lbl_8054E178;
     if (VIS_U32(this, 0xd8) == 0) {
-        K3D_VertexFormatManager* mgr = (K3D_VertexFormatManager*)VIS_PTR(root + 0x20000, -0x61a8);
+        K3D_VertexFormatManager* mgr = (K3D_VertexFormatManager*)VIS_PTR(lbl_8054E178 + 0x20000, -0x61a8);
         mgr->ReleaseVertexFormat((K3D_VertexFormat*)VIS_PTR(this, 0x168));
         VIS_PTR(this, 0x168) = 0;
         return;
     }
-    char* saved = VIS_PTR(root, 0x430);
-    VIS_PTR(root, 0x430) = 0;
+    char* saved = VIS_PTR(lbl_8054E178, 0x430);
+    VIS_PTR(lbl_8054E178, 0x430) = 0;
     unsigned long fmt = ((VIS_FmtSource*)VIS_PTR(this, 0xd8))->Vf6();
     char* geo = (char*)this->po_GetGeometric(-1);
     long id11c = (long)VIS_U32(this, 0x11c);
@@ -318,18 +320,18 @@ void VIS::ComputeVertexFormat() {
     }
     char* cur = VIS_PTR(this, 0x168);
     if (!cur || VIS_U32(cur, 0) != fmt) {
-        K3D_VertexFormatManager* mgr = (K3D_VertexFormatManager*)VIS_PTR(root + 0x20000, -0x61a8);
+        K3D_VertexFormatManager* mgr = (K3D_VertexFormatManager*)VIS_PTR(lbl_8054E178 + 0x20000, -0x61a8);
         mgr->SetVertexFormat((K3D_VertexFormat**)((char*)this + 0x168), fmt);
     }
-    VIS_PTR(root, 0x430) = saved;
+    VIS_PTR(lbl_8054E178, 0x430) = saved;
 }
 
-// NONMATCHING: 86% mode byte compiled as a compare chain in a different order; register allocation
+// NONMATCHING: 97% the showA/showB locals are assigned in the target order (r29/r30) only after the mode store
 void VIS::UpdateRenderState(unsigned char) {
     long e0 = 0;
     long d8 = 0;
-    long showA = 0;
-    long showB = 0;
+    long showA;
+    long showB;
     unsigned long refFlags = VIS_U32(VIS_PTR(this, 0x18), 0x18);
     if ((refFlags & 0x800) && VIS_U32(this, 0xd8)) {
         d8 = 1;
@@ -337,23 +339,30 @@ void VIS::UpdateRenderState(unsigned char) {
     if (d8 && VIS_U32(this, 0xe0)) {
         e0 = 1;
     }
+    showA = 0;
     if (e0 && (VIS_U32(this, 0x4) & 0x8)) {
         showA = 1;
     }
+    showB = 0;
     if ((refFlags & 0x800000) && VIS_U32(this, 0xd8) && (VIS_U32(this, 0x4) & 0x8)) {
         showB = 1;
     }
     this->Vf21();
-    unsigned char m = *(unsigned char*)(VIS_PTR(this, 0x18) + 0x75);
+    long m = *(unsigned char*)(VIS_PTR(this, 0x18) + 0x75);
     unsigned char mode;
-    if (m == 1) {
-        mode = 1;
-    } else if (m == 2) {
-        mode = 2;
-    } else if (m == 3) {
-        mode = 3;
-    } else {
+    switch (m) {
+    default:
         mode = 0;
+        break;
+    case 1:
+        mode = 1;
+        break;
+    case 2:
+        mode = 2;
+        break;
+    case 3:
+        mode = 3;
+        break;
     }
     *(unsigned char*)((char*)this + 0xf1) = mode;
     if (showB) {

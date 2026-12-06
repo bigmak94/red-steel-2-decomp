@@ -101,6 +101,7 @@ struct SNL {
     static SNL* spo_GetNewSNLInstance(OBJ* obj, MDF* mdf);
     SNL* po_GetNewInstance(OBJ* obj, MDF* mdf);
     SNL* po_Duplicate(OBJ* obj, unsigned long n, MDF* mdf);
+    float f_InitTriggerClock(void* arg);
 };
 
 struct SKL {
@@ -199,8 +200,333 @@ extern "C" void fn_8015F560(void* key, char* self) {
     if (U32(self, 0x90) == (unsigned long)key) U32(self, 0x90) = 0;
 }
 
-// Not decompiled yet: fn_8015F62C (SNL state machine, 2364 bytes), fn_8015FF68 (i_StartRq, 3208 bytes),
-// f_InitTriggerClock (936 bytes, trigger clock binary search), ApplyMorph (1008 bytes, morph blend, 0x790 frame).
+// SNL trigger / track / record layouts (used by fn_8015F62C and f_InitTriggerClock).
+struct SLib_Clock {
+    virtual void c0();
+    virtual void c1();
+    virtual void c2();
+    virtual void c3();
+    virtual void c4();
+    virtual void c5();
+    virtual unsigned long Time(long);
+    virtual void c7();
+    virtual void c8();
+    virtual void c9();
+    virtual void c10();
+    virtual void c11();
+    virtual void c12();
+    virtual void c13();
+    virtual void c14();
+    virtual void c15();
+    virtual void c16();
+    virtual void* Track();
+};
+struct SNL_Trig {
+    char p0[4];
+    unsigned short type;
+    unsigned short mod;
+    unsigned long key;
+    char p1[0x1c];
+    float a;
+    char p2[0x14];
+    float b;
+};
+struct SLib_Rec {
+    unsigned long p0;
+    unsigned long time;
+    unsigned long p8;
+    unsigned long key;
+    unsigned long val;
+};
+struct SLib_Trk {
+    char p0[0x4c];
+    unsigned long count;
+    char* recs;
+    unsigned short* idx;
+    char p1[0xc];
+    unsigned long base;
+};
+#define SLIB_REC(t, j) ((SLib_Rec*)((t)->recs + (unsigned long)(t)->idx[(j)] * 0x14))
+
+// ---- SNL state machine (fn_8015F62C, Apply) -------------------------------------------------------------------------
+// SNL layout used here: +0x24 link, +0x28 state (1 idle, 2 start, 3 fade, 4 stopped, 5 playing), +0x2c level,
+// +0x30 / +0x34 float timers, +0x38 / +0x3c trigger times, +0x40 track, +0x44 / +0x48 / +0x4c handles, +0x50 / +0x54
+// / +0x5c / +0x60 / +0x68 / +0x80 / +0x84 / +0x8c SLib instance slots, +0x58 / +0x64 last volumes, +0x74 / +0x78 / +0x7c
+// / +0x88 / +0x94 accumulators, +0x98 position vector. SNL_Rec (fn_8015E7DC result): +0xc curve, +0x10 / +0x14 / +0x18
+// floats, +0x24 curve, +0x28 / +0x2c floats, +0x30 curve, +0x34 / +0x38 / +0x40 floats.
+struct SNL_NV {
+    virtual void n0();
+    virtual void n1();
+    virtual void n2();
+    virtual void n3();
+    virtual void n4();
+};
+struct SNL_Rec {
+    char p0[0xc];
+    MTH_tt_Curve* c0c;
+    float f10;
+    float f14;
+    float f18;
+    char p1[8];
+    MTH_tt_Curve* c24;
+    float f28;
+    float f2c;
+    MTH_tt_Curve* c30;
+    float f34;
+    float f38;
+    char p2[4];
+    float f40;
+};
+extern "C" void* fn_8015E7DC(void* link, unsigned long a, unsigned long b);
+extern "C" void fn_801C6F48(float v);
+#define FLT(p, o) (*(float*)((char*)(p) + (o)))
+
+// NONMATCHING: 92% state machine logic follows the asm; register allocation and state dispatch layout differ
+extern "C" void fn_8015F62C(char* self) {
+    if (PTR(self, 0x24)) {
+        if (PTR(self, 0x68) && fn_80091ED0(PTR(self, 0x68)) == 0) {
+            ((SNL_VS*)lbl_8054E004)->s4(PTR(self, 0x68));
+            PTR(self, 0x68) = 0;
+        }
+        if (PTR(self, 0x80) || PTR(self, 0x8c)) {
+            float t = FLT(self, 0x34) + FLT(lbl_8054E004, 0x9d4);
+            FLT(self, 0x34) = t;
+            char* i80 = PTR(self, 0x80);
+            if (i80) {
+                if ((long)U32(i80, 0x1e4) <= -10000 || U32(self, 0x78) == 0) {
+                    ((SNL_VS*)lbl_8054E004)->s4(i80);
+                    if (PTR(self, 0x84)) ((SNL_VS*)lbl_8054E004)->s5(PTR(self, 0x84), 0);
+                    PTR(self, 0x84) = 0;
+                    PTR(self, 0x80) = 0;
+                } else {
+                    long ex = (long)((float)(long)U32(self, 0x78) * t + 0.5f);
+                    U32(i80, 0x78) = U32(i80, 0x78) + (U32(self, 0x88) + ex);
+                }
+            }
+            char* i8c = PTR(self, 0x8c);
+            if (i8c) {
+                if ((long)U32(i8c, 0x1e4) <= -10000 || U32(self, 0x78) == 0) {
+                    ((SNL_VS*)lbl_8054E004)->s4(i8c);
+                    PTR(self, 0x8c) = 0;
+                } else {
+                    long ex = (long)((float)(long)U32(self, 0x78) * t + 0.5f);
+                    U32(i8c, 0x78) = U32(i8c, 0x78) + (U32(self, 0x94) + ex);
+                }
+            }
+        }
+        unsigned long st = U32(self, 0x28);
+        if (st == 1 || st == 4 || st == 5) {
+            if (PTR(self, 0x50) && fn_80091ED0(PTR(self, 0x50)) == 0) {
+                ((SNL_VS*)lbl_8054E004)->s4(PTR(self, 0x50));
+                PTR(self, 0x50) = 0;
+            }
+            if (PTR(self, 0x54) && fn_80091ED0(PTR(self, 0x54)) == 0) {
+                ((SNL_VS*)lbl_8054E004)->s4(PTR(self, 0x54));
+                PTR(self, 0x54) = 0;
+            }
+            if (PTR(self, 0x5c) && fn_80091ED0(PTR(self, 0x5c)) == 0) {
+                ((SNL_VS*)lbl_8054E004)->s4(PTR(self, 0x5c));
+                PTR(self, 0x5c) = 0;
+            }
+            if (PTR(self, 0x60) && fn_80091ED0(PTR(self, 0x60)) == 0) {
+                ((SNL_VS*)lbl_8054E004)->s4(PTR(self, 0x60));
+                PTR(self, 0x60) = 0;
+            }
+            if (st != 1 && PTR(self, 0x50) == 0 && PTR(self, 0x5c) == 0) ((SNL_NV*)self)->n4();
+            if (st == 5 && PTR(self, 0x50)) {
+                SNL_Rec* rec = (SNL_Rec*)fn_8015E7DC(PTR(self, 0x24), U32(self, 0x44), U32(self, 0x4c));
+                if (!rec) {
+                    ((SNL_NV*)self)->n4();
+                } else {
+                    float t5 = FLT(self, 0x30) + FLT(lbl_8054E004, 0x9d4);
+                    FLT(self, 0x30) = t5;
+                    if (t5 > rec->f18) {
+                        U32(self, 0x28) = 1;
+                    } else {
+                        long v = (long)U32(self, 0x74) + (long)((float)(long)U32(self, 0x7c) * t5 + 0.5f);
+                        U32(self, 0x58) = (unsigned long)v;
+                        U32(PTR(self, 0x50), 0x78) = U32(PTR(self, 0x50), 0x78) + (unsigned long)v;
+                    }
+                }
+            }
+        } else if (st == 2 || st == 3) {
+            float timer = FLT(lbl_8054E004, 0x9d4);
+            SNL_Rec* rec = (SNL_Rec*)fn_8015E7DC(PTR(self, 0x24), U32(self, 0x44), U32(self, 0x48));
+            if (!rec) {
+                ((SNL_NV*)self)->n4();
+            } else {
+                if (st == 3) {
+                    if (!(FLT(self, 0x2c) - rec->f10 >= 0.0f)) {
+                        if (PTR(self, 0x54) && fn_80091ED0(PTR(self, 0x54))) {
+                            ((SNL_VS*)lbl_8054E004)->s5(PTR(self, 0x54), 0);
+                            PTR(self, 0x54) = 0;
+                        }
+                    }
+                    FLT(self, 0x2c) = FLT(self, 0x2c) + timer;
+                } else {
+                    if (PTR(self, 0x50)) {
+                        unsigned long cur = ((SLib_Clock*)PTR(self, 0x50))->Time(0);
+                        unsigned long rate = U32(PTR(self, 0x50), 0x1e8);
+                        SLib_Trk* trk = (SLib_Trk*)((SLib_Clock*)PTR(self, 0x50))->Track();
+                        long delta = (long)(U32(self, 0x38) - cur);
+                        long adv = (long)(timer * (float)rate + 0.5f);
+                        unsigned long t38 = U32(self, 0x38);
+                        unsigned long t3c = U32(self, 0x3c);
+                        if (t38 < t3c && cur >= t3c) {
+                            FLT(self, 0x2c) = -(float)(unsigned long)((unsigned long)delta + trk->base) / (float)rate;
+                        } else if (U32(self, 0x40) != (unsigned long)trk || delta <= adv) {
+                            FLT(self, 0x2c) = 0.0f;
+                            U32(self, 0x28) = 3;
+                        } else {
+                            FLT(self, 0x2c) = -(float)(unsigned long)delta / (float)rate;
+                        }
+                    }
+                    if (PTR(self, 0x5c)) fn_801C6F48(timer + (rec->f28 - FLT(self, 0x2c)));
+                    if (U32(self, 0x60)) fn_801C6F48(timer + (rec->f28 - FLT(self, 0x2c)));
+                    if (PTR(self, 0x68)) fn_801C6F48(timer + (rec->f40 - FLT(self, 0x2c)));
+                }
+                if (PTR(self, 0x50)) {
+                    long v1 = ((SNL*)self)->i_GetVolume(FLT(self, 0x2c) - rec->f10, rec->f14, rec->c0c, 0);
+                    U32(self, 0x58) = (unsigned long)v1;
+                    U32(PTR(self, 0x50), 0x78) = U32(PTR(self, 0x50), 0x78) + (unsigned long)v1;
+                    long v2 = ((SNL*)self)->i_GetVolume(FLT(self, 0x2c) - rec->f34, rec->f38, rec->c30, 0);
+                    U32(PTR(self, 0x50), 0x94) = U32(PTR(self, 0x50), 0x94) + (unsigned long)v2;
+                    U32(PTR(self, 0x50), 0x98) = U32(PTR(self, 0x50), 0x98) + (unsigned long)v2;
+                    U32(PTR(self, 0x50), 0x9c) = U32(PTR(self, 0x50), 0x9c) + (unsigned long)v2;
+                    U32(PTR(self, 0x50), 0xa0) = U32(PTR(self, 0x50), 0xa0) + (unsigned long)v2;
+                    if (rec->c0c) {
+                        float key = U32(rec, 0x14) != 0 ? rec->f14 : ((float*)rec->c0c)[1];
+                        if (!(FLT(self, 0x2c) - rec->f10 >= key)) {
+                            U32(PTR(self, 0x50), 0x44) = (unsigned long)-10000;
+                            ((SNL_VS*)lbl_8054E004)->s4(PTR(self, 0x50));
+                            PTR(self, 0x50) = 0;
+                        }
+                    } else {
+                        if (!(FLT(self, 0x2c) >= rec->f10)) {
+                            U32(PTR(self, 0x50), 0x44) = (unsigned long)-10000;
+                            ((SNL_VS*)lbl_8054E004)->s4(PTR(self, 0x50));
+                            PTR(self, 0x50) = 0;
+                        }
+                    }
+                }
+                if (PTR(self, 0x5c)) {
+                    long v3 = ((SNL*)self)->i_GetVolume(FLT(self, 0x2c) - rec->f28, rec->f2c, rec->c24, 0);
+                    U32(self, 0x64) = (unsigned long)v3;
+                    U32(PTR(self, 0x5c), 0x78) = U32(PTR(self, 0x5c), 0x78) + (unsigned long)v3;
+                }
+                if (!PTR(self, 0x50)) {
+                    if (rec->c24) {
+                        float key = U32(rec, 0x2c) != 0 ? rec->f2c : ((float*)rec->c24)[1];
+                        if ((FLT(self, 0x2c) - rec->f28) > key) {
+                            U32(self, 0x44) = U32(self, 0x48);
+                            U32(self, 0x48) = 0xffffffff;
+                            PTR(self, 0x50) = PTR(self, 0x5c);
+                            PTR(self, 0x54) = PTR(self, 0x60);
+                            PTR(self, 0x5c) = 0;
+                            PTR(self, 0x60) = 0;
+                            U32(self, 0x28) = 1;
+                        }
+                    } else if (FLT(self, 0x2c) > rec->f28) {
+                        U32(self, 0x44) = U32(self, 0x48);
+                        U32(self, 0x48) = 0xffffffff;
+                        PTR(self, 0x50) = PTR(self, 0x5c);
+                        PTR(self, 0x54) = PTR(self, 0x60);
+                        PTR(self, 0x5c) = 0;
+                        PTR(self, 0x60) = 0;
+                        U32(self, 0x28) = 1;
+                    }
+                }
+            }
+        }
+        if (PTR(self, 0x5c)) ((SNL_VS*)PTR(self, 0x5c))->s8(self + 0x98);
+        if (PTR(self, 0x50)) ((SNL_VS*)PTR(self, 0x50))->s8(self + 0x98);
+        if (PTR(self, 0x68)) ((SNL_VS*)PTR(self, 0x68))->s8(self + 0x98);
+        if (PTR(self, 0x80)) ((SNL_VS*)PTR(self, 0x80))->s8(self + 0x98);
+        if (PTR(self, 0x8c)) ((SNL_VS*)PTR(self, 0x8c))->s8(self + 0x98);
+    }
+}
+
+// ---- SNL trigger clock ------------------------------------------------------------------------------------------------
+// Trigger record (arg): +4 u16 type (1 = search the track's timeline, 2 = track base time), +6 u16 modulus, +8 key
+// (0 = any), +0x28 / +0x40 float window bounds. Clock object (SNL +0x50): slot 6 = current time, slot 17 = the playing
+// track, +0x10 enable word, +0x1e8 rate. Track: +0x4c count, +0x50 record base, +0x54 u16 index table, +0x64 base time.
+// Record (0x14 bytes): +4 time, +0xc key, +0x10 value.
+
+// NONMATCHING: 89.8% logic follows the asm; fmin select (fsel) and the bsearch/loop layout differ
+float SNL::f_InitTriggerClock(void* arg) {
+    char* self = (char*)this;
+    SNL_Trig* tr = (SNL_Trig*)arg;
+    if (!PTR(self, 0x50)) return lbl_8054F060;
+    if (tr->type == 1) {
+        unsigned long rate = U32(PTR(self, 0x50), 0x1e8);
+        unsigned long r29 = 0;
+        SLib_Trk* inst = (SLib_Trk*)((SLib_Clock*)PTR(self, 0x50))->Track();
+        float fmin = (tr->b - tr->a >= 0.0f) ? tr->a : tr->b;
+        if (!inst || inst->count == 0) return lbl_8054F060;
+        unsigned long cur = ((SLib_Clock*)PTR(self, 0x50))->Time(0);
+        long k = -1;
+        if (inst->count != 0) {
+            if (cur <= SLIB_REC(inst, 0)->time) {
+                k = 0;
+            } else if (cur >= SLIB_REC(inst, inst->count - 1)->time) {
+                k = -1;
+            } else {
+                unsigned long lo = 0;
+                unsigned long hi = inst->count;
+                while (hi - lo > 1) {
+                    unsigned long mid = (hi + lo) >> 1;
+                    unsigned long m = (unsigned long)((long)(SLIB_REC(inst, mid)->time - cur) >> 31);
+                    lo = (mid & m) | (lo & ~m);
+                    hi = (hi & m) | (mid & ~m);
+                }
+                k = (long)hi;
+            }
+        }
+        unsigned long j = (unsigned long)k;
+        if (j < inst->count) {
+            for (unsigned long ctr = inst->count - j; ctr != 0; ctr--, j++) {
+                SLib_Rec* rec = SLIB_REC(inst, j);
+                if (rec->time <= cur) continue;
+                if (tr->key != 0 && rec->key != tr->key) continue;
+                if (tr->mod != 0 && rec->val % (unsigned long)tr->mod != 0) continue;
+                r29 = j;
+                float v = -((float)(rec->time - cur) / (float)rate);
+                if (!(v > fmin)) {
+                    U32(self, 0x40) = (unsigned long)inst;
+                    U32(self, 0x38) = rec->time;
+                    U32(self, 0x3c) = cur;
+                    return v;
+                }
+            }
+        }
+        if (U32(PTR(self, 0x50), 0x10) == 0) return lbl_8054F060;
+        for (unsigned long j = 0; j < r29 + 1; j++) {
+            SLib_Rec* rec = SLIB_REC(inst, j);
+            if (tr->key != 0 && rec->key != tr->key) continue;
+            if (tr->mod != 0 && rec->val % (unsigned long)tr->mod != 0) continue;
+            float v = -((float)(rec->time + (inst->base - cur)) / (float)rate);
+            if (!(v > fmin)) {
+                U32(self, 0x38) = rec->time;
+                U32(self, 0x40) = (unsigned long)inst;
+                U32(self, 0x3c) = cur;
+                return v;
+            }
+        }
+        return lbl_8054F060;
+    }
+    if (tr->type == 2) {
+        SLib_Trk* inst = (SLib_Trk*)((SLib_Clock*)PTR(self, 0x50))->Track();
+        if (!inst) return lbl_8054F060;
+        unsigned long rate = U32(PTR(self, 0x50), 0x1e8);
+        U32(self, 0x40) = (unsigned long)inst;
+        U32(self, 0x38) = inst->base;
+        U32(self, 0x3c) = ((SLib_Clock*)PTR(self, 0x50))->Time(0);
+        return -((float)(U32(self, 0x38) - U32(self, 0x3c)) / (float)rate);
+    }
+    return lbl_8054F060;
+}
+
+// Not decompiled yet: fn_8015FF68 (i_StartRq, 3208 bytes), ApplyMorph (1008 bytes, morph blend, 0x790 frame).
 
 // ---- SNL state queries and teardown --------------------------------------------------------------------------
 long SNL::i_GetStatus() {

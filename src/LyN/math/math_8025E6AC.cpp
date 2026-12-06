@@ -278,6 +278,175 @@ static inline void PH_Free(char* p, unsigned long off) {
     PH_CURVE(p, off) = 0;
 }
 
+// K3D_PArticleModel constructor (0x8025E8DC): zero the object, set the defaults in asm order, return this.
+// The 1-argument helpers are called through casts because the asm passes no float arguments to them.
+// NONMATCHING: 97.2% float register allocation for the constants and the 0x214 call
+struct MTH_tt_Box;
+struct MTH_tt_Sphere;
+struct MTH_tt_Cylinder;
+extern "C" void fn_80017540(MTH_tt_Vector3* v, float x, float y, float z);
+extern "C" void fn_8001594C();
+extern "C" void MTH_SetDefaultBox__FP10MTH_tt_Box(MTH_tt_Box* b);
+extern "C" void MTH_SetDefaultSphere__FP13MTH_tt_Sphere(MTH_tt_Sphere* b);
+extern "C" void MTH_SetDefaultCylinder__FP15MTH_tt_Cylinder(MTH_tt_Cylinder* b);
+extern "C" void* __ct__17K3D_PArticleModelFv(void* p) {
+    char* s = (char*)p;
+#define CT_F(o, v) (*(float*)(s + (o)) = (v))
+#define CT_W(o, v) (*(unsigned long*)(s + (o)) = (v))
+#define CT_H(o, v) (*(unsigned short*)(s + (o)) = (v))
+#define CT_B(o, v) (*(unsigned char*)(s + (o)) = (v))
+    memset(s + 0x1C, 0, 0x24);
+    MTH_SetDefaultBox__FP10MTH_tt_Box((MTH_tt_Box*)(s + 0x1C));
+    CT_W(0x0, 0);
+    CT_W(0x4, 0);
+    CT_W(0x14, 0);
+    CT_F(0x60, 0.0f);
+    CT_W(0x68, 0);
+    CT_F(0x64, 0.0f);
+    CT_F(0xE4, 0.0f);
+    CT_W(0xE8, 0);
+    CT_F(0xEC, 0.0f);
+    CT_F(0xF0, 0.0f);
+    CT_F(0xF4, 100.0f);
+    CT_F(0xF8, 100.0f);
+    CT_F(0xFC, 1.0f);
+    CT_F(0x100, 1.0f);
+    CT_F(0x104, 0.0f);
+    CT_F(0x108, 0.0f);
+    CT_F(0x10C, 0.0f);
+    CT_F(0x110, 0.0f);
+    CT_F(0x114, 0.0f);
+    CT_F(0x118, 0.0f);
+    CT_F(0x11C, 0.0f);
+    CT_F(0x120, 0.0f);
+    ((void (*)(void*, float, float))fn_8001594C)(s + 0x12C, 100.0f, 0.0f);
+    ((void (*)(void*))fn_8001594C)(s + 0x138);
+    CT_W(0x264, 0x20);
+    CT_F(0x23C, 0.0f);
+    CT_W(0x144, 0);
+    CT_F(0x268, 100.0f);
+    CT_F(0x26C, 0.0f);
+    CT_W(0x14C, 2);
+    CT_F(0x150, 0.0f);
+    CT_W(0x174, 0);
+    CT_H(0x154, 0);
+    CT_H(0x156, 0);
+    CT_B(0x148, 0);
+    CT_F(0x168, 0.1f);
+    CT_W(0x16C, 0);
+    CT_F(0x124, 0.0f);
+    CT_F(0x128, 0.0f);
+    CT_F(0x1A8, 1.0f);
+    CT_F(0x1AC, 1.0f);
+    CT_W(0x1B0, 0);
+    CT_W(0x1B4, 0);
+    CT_F(0x1B8, 0.0f);
+    ((void (*)(void*, float, float, float))fn_8001594C)(s + 0x1BC, 0.1f, 100.0f, 0.0f);
+    CT_F(0x1C8, 0.0f);
+    CT_W(0x158, 0);
+    CT_F(0x15C, 0.7f);
+    CT_F(0x160, 1.0f);
+    CT_F(0x164, 1.0f);
+    CT_F(0x178, 0.5f);
+    CT_F(0x17C, 0.0f);
+    CT_W(0x180, 0);
+    ((void (*)(void*, float, float, float))fn_8001594C)(s + 0x184, 1.0f, 0.7f, 0.0f);
+    CT_F(0x190, 0.0f);
+    fn_80017540((MTH_tt_Vector3*)(s + 0x194), 1.0f, 1.0f, 1.0f);
+    CT_F(0x1A0, 1.0f);
+    CT_F(0x1A4, 0.0f);
+    CT_W(0x1CC, 0);
+    CT_W(0x1D4, 0);
+    CT_W(0x1D0, 0);
+    CT_W(0x1D8, 0);
+    CT_W(0x1DC, 0);
+    CT_W(0x1E0, 0);
+    CT_W(0x1E4, 0);
+    CT_W(0x1E8, 0);
+    CT_W(0x1EC, 0);
+    CT_W(0x1F0, 0);
+    CT_W(0x1F4, 0);
+    CT_W(0x1F8, 0);
+    CT_B(0x40, 0);
+    CT_W(0x48, 0);
+    CT_W(0x44, 0);
+    CT_W(0x4C, 0);
+    CT_W(0x50, 1);
+    CT_W(0x58, 0);
+    CT_W(0x5C, 6);
+    CT_W(0x54, 0);
+    MTH_SetDefaultBox__FP10MTH_tt_Box((MTH_tt_Box*)(s + 0x9C));
+    MTH_SetDefaultBox__FP10MTH_tt_Box((MTH_tt_Box*)(s + 0xC0));
+    CT_F(0xD8, 0.0f);
+    CT_F(0xDC, 0.0f);
+    CT_F(0xE0, 0.0f);
+    CT_F(0xCC, 0.0f);
+    CT_F(0xD0, 0.0f);
+    CT_F(0xD4, 0.0f);
+    CT_F(0x98, 0.0f);
+    MTH_SetDefaultSphere__FP13MTH_tt_Sphere((MTH_tt_Sphere*)(s + 0x9C));
+    MTH_SetDefaultSphere__FP13MTH_tt_Sphere((MTH_tt_Sphere*)(s + 0xC0));
+    CT_F(0xCC, 0.0f);
+    MTH_SetDefaultCylinder__FP15MTH_tt_Cylinder((MTH_tt_Cylinder*)(s + 0x9C));
+    MTH_SetDefaultCylinder__FP15MTH_tt_Cylinder((MTH_tt_Cylinder*)(s + 0xC0));
+    CT_F(0xCC, 0.0f);
+    ((void (*)(void*))fn_8001594C)(s + 0x9C);
+    CT_W(0x254, 0);
+    CT_F(0x258, 0.0f);
+    CT_F(0x25C, 0.0f);
+    CT_F(0x260, 0.0f);
+    CT_W(0x244, 0);
+    CT_W(0x248, 0);
+    CT_W(0x250, 0);
+    CT_W(0x24C, 0);
+    CT_W(0x240, 0);
+    CT_F(0x270, 1.0f);
+    CT_F(0x274, 10.0f);
+    CT_F(0x278, 30.0f);
+    CT_W(0x27C, 0x32);
+    CT_W(0x6C, 0);
+    memset(s + 0x70, 0, 0x10);
+    memset(s + 0x80, 0, 0x10);
+    memset(s + 0x90, 0, 4);
+    memset(s + 0x2B0, 0, 0x220);
+    CT_W(0x280, 0);
+    CT_W(0x284, 0);
+    CT_W(0x288, 0);
+    CT_W(0x28C, 0);
+    CT_W(0x290, 0);
+    CT_W(0x294, 0);
+    CT_W(0x298, 0);
+    CT_H(0x2AC, 0);
+    CT_W(0x29C, 0);
+    CT_W(0x2A0, 0);
+    CT_H(0x2A8, 1);
+    CT_H(0x2AA, 1);
+    CT_F(0x2A4, 0.5f);
+    CT_W(0x18, ((0xC42F5UL & ~0x4UL) & ~0x80UL) | 0x01000000UL);
+    CT_B(0x4D0, 1);
+    CT_W(0x8, 1);
+    CT_W(0xC, 0);
+    CT_F(0x10, 0.5f);
+    CT_W(0x94, 0);
+    CT_F(0x1FC, 1.0f);
+    CT_F(0x200, 0.0f);
+    CT_F(0x204, 0.0f);
+    CT_F(0x208, 0.0f);
+    CT_F(0x20C, 0.0f);
+    CT_F(0x210, 0.0f);
+    ((void (*)(void*, float, float, float, float))fn_80017540)(s + 0x214, 0.0f, 0.0f, 0.0f, 0.5f);
+    fn_80017540((MTH_tt_Vector3*)(s + 0x220), 0.0f, 0.0f, 0.0f);
+    CT_F(0x22C, 0.0f);
+    CT_F(0x230, 0.0f);
+    CT_F(0x234, 0.0f);
+    CT_F(0x238, 0.0f);
+    return p;
+#undef CT_F
+#undef CT_W
+#undef CT_H
+#undef CT_B
+}
+
 // K3D_PArticleModel::ClearParticleModel
 // NONMATCHING: 98.5% one extra store in the release tail
 void K3D_PArticleModel::ClearParticleModel() {
@@ -358,25 +527,24 @@ void K3D_PArticleModel::Reinit(K3D_VisualInstance* vi) {
 }
 
 // K3D_PArticleModel::SetAutoStopLoop
-// NONMATCHING: 87.7% float-to-count conversion (fn_802A61DC written as a cast) and operand order
+// NONMATCHING: 87.7% float register allocation for the count conversion (fn_802A61DC written as a cast)
 void K3D_PArticleModel::SetAutoStopLoop(float f) {
     m64 = f;
     float g = (float)(double)f;
     m68 = (unsigned long)(g * (float)m244);
-    if (m64 != lbl_8054F060 && m68 < 1) m68 = 1;
+    if (lbl_8054F060 != m64 && m68 < 1) m68 = 1;
 }
 
 // K3D_PArticleModel::SetAutoStopCount
-// NONMATCHING: 82.3% float division operand order
 void K3D_PArticleModel::SetAutoStopCount(unsigned long n) {
     float f;
-    if (m244 == 0) f = lbl_8054F060;
-    else f = (float)n / (float)m244;
+    if (m244 != 0) f = (float)n / (float)m244;
+    else f = lbl_8054F060;
     SetAutoStopLoop(f);
 }
 
 // K3D_PArticleModel::SetNumPhase (fill: every colour entry of every phase set to 0xFF808080)
-// NONMATCHING: 87.7% fill loop unrolled differently
+// NONMATCHING: 97.4% register assignment of this/fill
 void K3D_PArticleModel::SetNumPhase(unsigned long n, unsigned long fill) {
     m248 = n;
     if (n == 0) {
@@ -387,11 +555,10 @@ void K3D_PArticleModel::SetNumPhase(unsigned long n, unsigned long fill) {
     m24C = fn_800404E8(lbl_804A807C, m24C, n * 0xE4);
     if (fill == 0) return;
     memset(m24C, 0, m248 * 0xE4);
-    for (unsigned long i = 0; i < m248; i++) {
-        char* ph = (char*)m24C + i * 0xE4;
-        for (unsigned long k = 0; k < 8; k++) {
-            *(unsigned long*)(ph + 0x0C + k * 4) = 0xFF808080UL;
-            *(unsigned long*)(ph + 0x2C + k * 4) = 0xFF808080UL;
+    for (unsigned long i = 0, base = 0; i < m248; i++, base += 0xE4) {
+        for (unsigned long k = 0, o = 0; k < 8; k++, o += 4) {
+            *(unsigned long*)((char*)m24C + base + o + 0x0C) = 0xFF808080UL;
+            *(unsigned long*)((char*)m24C + base + o + 0x2C) = 0xFF808080UL;
         }
     }
 }
@@ -440,21 +607,25 @@ void K3D_PArticleModel::patch_ConvertOldSpawnShapeType(unsigned char t, PAR_SHAP
     }
 }
 
+// K3D_PArticleModel::pc_LoadFromBuffer (0x8025F4E8, 6264 bytes): not attempted in this pass
+
 // K3D_PArticleModel::p_Callback_LoadParticleModel (loader callback: allocate a model and read its buffer)
 extern "C" void* fn_8003101C(void* a, void* b, unsigned long* out, unsigned long c, unsigned long d, long e);
 extern "C" void* fn_802CC540(void* p);
 extern "C" void* fn_800400DC(void* heap, unsigned long size, unsigned long flags);
 extern "C" void* __ct__17K3D_PArticleModelFv(void* p);
-// NONMATCHING: 70.5% allocation path block layout (216 vs 208 bytes)
 K3D_PArticleModel* K3D_PArticleModel::p_Callback_LoadParticleModel(LOA_tt_Ref* ref) {
-    unsigned long sz = 0;
+    K3D_PArticleModel* m;
+    unsigned long sz;
     char* p = (char*)fn_8003101C(*(void**)ref, ref, &sz, 0, 0, -1);
     if (p == 0) return 0;
     unsigned long* q = (unsigned long*)fn_802CC540(0);
-    unsigned long idx = 0;
-    if (q) idx = *(unsigned long*)((char*)q + *(unsigned long*)(lbl_804A807C + 0x388) * 4);
-    unsigned long flags = *(unsigned long*)(lbl_804A807C + idx * 0x2C + 0x3C);
-    K3D_PArticleModel* m = (K3D_PArticleModel*)fn_800400DC(lbl_804A807C, 0x4D4, flags);
+    char* heap = lbl_804A807C;
+    unsigned long idx;
+    if (q != 0) idx = *(unsigned long*)((char*)q + *(unsigned long*)(heap + 0x388) * 4);
+    else idx = 0;
+    unsigned long flags = *(unsigned long*)(heap + idx * 0x2C + 0x3C);
+    m = (K3D_PArticleModel*)fn_800400DC(heap, 0x4D4, flags);
     if (m) m = (K3D_PArticleModel*)__ct__17K3D_PArticleModelFv(m);
     if (sz >= 4) m->pc_LoadFromBuffer(p, *(BIG_S**)ref);
     return m;
@@ -499,6 +670,7 @@ struct TRG_p_VBdata {
     unsigned long n18;                      // +0x18
     unsigned long n1C;                      // +0x1C flags (low 2 bits kept)
     void* p20;                              // +0x20 lock owner (0 = free)
+    char p24[4];
     char* d28;                              // +0x28 data
     unsigned long n2C;                      // +0x2C offset
     unsigned long n30;                      // +0x30 flush size
@@ -612,7 +784,7 @@ void K3D_TRG::SetIndexInfo(unsigned long a, unsigned long idx) {
 }
 
 // K3D_TRG::LockVertexBuffer (mode 2 and 3 lock through the buffer manager, mode 1 takes the TRG buffer)
-// NONMATCHING: 84.5% register use around the LockStorage call
+// NONMATCHING: 88.6% register use and the busy-flag materialisation
 int K3D_TRG::LockVertexBuffer(K3D_VertexBuffer_S* vbuf_, TRG_p_VBdata* out) {
     TRG_p_VBdata* vbuf = (TRG_p_VBdata*)vbuf_;
     unsigned long size = 0;
@@ -621,7 +793,9 @@ int K3D_TRG::LockVertexBuffer(K3D_VertexBuffer_S* vbuf_, TRG_p_VBdata* out) {
         if (vb20 == 0) return 0;
         char* mgr = R_PTR(0x8E0);
         unsigned long m0 = *(unsigned long*)mgr;
-        if (vb20->p20 == 0 && (m0 & 0xFFFFFF) == (vb20->n1C & 0x3FFFFFFF)) return 0;
+        unsigned long busy = 0;
+        if (vb20->p20 == 0) busy = (m0 & 0xFFFFFF) == (vb20->n1C & 0x3FFFFFFF);
+        if (busy) return 0;
     }
     if (mode == 2 || mode == 3) size = m1E0 * 0x24;
     if (mode == 2) {
@@ -651,59 +825,73 @@ int K3D_TRG::LockVertexBuffer(K3D_VertexBuffer_S* vbuf_, TRG_p_VBdata* out) {
 }
 
 // fn_80261308: K3D_TRG::UnLockVertexBuffer (mode 1 flushes the locked range, 2 and 3 store the range)
-// NONMATCHING: 81.4% mode chain order and buffer pointer reuse
 extern "C" void fn_80261308(K3D_TRG* self, TRG_p_VBdata* vb) {
     int mode = self->b1D4;
-    if (mode == 2) {
+    switch (mode) {
+    case 2: {
         TRG_p_VBdata* v = self->vb20;
         char* mgr = R_PTR(0x8E0);
         DCStoreRangeNoSync(v->d28, v->n14);
         *(unsigned long*)(mgr + 0x1C) = 1;
-    } else if (mode == 1) {
+        break;
+    }
+    case 1: {
         TRG_p_VBdata* v = self->vb20;
         *(unsigned long*)(R_PTR(0x8E0) + 0x1C) = 1;
         DCFlushRangeNoSync(v->d28 + v->n2C, v->n30);
         v->n30 = 0;
-    } else if (mode == 3) {
+        break;
+    }
+    case 3: {
         char* mgr = R_PTR(0x8E0);
         DCStoreRangeNoSync(vb->d28, vb->n14);
         *(unsigned long*)(mgr + 0x1C) = 1;
         self->vb20 = vb;
+        break;
+    }
     }
 }
 
 // K3D_TRG::SetVertexBufferInfo (the mode at +0x1F8 picks how the buffer sizes are derived from +0x200)
-// NONMATCHING: 56.5% logic matches; store order and layout of the mode chain
+// NONMATCHING: 75.9% logic verified block by block; register use and store order differ
 void K3D_TRG::SetVertexBufferInfo() {
     m1E0 = 0;
     n1DC = 1;
     m1E8 = 0;
     m1EC = 0;
-    if (m1F8 == 1) {
+    switch (m1F8) {
+    case 1: {
         char* d = p200;
         m1E4 = *(unsigned long*)(d + 0xC) * 4;
         m1F0 = *(unsigned long*)(d + 0xC) * 6;
         m1E0 = *(unsigned long*)(d + 0x14) * 4;
         m1EC = *(unsigned long*)(d + 0x14) * 2;
         m1FC = 0;
-        m1E8 = *(unsigned long*)(d + 0x14) * 2 * 3;
-    } else if (m1F8 == 2) {
+        m1E8 = m1EC * 3;
+        break;
+    }
+    case 2: {
         char* d = p200;
         unsigned long c = *(unsigned long*)(d + 0x34);
-        m1E4 = c * 4;
-        m1E0 = c * 4;
+        unsigned long t = c * 4;
+        m1E4 = t;
+        m1E0 = t;
         m1F0 = c * 6;
         m1EC = c * 6;
         m1FC = 1;
-    } else if (m1F8 == 3) {
+        break;
+    }
+    case 3: {
         char* d = p200;
         unsigned long a = *(unsigned long*)(d + 0x70) * *(unsigned long*)(d + 0x80);
         m1E4 = a;
         m1E0 = a;
         m1F0 = *(unsigned long*)(d + 0x80) * (*(unsigned long*)(d + 0x78) * 6);
-        m1FC = 1;
         m1EC = *(unsigned long*)(d + 0x80) * (*(unsigned long*)(d + 0x78) * 2);
-    } else if (m1F8 == 4) {
+        m1FC = 1;
+        break;
+    }
+    case 4: {
         char* d = p200;
         unsigned long sh = 1UL << *(unsigned long*)(d + 0x30);
         m1E0 = sh * 2 * 4;
@@ -711,6 +899,8 @@ void K3D_TRG::SetVertexBufferInfo() {
         m1EC = (sh - 1) * 8;
         m1FC = 1;
         m1F0 = *(unsigned long*)(d + 0x8) * (m1EC * 3);
+        break;
+    }
     }
 }
 
@@ -732,17 +922,17 @@ struct TRG_tt_Skid_Link_ {
 };
 
 // Skidmarks_ComputeLink: identity, then row 2 = normalised a->b, row 1 = up, row 0 = row1 x row2
-// NONMATCHING: 78.5% identity and normalise scheduling (280 vs 272 bytes)
+// NONMATCHING: 78.6% saved-register choice and normalise scheduling (280 vs 272 bytes)
 void Skidmarks_ComputeLink(TRG_tt_Skid_Link_* a, TRG_tt_Skid_Link_* b, MTH_tt_Matrix44* out) {
-    MTH_Matrix44SetIdentity__FP15MTH_tt_Matrix44(out);
+    MTH_tt_Vector3 up;
     MTH_tt_Vector3 dir;
+    MTH_Matrix44SetIdentity__FP15MTH_tt_Matrix44(out);
     fn_80010CE0(&dir, &b->p00, &a->p00);
     fn_80033584(&dir, &dir);
     MTH_tt_Vector3* r0 = (MTH_tt_Vector3*)out->m[0];
     MTH_tt_Vector3* r1 = (MTH_tt_Vector3*)out->m[1];
     MTH_tt_Vector3* r2 = (MTH_tt_Vector3*)out->m[2];
     if (a->a34 != 0) {
-        MTH_tt_Vector3 up;
         fn_80017540(&up, 0.0f, 0.0f, 1.0f);
         fn_80033584(r2, &dir);
         fn_80033584(r1, &up);
@@ -758,3 +948,5 @@ void Skidmarks_ComputeLink(TRG_tt_Skid_Link_* a, TRG_tt_Skid_Link_* b, MTH_tt_Ma
         fn_80033584(r0, r0);
     }
 }
+
+// K3D_TRG::Skidmarks_FillVB (0x80261624, 2808 bytes): not attempted in this pass

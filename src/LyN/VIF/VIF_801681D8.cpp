@@ -201,29 +201,31 @@ VIF* VIF::po_GetNewInstance(OBJ* obj, MDF* mdf) {
 }
 
 // ---- 8016853C ----
-// NONMATCHING: 80.9% same size; register allocation and reload order in the copy loops
+// NONMATCHING: 96.1% same size; this/obj register swap (r25/r26) and copy-loop register order
 VIF* VIF::po_Duplicate(OBJ* obj, unsigned long n, MDF* mdf) {
     VIF* nw = ((VIF* (*)(VIF*, OBJ*, MDF*))VFN(this, 0x6C))(this, obj, mdf);
     fn_8012107C(this, obj, nw, n);
     nw->count20 = count20;
-    nw->vis24 = (VIF_tt_Visual_*)fn_800400DC(lbl_804A807C, nw->count20 * 0x18, fn_80007368(lbl_804A807C)->pool);
+    unsigned long sz0 = nw->count20 * 0x18;
+    nw->vis24 = (VIF_tt_Visual_*)fn_800400DC(lbl_804A807C, sz0, fn_80007368(lbl_804A807C)->pool);
     memset(nw->vis24, 0, nw->count20 * 0x18);
-    for (unsigned long i = 0; i < count20; i++) {
-        VIF_tt_Visual_* d = &nw->vis24[i];
+    VIF_tt_Visual_* d = nw->vis24;
+    for (unsigned long i = 0; i < count20; i++, d++) {
         void* ni = fn_80168748(0x180);
         if (ni) ni = __ct__18K3D_VisualInstanceFv(ni);
         d->src = ni;
-        Duplicate__18K3D_VisualInstanceFRC18K3D_VisualInstance(ni, vis24[i].src);
-        if (AT(void*, ni, 0xB8) != 0) {
-            SetBV__19K3D_GraphicInstanceFP17BV_BoundingVolume(ni, AT(void*, AT(void*, ni, 0xB8), 0x14));
-            LOA_AddRefToAddress__FPvl(AT(void*, ni, 0xB8), 1);
+        Duplicate__18K3D_VisualInstanceFRC18K3D_VisualInstance(d->src, vis24[i].src);
+        if (AT(void*, d->src, 0xB8) != 0) {
+            SetBV__19K3D_GraphicInstanceFP17BV_BoundingVolume(d->src, AT(void*, AT(void*, d->src, 0xB8), 0x14));
+            LOA_AddRefToAddress__FPvl(AT(void*, d->src, 0xB8), 1);
         }
-        if (AT(void*, ni, 0xC0) != 0) LOA_AddRefToAddress__FPvl(AT(void*, ni, 0xC0), 1);
+        if (AT(void*, d->src, 0xC0) != 0) LOA_AddRefToAddress__FPvl(AT(void*, d->src, 0xC0), 1);
         *(unsigned long*)d->pad04 = *(unsigned long*)vis24[i].pad04;
         d->n = vis24[i].n;
         if (d->n != 0) {
-            d->recs = (VIF_tt_Instance_*)fn_800400DC(lbl_804A807C, d->n * 0xA0, fn_80007368(lbl_804A807C)->pool);
-            memset(d->recs, 0, d->n * 0xA0);
+            unsigned long sz = d->n * 0xA0;
+            d->recs = (VIF_tt_Instance_*)fn_800400DC(lbl_804A807C, sz, fn_80007368(lbl_804A807C)->pool);
+            memset(d->recs, 0, sz);
             unsigned long off = 0;
             for (unsigned long k = 0; k < d->n; k++) {
                 char* dst = (char*)d->recs + off + 4;

@@ -258,33 +258,32 @@ void SCR::ChangeReferenceNodes(unsigned long* p, OBJ* oldObj, OBJ* newObj) {
     }
 }
 
-// NONMATCHING: 79.9% switch compare-tree and block order (logic verified)
+// NONMATCHING: 80.3% switch compare-tree and block order, three hoisted lbl_8054F968 loads (logic verified)
 // ---- 0x800DA948: SCR::ResolveNodes(unsigned long*, SCR_tt_Model_*, unsigned long) ----
 void SCR::ResolveNodes(unsigned long* p, SCR_tt_Model_* m, unsigned long flags) {
     if (p == 0) {
         return;
     }
     char buf[0x100];
-    unsigned long* q = p;
-    while (*q != 0) {
+    while (*p != 0) {
         char* str = 0;
-        switch ((long)*q) {
-        case 0x08320000: str = (char*)q + 0x10; break;
+        switch ((long)*p) {
+        case 0x08320000: str = (char*)p + 0x10; break;
         case 0x005F0000:
-            STD_InvertU32BufferEndns(q + 2, q[1]);
-            STD_InvertU16BufferEndns((unsigned short*)(q + 2), q[1] * 2);
+            STD_InvertU32BufferEndns(p + 2, p[1]);
+            STD_InvertU16BufferEndns((unsigned short*)(p + 2), p[1] * 2);
             break;
-        case 0x00310000: str = (char*)q + 0x8; break;
-        case 0x00340000: str = (char*)q + 0x4; break;
-        case 0x00170000: STD_InvertU32BufferEndns(q + 2, q[1]); break;
+        case 0x00310000: str = (char*)p + 0x8; break;
+        case 0x00340000: str = (char*)p + 0x4; break;
+        case 0x00170000: STD_InvertU32BufferEndns(p + 2, p[1]); break;
         case 0x08310000:
         case 0x08220000:
         case 0x0C2A0000:
         case 0x0C280000:
         case 0x0C290000:
         case 0x0C2E0000:
-        case 0x0C2B0000: str = (char*)q + 0xC; break;
-        case 0x0AFD0000: str = (char*)q + 0x14; break;
+        case 0x0C2B0000: str = (char*)p + 0xC; break;
+        case 0x0AFD0000: str = (char*)p + 0x14; break;
         default: break;
         }
         if (str != 0) {
@@ -292,30 +291,30 @@ void SCR::ResolveNodes(unsigned long* p, SCR_tt_Model_* m, unsigned long flags) 
             fn_8003C134(str, buf);
         }
         unsigned long* next;
-        unsigned long tq = *q;
+        unsigned long tq = *p;
         if (b_TypeKeyInfo(tq, flags)) {
-            if (!((tq == 0x190000 && q[1] != 0 && q[1] <= 5) || (tq == 0x1A0000 && (q[1] & 1)))) {
-                LOA_ResolveKey(lbl_8054DD80, &q[1], flags, 0);
+            if (!((tq == 0x190000 && p[1] != 0 && p[1] <= 5) || (tq == 0x1A0000 && (p[1] & 1)))) {
+                LOA_ResolveKey(lbl_8054DD80, &p[1], flags, 0);
             }
-            next = q + 2;
+            next = p + 2;
         } else if (tq == 0x1B0000 || tq == 0x200000) {
-            next = q + 2;
+            next = p + 2;
         } else if (tq == 0x310000) {
-            SCR_tt_Signal_* sig = (SCR_tt_Signal_*)(q + 1);
+            SCR_tt_Signal_* sig = (SCR_tt_Signal_*)(p + 1);
             ResolveSignal(sig, flags, lbl_8054F968);
-            ViD::ResolveStock(lbl_8054DD80, (ViD_tt_Stock_*)((char*)q + 0x58), flags, lbl_8054F968);
-            next = (unsigned long*)((char*)q + 0xE4);
+            ViD::ResolveStock(lbl_8054DD80, (ViD_tt_Stock_*)((char*)p + 0x58), flags, lbl_8054F968);
+            next = (unsigned long*)((char*)p + 0xE4);
         } else if (tq == 0x1D0000) {
-            ViD::ResolveStock(lbl_8054DD80, (ViD_tt_Stock_*)(q + 1), flags, lbl_8054F968);
-            next = (unsigned long*)((char*)q + 0x90);
+            ViD::ResolveStock(lbl_8054DD80, (ViD_tt_Stock_*)(p + 1), flags, lbl_8054F968);
+            next = (unsigned long*)((char*)p + 0x90);
         } else if (tq - 0x10000 <= 2) {
-            ViD::ResolveStock(lbl_8054DD80, (ViD_tt_Stock_*)((char*)q + 0x14), flags, lbl_8054F968);
-            next = (unsigned long*)((char*)q + 0xA0);
+            ViD::ResolveStock(lbl_8054DD80, (ViD_tt_Stock_*)((char*)p + 0x14), flags, lbl_8054F968);
+            next = (unsigned long*)((char*)p + 0xA0);
         } else {
-            next = pu32_NextNode(q);
+            next = pu32_NextNode(p);
         }
-        *q = fn_800CE3C0(*q, flags);
-        q = next;
+        *p = fn_800CE3C0(*p, flags);
+        p = next;
     }
 }
 
@@ -377,7 +376,7 @@ SCR_tt_VarInfo_* SCR::FindVarByNameInModel(SCR_tt_Var_* v, SCR_tt_VarInfo_* info
     return 0;
 }
 
-// NONMATCHING: 86.1% register allocation of the copy operands (logic verified)
+// NONMATCHING: 91.8% register allocation of the size operand (logic verified)
 // ---- 0x800DAEEC: SCR::ResolveOneStructVar(...) ----
 void SCR::ResolveOneStructVar(SCR_tt_VarInfo_* a, SCR_tt_VarInfo_* b, SCR_tt_Var_* va, SCR_tt_Var_* vb,
                               unsigned char* ba, unsigned char* bb, unsigned long flags) {
@@ -388,10 +387,10 @@ void SCR::ResolveOneStructVar(SCR_tt_VarInfo_* a, SCR_tt_VarInfo_* b, SCR_tt_Var
     unsigned long szB = b->size;
     unsigned long offA = fn_800CECB8(va, a);
     SCR_tt_Var_* subA = a->sub;
+    unsigned long n = a->size;
     if (subA != 0 && b->sub != 0 && subA->stride != b->sub->stride) {
         ResolveVarsStruct(flags, b->sub, subA, ba + offB, bb + offA);
     } else {
-        unsigned long n = a->size;
         if (szB < n) {
             n = szB;
         }
@@ -399,7 +398,6 @@ void SCR::ResolveOneStructVar(SCR_tt_VarInfo_* a, SCR_tt_VarInfo_* b, SCR_tt_Var
     }
 }
 
-// NONMATCHING: 90.6% loop register allocation (logic verified)
 // ---- 0x800DAFB8: SCR::ResolveVarsStruct(unsigned long, SCR_tt_Var_*, SCR_tt_Var_*, unsigned char*, unsigned char*) ----
 void SCR::ResolveVarsStruct(unsigned long flags, SCR_tt_Var_* dstV, SCR_tt_Var_* srcV, unsigned char* b7, unsigned char* b8) {
     for (unsigned long i = 0; i < srcV->count; i++) {
@@ -590,29 +588,32 @@ void GetAutoVarsCount(SCR_tt_Var_* v, unsigned long* out) {
     }
 }
 
-// NONMATCHING: 89.0% register allocation of the recursion arguments (logic verified)
+// NONMATCHING: 96.1% register allocation of the recursion arguments (logic verified)
 // ---- 0x800DB680: FillAutoVars(SCR_tt_Var_*, SCR_tt_AutoVar_*, unsigned long) ----
+static inline SCR_tt_VarInfo_* FAV_ElemAt(SCR_tt_Var_* v, unsigned long off) {
+    return (SCR_tt_VarInfo_*)((char*)v->elems + off);
+}
+
 void FillAutoVars(SCR_tt_Var_* v, SCR_tt_AutoVar_* av, unsigned long base) {
     for (unsigned long i = 0, off = 0; i < v->count; i++, off += 0x2C) {
         unsigned long pos = base + fn_800CECB8(v, (char*)v->elems + off);
-        SCR_tt_VarInfo_* e = (SCR_tt_VarInfo_*)((char*)v->elems + off);
-        if (e->tag == 0x2F0000 && e->sub != 0) {
-            for (unsigned long j = 0; j < e->size / e->sub->stride; j++) {
-                FillAutoVars(e->sub, av, pos + j * e->sub->stride);
+        if (FAV_ElemAt(v, off)->tag == 0x2F0000 && FAV_ElemAt(v, off)->sub != 0) {
+            for (unsigned long j = 0; j < FAV_ElemAt(v, off)->size / FAV_ElemAt(v, off)->sub->stride; j++) {
+                FillAutoVars(FAV_ElemAt(v, off)->sub, av, pos + j * FAV_ElemAt(v, off)->sub->stride);
             }
         }
-        unsigned long t = e->tag;
+        unsigned long t = FAV_ElemAt(v, off)->tag;
         if (t == 0x210000 || t == 0x690000 || t == 0x4C0000 || t == 0x370000 || t == 0x4A0000) {
             SCR_tt_AutoVarEntry_* slot = (SCR_tt_AutoVarEntry_*)((char*)av->arr + av->count * 0xC);
             slot->tag = t;
             slot->ptr = (void*)pos;
-            slot->size = e->size;
+            slot->size = FAV_ElemAt(v, off)->size;
             av->count++;
         }
     }
 }
 
-// NONMATCHING: 83.7% counters kept in memory, dead li/b pair, scheduling (logic verified)
+// NONMATCHING: 87.0% counters kept in memory, av/nAuto init branch layout, rule-table register use (logic verified)
 // ---- 0x800DB7C0: SCR::AfterLoading() ----
 void SCR::AfterLoading() {
     fd0 = 0;
@@ -754,14 +755,12 @@ void SCR::AfterLoading() {
                 SCR_tt_RuleList_* R = (SCR_tt_RuleList_*)m->rules[k];
                 if (R != 0) {
                     for (unsigned long j = 0, off = 0; j < R->count; j++, off += 0x34) {
-                        char* ent = (char*)fe0 + e * 0x18;
-                        *(float*)(ent + 0xC) = 0.0f;
-                        char* E = R->entries + off;
-                        *(char**)(ent + 4) = E;
-                        *(unsigned long*)(ent + 8) = *(unsigned long*)(E + 0x1C);
-                        *(unsigned long*)ent = 0;
-                        *(unsigned long*)(ent + 0x10) = e;
-                        *(unsigned long*)(E + 0x10) = e;
+                        *(float*)((char*)fe0 + e * 0x18 + 0xC) = 0.0f;
+                        *(char**)((char*)fe0 + e * 0x18 + 4) = R->entries + off;
+                        *(unsigned long*)((char*)fe0 + e * 0x18 + 8) = *(unsigned long*)(*(char**)((char*)fe0 + e * 0x18 + 4) + 0x1C);
+                        *(unsigned long*)((char*)fe0 + e * 0x18) = 0;
+                        *(unsigned long*)((char*)fe0 + e * 0x18 + 0x10) = e;
+                        *(unsigned long*)(*(char**)((char*)fe0 + e * 0x18 + 4) + 0x10) = e;
                         e++;
                     }
                 }
@@ -787,10 +786,9 @@ void SCR::AfterLoading() {
                 SCR_tt_RuleList_* R = (SCR_tt_RuleList_*)m->rules[k];
                 if (R != 0) {
                     for (unsigned long j = 0, off = 0; j < R->count2; j++, off += 0x14) {
-                        char* ent = (char*)fec + i * 8;
-                        *(char**)ent = R->table + off;
-                        *(long*)(ent + 4) = -1;
-                        *(unsigned long*)(*(char**)ent + 0xC) = i;
+                        *(char**)((char*)fec + i * 8) = R->table + off;
+                        *(long*)((char*)fec + i * 8 + 4) = -1;
+                        *(unsigned long*)(*(char**)((char*)fec + i * 8) + 0xC) = i;
                         i++;
                     }
                 }
@@ -865,7 +863,7 @@ extern "C" void fn_800DC220(const void* src, unsigned long size) {
     memcpy(p, src, size);
 }
 
-// NONMATCHING: 88.9% JPEG loop register allocation (logic verified)
+// NONMATCHING: 91.6% JPEG loop register allocation, fl/out scheduling (logic verified)
 // ---- 0x800DC280: photo JPEG output ----
 extern "C" void fn_800DC280(unsigned char* img) {
     if (img == 0) {
@@ -904,8 +902,8 @@ extern "C" void fn_800DC280(unsigned char* img) {
         rows -= 5;
         last = jd[11];
     } while ((long)last > *(long*)((char*)lbl_8054DDE8 + 0x1C));
-    if (fn_80271534(&lbl_8054DDE8, lbl_8054DDEC, (unsigned short)w, (unsigned short)h, last, out, 0) == 0) {
-        fn_8027161C(&lbl_8054DDE8, lbl_8054DDEC, (unsigned short)w, (unsigned short)h, last, out);
+    if (fn_80271534(&lbl_8054DDE8, lbl_8054DDEC, (unsigned short)(short)w, (unsigned short)(short)h, last, out, 0) == 0) {
+        fn_8027161C(&lbl_8054DDE8, lbl_8054DDEC, (unsigned short)(short)w, (unsigned short)(short)h, last, out);
     }
     *(void**)((char*)lbl_8054DDE8 + 0x20) = lbl_8054DDEC;
     if (fl != 0) {
@@ -952,7 +950,7 @@ struct PNG_Tmp_ {
     unsigned char i0;                // +0x2C
 };
 
-// NONMATCHING: 87.9% PNG stack layout; buf2 read from a fresh allocation (see report)
+// NONMATCHING: 96.1% PNG stack layout, one extra alloc-slot register (logic verified)
 extern "C" void fn_800DC4D8(unsigned char* img) {
     if (img == 0) {
         return;
@@ -989,10 +987,10 @@ extern "C" void fn_800DC4D8(unsigned char* img) {
     t.crc = fn_800DC408(fn_80035C94(d + 4, 4));
     memcpy(d + 8, &t.crc, 4);
     unsigned long total = (unsigned long)(d + 0xC) - (unsigned long)out;
-    unsigned short w16 = (unsigned short)*(unsigned long*)((char*)lbl_8054E178 + 0x8BC);
+    unsigned short w16 = (unsigned short)(short)*(unsigned long*)((char*)lbl_8054E178 + 0x8BC);
     unsigned short h16 = (unsigned short)*(unsigned long*)((char*)lbl_8054E178 + 0x8C0);
     if (fn_80271534(&lbl_8054DDE8, lbl_8054DDEC, w16, h16, total, out, 1) == 0) {
-        fn_8027161C(&lbl_8054DDE8, lbl_8054DDEC, w16, h16, total, out);
+        fn_8027161C(&lbl_8054DDE8, lbl_8054DDEC, (unsigned short)(short)*(unsigned long*)((char*)lbl_8054E178 + 0x8BC), (unsigned short)(short)*(unsigned long*)((char*)lbl_8054E178 + 0x8C0), total, out);
     }
     *(void**)((char*)lbl_8054DDE8 + 0x20) = lbl_8054DDEC;
     fn_800403C4(lbl_804A807C, buf2);

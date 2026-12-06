@@ -50,9 +50,10 @@ struct COB_tt_NavNode_ {               // 0x40 bytes
     SCR* u1C;                          // +0x1C script handle of the creator
     char p20[0x0C];
     unsigned short* p2C;               // +0x2C link list (u16)
-    char p30[8];
-    void* p38;
-    void* p3C;
+    char p30[4];
+    unsigned short u34[2];            // +0x34 wall-chain point counts per side
+    void* p38;                        // +0x38 wall-chain list, side 0
+    void* p3C;                        // +0x3C wall-chain list, side 1
 };
 
 struct COB_tt_NavLinkE_ {              // 0x28 bytes
@@ -212,6 +213,9 @@ struct COB {
     COB_tt_NavLinkE_* NavLinkGet(COB_tt_Layer* layer, unsigned short idx);
     void NavPonderationSet(unsigned short idx, unsigned long flag);
     void NavNodeBuildSilhouette(COB_tt_Layer* layer, unsigned short node);
+    int NavWallRayCast2(COB_tt_Layer* layer, COB_tt_NavNode_* a, COB_tt_NavNode_* b, unsigned long flags);
+    COB_tt_NavWall_* NavWallGet(COB_tt_Layer* layer, unsigned short idx);
+    void Q3NavNodeAdd(COB_tt_Q3_* q, unsigned short a, unsigned short b);
     unsigned short NavNodeAdd(COB_tt_Layer* layer, COB_tt_Vector3* pos, unsigned long a, unsigned long b,
                               unsigned short c, unsigned short d, unsigned long e, SCR* s, unsigned short f);
     void NavNodeExternalInvalidate(COB_tt_Layer* layer);
@@ -248,7 +252,7 @@ extern unsigned short lbl_8054DEBE;
 extern void* lbl_8054DEC0;
 extern unsigned short lbl_8054DEC4;
 extern unsigned short lbl_8054DEC6;
-extern void* lbl_8054DEC8;
+extern unsigned short* lbl_8054DEC8;   // cutter wall list (also the ray-cast hit list)
 extern unsigned short lbl_8054DED0;
 extern unsigned short lbl_8054DED2;
 extern void* lbl_8054DED4;
@@ -260,8 +264,16 @@ extern unsigned short lbl_8054DF08;
 extern void* lbl_8054DF0C;
 extern float lbl_8054F060;             // 0.0f
 extern double lbl_8054F090;            // 1.0
+extern float lbl_8054F158;             // FLT_MAX
+extern float lbl_8054F1F4;             // 1e-7f
+extern unsigned short lbl_8054D190;    // ray-cast hit: point index
+extern float lbl_8054DECC;             // ray-cast hit: distance
+extern COB_tt_Vector3 lbl_8054DEE0;    // ray-cast hit: position
 
 extern "C" void fn_800403C4(void* heap, void* p);
+extern "C" void fn_80040488(void* heap, void* p);
+extern "C" void* fn_80040290(void* heap, unsigned long size);
+extern "C" float __fabsf(float);
 extern "C" void* fn_800404E8(void* heap, void* old, unsigned long size);
 extern "C" void* fn_8001CBD8(void* heap, unsigned long size);
 extern "C" void* memcpy(void* d, const void* s, unsigned long n);
@@ -275,7 +287,256 @@ extern "C" float fn_8002CE54(void* cursor, long mode, long a);
 extern "C" void fn_801452B8(COB* self, COB_tt_Layer* layer, COB_tt_NavNode_* node, COB_tt_Vector3* pos);
 void COB_Vec3Copy(COB_tt_Vector3* dst, const COB_tt_Vector3* src);
 
-// NavNodeBuildSilhouette__3COBFP12COB_tt_LayerUs (0x801406E8, 2640 bytes, 25 hard fns packet): not written yet.
+void COB_Vec3Sub(COB_tt_Vector3* out, const COB_tt_Vector3* a, const COB_tt_Vector3* b);
+float COB_f32_Vec3SqrNorm(const COB_tt_Vector3* v);
+
+// Rebuilds the silhouette of one node. Scratch block from fn_80040290: u16 flags[cnt] (rounded up to even),
+// then rec[cnt+1] (wall chain candidates) and vec[cnt] (link positions). Per side (0, 1) it walks the wall
+// chain L from the node's own wall point and stores L in n->p38 / n->p3C with its count in n->u34[side].
+// A non-silhouette ray cast on the first link ends the whole build early (END, flags freed, links with a
+// 0x4000 wall dropped, Q3 node added).
+// NONMATCHING: 69% logic follows the asm block by block; the rest is register allocation and frame layout
+void COB::NavNodeBuildSilhouette(COB_tt_Layer* layer, unsigned short node) {
+    COB_tt_NavNode_* n = NavNodeGet(layer, node);
+    n->u14 &= ~0x10UL;
+    unsigned short* flag = (unsigned short*)fn_80040290(lbl_804A807C,
+        ((n->u0E + 2) & ~1) * 2 + (n->u0E + 1) * 8 + n->u0E * 8);
+    COB_tt_NavRec8_* rec = (COB_tt_NavRec8_*)((char*)flag + ((n->u0E + 2) & ~1) * 2);
+    COB_tt_Vector3* vec = (COB_tt_Vector3*)((char*)rec + (n->u0E + 1) * 8);
+
+    COB_tt_Vector3 tmp;
+    unsigned short i;
+    for (i = 0; i < n->u0E; i++) {
+        flag[i] = 0;
+        COB_tt_NavLinkE_* link = NavLinkGet(layer, n->p2C[i]);
+        if (link->u0C & 0x14) {
+            flag[i] = 1;
+            continue;
+        }
+        unsigned short other = link->u0;
+        if (other == node) {
+            other = link->u2;
+        }
+        COB_tt_NavNode_* an = NavNodeGet(layer, other);
+        if (an->u14 & 5) {
+            flag[i] = 1;
+            continue;
+        }
+        if (an->u0A == 0xFFFF) {
+            flag[i] = 1;
+            continue;
+        }
+        COB_tt_NavWall_* wall = NavWallGet(layer, an->u0A);
+        if (wall->u8 & 0x81) {
+            flag[i] = 1;
+            continue;
+        }
+        if (an->u0A == n->u0A) {
+            if (an->u0C == (n->u0C + 1) % wall->u0) {
+                flag[i] = 1;
+                continue;
+            }
+            if (an->u0C == (n->u0C + wall->u0 - 1) % wall->u0) {
+                flag[i] = 1;
+                continue;
+            }
+        }
+        if (!NavWallRayCast2(layer, n, an, 0)) {
+            break;
+        }
+        rec[i].u0 = lbl_8054DEC8[0];
+        rec[i].u2 = lbl_8054D190;
+        rec[i].f4 = lbl_8054DECC;
+        COB_Vec3Copy(&vec[i], &lbl_8054DEE0);
+    }
+
+    if (i == n->u0E) {
+        float f30 = lbl_8054F060;
+        float f31 = lbl_8054F1F4;
+        for (unsigned short side = 0; side < 2; side++) {
+            unsigned short rc1 = (side == 0) ? 3 : 1;
+            unsigned short rc2 = (side == 0) ? 0 : 2;
+            unsigned short cap = 5;
+            COB_tt_NavRec8_* L = (COB_tt_NavRec8_*)fn_8001CBD8(lbl_804A807C, 0x28);
+            unsigned short count = 1;
+
+            if (n->u14 & 1) {
+                if (NavWallRayCast2(layer, n, 0, 0) || NavWallRayCast2(layer, n, 0, 2)) {
+                    L[0].u0 = lbl_8054DEC8[0];
+                    L[0].u2 = lbl_8054D190;
+                    L[0].f4 = lbl_8054DECC;
+                } else {
+                    fn_800403C4(lbl_804A807C, L);
+                    break;
+                }
+                rec[n->u0E].u0 = L[0].u0;
+                rec[n->u0E].u2 = L[0].u2;
+                rec[n->u0E].f4 = L[0].f4;
+                flag[n->u0E] = 0;
+            } else {
+                if (!NavWallRayCast2(layer, n, 0, rc1)) {
+                    fn_800403C4(lbl_804A807C, L);
+                    continue;
+                }
+                L[0].u0 = lbl_8054DEC8[0];
+                L[0].u2 = lbl_8054D190;
+                L[0].f4 = lbl_8054DECC;
+                if (!NavWallRayCast2(layer, n, 0, rc2)) {
+                    fn_800403C4(lbl_804A807C, L);
+                    continue;
+                }
+                rec[n->u0E].u0 = lbl_8054DEC8[0];
+                rec[n->u0E].u2 = lbl_8054D190;
+                rec[n->u0E].f4 = lbl_8054DECC;
+                flag[n->u0E] = 0;
+            }
+
+            while (flag[n->u0E] == 0 && count < 500) {
+                unsigned short limit = ((n->u14 & 1) && count == 1) ? n->u0E : (unsigned short)(n->u0E + 1);
+                long best = -1;
+                float bestD = lbl_8054F158;
+                for (unsigned short k = 0; k < limit; k++) {
+                    if (flag[k]) {
+                        continue;
+                    }
+                    COB_tt_NavRec8_* c = &rec[k];
+                    if (c->u0 != L[count - 1].u0 || c->u2 != L[count - 1].u2) {
+                        continue;
+                    }
+                    if (f31 + c->f4 < L[count - 1].f4) {
+                        continue;
+                    }
+                    COB_tt_NavNode_* an = 0;
+                    if (k < n->u0E) {
+                        COB_tt_NavLinkE_* link = NavLinkGet(layer, n->p2C[k]);
+                        unsigned short other = link->u0;
+                        if (other == node) {
+                            other = link->u2;
+                        }
+                        an = NavNodeGet(layer, other);
+                        if (NavNodeInSilhouetteZone(layer, an, &vec[k]) == 2) {
+                            continue;
+                        }
+                    }
+                    if (best == -1 || c->f4 < rec[best].f4) {
+                        best = k;
+                        if (k >= n->u0E) {
+                            continue;
+                        }
+                        COB_Vec3Sub(&tmp, an->p0, n->p0);
+                        tmp.z = f30;
+                        bestD = COB_f32_Vec3SqrNorm(&tmp);
+                    } else if (__fabsf(c->f4 - rec[best].f4) < f31) {
+                        if (k == n->u0E) {
+                            best = k;
+                            break;
+                        }
+                        COB_Vec3Sub(&tmp, an->p0, n->p0);
+                        tmp.z = f30;
+                        float sq = COB_f32_Vec3SqrNorm(&tmp);
+                        if (sq < bestD) {
+                            best = k;
+                            bestD = sq;
+                        }
+                    }
+                }
+
+                if (best == -1) {
+                    COB_tt_NavWall_* wall = NavWallGet(layer, L[count - 1].u0);
+                    if (count + 1 > cap) {
+                        cap += 5;
+                        L = (COB_tt_NavRec8_*)fn_800404E8(lbl_804A807C, L, cap * 8);
+                    }
+                    L[count].u0 = L[count - 1].u0;
+                    L[count].u2 = (L[count - 1].u2 + 1) % wall->u0;
+                    L[count].f4 = f30;
+                    count++;
+                    for (unsigned short k2 = 0; k2 < n->u0E; k2++) {
+                        if (flag[k2]) {
+                            continue;
+                        }
+                        COB_tt_NavLinkE_* link = NavLinkGet(layer, n->p2C[k2]);
+                        unsigned short other = link->u0;
+                        if (other == node) {
+                            other = link->u2;
+                        }
+                        COB_tt_NavNode_* an = NavNodeGet(layer, other);
+                        if (an->u0A == L[count - 1].u0 && an->u0C == L[count - 1].u2) {
+                            flag[k2] = 1;
+                            if (count + 1 > cap) {
+                                cap += 5;
+                                L = (COB_tt_NavRec8_*)fn_800404E8(lbl_804A807C, L, cap * 8);
+                            }
+                            L[count].u0 = rec[k2].u0;
+                            L[count].u2 = rec[k2].u2;
+                            L[count].f4 = rec[k2].f4;
+                            count++;
+                            break;
+                        }
+                    }
+                } else {
+                    flag[best] = 1;
+                    if (count + 1 > cap) {
+                        cap += 5;
+                        L = (COB_tt_NavRec8_*)fn_800404E8(lbl_804A807C, L, cap * 8);
+                    }
+                    L[count].u0 = rec[best].u0;
+                    L[count].u2 = rec[best].u2;
+                    L[count].f4 = rec[best].f4;
+                    count++;
+                    if (best >= n->u0E) {
+                        break;
+                    }
+                    COB_tt_NavLinkE_* link = NavLinkGet(layer, n->p2C[best]);
+                    unsigned short other = link->u0;
+                    if (other == node) {
+                        other = link->u2;
+                    }
+                    COB_tt_NavNode_* an = NavNodeGet(layer, other);
+                    if (count + 1 > cap) {
+                        cap += 5;
+                        L = (COB_tt_NavRec8_*)fn_800404E8(lbl_804A807C, L, cap * 8);
+                    }
+                    L[count].u0 = an->u0A;
+                    L[count].u2 = an->u0C;
+                    L[count].f4 = f30;
+                    count++;
+                }
+            }
+
+            if (count == 500) {
+                fn_800403C4(lbl_804A807C, L);
+                if (n->u14 & 1) {
+                    break;
+                }
+                continue;
+            }
+            n->u34[side] = count;
+            if (side == 0) {
+                n->p38 = fn_800404E8(lbl_804A807C, L, count * 8);
+            } else {
+                n->p3C = fn_800404E8(lbl_804A807C, L, count * 8);
+            }
+            if (n->u14 & 1) {
+                break;
+            }
+        }
+    }
+
+    fn_80040488(lbl_804A807C, flag);
+    for (int j = (int)n->u0E - 1; j >= 0; j--) {
+        COB_tt_NavLinkE_* link = NavLinkGet(layer, n->p2C[j]);
+        for (unsigned short w = 0; w < link->u4; w++) {
+            COB_tt_NavWall_* wall = NavWallGet(layer, link->p1C[w]);
+            if (wall->u8 & 0x4000) {
+                NavLinkDel(layer, n->p2C[j]);
+                NavPathLinkDel(layer->u0, n->p2C[j]);
+                break;
+            }
+        }
+    }
+    Q3NavNodeAdd(p74, layer->u0, node);
+}
 
 // Length-3 vector difference of two layer points (x, y as shorts, z as float).
 void COB_Vec3Sub(COB_tt_Vector3* out, const COB_tt_Vector3* a, const COB_tt_Vector3* b) {

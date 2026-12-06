@@ -15,7 +15,7 @@ extern long lbl_8054DE24;                        // VM pointer stack: slot count
 extern "C" long fn_8007E2C0();                   // VM pop long
 extern "C" void fn_8007E434(long v);             // VM push long
 extern "C" float fn_8007F238();                  // VM pop float
-extern "C" void* fn_80076DE4(void* universe, void* pool, unsigned long index, unsigned short gen);
+extern "C" unsigned long fn_80076DE4(void* universe, void* table, unsigned short type, unsigned long index);  // ViD::po_ModifierGetByType in R4
 extern "C" void* fn_800F0E20(void* s);
 extern "C" void fn_800403C4(void* heap, void* p);
 extern "C" void* fn_800404E8(void* heap, void* p, unsigned long size);
@@ -26,23 +26,23 @@ void SCR_Push(const void* p, unsigned long n);
 
 // Resolve the cursor handle at S+0x380C (when valid) to a pointer.
 #define SKL_RESOLVE() do { \
-        unsigned long w_ = *(unsigned long*)(SKL_C() + 0x2380C); \
+        char* s_ = (char*)lbl_8054DDF0 + 0x20000; \
+        unsigned long w_ = *(unsigned long*)(s_ + 0x380C); \
         if (w_ & 1) { \
             if (w_ & 0x10000) { \
-                char* u_ = (char*)lbl_8054DD84; \
-                *(void**)(SKL_C() + 0x2380C) = fn_80076DE4(u_, *(char**)(u_ + 0x0C) + 0x18, ((w_ & 0xFFFF0000) >> 17), (unsigned short)((w_ & 0xFFFF) >> 1)); \
+                *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380C) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DD84 + 0x0C) + 0x18, (w_ & 0xFFFF0000) >> 17, (unsigned short)((w_ & 0xFFFF) >> 1)); \
             } else { \
-                *(void**)(SKL_C() + 0x2380C) = fn_80076DE4(lbl_8054DD84, *(char**)(SKL_C() + 0x23804) + 0x2C, ((w_ & 0xFFFF0000) >> 17), (unsigned short)((w_ & 0xFFFF) >> 1)); \
+                *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380C) = fn_80076DE4(lbl_8054DD84, *(char**)(s_ + 0x3804) + 0x2C, (w_ & 0xFFFF0000) >> 17, (unsigned short)((w_ & 0xFFFF) >> 1)); \
             } \
         } \
     } while (0)
 
 // Move the next handle (S+0x3810) into the current one (S+0x380C).
 #define SKL_COPY() do { \
-        *(unsigned long*)(SKL_C() + 0x2380C) = *(unsigned long*)(SKL_C() + 0x23810); \
+        char* s_ = (char*)lbl_8054DDF0 + 0x20000; \
+        *(unsigned long*)(s_ + 0x380C) = *(unsigned long*)(s_ + 0x3810); \
     } while (0)
 
-// NONMATCHING: 86.5% logic follows the asm; register and scheduling of the cursor block differ
 extern "C" char* fn_800F6D98(char* pc) {
     char* self = (char*)fn_8007E2C0();
     SKL_RESOLVE();
@@ -51,7 +51,7 @@ extern "C" char* fn_800F6D98(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 87.7% logic follows the asm; register and scheduling of the cursor block differ
+// NONMATCHING: 99.7% logic and calls verified; pc and self swap r30/r31
 extern "C" char* fn_800F6E6C(char* pc) {
     char* self = (char*)fn_8007E2C0();
     SKL_RESOLVE();
@@ -62,7 +62,7 @@ extern "C" char* fn_800F6E6C(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 87.8% logic follows the asm; register and scheduling of the cursor block differ
+// NONMATCHING: 99.0% logic and calls verified; VM pointer-stack pop temporaries scheduled differently
 extern "C" char* fn_800F6F54(char* pc) {
     char* self;
     char* p;
@@ -79,7 +79,6 @@ extern "C" char* fn_800F6F54(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 86.2% logic follows the asm; register and scheduling of the cursor block differ
 extern "C" char* fn_800F7054(char* pc) {
     SKL_RESOLVE();
     char* cur = *(char**)(SKL_C() + 0x2380C);
@@ -88,7 +87,6 @@ extern "C" char* fn_800F7054(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 86.8% logic follows the asm; register and scheduling of the cursor block differ
 extern "C" char* fn_800F7124(char* pc) {
     SKL_RESOLVE();
     char* cur = *(char**)(SKL_C() + 0x2380C);
@@ -97,7 +95,6 @@ extern "C" char* fn_800F7124(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 86.2% logic follows the asm; register and scheduling of the cursor block differ
 extern "C" char* fn_800F71FC(char* pc) {
     SKL_RESOLVE();
     char* cur = *(char**)(SKL_C() + 0x2380C);
@@ -106,7 +103,6 @@ extern "C" char* fn_800F71FC(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 86.0% logic follows the asm; register and scheduling of the cursor block differ
 extern "C" char* fn_800F72CC(char* pc) {
     SKL_RESOLVE();
     SKL_COPY();
@@ -118,7 +114,6 @@ extern "C" char* fn_800F72CC(char* pc) {
 // Callee of fn_800F73CC: defined after its caller so the call stays out of line (as in the original).
 extern "C" long fn_800F7398(void* cur, char* obj);
 
-// NONMATCHING: 87.0% logic follows the asm; register and scheduling of the cursor block differ
 extern "C" char* fn_800F73CC(char* pc) {
     SKL_RESOLVE();
     char* cur = *(char**)(SKL_C() + 0x2380C);
@@ -128,7 +123,6 @@ extern "C" char* fn_800F73CC(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 87.7% logic follows the asm; register and scheduling of the cursor block differ
 extern "C" char* fn_800F74A8(char* pc) {
     SKL_RESOLVE();
     SKL_COPY();
@@ -139,7 +133,6 @@ extern "C" char* fn_800F74A8(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 87.2% logic follows the asm; register and scheduling of the cursor block differ
 extern "C" char* fn_800F7590(char* pc) {
     SKL_RESOLVE();
     char* ctx = SKL_C() + 0x20000;
@@ -153,7 +146,6 @@ extern "C" char* fn_800F7590(char* pc) {
 // Callee of fn_800F76A8: defined after its caller.
 extern "C" long fn_800F7670(char* obj, char* target);
 
-// NONMATCHING: 87.0% logic follows the asm; register and scheduling of the cursor block differ
 extern "C" char* fn_800F76A8(char* pc) {
     SKL_RESOLVE();
     char* cur = *(char**)(SKL_C() + 0x2380C);
@@ -170,7 +162,7 @@ extern "C" long fn_800F7784(void* cur, char* start, char* target) {
     return p != 0;
 }
 
-// NONMATCHING: 87.3% logic follows the asm; register and scheduling of the cursor block differ
+// NONMATCHING: 99.7% logic and calls verified; pc and cur swap r29/r30
 extern "C" char* fn_800F77A8(char* pc) {
     SKL_RESOLVE();
     char* cur = *(char**)(SKL_C() + 0x2380C);
@@ -181,7 +173,6 @@ extern "C" char* fn_800F77A8(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 86.2% logic follows the asm; register and scheduling of the cursor block differ
 extern "C" char* fn_800F7890(char* pc) {
     SKL_RESOLVE();
     SKL_COPY();
@@ -190,7 +181,6 @@ extern "C" char* fn_800F7890(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 87.0% logic follows the asm; register and scheduling of the cursor block differ
 extern "C" char* fn_800F7960(char* pc) {
     SKL_RESOLVE();
     SKL_COPY();
@@ -200,7 +190,6 @@ extern "C" char* fn_800F7960(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 86.5% logic follows the asm; register and scheduling of the cursor block differ
 extern "C" char* fn_800F7A3C(char* pc) {
     SKL_RESOLVE();
     SKL_COPY();
@@ -210,7 +199,6 @@ extern "C" char* fn_800F7A3C(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 86.2% logic follows the asm; register and scheduling of the cursor block differ
 extern "C" char* fn_800F7B10(char* pc) {
     SKL_RESOLVE();
     SKL_COPY();
@@ -222,7 +210,6 @@ extern "C" char* fn_800F7B10(char* pc) {
 // Walk the 0x110-headed list (next at +0x118) and set flag 0x80 on every node.
 extern "C" void fn_800F7BE0(void* cur, char* obj);
 
-// NONMATCHING: 86.8% logic follows the asm; register and scheduling of the cursor block differ
 extern "C" char* fn_800F7C04(char* pc) {
     SKL_RESOLVE();
     char* cur = *(char**)(SKL_C() + 0x2380C);
@@ -243,7 +230,7 @@ extern "C" void fn_800F7CDC(void* cur, char* self, long n) {
     }
 }
 
-// NONMATCHING: 87.1% logic follows the asm; register and scheduling of the cursor block differ
+// NONMATCHING: 99.6% logic and calls verified; pc and cur swap r29/r30
 extern "C" char* fn_800F7D50(char* pc) {
     SKL_RESOLVE();
     char* cur = *(char**)(SKL_C() + 0x2380C);
@@ -254,7 +241,6 @@ extern "C" char* fn_800F7D50(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 86.2% logic follows the asm; register and scheduling of the cursor block differ
 extern "C" char* fn_800F7E34(char* pc) {
     SKL_RESOLVE();
     SKL_COPY();
@@ -263,7 +249,6 @@ extern "C" char* fn_800F7E34(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 87.2% logic follows the asm; register and scheduling of the cursor block differ
 extern "C" char* fn_800F7F04(char* pc) {
     SKL_RESOLVE();
     SKL_COPY();

@@ -323,33 +323,25 @@ extern "C" K3D_S* fn_80295754(K3D_S* self) {
 }
 
 // 0x802958DC: the three static vertex buffers of the global geometry (quad index buffers), and the 1000-quad index array.
-// NONMATCHING: 89% index-array loop register allocation and locals; logic verified
+// NONMATCHING: 93% register allocation of the index loop and the flag-word insert (rlwimi source reg); logic verified
 extern "C" void fn_802958DC(K3D_S* self) {
+    void* ptr;
     self->vbGeomA = CreateStatic__27K3D_VertexBufferManager_WIIFUlUl(self->vbMgr, 4, 0);
     *(unsigned char*)((char*)self->vbGeomA + 0x24) |= 1;
-    {
-        void* ptr;
-        fn_80245AD0(self->vbMgr, self->vbGeomA, (void**)&ptr, 0);
-        *(long*)ptr = -1;
-    }
+    fn_80245AD0(self->vbMgr, self->vbGeomA, (void**)&ptr, 0);
+    *(long*)ptr = -1;
     fn_80245BF4(self->vbMgr, self->vbGeomA, 0);
 
     self->vbGeomB = CreateStatic__27K3D_VertexBufferManager_WIIFUlUl(self->vbMgr, 4, 0);
     *(unsigned char*)((char*)self->vbGeomB + 0x24) |= 1;
-    {
-        void* ptr;
-        fn_80245AD0(self->vbMgr, self->vbGeomB, (void**)&ptr, 0);
-        *(unsigned long*)ptr = 0x80808080;
-    }
+    fn_80245AD0(self->vbMgr, self->vbGeomB, (void**)&ptr, 0);
+    *(unsigned long*)ptr = 0x80808080;
     fn_80245BF4(self->vbMgr, self->vbGeomB, 0);
 
     self->vbGeomC = CreateStatic__27K3D_VertexBufferManager_WIIFUlUl(self->vbMgr, 4, 0);
     *(unsigned char*)((char*)self->vbGeomC + 0x24) |= 1;
-    {
-        void* ptr;
-        fn_80245AD0(self->vbMgr, self->vbGeomC, (void**)&ptr, 0);
-        *(unsigned long*)ptr = 0xFF;
-    }
+    fn_80245AD0(self->vbMgr, self->vbGeomC, (void**)&ptr, 0);
+    *(unsigned long*)ptr = 0xFF;
     fn_80245BF4(self->vbMgr, self->vbGeomC, 0);
 
     void* g = K3D_Alloc(0x2C);
@@ -357,9 +349,9 @@ extern "C" void fn_802958DC(K3D_S* self) {
         g = fn_80275D18(g, 0x14, 1, 0);
     }
     self->geomBuf = g;
-    unsigned long zero = 0;
-    *(unsigned long*)((char*)self->geomBuf + 0x14) = (*(unsigned long*)((char*)self->geomBuf + 0x14) & 0x00FFFFFF) | (zero << 24);
-    ((void (*)(void*, long, long, long, long, long))VSLOT(self->geomBuf, 0x14))(self->geomBuf, 0, 0x1770, 2, -1, 0);
+    unsigned long mode = 2;
+    *(unsigned long*)((char*)self->geomBuf + 0x14) = __rlwimi(*(unsigned long*)((char*)self->geomBuf + 0x14), mode, 24, 0, 7);
+    ((void (*)(void*, long, long, long, long, long))VSLOT(self->geomBuf, 0x14))(self->geomBuf, 0, 0x1770, mode, -1, 0);
 
     // quad index array: per record (i, i+1, i+2, i, i+2, i+3) with i = 4*record, as u16
     unsigned short* idx = *(unsigned short**)(*(char**)(*(char**)((char*)self->geomBuf + 0xC)) + 0x14);
@@ -370,8 +362,8 @@ extern "C" void fn_802958DC(K3D_S* self) {
         idx[3] = i;
         idx[0] = i;
         idx[1] = (unsigned short)(i + 1);
-        idx[2] = (unsigned short)(i + 2);
         idx[4] = (unsigned short)(i + 2);
+        idx[2] = (unsigned short)(i + 2);
         idx[5] = (unsigned short)(i + 3);
         idx += 6;
     }

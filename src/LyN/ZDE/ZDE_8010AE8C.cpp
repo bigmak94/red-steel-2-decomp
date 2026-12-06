@@ -32,7 +32,8 @@ struct ZDE_Axes_ { float a[3][5]; };        // fn_8003A818 output: axis scales a
 struct NETList_ { char pad0[0x18]; char* base; unsigned long stride; char pad1[4]; unsigned long count; };
 struct NET { void DeleteObj(OBJ*); };
 
-struct ViD { long b_OBJCanApply(OBJ*, unsigned char*); };
+// the target calls b_OBJCanApply with r5 left as it was (the callee's third argument is not set here)
+extern "C" long b_OBJCanApply__3ViDFP3OBJPUc(void* universe, OBJ* obj);
 
 struct SnP_Reference { void SetPosOffset(const MTH_tt_Vector3*); void SetOldPosOffset(const MTH_tt_Vector3*); };
 struct SnP {
@@ -46,7 +47,6 @@ struct SnP_Manager {
 };
 
 struct ZDE {
-    ZDE();
     virtual ~ZDE();                         // slot 0 (+0x08): deleting destructor
     virtual void vf1();  virtual void vf2();  virtual void vf3();  virtual void vf4();
     virtual void vf5();  virtual void vf6();  virtual void vf7();  virtual void vf8();
@@ -71,7 +71,6 @@ struct ZDE {
 // ---- externs -----------------------------------------------------------------------------------------------------
 extern "C" void* fn_800400DC(void* heap, unsigned long size, void* user);
 extern "C" void* fn_802CC540(void* a);
-extern "C" void* __ct__3ZDEFv(void* self);
 extern "C" void fn_80120F20(void* self);
 extern "C" void fn_801210A4(void* self);
 extern "C" void fn_80120F5C(void* self, unsigned long a, unsigned long b);
@@ -115,9 +114,9 @@ long INT_b_OBBoxOBBox(MTH_tt_Vector3* alo, MTH_tt_Vector3* ahi, MTH_tt_Vector3* 
 long INT_b_OBBoxOBBox_Precise(MTH_tt_Vector3* alo, MTH_tt_Vector3* ahi, MTH_tt_Vector3* blo, MTH_tt_Vector3* bhi,
                               MTH_tt_TrMatrix* rel, MTH_tt_Matrix44* axA, MTH_tt_Matrix44* axB);
 
-// the owner's objects are checked through the universe (r5 is not set by the target; passed as 0 like DYN_800A69E0)
+// the owner's objects are checked through the universe (the target leaves r5 unset: the two-argument symbol is called)
 static long ZDE_CanApply(void* obj) {
-    return ((ViD*)lbl_8054DD84)->b_OBJCanApply((OBJ*)obj, 0);
+    return b_OBJCanApply__3ViDFP3OBJPUc(lbl_8054DD84, (OBJ*)obj);
 }
 
 // ---- 0x8010AE8C: sphere centre and radius in world space (radius scaled by the largest axis when the matrix is scaled)
@@ -140,80 +139,82 @@ void ZDE::SphereTransformToGlobal(MTH_tt_Vector3* out, float* radius) {
 }
 
 // ---- 0x8010AF80: box lo/hi in world space (the matrix axes scale the box and the centre when the matrix is scaled) ----
-// NONMATCHING: 80.5% temporaries and the centre copy are ordered differently in the matrix-scaled path
+// NONMATCHING: 89.9% stack slot of the axes and the centre copy differ (logic follows the asm)
 void ZDE::BoxTransformWithScale(MTH_tt_Vector3* lo_out, MTH_tt_Vector3* hi_out) {
     char* m = fn_8006D108(ZPTRAT(this, 0x18), 1, 1);
-    MTH_tt_Vector3* c = (MTH_tt_Vector3*)((char*)this + 0x34);
     MTH_tt_Vector3* lo = (MTH_tt_Vector3*)((char*)this + 0x40);
     MTH_tt_Vector3* hi = (MTH_tt_Vector3*)((char*)this + 0x4C);
     if ((ZU32(m, 0x8C) & 1) && !(ZU8(this, 0x26) & 1)) {
+        MTH_tt_Vector3 t;
         ZDE_Axes_ ax;
         fn_8003A818((float*)&ax, m);
-        MTH_tt_Vector3 t;
         lo_out->x = lo->x * ax.a[0][0];
         lo_out->y = lo->y * ax.a[1][0];
         lo_out->z = lo->z * ax.a[2][0];
         hi_out->x = hi->x * ax.a[0][0];
         hi_out->y = hi->y * ax.a[1][0];
         hi_out->z = hi->z * ax.a[2][0];
-        t.x = c->x * ax.a[0][0];
-        t.y = c->y * ax.a[1][0];
-        t.z = c->z * ax.a[2][0];
+        MTH_M_VecCopy(&t, (MTH_tt_Vector3*)((char*)this + 0x34));
+        t.x = t.x * ax.a[0][0];
+        t.y = t.y * ax.a[1][0];
+        t.z = t.z * ax.a[2][0];
         MTH_Vec3Add(lo_out, lo_out, &t);
         MTH_Vec3Add(hi_out, hi_out, &t);
         return;
     }
     MTH_M_VecCopy(lo_out, lo);
     MTH_M_VecCopy(hi_out, hi);
-    MTH_Vec3Add(lo_out, lo_out, c);
-    MTH_Vec3Add(hi_out, hi_out, c);
+    MTH_Vec3Add(lo_out, lo_out, (MTH_tt_Vector3*)((char*)this + 0x34));
+    MTH_Vec3Add(hi_out, hi_out, (MTH_tt_Vector3*)((char*)this + 0x34));
 }
 
 // ---- 0x8010B0FC: point test against the zone (true when the point is inside) ---------------------------------------
-// NONMATCHING: 71.1% branch layout and temporaries differ; b_OBJCanApply gets r5 = 0 where the target leaves it unset
+// NONMATCHING: 93.7% register and stack-slot allocation of the box temporaries (logic follows the asm)
 extern "C" long fn_8010B0FC(ZDE* self, const MTH_tt_Vector3* pt) {
     if (!ZDE_CanApply(ZPTRAT(self, 0x18))) return 0;
     if (ZU8(self, 0x26) & 2) return 0;
     self->vf14();
-    unsigned long shape = ZU8(self, 0x25);
-    if (shape == 0) {
+    long shape = ZU8(self, 0x25);
+    switch (shape) {
+    case 0: {
         MTH_tt_Vector3 c, d;
         float r;
         self->SphereTransformToGlobal(&c, &r);
         fn_80010CE0(&d, &c, pt);
         return fn_8001B77C(&d) < r * r;
     }
-    if (shape == 1) {
+    case 1: {
         MTH_tt_Box bx;
         MTH_tt_Vector3 p;
         self->BoxTransformWithScale(&bx.lo, &bx.hi);
-        char* m = fn_8006D108(ZPTRAT(self, 0x18), 1, 1);
         MTH_tt_TrMatrix inv;
         if (ZU8(self, 0x26) & 1) {
+            char* m = fn_8006D108(ZPTRAT(self, 0x18), 1, 1);
             MTH_tt_TrMatrix f0;
-            memcpy(&f0, m, 0x90);
+            if ((char*)&f0 != m) memcpy(&f0, m, 0x90);
             fn_8010B30C((char*)&f0);
             MTH_TrMatrixInvert(&inv, &f0);
         } else {
+            char* m = fn_8006D108(ZPTRAT(self, 0x18), 1, 1);
             MTH_TrMatrixInvert(&inv, (const MTH_tt_TrMatrix*)m);
         }
         MTH_Matrix44Vec3Transform(&p, (const MTH_tt_Matrix44*)&inv, pt);
         MTH_Vec3Add(&p, &p, (const MTH_tt_Vector3*)((char*)&inv + 0x80));
         return MTH_b_PointInBox(&bx, &p);
     }
-    if (shape == 2) {
+    case 2: {
         MTH_tt_Box bx;
         MTH_tt_Vector3 lo, hi;
-        char* m = fn_8006D108(ZPTRAT(self, 0x18), 1, 1);
         self->BoxTransformWithScale(&lo, &hi);
-        MTH_Vec3Add(&bx.lo, &lo, (const MTH_tt_Vector3*)(m + 0x80));
-        m = fn_8006D108(ZPTRAT(self, 0x18), 1, 1);
-        MTH_Vec3Add(&bx.hi, &hi, (const MTH_tt_Vector3*)(m + 0x80));
+        const MTH_tt_Vector3* t1 = (const MTH_tt_Vector3*)(fn_8006D108(ZPTRAT(self, 0x18), 1, 1) + 0x80);
+        MTH_Vec3Add(&bx.lo, &lo, t1);
+        const MTH_tt_Vector3* t2 = (const MTH_tt_Vector3*)(fn_8006D108(ZPTRAT(self, 0x18), 1, 1) + 0x80);
+        MTH_Vec3Add(&bx.hi, &hi, t2);
         return MTH_b_PointInBox(&bx, pt);
+    }
     }
     return 1;
 }
-
 // ---- 0x8010B30C: the 0x40 bytes at +0x40 are copied to +0x00 and the flag word loses bit 0 ------------------------
 extern "C" void fn_8010B30C(char* mtx) {
     register char* _m = mtx;
@@ -230,7 +231,7 @@ extern "C" void fn_8010B30C(char* mtx) {
 }
 
 // ---- 0x8010B35C: signed squared distance from pt to the zone (0 when pt is inside) ----------------------------------
-// NONMATCHING: 71.4% branch layout and temporaries differ; b_OBJCanApply gets r5 = 0 where the target leaves it unset
+// NONMATCHING: 93.2% register and stack-slot allocation of the box temporaries (logic follows the asm)
 extern "C" float fn_8010B35C(ZDE* self, const MTH_tt_Vector3* pt, long flag) {
     if (flag != 0 && !ZDE_CanApply(ZPTRAT(self, 0x18))) {
         return lbl_8054F158;
@@ -239,8 +240,9 @@ extern "C" float fn_8010B35C(ZDE* self, const MTH_tt_Vector3* pt, long flag) {
         return lbl_8054F158;
     }
     self->vf14();
-    unsigned long shape = ZU8(self, 0x25);
-    if (shape == 0) {
+    long shape = ZU8(self, 0x25);
+    switch (shape) {
+    case 0: {
         MTH_tt_Vector3 c, d;
         float r;
         self->SphereTransformToGlobal(&c, &r);
@@ -251,37 +253,38 @@ extern "C" float fn_8010B35C(ZDE* self, const MTH_tt_Vector3* pt, long flag) {
         }
         return dd;
     }
-    if (shape == 1) {
+    case 1: {
         MTH_tt_Box bx;
         MTH_tt_Vector3 p;
         self->BoxTransformWithScale(&bx.lo, &bx.hi);
-        char* m = fn_8006D108(ZPTRAT(self, 0x18), 1, 1);
         MTH_tt_TrMatrix inv;
         if (ZU8(self, 0x26) & 1) {
+            char* m = fn_8006D108(ZPTRAT(self, 0x18), 1, 1);
             MTH_tt_TrMatrix f0;
-            memcpy(&f0, m, 0x90);
+            if ((char*)&f0 != m) memcpy(&f0, m, 0x90);
             fn_8010B30C((char*)&f0);
             MTH_TrMatrixInvert(&inv, &f0);
         } else {
+            char* m = fn_8006D108(ZPTRAT(self, 0x18), 1, 1);
             MTH_TrMatrixInvert(&inv, (const MTH_tt_TrMatrix*)m);
         }
         MTH_Matrix44Vec3Transform(&p, (const MTH_tt_Matrix44*)&inv, pt);
         MTH_Vec3Add(&p, &p, (const MTH_tt_Vector3*)((char*)&inv + 0x80));
         return MTH_f32_BoxSqDistToOutPoint(&bx, &p);
     }
-    if (shape == 2) {
+    case 2: {
         MTH_tt_Box bx;
         MTH_tt_Vector3 lo, hi;
-        char* m = fn_8006D108(ZPTRAT(self, 0x18), 1, 1);
         self->BoxTransformWithScale(&lo, &hi);
-        MTH_Vec3Add(&bx.lo, &lo, (const MTH_tt_Vector3*)(m + 0x80));
-        m = fn_8006D108(ZPTRAT(self, 0x18), 1, 1);
-        MTH_Vec3Add(&bx.hi, &hi, (const MTH_tt_Vector3*)(m + 0x80));
+        const MTH_tt_Vector3* t1 = (const MTH_tt_Vector3*)(fn_8006D108(ZPTRAT(self, 0x18), 1, 1) + 0x80);
+        MTH_Vec3Add(&bx.lo, &lo, t1);
+        const MTH_tt_Vector3* t2 = (const MTH_tt_Vector3*)(fn_8006D108(ZPTRAT(self, 0x18), 1, 1) + 0x80);
+        MTH_Vec3Add(&bx.hi, &hi, t2);
         return MTH_f32_BoxSqDistToOutPoint(&bx, pt);
+    }
     }
     return lbl_8054F158;
 }
-
 // ---- the box-box overlap (A and B in shape 1 or 2): A/B matrices, reset for shape 2, relative matrix, OBB test ------
 static long ZDE_BoxBox(ZDE* A, ZDE* B, char* mA, char* mB, unsigned long flag) {
     unsigned char sa = ZU8(A, 0x25);
@@ -347,7 +350,7 @@ static long ZDE_BoxBox(ZDE* A, ZDE* B, char* mA, char* mB, unsigned long flag) {
 }
 
 // ---- 0x8010B580: zone against zone overlap test (A = self, B = other) -------------------------------------------------
-// NONMATCHING: 46.3% logic follows the asm branch by branch; the target duplicates the box-box code per combination (shared in ZDE_BoxBox here), unset r5 in the owner test
+// NONMATCHING: 48.8% logic checked against the asm (switch on both shapes); the target inlines the box-box code per combination (ZDE_BoxBox here, 1036 of 1896 bytes)
 extern "C" long fn_8010B580(ZDE* A, ZDE* B, unsigned long flag) {
     if (!ZDE_CanApply(ZPTRAT(A, 0x18))) return 0;
     if (!ZDE_CanApply(ZPTRAT(B, 0x18))) return 0;
@@ -363,15 +366,17 @@ extern "C" long fn_8010B580(ZDE* A, ZDE* B, unsigned long flag) {
     unsigned long sa = ZU8(A, 0x25);
     unsigned long sb = ZU8(B, 0x25);
 
-    if (sa == 0) {
-        if (sb == 0) {
+    switch (sa) {
+    case 0:
+        switch (sb) {
+        case 0: {
             MTH_tt_Vector3 cA, cB;
             float rA, rB;
             A->SphereTransformToGlobal(&cA, &rA);
             B->SphereTransformToGlobal(&cB, &rB);
             return fn_800205BC(&cA, rA, &cB, rB);
         }
-        if (sb == 1) {
+        case 1: {
             MTH_tt_Box bx;
             MTH_tt_TrMatrix inv;
             MTH_tt_Vector3 cS, cA;
@@ -383,7 +388,7 @@ extern "C" long fn_8010B580(ZDE* A, ZDE* B, unsigned long flag) {
             MTH_Vec3Add(&cS, &cS, (const MTH_tt_Vector3*)((char*)&inv + 0x80));
             return INT_b_SphereAABBox(&cS, rA, &bx.lo, &bx.hi);
         }
-        if (sb == 2) {
+        case 2: {
             MTH_tt_Box bx;
             MTH_tt_Vector3 cA;
             float rA;
@@ -393,9 +398,9 @@ extern "C" long fn_8010B580(ZDE* A, ZDE* B, unsigned long flag) {
             A->SphereTransformToGlobal(&cA, &rA);
             return INT_b_SphereAABBox(&cA, rA, &bx.lo, &bx.hi);
         }
+        }
         return 0;
-    }
-    if (sa == 1) {
+    case 1:
         if (sb == 0) {
             MTH_tt_Box bx;
             MTH_tt_TrMatrix inv;
@@ -412,23 +417,21 @@ extern "C" long fn_8010B580(ZDE* A, ZDE* B, unsigned long flag) {
             return ZDE_BoxBox(A, B, mA, mB, flag);
         }
         return 0;
-    }
-    if (sa == 2) {
-        if (sb == 0) {
+    case 2:
+        switch (sb) {
+        case 0: {
             MTH_tt_Box bx;
             MTH_tt_Vector3 cB;
             float rB;
-            // the target offsets the box of A by the matrix translation of B here
             A->BoxTransformWithScale(&bx.lo, &bx.hi);
             MTH_Vec3Add(&bx.lo, &bx.lo, (const MTH_tt_Vector3*)(mB + 0x80));
             MTH_Vec3Add(&bx.hi, &bx.hi, (const MTH_tt_Vector3*)(mB + 0x80));
             B->SphereTransformToGlobal(&cB, &rB);
             return INT_b_SphereAABBox(&cB, rB, &bx.lo, &bx.hi);
         }
-        if (sb == 1) {
+        case 1:
             return ZDE_BoxBox(A, B, mA, mB, flag);
-        }
-        if (sb == 2) {
+        case 2: {
             MTH_tt_Box bxA, bxB;
             A->BoxTransformWithScale(&bxA.lo, &bxA.hi);
             MTH_Vec3Add(&bxA.lo, &bxA.lo, (const MTH_tt_Vector3*)(mA + 0x80));
@@ -438,40 +441,38 @@ extern "C" long fn_8010B580(ZDE* A, ZDE* B, unsigned long flag) {
             MTH_Vec3Add(&bxB.hi, &bxB.hi, (const MTH_tt_Vector3*)(mB + 0x80));
             return MTH_b_BoxInBox(&bxA, &bxB);
         }
+        }
         return 0;
     }
     return 0;
 }
-
 // ---- 0x8010BCE8: collect the owners of the hits whose owner's point lies inside this zone --------------------------
-// NONMATCHING: 84.5% loop and insertion branch layout differ
+// NONMATCHING: 96.9% register allocation of the owner and count (k loop uses the other registers)
 extern "C" long fn_8010BCE8(ZDE* self, unsigned long* out, unsigned long mode) {
     if (!ZDE_CanApply(ZPTRAT(self, 0x18))) return 0;
     if (!(ZU32(self, 0x04) & 2)) return 0;
     if (ZU8(self, 0x26) & 2) return 0;
     self->vf14();
-    if (!(mode & 2)) return 0;
     unsigned long count = 0;
-    char* ref = ZPTRAT(self, 0x20);
-    if (ref == 0) return 0;
-    for (unsigned long i = 0; i < *(unsigned long*)(ref + 0x70); i++) {
-        ZDE_Hit_* h = *(ZDE_Hit_**)(*(char**)(ref + 0x6C) + i * 4);
+    if (!(mode & 2)) return 0;
+    if (ZPTRAT(self, 0x20) == 0) return 0;
+    for (unsigned long i = 0; i < *(unsigned long*)(ZPTRAT(self, 0x20) + 0x70); i++) {
+        ZDE_Hit_* h = *(ZDE_Hit_**)(*(char**)(ZPTRAT(self, 0x20) + 0x6C) + i * 4);
         if (h->flags68 & 4) continue;
         OBJ* obj = h->obj;
         ZDE* hz = h->zde;
         if (!ZDE_CanApply(obj)) continue;
         if (!b_TestFilterObject__3ViDFPv(lbl_8054DD84, obj)) continue;
         if (!b_TestFilterModifier__3ViDFPv(lbl_8054DD84, hz)) continue;
-        char* m = fn_8006D108(obj, 1, 1);
-        if (!fn_8010B0FC(self, (const MTH_tt_Vector3*)(m + 0x80))) {
+        const MTH_tt_Vector3* pos = (const MTH_tt_Vector3*)(fn_8006D108(obj, 1, 1) + 0x80);
+        if (!fn_8010B0FC(self, pos)) {
             obj = 0;
         }
         if (obj != 0) {
             unsigned long k = 0;
             while (k < count && out[k] != (unsigned long)obj) k++;
             if (k == count) {
-                out[count] = (unsigned long)obj;
-                count++;
+                out[count++] = (unsigned long)obj;
             }
         }
     }
@@ -479,21 +480,28 @@ extern "C" long fn_8010BCE8(ZDE* self, unsigned long* out, unsigned long mode) {
 }
 
 // ---- 0x8010BE98: collect the modifiers (mode != 0) or the owners (mode == 0) of the hits that overlap this zone -----
-// NONMATCHING: 75.8% loop and insertion branch layout differ
+// NONMATCHING: 99.2% register allocation of the two list pointers; the search loop tests the entry before the count
 extern "C" unsigned long fn_8010BE98(ZDE* self, unsigned long* out, unsigned long unused, unsigned long cap,
                                      unsigned long mode, unsigned long flag) {
     (void)unused;
     if (out == 0) return 0;
-    unsigned long count = 0;
+    unsigned long* listO;
+    unsigned long* listM;
+    if (mode != 0) {
+        listM = out;
+        listO = 0;
+    } else {
+        listO = out;
+        listM = 0;
+    }
     if (!ZDE_CanApply(ZPTRAT(self, 0x18))) return 0;
     if (!(ZU32(self, 0x04) & 2)) return 0;
     if (ZU8(self, 0x26) & 2) return 0;
     self->vf14();
-    char* ref = ZPTRAT(self, 0x20);
-    if (ref == 0) return 0;
-    for (unsigned long i = 0; i < *(unsigned long*)(ref + 0x70); i++) {
-        if (count >= cap) break;
-        ZDE_Hit_* h = *(ZDE_Hit_**)(*(char**)(ref + 0x6C) + i * 4);
+    unsigned long count = 0;
+    if (ZPTRAT(self, 0x20) == 0) return 0;
+    for (unsigned long i = 0; count < cap && i < *(unsigned long*)(ZPTRAT(self, 0x20) + 0x70); i++) {
+        ZDE_Hit_* h = *(ZDE_Hit_**)(*(char**)(ZPTRAT(self, 0x20) + 0x6C) + i * 4);
         if (h->flags68 & 4) continue;
         OBJ* obj = h->obj;
         ZDE* mod = h->zde;
@@ -507,18 +515,16 @@ extern "C" unsigned long fn_8010BE98(ZDE* self, unsigned long* out, unsigned lon
         if (mode != 0) {
             if (mod != 0) {
                 unsigned long k = 0;
-                while (k < count && out[k] != (unsigned long)mod) k++;
+                while (listM[k] != (unsigned long)mod && k < count) k++;
                 if (k == count) {
-                    out[count] = (unsigned long)mod;
-                    count++;
+                    listM[count++] = (unsigned long)mod;
                 }
             }
         } else if (obj != 0) {
             unsigned long k = 0;
-            while (k < count && out[k] != (unsigned long)obj) k++;
+            while (listO[k] != (unsigned long)obj && k < count) k++;
             if (k == count) {
-                out[count] = (unsigned long)obj;
-                count++;
+                listO[count++] = (unsigned long)obj;
             }
         }
     }
@@ -526,12 +532,12 @@ extern "C" unsigned long fn_8010BE98(ZDE* self, unsigned long* out, unsigned lon
 }
 
 // ---- 0x8010C0B8: point on the zone for the parameters (u, v, w) in world space -----------------------------------------
-// are straight lerps between the lo and hi corners; the register allocation differs.
-// NONMATCHING: 76.5% sphere trig order follows the asm literally (cos of sin(b) as read); box branches are lerps with different temporaries
+// NONMATCHING: 92.5% register and stack-slot allocation of the box temporaries (logic follows the asm: sphere uses cos(a) twice)
 extern "C" void fn_8010C0B8(ZDE* self, MTH_tt_Vector3* out, float u, float v, float w) {
     self->vf14();
-    unsigned long shape = ZU8(self, 0x25);
-    if (shape == 0) {
+    long shape = ZU8(self, 0x25);
+    switch (shape) {
+    case 0: {
         MTH_tt_Vector3 center;
         float radius;
         self->SphereTransformToGlobal(&center, &radius);
@@ -541,13 +547,13 @@ extern "C" void fn_8010C0B8(ZDE* self, MTH_tt_Vector3* out, float u, float v, fl
         MTH_tt_Vector3 p;
         float ca = fn_80038438(a);
         p.x = r * fn_80038310(b) * ca;
-        float cs = fn_80038438(fn_80038310(b));
-        p.y = r * fn_80038438(b) * cs;
+        float ca2 = fn_80038438(a);
+        p.y = r * fn_80038438(b) * ca2;
         p.z = r * fn_80038310(a);
         MTH_Vec3Add(out, &p, &center);
         return;
     }
-    if (shape == 1) {
+    case 1: {
         MTH_tt_Vector3 lo, hi;
         self->BoxTransformWithScale(&lo, &hi);
         MTH_tt_Vector3 p;
@@ -556,7 +562,7 @@ extern "C" void fn_8010C0B8(ZDE* self, MTH_tt_Vector3* out, float u, float v, fl
         p.z = w * lo.z + (lbl_8054F078 - w) * hi.z;
         char* m = fn_8006D108(ZPTRAT(self, 0x18), 1, 1);
         char mc[0x90];
-        memcpy(mc, m, 0x90);
+        if (mc != m) memcpy(mc, m, 0x90);
         if (ZU8(self, 0x26) & 1) {
             MTH_Matrix44Vec3Transform(out, (const MTH_tt_Matrix44*)(mc + 0x40), &p);
         } else {
@@ -565,32 +571,40 @@ extern "C" void fn_8010C0B8(ZDE* self, MTH_tt_Vector3* out, float u, float v, fl
         MTH_Vec3Add(out, out, (const MTH_tt_Vector3*)(mc + 0x80));
         return;
     }
-    if (shape == 2) {
+    case 2: {
+        MTH_tt_Vector3 p;
+        MTH_tt_Vector3 lo2, hi2;
         MTH_tt_Vector3 lo, hi;
         self->BoxTransformWithScale(&lo, &hi);
         char* m = fn_8006D108(ZPTRAT(self, 0x18), 1, 1);
-        MTH_tt_Vector3 lo2, hi2;
         MTH_Vec3Add(&lo2, &lo, (const MTH_tt_Vector3*)(m + 0x80));
         m = fn_8006D108(ZPTRAT(self, 0x18), 1, 1);
         MTH_Vec3Add(&hi2, &hi, (const MTH_tt_Vector3*)(m + 0x80));
-        out->x = u * lo2.x + (lbl_8054F078 - u) * hi2.x;
-        out->y = v * lo2.y + (lbl_8054F078 - v) * hi2.y;
-        out->z = w * lo2.z + (lbl_8054F078 - w) * hi2.z;
+        p.x = u * lo2.x + (lbl_8054F078 - u) * hi2.x;
+        p.y = v * lo2.y + (lbl_8054F078 - v) * hi2.y;
+        p.z = w * lo2.z + (lbl_8054F078 - w) * hi2.z;
+        MTH_M_VecCopy(out, &p);
+        return;
+    }
     }
 }
-
-// ---- 0x8010C390: constructor ----------------------------------------------------------------------------------------
-// NONMATCHING: 72.5% the vptr store is emitted before the base call (CodeWarrior order differs)
-ZDE::ZDE() {
-    fn_80120F20(this);
-    ZU16(this, 0x0A) = 0x13;
-    ZU8(this, 0x25) = 1;
-    ZU8(this, 0x27) = 1;
-    ZU8(this, 0x26) = 1;
-    ZU32(this, 0x30) = 0;
-    ZU32(this, 0x2C) = 0;
-    ZU32(this, 0x28) = 0;
-    MTH_SetDefaultBox((MTH_tt_Box*)((char*)this + 0x34));
+// ---- 0x8010C390: constructor (written as the plain symbol: the vptr store sits after the field inits, as in the target)
+// NONMATCHING: 84.3% the vptr store is scheduled before the box address (target keeps it after the 0x0A store)
+extern "C" void* __ct__3ZDEFv(void* p) {
+    fn_80120F20(p);
+    void* vt = (void*)lbl_8044D168;
+    unsigned short t = 0x13;
+    ZU16(p, 0x0A) = t;
+    MTH_tt_Box* box = (MTH_tt_Box*)((char*)p + 0x34);
+    *(void**)p = vt;
+    ZU8(p, 0x25) = 1;
+    ZU8(p, 0x27) = 1;
+    ZU8(p, 0x26) = 1;
+    ZU32(p, 0x30) = 0;
+    ZU32(p, 0x2C) = 0;
+    ZU32(p, 0x28) = 0;
+    MTH_SetDefaultBox(box);
+    return p;
 }
 
 // ---- 0x8010C3FC: deleting destructor (flags > 0 frees the block through the engine heap) ----------------------------
@@ -598,17 +612,21 @@ ZDE::~ZDE() {
 }
 
 // ---- 0x8010C44C: the zone is taken from inst when given, otherwise allocated from the heap, owner = obj ---------------
-// NONMATCHING: 71.0% the if-branch is laid out the other way round
 ZDE* ZDE::spo_GetNewZDEInstance(OBJ* obj, MDF* inst) {
-    ZDE* z = (ZDE*)inst;
-    if (inst == 0) {
+    ZDE* z;
+    if (inst != 0) {
+        z = (ZDE*)inst;
+    } else {
         char* p = (char*)fn_802CC540(0);
-        unsigned long k = 0;
+        char* heap = lbl_804A807C;
+        unsigned long k;
         if (p != 0) {
-            k = *(unsigned long*)(p + *(unsigned long*)(lbl_804A807C + 0x388) * 4);
+            k = *(unsigned long*)(p + *(unsigned long*)(heap + 0x388) * 4);
+        } else {
+            k = 0;
         }
-        void* user = *(void**)(lbl_804A807C + k * 0x2C + 0x3C);
-        z = (ZDE*)fn_800400DC(lbl_804A807C, 0x58, user);
+        void* user = *(void**)(heap + k * 0x2C + 0x3C);
+        z = (ZDE*)fn_800400DC(heap, 0x58, user);
         if (z != 0) {
             z = (ZDE*)__ct__3ZDEFv(z);
         }
@@ -701,29 +719,29 @@ extern "C" ZDE* fn_8010C6B0(ZDE* self, OBJ* obj, unsigned long ul, MDF* mdf) {
 }
 
 // ---- 0x8010C798: register (a != 0) or release the SnP reference of the zone -----------------------------------------
-// NONMATCHING: 83.4% the SnP reference setup is ordered differently
 void ZDE::ChangeControlApply(unsigned long a, unsigned long b) {
+    unsigned long cell;
+    char* ref;
     unsigned long refresh = 0;
     (void)b;
     if (a != 0) {
         if (ZPTRAT(this, 0x20) == 0) {
-            unsigned long cell = ZU8(this, 0x24);
+            cell = ZU8(this, 0x24);
             if (cell != 0) {
                 SnP_Manager* mgr = SnP_Manager::po_GetManager();
                 SnP* snp = mgr->po_GetSnP(cell);
-                SnP_Reference* ref = snp->po_GetFreeReference();
-                ZPTRAT(this, 0x20) = (char*)ref;
-                char* m = fn_8006D108(ZPTRAT(this, 0x18), 1, 1);
-                ref->SetPosOffset((const MTH_tt_Vector3*)(m + 0x80));
-                char* old = ((OBJ*)ZPTRAT(this, 0x18))->pt_GetMatrixOld();
-                ref->SetOldPosOffset((const MTH_tt_Vector3*)(old + 0x80));
+                ZPTRAT(this, 0x20) = (char*)snp->po_GetFreeReference();
+                const MTH_tt_Vector3* pos = (const MTH_tt_Vector3*)(fn_8006D108(ZPTRAT(this, 0x18), 1, 1) + 0x80);
+                ((SnP_Reference*)ZPTRAT(this, 0x20))->SetPosOffset(pos);
+                const MTH_tt_Vector3* old = (const MTH_tt_Vector3*)(((OBJ*)ZPTRAT(this, 0x18))->pt_GetMatrixOld() + 0x80);
+                ((SnP_Reference*)ZPTRAT(this, 0x20))->SetOldPosOffset(old);
                 ((void**)ZPTRAT(this, 0x20))[0] = ZPTRAT(this, 0x18);
                 ((void**)ZPTRAT(this, 0x20))[1] = this;
                 refresh = 1;
             }
         }
     } else {
-        char* ref = ZPTRAT(this, 0x20);
+        ref = ZPTRAT(this, 0x20);
         if (ref != 0) {
             SnP_Manager* mgr = SnP_Manager::po_GetManager();
             SnP* snp = mgr->po_GetSnP(ZU8(this, 0x24));
@@ -775,13 +793,12 @@ void ZDE::InitSnP() {
 }
 
 // ---- 0x8010C96C: after a matrix re-alloc the SnP reference gets the new and the old owner positions -----------------
-// NONMATCHING: 75.3% call order and temporaries differ
 void ZDE::AfterMatrixReAlloc() {
     if (ZPTRAT(this, 0x20) != 0) {
-        char* m = fn_8006D108(ZPTRAT(this, 0x18), 1, 1);
-        ((SnP_Reference*)ZPTRAT(this, 0x20))->SetPosOffset((const MTH_tt_Vector3*)(m + 0x80));
-        char* old = ((OBJ*)ZPTRAT(this, 0x18))->pt_GetMatrixOld();
-        ((SnP_Reference*)ZPTRAT(this, 0x20))->SetOldPosOffset((const MTH_tt_Vector3*)(old + 0x80));
+        const MTH_tt_Vector3* pos = (const MTH_tt_Vector3*)(fn_8006D108(ZPTRAT(this, 0x18), 1, 1) + 0x80);
+        ((SnP_Reference*)ZPTRAT(this, 0x20))->SetPosOffset(pos);
+        const MTH_tt_Vector3* old = (const MTH_tt_Vector3*)(((OBJ*)ZPTRAT(this, 0x18))->pt_GetMatrixOld() + 0x80);
+        ((SnP_Reference*)ZPTRAT(this, 0x20))->SetOldPosOffset(old);
     }
 }
 

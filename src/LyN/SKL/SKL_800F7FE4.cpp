@@ -276,7 +276,7 @@ extern "C" SKL* fn_800F851C(SKL* self) {
 }
 
 // Allocates or reuses an SKL record for owner o and attaches a K3D graphic instance plus a BV_OOBox to it.
-// NONMATCHING: 86.8% pool-loop register allocation and page init layout (logic follows the asm)
+// NONMATCHING: 93.1% register allocation (s/pool/loop counters in other saved GPRs); logic follows the asm
 extern "C" SKL* fn_800F8644(OBJ* o, SKL* reuse) {
     SKL* s;
     if (reuse != 0) {
@@ -299,9 +299,10 @@ extern "C" SKL* fn_800F8644(OBJ* o, SKL* reuse) {
     unsigned long i;
     for (i = 0; i < pool->count; i++) {
         inst = fn_800F8A88((SKL_PoolHdr_*)pool->data[i]);
-        if (inst != 0) {
-            goto have_inst;
+        if (inst == 0) {
+            continue;
         }
+        goto have_inst;
     }
     {
         unsigned long a = pool->align;
@@ -323,17 +324,13 @@ extern "C" SKL* fn_800F8644(OBJ* o, SKL* reuse) {
             }
             char* it = pg->items;
             unsigned long m = pool->n - 1;
-            long j = 0;
-            if (m != 0) {
-                do {
-                    ((long*)it)[0] = j + 1;
-                    it += 0xb8;
-                    j++;
-                } while (--m != 0);
+            for (unsigned long j = 0; j < m; j++) {
+                ((long*)it)[0] = j + 1;
+                it += 0xb8;
             }
             ((long*)it)[0] = -1;
         }
-        long ok = 1;
+        long ok;
         if (pool->data == 0 || pool->count == pool->max) {
             unsigned long mx = pool->max;
             unsigned long nm = (mx * 3) / 2 + 4;
@@ -344,16 +341,19 @@ extern "C" SKL* fn_800F8644(OBJ* o, SKL* reuse) {
                 nm = 4;
             }
             ok = fn_800F8AC8(pool, nm);
+        } else {
+            ok = 1;
         }
         if (ok) {
             pool->data[pool->count] = page;
             fn_800F8B4C(pool, pool->count + 1);
         }
-        inst = fn_800F8A88((SKL_PoolHdr_*)pool->data[pool->count - 1]);
+        unsigned long last = pool->count - 1;
+        inst = fn_800F8A88((SKL_PoolHdr_*)pool->data[last]);
     }
 have_inst:
     if (inst != 0) {
-        fn_80264780(inst, 0x100);
+        fn_80264780(inst, 0x1000000);
         ((unsigned long*)inst)[0] = (unsigned long)lbl_8044CB98;
     }
     s->inst94 = inst;
@@ -387,17 +387,13 @@ have_inst:
             }
             char* it = pg->items;
             unsigned long m = bpool->n - 1;
-            long j = 0;
-            if (m != 0) {
-                do {
-                    ((long*)it)[0] = j + 1;
-                    it += 0x28;
-                    j++;
-                } while (--m != 0);
+            for (unsigned long j = 0; j < m; j++) {
+                ((long*)it)[0] = j + 1;
+                it += 0x28;
             }
             ((long*)it)[0] = -1;
         }
-        long ok = 1;
+        long ok;
         if (bpool->data == 0 || bpool->count == bpool->max) {
             unsigned long mx = bpool->max;
             unsigned long nm = (mx * 3) / 2 + 4;
@@ -408,6 +404,8 @@ have_inst:
                 nm = 4;
             }
             ok = fn_800179D0(bpool, nm);
+        } else {
+            ok = 1;
         }
         if (ok) {
             bpool->data[bpool->count] = page;
@@ -417,7 +415,8 @@ have_inst:
             }
             bpool->count = cnt;
         }
-        item = ((TOOdynpool<BV_OOBox>::PoolHeader*)bpool->data[bpool->count - 1])->po_AllocItem();
+        unsigned long last = bpool->count - 1;
+        item = ((TOOdynpool<BV_OOBox>::PoolHeader*)bpool->data[last])->po_AllocItem();
     }
 have_item:
     BV_OOBox* bv = item;

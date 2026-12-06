@@ -13,22 +13,25 @@ extern unsigned long lbl_8054D148;          // flag word written by fn_8009F658
 
 extern "C" void fn_8007E434(long v);                       // push long
 extern "C" void fn_8007F080(MTH_tt_Vector3* v);            // push vector
-extern "C" void* fn_80076DE4(char* universe, char* pool, unsigned long index, unsigned short gen, char* vid);
+extern "C" void* fn_80076DE4(char* universe, char* pool, unsigned long type, unsigned short index, char* vid);
 extern "C" void* memcpy(void* d, const void* s, unsigned long n);
 
 // Pops the queue head into dst_. A handle word (bit 0 set) is resolved through fn_80076DE4 first:
 // bit 16 selects the ViD pool (universe+0xC, +0x18), otherwise the pool at lbl_8054DDF0+0x23804 (+0x2C).
 #define TBL_QUEUE_POP(dst_)                                                                              \
     do {                                                                                                 \
-        unsigned long q_ = *(unsigned long*)(lbl_8054DDF0 + 0x2380c);                                    \
+        unsigned long q_;                                                                                \
+        char* s_ = lbl_8054DDF0 + 0x20000;                                                               \
+        q_ = *(unsigned long*)(s_ + 0x380c);                                                             \
         if (q_ & 1) {                                                                                    \
             if (q_ & 0x10000) {                                                                          \
                 char* u_ = lbl_8054DD84;                                                                 \
                 char* vid_ = *(char**)(u_ + 0xc);                                                        \
-                *(void**)(lbl_8054DDF0 + 0x2380c) = fn_80076DE4(u_, vid_ + 0x18, (q_ & 0xffff0000) >> 17, \
-                                                              (unsigned short)((q_ & 0xffff) >> 1), vid_); \
+                unsigned short i_ = (unsigned short)((q_ & 0xffff) >> 1);                                \
+                unsigned long t_ = (q_ & 0xffff0000) >> 17;                                              \
+                *(void**)(lbl_8054DDF0 + 0x2380c) = fn_80076DE4(u_, vid_ + 0x18, t_, i_, vid_);          \
             } else {                                                                                     \
-                char* p_ = *(char**)(lbl_8054DDF0 + 0x23804) + 0x2c;                                     \
+                char* p_ = *(char**)(s_ + 0x3804) + 0x2c;                                                \
                 *(void**)(lbl_8054DDF0 + 0x2380c) = ((void* (*)(char*, char*, unsigned long,             \
                     unsigned short))fn_80076DE4)(lbl_8054DD84, p_, (q_ & 0xffff0000) >> 17,              \
                     (unsigned short)((q_ & 0xffff) >> 1));                                               \

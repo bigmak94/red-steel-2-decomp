@@ -27,13 +27,12 @@ extern "C" void fn_80088B44(char* out, char* obj, unsigned long idx);
 extern "C" float fn_8018E354(char* list, unsigned long tbl, unsigned long rec);
 
 // Takes the current ACT (see ACT_8008DB5C.cpp): handle at lbl_8054DDF0 + 0x2380C, pending handle at +0x23810.
-#define ACT_TAKE_CUR(dst) { \
-    unsigned long v = *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c); \
-    if (v & 1) { \
-        if (v & 0x10000) { \
-            *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DD84 + 0xc) + 0x18, (v & 0xFFFF0000) >> 17, (v & 0xFFFF) >> 1); \
+#define ACT_TAKE_CUR(dst) { unsigned long v_ = *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c); \
+    if (v_ & 1) { \
+        if (v_ & 0x10000) { \
+            *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DD84 + 0xc) + 0x18, (v_ & 0xffff0000) >> 17, (unsigned short)((v_ & 0xffff) >> 1)); \
         } else { \
-            *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DDF0 + 0x23804) + 0x2c, (v & 0xFFFF0000) >> 17, (v & 0xFFFF) >> 1); \
+            *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DDF0 + 0x23804) + 0x2c, (v_ & 0xffff0000) >> 17, (unsigned short)((v_ & 0xffff) >> 1)); \
         } \
     } \
     dst = *(char**)((char*)lbl_8054DDF0 + 0x2380c); \

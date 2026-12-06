@@ -152,15 +152,17 @@ void K3D_renderer_FillShadow::RenderPass(K3D_RenderList* list) {
     if (first == 0) ((void (*)(void*))VSLOT(this, 9))(this);
 }
 
-// NONMATCHING: 35% repeated global loads and fog-call constants
+// NONMATCHING: 47% repeated global loads (r3 vs r4 and store/fmr interleave), logic verified
 void K3D_renderer_FillShadow::StartGlobals() {
     K3D_renderer::StartGlobals();
     fn_8020B0D0(this);
     WGL_SetBlendMode(_GX_BM_NONE_, (enum _GXBlendFactor)4, (enum _GXBlendFactor)5, _GX_LO_CLEAR_);
-    OFF(unsigned long, lbl_8054E178, 0x1AE30) = 0;
-    OFF(unsigned long, lbl_8054E178, 0x1AE28) = 1;
-    OFF(unsigned long, lbl_8054E178, 0x1AE2C) = 0;
-    OFF(unsigned long, lbl_8054E178, 0x1AE28) = 1;
+    char* k = (char*)lbl_8054E178;
+    OFF(unsigned long, k, 0x1AE30) = 0;
+    OFF(unsigned long, k, 0x1AE28) = 1;
+    k = (char*)lbl_8054E178;
+    OFF(unsigned long, k, 0x1AE2C) = 0;
+    OFF(unsigned long, k, 0x1AE28) = 1;
     fn_80006778(0, lbl_8054F060, lbl_8054F060, lbl_8054F060, lbl_8054F060);
 }
 
@@ -196,16 +198,15 @@ extern "C" float MTH_f32_Vec3DotProduct__FPC14MTH_tt_Vector3PC14MTH_tt_Vector3(c
 
 // Projection matrix of one shadow: U and V axes scaled by the shadow's U/V scales and the object factors (+0x120/+0x124),
 // translated so the shadow box origin maps to the centre of the shadow map.
-// NONMATCHING: 50% store order of the matrix and the scale products
+// NONMATCHING: 93% fmuls operand order and f-register choice for the vector loads
 void K3D_renderer_FillShadow::ComputeShadowMatrix(const K3D_renderer_BasicShadow::DD_tdst_ShadowStackNode_* node,
                                                   MTH_tt_Matrix44& out) {
     char* n = (char*)node;
-    void* obj = node->obj;
     MTH_tt_Vector3 a;
     MTH_tt_Vector3 b;
-    fn_80015FD4((float*)&a, (const float*)(n + 0x40), lbl_8054F07C * OFF(float, n, 0x58) * OFF(float, obj, 0x124));
+    fn_80015FD4((float*)&a, (const float*)(n + 0x40), OFF(float, OFF(void*, n, 0), 0x124) * (lbl_8054F07C * OFF(float, n, 0x58)));
     float negV = -OFF(float, n, 0x5c);
-    fn_80015FD4((float*)&b, (const float*)(n + 0x4C), lbl_8054F07C * negV * OFF(float, obj, 0x120));
+    fn_80015FD4((float*)&b, (const float*)(n + 0x4C), lbl_8054F07C * negV * OFF(float, OFF(void*, n, 0), 0x120));
     float* o = &out.m[0][0];
     o[0x00 / 4] = a.x;
     o[0x10 / 4] = a.y;
@@ -213,16 +214,20 @@ void K3D_renderer_FillShadow::ComputeShadowMatrix(const K3D_renderer_BasicShadow
     o[0x04 / 4] = b.x;
     o[0x14 / 4] = b.y;
     o[0x24 / 4] = b.z;
-    o[0x08 / 4] = lbl_8054F060;
-    o[0x18 / 4] = lbl_8054F060;
-    o[0x28 / 4] = lbl_8054F060;
-    o[0x0c / 4] = lbl_8054F060;
-    o[0x1c / 4] = lbl_8054F060;
-    o[0x2c / 4] = lbl_8054F060;
-    o[0x38 / 4] = lbl_8054F060;
-    o[0x3c / 4] = lbl_8054F078;
+    float z = lbl_8054F060;
+    o[0x28 / 4] = z;
+    o[0x18 / 4] = z;
+    o[0x08 / 4] = z;
     o[0x30 / 4] = -MTH_f32_Vec3DotProduct__FPC14MTH_tt_Vector3PC14MTH_tt_Vector3(&a, (const MTH_tt_Vector3*)(n + 4));
-    o[0x34 / 4] = -MTH_f32_Vec3DotProduct__FPC14MTH_tt_Vector3PC14MTH_tt_Vector3(&b, (const MTH_tt_Vector3*)(n + 4));
+    float d2 = -MTH_f32_Vec3DotProduct__FPC14MTH_tt_Vector3PC14MTH_tt_Vector3(&b, (const MTH_tt_Vector3*)(n + 4));
+    z = lbl_8054F060;
+    float one = lbl_8054F078;
+    o[0x34 / 4] = d2;
+    o[0x38 / 4] = z;
+    o[0x2c / 4] = z;
+    o[0x1c / 4] = z;
+    o[0x0c / 4] = z;
+    o[0x3c / 4] = one;
 }
 
 // NONMATCHING: 99% register allocation of the virtual call arguments
@@ -761,17 +766,16 @@ unsigned long GetMtxIdxFromDL(const unsigned char* dl, unsigned int i, const K3D
 #define WGL_PIPE8(v) (*(volatile unsigned char*)0xCC008000 = (unsigned char)(v))
 #define WGL_PIPE16(v) (*(volatile unsigned short*)0xCC008000 = (unsigned short)(v))
 // One attribute value: a single byte when its size is 1, else a halfword.
-#define WGL_EMIT(sz, ptr) do { if ((sz) == 1) WGL_PIPE8(*(const unsigned char*)(ptr)); \
-    else WGL_PIPE16(*(const unsigned short*)(ptr)); } while (0)
+#define WGL_EMIT(sz, ptr) do { unsigned long e1_ = ((sz) == 1); if (e1_ != 0) WGL_PIPE8(*(const unsigned char*)(ptr));     else WGL_PIPE16(*(const unsigned short*)(ptr)); } while (0)
 
 // Writes one vertex of a display list (or the padding byte when pad is set) to the GX pipe; flags select the
 // attributes emitted, ep->+4 selects the ones that advance the read pointer.
-// NONMATCHING: 81% the trailing padding branch and the flag bits are reordered
+// NONMATCHING: 91% size-compare boolean kept in r0 vs r4 and the trailing padding branch order
 extern "C" void fn_80207CD4(unsigned char* base, unsigned long i, unsigned long flags, const K3D_IndexBufferSet* set,
                             const K3D_IndexBufferElementParam* ep, unsigned long stride, unsigned long unused,
                             unsigned long pad) {
-    const unsigned char* p = base + stride * i;
     unsigned long fl2 = *(const unsigned long*)((const char*)ep + 4);
+    const unsigned char* p = base + stride * i;
     WGL_EMIT(fn_8027635C(set), p);
     p += fn_8027635C(set);
     if ((flags & 0x20) != 0) {
@@ -794,11 +798,9 @@ extern "C" void fn_80207CD4(unsigned char* base, unsigned long i, unsigned long 
 }
 
 // One index slot: a byte when the slot's index size (obj +0xC) is 1, else a halfword; k = base + j.
-#define WGL_SLOT_EMIT(obj_, arr_, k_) do { if (((const WGL_IdxObj_*)(obj_))->n == 1) \
-    WGL_PIPE8(((const unsigned char*)(arr_))[k_]); \
-    else WGL_PIPE16(((const unsigned short*)(arr_))[k_]); } while (0)
+#define WGL_SLOT_EMIT(obj_, arr_, k_) do { if ((((const WGL_IdxObj_*)(obj_))->n - 1) == 0)     WGL_PIPE8(((const unsigned char*)(arr_))[k_]);     else WGL_PIPE16(((const unsigned short*)(arr_))[k_]); } while (0)
 
-// NONMATCHING: 71% the R4 signature has five arguments; the sixth (pad flag, always 0 at the only call site) is dropped
+// NONMATCHING: 75% the caller passes a sixth argument (pad, r8 = 0 at the only call site) that the 5-arg mangled symbol lacks, so the trailing pad branch is omitted; register allocation of the slot loads differs
 void SendSubStripVtxData(unsigned int i, unsigned int j, unsigned long flags, const WGL_IndexData& d,
                          const K3D_IndexBufferElementParam* ep) {
     unsigned long k = j + *(const unsigned short*)((const char*)ep->tbl + i * 4);
@@ -1017,11 +1019,13 @@ void WGL_GetIndexData(K3D_S* k, WGL_IndexData* d, unsigned long idx) {
 }
 
 // Caches the vertex attribute format per attribute (lbl_8054E1C8 +0x34 + 4*attr); only sent when it changes or force is set.
-// NONMATCHING: 62% register allocation of the cache compare
+// NONMATCHING: 99% register allocation of the cache compare
 void WGL_SetVtxDesc(enum _GXAttr attr, enum _GXAttrType type) {
-    if (OFF(unsigned long, lbl_8054E1C8, attr * 4 + 0x34) != (unsigned long)type || OFF(long, lbl_8054E1C8, 0) != 0) {
+    long off = attr * 4;
+    char* base = (char*)lbl_8054E1C8;
+    if (OFF(long, base + off, 0x34) != type || OFF(long, base, 0) != 0) {
         GXSetVtxDesc(attr, type);
-        OFF(unsigned long, lbl_8054E1C8, attr * 4 + 0x34) = type;
+        OFF(long, base, off + 0x34) = type;
     }
 }
 

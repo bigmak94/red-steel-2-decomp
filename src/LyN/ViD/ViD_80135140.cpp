@@ -271,7 +271,7 @@ struct TRG_Vtx_ {
     unsigned short h00, h02, h04, h06, h08, h0A, h0C, h0E, h10, h12, h14, h16;
 };
 
-// NONMATCHING: 85% counted-loop shape (bdnz) and register allocation in the vertex loops
+// NONMATCHING: 90% zero-count guards after mtctr (for-loop form) and register allocation in the vertex loops
 void TRG::Profiler_Render() {
     char* self = (char*)this;
     switch (skid->u00) {
@@ -328,12 +328,10 @@ void TRG::Profiler_Render() {
                 char* out = *(char**)(r31 + 0x50);
                 char* recEnd = (char*)skid->p7c + skid->n78 * 0x10;
                 float step = 1.0f / (float)s;
-                while (k != 0) {
-                    k -= 1;
-                    char* end16 = recEnd;
-                    unsigned long ctr = ((unsigned long)(end16 + 0xF) - (unsigned long)rec) >> 4;
-                    if (rec < end16) {
-                        do {
+                while (k-- != 0) {
+                    unsigned long ctr = ((unsigned long)(recEnd + 0xF) - (unsigned long)rec) >> 4;
+                    if (rec < recEnd) {
+                        for (unsigned long i = 0; i < ctr; i++) {
                             ((float*)out)[0] = f;
                             ((float*)out)[2] = f;
                             ((float*)out)[1] = ((TRG_RRec_*)rec)->f8;
@@ -341,8 +339,7 @@ void TRG::Profiler_Render() {
                             rec += 0x10;
                             ((float*)out)[3] = t0;
                             out += 0x10;
-                            ctr -= 1;
-                        } while (ctr != 0);
+                        }
                     }
                     f -= step;
                     rec = (char*)skid->p7c;
@@ -364,7 +361,7 @@ void TRG::Profiler_Render() {
                         if (r7 < recsEnd) {
                             unsigned long r11h = prev >> 1;
                             unsigned long ctr2 = ((unsigned long)(recsEnd + 0xF) - (unsigned long)r7) >> 4;
-                            do {
+                            for (unsigned long j = 0; j < ctr2; j++) {
                                 unsigned long idx = var9 + 1;
                                 TRG_Vtx_* d = (TRG_Vtx_*)r8;
                                 d->h0A = 0;
@@ -392,8 +389,7 @@ void TRG::Profiler_Render() {
                                 d->h16 = (unsigned short)t10;
                                 r8 += 0x18;
                                 *(unsigned long*)r4 = *(unsigned long*)r4 + 2;
-                                ctr2 -= 1;
-                            } while (ctr2 != 0);
+                            }
                         }
                     } else {
                         var9 += skid->n78 * 2;
@@ -416,7 +412,7 @@ void TRG::Profiler_Render() {
                 *(char**)(self + 0x124) = r31;
                 *(unsigned long*)(self + 0x7C) = 0x2002;
                 if (r3c != 0) {
-                    char* r3d = *(char**)(r3c + 4);
+                    char* r3d = *(char**)(*(char**)(r3c + 4));
                     if (r3d != 0) {
                         *(unsigned long*)(self + 0x7C) = *(unsigned long*)(r3d + 0x18);
                     }
@@ -1141,7 +1137,7 @@ struct LOA_Tab_ {
 };
 extern LOA_Tab_* lbl_8054DD94;
 
-// NONMATCHING: 82% allocator/table code from m2c, loop shape and callee argument order unverified
+// NONMATCHING: 89% zero-count guard on the table-fill loop and register allocation in the search loop
 extern "C" void fn_80137B4C(char* self, void* big, unsigned long* key, unsigned long x, char* name) {
     unsigned long t8 = *key;
     if ((t8 >> 24) == 2 && LOA_pt_KeySearchAddress__FUlUl(t8, 0) == 0) {
@@ -1154,62 +1150,56 @@ extern "C" void fn_80137B4C(char* self, void* big, unsigned long* key, unsigned 
         *(long*)(e + idx * 4) = 1;
         LOA_Tab_* tab = lbl_8054DD94;
         void* found = 0;
-        for (;;) {
-            if (r24 >= tab->count) {
-                unsigned long al = tab->align;
-                unsigned long r6 = 0x10 - ((0x10 / al) * al);
-                unsigned long pad = (r6 != 0) ? (al - r6) : 0;
-                unsigned long r22 = pad + 0x10;
-                unsigned long size = r22 + tab->nRec * 0x9C;
-                char* blk = (char*)fn_800401B0(lbl_804A807C, size, al, *(void**)(fn_80007368(lbl_804A807C) + 0x24));
-                if (blk != 0) {
-                    unsigned long n = tab->nRec;
-                    char* recs = blk + r22;
-                    ((unsigned long*)blk)[0] = 0;
-                    ((unsigned long*)blk)[1] = n;
-                    ((unsigned long*)blk)[2] = 0;
-                    ((char**)blk)[3] = (recs != 0) ? recs : blk + 0x10;
-                    char* w = ((char**)blk)[3];
-                    unsigned long ctr = n - 1;
-                    if (n - 1 > 0) {
-                        unsigned long k = 0;
-                        do {
-                            *(long*)w = k + 1;
-                            w += 0x9C;
-                            k += 1;
-                            ctr -= 1;
-                        } while (ctr != 0);
-                    }
-                    *(long*)w = -1;
-                }
-                long grow;
-                if (tab->data == 0 || tab->count == tab->cap) {
-                    unsigned long c = tab->cap;
-                    unsigned long c2 = c * 2;
-                    unsigned long nc = ((c * 3) >> 1) + 4;
-                    if (nc > c2) nc = c2;
-                    if (nc < 4) nc = 4;
-                    grow = fn_8006F374(tab, nc);
-                } else {
-                    grow = 1;
-                }
-                if (grow != 0) {
-                    tab->data[tab->count] = blk;
-                    unsigned long c3 = tab->count + 1;
-                    if (c3 > tab->cap) {
-                        fn_8006F374(tab, c3);
-                    }
-                    tab->count = c3;
-                }
-                found = fn_8011326C(tab->data[tab->count - 1], tab->data);
-                break;
-            }
+        while (r24 < tab->count) {
             found = fn_8011326C(*(char**)((char*)tab->data + r30), tab->data);
             if (found != 0) {
                 break;
             }
             r24 += 1;
             r30 += 4;
+        }
+        if (found == 0) {
+            unsigned long al = tab->align;
+            unsigned long r6 = 0x10 - ((0x10 / al) * al);
+            unsigned long pad = (r6 != 0) ? (al - r6) : 0;
+            unsigned long r22 = pad + 0x10;
+            unsigned long size = r22 + tab->nRec * 0x9C;
+            char* blk = (char*)fn_800401B0(lbl_804A807C, size, al, *(void**)(fn_80007368(lbl_804A807C) + 0x24));
+            if (blk != 0) {
+                unsigned long n = tab->nRec;
+                char* recs = blk + r22;
+                ((unsigned long*)blk)[0] = 0;
+                ((unsigned long*)blk)[1] = n;
+                ((unsigned long*)blk)[2] = 0;
+                ((char**)blk)[3] = (recs != 0) ? recs : blk + 0x10;
+                char* w = ((char**)blk)[3];
+                unsigned long ctr = n - 1;
+                for (unsigned long k = 0; k < ctr; k++) {
+                    *(long*)w = k + 1;
+                    w += 0x9C;
+                }
+                *(long*)w = -1;
+            }
+            long grow;
+            if (tab->data == 0 || tab->count == tab->cap) {
+                unsigned long c = tab->cap;
+                unsigned long c2 = c * 2;
+                unsigned long nc = ((c * 3) >> 1) + 4;
+                if (nc > c2) nc = c2;
+                if (nc < 4) nc = 4;
+                grow = fn_8006F374(tab, nc);
+            } else {
+                grow = 1;
+            }
+            if (grow != 0) {
+                tab->data[tab->count] = blk;
+                unsigned long c3 = tab->count + 1;
+                if (c3 > tab->cap) {
+                    fn_8006F374(tab, c3);
+                }
+                tab->count = c3;
+            }
+            found = fn_8011326C(tab->data[tab->count - 1], tab->data);
         }
         if (found != 0) {
             found = __ct__3OBJFv(found);

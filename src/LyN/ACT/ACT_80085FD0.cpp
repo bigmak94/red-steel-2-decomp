@@ -506,7 +506,7 @@ extern "C" void fn_80086DD0(char* a, float t) {
 }
 
 // 0x80086F18: apply the MorphContext entries (kind 0 -> fn_80086FD8, kind 1 -> fn_800870F8), then mark it done.
-// NONMATCHING: 78.4% loop and branch layout of the kind dispatch
+// NONMATCHING: 98.6% register assignment of the loop index and the byte offset
 extern "C" void fn_80086F18(char* a) {
     fn_80087138(a);
     if (PTRAT(a, 0x28) == 0) {
@@ -517,16 +517,19 @@ extern "C" void fn_80086F18(char* a) {
     if (n == 0) {
         return;
     }
-    char** tbl = (char**)PTRAT(PTRAT(a, 0x24), 0x10C);
-    long off = 0;
-    for (unsigned long i = 0; i < n; i++) {
+    unsigned long i = 0;
+    unsigned long off = 0;
+    for (; i < n; i++) {
         char* rec = e + off;
+        char** tbl = (char**)PTRAT(PTRAT(a, 0x24), 0x10C);
         char* ent = tbl[U32AT(rec, 0x824)];
-        unsigned long kind = U32AT(ent, 0);
-        if (kind == 0) {
+        switch (S32AT(ent, 0)) {
+        case 0:
             fn_80086FD8(a, ent, FLTAT(rec, 0xA24));
-        } else if (kind == 1) {
+            break;
+        case 1:
             fn_800870F8(a, ent, FLTAT(rec, 0xA24));
+            break;
         }
         off += 4;
     }
@@ -567,17 +570,17 @@ extern "C" char* fn_800870F0(char* a) {
 }
 
 // 0x800870F8: append a (record key, float) pair to the MorphContext list and reset the float at +0x404.
-// NONMATCHING: 86.9% load order of the list header and the float constant
+// NONMATCHING: 87.5% load order of the list header and the float constant
 extern "C" void fn_800870F8(char* a, char* rec, float f) {
     char* mc = PTRAT(PTRAT(a, 0x28), 0x38);
     U32AT(mc, U32AT(mc, 0x400) * 4) = U32AT(rec, 0x4);
-    FLTAT(mc, U32AT(mc, 0x400) * 4 + 0x200) = f;
+    FLTAT(mc + U32AT(mc, 0x400) * 4, 0x200) = f;
     FLTAT(mc, 0x404) = lbl_8054F078;
     U32AT(mc, 0x400) = U32AT(mc, 0x400) + 1;
 }
 
 // 0x80087138: flush the pending modifier writes of the morph list (count +0x110 of the owner table at +0x24).
-// NONMATCHING: 89.4% register use in the flush loop; the virtual calls are written as raw vtable calls
+// NONMATCHING: 93.5% register use in the flush loop; the virtual calls are written as raw vtable calls
 extern "C" void fn_80087138(char* a) {
     char* e = PTRAT(a, 0xE4);
     if (U32AT(e, 0x4) == 0) {
@@ -590,9 +593,11 @@ extern "C" void fn_80087138(char* a) {
         char* g = ((char**)PTRAT(PTRAT(a, 0x24), 0x118))[i];
         for (unsigned long j = 0; j < U32AT(g, 0x4); j++) {
             char* rec = ((char**)PTRAT(g, 0xC))[j];
-            long v = 0;
+            long v;
             if (PTRAT(a, 0x28) != 0) {
                 v = (long)fn_800852EC(PTRAT(a, 0x28), U16AT(g, 0));
+            } else {
+                v = 0;
             }
             if (v != 0) {
                 char* t = (char*)((ViD*)lbl_8054DD84)->po_ModifierFindByID((TOOarray*)(v + 0x2C), 3, U16AT(rec, 0));
@@ -658,7 +663,7 @@ extern "C" void fn_8008738C(char* a, char* b, long c) {
 }
 
 // 0x800873F8: refresh the slot flags of the ACT and the morph time, then apply the owner matrix when it is set.
-// NONMATCHING: 62.2% the paired-single transform block (ps_muls0 / ps_madds) is not written; modifier branch approximated
+// NONMATCHING: 89.7% register allocation of the paired-single temporaries and the flag/branch layout around the modifier path
 extern "C" char* fn_800873F8(char* a) {
     char* ret = a;
     if (PTRAT(a, 0x20) != 0 || PTRAT(a, 0x24) != 0) {
@@ -687,23 +692,74 @@ extern "C" char* fn_800873F8(char* a) {
             float v1 = FLTAT(a, 0xD8);
             if (v1 < lbl_8054F060) {
                 v1 = lbl_8054DBB8;
+                FLTAT(a, 0xD8) = lbl_8054F080;
+                fn_800865F8(a, v1);
             }
-            FLTAT(a, 0xD8) = lbl_8054F080;
-            fn_800865F8(a, v1);
+            float zf = lbl_8054F060;
             for (unsigned long i = 0; i < 6; i++) {
                 char* s = PTRAT(a, 0x30 + i * 4);
-                FLTAT(s, 0x1C0) = lbl_8054F060;
+                FLTAT(s, 0x1C0) = zf;
                 FLTAT(s, 0x1B8) = FLTAT(s, 0x1BC);
                 if (i < 5) {
                     FLTAT(s, 0x184) = FLTAT(s, 0x180);
                 }
             }
             char* o = PTRAT(PTRAT(a, 0x30), 0x44);
-            unsigned char f = o != 0 ? U8AT(o, 0xE) : 0;
+            unsigned long f = o != 0 ? U8AT(o, 0xE) : 0;
             if ((f & 7) != 0) {
                 if ((f & 1) != 0) {
-                    // modifier lookup (type 0x15); the paired-single transform that consumes it is not written yet
-                    ((OBJ*)PTRAT(a, 0x18))->u32_ModifierFindByType(0x15, 0xFFFFFFFF);
+                    char* obj = PTRAT(a, 0x18);
+                    unsigned long idx = ((OBJ*)obj)->u32_ModifierFindByType(0x15, 0xFFFFFFFF);
+                    if (idx != 0xFFFFFFFF) {
+                        char* ent = *(char**)(PTRAT(obj, 0x2C) + idx * U32AT(obj, 0x30));
+                        if (ent != 0) {
+                            char* mtx = (char*)fn_8006D108(obj, 1, 1);
+                            float out[3];
+                            register char* _m = mtx;
+                            register char* _a = a;
+                            register char* _o = (char*)out;
+                            register float _x, _y, _z, _t, _u, _v, _w;
+                            asm {
+                                psq_l _x, 0xc8(_a), 0, 0
+                                psq_l _w, 0x40(_m), 0, 0
+                                psq_l _z, 0xd0(_a), 1, 0
+                                ps_muls0 _v, _w, _x
+                                psq_l _w, 0x50(_m), 0, 0
+                                ps_madds1 _v, _w, _x, _v
+                                psq_l _w, 0x60(_m), 0, 0
+                                ps_madds0 _v, _w, _z, _v
+                                psq_st _v, 0(_o), 0, 0
+                                psq_l _v, 0x48(_m), 1, 0
+                                psq_l _w, 0x58(_m), 1, 0
+                                ps_merge00 _u, _v, _w
+                                psq_l _w, 0x68(_m), 1, 0
+                                ps_mul _v, _x, _u
+                                ps_mul _u, _z, _w
+                                ps_sum0 _x, _v, _w, _v
+                                ps_add _x, _u, _x
+                                psq_st _x, 8(_o), 1, 0
+                            }
+                            float sc = lbl_8054F060;
+                            if (lbl_8054DBB8 != lbl_8054F060) {
+                                register float d = lbl_8054DBB8;
+                                asm {
+                                    fres d, d
+                                }
+                                sc = d;
+                            }
+                            fn_800865BC((MTH_tt_Vector3*)out, sc);
+                            out[2] = FLTAT(ent, 0x318);
+                            register char* _e = ent;
+                            asm {
+                                psq_l _x, 0(_o), 0, 0
+                                psq_st _x, 0x310(_e), 0, 0
+                                psq_l _x, 8(_o), 1, 0
+                                psq_st _x, 0x318(_e), 1, 0
+                            }
+                            U32AT(ent, 0x31C) = U32AT(ent, 0x31C) | 0x100;
+                            f &= ~1UL;
+                        }
+                    }
                 }
                 if (f != 0) {
                     char sp18[0x90];
@@ -717,7 +773,7 @@ extern "C" char* fn_800873F8(char* a) {
 }
 
 // 0x80087698: constructor of an ACT (vtable, six 0x1D8-byte slot blocks, the signal hash and the trigger list).
-// NONMATCHING: 85.5% store order and scheduling of the constructor fields
+// NONMATCHING: 88.6% store order and scheduling of the constructor fields; the shift constant is folded
 extern "C" char* fn_80087698(char* a) {
     fn_80120F20();
     *(char**)a = lbl_8044A530;
@@ -748,8 +804,10 @@ extern "C" char* fn_80087698(char* a) {
         U32AT(s, 0x3C) = 0;
     }
     memset(a + 0xDC, 0, 8);
-    unsigned long n = 1UL << 5;
-    U32AT(a, 0xFC) = 5;
+    unsigned long shift = 5;
+    unsigned long n = 1;
+    n <<= shift;
+    U32AT(a, 0xFC) = shift;
     U16AT(a, 0xDC) = 0xFFFF;
     U16AT(a, 0xDE) = 0xFFFF;
     U32AT(a, 0x100) = n - 1;
@@ -804,17 +862,13 @@ extern "C" void fn_80087830(char* a) {
 }
 
 // 0x80087920: fill the list entries (+0x4, stride 8) with the header word at +0x0, then reset the count at +0x10.
-// NONMATCHING: 56.4% loop shape (counted do-while) and the store order
+// NONMATCHING: 97.1% register assignment of the list pointer and the running offset
 extern "C" void fn_80087920(char* a) {
     unsigned long n = U32AT(a, 0x8);
-    if (n > 0) {
-        long off = 0;
-        unsigned long i = n;
-        do {
-            U32AT(PTRAT(a, 0x4) + off, 0x4) = U32AT(a, 0x0);
-            off += 8;
-            i--;
-        } while (i != 0);
+    unsigned long off = 0;
+    for (unsigned long i = 0; i < n; i++) {
+        U32AT(PTRAT(a, 0x4) + off, 0x4) = U32AT(a, 0x0);
+        off += 8;
     }
     U32AT(a, 0x10) = 0;
 }

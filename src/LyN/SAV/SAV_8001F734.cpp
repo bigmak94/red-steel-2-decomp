@@ -41,7 +41,105 @@ extern "C" char* fn_80020820(unsigned long used);
 extern "C" char* fn_80020880(SAV_Blk_* a, unsigned long newSize);
 extern "C" char* fn_80020B24(SAV_Blk_* a, unsigned long pos);
 
-// 0x8001F734 INT_b_TriangleAABBox (1384 bytes): not written yet; a 9-axis separating-axis test with paired-single cross products.
+// Helpers of the triangle-box test (defined in the neighbouring SAV packets)
+extern "C" long fn_8001DA6C(MTH_tt_Vector3* o, MTH_tt_Vector3* a, MTH_tt_Vector3* b, MTH_tt_Vector3* c,
+                            MTH_tt_Vector3* n, unsigned long flag);
+int INT_FacePlane(MTH_tt_Vector3* p, MTH_tt_Vector3* lo, MTH_tt_Vector3* hi);
+int INT_Bevel2D(MTH_tt_Vector3* p, MTH_tt_Vector3* lo, MTH_tt_Vector3* hi);
+int INT_Bevel3D(MTH_tt_Vector3* p, MTH_tt_Vector3* lo, MTH_tt_Vector3* hi);
+int INT_CheckLine(MTH_tt_Vector3* a, MTH_tt_Vector3* b, long mask, MTH_tt_Vector3* lo, MTH_tt_Vector3* hi);
+
+// 0x8001F734 INT_b_TriangleAABBox (1384 bytes): triangle A,B,C against the box lo..hi.
+// Per-vertex outcodes (face, 2D bevel <<8, 3D bevel <<24); a shared outcode rejects. Then the three edges
+// (CheckLine with the combined codes), then the triangle normal N = (B-A) x (C-A) and the four box diagonals:
+// each diagonal is cut by the triangle plane, and the cut point inside the triangle means overlap.
+// NONMATCHING: 100% two addi of the cross-product block are in the other order; logic verified
+#define SAV_TRI_DIAG_TAIL                                  \
+    fn_80010CE0(&v20, A, &v38);                            \
+    fn_80010CE0(&v14, &v2c, &v38);                         \
+    d14 = MTH_f32_Vec3DotProduct(&v14, &N);                \
+    t = MTH_f32_Vec3DotProduct(&v20, &N) / d14;            \
+    fn_80015FD4(&P, &v14, t);                              \
+    MTH_Vec3AddEqual(&P, &v38)
+
+long INT_b_TriangleAABBox(MTH_tt_Vector3* A, MTH_tt_Vector3* B, MTH_tt_Vector3* C, MTH_tt_Vector3* lo,
+                          MTH_tt_Vector3* hi) {
+    MTH_tt_Vector3 eAB, eAC, eBC, N, v38, v2c, v20, v14, P;
+    float d14, t;
+    long fA = INT_FacePlane(A, lo, hi);
+    if (fA == 0) return 1;
+    long fB = INT_FacePlane(B, lo, hi);
+    if (fB == 0) return 1;
+    long fC = INT_FacePlane(C, lo, hi);
+    if (fC == 0) return 1;
+    if (fA & fB & fC) return 0;
+    fA |= INT_Bevel2D(A, lo, hi) << 8;
+    fB |= INT_Bevel2D(B, lo, hi) << 8;
+    fC |= INT_Bevel2D(C, lo, hi) << 8;
+    if (fA & fB & fC) return 0;
+    fA |= INT_Bevel3D(A, lo, hi) << 24;
+    fB |= INT_Bevel3D(B, lo, hi) << 24;
+    fC |= INT_Bevel3D(C, lo, hi) << 24;
+    if (fA & fB & fC) return 0;
+
+    if ((fA & fB) == 0) {
+        if (INT_CheckLine(A, B, fA | fB, lo, hi)) return 1;
+    }
+    if ((fA & fC) == 0) {
+        if (INT_CheckLine(A, C, fA | fC, lo, hi)) return 1;
+    }
+    if ((fB & fC) == 0) {
+        if (INT_CheckLine(B, C, fB | fC, lo, hi)) return 1;
+    }
+
+    fn_80010CE0(&eAB, B, A);
+    fn_80010CE0(&eAC, C, A);
+    fn_80010CE0(&eBC, C, B);
+    {
+        // N = eAB x eAC with paired singles (f4 = eAC.xy, f5 = eAB.xy, s0 = eAB.z, f3 = eAC.z)
+        register float* pAB = (float*)&eAB;
+        register float* pAC = (float*)&eAC;
+        register float* pN = (float*)&N;
+        register float s0, f1v, f2v, f3v, f4v, f5v;
+        asm {
+            psq_l f4v, 0(pAC), 0, 0
+            psq_l f5v, 0(pAB), 0, 0
+            lfs s0, 8(pAB)
+            ps_merge10 f1v, f4v, f4v
+            ps_mul f2v, f4v, s0
+            lfs f3v, 8(pAC)
+            ps_muls0 s0, f4v, f5v
+            ps_msub f2v, f5v, f3v, f2v
+            ps_msub s0, f5v, f1v, s0
+            ps_merge11 f4v, f2v, f2v
+            ps_merge01 f5v, f2v, s0
+            psq_st f4v, 0(pN), 1, 0
+            ps_neg f5v, f5v
+            psq_st f5v, 4(pN), 0, 0
+        }
+    }
+
+    v38.x = lo->x; v38.y = lo->y; v38.z = lo->z;
+    v2c.x = hi->x; v2c.y = hi->y; v2c.z = hi->z;
+    SAV_TRI_DIAG_TAIL;
+    if (fn_8001DA6C(&P, A, B, C, &N, 0)) return 1;
+
+    v38.x = lo->x; v38.y = hi->y; v38.z = lo->z;
+    v2c.x = hi->x; v2c.y = lo->y; v2c.z = hi->z;
+    SAV_TRI_DIAG_TAIL;
+    if (fn_8001DA6C(&P, A, B, C, &N, 0)) return 1;
+
+    v38.x = hi->x; v38.y = hi->y; v38.z = lo->z;
+    v2c.x = lo->x; v2c.y = lo->y; v2c.z = hi->z;
+    SAV_TRI_DIAG_TAIL;
+    if (fn_8001DA6C(&P, A, B, C, &N, 0)) return 1;
+
+    v38.x = hi->x; v38.y = lo->y; v38.z = lo->z;
+    v2c.x = lo->x; v2c.y = hi->y; v2c.z = hi->z;
+    SAV_TRI_DIAG_TAIL;
+    return fn_8001DA6C(&P, A, B, C, &N, 0) != 0;
+}
+
 // 0x8001FC9C: slab test of the ray origin + t*dir against the box (MTH_tt_Box: centre, lo, hi).
 // Returns inRet when the origin is inside the box, else the entry axis + 1 (0 = miss).
 struct MTH_tt_Box { MTH_tt_Vector3 center; MTH_tt_Vector3 lo; MTH_tt_Vector3 hi; };   // 0x24
@@ -223,18 +321,19 @@ extern "C" void fn_800205C4() {
     for (unsigned long i = 0; i < 6; i++) fn_800212E4(i);
 }
 
-// NONMATCHING: 77% the target keeps the stream base in one register and reloads the table pointers; register/scheduling only
+// NONMATCHING: 81% the target keeps the stream base in one register and reloads the table pointers; register/scheduling only
 // 0x80020600: clear the stream header and the per-slot tables
 extern "C" void fn_80020600() {
     SAV_Str_* s = &lbl_804A0E98;
     memset(s, 0, 0x1C);
     s->tab[0] = 0;
+    unsigned long* tab = s->tab;
+    char** rows = s->rows;
     for (unsigned long i = 0; i < 6; i++) {
-        s->rows[i] = 0;
-        unsigned long* p = s->tab + i;
-        p[1] = 0;
-        p[7] = 0;
-        p[27] = 0;
+        rows[i] = 0;
+        tab[i + 1] = 0;
+        tab[i + 7] = 0;
+        tab[i + 27] = 0;
     }
     s->tab[25] = 0;
     s->tab[26] = 0;

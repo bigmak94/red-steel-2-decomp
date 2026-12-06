@@ -261,13 +261,14 @@ void TRG::Rectangles_Create() {
 // ---- orientation and mesh ----
 
 // Builds the link frame: identity 4x4, then rows 0..2 from the link (row0 = across, row1 = up, row2 = along).
-#define RECT_ROW(k) ((MTH_tt_Vector3*)((char*)out + 0x10 * (k)))
-// NONMATCHING: 72.9% identity via psq asm matches, but row pointers are CSE-d (target recomputes out+0x10/0x20 each call)
+inline MTH_tt_Vector3* RECT_ROW_(MTH_tt_Matrix44* m, unsigned long k) { return (MTH_tt_Vector3*)&m->m[k][0]; }
+#define RECT_ROW(k) RECT_ROW_(m_, k)
 void ComputeRectanglesOrientation(TRG_tt_Rectangle_Link_* L, MTH_tt_Matrix44* out) {
     register MTH_tt_Matrix44* m_ = out;
+    register float t0_;
     register float z_ = 0.0f;
     register float o_ = 1.0f;
-    register float t0_, t2_;
+    register float t2_;
     asm {
         psq_st z_, 0x8(m_), 0, 0
         ps_merge00 t0_, z_, o_
@@ -299,20 +300,20 @@ void ComputeRectanglesOrientation(TRG_tt_Rectangle_Link_* L, MTH_tt_Matrix44* ou
 }
 #undef RECT_ROW
 
-// NONMATCHING: 85.1% normal copies reuse the row1 registers in the target; here each copy reloads it
+// NONMATCHING: 95.7% vB store uses a different base register (r16 vs r27 in the target); copies share one row load
 K3D_geometric* TRG::Rectangles_CreateMesh() {
     if (SK(this)->a14 == 0) return 0;
     char* dum = (char*)this + 0x228;
     DO_NeedGeom__3K3DFP14K3D_tt_DumObj_UlUlUl(lbl_8054E178, dum, 1, SK(this)->a14 * 4, SK(this)->a14 * 4);
     DO_NeedElem__3K3DFP14K3D_tt_DumObj_UlUl(lbl_8054E178, dum, 0, SK(this)->a14 * 2);
     K3D_geometric* g = AT(K3D_geometric*, dum, 0x10);
-    K3D_Elem_* el = AT(K3D_Elem_*, g, 0x60);
-    el->a04 = 0;
-    el->count = 0;
+    AT(K3D_Elem_*, g, 0x60)->a04 = 0;
+    AT(K3D_Elem_*, g, 0x60)->count = 0;
     AT(unsigned long, g, 0x24) = SK(this)->a14 * 4;
     AT(unsigned long, g, 0x4C) = SK(this)->a14 * 4;
     AT(unsigned long, g, 0x5C) = 1;
     AT(unsigned long, g, 0x44) = 1;
+    K3D_Elem_* el = AT(K3D_Elem_*, g, 0x60);
     unsigned short* tris = (unsigned short*)((char*)el->tris + el->count * 12);
     MTH_tt_Vector3* pos = AT(MTH_tt_Vector3*, g, 0x28);
     MTH_tt_Vector3* nrm = AT(MTH_tt_Vector3*, g, 0x34);
@@ -327,18 +328,29 @@ K3D_geometric* TRG::Rectangles_CreateMesh() {
         tris[6] = v2; tris[7] = v3; tris[8] = v;  tris[9] = v2; tris[10] = v3; tris[11] = v;
         tris += 12;
         v = v + 4;
-        MTH_tt_Vector3 vA, vB, vC, vN;
+        MTH_tt_Vector3 vN, vC, vB, vA;
         MTH_M_VecCopy(&vA, &L->p00);
         MTH_tt_Matrix44 M;
         ComputeRectanglesOrientation(L, &M);
         fn_8003A7FC(&vN, (MTH_tt_Vector3*)&M.m[0][0]);
-        MTH_M_VecCopy(&vC, (MTH_tt_Vector3*)&M.m[2][0]);
-        MTH_M_VecCopy(&vB, (MTH_tt_Vector3*)&M.m[1][0]);
-        MTH_M_VecCopy(&nrm[0], (MTH_tt_Vector3*)&M.m[1][0]);
-        MTH_M_VecCopy(&nrm[1], (MTH_tt_Vector3*)&M.m[1][0]);
-        MTH_M_VecCopy(&nrm[2], (MTH_tt_Vector3*)&M.m[1][0]);
-        MTH_M_VecCopy(&nrm[3], (MTH_tt_Vector3*)&M.m[1][0]);
-        nrm += 4;
+        {
+            register const MTH_tt_Vector3* c_ = (const MTH_tt_Vector3*)&M.m[2][0];
+            register MTH_tt_Vector3* d_ = &vC;
+            register float c0_, c1_;
+            asm { psq_l c0_, 0(c_), 0, 0; psq_l c1_, 8(c_), 1, 0; psq_st c0_, 0(d_), 0, 0; psq_st c1_, 8(d_), 1, 0 }
+        }
+        {   // vB and the four normals are copies of the same row: load it once, store five times
+            register const MTH_tt_Vector3* row1_ = (const MTH_tt_Vector3*)&M.m[1][0];
+            register float r0_, r1_;
+            asm { psq_l r0_, 0(row1_), 0, 0; psq_l r1_, 8(row1_), 1, 0 }
+#define RECT_NRM_STORE(d) { register MTH_tt_Vector3* _d = (d); asm { psq_st r0_, 0(_d), 0, 0; psq_st r1_, 8(_d), 1, 0 } }
+            RECT_NRM_STORE(nrm++);
+            RECT_NRM_STORE(nrm++);
+            RECT_NRM_STORE(nrm++);
+            RECT_NRM_STORE(nrm++);
+            RECT_NRM_STORE(&vB);
+#undef RECT_NRM_STORE
+        }
         fn_80015FD4(&vN, &vN, L->f24);
         fn_80015FD4(&vC, &vC, L->f28);
         fn_80010CE0(&pos[0], &vA, &vN);

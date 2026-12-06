@@ -1,5 +1,5 @@
 // Wild Magic distance queries and capsule tests (Wml::SqrDistance / Distance overloads of float, TestIntersection),
-// 8000792C-80009928 (packet D0530). Not written: SqrDistance(Vector3, Triangle3) at 80009290 (1316 bytes). Line3 / Ray3 / Segment3 / Vector3 accessors are unnamed (fn_ names).
+// 8000792C-80009928 (packet D0530). Line3 / Ray3 / Segment3 / Vector3 accessors are unnamed (fn_ names).
 #include "LyN/lyn.h"
 
 namespace Wml {
@@ -89,6 +89,9 @@ extern "C" void* fn_80010B4C(void* self);   // Ray3::Direction() const (this + 0
 extern "C" void* fn_80010B9C(void* self);   // Segment3::Origin() const (this + 0)
 extern "C" void* fn_80010BA8(void* self);   // Segment3::Direction() const (this + 0xC)
 extern "C" void* fn_80007920(void* self);   // Capsule3::Radius() (this + 0x18)
+extern "C" void* fn_80010C4C(void* self);   // Triangle3::Origin() const (this + 0)
+extern "C" void* fn_80010C58(void* self);   // Triangle3::Edge0() const (this + 0xC)
+extern "C" void* fn_80010C68(void* self);   // Triangle3::Edge1() const (this + 0x18)
 
 static inline const Wml::Vector<3, float>& LineOrigin(const Wml::Line3<float>& rkL) { return *(const Wml::Vector<3, float>*)fn_8000FA48((void*)&rkL); }
 static inline const Wml::Vector<3, float>& LineDirection(const Wml::Line3<float>& rkL) { return *(const Wml::Vector<3, float>*)fn_8000FA54((void*)&rkL); }
@@ -96,6 +99,9 @@ static inline const Wml::Vector<3, float>& RayOrigin(const Wml::Ray3<float>& rkR
 static inline const Wml::Vector<3, float>& RayDirection(const Wml::Ray3<float>& rkR) { return *(const Wml::Vector<3, float>*)fn_80010B4C((void*)&rkR); }
 static inline const Wml::Vector<3, float>& SegOrigin(const Wml::Segment3<float>& rkS) { return *(const Wml::Vector<3, float>*)fn_80010B9C((void*)&rkS); }
 static inline const Wml::Vector<3, float>& SegDirection(const Wml::Segment3<float>& rkS) { return *(const Wml::Vector<3, float>*)fn_80010BA8((void*)&rkS); }
+static inline const Wml::Vector<3, float>& TriOrigin(const Wml::Triangle3<float>& rkT) { return *(const Wml::Vector<3, float>*)fn_80010C4C((void*)&rkT); }
+static inline const Wml::Vector<3, float>& TriEdge0(const Wml::Triangle3<float>& rkT) { return *(const Wml::Vector<3, float>*)fn_80010C58((void*)&rkT); }
+static inline const Wml::Vector<3, float>& TriEdge1(const Wml::Triangle3<float>& rkT) { return *(const Wml::Vector<3, float>*)fn_80010C68((void*)&rkT); }
 
 // 80007930: line to line (non-unit directions, parameters solved from the 2x2 normal equations)
 // NONMATCHING: 95.6% line-line scheduling of the s/t products (logic verified)
@@ -719,7 +725,167 @@ template<> float Wml::Distance<float>(const Wml::Vector3<float>& rkP, const Wml:
     return Wml::Math<float>::Sqrt(Wml::SqrDistance<float>(rkP, rkSeg, pfSegParam));
 }
 
-// 800097B4: Distance(vector, triangle) = sqrt(SqrDistance); SqrDistance(vector, triangle) is not written yet
+// 80009290: vector to triangle (Wild Magic region tree: nine regions, parameters clamped to the triangle)
+// NONMATCHING: 97.9% operand scheduling of the fS/fT products (region logic verified against the m2c draft)
+template<> float Wml::SqrDistance<float>(const Wml::Vector3<float>& rkP, const Wml::Triangle3<float>& rkTri,
+                                         float* pfP0Param, float* pfP1Param) {
+    Wml::Vector3<float> kDiff(TriOrigin(rkTri) - rkP);
+    float fA00 = TriEdge0(rkTri).SquaredLength();
+    float fA01 = TriEdge0(rkTri).Dot(TriEdge1(rkTri));
+    float fA11 = TriEdge1(rkTri).SquaredLength();
+    float fB0 = kDiff.Dot(TriEdge0(rkTri));
+    float fB1 = kDiff.Dot(TriEdge1(rkTri));
+    float fC = kDiff.SquaredLength();
+    float fDet = Wml::Math<float>::FAbs(fA00 * fA11 - fA01 * fA01);
+    float fS = fA01 * fB1 - fA11 * fB0;
+    float fT = fA01 * fB0 - fA00 * fB1;
+    float fSqrDist;
+    if (fS + fT <= fDet) {
+        if (fS < 0.0f) {
+            if (fT < 0.0f) {
+                // region 4
+                if (fB0 < 0.0f) {
+                    fT = 0.0f;
+                    if (-fB0 >= fA00) {
+                        fS = 1.0f;
+                        fSqrDist = fC + (2.0f * fB0 + fA00);
+                    } else {
+                        fS = -fB0 / fA00;
+                        fSqrDist = fC + fB0 * fS;
+                    }
+                } else {
+                    fS = 0.0f;
+                    if (fB1 >= 0.0f) {
+                        fT = 0.0f;
+                        fSqrDist = fC;
+                    } else if (-fB1 >= fA11) {
+                        fT = 1.0f;
+                        fSqrDist = fC + (2.0f * fB1 + fA11);
+                    } else {
+                        fT = -fB1 / fA11;
+                        fSqrDist = fC + fB1 * fT;
+                    }
+                }
+            } else {
+                // region 3
+                fS = 0.0f;
+                if (fB1 >= 0.0f) {
+                    fT = 0.0f;
+                    fSqrDist = fC;
+                } else if (-fB1 >= fA11) {
+                    fT = 1.0f;
+                    fSqrDist = fC + (2.0f * fB1 + fA11);
+                } else {
+                    fT = -fB1 / fA11;
+                    fSqrDist = fC + fB1 * fT;
+                }
+            }
+        } else if (fT < 0.0f) {
+            // region 5
+            fT = 0.0f;
+            if (fB0 >= 0.0f) {
+                fS = 0.0f;
+                fSqrDist = fC;
+            } else if (-fB0 >= fA00) {
+                fS = 1.0f;
+                fSqrDist = fC + (2.0f * fB0 + fA00);
+            } else {
+                fS = -fB0 / fA00;
+                fSqrDist = fC + fB0 * fS;
+            }
+        } else {
+            // region 0: interior minimum
+            float fInvDet = 1.0f / fDet;
+            fT = fT * fInvDet;
+            fS = fS * fInvDet;
+            fSqrDist = fC + ((fS * ((2.0f * fB0) + ((fA00 * fS) + (fA01 * fT)))) + (fT * ((2.0f * fB1) + ((fA01 * fS) + (fA11 * fT)))));
+        }
+    } else {
+        if (fS < 0.0f) {
+            // region 2
+            float fTmp0 = fA01 + fB0;
+            float fTmp1 = fA11 + fB1;
+            if (fTmp1 > fTmp0) {
+                float fNumer = fTmp1 - fTmp0;
+                float fDenom = fA11 + -((2.0f * fA01) - fA00);
+                if (fNumer >= fDenom) {
+                    fS = 1.0f;
+                    fT = 0.0f;
+                    fSqrDist = fC + (2.0f * fB0 + fA00);
+                } else {
+                    fS = fNumer / fDenom;
+                    fT = 1.0f - fS;
+                    fSqrDist = fC + ((fS * ((2.0f * fB0) + ((fA00 * fS) + (fA01 * fT)))) + (fT * ((2.0f * fB1) + ((fA01 * fS) + (fA11 * fT)))));
+                }
+            } else {
+                fS = 0.0f;
+                if (fTmp1 <= 0.0f) {
+                    fT = 1.0f;
+                    fSqrDist = fC + (2.0f * fB1 + fA11);
+                } else if (fB1 >= 0.0f) {
+                    fT = 0.0f;
+                    fSqrDist = fC;
+                } else {
+                    fT = -fB1 / fA11;
+                    fSqrDist = fC + fB1 * fT;
+                }
+            }
+        } else if (fT < 0.0f) {
+            // region 6
+            float fTmp0 = fA01 + fB1;
+            float fTmp1 = fA00 + fB0;
+            if (fTmp1 > fTmp0) {
+                float fNumer = fTmp1 - fTmp0;
+                float fDenom = fA11 + -((2.0f * fA01) - fA00);
+                if (fNumer >= fDenom) {
+                    fS = 0.0f;
+                    fT = 1.0f;
+                    fSqrDist = fC + (2.0f * fB1 + fA11);
+                } else {
+                    fT = fNumer / fDenom;
+                    fS = 1.0f - fT;
+                    fSqrDist = fC + ((fS * ((2.0f * fB0) + ((fA00 * fS) + (fA01 * fT)))) + (fT * ((2.0f * fB1) + ((fA01 * fS) + (fA11 * fT)))));
+                }
+            } else {
+                fT = 0.0f;
+                if (fTmp1 <= 0.0f) {
+                    fS = 1.0f;
+                    fSqrDist = fC + (2.0f * fB0 + fA00);
+                } else if (fB0 >= 0.0f) {
+                    fS = 0.0f;
+                    fSqrDist = fC;
+                } else {
+                    fS = -fB0 / fA00;
+                    fSqrDist = fC + fB0 * fS;
+                }
+            }
+        } else {
+            // region 1
+            float fNumer = ((fA11 + fB1) - fA01) - fB0;
+            if (fNumer <= 0.0f) {
+                fS = 0.0f;
+                fT = 1.0f;
+                fSqrDist = fC + (2.0f * fB1 + fA11);
+            } else {
+                float fDenom = fA11 + -((2.0f * fA01) - fA00);
+                if (fNumer >= fDenom) {
+                    fS = 1.0f;
+                    fT = 0.0f;
+                    fSqrDist = fC + (2.0f * fB0 + fA00);
+                } else {
+                    fS = fNumer / fDenom;
+                    fT = 1.0f - fS;
+                    fSqrDist = fC + ((fS * ((2.0f * fB0) + ((fA00 * fS) + (fA01 * fT)))) + (fT * ((2.0f * fB1) + ((fA01 * fS) + (fA11 * fT)))));
+                }
+            }
+        }
+    }
+    if (pfP0Param != 0) *pfP0Param = fS;
+    if (pfP1Param != 0) *pfP1Param = fT;
+    return Wml::Math<float>::FAbs(fSqrDist);
+}
+
+// 800097B4: Distance(vector, triangle) = sqrt(SqrDistance)
 template<> float Wml::Distance<float>(const Wml::Vector3<float>& rkP, const Wml::Triangle3<float>& rkTri, float* pfP0, float* pfP1) {
     return Wml::Math<float>::Sqrt(Wml::SqrDistance<float>(rkP, rkTri, pfP0, pfP1));
 }

@@ -264,29 +264,29 @@ void WOR_tt_OneSecto_::ResetCptActifAndInactivatedValues(unsigned long v) {
     lbl_8054DD84->OBJAllWarnSectoChanged();
 }
 
-// NONMATCHING: 72% the target keeps the old flag compare before the store and branches on the reloaded byte
-extern "C" void fn_8011F374(WOR_tt_OneSecto_* s, long flag) {
-    volatile unsigned char* p = (volatile unsigned char*)s + 0x248;
+extern "C" void fn_8011F374(WOR_tt_OneSecto_* s, unsigned char flag) {
+    unsigned char* p = (unsigned char*)s + 0x248;
     unsigned char old = *p;
     *p = flag;
-    if (old == 0 && (unsigned char)flag != 0) {
-        lbl_8054DD84->OBJAllWarnSectoChanged();
-    } else if (old != 0 && *p == 0) {
-        lbl_8054DD84->OBJAllWarnSectoChanged();
+    if (old != 0 || flag == 0) {
+        if (old == 0) return;
+        if (*(volatile unsigned char*)p != 0) return;
     }
+    lbl_8054DD84->OBJAllWarnSectoChanged();
 }
 
-// NONMATCHING: 86% the target keeps the sum in r0 and re-reads the counter after the store
 unsigned long WOR_tt_OneSecto_::u32_AddCptActif(long v) {
     volatile unsigned long* p = (volatile unsigned long*)((char*)this + 0x244);
+    unsigned long nw;
     unsigned long old = *p;
-    unsigned long nw = old + v;
+    nw = old + v;
     *p = nw;
-    if (old == 0 && nw != 0) {
-        lbl_8054DD84->OBJAllWarnSectoChanged();
-    } else if (old != 0 && *p == 0) {
-        lbl_8054DD84->OBJAllWarnSectoChanged();
+    if (old != 0 || nw == 0) {
+        if (old == 0) goto end;
+        if (*p != 0) goto end;
     }
+    lbl_8054DD84->OBJAllWarnSectoChanged();
+end:
     return *p;
 }
 

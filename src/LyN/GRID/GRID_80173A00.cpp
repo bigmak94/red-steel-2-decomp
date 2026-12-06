@@ -9,7 +9,7 @@ extern void* lbl_8054DD84;                  // universe (ViD singleton)
 extern unsigned long lbl_8054DE20;          // pointer stack byte cursor (-4 per pop)
 extern unsigned long lbl_8054DE24;          // pointer stack count
 
-extern "C" void* fn_80076DE4(void* universe, void* pool, unsigned long index, unsigned short gen);
+extern "C" void* fn_80076DE4(void* universe, void* pool, unsigned long type, unsigned short index);   // ViD::po_ModifierGetByType in R4 (type r5, index r6)
 extern "C" long fn_8007E2C0();              // pop long
 extern "C" void fn_8007E434(long v);        // push long
 

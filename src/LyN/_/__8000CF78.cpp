@@ -140,18 +140,16 @@ template<class Real> bool FindTriSphrCoplanarIntersection(int i, const Wml::Vect
 
 extern Wml::Vector3<float> lbl_804A0E68;             // shared default vector, source of the copy ctors
 
-// NONMATCHING: 81% logic follows the asm; the discriminant/root block is scheduled differently and the frame is larger
+// NONMATCHING: 99.8% logic follows the asm; the discriminant/root block is scheduled differently and the frame is larger
 // 8000D8A4: swept vertex P + t*B against sphere; the first root is the contact time and point
 template<> bool FindSphereVertexIntersection<float>(const Wml::Vector3<float>& rkP, const Wml::Sphere3<float>& rkS,
                                                     const Wml::Vector3<float>& rkA, const Wml::Vector3<float>& rkB,
                                                     float& rfT, float fTMax, int& riNum, Wml::Vector3<float>* akPt) {
-    Wml::Vector<3, float> kAB = rkA - rkB;
-    Wml::Vector3<float> kD(kAB);
-    Wml::Vector<3, float> kCP = *(Wml::Vector3<float>*)fn_80010BF4((void*)&rkS) - rkP;
-    Wml::Vector3<float> kCP3(kCP);
+    Wml::Vector3<float> kD(rkA - rkB);
+    Wml::Vector3<float> kCP3(*(Wml::Vector3<float>*)fn_80010BF4((void*)&rkS) - rkP);
     Wml::Vector3<float> kCross = kCP3.Cross(kD);
     float fR = *(float*)fn_80010C00((void*)&rkS);
-    float fR2 = fR * fR;
+    float fR2 = fR * *(float*)fn_80010C00((void*)&rkS);
     float fDSq = kD.SquaredLength();
     if (kCross.SquaredLength() > fR2 * fDSq) return false;
     float fDot = kCP3.Dot(kD);
@@ -163,56 +161,49 @@ template<> bool FindSphereVertexIntersection<float>(const Wml::Vector3<float>& r
     rfT = (fA * fS) / (1.0f - fDot * fS);
     if (rfT > fTMax) return false;
     riNum = 1;
-    Wml::Vector<3, float> kOff = rfT * rkB;
-    akPt[0] = rkP + kOff;
+    akPt[0] = rkP + rfT * rkB;
     return true;
 }
 
-// NONMATCHING: 70% logic follows the asm; the Segment3 temporaries and the FindIntersection call site are laid out differently
+// NONMATCHING: 99.8% logic follows the asm; the Segment3 temporaries and the FindIntersection call site are laid out differently
 // 8000DA6C: edge i of triangle akTri swept against sphere rkS (coplanar case); the segment is fed to FindIntersection
 template<> bool FindTriSphrCoplanarIntersection<float>(int i, const Wml::Vector3<float>* akTri,
                                                        const Wml::Vector3<float>& rkA, const Wml::Vector3<float>& rkB,
                                                        const Wml::Vector3<float>& rkC, const Wml::Sphere3<float>& rkS,
                                                        const Wml::Vector3<float>& rkD, const Wml::Vector3<float>& rkE,
                                                        float& rfT, float fTMax, int& riNum, Wml::Vector3<float>* akPt) {
-    Wml::Vector<3, float> kDiff = akTri[i] - *(Wml::Vector3<float>*)fn_80010BF4((void*)&rkS);
-    Wml::Vector3<float> kPC(kDiff);
+    Wml::Vector3<float> kPC(akTri[i] - *(Wml::Vector3<float>*)fn_80010BF4((void*)&rkS));
     float fR = *(float*)fn_80010C00((void*)&rkS);
-    float fR2 = fR * fR;
+    float fR2 = fR * *(float*)fn_80010C00((void*)&rkS);
     if (kPC.SquaredLength() < fR2) {
         rfT = 0.0f;
         return false;
     }
-    Wml::Vector<3, float> kED = rkE - rkD;
-    Wml::Vector3<float> kED3(kED);
+    Wml::Vector3<float> kED3(rkE - rkD);
     if (kED3.Dot(kPC) <= 0.0f) return false;
     float fBP = rkB.Dot(akTri[i]);
     float fBC = rkB.Dot(*(Wml::Vector3<float>*)fn_80010BF4((void*)&rkS));
     float fDen = rkB.Dot(kED3);
     if (fDen == 0.0f) fDen = 0.0000001f;
-    Wml::Vector<3, float> kT = ((fBP - fBC) / fDen) * kED3;
-    Wml::Vector<3, float> kX = *(Wml::Vector3<float>*)fn_80010BF4((void*)&rkS) + kT;
-    Wml::Vector3<float> kX3(kX);
+    Wml::Vector3<float> kX3(*(Wml::Vector3<float>*)fn_80010BF4((void*)&rkS) + ((fBP - fBC) / fDen) * kED3);
     float fCP = rkC.Dot(akTri[i]);
     float fCX = rkC.Dot(kX3);
     Wml::Segment3<float> kSeg;
     if (fCX >= fCP) {
-        kSeg.m_kOrigin = akTri[i];
-        Wml::Vector<3, float> kDir = akTri[(i + 1) % 3] - akTri[i];
-        kSeg.m_kDirection = kDir;
+        *(Wml::Vector3<float>*)fn_80010B98((void*)&kSeg) = akTri[i];
+        *(Wml::Vector3<float>*)fn_80010BA0((void*)&kSeg) = akTri[(i + 1) % 3] - akTri[i];
     } else {
         if (i != 0) {
-            kSeg.m_kOrigin = akTri[i - 1];
+            *(Wml::Vector3<float>*)fn_80010B98((void*)&kSeg) = akTri[i - 1];
         } else {
-            kSeg.m_kOrigin = akTri[2];
+            *(Wml::Vector3<float>*)fn_80010B98((void*)&kSeg) = akTri[2];
         }
-        Wml::Vector<3, float> kDir = akTri[i] - kSeg.m_kOrigin;
-        kSeg.m_kDirection = kDir;
+        *(Wml::Vector3<float>*)fn_80010BA0((void*)&kSeg) = akTri[i] - *(Wml::Vector3<float>*)fn_80010B98((void*)&kSeg);
     }
     return Wml::FindIntersection<float>(kSeg, rkD, rkS, rkE, rfT, fTMax, riNum, akPt, rkA);
 }
 
-// NONMATCHING: 92% interval return layout differs (ble/li shared exit), logic verified
+// NONMATCHING: 92.6% interval return layout differs (ble/li shared exit), logic verified
 // 8000DD2C: interval overlap of [fA,fB] and [fC,fD] along rkA, rkB, with the times rfT0 (entry) and rfT1 (exit)
 template<> bool Wml::AxisTest<float>(const Wml::Vector3<float>& rkA, const Wml::Vector3<float>& rkB, float fA,
                                      float fB, float fC, float fD, float& rfT0, float& rfT1, float fTMax) {
@@ -249,7 +240,7 @@ template<> bool Wml::AxisTest<float>(const Wml::Vector3<float>& rkA, const Wml::
     return true;
 }
 
-// NONMATCHING: 93% interval return layout differs (ble/li shared exit), logic verified
+// NONMATCHING: 93.2% interval return layout differs (ble/li shared exit), logic verified
 // 8000DF4C: the same interval test on two contact configurations; reSide is CS_LEFT or CS_RIGHT for the entry side
 template<> bool Wml::AxisFind<float>(const Wml::Vector3<float>& rkA0, const Wml::Vector3<float>& rkA1,
                                      const Wml::ContactConfig<float>& rkC0, const Wml::ContactConfig<float>& rkC1,
@@ -298,24 +289,24 @@ template<> bool Wml::AxisFind<float>(const Wml::Vector3<float>& rkA0, const Wml:
     return true;
 }
 
-// NONMATCHING: 40% the target copies the 9 words with lwzu/stwu; this loop keeps separate addi updates
+// NONMATCHING: 48.9% the target copies the 9 words with lwzu/stwu; this loop keeps separate addi updates
 // 8000E198: word copy of the 9 vertex words, then the two interval floats
 template<> Wml::ContactConfig<float>& Wml::ContactConfig<float>::operator=(const ContactConfig& rkC) {
-    unsigned long* pd = m_aulData;
-    const unsigned long* ps = rkC.m_aulData;
-    pd[0] = ps[0];
-    for (int i = 0; i < 4; i++) {
-        pd[1] = ps[1];
-        pd = pd + 2;
-        ps = ps + 2;
-        pd[0] = ps[0];
+    unsigned long* d = m_aulData;
+    const unsigned long* s = rkC.m_aulData;
+    unsigned long w0 = s[0];
+    d[0] = w0;
+    s = s + 1;
+    d = d + 1;
+    for (int i = 0; i < 8; i++) {
+        *d++ = *s++;
     }
     m_fMin = rkC.m_fMin;
     m_fMax = rkC.m_fMax;
     return *this;
 }
 
-// NONMATCHING: 57% logic follows the asm (entry/exit intersections, wrap-around); frame and temp order differ
+// NONMATCHING: 57.2% logic follows the asm (entry/exit intersections, wrap-around); frame and temp order differ
 // 8000E1D8: Sutherland-Hodgman clip of a convex polygon against rkN.X - fConstant >= 0 (eps-biased test).
 // The temporary polygon is written back to akVertex with its new quantity in riQuantity.
 template<> void Wml::ClipConvexPolygonAgainstPlane<float>(const Wml::Vector3<float>& rkN, float fConstant,
@@ -391,7 +382,7 @@ template<> void Wml::ClipConvexPolygonAgainstPlane<float>(const Wml::Vector3<flo
     riQuantity = k;
 }
 
-// NONMATCHING: 91% accumulation order of the three |projection| terms differs (register choice)
+// NONMATCHING: 91.0% accumulation order of the three |projection| terms differs (register choice)
 // 8000E768
 template<> void Wml::BoxProjection<float>(const Wml::Vector3<float>& rkP, const Wml::Box3<float>& rkBox, float& rfMin,
                                           float& rfMax) {
@@ -407,7 +398,7 @@ template<> void Wml::BoxProjection<float>(const Wml::Vector3<float>& rkP, const 
     rfMax = fC + fSum;
 }
 
-// NONMATCHING: 17% decision tree transcribed leaf by leaf from the asm (same stores); spill and branch layout differ
+// NONMATCHING: 17.2% decision tree transcribed leaf by leaf from the asm (same stores); spill and branch layout differ
 // 8000E8B0: which box face/edge/corner the point lies beyond; the leaves store the vertex-order words, 0x24/0x28 the interval
 template<> void Wml::GetBoxConfiguration<float>(const Wml::Vector3<float>& rkP, const Wml::Box3<float>& rkBox,
                                                 Wml::ContactConfig<float>& rkCfg) {
@@ -521,19 +512,18 @@ template<> void Wml::GetBoxConfiguration<float>(const Wml::Vector3<float>& rkP, 
     rkCfg.m_fMax = fD + fR;
 }
 
-// NONMATCHING: 63% logic follows the asm; the Vector3 temporaries and the clip call order differ in layout
 // 8000EF60
 template<> void Wml::FindContactSetCoplanarLineRect<float>(const Wml::Vector3<float>* akSeg,
                                                            const Wml::Vector3<float>* akRect, int& riQuantity,
                                                            Wml::Vector3<float>* akOut) {
     riQuantity = 2;
     memcpy(akOut, akSeg, 2 * sizeof(Wml::Vector3<float>));
+    int prev = 3;
     for (int k = 0; k < 4; k++) {
-        int prev = (k + 3) % 4;
-        Wml::Vector<3, float> kd = akRect[k] - akRect[prev];
-        Wml::Vector3<float> kN(kd);
+        Wml::Vector3<float> kN(akRect[k] - akRect[prev]);
         float fC = kN.Dot(akRect[prev]);
         Wml::ClipConvexPolygonAgainstPlane<float>(kN, fC, riQuantity, akOut);
+        prev = k;
     }
 }
 
@@ -558,54 +548,52 @@ template<> Wml::Vector3<float> Wml::GetPoint<float>(int i, const Wml::Box3<float
     return kRet;
 }
 
-// NONMATCHING: 71% min/max branch layout differs
 // 8000F1D8
 template<> void Wml::LineProjection<float>(const Wml::Vector3<float>& rkP, const Wml::Vector3<float>* akLine,
                                            float& rfMin, float& rfMax) {
-    float fD0 = rkP.Dot(akLine[0]);
-    float fD1 = rkP.Dot(akLine[1]);
-    rfMin = fD0;
-    rfMax = fD0;
-    if (fD1 < rfMin) {
-        rfMin = fD1;
-    } else if (fD1 > fD0) {
-        rfMax = fD1;
+    float afD[2];
+    afD[0] = rkP.Dot(akLine[0]);
+    afD[1] = rkP.Dot(akLine[1]);
+    rfMin = afD[0];
+    rfMax = afD[0];
+    if (afD[1] < rfMin) {
+        rfMin = afD[1];
+    } else if (afD[1] > afD[0]) {
+        rfMax = afD[1];
     }
 }
 
-// NONMATCHING: 62% the two flag words and min/max stores are written in a different order
 // 8000F25C
 template<> void Wml::GetLineConfiguration<float>(const Wml::Vector3<float>& rkP, const Wml::Vector3<float>* akLine,
                                                  Wml::ContactConfig<float>& rkCfg) {
-    float fD0 = rkP.Dot(akLine[0]);
-    float fD1 = rkP.Dot(akLine[1]);
-    if (Wml::Math<float>::FAbs(fD1 - fD0) >= 0.0000001f) {
-        rkCfg.m_aulData[0] = 1;
-    } else {
+    float afD[2];
+    afD[0] = rkP.Dot(akLine[0]);
+    afD[1] = rkP.Dot(akLine[1]);
+    if (Wml::Math<float>::FAbs(afD[1] - afD[0]) < 0.0000001f) {
         rkCfg.m_aulData[0] = 0;
-    }
-    if (fD0 >= fD1) {
-        rkCfg.m_fMin = fD1;
-        rkCfg.m_fMax = fD0;
-        rkCfg.m_aulData[1] = 1;
-        rkCfg.m_aulData[2] = 0;
     } else {
-        rkCfg.m_fMin = fD0;
-        rkCfg.m_fMax = fD1;
+        rkCfg.m_aulData[0] = 1;
+    }
+    if (afD[0] < afD[1]) {
+        rkCfg.m_fMin = afD[0];
+        rkCfg.m_fMax = afD[1];
         rkCfg.m_aulData[1] = 0;
         rkCfg.m_aulData[2] = 1;
+    } else {
+        rkCfg.m_fMin = afD[1];
+        rkCfg.m_fMax = afD[0];
+        rkCfg.m_aulData[1] = 1;
+        rkCfg.m_aulData[2] = 0;
     }
 }
 
-// NONMATCHING: 87% temporaries and the negation (unary minus) are scheduled differently
 // 8000F320
 template<> void Wml::FindContactSetColinearLines<float>(const Wml::Vector3<float>* akSeg,
                                                         const Wml::Vector3<float>* akLine, int& riQuantity,
                                                         Wml::Vector3<float>* akOut) {
     riQuantity = 2;
     memcpy(akOut, akSeg, 2 * sizeof(Wml::Vector3<float>));
-    Wml::Vector<3, float> kd = akLine[1] - akLine[0];
-    Wml::Vector3<float> kN(kd);
+    Wml::Vector3<float> kN(akLine[1] - akLine[0]);
     float fC = kN.Dot(akLine[0]);
     Wml::ClipConvexPolygonAgainstPlane<float>(kN, fC, riQuantity, akOut);
     kN = -kN;
@@ -613,7 +601,6 @@ template<> void Wml::FindContactSetColinearLines<float>(const Wml::Vector3<float
     Wml::ClipConvexPolygonAgainstPlane<float>(kN, fC, riQuantity, akOut);
 }
 
-// NONMATCHING: 89% temporaries and the crossing-point expression layout differ
 // 8000F3D8: segment akLine crossing the plane (rkNormal, rkPt); the crossing point is the single output
 template<> void Wml::FindContactSetLineThroughPlane<float>(const Wml::Vector3<float>* akLine,
                                                            const Wml::Vector3<float>& rkPt,
@@ -624,54 +611,49 @@ template<> void Wml::FindContactSetLineThroughPlane<float>(const Wml::Vector3<fl
     float fA = rkNormal.Dot(akLine[0]);
     float fB = rkNormal.Dot(akLine[1]);
     float t = (fPlane - fA) / (fB - fA);
-    Wml::Vector<3, float> kd = akLine[1] - akLine[0];
-    akOut[0] = akLine[0] + t * kd;
+    akOut[0] = akLine[0] + t * (akLine[1] - akLine[0]);
 }
 
-// NONMATCHING: 74% Cross/SquaredLength temporaries are laid out differently; logic follows the asm
+// NONMATCHING: 99.9% Cross/SquaredLength temporaries are laid out differently; logic follows the asm
 // 8000F4B0
 template<> void Wml::FindContactSetLinLin<float>(const Wml::Vector3<float>* akA, const Wml::Vector3<float>* akB,
                                                  int& riQuantity, Wml::Vector3<float>* akOut) {
-    Wml::Vector<3, float> ku = akA[1] - akA[0];
-    Wml::Vector3<float> kU(ku);
-    Wml::Vector<3, float> kv = akB[1] - akB[0];
-    Wml::Vector3<float> kV(kv);
+    Wml::Vector3<float> kU(akA[1] - akA[0]);
+    Wml::Vector3<float> kV(akB[1] - akB[0]);
     Wml::Vector3<float> kCross = kU.Cross(kV);
     float fUU = kU.SquaredLength();
     float fVV = kV.SquaredLength();
     float fCC = kCross.SquaredLength();
-    if (fCC < 0.0000001f * fUU * fVV) {
+    if (fCC < fVV * (0.0000001f * fUU)) {
         FindContactSetColinearLines<float>(akA, akB, riQuantity, akOut);
     } else {
-        Wml::Vector<3, float> ku2 = akA[1] - akA[0];
-        Wml::Vector3<float> kU2(ku2);
-        Wml::Vector3<float> kN = kCross.Cross(kU2);
+        Wml::Vector3<float> kN = kCross.Cross(Wml::Vector3<float>(akA[1] - akA[0]));
         FindContactSetLineThroughPlane<float>(akB, akA[0], kN, riQuantity, akOut);
     }
 }
 
-// NONMATCHING: 63% min/max branch layout differs
 // 8000F5EC
 template<> void Wml::TriProjection<float>(const Wml::Vector3<float>& rkP, const Wml::Vector3<float>* akTri,
                                           float& rfMin, float& rfMax) {
-    float fD0 = rkP.Dot(akTri[0]);
-    float fD1 = rkP.Dot(akTri[1]);
-    float fD2 = rkP.Dot(akTri[2]);
-    rfMin = fD0;
-    rfMax = fD0;
-    if (fD1 < rfMin) {
-        rfMin = fD1;
-    } else if (fD1 > rfMax) {
-        rfMax = fD1;
+    float afD[3];
+    afD[0] = rkP.Dot(akTri[0]);
+    afD[1] = rkP.Dot(akTri[1]);
+    afD[2] = rkP.Dot(akTri[2]);
+    rfMin = afD[0];
+    rfMax = afD[0];
+    if (afD[1] < rfMin) {
+        rfMin = afD[1];
+    } else if (afD[1] > afD[0]) {
+        rfMax = afD[1];
     }
-    if (fD2 < rfMin) {
-        rfMin = fD2;
-    } else if (fD2 > rfMax) {
-        rfMax = fD2;
+    if (afD[2] < rfMin) {
+        rfMin = afD[2];
+    } else if (afD[2] > rfMax) {
+        rfMax = afD[2];
     }
 }
 
-// NONMATCHING: 94% tie-pattern tree written as ternaries; the same stores
+// NONMATCHING: 93.9% tie-pattern tree written as ternaries; the same stores
 // 8000F6A8: sorts the three projections; word 0 is the tie pattern, words 1-3 the vertex order, 0x24/0x28 min/max
 template<> void Wml::GetTriConfiguration<float>(const Wml::Vector3<float>& rkP, const Wml::Vector3<float>* akTri,
                                                 Wml::ContactConfig<float>& rkCfg) {
@@ -746,22 +728,19 @@ template<> void Wml::GetTriConfiguration<float>(const Wml::Vector3<float>& rkP, 
     }
 }
 
-// NONMATCHING: 60% edge temporaries use an array (default-ctor calls differ) and the normal ordering differs
+// NONMATCHING: 99.9% edge temporaries use an array (default-ctor calls differ) and the normal ordering differs
 // 8000F908
 template<> void Wml::FindContactSetColinearLineTri<float>(const Wml::Vector3<float>* akSeg,
                                                           const Wml::Vector3<float>* akTri, int& riQuantity,
                                                           Wml::Vector3<float>* akOut) {
     riQuantity = 2;
     memcpy(akOut, akSeg, 2 * sizeof(Wml::Vector3<float>));
-    Wml::Vector<3, float> kd0 = akTri[1] - akTri[0];
-    Wml::Vector3<float> kE0(kd0);
-    Wml::Vector<3, float> kd1 = akTri[2] - akTri[1];
-    Wml::Vector3<float> kE1(kd1);
-    Wml::Vector<3, float> kd2 = akTri[0] - akTri[2];
-    Wml::Vector3<float> kE2(kd2);
+    Wml::Vector3<float> kE0(akTri[1] - akTri[0]);
+    Wml::Vector3<float> kE1(akTri[2] - akTri[1]);
+    Wml::Vector3<float> kE2(akTri[0] - akTri[2]);
     Wml::Vector3<float> kN = kE0.Cross(kE1);
     for (int i = 0; i < 3; i++) {
-        Wml::Vector3<float> kPlane = kN.Cross(i == 0 ? kE0 : (i == 1 ? kE1 : kE2));
+        Wml::Vector3<float> kPlane = kN.Cross((&kE0)[i]);
         float fC = kPlane.Dot(akTri[i]);
         Wml::ClipConvexPolygonAgainstPlane<float>(kPlane, fC, riQuantity, akOut);
     }

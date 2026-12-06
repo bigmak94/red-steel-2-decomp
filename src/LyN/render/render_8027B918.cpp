@@ -35,7 +35,6 @@ extern "C" void fn_8027D718(void* self);
 extern "C" void fn_8027D788(void* self, unsigned char alpha);
 void WGL_WaitDrawSync();
 struct K3D_2DRenderer;
-// NONMATCHING: 80.3% loader branch layout
 extern "C" long fn_8027D574(K3D_2DRenderer* self, const char* name);
 extern "C" void* fn_8027CEC8(K3D_2DRenderer* self, unsigned long size);
 // NONMATCHING: 93.0% loop codegen (bdnz and pointer stride)
@@ -43,7 +42,6 @@ extern "C" void fn_8027CBA4(K3D_2DRenderer* self);
 extern "C" void fn_8027CB30(K3D_2DRenderer* self);
 extern "C" void fn_8027CEA8(K3D_2DRenderer* self);
 extern "C" void* fn_8027D680(K3D_2DRenderer* self);
-// NONMATCHING: 80.0% register allocation, group-state stores
 extern "C" void fn_8027C93C(K3D_2DRenderer* self, unsigned long unused, long a, long b);
 extern "C" void fn_8027B684(K3D_2DRenderer* self, unsigned short flags);
 int STD_strncmp(const char* a, const char* b, int n);
@@ -112,7 +110,7 @@ struct K3D_2DRenderer {
     float f20;                   // 0x20 timer
     float f24;                   // 0x24 hold time
     char name[0x100];            // 0x28 splash name
-    unsigned long state;         // 0x128 0 idle, 1 loading, 2 named, 3 running
+    long state;                  // 0x128 0 idle, 1 loading, 2 named, 3 running
     char p12c[0x15c - 0x12c];
     void* m_quads;               // 0x15C sprite quad pool (0x34 bytes per quad, 0x400 quads)
     MTH_tt_Vector3 vec160;       // 0x160
@@ -191,7 +189,7 @@ struct K3D_MatSpr_ {
 
 // Render-group lookup keyed by material: returns the id of the current group when its keys match, else opens a
 // new group (max 200). The material entry f of mat (mat->table[f]) fills the group's colour/size fields.
-// NONMATCHING: 87.4% register allocation and block order in the new-group path
+// NONMATCHING: 93.2% register allocation of the new-group path (fields via self->m_cur)
 extern "C" long fn_8027B918(K3D_2DRenderer* self, K3D_material* mat, unsigned short f) {
     unsigned long fl = 0;
     if (K3D_HW()->flags & 1) {
@@ -210,15 +208,14 @@ extern "C" long fn_8027B918(K3D_2DRenderer* self, K3D_material* mat, unsigned sh
         fn_800D196C("[K3D]ERR0602: Max group reached in 2DRender ! Extra group won't be displayed. Add More groups !\n");
         return -1;
     }
-    K3D_2DGroup* g = &self->m_groups[self->m_nGroups];
-    self->m_cur = g;
-    g->used = 1;
-    g->id = self->m_nGroups;
-    g->f24 = (unsigned short)fl;
-    g->d20 = 0x101;
-    g->ulC = (unsigned long)mat;
-    g->h10 = f;
-    g->a14 = 0;
+    self->m_cur = &self->m_groups[self->m_nGroups];
+    self->m_cur->used = 1;
+    self->m_cur->id = self->m_nGroups;
+    self->m_cur->f24 = (unsigned short)fl;
+    self->m_cur->d20 = 0x101;
+    self->m_cur->ulC = (unsigned long)mat;
+    self->m_cur->h10 = f;
+    self->m_cur->a14 = 0;
     self->m_nGroups++;
 
     K3D_MatEntry_* e = mat->table[f];
@@ -383,12 +380,12 @@ void K3D_2DRenderer::AddSpriteToList(float f1, float f2, float f3, float f4, uns
 // size), the others are transformed by the 2D matrix; every quad is then copied into the vertex, UV and colour
 // buffers at the current quad count (u2C), and the list is emptied.
 extern "C" void fn_800B4364(MTH_tt_Vector3* v, void* mat);
-// NONMATCHING: 60.8% four-corner transform path and buffer copy order
+// NONMATCHING: 67.0% four-corner transform: float operand order and loop register allocation
 extern "C" void fn_8027C320(K3D_2DRenderer* self) {
     char* L = (char*)lbl_8054E178;
-    if (self->m_nSprites == 0) return;
     float W = (float)U32(L, 0x5c0);
     float H = (float)U32(L, 0x5c4);
+    if (self->m_nSprites == 0) return;
     unsigned long k = 0;
     unsigned long off = 0;
     while (k < self->m_nSprites) {
@@ -448,14 +445,14 @@ extern "C" void fn_8027C320(K3D_2DRenderer* self) {
 
 // Renders the 2D pass: resets the buffers when nothing was added, builds the sprite list and the render groups,
 // sets the view / projection of the render context (a selects the z-flipped 2D view) and submits the groups.
-// NONMATCHING: 68.0% render-state branch layout and matrix setup
+// NONMATCHING: 73.1% stack layout of the cnt/record pass; unrolled identity-matrix loop
 extern "C" void fn_8027C67C(K3D_2DRenderer* self, long a, long b) {
     char* L = (char*)lbl_8054E178;
     U32(L, 0x41c) = U32(L, 0x41c) & 0xf3f9f7e3;
     unsigned long cnt[2];
     cnt[0] = 0;
     cnt[1] = 0;
-    if (self->u20c4 == 0) {
+    if ((char*)self + 0x216c == 0 || self->u20c4 == 0) {
         fn_8027CB30(self);
         return;
     }
@@ -510,9 +507,9 @@ extern "C" void fn_8027C67C(K3D_2DRenderer* self, long a, long b) {
     fn_8028329C(L);
 }
 // Submits the render groups: per group, loads the material state from the group record and draws it.
+// NONMATCHING: 94.7% loop register allocation; extsb on the d20 byte
 extern "C" void fn_8027C93C(K3D_2DRenderer* self, unsigned long unused, long a, long b) {
-    char* mat = (char*)self->m_mat;
-    U32(mat, 0x3c) = (unsigned long)-1;
+    U32((char*)self->m_mat, 0x3c) = (unsigned long)-1;
     K3D_2DGroup* end = &self->m_groups[self->m_nGroups];
     unsigned long k = 0;
     for (K3D_2DGroup* g = &self->m_groups[0]; g < end; g++, k++) {
@@ -525,28 +522,28 @@ extern "C" void fn_8027C93C(K3D_2DRenderer* self, unsigned long unused, long a, 
             void** vt = *(void***)lbl_8054E178;
             ((void (*)(void*, void*, void*, void*, long))vt[53])(lbl_8054E178, self->m_vfmt, self->m_dum, &buf, 1);
         }
-        U32(mat, 0x16c) = g->a14;
+        U32((char*)self->m_mat, 0x16c) = g->a14;
         if (g->b18 != 0) {
-            U32(mat, 0x170) = g->b18;
-            U32(mat, 0x178) = 1;
+            U32((char*)self->m_mat, 0x170) = g->b18;
+            U32((char*)self->m_mat, 0x178) = 1;
         } else {
-            U32(mat, 0x170) = 0;
-            U32(mat, 0x178) = 0;
+            U32((char*)self->m_mat, 0x170) = 0;
+            U32((char*)self->m_mat, 0x178) = 0;
         }
-        U32(mat, 0x190) = g->c1c;
-        *(unsigned char*)(mat + 0x194) = (unsigned char)((g->d20 >> 8) & 0xff);
-        *(unsigned char*)(mat + 0x195) = (unsigned char)(g->d20 & 0xff);
+        U32((char*)self->m_mat, 0x190) = g->c1c;
+        *((char*)self->m_mat + 0x194) = (unsigned char)((g->d20 & 0xff00) >> 8);
+        *((char*)self->m_mat + 0x195) = (unsigned char)(g->d20 & 0xff);
         U32(lbl_8054E178, 0x424) = U32(lbl_8054E178, 0x420);
-        U32(mat, 0x174) = (U32(mat, 0x16c) == 0);
-        void** mvt = *(void***)mat;
-        ((void (*)(void*))mvt[7])(mat);
+        U32((char*)self->m_mat, 0x174) = (U32((char*)self->m_mat, 0x16c) != 0);
+        void** mvt = *(void***)self->m_mat;
+        ((void (*)(void*))mvt[7])(self->m_mat);
         void** svt = *(void***)self;
         ((void (*)(void*, unsigned short, unsigned long))svt[4])(self, g->e22, g->c1c);
         fn_8029B41C(lbl_8054E178, k);
-        ((void (*)(void*))mvt[8])(mat);
+        ((void (*)(void*))mvt[8])(self->m_mat);
     }
-    U32(mat, 0x16c) = 0;
-    U32(mat, 0x170) = 0;
+    U32((char*)self->m_mat, 0x16c) = 0;
+    U32((char*)self->m_mat, 0x170) = 0;
 }
 
 // ---- render-group reset and double-buffer swap ------------------------------------------------------------
@@ -683,10 +680,10 @@ extern "C" void fn_8027CF6C(K3D_2DRenderer* self) {
 }
 
 // Per-frame splash update; returns 1 while the splash is still visible (alpha 255 at the end).
-// NONMATCHING: 87.9% alpha computation and block layout
+// NONMATCHING: 90.4% state dispatch as compare chain, register of self/alpha swapped
 extern "C" long fn_8027CFD4(K3D_2DRenderer* self) {
-    long alpha = 0xff;
     if (self->state == 0) return 1;
+    long alpha = 0xff;
     if (self->state == 1) {
         if (fn_8027D680(self) == 0) goto L184;
         self->state = 2;
@@ -725,9 +722,8 @@ L184:
     return ((unsigned char)alpha == 0xff);
 }
 
-// NONMATCHING: 68.8% boolean result codegen (subic/subfe)
 extern "C" long fn_8027D1E8(K3D_2DRenderer* self) {
-    return self->state == 0;
+    return self->state != 0;
 }
 
 // Ends the splash: marks the busy flag, releases the texture, clears the name and the state.
@@ -748,45 +744,52 @@ void K3D_2DRenderer::StartObject() {
 }
 
 // Mask state for the 2D pass (mode 1..5 pick colour/alpha/depth writes; flag 1 selects the second GX mode).
-// NONMATCHING: 49.6% GX state writes ordering and branch layout
+// NONMATCHING: 81.7% GX state writes order; tail register allocation
 void K3D_2DRenderer::SetMask(unsigned short mode, unsigned long flag) {
-    char* L = (char*)lbl_8054E178;
-    if (mode == 1) {
-        U32(L, -0x51d4) = 1; U32(L, -0x51d8) = 1;
-        ((K3D_S*)L)->RSDepthFunc(2);
-        U32(L, -0x51d0) = 0; U32(L, -0x51d8) = 1;
+    switch (mode) {
+    case 1:
+        U32(lbl_8054E178, -0x51d4) = 1; U32(lbl_8054E178, -0x51d8) = 1;
+        ((K3D_S*)lbl_8054E178)->RSDepthFunc(2);
+        U32(lbl_8054E178, -0x51d0) = 0; U32(lbl_8054E178, -0x51d8) = 1;
         WGL_SetColorUpdate(1); WGL_SetAlphaUpdate(1);
-    } else if (mode == 2) {
-        U32(L, -0x51d4) = 1; U32(L, -0x51d8) = 1;
-        ((K3D_S*)L)->RSDepthFunc(4);
-        U32(L, -0x51d0) = 0; U32(L, -0x51d8) = 1;
+        break;
+    case 2:
+        U32(lbl_8054E178, -0x51d4) = 1; U32(lbl_8054E178, -0x51d8) = 1;
+        ((K3D_S*)lbl_8054E178)->RSDepthFunc(4);
+        U32(lbl_8054E178, -0x51d0) = 0; U32(lbl_8054E178, -0x51d8) = 1;
         WGL_SetColorUpdate(1); WGL_SetAlphaUpdate(1);
-    } else if (mode == 3) {
-        U32(L, -0x51d4) = 1; U32(L, -0x51d8) = 1;
-        ((K3D_S*)L)->RSDepthFunc(0);
-        U32(L, -0x51d0) = 1; U32(L, -0x51d8) = 1;
+        break;
+    case 3:
+        U32(lbl_8054E178, -0x51d4) = 1; U32(lbl_8054E178, -0x51d8) = 1;
+        ((K3D_S*)lbl_8054E178)->RSDepthFunc(0);
+        U32(lbl_8054E178, -0x51d0) = 1; U32(lbl_8054E178, -0x51d8) = 1;
         WGL_SetColorUpdate(1); WGL_SetAlphaUpdate(1);
-    } else if (mode == 4) {
-        U32(L, -0x51d4) = 1; U32(L, -0x51d8) = 1;
-        ((K3D_S*)L)->RSDepthFunc(2);
-        U32(L, -0x51d0) = 1; U32(L, -0x51d8) = 1;
+        break;
+    case 4:
+        U32(lbl_8054E178, -0x51d4) = 1; U32(lbl_8054E178, -0x51d8) = 1;
+        ((K3D_S*)lbl_8054E178)->RSDepthFunc(2);
+        U32(lbl_8054E178, -0x51d0) = 1; U32(lbl_8054E178, -0x51d8) = 1;
         WGL_SetColorUpdate(0); WGL_SetAlphaUpdate(0);
-    } else if (mode == 5) {
-        U32(L, -0x51d4) = 1; U32(L, -0x51d8) = 1;
-        ((K3D_S*)L)->RSDepthFunc(0);
-        U32(L, -0x51d0) = 1; U32(L, -0x51d8) = 1;
+        break;
+    case 5:
+        U32(lbl_8054E178, -0x51d4) = 1; U32(lbl_8054E178, -0x51d8) = 1;
+        ((K3D_S*)lbl_8054E178)->RSDepthFunc(0);
+        U32(lbl_8054E178, -0x51d0) = 1; U32(lbl_8054E178, -0x51d8) = 1;
         WGL_SetColorUpdate(1); WGL_SetAlphaUpdate(1);
-    } else {
-        U32(L, -0x51d4) = 0; U32(L, -0x51d8) = 1;
-        ((K3D_S*)L)->RSDepthFunc(0);
-        U32(L, -0x51d0) = 0; U32(L, -0x51d8) = 1;
+        break;
+    default:
+        U32(lbl_8054E178, -0x51d4) = 0; U32(lbl_8054E178, -0x51d8) = 1;
+        ((K3D_S*)lbl_8054E178)->RSDepthFunc(0);
+        U32(lbl_8054E178, -0x51d0) = 0; U32(lbl_8054E178, -0x51d8) = 1;
         WGL_SetColorUpdate(1); WGL_SetAlphaUpdate(1);
+        break;
     }
+    char* L = (char*)lbl_8054E178;
     if (U32(L, -0x51d8) != 0) {
         unsigned long A = U32(L, -0x51d4);
         unsigned long C = U32(L, -0x51d0);
         if (A == 0 && C != 0) fn_8020A740(1, 7, 1);
-        else fn_8020A740((unsigned char)(A == 0), U32(L, -0x51cc), (unsigned char)(C == 0));
+        else fn_8020A740((unsigned char)(A != 0), U32(L, -0x51cc), (unsigned char)(C != 0));
         U32(L, -0x51d8) = 0;
     }
     if (flag == 1) {
@@ -803,6 +806,7 @@ extern "C" void fn_8027D568(void* a, unsigned long* p) {
 }
 
 // Loads the splash texture '/logos/Splash<name>.tpl' (or the default one) and starts its load.
+// NONMATCHING: 80.3% stack layout (zeroed z pair at 0x18) and reload after the store
 extern "C" long fn_8027D574(K3D_2DRenderer* self, const char* name) {
     char buf[0x400];
     fn_8003C908(buf, 0x400, "/logos/Splash%s.tpl", name);

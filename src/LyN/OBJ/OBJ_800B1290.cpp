@@ -82,19 +82,12 @@ extern "C" void fn_800B1D38(GRP*, long);
 // NONMATCHING: 99.4% register allocation in the children loop
 extern "C" void fn_800B1F10(GRP*, long);
 extern "C" void* fn_800B1A94(OBJ*);
-// NONMATCHING: 85.3% pending-handle resolve in GRP_POP_BVO: branch and register order differ
 extern "C" void* fn_800B1B70(void*);
-// NONMATCHING: 84.4% pending-handle resolve in GRP_POP_BVO: branch and register order differ
 extern "C" void* fn_800B1C68(void*);
-// NONMATCHING: 85.0% pending-handle resolve in GRP_POP_BVO: branch and register order differ
 extern "C" void* fn_800B1E38(void*);
-// NONMATCHING: 85.0% pending-handle resolve in GRP_POP_BVO: branch and register order differ
 extern "C" void* fn_800B2078(void*);
-// NONMATCHING: 85.3% pending-handle resolve in GRP_POP_BVO: branch and register order differ
 extern "C" void* fn_800B2150(void*);
-// NONMATCHING: 85.0% pending-handle resolve in GRP_POP_BVO: branch and register order differ
 extern "C" void* fn_800B187C(void*);
-// NONMATCHING: 84.1% pending-handle resolve in GRP_POP_BVO: branch and register order differ
 extern "C" void* fn_800B19C8(void*);
 extern "C" void* fn_800B1AB0(void*);
 extern "C" void* fn_800B1B04(void*);
@@ -126,10 +119,12 @@ static inline OBJ* GRP_Child(const GRP* g, unsigned long i) {
     unsigned long _c = *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380C); \
     if (_c & 1) { \
         if (_c & 0x10000) { \
-            void* _r = fn_80076DE4((char*)lbl_8054DD84, *(char**)((char*)lbl_8054DD84 + 0xC) + 0x18, ((_c & 0xFFFF0000) >> 17), (_c & 0xFFFF) >> 1); \
+            unsigned long _lo = _c & 0xFFFF; unsigned long _hi = _c & 0xFFFF0000; unsigned short _idx = _lo >> 1; \
+            void* _r = fn_80076DE4((char*)lbl_8054DD84, *(char**)((char*)lbl_8054DD84 + 0xC) + 0x18, _hi >> 17, _idx); \
             *(void**)((char*)lbl_8054DDF0 + 0x2380C) = _r; \
         } else { \
-            void* _r = fn_80076DE4((char*)lbl_8054DD84, *(char**)((char*)lbl_8054DDF0 + 0x23804) + 0x2C, ((_c & 0xFFFF0000) >> 17), (_c & 0xFFFF) >> 1); \
+            unsigned long _lo = _c & 0xFFFF; unsigned long _hi = _c & 0xFFFF0000; unsigned short _idx = _lo >> 1; \
+            void* _r = fn_80076DE4((char*)lbl_8054DD84, *(char**)((char*)lbl_8054DDF0 + 0x23804) + 0x2C, _hi >> 17, _idx); \
             *(void**)((char*)lbl_8054DDF0 + 0x2380C) = _r; \
         } \
     } \
@@ -206,6 +201,7 @@ extern "C" void fn_800B1414(GRP* g) {
 }
 
 // ---- 0x800B187C: pops g; removes the OBJ fn_80090490() returns from g; returns this + 4
+// NONMATCHING: 90.8% pending-handle resolve in GRP_POP_BVO: branch and register order differ
 extern "C" void* fn_800B187C(void* self) {
     void* g;
     GRP_POP_BVO(g);
@@ -227,6 +223,7 @@ extern "C" void fn_800B17E8(GRP* g, OBJ* o) {
 }
 
 // ---- 0x800B19C8: pops g; fn_800B1954(g); returns this + 4
+// NONMATCHING: 90.3% pending-handle resolve in GRP_POP_BVO: branch and register order differ
 extern "C" void* fn_800B19C8(void* self) {
     void* g;
     GRP_POP_BVO(g);
@@ -275,6 +272,7 @@ extern "C" void* fn_800B1A94(OBJ* o) {
 }
 
 // ---- 0x800B1B70: pops g; pops idx; pushes GRP_ObjGetByRank_C(g, idx); returns this + 4
+// NONMATCHING: 91.0% pending-handle resolve in GRP_POP_BVO: branch and register order differ
 extern "C" void* fn_800B1B70(void* self) {
     void* g;
     GRP_POP_BVO(g);
@@ -292,6 +290,7 @@ OBJ* GRP_ObjGetByRank_C(GRP* g, long idx) {
 }
 
 // ---- 0x800B1C68: pops g; pushes its object count; returns this + 4
+// NONMATCHING: 90.5% pending-handle resolve in GRP_POP_BVO: branch and register order differ
 extern "C" void* fn_800B1C68(void* self) {
     void* g;
     GRP_POP_BVO(g);
@@ -308,6 +307,7 @@ long GRP_ObjGetCount_C(GRP* g) {
 }
 
 // ---- 0x800B1E38: pops g; pops flag; fn_800B1D38(g, flag); returns this + 4
+// NONMATCHING: 90.8% pending-handle resolve in GRP_POP_BVO: branch and register order differ
 extern "C" void* fn_800B1E38(void* self) {
     void* g;
     GRP_POP_BVO(g);
@@ -353,6 +353,7 @@ extern "C" void fn_800B1D38(GRP* g, long flag) {
 }
 
 // ---- 0x800B2078: pops g; pops flag; fn_800B1F10(g, flag); returns this + 4
+// NONMATCHING: 90.8% pending-handle resolve in GRP_POP_BVO: branch and register order differ
 extern "C" void* fn_800B2078(void* self) {
     void* g;
     GRP_POP_BVO(g);
@@ -402,6 +403,7 @@ extern "C" void fn_800B1F10(GRP* g, long flag) {
 }
 
 // ---- 0x800B2150: pops g; pushes the position of its owner; returns this + 4
+// NONMATCHING: 91.0% pending-handle resolve in GRP_POP_BVO: branch and register order differ
 extern "C" void* fn_800B2150(void* self) {
     void* g;
     GRP_POP_BVO(g);

@@ -146,22 +146,26 @@ public:
     void GenerateSet(unsigned long on);
     void SetVBRenderParticule();
     void SetVBRenderTrace();
+    void RenderMeta();
 };
 
 // ---- 0x801A3B6C: AllocParticles(K3D_PArticleModel*)
 // NONMATCHING: 81% register and stack-slot order of the heap pool lookup differs (logic and calls verified)
 void PAR_subsystem::AllocParticles(K3D_PArticleModel* model) {
-    char* s = (char*)this;
-    unsigned long size = *(unsigned long*)((char*)model + 0x244) * 0x154;
+    char* s;
+    unsigned long size;
+    s = (char*)this;
+    size = *(unsigned long*)((char*)model + 0x244) * 0x154;
     if (size == 0) {
         fn_800403C4(lbl_804A807C, *(void**)(s + 0x1E4));
         *(void**)(s + 0x1E4) = 0;
     } else if (*(unsigned long*)(s + 0x1D4) != 0) {
         *(void**)(s + 0x1E4) = fn_800404E8(lbl_804A807C, *(void**)(s + 0x1E4), size);
     } else {
+        char* heap;
         unsigned long* t = fn_802CC540(0);
-        char* heap = lbl_804A807C;
         unsigned long k = 0;
+        heap = lbl_804A807C;
         if (t) {
             k = *(unsigned long*)((char*)t + (*(unsigned long*)(heap + 0x388) << 2));
         }
@@ -205,20 +209,41 @@ void PAR_subsystem::LinkParticleModel(K3D_PArticleModel* model) {
 }
 
 // ---- 0x801A3D5C: UpdateInternalMatrix()
-// NONMATCHING: 66% paired-single math written as plain float math (logic verified)
-// Paired-single math in the original (ps_muls0/ps_madds1/ps_sum0 chain); written as plain float math: logic
-// verified (row vector this+0x84..0x8C times the object matrix plus its translation, stored at this+0x114).
+// NONMATCHING: 90% paired-single chain written with asm (logic verified, register choice differs)
+// Row vector this+0x84..0x8C times the object matrix plus its translation (P[32..34]), stored at this+0x114.
 void PAR_subsystem::UpdateInternalMatrix() {
     char* s = (char*)this;
     if (*(unsigned long*)(s + 0x1B8) & 0x100) {
         if (s + 0x94 != s + 0x4) memcpy(s + 0x94, s + 0x4, 0x90);
-        float* P = (float*)fn_8006D108(*(void**)(*(char**)(s + 0x1BC) + 0x18), 1, 1);
-        float t0 = *(float*)(s + 0x84);
-        float t1 = *(float*)(s + 0x88);
-        float t2 = *(float*)(s + 0x8C);
-        *(float*)(s + 0x114) = t0 * P[0] + t1 * P[4] + t2 * P[8] + P[32];
-        *(float*)(s + 0x118) = t0 * P[1] + t1 * P[5] + t2 * P[9] + P[33];
-        *(float*)(s + 0x11C) = t0 * P[2] + t1 * P[6] + t2 * P[10] + P[34];
+        register char* sb = s;
+        register float* m = (float*)fn_8006D108(*(void**)(*(char**)(s + 0x1BC) + 0x18), 1, 1);
+        register float f0, f1, f2, f3, f4, f5;
+        asm {
+            psq_l f5, 0x84(sb), 0, 0
+            psq_l f0, 0(m), 0, 0
+            psq_l f4, 0x8c(sb), 1, 0
+            ps_muls0 f3, f0, f5
+            psq_l f0, 0x10(m), 0, 0
+            ps_madds1 f2, f0, f5, f3
+            psq_l f0, 0x20(m), 0, 0
+            ps_madds0 f3, f0, f4, f2
+            psq_st f3, 0x114(sb), 0, 0
+            psq_l f2, 0x8(m), 1, 0
+            psq_l f0, 0x18(m), 1, 0
+            ps_merge00 f1, f2, f0
+            psq_l f0, 0x28(m), 1, 0
+            ps_mul f2, f5, f1
+            ps_mul f1, f4, f0
+            ps_sum0 f0, f2, f0, f2
+            ps_add f1, f1, f0
+            psq_st f1, 0x11c(sb), 1, 0
+            psq_l f0, 0x80(m), 0, 0
+            ps_add f0, f3, f0
+            psq_st f0, 0x114(sb), 0, 0
+            psq_l f0, 0x88(m), 1, 0
+            ps_add f0, f1, f0
+            psq_st f0, 0x11c(sb), 1, 0
+        }
     } else {
         MTH_TrMatrixMul((MTH_tt_TrMatrix*)(s + 0x94), (MTH_tt_TrMatrix*)(s + 0x4), (MTH_tt_TrMatrix*)fn_8006D108(*(void**)(*(char**)(s + 0x1BC) + 0x18), 1, 1));
     }
@@ -270,7 +295,7 @@ void PAR_subsystem::SetConstraintId(unsigned long id, unsigned long flag) {
 }
 
 // ---- 0x801A3F88: AddTransfert(K3D_tt_Particule*, MTH_tt_Vector3*)
-// NONMATCHING: 88% record address recomputed per use; paired-single normalize schedule differs (logic verified)
+// NONMATCHING: 96% register choice of the normalize chain differs (logic verified)
 void PAR_subsystem::AddTransfert(K3D_tt_Particule* p, MTH_tt_Vector3* b) {
     char* s = (char*)this;
     char* obj = *(char**)(s + 0x1BC);
@@ -284,11 +309,11 @@ void PAR_subsystem::AddTransfert(K3D_tt_Particule* p, MTH_tt_Vector3* b) {
     if (b) {
         register MTH_tt_Vector3* _b = b;
         register char* _rec = *(char**)(s + 0x1F8) + *(unsigned long*)(s + 0x1FC) * 0x160;
+        register float r;
         register float t;
-        register float l2;
         register float c05;
         register float c3;
-        register float r;
+        register float l2;
         register float zero = lbl_8054F060;
         asm {
             psq_l f1, 0(_b), 0, 0
@@ -314,20 +339,20 @@ void PAR_subsystem::AddTransfert(K3D_tt_Particule* p, MTH_tt_Vector3* b) {
                 psq_st t, 0x15C(_rec), 1, 0
             }
         } else {
-            *(float*)(*(char**)(s + 0x1F8) + *(unsigned long*)(s + 0x1FC) * 0x160 + 0x15C) = zero;
-            *(float*)(*(char**)(s + 0x1F8) + *(unsigned long*)(s + 0x1FC) * 0x160 + 0x158) = zero;
-            *(float*)(*(char**)(s + 0x1F8) + *(unsigned long*)(s + 0x1FC) * 0x160 + 0x154) = zero;
+            *(float*)(_rec + 0x15C) = zero;
+            *(float*)(_rec + 0x158) = zero;
+            *(float*)(_rec + 0x154) = zero;
         }
     } else {
         register char* _rec2 = *(char**)(s + 0x1F8) + *(unsigned long*)(s + 0x1FC) * 0x160;
-        register float z;
         register float zz;
+        register float z;
         z = lbl_8054F060;
         asm {
             ps_merge00 zz, z, z
             psq_st zz, 0x154(_rec2), 0, 0
         }
-        *(float*)(*(char**)(s + 0x1F8) + *(unsigned long*)(s + 0x1FC) * 0x160 + 0x15C) = lbl_8054F078;
+        *(float*)(_rec2 + 0x15C) = lbl_8054F078;
     }
     *(unsigned long*)(*(char**)(s + 0x1F8) + *(unsigned long*)(s + 0x1FC) * 0x160 + 0x12C) = 0;
     *(unsigned long*)(s + 0x1FC) += 1;
@@ -424,19 +449,100 @@ void PAR_subsystem::SetVBRenderTrace() {
     }
 }
 
-// 0x801A43D8 RenderMeta (888 bytes, metaball render path with CMetaballs): not attempted in this pass.
+// ---- 0x801A43D8: RenderMeta()
+// NONMATCHING: 94% register order of the particle loop and one extra reload differ (logic verified)
+extern "C" float fn_80016250(float x);                       // fabsf
+extern "C" void* __ct__10CMetaballsFv(void* self);            // CMetaballs constructor (returns this)
+extern "C" void Create__10CMetaballsFv(void* self);
+extern "C" void Render__10CMetaballsFv(void* self);
+extern float lbl_8054F238;                                   // 0.0001f
+void PAR_subsystem::RenderMeta() {
+    char* s = (char*)this;
+    if (*(void**)(s + 0x410) == 0) {
+        char* model0 = *(char**)(s + 0x214);
+        if (*(long*)(model0 + 0x54) == 3) {
+            unsigned long* t = fn_802CC540(0);
+            char* heap = lbl_804A807C;
+            unsigned long k = 0;
+            if (t) {
+                k = *(unsigned long*)((char*)t + (*(unsigned long*)(heap + 0x388) << 2));
+            }
+            void* pool = *(void**)(heap + k * 0x2C + 0x3C);
+            void* p = fn_800400DC(lbl_804A807C, 0x2C0, pool);
+            if (p) p = __ct__10CMetaballsFv(p);
+            *(void**)(s + 0x410) = p;
+            *(void**)((char*)p + 0x2BC) = this;
+            Create__10CMetaballsFv(*(void**)(s + 0x410));
+        }
+    }
+    char* model = *(char**)(s + 0x214);
+    float e0 = fn_80016250(*(float*)(model + 0x3C) - *(float*)(model + 0x30));
+    float e1 = fn_80016250(*(float*)(model + 0x38) - *(float*)(model + 0x2C));
+    float e2 = fn_80016250(*(float*)(model + 0x34) - *(float*)(model + 0x28));
+    float e3 = fn_80016250(*(float*)(model + 0x38) - *(float*)(model + 0x2C));
+    float e4 = fn_80016250(*(float*)(model + 0x34) - *(float*)(model + 0x28));
+    float bc = (float)__fsel(e4 - e3, e2, e1);
+    float e5 = fn_80016250(*(float*)(model + 0x3C) - *(float*)(model + 0x30));
+    float e6 = fn_80016250(*(float*)(model + 0x38) - *(float*)(model + 0x2C));
+    float e7 = fn_80016250(*(float*)(model + 0x34) - *(float*)(model + 0x28));
+    float e8 = fn_80016250(*(float*)(model + 0x38) - *(float*)(model + 0x2C));
+    float e9 = fn_80016250(*(float*)(model + 0x34) - *(float*)(model + 0x28));
+    float mx = (float)__fsel(e9 - e8, e7, e6);
+    float ext = (float)__fsel(mx - e5, bc, e0);
+    ext = ext * lbl_8054F0DC;
+    float* M = (float*)fn_8006D108(*(void**)(*(char**)(s + 0x1BC) + 0x18), 1, 1);
+    unsigned long i;
+    char* p = *(char**)(s + 0x1E4);
+    *(unsigned long*)(*(char**)(s + 0x410) + 0x8) = 0;
+    float thr = lbl_8054F238;
+    for (i = 0; i < *(unsigned long*)(s + 0x1D8); i++) {
+        char* meta = *(char**)(s + 0x410);
+        if (*(long*)(meta + 0x8) == 0x20) break;
+        char* obj = *(char**)(s + 0x1BC);
+        float v = *(float*)(p + 0x8C) * *(float*)(obj + 0x54);
+        v = v / ext;
+        *(float*)(meta + *(unsigned long*)(meta + 0x8) * 0x14 + 0x18) = v;
+        meta = *(char**)(s + 0x410);
+        if (*(float*)(meta + *(unsigned long*)(meta + 0x8) * 0x14 + 0x18) >= thr) {
+            meta = *(char**)(s + 0x410);
+            *(float*)(meta + *(unsigned long*)(meta + 0x8) * 0x14 + 0xC) = *(float*)(p + 0x8) - M[32];
+            meta = *(char**)(s + 0x410);
+            *(float*)(meta + *(unsigned long*)(meta + 0x8) * 0x14 + 0x10) = *(float*)(p + 0xC) - M[33];
+            meta = *(char**)(s + 0x410);
+            *(float*)(meta + *(unsigned long*)(meta + 0x8) * 0x14 + 0x14) = *(float*)(p + 0x10) - M[34];
+            meta = *(char**)(s + 0x410);
+            *(float*)(meta + *(unsigned long*)(meta + 0x8) * 0x14 + 0xC) = *(float*)(meta + *(unsigned long*)(meta + 0x8) * 0x14 + 0xC) / ext;
+            meta = *(char**)(s + 0x410);
+            *(float*)(meta + *(unsigned long*)(meta + 0x8) * 0x14 + 0x10) = *(float*)(meta + *(unsigned long*)(meta + 0x8) * 0x14 + 0x10) / ext;
+            meta = *(char**)(s + 0x410);
+            *(float*)(meta + *(unsigned long*)(meta + 0x8) * 0x14 + 0x14) = *(float*)(meta + *(unsigned long*)(meta + 0x8) * 0x14 + 0x14) / ext;
+            meta = *(char**)(s + 0x410);
+            *(unsigned long*)(meta + *(unsigned long*)(meta + 0x8) * 0x14 + 0x1C) = *(unsigned long*)(p + 0x88);
+            meta = *(char**)(s + 0x410);
+            *(unsigned long*)(meta + 0x8) += 1;
+        }
+        p += 0x154;
+    }
+    Render__10CMetaballsFv(*(void**)(s + 0x410));
+}
 
 // ---- 0x801A4750: SetOrientSpeed(unsigned long, MTH_tt_Vector3*, MTH_tt_Matrix44*)
-// NONMATCHING: 87% stack slots for the basis vectors differ (logic and column mapping verified)
+// NONMATCHING: 95% stack slots for the basis vectors differ (logic and column mapping verified)
 // Builds an orthonormal basis from v: a = normalize(v), b = normalize(a x up), c = normalize(a x b), up = (0,1,0).
 // Mode 11: columns (b, a, c); 12: (a, c, b); 13: (b, c, a). Other modes write nothing.
 void SetOrientSpeed(unsigned long mode, MTH_tt_Vector3* v, MTH_tt_Matrix44* m) {
-    MTH_tt_Vector3 up;
-    MTH_tt_Vector3 a;
     MTH_tt_Vector3 b;
-    up.x = 0.0f;
-    up.y = 1.0f;
-    up.z = 0.0f;
+    MTH_tt_Vector3 a;
+    MTH_tt_Vector3 up;
+    register MTH_tt_Vector3* upp = &up;
+    register float z0 = lbl_8054F060;
+    register float o1 = lbl_8054F078;
+    register float pv;
+    asm {
+        ps_merge00 pv, z0, o1
+        psq_st pv, 0(upp), 0, 0
+    }
+    up.z = z0;
     MTH_M_VecCopy(&a, v);
     MTH_Vec3NormalizeEqual(&a);
     MTH_Vec3CrossProduct(&b, &a, &up);
@@ -498,7 +604,186 @@ void SetRotateAngle(unsigned long mode, float fa, float fb, float fc, float fd, 
     f[6] = ff * (sC * t3b - sA * cC);
 }
 
-// 0x801A4B1C fn_801A4B1C (1244 bytes, per-subsystem matrix and orientation update): not attempted in this pass.
+// NONMATCHING: 85% branch layout of the mode 7..9 test and the register/stack order of the loops differ (logic verified against the asm)
+// ---- 0x801A4B1C: fn_801A4B1C (unnamed) per-subsystem record writer: 3x4 matrices per particle (stride 0x34),
+// orientation/rotation matrices from the particle angles, and the mode-7..9 side records (stride 0xC).
+extern "C" unsigned long fn_8028259C(void* k3d);
+extern "C" void fn_802825BC(void* k3d, unsigned long v);
+void MTH_Matrix44SetIdentity(MTH_tt_Matrix44* m);
+void MTH_Matrix33MulTrNoExtra(MTH_tt_Matrix44* out, const MTH_tt_Matrix44* a, const MTH_tt_Vector3* v, const MTH_tt_Matrix44* b);
+
+class PAR_Owner {                                   // model+0x14 object: slot 2 at vtable 0x10
+public:
+    virtual void vf0();
+    virtual void vf1();
+    virtual void* vf2(unsigned long z, void* o);
+};
+
+class PAR_RecBuf {                                  // instance record buffer at +0x1C0: slot 6 at vtable 0x20
+public:
+    virtual void vf0();
+    virtual void vf1();
+    virtual void vf2();
+    virtual void vf3();
+    virtual void vf4();
+    virtual void vf5();
+    virtual void vf6();
+};
+
+extern "C" void fn_801A4B1C(void* arg) {
+    char* s = (char*)arg;
+    char* model = *(char**)(s + 0x214);
+    if (model == 0) return;
+    if (*(unsigned long*)(model + 0x14) == 0) return;
+    fn_802825BC(lbl_8054E178, fn_8028259C(lbl_8054E178));
+    char* obj = *(char**)(s + 0x1C0);
+    if (obj == 0) return;
+    char* rec = *(char**)(obj + 0x28);
+    if (rec == 0) return;
+    char* rec28 = *(char**)(obj + 0x2C);
+    MTH_tt_Matrix44 B;
+    MTH_tt_Matrix44 A;
+    MTH_tt_Matrix44 out;
+    MTH_Matrix44SetIdentity(&A);
+    MTH_Matrix44SetIdentity(&B);
+    *(unsigned char*)(*(char**)(s + 0x1C0) + 0x40) = *(unsigned char*)(*(char**)(s + 0x214) + 0x4D0);
+    unsigned short ix = *(unsigned short*)(s + 0x1E2);
+    if (((*(unsigned long*)(*(char**)(s + 0x214) + 0x240) & 0x200) | 0xC00) == 0) {
+        // never taken with the 0xC00 mask above; kept as the second loop of the matching layout
+        unsigned long off = ix * 0x154;
+        while (ix != 0xFFFF) {
+            char* p = *(char**)(s + 0x1E4) + off;
+            char* m = *(char**)(s + 0x214);
+            char* o = *(char**)(s + 0x1BC);
+            long mode = *(long*)(m + 0x58);
+            float f3 = *(float*)(o + 0x54);
+            float f30 = f3 * *(float*)(p + 0x8C);
+            float f29 = f3 * *(float*)(p + 0x90);
+            float f28 = f3 * *(float*)(p + 0x94);
+            unsigned long useOut = 0;
+            if ((unsigned long)(mode - 0xB) <= 2) {
+                B.m[0][0] = f30;
+                B.m[1][1] = f29;
+                B.m[2][2] = f28;
+                SetOrientSpeed((unsigned long)mode, (MTH_tt_Vector3*)(p + 0x20), &A);
+                useOut = 1;
+            } else if (mode >= 7) {
+                if (mode > 9) {
+                } else {
+                    *(long*)(rec28 + 0) = mode;
+                    *(unsigned long*)(rec28 + 4) = 1;
+                    *(unsigned long*)(rec28 + 8) = *(unsigned long*)(m + 0x240) & 0x400000;
+                }
+            }
+            if (useOut) {
+                MTH_Matrix33MulTrNoExtra(&out, &A, (const MTH_tt_Vector3*)A.m[3], &B);
+                *(float*)(rec + 0x0) = out.m[0][0];
+                *(float*)(rec + 0x10) = out.m[1][0];
+                *(float*)(rec + 0x20) = out.m[2][0];
+                *(float*)(rec + 0x4) = out.m[0][1];
+                *(float*)(rec + 0x14) = out.m[1][1];
+                *(float*)(rec + 0x24) = out.m[2][1];
+                *(float*)(rec + 0x8) = out.m[0][2];
+                *(float*)(rec + 0x18) = out.m[1][2];
+                *(float*)(rec + 0x28) = out.m[2][2];
+            } else {
+                *(float*)(rec + 0x0) = f30;
+                *(float*)(rec + 0x14) = f29;
+                *(float*)(rec + 0x28) = f28;
+                *(float*)(rec + 0x20) = 0.0f;
+                *(float*)(rec + 0x10) = 0.0f;
+                *(float*)(rec + 0x24) = 0.0f;
+                *(float*)(rec + 0x4) = 0.0f;
+                *(float*)(rec + 0x18) = 0.0f;
+                *(float*)(rec + 0x8) = 0.0f;
+            }
+            rec28 += 0xC;
+            p = *(char**)(s + 0x1E4) + off;
+            *(float*)(rec + 0xC) = *(float*)(p + 0x8);
+            p = *(char**)(s + 0x1E4) + off;
+            *(float*)(rec + 0x1C) = *(float*)(p + 0xC);
+            p = *(char**)(s + 0x1E4) + off;
+            *(float*)(rec + 0x2C) = *(float*)(p + 0x10);
+            p = *(char**)(s + 0x1E4) + off;
+            *(unsigned long*)(rec + 0x30) = *(unsigned long*)(p + 0x88);
+            rec += 0x34;
+            p = *(char**)(s + 0x1E4) + off;
+            ix = *(unsigned short*)(p + 0x6);
+            off = ix * 0x154;
+        }
+        return;
+    }
+    float fz = lbl_8054F060;
+    unsigned long off = ix * 0x154;
+    while (ix != 0xFFFF) {
+        char* p = *(char**)(s + 0x1E4) + off;
+        char* o = *(char**)(s + 0x1BC);
+        float f3 = *(float*)(o + 0x54);
+        float f4 = f3 * *(float*)(p + 0x8C);
+        float f5 = f3 * *(float*)(p + 0x90);
+        float f6 = f3 * *(float*)(p + 0x94);
+        char* m = *(char**)(s + 0x214);
+        if (*(float*)(p + 0xE8) != fz || *(float*)(p + 0xEC) != fz || *(float*)(p + 0xF0) != fz) {
+            SetRotateAngle(*(unsigned long*)(m + 0x240), *(float*)(p + 0xE8), *(float*)(p + 0xEC), *(float*)(p + 0xF0), f4, f5, f6, &B);
+        } else {
+            B.m[0][0] = f4;
+            B.m[1][1] = f5;
+            B.m[2][2] = f6;
+        }
+        long mode = *(long*)(*(char**)(s + 0x214) + 0x58);
+        unsigned long useOut = 0;
+        if ((unsigned long)(mode - 0xB) <= 2) {
+            SetOrientSpeed((unsigned long)mode, (MTH_tt_Vector3*)(p + 0x20), &A);
+            useOut = 1;
+        } else if (mode >= 7) {
+            if (mode > 9) {
+            } else {
+                *(long*)(rec28 + 0) = mode;
+                *(unsigned long*)(rec28 + 4) = 1;
+                *(unsigned long*)(rec28 + 8) = *(unsigned long*)(m + 0x240) & 0x400000;
+            }
+        }
+        if (useOut) {
+            MTH_Matrix33MulTrNoExtra(&out, &A, (const MTH_tt_Vector3*)A.m[3], &B);
+            *(float*)(rec + 0x0) = out.m[0][0];
+            *(float*)(rec + 0x10) = out.m[1][0];
+            *(float*)(rec + 0x20) = out.m[2][0];
+            *(float*)(rec + 0x4) = out.m[0][1];
+            *(float*)(rec + 0x14) = out.m[1][1];
+            *(float*)(rec + 0x24) = out.m[2][1];
+            *(float*)(rec + 0x8) = out.m[0][2];
+            *(float*)(rec + 0x18) = out.m[1][2];
+            *(float*)(rec + 0x28) = out.m[2][2];
+        } else {
+            *(float*)(rec + 0x0) = B.m[0][0];
+            *(float*)(rec + 0x10) = B.m[1][0];
+            *(float*)(rec + 0x20) = B.m[2][0];
+            *(float*)(rec + 0x4) = B.m[0][1];
+            *(float*)(rec + 0x14) = B.m[1][1];
+            *(float*)(rec + 0x24) = B.m[2][1];
+            *(float*)(rec + 0x8) = B.m[0][2];
+            *(float*)(rec + 0x18) = B.m[1][2];
+            *(float*)(rec + 0x28) = B.m[2][2];
+        }
+        rec28 += 0xC;
+        p = *(char**)(s + 0x1E4) + off;
+        *(float*)(rec + 0xC) = *(float*)(p + 0x8);
+        p = *(char**)(s + 0x1E4) + off;
+        *(float*)(rec + 0x1C) = *(float*)(p + 0xC);
+        p = *(char**)(s + 0x1E4) + off;
+        *(float*)(rec + 0x2C) = *(float*)(p + 0x10);
+        p = *(char**)(s + 0x1E4) + off;
+        *(unsigned long*)(rec + 0x30) = *(unsigned long*)(p + 0x88);
+        rec += 0x34;
+        p = *(char**)(s + 0x1E4) + off;
+        ix = *(unsigned short*)(p + 0x6);
+        off = ix * 0x154;
+    }
+    *(long*)(obj + 0x24) = (long)(rec - *(char**)(obj + 0x28)) / 0x34;
+    PAR_Owner* owner = (PAR_Owner*)*(char**)(*(char**)(s + 0x214) + 0x14);
+    *(void**)(*(char**)(s + 0x1C0) + 0x34) = owner->vf2(0, *(char**)(s + 0x1C0));
+    ((PAR_RecBuf*)*(char**)(s + 0x1C0))->vf6();
+}
 
 // ---- 0x801A4FF8: ApplyAlways()
 // NONMATCHING: 99.7% last-instruction scheduling only (logic verified)

@@ -153,20 +153,20 @@ extern "C" char* fn_80166468(char* pc) {
 }
 
 // Float query on a VIF item: 0.0 when the item is missing, otherwise lbl_8054E0E8 - item->+0x94->+0x24.
-// NONMATCHING: 82.3% register allocation and block layout of the shared VIF prelude
+// NONMATCHING: 94.6% extra register copy of the item pointer (li r4,0 for the zeroed local)
 extern "C" float fn_80166580(VIF* self, long a, long b) {
     if (*(unsigned long*)((char*)self + 4) & 0x10000)
         return 0.0f;
     char* obj = fn_80169760(self, a, b);
-    if (obj) {
-        char* p = *(char**)(obj + 0x94);
-        if (p)
-            return lbl_8054E0E8 - *(float*)(p + 0x24);
-    }
-    return 0.0f;
+    char* p = 0;
+    if (obj != 0)
+        p = *(char**)(obj + 0x94);
+    if (p == 0)
+        return 0.0f;
+    return lbl_8054E0E8 - *(float*)(p + 0x24);
 }
 
-// NONMATCHING: 89.4% register allocation and block layout of the shared VIF prelude
+// NONMATCHING: 93.1% operand scheduling of the shared VIF prelude (clrrwi/srwi interleave)
 extern "C" char* fn_801665E0(char* pc) {
     VIF_TAKE_CURRENT();
     long p2;
@@ -175,9 +175,7 @@ extern "C" char* fn_801665E0(char* pc) {
     p2 = fn_8007E2C0();
     float f = fn_80166580(cur, p2, p1);
     *(float*)(lbl_8054DE18 + lbl_8054DE20) = f;
-    unsigned long n = lbl_8054DE24;
-    lbl_8054DE1C[n] = (unsigned long)(lbl_8054DE18 + lbl_8054DE20);
-    lbl_8054DE24 = n + 1;
+    lbl_8054DE1C[lbl_8054DE24++] = (unsigned long)(lbl_8054DE18 + lbl_8054DE20);
     lbl_8054DE20 = lbl_8054DE20 + 4;
     return pc + 4;
 }

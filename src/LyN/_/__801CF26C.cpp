@@ -505,11 +505,9 @@ float SLib_smx::f_GetMorphIn(float f) const {
 }
 
 // 801CFF20
-// NONMATCHING: 87.2% compiler emits frsp for 1.0f - v
 float SLib_smx::f_GetMorphOut(float f) const {
     if (curve1c != 0 && curve20 != 0) {
-        float v = fn_801D3558(curve20, f, f30);
-        v = 1.0f - v;
+        float v = 1.0f - fn_801D3558(curve20, f, f30);
         SLib_Clamp<float>(v, 0.0f, 1.0f);
         return v;
     }

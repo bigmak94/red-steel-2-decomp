@@ -112,8 +112,8 @@ struct OggVF_ {
     long ready_state;           // 0x58
     long current_serialno;      // 0x5C
     long current_link;          // 0x60
-    double bittrack;            // 0x64
-    double samptrack;           // 0x6C
+    char bittrack[8];           // 0x64 (double, unaligned: write via *(double*)vf->bittrack)
+    char samptrack[8];          // 0x6C
     char os[0x166];             // 0x74 ogg_stream_state
     char vd[0x68];              // 0x1DA vorbis_dsp_state
     char vb[0x6C];              // 0x242 vorbis_block
@@ -144,12 +144,12 @@ struct ogg_page_ { unsigned char* header; long header_len; unsigned char* body; 
 extern "C" long fn_801F9F98(OggVF_* vf, long pad, long long pos);       // _ov_pcm_seek_page
 extern "C" long fn_801F8E84(OggVF_* vf);                                 // _make_decode_ready
 extern "C" long fn_801ED1EC(void* os, ogg_packet_* op);                  // ogg_stream_packetout
-extern "C" long fn_801ED1E4(void* os, long unused);                      // ogg_stream_packetout(NULL) (discard)
+extern "C" long fn_801ED1E4(void* os, ogg_packet_* op);                  // ogg_stream_packetout (op NULL = discard)
 extern "C" long fn_801F818C(vorbis_info_* vi, ogg_packet_* op);         // vorbis_packet_blocksize
 extern "C" long fn_80200F18(vorbis_info_* vi, long flag);               // vorbis_info_blocksize
 extern "C" long fn_801F806C(void* vb, ogg_packet_* op);                 // vorbis_synthesis (header part)
 extern "C" long fn_801FBF50(void* vd, void* vb);                        // vorbis_synthesis_blockin
-extern "C" long fn_801F8368(OggVF_* vf, ogg_page_* og, long long n);    // _get_next_page
+extern "C" long long fn_801F8368(OggVF_* vf, ogg_page_* og, long long n);    // _get_next_page
 extern "C" long fn_801EC354(ogg_page_* og);                             // ogg_page_serialno
 extern "C" void fn_801ECC78(void* os, ogg_page_* og);                   // ogg_stream_pagein
 extern "C" void fn_801ED050(void* os, long serialno);                   // ogg_stream_reset_serialno
@@ -190,6 +190,108 @@ extern "C" long long fn_801F9998(OggVF_* vf, long i) {
     }
     long idx = i * 2 + 1;
     return vf->pcmlengths[idx];
+}
+
+extern "C" long fn_801EC3B4(void* os, long serialno);                    // ogg_stream_init
+extern "C" long fn_801ED00C(void* os);                                   // ogg_stream_reset
+extern "C" long fn_801EC444(void* os);                                   // ogg_stream_clear
+extern "C" long fn_801EC270(ogg_page_* og);                              // ogg_page_eos
+extern "C" long fn_801F82F8(OggVF_* vf, long pad, long long pos);       // _seek_helper (page seek setup)
+extern "C" long fn_801FBE7C(vorbis_dsp_state_* v);                       // vorbis_synthesis_restart
+extern double lbl_8054F340;                                              // 0.0
+
+// vorbisfile.c page-seek tail: sets pcm_offset from the granule of the first packet of the target page
+// NONMATCHING: 79.8% granule-sum loop unrolling (compiler emits a plain loop, target has 8x unroll with per-element index math)
+extern "C" long fn_801F9A78(OggVF_* vf, long pad, long long pos) {
+    char sp38[0x166];
+    ogg_packet_ sp18;
+    ogg_page_ sp8;
+    long r24;
+    long r27;
+    long r28 = 0;
+    long r29 = 0;
+    long pad2;
+    if (vf->ready_state < 2) return -131;
+    if (vf->seekable == 0) return -138;
+    if (pos < 0 || pos > vf->end) return -131;
+    vf->pcm_offset = -1;
+    fn_801ED050(vf->os, vf->current_serialno);
+    fn_801FBE7C((vorbis_dsp_state_*)vf->vd);
+    fn_801F82F8(vf, pad2, pos);
+    r29 = 0;
+    r28 = 0;
+    fn_801EC3B4(sp38, vf->current_serialno);
+    fn_801ED00C(sp38);
+loop_8:
+    if (vf->ready_state >= 3 && fn_801ED1E4(sp38, &sp18) > 0) {
+        vorbis_info_* vi = (vorbis_info_*)((char*)vf->vi + (vf->current_link << 5));
+        if (vi->codec_setup != 0) {
+            long bs = fn_801F818C(vi, &sp18);
+            r24 = bs;
+            if (bs < 0) {
+                fn_801ED1E4(vf->os, 0);
+                r24 = 0;
+            } else if (r27 != 0) {
+                fn_801ED1E4(vf->os, 0);
+            } else if (r29 != 0) {
+                r28 += (r29 + bs) >> 2;
+            }
+            if (sp18.granulepos != -1LL) {
+                long link = vf->current_link;
+                long long acc = sp18.granulepos - vf->pcmlengths[2 * link];
+                if (acc < 0) acc = 0;
+                for (long k = 0; k < link; k++) {
+                    acc += vf->pcmlengths[2 * k + 1];
+                }
+                vf->pcm_offset = acc - (long long)r28;
+                goto cleanup;
+            }
+            r29 = r24;
+            goto loop_8;
+        }
+        fn_801ED1E4(vf->os, 0);
+    }
+    if (r29 == 0) {
+        long long ret = fn_801F8368(vf, &sp8, -1LL);
+        if (ret < 0) {
+            vf->pcm_offset = fn_801F9998(vf, -1);
+            goto cleanup;
+        }
+        if (vf->ready_state >= 3) {
+            if (vf->current_serialno != fn_801EC354(&sp8)) {
+                fn_801F909C(vf);
+                fn_801EC444(sp38);
+            }
+        }
+        if (vf->ready_state < 3) {
+            vf->current_serialno = fn_801EC354(&sp8);
+            long k = 0;
+            long links = vf->links;
+            for (; k < links; k++) {
+                if (vf->current_serialno == vf->serialnos[k]) break;
+            }
+            if (k == links) {
+                vf->pcm_offset = -1;
+                fn_801EC444(sp38);
+                fn_801F909C(vf);
+                return -137;
+            }
+            vf->current_link = k;
+            fn_801ED050(vf->os, vf->current_serialno);
+            fn_801ED050(sp38, vf->current_serialno);
+            vf->ready_state = 3;
+        }
+        fn_801ECC78(vf->os, &sp8);
+        fn_801ECC78(sp38, &sp8);
+        r27 = fn_801EC270(&sp8);
+        goto loop_8;
+    }
+    vf->pcm_offset = -1;
+cleanup:
+    fn_801EC444(sp38);
+    *(double*)vf->bittrack = lbl_8054F340;
+    *(double*)vf->samptrack = lbl_8054F340;
+    return 0;
 }
 
 // _ov_pcm_seek(vf, pos): seek to the page holding pos, discard leading packets, decode up to pos
@@ -257,8 +359,8 @@ extern "C" long fn_801FA780(OggVF_* vf, long pad, long long pos) {
             fn_801ECC78(vf->os, &og);
         }
     }
-    vf->bittrack = 0.0;
-    vf->samptrack = 0.0;
+    *(double*)vf->bittrack = 0.0;
+    *(double*)vf->samptrack = 0.0;
     while (vf->pcm_offset < pos) {
         long long target = pos - vf->pcm_offset;
         long samples = fn_801FCF00((vorbis_dsp_state_*)vf->vd, 0);

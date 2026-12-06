@@ -127,36 +127,35 @@ extern "C" void fn_801E974C(void*, long);
 extern "C" void fn_801E97C8(void*, long);
 extern "C" void fn_801D0FD8(unsigned long);
 
-// NONMATCHING: 84% one fewer saved register than the target (r24-r31 vs r25-r31); config-field logic follows the asm
+// NONMATCHING: 97% register allocation of the six LOA_h_AddressSearchKey results and the loop index differs (logic verified)
 extern "C" void fn_801DFEF8(SLib* self) {
     char* s = (char*)self;
-    char* cfg = lbl_804C0E10;
-    *(float*)(s + 0x9e0) = *(float*)(cfg + 0x4);
-    *(float*)(s + 0x9dc) = *(float*)(cfg + 0x0);
-    *(float*)(s + 0x9e4) = *(float*)(cfg + 0x8);
-    *(float*)(s + 0x9ec) = *(float*)(cfg + 0x60);
-    if (*(unsigned long*)(cfg + 0xc) != *(unsigned long*)(s + 0x9e8)) {
-        self->SetProjectOptions(*(unsigned long*)(cfg + 0xc));
+    *(float*)(s + 0x9e0) = *(float*)(lbl_804C0E10 + 0x4);
+    *(float*)(s + 0x9dc) = *(float*)(lbl_804C0E10 + 0x0);
+    *(float*)(s + 0x9e4) = *(float*)(lbl_804C0E10 + 0x8);
+    *(float*)(s + 0x9ec) = *(float*)(lbl_804C0E10 + 0x60);
+    if (*(unsigned long*)(lbl_804C0E10 + 0xc) != *(unsigned long*)(s + 0x9e8)) {
+        self->SetProjectOptions(*(unsigned long*)(lbl_804C0E10 + 0xc));
     }
-    if (lbl_8054E060 == 0 || lbl_8054E068 != *(unsigned long*)(cfg + 0x34)) {
+    if (lbl_8054E060 == 0 || lbl_8054E068 != *(unsigned long*)(lbl_804C0E10 + 0x34)) {
         fn_801EC0EC();
-        lbl_8054E068 = *(unsigned long*)(cfg + 0x34);
-        fn_800312A4(*(unsigned long*)(cfg + 0x34), &lbl_8054E060, (void*)fn_801EBD2C, lbl_8054DD80, 0);
+        lbl_8054E068 = *(unsigned long*)(lbl_804C0E10 + 0x34);
+        fn_800312A4(*(unsigned long*)(lbl_804C0E10 + 0x34), &lbl_8054E060, (void*)fn_801EBD2C, lbl_8054DD80, 0);
         LOA_Resolve((BIG*)lbl_8054DD80, 0);
         fn_801EBFD0();
     }
     char* a3c = *(char**)(s + 0xa3c);
-    if (*(unsigned long*)(cfg + 0x14) != *(unsigned long*)(a3c + 0x2650) || *(unsigned long*)(cfg + 0x10) != *(unsigned long*)(a3c + 0x2654)) {
-        *(unsigned long*)(a3c + 0x2654) = *(unsigned long*)(cfg + 0x10);
+    if (*(unsigned long*)(lbl_804C0E10 + 0x14) != *(unsigned long*)(a3c + 0x2650) || *(unsigned long*)(lbl_804C0E10 + 0x10) != *(unsigned long*)(a3c + 0x2654)) {
+        *(unsigned long*)(a3c + 0x2654) = *(unsigned long*)(lbl_804C0E10 + 0x10);
         a3c = *(char**)(s + 0xa3c);
-        *(unsigned long*)(a3c + 0x2650) = *(unsigned long*)(cfg + 0x14);
+        *(unsigned long*)(a3c + 0x2650) = *(unsigned long*)(lbl_804C0E10 + 0x14);
         self->CreateRouting();
     }
     unsigned long* h9c8 = *(unsigned long**)(s + 0x9c8);
-    if (h9c8 == 0 || *h9c8 != *(unsigned long*)(cfg + 0x18)) {
+    if (h9c8 == 0 || *h9c8 != *(unsigned long*)(lbl_804C0E10 + 0x18)) {
         fn_801E9C3C(self);
         *(unsigned long*)(s + 0x9c8) = 0;
-        fn_800312A4(*(unsigned long*)(cfg + 0x18), (long*)(s + 0x9c8), (void*)fn_801E98B0, 8, 0);
+        fn_800312A4(*(unsigned long*)(lbl_804C0E10 + 0x18), (long*)(s + 0x9c8), (void*)fn_801E98B0, 8, 0);
         LOA_Resolve((BIG*)lbl_8054DD80, 0);
         ((SLib_sound_variable_manager*)*(char**)(s + 0x9cc))->SetFile((SLib_sound_variable_file*)*(char**)(s + 0x9c8));
     }
@@ -190,7 +189,7 @@ extern "C" void fn_801DFEF8(SLib* self) {
     }
     unsigned long idx = 0;
     do {
-        if (sp[idx] != *(unsigned long*)(cfg + 0x1c + idx * 4)) {
+        if (sp[idx] != *(unsigned long*)(lbl_804C0E10 + 0x1c + idx * 4)) {
             if (idx == 0) {
                 fn_801E97C8(self, 0);
             } else if (idx == 2) {
@@ -209,38 +208,36 @@ extern "C" void fn_801DFEF8(SLib* self) {
     } while (idx < 6);
     long k = 1;
     do {
-        if (*(unsigned long*)(cfg + 0x38 + k * 4) != *(unsigned long*)(s + 0xa40 + k * 4)) {
+        if (*(unsigned long*)(lbl_804C0E10 + 0x38 + k * 4) != *(unsigned long*)(s + 0xa40 + k * 4)) {
             void (*fp)(void*, long) = *(void (**)(void*, long))(*(char**)s + 0x54);
             fp(self, k);
         }
         k += 1;
     } while (k <= 4);
-    if (*(unsigned long*)(cfg + 0x4c) != *(unsigned long*)(s + 0xa00)) {
-        self->SetStreamMax(*(unsigned long*)(cfg + 0x4c));
+    if (*(unsigned long*)(lbl_804C0E10 + 0x4c) != *(unsigned long*)(s + 0xa00)) {
+        self->SetStreamMax(*(unsigned long*)(lbl_804C0E10 + 0x4c));
         if (*(unsigned long*)(s + 0x9fc) != 0) {
             void (*fp)(void*) = *(void (**)(void*))(*(char**)s + 0x50);
             fp(self);
         }
     }
     fn_801D0FD8(*(unsigned long*)(s + 0xa00));
-    unsigned long m0 = *(unsigned long*)(cfg + 0x50);
+    unsigned long m0 = *(unsigned long*)(lbl_804C0E10 + 0x50);
     if (m0 != self->u_GetMemorySize(0)) {
         self->SetMemorySize(0, m0);
     }
-    unsigned long m1 = *(unsigned long*)(cfg + 0x54);
+    unsigned long m1 = *(unsigned long*)(lbl_804C0E10 + 0x54);
     if (m1 != self->u_GetMemorySize(1)) {
         self->SetMemorySize(1, m1);
     }
-    fn_801E0378(s, 0, (unsigned long)(cfg + 0x58));
-    fn_801E0378(s, 2, (unsigned long)(cfg + 0x5c));
+    fn_801E0378(s, 0, (unsigned long)(lbl_804C0E10 + 0x58));
+    fn_801E0378(s, 2, (unsigned long)(lbl_804C0E10 + 0x5c));
 }
 
-// NONMATCHING: 71% tail-call layout: target loads 0 before the test and branches with beqlr; no source form reproduced it
+// NONMATCHING: 71% the target loads the 0 return value before the null test (scheduling); the logic (null callback -> 0, else tail call cb(a,b)) is verified
 extern "C" unsigned long fn_801E0378(char* self, unsigned long a, unsigned long b) {
     unsigned long (*cb)(unsigned long, unsigned long) = *(unsigned long (**)(unsigned long, unsigned long))(self + 0xa38);
-    if (cb != 0) {
-        return cb(a, b);
-    }
+    if (cb != 0) return cb(a, b);
     return 0;
 }
 
@@ -320,12 +317,12 @@ extern "C" void AXSetVoiceRmtOn(void* vpb, unsigned long on);
 extern "C" void AXSetVoiceSrc(void* vpb, void* src);
 extern "C" void AXSetVoiceSrcType(void* vpb, unsigned long type);
 extern "C" void AXSetVoiceType(void* vpb, unsigned long type, unsigned long addr, unsigned short a, unsigned short b, unsigned short c, unsigned short d, unsigned short e);
-extern "C" void MIXRmtSetVolumes(void* vpb, long v0, long v1, long v2, long v3, long v4, long v5, long v6);
-extern "C" void fn_8036FD50(unsigned long, long, long, long, long, long, long);
+extern "C" void MIXRmtSetVolumes(void* vpb, long v0, long v1, long v2, long v3, long v4, long v5, long v6, long v7, long v8);
+extern "C" void fn_8036FD50(void*, unsigned long, long, long, long, long, long, long, long);
 extern "C" void SLib_Ax_DropCallback__FPv(void*);
 extern char lbl_8042B030[0x20];            // default ADPCM coefficient table (16 halfwords)
 
-// NONMATCHING: 60% AX stack structs (AXPBADDR/ADPCM/SRC/BIQUAD) laid out by hand; target builds them with a different stack frame and scheduling; logic follows the asm
+// NONMATCHING: 97% the 8-word coef copy loop is scheduled differently (target pipelines lwz/lwzu); the 16 coef loads are reordered; logic verified against the asm
 extern "C" void SLib_Ax_AssignVoice__FPQ215SLib_instance_S11tt_Resource(SLib_instance_S::tt_Resource* res) {
     char* r = (char*)res;
     void* v = AXAcquireVoice(0xF, SLib_Ax_DropCallback__FPv, res);
@@ -333,43 +330,48 @@ extern "C" void SLib_Ax_AssignVoice__FPQ215SLib_instance_S11tt_Resource(SLib_ins
     if (v == 0) {
         return;
     }
-    fn_8036FD50(7, *(long*)(r + 8), *(long*)(r + 0xc), *(long*)(r + 0x10), *(long*)(r + 0x14), *(long*)(r + 0x18), *(long*)(r + 0x1c));
+    fn_8036FD50(v, 7, *(long*)(r + 0x8), *(long*)(r + 0xc), *(long*)(r + 0x10), *(long*)(r + 0x14), *(long*)(r + 0x18), *(long*)(r + 0x1c), *(long*)(r + 0x20));
 
     unsigned short addr[8];                // AXPBADDR: loopFlag, format, loop hi/lo, end hi/lo, cur hi/lo
     addr[0] = *(unsigned short*)(r + 0x2e);
     addr[1] = *(unsigned short*)(r + 0x2c);
-    unsigned long a30 = *(unsigned long*)(r + 0x30);
-    unsigned long a34 = *(unsigned long*)(r + 0x34);
-    unsigned long a38 = *(unsigned long*)(r + 0x38);
-    addr[2] = (unsigned short)(a30 >> 16);
-    addr[3] = (unsigned short)a30;
-    addr[4] = (unsigned short)(a34 >> 16);
-    addr[5] = (unsigned short)a34;
-    addr[6] = (unsigned short)(a38 >> 16);
-    addr[7] = (unsigned short)a38;
-
+    addr[2] = (unsigned short)(*(unsigned long*)(r + 0x30) >> 16);
+    addr[3] = (unsigned short)*(unsigned long*)(r + 0x30);
+    addr[4] = (unsigned short)(*(unsigned long*)(r + 0x34) >> 16);
+    addr[5] = (unsigned short)*(unsigned long*)(r + 0x34);
+    addr[6] = (unsigned short)(*(unsigned long*)(r + 0x38) >> 16);
+    addr[7] = (unsigned short)*(unsigned long*)(r + 0x38);
     if (*(unsigned short*)(r + 0x2c) == 0) {
         unsigned short coef[16];          // AXPBADPCM: coef[16], gain, pred_scale, yn1, yn2
-        for (int i = 0; i < 16; i++) {
-            coef[i] = ((unsigned short*)lbl_8042B030)[i];
+        for (int i = 0; i < 8; i++) {
+            ((unsigned long*)coef)[i] = ((unsigned long*)lbl_8042B030)[i];
         }
-        unsigned short gain = 0;
-        unsigned long ptr = ((unsigned long)a30 - 2) >> 1;
-        unsigned short predScale = *(unsigned short*)(0x80000000u + ptr);
-        unsigned short yn1 = 0;
-        unsigned short yn2 = 0;
         unsigned short adpcm[20];
-        for (int i = 0; i < 16; i++) {
-            adpcm[i] = coef[i];
-        }
-        adpcm[16] = gain;
-        adpcm[17] = predScale;
-        adpcm[18] = yn1;
-        adpcm[19] = yn2;
+        adpcm[0] = coef[0];
+        adpcm[1] = coef[1];
+        adpcm[2] = coef[2];
+        adpcm[3] = coef[3];
+        adpcm[4] = coef[4];
+        adpcm[5] = coef[5];
+        adpcm[6] = coef[6];
+        adpcm[7] = coef[7];
+        adpcm[8] = coef[8];
+        adpcm[9] = coef[9];
+        adpcm[10] = coef[10];
+        adpcm[11] = coef[11];
+        adpcm[12] = coef[12];
+        adpcm[13] = coef[13];
+        adpcm[14] = coef[14];
+        adpcm[15] = coef[15];
+        adpcm[16] = 0;
+        unsigned long ptr = ((*(unsigned long*)(r + 0x30)) - 2) >> 1;
+        adpcm[17] = *(unsigned char*)(0x80000000u + ptr);
+        adpcm[18] = 0;
+        adpcm[19] = 0;
         AXSetVoiceType(v, 1, 0x80000000u + ptr, coef[13], coef[12], coef[11], coef[10], coef[9]);
         AXSetVoiceAdpcm(v, adpcm);
         unsigned short loop[3];           // AXPBADPCMLOOP
-        loop[0] = predScale;
+        loop[0] = adpcm[17];
         loop[1] = 0;
         loop[2] = 0;
         AXSetVoiceAdpcmLoop(v, loop);
@@ -403,12 +405,13 @@ extern "C" void SLib_Ax_AssignVoice__FPQ215SLib_instance_S11tt_Resource(SLib_ins
         AXSetVoiceBiquad(*(void**)r, bq);
     }
     if (*(void**)(r + 0x4c) != 0) {
-        char* rmt = *(char**)(r + 0x4c);
         AXSetVoiceRmtOn(v, 1);
-        MIXRmtSetVolumes(v, *(long*)(rmt + 0), *(long*)(rmt + 4), *(long*)(rmt + 8), *(long*)(rmt + 0xc), *(long*)(rmt + 0x10), *(long*)(rmt + 0x14), *(long*)(rmt + 0x18));
+        char* rmt = *(char**)(r + 0x4c);
+        MIXRmtSetVolumes(v, *(long*)(rmt + 0), *(long*)(rmt + 4), *(long*)(rmt + 8), *(long*)(rmt + 0xc), *(long*)(rmt + 0x10), *(long*)(rmt + 0x14), *(long*)(rmt + 0x18), *(long*)(rmt + 0x1c), *(long*)(rmt + 0x20));
         rmt = *(char**)(r + 0x4c);
-        if (*(long*)(rmt + 0x24) != 0) {
+        if (*(unsigned short*)(rmt + 0x24) != 0) {
             unsigned short iir[10];       // AXPBRMTIIR
+            iir[0] = 0;
             iir[0] = *(unsigned short*)(rmt + 0x24);
             iir[1] = 0;
             iir[2] = 0;
@@ -458,8 +461,8 @@ public:
 void SLib_aux_slot_S::CopySettings(AXFX_REVERBHI_EXP_DPL2* src, const AXFX_REVERBHI_EXP*) {
     char* s = (char*)src;
     char* d = (char*)this;
-    long i11c;
     long i110;
+    long i11c;
     float v134;
     float v130;
     float v12c;
@@ -530,8 +533,8 @@ void SLib_aux_slot_S::CopySettings(AXFX_CHORUS_EXP_DPL2* src, const AXFX_CHORUS_
 void SLib_aux_slot_S::CopySettings(AXFX_REVERBHI_EXP* dst, const AXFX_cache::t_reverb*) {
     char* s = (char*)dst;
     char* d = (char*)this;
-    long ic;
     long i0;
+    long ic;
     float v24;
     float v20;
     float v1c;

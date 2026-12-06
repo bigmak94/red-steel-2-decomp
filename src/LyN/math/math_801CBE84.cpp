@@ -150,47 +150,35 @@ extern "C" void fn_801CBED0(void* self, long n, const void* s) {
 }
 
 // 0x801CBF84: advances the play counter and picks the next child to play (state 2..4 or 5).
-// NONMATCHING: 32.9% reconstructed from the m2c draft; block layout and the mode-5 handle path not verified
+// NONMATCHING: 90.1% mode dispatch and handle path verified; frame size and vtable load scheduling differ
 extern "C" long fn_801CBF84(void* self) {
     char* d = SLibDataOf(self);
-    int e6 = RD(short, d, 0xE6) + 1;
-    RD(short, d, 0xE6) = (short)e6;
-    RD(short, self, 0x2C8) = (short)e6;
+    short e6 = RD(short, d, 0xE6) + 1;
+    RD(short, d, 0xE6) = e6;
+    RD(short, self, 0x2C8) = e6;
     RD(short, d, 0xE4) = RD(short, d, 0xE4) + 1;
     unsigned long mode = RD(unsigned long, d, 0xE8);
     if (mode != 5 && RD(short, d, 0xE2) >= RD(short, d, 0xE4)) return 1;
     void* best = self;
     if (mode - 2 > 2) {
         if (mode != 5) return 0;
-        unsigned long sp14 = 0, sp10 = 0, spC = 0;
-        long sp8 = 0;
-        long t3 = fn_801EBC70(RD(unsigned long, d, 0xEC), &sp8, &spC);
-        if (t3 == 0 || sp8 == 0) return 1;
-        unsigned long* p26 = fn_80025A9C(&lbl_804BFD94, spC, 0);
-        unsigned long* p3 = fn_80025A9C(&lbl_804BFD6C, RD(unsigned long, d, 0xEC), 0);
-        if (p26) sp14 = *p26;
-        sp14 += 1;
-        if (p3) sp10 = *p3;
-        sp10 += 1;
-        if ((unsigned long)t3 >= sp10 && (unsigned long)sp8 >= sp14) {
-            if (sp14 != 0) fn_80025B18(&lbl_804BFD94, spC, &sp14);
-            if (sp10 != 0) fn_80025B18(&lbl_804BFD6C, RD(unsigned long, d, 0xEC), &sp10);
-            return 1;
-        }
+    } else {
         void* list = fn_80097208(lbl_8054E004, 0);
-        unsigned long n = ((unsigned long (*)(void*))VS(list, 0xC))(list);
-        for (unsigned long i = 0; i < n; i++) {
+        for (unsigned long i = 0; i < ((unsigned long (*)(void*))VS(list, 0xC))(list); i++) {
             void* c = ((void* (*)(void*, unsigned long))VS(list, 0x10))(list, i);
-            if (!(RD(unsigned long, c, 0x08) & 0x04000000UL)) {
-                char* cd = SLibDataOf(c);
-                char* bd = SLibDataOf(best);
-                bool sameOwner = cd && bd && RD(unsigned long, cd, 0xEC) == RD(unsigned long, bd, 0xEC);
-                bool take = !(cd && fn_801EBC18(RD(unsigned long, cd, 0xEC)) != spC) || sameOwner;
-                if (take && fn_80091ED0(c) != 0) {
-                    short s2 = RD(short, c, 0x2C8);
-                    if (s2 != 0) {
+            if (!(RD(unsigned long, c, 0x08) & 0x04000000UL) && RD(void*, c, 0x0C) == RD(void*, self, 0x0C) && fn_80091ED0(c) != 0) {
+                short s2 = RD(short, c, 0x2C8);
+                if (s2 != 0) {
+                    switch (RD(unsigned long, d, 0xE8)) {
+                    case 2:
+                        if (s2 < RD(short, best, 0x2C8)) best = c;
+                        break;
+                    case 3:
+                        if ((long)RD(long, c, 0x1E4) < (long)RD(long, best, 0x1E4)) best = c;
+                        break;
+                    case 4:
                         if (RD(short, c, 0x198) < RD(short, best, 0x198)) best = c;
-                        else if (s2 < RD(short, best, 0x2C8)) best = c;
+                        break;
                     }
                 }
             }
@@ -199,38 +187,47 @@ extern "C" long fn_801CBF84(void* self) {
             RD(short, d, 0xE4) = (short)(RD(short, d, 0xE4) - 1);
             return 0;
         }
-        if (sp14 != 0) fn_80025B18(&lbl_804BFD94, spC, &sp14);
-        if (sp10 != 0) fn_80025B18(&lbl_804BFD6C, RD(unsigned long, d, 0xEC), &sp10);
         RqState__13SLib_instanceFQ213SLib_instance16te_InstanceState(best, 2);
         ((void (*)(void*))VS(best, 0x18))(best);
         fn_801CD898(best);
         return 1;
     }
+    long sp8;
+    unsigned long spC;
+    unsigned long sp10 = 0, sp14 = 0;
+    long t3 = fn_801EBC70(RD(unsigned long, d, 0xEC), &sp8, &spC);
+    if (t3 == 0 || sp8 == 0) return 1;
+    unsigned long* p26 = fn_80025A9C(&lbl_804BFD94, spC, 0);
+    unsigned long* p3 = fn_80025A9C(&lbl_804BFD6C, RD(unsigned long, d, 0xEC), 0);
+    if (p26) sp14 = *p26;
+    sp14 += 1;
+    if (p3) sp10 = *p3;
+    sp10 += 1;
+    if ((unsigned long)t3 >= sp10 && (unsigned long)sp8 >= sp14) {
+        if (sp14 != 0) fn_80025B18(&lbl_804BFD94, spC, &sp14);
+        if (sp10 != 0) fn_80025B18(&lbl_804BFD6C, RD(unsigned long, d, 0xEC), &sp10);
+        return 1;
+    }
     void* list = fn_80097208(lbl_8054E004, 0);
-    unsigned long n = ((unsigned long (*)(void*))VS(list, 0xC))(list);
-    for (unsigned long i = 0; i < n; i++) {
+    for (unsigned long i = 0; i < ((unsigned long (*)(void*))VS(list, 0xC))(list); i++) {
         void* c = ((void* (*)(void*, unsigned long))VS(list, 0x10))(list, i);
-        if (!(RD(unsigned long, c, 0x08) & 0x04000000UL) && RD(void*, c, 0x0C) == RD(void*, self, 0x0C) && fn_80091ED0(c) != 0) {
-            short s2 = RD(short, c, 0x2C8);
-            if (s2 != 0) {
-                switch (mode) {
-                case 2:
-                    if (s2 < RD(short, best, 0x2C8)) best = c;
-                    break;
-                case 3:
-                    if ((long)RD(long, c, 0x1E4) < (long)RD(long, best, 0x1E4)) best = c;
-                    break;
-                case 4:
-                    if (RD(short, c, 0x198) < RD(short, best, 0x198)) best = c;
-                    break;
-                }
-            }
+        if (RD(unsigned long, c, 0x08) & 0x04000000UL) continue;
+        if (!SLibDataOf(c)) continue;
+        if (fn_801EBC18(RD(unsigned long, SLibDataOf(c), 0xEC)) != spC) {
+            if (RD(unsigned long, SLibDataOf(c), 0xEC) != RD(unsigned long, SLibDataOf(best), 0xEC)) continue;
         }
+        if (fn_80091ED0(c) == 0) continue;
+        short s2 = RD(short, c, 0x2C8);
+        if (s2 == 0) continue;
+        if (RD(short, c, 0x198) < RD(short, best, 0x198)) best = c;
+        else if (s2 < RD(short, best, 0x2C8)) best = c;
     }
     if (best == 0 || best == self) {
         RD(short, d, 0xE4) = (short)(RD(short, d, 0xE4) - 1);
         return 0;
     }
+    if (sp14 != 0) fn_80025B18(&lbl_804BFD94, spC, &sp14);
+    if (sp10 != 0) fn_80025B18(&lbl_804BFD6C, RD(unsigned long, d, 0xEC), &sp10);
     RqState__13SLib_instanceFQ213SLib_instance16te_InstanceState(best, 2);
     ((void (*)(void*))VS(best, 0x18))(best);
     fn_801CD898(best);
@@ -459,11 +456,10 @@ void SLib_set_instance::PrivUnpause(unsigned long p) {
 }
 
 // 0x801CCC44: first playing state of the child (or of the children); bit 0 for kinds 5 / 6.
-// NONMATCHING: 88.7% block layout differs, logic checked
 extern "C" long fn_801CCC44(void* self) {
-    char* data = SLibDataOf(self);
     void* child = RD(void*, self, 0x230);
     if (child) {
+        char* data = SLibDataOf(self);
         long r = fn_80091ED0(child);
         if (RD(long, self, 0x14) == 1) {
             unsigned long k = RD(unsigned long, data, 0x10);
@@ -473,8 +469,9 @@ extern "C" long fn_801CCC44(void* self) {
         return r;
     }
     if (RD(void*, self, 0x234)) {
-        unsigned long off = 0;
-        for (unsigned long i = 0; i < fn_801CF12C(self); i++, off += 4) {
+        unsigned long off;
+        unsigned long i = 0;
+        for (off = 0; i < fn_801CF12C(self); i++, off += 4) {
             void* c = RD(void*, RD(void*, self, 0x234), off);
             if (c) {
                 long r = fn_80091ED0(c);
@@ -486,11 +483,10 @@ extern "C" long fn_801CCC44(void* self) {
 }
 
 // 0x801CCD20: the same as fn_801CCC44 with the running test (fn_801B7A9C) instead of the playing one.
-// NONMATCHING: 88.7% block layout differs, logic checked
 extern "C" long fn_801CCD20(const void* self) {
-    char* data = SLibDataOf(self);
     void* child = RD(void*, self, 0x230);
     if (child) {
+        char* data = SLibDataOf(self);
         long r = fn_801B7A9C(child);
         if (RD(long, self, 0x14) == 1) {
             unsigned long k = RD(unsigned long, data, 0x10);
@@ -500,8 +496,9 @@ extern "C" long fn_801CCD20(const void* self) {
         return r;
     }
     if (RD(void*, self, 0x234)) {
-        unsigned long off = 0;
-        for (unsigned long i = 0; i < fn_801CF12C(self); i++, off += 4) {
+        unsigned long off;
+        unsigned long i = 0;
+        for (off = 0; i < fn_801CF12C(self); i++, off += 4) {
             void* c = RD(void*, RD(void*, self, 0x234), off);
             if (c) {
                 long r = fn_801B7A9C(c);
@@ -570,7 +567,7 @@ extern "C" void fn_801CCDFC(void* self, void* dst) {
 
 // 0x801CD064: applies the set's volume / priority, groups the aux sends, copies the state to the child (or to
 // every child), then refreshes the volume and the calc offset.
-// NONMATCHING: 81.9% aux-send and calc-offset tail layout differs; logic from asm
+// NONMATCHING: 92.3% vtable and float constant scheduling differs (magic double is a separate pool entry); logic checked
 extern "C" void fn_801CD064(void* self, const void* sl) {
     char* d = SLibDataOf(self);
     fn_801CBED0(self, 1, sl);
@@ -578,45 +575,45 @@ extern "C" void fn_801CD064(void* self, const void* sl) {
         float fv = fGetfVolFromiVol__4SLibFl(RD(long, self, 0x1E4));
         short e0 = RD(short, d, 0xE0);
         float b = RD(float, d, 0xDC) * (fv - lbl_8054F078) + lbl_8054F078;
-        long v = (long)(lbl_8054F0DC + b * (float)e0);
+        float prod = b * (float)e0;
+        long v = (long)(lbl_8054F0DC + prod);
         short sp8 = (short)v;
         SLib_Clamp<short>(sp8, 0, 0x100);
-        short p = (short)(sp8 | 0x1000);
-        if (RD(short, self, 0x198) != p) {
-            SetPriority__13SLib_instanceFUs(self, (unsigned short)p);
+        sp8 = (short)(sp8 | 0x1000);
+        if (RD(short, self, 0x198) != sp8) {
+            SetPriority__13SLib_instanceFUs(self, (unsigned short)sp8);
         }
     }
     RD(unsigned long, self, 0x19C) = RD(unsigned long, d, 0xF0);
-    void* routing = RD(void*, sl, 0xA3C);
-    char* group = (char*)po_GetGroup__12SLib_routingCFl(routing, RD(long, d, 0xF0));
-    RegisterGroupUsage__12SLib_routingFl(routing, RD(long, self, 0x19C));
+    char* group = (char*)po_GetGroup__12SLib_routingCFl(RD(void*, sl, 0xA3C), RD(long, d, 0xF0));
+    RegisterGroupUsage__12SLib_routingFl(RD(void*, sl, 0xA3C), RD(long, self, 0x19C));
     RD(unsigned long, self, 0x78) += RD(unsigned long, group, 0x8);
-    for (unsigned long i = 0; i < 4; i++) {
+    for (long i = 0; i < 4; i++) {
         void* aux = RD(void*, group, 0x14 + i * 4);
-        long lvl = i_GetAuxSend__17SLib_set_instanceFlPC13SLib_aux_send(self, (long)i, aux);
+        long lvl = i_GetAuxSend__17SLib_set_instanceFlPC13SLib_aux_send(self, i, aux);
         RD(long, self, 0x94 + i * 4) += lvl;
     }
     fn_801C50C4(self, sl);
     void* child = RD(void*, self, 0x230);
     if (child) {
         fn_801CCDFC(self, child);
-        ((void (*)(void*, const void*))VS(child, 0x38))(child, sl);
+        ((void (*)(void*, const void*))VS(RD(void*, self, 0x230), 0x38))(RD(void*, self, 0x230), sl);
     } else if (RD(void*, self, 0x234)) {
         for (unsigned long i = 0; i < fn_801CF12C(self); i++) {
-            void* c = RD(void*, RD(void*, self, 0x234), i * 4);
-            if (c) {
+            if (RD(void*, RD(void*, self, 0x234), i * 4)) {
                 RD(long, self, 0x2B8) = (long)i;
-                fn_801CCDFC(self, c);
-                ((void (*)(void*, const void*))VS(c, 0x38))(c, sl);
+                fn_801CCDFC(self, RD(void*, RD(void*, self, 0x234), i * 4));
+                ((void (*)(void*, const void*))VS(RD(void*, RD(void*, self, 0x234), i * 4), 0x38))(RD(void*, RD(void*, self, 0x234), i * 4), sl);
             }
         }
     }
-    long vol = 0;
+    long vol;
     CalcVolume__13SLib_instanceFPlll(&vol, RD(long, self, 0x78), RD(long, self, 0x44));
     if (RD(unsigned long, self, 0x8) & 0x20000000UL) {
-        if (vol < RD(long, self, 0x2EC)) return;
-        RD(float, self, 0x2E8) = lbl_8054F060;
-        ((void (*)(void*, long))VS(self, 0x50))(self, 0);
+        if (vol >= RD(long, self, 0x2EC)) {
+            RD(float, self, 0x2E8) = lbl_8054F060;
+            ((void (*)(void*, long))VS(self, 0x50))(self, 0);
+        }
     } else {
         if (vol >= RD(long, self, 0x2EC)) {
             RD(float, self, 0x2E8) = lbl_8054F060;
@@ -681,8 +678,9 @@ extern "C" void fn_801CD454(void* self, const void* sl) {
             }
         } else {
             long any = 0;
-            unsigned long off = 0;
-            for (unsigned long i = 0; i < fn_801CF12C(self); i++, off += 4) {
+            unsigned long off;
+            unsigned long i = 0;
+            for (off = 0; i < fn_801CF12C(self); i++, off += 4) {
                 void* c = RD(void*, RD(void*, self, 0x234), off);
                 if (c) {
                     if (fn_80091ED0(c) != 0) {
@@ -709,25 +707,22 @@ extern "C" void fn_801CD454(void* self, const void* sl) {
 
 // 0x801CD610: weighted pick over arr[start..n): the first index whose running sum passes a random threshold in
 // [0, total], or -1 when the total is not above the threshold (fn_80016250 is the magnitude test).
-// NONMATCHING: 81.3% weighted pick: loop and return-path layout differ
 extern "C" long fn_801CD610(void* self, float* arr, unsigned long start, unsigned long n) {
     (void)self;
-    if (!arr) return -1;
-    float total = lbl_8054F060;
-    for (unsigned long k = start; k < n; k++) total += arr[k];
-    float t = fn_80016250(total);
-    if (!(t > lbl_8054F320)) return -1;
-    float r = f32_RandInter__Fff(lbl_8054F060, total);
-    float acc = arr[start];
-    unsigned long i = start + 1;
-    if (!(i > n)) {
-        for (unsigned long ctr = n - start; ctr > 0; ctr--) {
-            if (acc > r) return (long)(i - 1);
-            acc += arr[i];
-            i++;
+    if (arr) {
+        float total = lbl_8054F060;
+        for (unsigned long k = start; k < n; k++) total += arr[k];
+        float t = fn_80016250(total);
+        if (t > lbl_8054F320) {
+            float r = f32_RandInter__Fff(lbl_8054F060, total);
+            float acc = arr[start];
+            for (unsigned long i = start + 1; i <= n; i++) {
+                if (acc > r) return (long)(i - 1);
+                acc += arr[i];
+            }
+            if (acc > r) return n != 0 ? (long)(n - 1) : 0;
         }
     }
-    if (acc > r) return n != 0 ? (long)(n - 1) : 0;
     return -1;
 }
 
@@ -771,20 +766,19 @@ extern "C" void fn_801CD794(void* self) {
 }
 
 // 0x801CD898: stops the children and resolves their request state, then clears the selected child index.
-// NONMATCHING: 88.3% register allocation differs, logic checked
 extern "C" void fn_801CD898(void* self) {
     fn_801CD714(self);
     void* child = RD(void*, self, 0x230);
     if (child) {
         RqState__13SLib_instanceFQ213SLib_instance16te_InstanceState(child, 2);
-        ResolveRqState__13SLib_instanceFv(child);
+        ResolveRqState__13SLib_instanceFv(RD(void*, self, 0x230));
     } else if (RD(void*, self, 0x234)) {
-        unsigned long off = 0;
-        for (unsigned long i = 0; i < fn_801CF12C(self); i++, off += 4) {
-            void* c = RD(void*, RD(void*, self, 0x234), off);
-            if (c) {
-                RqState__13SLib_instanceFQ213SLib_instance16te_InstanceState(c, 2);
-                ResolveRqState__13SLib_instanceFv(c);
+        unsigned long off;
+        unsigned long i = 0;
+        for (off = 0; i < fn_801CF12C(self); i++, off += 4) {
+            if (RD(void*, RD(void*, self, 0x234), off)) {
+                RqState__13SLib_instanceFQ213SLib_instance16te_InstanceState(RD(void*, RD(void*, self, 0x234), off), 2);
+                ResolveRqState__13SLib_instanceFv(RD(void*, RD(void*, self, 0x234), off));
             }
         }
     }
@@ -792,22 +786,23 @@ extern "C" void fn_801CD898(void* self) {
 }
 
 // 0x801CD940: destroys the child (or every child) and frees the child array.
-// NONMATCHING: 86.9% loop layout differs, logic checked
+// NONMATCHING: 98.1% vtable load into r12 scheduled after the argument move, logic checked
 extern "C" void fn_801CD940(void* self) {
     fn_801CD714(self);
     fn_801C5938(self);
     void* child = RD(void*, self, 0x230);
     if (child) {
         DetachOneChild__13SLib_instanceFP13SLib_instance(self, child);
-        ((void (*)(void*))VS(child, 0x70))(child);
+        ((void (*)(void*))VS(RD(void*, self, 0x230), 0x70))(RD(void*, self, 0x230));
         RD(void*, self, 0x230) = 0;
     } else if (RD(void*, self, 0x234)) {
-        unsigned long off = 0;
-        for (unsigned long i = 0; i < fn_801CF12C(self); i++, off += 4) {
+        unsigned long off;
+        unsigned long i = 0;
+        for (off = 0; i < fn_801CF12C(self); i++, off += 4) {
             void* c = RD(void*, RD(void*, self, 0x234), off);
             if (c) {
                 DetachOneChild__13SLib_instanceFP13SLib_instance(self, c);
-                ((void (*)(void*))VS(c, 0x70))(c);
+                ((void (*)(void*))VS(RD(void*, RD(void*, self, 0x234), off), 0x70))(RD(void*, RD(void*, self, 0x234), off));
                 RD(void*, RD(void*, self, 0x234), off) = 0;
             }
         }
@@ -840,23 +835,23 @@ void* SLib_set_instance::po_PlayFileRq(unsigned long idx) {
 }
 
 // 0x801CDB64: a random delay for record i of the set (base +0x8 plus a random spread of +0xC either way, clamped at 0).
-// NONMATCHING: 59.4% random-spread expression order differs from the target
+// NONMATCHING: 99.6% fadds operand order differs, logic checked
 float SLib_set::f_GetFileDelay(unsigned long i) const {
-    char* rec = records + i * 0x18;
-    float spread = RD(float, rec, 0xC);
+    unsigned long off = i * 0x18;
+    float spread = RD(float, records + off, 0xC);
     float rnd = f32_RandInter__Fff(-spread, spread);
-    float v = RD(float, rec, 0x8) + rnd;
-    if (!(v >= lbl_8054F060)) v = lbl_8054F060;
+    float v = rnd + RD(float, records + off, 0x8);
+    if (v < lbl_8054F060) v = lbl_8054F060;
     return v;
 }
 
 // 0x801CDBCC: queues the timeline entries of wave idx (the child's wave, or the record's own wave) and starts a
 // time stamp with their total duration.
-// NONMATCHING: 78.6% queue-size arithmetic and register allocation differ; logic from asm
+// NONMATCHING: 88.0% the wave-off-zero tail and the no-child arithmetic register allocation differ; logic checked against the asm
 extern "C" void fn_801CDBCC(void* self, unsigned long* queue, unsigned long idx, unsigned long* cnt, const void* wave) {
     char* d = SLibDataOf(self);
     unsigned long r29 = 0;
-    unsigned long r30 = 0;
+    unsigned long r30;
     if (idx == 0xFFFFFFFFUL) return;
     if (idx >= RD(unsigned long, d, 0x14)) idx = RD(unsigned long, d, 0x14) - 1;
     if (!wave) {
@@ -865,8 +860,7 @@ extern "C" void fn_801CDBCC(void* self, unsigned long* queue, unsigned long idx,
         *cnt += 1;
         return;
     }
-    void* child = RD(void*, RD(void*, d, 0x18), idx * 4);
-    if (child) {
+    if (RD(void*, RD(void*, d, 0x18), idx * 4)) {
         char* rec = RD(char*, d, 0x1C) + idx * 0x18;
         if (RD(float, rec, 0x8) != lbl_8054F060) {
             float fd = ((SLib_set*)d)->f_GetFileDelay(idx);
@@ -874,22 +868,22 @@ extern "C" void fn_801CDBCC(void* self, unsigned long* queue, unsigned long idx,
             void* o = RD(void*, wave, 0x3C);
             r29 = (unsigned long)(q * 2);
             r29 /= ((unsigned long (*)(void*))VS(o, 0xC))(o);
-            r29 *= ((unsigned long (*)(void*))VS(o, 0xC))(o);
+            r29 *= ((unsigned long (*)(void*))VS(RD(void*, wave, 0x3C), 0xC))(RD(void*, wave, 0x3C));
             if (r29 != 0) {
                 queue[*cnt * 2] = 0;
                 queue[*cnt * 2 + 1] = r29 * RD(unsigned short, wave, 0x42);
                 *cnt += 1;
             }
         }
-        void* w = RD(void*, child, 0x8);
-        if (RD(unsigned short, child, 0x4) == 2) {
-            queue[*cnt * 2] = (unsigned long)child;
-            queue[*cnt * 2 + 1] = u32_GetDataBufferSize__9SLib_waveFv(w);
+        if (RD(unsigned short, RD(void*, RD(void*, d, 0x18), idx * 4), 0x4) == 2) {
+            queue[*cnt * 2] = (unsigned long)RD(void*, RD(void*, d, 0x18), idx * 4);
+            queue[*cnt * 2 + 1] = u32_GetDataBufferSize__9SLib_waveFv(RD(void*, RD(void*, RD(void*, d, 0x18), idx * 4), 0x8));
+            r30 = RD(unsigned long, RD(void*, RD(void*, RD(void*, d, 0x18), idx * 4), 0x8), 0x64);
         } else {
-            queue[*cnt * 2] = (unsigned long)child;
-            fn_801D2068(w, &queue[*cnt * 2 + 1]);
+            queue[*cnt * 2] = (unsigned long)RD(void*, RD(void*, d, 0x18), idx * 4);
+            fn_801D2068(RD(void*, RD(void*, RD(void*, d, 0x18), idx * 4), 0x8), &queue[*cnt * 2] + 1);
+            r30 = RD(unsigned long, RD(void*, RD(void*, RD(void*, d, 0x18), idx * 4), 0x8), 0x64);
         }
-        r30 = RD(unsigned long, w, 0x64);
     } else {
         queue[*cnt * 2] = 0;
         char* rec = RD(char*, d, 0x1C) + idx * 0x18;

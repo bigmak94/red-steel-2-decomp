@@ -46,6 +46,7 @@ extern "C" unsigned long lbl_8054DCC0;                                  // queue
 extern "C" unsigned long lbl_8054DCC4;                                  // key being resolved
 
 extern "C" char LOA_go_SwapRef[0x1C];
+extern "C" char lbl_804240C0[0x0C];                                     // "<$shadow$>" (the +0xB0 literal of the string pool)
 extern "C" char lbl_804241B8[0x2E];                                     // "[Loading]ERR0002: A reference key is invalid"                                   // swap-reference table
 
 // CFG_tt_ShadowDef: 0x18 bytes, the name string is at +0 (it is passed to STD_strcmpi as a string)
@@ -146,7 +147,7 @@ extern "C" unsigned long fn_8002CCDC(void* cursor, unsigned long size, unsigned 
 extern "C" unsigned long* fn_802CC540(long key);
 extern "C" i64_ fn_8002B628(void* self, unsigned long key);
 extern "C" void* fn_8002ACD8(void* self, i64_* pos, unsigned long* outCount, unsigned long useAlloc, unsigned long heapIdx);
-extern "C" void fn_80025120(void* go, unsigned long lo);
+extern "C" void fn_80025120(void* go);
 extern "C" long fn_800258C0(void* go, unsigned long a, unsigned long b, unsigned long c);
 extern "C" void fn_80025B18(void* go, unsigned long key, unsigned long* ref);
 
@@ -199,12 +200,13 @@ unsigned long LOA_h_AddressSearchKey(const void* ptr, unsigned long* out);
 // <$...$> keys). Pass 2 copies the names into the stride table, sorted with qsort. Pass 3 lays out key + value
 // strings in lbl_8054DCAC and fills lbl_8054DCA8 with {key, value}. The keys are the built-in <$execpath$>,
 // <$currpath$>, <$projectpath$> and <$shadow$> plus the CFG variables.
-// NONMATCHING: 79% pass structure follows the asm; block layout and register allocation differ
+// NONMATCHING: 85% pass structure follows the asm; register allocation and the record loop layout differ
 void CFG_GenerateVariableTable(BIG_S* file) {
+    char* pool = lbl_80424010;
     CFG_DestroyVariableTable();
     lbl_8054DCA0 = lbl_8054DC88;
-    unsigned long maxLen = 0x400;
     unsigned long count = 4;
+    unsigned long maxLen = 0x400;
     char* p = CFG_FindNextVariable();
     while (p != 0) {
         if (maxLen < fn_8003C0FC(p)) {
@@ -232,27 +234,27 @@ void CFG_GenerateVariableTable(BIG_S* file) {
             p = CFG_FindNextVariable();
         }
         // built-in keys: their values are produced in pass 3
-        char* k80 = lbl_80424010 + 0x80;                                // <$execpath$>
+        char* k80 = pool + 0x80;                                // <$execpath$>
         off = fn_8003C0FC(k80) + off + 1;
         off = fn_8003C0FC(fn_8003D028()) + off + 1;
         fn_8003C134(table + lbl_8054DCA4 * stride, k80);
         lbl_8054DCA4 += 1;
 
-        char* k8C = lbl_80424010 + 0x8C;                                // <$currpath$>
+        char* k8C = pool + 0x8C;                                // <$currpath$>
         off = fn_8003C0FC(k8C) + off + 1;
         off = fn_8003C0FC(fn_8003D030()) + off + 1;
         fn_8003C134(table + lbl_8054DCA4 * stride, k8C);
         lbl_8054DCA4 += 1;
 
-        char* kA0 = lbl_80424010 + 0xA0;                                // <$projectpath$>
+        char* kA0 = pool + 0xA0;                                // <$projectpath$>
         off = fn_8003C0FC(kA0) + off + 1;
         off = fn_8003C0FC(fn_8003D038((char*)file + 4)) + off + 1;
         fn_8003C134(table + lbl_8054DCA4 * stride, kA0);
         lbl_8054DCA4 += 1;
 
-        char* kB0 = lbl_80424010 + 0xB0;                                // <$shadow$>
+        char* kB0 = pool + 0xB0;                                // <$shadow$>
         off = fn_8003C0FC(kB0) + off + 1;
-        unsigned long lenBC = fn_8003C0FC(lbl_80424010 + 0xBC);         // /LyNshadow
+        unsigned long lenBC = fn_8003C0FC(pool + 0xBC);         // /LyNshadow
         off = fn_8003C0FC(fn_8003D038((char*)file + 4)) + lenBC + off + 1;
         fn_8003C134(table + lbl_8054DCA4 * stride, kB0);
         lbl_8054DCA4 += 1;
@@ -268,22 +270,21 @@ void CFG_GenerateVariableTable(BIG_S* file) {
         unsigned long i = 0;
         unsigned long rec = 0;
         while (i < lbl_8054DCA4) {
-            CFG_VarRec* r = (CFG_VarRec*)(lbl_8054DCA8 + rec);
-            r->key = cursor;
+            ((CFG_VarRec*)(lbl_8054DCA8 + rec))->key = cursor;
             fn_8003C134(cursor, table + i * stride);
             char* value = cursor + fn_8003C0FC(cursor) + 1;
-            r->value = value;
-            if (STD_strcmp(r->key, k80) == 0) {
+            ((CFG_VarRec*)(lbl_8054DCA8 + rec))->value = value;
+            if (STD_strcmp(((CFG_VarRec*)(lbl_8054DCA8 + rec))->key, k80) == 0) {
                 fn_8003C134(value, fn_8003D028());
-            } else if (STD_strcmp(r->key, k8C) == 0) {
+            } else if (STD_strcmp(((CFG_VarRec*)(lbl_8054DCA8 + rec))->key, k8C) == 0) {
                 fn_8003C134(value, fn_8003D030());
-            } else if (STD_strcmp(r->key, kA0) == 0) {
+            } else if (STD_strcmp(((CFG_VarRec*)(lbl_8054DCA8 + rec))->key, kA0) == 0) {
                 fn_8003C134(value, fn_8003D038((char*)file + 4));
-            } else if (STD_strcmp(r->key, kB0) == 0) {
+            } else if (STD_strcmp(((CFG_VarRec*)(lbl_8054DCA8 + rec))->key, kB0) == 0) {
                 fn_8003C134(value, fn_8003D038((char*)file + 4));
-                STD_strcat(value, lbl_80424010 + 0xBC);
+                STD_strcat(value, pool + 0xBC);
             } else {
-                fn_8003C134(value, CFG_GetVariable(r->key));
+                fn_8003C134(value, CFG_GetVariable(((CFG_VarRec*)(lbl_8054DCA8 + rec))->key));
             }
             i += 1;
             cursor = value + fn_8003C0FC(value) + 1;
@@ -334,15 +335,15 @@ char* CFG_QuickGetVariable(char* name) {
 }
 
 // ---- fn_800302C8 (R4: CFG_pz_TranslatePath): expand a <$...$> path through the variable table and the shadow table -------
-// NONMATCHING: 83% shadow branch selection and fn_8003C164 argument order unverified; block layout differs
+// NONMATCHING: 85% shadow branch selection and fn_8003C164 argument order unverified; block layout differs
 extern "C" char* fn_800302C8(char* arg0) {
     char* var = arg0;
     if (*arg0 == '<') {
-        if (STD_strncmp(arg0, lbl_80424010 + 0xB0, fn_8003C0FC(lbl_80424010 + 0xB0)) == 0) {
-            char* base = CFG_QuickGetVariable(lbl_80424010 + 0xB0);
+        if (STD_strncmp(arg0, lbl_804240C0, fn_8003C0FC(lbl_804240C0)) == 0) {
+            char* base = CFG_QuickGetVariable(lbl_804240C0);
             if (base != 0) {
                 fn_8003C134(lbl_804A61D0, base);
-                STD_strcat(lbl_804A61D0, arg0 + fn_8003C0FC(lbl_80424010 + 0xB0));
+                STD_strcat(lbl_804A61D0, arg0 + fn_8003C0FC(lbl_804240C0));
                 char* dot = fn_8003C0F4(lbl_804A61D0, '.');
                 if (dot == 0) {
                     var = lbl_804A61D0;
@@ -374,7 +375,7 @@ extern "C" char* fn_800302C8(char* arg0) {
                                     var = lbl_804A61D0;
                                 } else {
                                     char* src = ext + 2;
-                                    fn_8003C134(lbl_804A61D0, CFG_QuickGetVariable(lbl_80424010 + 0xB0));
+                                    fn_8003C134(lbl_804A61D0, CFG_QuickGetVariable(lbl_804240C0));
                                     STD_strcat(lbl_804A61D0, lbl_8054F330);
                                     char* o = lbl_804A61D0 + fn_8003C0FC(lbl_804A61D0);
                                     o[0] = ext[2];
@@ -435,17 +436,19 @@ extern "C" char* fn_800302C8(char* arg0) {
 }
 
 // ---- CFG_ShadowAddDef(def): append a shadow definition to lbl_8054DCB0 -----------------------------------------------
-// NONMATCHING: 80% register/stack layout differs (the realloc and store order follow the asm)
+// NONMATCHING: 99% index register allocation differs
 void CFG_ShadowAddDef(CFG_tt_ShadowDef* def) {
     char** table;
     if (lbl_8054DCB0 != 0) {
         table = (char**)fn_800404E8(lbl_804A807C, lbl_8054DCB0, (lbl_8054DCB4 + 1) * 4);
+        lbl_8054DCB0 = table;
     } else {
         table = (char**)fn_8001CBD8(lbl_804A807C, 4);
+        lbl_8054DCB0 = table;
     }
-    lbl_8054DCB0 = table;
-    table[lbl_8054DCB4] = (char*)def;
-    lbl_8054DCB4 += 1;
+    long i = lbl_8054DCB4;
+    table[i] = (char*)def;
+    lbl_8054DCB4 = i + 1;
 }
 
 // ---- CFG_ShadowAddBranch(def, branch): append a branch string to a shadow definition -----------------------------------
@@ -462,21 +465,20 @@ void CFG_ShadowAddBranch(CFG_tt_ShadowDef* def, CFG_tt_ShadowBranch* branch) {
 }
 
 // ---- CFG_DestroyShadowTable(): free every shadow definition, its branches and lbl_8054DCB0 ------------------------------
-// NONMATCHING: 72% loop induction (byte offsets) and reloads of lbl_8054DCB0 differ
 void CFG_DestroyShadowTable() {
     unsigned long i = 0;
     while (i < lbl_8054DCB4) {
-        CFG_tt_ShadowDef* def = (CFG_tt_ShadowDef*)lbl_8054DCB0[i];
-        unsigned short j = 0;
-        while (j < def->count) {
-            fn_800403C4(lbl_804A807C, def->branches[j]);
+        unsigned long j = 0;
+        while (j < ((CFG_tt_ShadowDef*)lbl_8054DCB0[i])->count) {
+            fn_800403C4(lbl_804A807C, ((CFG_tt_ShadowDef*)lbl_8054DCB0[i])->branches[j]);
             j++;
         }
+        CFG_tt_ShadowDef* def = (CFG_tt_ShadowDef*)lbl_8054DCB0[i];
         if (def->branches != 0) {
             fn_800403C4(lbl_804A807C, def->branches);
         }
-        def->branches = 0;
-        fn_800403C4(lbl_804A807C, def);
+        ((CFG_tt_ShadowDef*)lbl_8054DCB0[i])->branches = 0;
+        fn_800403C4(lbl_804A807C, lbl_8054DCB0[i]);
         i++;
     }
     if (lbl_8054DCB0 != 0) {
@@ -508,33 +510,21 @@ void CFG_AddSwapRef(char* arg0) {
 }
 
 // ---- CFG_ReadSwapRef(): read the BIG_SwapRefList keyword, one name per ';' ---------------------------------------------
-// NONMATCHING: 67% keyword parser block layout differs from the asm
 void CFG_ReadSwapRef() {
-    fn_80025120(LOA_go_SwapRef, 0);
+    fn_80025120(LOA_go_SwapRef);
     char* p = CFG_pz_FindKeywordParam(lbl_804240F8, 0, 0, 0);
     if (p != 0) {
         char buf[0x40];
         unsigned long n = 0;
-        for (;;) {
-            char c = *p;
-            if (c == 0 || c == 10) {
-                break;
-            }
+        char c;
+        while ((c = *p) != 0 && c != 10) {
             if (c == ';') {
                 buf[n] = 0;
                 CFG_AddSwapRef(buf);
                 n = 0;
-                c = ' ';
+            } else if (c != ' ') {
+                buf[n++] = c;
             }
-            if (c == ' ') {
-                p++;
-                while (*p == ' ' || *p == 9 || *p == 13) {
-                    p++;
-                }
-                continue;
-            }
-            buf[n] = c;
-            n++;
             p++;
             while (*p == ' ' || *p == 9 || *p == 13) {
                 p++;
@@ -548,36 +538,26 @@ void CFG_ReadSwapRef() {
 }
 
 // ---- CFG_GenerateShadowTable(): build the shadow definitions and branches from the CFG text ----------------------------
-// NONMATCHING: 65% keyword parsers and branch layout differ from the asm
+// NONMATCHING: 93% keyword parser register allocation and the frame size differ
 void CFG_GenerateShadowTable() {
+    char* pool = lbl_80424010;
     CFG_DestroyShadowTable();
-    char* p = CFG_pz_FindKeywordParam(lbl_80424010 + 0xF8, 0, 0, 0);
+    char* p = CFG_pz_FindKeywordParam(pool + 0xF8, 0, 0, 0);
     if (p != 0) {
         CFG_tt_ShadowDef* def = (CFG_tt_ShadowDef*)fn_8001CBD8(lbl_804A807C, 0x18);
         memset(def, 0, 0x18);
         unsigned long n = 0;
-        for (;;) {
-            char c = *p;
-            if (c == 0 || c == 10) {
-                break;
-            }
+        char c;
+        while ((c = *p) != 0 && c != 10) {
             if (c == ';') {
                 ((char*)def)[n] = 0;
                 CFG_ShadowAddDef(def);
                 def = (CFG_tt_ShadowDef*)fn_8001CBD8(lbl_804A807C, 0x18);
                 memset(def, 0, 0x18);
                 n = 0;
-                c = ' ';
+            } else if (c != ' ') {
+                ((char*)def)[n++] = c;
             }
-            if (c == ' ') {
-                p++;
-                while (*p == ' ' || *p == 9 || *p == 13) {
-                    p++;
-                }
-                continue;
-            }
-            ((char*)def)[n] = c;
-            n++;
             p++;
             while (*p == ' ' || *p == 9 || *p == 13) {
                 p++;
@@ -591,38 +571,26 @@ void CFG_GenerateShadowTable() {
 
     unsigned long i = 0;
     while (i < lbl_8054DCB4) {
-        CFG_tt_ShadowDef* def = (CFG_tt_ShadowDef*)lbl_8054DCB0[i];
         char buf[0x40];
 
         // BIG_ShadowBranchList[name]: one branch per ';'
-        fn_8003C590(buf, lbl_80424010 + 0x108, def);
+        fn_8003C590(buf, pool + 0x108, lbl_8054DCB0[i]);
         char* q = CFG_pz_FindKeywordParam(buf, 0, 0, 0);
         if (q != 0) {
             char* br = (char*)fn_8001CBD8(lbl_804A807C, 0x10);
             memset(br, 0, 0x10);
             unsigned long m = 0;
-            for (;;) {
-                char c = *q;
-                if (c == 0 || c == 10) {
-                    break;
-                }
+            char c;
+            while ((c = *q) != 0 && c != 10) {
                 if (c == ';') {
                     br[m] = 0;
-                    CFG_ShadowAddBranch(def, (CFG_tt_ShadowBranch*)br);
+                    CFG_ShadowAddBranch((CFG_tt_ShadowDef*)lbl_8054DCB0[i], (CFG_tt_ShadowBranch*)br);
                     br = (char*)fn_8001CBD8(lbl_804A807C, 0x10);
                     memset(br, 0, 0x10);
                     m = 0;
-                    c = ' ';
+                } else if (c != ' ') {
+                    br[m++] = c;
                 }
-                if (c == ' ') {
-                    q++;
-                    while (*q == ' ' || *q == 9 || *q == 13) {
-                        q++;
-                    }
-                    continue;
-                }
-                br[m] = c;
-                m++;
                 q++;
                 while (*q == ' ' || *q == 9 || *q == 13) {
                     q++;
@@ -630,17 +598,17 @@ void CFG_GenerateShadowTable() {
             }
             if (m != 0) {
                 br[m] = 0;
-                CFG_ShadowAddBranch(def, (CFG_tt_ShadowBranch*)br);
+                CFG_ShadowAddBranch((CFG_tt_ShadowDef*)lbl_8054DCB0[i], (CFG_tt_ShadowBranch*)br);
             }
         }
 
         // BIG_ShadowRawData[name]: raw bytes copied into def+8
-        fn_8003C590(buf, lbl_80424010 + 0x124, def);
+        fn_8003C590(buf, pool + 0x124, lbl_8054DCB0[i]);
         char* r = CFG_pz_FindKeywordParam(buf, 0, 0, 0);
         if (r != 0) {
             unsigned long m = 0;
             while (*r != 0 && *r != 10) {
-                def->raw[m] = *r;
+                ((CFG_tt_ShadowDef*)lbl_8054DCB0[i])->raw[m] = *r;
                 m++;
                 r++;
                 while (*r == ' ' || *r == 9 || *r == 13) {
@@ -650,23 +618,20 @@ void CFG_GenerateShadowTable() {
         }
 
         // BIG_ShadowBranchCurr[name]: selects the branch index
-        if (def->count != 0) {
-            fn_8003C590(buf, lbl_80424010 + 0x13C, def);
+        if (((CFG_tt_ShadowDef*)lbl_8054DCB0[i])->count != 0) {
+            fn_8003C590(buf, pool + 0x13C, lbl_8054DCB0[i]);
             char* t = CFG_pz_FindKeywordParam(buf, 0, 0, 0);
             if (t != 0) {
                 unsigned short j = 0;
-                for (;;) {
-                    if (j >= def->count) {
-                        break;
-                    }
-                    if (STD_strncmp(t, def->branches[j], fn_8003C0FC(def->branches[j])) == 0) {
-                        def->index = j;
+                while (j < ((CFG_tt_ShadowDef*)lbl_8054DCB0[i])->count) {
+                    if (STD_strncmp(t, ((CFG_tt_ShadowDef*)lbl_8054DCB0[i])->branches[j], fn_8003C0FC(((CFG_tt_ShadowDef*)lbl_8054DCB0[i])->branches[j])) == 0) {
+                        ((CFG_tt_ShadowDef*)lbl_8054DCB0[i])->index = j;
                         break;
                     }
                     j++;
                 }
             } else {
-                fn_800068C0(lbl_80424010 + 0x158, def);
+                fn_800068C0(pool + 0x158, lbl_8054DCB0[i]);
             }
         }
         i++;
@@ -700,21 +665,19 @@ void TOOhash<K, V, N>::Create(unsigned long bitCount, K key) {
 }
 
 // ---- TOOvector<Element, Ul, 0>::SetMaxSize(n): resize the slot array ----------------------------------------------------
-// NONMATCHING: 87% return path layout differs (logic follows the asm)
 template <class T, class U, int N>
 int TOOvector<T, U, N>::SetMaxSize(U n) {
-    if (n == maxSize) {
-        return 1;
+    if (n != maxSize) {
+        if (count > n) {
+            count = n;
+        }
+        T* p = (T*)fn_800404E8(lbl_804A807C, data, n * sizeof(T));
+        if (n != 0 && p == 0) {
+            return 0;
+        }
+        data = p;
+        maxSize = n;
     }
-    if (count > n) {
-        count = n;
-    }
-    T* p = (T*)fn_800404E8(lbl_804A807C, data, n * sizeof(T));
-    if (n != 0 && p == 0) {
-        return 0;
-    }
-    data = p;
-    maxSize = n;
     return 1;
 }
 
@@ -895,7 +858,7 @@ void LOA_SubRefToAddress(void* addr, unsigned long n) {
 }
 
 // ---- TOOhash<Ul, LOA_tt_KeyAdr, 4>::getPtrValue(key): element of key, or 0 ----------------------------------------------
-// NONMATCHING: 88% probe loop and return layout differ
+// NONMATCHING: 96% probe loop register allocation differs
 template <class K, class V, int N>
 typename TOOhash<K, V, N>::Element* TOOhash<K, V, N>::getPtrValue(K key) {
     if (key != emptyKey) {
@@ -905,7 +868,10 @@ typename TOOhash<K, V, N>::Element* TOOhash<K, V, N>::getPtrValue(K key) {
             i = (i + 1) & mask;
             e = &vec.data[i];
         }
-        if (e->key != emptyKey) {
+        if (e->key == emptyKey) {
+            e = 0;
+        }
+        if (e != 0) {
             return e;
         }
     }

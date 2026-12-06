@@ -206,7 +206,7 @@ void K3D_EFFects::SetIndexInfo(unsigned long a) {
 
 // 0x802427B0 LockVertexBuffer: pick the lock path by mode (1 = static, 2 = dynamic, 3 = arg buffer) and fill the
 // vertex-buffer descriptor and the lock result (data + 0/4/8 pointers).
-// NONMATCHING: 89.4% block layout of the mode 1/2/3 paths and the busy test
+// NONMATCHING: 91.9% mode 1/2/3 block layout and the reload of the vertex-count word (CodeWarrior keeps it in a register)
 bool K3D_EFFects::LockVertexBuffer(K3D_VertexBuffer_S* vb, EFF_p_VBdata* data) {
     unsigned long off = 0;
     unsigned char mode = mode1d8;
@@ -216,8 +216,9 @@ bool K3D_EFFects::LockVertexBuffer(K3D_VertexBuffer_S* vb, EFF_p_VBdata* data) {
         void* b = vb20;
         if (b == 0) return false;
         mgr = EF_PTR(lbl_8054E178, 0x8e0);
-        bool busy = false;
-        if (EF_U32(b, 0x20) == 0) busy = (EF_U32(mgr, 0) & 0xFFFFFF) == (EF_U32(b, 0x1c) & 0x3FFFFFFF);
+        bool busy;
+        if (EF_U32(b, 0x20) != 0) busy = false;
+        else busy = (EF_U32(mgr, 0) & 0xFFFFFF) == (EF_U32(b, 0x1c) & 0x3FFFFFFF);
         if (busy) return false;
     }
     if (mode == 2 || mode == 3) off = n1e4 * 24;
@@ -278,23 +279,22 @@ extern "C" void fn_80242958(K3D_EFFects* self, K3D_VertexBuffer_S* vb) {
 
 // 0x80242A1C Line_FillVertexBuffer: clamp the camera direction onto the segment (seg+0x0 .. seg+0xc, up vector seg+0x18),
 // offset the quad by the half width seg+0x28 and write four positions, UVs and the color word.
-// NONMATCHING: 84.4% stack layout, clamp/normalize sequence matches logic only
+// NONMATCHING: 99.1% stack layout / register allocation; logic verified block by block
 bool K3D_EFFects::Line_FillVertexBuffer(EFF_p_VBdata& data) {
     K3D_geometric_tt_UV_ uv0, uv1, uv2, uv3;
     uv0.u = 0.0f; uv0.v = 0.0f;
     uv1.u = 0.0f; uv1.v = 1.0f;
     uv2.u = 1.0f; uv2.v = 1.0f;
     uv3.u = 1.0f; uv3.v = 0.0f;
-    EFSeg* seg = seg1d4;
-    MTH_tt_Vector3* p0 = (MTH_tt_Vector3*)seg;
-    MTH_tt_Vector3* p1 = (MTH_tt_Vector3*)((char*)seg + 0xc);
-    MTH_tt_Vector3* up = (MTH_tt_Vector3*)((char*)seg + 0x18);
+    char* root = (char*)lbl_8054E178;
+    MTH_tt_Vector3* p0 = (MTH_tt_Vector3*)seg1d4;
+    MTH_tt_Vector3* p1 = (MTH_tt_Vector3*)((char*)seg1d4 + 0xc);
+    MTH_tt_Vector3* up = (MTH_tt_Vector3*)((char*)seg1d4 + 0x18);
     MTH_tt_Vector3 sp2C, sp20, sp14, sp8, sp58, sp64, sp70, sp7C;
-    MTH_tt_Vector3* cam = (MTH_tt_Vector3*)((char*)lbl_8054E178 + 0x280);
     fn_80010CE0(&sp2C, p1, p0);
     MTH_Vec3CrossProduct(&sp20, up, &sp2C);
     fn_80033584(&sp20, &sp20);
-    fn_80010CE0(&sp14, cam, p0);
+    fn_80010CE0(&sp14, (MTH_tt_Vector3*)(root + 0x280), p0);
     fn_80010CE0(&sp8, p1, p0);
     float den = MTH_f32_Vec3DotProduct(&sp8, &sp8);
     float t = MTH_f32_Vec3DotProduct(&sp14, &sp8) / den;
@@ -305,31 +305,30 @@ bool K3D_EFFects::Line_FillVertexBuffer(EFF_p_VBdata& data) {
     } else {
         MTH_Vec3AddScale(&sp14, p0, &sp8, t);
     }
-    fn_80010CE0(&sp14, &sp14, cam);
+    fn_80010CE0(&sp14, &sp14, (MTH_tt_Vector3*)(root + 0x280));
     MTH_Vec3CrossProduct(&sp20, &sp2C, &sp14);
     if (MTH_b_Vec3Null(&sp20)) {
-        fn_80015FD4(&sp20, up, seg->f28);
+        fn_80015FD4(&sp20, up, seg1d4->f28);
     } else {
         fn_80033584(&sp20, &sp20);
-        fn_80015FD4(&sp20, &sp20, seg->f28);
+        fn_80015FD4(&sp20, &sp20, seg1d4->f28);
     }
     MTH_Vec3Add(&sp58, p0, &sp20);
     fn_80010CE0(&sp64, p0, &sp20);
     fn_80010CE0(&sp70, p1, &sp20);
     MTH_Vec3Add(&sp7C, p1, &sp20);
-    unsigned long col = seg->c24;
-    K3D_geometric_tt_UV_* uvs = (K3D_geometric_tt_UV_*)data.uv;
+    unsigned long col = seg1d4->c24;
     MTH_M_VecCopy((MTH_tt_Vector3*)data.pos, &sp58);
-    uvs[0] = uv0;
+    ((K3D_geometric_tt_UV_*)data.uv)[0] = uv0;
     *(unsigned long*)data.col = col;
     MTH_M_VecCopy((MTH_tt_Vector3*)((char*)data.pos + 0xc), &sp64);
-    uvs[1] = uv1;
+    ((K3D_geometric_tt_UV_*)data.uv)[1] = uv1;
     *(unsigned long*)((char*)data.col + 4) = col;
     MTH_M_VecCopy((MTH_tt_Vector3*)((char*)data.pos + 0x18), &sp70);
-    uvs[2] = uv2;
+    ((K3D_geometric_tt_UV_*)data.uv)[2] = uv2;
     *(unsigned long*)((char*)data.col + 8) = col;
     MTH_M_VecCopy((MTH_tt_Vector3*)((char*)data.pos + 0x24), &sp7C);
-    uvs[3] = uv3;
+    ((K3D_geometric_tt_UV_*)data.uv)[3] = uv3;
     *(unsigned long*)((char*)data.col + 0xc) = col;
     return true;
 }
@@ -343,26 +342,27 @@ K3D_geometric_tt_UV_& K3D_geometric_tt_UV_::operator=(const K3D_geometric_tt_UV_
 
 // 0x80242CE4 Lasso_ComputeLink: build the link frame matrix from the segment a->b and the up vector c
 // (rows: cross(c, dir), c, dir, origin-w = 1 scaled).
-// NONMATCHING: 51.7% matrix init uses paired-single stores, extra saved registers
+// NONMATCHING: 81.7% identity init is exact (paired-single asm); the saved registers differ (CSE of m+0x10/m+0x20)
 void Lasso_ComputeLink(MTH_tt_Vector3* a, MTH_tt_Vector3* b, MTH_tt_Matrix44* m, MTH_tt_Vector3* c) {
-    float* f = (float*)m;
     MTH_tt_Vector3 d;
-    f[0] = 1.0f;
-    f[1] = 0.0f;
-    f[2] = 0.0f;
-    f[3] = 0.0f;
-    f[4] = 0.0f;
-    f[5] = 1.0f;
-    f[6] = 0.0f;
-    f[7] = 0.0f;
-    f[8] = 0.0f;
-    f[9] = 0.0f;
-    f[10] = 1.0f;
-    f[11] = 0.0f;
-    f[12] = 0.0f;
-    f[13] = 0.0f;
-    f[14] = 0.0f;
-    f[15] = 1.0f;
+    register float* _m = (float*)m;
+    register float _t;
+    register float _z;
+    register float _o;
+    _z = 0.0f;
+    _o = 1.0f;
+    asm {
+        psq_st _z, 0x8(_m), 0, 0
+        ps_merge00 _t, _z, _o
+        ps_merge00 _o, _o, _z
+        psq_st _z, 0x18(_m), 0, 0
+        psq_st _o, 0x0(_m), 0, 0
+        psq_st _t, 0x10(_m), 0, 0
+        psq_st _z, 0x20(_m), 0, 0
+        psq_st _o, 0x28(_m), 0, 0
+        psq_st _z, 0x30(_m), 0, 0
+        psq_st _t, 0x38(_m), 0, 0
+    }
     fn_80010CE0(&d, b, a);
     fn_80033584(&d, &d);
     fn_80033584((MTH_tt_Vector3*)((char*)m + 0x20), &d);

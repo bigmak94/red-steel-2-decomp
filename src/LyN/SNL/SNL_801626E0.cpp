@@ -60,7 +60,7 @@ extern float lbl_8054F0DC;
 extern float lbl_8054F060;
 extern float lbl_8054F078;
 extern float lbl_8054F238;
-extern "C" float fn_80085FD0(void*, float, float, float);
+extern "C" float fn_80085FD0(float, float, float);
 extern "C" void fn_800381D8(void*, float, void*);
 extern "C" void fn_80038654(void*, const void*, const void*);
 void MTH_Matrix44MakeRotUsingX(MTH_tt_Matrix44* m, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
@@ -133,7 +133,7 @@ extern "C" void fn_801626E0(Flexi_Base* self, long n) {
 // one flag bit of the FlexArr record byte (1: position lerp into v14, 2: Matrix44 Blend into mE0, 4: 3x3 lerp into
 // m60); the first matching record seeds each pass. The result gets the translation at +0x80, the flags word at +0x8C
 // (bit 0 = blended rotation) and, when flag 0x10000 is set, an orientation at record aux+8 (mode aux+0xC).
-// NONMATCHING: 72% logic follows the asm; register allocation and the frame layout differ
+// NONMATCHING: 86% logic verified against the asm (pass structure, flag tests, orientation switch); pass-1/pass-3 scheduling, register allocation and the frame layout differ
 extern "C" void fn_801627D0(Flexi_Base* self) {
     if ((unsigned long)self->n < 2) return;
     char* recs = self->recs;
@@ -158,45 +158,59 @@ extern "C" void fn_801627D0(Flexi_Base* self) {
     MTH_Matrix44SetIdentity(&m60);
 
     // pass 1: positions (flag 1)
-    long sel = -1;
+    unsigned long sel = (unsigned long)-1;
     unsigned long idx = 0;
     while (idx < a->count && sel == -1) {
-        if (*(char**)(recs + idx * 0x94 + 0x90) != 0 && (a->data[idx * 0x14] & 1)) sel = idx;
+        if (*(char**)(recs + idx * 0x94 + 0x90) != 0 && (((unsigned char*)a->data)[idx * 0x14] & 1)) sel = idx;
         idx++;
     }
-    if (sel != -1) {
+    if (sel != (unsigned long)-1) {
         float w = ((FlexArrRec*)(a->data + sel * 0x14))->f8;
         char* M = (char*)fn_8006D108(*(char**)(recs + sel * 0x94 + 0x90), 1, 1);
         MTH_M_VecCopy(&v14, (MTH_tt_Vector3*)(M + 0x80));
         for (unsigned long j = sel + 1; j < a->count; j++) {
-            if (*(char**)(recs + j * 0x94 + 0x90) != 0 && (a->data[j * 0x14] & 1)) {
+            if (*(char**)(recs + j * 0x94 + 0x90) != 0 && (((unsigned char*)a->data)[j * 0x14] & 1)) {
                 FlexArrRec* r = (FlexArrRec*)(a->data + j * 0x14);
                 float wj = r->f8;
                 float t = wj / (wj + w);
                 w = w + wj;
                 char* Mj = (char*)fn_8006D108(*(char**)(recs + j * 0x94 + 0x90), 1, 1);
-                v8.x = *(float*)(Mj + 0x80) - v14.x;
-                v8.y = *(float*)(Mj + 0x84) - v14.y;
-                v8.z = *(float*)(Mj + 0x88) - v14.z;
-                v14.x += v8.x * t;
-                v14.y += v8.y * t;
-                v14.z += v8.z * t;
+                {
+                    register char* mj = Mj;
+                    register char* pv = (char*)&v14;
+                    register char* pd = (char*)&v8;
+                    register float tt = t;
+                    register float mz, vz, dz, mxy, vxy, dxy;
+                    asm {
+                        psq_l mz, 0x88(mj), 1, 0
+                        psq_l vz, 0x8(pv), 1, 0
+                        psq_l mxy, 0x80(mj), 0, 0
+                        ps_sub dz, mz, vz
+                        psq_l vxy, 0x0(pv), 0, 0
+                        ps_sub dxy, mxy, vxy
+                        psq_st dz, 0x8(pd), 1, 0
+                        psq_st dxy, 0x0(pd), 0, 0
+                        ps_madds0 vxy, dxy, tt, vxy
+                        psq_st vxy, 0x0(pv), 0, 0
+                    }
+                    v14.z += v8.z * t;
+                }
             }
         }
     }
 
     // pass 2: matrices (flag 2)
-    sel = -1;
+    sel = (unsigned long)-1;
     idx = 0;
     while (idx < a->count && sel == -1) {
-        if (*(char**)(recs + idx * 0x94 + 0x90) != 0 && (a->data[idx * 0x14] & 2)) sel = idx;
+        if (*(char**)(recs + idx * 0x94 + 0x90) != 0 && (((unsigned char*)a->data)[idx * 0x14] & 2)) sel = idx;
         idx++;
     }
-    if (sel != -1) {
+    if (sel != (unsigned long)-1) {
         float w = ((FlexArrRec*)(a->data + sel * 0x14))->fC;
         fn_80036CC0(&mE0, (char*)fn_8006D108(*(char**)(recs + sel * 0x94 + 0x90), 1, 1) + 0x40);
         for (unsigned long j = sel + 1; j < a->count; j++) {
-            if (*(char**)(recs + j * 0x94 + 0x90) != 0 && (a->data[j * 0x14] & 2)) {
+            if (*(char**)(recs + j * 0x94 + 0x90) != 0 && (((unsigned char*)a->data)[j * 0x14] & 2)) {
                 fn_80036CC0(&mA0, &mE0);
                 FlexArrRec* r = (FlexArrRec*)(a->data + j * 0x14);
                 float wj = r->fC;
@@ -208,32 +222,32 @@ extern "C" void fn_801627D0(Flexi_Base* self) {
     }
 
     // pass 3: 3x3 rotation lerp (flag 4)
-    sel = -1;
+    sel = (unsigned long)-1;
     idx = 0;
     while (idx < a->count && sel == -1) {
-        if (*(char**)(recs + idx * 0x94 + 0x90) != 0 && (a->data[idx * 0x14] & 4)) sel = idx;
+        if (*(char**)(recs + idx * 0x94 + 0x90) != 0 && (((unsigned char*)a->data)[idx * 0x14] & 4)) sel = idx;
         idx++;
     }
-    if (sel != -1) {
+    if (sel != (unsigned long)-1) {
         float w = ((FlexArrRec*)(a->data + sel * 0x14))->f10;
         fn_8003A818(&m60, fn_8006D108(*(char**)(recs + sel * 0x94 + 0x90), 1, 1));
         for (unsigned long j = sel + 1; j < a->count; j++) {
-            if (*(char**)(recs + j * 0x94 + 0x90) != 0 && (a->data[j * 0x14] & 4)) {
+            if (*(char**)(recs + j * 0x94 + 0x90) != 0 && (((unsigned char*)a->data)[j * 0x14] & 4)) {
                 fn_8003A818(&m20, fn_8006D108(*(char**)(recs + j * 0x94 + 0x90), 1, 1));
                 FlexArrRec* r = (FlexArrRec*)(a->data + j * 0x14);
                 float wj = r->f10;
                 float t = wj / (wj + w);
                 float* d = (float*)&m60;
                 float* s = (float*)&m20;
-                d[0] = fn_80085FD0(r, d[0], s[0], t);
-                d[1] = fn_80085FD0(r, d[1], s[1], t);
-                d[2] = fn_80085FD0(r, d[2], s[2], t);
-                d[4] = fn_80085FD0(r, d[4], s[4], t);
-                d[5] = fn_80085FD0(r, d[5], s[5], t);
-                d[6] = fn_80085FD0(r, d[6], s[6], t);
-                d[8] = fn_80085FD0(r, d[8], s[8], t);
-                d[9] = fn_80085FD0(r, d[9], s[9], t);
-                d[10] = fn_80085FD0(r, d[10], s[10], t);
+                d[0] = fn_80085FD0(d[0], s[0], t);
+                d[1] = fn_80085FD0(d[1], s[1], t);
+                d[2] = fn_80085FD0(d[2], s[2], t);
+                d[4] = fn_80085FD0(d[4], s[4], t);
+                d[5] = fn_80085FD0(d[5], s[5], t);
+                d[6] = fn_80085FD0(d[6], s[6], t);
+                d[8] = fn_80085FD0(d[8], s[8], t);
+                d[9] = fn_80085FD0(d[9], s[9], t);
+                d[10] = fn_80085FD0(d[10], s[10], t);
                 w = w + wj;
             }
         }
@@ -259,10 +273,16 @@ extern "C" void fn_801627D0(Flexi_Base* self) {
         if (k < (unsigned long)self->n) {
             char* X = *(char**)(recs + k * 0x94 + 0x90);
             if (X != 0) {
-                unsigned char mode = a->u12;
-                if (mode <= 2) {
-                    char* M = (char*)fn_8006D108(X, 1, 1);
-                    MTH_TrMatrixOrientTo(&T, (MTH_tt_Vector3*)(M + 0x80), mode);
+                switch (a->u12) {
+                case 0:
+                    MTH_TrMatrixOrientTo(&T, (MTH_tt_Vector3*)((char*)fn_8006D108(X, 1, 1) + 0x80), 0);
+                    break;
+                case 1:
+                    MTH_TrMatrixOrientTo(&T, (MTH_tt_Vector3*)((char*)fn_8006D108(X, 1, 1) + 0x80), 1);
+                    break;
+                case 2:
+                    MTH_TrMatrixOrientTo(&T, (MTH_tt_Vector3*)((char*)fn_8006D108(X, 1, 1) + 0x80), 2);
+                    break;
                 }
             }
         }
@@ -414,19 +434,23 @@ extern "C" void fn_80163488(Flexi_Base* self) {
 // B / C from the root block and aux+0x14..0x30 limits), clamps each point against the per-axis limits (flags 0x10000 /
 // 0x20000 / 0x40000 pick >= or > compares), runs fn_80163488, then orients every block from the chain differences and
 // installs the rotations through the link objects.
-// NONMATCHING: 63% logic follows the asm; the target reloads the record fields and uses paired-single copies
+#define FLEXI_FLAGS(s) (*(unsigned long*)((char*)(s) + 4))
+inline char* FLEXI_BLKRAW(Flexi_Base* s, unsigned long i) { return *(char**)(s->aux + 0x40) + i * 0x90; }
+inline float* FLEXI_BLK(Flexi_Base* s, unsigned long i) { return (float*)(FLEXI_BLKRAW(s, i) + 0x80); }
+inline float* FLEXI_V38(Flexi_Base* s, unsigned long i) { return (float*)(*(char**)(s->aux + 0x38) + i * 0xC); }
+// NONMATCHING: 94% logic verified block by block; the flag-clear clamp test is laid out with the opposite branch sense and the f30 / f31 constants are scheduled differently
 extern "C" void fn_801636BC(Flexi_Base* self) {
-    if (self->n == 0 || self->recs == 0 || *(char**)(self->recs + 0x90) == 0) return;
+    if (self->n == 0) return;
+    if (self->recs == 0) return;
+    if (*(char**)(self->recs + 0x90) == 0) return;
     if (lbl_8054DBB8 < lbl_8054F1F4) return;
-    char* recs = self->recs;
-    unsigned long n = self->n;
     MTH_tt_Vector3 sp14;
     MTH_tt_Vector3 sp8;
     MTH_tt_Matrix44 sp20;
 
     // A: copy each linked record's matrix into its block.
-    for (unsigned long i = 1; i < n; i++) {
-        char* X = *(char**)(recs + i * 0x94 + 0x90);
+    for (unsigned long i = 1; i < self->n; i++) {
+        char* X = *(char**)(self->recs + i * 0x94 + 0x90);
         if (X != 0) {
             char* M = (char*)fn_8006D108(X, 1, 1);
             char* dst = *(char**)(self->aux + 0x40) + i * 0x90;
@@ -436,7 +460,7 @@ extern "C" void fn_801636BC(Flexi_Base* self) {
 
     // B: running offset sp14 = aux pos * DBB8, added into aux+0x38 and the blocks' vectors copied to aux+0x3C.
     fn_80015FD4(&sp14, self->aux, lbl_8054DBB8);
-    for (unsigned long i = 1; i < n; i++) {
+    for (unsigned long i = 1; i < self->n; i++) {
         MTH_Vec3AddEqual((MTH_tt_Vector3*)(*(char**)(self->aux + 0x38) + i * 0xC), &sp14);
         MTH_M_VecCopy((MTH_tt_Vector3*)(*(char**)(self->aux + 0x3C) + i * 0xC),
                       (MTH_tt_Vector3*)(*(char**)(self->aux + 0x40) + i * 0x90 + 0x80));
@@ -444,101 +468,106 @@ extern "C" void fn_801636BC(Flexi_Base* self) {
 
     // C: reference vector from the mode byte at aux+0x44 (root block +0x40 / +0x50 / +0x60, else aux+0x48).
     char* r27;
-    unsigned char mode = *(unsigned char*)(self->aux + 0x44);
-    if (mode == 0) {
-        r27 = (char*)fn_8006D108(*(char**)(recs + 0x90), 1, 1) + 0x40;
-    } else if (mode == 1) {
-        r27 = (char*)fn_8006D108(*(char**)(recs + 0x90), 1, 1) + 0x50;
-    } else if (mode == 2) {
-        r27 = (char*)fn_8006D108(*(char**)(recs + 0x90), 1, 1) + 0x60;
-    } else {
+    switch (*(unsigned char*)(self->aux + 0x44)) {
+    case 0:
+        r27 = (char*)fn_8006D108(*(char**)(self->recs + 0x90), 1, 1) + 0x40;
+        break;
+    case 1:
+        r27 = (char*)fn_8006D108(*(char**)(self->recs + 0x90), 1, 1) + 0x50;
+        break;
+    case 2:
+        r27 = (char*)fn_8006D108(*(char**)(self->recs + 0x90), 1, 1) + 0x60;
+        break;
+    default:
         r27 = self->aux + 0x48;
+        break;
     }
     fn_80015FD4(&sp14, r27, *(float*)(self->aux + 0xC));
     float f31 = *(float*)(self->aux + 0x14);
-    float f30 = (f31 * *(float*)(self->aux + 0x10)) / (float)n;
-    for (unsigned long i = 1; i < n; i++) {
+    float f30 = (f31 * *(float*)(self->aux + 0x10)) / (float)self->n;
+    for (unsigned long i = 1; i < self->n; i++) {
         MTH_M_VecCopy(&sp8, (MTH_tt_Vector3*)r27);
         fn_80015FD4(&sp8, &sp8, -f31);
         MTH_Vec3AddEqual((MTH_tt_Vector3*)(*(char**)(self->aux + 0x38) + i * 0xC), &sp8);
         f31 = f31 - f30;
     }
 
-    // D: clamp each point against the limits and accumulate into the blocks.
+    // D: clamp each point against the limits and accumulate into the blocks. The flags word is re-read at every test.
     f31 = lbl_8054F060;
-    for (unsigned long i = 1; i < n; i++) {
-        unsigned long flags = *(unsigned long*)((char*)self + 4);
-        float* blk = (float*)(*(char**)(self->aux + 0x40) + i * 0x90 + 0x80);
-        float* v38 = (float*)(*(char**)(self->aux + 0x38) + i * 0xC);
-        float lim;
-        lim = *(float*)(self->aux + 0x1C);
-        if ((flags & 0x10000) ? (blk[0] >= lim) : (blk[0] > lim)) {
-            blk[0] = lim;
-            v38[0] = f31;
-            v38[1] = v38[1] * *(float*)(self->aux + 0x20);
-            v38[2] = v38[2] * *(float*)(self->aux + 0x20);
+    for (unsigned long i = 1; i < self->n; i++) {
+        if (((FLEXI_FLAGS(self) & 0x10000) != 0 && FLEXI_BLK(self, i)[0] >= *(float*)(self->aux + 0x1C)) ||
+            ((FLEXI_FLAGS(self) & 0x10000) == 0 && !(FLEXI_BLK(self, i)[0] <= *(float*)(self->aux + 0x1C)))) {
+            FLEXI_BLK(self, i)[0] = *(float*)(self->aux + 0x1C);
+            FLEXI_V38(self, i)[0] = f31;
+            FLEXI_V38(self, i)[1] = FLEXI_V38(self, i)[1] * *(float*)(self->aux + 0x20);
+            FLEXI_V38(self, i)[2] = FLEXI_V38(self, i)[2] * *(float*)(self->aux + 0x20);
         }
-        lim = *(float*)(self->aux + 0x24);
-        if ((flags & 0x20000) ? (blk[1] >= lim) : (blk[1] > lim)) {
-            blk[1] = lim;
-            v38[0] = v38[0] * *(float*)(self->aux + 0x28);
-            v38[1] = f31;
-            v38[2] = v38[2] * *(float*)(self->aux + 0x28);
+        if (((FLEXI_FLAGS(self) & 0x20000) != 0 && FLEXI_BLK(self, i)[1] >= *(float*)(self->aux + 0x24)) ||
+            ((FLEXI_FLAGS(self) & 0x20000) == 0 && !(FLEXI_BLK(self, i)[1] <= *(float*)(self->aux + 0x24)))) {
+            FLEXI_BLK(self, i)[1] = *(float*)(self->aux + 0x24);
+            FLEXI_V38(self, i)[0] = FLEXI_V38(self, i)[0] * *(float*)(self->aux + 0x28);
+            FLEXI_V38(self, i)[1] = f31;
+            FLEXI_V38(self, i)[2] = FLEXI_V38(self, i)[2] * *(float*)(self->aux + 0x28);
         }
-        lim = *(float*)(self->aux + 0x2C);
-        if ((flags & 0x40000) ? (blk[2] >= lim) : (blk[2] > lim)) {
-            blk[2] = lim;
-            v38[0] = v38[0] * *(float*)(self->aux + 0x30);
-            v38[1] = v38[1] * *(float*)(self->aux + 0x30);
-            v38[2] = f31;
+        if (((FLEXI_FLAGS(self) & 0x40000) != 0 && FLEXI_BLK(self, i)[2] >= *(float*)(self->aux + 0x2C)) ||
+            ((FLEXI_FLAGS(self) & 0x40000) == 0 && !(FLEXI_BLK(self, i)[2] <= *(float*)(self->aux + 0x2C)))) {
+            FLEXI_BLK(self, i)[2] = *(float*)(self->aux + 0x2C);
+            FLEXI_V38(self, i)[0] = FLEXI_V38(self, i)[0] * *(float*)(self->aux + 0x30);
+            FLEXI_V38(self, i)[1] = FLEXI_V38(self, i)[1] * *(float*)(self->aux + 0x30);
+            FLEXI_V38(self, i)[2] = f31;
         }
-        fn_80015FD4(&sp14, v38, lbl_8054DBB8);
-        MTH_Vec3AddEqual((MTH_tt_Vector3*)blk, &sp14);
+        fn_80015FD4(&sp14, FLEXI_V38(self, i), lbl_8054DBB8);
+        MTH_Vec3AddEqual((MTH_tt_Vector3*)FLEXI_BLK(self, i), &sp14);
     }
 
     fn_80163488(self);
 
     // F: point differences against the blocks' vectors, scaled by 1/DBB8 and aux+0x18.
-    for (unsigned long i = 1; i < n; i++) {
+    f31 = lbl_8054F078;
+    for (unsigned long i = 1; i < self->n; i++) {
         char* v38 = *(char**)(self->aux + 0x38) + i * 0xC;
         fn_80010CE0(v38, *(char**)(self->aux + 0x40) + i * 0x90 + 0x80, *(char**)(self->aux + 0x3C) + i * 0xC);
-        fn_80015FD4(v38, v38, lbl_8054F078 / lbl_8054DBB8);
+        fn_80015FD4(v38, v38, f31 / lbl_8054DBB8);
         fn_80015FD4(v38, v38, *(float*)(self->aux + 0x18));
     }
 
-    // G: orient each block from the chain: prev = root block (X0 matrix) then the previous block.
-    char* prev = (char*)fn_8006D108(*(char**)(recs + 0x90), 1, 1);
-    char* a = prev + 0x80;
-    for (unsigned long i = 1; i < n; i++) {
-        char* blk = *(char**)(self->aux + 0x40) + i * 0x90;
-        fn_80010CE0(&sp14, a, blk + 0x80);
-        mode = *(unsigned char*)(self->aux + 0x44);
-        if (mode == 0) {
+    // G: orient each block from the chain: a = X0 matrix + 0x80 (first call), prev = X0 matrix (second call).
+    char* a = (char*)fn_8006D108(*(char**)(self->recs + 0x90), 1, 1) + 0x80;
+    char* prev = (char*)fn_8006D108(*(char**)(self->recs + 0x90), 1, 1);
+    for (unsigned long i = 1; i < self->n; i++) {
+        fn_80010CE0(&sp14, a, FLEXI_BLKRAW(self, i) + 0x80);
+        switch (*(unsigned char*)(self->aux + 0x44)) {
+        case 0:
             MTH_Matrix44MakeRotUsingX(&sp20, &sp14, (MTH_tt_Vector3*)(prev + 0x60));
-        } else if (mode == 1) {
+            break;
+        case 1:
             fn_80038654(&sp20, &sp14, prev + 0x60);
-        } else if (mode == 2) {
+            break;
+        case 2:
             MTH_Matrix44MakeRotUsingZ(&sp20, &sp14, (MTH_tt_Vector3*)(prev + 0x50));
             if (*(unsigned char*)(*(char**)(self->aux + 0x54) + i) == 1) {
                 MTH_Matrix44RotateAroundLocalZAxis(&sp20, lbl_8054F34C);
                 MTH_Matrix44RotateAroundLocalXAxis(&sp20, lbl_8054F34C);
             }
-        } else if (mode == 3) {
+            break;
+        case 3:
             fn_800381D8(&sp20, lbl_8054F060, self->aux + 0x48);
+            break;
         }
-        MTH_TrMatrixSetRotation((MTH_tt_TrMatrix*)blk, &sp20);
-        prev = blk;
-        a = blk + 0x80;
+        MTH_TrMatrixSetRotation((MTH_tt_TrMatrix*)FLEXI_BLKRAW(self, i), &sp20);
+        prev = FLEXI_BLKRAW(self, i);
+        a = prev + 0x80;
     }
 
     // I: install each linked record's block on its link object.
-    for (unsigned long i = 1; i < n; i++) {
-        OBJ* X = *(OBJ**)(recs + i * 0x94 + 0x90);
+    for (unsigned long i = 1; i < self->n; i++) {
+        OBJ* X = *(OBJ**)(self->recs + i * 0x94 + 0x90);
         if (X != 0) {
             X->SetMatrix((MTH_tt_TrMatrix*)(*(char**)(self->aux + 0x40) + i * 0x90), 1, 1);
         }
     }
 }
+#undef FLEXI_FLAGS
 
 // Rebuilds the per-record matrices: for records 1..n-1 whose link X has a Y, invert Y's source matrix and
 // multiply it into the destination (Y+0xC) with aux+0x40; otherwise set aux+0x40 to identity.
@@ -659,7 +688,7 @@ extern "C" void fn_80164284(Flexi_Base* src, Flexi_Base* dst) {
 // Spring-chain update of the records (n > 1): per record i, the rest/blend vectors come from the previous record's
 // matrix (P = link X(i-1)->base) and the aux mode byte at +0x28; the bond length against the rest length gives the
 // stiffness factor; the rotation is rebuilt from the blended frame and installed through the link object.
-// NONMATCHING: 75.7% logic follows the asm; the per-record frame blend and the paired-single copies differ in scheduling
+// NONMATCHING: 80% logic verified block by block; the loop prologue, the float temporaries (one extra f register) and the frame layout differ
 extern "C" void fn_80164314(Flexi_Base* self) {
     unsigned long n = self->n;
     char* recs = self->recs;
@@ -684,7 +713,10 @@ extern "C" void fn_80164314(Flexi_Base* self) {
         char* ri = recs + i * 0x94;
         char* P = *(char**)(*(char**)(ri - 4));
         unsigned char mode = *(unsigned char*)(self->aux + 0x28);
-        if (mode == 0 || mode == 1) {
+        if (mode == 0) {
+            MTH_M_VecCopy(&sp50, (MTH_tt_Vector3*)(P + 0x60));
+            MTH_M_VecCopy(&sp44, (MTH_tt_Vector3*)(ri + 0x60));
+        } else if (mode == 1) {
             MTH_M_VecCopy(&sp50, (MTH_tt_Vector3*)(P + 0x60));
             MTH_M_VecCopy(&sp44, (MTH_tt_Vector3*)(ri + 0x60));
         } else if (mode == 2) {
@@ -785,10 +817,24 @@ extern "C" void fn_80164314(Flexi_Base* self) {
             MTH_Matrix44MakeRotUsingZ(&sp68, &sp38, &sp2C);
         }
         MTH_TrMatrixSetRotation(&T, &sp68);
-        sp5C.x = sp5C.x + *(float*)(P + 0x80);
-        sp5C.y = sp5C.y + *(float*)(P + 0x84);
-        sp5C.z = sp5C.z + *(float*)(P + 0x88);
-        MTH_M_VecCopy((MTH_tt_Vector3*)(T.m + 0x80), &sp5C);
+        {
+            register char* pP = P;
+            register char* pS = (char*)&sp5C;
+            register char* pT = (char*)T.m;
+            register float s01, p01, s2, p2, sum01, sum2;
+            asm {
+                psq_l s01, 0(pS), 0, 0
+                psq_l p01, 0x80(pP), 0, 0
+                psq_l s2, 0x8(pS), 1, 0
+                ps_add sum01, s01, p01
+                psq_st sum01, 0(pS), 0, 0
+                psq_l p2, 0x88(pP), 1, 0
+                ps_add sum2, s2, p2
+                psq_st sum01, 0x80(pT), 0, 0
+                psq_st sum2, 0x8(pS), 1, 0
+                psq_st sum2, 0x88(pT), 1, 0
+            }
+        }
         ((OBJ*)(*(char**)(ri + 0x90)))->SetMatrix(&T, 1, 1);
         if (ri != (char*)&T) memcpy(ri, &T, 0x90);
     }
@@ -893,7 +939,7 @@ extern "C" void fn_80164E5C() {}
 // Builds the record's rotation matrix in an MTH_tt_TrMatrix: the 3x3 part from the root or link-X matrix (chosen by the
 // flags word at +4), the translation at +0x80 copied from the root block, the flags word at +0x8C. When the rotation is
 // the identity (checked on sp18) the +0x40 matrix is copied to the front; otherwise it is multiplied in and flag bit 0 set.
-// NONMATCHING: 72% the aux offset add is paired-single (ps_add) in the target and the stack frame differs; logic as asm
+// NONMATCHING: 97.9% logic verified; the if-layout (bne/b to the end) and paired-single scheduling of the aux add differ
 extern "C" void fn_80164E60(Flexi_Base* self) {
     MTH_tt_Matrix44 sp58;
     MTH_tt_Matrix44 sp18;
@@ -902,17 +948,46 @@ extern "C" void fn_80164E60(Flexi_Base* self) {
     if (self->recs != 0 && self->n != 0 && *(char**)(self->recs + 0x90) != 0) {
         char* r30 = (char*)fn_8006D108(self->root, 1, 1);
         char* r29 = (char*)fn_8006D108(*(char**)(self->recs + 0x90), 1, 1);
-        unsigned long flags = *(unsigned long*)((char*)self + 4);
-        MTH_M_VecCopy(&sp8, (MTH_tt_Vector3*)(r30 + 0x80));
-        fn_80036CC0(&sp58, ((flags & 0x20000) ? r29 : r30) + 0x40);
-        fn_8003A818(&sp18, (flags & 0x40000) ? r29 : r30);
-        if (flags & 0x80000) {
-            sp8.x += *(float*)self->aux;
-            sp8.y += *(float*)(self->aux + 0x4);
-            sp8.z += *(float*)(self->aux + 0x8);
+        {
+            register char* s = ((*(unsigned long*)((char*)self + 4)) & 0x10000 ? r29 : r30) + 0x80;
+            register char* d = (char*)&sp8;
+            register float f0v, f1v;
+            asm {
+                psq_l f1v, 0(s), 0, 0
+                psq_st f1v, 0(d), 0, 0
+                psq_l f0v, 8(s), 1, 0
+                psq_st f0v, 8(d), 1, 0
+            }
+        }
+        fn_80036CC0(&sp58, ((*(unsigned long*)((char*)self + 4)) & 0x20000 ? r29 : r30) + 0x40);
+        fn_8003A818(&sp18, (*(unsigned long*)((char*)self + 4)) & 0x40000 ? r29 : r30);
+        if (*(unsigned long*)((char*)self + 4) & 0x80000) {
+            register char* d = (char*)&sp8;
+            register char* ax = self->aux;
+            register float a, b, c, e;
+            asm {
+                psq_l a, 0(d), 0, 0
+                psq_l b, 0(ax), 0, 0
+                psq_l c, 8(d), 1, 0
+                psq_l e, 8(ax), 1, 0
+                ps_add b, a, b
+                ps_add e, c, e
+                psq_st b, 0(d), 0, 0
+                psq_st e, 8(d), 1, 0
+            }
         }
         memset(&sp98, 0, 0x90);
-        MTH_M_VecCopy((MTH_tt_Vector3*)(sp98.m + 0x80), &sp8);
+        {
+            register char* s = (char*)&sp8;
+            register char* d = sp98.m + 0x80;
+            register float f0v, f1v;
+            asm {
+                psq_l f0v, 0(s), 0, 0
+                psq_l f1v, 8(s), 1, 0
+                psq_st f0v, 0(d), 0, 0
+                psq_st f1v, 8(d), 1, 0
+            }
+        }
         MTH_TrMatrixSetRotation(&sp98, &sp58);
         if (fn_80016250(sp18.m[0][0] - lbl_8054F078) < lbl_8054F238 &&
             fn_80016250(sp18.m[1][1] - lbl_8054F078) < lbl_8054F238 &&

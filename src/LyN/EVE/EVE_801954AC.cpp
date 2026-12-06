@@ -502,8 +502,8 @@ long EVE::b_GetSignalsAroundFrame(const EVE_tt_SignalTrack& t, unsigned short fr
     iv.prev.u0 = 0xFFFF;
     iv.next.u0 = 0xFFFF;
     iv.next.u2 = 0;
-    iv.prev.u4 = 1;
     iv.next.u4 = 1;
+    iv.prev.u4 = 1;
     if (t.count4 == 0) return 0;
     unsigned long i = 0;
     unsigned long off = 0;

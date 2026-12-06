@@ -51,8 +51,10 @@ struct K3D_VertexBufferManager_WII {
 };
 
 // WGL_HW_States: current render-state block (0x1FC bytes), lbl_8054E1C8.
+enum _GXFogType { _GXFogType_Placeholder = 0 };
 struct WGL_HW_States {
     void Apply(unsigned long flags);
+    void SetFog(_GXFogType type, float a, float b, float c, float d, unsigned long e);
 };
 extern WGL_HW_States* lbl_8054E1C8;
 #define WST ((char*)lbl_8054E1C8)
@@ -81,6 +83,7 @@ struct K3D_S {
     void BaseGXInit();
     void ResetXFBs();
     void InitVertexFormats();
+    void RSFogged(unsigned long v);
 };
 extern K3D_S* lbl_8054E178;
 
@@ -93,6 +96,18 @@ extern "C" void fn_802873EC(long a);
 extern "C" void fn_80287458();
 extern "C" void fn_802AB9F8(void* dst, void* src, unsigned long n);
 extern "C" void fn_802940BC(void* self);
+extern "C" void* fn_800404E8(void* heap, void* p, long size);
+extern "C" void fn_8020AD6C(unsigned long a, void* p);
+extern "C" void WGL_SetColorUpdate__FUc(unsigned char c);
+extern "C" void fn_803403A0(unsigned long a);
+extern "C" void fn_8020B190(long a, long b, long c, long d, long e);
+extern "C" void fn_8020B248(long a);
+extern "C" void FB_FreeAll__13AFX_S_BuffersFv();
+extern "C" void GXSetTevDirect(unsigned long stage);
+extern "C" long fn_802825D4(void* self);
+extern "C" void fn_80340080(unsigned long* p);
+extern "C" void* memcpy(void* d, const void* src, unsigned long n);
+extern "C" void fn_8033FB30(unsigned long a, unsigned long b, unsigned long c);
 extern "C" void* __ct__13AFX_S_BuffersFv(void* self);
 extern "C" void* __ct__13AFX_S_BigBlurFv(void* self);
 extern "C" void* __ct__15AFX_S_DepthBlurFv(void* self);
@@ -169,39 +184,49 @@ bool K3D_GizmosArray::b_GetGizmosMatrixPtr(unsigned long idx, MTH_tt_Matrix44** 
     return true;
 }
 
-// NONMATCHING: 66% if-chain block layout; target re-reads the type-slot array per branch
 // 0x80293798: clear the type slot, then build the effect object for this type (1..10 selected types).
 void K3D_S::AFX_InitFromType(unsigned long type, unsigned long slot) {
-    void** arr = (void**)KF(void*, 0x1AFB8);
-    arr[slot] = 0;
-    if (type == 1) {
+    char* self = (char*)this;
+    ((void**)*(void**)(self + 0x1AFB8))[slot] = 0;
+    switch (type) {
+    case 1: {
         void* p = fn_8001CBD8(lbl_804A807C, 0x1C);
         if (p != 0) p = __ct__13AFX_S_BigBlurFv(p);
-        ((void**)KF(void*, 0x1AFB8))[slot] = p;
-    } else if (type == 2) {
+        ((void**)*(void**)(self + 0x1AFB8))[slot] = p;
+    } break;
+    case 2: {
         void* p = fn_8001CBD8(lbl_804A807C, 0x28);
         if (p != 0) p = __ct__15AFX_S_DepthBlurFv(p);
-        ((void**)KF(void*, 0x1AFB8))[slot] = p;
-    } else if (type == 3) {
+        ((void**)*(void**)(self + 0x1AFB8))[slot] = p;
+    } break;
+    case 3: {
         void* p = fn_8001CBD8(lbl_804A807C, 0x40);
         if (p != 0) p = __ct__21AFX_S_ColorCorrectionFv(p);
-        ((void**)KF(void*, 0x1AFB8))[slot] = p;
-    } else if (type == 4) {
+        ((void**)*(void**)(self + 0x1AFB8))[slot] = p;
+    } break;
+    case 4: {
         void* p = fn_8001CBD8(lbl_804A807C, 0x20);
         if (p != 0) p = __ct__15AFX_S_RemanenceFv(p);
-        ((void**)KF(void*, 0x1AFB8))[slot] = p;
-    } else if (type == 5) {
+        ((void**)*(void**)(self + 0x1AFB8))[slot] = p;
+    } break;
+    case 5: {
         void* p = fn_8001CBD8(lbl_804A807C, 0x34);
         if (p != 0) p = __ct__12AFX_S_GodRayFv(p);
-        ((void**)KF(void*, 0x1AFB8))[slot] = p;
-    } else if (type == 7) {
+        ((void**)*(void**)(self + 0x1AFB8))[slot] = p;
+    } break;
+    case 7: {
         void* p = fn_8001CBD8(lbl_804A807C, 0x34);
         if (p != 0) p = fn_80291BD0(p);
-        ((void**)KF(void*, 0x1AFB8))[slot] = p;
-    } else if (type == 10) {
+        ((void**)*(void**)(self + 0x1AFB8))[slot] = p;
+    } break;
+    case 10: {
         void* p = fn_8001CBD8(lbl_804A807C, 0x68);
         if (p != 0) p = fn_80292104(p);
-        ((void**)KF(void*, 0x1AFB8))[slot] = p;
+        ((void**)*(void**)(self + 0x1AFB8))[slot] = p;
+    } break;
+    default:
+        ((void**)*(void**)(self + 0x1AFB8))[slot] = 0;
+        break;
     }
 }
 
@@ -214,27 +239,36 @@ unsigned long K3D_S::AFX_u32_PerObjectGetTypeIdx(unsigned long slot) {
     return -1;
 }
 
-// NONMATCHING: 56% per-type branches store with separate reloads; target code is larger
-// 0x802939C8
+// 0x802939C8: per-object effect slots 0..3; the slot is the current count (0x1AFD4). Unknown types store null.
 long K3D_S::AFX_b_PerObjectInit(unsigned long type) {
-    unsigned long cnt = KF(unsigned long, 0x1AFD4);
-    if (cnt > 4) return 0;
-    void* p = 0;
-    if (type == 6) {
-        p = fn_8001CBD8(lbl_804A807C, 0x48);
+    char* self = (char*)this;
+    if (*(unsigned long*)(self + 0x1AFD4) > 4) return 0;
+    switch (type) {
+    case 6: {
+        void* p = fn_8001CBD8(lbl_804A807C, 0x48);
         if (p != 0) p = __ct__10AFX_S_GlowFv(p);
-    } else if (type == 8) {
-        p = fn_8001CBD8(lbl_804A807C, 0x4C);
+        ((AFX_T**)(self + 0x1AFBC))[*(unsigned long*)(self + 0x1AFD4)] = (AFX_T*)p;
+    } break;
+    case 8: {
+        void* p = fn_8001CBD8(lbl_804A807C, 0x4C);
         if (p != 0) p = fn_80291D28(p);
-    } else if (type == 9) {
-        p = fn_8001CBD8(lbl_804A807C, 0x64);
+        ((AFX_T**)(self + 0x1AFBC))[*(unsigned long*)(self + 0x1AFD4)] = (AFX_T*)p;
+    } break;
+    case 9: {
+        void* p = fn_8001CBD8(lbl_804A807C, 0x64);
         if (p != 0) p = fn_80291E58(p);
-    } else if (type == 12) {
-        p = fn_8001CBD8(lbl_804A807C, 0x38);
+        ((AFX_T**)(self + 0x1AFBC))[*(unsigned long*)(self + 0x1AFD4)] = (AFX_T*)p;
+    } break;
+    case 12: {
+        void* p = fn_8001CBD8(lbl_804A807C, 0x38);
         if (p != 0) p = fn_80292038(p);
+        ((AFX_T**)(self + 0x1AFBC))[*(unsigned long*)(self + 0x1AFD4)] = (AFX_T*)p;
+    } break;
+    default:
+        ((AFX_T**)(self + 0x1AFBC))[*(unsigned long*)(self + 0x1AFD4)] = 0;
+        break;
     }
-    afx[KF(unsigned long, 0x1AFD4)] = (AFX_T*)p;
-    b_Init__5AFX_SFP13AFX_S_Buffers((void*)afx[KF(unsigned long, 0x1AFD4)], KF(void*, 0x1AFA8));
+    b_Init__5AFX_SFP13AFX_S_Buffers((void*)((AFX_T**)(self + 0x1AFBC))[*(unsigned long*)(self + 0x1AFD4)], *(void**)(self + 0x1AFA8));
     return 1;
 }
 
@@ -258,109 +292,110 @@ long K3D_S::AFX_b_ExternalInit(unsigned long type) {
     return 1;
 }
 
-// NONMATCHING: 89% alloc/memset argument order
 // 0x80293C28
 void K3D_S::AFX_Init() {
-    if (KF(void*, 0x1AFB8) == 0 && KF(unsigned long, 0x19E44) != 0) {
-        void* p = fn_8001CBD8(lbl_804A807C, KF(unsigned long, 0x19E44) << 2);
-        KF(void*, 0x1AFB8) = p;
-        memset(p, 0, KF(unsigned long, 0x19E44) << 2);
+    char* self = (char*)this;
+    if (*(void**)(self + 0x1AFB8) == 0 && *(unsigned long*)(self + 0x19E44) != 0) {
+        void* p = fn_8001CBD8(lbl_804A807C, *(unsigned long*)(self + 0x19E44) << 2);
+        *(void**)(self + 0x1AFB8) = p;
+        memset(p, 0, *(unsigned long*)(self + 0x19E44) << 2);
     }
-    if (KF(void*, 0x1AFA8) == 0) {
+    if (*(void**)(self + 0x1AFA8) == 0) {
         void* b = fn_8001CBD8(lbl_804A807C, 0x160);
         if (b != 0) b = __ct__13AFX_S_BuffersFv(b);
-        KF(void*, 0x1AFA8) = b;
+        *(void**)(self + 0x1AFA8) = b;
         fn_80287458();
-        memset((char*)this + 0x1AFBC, 0, 0x10);
-        memset((char*)this + 0x1AFCC, 0, 4);
+        memset(self + 0x1AFBC, 0, 0x10);
+        memset(self + 0x1AFCC, 0, 4);
     }
-    KF(long, 0x1AFAC) = 1;
-    KF(long, 0x1AFB4) = 1;
+    *(long*)(self + 0x1AFAC) = 1;
+    *(long*)(self + 0x1AFB4) = 1;
 }
 
-// NONMATCHING: 81% branch layout; type-slot array reloads differ
 // 0x80293D04
 long K3D_S::AFX_b_Build(K3D_HLSL_Instance* h) {
+    char* self = (char*)this;
     char* inst = (char*)h;
-    if (KF(unsigned long, 0x19E44) == 0) return 0;
+    if (*(unsigned long*)(self + 0x19E44) == 0) return 0;
     long slot = *(long*)(inst + 0x24);
     if (slot == -1) {
         unsigned long type = *(unsigned long*)(inst + 0x08);
         if (type == 0xFFFFFFFFUL || type == 0) return 0;
-        AFX_InitFromType(type, KF(unsigned long, 0x1AFD0));
-        AFX_T* p = (AFX_T*)((void**)KF(void*, 0x1AFB8))[KF(unsigned long, 0x1AFD0)];
+        AFX_InitFromType(type, *(unsigned long*)(self + 0x1AFD0));
+        AFX_T* p = (AFX_T*)((void**)*(void**)(self + 0x1AFB8))[*(unsigned long*)(self + 0x1AFD0)];
         if (p == 0) return 0;
-        b_Init__5AFX_SFP13AFX_S_Buffers(p, KF(void*, 0x1AFA8));
-        p = (AFX_T*)((void**)KF(void*, 0x1AFB8))[KF(unsigned long, 0x1AFD0)];
+        b_Init__5AFX_SFP13AFX_S_Buffers(p, *(void**)(self + 0x1AFA8));
+        p = (AFX_T*)((void**)*(void**)(self + 0x1AFB8))[*(unsigned long*)(self + 0x1AFD0)];
         p->v2(*(unsigned long*)(inst + 0x14), *(unsigned long*)(inst + 0x18), 1);
-        p = (AFX_T*)((void**)KF(void*, 0x1AFB8))[KF(unsigned long, 0x1AFD0)];
+        p = (AFX_T*)((void**)*(void**)(self + 0x1AFB8))[*(unsigned long*)(self + 0x1AFD0)];
         p->v2(*(unsigned long*)(inst + 0x1C), *(unsigned long*)(inst + 0x20), 0);
         return 1;
     }
-    AFX_T* p = (AFX_T*)((void**)KF(void*, 0x1AFB8))[slot];
+    AFX_T* p = (AFX_T*)((void**)*(void**)(self + 0x1AFB8))[slot];
     p->v2(*(unsigned long*)(inst + 0x14), *(unsigned long*)(inst + 0x18), 1);
-    p = (AFX_T*)((void**)KF(void*, 0x1AFB8))[*(unsigned long*)(inst + 0x24)];
+    p = (AFX_T*)((void**)*(void**)(self + 0x1AFB8))[*(unsigned long*)(inst + 0x24)];
     p->v2(*(unsigned long*)(inst + 0x1C), *(unsigned long*)(inst + 0x20), 0);
     return 1;
 }
 
-// NONMATCHING: 89% loop and call order differ slightly
+// NONMATCHING: 97% duplicate null-test branch and buffer load order
 // 0x80293E6C
 void K3D_S::AFX_Destroy() {
-    if (KF(void*, 0x1AFB8) != 0) {
-        void** arr = (void**)KF(void*, 0x1AFB8);
-        for (unsigned long i = 0; i < KF(unsigned long, 0x19E44); i++) {
-            AFX_T* p = (AFX_T*)arr[i];
+    char* self = (char*)this;
+    if (*(void**)(self + 0x1AFB8) != 0) {
+        for (unsigned long i = 0; i < *(unsigned long*)(self + 0x19E44); i++) {
+            AFX_T* p = ((AFX_T**)*(void**)(self + 0x1AFB8))[i];
             if (p != 0) p->v0(1);
         }
-        fn_800403C4(lbl_804A807C, arr);
-        KF(void*, 0x1AFB8) = 0;
+        fn_800403C4(lbl_804A807C, *(void**)(self + 0x1AFB8));
+        *(void**)(self + 0x1AFB8) = 0;
     }
     fn_802940BC((void*)this);
-    KF(unsigned long, 0x19E44) = 0;
-    if (KF(void*, 0x1AFA8) != 0) {
+    void* buf = *(void**)(self + 0x1AFA8);
+    *(unsigned long*)(self + 0x19E44) = 0;
+    if (buf != 0) {
         fn_802873EC(1);
-        KF(void*, 0x1AFA8) = 0;
+        *(void**)(self + 0x1AFA8) = 0;
     }
 }
 
-// NONMATCHING: 81% list compaction loop layout differs
+// NONMATCHING: 95% cap/arr register allocation and loop counter differ
 // 0x80293F38
 void K3D_S::AFX_Destroy(K3D_HLSL_Instance* h) {
+    char* self = (char*)this;
     char* inst = (char*)h;
     unsigned long idx = *(unsigned long*)(inst + 0x24);
-    unsigned long n = KF(unsigned long, 0x1AFD0);
+    unsigned long n = *(unsigned long*)(self + 0x1AFD0);
     long found = -1;
     if (idx != 0xFFFFFFFFUL) {
-        void** arr = (void**)KF(void*, 0x1AFB8);
-        AFX_T* p = (AFX_T*)arr[idx];
+        AFX_T* p = (AFX_T*)((void**)*(void**)(self + 0x1AFB8))[idx];
         if (p != 0) p->v0(1);
-        unsigned long cap = KF(unsigned long, 0x19E44);
+        unsigned long cap = *(unsigned long*)(self + 0x19E44);
         if (cap > 1 && idx < cap - 1) {
+            void** arr = (void**)*(void**)(self + 0x1AFB8);
             fn_802AB9F8(&arr[idx], &arr[idx + 1], (cap - (idx + 1)) * 4);
         }
-        arr[KF(unsigned long, 0x19E44) - 1] = 0;
-        KF(unsigned long, 0x1AFD0) = KF(unsigned long, 0x1AFD0) - 1;
+        ((void**)*(void**)(self + 0x1AFB8))[*(unsigned long*)(self + 0x19E44) - 1] = 0;
+        *(unsigned long*)(self + 0x1AFD0) = *(unsigned long*)(self + 0x1AFD0) - 1;
     }
-    KF(unsigned long, 0x19E44) = KF(unsigned long, 0x19E44) - 1;
-    void** list = (void**)((char*)this + 0x19E20);
+    *(unsigned long*)(self + 0x19E44) = *(unsigned long*)(self + 0x19E44) - 1;
     for (unsigned long i = 0; i < n; i++) {
-        char* e = (char*)list[i];
+        char* e = (char*)((void**)(self + 0x19E20))[i];
         unsigned long ei = *(unsigned long*)(e + 0x24);
         if (ei > idx) {
             *(unsigned long*)(e + 0x24) = ei - 1;
-        } else if (list[i] == (void*)h) {
+        } else if (((void**)(self + 0x19E20))[i] == (void*)h) {
             found = i;
         }
     }
     if (found != -1) {
-        fn_802AB9F8(&list[found], &list[found + 1], (n - (found + 1)) * 4);
+        fn_802AB9F8(&((void**)(self + 0x19E20))[found], &((void**)(self + 0x19E20))[found + 1], (n - (found + 1)) * 4);
     }
-    KF(long, 0x19E40) = 0;
-    KF(long, 0x1AFAC) = 1;
+    *(long*)(self + 0x19E40) = 0;
+    *(long*)(self + 0x1AFAC) = 1;
 }
 
-// NONMATCHING: 81% null-check and loop layout differ from target
+// NONMATCHING: 85% register allocation of the afx slot base; target indexes the slot through a zeroed offset
 // 0x802940BC (unnamed): release the per-object and external slots.
 extern "C" void fn_802940BC(void* self) {
     K3D_S* s = (K3D_S*)self;
@@ -375,10 +410,11 @@ extern "C" void fn_802940BC(void* self) {
         s->m1AFD4 = 0;
     }
     if ((char*)self + 0x1AFCC != 0) {
-        AFX_T* p = s->afx[4];
+        AFX_T** pp = &s->afx[4];
+        AFX_T* p = *pp;
         if (p != 0) {
             p->v0(1);
-            s->afx[4] = 0;
+            *pp = 0;
         }
         s->extCount = 0;
     }
@@ -388,6 +424,95 @@ extern "C" void fn_802940BC(void* self) {
 extern "C" void fn_802941A0(void* self) {
     ((K3D_VT16*)self)->s16();
     *(long*)((char*)self + 0x1AFB0) = 1;
+}
+
+// 0x802941E4 (unnamed): AFX slot rebuild and render-state re-apply. Rebuilds the per-type slot array when a
+// reset is pending, then copies the current WGL state, resets the TEV/fog state and applies the copy.
+// NONMATCHING: 56% state copy is a memcpy (target copies field by field, ~550 bytes more); control flow matches
+extern "C" void fn_802941E4(void* arg0, unsigned long arg1) {
+    char* self = (char*)arg0;
+    if (*(long*)(self + 0x1AFB4) != 0) {
+        if (*(long*)(self + 0x1AFAC) != 0 || *(long*)(self + 0x1AFB0) != 0) {
+            *(void**)(self + 0x1AFB8) = fn_800404E8(lbl_804A807C, *(void**)(self + 0x1AFB8), *(unsigned long*)(self + 0x19E44) * 4);
+            K3D_S* s = (K3D_S*)arg0;
+            for (unsigned long i = 0; i < *(unsigned long*)(self + 0x19E40); i++) {
+                unsigned char* rec = (unsigned char*)(self + 0x19DE0 + i * 8);
+                K3D_HLSL_Instance* inst = *(K3D_HLSL_Instance**)(rec + 4);
+                long slot = *(long*)((char*)inst + 0x24);
+                if (slot == -1) {
+                    if (s->AFX_b_Build(inst) != 0) {
+                        *(unsigned long*)((char*)inst + 0x24) = *(unsigned long*)(self + 0x1AFD0);
+                        ((void**)(self + 0x19E20))[*(unsigned long*)(self + 0x1AFD0)] = (void*)inst;
+                        *(unsigned long*)(self + 0x1AFD0) = *(unsigned long*)(self + 0x1AFD0) + 1;
+                    }
+                } else if (*(long*)(self + 0x1AFB0) != 0) {
+                    AFX_T* p = (AFX_T*)((void**)*(void**)(self + 0x1AFB8))[slot];
+                    if (p != 0) {
+                        p->v2(*(unsigned long*)((char*)inst + 0x1C), *(unsigned long*)((char*)inst + 0x20), 0);
+                    }
+                }
+            }
+            for (unsigned long k = *(unsigned long*)(self + 0x1AFD0); k < *(unsigned long*)(self + 0x19E44); k++) {
+                ((void**)*(void**)(self + 0x1AFB8))[k] = 0;
+            }
+            *(long*)(self + 0x1AFAC) = 0;
+            *(long*)(self + 0x1AFB0) = 0;
+        }
+        unsigned char sp[0x1FC];
+        memcpy(sp, WST, 0x1FC);
+        fn_8020AD6C(0, WST);
+        WGL_SetColorUpdate__FUc(1);
+        if (*(unsigned long*)(WST + 0x131) != 0 || *(unsigned long*)(WST + 0x00) != 0) {
+            fn_803403A0(0);
+            *(unsigned char*)(WST + 0x131) = 0;
+        }
+        unsigned long k = 0;
+        unsigned long off = 0;
+        do {
+            if (*(unsigned long*)(WST + off + 0xB0) != 0 || *(unsigned long*)(WST + off + 0xF0) != 0 ||
+                *(unsigned long*)(WST + 0x00) != 0) {
+                *(unsigned long*)(WST + off + 0xB0) = 0;
+                *(unsigned long*)(WST + off + 0xF0) = 0;
+                fn_8033FB30(k, 0, 0);
+            }
+            GXSetTevDirect(k);
+            k += 1;
+            off += 4;
+        } while (k < 8);
+        lbl_8054E1C8->SetFog(_GXFogType_Placeholder, 0.0f, 0.0f, 0.0f, 0.0f,
+                             *(unsigned long*)(WST + 0x1D4));
+        fn_8020B190(7, 0, 1, 0, 0);
+        fn_8020B248(0);
+        if (*(void**)(self + 0x1AFA8) != 0) {
+            FB_FreeAll__13AFX_S_BuffersFv();
+        }
+        for (unsigned long i = 0; i < *(unsigned long*)(self + 0x19E40); i++) {
+            unsigned char* rec = (unsigned char*)(self + 0x19DE0 + i * 8);
+            if (arg1 == *(unsigned short*)rec && (*(unsigned short*)(rec + 2) & (1 << fn_802825D4(arg0))) != 0) {
+                K3D_HLSL_Instance* inst = *(K3D_HLSL_Instance**)(rec + 4);
+                if (inst != 0) {
+                    long slot = *(long*)((char*)inst + 0x24);
+                    if (slot != -1) {
+                        AFX_T* p = (AFX_T*)((void**)*(void**)(self + 0x1AFB8))[slot];
+                        if ((*(unsigned long*)((char*)p + 4) & 1) == 0) {
+                            *(unsigned long*)((char*)p + 0x10) = *(unsigned long*)(self + 0x870);
+                            *(unsigned long*)((char*)p + 0x14) = *(unsigned long*)(self + 0x874);
+                            p->v1();
+                        }
+                    }
+                }
+            }
+        }
+        ((WGL_HW_States*)sp)->Apply(1);
+        unsigned long tmp = *(unsigned long*)((char*)lbl_8054E178 + 0x1AE0C);
+        unsigned long spC = tmp;
+        if (*(unsigned long*)(WST + 0x1D4) != tmp || *(unsigned long*)(WST + 0x00) != 0) {
+            unsigned long sp8 = tmp;
+            fn_80340080(&sp8);
+            fn_8020A71C(WST + 0x1D4, (long*)&spC);
+        }
+        lbl_8054E178->RSFogged(*(unsigned long*)((char*)lbl_8054E178 + 0x5BC));
+    }
 }
 
 // NONMATCHING: 98% store base register reloaded per store in target
@@ -484,11 +609,11 @@ void K3D_S::UnlockDisplay() {
     fn_80024D24((char*)this + 0x1ADD4);
 }
 
-// NONMATCHING: 90% this/argument register swap
 // 0x8029559C
 void K3D_S::DisplayBlackScreen(unsigned long on) {
-    if (*(long*)((char*)this + 0x1ADEC) == 0 && lbl_8054EA98 == 0) fn_80073E84(1);
-    *(unsigned long*)((char*)this + 0x1ADEC) = on;
+    char* self = (char*)this;
+    if (*(long*)(self + 0x1ADEC) == 0 && lbl_8054EA98 == 0) fn_80073E84(1);
+    *(unsigned long*)(self + 0x1ADEC) = on;
 }
 
 // 0x802955F4 (unnamed; GPU frame-end / reset handler): when the reset flag is set, re-initialises the GX

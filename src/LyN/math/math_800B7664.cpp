@@ -146,43 +146,64 @@ void LIG::CheckParamsDepthDarkLight(K3D_tt_LightDepthDark_* p) {
 }
 
 // ---- 0x800B7770: void LIG::CheckParamsModifierLight(K3D_tt_LightModifier_*)
-// Flag bit 0x4 at +0x6D. The asm runs the flagged path as paired-single lanes (ps_sub + ps_sel = max or min per
-// lane); written here as the same per-lane selects.
-// NONMATCHING: 6.6% logic verified, the paired-single path is written as scalar selects (not byte-exact)
+// Flag bit 0x4 at +0x6D. The flagged path runs as paired-single lanes (ps_sub + ps_sel = max or min per lane),
+// written as one asm block with the target's registers.
+// NONMATCHING: 86% logic verified (all paths follow the asm), scalar register allocation and the paired-single
+// scheduling differ
 void LIG::CheckParamsModifierLight(K3D_tt_LightModifier_* p) {
     float* f = (float*)p;
     unsigned long* w = (unsigned long*)p;
     unsigned char* b = (unsigned char*)p;
     if (w[0] == 0) {
         if ((b[0x6d] & 4) != 0) {
-            if (f[8] < 0.0f) f[8] = 0.0f;
-            f[4] = (f[8] >= f[4]) ? f[8] : f[4];
+            float c = f[4];
+            float a = f[8];
+            a = (float)__fsel(a, a, 0.0);
+            f[8] = a;
+            f[4] = (float)__fsel(a - c, a, c);
         } else {
-            if (f[4] < 0.0f) f[4] = 0.0f;
-            f[8] = f[4];
+            float c = f[4];
+            c = (float)__fsel(c, c, 0.0);
+            f[4] = c;
+            f[8] = c;
         }
         return;
     }
     if ((b[0x6d] & 4) != 0) {
-        f[15] = (f[15] - f[24] >= 0.0f) ? f[15] : f[24];      // 0x3C = max(0x3C, 0x60)
-        f[16] = (f[16] - f[25] >= 0.0f) ? f[16] : f[25];      // 0x40 = max(0x40, 0x64)
-        f[17] = (f[17] - f[26] >= 0.0f) ? f[17] : f[26];      // 0x44 = max(0x44, 0x68)
-        f[12] = (f[12] - f[21] >= 0.0f) ? f[21] : f[12];      // 0x30 = min(0x30, 0x54)
-        f[13] = (f[13] - f[22] >= 0.0f) ? f[22] : f[13];      // 0x34 = min(0x34, 0x58)
-        f[14] = (f[14] - f[23] >= 0.0f) ? f[23] : f[14];      // 0x38 = min(0x38, 0x5C)
+        register float* _p = f;
+        asm {
+            psq_l f5, 0x3c(_p), 0, 0
+            psq_l f4, 0x60(_p), 0, 0
+            psq_l f2, 0x44(_p), 1, 0
+            psq_l f1, 0x68(_p), 1, 0
+            ps_sub f3, f5, f4
+            psq_l f8, 0x30(_p), 0, 0
+            ps_sub f0, f2, f1
+            psq_l f7, 0x54(_p), 0, 0
+            ps_sel f3, f3, f5, f4
+            psq_l f5, 0x38(_p), 1, 0
+            ps_sub f6, f8, f7
+            psq_l f4, 0x5c(_p), 1, 0
+            ps_sel f0, f0, f2, f1
+            psq_st f3, 0x3c(_p), 0, 0
+            ps_sub f1, f5, f4
+            ps_sel f6, f6, f7, f8
+            psq_st f0, 0x44(_p), 1, 0
+            ps_sel f1, f1, f4, f5
+            psq_st f6, 0x30(_p), 0, 0
+            psq_st f1, 0x38(_p), 1, 0
+        }
     } else {
         // 0x24..0x44 (9 words) copied to 0x48..0x68
-        unsigned long t0 = w[9], t1 = w[10], t2 = w[11], t3 = w[12], t4 = w[13];
-        unsigned long t5 = w[14], t6 = w[15], t7 = w[16], t8 = w[17];
-        w[18] = t0;
-        w[19] = t1;
-        w[20] = t2;
-        w[21] = t3;
-        w[22] = t4;
-        w[23] = t5;
-        w[24] = t6;
-        w[25] = t7;
-        w[26] = t8;
+        w[18] = w[9];
+        w[19] = w[10];
+        w[20] = w[11];
+        w[21] = w[12];
+        w[22] = w[13];
+        w[23] = w[14];
+        w[24] = w[15];
+        w[25] = w[16];
+        w[26] = w[17];
     }
 }
 
@@ -674,7 +695,8 @@ BV_BoundingVolume* LIG::po_UpdateBVChange(BV_BoundingVolume* bv) {
 }
 
 // ---- 0x800B8830: void LIG::UpdateDisplayMatrix() (fn_800B8830): copies the owner's matrix and fixes the flags.
-// NONMATCHING: 84.2% logic verified, the 64-byte move is a paired-single asm block, the memcpy call differs
+// The 64-byte move from +0x88 to +0x48 is eight paired-single pairs (psq_l all first, then psq_st) in an asm block.
+// NONMATCHING: 86.8% logic verified, the flag stores are scheduled around the paired-single block differently
 extern "C" void fn_800B8830(void* self_) {
     LIG* self = (LIG*)self_;
     void* owner = LP(self, 0x18);
@@ -682,34 +704,31 @@ extern "C" void fn_800B8830(void* self_) {
         fn_801109FC(owner, 1, 1);
     }
     memcpy((char*)self + 0x48, LP(owner, 0x0), 0x90);
-    {
-        // 64-byte move from +0x88 to +0x48 as eight paired-single pairs (psq_l all first, then psq_st)
-        register char* _d = (char*)self + 0x48;
-        register const char* _s = (char*)self + 0x88;
-        asm {
-            psq_l f7, 0x00(_s), 0, 0
-            psq_l f6, 0x08(_s), 0, 0
-            psq_l f5, 0x10(_s), 0, 0
-            psq_l f4, 0x18(_s), 0, 0
-            psq_l f3, 0x20(_s), 0, 0
-            psq_l f2, 0x28(_s), 0, 0
-            psq_l f1, 0x30(_s), 0, 0
-            psq_l f0, 0x38(_s), 0, 0
-            psq_st f7, 0x00(_d), 0, 0
-            psq_st f6, 0x08(_d), 0, 0
-            psq_st f5, 0x10(_d), 0, 0
-            psq_st f4, 0x18(_d), 0, 0
-            psq_st f3, 0x20(_d), 0, 0
-            psq_st f2, 0x28(_d), 0, 0
-            psq_st f1, 0x30(_d), 0, 0
-            psq_st f0, 0x38(_d), 0, 0
-        }
+    unsigned long fl = LW(self, 0x28) | 0x1000;
+    unsigned long d0 = LW(self, 0xD4) & ~1ul;
+    register char* _s = (char*)self;
+    asm {
+        psq_l f7, 0x88(_s), 0, 0
+        psq_l f6, 0x90(_s), 0, 0
+        psq_l f5, 0x98(_s), 0, 0
+        psq_l f4, 0xa0(_s), 0, 0
+        psq_l f3, 0xa8(_s), 0, 0
+        psq_l f2, 0xb0(_s), 0, 0
+        psq_l f1, 0xb8(_s), 0, 0
+        psq_l f0, 0xc0(_s), 0, 0
+        psq_st f7, 0x48(_s), 0, 0
+        psq_st f6, 0x50(_s), 0, 0
+        psq_st f5, 0x58(_s), 0, 0
+        psq_st f4, 0x60(_s), 0, 0
+        psq_st f3, 0x68(_s), 0, 0
+        psq_st f2, 0x70(_s), 0, 0
+        psq_st f1, 0x78(_s), 0, 0
+        psq_st f0, 0x80(_s), 0, 0
     }
-    LW(self, 0xD4) = LW(self, 0xD4) & ~1UL;
-    LW(self, 0x28) = LW(self, 0x28) | 0x1000;
+    LW(self, 0xD4) = d0;
+    LW(self, 0x28) = fl;
 }
 
-// ---- 0x800B88EC: long LIG::b_GetOOBox(MTH_tt_Box*)
 // NONMATCHING: 99.4% vtable load scheduling
 long LIG::b_GetOOBox(MTH_tt_Box* box) {
     void* bv = LP(this, 0x24);

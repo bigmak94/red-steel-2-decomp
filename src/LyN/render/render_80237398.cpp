@@ -26,7 +26,11 @@ extern "C" void fn_8033F900(long a, long b, long c, long d, long e, long f);
 
 struct WGL_material_MultiLevelNfo {        // 0xC0 bytes: TEV stage state
     unsigned long stage;                   // +0x00 next TEV stage id
-    char p04[0x4c];
+    unsigned long f04;                     // +0x04 TEV/texgen counter
+    char p08[0x0c];
+    unsigned long f14;                     // +0x14
+    unsigned long f18;                     // +0x18
+    char p1c[0x34];
     unsigned long f50;                     // +0x50 KColor selector
     unsigned long f54;                     // +0x54 KAlpha selector
     char p58[4];
@@ -162,15 +166,21 @@ void WGL_VTXColorTEVSetting(WGL_material_MultiLevelNfo& nfo, _GXChannelID& ch, _
     }
 }
 
-// NONMATCHING: 87.0% table copy and mode-search chain codegen
+// NONMATCHING: 90.5% table copy (pointer-biased) and mode-search chain codegen
 void WGL_material_MultiLevelNfo::KColorComponentSet(unsigned long* out, unsigned char c) {
     if (KColorComponentFind(out, c)) return;
     unsigned long tbl[16];
+unsigned long* sp = lbl_8042C1E0 - 1;
+    unsigned long* dp = tbl - 1;
     for (long i = 0; i < 8; i++) {
-        tbl[2 * i] = lbl_8042C1E0[2 * i];
-        tbl[2 * i + 1] = lbl_8042C1E0[2 * i + 1];
+        unsigned long a = sp[1];
+        sp += 2;
+        unsigned long b = sp[0];
+        dp[1] = a;
+        dp += 2;
+        dp[0] = b;
     }
-    long f = h6c;
+        long f = h6c;
     long s = 0;
     if ((f & 0x0e) != 0 && (f & 0x0e) != 0x0e) {
         s = 1;
@@ -240,6 +250,10 @@ extern double lbl_8054F058;                // 2^52 (int to float trick)
 extern float lbl_8054F078;                 // 1.0f
 extern float lbl_8054F060;                 // 0.0f
 extern float lbl_8054F1B0;
+extern unsigned long lbl_8054FE7C;        // TEV K colour word
+extern float lbl_8054FDE0;
+extern unsigned long lbl_8054FE80;
+extern "C" void GXSetTevOp(long stage, long op);
 
 enum K3D_RS_AlphaBlend { K3D_RS_AlphaBlend_ };
 struct _GXColor { unsigned char r, g, b, a; };
@@ -249,10 +263,13 @@ extern "C" void WGL_ComputeUVMtx__FRA3_A4_fPC24K3D_material_tt_UVParamsff(float 
                                                                           const K3D_material_tt_UVParams* p, float a,
                                                                           float b);
 
+struct K3D_texture;
 struct K3D_S {
     char p0[0x5bc];
     unsigned long state;                   // +0x5BC fog state
     void RSFog(K3D_RS_AlphaBlend mode);
+    void SetSampler(K3D_texture* tex, unsigned long n);
+    void RSDepthApplyAlways();
 };
 
 struct K3D_SF {
@@ -280,7 +297,7 @@ struct K3D_material_WiiCartoon {
 };
 
 // Not attempted: StartLevelForWaterTexture__21K3D_material_WiiWaterFv at 0x80237B30 (5680 bytes).
-// NONMATCHING: 88.9% fog-colour block layout and stack temporaries
+// NONMATCHING: 99.6% fog colour block layout (stack slot order)
 void K3D_S::RSFog(K3D_RS_AlphaBlend mode) {
     unsigned long st = state;
     if ((st & 1) == 0) return;
@@ -299,8 +316,7 @@ void K3D_S::RSFog(K3D_RS_AlphaBlend mode) {
     case 5: case 6: case 16: case 17: {
         if (st == 3) return;
         state = 3;
-        _GXColor black;
-        black.r = 0; black.g = 0; black.b = 0; black.a = 0;
+        _GXColor black = {0, 0, 0, 0};
         WGL_SetFogColor__F8_GXColor(black);
         return;
     }
@@ -317,19 +333,234 @@ void K3D_S::RSFog(K3D_RS_AlphaBlend mode) {
     }
 }
 
-// Not attempted: StartLevelForRefraction at 0x8023924C (1208 bytes) and StartLevelForFakeShininess at 0x80239704 (1552 bytes).
-// NONMATCHING: 68.6% switch layout and fn_8020C3A4 call order
+enum _GXTexCoordID { _GXTexCoordID_ };
+enum _GXBlendMode { _GXBlendMode_ };
+enum _GXBlendFactor { _GXBlendFactor_ };
+enum _GXLogicOp { _GXLogicOp_ };
+struct K3D_material_template_WiiBasicLevelDesc;
+void WGL_material_MultiLevelNfoInit(WGL_material_MultiLevelNfo& nfo, const K3D_material_template_WiiBasicLevelDesc* d);
+void WGL_material_StartLevelChanels(WGL_material_MultiLevelNfo& nfo);
+void WGL_StartLevel_SetUV(const K3D_material_tt_UVParams* uv, _GXTexCoordID id, float a, float b);
+void WGL_SetBlendMode(_GXBlendMode m, _GXBlendFactor s, _GXBlendFactor d, _GXLogicOp op);
+extern "C" void GXSetTevKColor(long id, void* color);
+extern "C" void fn_8021814C(unsigned char stage);
+extern "C" void fn_8033C280(unsigned char n, void* p);
+extern "C" void fn_80006778(long a, float b, float c, float d, float e);
+
+// NONMATCHING: 93.7% stack frame placement (nfo at 0x40 in the original) and register allocation
+void K3D_material_WiiWater::StartLevelForRefraction() {
+    char* self = (char*)this;
+    WGL_material_MultiLevelNfo nfo __attribute__((aligned(32)));
+    _GXChannelID ch = (_GXChannelID)4;
+    _GXTevColorArg ca = (_GXTevColorArg)0xA;
+    _GXTevAlphaArg aa = (_GXTevAlphaArg)5;
+    unsigned long c0 = lbl_8054FE7C;
+    WGL_material_MultiLevelNfoInit(nfo, 0);
+    nfo.f18 = 0;
+    if (((*(unsigned long*)(self + 0xEC) >> 29) & 1) != 0 && ((*(unsigned long*)(self + 0xEC) >> 28) & 1) != 0) nfo.f18 = 1;
+    nfo.f14 = 1;
+    WGL_material_StartLevelChanels(nfo);
+    if ((*(unsigned long*)(self + 0xEC) >> 31) != 0 && *(unsigned long*)(self + 0x94) != 0) {
+        ((K3D_S*)lbl_8054E178)->SetSampler(*(K3D_texture**)(self + 0x94), 0);
+    }
+    if (((*(unsigned long*)(self + 0xEC) >> 30) & 1) != 0 && *(unsigned long*)(self + 0x98) != 0) {
+        ((K3D_S*)lbl_8054E178)->SetSampler(*(K3D_texture**)(self + 0x98), 1);
+    }
+    if (*(unsigned long*)(self + 0xE8) != 0) {
+        ((K3D_S*)lbl_8054E178)->SetSampler(*(K3D_texture**)(self + 0xE8), 2);
+    }
+    WGL_StartLevel_SetUV((const K3D_material_tt_UVParams*)(self + 0x1C), (_GXTexCoordID)0, lbl_8054F060, lbl_8054F060);
+    WGL_StartLevel_SetUV((const K3D_material_tt_UVParams*)(self + 0x58), (_GXTexCoordID)1, lbl_8054F060, lbl_8054F060);
+    WGL_StartLevel_SetUV((const K3D_material_tt_UVParams*)(self + 0xA4), (_GXTexCoordID)2, lbl_8054F060, lbl_8054F060);
+    nfo.f04 += 3;
+    WGL_VTXColorTEVSetting(nfo, ch, ca, aa);
+    switch ((long)aa) {
+    case 5:
+        ca = (_GXTevColorArg)0xB;
+        break;
+    case 7:
+        ca = (_GXTevColorArg)0xF;
+        break;
+    case 1:
+        ca = (_GXTevColorArg)3;
+        break;
+    default:
+        ca = (_GXTevColorArg)0xC;
+        break;
+    }
+    unsigned long c24 = c0;
+    GXSetTevKColor(0, &c24);
+    signed char tv = (signed char)(lbl_8054F1B0 * *(float*)(self + 0x100));
+    _GXColor t34;
+    t34.r = (unsigned char)tv;
+    t34.g = (unsigned char)tv;
+    _GXColor t20 = t34;
+    GXSetTevKColor(1, &t20);
+    WGL_SetBlendMode((_GXBlendMode)0, (_GXBlendFactor)1, (_GXBlendFactor)0, (_GXLogicOp)5);
+    fn_8033FCC0(nfo.stage, 0, 0, 0xFF);
+    GXSetTevKColorSel(nfo.stage, 0xC);
+    fn_8033F820(nfo.stage, 0xF, 8, 0xE, 0xF);
+    fn_8033F8A0(nfo.stage, 0, 0, 0, 1, 0);
+    fn_8033F860(nfo.stage, 7, 7, 7, 4);
+    fn_8033F900(nfo.stage, 0, 0, 0, 1, 0);
+    nfo.stage += 1;
+    if (tv != 0) {
+        fn_8033FCC0(nfo.stage, 1, 1, 0xFF);
+        GXSetTevKColorSel(nfo.stage, 0xD);
+        fn_8033F820(nfo.stage, 0, 8, 0xE, 0xF);
+        fn_8033F8A0(nfo.stage, 0, 0, 0, 1, 0);
+        fn_8033F860(nfo.stage, 7, 7, 7, 0);
+        fn_8033F900(nfo.stage, 0, 0, 0, 1, 0);
+        nfo.stage += 1;
+    }
+    if (nfo.f18 == 0) {
+        fn_8033FCC0(nfo.stage, 0, 0, (long)ch);
+        GXSetTevKColorSel(nfo.stage, 4);
+        fn_8033F860(nfo.stage, 7, 7, 7, (long)aa);
+        fn_8033F820(nfo.stage, 0xE, 0, (long)ca, 0xF);
+        fn_8033F900(nfo.stage, 0, 0, 0, 1, 0);
+        fn_8033F8A0(nfo.stage, 0, 0, 0, 1, 0);
+        nfo.stage += 1;
+    }
+    if (*(unsigned long*)(self + 0x104) != 0) {
+        fn_8033FCC0(nfo.stage, 2, 2, 0xFF);
+        GXSetTevKColorSel(nfo.stage, 4);
+        fn_8033F860(nfo.stage, 7, 7, 7, 7);
+        fn_8033F820(nfo.stage, 0xE, 0, 9, 0xF);
+        fn_8033F900(nfo.stage, 0, 0, 0, 1, 0);
+        fn_8033F8A0(nfo.stage, 0, 0, 0, 1, 0);
+        nfo.stage += 1;
+    }
+    *(unsigned char*)((char*)lbl_8054E1C8 + 0xA9) = (unsigned char)nfo.f04;
+    fn_8033C280((unsigned char)nfo.f04, lbl_8054E1C8);
+    fn_8021814C((unsigned char)nfo.stage);
+    fn_80006778(0, lbl_8054F060, lbl_8054F060, lbl_8054F060, lbl_8054F060);
+}
+
+// NONMATCHING: 90.9% stack frame placement and register allocation (colour byte kept in a register)
+void K3D_material_WiiWater::StartLevelForFakeShininess() {
+    char* self = (char*)this;
+    WGL_material_MultiLevelNfo nfo __attribute__((aligned(32)));
+    _GXChannelID ch = (_GXChannelID)4;
+    _GXTevColorArg ca = (_GXTevColorArg)0xA;
+    _GXTevAlphaArg aa = (_GXTevAlphaArg)5;
+    float f31 = lbl_8054FDE0 * *(float*)(self + 0x108);
+    unsigned long kword = lbl_8054FE80;
+    WGL_material_MultiLevelNfoInit(nfo, 0);
+    nfo.f18 = 0;
+    if (((*(unsigned long*)(self + 0xEC) >> 29) & 1) != 0 && ((*(unsigned long*)(self + 0xEC) >> 28) & 1) != 0) nfo.f18 = 1;
+    nfo.f14 = 1;
+    WGL_material_StartLevelChanels(nfo);
+    *(unsigned long*)((char*)lbl_8054E178 + 0x1AE2C) = 0;
+    *(unsigned long*)((char*)lbl_8054E178 + 0x1AE28) = 1;
+    *(unsigned long*)((char*)lbl_8054E178 + 0x1AE30) = 0;
+    *(unsigned long*)((char*)lbl_8054E178 + 0x1AE28) = 1;
+    if (*(unsigned long*)((char*)lbl_8054E178 + 0x1AE28) != 0) {
+        ((K3D_S*)lbl_8054E178)->RSDepthApplyAlways();
+    }
+    _GXColor kc = *(_GXColor*)&kword;
+    unsigned char tv = (unsigned char)(long)(lbl_8054F1B0 * *(float*)(self + 0x100));
+    kc.a = tv;
+    _GXColor k2 = kc;
+    GXSetTevKColor(0, &k2);
+    WGL_StartLevel_SetUV((const K3D_material_tt_UVParams*)(self + 0x1C), (_GXTexCoordID)0, lbl_8054F060, lbl_8054F060);
+    WGL_StartLevel_SetUV((const K3D_material_tt_UVParams*)(self + 0x1C), (_GXTexCoordID)1, f31, f31);
+    WGL_StartLevel_SetUV((const K3D_material_tt_UVParams*)(self + 0xA4), (_GXTexCoordID)2, lbl_8054F060, lbl_8054F060);
+    nfo.f04 = 3;
+    if (tv != 0) {
+        WGL_StartLevel_SetUV((const K3D_material_tt_UVParams*)(self + 0x58), (_GXTexCoordID)3, lbl_8054F060, lbl_8054F060);
+        WGL_StartLevel_SetUV((const K3D_material_tt_UVParams*)(self + 0x58), (_GXTexCoordID)4, f31, f31);
+        nfo.f04 += 2;
+    }
+    WGL_VTXColorTEVSetting(nfo, ch, ca, aa);
+    switch ((long)aa) {
+    case 5:
+        ca = (_GXTevColorArg)0xB;
+        break;
+    case 7:
+        ca = (_GXTevColorArg)0xF;
+        break;
+    case 1:
+        ca = (_GXTevColorArg)3;
+        break;
+    default:
+        ca = (_GXTevColorArg)0xC;
+        break;
+    }
+    WGL_SetBlendMode((_GXBlendMode)0, (_GXBlendFactor)1, (_GXBlendFactor)0, (_GXLogicOp)5);
+    fn_8033FCC0(nfo.stage, 0, 0, 0xFF);
+    fn_8033F820(nfo.stage, 0xF, 0xF, 0xF, 8);
+    fn_8033F8A0(nfo.stage, 0, 0, 0, 1, 1);
+    fn_8033F860(nfo.stage, 7, 7, 7, 7);
+    fn_8033F900(nfo.stage, 0, 0, 0, 1, 1);
+    nfo.stage += 1;
+    if (tv != 0) {
+        fn_8033FCC0(nfo.stage, 1, 0, 0xFF);
+        GXSetTevKColorSel(nfo.stage, 0x1C);
+        fn_8033F820(nfo.stage, 2, 8, 0xE, 0xF);
+        fn_8033F8A0(nfo.stage, 0, 0, 0, 1, 1);
+        fn_8033F860(nfo.stage, 7, 7, 7, 7);
+        fn_8033F900(nfo.stage, 0, 0, 0, 1, 1);
+        nfo.stage += 1;
+    }
+    fn_8033FCC0(nfo.stage, 1, 0, 0xFF);
+    GXSetTevOp(nfo.stage, 3);
+    nfo.stage += 1;
+    if (tv != 0) {
+        fn_8033FCC0(nfo.stage, 1, 0, 0xFF);
+        GXSetTevKColorSel(nfo.stage, 0x1C);
+        fn_8033F820(nfo.stage, 0, 8, 0xE, 0xF);
+        fn_8033F8A0(nfo.stage, 0, 0, 0, 1, 0);
+        fn_8033F860(nfo.stage, 7, 7, 7, 7);
+        fn_8033F900(nfo.stage, 0, 0, 0, 1, 0);
+        nfo.stage += 1;
+    }
+    GXSetTevKAlphaSel(nfo.stage, 0);
+    fn_8033FCC0(nfo.stage, 0xFF, 0xFF, 0xFF);
+    fn_8033F820(nfo.stage, 0xF, 0xC, 0, 2);
+    fn_8033F8A0(nfo.stage, 1, 0, 0, 1, 0);
+    fn_8033F860(nfo.stage, 7, 7, 7, 6);
+    fn_8033F900(nfo.stage, 0, 0, 0, 1, 0);
+    nfo.stage += 1;
+    if (nfo.f18 == 0) {
+        fn_8033FCC0(0, 0, 0, (long)ch);
+        GXSetTevKColorSel(nfo.stage, 4);
+        fn_8033F820(nfo.stage, 0xF, 0, (long)ca, 0xF);
+        fn_8033F8A0(nfo.stage, 0, 0, 0, 1, 0);
+        fn_8033F860(nfo.stage, 7, 7, 7, (long)aa);
+        fn_8033F900(nfo.stage, 0, 0, 0, 1, 0);
+        nfo.stage += 1;
+    }
+    if (*(unsigned long*)(self + 0x104) != 0) {
+        fn_8033FCC0(nfo.stage, 2, 2, 0xFF);
+        GXSetTevKColorSel(nfo.stage, 4);
+        fn_8033F860(nfo.stage, 7, 7, 7, 7);
+        fn_8033F820(nfo.stage, 0xF, 0, 9, 0xF);
+        fn_8033F900(nfo.stage, 0, 0, 0, 1, 0);
+        fn_8033F8A0(nfo.stage, 0, 0, 0, 1, 0);
+        nfo.stage += 1;
+    }
+    WGL_SetBlendMode((_GXBlendMode)0, (_GXBlendFactor)1, (_GXBlendFactor)0, (_GXLogicOp)5);
+    *(unsigned char*)((char*)lbl_8054E1C8 + 0xA9) = (unsigned char)nfo.f04;
+    fn_8033C280((unsigned char)nfo.f04, lbl_8054E1C8);
+    fn_8021814C((unsigned char)nfo.stage);
+}
+
 void K3D_material_WiiWater::StartLevel() {
     char* root = (char*)lbl_8054E178;
     char* m = *(char**)(root + 0x11c);
     fn_8020C3A4();
     unsigned long mode = *(unsigned long*)(m + 0x68);
-    if (mode == 0) {
+    switch (mode) {
+    case 0:
         StartLevelForWaterTexture();
-    } else if (mode == 1) {
+        break;
+    case 1:
         StartLevelForRefraction();
-    } else if (mode == 2) {
+        break;
+    case 2:
         StartLevelForFakeShininess();
+        break;
     }
 }
 
@@ -348,64 +579,65 @@ extern "C" void fn_80239D98(void* unused, unsigned char* desc, const void* src, 
     ((K3D_SF*)lbl_8054E178)->TexConvertRGBAUntileToTile(dst, src, (unsigned short)a7, (unsigned short)a8);
 }
 
-// NONMATCHING: 86.9% UV matrix copy order and stack layout
 extern "C" void fn_80239E18(void* unused, float* out, const K3D_material_tt_UVParams* uvp) {
     float m[3][4];
     PSMTXIdentity(m);
     WGL_ComputeUVMtx__FRA3_A4_fPC24K3D_material_tt_UVParamsff(m, uvp, lbl_8054F060, lbl_8054F060);
     out[0] = m[0][0];
+    float one = lbl_8054F078;
     out[1] = m[1][0];
     out[2] = m[2][0];
-    out[3] = lbl_8054F078;
+    out[3] = one;
     out[4] = m[0][1];
     out[5] = m[1][1];
     out[6] = m[2][1];
-    out[7] = lbl_8054F078;
+    out[7] = one;
     out[8] = m[0][2];
     out[9] = m[1][2];
     out[10] = m[2][2];
-    out[11] = lbl_8054F078;
+    out[11] = one;
     out[12] = m[0][3];
     out[13] = m[1][3];
     out[14] = m[2][3];
-    out[15] = lbl_8054F078;
+    out[15] = one;
 }
 
-// NONMATCHING: 61.6% float/int conversion trick (lfd 2^52) not reproduced
+// NONMATCHING: 86.4% light loop: float constants hoisted, register allocation and byte scheduling differ
 void K3D_material_WiiCartoon::ComputeLightsColorsForCartoon(unsigned long v) {
     unsigned long i = 0;
+    float c90 = lbl_8054FE90, c94 = lbl_8054FE94, c98 = lbl_8054FE98;
     for (unsigned long off = 0; i < lbl_8054E10C; i++, off += 0x40) {
         unsigned char tmp[4];
-        char* obj = (char*)lbl_8054E178 + 0x1B0C0 + off;
-        fn_8033DDE0(obj, tmp);
+        fn_8033DDE0((char*)lbl_8054E178 + 0x1B0C0 + off, tmp);
         memcpy((char*)this + 0x2c + i * 4, tmp, 4);
         unsigned char r = tmp[0], g = tmp[1], b = tmp[2];
         float fg = (float)(unsigned long)g;
         float fr = (float)(unsigned long)r;
         float fb = (float)(unsigned long)b;
-        float lum = lbl_8054FE94 * fr + lbl_8054FE98 * fg + lbl_8054FE90 * fb;
-        unsigned char cv = (unsigned char)((long)lum + 0x10);
-        unsigned char col[4] = {cv, 0, 0, 0};
-        GXInitLightColor(obj, col);
-        GXLoadLightObjImm(obj, 1UL << i);
+        float lum = c98 * fg + c94 * fr + c90 * fb;
+        _GXColor col;
+        col.g = 0; col.a = 0; col.b = 0;
+        col.r = (unsigned char)((long)lum + 0x10);
+        _GXColor cc = col;
+        GXInitLightColor((char*)lbl_8054E178 + 0x1B0C0 + off, &cc);
+        GXLoadLightObjImm((char*)lbl_8054E178 + 0x1B0C0 + off, i ? (1UL << i) : 1UL);
     }
     f4c = v;
     float s = lbl_8054F1B0 * *(float*)((char*)lbl_8054E178 + 0xb8);
-    unsigned char lv = (unsigned char)(long)s;
-    unsigned char col8[4] = {lv, 0, 0, 0};
+    unsigned char col8[4] = {(unsigned char)(long)s, 0, 0, 0};
     fn_8033DE70(4, col8);
 }
 
 // Not attempted: StartLevelBasic__23K3D_material_WiiCartoonFv at 0x8023A0C8 (11792 bytes).
-// NONMATCHING: 80.9% light loop codegen and colour temporary
+// NONMATCHING: 98.8% light loop register allocation (loop counter and offset order)
 void K3D_material_WiiCartoon::EndLevel() {
     ((K3D_material_WiiMultiTex*)this)->EndLevel();
+    unsigned long off = 0;
     unsigned long i = 0;
-    for (unsigned long off = 0; i < lbl_8054E10C; i++, off += 0x40) {
+    for (; i < lbl_8054E10C; i++, off += 0x40) {
         unsigned long tmp = arr2c[i];
-        char* obj = (char*)lbl_8054E178 + 0x1B0C0 + off;
-        GXInitLightColor(obj, &tmp);
-        GXLoadLightObjImm(obj, 1UL << i);
+        GXInitLightColor((char*)lbl_8054E178 + 0x1B0C0 + off, &tmp);
+        GXLoadLightObjImm((char*)lbl_8054E178 + 0x1B0C0 + off, i ? (1UL << i) : 1UL);
     }
     unsigned long t = f4c;
     fn_8033DE70(4, &t);

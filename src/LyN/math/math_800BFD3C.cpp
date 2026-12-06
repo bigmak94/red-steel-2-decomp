@@ -170,6 +170,11 @@ public:
     unsigned long m78, m7c;        // 0x78, 0x7C
 };
 
+// d = a - b with paired-single ops (the inline PSVECSubtract of the SDK)
+#define NET_M_VecSub(d, a, b) { register MTH_tt_Vector3* _d = (d); register const MTH_tt_Vector3* _a = (a); register const MTH_tt_Vector3* _b = (b); asm { psq_l f1, 0(_a), 0, 0; psq_l f0, 0(_b), 0, 0; ps_sub f0, f1, f0; psq_st f0, 0(_d), 0, 0; psq_l f1, 8(_a), 1, 0; psq_l f0, 8(_b), 1, 0; ps_sub f0, f1, f0; psq_st f0, 8(_d), 1, 0 } }
+// squared length of a vector with the paired-single sum order of PSVECSquareMag: (z*z + x*x) + y*y
+#define NET_M_SqMag(r, v) { register const MTH_tt_Vector3* _v = (v); register float _z; register float _p; asm { psq_l f1, 0(_v), 0, 0; lfs _z, 8(_v); ps_mul f1, f1, f1; ps_madd _z, _z, _z, f1; ps_sum0 _p, _z, f1, f1 } r = _p; }
+
 typedef NET* (*NET_LoadCb)(void*);
 extern "C" long fn_800312A4(unsigned long id, void** out, NET_LoadCb cb, void* obj, long z);
 
@@ -275,48 +280,51 @@ void NET::AddBoxLeaf(unsigned long box) {
 }
 
 // ---- 0x800C0230: splits box idx into four XY quadrants until the box is thinner than lbl_8054D150
-// NONMATCHING: 80.7% float temporaries and child box copies scheduled differently (logic verified)
+// NONMATCHING: 83.8% float temporaries and child box copies scheduled differently (logic verified)
 extern "C" void fn_800C0230(NET* self, unsigned long idx) {
     NET_Box_* b = &self->boxes[idx];
-    if (fn_80016250(b->lo.x - b->hi.x) >= lbl_8054D150) {
-        if (fn_80016250(b->lo.y - b->hi.y) >= lbl_8054D150) {
-            if (fn_80016250(b->lo.z - b->hi.z) >= lbl_8054D150) {
-                MTH_tt_Box cb;
-                MTH_M_VecCopy(&cb.lo, &b->lo);                  // child 0: low x, low y
-                cb.hi.x = lbl_8054F0DC * (b->lo.x + b->hi.x);
-                cb.hi.y = lbl_8054F0DC * (b->lo.y + b->hi.y);
-                cb.hi.z = b->hi.z;
-                self->AddBox(&cb);
-                self->boxes[idx].child[0] = (long)self->nBoxes - 1;
-                fn_800C0230(self, self->nBoxes - 1);
-
-                cb.lo.x = lbl_8054F0DC * (self->boxes[idx].lo.x + self->boxes[idx].hi.x);   // child 1: high x, low y
-                cb.lo.y = self->boxes[idx].lo.y;
-                cb.hi.x = self->boxes[idx].hi.x;
-                cb.hi.y = lbl_8054F0DC * (self->boxes[idx].lo.y + self->boxes[idx].hi.y);
-                self->AddBox(&cb);
-                self->boxes[idx].child[1] = (long)self->nBoxes - 1;
-                fn_800C0230(self, self->nBoxes - 1);
-
-                cb.lo.x = self->boxes[idx].lo.x;                // child 2: low x, high y
-                cb.lo.y = lbl_8054F0DC * (self->boxes[idx].lo.y + self->boxes[idx].hi.y);
-                cb.hi.x = lbl_8054F0DC * (self->boxes[idx].lo.x + self->boxes[idx].hi.x);
-                cb.hi.y = self->boxes[idx].hi.y;
-                self->AddBox(&cb);
-                self->boxes[idx].child[2] = (long)self->nBoxes - 1;
-                fn_800C0230(self, self->nBoxes - 1);
-
-                cb.lo.x = lbl_8054F0DC * (self->boxes[idx].lo.x + self->boxes[idx].hi.x);   // child 3: high x, high y
-                cb.lo.y = lbl_8054F0DC * (self->boxes[idx].lo.y + self->boxes[idx].hi.y);
-                cb.hi.x = self->boxes[idx].hi.x;
-                cb.hi.y = self->boxes[idx].hi.y;
-                self->AddBox(&cb);
-                self->boxes[idx].child[3] = (long)self->nBoxes - 1;
-                fn_800C0230(self, self->nBoxes - 1);
-                return;
-            }
-        }
+    if (fn_80016250(b->lo.x - b->hi.x) < lbl_8054D150) {
+        goto leaf;
     }
+    if (fn_80016250(b->lo.y - b->hi.y) < lbl_8054D150) {
+        goto leaf;
+    }
+    if (fn_80016250(b->lo.z - b->hi.z) >= lbl_8054D150) {
+        MTH_tt_Box cb;
+        MTH_M_VecCopy(&cb.lo, &b->lo);                  // child 0: low x, low y
+        cb.hi.x = lbl_8054F0DC * (b->lo.x + b->hi.x);
+        cb.hi.y = lbl_8054F0DC * (b->lo.y + b->hi.y);
+        cb.hi.z = b->hi.z;
+        self->AddBox(&cb);
+        self->boxes[idx].child[0] = (long)self->nBoxes - 1;
+        fn_800C0230(self, self->nBoxes - 1);
+
+        cb.lo.x = lbl_8054F0DC * (self->boxes[idx].lo.x + self->boxes[idx].hi.x);   // child 1: high x, low y
+        cb.lo.y = self->boxes[idx].lo.y;
+        cb.hi.x = self->boxes[idx].hi.x;
+        cb.hi.y = lbl_8054F0DC * (self->boxes[idx].lo.y + self->boxes[idx].hi.y);
+        self->AddBox(&cb);
+        self->boxes[idx].child[1] = (long)self->nBoxes - 1;
+        fn_800C0230(self, self->nBoxes - 1);
+
+        cb.lo.x = self->boxes[idx].lo.x;                // child 2: low x, high y
+        cb.lo.y = lbl_8054F0DC * (self->boxes[idx].lo.y + self->boxes[idx].hi.y);
+        cb.hi.x = lbl_8054F0DC * (self->boxes[idx].lo.x + self->boxes[idx].hi.x);
+        cb.hi.y = self->boxes[idx].hi.y;
+        self->AddBox(&cb);
+        self->boxes[idx].child[2] = (long)self->nBoxes - 1;
+        fn_800C0230(self, self->nBoxes - 1);
+
+        cb.lo.x = lbl_8054F0DC * (self->boxes[idx].lo.x + self->boxes[idx].hi.x);   // child 3: high x, high y
+        cb.lo.y = lbl_8054F0DC * (self->boxes[idx].lo.y + self->boxes[idx].hi.y);
+        cb.hi.x = self->boxes[idx].hi.x;
+        cb.hi.y = self->boxes[idx].hi.y;
+        self->AddBox(&cb);
+        self->boxes[idx].child[3] = (long)self->nBoxes - 1;
+        fn_800C0230(self, self->nBoxes - 1);
+        return;
+    }
+leaf:
     self->AddBoxLeaf(idx);
 }
 
@@ -360,7 +368,7 @@ extern "C" void fn_800C04AC(NET* self) {
 }
 
 // ---- 0x800C0634: index of the leaf node whose box contains pt (searching the box tree), or -1
-// NONMATCHING: 86.4% leaf-list loop layout and the leaf-count reloads differ (logic verified)
+// NONMATCHING: 98.2% register allocation of the leaf loop and self/pt differ (logic verified)
 extern "C" long fn_800C0634(NET* self, MTH_tt_Vector3* pt, unsigned long idx) {
     MTH_tt_Box ob;
     if (self->boxes == 0) {
@@ -370,7 +378,7 @@ extern "C" long fn_800C0634(NET* self, MTH_tt_Vector3* pt, unsigned long idx) {
         return -1;
     }
     NET_Box_* b = &self->boxes[idx];
-    if (b->leaf != -1) {
+    if ((unsigned long)b->leaf != 0xFFFFFFFF) {
         NET_Leaf_* lf = &self->leaves[b->leaf];
         for (unsigned long k = 0; k < lf->count; k++) {
             NET_tt_Node_* node = self->Elem(lf->list[k]);
@@ -395,20 +403,20 @@ extern "C" long fn_800C0634(NET* self, MTH_tt_Vector3* pt, unsigned long idx) {
     if (MTH_b_PointInBox__FPC10MTH_tt_BoxPC14MTH_tt_Vector3(&ob, pt) == 0) {
         return -1;
     }
-    long r = fn_800C0634(self, pt, (unsigned long)b->child[0]);
-    if (r != -1) {
+    unsigned long r = fn_800C0634(self, pt, (unsigned long)self->boxes[idx].child[0]);
+    if (r != 0xFFFFFFFF) {
         return r;
     }
-    r = fn_800C0634(self, pt, (unsigned long)b->child[1]);
-    if (r != -1) {
+    r = fn_800C0634(self, pt, (unsigned long)self->boxes[idx].child[1]);
+    if (r != 0xFFFFFFFF) {
         return r;
     }
-    r = fn_800C0634(self, pt, (unsigned long)b->child[2]);
-    if (r != -1) {
+    r = fn_800C0634(self, pt, (unsigned long)self->boxes[idx].child[2]);
+    if (r != 0xFFFFFFFF) {
         return r;
     }
-    r = fn_800C0634(self, pt, (unsigned long)b->child[3]);
-    if (r != -1) {
+    r = fn_800C0634(self, pt, (unsigned long)self->boxes[idx].child[3]);
+    if (r != 0xFFFFFFFF) {
         return r;
     }
     return -1;
@@ -500,7 +508,7 @@ void NET::AfterLoading() {
 }
 
 // ---- 0x800C0BF8: links the NETs of the same group in the universe whose nodes lie within 0.1 of each other
-// NONMATCHING: 78.8% eleven live locals across the phase loops get other registers (logic verified)
+// NONMATCHING: 85.1% phase A reloads Elem(rank) instead of keeping it across the calls; block layout differs (logic verified)
 void NET::ComputingPass() {
     float tol = lbl_8054F320;
     unsigned long i;
@@ -513,8 +521,8 @@ void NET::ComputingPass() {
                 if (zone == 0) {
                     continue;
                 }
-                for (k = 0;; k++) {
-                    NET* other = (NET*)fn_80076DE4(lbl_8054DD84, (char*)zone + 0x18, 5, k);
+                for (k = 0;;) {
+                    NET* other = (NET*)fn_80076DE4(lbl_8054DD84, (char*)zone + 0x18, 5, k++);
                     if (other == 0) {
                         break;
                     }
@@ -546,7 +554,7 @@ void NET::ComputingPass() {
                             MTH_tt_Vector3* pj = pt_GetTranslation__3OBJFUl(oj->obj, 1);
                             MTH_tt_Vector3* pi = pt_GetTranslation__3OBJFUl(oi->obj, 1);
                             MTH_tt_Vector3 d;
-                            fn_80010CE0(&d, pi, pj);
+                            NET_M_VecSub(&d, pi, pj);
                             if (PSVECMag(&d) < tol) {
                                 if (other->pt_SearchLinkNodeNode(i, j) == 0) {
                                     NET_tt_Link_* l = other->pt_AddLink(i, j);
@@ -617,7 +625,7 @@ void NET::AddPathNode(OBJ* obj, MTH_tt_Box* box) {
 }
 
 // ---- 0x800C1134: index of the node nearest to pos (squared distance), among the nodes the filter accepts
-// NONMATCHING: 80.4% target squares the vector with paired-single ops (PSVECSquareMag inline), written as plain floats
+// NONMATCHING: 91.0% loop register allocation differs (logic verified, squared distance matches PSVECSquareMag order)
 unsigned long NET::u32_NearestNodeOfPos(MTH_tt_Vector3* pos) {
     float best = lbl_8054F158;
     unsigned long idx = 0xFFFFFFFF;
@@ -629,9 +637,10 @@ unsigned long NET::u32_NearestNodeOfPos(MTH_tt_Vector3* pos) {
         if (b_TestFilterObject__3ViDFPv(lbl_8054DD84, obj) == 0) {
             continue;
         }
+        float dist;
         MTH_tt_Vector3 d;
         fn_80010CE0(&d, pt_GetTranslation__3OBJFUl(obj, 1), pos);
-        float dist = d.x * d.x + d.y * d.y + d.z * d.z;
+        NET_M_SqMag(dist, &d);
         if (dist < best) {
             best = dist;
             idx = i;
@@ -677,7 +686,6 @@ extern "C" void fn_800C1244(NET* self, long which, long value) {
 }
 
 // ---- 0x800C12BC: 1 when node elem passes the search filters (flag != 0 also appends it to objs)
-// NONMATCHING: 89.8% append-block layout differs (logic verified)
 extern "C" long fn_800C12BC(NET* self, unsigned long elem, long flag) {
     unsigned long e = elem;
     if (lbl_804AED98.a8 == 0) {
@@ -695,18 +703,18 @@ extern "C" long fn_800C12BC(NET* self, unsigned long elem, long flag) {
     if (lbl_804AED98.a8 != 0xFFFFFFFF && (fl & lbl_804AED98.a8) == 0) {
         ok = 0;
     }
-    if (ok == 0) {
-        return 0;
+    if (ok != 0) {
+        if (flag != 0) {
+            fn_80025230(&self->objs, &e);
+        }
+        return 1;
     }
-    if (flag != 0) {
-        fn_80025230(&self->objs, &e);
-    }
-    return 1;
+    return 0;
 }
 
 // ---- 0x800C1378: A* search from seed to target over the node graph, writes the path (node indices) into out
-// NONMATCHING: 74.2% A* search rebuilt from the asm: logic follows it, register allocation and open-list loop layout differ
-extern "C" long fn_800C1378(NET* self, unsigned long* out, long maxCount, long seed, long target, unsigned char flag) {
+// NONMATCHING: 74.7% A* search rebuilt from the asm: most blocks match, register allocation differs, ~5 instructions missing; neighbour loop not fully block-verified
+extern "C" long fn_800C1378(NET* self, unsigned long* out, long maxCount, long seed, long target, bool flag) {
     NET_IdSet_ closed;
     NET_IdSet_ seen;
     fn_8002570C(&closed);

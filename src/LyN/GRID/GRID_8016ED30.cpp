@@ -47,6 +47,7 @@ extern char lbl_804A807C[0x480];     // engine heap
 extern float lbl_8054F060;           // 0.0f
 extern float lbl_8054F078;           // 1.0f
 extern float lbl_8054F0DC;           // 0.5f
+extern float lbl_8054F07C;           // 2.0f
 
 extern "C" void fn_80120F20(void*);                              // MDF base constructor
 extern "C" void fn_80120F5C(void*, unsigned long, unsigned long); // MDF base destructor
@@ -98,7 +99,7 @@ extern "C" void fn_8016ED68(GRI* g) {
 }
 
 // ---- 0x8016EDA8: constructor (MDF base, vtable, list link, default fields)
-// NONMATCHING: 72% field store order and float constant register allocation (logic verified)
+// NONMATCHING: 87% store order and float constant register allocation (logic verified)
 extern "C" void fn_8016EDA8(GRI* g) {
     fn_80120F20(g);
     g->vptr = lbl_8044DE10;
@@ -108,17 +109,19 @@ extern "C" void fn_8016EDA8(GRI* g) {
     g->startPos = &g->start48;
     g->scaleX = 0x19;
     g->scaleY = 0x19;
-    g->start48.x = lbl_8054F060;
-    g->start48.y = lbl_8054F060;
-    g->start48.z = lbl_8054F060;
-    g->curPosX = lbl_8054F060;
-    g->curPosY = lbl_8054F060;
-    g->cellSize = lbl_8054F078;
+    float one = lbl_8054F078;
+    float zero = lbl_8054F060;
+    g->start48.z = zero;
+    g->start48.y = zero;
+    g->start48.x = zero;
+    g->curPosX = zero;
+    g->curPosY = zero;
+    g->cellSize = one;
     g->offY = 0;
     g->offX = 0;
-    g->unitY = 0;
     g->unitX = 0;
     g->width = 0;
+    g->unitY = 0;
     g->length = 0;
     g->b62 = 1;
     g->f24 = 0;
@@ -155,6 +158,92 @@ extern "C" long fn_8016EF64(GRI* g) {
     return a * b;
 }
 
+// ---- 0x8016EF84: writes the run-length cell stream of cell (i, j) into the scaled cell bytes (f30)
+// NONMATCHING: 89% register allocation and block order of the run decode (logic verified)
+extern "C" void fn_8016EF84(GRI* g, long i, long j) {
+    long xx = g->offX + i;
+    if (xx >= g->width) {
+        return;
+    }
+    long yy = g->offY + j;
+    if (yy >= g->length) {
+        return;
+    }
+    long sx = g->scaleX;
+    long sy = g->scaleY;
+    long idx = xx + g->width * yy;
+    unsigned char* dst = g->f30 + i * sx + (j * sy) * (g->width * sx);
+    long stride = sx * (g->width - 1);
+    unsigned char* p = (unsigned char*)g->f28[idx];
+    if (p == 0) {
+        long off = (long)g->f24[idx];
+        if (off == -1) {
+            p = 0;
+        } else {
+            p = g->f2c + off;
+        }
+    }
+    long colStart = i * sx * sx;
+    long colEnd = colStart + sx;
+    long row = j * sy * sy;
+    long rowEnd = row + sy;
+    if (p != 0) {
+        p += 4;
+    }
+    long cur = colStart;
+    long run = 0;
+    unsigned char val = 0;
+    while (row != rowEnd) {
+        if (run == 0) {
+            if (p == 0) {
+                val = 0;
+                run = g->scaleX * g->scaleY;
+            } else {
+                unsigned char b = p[0];
+                if ((signed char)(b & 0xFFFFFFC0) != 0) {
+                    if ((signed char)(b & 0xFFFFFFC0) == -64) {
+                        val = p[1];
+                        run = ((signed char)b) & 0x3F;
+                        p += 2;
+                    } else if ((signed char)(b & 0xFFFFFFC0) == -128) {
+                        run = (unsigned char)(signed char)p[1];
+                        val = p[2];
+                        p += 3;
+                    } else if ((signed char)(b & 0xFFFFFFC0) == 64) {
+                        signed char b2 = p[2];
+                        signed char b1 = p[1];
+                        val = p[3];
+                        p += 4;
+                        run = (unsigned short)(b1 + (b2 << 8));
+                    }
+                } else {
+                    val = b;
+                    p += 1;
+                    run = 1;
+                }
+            }
+        }
+        long avail = colEnd - cur;
+        long cnt = run;
+        if (avail < run) {
+            cnt = avail;
+        }
+        if (((signed char)val & 0xFFFFFF7F) != 0) {
+            memset(dst, ((signed char)val) | 0x80, cnt);
+        } else {
+            memset(dst, 0, cnt);
+        }
+        run -= cnt;
+        dst += cnt;
+        cur += cnt;
+        if (run != 0 || cur == colEnd) {
+            cur = colStart;
+            dst += stride;
+            row++;
+        }
+    }
+}
+
 // ---- 0x8016F194: runs the per-cell pass over the width x length grid
 extern "C" void fn_8016F194(GRI* g) {
     for (long i = 0; i < g->width; i++) {
@@ -162,6 +251,44 @@ extern "C" void fn_8016F194(GRI* g) {
             fn_8016EF84(g, i, j);
         }
     }
+}
+
+// ---- 0x8016F1FC: rebuilds the cell stream of every grid cell inside the rectangle (x, y, width, length)
+// NONMATCHING: 90% index arithmetic and frame size (logic verified)
+extern "C" void* memcpy(void*, const void*, unsigned long);
+extern "C" long fn_8016F6A0(GRI* g, long x, long y, unsigned char* buf, long a, long b);
+extern "C" void fn_8016F1FC(GRI* g, long x, long y) {
+    unsigned char* buf = (unsigned char*)fn_8001CBD8(lbl_804A807C, g->scaleX * g->scaleY + 4);
+    for (long i = 0; i < g->width; i++) {
+        if (g->offX + i < g->unitX) {
+            for (long j = 0; j < g->length; j++) {
+                if (g->offY + j >= g->unitY) {
+                    break;
+                }
+                long xx = g->offX + i;
+                long yy = g->offY + j;
+                long n = 0;
+                if (xx >= x && yy >= y && xx < x + g->width && yy < y + g->length) {
+                    n = fn_8016F6A0(g, i * g->scaleX, j * g->scaleY, buf, -1, 0x80);
+                }
+                long idx = xx + g->unitX * yy;
+                if (n != 0) {
+                    void* old = g->f28[idx];
+                    if (old == 0 || (unsigned long)n != *(unsigned long*)old) {
+                        if (old != 0) {
+                            fn_800403C4(lbl_804A807C, old);
+                        }
+                        g->f28[idx] = fn_8001CBD8(lbl_804A807C, n);
+                    }
+                    memcpy(g->f28[idx], buf, n);
+                } else if (g->f28[idx] != 0) {
+                    fn_800403C4(lbl_804A807C, g->f28[idx]);
+                    g->f28[idx] = 0;
+                }
+            }
+        }
+    }
+    fn_800403C4(lbl_804A807C, buf);
 }
 
 // ---- 0x8016F3C0: creates (or initialises the given) grid object and stores the owner in +0x18
@@ -179,15 +306,14 @@ extern "C" GRI* fn_8016F3C0(unsigned long owner, GRI* g) {
 }
 
 // ---- 0x8016F42C: destructor body (optionally deleting, arg 2 nonzero); arg 3 nonzero skips everything
-// NONMATCHING: 86% order of the frees and the deleting virtual call (logic verified)
+// NONMATCHING: 97% register allocation (logic verified)
 extern "C" void fn_8016F42C(GRI* g, unsigned long del, long skipBody) {
     if (skipBody != 0) {
         return;
     }
-    fn_80120F5C(g, del, 0);
+    fn_80120F5C(g, del, skipBody);
     fn_8016ED68(g);
-    unsigned long count = (unsigned long)(g->unitX * g->unitY);
-    for (unsigned long i = 0; i < count; i++) {
+    for (long i = 0; i < g->unitX * g->unitY; i++) {
         if (g->f28[i] != 0) {
             fn_800403C4(lbl_804A807C, g->f28[i]);
         }
@@ -209,8 +335,7 @@ extern "C" void fn_8016F42C(GRI* g, unsigned long del, long skipBody) {
         fn_800403C4(lbl_804A807C, g->entries);
     }
     if (del != 0 && g != 0) {
-        void** vt = *(void***)g;
-        ((void (*)(GRI*, long))vt[2])(g, 1);
+        ((void (*)(GRI*, long))((void**)*(void**)g)[2])(g, 1);
     }
 }
 
@@ -222,8 +347,127 @@ extern "C" GRI* fn_8016F558(GRI* g, long n) {
     return g;
 }
 
+// ---- 0x8016F5A8: rebuilds the cell byte stream (f2c) and the per-cell stream offsets (f24) for the whole grid
+// NONMATCHING: 97% size computed before the heap call (logic verified)
+extern "C" long fn_8016F5A8(GRI* g) {
+    if (g->f2c != 0) {
+        fn_800403C4(lbl_804A807C, g->f2c);
+    }
+    unsigned char* buf = (unsigned char*)fn_8001CBD8(lbl_804A807C, fn_8016EF64(g) * 2);
+    g->f2c = buf;
+    long off = 0;
+    for (long i = 0; i < g->unitX; i++) {
+        for (long j = 0; j < g->unitY; j++) {
+            long n = fn_8016F6A0(g, i * g->scaleX, j * g->scaleY, buf + off, -1, 0x80);
+            long idx = i + j * g->unitX;
+            if (n != 0) {
+                g->f24[idx] = off;
+            } else {
+                g->f24[idx] = -1;
+            }
+            off += n;
+        }
+    }
+    return off;
+}
+
+// ---- 0x8016F6A0: run-length encodes the cells of the scaled rectangle at (x, y) into out (size word first)
+// NONMATCHING: 58% block layout of the run emit, larger than target (logic verified)
+extern "C" void fn_800068C0(const char* fmt, ...);
+
+extern "C" long fn_8016F6A0(GRI* g, long x, long y, unsigned char* out, long mask, long flag) {
+    long sx = g->scaleX;
+    long w = g->width;
+    long xEnd = x + sx;
+    long yEnd = y + g->scaleY;
+    long stride = sx * (w - 1);
+    unsigned char* p = g->f30 + x + y * (w * sx);
+    unsigned char* o = out + 4;
+    long c0 = (signed char)p[0];
+    if ((c0 & flag) == 0 || c0 == flag) {
+        p[0] = 0;
+    }
+    signed char v = (signed char)(p[0] & mask);
+    p++;
+    short cnt = 1;
+    long nchg = 0;
+    long xx = x + 1;
+    long yy = y;
+    long done = 0;
+    for (;;) {
+        long flush = 0;
+        if (!done) {
+            if (yy == yEnd) {
+                done = 1;
+                flush = 1;
+            } else if (xx == xEnd) {
+                xx = x;
+                yy++;
+                p += stride;
+                continue;
+            } else {
+                long c = (signed char)p[0];
+                if ((c & flag) == 0 || c == flag) {
+                    p[0] = 0;
+                }
+                long m = (signed char)mask & (signed char)p[0];
+                if (v == m) {
+                    cnt++;
+                    p++;
+                    xx++;
+                    continue;
+                }
+                nchg++;
+                flush = 1;
+            }
+        } else {
+            flush = 1;
+        }
+        if (flush) {
+            if (cnt == 1) {
+                if ((v & 0xC0) != 0) {
+                    o[0] = 0x80;
+                    o[1] = 1;
+                    o[2] = v;
+                    o += 3;
+                } else {
+                    o[0] = v;
+                    o += 1;
+                }
+            } else if (cnt <= 0x3F && (v & 0xFFFFFFC0) == 0) {
+                o[0] = (signed char)((signed char)cnt | 0xFFFFFFC0);
+                o[1] = v;
+                o += 2;
+            } else if (cnt <= 0xFF) {
+                o[0] = 0x80;
+                o[1] = cnt;
+                o[2] = v;
+                o += 3;
+            } else if (cnt <= 0xFFFF) {
+                o[0] = 0x40;
+                *(unsigned short*)(o + 1) = (unsigned short)cnt;
+                o[3] = v;
+                o += 4;
+            } else {
+                fn_800068C0("[GRI]ERR0005: Grid Compression Error : Group is too big! \n");
+            }
+            if (done) {
+                break;
+            }
+            cnt = 1;
+            v = (signed char)(p[0] & mask);
+            p++;
+            xx++;
+        }
+    }
+    *(long*)out = o - out;
+    if (v != 0 || nchg != 0) {
+        return o - out;
+    }
+    return 0;
+}
+
 // ---- 0x8016F8C8: resets the cell table and offsets; re-derives the start vector from the owner when unflagged
-// NONMATCHING: 86% loop layout and store order (logic verified)
 extern "C" void fn_8016F8C8(GRI* g) {
     if ((g->flags04 & 0x40) == 0) {
         GRI_Owner* o = (GRI_Owner*)g->owner18;
@@ -232,8 +476,7 @@ extern "C" void fn_8016F8C8(GRI* g) {
         }
         g->startPos = (MTH_tt_Vector3*)(o->base + 0x80);
     }
-    unsigned long count = (unsigned long)(g->unitX * g->unitY);
-    for (unsigned long i = 0; i < count; i++) {
+    for (long i = 0; i < g->unitX * g->unitY; i++) {
         if (g->f28[i] != 0) {
             fn_800403C4(lbl_804A807C, g->f28[i]);
             g->f28[i] = 0;
@@ -245,14 +488,14 @@ extern "C" void fn_8016F8C8(GRI* g) {
 }
 
 // ---- 0x8016F994: writes the cell value c at p unless the cell has bit 0x80 set
-// NONMATCHING: 78% ix/iy copied through the stack frame in the target (logic verified)
 extern "C" void fn_8016F994(GRI* g, MTH_tt_Vector3* p, unsigned char c) {
     unsigned long ix, iy;
     if (fn_8016B05C(g, p, &ix, &iy) != 0) {
-        if (fn_8016B170(g, &ix, &iy) != 0) {
-            unsigned char* cell = fn_8016B460(g, ix, iy);
-            if ((*cell & 0x80) == 0) {
-                *cell = c;
+        unsigned long jx = ix;
+        unsigned long jy = iy;
+        if (fn_8016B170(g, &jx, &jy) != 0) {
+            if (((signed char)*fn_8016B460(g, jx, jy) & 0x80) == 0) {
+                *fn_8016B460(g, jx, jy) = c;
             }
         }
     }
@@ -290,14 +533,185 @@ extern "C" long fn_8016FADC(GRI* g, MTH_tt_Vector3* p) {
     return 0;
 }
 
+// ---- 0x8016FB5C: centres the four corners of the cell at point a on the cell centre and widens them by the cell size
+// NONMATCHING: 49% corner stores are paired-single in the target (logic verified)
+// on the sides where a lies outside the radius r; returns 4, 2 or 1 (number of corners touched, 1 = none)
+extern "C" long fn_8016FB5C(GRI* g, MTH_tt_Vector3* a, MTH_tt_Vector3* out, float r) {
+    unsigned long ix;
+    unsigned long iy;
+    fn_8016B05C(g, a, &ix, &iy);
+    float cell = g->cellSize;
+    float cx = g->startPos->x + ((lbl_8054F0DC * cell) + (float)ix);
+    float cy = g->startPos->y + ((lbl_8054F0DC * cell) + (float)iy);
+    float f8 = (lbl_8054F0DC * cell) - r;
+    float dx = a->x - cx;
+    float dy = a->y - cy;
+    for (long k = 0; k < 4; k++) {
+        out[k].x = cx;
+        out[k].y = cy;
+        out[k].z = lbl_8054F060;
+    }
+    if (dx > f8) {
+        if (dy > f8) {
+            out[1].x = out[1].x + cell;
+            out[2].y = out[2].y + cell;
+            out[3].x = out[3].x + cell;
+            out[3].y = out[3].y + cell;
+            return 4;
+        }
+        if (dy < -f8) {
+            out[1].x = out[1].x + cell;
+            out[2].y = out[2].y - cell;
+            out[3].x = out[3].x + cell;
+            out[3].y = out[3].y - cell;
+            return 4;
+        }
+        out[1].x = out[1].x + cell;
+        return 2;
+    }
+    if (dx < -f8) {
+        if (dy > f8) {
+            out[1].x = out[1].x - cell;
+            out[2].y = out[2].y + cell;
+            out[3].x = out[3].x - cell;
+            out[3].y = out[3].y + cell;
+            return 4;
+        }
+        if (dy < -f8) {
+            out[1].x = out[1].x - cell;
+            out[2].y = out[2].y - cell;
+            out[3].x = out[3].x - cell;
+            out[3].y = out[3].y - cell;
+            return 4;
+        }
+        out[1].x = out[1].x - cell;
+        return 2;
+    }
+    if (dy > f8) {
+        out[1].y = out[1].y + cell;
+        return 2;
+    }
+    if (dy < -f8) {
+        out[1].y = out[1].y - cell;
+        return 2;
+    }
+    return 1;
+}
+
+// ---- 0x8016FEA4: writes the start cell (buf[0] = a) and, when flag is 0, the neighbour cell next to it (buf[1]);
+// NONMATCHING: 54% paired-single vector copies and frame (logic verified)
+// the neighbour is shifted by the cell size on the axis of the smaller component of b. Returns the cell count.
+extern "C" float fn_80016250(float);
+extern "C" long fn_8016FEA4(GRI* g, MTH_tt_Vector3* a, long flag, long unused, MTH_tt_Vector3* b, MTH_tt_Vector3* buf) {
+    unsigned long ix;
+    unsigned long iy;
+    fn_8016B05C(g, a, &ix, &iy);
+    MTH_tt_Vector3* st = g->startPos;
+    long n = 1;
+    float x0 = st->x + (float)ix;
+    float y0 = st->y + (float)iy;
+    MTH_tt_Vector3 t;
+    MTH_M_VecCopy(&t, a);
+    MTH_M_VecCopy(buf, a);
+    MTH_tt_Vector3 d;
+    MTH_M_VecCopy(&d, b);
+    if (fn_80016250(d.x) >= fn_80016250(d.y)) {
+        d.y = lbl_8054F060;
+    } else {
+        d.x = lbl_8054F060;
+    }
+    if (flag == 0) {
+        float cell = g->cellSize;
+        float half = lbl_8054F0DC * cell;
+        if (d.x == lbl_8054F060) {
+            float dd = fn_80016250(y0 - a->y);
+            if (dd > half) {
+                t.y = t.y + cell;
+            } else {
+                t.y = t.y - cell;
+            }
+        } else {
+            float dd = fn_80016250(x0 - a->x);
+            if (dd > half) {
+                t.x = t.x + cell;
+            } else {
+                t.x = t.x - cell;
+            }
+        }
+        n = 2;
+        MTH_M_VecCopy(buf + 1, &t);
+    }
+    return n;
+}
+
+// ---- 0x80170088: the cells around the segment start a: dir 0 gives a and three cells next to it (4), dir 2 the
+// NONMATCHING: 21% paired-single cell stores in the target (logic verified)
+// eight neighbours of a (9), any other dir only a (1). Returns the cell count.
+extern "C" long fn_80170088(GRI* g, MTH_tt_Vector3* a, long dir, long unused, MTH_tt_Vector3* buf) {
+    unsigned long ix;
+    unsigned long iy;
+    fn_8016B05C(g, a, &ix, &iy);
+    MTH_tt_Vector3* st = g->startPos;
+    float x0 = st->x + (float)ix;
+    float y0 = st->y + (float)iy;
+    MTH_tt_Vector3 t;
+    MTH_M_VecCopy(&t, a);
+    MTH_M_VecCopy(buf, a);
+    float cell = g->cellSize;
+    float half = lbl_8054F0DC * cell;
+    long n = 1;
+    if (dir == 0) {
+        float ex;
+        if (fn_80016250(x0 - a->x) > half) {
+            ex = cell;
+        } else {
+            ex = -cell;
+        }
+        t.x = t.x + ex;
+        MTH_M_VecCopy(buf + 1, &t);
+        float ey;
+        if (fn_80016250(y0 - a->y) > half) {
+            ey = cell;
+        } else {
+            ey = -cell;
+        }
+        t.y = t.y + ey;
+        MTH_M_VecCopy(buf + 2, &t);
+        t.x = t.x - ex;
+        MTH_M_VecCopy(buf + 3, &t);
+        n = 4;
+    } else if (dir == 2) {
+        t.x = a->x - cell;
+        MTH_M_VecCopy(buf + 1, &t);
+        t.x = lbl_8054F07C * cell + t.x;
+        MTH_M_VecCopy(buf + 2, &t);
+        t.y = t.y - cell;
+        MTH_M_VecCopy(buf + 3, &t);
+        t.x = t.x - cell;
+        MTH_M_VecCopy(buf + 4, &t);
+        t.x = t.x - cell;
+        MTH_M_VecCopy(buf + 5, &t);
+        t.y = lbl_8054F07C * cell + t.y;
+        MTH_M_VecCopy(buf + 6, &t);
+        t.x = t.x + cell;
+        MTH_M_VecCopy(buf + 7, &t);
+        t.x = t.x + cell;
+        MTH_M_VecCopy(buf + 8, &t);
+        n = 9;
+    }
+    return n;
+}
+
 // ---- 0x80170414: applies c to the cell positions of FB5C; rolls back with -c when any call fails
-// NONMATCHING: 75% depends on fn_8016FB5C, not yet written (logic verified)
+// NONMATCHING: 81% block layout of the rollback (logic verified)
 extern "C" long fn_80170414(GRI* g, MTH_tt_Vector3* p, MTH_tt_Vector3* arr, signed char c, float r) {
     long n = fn_8016FB5C(g, p, arr, r);
     long done = 0;
     unsigned long off = 0;
     while (done < n) {
-        fn_8016FA34(g, (MTH_tt_Vector3*)((char*)arr + off), c);
+        if (fn_8016FA34(g, (MTH_tt_Vector3*)((char*)arr + off), c) == 0) {
+            break;
+        }
         done++;
         off += 12;
     }

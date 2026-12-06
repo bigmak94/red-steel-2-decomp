@@ -41,6 +41,16 @@ extern "C" void* memcpy(void* d, const void* s, unsigned long n);
 extern "C" void fn_80282494(void* dst, const void* src);
 extern "C" void MTH_Matrix44InvertReal__FP15MTH_tt_Matrix44PC15MTH_tt_Matrix44(MTH_tt_Matrix44* d, const MTH_tt_Matrix44* s);
 extern "C" void MTH_Matrix44Transpose__FP15MTH_tt_Matrix44PC15MTH_tt_Matrix44(MTH_tt_Matrix44* d, const MTH_tt_Matrix44* s);
+extern "C" void MTH_Matrix44RealMul__FP15MTH_tt_Matrix44PC15MTH_tt_Matrix44PC15MTH_tt_Matrix44(MTH_tt_Matrix44* d, const MTH_tt_Matrix44* a, const MTH_tt_Matrix44* b);
+extern "C" void GXLoadPosMtxImm(void* mtx, unsigned long id);
+extern "C" void GXSetProjection(void* mtx, unsigned long type);
+extern "C" float fn_800D65D8(float x);
+extern float lbl_8054F078;             // 1.0f
+extern float lbl_8054F080;             // -1.0f
+extern float lbl_8054F060;             // 0.0f
+extern "C" void GXLoadNrmMtxImm(void* mtx, unsigned long id);
+extern "C" void PSMTXInvXpose(void* src, void* dst);
+extern "C" void WGL_SetCurrentMtx__FUl(unsigned long id);
 
 extern char lbl_804A807C[0x480];          // K3D heap manager
 extern char RenderQ[];
@@ -61,6 +71,40 @@ extern unsigned char lbl_8054E1E8;
 extern unsigned char lbl_8054E1E9;
 extern unsigned char lbl_8054E1EA;
 
+extern "C" void GXEnableBreakPt(void* p);
+extern "C" void GXSetVtxAttrFmt(long vtxfmt, long attr, long cnt, long type, long frac);
+extern "C" long VIGetTvFormat();
+extern "C" long VIGetDTVStatus();
+extern "C" unsigned char SCGetProgressiveMode();
+extern "C" unsigned char SCGetEuRgb60Mode();
+extern "C" unsigned char SCGetAspectRatio(void* p);
+extern "C" void fn_800073FC(void* p, ...);
+extern char lbl_8042D050[];
+extern char GXNtsc480ProgSoft[];
+extern char GXNtsc480IntDf[];
+extern char GXEurgb60Hz480ProgSoft[];
+extern char GXEurgb60Hz480IntDf[];
+extern float lbl_8054F288;
+extern float lbl_8054F950;
+extern "C" void OSWakeupThread(void* q);
+extern "C" void fn_801A6374(void* d, const void* s);
+extern unsigned char lbl_8054E1F8;    // wake-up queue of the render thread (address only)
+extern unsigned char lbl_8054E204;    // flag set when the token queue stalls
+extern long lbl_8054E208;             // counter of VI retraces since the last break
+extern unsigned short lbl_8054E210;   // last token stored by TokenReceivedCallback
+extern long lbl_8054D284;             // token-received flag
+extern void* lbl_8054EB00;            // thread object A (wait queue at +0x110)
+extern void* lbl_8054EB08;            // thread object B (wait queue at +0xEC)
+
+struct QItem_ {
+    unsigned long w[3];
+    QItem_& operator=(const QItem_& o);
+};
+struct Queue_ { QItem_ items[5]; unsigned short tail; unsigned short head; };
+QItem_ queue_front(Queue_* q);
+QItem_ dequeue(Queue_* q);
+void enqueue(Queue_* q, QItem_* item);
+
 struct K3D_tt_ViewPoint { char p0[0xdc]; unsigned long w; unsigned long h; char p1[8]; void* tex; };
 struct _GXRenderModeObj { char p0[4]; unsigned short fbWidth; unsigned short efbHeight; char p1[0x18 - 8]; unsigned char fieldRendering; unsigned char aa; };
 enum _GXTexFmt { GX_TEXFMT_RGBA8_ = 6 };
@@ -70,6 +114,7 @@ struct AFX_S_Buffers {
                        unsigned long a, unsigned long b, _GXTexFmt fmt, unsigned long c, unsigned long d, unsigned long e);
 };
 
+struct MTH_tt_TrMatrix;
 // Render root (K3D_S). Vtable slot = 8 + 4 * index: slot 0x6C locks a texture for writing, 0x70 unlocks it.
 struct K3D_S {
     virtual void v00(); virtual void v01(); virtual void v02(); virtual void v03(); virtual void v04();
@@ -90,6 +135,11 @@ struct K3D_S {
     void InitGXWithRenderMode(_GXRenderModeObj* rm, int keep);
     void ResetXFBs();
     void SetProjMatrix(const MTH_tt_Matrix44* a, const MTH_tt_Matrix44* b);
+    void InitVertexFormats();
+    void UpdateViewProjMatrixInternal();
+    void UpdateWorldMatrixInternal();
+    void SetWorldMatrix(const MTH_tt_TrMatrix* m);
+    void SetViewMatrix(MTH_tt_Matrix44* m);
 };
 
 struct K3D_Video { char pad[0x86c]; unsigned long x86c; };
@@ -211,6 +261,195 @@ void K3D_S::BaseGXInit() {
     fn_802D7690(lbl_8054E1D8);
 }
 
+// Vertex attribute formats for the 8 vertex formats (GXSetVtxAttrFmt table, attributes 9..0x14 are the texcoords).
+void K3D_S::InitVertexFormats() {
+    long i = 0;
+    do {
+        GXSetVtxAttrFmt(i, 9, 1, 4, 0);
+        GXSetVtxAttrFmt(i, 0xA, 0, 4, 0);
+        long j = 0xD;
+        do {
+            GXSetVtxAttrFmt(i, j, 1, 4, 0);
+            j += 1;
+        } while (j <= 0x14);
+        GXSetVtxAttrFmt(i, 0xB, 1, 5, 0);
+        GXSetVtxAttrFmt(i, 0xC, 1, 5, 0);
+        i += 1;
+    } while (i < 8);
+    GXSetVtxAttrFmt(1, 9, 1, 4, 0);
+    GXSetVtxAttrFmt(1, 0xA, 0, 4, 0);
+    GXSetVtxAttrFmt(1, 0xB, 1, 5, 0);
+    GXSetVtxAttrFmt(1, 0xC, 1, 5, 0);
+    long k = 0xD;
+    do {
+        GXSetVtxAttrFmt(1, k, 1, 4, 0);
+        k += 1;
+    } while (k <= 0x14);
+    GXSetVtxAttrFmt(2, 9, 1, 4, 0);
+    GXSetVtxAttrFmt(2, 0xA, 1, 4, 0);
+    GXSetVtxAttrFmt(2, 0xD, 1, 4, 0);
+    GXSetVtxAttrFmt(2, 0xB, 1, 5, 0);
+    GXSetVtxAttrFmt(2, 0xC, 1, 5, 0);
+    GXSetVtxAttrFmt(4, 9, 0, 4, 0);
+    long m = 0xD;
+    do {
+        GXSetVtxAttrFmt(4, m, 1, 4, 0);
+        m += 1;
+    } while (m <= 0x14);
+    GXSetVtxAttrFmt(4, 0xB, 0, 1, 0);
+    GXSetVtxAttrFmt(4, 0xC, 0, 1, 0);
+    GXSetVtxAttrFmt(5, 9, 1, 3, 0);
+    GXSetVtxAttrFmt(5, 0xA, 0, 3, 0);
+    long n = 0xD;
+    do {
+        GXSetVtxAttrFmt(5, n, 1, 3, 0);
+        n += 1;
+    } while (n <= 0x14);
+    GXSetVtxAttrFmt(5, 0xB, 1, 5, 0);
+    GXSetVtxAttrFmt(5, 0xC, 1, 5, 0);
+    GXSetVtxAttrFmt(3, 9, 1, 4, 0);
+    GXSetVtxAttrFmt(3, 0xD, 1, 4, 0);
+    GXSetVtxAttrFmt(3, 0xB, 1, 5, 0);
+    GXSetVtxAttrFmt(6, 9, 1, 4, 0);
+    GXSetVtxAttrFmt(6, 0xA, 0, 1, 6);
+    GXSetVtxAttrFmt(6, 0xB, 1, 5, 0);
+    GXSetVtxAttrFmt(6, 0xC, 1, 5, 0);
+    long q = 0xD;
+    do {
+        GXSetVtxAttrFmt(6, q, 1, 3, 0xA);
+        q += 1;
+    } while (q <= 0x14);
+}
+
+// Video mode selector: copies the default GXRenderModeObj of the TV format into the K3D block (+0x1AE40),
+// sets the EFB/XFB sizes, the aspect-dependent viewport and the progressive flag.
+// NONMATCHING: 84.0% constant folding of (0x1E0-0x1C8)/2 (target keeps it as runtime srawi/addze), case-0 float load order; logic verified from m2c + asm
+extern "C" void fn_80297510(void* k3d) {
+    char* tbl = lbl_8042D050;
+    char* self = (char*)k3d;
+    struct Blk60 { unsigned long w[15]; };
+    Blk60 sp8;
+    sp8 = *(Blk60*)(tbl + 0x54);
+    long fmt = VIGetTvFormat();
+    unsigned long level = OSDisableInterrupts();
+    unsigned short h = 0x1C8;
+    unsigned long dtv = VIGetDTVStatus() != 0;
+    unsigned char pm = SCGetProgressiveMode();
+    long prog = pm & dtv;
+    *(long*)(self + 0x1AE84) = prog;
+    switch (fmt) {
+    case 0:
+        *(long*)(self + 0x1AE80) = 1;
+        *(float*)(self + 0x1AE88) = lbl_8054F288;
+        if (prog != 0) {
+            memcpy(self + 0x1AE40, GXNtsc480ProgSoft, 0x3C);
+            fn_800073FC(tbl + 0x90);
+            *(unsigned char*)(self + 0x1AE72) = 4;
+            *(unsigned char*)(self + 0x1AE73) = 4;
+            *(unsigned char*)(self + 0x1AE74) = 0x10;
+            *(unsigned char*)(self + 0x1AE75) = 0xF;
+            *(unsigned char*)(self + 0x1AE76) = 0x10;
+            *(unsigned char*)(self + 0x1AE77) = 4;
+            *(unsigned char*)(self + 0x1AE78) = 4;
+        } else {
+            memcpy(self + 0x1AE40, GXNtsc480IntDf, 0x3C);
+            fn_800073FC(tbl + 0xC4);
+        }
+        *(unsigned short*)(self + 0x1AE46) = h;
+        *(unsigned short*)(self + 0x1AE48) = h;
+        {
+            unsigned short var = 0x29E;
+            if (SCGetAspectRatio(self + 0x20000) == 1) var = 0x2AE;
+            *(unsigned short*)(self + 0x1AE4E) = var;
+            *(unsigned short*)(self + 0x1AE50) = h;
+            *(unsigned short*)(self + 0x1AE4A) = (unsigned short)((long)(0x2D0 - var) / 2);
+        }
+        *(unsigned short*)(self + 0x1AE4C) = (unsigned short)((0x1E0 - h) / 2);
+        break;
+    case 1:
+        *(long*)(self + 0x1AE80) = 0;
+        *(float*)(self + 0x1AE88) = lbl_8054F950;
+        if (prog != 0) {
+            memcpy(self + 0x1AE40, GXEurgb60Hz480ProgSoft, 0x3C);
+            fn_800073FC(tbl + 0xF8);
+            *(unsigned short*)(self + 0x1AE46) = h;
+            *(unsigned short*)(self + 0x1AE48) = h;
+            unsigned short var = 0x29E;
+            if (SCGetAspectRatio(self + 0x20000) == 1) var = 0x2AE;
+            *(unsigned short*)(self + 0x1AE4E) = var;
+            *(unsigned short*)(self + 0x1AE50) = h;
+            *(unsigned short*)(self + 0x1AE4A) = (unsigned short)((long)(0x2D0 - var) / 2);
+            *(unsigned short*)(self + 0x1AE4C) = (unsigned short)((0x1E0 - h) / 2);
+            *(unsigned char*)(self + 0x1AE72) = 4;
+            *(unsigned char*)(self + 0x1AE73) = 4;
+            *(unsigned char*)(self + 0x1AE74) = 0x10;
+            *(unsigned char*)(self + 0x1AE75) = 0xF;
+            *(unsigned char*)(self + 0x1AE76) = 0x10;
+            *(unsigned char*)(self + 0x1AE77) = 4;
+            *(unsigned char*)(self + 0x1AE78) = 4;
+        } else if (SCGetEuRgb60Mode() == 1) {
+            memcpy(self + 0x1AE40, GXEurgb60Hz480IntDf, 0x3C);
+            fn_800073FC(tbl + 0x130);
+            *(unsigned short*)(self + 0x1AE46) = h;
+            *(unsigned short*)(self + 0x1AE48) = h;
+            unsigned short var = 0x29E;
+            if (SCGetAspectRatio(self + 0x20000) == 1) var = 0x2AE;
+            *(unsigned short*)(self + 0x1AE4E) = var;
+            *(unsigned short*)(self + 0x1AE50) = h;
+            *(unsigned short*)(self + 0x1AE4A) = (unsigned short)((long)(0x2D0 - var) / 2);
+            *(unsigned short*)(self + 0x1AE4C) = (unsigned short)((0x1E0 - h) / 2);
+        } else {
+            memcpy(self + 0x1AE40, &sp8, 0x3C);
+            fn_800073FC(tbl + 0x168);
+            unsigned short h2 = 0x21E;
+            *(unsigned short*)(self + 0x1AE46) = h;
+            *(unsigned short*)(self + 0x1AE48) = h2;
+            unsigned short var = 0x29A;
+            if (SCGetAspectRatio(self + 0x20000) == 1) var = 0x2AA;
+            *(unsigned short*)(self + 0x1AE4E) = var;
+            *(unsigned short*)(self + 0x1AE50) = h2;
+            *(unsigned short*)(self + 0x1AE4A) = (unsigned short)((long)(0x2D0 - var) / 2);
+            *(unsigned short*)(self + 0x1AE4C) = (unsigned short)((0x23E - h2) / 2);
+        }
+        break;
+    case 5:
+        *(long*)(self + 0x1AE80) = 0;
+        *(float*)(self + 0x1AE88) = lbl_8054F288;
+        if (prog != 0) {
+            memcpy(self + 0x1AE40, GXEurgb60Hz480ProgSoft, 0x3C);
+            fn_800073FC(tbl + 0x19C);
+            *(unsigned char*)(self + 0x1AE72) = 4;
+            *(unsigned char*)(self + 0x1AE73) = 4;
+            *(unsigned char*)(self + 0x1AE74) = 0x10;
+            *(unsigned char*)(self + 0x1AE75) = 0xF;
+            *(unsigned char*)(self + 0x1AE76) = 0x10;
+            *(unsigned char*)(self + 0x1AE77) = 4;
+            *(unsigned char*)(self + 0x1AE78) = 4;
+        } else {
+            memcpy(self + 0x1AE40, GXEurgb60Hz480IntDf, 0x3C);
+            fn_800073FC(tbl + 0x1D8);
+        }
+        *(unsigned short*)(self + 0x1AE46) = h;
+        *(unsigned short*)(self + 0x1AE48) = h;
+        {
+            unsigned short var = 0x29E;
+            if (SCGetAspectRatio(self + 0x20000) == 1) var = 0x2AE;
+            *(unsigned short*)(self + 0x1AE4E) = var;
+            *(unsigned short*)(self + 0x1AE50) = h;
+            *(unsigned short*)(self + 0x1AE4A) = (unsigned short)((long)(0x2D0 - var) / 2);
+            *(unsigned short*)(self + 0x1AE4C) = (unsigned short)((0x1E0 - h) / 2);
+        }
+        break;
+    }
+    unsigned long t870 = *(unsigned long*)(self + 0x870);
+    unsigned short efb = *(unsigned short*)(self + 0x1AE46);
+    *(unsigned short*)(self + 0x1AE44) = (unsigned short)t870;
+    *(unsigned long*)(self + 0x874) = efb;
+    *(unsigned long*)(self + 0x884) = efb;
+    *(unsigned long*)(self + 0x868) = efb;
+    OSRestoreInterrupts(level);
+}
+
 // Loading flag: on = 1 switches the buffer mode to 1 (only while the universe flag 0x2018 is clear).
 void K3D_S::SetLoading(unsigned long on) {
     if (on != 0) {
@@ -290,13 +529,213 @@ void K3D_S::ResetXFBs() {
     OSRestoreInterrupts(level);
 }
 
+// World matrix: view part of the world matrix at +0x2D0 times +0x210, then the 3x4 GX position matrix
+// at +0x1AF58 (negated rotation rows) and its inverse-transpose for normals.
+void K3D_S::UpdateWorldMatrixInternal() {
+    char* self = (char*)this;
+    MTH_Matrix44RealMul__FP15MTH_tt_Matrix44PC15MTH_tt_Matrix44PC15MTH_tt_Matrix44(
+        (MTH_tt_Matrix44*)(self + 0x350), (const MTH_tt_Matrix44*)(self + 0x2D0), (const MTH_tt_Matrix44*)(self + 0x210));
+    float* m = (float*)(self + 0x350);
+    *(float*)(self + 0x1AF58) = m[0];
+    *(float*)(self + 0x1AF68) = -m[1];
+    *(float*)(self + 0x1AF78) = -m[2];
+    *(float*)(self + 0x1AF64) = m[12];
+    *(float*)(self + 0x1AF5C) = m[4];
+    *(float*)(self + 0x1AF6C) = -m[5];
+    *(float*)(self + 0x1AF7C) = -m[6];
+    *(float*)(self + 0x1AF74) = -m[13];
+    *(float*)(self + 0x1AF60) = m[8];
+    *(float*)(self + 0x1AF70) = -m[9];
+    *(float*)(self + 0x1AF80) = -m[10];
+    *(float*)(self + 0x1AF84) = -m[14];
+    GXLoadPosMtxImm(self + 0x1AF58, 0);
+    float sp8[12];
+    PSMTXInvXpose(self + 0x1AF58, sp8);
+    GXLoadNrmMtxImm(sp8, 0);
+    WGL_SetCurrentMtx__FUl(0);
+}
+
+// View-projection matrix: concatenates view and projection, transposes both and rebuilds the projection
+// parameters of +0x1AF50..+0x1AF44 (a perspective or orthographic case depending on the value at +0x1AF50).
+// NONMATCHING: 96.4% projection-flag branch (compiler uses mfcr for the ternary); logic verified
+void K3D_S::UpdateViewProjMatrixInternal() {
+    char* s = (char*)this;
+    MTH_Matrix44RealMul__FP15MTH_tt_Matrix44PC15MTH_tt_Matrix44PC15MTH_tt_Matrix44(
+        (MTH_tt_Matrix44*)(s + 0x310), (const MTH_tt_Matrix44*)(s + 0x210), (const MTH_tt_Matrix44*)(s + 0x150));
+    MTH_Matrix44RealMul__FP15MTH_tt_Matrix44PC15MTH_tt_Matrix44PC15MTH_tt_Matrix44(
+        (MTH_tt_Matrix44*)(s + 0x390), (const MTH_tt_Matrix44*)(s + 0x190), (const MTH_tt_Matrix44*)(s + 0x250));
+    MTH_Matrix44Transpose__FP15MTH_tt_Matrix44PC15MTH_tt_Matrix44((MTH_tt_Matrix44*)(s + 0x3D0), (const MTH_tt_Matrix44*)(s + 0x390));
+    MTH_Matrix44Transpose__FP15MTH_tt_Matrix44PC15MTH_tt_Matrix44((MTH_tt_Matrix44*)(s + 0x1AF18), (const MTH_tt_Matrix44*)(s + 0x150));
+    if (*(float*)(s + 0x1AF50) != lbl_8054F060) {
+        float b = *(float*)(s + 0x1AF40);
+        float c = -*(float*)(s + 0x1AF44);
+        float f31 = c / b;
+        float f30 = (b * f31) / (b - lbl_8054F078);
+        float r = fn_800D65D8(f30 - f31);
+        float m = lbl_8054F080;
+        *(float*)(s + 0x1AF50) = m;
+        *(float*)(s + 0x1AF2C) = *(float*)(s + 0x1AF2C) * m;
+        *(float*)(s + 0x1AF40) = -f31 * r;
+        *(float*)(s + 0x1AF44) = -(f30 * f31) * r;
+    } else {
+        float b = *(float*)(s + 0x1AF40);
+        float f30 = -*(float*)(s + 0x1AF44) / b;
+        float r = fn_800D65D8(b);
+        float f3 = f30 + r;
+        *(float*)(s + 0x1AF40) = *(float*)(s + 0x1AF40) * lbl_8054F080;
+        *(float*)(s + 0x1AF44) = f3 / (f30 - f3);
+    }
+    unsigned long type;
+    if (*(float*)(s + 0x1AF50) == lbl_8054F060) type = 1;
+    else type = 0;
+    GXSetProjection(s + 0x1AF18, type);
+}
+
+// View matrix: copies the input to +0x210, builds the inverse-like matrix at +0x250 (3x3 transpose, last row
+// from the translation row, paired-single asm in the original) and transposes it into +0x290.
+// NONMATCHING: 10.9% codegen (scalar form; the target uses ps_merge/ps_madds); logic verified against the asm.
+// Note: the target's last row uses ps_sum0 and sums only V20*V30 and V22*V32 (not the V21*V31 term).
+void K3D_S::SetViewMatrix(MTH_tt_Matrix44* m) {
+    char* s = (char*)this;
+    fn_80282494(s + 0x210, m);
+    float* v = (float*)(s + 0x210);
+    float* t = (float*)(s + 0x250);
+    t[0] = v[0];
+    t[1] = v[4];
+    t[2] = v[8];
+    t[3] = 0.0f;
+    t[4] = v[1];
+    t[5] = v[5];
+    t[6] = v[9];
+    t[7] = 0.0f;
+    t[8] = v[2];
+    t[9] = v[6];
+    t[10] = v[10];
+    t[11] = 0.0f;
+    t[12] = -(v[2] * v[14] + (v[1] * v[13] + v[0] * v[12]));
+    t[13] = -(v[6] * v[14] + (v[5] * v[13] + v[4] * v[12]));
+    t[14] = 1.0f - v[8] * v[12] - v[10] * v[14];
+    t[15] = 1.0f;
+    MTH_Matrix44Transpose__FP15MTH_tt_Matrix44PC15MTH_tt_Matrix44((MTH_tt_Matrix44*)(s + 0x290), (const MTH_tt_Matrix44*)(s + 0x250));
+}
+
+// 4x4 transpose with paired-single merges (the target has no stack frame and no calls).
+extern "C" void MTH_Matrix44Transpose__FP15MTH_tt_Matrix44PC15MTH_tt_Matrix44(MTH_tt_Matrix44* d, const MTH_tt_Matrix44* s) {
+    register float* _d = (float*)d;
+    register const float* _s = (const float*)s;
+    asm {
+        psq_l f0, 0x0(_s), 0, 0
+        psq_l f1, 0x10(_s), 0, 0
+        psq_l f2, 0x8(_s), 0, 0
+        ps_merge00 f4, f0, f1
+        psq_l f3, 0x18(_s), 0, 0
+        ps_merge11 f5, f0, f1
+        psq_l f0, 0x20(_s), 0, 0
+        psq_st f4, 0x0(_d), 0, 0
+        ps_merge00 f4, f2, f3
+        psq_st f5, 0x10(_d), 0, 0
+        ps_merge11 f5, f2, f3
+        psq_l f1, 0x30(_s), 0, 0
+        psq_st f4, 0x20(_d), 0, 0
+        ps_merge00 f4, f0, f1
+        psq_l f2, 0x28(_s), 0, 0
+        psq_st f5, 0x30(_d), 0, 0
+        ps_merge11 f5, f0, f1
+        psq_l f3, 0x38(_s), 0, 0
+        psq_st f4, 0x8(_d), 0, 0
+        ps_merge00 f4, f2, f3
+        psq_st f5, 0x18(_d), 0, 0
+        ps_merge11 f5, f2, f3
+        psq_st f4, 0x28(_d), 0, 0
+        psq_st f5, 0x38(_d), 0, 0
+    }
+}
+
+// Builds the 4x4 world matrix at +0x2D0 from a TrMatrix (paired-single asm), then updates the GX matrices.
+void K3D_S::SetWorldMatrix(const MTH_tt_TrMatrix* m) {
+    register char* _t = (char*)this;
+    register const char* _m = (const char*)m;
+    asm {
+        psq_l f7, 0x0(_m), 0, 0
+        psq_l f5, 0x10(_m), 0, 0
+        ps_sub f8, f7, f7
+        psq_l f2, 0x8(_m), 1, 0
+        psq_l f1, 0x18(_m), 1, 0
+        psq_l f0, 0x28(_m), 1, 0
+        ps_merge00 f6, f2, f8
+        psq_l f3, 0x20(_m), 0, 0
+        ps_merge00 f4, f1, f8
+        psq_l f1, 0x80(_m), 0, 0
+        ps_merge00 f2, f0, f8
+        psq_l f0, 0x88(_m), 1, 0
+        psq_st f7, 0x2d0(_t), 0, 0
+        psq_st f6, 0x2d8(_t), 0, 0
+        psq_st f5, 0x2e0(_t), 0, 0
+        psq_st f4, 0x2e8(_t), 0, 0
+        psq_st f3, 0x2f0(_t), 0, 0
+        psq_st f2, 0x2f8(_t), 0, 0
+        psq_st f1, 0x300(_t), 0, 0
+        psq_st f0, 0x308(_t), 0, 0
+    }
+    UpdateWorldMatrixInternal();
+}
+
+// Copies the first two rows of a 4x4 matrix into the world block at +0x2D0 (paired-single asm), copies the
+// remaining rows with fn_801A6374 and rebuilds the world matrix.
+// NONMATCHING: 77.4% frame layout (target keeps this and m in r30/r31 across the calls); logic verified
+extern "C" void fn_80298524(K3D_S* self, const MTH_tt_Matrix44* m) {
+    register char* _d = (char*)self;
+    register const char* _s = (const char*)m;
+    asm {
+        psq_l f0, 0x0(_s), 0, 0
+        psq_st f0, 0x2d0(_d), 0, 0
+        psq_l f0, 0x8(_s), 0, 0
+        psq_st f0, 0x2d8(_d), 0, 0
+    }
+    fn_801A6374((char*)self + 0x2e0, (const char*)m + 0x10);
+    fn_801A6374((char*)self + 0x2f0, (const char*)m + 0x20);
+    fn_801A6374((char*)self + 0x300, (const char*)m + 0x30);
+    self->UpdateWorldMatrixInternal();
+}
+
 // Projection matrix: stores the matrix, its inverse and the transpose of the inverse.
-// NONMATCHING: 67.1% matrix copy/invert/transpose call sequence and frame size not yet matched
 void K3D_S::SetProjMatrix(const MTH_tt_Matrix44* a, const MTH_tt_Matrix44* b) {
-    fn_80282494((char*)this + 0x150, a);
-    fn_80282494((char*)this + 0x6fc, b);
-    MTH_Matrix44InvertReal__FP15MTH_tt_Matrix44PC15MTH_tt_Matrix44((MTH_tt_Matrix44*)((char*)this + 0x190), (const MTH_tt_Matrix44*)((char*)this + 0x150));
-    MTH_Matrix44Transpose__FP15MTH_tt_Matrix44PC15MTH_tt_Matrix44((MTH_tt_Matrix44*)((char*)this + 0x1d0), (const MTH_tt_Matrix44*)((char*)this + 0x190));
+    char* p = (char*)this;
+    fn_80282494(p + 0x150, a);
+    fn_80282494(p + 0x6fc, b);
+    MTH_Matrix44InvertReal__FP15MTH_tt_Matrix44PC15MTH_tt_Matrix44((MTH_tt_Matrix44*)(p + 0x190), (const MTH_tt_Matrix44*)(p + 0x150));
+    MTH_Matrix44Transpose__FP15MTH_tt_Matrix44PC15MTH_tt_Matrix44((MTH_tt_Matrix44*)(p + 0x1d0), (const MTH_tt_Matrix44*)(p + 0x190));
+}
+
+// GX breakpoint hook: when the queue head is the frame on screen, mark it, else arm the next break.
+void SetNextBreakPt();
+void BPCallback() {
+    QItem_ item;
+    item = queue_front((Queue_*)RenderQ);
+    if (lbl_8054E1DC != 0 && (void*)item.w[2] == lbl_8054E1E4) {
+        lbl_8054E1E9 = 1;
+    } else {
+        SetNextBreakPt();
+    }
+}
+
+// Moves the finished render item to DoneQ, wakes the render thread and arms the next GX break point.
+// NONMATCHING: 91.7% copy of the dequeued item (target copies it without the extra temp); logic verified
+void SetNextBreakPt() {
+    QItem_ item;
+    item = dequeue((Queue_*)RenderQ);
+    QItem_ done;
+    done.operator=(item);
+    enqueue((Queue_*)DoneQ, &done);
+    OSWakeupThread(&lbl_8054E1F8);
+    if (((Queue_*)RenderQ)->tail == 5) {
+        GXDisableBreakPt();
+        lbl_8054E1E8 = 0;
+    } else {
+        QItem_ next;
+        next = queue_front((Queue_*)RenderQ);
+        GXEnableBreakPt((void*)next.w[0]);
+    }
 }
 
 extern unsigned short lbl_8054E1EC;   // draw-sync token of the last finished frame
@@ -316,4 +755,36 @@ extern "C" void fn_802986F0(unsigned long retraceCount) {
     fn_802D7690(lbl_8054E1E4);
     fn_802D7570();
     lbl_8054E1EA = 1;
+}
+
+// VI post-retrace callback: wakes the waiting threads, counts retraces and advances the break state.
+// NONMATCHING: 99.2% register allocation; logic verified
+extern "C" void fn_80298778(unsigned long retraceCount) {
+    char* a = (char*)lbl_8054EB00;
+    if (a != 0 && *(unsigned long*)(a + 0x10c) != 0) OSWakeupThread(a + 0x110);
+    char* b = (char*)lbl_8054EB08;
+    if (b != 0 && *(unsigned long*)(b + 0xe8) != 0) OSWakeupThread(b + 0xec);
+    unsigned long count = lbl_8054E208 + 1;
+    lbl_8054E208 = count;
+    if (lbl_8054E1E9 != 0 && lbl_8054E1EA != 0) {
+        lbl_8054E1E9 = 0;
+        lbl_8054E1EA = 0;
+        SetNextBreakPt();
+    } else if (lbl_8054E1E8 != 0 && count >= 0x12C) {
+        lbl_8054E204 = 1;
+        OSWakeupThread(&lbl_8054E1F8);
+    }
+}
+
+// Token from the GPU: tokens up to 0xBFFF go to lbl_8054E1EC; higher ones are stored in lbl_8054E210.
+// NONMATCHING: 98.8% register allocation; logic verified
+void TokenReceivedCallback(unsigned short tok) {
+    if (tok <= 0xBFFF) {
+        lbl_8054D284 = 1;
+        lbl_8054E1EC = tok;
+        return;
+    }
+    unsigned short idx = (unsigned short)(tok + 0x3000);
+    if (idx > 0xFFF) return;
+    lbl_8054E210 = tok;
 }

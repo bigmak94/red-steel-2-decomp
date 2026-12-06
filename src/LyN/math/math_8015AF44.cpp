@@ -52,7 +52,9 @@ struct COB_tt_Tbl_ { unsigned short n; char p2[2]; char* ents; };   // entry tab
 
 class COB {
 public:
-    char p0[0x24];
+    char p0[0x18];
+    void* unk18;                       // +0x18 owner key for fn_8006D108
+    char p1C[0x24 - 0x1C];
     K3D_geometric* geo;                // +0x24
     char p28[0x64 - 0x28];
     COB_tt_NavRouting_* nav;           // +0x64
@@ -71,6 +73,7 @@ extern "C" void fn_800403C4(void* heap, void* p);
 extern "C" void* fn_8001CBD8(void* heap, unsigned long size);
 extern "C" void* fn_80040290(void* heap, unsigned long size);
 extern "C" void* memset(void* p, int c, unsigned long n);
+extern "C" void* memset_generic(void* p, int c, unsigned long n);
 extern "C" unsigned short fn_8002CC1C(void* cursor, long kind, long flags);
 extern "C" unsigned long fn_8002CCDC(void* cursor, long kind, long flags, long pad);
 extern "C" void fn_80015FD4(MTH_tt_Vector3* out, const MTH_tt_Vector3* in, float s);
@@ -166,21 +169,22 @@ extern "C" long fn_8015D4A4(COB* self, unsigned long a, unsigned long b, unsigne
 
 // Builds two 32-bit flag masks in lbl_804B2AF0: bit i of the first (8 words at +0x41C) is set where
 // a[i] == 0.0f (256 values); bit i of the second word (+0x4BC) is set where b[i] != 0.0f (32 values).
-// NONMATCHING: 87.2% register allocation of the two bitset loops
+// NONMATCHING: 99.4% float temporaries swapped (lfs f0/f1) in both bitset loops
 extern "C" void fn_8015CDF0(const float* a, const float* b) {
     char* s = lbl_804B2AF0;
     memset(s + 0x41C, 0, 0x20);
     for (unsigned long i = 0; i < 0x100; i++) {
         *(float*)(s + 0x1C + i * 4) = a[i];
         if (*(float*)(s + 0x1C + i * 4) == lbl_8054F060) {
-            *(unsigned long*)(s + 0x41C + (i >> 5) * 4) |= 1UL << (i - ((i >> 5) << 5));
+            unsigned long w = i >> 5;
+            *(unsigned long*)(s + 0x41C + w * 4) |= 1UL << (i - (w << 5));
         }
     }
-    *(unsigned long*)(s + 0x4BC) = 0;
+    *(unsigned long*)(lbl_804B2AF0 + 0x4BC) = 0;
     for (unsigned long i = 0; i < 0x20; i++) {
-        *(float*)(s + 0x43C + i * 4) = b[i];
-        if (*(float*)(s + 0x43C + i * 4) != lbl_8054F060) {
-            *(unsigned long*)(s + 0x4BC) |= 1UL << i;
+        *(float*)(lbl_804B2AF0 + 0x43C + i * 4) = b[i];
+        if (*(float*)(lbl_804B2AF0 + 0x43C + i * 4) != lbl_8054F060) {
+            *(unsigned long*)(lbl_804B2AF0 + 0x4BC) |= 1UL << i;
         }
     }
 }
@@ -365,7 +369,7 @@ extern "C" long fn_8015B270(COB* self, unsigned long* out, unsigned long maxStep
     fn_8014A2EC(hp, total, 0);
     COB_tt_NavSearchNode_* pool = (COB_tt_NavSearchNode_*)fn_8001CBD8(lbl_804A807C, total * 0x2C);
     unsigned long* open = (unsigned long*)fn_8001CBD8(lbl_804A807C, total * 4);
-    memset(pool, 0, total * 0x2C);
+    memset_generic(pool, 0, total * 0x2C);
     unsigned long startIdx = L[k0] + j0;
     COB_tt_NavSearchNode_* sn = pool + startIdx;
     sn->flags |= 4;
@@ -606,17 +610,110 @@ extern "C" long fn_8015BA20(COB* self, unsigned long* out, unsigned long maxStep
     return (long)cnt;
 }
 
+extern "C" void* fn_8006D108(void* key, long a, long b);
+extern "C" void fn_800BAEF0(MTH_tt_Vector3* out, const void* m);
+extern "C" void CallEGLTrigger__3SCRFP14SCR_tt_Signal_P13ViD_tt_Stock_Ul(void* sig, void* stock, unsigned long flag);
+
+// Trigger-driven Dijkstra from packed start `start` (group | tri << 8): nodes pop in cost order, each valid node that
+// fn_8015272C does not reject is handed to the SCR signal `sig` through a 0x8C stock (result word: 0 = expand its
+// neighbours, 2 = skip them, 1 = stop the search). Returns 0, or -1 when the COB has no layer data.
+// NONMATCHING: 56.8% draft; start-node position copy, stock vector layout and the expansion block order differ from the target
+extern "C" long fn_8015C8EC(COB* self, unsigned long start, unsigned long unused, void* sig) {
+    if (self->geo->lays == 0) return -1;
+    unsigned long L[256];
+    unsigned long total = 0;
+    for (unsigned long g = 0; g < self->geo->grpCount; g++) {
+        L[g] = total;
+        total += self->geo->grp[g].count;
+    }
+    if (total == 0) return 0;
+    char hp[16];
+    unsigned long* hw = (unsigned long*)hp;
+    fn_8014A2EC(hp, total, 0);
+    COB_tt_NavDijkNode_* pool = (COB_tt_NavDijkNode_*)fn_8001CBD8(lbl_804A807C, total * 0x24);
+    memset_generic(pool, 0, total * 0x24);
+    char stock[0x8C];
+    memset(stock, 0, 0x8C);
+    unsigned long j0 = start >> 8;
+    unsigned long k0 = start & 0xFF;
+    unsigned long startIdx = L[k0] + j0;
+    COB_tt_NavDijkNode_* sn = pool + startIdx;
+    sn->parent = 0xFFFFFFFF;
+    sn->steps = 0;
+    sn->j = j0;
+    sn->k = k0;
+    sn->g = 0.0f;
+    sn->flags |= 3;
+    fn_8015AF44(self, (unsigned short*)(self->geo->grp[k0].verts + j0 * 12), &sn->pos);
+    sn->flags |= 1;
+    fn_801469E8(hp, startIdx, sn->g);
+    while (hw[1] != 0) {
+        unsigned long c = fn_80146A58(hp);
+        COB_tt_NavDijkNode_* cn = pool + c;
+        cn->flags &= ~1UL;
+        if (self->NavTriangleIsValid(cn->k, cn->j) && fn_8015272C(self, cn->k | (cn->j << 8)) == 0) {
+            *(long*)stock = 0;
+            *(unsigned long*)(stock + 4) = cn->k | (cn->j << 8);
+            *(float*)(stock + 0x14) = cn->g;
+            MTH_tt_Vector3 v74, v80, v8C, v98, vA4;
+            void* m;
+            m = fn_8006D108(self->unk18, 1, 1);
+            fn_800BAEF0(&v74, m);
+            MTH_Vec3Add(&v74, &v74, (MTH_tt_Vector3*)((char*)m + 0x80));
+            m = fn_8006D108(self->unk18, 1, 1);
+            fn_800BAEF0(&v80, m);
+            MTH_Vec3Add(&v80, &v80, (MTH_tt_Vector3*)((char*)m + 0x80));
+            m = fn_8006D108(self->unk18, 1, 1);
+            fn_800BAEF0(&v8C, m);
+            MTH_Vec3Add(&v8C, &v8C, (MTH_tt_Vector3*)((char*)m + 0x80));
+            m = fn_8006D108(self->unk18, 1, 1);
+            fn_800BAEF0(&v98, m);
+            MTH_Vec3Add(&v98, &v98, (MTH_tt_Vector3*)((char*)m + 0x80));
+            fn_800BAEF0(&vA4, fn_8006D108(self->unk18, 1, 1));
+            CallEGLTrigger__3SCRFP14SCR_tt_Signal_P13ViD_tt_Stock_Ul(sig, stock, 0);
+            long result = *(long*)stock;
+            if (result == 1) break;
+            if (result == 2) continue;
+        }
+        for (unsigned long v = 0; v < 3; v++) {
+            unsigned long nbTri = ((unsigned long*)(self->geo->lays[cn->k].tris + cn->j * 0x1C))[v];
+            unsigned long nbGroup = ((unsigned short*)(self->geo->lays[cn->k].tris + cn->j * 0x1C + 0xC))[v];
+            if (nbTri == 0xFFFFFFFF) continue;
+            unsigned long nbIdx = L[nbGroup] + nbTri;
+            if (nbIdx == cn->parent) continue;
+            COB_tt_NavDijkNode_* nb = pool + nbIdx;
+            if ((nb->flags & 3) != 0) continue;
+            fn_8015AF44(self, (unsigned short*)(self->geo->grp[nbGroup].verts + nbTri * 12), &nb->pos);
+            MTH_tt_Vector3 d;
+            fn_80010CE0(&d, &cn->pos, &nb->pos);
+            float g = PSVECMag(&d) + cn->g;
+            nb->parent = c;
+            nb->steps = cn->steps + 1;
+            nb->j = nbTri;
+            nb->k = nbGroup;
+            nb->g = g;
+            nb->flags |= 1;
+            fn_801469E8(hp, nbIdx, g);
+        }
+        cn->flags |= 2;
+    }
+    fn_80040488(lbl_804A807C, (void*)hw[2]);
+    fn_800403C4(lbl_804A807C, pool);
+    return 0;
+}
+
 // Reads the routing table from the stream: count (u16), then count rows of (count>>4)+1 u32 words.
-// NONMATCHING: 87.6% register allocation; nav fields reloaded per use
+// NONMATCHING: 97.1% register allocation of the count copy and row width m (logic matches)
 void COB::NavRoutingLoad(unsigned char** cursor) {
     unsigned long count = fn_8002CC1C(cursor, 2, 0);
     if ((unsigned short)count == 0) return;
     nav = (COB_tt_NavRouting_*)fn_8001CBD8(lbl_804A807C, 0x10);
     memset(nav, 0, 0x10);
     nav->n = (unsigned short)count;
+    unsigned long w = (unsigned long)nav->n >> 4;
     nav->rows = (unsigned long**)fn_8001CBD8(lbl_804A807C, nav->n * 4);
-    unsigned long m = (nav->n >> 4) + 1;
-    nav->rows[0] = (unsigned long*)fn_8001CBD8(lbl_804A807C, nav->n * m * 4);
+    nav->rows[0] = (unsigned long*)fn_8001CBD8(lbl_804A807C, nav->n * (w + 1) * 4);
+    unsigned long m = w + 1;
     for (unsigned long i = 1; i < nav->n; i++) {
         nav->rows[i] = (unsigned long*)((char*)nav->rows[i - 1] + m * 4);
     }

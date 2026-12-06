@@ -130,23 +130,23 @@ void K3D::CameraLinearDepthBias(float f) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// NONMATCHING: 77% H load and store order differ; logic verified
+// NONMATCHING: 87% fmadds operand order and stack-temp load order differ; logic verified block by block
 void K3D::AssignViewport(float x, float y, float w, float h) {
     unsigned long W = AT(this, unsigned long, 0x870);
     unsigned long left = fn_802A61DC(x * (float)W + 0.5f);
     unsigned long H = AT(this, unsigned long, 0x874);
     unsigned long top = fn_802A61DC(y * (float)H + 0.5f);
     unsigned long pw = fn_802A61DC(w * (float)W + 0.5f);
-    if (left + pw > W) pw--;
     unsigned long ph = fn_802A61DC(h * (float)H + 0.5f);
+    if (left + pw > W) pw--;
     if (top + ph > H) ph--;
 
     AT(this, unsigned long, 0x5c8) = left;
     AT(this, unsigned long, 0x5cc) = H - top - ph;
     AT(this, unsigned long, 0x5c0) = pw;
     AT(this, unsigned long, 0x5c4) = ph;
-    AT(this, float, 0x5d0) = 0.5f * (float)W + (float)H;
-    AT(this, float, 0x5d4) = 0.5f * (float)ph + (float)(H - top - ph);
+    AT(this, float, 0x5d0) = (float)pw * 0.5f + (float)left;
+    AT(this, float, 0x5d4) = (float)ph * 0.5f + (float)(H - top - ph);
     ((K3D_Camera*)((char*)this + 0x5dc))->UpdateParams();
 }
 
@@ -225,13 +225,29 @@ extern "C" void fn_80282A6C(K3D* self) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// NONMATCHING: 82% identity init (target uses psq stores), camera pointer kept in a register, 20 bytes extra
+// NONMATCHING: 93% register allocation (self/outA/outB one register higher, 16 bytes more frame); logic verified
 extern "C" void fn_80282BE8(K3D* self, MTH_tt_Matrix44* outA, MTH_tt_Matrix44* outB, long flag) {
     MTH_tt_Matrix44 m;
-    m.m[0][0] = 1.0f; m.m[0][1] = 0.0f; m.m[0][2] = 0.0f; m.m[0][3] = 0.0f;
-    m.m[1][0] = 0.0f; m.m[1][1] = 1.0f; m.m[1][2] = 0.0f; m.m[1][3] = 0.0f;
-    m.m[2][0] = 0.0f; m.m[2][1] = 0.0f; m.m[2][2] = 1.0f; m.m[2][3] = 0.0f;
-    m.m[3][0] = 0.0f; m.m[3][1] = 0.0f; m.m[3][2] = 0.0f; m.m[3][3] = 1.0f;
+    // identity via paired-single merges and psq stores (the target does the same)
+    {
+        register float* mp = &m.m[0][0];
+        register float one = 1.0f;
+        register float zero = 0.0f;
+        register float t0;
+        register float t2;
+        asm {
+            psq_st zero, 8(mp), 0, 0
+            ps_merge00 t0, zero, one
+            ps_merge00 t2, one, zero
+            psq_st zero, 0x18(mp), 0, 0
+            psq_st t2, 0(mp), 0, 0
+            psq_st t0, 0x10(mp), 0, 0
+            psq_st zero, 0x20(mp), 0, 0
+            psq_st t2, 0x28(mp), 0, 0
+            psq_st zero, 0x30(mp), 0, 0
+            psq_st t0, 0x38(mp), 0, 0
+        }
+    }
 
     unsigned long w = AT(self, unsigned long, 0x5c0);
     unsigned long h = AT(self, unsigned long, 0x5c4);

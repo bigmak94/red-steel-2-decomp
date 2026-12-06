@@ -13,7 +13,7 @@ struct K3D_Sector_Grid_Desc;
 struct K3D_Sector_KDTree_Desc;
 
 #define VFLD(T, p, off) (*(T*)((char*)(p) + (off)))
-#define VID_SECTOR(p, i) (*(char**)((char*)(p) + 0x8600 + (i) * 4))
+#define VID_SECTOR(p, i) (*(char**)((char*)(p) + ((i) * 4 + 0x8600)))
 
 // K3D engine root: scene pointer at +0x10
 struct K3D_Engine_ { char p00[0x10]; K3D_Scene* scene; };
@@ -96,9 +96,35 @@ extern "C" long fn_80026B40(void* p);
 extern "C" void fn_80079BBC(ViD* self);
 void IO_JOystickStopRumble();
 
-class ViD {
+class WOR {
 public:
     void Reinit();
+    void AfterReinitPass();
+};
+class K3D {
+public:
+    void Reinit();
+};
+
+class ViD {
+public:
+    // vtable (lbl_8044A410): slot k is at 8 + 4*k, slot 0 = virtual dtor; slot 6 (+0x20) returns float
+    ViD();
+    virtual ~ViD();
+    virtual void v1();
+    virtual void v2();
+    virtual void v3();
+    virtual void v4();
+    virtual void v5();
+    virtual float v6();
+    void InitVersionInfo();
+    void Reinit();
+    long b_LoadList_HasAsync();
+    void LoadList_Cancel(unsigned long id);
+    void ReinitRayCastOptim();
+    void ClearListDirty();
+    void DelAllCallback();
+    void ClearCamFXLists();
     void SectoUpdateOneObj(OBJ* o);
     void SectoK3DPortal(K3D_Portal_Desc& d, WOR_tt_OnePortal* p);
     void AddRemoveSectorApply(unsigned long sec, long flag);
@@ -112,6 +138,81 @@ public:
     void* pt_GetActiverRenderParams(unsigned long i);
     void UpdateObjectsSecto();
 };
+
+// ---- 8006D3F0 (unnamed; R4 ViD::Reinit): reset the pause counters, cancel a pending async load, then re-init
+// the sector lists, the engine services and the K3D render root ----
+extern "C" void fn_800D0AC0();
+extern "C" void fn_80024D8C();
+extern "C" void fn_80082A28(void* universe);
+extern "C" void fn_8006C02C(void* universe);
+extern "C" void fn_801BDDA4(void* self);
+extern "C" void* fn_8038FAE0();
+extern "C" void fn_80020684();
+extern "C" void fn_80025170(void* p);
+extern "C" void fn_8006D154(void* self);
+extern "C" void fn_800AE634();
+extern "C" void* fn_801B0F9C();
+void SCR_ComReinit();
+void IO_Reinit();
+extern char gs_MeshReaper[0x48];
+
+// NONMATCHING: 99.8% vtable call through the sub-object at +0x10 (register choice only)
+extern "C" void fn_8006D3F0(ViD* self) {
+    unsigned long j;
+    VFLD(unsigned long, self, 0x9CC4) = 0;
+    VFLD(unsigned long, self, 0x9CC8) = 0;
+    VFLD(unsigned long, self, 0x9CCC) = 0;
+    if (self->b_LoadList_HasAsync()) {
+        if (VFLD(unsigned long, self, 0x202C) != 0) {
+            self->LoadList_Cancel(0);
+        } else {
+            fn_8006D598("[ViD]ERR4013: Request cancelling an asynchronous loading that is not a preloading: ignored.\n");
+            return;
+        }
+    }
+    self->SectoReinit();
+    fn_800D0AC0();
+    SCR_ComReinit();
+    fn_80024D8C();
+    IO_Reinit();
+    fn_80082A28(self);
+    fn_8006C02C(self);
+    fn_801BDDA4(lbl_8054E004);
+    ((IO_Snd_*)fn_8038FAE0())->v3();
+    self->ReinitRayCastOptim();
+    fn_80020684();
+    self->ClearListDirty();
+    self->DelAllCallback();
+    fn_80025170((char*)self + 0x40D0);
+    fn_8006D154(self);
+    self->ClearCamFXLists();
+    fn_800AE634();
+    *(unsigned long*)(gs_MeshReaper + 0x44) = 0;
+    VFLD(unsigned long, self, 0x9A14) = 0;
+    VFLD(unsigned long, self, 0x779C) = 0;
+    VFLD(unsigned long, self, 0x9C18) = 0;
+    VFLD(unsigned long, self, 0x40B4) = 0;
+    VFLD(unsigned char, self, 0x40B8) = 0;
+    VFLD(unsigned long, self, 0x77A8) = 0;
+    VFLD(unsigned long, self, 0x77A4) = 0;
+    VFLD(float, self, 0x41C8) = 0.0f;
+    VFLD(float, self, 0x2058) = self->v6();
+    VFLD(unsigned long, self, 0x205C) = 1;
+    for (j = 0; j < VFLD(unsigned long, self, 0x10); j++) {
+        if (*(WOR**)((char*)self + j * 4 + 0x18) != 0) {
+            (*(WOR**)((char*)self + j * 4 + 0x18))->Reinit();
+            (*(WOR**)((char*)self + j * 4 + 0x18))->AfterReinitPass();
+        }
+    }
+    ((K3D*)lbl_8054E178)->Reinit();
+    {
+        // object whose vtable pointer sits at +0x10: slot 0x10 of that vtable, called with the object itself
+        char* o = (char*)fn_801B0F9C();
+        void** vt = *(void***)(o + 0x10);
+        void (*fn)(void*) = (void (*)(void*))((void**)vt)[4];
+        fn(o);
+    }
+}
 
 // ---- 8006D598: empty variadic function (only the vararg register save prologue) ----
 extern "C" void fn_8006D598(...) {}
@@ -143,6 +244,7 @@ void ViD::SectoK3DPortal(K3D_Portal_Desc& d, WOR_tt_OnePortal* p) {
 }
 
 // ---- 8006D69C UpdateRenderSecto: push every sector's type, object list, bounding volume and flags to the scene ----
+// NONMATCHING: 87.9% branch layout of the sector type/BV switches and pointer reloads in the render loops
 void ViD::UpdateRenderSecto() {
     unsigned long i;
     unsigned long k;
@@ -154,13 +256,17 @@ void ViD::UpdateRenderSecto() {
         char* sp = VID_SECTOR(this, i);
         if (sp != 0) {
             char* s = *(char**)(sp + 0x48) + i * 0x2C8;
-            unsigned char t = VFLD(unsigned char, s, 0x2B1);
-            if (t == 1) {
+            long t = VFLD(unsigned char, s, 0x2B1);
+            switch (t) {
+            case 1:
                 lbl_8054E090->scene->SetSectorTypeGrid(i, *(K3D_Sector_Grid_Desc*)(s + 0x2B8));
-            } else if (t == 2) {
+                break;
+            case 2:
                 lbl_8054E090->scene->SetSectorTypeKDTree(i, *(K3D_Sector_KDTree_Desc*)(s + 0x2C4));
-            } else {
+                break;
+            default:
                 lbl_8054E090->scene->SetSectorTypeSimple(i);
+                break;
             }
         }
     }
@@ -177,14 +283,18 @@ void ViD::UpdateRenderSecto() {
                 }
             }
             lbl_8054E090->scene->SetSectorVis(i, buf, n);
-            unsigned char bt = VFLD(unsigned char, s, 0x2B2);
-            if (bt == 1) {
+            long bt = VFLD(unsigned char, s, 0x2B2);
+            switch (bt) {
+            case 1:
                 lbl_8054E090->scene->SetSectorBV_Convex(i, 8, (MTH_tt_Vector3*)(s + 0x24C));
-            } else if (bt == 2) {
+                break;
+            case 2:
                 lbl_8054E090->scene->SetSectorBV_OOBox(i, *(MTH_tt_Matrix44*)(s + 0x270), *(MTH_tt_Vector3*)(s + 0x258),
                                                        *(MTH_tt_Vector3*)(s + 0x264));
-            } else {
+                break;
+            default:
                 lbl_8054E090->scene->SetSectorBV_AABox(i, *(MTH_tt_Vector3*)(s + 0x258), *(MTH_tt_Vector3*)(s + 0x264));
+                break;
             }
             unsigned char sh = VFLD(unsigned char, s, 0x2B0);
             lbl_8054E090->scene->SetSectorMask(i, (unsigned char)(1 << sh));
@@ -221,6 +331,7 @@ void ViD::UpdateRenderSecto() {
 }
 
 // ---- 8006D9E4 AddRemoveSectorApply: add/remove (flag) the sector and its 0x40 neighbour sectors ----
+// NONMATCHING: 93.3% this kept in r30 across calls; sector-index register and addressing order
 void ViD::AddRemoveSectorApply(unsigned long sec, long flag) {
     unsigned long k;
     if (sec == 0) {
@@ -233,8 +344,8 @@ void ViD::AddRemoveSectorApply(unsigned long sec, long flag) {
         for (k = 0; k < 0x100; k++) {
             char* sp = VID_SECTOR(this, k);
             if (sp != 0) {
-                WOR_tt_OneSecto_* s = (WOR_tt_OneSecto_*)(*(char**)(sp + 0x48) + k * 0x2C8);
-                if (flag == 1 || VFLD(unsigned long, s, 0x244) != 0) {
+                if (flag == 1 || VFLD(unsigned long, *(char**)(sp + 0x48) + k * 0x2C8, 0x244) != 0) {
+                    WOR_tt_OneSecto_* s = (WOR_tt_OneSecto_*)(*(char**)(sp + 0x48) + k * 0x2C8);
                     s->u32_AddCptActif(flag);
                 }
             }
@@ -257,6 +368,7 @@ void ViD::AddRemoveSectorApply(unsigned long sec, long flag) {
 }
 
 // ---- 8006DB04 (unnamed): set the invisible flag of sectors [idx, idx+1) (or all 256 when idx == 0x100) ----
+// NONMATCHING: 99.0% loop register allocation
 extern "C" void fn_8006DB04(void* self, unsigned long idx, unsigned long flag) {
     unsigned long off;
     unsigned long rec;
@@ -312,6 +424,7 @@ extern "C" long fn_8006DC1C(void* self, MTH_tt_Vector3* pt) {
 }
 
 // ---- 8006DC70 (unnamed): last record with key == key among all sector lists (0 if none) ----
+// NONMATCHING: 91.8% nested record loop scheduling
 extern "C" void* fn_8006DC70(void* self, unsigned long key) {
     char* base = (char*)self;
     unsigned long n = *(unsigned long*)(base + 0x10);
@@ -336,6 +449,7 @@ extern "C" void* fn_8006DC70(void* self, unsigned long key) {
 }
 
 // ---- 8006DCE8 UpdateSectorApply: move the cached sector (*cur) to the sector under pt ----
+// NONMATCHING: 97.7% scheduling of the sector-index loads
 void ViD::UpdateSectorApply(unsigned long* cur, MTH_tt_Vector3* pt) {
     unsigned long n;
     unsigned short out[10];
@@ -350,6 +464,7 @@ void ViD::UpdateSectorApply(unsigned long* cur, MTH_tt_Vector3* pt) {
 }
 
 // ---- 8006DD94 SectoReinit ----
+// NONMATCHING: 94.7% loop register allocation (k*4 and k*0x2C8 index order)
 void ViD::SectoReinit() {
     unsigned long i;
     unsigned long j;
@@ -504,6 +619,181 @@ extern "C" void fn_8006E25C(void* self, long code, float v) {
 // ---- 8006E2D8 (unnamed): empty ----
 extern "C" void fn_8006E2D8() {}
 
+// ---- 8006E2DC __ct__3ViDFv: ViD constructor (vptr store, then zero/construct every member in address order) ----
+extern "C" void fn_80025028(void* p);
+extern "C" void fn_80025044(void* p);
+extern "C" void __construct_array(void* p, void (*ctor)(void*), void (*dtor)(void*), unsigned long size, unsigned long count);
+extern "C" void __ct__11ViD_tt_ViewFv(void* p);
+extern "C" void __dt__11ViD_tt_ViewFv(void* p);
+extern "C" void __ct__5BIG_SFv(void* p);
+extern "C" void fn_801ABCB4(void* p);
+extern "C" void* fn_80007368(void* heap);
+extern "C" void* fn_800400DC(void* heap, unsigned long size, unsigned long tag);
+void TOO_VecSet(MTH_tt_Vector3* v, float f);
+struct ViD_Flags24 { unsigned long hi : 24; unsigned long lo : 8; };
+struct ViD_Init3 { unsigned long v0; unsigned long v4; unsigned long v8; };
+extern ViD_Init3 lbl_8042DF28;
+extern char lbl_80449B18[0x10];
+extern unsigned long lbl_8054DD8C;
+extern unsigned long lbl_8054DD90;
+extern float lbl_8054F178;
+extern float lbl_8054F570;
+extern void* lbl_8054DD80;
+extern char lbl_804A807C[0x100];
+static void TOO_ctor_thunk(void* p);
+static void TOO_dtor_thunk(void* p);
+
+// NONMATCHING: 94.6% constructor order is right; the TOOvector element ctor/dtor are the thunks TOO_ctor_thunk/TOO_dtor_thunk (labels differ), one lfs and one addi residue differ
+ViD::ViD() {
+    fn_801ABCB4((char*)this + 0x4074);
+    fn_80025028((char*)this + 0x40BC);
+    fn_80025028((char*)this + 0x40D0);
+    fn_80025028((char*)this + 0x40E4);
+    fn_80025028((char*)this + 0x40F8);
+    fn_80025028((char*)this + 0x4110);
+    fn_80025028((char*)this + 0x4124);
+    fn_80025028((char*)this + 0x4138);
+    fn_80025028((char*)this + 0x414C);
+    fn_80025028((char*)this + 0x4160);
+    fn_80025028((char*)this + 0x4174);
+    fn_80025028((char*)this + 0x4188);
+    fn_80025028((char*)this + 0x419C);
+    fn_80025028((char*)this + 0x41B0);
+    fn_80025028((char*)this + 0x41D0);
+    __construct_array((char*)this + 0x41E4, fn_80025028, fn_80025044, 0x14, 0x40);
+    __construct_array((char*)this + 0x46E4, fn_80025028, fn_80025044, 0x14, 0x40);
+    VFLD(unsigned long, this, 0x4BE4) = 0;
+    VFLD(unsigned long, this, 0x4BE8) = 0;
+    VFLD(unsigned long, this, 0x4BEC) = 0;
+    fn_80025028((char*)this + 0x4C04);
+    fn_80025028((char*)this + 0x4C18);
+    fn_80025028((char*)this + 0x4C2C);
+    fn_80025028((char*)this + 0x4C40);
+    __construct_array((char*)this + 0x4C54, TOO_ctor_thunk, TOO_dtor_thunk, 0xC, 0x10);
+    VFLD(unsigned long, this, 0x6D28) = 0;
+    VFLD(unsigned long, this, 0x6D2C) = 0;
+    VFLD(unsigned long, this, 0x6D30) = 0;
+    {
+        ViD_Flags24* w = (ViD_Flags24*)((char*)this + 0x6D60);
+        do {
+            w->hi = 0;
+            w->lo = 0;
+            w++;
+        } while (w < (ViD_Flags24*)((char*)this + 0x6DD8));
+    }
+    VFLD(unsigned long, this, 0x6D50) = 4;
+    VFLD(unsigned long, this, 0x6D54) = 0;
+    VFLD(float, this, 0x6D58) = 0.0f;
+    TOO_VecSet((MTH_tt_Vector3*)((char*)this + 0x6D38), lbl_8054F570);
+    TOO_VecSet((MTH_tt_Vector3*)((char*)this + 0x6D44), lbl_8054F178);
+    TOO_ctor_thunk((char*)this + 0x7120);
+    VFLD(long, this, 0x712C) = -1;
+    TOO_ctor_thunk((char*)this + 0x7130);
+    __construct_array((char*)this + 0x77B4, __ct__11ViD_tt_ViewFv, __dt__11ViD_tt_ViewFv, 0xA4, 5);
+    VFLD(unsigned long, this, 0x2028) = 0;
+    VFLD(unsigned long, this, 0x2030) = 0;
+    VFLD(float, this, 0x2058) = 0.0f;
+    VFLD(unsigned long, this, 0x4060) = 0;
+    VFLD(unsigned long, this, 0x85FC) = 0;
+    VFLD(unsigned long, this, 0x85F8) = 0;
+    VFLD(unsigned long, this, 0x85E4) = 0;
+    VFLD(unsigned long, this, 0x85E0) = 0;
+    VFLD(unsigned long, this, 0x77B0) = 0;
+    VFLD(unsigned long, this, 0x6D20) = 0;
+    VFLD(unsigned long, this, 0x4BF0) = 0;
+    VFLD(unsigned char, this, 0x40B9) = 0;
+    VFLD(unsigned long, this, 0x4064) = 0;
+    VFLD(unsigned long, this, 0x410C) = 0;
+    VFLD(unsigned long, this, 0x409C) = 0;
+    VFLD(unsigned long, this, 0x4098) = 0;
+    VFLD(unsigned long, this, 0x4094) = 0;
+    VFLD(unsigned long, this, 0x4070) = 0;
+    VFLD(unsigned long, this, 0x406C) = 0;
+    VFLD(unsigned long, this, 0x4068) = 0;
+    VFLD(unsigned long, this, 0x203C) = 0;
+    VFLD(unsigned long, this, 0x2034) = 0;
+    VFLD(unsigned long, this, 0x2024) = 0;
+    VFLD(unsigned long, this, 0x2020) = 0;
+    VFLD(float, this, 0x201C) = 0.0f;
+    memset((char*)this + 0x2060, 0, 0x2000);
+    memset((char*)this + 0x7148, 0, 0x640);
+    memset((char*)this + 0x8A14, 0, 0x1000);
+    memset((char*)this + 0x9B18, 0, 0x100);
+    VFLD(unsigned long, this, 0x4) = 3;
+    VFLD(unsigned long, this, 0x8A0C) = 0;
+    VFLD(float, this, 0x41C4) = 0.0f;
+    VFLD(float, this, 0x41C8) = 0.0f;
+    VFLD(unsigned long, this, 0x41CC) = 4;
+    VFLD(unsigned long, this, 0x77A0) = 0;
+    VFLD(unsigned long, this, 0x779C) = 0;
+    VFLD(unsigned long, this, 0x8) = 0;
+    VFLD(unsigned long, this, 0x7140) = 1;
+    VFLD(unsigned long, this, 0x7144) = 1;
+    VFLD(unsigned long, this, 0x8A10) = 0;
+    VFLD(unsigned long, this, 0x40AC) = 0;
+    VFLD(unsigned long, this, 0x40B0) = 0;
+    fn_8006C02C(this);
+    memset((char*)this + 0x9A18, 0, 0x100);
+    VFLD(unsigned long, this, 0x40B4) = 0;
+    VFLD(unsigned long, this, 0x9C18) = 0;
+    VFLD(unsigned char, this, 0x40B8) = 0;
+    VFLD(unsigned long, this, 0x77A8) = 0;
+    VFLD(unsigned long, this, 0x77A4) = 0;
+    memset((char*)this + 0x4D14, 0, 0x200C);
+    VFLD(unsigned long, this, 0x6D18) = 1;
+    *(unsigned long*)(gs_MeshReaper + 0x44) = 0;
+    VFLD(unsigned long, this, 0x2018) = 0;
+    VFLD(unsigned long, this, 0x2040) = 0x32;
+    VFLD(unsigned long, this, 0x202C) = 0;
+    VFLD(unsigned long, this, 0x2038) = 0;
+    VFLD(unsigned long, this, 0x2044) = 1;
+    VFLD(unsigned long, this, 0x2048) = 2;
+    VFLD(unsigned long, this, 0x2050) = lbl_8042DF28.v4;
+    VFLD(unsigned long, this, 0x204C) = lbl_8042DF28.v0;
+    VFLD(unsigned long, this, 0x2054) = lbl_8042DF28.v8;
+    VFLD(unsigned long, this, 0x77AC) = 0;
+    VFLD(unsigned long, this, 0x85E8) = 0;
+    VFLD(unsigned long, this, 0x85EC) = 0;
+    VFLD(unsigned long, this, 0x85F0) = 0;
+    VFLD(unsigned long, this, 0x85F4) = 0;
+    lbl_8054DD8C = 0;
+    lbl_8054DD90 = 0;
+    VFLD(unsigned long, this, 0xC) = 0;
+    VFLD(unsigned long, this, 0x10) = 0;
+    VFLD(unsigned long, this, 0x14) = 0;
+    VFLD(unsigned long, this, 0x40A4) = 0;
+    memset((char*)this + 0x18, 0, 0x2000);
+    memset((char*)this + 0x8600, 0, 0x400);
+    VFLD(unsigned long, this, 0x8A00) = 0;
+    VFLD(unsigned long, this, 0x8A04) = 0;
+    VFLD(unsigned long, this, 0x8A08) = 0;
+    fn_80082A28(this);
+    VFLD(unsigned long, this, 0x6D24) = 0;
+    VFLD(unsigned long, this, 0x9CBC) = 0;
+    VFLD(unsigned long, this, 0x9A14) = 0;
+    InitVersionInfo();
+    VFLD(unsigned long, this, 0x9CB4) = 0;
+    VFLD(unsigned long, this, 0x9CB8) = 0;
+    VFLD(unsigned long, this, 0x4BF4) = 0;
+    VFLD(float, this, 0x4C00) = 0.0f;
+    VFLD(float, this, 0x4BFC) = 0.0f;
+    VFLD(float, this, 0x4BF8) = 0.0f;
+    {
+        char* temp;
+        temp = (char*)fn_800400DC(lbl_804A807C, 0x1A44, VFLD(unsigned long, fn_80007368(lbl_804A807C), 0x24));
+        if (temp != 0) {
+            __ct__5BIG_SFv(temp);
+            *(void**)temp = lbl_80449B18;
+            VFLD(unsigned long, temp, 0x1A40) = 0;
+            memset(temp + 0x1978, 0, 0xC8);
+        }
+        lbl_8054DD80 = temp;
+    }
+    VFLD(unsigned long, this, 0x9CC4) = 0;
+    VFLD(unsigned long, this, 0x9CC8) = 0;
+    VFLD(unsigned long, this, 0x9CCC) = 0;
+}
+
 // ---- TOOvector<OBJ*, unsigned long, 0> (8006E754 ctor, 8006E768 dtor, 8006E7C0 Destroy) ----
 extern char lbl_804A807C[0x100];                 // engine heap
 extern "C" void* fn_800404E8(void* heap, void* p, unsigned long size);
@@ -540,4 +830,15 @@ template <> void TOOvector<OBJ*, unsigned long, 0>::Destroy() {
         max = 0;
     }
     data = 0;
+}
+
+static void TOO_ctor_thunk(void* p) {
+    TOOvector<OBJ*, unsigned long, 0>* t = (TOOvector<OBJ*, unsigned long, 0>*)p;
+    t->data = 0;
+    t->count = 0;
+    t->max = 0;
+}
+
+static void TOO_dtor_thunk(void* p) {
+    ((TOOvector<OBJ*, unsigned long, 0>*)p)->Destroy();
 }

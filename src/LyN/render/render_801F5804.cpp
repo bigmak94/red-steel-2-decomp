@@ -95,8 +95,7 @@ extern "C" void fn_801F5804(long ido, long l1, float* cc, float* ch, float* wa1,
     }
 }
 
-// fn_801F5D78 (dradfg, FFTPACK RADFG, 7580 bytes), fn_801F8654 (_bisect_forward_serialno), fn_801F8B08 (link
-// table setup) and fn_801F90DC (_fetch_and_process_packet): not written yet.
+// fn_801F5D78 (dradfg, FFTPACK RADFG, 7580 bytes): not written yet (see the packet report).
 
 // drftf1 (FFTPACK DRFTF1): forward real FFT driver; wa/ifac come from drfti (fn_801F50F0).
 extern "C" void fn_801F7B14(long n, float* c, float* ch, float* wa, long* ifac) {
@@ -448,12 +447,55 @@ extern "C" void fn_80200F7C(void* vi);                              // vorbis_in
 extern "C" void fn_80200E64(void* vc);                              // vorbis_comment_clear
 extern "C" void fn_801EC3B4(void* os, long serialno);               // ogg_stream_init
 extern "C" long fn_801F8950(OggVF_* vf, void* vi, void* vc, long* serialno, void* og);  // _fetch_headers
-extern "C" long fn_801F8654(OggVF_* vf, long pad, long a, long b, long long begin, long long end, long serialno, long zero);  // _bisect_forward_serialno
+extern "C" long fn_801F8654(OggVF_* vf, long long first, long long begin, long long end, long serialno, long setp);  // _bisect_forward_serialno
 extern "C" void fn_801F8B08(OggVF_* vf, long long offset);          // link table setup
 extern "C" unsigned long fn_801F8F40(OggVF_* vf);                   // _open_seekable2
 extern "C" unsigned long fn_801F9A78(OggVF_* vf, long a, long b);   // next stage (packet D0167 range)
 struct ogg_page_ { unsigned char* header; long header_len; unsigned char* body; long body_len; };
 extern "C" long fn_801F97F8(OggVF_* vf);                            // ov_clear body
+
+// _bisect_forward_serialno (libvorbis vorbisfile.c): binary search for the end of the link run of serialno between
+// begin and end. Args: vf, r5:r6 first (stored as offsets[setp]), r7:r8 begin, r9:r10 end, stack serialno, setp.
+// Found link start begin is stored as offsets[setp+1] when no further link follows; otherwise recurses.
+// NONMATCHING: 98% register allocation of the 64-bit bisect loop
+extern "C" long fn_801F8654(OggVF_* vf, long long first, long long begin, long long end0, long serialno, long setp) {
+    ogg_page_ og;
+    long long end = end0;
+    long long last = end0;
+    long long bisect;
+    long long ret;
+    int pser;
+
+    while (begin < end) {
+        bisect = (end - begin < 0x2134) ? begin : (begin + end) / 2;
+        fn_801F82F8(vf, bisect);
+        ret = fn_801F8368(vf, &og, -1);
+        if (ret == -128) return -128;
+        if (ret < 0 || fn_801EC354(&og) != serialno) {
+            end = bisect;
+            if (ret >= 0) last = ret;
+        } else {
+            begin = ret + og.body_len + og.header_len;
+        }
+    }
+    fn_801F82F8(vf, last);
+    ret = fn_801F8368(vf, &og, -1);
+    if (ret == -128) return -128;
+    if (begin >= end0 || ret < 0) {
+        long links = setp + 1;
+        vf->links = links;
+        vf->offsets = (long long*)fn_801E8C00((links + 1) * 8);
+        vf->serialnos = (long*)fn_801E8C00(links * 4);
+        vf->offsets[setp + 1] = begin;
+    } else {
+        pser = fn_801EC354(&og);
+        long long sub = fn_801F8654(vf, last, vf->offset, end0, pser, setp + 1);
+        if (sub == -128) return -128;
+    }
+    vf->offsets[setp] = first;
+    vf->serialnos[setp] = serialno;
+    return 0;
+}
 
 // _fetch_headers (libvorbis): read the first link's three header packets through vorbis_synthesis_headerin
 // NONMATCHING: 99% register allocation of the packet loop
@@ -506,6 +548,85 @@ fail:
     vf->ready_state = 2;
     return err;
 }
+
+// link table setup (libvorbis vorbisfile.c prefetch of all links): grow vi/vc, allocate dataoffsets and pcmlengths
+// for vf->links, then for each link seek to its start, read its headers, and derive pcmlengths[2i] (total samples,
+// from the packet sizes of its last pages) and pcmlengths[2i+1] (granulepos of the last page minus the first).
+// Offsets of the (links+1)th entry are seeked to after each link. Constants read from the asm: r26:r27 and r28:r29 are 0.
+// NONMATCHING: 90% register allocation of the per-link loop
+extern "C" void fn_801F8B08(OggVF_* vf, long long offset) {
+    ogg_page_ og;
+    ogg_packet_ pkt;
+    long i;
+    long prev;
+    long p;
+    long l;
+    long long accum;
+    long long ret;
+    long long gp;
+
+    vf->vi = fn_801E8C54(vf->vi, vf->links << 5);
+    vf->vc = fn_801E8C54(vf->vc, vf->links * 0x10);
+    vf->dataoffsets = (long long*)fn_801E8C00(vf->links * 8);
+    vf->pcmlengths = (long long*)fn_801E8C00(vf->links * 2 * 8);
+
+    for (i = 0; i < vf->links; i++) {
+        if (i == 0) {
+            vf->dataoffsets[i] = offset;
+            fn_801F82F8(vf, offset);
+        } else {
+            fn_801F82F8(vf, vf->offsets[i]);
+            if (fn_801F8950(vf, (char*)vf->vi + i * 0x20, (char*)vf->vc + i * 0x10, 0, 0) < 0) {
+                vf->dataoffsets[i] = -1;
+            } else {
+                vf->dataoffsets[i] = vf->offset;
+            }
+        }
+        if (vf->dataoffsets[i] != -1) {
+            accum = 0;
+            prev = -1;
+            fn_801ED050(vf->os, vf->serialnos[i]);
+            for (;;) {
+                ret = fn_801F8368(vf, &og, -1);
+                if (ret < 0 || fn_801EC354(&og) != vf->serialnos[i]) break;
+                fn_801ECC78(vf->os, &og);
+                while ((p = fn_801ED1E4(vf->os, &pkt)) != 0) {
+                    if (p > 0) {
+                        l = fn_801F818C((vorbis_info_*)((char*)vf->vi + i * 0x20), &pkt);
+                        if (prev != -1) {
+                            long t = (prev + l) >> 2;
+                            accum += t;
+                        }
+                        prev = l;
+                    }
+                }
+                gp = fn_801EC280(&og);
+                if (gp == -1) continue;
+                accum = fn_801EC280(&og) - accum;
+                break;
+            }
+            if (accum < 0) accum = 0;
+            vf->pcmlengths[i * 2] = accum;
+        }
+        fn_801F82F8(vf, vf->offsets[i + 1]);
+        for (;;) {
+            ret = fn_801F84C4(vf, &og);
+            if (ret < 0) {
+                fn_80200F7C((char*)vf->vi + i * 0x20);
+                fn_80200E64((char*)vf->vc + i * 0x10);
+                break;
+            }
+            gp = fn_801EC280(&og);
+            if (gp == -1) {
+                vf->offset = ret;
+                continue;
+            }
+            vf->pcmlengths[i * 2 + 1] = fn_801EC280(&og) - vf->pcmlengths[i * 2];
+            break;
+        }
+    }
+}
+
 // _make_decode_ready: synthesis and block setup for the current link
 extern "C" long fn_801F8E84(OggVF_* vf) {
     if (vf->ready_state > 3) return 0;
@@ -523,7 +644,7 @@ extern "C" long fn_801F8E84(OggVF_* vf) {
 }
 
 // _open_seekable2 (libvorbis): seek to the end, find the last page, bisect the links
-// NONMATCHING: 97% an unused register argument of the bisect call is set by the target and not by this code
+// NONMATCHING: 99.9% register allocation (the bisect call has no pad argument: 64-bit args start at r5)
 extern "C" unsigned long fn_801F8F40(OggVF_* vf) {
     long serialno;
     long long offset;
@@ -536,9 +657,9 @@ extern "C" unsigned long fn_801F8F40(OggVF_* vf) {
     end = fn_801F84C4(vf, &og);
     if (end < 0) return (unsigned long)end;
     if (serialno != fn_801EC354(&og)) {
-        if (fn_801F8654(vf, 0, 0, 0, 0, end + 1, serialno, 0) < 0) return (unsigned long)-128;
+        if (fn_801F8654(vf, 0, 0, end + 1, serialno, 0) < 0) return (unsigned long)-128;
     } else {
-        if (fn_801F8654(vf, 0, 0, 0, end, end + 1, serialno, 0) != 0) return (unsigned long)-128;
+        if (fn_801F8654(vf, 0, end, end + 1, serialno, 0) != 0) return (unsigned long)-128;
     }
     fn_801F8B08(vf, offset);
     return fn_801F9A78(vf, 0, 0);
@@ -549,6 +670,97 @@ extern "C" void fn_801F909C(OggVF_* vf) {
     fn_801FBBE8(vf->vd);
     fn_801FB794(vf->vb);
     vf->ready_state = 2;
+}
+
+// _fetch_and_process_packet (libvorbis vorbisfile.c): state machine over ready_state. INITSET: take a packet from the
+// stream, synthesize it, and update samptrack/bittrack and pcm_offset from its granulepos; otherwise read the next
+// page (bittrack += header bits), switch streams, or set up the next link (fn_801F8950 / fn_801F8E84).
+// NONMATCHING: 86% register allocation; the target unrolls the pcm sum loop by 8 (CodeWarrior), ours does not
+extern "C" long fn_801FCF00(void* vd, void* pcm);
+extern "C" void fn_801FBF50(void* vd, void* vb);
+extern "C" long fn_801F90DC(OggVF_* vf, ogg_packet_* op_in, long readp, long spanp) {
+    ogg_page_ og;
+    ogg_packet_ pkt;
+    ogg_packet_* op;
+    long r;
+    long before;
+    long after;
+    long long gp;
+    long link;
+    long i;
+    long ret;
+
+    for (;;) {
+        if (vf->ready_state == 4) {
+            for (;;) {
+                op = (op_in != 0) ? op_in : &pkt;
+                r = fn_801ED1E4(vf->os, op);
+                op_in = 0;
+                if (r == -1) return -3;
+                if (r <= 0) break;
+                gp = op->granulepos;
+                if (fn_801F7EC8((vorbis_block_*)vf->vb, op) != 0) continue;
+                before = fn_801FCF00(vf->vd, 0);
+                if (before != 0) return -129;
+                fn_801FBF50(vf->vd, vf->vb);
+                after = fn_801FCF00(vf->vd, 0);
+                vf->samptrack += (double)(after - before);
+                vf->bittrack += (double)(op->bytes * 8);
+                if (gp != -1 && op->e_o_s == 0) {
+                    link = vf->seekable ? vf->current_link : 0;
+                    if (vf->seekable && link > 0) {
+                        gp -= vf->pcmlengths[link * 2];
+                    }
+                    if (gp < 0) gp = 0;
+                    gp -= fn_801FCF00(vf->vd, 0);
+                    for (i = 0; i < link; i++) {
+                        gp += vf->pcmlengths[i * 2 + 1];
+                    }
+                    vf->pcm_offset = gp;
+                }
+                return 1;
+            }
+        }
+
+        if (vf->ready_state >= 2) {
+            if (readp == 0) return 0;
+            ret = fn_801F8368(vf, &og, -1);
+            if (ret < 0) return -2;
+            vf->bittrack += (double)(og.header_len * 8);
+            if (vf->ready_state == 4 && vf->current_serialno != fn_801EC354(&og)) {
+                if (spanp == 0) return -2;
+                fn_801F909C(vf);
+                if (vf->seekable == 0) {
+                    fn_80200F7C((char*)vf->vi);
+                    fn_80200E64((char*)vf->vc);
+                }
+            }
+        }
+
+        if (vf->ready_state != 4) {
+            if (vf->ready_state < 3) {
+                if (vf->seekable != 0) {
+                    vf->current_serialno = fn_801EC354(&og);
+                    link = 0;
+                    for (i = 0; i < vf->links; i++) {
+                        if (vf->current_serialno == vf->serialnos[i]) break;
+                        link++;
+                    }
+                    if (link == vf->links) return -137;
+                    vf->current_link = link;
+                    fn_801ED050(vf->os, vf->current_serialno);
+                    vf->ready_state = 3;
+                } else {
+                    ret = fn_801F8950(vf, vf->vi, vf->vc, &vf->current_serialno, &og);
+                    if (ret != 0) return ret;
+                    vf->current_link++;
+                }
+            }
+            ret = fn_801F8E84(vf);
+            if (ret < 0) return ret;
+        }
+        fn_801ECC78(vf->os, &og);
+    }
 }
 
 // _ov_open1(f, vf, initial, ibytes, callbacks)

@@ -51,50 +51,152 @@ struct DYN_TriElem_ { unsigned short v[3]; char pad[6]; };
 struct DYN_TriRec_ { unsigned long n; char pad4[4]; DYN_TriElem_* arr1; char* arr2; char pad10[8]; };
 
 struct OBJ_Mat_ { char pad[0x80]; MTH_tt_Vector3 pos; };         // matrix record, translation at +0x80
-struct OBJ { OBJ_Mat_* m0; char pad4[0x14]; unsigned long flags; OBJ_Mat_* pt_GetMatrixOld(); };
+struct OBJ_Link_ { char pad[4]; unsigned long v4; };             // OBJ +0x08 target (v4 compared to a DYN obj)
+struct OBJ { OBJ_Mat_* m0; char pad4[4]; OBJ_Link_* link8; char pad10[8]; unsigned long f14; unsigned long flags; OBJ_Mat_* pt_GetMatrixOld(); };
 struct MDF;
 struct DYN;
+struct DYN_Report_;
+struct SnP;
+struct SnP_Reference;
+struct SnP_RefVec { SnP_Reference** data; unsigned long count; unsigned long max; };   // TOOvector layout
 struct SnP_Reference {
     OBJ* obj;                                                      // +0
     DYN* dyn;                                                      // +4
+    char pad8[0x68 - 8];
+    unsigned long flags68;                                         // +0x68 (bit 4 = inactive)
+    SnP_RefVec overlaps;                                           // +0x6C overlapping references
     void SetPosOffset(const MTH_tt_Vector3* v);
     void SetOldPosOffset(const MTH_tt_Vector3* v);
 };
+struct SnP {
+    void SortDirtyRef();
+    void DestroyRef(SnP_Reference* r, unsigned long flag);
+    SnP_Reference* po_GetFreeReference();
+};
+struct SnP_Manager {
+    unsigned long count;                                           // +0x00
+    SnP** list;                                                    // +0x04
+    static SnP_Manager* po_GetManager();
+    SnP* po_GetSnP(unsigned long i) const;
+};
+struct ViD {
+    void ManageDirtyList();
+    long b_OBJCanApply(OBJ* o, unsigned char* f);
+};
+extern ViD* lbl_8054DD84;                                          // universe
+extern char lbl_8044AB20[];                                        // DYN vtable
 // Shape record (0x28 bytes): type at +0, geometry vector at +4 (SetLocalPos / GetLocalPos).
 struct DYN_Shape_ { unsigned char type; unsigned char flags; char pad[2]; MTH_tt_Vector3 pos; char rest[0x28 - 0x10]; };
 
 extern "C" void fn_800403C4(void* heap, void* p);
 extern char lbl_804A807C[0x480];
+namespace Wml {
+template<class Real> class Sphere3 { public: Sphere3(); };   // defined in MTH_80010AF8.cpp
+template<class Real> class Box3 { public: Box3(); };         // Wml ctor (Box3<float>)
+}
+inline void* operator new(unsigned long, void* p) throw() { return p; }   // placement new for the member ctors
+extern "C" void fn_80120F20(void* self);                           // base ctor
+extern "C" void fn_80120F5C(void* self);                           // base dtor
+extern "C" void* memset_generic(void* p, int c, unsigned long n);
+extern "C" void* fn_800404E8(void* heap, void* p, unsigned long size);
+extern "C" void fn_8012107C(DYN* self, OBJ* o, DYN* n, unsigned long u);
+extern "C" unsigned long fn_80076DE4(void* vid, void* table, unsigned short type, unsigned long index);
+extern "C" void fn_80036E38(void* rec, MTH_tt_Matrix44* out);      // copy the matrix of a record
+extern "C" long fn_80036ED0(void* rec);
+extern "C" void fn_80033584(MTH_tt_Vector3* d, const MTH_tt_Vector3* s, float k);
+extern "C" void fn_800A2040();
+extern "C" void fn_8001594C(MTH_tt_Vector3* v);                                                     // v = 0
+extern "C" void fn_80010CE0(MTH_tt_Vector3* d, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);   // d = a - b
+extern "C" void fn_80015FD4(MTH_tt_Vector3* d, const MTH_tt_Vector3* s, float k);                  // d = s * k
+extern "C" void fn_800A490C(DYN* self, DYN* other, long i);
+struct MTH_tt_TrMatrix;
+void MTH_TrMatrixVec3GlobalToLocal(MTH_tt_Vector3* out, const MTH_tt_TrMatrix* m, const MTH_tt_Vector3* v);
+void MTH_Matrix44Vec3Transform(MTH_tt_Vector3* out, const MTH_tt_Matrix44* m, const MTH_tt_Vector3* v);
+void MTH_Vec3Add(MTH_tt_Vector3* out, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
+void MTH_Matrix44Vec3TransformEqual(MTH_tt_Vector3* v, const MTH_tt_Matrix44* m);
+long MTH_b_Vec3NullEpsilon(const MTH_tt_Vector3* v, float eps);
+long MTH_b_Matrix44EqualEpsilon(const MTH_tt_Matrix44* a, const MTH_tt_Matrix44* b, float eps, unsigned long u1, unsigned long u2);
+extern float lbl_8054F270;                                          // 0.001f epsilon
+extern "C" void fn_80017540(MTH_tt_Vector3* v, float x, float y, float z);
 inline void operator delete(void* p) { fn_800403C4(lbl_804A807C, p); }   // DYN heap free
 
 struct DYN {
     virtual ~DYN();                                                // deleting-dtor slot (index 0)
-    char pad4[4];
-    unsigned short version;                                        // +0x08
-    char pad0a[0x18 - 0x0a];
+    virtual void vfill1();
+    virtual void vfill2();
+    virtual void vfill3();
+    virtual void vfill4();
+    virtual void vfill5();
+    virtual void vfill6();
+    virtual void vfill7();
+    virtual void vfill8();
+    virtual void vfill9();
+    virtual void vfill10();
+    virtual void vfill11();
+    virtual void vfill12();
+    virtual void vfill13();
+    virtual void vfill14();
+    virtual void vfill15();
+    virtual void vfill16();
+    virtual void vfill17();
+    virtual void vfill18();
+    virtual void vfill19();
+    virtual void vfill20();
+    virtual void vfill21();
+    virtual void vfill22();
+    virtual void vfill23();
+    virtual void vfill24();
+    virtual DYN* vfCreate(OBJ* o, MDF* m);                          // slot 25 (+0x6C): new instance for po_Duplicate
+    unsigned long f4;                                              // +0x04 (bit 1 tested by Collide)
+    char pad8[2];
+    unsigned short ver;                                            // +0x0A (ctor writes 0x15)
+    char pad0c[0x18 - 0x0c];
     OBJ* obj;                                                      // +0x18
     char pad1c[4];
     SnP_Reference* snpRef;                                         // +0x20
-    char pad24[0x64 - 0x24];
+    char pad24[0x60 - 0x24];
+    unsigned long f60;                                             // +0x60 (other DYN: non-zero = octree/extra pass)
     MTH_tt_Vector3 center;                                         // +0x64 sphere centre
     char pad70[0x94 - 0x70];
     float radius;                                                  // +0x94 sphere radius
     char pad98[0xb0 - 0x98];
     COB* cob;                                                      // +0xB0 current collision object
-    char padb4[0x2b0 - 0xb4];
+    char padb4[0x264 - 0xb4];
+    char sphere264[0x10];                                          // +0x264 Wml::Sphere3<float>
+    char box274[0x3c];                                             // +0x274 Wml::Box3<float> (60 bytes)
     long nShapes;                                                  // +0x2B0
     DYN_Shape_* shapes;                                            // +0x2B4
-    char pad2b8[0x2c8 - 0x2b8];
+    OBJ** uncol;                                                   // +0x2B8
+    unsigned long uncolCount;                                      // +0x2BC
+    float f2c0;                                                    // +0x2C0
+    float f2c4;                                                    // +0x2C4
     unsigned long f2c8;                                            // +0x2C8 collision mask
+    unsigned long u2cc;                                            // +0x2CC
+    unsigned long u2d0;                                            // +0x2D0
+    unsigned long u2d4;                                            // +0x2D4
+    char box2d8[0x44];                                             // +0x2D8 (floats, gravity at +0x2F8)
+    unsigned long f31c;                                            // +0x31C (bit 0x20 cleared on apply)
+    unsigned char maxPush;                                         // +0x320
     void ComputeRejection(MTH_tt_Vector3* lo, MTH_tt_Vector3* hi);
     void ZDMCollideOctreeNode(long a, COB* cob, K3D_geometric_Octree* oct, unsigned short idx, unsigned long* out);
     void ZDMCollideOctreeNodeRecursive(long a, COB* cob, K3D_geometric_Octree* oct, unsigned short idx, unsigned long* out);
     void ZDMCollideTriangles(long a, unsigned long* out);
+    void ComputeShapeGlobalVars(long i);
+    void Destroy(unsigned long a, unsigned long b);
+    long ShapeAdd(unsigned long type, unsigned long flag);
+    DYN* po_Duplicate(OBJ* o, unsigned long u, MDF* m);
+    void ChangeControlApply(unsigned long a, unsigned long b);
+    long RegisterToSnPIfApplyable();
+    void ABBoxCoords();
+    void RemoveUncol(OBJ* o);
+    void DestroyReportList();
+    DYN_Report_* pt_GetReport(unsigned long a, unsigned long b);
     DYN* po_GetNewInstance(OBJ* o, MDF* m);
     static DYN* spo_GetNewDYNInstance(OBJ* o, MDF* m);
     void AfterMatrixReAlloc();
     void SetLocalPos(long i, MTH_tt_Vector3* v);
     void GetLocalPos(long i, MTH_tt_Vector3* out);
+    void SetSize(long i, MTH_tt_Vector3* v);
 };
 
 long INT_b_SphereAABBox(MTH_tt_Vector3* c, float r, MTH_tt_Vector3* mn, MTH_tt_Vector3* mx);
@@ -247,6 +349,219 @@ void DYN::ZDMCollideTriangles(long a, unsigned long* out) {
     }
 }
 
+extern "C" long fn_800A78B8(DYN* self, OBJ* o);
+
+// NONMATCHING: 83% logic verified; register/stack layout and the psq/sp138 dead copy order differ
+// ---- 0x800A5148: a != 0: move this DYN's reference pair by the relative motion of other (matrix/position passes), then
+// re-run with a = 0. a == 0: collide every shape of this DYN that is not flagged (bit 1) with the triangles of other.
+extern "C" void fn_800A5148(DYN* self, DYN* other, long a, unsigned long* out) {
+    MTH_tt_Vector3 sp2C, sp20, sp14, sp8, sp138;
+    unsigned char spB8[0x90];
+    MTH_tt_Matrix44 sp78, sp38;
+    long moved;
+    if (a != 0) {
+        if ((other->obj->f14 & 0x100) == 0) {
+            return;
+        }
+        moved = 0;
+        if ((other->f4 & 0x100000) != 0) {
+            MTH_tt_Vector3* oldOtherPos = (MTH_tt_Vector3*)((char*)other->obj->pt_GetMatrixOld() + 0x80);
+            fn_80010CE0(&sp2C, (MTH_tt_Vector3*)((char*)fn_8006D108(self->obj, 1, 1) + 0x80), oldOtherPos);
+            OBJ_Mat_* oldOther = other->obj->pt_GetMatrixOld();
+            if ((char*)spB8 != (char*)oldOther) {
+                memcpy(spB8, oldOther, 0x90);
+            }
+            MTH_M_VecCopy(&sp138, &fn_8006D108(other->obj, 1, 1)->pos);
+            MTH_TrMatrixVec3GlobalToLocal(&sp20, (const MTH_tt_TrMatrix*)other->obj->pt_GetMatrixOld(), &sp2C);
+            MTH_Matrix44Vec3Transform(&sp2C, (const MTH_tt_Matrix44*)spB8, &sp20);
+            MTH_Vec3Add(&sp2C, &sp2C, &fn_8006D108(other->obj, 1, 1)->pos);
+            fn_80010CE0(&sp8, &sp2C, &fn_8006D108(self->obj, 1, 1)->pos);
+            if (MTH_b_Vec3NullEpsilon(&sp8, lbl_8054F270) == 0) {
+                MTH_M_VecCopy(&self->obj->pt_GetMatrixOld()->pos, &sp2C);
+                moved = 1;
+            }
+        }
+        if ((other->f4 & 0x200000) != 0) {
+            OBJ_Mat_* oldOther = other->obj->pt_GetMatrixOld();
+            if (MTH_b_Matrix44EqualEpsilon((const MTH_tt_Matrix44*)((char*)fn_8006D108(other->obj, 1, 1) + 0x40),
+                                           (const MTH_tt_Matrix44*)((char*)oldOther + 0x40), lbl_8054F270, 0, 0) == 0) {
+                MTH_M_VecCopy(&sp2C, &fn_8006D108(self->obj, 1, 1)->pos);
+                fn_80010CE0(&sp2C, &sp2C, &fn_8006D108(other->obj, 1, 1)->pos);
+                MTH_TrMatrixVec3GlobalToLocal(&sp20, (const MTH_tt_TrMatrix*)other->obj->pt_GetMatrixOld(), &sp2C);
+                MTH_Matrix44Vec3Transform(&sp14, (const MTH_tt_Matrix44*)fn_8006D108(other->obj, 1, 1), &sp20);
+                fn_80010CE0(&sp14, &sp14, &sp2C);
+                OBJ_Mat_* selfOld = self->obj->pt_GetMatrixOld();
+                MTH_Vec3Add(&selfOld->pos, &selfOld->pos, &sp14);
+                moved = 1;
+            }
+        }
+        fn_80036E38(fn_8006D108(other->obj, 1, 1), &sp78);
+        fn_80036E38(other->obj->pt_GetMatrixOld(), &sp38);
+        if ((other->f4 & 0x400000) != 0 &&
+            MTH_b_Matrix44EqualEpsilon(&sp78, &sp38, lbl_8054F270, 0, 0) == 0) {
+            if (fn_80036ED0(fn_8006D108(other->obj, 1, 1)) != 0) {
+                if (fn_80036ED0(other->obj->pt_GetMatrixOld()) != 0) {
+                    MTH_M_VecCopy(&sp2C, &fn_8006D108(self->obj, 1, 1)->pos);
+                    fn_80010CE0(&sp2C, &sp2C, &fn_8006D108(other->obj, 1, 1)->pos);
+                    fn_80033584(&sp20, &sp2C, sp78.m[0][0]);
+                    fn_80015FD4(&sp20, &sp20, sp78.m[0][0] - sp38.m[0][0]);
+                    OBJ_Mat_* selfOld2 = self->obj->pt_GetMatrixOld();
+                    MTH_Vec3Add(&selfOld2->pos, &selfOld2->pos, &sp20);
+                    moved = 1;
+                }
+            }
+        }
+        if (moved != 0) {
+            fn_800A5148(self, other, 0, out);
+        }
+        return;
+    }
+    fn_800A2040();
+    unsigned long i = 0;
+    for (; i < (unsigned long)self->nShapes; i++) {
+        if ((self->shapes[i].flags & 2) == 0) {
+            self->ComputeShapeGlobalVars(i);
+            if (other->f60 != 0) {
+                fn_800A490C(self, other, i);
+            }
+            self->ZDMCollideTriangles(i, out);
+        }
+    }
+}
+
+// NONMATCHING: 97% logic verified; the loop index register and the unset r5 argument order differ
+// ---- 0x800A5568: collide this DYN with the overlapping references of its SnP reference (a dirty-list pass first).
+// The b_OBJCanApply call passes the caller's third argument register unchanged (the original does not set r5).
+extern "C" void fn_800A5568(DYN* self, long a, long b, unsigned long* out) {
+    if (self->snpRef != 0) {
+        lbl_8054DD84->ManageDirtyList();
+        SnP_Manager* mgr = SnP_Manager::po_GetManager();
+        SnP* s = mgr->count != 0 ? mgr->list[0] : 0;
+        s->SortDirtyRef();
+    }
+    if (self->snpRef != 0) {
+        for (unsigned long i = 0; i < self->snpRef->overlaps.count; i++) {
+            SnP_Reference* r = self->snpRef->overlaps.data[i];
+            if ((r->flags68 & 4) == 0) {
+                DYN* d = r->dyn;
+                unsigned char* unset;   // the original passes whatever r5 holds (never set)
+                if (lbl_8054DD84->b_OBJCanApply(r->obj, unset) != 0 && d->ver == 0x14 &&
+                    d->obj != self->obj && (d->f4 & 2) != 0 && *(unsigned short*)((char*)d + 0x3C) == 0 &&
+                    fn_800A78B8(self, d->obj) == 0) {
+                    if ((a == 0 && b != 0) || self->obj->link8 == 0 || (unsigned long)d->obj != self->obj->link8->v4) {
+                        fn_800A5148(self, d, a, out);
+                    }
+                }
+            }
+        }
+    }
+}
+
+// NONMATCHING: 94% logic verified; the switch branch layout and the 0.0f register differ
+// ---- 0x800A5BBC: report query. Zeroes the float and word outputs and the vector, then copies one field of the report
+// pt_GetReport(a, b) chosen by type: vectors at +0x4/+0x10/+0xAC/+0xB8, words at +0xD0/+0xD4, and pointer chains
+// through +0xD8 (+0x0,+0x8,+0xC,+0x10) and +0xDC (+0x4).
+extern "C" void fn_800A5BBC(DYN* self, long a, long b, long type, MTH_tt_Vector3* v, float* f, unsigned long* u) {
+    *f = 0.0f;
+    *u = 0;
+    fn_8001594C(v);
+    DYN_Report_* rep = self->pt_GetReport(a, b);
+    if (rep == 0) {
+        return;
+    }
+    char* r = (char*)rep;
+    char* p;
+    switch (type) {
+    case 0:
+        MTH_M_VecCopy(v, (MTH_tt_Vector3*)(r + 0xac));
+        break;
+    case 1:
+        MTH_M_VecCopy(v, (MTH_tt_Vector3*)(r + 0xb8));
+        break;
+    case 3:
+        MTH_M_VecCopy(v, (MTH_tt_Vector3*)(r + 0x4));
+        break;
+    case 4:
+        MTH_M_VecCopy(v, (MTH_tt_Vector3*)(r + 0x10));
+        break;
+    case 0xc8:
+        *u = *(unsigned long*)(r + 0xd0);
+        break;
+    case 0xc9:
+        p = *(char**)(r + 0xd8);
+        if (p != 0) {
+            *u = *(unsigned long*)(p + 0);
+        }
+        break;
+    case 0xca:
+        p = *(char**)(r + 0xdc);
+        if (p != 0) {
+            *u = *(unsigned long*)(p + 4);
+        }
+        break;
+    case 0xcb:
+        p = *(char**)(r + 0xd8);
+        if (p != 0) {
+            *u = *(unsigned long*)(p + 8);
+        }
+        break;
+    case 0xcc:
+        p = *(char**)(r + 0xd8);
+        if (p != 0) {
+            *u = *(unsigned long*)(p + 0xc);
+        }
+        break;
+    case 0xcd:
+        p = *(char**)(r + 0xd8);
+        if (p != 0) {
+            *u = *(unsigned long*)(p + 0x10);
+        }
+        break;
+    case 0xce:
+        *u = *(unsigned long*)r;
+        break;
+    case 0xcf:
+        *u = *(unsigned long*)(r + 0xd4);
+        break;
+    default:
+        break;
+    }
+}
+
+// NONMATCHING: 91% logic verified; the Wml member ctor calls get a null check from placement new
+// ---- 0x800A5D88: DYN constructor (unnamed): base ctor, vtable, Sphere3 and Box3 members, default fields. Returns this.
+extern "C" DYN* fn_800A5D88(DYN* self) {
+    fn_80120F20(self);
+    *(void**)self = lbl_8044AB20;
+    new (self->sphere264) Wml::Sphere3<float>();
+    new (self->box274) Wml::Box3<float>();
+    self->ver = 0x15;
+    self->maxPush = 5;
+    memset(self->box2d8, 0, 0x48);
+    fn_80017540((MTH_tt_Vector3*)(self->box2d8 + 0x20), 0.0f, 0.0f, -9.81f);
+    float* fa = (float*)self->box2d8;
+    fa[0] = 1.0f;
+    fa[3] = 1.0f;
+    fa[2] = 0.0f;
+    fa[1] = 0.0f;
+    self->f2c0 = 0.0f;
+    self->f2c4 = 0.5f;
+    self->f2c8 = 0;
+    self->nShapes = 0;
+    self->shapes = 0;
+    memset((char*)self + 0x24, 0, 0x20);
+    self->uncolCount = 0;
+    self->uncol = 0;
+    self->u2cc = 0;
+    self->u2d0 = 0;
+    self->u2d4 = 0;
+    return self;
+}
+
+// Report record (0xE8 bytes) of the DYN report list: obj at +0, vectors at +0x4/+0x10/+0xAC/+0xB8, words +0xD0/+0xD4,
+// pointers +0xD8/+0xDC (accessed by offset in fn_800A5BBC).
+struct DYN_Report_ { char pad[0xE8]; };
+
 // ---- 0x800A5E68: DYN instance for (o, m): m is the block to use, or a fresh allocation when m is NULL
 DYN* DYN::spo_GetNewDYNInstance(OBJ* o, MDF* m) {
     DYN* d;
@@ -268,8 +583,142 @@ DYN* DYN::po_GetNewInstance(OBJ* o, MDF* m) {
     return spo_GetNewDYNInstance(o, m);
 }
 
+// NONMATCHING: 99% logic verified; the frame layout and the delete-this virtual call order differ
+// ---- 0x800A5EDC: Destroy(a, b). b != 0: detach from the uncol list and the SnP reference (no free). b == 0: base dtor,
+// SnP reference freed with flag 1, report list and uncol/shape blocks freed; the object itself is deleted when a != 0.
+void DYN::Destroy(unsigned long a, unsigned long b) {
+    if (b != 0) {
+        if (uncol != 0) {
+            for (unsigned long i = 0; i < uncolCount; i++) {
+                if (uncol[i] != 0) {
+                    DYN* d = (DYN*)fn_80076DE4(lbl_8054DD84, (char*)uncol[i] + 0x2c, 0x15, 0);
+                    if (d != 0) {
+                        d->RemoveUncol(obj);
+                    }
+                }
+            }
+        }
+        if (snpRef != 0) {
+            SnP_Manager::po_GetManager()->po_GetSnP(0)->DestroyRef(snpRef, 0);
+            snpRef = 0;
+        }
+        return;
+    }
+    fn_80120F5C(this);
+    if (snpRef != 0) {
+        SnP_Manager::po_GetManager()->po_GetSnP(0)->DestroyRef(snpRef, 1);
+        snpRef = 0;
+    }
+    DestroyReportList();
+    if (uncol != 0) {
+        fn_800403C4(lbl_804A807C, uncol);
+        uncolCount = 0;
+    }
+    if (nShapes != 0) {
+        fn_800403C4(lbl_804A807C, shapes);
+        shapes = 0;
+        nShapes = 0;
+    }
+    if (a != 0 && this != 0) {
+        delete this;
+    }
+}
+
 // ---- 0x800A6048: deleting destructor (no members to destroy); frees the block when flag > 0
 DYN::~DYN() {
+}
+
+// NONMATCHING: 91% logic verified; the flag-block register allocation differs
+// ---- 0x800A6098: append a shape of the given type (its geometry is set to the default for the type when flag != 0).
+// Returns the index of the new shape.
+long DYN::ShapeAdd(unsigned long type, unsigned long flag) {
+    if (nShapes == 0) {
+        shapes = (DYN_Shape_*)fn_8001CBD8(lbl_804A807C, 0x28);
+    } else {
+        shapes = (DYN_Shape_*)fn_800404E8(lbl_804A807C, shapes, (nShapes + 1) * 0x28);
+    }
+    memset_generic((char*)shapes + nShapes * 0x28, 0, 0x28);
+    shapes[nShapes].type = (unsigned char)type;
+    if (flag != 0) {
+        if (type == 0) {
+            fn_80017540((MTH_tt_Vector3*)((char*)shapes + nShapes * 0x28 + 4), 0.0f, 0.0f, 0.0f);
+            *(float*)((char*)shapes + nShapes * 0x28 + 0x10) = 1.0f;
+        } else if (type == 1) {
+            fn_80017540((MTH_tt_Vector3*)((char*)shapes + nShapes * 0x28 + 4), 0.0f, 0.0f, 0.0f);
+            fn_80017540((MTH_tt_Vector3*)((char*)shapes + nShapes * 0x28 + 0x10), -0.5f, -0.5f, -0.5f);
+            fn_80017540((MTH_tt_Vector3*)((char*)shapes + nShapes * 0x28 + 0x1c), 0.5f, 0.5f, 0.5f);
+        } else if (type == 2) {
+            fn_80017540((MTH_tt_Vector3*)((char*)shapes + nShapes * 0x28 + 4), 0.0f, 0.0f, 0.0f);
+            fn_80017540((MTH_tt_Vector3*)((char*)shapes + nShapes * 0x28 + 0x10), 0.5f, 0.5f, 1.0f);
+        }
+    }
+    long n = nShapes;
+    nShapes = nShapes + 1;
+    return n;
+}
+
+// NONMATCHING: 80% logic verified; the copy of the per-type shape records is compiled with a larger frame
+// ---- 0x800A626C: duplicate this DYN into a new instance (vfCreate(o, m)): scalar fields, then the shapes (type 0 and 2
+// copy their vector bytes, type 1 through ShapeAdd), the 0x48-byte box block, the attach hook and SnP registration.
+DYN* DYN::po_Duplicate(OBJ* o, unsigned long u, MDF* m) {
+    DYN* n = vfCreate(o, m);
+    n->maxPush = maxPush;
+    n->f2c4 = f2c4;
+    n->u2cc = u2cc;
+    n->u2d0 = u2d0;
+    n->u2d4 = u2d4;
+    n->f2c8 = f2c8;
+    n->f2c0 = f2c0;
+    n->uncol = 0;
+    n->uncolCount = 0;
+    n->nShapes = 0;
+    long off = 0;
+    for (unsigned long i = 0; i < (unsigned long)nShapes; i++, off += 0x28) {
+        long idx;
+        switch (*((unsigned char*)shapes + off)) {
+        case 0:
+            if (n->nShapes == 0) {
+                n->shapes = (DYN_Shape_*)fn_8001CBD8(lbl_804A807C, 0x28);
+            } else {
+                n->shapes = (DYN_Shape_*)fn_800404E8(lbl_804A807C, n->shapes, (n->nShapes + 1) * 0x28);
+            }
+            memset_generic((char*)n->shapes + n->nShapes * 0x28, 0, 0x28);
+            *((unsigned char*)n->shapes + n->nShapes * 0x28) = 0;
+            n->nShapes = n->nShapes + 1;
+            idx = n->nShapes - 1;
+            memcpy((char*)n->shapes + idx * 0x28 + 4, (char*)shapes + off + 4, 0x10);
+            break;
+        case 2:
+            if (n->nShapes == 0) {
+                n->shapes = (DYN_Shape_*)fn_8001CBD8(lbl_804A807C, 0x28);
+            } else {
+                n->shapes = (DYN_Shape_*)fn_800404E8(lbl_804A807C, n->shapes, (n->nShapes + 1) * 0x28);
+            }
+            memset_generic((char*)n->shapes + n->nShapes * 0x28, 0, 0x28);
+            *((unsigned char*)n->shapes + n->nShapes * 0x28) = 2;
+            n->nShapes = n->nShapes + 1;
+            idx = n->nShapes - 1;
+            memcpy((char*)n->shapes + idx * 0x28 + 4, (char*)shapes + off + 4, 0x18);
+            break;
+        case 1:
+            idx = n->ShapeAdd(1, 0);
+            memcpy((char*)n->shapes + idx * 0x28 + 4, (char*)shapes + off + 4, 0x24);
+            break;
+        default:
+            idx = -1;
+            break;
+        }
+        if (idx >= 0) {
+            *((unsigned char*)n->shapes + idx * 0x28) = *((unsigned char*)shapes + off);
+            ((DYN_Shape_*)((char*)n->shapes + idx * 0x28))->flags = ((DYN_Shape_*)((char*)shapes + off))->flags;
+        }
+    }
+    memcpy(n->box2d8, box2d8, 0x48);
+    fn_8012107C(this, o, n, u);
+    if (n->RegisterToSnPIfApplyable() != 0) {
+        n->ABBoxCoords();
+    }
+    return n;
 }
 
 // NONMATCHING: 75.3% logic verified; the original addresses the matrix position with one addi
@@ -279,6 +728,38 @@ void DYN::AfterMatrixReAlloc() {
         snpRef->SetPosOffset(&fn_8006D108(obj, 1, 1)->pos);
         OBJ_Mat_* b = obj->pt_GetMatrixOld();
         snpRef->SetOldPosOffset(&b->pos);
+    }
+}
+
+// NONMATCHING: 91% logic verified; the early-return branch layout differs
+// ---- 0x800A65A8: ChangeControlApply(a, b). With b == 0 (or a moving object), a != 0 attaches the SnP reference when there is
+// none (current and old positions, obj/dyn links); a == 0 detaches it and drops the report list. ABBoxCoords follows an attach.
+void DYN::ChangeControlApply(unsigned long a, unsigned long b) {
+    long changed = 0;
+    if (b == 0 || (obj->f14 & 0x400) != 0) {
+        if (b == 0 && (obj->flags & 0x10000) != 0) {
+            return;
+        }
+        if (a != 0) {
+            f31c &= ~0x20UL;
+            if (snpRef == 0) {
+                snpRef = SnP_Manager::po_GetManager()->po_GetSnP(0)->po_GetFreeReference();
+                snpRef->SetPosOffset(&fn_8006D108(obj, 1, 1)->pos);
+                snpRef->SetOldPosOffset(&obj->pt_GetMatrixOld()->pos);
+                changed = 1;
+                snpRef->obj = obj;
+                snpRef->dyn = this;
+            }
+        } else {
+            if (snpRef != 0) {
+                SnP_Manager::po_GetManager()->po_GetSnP(0)->DestroyRef(snpRef, 0);
+                snpRef = 0;
+            }
+            DestroyReportList();
+        }
+        if (changed != 0) {
+            ABBoxCoords();
+        }
     }
 }
 
@@ -324,6 +805,23 @@ void DYN::GetLocalPos(long i, MTH_tt_Vector3* out) {
     }
 }
 
+// NONMATCHING: 94% logic verified; the translation add is scheduled differently
+// ---- 0x800A67BC: world position of shape i into out: the shape's local position transformed by the current matrix
+// (the +0x40 matrix when the shape flag bit 0 is set, else the matrix itself) plus the matrix translation.
+extern "C" void fn_800A67BC(DYN* self, long i, MTH_tt_Vector3* out) {
+    if (i < self->nShapes) {
+        self->GetLocalPos(i, out);
+        if ((self->shapes[i].flags & 1) != 0) {
+            MTH_Matrix44Vec3TransformEqual(out, (const MTH_tt_Matrix44*)((char*)fn_8006D108(self->obj, 1, 1) + 0x40));
+            MTH_Vec3Add(out, out, (const MTH_tt_Vector3*)((char*)fn_8006D108(self->obj, 1, 1) + 0x80));
+            return;
+        }
+        OBJ_Mat_* cur = fn_8006D108(self->obj, 1, 1);
+        MTH_Matrix44Vec3TransformEqual(out, (const MTH_tt_Matrix44*)cur);
+        MTH_Vec3Add(out, out, &cur->pos);
+    }
+}
+
 // ---- 0x800A688C: v = M * v for the 3-vector part, paired-single asm (leaf; the original is hand-written ps code)
 void MTH_Matrix44Vec3TransformEqual(MTH_tt_Vector3* v, const MTH_tt_Matrix44* m) {
     register MTH_tt_Vector3* _v = v;
@@ -347,5 +845,34 @@ void MTH_Matrix44Vec3TransformEqual(MTH_tt_Vector3* v, const MTH_tt_Matrix44* m)
         ps_sum0 f0, f2, f0, f2
         ps_add f0, f1, f0
         psq_st f0, 8(_v), 1, 0
+    }
+}
+
+// NONMATCHING: 93% logic verified; the shape base is reloaded per store in the original (layout differs)
+// ---- 0x800A68D8: SetSize(i, v): shape i's size from v. Type 0: the radius at +0x10 (v.x). Type 1: box half-extents, the
+// +0x10 / +0x1C (and +0x14/+0x20, +0x18/+0x24) pair is the centre -/+ 0.5 * v. Type 2: the three floats at +0x10..+0x18.
+void DYN::SetSize(long i, MTH_tt_Vector3* v) {
+    if (i >= nShapes) {
+        return;
+    }
+    switch (*(unsigned char*)((char*)shapes + i * 0x28)) {
+    case 0:
+        *(float*)((char*)shapes + i * 0x28 + 0x10) = v->x;
+        break;
+    case 1:
+        *(float*)((char*)shapes + i * 0x28 + 0x10) = *(float*)((char*)shapes + i * 0x28 + 0x4) - 0.5f * v->x;
+        *(float*)((char*)shapes + i * 0x28 + 0x1c) = *(float*)((char*)shapes + i * 0x28 + 0x4) + 0.5f * v->x;
+        *(float*)((char*)shapes + i * 0x28 + 0x14) = *(float*)((char*)shapes + i * 0x28 + 0x8) - 0.5f * v->y;
+        *(float*)((char*)shapes + i * 0x28 + 0x20) = *(float*)((char*)shapes + i * 0x28 + 0x8) + 0.5f * v->y;
+        *(float*)((char*)shapes + i * 0x28 + 0x18) = *(float*)((char*)shapes + i * 0x28 + 0xc) - 0.5f * v->z;
+        *(float*)((char*)shapes + i * 0x28 + 0x24) = *(float*)((char*)shapes + i * 0x28 + 0xc) + 0.5f * v->z;
+        break;
+    case 2:
+        *(float*)((char*)shapes + i * 0x28 + 0x10) = v->x;
+        *(float*)((char*)shapes + i * 0x28 + 0x14) = v->y;
+        *(float*)((char*)shapes + i * 0x28 + 0x18) = v->z;
+        break;
+    default:
+        break;
     }
 }

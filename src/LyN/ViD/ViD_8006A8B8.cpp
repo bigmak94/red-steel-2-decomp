@@ -278,12 +278,10 @@ extern "C" unsigned long fn_8006C1A8(unsigned long, unsigned long, unsigned long
 }
 
 // ---- 8006C1B0 ViD::b_TestFilterObject: object flags/modifier tests against the object filter table ----
-// NONMATCHING: 70.2% switch case order and FindByType call layout
 long ViD::b_TestFilterObject(void* arg) {
-    unsigned long count = OF(this, 0x7788);
-    if (count == 0) return 1;
+    if (OF(this, 0x7788) == 0) return 1;
     char* o = (char*)arg;
-    for (unsigned long i = 0; i < count; i++) {
+    for (unsigned long i = 0; i < OF(this, 0x7788); i++) {
         unsigned long* e = (unsigned long*)((char*)this + 0x7148 + i * 0x14);
         unsigned long w1 = e[1], w2 = e[2], w3 = e[3], w4 = e[4];
         switch (e[0]) {
@@ -298,6 +296,18 @@ long ViD::b_TestFilterObject(void* arg) {
             /* fall through */
         case 0x10000:
             if (((OBJ*)o)->u32_ModifierFindByType((unsigned short)w1, 0xFFFFFFFF) != 0xFFFFFFFF) break;
+            return 0;
+        case 0x100000:
+            if (((OBJ*)o)->u32_ModifierFindByType((unsigned short)w4, 0xFFFFFFFF) == 0xFFFFFFFF) break;
+            /* fall through */
+        case 0xf0000:
+            if (((OBJ*)o)->u32_ModifierFindByType((unsigned short)w3, 0xFFFFFFFF) == 0xFFFFFFFF) break;
+            /* fall through */
+        case 0xe0000:
+            if (((OBJ*)o)->u32_ModifierFindByType((unsigned short)w2, 0xFFFFFFFF) == 0xFFFFFFFF) break;
+            /* fall through */
+        case 0xd0000:
+            if (((OBJ*)o)->u32_ModifierFindByType((unsigned short)w1, 0xFFFFFFFF) == 0xFFFFFFFF) break;
             return 0;
         case 0x50000:
             if (OF(o, 0x24) & w2) return 0;
@@ -329,18 +339,6 @@ long ViD::b_TestFilterObject(void* arg) {
         case 0x90000:
             if (o == (char*)w1) return 0;
             break;
-        case 0x100000:
-            if (((OBJ*)o)->u32_ModifierFindByType((unsigned short)w4, 0xFFFFFFFF) == 0xFFFFFFFF) break;
-            /* fall through */
-        case 0xf0000:
-            if (((OBJ*)o)->u32_ModifierFindByType((unsigned short)w3, 0xFFFFFFFF) == 0xFFFFFFFF) break;
-            /* fall through */
-        case 0xe0000:
-            if (((OBJ*)o)->u32_ModifierFindByType((unsigned short)w2, 0xFFFFFFFF) == 0xFFFFFFFF) break;
-            /* fall through */
-        case 0xd0000:
-            if (((OBJ*)o)->u32_ModifierFindByType((unsigned short)w1, 0xFFFFFFFF) == 0xFFFFFFFF) break;
-            return 0;
         default:
             break;
         }
@@ -400,7 +398,7 @@ void CobFrame() {
 }
 
 // ---- 8006C68C ViD::b_OBJCanApply: may this object take part in the apply pass (sets the sector/apply bits) ----
-// NONMATCHING: 73.2% sector loop and apply-flag update layout
+// NONMATCHING: 92.7% register allocation in the sector loop and flag update
 long ViD::b_OBJCanApply(OBJ* o, unsigned char*) {
     char* ob = (char*)o;
     unsigned long f18 = OF(ob, 0x18);
@@ -418,7 +416,7 @@ long ViD::b_OBJCanApply(OBJ* o, unsigned char*) {
             for (int k = 0; k < 8; k++) {
                 unsigned short id = *(unsigned short*)(ob + 0x64 + 2 * k);
                 if (id == 0) continue;
-                char* p = *(char**)(uni + id * 4 + 0x9600);
+                char* p = *(char**)(uni + id * 4 + 0x8600);
                 if (!p) continue;
                 r5 = 0;
                 char* sec = *(char**)(p + 0x48) + id * 0x2c8;
@@ -427,21 +425,27 @@ long ViD::b_OBJCanApply(OBJ* o, unsigned char*) {
                 r5 = 1;
                 break;
             }
-            unsigned long v = (f1c | 0x10000000) & 0xF0000000;
+            unsigned long v = (OF(ob, 0x1c) | 0x10000000) & 0xF0000000;
             OF(ob, 0x1c) = v;
             v |= OF(this, 0x8a10);
             OF(ob, 0x1c) = v;
-            if (r5 != 0) v |= 0x20000000;
-            else v &= ~0x20000000ul;
-            OF(ob, 0x1c) = v;
+            if (r5 == 0) {
+                v &= ~0x20000000ul;
+                OF(ob, 0x1c) = v;
+            } else {
+                v |= 0x20000000;
+                OF(ob, 0x1c) = v;
+            }
         }
     }
-    if (r5 != 0) {
+    long res = 0;
+    if (r5 == 0) {
+        if (!(f18 & 0x10000)) ((OBJ*)ob)->UpdateSectoApply(0);
+    } else {
         if (f18 & 0x10000) ((OBJ*)ob)->UpdateSectoApply(1);
-        return (OF(ob, 0x14) & 0x400) != 0;
+        res = (OF(ob, 0x14) & 0x400) != 0;
     }
-    if (!(f18 & 0x10000)) ((OBJ*)ob)->UpdateSectoApply(0);
-    return 0;
+    return res;
 }
 
 // ---- 8006C830 ViD::AddModifierToApplyPass: push a modifier onto the apply-pass table at +0x41B0 ----
@@ -451,7 +455,7 @@ void ViD::AddModifierToApplyPass(MDF* m) {
 }
 
 // ---- 8006C85C ViD::ApplyOnePass: run the modifier list of one pass, with the per-frame time accumulator ----
-// NONMATCHING: 68.4% float scheduling and loop structure
+// NONMATCHING: 73.4% float register assignment and loop-test layout
 void ViD::ApplyOnePass(TOOarray& arr) {
     char* ar = (char*)&arr;
     unsigned long n = OF(ar, 0xc);
@@ -459,19 +463,13 @@ void ViD::ApplyOnePass(TOOarray& arr) {
     if (n == 0) return;
     float f28 = *(float*)((char*)lbl_8054DD84 + 0x41c4);
     if (!(f28 >= 0.0001f)) f28 = lbl_8054DBB8;
+    float f31 = 0.0000001f;
     float f29 = 0.0f;
     float f30 = f29;
     float f27 = lbl_8054DBB8;
-    float f31 = 0.0000001f;
     unsigned long k = 0;
-    for (;;) {
-        float f2 = f29 + f28 - f31;
-        float f0 = f27 + *(float*)(self + 0x41c8);
-        if (!(f2 < f0)) {
-            *(float*)(self + 0x41c8) = f0 - f29;
-            fn_80025170(ar);
-            return;
-        }
+    float f0 = f27 + *(float*)(self + 0x41c8);
+    while (f29 + f28 - f31 < f0) {
         for (unsigned long i = 0; i < n; i++) {
             MDF* elem = *(MDF**)(*(char**)ar + i * OF(ar, 4));
             lbl_8054DBB8 = f28;
@@ -482,9 +480,14 @@ void ViD::ApplyOnePass(TOOarray& arr) {
         }
         k++;
         f29 = f29 + f28;
-        if (k >= OF(lbl_8054DD84, 0x41cc)) break;
-        if (f30 == f27) break;
+        if (k >= OF(lbl_8054DD84, 0x41cc)) goto apply_done;
+        if (f30 == f27) goto apply_done;
+        f0 = f27 + *(float*)(self + 0x41c8);
     }
+    *(float*)(self + 0x41c8) = f0 - f29;
+    fn_80025170(ar);
+    return;
+apply_done:
     fn_80025170(ar);
     *(float*)(self + 0x41c8) = 0.0f;
 }
@@ -546,15 +549,20 @@ extern "C" void fn_8006CA1C(void* vself) {
 }
 
 // ---- 8006CBCC OBJ::b_SameTickApply: 1 when the object's tick flags already match the ViD tick state ----
-// NONMATCHING: 66.0% branch layout of the early returns
+// NONMATCHING: 84.3% flag/branch layout of the early returns
 long OBJ::b_SameTickApply() {
     unsigned long f6 = OF(this, 0x18);
     if (f6 & 0x40000) return 0;
     unsigned long u7140 = OF(lbl_8054DD84, 0x7140);
-    if (u7140 != 0 && (f6 & 0x01000000)) return 1;
-    unsigned long u = (u7140 != 0);
-    unsigned long f = ((f6 & 0x01000000) != 0);
-    return u == f;
+    long r = 1;
+    unsigned long a = 0;
+    if (u7140 != 0 && (f6 & 0x01000000)) a = 1;
+    if (a) return r;
+    unsigned long t = 0;
+    if (u7140 != 0) t = 1;
+    else if (f6 & 0x01000000) t = 1;
+    if (t != 0) r = 0;
+    return r;
 }
 
 // ---- 8006CC40 OBJ::SetTickApply: copy the ViD tick state into the object's flags (bit 24) ----
@@ -584,7 +592,7 @@ extern "C" void fn_8006CC74(char* self) {
 }
 
 // ---- 8006CD08: per-frame ViD update (callbacks, apply passes, render params, deferred object refresh) ----
-// NONMATCHING: 81.9% call order and branch layout in the frame update
+// NONMATCHING: 96.9% register allocation (e, old-flag and loop temporaries)
 extern "C" void fn_8006CD08(void* vself) {
     char* self = (char*)vself;
     unsigned long flag = 0;
@@ -656,25 +664,29 @@ extern "C" void fn_8006CD08(void* vself) {
     STR2_Update(lbl_8054DBB8);
     for (unsigned long i = 0; i < OF(self, 0x411c); i++) {
         char* e = *(char**)(*(char**)(self + 0x4110) + i * OF(self, 0x4114));
-        unsigned long f = OF(e, 0x10);
-        if (!(f & 0x1000)) {
-            void* mtx = fn_8006D108(e, 1, 1);
-            flag = (unsigned long)mtx;
-            void* old = ((OBJ*)e)->pt_GetMatrixOld();
-            if (old != mtx) memcpy(old, mtx, 0x90);
-        } else {
-            OF(e, 0x10) = f & ~0x1000ul;
+        // the binary tests ((e->0x14 & 0x400) | 8) != 0, which is always true
+        if (((OF(e, 0x14) & 0x400) | 0x8) != 0) {
+            unsigned long f = OF(e, 0x10);
+            if (f & 0x1000) {
+                OF(e, 0x10) = f & ~0x1000ul;
+            } else {
+                void* mtx = fn_8006D108(e, 1, 1);
+                flag = (unsigned long)mtx;
+                void* old = ((OBJ*)e)->pt_GetMatrixOld();
+                if (old != mtx) memcpy(old, mtx, 0x90);
+            }
         }
     }
     for (unsigned long i = 0; i < OF(self, 0x40dc); i++) {
         char* e = *(char**)(*(char**)(self + 0x40d0) + i * OF(self, 0x40d4));
-        unsigned short c = *(unsigned short*)(e + 0x76);
-        if (c != 0) {
-            *(unsigned short*)(e + 0x76) = c - 1;
-        } else if (fn_801114D4(e)) {
-            fn_801117E4(e, 0, 0);
-            fn_80025548(self + 0x40d0, i);
-            i--;
+        if (*(unsigned short*)(e + 0x76) == 0) {
+            if (fn_801114D4(e)) {
+                fn_801117E4(e, 0, 0);
+                fn_80025548(self + 0x40d0, i);
+                i--;
+            }
+        } else {
+            *(unsigned short*)(e + 0x76) -= 1;
         }
     }
     if (lbl_8054DC34 == 0 && !((ViD*)lbl_8054DD84)->b_LoadList_HasAsync() && DVDGetDriveStatus() == 0) {
@@ -711,31 +723,30 @@ extern "C" void* fn_8006D108(void* o, unsigned long x, unsigned long flag) {
 // ---- 8006D154: rebuild the ViD object lists (queue, release, re-tick) and toggle the two state flags ----
 struct ViD_List_ { char* data; unsigned long stride; char p8[4]; unsigned long count; };
 
-// NONMATCHING: 86.6% loop structure and flag update order
+// NONMATCHING: 97.8% stack/register layout of the loop temporaries
 extern "C" void fn_8006D154(void* vself) {
     char* self = (char*)vself;
-    char* U = (char*)lbl_8054DD84;
+    char* e;
     ViD_List_ L;
     fn_80025028(&L);
-    fn_80025170(U + 0x4138);
+    fn_80025170((char*)lbl_8054DD84 + 0x4138);
     fn_80025094(&L, 4, 10, 0);
     for (unsigned long i = 0; i < OF(self, 0x40c8); i++) {
-        char* e = *(char**)(*(char**)(self + 0x40bc) + i * OF(self, 0x40c0));
+        e = *(char**)(*(char**)(self + 0x40bc) + i * OF(self, 0x40c0));
         if (e && OF(e, 0x8c) == 0) {
             unsigned long f = OF(e, 0x18);
             if ((f & 0x10000000) && !(f & 0x4) && !(f & 0x20000000)) {
-                void* tmp = e;
-                fn_80025230(&L, &tmp);
+                fn_80025230(&L, &e);
             }
         }
     }
     for (unsigned long i = 0; i < L.count; i++) {
-        char* e = *(char**)(L.data + i * L.stride);
+        e = *(char**)(L.data + i * L.stride);
         if (e) fn_801117E4(e, 0, 0);
     }
     fn_80025120(&L);
     for (unsigned long i = 0; i < OF(self, 0x40c8); i++) {
-        char* e = *(char**)(*(char**)(self + 0x40bc) + i * OF(self, 0x40c0));
+        e = *(char**)(*(char**)(self + 0x40bc) + i * OF(self, 0x40c0));
         if (e && OF(e, 0x8c) == 0) {
             unsigned long f = OF(e, 0x18);
             if (f & 0x4) {
@@ -750,19 +761,19 @@ extern "C" void fn_8006D154(void* vself) {
             }
         }
     }
-    for (unsigned long i = 0; i < OF(U, 0x4144); i++) {
-        char* e = *(char**)(*(char**)(U + 0x4138) + i * OF(U, 0x413c));
+    for (unsigned long i = 0; i < OF(lbl_8054DD84, 0x4144); i++) {
+        e = *(char**)(*(char**)((char*)lbl_8054DD84 + 0x4138) + i * OF(lbl_8054DD84, 0x413c));
         if (e && (OF(e, 0x18) & 0x10)) {
             ((OBJ*)e)->SetTickApply();
             fn_8006D3BC(e);
             ((OBJ*)e)->Reinit();
         }
     }
-    for (unsigned long i = 0; i < OF(U, 0x4144); i++) {
-        char* e = *(char**)(*(char**)(U + 0x4138) + i * OF(U, 0x413c));
+    for (unsigned long i = 0; i < OF(lbl_8054DD84, 0x4144); i++) {
+        e = *(char**)(*(char**)((char*)lbl_8054DD84 + 0x4138) + i * OF(lbl_8054DD84, 0x413c));
         if (e) fn_80111550(e);
     }
-    fn_80025170(U + 0x4138);
+    fn_80025170((char*)lbl_8054DD84 + 0x4138);
     OF(self, 0x7140) = (OF(self, 0x7140) == 0);
     OF(self, 0x7144) = (OF(self, 0x7144) == 0);
     fn_80025044(&L, -1);
@@ -777,18 +788,20 @@ extern "C" void fn_8006D3BC(void* vo) {
 }
 
 // ---- 8006B9EC: read the ViD / K3D / SCR configuration keys (defines, overrides and tuning values) ----
-#define CFGKEY(off) ((const char*)(lbl_804261F8 + (off)))
-// NONMATCHING: 65.0% config read sequence transcribed; branch layout differs
+// NONMATCHING: 94.4% stack layout of the locals and register allocation
+#define CFGKEY(off) ((const char*)(K + (off)))
 extern "C" void fn_8006B9EC() {
+    char* K = (char*)lbl_804261F8;
+    char* B = (char*)lbl_804AAED8;
     char buf[8];
     unsigned long found, found2;
     fn_8003C134(buf, lbl_8044CCE0[lbl_8054D170]);
     for (unsigned long i = 0; i < fn_8003C0FC(buf); i++) buf[i] = STD_toupper(buf[i]);
     CFG_Define(buf);
     {
-        char* seg = lbl_804AAED8 + 0x100;
+        char* seg = B + 0x100;
         if (seg && *seg) {
-            for (char* p = lbl_804AAED8 + 0x100; *p; p++) {
+            for (char* p = B + 0x100; *p; p++) {
                 if (*p == ';') {
                     *p = 0;
                     CFG_Define(seg);
@@ -798,9 +811,9 @@ extern "C" void fn_8006B9EC() {
         }
     }
     {
-        char* seg = lbl_804AAED8 + 0x300;
+        char* seg = B + 0x300;
         if (seg && *seg) {
-            for (char* p = lbl_804AAED8 + 0x300; *p; p++) {
+            for (char* p = B + 0x300; *p; p++) {
                 if (*p == ';') {
                     *p = 0;
                     CFG_UnDefine(seg);
@@ -809,11 +822,9 @@ extern "C" void fn_8006B9EC() {
             }
         }
     }
-    if (lbl_804AAED8[0x500]) CFG_SetUserTarget(lbl_804AAED8 + 0x500);
+    if (B[0x500]) CFG_SetUserTarget(B + 0x500);
     ((SLib*)lbl_8054E004)->ReadConfig();
 
-    char* root = (char*)lbl_8054E178;
-    char* U = (char*)lbl_8054DD84;
 
     unsigned long v = fn_8002F8E4(CFGKEY(0x180), &found);
     lbl_8054D160 = found ? v : 500000;
@@ -821,34 +832,34 @@ extern "C" void fn_8006B9EC() {
     lbl_8054DDF8 = (found != 0);
     float fv = fn_8002FA0C(CFGKEY(0x1b0), &found);
     if (!found) fv = 0.0f;
-    *(float*)(U + 0x41c4) = fv;
+    *(float*)(((char*)lbl_8054DD84) + 0x41c4) = fv;
     v = fn_8002F8E4(CFGKEY(0x1c0), &found);
-    OF(U, 0x41cc) = found ? v : 4;
+    OF(lbl_8054DD84, 0x41cc) = found ? v : 4;
     v = fn_8002F8E4(CFGKEY(0x1d8), &found);
     lbl_8054D124 = found ? v : 0x20000;
     v = fn_8002F8E4(CFGKEY(0x1f0), &found);
-    if (found) *(unsigned char*)(root + 0xbe) = (unsigned char)v;
+    if (found) *(unsigned char*)(((char*)lbl_8054E178) + 0xbe) = (unsigned char)v;
     v = fn_8002F8E4(CFGKEY(0x208), &found);
-    if (found) OF(root, 0x94) = v;
+    if (found) OF(((char*)lbl_8054E178), 0x94) = v;
     v = fn_8002F8E4(CFGKEY(0x220), &found);
-    OF(root, 0x90) = (found && v != 0);
+    OF(((char*)lbl_8054E178), 0x90) = (found && v != 0);
     v = fn_8002F8E4(CFGKEY(0x238), &found);
-    OF(root, 0xa8) = (found && v != 0);
+    OF(((char*)lbl_8054E178), 0xa8) = (found && v != 0);
     lbl_8054E110 = fn_8002FA0C(CFGKEY(0x24c), &found);
     v = fn_8002F8E4(CFGKEY(0x260), &found);
-    if (found) *(unsigned char*)(root + 0xbf) = (unsigned char)v;
-    else *(unsigned char*)(root + 0xbf) = 1;
+    if (found) *(unsigned char*)(((char*)lbl_8054E178) + 0xbf) = (unsigned char)v;
+    else *(unsigned char*)(((char*)lbl_8054E178) + 0xbf) = 1;
     v = fn_8002F8E4(CFGKEY(0x280), &found);
-    if (found) *(unsigned char*)(root + 0xc0) = (unsigned char)v;
-    else *(unsigned char*)(root + 0xc0) = 0;
+    if (found) *(unsigned char*)(((char*)lbl_8054E178) + 0xc0) = (unsigned char)v;
+    else *(unsigned char*)(((char*)lbl_8054E178) + 0xc0) = 0;
     v = fn_8002F8E4(CFGKEY(0x2a0), &found);
-    if (found) OF(root, 0x860) = (v != 0);
-    else OF(root, 0x860) = 0;
+    if (found) OF(((char*)lbl_8054E178), 0x860) = (v != 0);
+    else OF(((char*)lbl_8054E178), 0x860) = 0;
     v = fn_8002F8E4(CFGKEY(0x2b8), &found);
-    if (found) OF(root, 0x890) = (v != 0);
+    if (found) OF(((char*)lbl_8054E178), 0x890) = (v != 0);
     v = fn_8002F8E4(CFGKEY(0x2d0), &found);
-    if (found) OF(root, 0xf8) = v;
-    else OF(root, 0xf8) = 7;
+    if (found) OF(((char*)lbl_8054E178), 0xf8) = v;
+    else OF(((char*)lbl_8054E178), 0xf8) = 7;
     unsigned long v2ec = fn_8002F8E4(CFGKEY(0x2ec), &found);
     unsigned long found2ec = found;
     unsigned long v304 = fn_8002F8E4(CFGKEY(0x304), &found2);
@@ -857,15 +868,15 @@ extern "C" void fn_8006B9EC() {
     else ((K3D_S*)lbl_8054E178)->RLS_Alloc(1, r5);
     v = fn_8002F8E4(CFGKEY(0x320), &found);
     if (found) {
-        OF(U, 0x9cbc) = (v != 0);
-        OF(root, 0x19e6c) = (v != 0);
+        OF(lbl_8054DD84, 0x9cbc) = (v != 0);
+        OF(((char*)lbl_8054E178), 0x19e6c) = (v != 0);
     } else {
-        OF(U, 0x9cbc) = 0;
-        OF(root, 0x19e6c) = 0;
+        OF(lbl_8054DD84, 0x9cbc) = 0;
+        OF(((char*)lbl_8054E178), 0x19e6c) = 0;
     }
     v = fn_8002F8E4(CFGKEY(0x334), &found);
-    if (found) OF(root, 0x19e70) = (v != 0);
-    else OF(root, 0x19e70) = 0;
+    if (found) OF(((char*)lbl_8054E178), 0x19e70) = (v != 0);
+    else OF(((char*)lbl_8054E178), 0x19e70) = 0;
     v = CFG_GetKey(CFGKEY(0x348), &found);
     if (found) lbl_8054DD50 = v;
     else CFG_ReadSwapRef();
@@ -913,7 +924,7 @@ extern char* lbl_8054DD28;
 #define A95_ISDIGIT(c) ((unsigned char)((c) - '0') <= 9)
 #define A95_ISHEXUP(c) ((unsigned char)((c) - 'A') <= 5)
 
-// NONMATCHING: 70.2% option tokenizer transcribed from m2c; block layout differs
+// NONMATCHING: 73.6% sp8 kept in a register instead of the stack slot, block layout differs (logic checked against the asm)
 extern "C" void fn_8006A95C(char* arg0) {
     char num[0x20];
     char* sp8 = arg0;
@@ -961,12 +972,12 @@ extern "C" void fn_8006A95C(char* arg0) {
             num[k] = 0;
             lbl_8054D110 = STD_atoi(num);
         } else if (fn_8006B8F0(&sp8, "cfg-define") != 0) {
-            int n = 0;
+            int n = (int)fn_8003C0FC(defbuf);
             while (*sp8 != 0 && *sp8 != 0x20) { defbuf[n++] = *sp8; sp8++; }
             defbuf[n] = ';';
             defbuf[n + 1] = 0;
         } else if (fn_8006B8F0(&sp8, "cfg-undef") != 0) {
-            int n = 0;
+            int n = (int)fn_8003C0FC(undefbuf);
             while (*sp8 != 0 && *sp8 != 0x20) { undefbuf[n++] = *sp8; sp8++; }
             undefbuf[n] = ';';
             undefbuf[n + 1] = 0;
@@ -986,9 +997,11 @@ extern "C" void fn_8006A95C(char* arg0) {
         } else if (fn_8006B8F0(&sp8, "res") != 0) {
             char* d = sp8;
             int k = 0;
-            while (A95_ISDIGIT(*d)) { num[k++] = *d++; sp8 = d; }
-            num[k] = 0;
-            lbl_8054D114 = STD_atoi(num);
+            if (A95_ISDIGIT(sp8[0])) {
+                while (A95_ISDIGIT(*d)) { num[k++] = *d++; sp8 = d; }
+                num[k] = 0;
+                lbl_8054D114 = STD_atoi(num);
+            }
             if ((sp8[0] == 'x' || sp8[0] == '*') && A95_ISDIGIT(sp8[1])) {
                 sp8++;
                 d = sp8;
@@ -1123,6 +1136,7 @@ extern "C" void fn_8006A95C(char* arg0) {
                 if (fn_8006B8F0(&sp8, "inputfile") != 0) {
                     lbl_8054DB68 = 1;
                     int n = 0;
+                    while (*sp8 == 0x0a || *sp8 == 0x0d || *sp8 == 0x20 || *sp8 == 9) sp8++;
                     if (*sp8 == '"') {
                         char* q = sp8 + 1;
                         sp8 = q;
@@ -1149,6 +1163,7 @@ extern "C" void fn_8006A95C(char* arg0) {
                     fn_8003C134(lbl_804A0F70, lbl_80449C10);
                 } else if (fn_8006B8F0(&sp8, "outputdir") != 0) {
                     int n = 0;
+                    while (*sp8 == 0x0a || *sp8 == 0x0d || *sp8 == 0x20 || *sp8 == 9) sp8++;
                     if (*sp8 == '"') {
                         char* q = sp8 + 1;
                         sp8 = q;

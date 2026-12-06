@@ -12,7 +12,7 @@ struct K3D_GraphicInstance;
 struct K3D_Scene {
     void RegisterInstanceVisibility(K3D_GraphicInstance* inst, const unsigned short* ids, unsigned short count);
     void ComputeSectorListFromBV(unsigned char flag, const MTH_tt_TrMatrix* m, const BV_BoundingVolume* bv,
-                                 unsigned long ul, unsigned short* sectors, unsigned long& count);
+                                 unsigned long ul, unsigned short* sectors, unsigned long& count);    void UpdateInstanceSorting(K3D_GraphicInstance* inst);
 };
 struct K3D_Engine_ { char pad[0x10]; K3D_Scene* scene; };
 struct MTH_tt_Vector2;
@@ -24,6 +24,7 @@ struct WRG_Obj { virtual ~WRG_Obj(); };     // polymorphic element deleted throu
 class K3D_GraphicInstance {
 public:
     void SetMatrix(const MTH_tt_TrMatrix& m);
+    void SetBV(BV_BoundingVolume* bv);
 };
 
 #define U32(p, off) (*(unsigned long*)((char*)(p) + (off)))
@@ -96,6 +97,45 @@ extern "C" void fn_800403C4(void* heap, void* p);
 extern "C" void LOA_AddRefToAddress__FPvl(void* p, long n);
 extern "C" void* __ct__3WRGFv(void* self);
 extern "C" void fn_801B3E90(void* self, long i);
+extern "C" long fn_8003101C(void* loader, void* ref, long* out, long b, long c, long d);
+extern "C" long fn_801216E8(char* obj, long cur, void* ref4);
+extern "C" void fn_801217E8(char* obj, void* p);
+extern "C" unsigned long fn_8002CCDC(void* cursor, long kind, long a, long b);
+extern "C" unsigned long fn_8002CD98(void* cursor, long n, long a);
+extern "C" float fn_8002CE54(void* cursor, long n, long a);
+extern "C" unsigned char fn_8002C964(void* cursor, long kind, long flags);
+extern "C" void fn_8002D720(void* dst, void* cur, unsigned long n, long type, long flags);
+extern "C" void fn_8002D9B8(void* dst, void* cur, long n, long type, long flags);
+extern "C" void fn_8002DD9C(void* dst, void* cur, unsigned char mode, const char* name);
+extern "C" unsigned long fn_80026B40(unsigned long v);
+extern "C" void fn_80113E74(LOA_tt_Ref* ref);
+struct K3D_visual { static void p_Callback_LoadVisual(LOA_tt_Ref* loa); };
+struct K3D_material { static void p_Callback_LoadMaterial(LOA_tt_Ref* loa); };
+#define U16(p, off) (*(unsigned short*)((char*)(p) + (off)))
+#define PTR(p, off) (*(char**)((char*)(p) + (off)))
+#define F32(p, off) (*(float*)((char*)(p) + (off)))
+extern "C" void* fn_802CC540(void* a, unsigned long b, unsigned long c, unsigned long d);
+extern "C" void* fn_800401B0(void* heap, unsigned long total, unsigned long elem, void* slot);
+extern "C" void* fn_80168918(void* blk);
+extern "C" long fn_80168958(void* pool, unsigned long n);
+extern "C" void* __ct__18K3D_VisualInstanceFv(void* self);
+extern "C" void __ct__9BV_SphereFv(void* self);
+extern "C" void __dt__9BV_SphereFv(void* self, long flag);
+extern "C" void __register_global_object(void* obj, void* dtor, void* handle);
+extern "C" void* memset(void* d, int c, unsigned long n);
+float MTH_f32_TrMatrixGetMaxScaleDiag(const MTH_tt_TrMatrix* m);
+extern float lbl_8054F178;                 // box init (large)
+extern float lbl_8054FC18;                 // box init (small)
+extern float lbl_8054DBB8;                 // float constant passed by address
+extern "C" void fn_801AEC3C(void* self, void* p);
+struct ROPeElemCopy { char b[0x38]; };
+struct ROPeBoxArg { unsigned long pad[3]; float v[6]; };
+extern char lbl_804BEF98[0x40];            // static BV_Sphere
+extern char lbl_804BEF88[0x10];            // its global-object handle
+extern signed char lbl_8054DFD8;           // sphere initialised flag
+extern void* lbl_8054DF60;                 // instance pool (block list)
+class K3D_geometric { public: void ComputeBV(MTH_tt_Vector3* v, MTH_tt_TrMatrix* m); };
+class K3D_VertexFormatManager { public: unsigned long* GetVertexFormat(unsigned long flags); };
 
 #define VT_OF(p) (*(void***)(void*)(p))
 
@@ -114,7 +154,7 @@ class WRG {
 public:
     virtual ~WRG();
     static void operator delete(void* p) { fn_800403C4(lbl_804A807C, p); }
-    static void p_Callback_LoadWRG(LOA_tt_Ref* loa);
+    static WRG* p_Callback_LoadWRG(LOA_tt_Ref* loa);
     WRG* po_GetNewInstance(OBJ* o, MDF* m);
     void Destroy(unsigned long a, unsigned long b);
     WRG* po_Duplicate(OBJ* o, unsigned long ul, MDF* m);
@@ -280,9 +320,105 @@ extern "C" unsigned long fn_801B3E94(void* self) {
     return 0;
 }
 
+// ---- 0x801B3E9C: WRG::p_Callback_LoadWRG(LOA_tt_Ref*): LOA callback that builds the wire object from the stream
+// (anchor records, per-anchor LOA sub-requests). Returns the new WRG or 0.
+// NONMATCHING: 97% register allocation and loop schedule; logic verified block by block
+WRG* WRG::p_Callback_LoadWRG(LOA_tt_Ref* ref) {
+    char tmpbuf[0x5C];
+    __ct__3WRGFv(tmpbuf);
+    long cur;
+    long size;
+    cur = fn_8003101C(lbl_8054DD80, ref, &size, 0, 0, -1);
+    if (cur == 0) {
+        ((WRG*)tmpbuf)->WRG::~WRG();
+        return 0;
+    }
+    WRG* w = ((WRG*)tmpbuf)->po_GetNewInstance((OBJ*)PTR(ref, 0x8), 0);
+    cur = fn_801216E8((char*)w, cur, PTR(ref, 0x4));
+    if (cur == 0) {
+        if (w != 0) {
+            ((void (*)(WRG*, long))VT_OF(w)[2])(w, 1);
+        }
+        ((WRG*)tmpbuf)->WRG::~WRG();
+        return 0;
+    }
+    w->SetAnchorNumber(fn_8002CCDC(&cur, 2, 0, 0));
+    w->p24 = w->count;
+    w->p3c = fn_8002CD98(&cur, 2, 0);
+    w->p40 = fn_8002CD98(&cur, 2, 0);
+    w->p44 = fn_8002CE54(&cur, 2, 0);
+    w->p48 = fn_8002CE54(&cur, 2, 0);
+    w->p4c = fn_8002C964(&cur, 2, 0);
+    unsigned long h = fn_8002CCDC(&cur, 2, 0, 0);
+    if (h != 0) {
+        fn_800312A4(h, (void**)&w->p28, (void (*)(LOA_tt_Ref*))&K3D_material::p_Callback_LoadMaterial, 0, 0);
+    }
+    if (U16(w, 0x8) != 0) {
+        fn_8002CE54(&cur, 2, 0);
+        if (U16(w, 0x8) > 1) {
+            fn_8002CE54(&cur, 2, 0);
+            fn_8002CD98(&cur, 2, 0);
+        }
+        w->p50 = fn_8002CE54(&cur, 2, 0);
+        w->p58 = fn_8002CCDC(&cur, 2, 0, 0);
+    }
+    if (U16(w, 0x8) > 2) {
+        fn_8002CE54(&cur, 2, 0);
+    }
+    for (long i = 0; i < (long)w->count; i++) {
+        w->recs[i].a00 = fn_8002CE54(&cur, 2, 0);
+        w->recs[i].a04 = fn_8002CE54(&cur, 2, 0);
+        w->recs[i].a08 = fn_8002CE54(&cur, 2, 0);
+        if (U16(w, 0x8) == 0) {
+            fn_8002CE54(&cur, 2, 0);
+        }
+        unsigned long h1 = fn_8002CCDC(&cur, 2, 0, 0);
+        if (h1 != 0) {
+            fn_800312A4(h1, (void**)&w->recs[i].p14, (void (*)(LOA_tt_Ref*))fn_80113E74, 0, 0);
+        }
+        if (fn_8002C964(&cur, 2, 0)) {
+            w->arr38[i] = fn_8001CBD8(lbl_804A807C, 0x14);
+            fn_8002D720(0, &cur, 0x20, 3, 0);
+            ((unsigned long*)w->arr38[i])[0] = fn_8002CCDC(&cur, 2, 0, 0);
+            ((unsigned long*)w->arr38[i])[2] = fn_8002CCDC(&cur, 2, 0, 0);
+            ((unsigned long*)w->arr38[i])[1] = fn_8002CCDC(&cur, 2, 0, 0);
+            ((void**)w->arr38[i])[3] = fn_8001CBD8(lbl_804A807C, ((unsigned long*)w->arr38[i])[1] * 4);
+            fn_8002D9B8(((void**)w->arr38[i])[3], &cur, ((long*)w->arr38[i])[1], 2, 0);
+            fn_8002DD9C(0, &cur, 1, 0);
+            fn_8002DD9C(0, &cur, 1, 0);
+            for (unsigned long j = 0; j < ((unsigned long*)w->arr38[i])[1]; j++) {
+                unsigned long* a2 = (unsigned long*)((void**)w->arr38[i])[3];
+                a2[j] = fn_80026B40(a2[j]);
+            }
+            ((void**)w->arr38[i])[4] = 0;
+        } else {
+            w->arr38[i] = 0;
+        }
+        if (fn_8002C964(&cur, 2, 0)) {
+            unsigned long h2 = fn_8002CCDC(&cur, 2, 0, 0);
+            if (h2 != 0) {
+                fn_800312A4(h2, (void**)((char*)w->arr30 + i * 4), (void (*)(LOA_tt_Ref*))&K3D_visual::p_Callback_LoadVisual, 0, 0);
+            }
+        } else {
+            w->arr30[i] = 0;
+        }
+        w->SetAnchorHungObjNumber((int)i, fn_8002CCDC(&cur, 2, 0, 0));
+        w->recs[i].p1c = w->recs[i].count18;
+        for (unsigned long j = 0; j < w->recs[i].count18; j++) {
+            unsigned long h3 = fn_8002CCDC(&cur, 2, 0, 0);
+            if (h3 != 0) {
+                fn_800312A4(h3, (void**)((char*)w->recs[i].arr20 + j * 4), (void (*)(LOA_tt_Ref*))fn_80113E74, 0, 0);
+            }
+        }
+    }
+    fn_801217E8((char*)w, PTR(ref, 0x4));
+    ((WRG*)tmpbuf)->WRG::~WRG();
+    return w;
+}
+
 // ---- 0x801B4410: WRG::Load(OBJ*, unsigned long, void**), this unused
 long WRG::Load(OBJ* obj, unsigned long ul, void** pp) {
-    fn_800312A4(ul, pp, &WRG::p_Callback_LoadWRG, obj, 0);
+    fn_800312A4(ul, pp, (void (*)(LOA_tt_Ref*))&WRG::p_Callback_LoadWRG, obj, 0);
     return 1;
 }
 
@@ -297,6 +433,171 @@ void WRG::AfterLoading() {
             *(void**)((char*)this->arr34[i] + 0x16C) = this->arr38[i];
         }
     }
+}
+
+// ---- 0x801B44E4: WRG::CreateWireMesh(int i): builds the K3D visual instance of anchor i from its geometry.
+// The instance comes from a block pool (lbl_8054DF60: block list +0x0, count +0x4, capacity +0x8, elements per block
+// +0xC, element size +0x10); a new block is a free list of 0x180-byte elements linked through their first word.
+// NONMATCHING: 90% pool search/creation branch layout and register allocation; logic verified
+void WRG::CreateWireMesh(int i) {
+    void* geo = this->arr30[i];
+    if (geo == 0) {
+        return;
+    }
+    ((K3D_geometric*)geo)->ComputeBV(0, 0);
+    U32(geo, 0x20) |= 0x8000;
+    if (this->arr34[i] != 0) {
+        ((void (*)(void*, long))VT_OF(this->arr34[i])[2])(this->arr34[i], 1);
+    }
+    char* pool = (char*)lbl_8054DF60;
+    void* inst = 0;
+    for (unsigned long j = 0; j < U32(pool, 0x4); j++) {
+        inst = fn_80168918(((void**)*(void**)pool)[j]);
+        if (inst != 0) {
+            goto have_inst;
+        }
+    }
+    {
+        unsigned long per = U32(pool, 0xC);
+        unsigned long size = U32(pool, 0x10);
+        unsigned long pad = 0x10 - ((0x10 / size) * size);
+        unsigned long mask = (unsigned long)(0 - (pad != 0));
+        unsigned long off = (size - pad) & mask;
+        unsigned long hdr = off + 0x10;
+        unsigned long total = hdr + per * 0x180;
+        void* res = fn_802CC540(0, off, mask, pad);
+        unsigned long hidx = (res != 0) ? *(unsigned long*)((char*)res + (*(unsigned long*)(lbl_804A807C + 0x388)) * 4) : 0;
+        void* slot = *(void**)(lbl_804A807C + hidx * 0x2c + 0x3c);
+        char* blk = (char*)fn_800401B0(lbl_804A807C, total, size, slot);
+        if (blk != 0) {
+            U32(blk, 0x0) = 0;
+            U32(blk, 0x4) = U32(pool, 0xC);
+            U32(blk, 0x8) = 0;
+            char* arr = blk + hdr;
+            *(char**)(blk + 0xC) = (arr != 0) ? arr : blk + 0x10;
+            char* e = *(char**)(blk + 0xC);
+            unsigned long n = U32(pool, 0xC) - 1;
+            for (unsigned long k = 0; k < n; k++) {
+                U32(e, 0x0) = k + 1;
+                e += 0x180;
+            }
+            U32(e, 0x0) = (unsigned long)-1;
+        }
+        long pushOk;
+        if (U32(pool, 0x0) == 0 || U32(pool, 0x4) == U32(pool, 0x8)) {
+            unsigned long c = U32(pool, 0x8);
+            unsigned long nc = ((c * 3) >> 1) + 4;
+            if (nc > c * 2) {
+                nc = c * 2;
+            }
+            if (nc < 4) {
+                nc = 4;
+            }
+            pushOk = fn_80168958(pool, nc);
+        } else {
+            pushOk = 1;
+        }
+        if (pushOk != 0) {
+            ((void**)*(void**)pool)[U32(pool, 0x4)] = blk;
+            unsigned long nn = U32(pool, 0x4) + 1;
+            if (nn > U32(pool, 0x8)) {
+                fn_80168958(pool, nn);
+            }
+            U32(pool, 0x4) = nn;
+        }
+        inst = fn_80168918(((void**)*(void**)pool)[U32(pool, 0x4) - 1]);
+    }
+have_inst:
+    if (inst != 0) {
+        inst = __ct__18K3D_VisualInstanceFv(inst);
+    }
+    char* v = (char*)inst;
+    U32(v, 0xB8) = (unsigned long)geo;
+    U32(v, 0xBC) = (unsigned long)geo;
+    U32(v, 0x148) = U32(geo, 0x9C);
+    U32(v, 0xC0) = (unsigned long)this->p28;
+    U32(v, 0xC4) = 0x40E1;
+    U32(v, 0x14) = 0x40E1;
+    U32(v, 0x8) |= 0x20000;
+    MTH_tt_TrMatrix tm;
+    memset(&tm, 0, 0x90);
+    float* tf = (float*)&tm;
+    tf[31] = lbl_8054F078;
+    tf[26] = lbl_8054F078;
+    tf[21] = lbl_8054F078;
+    tf[16] = lbl_8054F078;
+    tf[15] = lbl_8054F078;
+    tf[10] = lbl_8054F078;
+    tf[5] = lbl_8054F078;
+    tf[0] = lbl_8054F078;
+    ((K3D_GraphicInstance*)v)->SetMatrix(tm);
+    ((K3D_GraphicInstance*)v)->SetBV(*(BV_BoundingVolume**)((char*)geo + 0x14));
+    U32(v, 0xFC) = this->p3c;
+    U32(v, 0x100) = this->p40;
+    U32(v, 0x104) = this->p3c;
+    U32(v, 0x108) = this->p3c;
+    F32(v, 0x10C) = this->p44;
+    F32(v, 0x110) = this->p48;
+    U8(v, 0xCE) = this->p4c;
+    U32(v, 0xE0) = this->p58;
+    F32(v, 0x20) = this->p50;
+    if (U32(lbl_8054E178, 0x19E68) != 0 && U32(v, 0x4) != 0) {
+        if (lbl_8054DFD8 == 0) {
+            __ct__9BV_SphereFv(lbl_804BEF98);
+            __register_global_object(lbl_804BEF98, (void*)__dt__9BV_SphereFv, lbl_804BEF88);
+            lbl_8054DFD8 = 1;
+        }
+        void* vis = *(void**)(v + 0x4);
+        void** visvt = *(void***)((char*)vis + 0x4);
+        ((void (*)(void*, void*, void*))visvt[18])(vis, v + 0x28, lbl_804BEF98);
+        if (F32(lbl_804BEF98, 0x1C) > lbl_8054F060) {
+            float f1 = MTH_f32_TrMatrixGetMaxScaleDiag((const MTH_tt_TrMatrix*)(v + 0x28));
+            float f2 = F32(lbl_8054E178, 0xD30) * F32(lbl_804BEF98, 0x1C);
+            float f3 = f2 * f1;
+            F32(v, 0xDC) = F32(v, 0x20) / f3;
+            lbl_8054E090->scene->UpdateInstanceSorting((K3D_GraphicInstance*)v);
+        }
+    }
+    unsigned long flags = ((unsigned long (*)(void*))VT_OF(geo)[8])(geo);
+    long fc = (long)U32(v, 0xFC);
+    if (fc == -1 && (long)U32(v, 0x100) == -2) {
+        U32(v, 0x104) = (unsigned long)-2;
+        flags |= 0x1000;
+        U32(v, 0x108) = (unsigned long)-1;
+        U32(geo, 0x10) |= 0x1000;
+    } else if (fc == -2) {
+        U32(v, 0x104) = (unsigned long)-2;
+        flags |= 0x1000;
+        U32(geo, 0x10) |= 0x1000;
+    } else if ((long)U32(v, 0x100) == -2) {
+        U32(v, 0x108) = (unsigned long)-2;
+        flags |= 0x2000;
+        U32(geo, 0x10) |= 0x2000;
+    }
+    for (unsigned long j = 0, off = 0; j < U32(geo, 0x44); j++, off += 0x14) {
+        long k = *(long*)(*(char**)((char*)geo + 0x48) + off);
+        if (fc == k) {
+            flags |= 0x1000;
+            U32(geo, 0x10) |= 0x1000;
+            if ((flags & 0x3000) == 0x3000) {
+                break;
+            }
+        } else if ((long)U32(v, 0x100) == k) {
+            flags |= 0x2000;
+            U32(geo, 0x10) |= 0x2000;
+            if ((flags & 0x3000) == 0x3000) {
+                break;
+            }
+        }
+    }
+    unsigned long* fmt = (unsigned long*)U32(v, 0x148);
+    if (fmt == 0 || *fmt != flags) {
+        void* mgr = *(void**)((char*)lbl_8054E178 + 0x19E58);
+        U32(v, 0x148) = (unsigned long)((K3D_VertexFormatManager*)mgr)->GetVertexFormat(flags);
+    }
+    this->arr30[i] = geo;
+    this->arr34[i] = v;
+    ((void (*)(void*, long, void**))VT_OF(this)[19])(this, 0, this->arr34);
 }
 
 // ---- 0x801B3E90: WRG::ComputeWirePositions(int): tail call to CreateWireMesh.
@@ -390,6 +691,93 @@ extern "C" void fn_801B4A4C(ROPe* self) {
 
 // ---- 0x801B4B3C: ROPe::ApplyAlways() (empty)
 extern "C" void fn_801B4B3C(void* self) {
+}
+
+// ---- 0x801B4B40: ROPe bounding box (no real name yet): min/max over every element's segment list, grown by the
+// margin at +0x680, handed to the bounding volume at +0x70 (vptr at +4, slot 4), then the instance at +0x6C is set
+// to 0 through its vtable slot 3.
+// NONMATCHING: 87% register allocation and copy scheduling in the segment loop; logic verified
+extern "C" void fn_801B4B40(void* self) {
+    fn_801AEC3C((char*)self + 0x22C, &lbl_8054DBB8);
+    if (U32(self, 0x674) != 0 && *(void**)((char*)self + 0x668) != 0) {
+        float f1 = lbl_8054F178;
+        float f2 = lbl_8054F178;
+        float f3 = lbl_8054F178;
+        float f4 = lbl_8054FC18;
+        float f5 = lbl_8054FC18;
+        float f6 = lbl_8054FC18;
+        unsigned long n = U32(self, 0x674);
+        for (unsigned long k = 0; k < n; k++) {
+            ROPeElemCopy e = *(ROPeElemCopy*)((char*)self + k * 0x38 + 0x27C + 4);
+            unsigned long cnt = *(unsigned long*)(*(char**)((char*)self + 0x670) + k * 0xC + 8);
+            char* seg = *(char**)(e.b + 0x14);
+            unsigned long j = 0;
+            for (unsigned long c = cnt; c > 0; c--, j += 0xC) {
+                char* a = *(char**)(seg + 0xC);
+                char* b = *(char**)(seg + 0x10);
+                char* recp = *(char**)((char*)self + 0x670) + k * 0xC;
+                MTH_M_VecCopy((MTH_tt_Vector3*)(*(char**)recp + j), (MTH_tt_Vector3*)a);
+                MTH_M_VecCopy((MTH_tt_Vector3*)(*(char**)(recp + 4) + j), (MTH_tt_Vector3*)b);
+                if (F32(a, 0) < f1) {
+                    f1 = F32(a, 0);
+                }
+                if (F32(b, 0) < f1) {
+                    f1 = F32(b, 0);
+                }
+                if (F32(a, 0) > f4) {
+                    f4 = F32(a, 0);
+                }
+                if (F32(b, 0) > f4) {
+                    f4 = F32(b, 0);
+                }
+                if (F32(a, 4) < f2) {
+                    f2 = F32(a, 4);
+                }
+                if (F32(b, 4) < f2) {
+                    f2 = F32(b, 4);
+                }
+                if (F32(a, 4) > f5) {
+                    f5 = F32(a, 4);
+                }
+                if (F32(b, 4) > f5) {
+                    f5 = F32(b, 4);
+                }
+                if (F32(a, 8) < f3) {
+                    f3 = F32(a, 8);
+                }
+                if (F32(b, 8) < f3) {
+                    f3 = F32(b, 8);
+                }
+                if (F32(a, 8) > f6) {
+                    f6 = F32(a, 8);
+                }
+                if (F32(b, 8) > f6) {
+                    f6 = F32(b, 8);
+                }
+                seg = *(char**)(seg + 0x20);
+            }
+        }
+        void* bv = *(void**)((char*)self + 0x70);
+        if (bv != 0) {
+            float m = F32(self, 0x680);
+            f1 = f1 - m;
+            f4 = f4 + m;
+            f2 = f2 - m;
+            f5 = f5 + m;
+            f3 = f3 - m;
+            f6 = f6 + m;
+            ROPeBoxArg bx;
+            bx.v[0] = f1;
+            bx.v[1] = f2;
+            bx.v[2] = f3;
+            bx.v[3] = f4;
+            bx.v[4] = f5;
+            bx.v[5] = f6;
+            void** bvt = *(void***)((char*)bv + 0x4);
+            ((void (*)(void*, void*, float, float, float, float, float, float))bvt[4])(bv, &bx, f1, f2, f3, f4, f5, f6);
+            ((void (*)(void*, long))VT_OF((char*)self + 0x6C)[3])((char*)self + 0x6C, 0);
+        }
+    }
 }
 
 // ---- 0x801B4D88: ROPe::UpdateRenderState(unsigned char): the argument is unused.
@@ -494,9 +882,9 @@ void ROPeSystem::Render() {
         for (unsigned long k = 6; k < 16; k++) {
             lbl_8044EFB8[k] = (unsigned long)fn_80035C10(0x22222222, 0x7FFFFFFF);
         }
-        float c2 = lbl_8054F07C;
-        float cpi = lbl_8054FC28;
-        float c32 = lbl_8054FC24;
+        register float c2 = lbl_8054F07C;
+        register float cpi = lbl_8054FC28;
+        register float c32 = lbl_8054FC24;
         for (unsigned long j = 0; j < 32; j++) {
             float ang = c2 * (float)j;
             ang = cpi * ang;

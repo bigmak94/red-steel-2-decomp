@@ -133,7 +133,7 @@ extern "C" void* __ct__3GBVFv(void* self) {
 }
 
 // ---- 0x80185368: GBV* GBV::po_GetNewInstance(OBJ*, MDF*): new instance with a pooled BV_OOBox.
-// NONMATCHING: 87% pool loop and page-grow block layout, register allocation (logic verified)
+// NONMATCHING: 90% pool loop keeps item in r28 (target: r3 straight to the join), page-grow block layout (logic verified)
 GBV* GBV::po_GetNewInstance(OBJ* o, MDF* m) {
     GBV* g = spo_GetNewGBVInstance(o, m);
     MTH_tt_Box box;
@@ -141,14 +141,15 @@ GBV* GBV::po_GetNewInstance(OBJ* o, MDF* m) {
     fn_80017540(&box.hi, lbl_8054F078, lbl_8054F078, lbl_8054F078);
 
     BVPool_* pool = lbl_8054DB48;
-    BV_OOBox* item = 0;
+    BV_OOBox* item;
     for (unsigned long i = 0; i < pool->count; i++) {
-        item = ((TOOdynpool<BV_OOBox>::PoolHeader*)pool->data[i])->po_AllocItem();
-        if (item != 0) {
-            break;
+        BV_OOBox* t = ((TOOdynpool<BV_OOBox>::PoolHeader*)pool->data[i])->po_AllocItem();
+        if (t != 0) {
+            item = t;
+            goto found;
         }
     }
-    if (item == 0) {
+    {
         // no free item: add a page
         unsigned long align = pool->align;
         unsigned long rem = 0x10 % align;
@@ -200,6 +201,7 @@ GBV* GBV::po_GetNewInstance(OBJ* o, MDF* m) {
         }
         item = ((TOOdynpool<BV_OOBox>::PoolHeader*)pool->data[pool->count - 1])->po_AllocItem();
     }
+found:
     if (item != 0) {
         item = (BV_OOBox*)__ct__8BV_OOBoxFRC10MTH_tt_Box(item, &box);
     }
@@ -300,7 +302,7 @@ long GBV::b_GetAABox(MTH_tt_Box* box, unsigned long ul) {
 }
 
 // ---- 0x801858A4: resource load callback. Returns the new GBV, or 0.
-// NONMATCHING: 90% BV pool search loop branch layout, register allocation (logic verified)
+// NONMATCHING: 91% vptr load scheduled early in the destroy call, pool-page register allocation (logic verified)
 GBV* GBV::p_Callback_LoadGBV(LOA_tt_Ref* loa) {
     long total;
     unsigned long tmp;
@@ -322,14 +324,15 @@ GBV* GBV::p_Callback_LoadGBV(LOA_tt_Ref* loa) {
     if (fn_8002CCDC(&total, 2, 0, 0) != 0) {
         // BV_OOBox from its pool
         BVPool_* pool = lbl_8054DB48;
-        BV_OOBox* item = 0;
+        BV_OOBox* item;
         for (unsigned long i = 0; i < pool->count; i++) {
-            item = ((TOOdynpool<BV_OOBox>::PoolHeader*)pool->data[i])->po_AllocItem();
-            if (item != 0) {
-                break;
+            BV_OOBox* t = ((TOOdynpool<BV_OOBox>::PoolHeader*)pool->data[i])->po_AllocItem();
+            if (t != 0) {
+                item = t;
+                goto found_oo;
             }
         }
-        if (item == 0) {
+        {
             unsigned long align = pool->align;
             unsigned long rem = 0x10 % align;
             unsigned long pad = (rem != 0) ? align - rem : 0;
@@ -380,6 +383,7 @@ GBV* GBV::p_Callback_LoadGBV(LOA_tt_Ref* loa) {
             }
             item = ((TOOdynpool<BV_OOBox>::PoolHeader*)pool->data[pool->count - 1])->po_AllocItem();
         }
+    found_oo:
         if (item != 0) {
             item = (BV_OOBox*)__ct__8BV_OOBoxFv(item);
         }

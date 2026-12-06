@@ -99,28 +99,30 @@ extern "C" void fn_8002D720(void* dst, void* cur, long n, long a, long b);
 
 // ---- 0x801704C4: fills the cells of a segment (up to 20), tests each with fn_8016FA34 in direction dir,
 //      then the opposite direction for the cells already passed; returns 1 when every cell passed
-// NONMATCHING: 89.7% loop counter and negated direction take the other registers (logic verified)
+// NONMATCHING: 98.6% loop counter and negated direction take the other registers (logic verified)
 extern "C" long fn_801704C4(GRI* g, MTH_tt_Vector3* a, MTH_tt_Vector3* b, long dir, long c) {
     MTH_tt_Vector3 buf[20];
+    long k;
     long n = fn_8016FEA4(g, a, b, dir, c, buf);
-    long k = 0;
+    k = 0;
     while (k < n) {
         if (fn_8016FA34(g, &buf[k], (signed char)dir) == 0) {
             break;
         }
         k++;
     }
-    if (k == n) {
-        return 1;
+    if (k != n) {
+        long j;
+        for (j = 0; j < k; j++) {
+            fn_8016FA34(g, &buf[j], (signed char)-dir);
+        }
+        return 0;
     }
-    for (long j = 0; j < k; j++) {
-        fn_8016FA34(g, &buf[j], (signed char)-dir);
-    }
-    return 0;
+    return 1;
 }
 
 // ---- 0x8017057C: same walk as fn_801704C4 with the segment cells from fn_80170088
-// NONMATCHING: 89.7% loop counter and negated direction take the other registers (logic verified)
+// NONMATCHING: 98.6% loop counter and negated direction take the other registers (logic verified)
 extern "C" long fn_8017057C(GRI* g, MTH_tt_Vector3* a, MTH_tt_Vector3* b, long dir) {
     MTH_tt_Vector3 buf[20];
     long n = fn_80170088(g, a, b, dir, buf);
@@ -131,17 +133,17 @@ extern "C" long fn_8017057C(GRI* g, MTH_tt_Vector3* a, MTH_tt_Vector3* b, long d
         }
         k++;
     }
-    if (k == n) {
-        return 1;
+    if (k != n) {
+        for (long j = 0; j < k; j++) {
+            fn_8016FA34(g, &buf[j], (signed char)-dir);
+        }
+        return 0;
     }
-    for (long j = 0; j < k; j++) {
-        fn_8016FA34(g, &buf[j], (signed char)-dir);
-    }
-    return 0;
+    return 1;
 }
 
 // ---- 0x80170634: every cell of the rectangle spanned by a and b (at most 200 cells), tested with fn_8016FA34
-// NONMATCHING: 58.9% the four corner floats stay in f30/f31 instead of the stack (+36 bytes); logic verified
+// NONMATCHING: 73.1% corner floats marked volatile to force the stack spills of the target (reloads and frame differ); logic verified
 extern "C" long fn_80170634(GRI* g, MTH_tt_Vector3* a, MTH_tt_Vector3* b, long dir) {
     MTH_tt_Vector3 ent[200];
     unsigned long ix0 = 0;
@@ -151,33 +153,29 @@ extern "C" long fn_80170634(GRI* g, MTH_tt_Vector3* a, MTH_tt_Vector3* b, long d
     unsigned long n = 0;
     unsigned long k = 0;
     unsigned long j = 0;
-    float minX;
-    float maxX;
-    float minY;
-    float maxY;
+    volatile float minX;
+    volatile float maxX;
+    volatile float minY;
+    volatile float maxY;
     float x;
     float y;
 
     fn_8016B05C(g, a, &ix0, &iy0);
-    float x0 = (float)ix0 + g->startPos->x;
-    float y0 = (float)iy0 + g->startPos->y;
+    minX = (float)ix0 + g->startPos->x;
+    minY = (float)iy0 + g->startPos->y;
     fn_8016B05C(g, b, &ix1, &iy1);
-    float x1 = (float)ix1 + g->startPos->x;
-    float y1 = (float)iy1 + g->startPos->y;
+    maxX = (float)ix1 + g->startPos->x;
+    maxY = (float)iy1 + g->startPos->y;
 
-    if (x0 > x1) {
-        maxX = x0;
-        minX = x1;
-    } else {
-        maxX = x1;
-        minX = x0;
+    if (minX > maxX) {
+        float t = minX;
+        minX = maxX;
+        maxX = t;
     }
-    if (y0 > y1) {
-        maxY = y0;
-        minY = y1;
-    } else {
-        maxY = y1;
-        minY = y0;
+    if (minY > maxY) {
+        float t = minY;
+        minY = maxY;
+        maxY = t;
     }
 
     for (x = minX; x <= maxX; x += g->cellSize) {
@@ -364,7 +362,8 @@ extern "C" char* fn_80170E90(char* self) {
 
 // ---- 0x80170EE0: offset of a position from the object's translation, clamped to maxLen, normalised,
 //      then moved back to the object's translation and kept only when a grid contains it
-// NONMATCHING: 60.0% the target normalises with paired-single frsqrte + Newton, here a division (logic verified)
+// NONMATCHING: 91.7% paired-single vector ops and the frsqrte Newton step follow CAM_800B4938 (GZone_DirNormalize);
+//      register binding of the operands differs (logic verified)
 extern "C" void fn_80170EE0(OBJ* o, MTH_tt_Vector3* p, float maxLen, MTH_tt_Vector3* out) {
     long g = fn_8016C154(p);
     if (g == 0) {
@@ -372,9 +371,21 @@ extern "C" void fn_80170EE0(OBJ* o, MTH_tt_Vector3* p, float maxLen, MTH_tt_Vect
         return;
     }
     MTH_tt_Vector3* t = pt_GetTranslation__3OBJFUl(o, 1);
-    out->x = p->x - t->x;
-    out->y = p->y - t->y;
-    out->z = p->z - t->z;
+    {
+        register MTH_tt_Vector3* _p = p;
+        register MTH_tt_Vector3* _t = t;
+        register MTH_tt_Vector3* _o = out;
+        asm {
+            psq_l f1, 0(_p), 0, 0
+            psq_l f0, 0(_t), 0, 0
+            ps_sub f0, f1, f0
+            psq_st f0, 0(_o), 0, 0
+            psq_l f0, 8(_t), 1, 0
+            psq_l f1, 8(_p), 1, 0
+            ps_sub f0, f1, f0
+            psq_st f0, 8(_o), 1, 0
+        }
+    }
     float mag = PSVECMag(out);
     if (mag == 0.0f) {
         return;
@@ -385,16 +396,55 @@ extern "C" void fn_80170EE0(OBJ* o, MTH_tt_Vector3* p, float maxLen, MTH_tt_Vect
     if (maxLen == 0.0f) {
         maxLen = 1.0f;
     }
-    fn_80015FD4(out, out, 1.0f / mag);
+    {
+        register MTH_tt_Vector3* _o = out;
+        register float sq;
+        asm {
+            psq_l f1, 0(_o), 0, 0
+            ps_mul f1, f1, f1
+            lfs f2, 8(_o)
+            ps_madd f2, f2, f2, f1
+            ps_sum0 sq, f2, f1, f1
+        }
+        if (0.0f != sq) {
+            register float r;
+            register float c05 = 0.5f;
+            register float c3 = 3.0f;
+            register float s;
+            asm {
+                frsqrte r, sq
+                fmuls f2, r, r
+                fmuls f1, r, c05
+                fnmsubs f2, f2, sq, c3
+                fmuls s, f2, f1
+            }
+            fn_80015FD4(out, out, s);
+        } else {
+            out->z = 0.0f;
+            out->y = 0.0f;
+            out->x = 0.0f;
+        }
+    }
     fn_80015FD4(out, out, maxLen);
     t = pt_GetTranslation__3OBJFUl(o, 1);
-    out->x = out->x + t->x;
-    out->y = out->y + t->y;
-    out->z = out->z + t->z;
+    {
+        register MTH_tt_Vector3* _o = out;
+        register MTH_tt_Vector3* _t = t;
+        asm {
+            psq_l f2, 0(_o), 0, 0
+            psq_l f0, 0(_t), 0, 0
+            ps_add f0, f2, f0
+            psq_st f0, 0(_o), 0, 0
+            psq_l f1, 8(_o), 1, 0
+            psq_l f0, 8(_t), 1, 0
+            ps_add f0, f1, f0
+            psq_st f0, 8(_o), 1, 0
+        }
+    }
     if (fn_8016B1F4((GRI*)g, out) == 0) {
-        out->x = 0.0f;
-        out->y = 0.0f;
         out->z = 0.0f;
+        out->y = 0.0f;
+        out->x = 0.0f;
     }
 }
 

@@ -39,6 +39,12 @@ public:
     float f32_ComputeVisibilityDistance(MTH_tt_Vector3* a, MTH_tt_Vector3* b, const MTH_tt_TrMatrix* m);
 };
 extern K3D_Camera* lbl_8054E194;                            // the current camera
+class K3D {
+public:
+    unsigned long GZone_GetForMatrixTransform(K3D_tt_GZone* zones, unsigned long a, unsigned long b, unsigned long c,
+                                              MTH_tt_TrMatrix* m, MTH_tt_Vector3* v1, MTH_tt_Vector3* v2, unsigned long flag);
+    void GZone_GetForce(MTH_tt_Vector3* out, K3D_tt_GZone* z, MTH_tt_Vector3* in);
+};
 
 // Skin bone list (0x48 bytes): +0 bone id (u16), +2 item count (u16), +4 bind matrix, +0x44 items.
 struct SKIN_tt_VertexPonderationList {
@@ -90,16 +96,20 @@ extern "C" void* fn_8001CBD8(void* heap, unsigned long size);
 extern "C" void fn_800403C4(void* heap, void* p);
 extern "C" void fn_8001594C(MTH_tt_Vector3* v);            // zero a vector
 extern "C" void* fn_80040290(void* heap, unsigned long size);
+extern "C" void fn_80040488(void* heap, void* p);
 extern "C" void* memset(void* p, int c, unsigned long n);
 extern "C" void* memcpy(void* d, const void* s, unsigned long n);
-extern "C" float fn_80016250();
+extern "C" float fn_80016250(float x);                     // fabsf
+extern "C" float fn_8018D758(float x);
+void MTH_Matrix44Vec3Transform(MTH_tt_Vector3* out, const MTH_tt_Matrix44* m, const MTH_tt_Vector3* v);
+extern float lbl_8054DBAC;                                  // runtime float (damping factor)
 extern "C" void fn_80010CE0(MTH_tt_Vector3* out, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
 extern "C" void fn_80015FD4(MTH_tt_Vector3* out, const MTH_tt_Vector3* in, float s);
 extern "C" void fn_80033584(MTH_tt_Vector3* dst, const MTH_tt_Vector3* src);
 extern "C" float PSVECMag(const MTH_tt_Vector3* v);
-void MTH_Vec3Add__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(MTH_tt_Vector3* d, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
-void MTH_Vec3AddScale__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3f(MTH_tt_Vector3* d, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b, float s);
-float MTH_f32_Vec3DotProduct__FPC14MTH_tt_Vector3PC14MTH_tt_Vector3(const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
+void MTH_Vec3Add(MTH_tt_Vector3* d, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
+void MTH_Vec3AddScale(MTH_tt_Vector3* d, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b, float s);
+float MTH_f32_Vec3DotProduct(const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
 extern float lbl_8054F270;                                  // collision weight threshold
 
 // Skin vertex influence (0x8 bytes): weight, vertex index (u16).
@@ -379,6 +389,229 @@ unsigned char GOM_skin::ApplyLOD() {
     return (unsigned char)sel;
 }
 
+extern "C" void* fn_800404E8(void* heap, void* p, unsigned long size);
+extern "C" long fn_8003BD54(const void* a, const void* b, unsigned char n);
+bool f32_IsEqualEpsilon(float a, float b, float eps);
+float f32_MyInv(float x);
+
+// NONMATCHING: 92% register allocation and loop shapes (logic verified against every call and branch)
+// ---- 0x802588AC: GOM_skin::GenerateStitchList(flags, ponderations): builds the stitch table (4 weights + 4 bones per
+// entry) of the vertices. Phases: unique stitches per vertex (weights within epsilon), optional merge of weights
+// per stitch (0x80000), optional normalization by the stitch use count (0x80000 path), and for 0x100000: thresholding
+// (f18), bone sort, compaction, merge of close stitches (f10/f14), averaging (0x200000), and the final trim ----
+void GOM_skin::GenerateStitchList(unsigned long flags, K3D_geometric_tt_OneVertexPonderation<8>* ponds) {
+    bool given = (ponds != 0);
+    if (!given) {
+        ponds = ComputeVerticesPonderation(n26);
+    }
+    if (ponds == 0) {
+        return;
+    }
+    n2c = 0;
+    stitch28 = (SKIN_stitch_*)fn_80040290(lbl_804A807C, n20 * 0x14);
+    idx30 = (unsigned short*)fn_8001CBD8(lbl_804A807C, n20 * 2);
+    memcpy(stitch28, ponds, 0x10);
+    memcpy((char*)stitch28 + 0x10, (char*)ponds + 0x20, 4);
+    idx30[0] = 0;
+    n2c = 1;
+
+    for (unsigned long i = 1; i < n20; i++) {
+        K3D_geometric_tt_OneVertexPonderation<8>* rec = ponds + i;
+        long s = (long)n2c - 1;
+        long off = s * 0x14;
+        while (s >= 0) {
+            SKIN_stitch_* cand = (SKIN_stitch_*)((char*)stitch28 + off);
+            bool ok;
+            if (fn_8003BD54(rec->b, cand->b, n26) != 0) {
+                ok = false;
+            } else {
+                ok = true;
+                for (unsigned long k = 0; k < n26; k++) {
+                    if (!f32_IsEqualEpsilon(rec->w[k], cand->w[k], f10)) {
+                        ok = false;
+                        break;
+                    }
+                }
+            }
+            if (ok) {
+                break;
+            }
+            s--;
+            off -= 0x14;
+        }
+        if (s != -1) {
+            idx30[i] = (unsigned short)s;
+        } else {
+            memcpy((char*)stitch28 + n2c * 0x14, rec, 0x10);
+            memcpy((char*)stitch28 + n2c * 0x14 + 0x10, (char*)rec + 0x20, 4);
+            idx30[i] = n2c;
+            n2c++;
+        }
+    }
+
+    if ((flags & 0x100000) == 0) {
+        SKIN_stitch_* old = stitch28;
+        stitch28 = (SKIN_stitch_*)fn_8001CBD8(lbl_804A807C, n20 * 0x14);
+        memcpy(stitch28, old, n20 * 0x14);
+        fn_80040488(lbl_804A807C, old);
+    }
+
+    if ((flags & 0x80000) != 0) {
+        unsigned long* cnt = (unsigned long*)fn_80040290(lbl_804A807C, n2c * 4);
+        memset(cnt, 0, n2c * 4);
+        for (unsigned long i = 0; i < n2c; i++) {
+            memset((char*)stitch28 + i * 0x14, 0, 0x10);
+        }
+        for (unsigned long v = 0; v < n20; v++) {
+            K3D_geometric_tt_OneVertexPonderation<8>* rv = ponds + v;
+            unsigned short idx = idx30[v];
+            for (unsigned long k = 0; k < n26; k++) {
+                SKIN_stitch_* st = (SKIN_stitch_*)((char*)stitch28 + idx * 0x14);
+                st->w[k] = st->w[k] + rv->w[k];
+            }
+            cnt[idx]++;
+        }
+        for (unsigned long i = 0; i < n2c; i++) {
+            SKIN_stitch_* st = (SKIN_stitch_*)((char*)stitch28 + i * 0x14);
+            float inv = f32_MyInv((float)cnt[i]);
+            for (unsigned long k = 0; k < n26; k++) {
+                st->w[k] = st->w[k] * inv;
+            }
+        }
+        fn_80040488(lbl_804A807C, cnt);
+    }
+
+    if (!given) {
+        fn_80040488(lbl_804A807C, ponds);
+    }
+    if ((flags & 0x100000) == 0) {
+        return;
+    }
+
+    unsigned short oldN = n2c;
+    SKIN_stitch_* old = stitch28;
+    unsigned short* map = (unsigned short*)fn_80040290(lbl_804A807C, n2c * 2);
+    if (f18 != 0.0f) {
+        for (unsigned long i = 0; i < oldN; i++) {
+            SKIN_stitch_* c = (SKIN_stitch_*)((char*)old + i * 0x14);
+            float sum = 0.0f;
+            for (unsigned long k = 0; k < n26; k++) {
+                if (c->w[k] < f18) {
+                    c->w[k] = 0.0f;
+                }
+                if (0.0f == c->w[k]) {
+                    c->b[k] = 0xFF;
+                }
+                sum += c->w[k];
+            }
+            if (sum != 0.0f) {
+                float inv = f32_MyInv(sum);
+                for (unsigned long k = 0; k < n26; k++) {
+                    c->w[k] = c->w[k] * inv;
+                }
+            }
+        }
+    }
+
+    for (unsigned long i = 0; i < oldN; i++) {
+        SKIN_stitch_* c = (SKIN_stitch_*)((char*)old + i * 0x14);
+        for (unsigned long j = 0; j < n26; j++) {
+            for (unsigned long k = j + 1; k < n26; k++) {
+                unsigned char bj = c->b[j];
+                unsigned char bk = c->b[k];
+                if (bj > bk) {
+                    float tw = c->w[j];
+                    c->b[j] = bk;
+                    c->w[j] = c->w[k];
+                    c->b[k] = bj;
+                    c->w[k] = tw;
+                }
+            }
+        }
+    }
+
+    stitch28 = (SKIN_stitch_*)fn_8001CBD8(lbl_804A807C, oldN * 0x14);
+    n2c = 1;
+    memcpy(stitch28, old, 0x14);
+    map[0] = 0;
+
+    float eps = (flags & 0x400000) ? f14 : f10;
+    for (unsigned long i = 1; i < oldN; i++) {
+        SKIN_stitch_* c = (SKIN_stitch_*)((char*)old + i * 0x14);
+        unsigned long jj = 0;
+        while (jj < n2c) {
+            SKIN_stitch_* nn = (SKIN_stitch_*)((char*)stitch28 + jj * 0x14);
+            bool match = true;
+            for (unsigned long k = 0; k < n26; k++) {
+                if (c->b[k] != nn->b[k]) {
+                    if (c->w[k] != 0.0f || nn->w[k] != 0.0f) {
+                        match = false;
+                        break;
+                    }
+                }
+            }
+            if (match) {
+                for (unsigned long k = 0; k < n26; k++) {
+                    if (!f32_IsEqualEpsilon(c->w[k], nn->w[k], eps)) {
+                        match = false;
+                        break;
+                    }
+                }
+            }
+            if (match) {
+                map[i] = (unsigned short)jj;
+                break;
+            } else {
+                jj++;
+            }
+        }
+        if (jj >= n2c) {
+            map[i] = n2c;
+            memcpy((char*)stitch28 + n2c * 0x14, c, 0x14);
+            n2c++;
+        }
+    }
+
+    for (unsigned long i = 0; i < n20; i++) {
+        idx30[i] = map[idx30[i]];
+    }
+
+    if ((flags & 0x200000) != 0) {
+        for (unsigned long i = 0; i < n2c; i++) {
+            SKIN_stitch_* c = (SKIN_stitch_*)((char*)stitch28 + i * 0x14);
+            memset(c->w, 0, 0x10);
+            unsigned long cnt2 = 0;
+            for (unsigned long j = 0; j < oldN; j++) {
+                if (map[j] == i) {
+                    SKIN_stitch_* o = (SKIN_stitch_*)((char*)old + j * 0x14);
+                    for (unsigned long k = 0; k < n26; k++) {
+                        c->w[k] = c->w[k] + o->w[k];
+                    }
+                    cnt2++;
+                }
+            }
+            for (unsigned long k = 0; k < n26; k++) {
+                c->w[k] = c->w[k] / (float)cnt2;
+            }
+        }
+    }
+
+    if (f18 != 0.0f) {
+        for (unsigned long i = 0; i < n2c; i++) {
+            SKIN_stitch_* c = (SKIN_stitch_*)((char*)stitch28 + i * 0x14);
+            for (unsigned long k = 0; k < n26; k++) {
+                if (c->b[k] == 0xFF) {
+                    c->b[k] = 0;
+                }
+            }
+        }
+    }
+
+    fn_80040488(lbl_804A807C, map);
+    fn_80040488(lbl_804A807C, old);
+    stitch28 = (SKIN_stitch_*)fn_800404E8(lbl_804A807C, stitch28, n2c * 0x14);
+}
+
 // ---- 0x80259150: f32_IsEqualEpsilon(a, b, eps) = |a - b| <= eps ----
 bool f32_IsEqualEpsilon(float a, float b, float eps) {
     return __fabs(a - b) <= eps;
@@ -388,6 +621,127 @@ bool f32_IsEqualEpsilon(float a, float b, float eps) {
 float f32_MyInv(float x) {
     if (x == 0.0f) return 0.0f;
     return 1.0f / x;
+}
+
+// Stream readers (cursor = the buffer cursor of the scene loader).
+extern "C" unsigned long fn_8002CCDC(unsigned long** cur, long kind, long a, long b);   // read u32
+extern "C" unsigned short fn_8002CC1C(unsigned long** cur, long kind, long a);          // read u16
+extern "C" unsigned char fn_8002C964(void** cur, unsigned char mode, const char* name); // read u8
+extern "C" float fn_8002CE54(unsigned long** cur, long kind, long a);                   // read f32
+extern "C" void fn_8002DD9C(void* dst, unsigned long** cur, unsigned char mode, const char* name);
+extern "C" void fn_8002D2B8(MTH_tt_Matrix44* dst, unsigned long** cur, unsigned char mode, const char* name);
+void Priv_ReadDOEu8(unsigned char* dst, void** cur, unsigned char mode, const char* name);
+unsigned char Priv_Readi8(void** cur, unsigned char mode, const char* name);
+extern "C" void fn_80040488(void* heap, void* p);
+
+// NONMATCHING: 99.9% register allocation of the cursor and the loop pointers (logic verified)
+// ---- 0x8025918C: GOM_skin::po_CreateFromBuffer(cur): reads the skin header (version in the first word), the
+// bone lists (0x48 each: bone, count, matrix, items with 4 zero padding entries), the LOD table and the stitches ----
+GOM_skin* GOM_skin::po_CreateFromBuffer(unsigned long** cur) const {
+    GOM_skin* p = new GOM_skin();
+    unsigned long ver = fn_8002CCDC(cur, 2, 0, 0);
+    p->f04 = fn_8002CCDC(cur, 2, 0, 0);
+    Priv_ReadDOEu8(0, (void**)cur, 1, 0);
+    p->n26 = fn_8002C964((void**)cur, 2, 0);
+    if ((unsigned char)(p->n26 + 0xFF) > 3) {
+        p->n26 = 3;
+    }
+    unsigned short n = fn_8002CC1C(cur, 2, 0);
+    p->n24 = n;
+    p->pdrt = (SKIN_tt_VertexPonderationList**)fn_8001CBD8(lbl_804A807C, n * 4);
+    float zero = 0.0f;
+    unsigned short k = n;
+    while (k-- != 0) {
+        p->pdrt[k] = (SKIN_tt_VertexPonderationList*)fn_8001CBD8(lbl_804A807C, 0x48);
+        p->pdrt[k]->bone = fn_8002CC1C(cur, 2, 0);
+        unsigned short count = fn_8002CC1C(cur, 2, 0);
+        p->pdrt[k]->count = count;
+        fn_8002D2B8(&p->pdrt[k]->m, cur, 2, 0);
+        if (p->pdrt[k]->count != 0) {
+            SKIN_item* it = (SKIN_item*)fn_8001CBD8(lbl_804A807C, (count + 4) * 8);
+            p->pdrt[k]->items = it;
+            unsigned short j = count;
+            while (j-- != 0) {
+                it->w = fn_8002CE54(cur, 2, 0);
+                it->v = fn_8002CC1C(cur, 2, 0);
+                it++;
+            }
+            for (unsigned short m = 4; m-- != 0;) {
+                it->w = zero;
+                it->v = 0;
+                it++;
+            }
+        }
+    }
+
+    if (ver <= 7) {
+        if (ver >= 6) {
+            p->f10 = fn_8002CE54(cur, 2, 0);
+        }
+        if (ver >= 7) {
+            p->f10 = fn_8002CE54(cur, 2, 0);
+            p->f18 = fn_8002CE54(cur, 2, 0);
+            p->f14 = fn_8002CE54(cur, 2, 0);
+        } else {
+            p->f04 |= 0x280000;
+        }
+        p->RecordLOD(0);
+    }
+
+    if (ver >= 8) {
+        if (ver >= 9) {
+            p->b64 = Priv_Readi8((void**)cur, 2, 0);
+            p->b64 = Priv_Readi8((void**)cur, 2, 0);
+            p->b64 = Priv_Readi8((void**)cur, 2, 0);
+        }
+        unsigned char nl = fn_8002C964((void**)cur, 2, 0);
+        if (ver < 10) {
+            nl = 4;
+        }
+        unsigned char i = 0;
+        while (i < nl) {
+            p->f10 = fn_8002CE54(cur, 2, 0);
+            p->f18 = fn_8002CE54(cur, 2, 0);
+            p->f14 = fn_8002CE54(cur, 2, 0);
+            p->f04 = fn_8002CCDC(cur, 2, 0, 0);
+            p->lod[i].dist = fn_8002CE54(cur, 2, 0);
+            p->RecordLOD(i);
+            i++;
+        }
+    }
+
+    fn_8002DD9C(0, cur, 1, 0);
+    unsigned long n2c = fn_8002CCDC(cur, 2, 0, 0);
+    unsigned long lim = (n2c <= 0x100) ? n2c : 0x100;
+    unsigned short q = 0;
+    while (q < lim) {
+        fn_8002D2B8(0, cur, 1, 0);
+        q++;
+    }
+    while (q < n2c) {
+        fn_8002D2B8(0, cur, 1, 0);
+        q++;
+    }
+
+    K3D_geometric_tt_OneVertexPonderation<8>* pon = 0;
+    for (long i = 3; i >= 0; i--) {
+        p->SelectLOD((unsigned char)i);
+        if (i != 0 && p->lod[i].dist == 0.0f) {
+            p->f04 &= 0xFFFFFFFD;
+        }
+        if ((p->f04 & 2) != 0) {
+            if (pon == 0) {
+                pon = p->ComputeVerticesPonderation(p->n26);
+            }
+            p->GenerateStitchList(p->f04, pon);
+        }
+        p->RecordLOD((unsigned char)i);
+    }
+    if (pon != 0) {
+        fn_80040488(lbl_804A807C, pon);
+    }
+    p->f04 &= 0xFFFFFFFD;
+    return p;
 }
 
 // ---- 0x80259694: GOM_skin::e_GetType (returns 2) ----
@@ -494,6 +848,146 @@ void GOM_spring::Destroy() {
 // ---- 0x80259A58: GOM_spring::~GOM_spring (deleting variant generated by the compiler) ----
 GOM_spring::~GOM_spring() {
 }
+// NONMATCHING: 95% register allocation and the paired-single matrix build order (logic verified)
+// ---- 0x80259AB4: GOM_spring::ComputeForces(inst, dt): per particle, clears the force (v3c) and adds the terms of the
+// flags: 0x10000 inverse-mass scaled sp34, 0x200000 scaled sp28, 0x40000 transformed (prev, pos) offsets, 0x80000 zone
+// forces, 0x20000 |dot| damping (fn_8018D758), then 0x100000 Verlet (pos - prev) or velocity damping; without 0x100000
+// the spring links push their two particles apart / together. (dt is not read by the target) ----
+void GOM_spring::ComputeForces(GOM_tt_SpringInstance* inst, float dt) {
+    MTH_tt_Vector3 sp70, sp7C, sp88;
+    float sp98[16];
+    K3D_tt_GZone spD8[32];
+    MTH_tt_Vector3 sp10, sp1C, sp28, sp34, sp40, sp4C, sp58, sp64;
+    unsigned long nz = 0;
+
+    sp34.x = 0.0f;
+    sp34.y = 0.0f;
+    sp34.z = 0.0f;
+    if ((f04 & 0x80000) != 0) {
+        char* o = *(char**)(*(char**)((char*)lbl_8054E178 + 0x42c) + 0x14);
+        void** vt = *(void***)(o + 4);
+        ((void (*)(void*, MTH_tt_Vector3*))vt[0x34 / 4])(o, &sp70);
+        nz = ((K3D*)lbl_8054E178)->GZone_GetForMatrixTransform(spD8, zoneA, zoneB, zoneC,
+                                                              *(MTH_tt_TrMatrix**)((char*)lbl_8054E178 + 0x440), &sp7C, &sp88, 1);
+    }
+
+    {
+        register const float* s6 = (const float*)((const char*)*(MTH_tt_TrMatrix**)((char*)lbl_8054E178 + 0x440) + 0x40);
+        register float* d23 = sp98;
+        register float* d3 = &sp98[12];
+        register float f0v, f1v, f2v, f3v;
+        sp98[3] = 0.0f;
+        sp98[7] = 0.0f;
+        sp98[11] = 0.0f;
+        sp98[15] = 1.0f;
+        asm {
+            psq_l f0v, 0x0(s6), 0, 0
+            psq_l f1v, 0x10(s6), 0, 0
+            psq_l f2v, 0x8(s6), 0, 0
+            ps_merge00 f3v, f0v, f1v
+            ps_merge11 f1v, f0v, f1v
+            psq_st f3v, 0x0(d23), 0, 0
+            psq_l f0v, 0x18(s6), 0, 0
+            psq_st f1v, 0x10(d23), 0, 0
+            ps_merge00 f3v, f2v, f0v
+            psq_l f0v, 0x20(s6), 0, 0
+            psq_st f3v, 0x20(d23), 0, 0
+            ps_merge11 f1v, f0v, f0v
+            psq_l f2v, 0x28(s6), 0, 0
+            stfs f0v, 0x8(d23)
+            stfs f1v, 0x18(d23)
+            stfs f2v, 0x28(d23)
+            psq_l f0v, 0x30(s6), 0, 0
+            ps_neg f0v, f0v
+            psq_st f0v, 0x0(d3), 0, 0
+            lfs f0v, 0x38(s6)
+            fneg f0v, f0v
+            stfs f0v, 0x38(d23)
+        }
+    }
+    MTH_Matrix44Vec3Transform((MTH_tt_Vector3*)&sp98[12], (const MTH_tt_Matrix44*)sp98, (const MTH_tt_Vector3*)&sp98[12]);
+    if ((f04 & 0x10000) != 0) {
+        MTH_Matrix44Vec3Transform(&sp34, (const MTH_tt_Matrix44*)sp98, &inst->v08);
+    }
+    if ((f04 & 0x20000) != 0) {
+        MTH_Matrix44Vec3Transform(&sp40, (const MTH_tt_Matrix44*)sp98, &inst->v14);
+        fn_80033584(&sp40, &sp40);
+    }
+
+    GOM_tt_SpringParticle* q = inst->parts;
+    for (unsigned long i = 0; i < geo->nVerts; i++) {
+        fn_8001594C(&q->v3c);
+        if ((f04 & 0x10000) != 0) {
+            float im = invmass[i];
+            if (0.0f != im) {
+                q->v3c.x = sp34.x / im;
+                q->v3c.y = sp34.y / im;
+                q->v3c.z = sp34.z / im;
+            }
+        }
+        MTH_tt_Vector3* vtx = ((MTH_tt_Vector3*)*(char**)((char*)lbl_8054E178 + 0x444)) + i;
+        fn_80010CE0(&sp28, vtx, &q->pos);
+        if ((f04 & 0x200000) != 0) {
+            fn_80015FD4(&sp28, &sp28, inst->f20[5]);
+            MTH_Vec3Add(&q->v3c, &q->v3c, &sp28);
+        }
+        if ((f04 & 0x40000) != 0) {
+            MTH_Matrix44Vec3Transform(&sp28, (const MTH_tt_Matrix44*)&inst->tm, (const MTH_tt_Vector3*)q);
+            MTH_Vec3Add(&sp28, &sp28, &inst->tm.pos);
+            MTH_tt_TrMatrix* rm = *(MTH_tt_TrMatrix**)((char*)lbl_8054E178 + 0x440);
+            MTH_Matrix44Vec3Transform(&sp1C, (const MTH_tt_Matrix44*)rm, &q->pos);
+            MTH_Vec3Add(&sp1C, &sp1C, &rm->pos);
+            fn_80010CE0(&sp1C, &sp1C, &sp28);
+            fn_80015FD4(&sp1C, &sp1C, inst->f20[4]);
+            MTH_Matrix44Vec3Transform(&sp28, (const MTH_tt_Matrix44*)*(MTH_tt_TrMatrix**)((char*)lbl_8054E178 + 0x440), &sp1C);
+            fn_80010CE0(&q->v3c, &q->v3c, &sp28);
+        }
+        if ((f04 & 0x80000) != 0) {
+            for (unsigned long z = 0; z < nz; z++) {
+                ((K3D*)lbl_8054E178)->GZone_GetForce(&sp10, &spD8[z], &q->pos);
+                MTH_Vec3Add(&q->v3c, &q->v3c, &sp10);
+            }
+        }
+        if ((f04 & 0x20000) != 0) {
+            float a = fn_80016250(MTH_f32_Vec3DotProduct(&sp40, &q->nrm));
+            q->v3c.x = ((inst->f20[3] * a) * fn_8018D758(lbl_8054DBAC)) + q->v3c.x;
+            q->v3c.y = ((inst->f20[3] * a) * fn_8018D758(lbl_8054DBAC)) + q->v3c.y;
+            q->v3c.z = ((inst->f20[3] * a) * fn_8018D758(lbl_8054DBAC)) + q->v3c.z;
+        }
+        if ((f04 & 0x100000) != 0) {
+            q->v3c.x = -((inst->f20[0] * (q->pos.x - q->prev.x)) - q->v3c.x);
+            q->v3c.y = -((inst->f20[0] * (q->pos.y - q->prev.y)) - q->v3c.y);
+            q->v3c.z = -((inst->f20[0] * (q->pos.z - q->prev.z)) - q->v3c.z);
+        } else {
+            q->v3c.x = -((inst->f20[0] * q->vel.x) - q->v3c.x);
+            q->v3c.y = -((inst->f20[0] * q->vel.y) - q->v3c.y);
+            q->v3c.z = -((inst->f20[0] * q->vel.z) - q->v3c.z);
+        }
+        q++;
+    }
+
+    if ((f04 & 0x100000) == 0) {
+        GOM_tt_SpringLink* lk = links;
+        for (unsigned long li = 0; li < nLinks; li++) {
+            GOM_tt_SpringParticle* pa = inst->parts + lk->a;
+            GOM_tt_SpringParticle* pb = inst->parts + lk->b;
+            fn_80010CE0(&sp64, &pa->pos, &pb->pos);
+            float len = PSVECMag(&sp64);
+            if (len > 0.0001f) {
+                float f28 = inst->f20[2] * (len - lk->rest);
+                fn_80010CE0(&sp58, &pa->vel, &pb->vel);
+                float dv = MTH_f32_Vec3DotProduct(&sp58, &sp64);
+                float f29 = (inst->f20[1] * dv) / len;
+                fn_80015FD4(&sp4C, &sp64, 1.0f / len);
+                fn_80015FD4(&sp4C, &sp4C, -(f28 + f29));
+                MTH_Vec3Add(&pa->v3c, &pa->v3c, &sp4C);
+                fn_80010CE0(&pb->v3c, &pb->v3c, &sp4C);
+            }
+            lk++;
+        }
+    }
+}
+
 // NONMATCHING: 90% position update and psq copies scheduled differently
 // ---- 0x8025A070: GOM_spring::VerletIntegrate: position-Verlet step (pos += pos - prev + dt^2 * force) for particles
 // with a nonzero inverse mass and a nonzero dt; then prev = old pos and the deformed vertex is written ----
@@ -528,11 +1022,11 @@ void GOM_spring::EulerIntegrate(GOM_tt_SpringInstance* inst, float dt) {
         MTH_tt_Vector3* vtx = *(MTH_tt_Vector3**)((char*)lbl_8054E178 + 0x444);
         GOM_tt_SpringParticle* q = inst->parts;
         for (unsigned long i = 0; i < geo->nVerts; i++) {
-            MTH_M_VecCopy(&q->prev, &q->pos);
             float f2 = dt * invmass[i];
             q->vel.x += q->v3c.x * f2;
             q->vel.y += q->v3c.y * f2;
             q->vel.z += q->v3c.z * f2;
+            MTH_M_VecCopy(&q->prev, &q->pos);
             q->pos.x += q->vel.x * dt;
             q->pos.y += q->vel.y * dt;
             q->pos.z += q->vel.z * dt;
@@ -544,7 +1038,7 @@ void GOM_spring::EulerIntegrate(GOM_tt_SpringInstance* inst, float dt) {
     }
 }
 
-// NONMATCHING: 87% stack frame and register allocation of the sp locals (logic verified)
+// NONMATCHING: 88% stack frame and register allocation of the sp locals (logic verified)
 // ---- 0x8025A30C: GOM_spring::GZoneCollide: pushes the particles and their deformed vertices out of a zone
 // (type 0 sphere, type 1 capsule along the axis) and removes the velocity component into the zone ----
 void GOM_spring::GZoneCollide(K3D_tt_GZone* z, GOM_tt_SpringInstance* inst) {
@@ -554,18 +1048,18 @@ void GOM_spring::GZoneCollide(K3D_tt_GZone* z, GOM_tt_SpringInstance* inst) {
         MTH_tt_Vector3* vtx = *(MTH_tt_Vector3**)((char*)lbl_8054E178 + 0x444);
         GOM_tt_SpringParticle* q = inst->parts;
         for (unsigned long i = 0; i < geo->nVerts; i++) {
-            if (invmass[i] >= lbl_8054F270) {
+            if (!(invmass[i] < lbl_8054F270)) {
                 fn_80010CE0(&sp2C, vtx, &sp44);
                 float pen = PSVECMag(&sp2C) - z->radius;
                 if (pen < 0.0f) {
                     fn_80033584(&sp20, &sp2C);
-                    float dt = MTH_f32_Vec3DotProduct__FPC14MTH_tt_Vector3PC14MTH_tt_Vector3(&sp20, &q->vel);
+                    float dt = MTH_f32_Vec3DotProduct(&sp20, &q->vel);
                     fn_80015FD4(&sp20, &sp20, dt);
                     fn_80010CE0(&q->vel, &q->vel, &sp20);
                     fn_80033584(&sp2C, &sp2C);
                     fn_80015FD4(&sp2C, &sp2C, -pen);
-                    MTH_Vec3Add__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(vtx, vtx, &sp2C);
-                    MTH_Vec3Add__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(&q->pos, &q->pos, &sp2C);
+                    MTH_Vec3Add(vtx, vtx, &sp2C);
+                    MTH_Vec3Add(&q->pos, &q->pos, &sp2C);
                 }
             }
             q++;
@@ -580,39 +1074,39 @@ void GOM_spring::GZoneCollide(K3D_tt_GZone* z, GOM_tt_SpringInstance* inst) {
         MTH_tt_Vector3* vtx = *(MTH_tt_Vector3**)((char*)lbl_8054E178 + 0x444);
         GOM_tt_SpringParticle* q = inst->parts;
         for (unsigned long i = 0; i < geo->nVerts; i++) {
-            if (invmass[i] >= lbl_8054F270) {
+            if (!(invmass[i] < lbl_8054F270)) {
                 fn_80010CE0(&sp2C, vtx, &sp14);
-                float proj = MTH_f32_Vec3DotProduct__FPC14MTH_tt_Vector3PC14MTH_tt_Vector3(&sp2C, &sp8);
+                float proj = MTH_f32_Vec3DotProduct(&sp2C, &sp8);
                 if (!(proj > halfLen + radius)) {
                     bool hit = false;
-                    if (fn_80016250() > halfLen) {
+                    if (fn_80016250(proj) > halfLen) {
                         if (proj > 0.0f) {
-                            MTH_Vec3AddScale__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3f(&sp2C, &sp14, &sp8, halfLen);
+                            MTH_Vec3AddScale(&sp2C, &sp14, &sp8, halfLen);
                         } else {
-                            MTH_Vec3AddScale__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3f(&sp2C, &sp14, &sp8, -halfLen);
+                            MTH_Vec3AddScale(&sp2C, &sp14, &sp8, -halfLen);
                         }
                         fn_80010CE0(&sp44, &q->pos, &sp2C);
                         float d = PSVECMag(&sp44);
                         if (!(d > radius)) {
                             fn_80015FD4(&sp44, &sp44, radius / d);
-                            MTH_Vec3Add__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(&q->pos, &sp2C, &sp44);
+                            MTH_Vec3Add(&q->pos, &sp2C, &sp44);
                             fn_80033584(&sp20, &sp44);
                             hit = true;
                         }
                     } else {
                         fn_80015FD4(&sp2C, &sp8, proj);
-                        MTH_Vec3Add__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(&sp2C, &sp2C, &sp14);
+                        MTH_Vec3Add(&sp2C, &sp2C, &sp14);
                         fn_80010CE0(&sp44, &q->pos, &sp2C);
                         float d = PSVECMag(&sp44);
                         if (!(d > radius)) {
                             fn_80015FD4(&sp44, &sp44, radius / d);
-                            MTH_Vec3Add__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(&q->pos, &sp2C, &sp44);
+                            MTH_Vec3Add(&q->pos, &sp2C, &sp44);
                             fn_80033584(&sp20, &sp44);
                             hit = true;
                         }
                     }
                     if (hit) {
-                        float dt = MTH_f32_Vec3DotProduct__FPC14MTH_tt_Vector3PC14MTH_tt_Vector3(&sp20, &q->vel);
+                        float dt = MTH_f32_Vec3DotProduct(&sp20, &q->vel);
                         fn_80015FD4(&sp20, &sp20, dt);
                         fn_80010CE0(&q->vel, &q->vel, &sp20);
                     }

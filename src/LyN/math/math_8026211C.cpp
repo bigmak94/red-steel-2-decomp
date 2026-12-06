@@ -40,6 +40,9 @@ struct TRG_p_VBdata {
     unsigned long n30;                         // +0x30
 };
 
+struct K3D_geometric_tt_UV_ { float u, v; };
+extern "C" MTH_tt_Vector3* __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(MTH_tt_Vector3* d, const MTH_tt_Vector3* s);
+extern "C" K3D_geometric_tt_UV_* __as__20K3D_geometric_tt_UV_FRC20K3D_geometric_tt_UV_(K3D_geometric_tt_UV_* d, const K3D_geometric_tt_UV_* s);
 extern char lbl_804A807C[0x480];               // K3D heap
 extern char* lbl_8054E178;                     // K3D root
 extern char __vt__7K3D_TRG[];
@@ -289,7 +292,7 @@ void XMen_Smooth_BufferVB(TRG_tt_XMen_Trail_Memory_* p, unsigned long n, unsigne
 extern "C" void memset_generic(void* d, int c, unsigned long n);
 extern "C" void fn_80017540(float* out, float x, float y, float z);
 extern "C" float PSVECMag(float* v);
-extern "C" void* u_LockIndexBufferShared__27K3D_VertexBufferManager_WIIFUlUlP15K3D_IndexBufferPPv(void* mgr, unsigned long size, unsigned long type, void* rec, void** outIdx, void** slot, unsigned long a, unsigned long b, unsigned long c, unsigned long d);
+extern "C" void* u_LockIndexBufferShared__27K3D_VertexBufferManager_WIIFUlUlP15K3D_IndexBufferPPv(void* mgr, unsigned long size, unsigned long type, void* rec, void** outIdx);
 extern "C" unsigned long* fn_80262B38(unsigned long* out, unsigned long x, unsigned long y, unsigned long base);
 extern "C" unsigned short* fn_80262B70(unsigned short* out, unsigned short x, unsigned short y, unsigned long base);
 extern "C" unsigned char* fn_80262BC8(unsigned char* out, unsigned char x, unsigned char y, unsigned long base);
@@ -361,7 +364,7 @@ extern "C" int fn_80262214(K3D_TRG* self) {
     unsigned long size = self->m1E8 * act;
     unsigned long type = (self->m1E8 >= 0x100) ? 2 : 1;
     void* tmp8 = 0;
-    unsigned char* ibase = (unsigned char*)u_LockIndexBufferShared__27K3D_VertexBufferManager_WIIFUlUlP15K3D_IndexBufferPPv(
+    unsigned char* ibase = (unsigned char*)((void* (*)(void*, unsigned long, unsigned long, void*, void**, void**, unsigned long, unsigned long, unsigned long, unsigned long))u_LockIndexBufferShared__27K3D_VertexBufferManager_WIIFUlUlP15K3D_IndexBufferPPv)(
         *(void**)(lbl_8054E178 + 0x8E0), size, type, rec, (void**)&tmp8, slot, lk.d00, lk.d04, lk.d08, lk.d0C);
     unsigned char* uv = (unsigned char*)lk.d04;
     f28 = 0.0f;
@@ -591,7 +594,7 @@ void K3D_TRG::ComputeRectanglesOrientation(TRG_tt_Rectangle_Link_* r, MTH_tt_Mat
 // 0x80262D18: K3D_TRG::Rectangles_FillVB(). Each active rectangle (flag bit 0 of +0x2C) becomes a quad: the corners are
 // centre +- half-axes (rows 0/1 of its orientation, scaled by +0x24 / +0x28), written as position (12 bytes), uv (8),
 // attribute word (4) and normal (12) streams. Flag bit 2 packs a fraction of +0x38 into the attribute.
-// NONMATCHING: 55.9% logic from the asm, frame and register allocation differ
+// NONMATCHING: 85.9% frame and register allocation differ (logic verified)
 int K3D_TRG::Rectangles_FillVB() {
     if (!lbl_8054E0E1) {
         fn_8024420C(lbl_804C17C0);
@@ -599,7 +602,11 @@ int K3D_TRG::Rectangles_FillVB() {
     }
     unsigned char* m = (unsigned char*)this->p200;
     if (*(unsigned long*)(m + 0x14) == 0) return 0;
-    float uv[8] = {0.0f, 1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f};
+    K3D_geometric_tt_UV_ uvs[4];
+    uvs[0].u = 0.0f; uvs[0].v = 1.0f;
+    uvs[1].u = 0.0f; uvs[1].v = 0.0f;
+    uvs[2].u = 1.0f; uvs[2].v = 0.0f;
+    uvs[3].u = 1.0f; uvs[3].v = 1.0f;
     this->SetIndexInfo(0, 0);
     TRG_p_VBdata lk;
     if (!this->LockVertexBuffer((K3D_VertexBuffer_S*)lbl_804C17C0, &lk)) return 0;
@@ -620,9 +627,9 @@ int K3D_TRG::Rectangles_FillVB() {
             if (p44) {
                 fn_800BAEF0((MTH_tt_Vector3*)P, p44);
                 MTH_Vec3Add__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3((MTH_tt_Vector3*)P, (MTH_tt_Vector3*)P, (MTH_tt_Vector3*)(p44 + 0x80));
-                fn_800BAEF0((MTH_tt_Vector3*)A, p44);
-                fn_800BAEF0((MTH_tt_Vector3*)B, p44);
-                fn_800BAEF0((MTH_tt_Vector3*)R1, p44);
+                fn_800BAEF0((MTH_tt_Vector3*)A, *(unsigned char**)(rec + 0x44));
+                fn_800BAEF0((MTH_tt_Vector3*)B, *(unsigned char**)(rec + 0x44));
+                fn_800BAEF0((MTH_tt_Vector3*)R1, *(unsigned char**)(rec + 0x44));
             }
             fn_80015FD4((MTH_tt_Vector3*)A, (MTH_tt_Vector3*)A, *(float*)(rec + 0x24));
             fn_80015FD4((MTH_tt_Vector3*)B, (MTH_tt_Vector3*)B, *(float*)(rec + 0x28));
@@ -650,15 +657,22 @@ int K3D_TRG::Rectangles_FillVB() {
                 attr = *(unsigned long*)(rec + 0x38);
             }
 
-            float* corners[4] = {c0, c1, c2, c3};
-            for (int k = 0; k < 4; k++) {
-                COPY3((char*)lk.d00 + 12 * k, corners[k]);
-                float* u = (float*)((char*)lk.d04 + 8 * k);
-                u[0] = uv[2 * k];
-                u[1] = uv[2 * k + 1];
-                *(unsigned long*)((char*)lk.d08 + 4 * k) = attr;
-                COPY3((char*)lk.d0C + 12 * k, R1);
-            }
+            MTH_M_VecCopy((MTH_tt_Vector3*)lk.d00, (MTH_tt_Vector3*)c0);
+            __as__20K3D_geometric_tt_UV_FRC20K3D_geometric_tt_UV_((K3D_geometric_tt_UV_*)lk.d04, &uvs[0]);
+            *(unsigned long*)lk.d08 = attr;
+            MTH_M_VecCopy((MTH_tt_Vector3*)lk.d0C, (MTH_tt_Vector3*)R1);
+            MTH_M_VecCopy((MTH_tt_Vector3*)(lk.d00 + 0x0C), (MTH_tt_Vector3*)c1);
+            __as__20K3D_geometric_tt_UV_FRC20K3D_geometric_tt_UV_((K3D_geometric_tt_UV_*)(lk.d04 + 0x08), &uvs[1]);
+            *(unsigned long*)(lk.d08 + 0x04) = attr;
+            MTH_M_VecCopy((MTH_tt_Vector3*)(lk.d0C + 0x0C), (MTH_tt_Vector3*)R1);
+            MTH_M_VecCopy((MTH_tt_Vector3*)(lk.d00 + 0x18), (MTH_tt_Vector3*)c2);
+            __as__20K3D_geometric_tt_UV_FRC20K3D_geometric_tt_UV_((K3D_geometric_tt_UV_*)(lk.d04 + 0x10), &uvs[2]);
+            *(unsigned long*)(lk.d08 + 0x08) = attr;
+            MTH_M_VecCopy((MTH_tt_Vector3*)(lk.d0C + 0x18), (MTH_tt_Vector3*)R1);
+            MTH_M_VecCopy((MTH_tt_Vector3*)(lk.d00 + 0x24), (MTH_tt_Vector3*)c3);
+            __as__20K3D_geometric_tt_UV_FRC20K3D_geometric_tt_UV_((K3D_geometric_tt_UV_*)(lk.d04 + 0x18), &uvs[3]);
+            *(unsigned long*)(lk.d08 + 0x0C) = attr;
+            MTH_M_VecCopy((MTH_tt_Vector3*)(lk.d0C + 0x24), (MTH_tt_Vector3*)R1);
             lk.d00 += 0x30;
             lk.d04 += 0x20;
             lk.d08 += 0x10;
@@ -677,7 +691,7 @@ int K3D_TRG::Rectangles_FillVB() {
 // The index pass writes quad indices per mask change (mask and previous mask ANDed). NONMATCHING: logic follows
 // the asm, register allocation differs.
 extern "C" void fn_80261308(void* self, void* lock);
-// NONMATCHING: 42.4% logic from the asm, frame and index loop layout differ
+// NONMATCHING: 70.8% struct-copy vertex loops match; frame, register and prologue layout differ
 int K3D_TRG::Profiler_FillVB() {
     if (!lbl_8054E0E2) {
         fn_8024420C(lbl_804C17F4);
@@ -709,9 +723,9 @@ int K3D_TRG::Profiler_FillVB() {
     unsigned char* arr7c = *(unsigned char**)(m + 0x7C);
     unsigned long* arr88 = *(unsigned long**)(m + 0x88);
     unsigned long* end88 = arr88 + n80;
-    float tmp10[2];
-    float tmp28[3];
-    float tmp34[3];
+    K3D_geometric_tt_UV_ tmp10;
+    MTH_tt_Vector3 tmp28;
+    MTH_tt_Vector3 tmp34;
 
     for (unsigned long* r27 = arr88; r27 < end88; r27++) {
         if (*r27 == 0) {
@@ -721,13 +735,13 @@ int K3D_TRG::Profiler_FillVB() {
             long k = 0;
             while (vb < r28) {
                 float v = (k == (long)n78) ? *(float*)(arr7c + (k - 1) * 16 + 12) : *(float*)(arr7c + k * 16 + 8);
-                tmp10[0] = f30;
-                tmp10[1] = v;
-                COPY3(tmp28, vb + 0x18);
-                COPY3(lk.d00, vb);
-                COPY2(lk.d04, tmp10);
+                tmp10.u = f30;
+                tmp10.v = v;
+                __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&tmp28, (MTH_tt_Vector3*)(vb + 0x18));
+                MTH_M_VecCopy((MTH_tt_Vector3*)lk.d00, (MTH_tt_Vector3*)vb);
+                __as__20K3D_geometric_tt_UV_FRC20K3D_geometric_tt_UV_((K3D_geometric_tt_UV_*)lk.d04, &tmp10);
                 *(unsigned long*)lk.d08 = *(unsigned long*)(vb + 0x34);
-                COPY3(lk.d0C, tmp28);
+                MTH_M_VecCopy((MTH_tt_Vector3*)lk.d0C, &tmp28);
                 lk.d00 += 0x0C;
                 lk.d04 += 8;
                 lk.d08 += 4;
@@ -742,19 +756,19 @@ int K3D_TRG::Profiler_FillVB() {
                 unsigned long i1 = *(unsigned long*)(e + 4);
                 unsigned char* p0 = vb + i0 * 0x3C;
                 unsigned char* p1 = vb + i1 * 0x3C;
-                COPY3(lk.d00, p0);
-                tmp10[0] = f30;
-                tmp10[1] = *(float*)(e + 8);
-                COPY2(lk.d04, tmp10);
+                tmp10.u = f30;
+                __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&tmp28, (MTH_tt_Vector3*)(p0 + 0x18));
+                __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&tmp34, (MTH_tt_Vector3*)(p1 + 0x18));
+                MTH_M_VecCopy((MTH_tt_Vector3*)lk.d00, (MTH_tt_Vector3*)p0);
+                tmp10.v = *(float*)(e + 8);
+                __as__20K3D_geometric_tt_UV_FRC20K3D_geometric_tt_UV_((K3D_geometric_tt_UV_*)lk.d04, &tmp10);
                 *(unsigned long*)lk.d08 = *(unsigned long*)(p0 + 0x34);
-                COPY3(tmp28, p0 + 0x18);
-                COPY3(lk.d0C, tmp28);
-                COPY3(lk.d00 + 0x0C, p1);
-                tmp10[1] = *(float*)(e + 0x0C);
-                COPY2(lk.d04 + 8, tmp10);
+                MTH_M_VecCopy((MTH_tt_Vector3*)lk.d0C, &tmp28);
+                MTH_M_VecCopy((MTH_tt_Vector3*)(lk.d00 + 0x0C), (MTH_tt_Vector3*)p1);
+                tmp10.v = *(float*)(e + 0x0C);
+                __as__20K3D_geometric_tt_UV_FRC20K3D_geometric_tt_UV_((K3D_geometric_tt_UV_*)(lk.d04 + 8), &tmp10);
                 *(unsigned long*)(lk.d08 + 4) = *(unsigned long*)(p1 + 0x34);
-                COPY3(tmp34, p1 + 0x18);
-                COPY3(lk.d0C + 0x0C, tmp34);
+                MTH_M_VecCopy((MTH_tt_Vector3*)(lk.d0C + 0x0C), &tmp34);
                 lk.d00 += 0x18;
                 lk.d04 += 0x10;
                 lk.d08 += 8;
@@ -772,7 +786,7 @@ int K3D_TRG::Profiler_FillVB() {
     unsigned long type = (this->m1E8 >= 0x100) ? 2 : 1;
     void* tmp8 = 0;
     unsigned char* ibase = (unsigned char*)u_LockIndexBufferShared__27K3D_VertexBufferManager_WIIFUlUlP15K3D_IndexBufferPPv(
-        *(void**)(lbl_8054E178 + 0x8E0), this->m1E8, type, rec, (void**)&tmp8, slot, 0, 0, 0, 0);
+        *(void**)(lbl_8054E178 + 0x8E0), this->m1E8, type, rec, (void**)&tmp8);
     this->SetIndexInfo((unsigned long)ibase, 0);
 
     m = (unsigned char*)this->p200;
@@ -789,20 +803,19 @@ int K3D_TRG::Profiler_FillVB() {
     for (unsigned long* r3 = arr88; r3 < end88; r3++) {
         unsigned long cur = *r3;
         if (cur & prevMask) {
-            unsigned short* ob = (unsigned short*)((unsigned char*)tmp8 + idx * 2);
             if (n6C == 0) {
                 unsigned long h0 = cur >> 1;
                 unsigned long h7 = prevMask >> 1;
                 for (unsigned char* e = arr7c; e < aEnd; e += 16) {
                     unsigned long a = *(unsigned long*)e;
                     unsigned long b = *(unsigned long*)(e + 4);
-                    ob[0] = (unsigned short)(h0 + a);
-                    ob[1] = (unsigned short)(h0 + b);
-                    ob[2] = (unsigned short)(h7 + b);
-                    ob[3] = (unsigned short)(h7 + b);
-                    ob[5] = (unsigned short)(h0 + a);
+                    *(unsigned short*)((unsigned char*)tmp8 + idx * 2 + 0x0) = (unsigned short)(h0 + a);
+                    *(unsigned short*)((unsigned char*)tmp8 + idx * 2 + 0x2) = (unsigned short)(h0 + b);
+                    *(unsigned short*)((unsigned char*)tmp8 + idx * 2 + 0x4) = (unsigned short)(h7 + b);
+                    *(unsigned short*)((unsigned char*)tmp8 + idx * 2 + 0x6) = (unsigned short)(h7 + b);
+                    *(unsigned short*)((unsigned char*)tmp8 + idx * 2 + 0x8) = (unsigned short)(h7 + a);
+                    *(unsigned short*)((unsigned char*)tmp8 + idx * 2 + 0xA) = (unsigned short)(h0 + a);
                     idx += 6;
-                    ob += 6;
                 }
             } else {
                 unsigned long nC = (cur >> 1) / n70;
@@ -815,15 +828,14 @@ int K3D_TRG::Profiler_FillVB() {
                     unsigned short B = (unsigned short)(k + prevBase + 1);
                     unsigned short D = (unsigned short)(k + curBase);
                     unsigned short C = (unsigned short)(k + curBase + 1);
-                    ob[0] = A;
-                    ob[1] = B;
-                    ob[2] = C;
-                    ob[3] = C;
-                    ob[4] = D;
-                    ob[5] = A;
+                    *(unsigned short*)((unsigned char*)tmp8 + idx * 2 + 0x0) = A;
+                    *(unsigned short*)((unsigned char*)tmp8 + idx * 2 + 0x2) = B;
+                    *(unsigned short*)((unsigned char*)tmp8 + idx * 2 + 0x4) = C;
+                    *(unsigned short*)((unsigned char*)tmp8 + idx * 2 + 0x6) = C;
+                    *(unsigned short*)((unsigned char*)tmp8 + idx * 2 + 0x8) = D;
+                    *(unsigned short*)((unsigned char*)tmp8 + idx * 2 + 0xA) = A;
                     k += 2;
                     idx += 6;
-                    ob += 6;
                 }
             }
         }
@@ -876,27 +888,27 @@ int K3D_TRG::SetGeometry(K3D_VisualInstance* vi, K3D_VertexFormat* vf) {
 }
 
 // 0x80263934: K3D_TRG::K3D_TRG() (BV_OOBox pool allocation, then the default flags)
-// NONMATCHING: 75.8% pool page growth block ordering and register allocation
+// NONMATCHING: 82.6% pool page growth block ordering and register allocation (logic verified)
 K3D_TRG::K3D_TRG() {
     this->vb20 = 0;
     this->vf48 = 0;
     __ct__18K3D_VisualInstanceFv((char*)this + 0x4C);
     this->p1CC = 0;
     this->tbl1D0 = 0;
-    this->b1D4 = 3;
     this->self104 = this;
     this->p10C = 0;
+    this->b1D4 = 3;
     memset((char*)this + 0x1D8, 0, 0x28);
     memset((char*)this + 0x24, 0, 0x24);
     MTH_SetDefaultBox__FP10MTH_tt_Box((char*)this + 0x24);
 
     BVOO_PoolRoot* pool = lbl_8054DB48;
-    BV_OOBox* obj = 0;
+    BV_OOBox* obj;
     for (unsigned long i = 0; i < pool->count; i++) {
         obj = pool->pages[i]->po_AllocItem();
-        if (obj) break;
+        if (obj) goto found;
     }
-    if (!obj) {
+    {
         // no page has a free item: make a new page of perPage items (0x28 each) after a 0x10-byte header
         unsigned long align = pool->align;
         unsigned long rem = 0x10 % align;
@@ -911,10 +923,11 @@ K3D_TRG::K3D_TRG() {
             *(unsigned long*)(page + 0x04) = pool->perPage;
             *(unsigned long*)(page + 0x08) = 0;
             char* items = page + hdr;
-            *(char**)(page + 0x0C) = items;
+            *(char**)(page + 0x0C) = items ? items : page + 0x10;
+            char* it = *(char**)(page + 0x0C);
             unsigned long n = pool->perPage - 1;
-            for (unsigned long k = 0; k < n; k++) *(unsigned long*)(items + k * 0x28) = k + 1;
-            *(long*)(items + n * 0x28) = -1;
+            for (unsigned long k = 0; k < n; k++, it += 0x28) *(unsigned long*)it = k + 1;
+            *(long*)it = -1;
         }
         int ok = 1;
         if (pool->pages == 0 || pool->count == pool->capacity) {
@@ -932,6 +945,7 @@ K3D_TRG::K3D_TRG() {
         }
         obj = pool->pages[pool->count - 1]->po_AllocItem();
     }
+found:
     if (obj) __ct__8BV_OOBoxFv(obj);
     this->bv14 = obj;
     SetBV__19K3D_GraphicInstanceFP17BV_BoundingVolume((char*)this + 0x4C, obj);
@@ -939,7 +953,10 @@ K3D_TRG::K3D_TRG() {
     this->b11A = 1;
     this->b119 = 3;
     this->b11E = 0;
-    this->p60 = 0xC4271;
+    unsigned long flags = 0xC42F5;
+    flags &= ~0x4UL;
+    flags &= ~0x80UL;
+    this->p60 = flags;
 }
 
 // 0x80263BB8: K3D_TRG::~K3D_TRG() (deleting variant: operator delete is the K3D heap free)
@@ -992,19 +1009,20 @@ void K3D_TRG::Destroy() {
 }
 
 // 0x80263DC8: K3D_TRG::GetRenderMask(vi, mat): OR of the material masks of the element table
-// NONMATCHING: 76.3% loop register allocation and early-return layout
+// NONMATCHING: 89.3% loop register allocation (logic verified)
 unsigned long K3D_TRG::GetRenderMask(K3D_VisualInstance* vi, K3D_material* mat) {
-    unsigned long mask = 0;
     TRG_Ref* ref = (TRG_Ref*)this->p10C;
+    unsigned long mask = 0;
     if (!ref || ref->h2 == 0 || this->tbl1D0 == 0) return 0x2002;
     if (ref->n0C) fn_8022AC14(ref);
     unsigned long n = this->n1DC;
     if (n == 0) return mask;
     for (unsigned long i = 0; i < n; i++) {
-        TRG_Ref* r = (TRG_Ref*)this->p10C;
         unsigned short key = *(unsigned short*)((char*)this->tbl1D0 + i * 4 + 2);
-        unsigned long idx = (key < r->h2) ? key : (unsigned long)(r->h2 - 1);
-        K3D_material* m = ((K3D_material**)r->arr4)[idx];
+        TRG_Ref* r = (TRG_Ref*)this->p10C;
+        K3D_material* m;
+        if (key >= r->h2) m = ((K3D_material**)r->arr4)[r->h2 - 1];
+        else m = ((K3D_material**)r->arr4)[key];
         if (m) mask |= *(unsigned long*)((char*)m + 0x18);
     }
     return mask;
@@ -1017,13 +1035,14 @@ int K3D_TRG::UpdateVertexFormat() {
 }
 
 // 0x80263EEC: fill the index block from the element record (quads -> 6 indices, per type 1/2/4)
-// NONMATCHING: 87.4% register allocation in the index loop
+// NONMATCHING: 89.6% register allocation in the index loop (stores and logic match)
 extern "C" void fn_80263EEC(K3D_TRG* self) {
     char* ib = (char*)self->p1CC;
+    unsigned long i = 0;
     char* rec = *(char**)(*(char**)(ib + 0x0C));
-    char* out = *(char**)(rec + 0x14);
     unsigned long base = 0;
-    for (unsigned long i = 0; i < self->p200->n0C; i++) {
+    char* out = *(char**)(rec + 0x14);
+    for (i = 0; i < self->p200->n0C; i++) {
         switch (*(unsigned long*)(rec + 0x0C)) {
         case 1: {
             unsigned char* o = (unsigned char*)out;
@@ -1064,23 +1083,25 @@ extern "C" void fn_80263EEC(K3D_TRG* self) {
 }
 
 // 0x80263FE4: K3D_TRG::CreateBuffers()
-// NONMATCHING: 78.0% table allocation order and register allocation
+// NONMATCHING: 80.4% register allocation and heap call order (logic verified)
 int K3D_TRG::CreateBuffers() {
     if (this->n1E4 == 0) return 0;
+    unsigned long vbSize = this->n1E4 * 0x24;
     if (this->vb20 == 0) {
         if (this->b1D4 == 2) {
             this->vb20 = (TRG_p_VBdata*)fn_80276FD4(*(void**)(lbl_8054E178 + 0x8E0));
         } else if (this->b1D4 == 1) {
-            this->vb20 = (TRG_p_VBdata*)CreateStatic__27K3D_VertexBufferManager_WIIFUlUl(*(void**)(lbl_8054E178 + 0x8E0), 0, 0);
+            this->vb20 = (TRG_p_VBdata*)CreateStatic__27K3D_VertexBufferManager_WIIFUlUl(*(void**)(lbl_8054E178 + 0x8E0), vbSize, 0);
         }
     }
     void* heap = lbl_804A807C;
-    this->tbl1D0 = (void**)fn_800400DC(heap, this->n1DC * 4, *(unsigned long*)((char*)fn_80007368(heap) + 0x24));
+    unsigned long tblSize = this->n1DC * 4;
+    this->tbl1D0 = (void**)fn_800400DC(heap, tblSize, *(unsigned long*)((char*)fn_80007368(heap) + 0x24));
     memset(this->tbl1D0, 0, 4);
     void* ib = fn_800400DC(heap, 0x2C, *(unsigned long*)((char*)fn_80007368(heap) + 0x24));
     if (ib) fn_80275D18(ib, this->n1DC, 1, 0);
     this->p1CC = ib;
-    *(unsigned long*)((char*)ib + 0x14) &= 0x00FFFFFF;
+    *(unsigned long*)((char*)ib + 0x14) |= 0xFF000000UL;
     unsigned long typ = (this->m1F0 >= 0x100) ? 2 : 1;
     if (this->m1F8 == 1) {
         ((void (*)(void*, unsigned long, unsigned long, unsigned long, long, unsigned long))VSlot(ib, 0x14))(ib, 0, this->m1F0, typ, -1, 0);

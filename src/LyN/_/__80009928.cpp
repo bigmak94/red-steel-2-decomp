@@ -1,7 +1,6 @@
 // Wild Magic capsule / sphere / triangle-box intersection tests (Wml::TestIntersection, Wml::FindIntersection,
 // global Find, NoIntersect, Project*), 80009928-8000CF78 (packet D0536).
-// Not written: 80009AFC Find(Vector3, Vector3, Capsule3, float*) (1996 bytes), 8000AF8C FindIntersection(Segment3,
-// Vector3, Sphere3, Vector3, ...) (1560 bytes), 8000C210 FindIntersection(Triangle3, Vector3, Box3, Vector3, ...) (3100 bytes).
+// Not written: 8000C210 FindIntersection(Triangle3, Vector3, Box3, Vector3, ...) (3100 bytes).
 #include "LyN/lyn.h"
 
 namespace Wml {
@@ -15,6 +14,8 @@ public:
     Vector operator-() const;
     Vector& operator+=(const Vector& rkV);
     Vector& operator-=(const Vector& rkV);
+    Real Normalize();
+    Vector operator/(Real fScalar) const;
     Real m_afTuple[N];
 };
 
@@ -28,6 +29,8 @@ public:
     Vector3& operator=(const Vector3& rkV);
     Vector3& operator=(const Vector<3, Real>& rkV);
     Vector3 Cross(const Vector3& rkV) const;
+    Vector3(Real fX, Real fY, Real fZ);
+    static void GenerateOrthonormalBasis(Vector3& rkU, Vector3& rkV, Vector3& rkW, bool bUnitLengthW);
 };
 
 template<class Real> class Math {
@@ -50,6 +53,7 @@ public:
 
 template<class Real> class Segment3 {
 public:
+    Segment3();
     Vector3<Real> m_kOrigin;
     Vector3<Real> m_kDirection;
 };
@@ -105,6 +109,7 @@ template<class Real> bool FindIntersection(const Ray3<Real>& rkRay, const Sphere
 template<class Real> bool FindIntersection(const Line3<Real>& rkLine, const Sphere3<Real>& rkSphere, int& riQuantity, Vector3<Real>* akPoint);
 template<class Real> bool TestIntersection(const Segment3<Real>& rkSeg, const Vector3<Real>& rkSegDir, const Sphere3<Real>& rkSphere, const Vector3<Real>& rkSphereDir);
 template<class Real> void ProjectSphereCenterOverSegment(const Segment3<Real>& rkSeg, const Sphere3<Real>& rkSphere, Vector3<Real>& rkProj);
+template<class Real> bool FindIntersection(const Segment3<Real>& rkSeg, const Vector3<Real>& rkSegVel, const Sphere3<Real>& rkSphere, const Vector3<Real>& rkSphereVel, Real& rfTFirst, Real fTMax, int& riQuantity, Vector3<Real>* akPoint, const Vector3<Real>& rkNormal);
 template<class Real> bool TestIntersection(const Triangle3<Real>& rkTri, const Box3<Real>& rkBox);
 template<class Real> bool FindIntersection(const Triangle3<Real>& rkTri, const Box3<Real>& rkBox, int& riQuantity, Vector3<Real>* akPoint);
 template<class Real> bool TestIntersection(const Triangle3<Real>& rkTri, const Sphere3<Real>& rkSphere);
@@ -151,6 +156,14 @@ static inline const Wml::Vector3<float>& TriEdge1(const Wml::Triangle3<float>& r
 static inline const Wml::Vector3<float>& BoxCenter(const Wml::Box3<float>& rkB) { return *(const Wml::Vector3<float>*)fn_80007604((void*)&rkB); }
 static inline const Wml::Vector3<float>& SphCenter(const Wml::Sphere3<float>& rkS) { return *(const Wml::Vector3<float>*)fn_80010BF4((void*)&rkS); }
 static inline const float& SphRadius(const Wml::Sphere3<float>& rkS) { return *(const float*)fn_80010C00((void*)&rkS); }
+extern "C" void* fn_80011254(void* self);            // Vector3 x (this + 0), out of line
+extern "C" void* fn_80011260(void* self);            // Vector3 y (this + 4)
+extern "C" void* fn_80011270(void* self);            // Vector3 z (this + 8)
+extern "C" void* fn_80010B98(void* self);            // Segment3::Origin() (non-const, this + 0)
+extern "C" void* fn_80010BA0(void* self);            // Segment3::Direction() (non-const, this + 0xC)
+static inline float VecX(const Wml::Vector3<float>& v) { return *(float*)fn_80011254((void*)&v); }
+static inline float VecY(const Wml::Vector3<float>& v) { return *(float*)fn_80011260((void*)&v); }
+static inline float VecZ(const Wml::Vector3<float>& v) { return *(float*)fn_80011270((void*)&v); }
 
 // 80009928: line against capsule (line is tested against the capsule's segment, then the squared distance against r*r)
 // NONMATCHING: 99.4% register order of the radius reads (logic verified)
@@ -177,7 +190,145 @@ template<> bool Wml::FindIntersection<float>(const Wml::Segment3<float>& rkSeg, 
     return iQuantity > 0;
 }
 
-// 80009AFC: Find(Vector3, Vector3, Capsule3, float*) not written yet (1996 bytes)
+// 80009AFC: Find(origin, dir, capsule, afT): intersections of the line origin + t*dir with the capsule. The capsule
+// axis W is the normalized capsule direction, the frame (U, V, W) is orthonormal; the cylinder side is tested in
+// (U, V) and the two end spheres (centres at 0 and capLen along W) are tested after it. afT receives t values.
+// NONMATCHING: 57.2% logic follows the asm block by block (stack temporaries and accessor calls differ)
+template<> int Find<float>(const Wml::Vector3<float>& rkP0, const Wml::Vector3<float>& rkP1,
+                           const Wml::Capsule3<float>& rkCap, float* afT) {
+    Wml::Vector3<float> kU, kV;
+    Wml::Vector3<float> kW(SegDirection(rkCap));
+    float fCapLen = kW.Normalize();
+    Wml::Vector3<float>::GenerateOrthonormalBasis(kU, kV, kW, true);
+
+    Wml::Vector3<float> kDl(kU.Dot(rkP1), kV.Dot(rkP1), kW.Dot(rkP1));
+    float fDLen = kDl.Normalize();
+    if (fDLen == 0.0f) {
+        return 0;
+    }
+    float fInv = 1.0f / fDLen;
+
+    Wml::Vector3<float> kDiff(rkP0 - SegOrigin(rkCap));
+    Wml::Vector3<float> kP(kU.Dot(kDiff), kV.Dot(kDiff), kW.Dot(kDiff));
+    float fR = *(float*)fn_80007920((void*)&rkCap);
+    float fR2 = fR * fR;
+
+    float pU = VecX(kP), pV = VecY(kP), pW = VecZ(kP);
+    float dU = VecX(kDl), dV = VecY(kDl), dW = VecZ(kDl);
+
+    if (Wml::Math<float>::FAbs(dW) >= 1.0f - 0.0000001f || fDLen < 0.0000001f) {
+        // direction parallel to the capsule axis (or degenerate)
+        float fDotCap = rkP1.Dot(SegDirection(rkCap));
+        float f1 = (fR2 - pU * pU) - pV * pV;
+        if (fDotCap < 0.0f && f1 >= 0.0f) {
+            float fS = Wml::Math<float>::Sqrt(f1);
+            afT[0] = fInv * (fS + pW);
+            afT[1] = fInv * -(fS + (fCapLen - pW));
+            return 2;
+        }
+        if (fDotCap <= 0.0f || f1 < 0.0f) {
+            return 0;
+        }
+        float fS = Wml::Math<float>::Sqrt(f1);
+        afT[0] = fInv * -(fS + pW);
+        afT[1] = fInv * (fS + (fCapLen - pW));
+        return 2;
+    }
+
+    float a = dU * dU + dV * dV;
+    float dot2 = pU * dU + pV * dV;
+    float c = (pU * pU + pV * pV) - fR2;
+    float disc = dot2 * dot2 - a * c;
+    if (disc < 0.0f) {
+        return 0;
+    }
+    int iCount = 0;
+    if (disc <= 0.0f) {
+        float t = -dot2 / a;
+        float z = t * dW + pW;
+        if (0.0f <= z && z <= fCapLen) {
+            afT[0] = t * fInv;
+            return 1;
+        }
+    } else {
+        float fSq = Wml::Math<float>::Sqrt(disc);
+        float fInvA = 1.0f / a;
+        float tA = fInvA * (-dot2 - fSq);
+        float zA = tA * dW + pW;
+        if (0.0f <= zA && zA <= fCapLen) {
+            afT[iCount++] = tA * fInv;
+        }
+        float tB = fInvA * (-dot2 + fSq);
+        float zB = tB * dW + pW;
+        if (0.0f <= zB && zB <= fCapLen) {
+            afT[iCount++] = tB * fInv;
+        }
+        if (iCount == 2) {
+            return 2;
+        }
+    }
+
+    // end sphere at the origin of the capsule (centre 0 on the axis)
+    float dot3 = dot2 + pW * dW;
+    float c3 = c + pW * pW;
+    float disc3 = dot3 * dot3 - c3;
+    if (disc3 > 0.0f) {
+        float fSq = Wml::Math<float>::Sqrt(disc3);
+        float tS0 = -dot3 - fSq;
+        if (tS0 * dW + pW <= 0.0f) {
+            afT[iCount++] = tS0 * fInv;
+            if (iCount == 2) {
+                return 2;
+            }
+        }
+        float tS1 = -dot3 + fSq;
+        if (tS1 * dW + pW <= 0.0f) {
+            afT[iCount++] = tS1 * fInv;
+            if (iCount == 2) {
+                return 2;
+            }
+        }
+    } else if (disc3 == 0.0f) {
+        float t = -dot3;
+        if (t * dW + pW <= 0.0f) {
+            afT[iCount++] = t * fInv;
+            if (iCount == 2) {
+                return 2;
+            }
+        }
+    }
+
+    // end sphere at the far end of the capsule (centre capLen along the axis)
+    float dot4 = dot3 - fCapLen * dW;
+    float c4 = c3 + fCapLen * (fCapLen - 2.0f * pW);
+    float disc4 = dot4 * dot4 - c4;
+    if (disc4 > 0.0f) {
+        float fSq = Wml::Math<float>::Sqrt(disc4);
+        float tT0 = -dot4 - fSq;
+        if (tT0 * dW + pW >= fCapLen) {
+            afT[iCount++] = tT0 * fInv;
+            if (iCount == 2) {
+                return 2;
+            }
+        }
+        float tT1 = -dot4 + fSq;
+        if (tT1 * dW + pW >= fCapLen) {
+            afT[iCount++] = tT1 * fInv;
+            if (iCount == 2) {
+                return 2;
+            }
+        }
+    } else if (disc4 == 0.0f) {
+        float t = -dot4;
+        if (t * dW + pW >= fCapLen) {
+            afT[iCount++] = t * fInv;
+            if (iCount == 2) {
+                return 2;
+            }
+        }
+    }
+    return iCount;
+}
 
 // 8000A2C8: ray against capsule (only the non-negative crossings are kept)
 // NONMATCHING: 88.0% (logic verified; see the segment version for the stack temporaries)
@@ -367,7 +518,106 @@ template<> bool Wml::TestIntersection<float>(const Wml::Segment3<float>& rkSeg, 
     return Wml::TestIntersection<float>(rkSeg, kCapsule);
 }
 
-// 8000AF8C: FindIntersection(Segment3, Vector3, Sphere3, Vector3, ...) not written yet (1560 bytes)
+// 8000AF8C: segment against moving sphere. Static test first (sphere against the segment, result -1 and a
+// midpoint or projected point); else the segment is swept against the capsule (segment origin/direction, radius r)
+// by the relative velocity; the first contact time gives the sphere and segment positions and the contact point.
+// fTMax is unused by the target. NONMATCHING: 80.8% logic follows the asm (stack temporaries differ)
+template<> bool Wml::FindIntersection<float>(const Wml::Segment3<float>& rkSeg, const Wml::Vector3<float>& rkSegVel,
+                                             const Wml::Sphere3<float>& rkSphere, const Wml::Vector3<float>& rkSphereVel,
+                                             float& rfTFirst, float fTMax, int& riQuantity, Wml::Vector3<float>* akPoint,
+                                             const Wml::Vector3<float>& rkNormal) {
+    Wml::Vector3<float> kDiff(SegOrigin(rkSeg) - SphCenter(rkSphere));
+    float fA = SegDirection(rkSeg).SquaredLength();
+    float fB = kDiff.Dot(SegDirection(rkSeg));
+    float fC = kDiff.SquaredLength();
+    float fR = SphRadius(rkSphere);
+    float fDiscr = fB * fB - fA * (fC - fR * fR);
+
+    bool bStatic = false;
+    if (fDiscr >= 0.0f) {
+        if (fDiscr > 0.0f) {
+            float fSq = Wml::Math<float>::Sqrt(fDiscr);
+            float fInvA = 1.0f / fA;
+            float fT0 = fInvA * (-fB - fSq);
+            float fT1 = fInvA * (-fB + fSq);
+            if (!(fT0 > 1.0f) && !(fT1 < 0.0f)) {
+                if (fT0 >= 0.0f) {
+                    if (fT1 > 1.0f) {
+                        Wml::ProjectSphereCenterOverSegment<float>(rkSeg, rkSphere, *akPoint);
+                    } else {
+                        Wml::Vector3<float> kP0(SegOrigin(rkSeg) + fT0 * SegDirection(rkSeg));
+                        Wml::Vector3<float> kP1(SegOrigin(rkSeg) + fT1 * SegDirection(rkSeg));
+                        Wml::Vector3<float> kSum(kP0 + kP1);
+                        *akPoint = kSum / 2.0f;
+                    }
+                } else {
+                    Wml::ProjectSphereCenterOverSegment<float>(rkSeg, rkSphere, *akPoint);
+                }
+                bStatic = true;
+            }
+        } else {
+            float fT = -fB / fA;
+            if (0.0f <= fT && fT <= 1.0f) {
+                *akPoint = SegOrigin(rkSeg) + fT * SegDirection(rkSeg);
+                bStatic = true;
+            }
+        }
+    }
+    if (bStatic) {
+        rfTFirst = -1.0f;
+        riQuantity = 0x29b;
+        return true;
+    }
+
+    // moving sphere: the segment (origin, direction) as a capsule of radius r, against the sphere centre path
+    Wml::Capsule3<float> kCapsule;
+    *(Wml::Vector3<float>*)fn_80007908((void*)&kCapsule) = SegOrigin(rkSeg);
+    *(Wml::Vector3<float>*)fn_80007910((void*)&kCapsule) = SegDirection(rkSeg);
+    *(float*)fn_80007918((void*)&kCapsule) = SphRadius(rkSphere);
+
+    Wml::Segment3<float> kSeg;
+    *(Wml::Vector3<float>*)fn_80010B98((void*)&kSeg) = SphCenter(rkSphere);
+    *(Wml::Vector3<float>*)fn_80010BA0((void*)&kSeg) = rkSphereVel - rkSegVel;
+
+    float afT[2];
+    if (!Wml::FindIntersection<float>(kSeg, kCapsule, riQuantity, akPoint, afT)) {
+        return false;
+    }
+    if (riQuantity == 1) {
+        rfTFirst = afT[0];
+    } else {
+        rfTFirst = (afT[0] < afT[1]) ? afT[0] : afT[1];
+    }
+
+    Wml::Vector3<float> kCenter(SphCenter(rkSphere) + rfTFirst * rkSphereVel);
+    Wml::Vector3<float> kSegPos(SegOrigin(rkSeg) + rfTFirst * rkSegVel);
+    float fDS = SegDirection(rkSeg).Dot(kSegPos);
+    float fD2 = SegDirection(rkSeg).SquaredLength();
+    float fDC = SegDirection(rkSeg).Dot(kCenter);
+    if (fDC < fDS) {
+        *akPoint = kSegPos;
+    } else if (fDC > fDS + fD2) {
+        *akPoint = kSegPos + SegDirection(rkSeg);
+    } else {
+        float fDen = (fDS + fD2) - fDS;
+        float fS = (fDC - fDS) / fDen;
+        *akPoint = kSegPos + fS * SegDirection(rkSeg);
+    }
+
+    Wml::Vector3<float> kOrigin(SegOrigin(rkSeg));
+    Wml::Vector3<float> kEnd(kOrigin + SegDirection(rkSeg));
+    Wml::Vector3<float> kSphC(SphCenter(rkSphere));
+    Wml::Vector3<float> kN(rkNormal);
+    kN.Normalize();
+    if (VecZ(kN) < -0.9f) {
+        Wml::Vector3<float> kA(kOrigin - kSphC);
+        Wml::Vector3<float> kB(kEnd - kSphC);
+        riQuantity = 0x29b;
+        return true;
+    }
+    riQuantity = 1;
+    return true;
+}
 
 // 8000B5A4: projection of the sphere center onto the segment, parameter clamped to [0,1]
 // NONMATCHING: 89.8% operand order of the difference (logic verified)

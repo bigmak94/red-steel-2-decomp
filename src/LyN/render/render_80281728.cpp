@@ -258,11 +258,10 @@ public:
     }
 
 // ---- 0x80281728: default sub-material set-up (creates the material and its sub-structure at 0x0C).
-// NONMATCHING: 87% register allocation / scheduling differs, logic checked against the asm
+// NONMATCHING: 91% constant loads (li r0,-1 / li r4,1) scheduled earlier than the target; logic checked block by block
 extern "C" void fn_80281728(K3D* self) {
-    void* heap = lbl_804A807C;
-    void* info = fn_80007368(heap);
-    void* p = fn_800400DC(heap, 0x28, *(unsigned long*)((char*)info + 0x24));
+    void* info = fn_80007368(lbl_804A807C);
+    void* p = fn_800400DC(lbl_804A807C, 0x28, *(unsigned long*)((char*)info + 0x24));
     if (p != 0) {
         p = fn_8022F27C(p);
     }

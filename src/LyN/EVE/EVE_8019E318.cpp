@@ -52,6 +52,7 @@ struct MTH_tt_TrMatrix { char p000[0x90]; };      // 4x4 matrix + extra vectors 
 extern char lbl_804A807C[0x480];            // K3D heap
 extern float lbl_8054F060;                  // 0.0f
 extern float lbl_8054F078;                  // 1.0f
+extern float lbl_8054F080;                  // -1.0f
 
 extern "C" char* fn_80007368(void* heap);
 extern "C" void* fn_800400DC(void* heap, unsigned long size, void* pool);
@@ -92,11 +93,15 @@ struct PAR_GenRec {
 
 // Phase-driven generation config (this+0x214)
 struct PAR_cfg_ {
-    char p00[0x48];
+    void* w00;                              // +0x00: copied into the graphic instance (+0xC0)
+    char p04[0x14 - 0x04];
+    void* src14;                            // +0x14: source mesh list (vf2 / vf6 / vf17)
+    char p18[0x48 - 0x18];
     unsigned long mode48;                   // +0x48: centre source selector (0..4 use +0x9C)
     char p4c[0x50 - 0x4c];
     unsigned long mode50;                   // +0x50: speed-axis source selector (0..5)
-    char p54[0x6c - 0x54];
+    unsigned long f54;                      // +0x54: 2 = mesh list is kept in sync with the source
+    char p58[0x6c - 0x58];
     unsigned long mode6c;                  // +0x6C: 0 / 1 / 2 selects the generation path
     char p70[0x240 - 0x70];
     unsigned long flags240;                 // +0x240: bit 0x8 = generation skipped without new items
@@ -105,6 +110,66 @@ struct PAR_cfg_ {
     char* table24c;                         // +0x24C: phase records (stride 0xE4 from +0xE4)
     char p250[0x254 - 0x250];
 };
+
+// Graphic instance (the +0x3F8 object): slot 0 is the deleting destructor (called as vf0(1)).
+class K3D_GraphicInstance {
+public:
+    virtual ~K3D_GraphicInstance();
+    void operator delete(void* p) { fn_800403C4(lbl_804A807C, p); }
+    char p04[0x10 - 0x04];
+    void* p10;                              // +0x10: result of the mesh list vf17
+    unsigned long w14;                      // +0x14
+    char p18[0xB8 - 0x18];
+    void* p0B8;                             // +0xB8: owning mesh list
+    char pBC[0xC0 - 0xBC];
+    void* pC0;                              // +0xC0
+    char pC4[0xCD - 0xC4];
+    unsigned char bCD;                      // +0xCD
+    char pCE[0xD2 - 0xCE];
+    unsigned char bD2;                      // +0xD2
+};
+
+class K3D_Scene {
+public:
+    void RegisterInstanceVisibility(K3D_GraphicInstance* inst, const unsigned short* ids, unsigned short count);
+};
+struct K3D_Engine_ { char p00[0x10]; K3D_Scene* scene; };
+extern K3D_Engine_* lbl_8054E090;           // engine root
+
+class K3D_visual {
+public:
+    virtual ~K3D_visual();
+};
+// Mesh list (0x44 bytes). vptr at +0, slot k at 8 + 4*k.
+class K3D_MeshList : public K3D_visual {
+public:
+    virtual ~K3D_MeshList();                // slot 0
+    virtual void vf1();
+    virtual void* vf2(long a);              // 0x10 (called on the source mesh, result -> +0x34)
+    virtual void vf3();
+    virtual void vf4();
+    virtual void vf5();
+    virtual void vf6();                     // 0x20
+    virtual void vf7();
+    virtual void vf8();
+    virtual void vf9(void* inst, long ref); // 0x2C
+    virtual void vf10(); virtual void vf11(); virtual void vf12(); virtual void vf13();
+    virtual void vf14(); virtual void vf15(); virtual void vf16();
+    virtual void* vf17(long a, void* b);    // 0x4C
+    char pad04[0x1c];
+    unsigned long cap;                      // +0x20
+    unsigned long count;                    // +0x24
+    char* matrices;                         // +0x28
+    char pad2c[8];
+    void* unk34;                            // +0x34
+    char pad38[0xc];
+    K3D_MeshList();
+    void* operator new(unsigned long size);
+    void operator delete(void* p) { fn_800403C4(lbl_804A807C, p); }
+};
+inline void* K3D_MeshList::operator new(unsigned long size) {
+    return fn_800400DC(lbl_804A807C, size, *(void**)(fn_80007368(lbl_804A807C) + 0x24));
+}
 
 // Embedded particle-element helper at this+0x218
 class K3D_PARticule_Elem {
@@ -115,6 +180,7 @@ public:
 
 class PAR_subsystem {
 public:
+    PAR_subsystem(PAR* par);
     ~PAR_subsystem();
     void operator delete(void* p) { fn_800403C4(lbl_804A807C, p); }
     void GenerateFast();
@@ -129,9 +195,12 @@ public:
     void SetInitSpeedFast(K3D_tt_Particule* p, MTH_tt_TrMatrix* m0, MTH_tt_TrMatrix* m1, MTH_tt_Vector3* v,
                           unsigned long n);
     void CheckGeomVisualInstance();
+    MTH_tt_Matrix44* pt_GetParticleMatrix();
     void IFVSetmat(long i, K3D_material* m);
     void Destroy(unsigned long flags);
     void UnlinkParticleModel();
+    void InitGeomVisualInstance();
+    void UpdateRenderState(unsigned long flag, unsigned char unused);
     void RenderSet(unsigned long on);
     void UpdateSet(unsigned long on);
     void GenerateSet(unsigned long on);
@@ -141,7 +210,8 @@ public:
     char p000[0x1B8];
     unsigned long f1B8;                     // +0x1B8: set flags (4 = generate, 0x200 = use the cached matrix)
     void* p1BC;                             // +0x1BC: graphic object (vtable)
-    char p1C0[0x1D0 - 0x1C0];
+    K3D_MeshList* p1C0;                     // +0x1C0: mesh list of the visual
+    char p1C4[0x1D0 - 0x1C4];
     float f1D0;                             // +0x1D0
     unsigned long n1D4;                     // +0x1D4
     unsigned long n1D8;                     // +0x1D8: next never-used element index
@@ -342,6 +412,7 @@ void PAR_subsystem::GetGenCenter(MTH_tt_TrMatrix* m, MTH_tt_Vector3* out) {
     }
 }
 
+// NONMATCHING: 97.0% register allocation in the switch arms (logic verified)
 // ---- 0x801A16C4: SpeedGetAxis(MTH_tt_TrMatrix*, MTH_tt_Vector3*, MTH_tt_Vector3*, MTH_tt_Vector3*)
 void PAR_subsystem::SpeedGetAxis(MTH_tt_TrMatrix* m, MTH_tt_Vector3* a, MTH_tt_Vector3* b, MTH_tt_Vector3* c) {
     PAR_cfg_* cfg = cfg214;
@@ -382,21 +453,455 @@ void PAR_subsystem::SpeedGetAxis(MTH_tt_TrMatrix* m, MTH_tt_Vector3* a, MTH_tt_V
     }
 }
 
+// NONMATCHING: 41.6% jump table lowered differently (switch arms and block order); logic written from the asm, not block-verified
+// ---- 0x801A1854: SetInitSpeed(K3D_tt_Particule*, MTH_tt_TrMatrix*, MTH_tt_TrMatrix*, MTH_tt_Vector3*, unsigned long)
+// Mode cfg->mode50 selects the source frame (jump table): 0-5 SpeedGetAxis, 6 random, 7/13 GetGenCenter, 8 object vertex, 9/10 view, 14 matrix.
+extern "C" float fn_800ECD38(float x, float period);
+extern "C" float f32_RandInter__Fff(float lo, float hi);
+extern "C" void fn_80015FD4(MTH_tt_Vector3* dst, const MTH_tt_Vector3* src, float k);
+extern "C" void fn_80010CE0(MTH_tt_Vector3* out, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
+extern "C" void fn_80033584(MTH_tt_Vector3* dst, const MTH_tt_Vector3* src);
+extern "C" MTH_tt_Vector3* fn_802A2B20(void* view);
+extern "C" void* fn_8006D108(void* key, long a, long b);
+extern "C" long fn_80035C10(long, unsigned long);
+extern "C" float PSVECMag(const MTH_tt_Vector3* v);
+extern "C" float MTH_f32_CurveInterpolate__FPC12MTH_tt_Curvef(char*, float);
+void MTH_Vec3CrossProduct(MTH_tt_Vector3* out, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
+void MTH_Vec3AddScale(MTH_tt_Vector3* out, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b, float s);
+void MTH_Vec3AddScaleEqual(MTH_tt_Vector3* out, const MTH_tt_Vector3* in, float s);
+long MTH_b_Vec3Null(const MTH_tt_Vector3* v);
+void OptCosSin_0_2pi(float angle, float* c, float* s);
+extern void* lbl_8054E194;                  // basic camera
+extern float lbl_8054DBB8;                  // frame step (dt)
+extern float lbl_8054F270;                  // 0.001f
+extern float lbl_8054F350;                  // 2*pi
+extern MTH_tt_Vector3 lbl_80424200;         // reference axis (0, 0, 1)
+extern MTH_tt_Vector3 lbl_804241F4;         // up axis (0, 1, 0)
+
+void PAR_subsystem::SetInitSpeed(K3D_tt_Particule* p, MTH_tt_TrMatrix* m0, MTH_tt_TrMatrix* m1, MTH_tt_Vector3* v, unsigned long n) {
+    char* cfg = (char*)cfg214;
+    char* pc = (char*)p;
+    MTH_tt_Vector3* P14 = (MTH_tt_Vector3*)(pc + 0x14);
+    MTH_tt_Vector3* A;
+    MTH_tt_Vector3* B;
+    MTH_tt_Vector3* C;
+    MTH_tt_Vector3 vA84, vB78, vC6C, v60, v54, v48, v3C, v30, v24, v18, v78;
+    float f31, f28, f29, f30;
+    float c14, s10, c0c, s08;
+    switch (*(unsigned long*)(cfg + 0x50)) {
+    case 8: {
+        void* obj = *(void**)(cfg + 0x1b0);
+        if (obj == 0) {
+            fn_8001594C(P14);
+            goto end;
+        }
+        void* res = ((K3D_MeshList*)obj)->vf2(0);
+        if (*(void**)((char*)res + 0x2c) == 0) {
+            fn_8001594C(P14);
+            goto end;
+        }
+        if (n == 0xffffffffUL) {
+            n = fn_80035C10(0, *(unsigned long*)((char*)res + 0x24));
+        }
+        MTH_M_VecCopy(&v54, (MTH_tt_Vector3*)(*(char**)((char*)res + 0x2c) + n * 0xc));
+        MTH_Vec3CrossProduct(&v60, (const MTH_tt_Vector3*)&lbl_80424200, &v54);
+        if (MTH_b_Vec3Null(&v60)) {
+            MTH_M_VecCopy(&v60, &lbl_804241F4);
+        }
+        MTH_Vec3CrossProduct(&v48, &v60, &v54);
+        A = &v60;
+        B = &v54;
+        C = &v48;
+        break;
+    }
+    case 0: case 1: case 2: case 3: case 4: case 5:
+        SpeedGetAxis(m0, &vA84, &vB78, &vC6C);
+        A = &vA84;
+        B = &vB78;
+        C = &vC6C;
+        break;
+    case 9: case 10:
+        if (v == 0) {
+            A = (MTH_tt_Vector3*)((char*)m0 + 0x40);
+            B = (MTH_tt_Vector3*)((char*)m0 + 0x60);
+            C = (MTH_tt_Vector3*)((char*)m0 + 0x50);
+        } else {
+            MTH_tt_Vector3* camPos = fn_802A2B20(lbl_8054E194);
+            fn_80010CE0(&v48, (MTH_tt_Vector3*)(pc + 0x8), camPos);
+            fn_80033584(&v48, &v48);
+            MTH_Vec3CrossProduct(&v60, v, &v48);
+            A = &v60;
+            B = v;
+            C = &v48;
+        }
+        break;
+    default:
+        A = (MTH_tt_Vector3*)((char*)m0 + 0x40);
+        B = (MTH_tt_Vector3*)((char*)m0 + 0x50);
+        C = (MTH_tt_Vector3*)((char*)m0 + 0x60);
+        break;
+    case 6:
+        P14->x = f32_RandInter__Fff(-1.0f, 1.0f);
+        P14->y = f32_RandInter__Fff(-1.0f, 1.0f);
+        P14->z = f32_RandInter__Fff(-1.0f, 1.0f);
+        fn_80033584(P14, P14);
+        fn_80015FD4(P14, P14, f32_RandInter__Fff(*(float*)(cfg + 0xfc), *(float*)(cfg + 0x100)));
+        goto end;
+    case 7: case 13: {
+        GetGenCenter((MTH_tt_TrMatrix*)((char*)this + 0x94), &v3C);
+        fn_80010CE0(P14, (MTH_tt_Vector3*)(pc + 0x8), &v3C);
+        f31 = PSVECMag(P14);
+        float f1 = f31;
+        if (f31 != 0.0f) {
+            f1 = f32_RandInter__Fff(*(float*)(cfg + 0xfc), *(float*)(cfg + 0x100)) / f31;
+        }
+        if (*(unsigned long*)(cfg + 0x50) == 0xd) {
+            f1 = -f1;
+        }
+        fn_80015FD4(P14, P14, f1);
+        goto end;
+    }
+    case 14: {
+        MTH_tt_Matrix44* m = pt_GetParticleMatrix();
+        GetGenCenter((MTH_tt_TrMatrix*)((char*)this + 0x94), &v3C);
+        MTH_tt_Vector3* P44 = (MTH_tt_Vector3*)(pc + 0x44);
+        fn_80010CE0(P44, (MTH_tt_Vector3*)(pc + 0x8), &v3C);
+        fn_80033584(P44, P44);
+        MTH_M_VecCopy(&v24, (MTH_tt_Vector3*)((char*)m + 0x20));
+        MTH_Vec3CrossProduct(&v30, &v24, P44);
+        MTH_Vec3AddScaleEqual(P14, &v24, f32_RandInter__Fff(*(float*)(cfg + 0x1fc) - *(float*)(cfg + 0x200), *(float*)(cfg + 0x1fc) + *(float*)(cfg + 0x200)));
+        MTH_Vec3AddScaleEqual(P14, &v30, f32_RandInter__Fff(*(float*)(cfg + 0x20c) - *(float*)(cfg + 0x210), *(float*)(cfg + 0x20c) + *(float*)(cfg + 0x210)));
+        MTH_Vec3AddScaleEqual(P14, P44, f32_RandInter__Fff(*(float*)(cfg + 0x204) - *(float*)(cfg + 0x208), *(float*)(cfg + 0x204) + *(float*)(cfg + 0x208)));
+        goto end;
+    }
+    }
+// common path: optional curve offsets of the speed vector
+    {
+        unsigned long flag = 0;
+        if (*(char**)(cfg + 0x1e4) != 0) {
+            MTH_M_VecCopy(&v78, B);
+            B = &v78;
+            v78.x = v78.x + MTH_f32_CurveInterpolate__FPC12MTH_tt_Curvef(*(char**)(cfg + 0x1e4), *(float*)((char*)this + 0x254));
+            flag = 1;
+        }
+        if (*(char**)(cfg + 0x1e8) != 0) {
+            MTH_M_VecCopy(&v78, B);
+            B = &v78;
+            v78.y = v78.y + MTH_f32_CurveInterpolate__FPC12MTH_tt_Curvef(*(char**)(cfg + 0x1e8), *(float*)((char*)this + 0x254));
+            flag = 1;
+        }
+        if (*(char**)(cfg + 0x1ec) != 0) {
+            MTH_M_VecCopy(&v78, B);
+            B = &v78;
+            v78.z = v78.z + MTH_f32_CurveInterpolate__FPC12MTH_tt_Curvef(*(char**)(cfg + 0x1ec), *(float*)((char*)this + 0x254));
+            flag = 1;
+        }
+        if (flag != 0) {
+            fn_80033584(B, B);
+        }
+    }
+    f28 = lbl_8054F078;
+    if (*(char**)(cfg + 0x1d8) != 0) {
+        f28 = MTH_f32_CurveInterpolate__FPC12MTH_tt_Curvef(*(char**)(cfg + 0x1d8), *(float*)((char*)this + 0x254));
+    }
+    f31 = f32_RandInter__Fff(*(float*)(cfg + 0xfc), *(float*)(cfg + 0x100));
+    if (*(float*)(cfg + 0x104) == lbl_8054F060 && *(float*)(cfg + 0x108) == lbl_8054F060) {
+        fn_80015FD4(P14, B, f31);
+        goto end;
+    }
+    f29 = f28 * f32_RandInter__Fff(-*(float*)(cfg + 0x104), *(float*)(cfg + 0x104));
+    f28 = f28 * f32_RandInter__Fff(-*(float*)(cfg + 0x108), *(float*)(cfg + 0x108));
+    f30 = fn_800ECD38(f29, lbl_8054F350);
+    f29 = fn_800ECD38(f28, lbl_8054F350);
+    OptCosSin_0_2pi(f30, &c14, &s10);
+    OptCosSin_0_2pi(f29, &c0c, &s08);
+    fn_80015FD4(P14, B, c0c * (f31 * c14));
+    MTH_Vec3AddScale(P14, P14, A, c0c * (f31 * s10));
+    MTH_Vec3AddScale(P14, P14, C, f31 * s08);
+end:
+    if (MTH_b_Vec3NullEpsilon(P14, lbl_8054F238)) {
+        P14->x = f32_RandInter__Fff(-1.0f, 1.0f);
+        P14->y = f32_RandInter__Fff(-1.0f, 1.0f);
+        P14->z = f32_RandInter__Fff(-1.0f, 1.0f);
+        fn_80033584(P14, P14);
+        fn_80015FD4(P14, P14, f32_RandInter__Fff(*(float*)(cfg + 0xfc), *(float*)(cfg + 0x100)));
+    }
+    if (*(char**)(cfg + 0x1d0) != 0) {
+        float k = MTH_f32_CurveInterpolate__FPC12MTH_tt_Curvef(*(char**)(cfg + 0x1d0), *(float*)((char*)this + 0x254));
+        fn_80015FD4(P14, P14, k);
+    }
+    if ((*(unsigned long*)(cfg + 0x240) & 0x40000) != 0) {
+        if (lbl_8054DBB8 > lbl_8054F270) {
+            char* pb = (char*)p1BC;
+            void* mat = fn_8006D108(*(void**)(pb + 0x18), 1, 1);
+            MTH_tt_Vector3 t18;
+            fn_80010CE0(&t18, (MTH_tt_Vector3*)((char*)mat + 0x80), (MTH_tt_Vector3*)(pb + 0x5c));
+            MTH_Vec3AddScaleEqual(P14, &t18, *(float*)(cfg + 0x270) / lbl_8054DBB8);
+        }
+    }
+    MTH_Matrix44Vec3Transform((MTH_tt_Vector3*)(pc + 0x5c), (const MTH_tt_Matrix44*)m1, P14);
+    *(float*)(pc + 0x68) = PSVECMag(P14);
+}
+
+// NONMATCHING: 41.6% same as SetInitSpeed (jump table order and register use); logic written from the asm, not block-verified
+// ---- 0x801A1F0C: SetInitSpeedFast (SetInitSpeed without the curve offsets and the 0x240 bit-0x40000 path)
+void PAR_subsystem::SetInitSpeedFast(K3D_tt_Particule* p, MTH_tt_TrMatrix* m0, MTH_tt_TrMatrix* m1, MTH_tt_Vector3* v, unsigned long n) {
+    char* cfg = (char*)cfg214;
+    char* pc = (char*)p;
+    MTH_tt_Vector3* P14 = (MTH_tt_Vector3*)(pc + 0x14);
+    MTH_tt_Vector3* A;
+    MTH_tt_Vector3* B;
+    MTH_tt_Vector3* C;
+    MTH_tt_Vector3 vA84, vB78, vC6C, v60, v54, v48, v3C, v30, v24, v18, v78;
+    float f31, f28, f29, f30;
+    float c14, s10, c0c, s08;
+    switch (*(unsigned long*)(cfg + 0x50)) {
+    case 8: {
+        void* obj = *(void**)(cfg + 0x1b0);
+        if (obj == 0) {
+            fn_8001594C(P14);
+            goto end;
+        }
+        void* res = ((K3D_MeshList*)obj)->vf2(0);
+        if (*(void**)((char*)res + 0x2c) == 0) {
+            fn_8001594C(P14);
+            goto end;
+        }
+        if (n == 0xffffffffUL) {
+            n = fn_80035C10(0, *(unsigned long*)((char*)res + 0x24));
+        }
+        MTH_M_VecCopy(&v54, (MTH_tt_Vector3*)(*(char**)((char*)res + 0x2c) + n * 0xc));
+        MTH_Vec3CrossProduct(&v60, (const MTH_tt_Vector3*)&lbl_80424200, &v54);
+        if (MTH_b_Vec3Null(&v60)) {
+            MTH_M_VecCopy(&v60, &lbl_804241F4);
+        }
+        MTH_Vec3CrossProduct(&v48, &v60, &v54);
+        A = &v60;
+        B = &v54;
+        C = &v48;
+        break;
+    }
+    case 0: case 1: case 2: case 3: case 4: case 5:
+        SpeedGetAxis(m0, &vA84, &vB78, &vC6C);
+        A = &vA84;
+        B = &vB78;
+        C = &vC6C;
+        break;
+    case 9: case 10:
+        if (v == 0) {
+            A = (MTH_tt_Vector3*)((char*)m0 + 0x40);
+            B = (MTH_tt_Vector3*)((char*)m0 + 0x60);
+            C = (MTH_tt_Vector3*)((char*)m0 + 0x50);
+        } else {
+            MTH_tt_Vector3* camPos = fn_802A2B20(lbl_8054E194);
+            fn_80010CE0(&v48, (MTH_tt_Vector3*)(pc + 0x8), camPos);
+            fn_80033584(&v48, &v48);
+            MTH_Vec3CrossProduct(&v60, v, &v48);
+            A = &v60;
+            B = v;
+            C = &v48;
+        }
+        break;
+    default:
+        A = (MTH_tt_Vector3*)((char*)m0 + 0x40);
+        B = (MTH_tt_Vector3*)((char*)m0 + 0x50);
+        C = (MTH_tt_Vector3*)((char*)m0 + 0x60);
+        break;
+    case 6:
+        P14->x = f32_RandInter__Fff(-1.0f, 1.0f);
+        P14->y = f32_RandInter__Fff(-1.0f, 1.0f);
+        P14->z = f32_RandInter__Fff(-1.0f, 1.0f);
+        fn_80033584(P14, P14);
+        fn_80015FD4(P14, P14, f32_RandInter__Fff(*(float*)(cfg + 0xfc), *(float*)(cfg + 0x100)));
+        goto end;
+    case 7: case 13: {
+        GetGenCenter((MTH_tt_TrMatrix*)((char*)this + 0x94), &v3C);
+        fn_80010CE0(P14, (MTH_tt_Vector3*)(pc + 0x8), &v3C);
+        f31 = PSVECMag(P14);
+        float f1 = f31;
+        if (f31 != 0.0f) {
+            f1 = f32_RandInter__Fff(*(float*)(cfg + 0xfc), *(float*)(cfg + 0x100)) / f31;
+        }
+        if (*(unsigned long*)(cfg + 0x50) == 0xd) {
+            f1 = -f1;
+        }
+        fn_80015FD4(P14, P14, f1);
+        goto end;
+    }
+    case 14: {
+        MTH_tt_Matrix44* m = pt_GetParticleMatrix();
+        GetGenCenter((MTH_tt_TrMatrix*)((char*)this + 0x94), &v3C);
+        MTH_tt_Vector3* P44 = (MTH_tt_Vector3*)(pc + 0x44);
+        fn_80010CE0(P44, (MTH_tt_Vector3*)(pc + 0x8), &v3C);
+        fn_80033584(P44, P44);
+        MTH_M_VecCopy(&v24, (MTH_tt_Vector3*)((char*)m + 0x20));
+        MTH_Vec3CrossProduct(&v30, &v24, P44);
+        MTH_Vec3AddScaleEqual(P14, &v24, f32_RandInter__Fff(*(float*)(cfg + 0x1fc) - *(float*)(cfg + 0x200), *(float*)(cfg + 0x1fc) + *(float*)(cfg + 0x200)));
+        MTH_Vec3AddScaleEqual(P14, &v30, f32_RandInter__Fff(*(float*)(cfg + 0x20c) - *(float*)(cfg + 0x210), *(float*)(cfg + 0x20c) + *(float*)(cfg + 0x210)));
+        MTH_Vec3AddScaleEqual(P14, P44, f32_RandInter__Fff(*(float*)(cfg + 0x204) - *(float*)(cfg + 0x208), *(float*)(cfg + 0x204) + *(float*)(cfg + 0x208)));
+        goto end;
+    }
+    }
+    f28 = lbl_8054F078;
+    if (*(char**)(cfg + 0x1d8) != 0) {
+        f28 = MTH_f32_CurveInterpolate__FPC12MTH_tt_Curvef(*(char**)(cfg + 0x1d8), *(float*)((char*)this + 0x254));
+    }
+    f31 = f32_RandInter__Fff(*(float*)(cfg + 0xfc), *(float*)(cfg + 0x100));
+    if (*(float*)(cfg + 0x104) == lbl_8054F060 && *(float*)(cfg + 0x108) == lbl_8054F060) {
+        fn_80015FD4(P14, B, f31);
+        goto end;
+    }
+    f29 = f28 * f32_RandInter__Fff(-*(float*)(cfg + 0x104), *(float*)(cfg + 0x104));
+    f28 = f28 * f32_RandInter__Fff(-*(float*)(cfg + 0x108), *(float*)(cfg + 0x108));
+    f30 = fn_800ECD38(f29, lbl_8054F350);
+    f29 = fn_800ECD38(f28, lbl_8054F350);
+    OptCosSin_0_2pi(f30, &c14, &s10);
+    OptCosSin_0_2pi(f29, &c0c, &s08);
+    fn_80015FD4(P14, B, c0c * (f31 * c14));
+    MTH_Vec3AddScale(P14, P14, A, c0c * (f31 * s10));
+    MTH_Vec3AddScale(P14, P14, C, f31 * s08);
+end:
+    if (MTH_b_Vec3NullEpsilon(P14, lbl_8054F238)) {
+        P14->x = f32_RandInter__Fff(-1.0f, 1.0f);
+        P14->y = f32_RandInter__Fff(-1.0f, 1.0f);
+        P14->z = f32_RandInter__Fff(-1.0f, 1.0f);
+        fn_80033584(P14, P14);
+        fn_80015FD4(P14, P14, f32_RandInter__Fff(*(float*)(cfg + 0xfc), *(float*)(cfg + 0x100)));
+    }
+    MTH_Matrix44Vec3Transform((MTH_tt_Vector3*)(pc + 0x5c), (const MTH_tt_Matrix44*)m1, P14);
+    *(float*)(pc + 0x68) = PSVECMag(P14);
+}
+
+extern "C" void* __ct__18K3D_VisualInstanceFv(void* p);
+extern "C" void* fn_80168918(void* blk);
+extern "C" long fn_80168958(void* pool, unsigned long newcap);
+extern "C" void* fn_800401B0(void* heap, unsigned long size, unsigned long align, void* pool);
+extern "C" void Init__12K3D_MeshListFUlQ212K3D_MeshList19eInstanceColorUsageUlUl(void* list, unsigned long n, long usage, unsigned long a, unsigned long b);
+struct DynPool_ { void** data; unsigned long count; unsigned long cap; unsigned long perChunk; unsigned long align; };
+struct PoolBlk_ { unsigned long link; unsigned long perChunk; unsigned long used; char* items; };
+extern void* lbl_8054DF60;                  // K3D_VisualInstance pool (DynPool_)
+
+// NONMATCHING: 70.8% register allocation in the pool and visual-instance blocks (logic verified)
+// ---- 0x801A2460: CheckGeomVisualInstance()
+void PAR_subsystem::CheckGeomVisualInstance() {
+    PAR_cfg_* cfg = cfg214;
+    bool srcOk = cfg != 0 && cfg->src14 != 0;
+    if (srcOk && (cfg->f54 == 2 || p3F8 == 0)) {
+      if (cfg->f54 == 2) {
+        K3D_MeshList* ml = p1C0;
+        if (ml != 0 && ml->cap != cfg->max244) {
+            delete ml;
+            p1C0 = 0;
+        }
+        if (p1C0 == 0) {
+            p1C0 = new K3D_MeshList;
+            Init__12K3D_MeshListFUlQ212K3D_MeshList19eInstanceColorUsageUlUl(p1C0, cfg->max244, 0, 1, 1);
+        }
+        void* x = ((K3D_MeshList*)cfg->src14)->vf2(0);
+        p1C0->unk34 = x;
+        p1C0->vf6();
+        if (p3F8 == 0) {
+            // inlined TOOdynpool<K3D_VisualInstance>::po_AllocItem (pages of 0x180-byte items)
+            DynPool_* pool = (DynPool_*)lbl_8054DF60;
+            void* item = 0;
+            unsigned long k;
+            for (k = 0; k < pool->count; k++) {
+                void* it = fn_80168918(pool->data[k]);
+                if (it != 0) {
+                    item = it;
+                    goto got1;
+                }
+            }
+            {
+                unsigned long align = pool->align;
+                unsigned long rem = 0x10 % align;
+                unsigned long pad = (rem != 0) ? align - rem : 0;
+                unsigned long hdr = pad + 0x10;
+                unsigned long size = hdr + pool->perChunk * 0x180;
+                char* page = (char*)fn_800401B0(lbl_804A807C, size, align, *(void**)(fn_80007368(lbl_804A807C) + 0x24));
+                if (page != 0) {
+                    PoolBlk_* ph = (PoolBlk_*)page;
+                    char* items;
+                    unsigned long cnt = pool->perChunk;
+                    ph->link = 0;
+                    ph->perChunk = cnt;
+                    ph->used = 0;
+                    items = page + hdr;
+                    if (items != 0) {
+                        ph->items = items;
+                    } else {
+                        ph->items = page + 0x10;
+                    }
+                    char* it = ph->items;
+                    for (unsigned long j = 0; j < cnt - 1; j++) {
+                        *(unsigned long*)it = j + 1;
+                        it += 0x180;
+                    }
+                    *(long*)it = -1;
+                }
+                long ok;
+                if (pool->data == 0 || pool->count == pool->cap) {
+                    unsigned long mx = pool->cap;
+                    unsigned long nc = ((mx * 3) >> 1) + 4;
+                    if (nc > mx * 2) {
+                        nc = mx * 2;
+                    }
+                    if (nc < 4) {
+                        nc = 4;
+                    }
+                    ok = fn_80168958(pool, nc);
+                } else {
+                    ok = 1;
+                }
+                if (ok != 0) {
+                    pool->data[pool->count] = page;
+                    unsigned long c = pool->count + 1;
+                    if (c > pool->cap) {
+                        fn_80168958(pool, c);
+                    }
+                    pool->count = c;
+                }
+                unsigned long last = pool->count - 1;
+                item = fn_80168918(pool->data[last]);
+            }
+        got1:
+            if (item != 0) {
+                item = __ct__18K3D_VisualInstanceFv(item);
+            }
+            p3F8 = item;
+            InitGeomVisualInstance();
+            UpdateRenderState(1, 0);
+        }
+        ((K3D_GraphicInstance*)p3F8)->p0B8 = p1C0;
+      }
+    } else {
+        if (p3F8 != 0) {
+            lbl_8054E090->scene->RegisterInstanceVisibility((K3D_GraphicInstance*)p3F8, 0, 0);
+            delete (K3D_GraphicInstance*)p3F8;
+            p3F8 = 0;
+        }
+        if (p1C0 != 0) {
+            delete p1C0;
+            p1C0 = 0;
+        }
+    }
+    if (p3F8 != 0) {
+        K3D_GraphicInstance* gi = (K3D_GraphicInstance*)p3F8;
+        gi->bCD = *(unsigned char*)((char*)p1BC + 0x155);
+        gi->bD2 = *(unsigned char*)((char*)p1BC + 0x15A);
+        gi->w14 = *(unsigned long*)((char*)p1BC + 0x9C);
+        gi->pC0 = cfg214->w00;
+        gi->p10 = p1C0->vf17(0, cfg214->w00);
+    }
+}
+
 // ---- 0x801A2864: __dt__12K3D_MeshListFv (deleting destructor)
 extern "C" void fn_8022A8A8(void* p);
 void LOA_AddRefToAddress(void* p, long n);
-class K3D_visual {
-public:
-    virtual ~K3D_visual();
-};
-class K3D_MeshList : public K3D_visual {
-public:
-    virtual ~K3D_MeshList();
-    void operator delete(void* p) { fn_800403C4(lbl_804A807C, p); }
-};
 K3D_MeshList::~K3D_MeshList() {
 }
 
+// NONMATCHING: 99.8% register allocation (logic verified)
 // ---- 0x801A36D0: IFVSetmat(long, K3D_material*)
 void PAR_subsystem::IFVSetmat(long i, K3D_material* m) {
     if (cfg214 != 0) {
@@ -408,6 +913,122 @@ void PAR_subsystem::IFVSetmat(long i, K3D_material* m) {
     *(K3D_material**)((char*)this + 0x224) = m;
     if (m != 0) {
         LOA_AddRefToAddress(m, 1);
+    }
+}
+
+// NONMATCHING: 80.6% stack frame and r30 use differ (three saved registers; logic verified)
+// ---- 0x801A3730: PAR_subsystem(PAR*)
+extern "C" void fn_8029BBB8(void* p);                  // K3D_PARticule_Elem constructor (not named yet)
+extern "C" void* memset(void* d, int c, unsigned long n);
+extern void* __vt__13PAR_subsystem[];
+PAR_subsystem::PAR_subsystem(PAR* par) {
+    *(void**)this = __vt__13PAR_subsystem;
+    fn_8029BBB8((char*)this + 0x218);
+    *(unsigned char*)((char*)this + 0x1B4) = 1;
+    f1B8 = 7;
+    p1BC = par;
+    memset((char*)this + 0x4, 0, 0x90);
+    float one = lbl_8054F078;
+    *(float*)((char*)this + 0x80) = one;
+    *(float*)((char*)this + 0x6C) = one;
+    *(float*)((char*)this + 0x58) = one;
+    *(float*)((char*)this + 0x44) = one;
+    *(float*)((char*)this + 0x40) = one;
+    *(float*)((char*)this + 0x2C) = one;
+    *(float*)((char*)this + 0x18) = one;
+    *(float*)((char*)this + 0x04) = one;
+    p1C0 = 0;
+    p3F8 = 0;
+    *(unsigned long*)((char*)this + 0x1C8) = 0;
+    *(unsigned long*)((char*)this + 0x1C4) = 0;
+    cfg214 = 0;
+    n1D8 = 0;
+    n1DC = 0;
+    n1D4 = 0;
+    freeHead1E0 = 0xffff;
+    liveHead1E2 = 0xffff;
+    live1E4 = 0;
+    *(void**)((char*)this + 0x414) = 0;
+    *(unsigned long*)((char*)this + 0x1F0) = 0;
+    *(unsigned long*)((char*)this + 0x1F4) = 0;
+    n1EC = 0;
+    n1E8 = 0;
+    f1D0 = lbl_8054F060;
+    p410 = 0;
+    memset((char*)this + 0x204, 0, 0x10);
+    memset((char*)this + 0x3FC, 0, 0x14);
+    gen1F8 = 0;
+    n1FC = 0;
+    *(unsigned long*)((char*)this + 0x200) = 0;
+    *(unsigned long*)((char*)this + 0x1CC) = 0;
+    if ((char*)this + 0x124 != (char*)&MTH_gt_TrMatrixIdentity) {
+        memcpy((char*)this + 0x124, &MTH_gt_TrMatrixIdentity, 0x90);
+    }
+}
+
+// NONMATCHING: 98.1% register allocation and one extra copy of the slot-0 call (logic verified)
+// ---- 0x801A3868: Destroy(unsigned long flags)
+extern "C" void fn_8029BD30(void* p);                   // K3D_PARticule_Elem reset helper (not named yet)
+extern "C" void __dt__10CMetaballsFv(void* p, long flag);
+struct K3D_tt_DumObj_;
+class K3D {
+public:
+    void DO_Destroy(K3D_tt_DumObj_* d, unsigned long del);
+};
+extern void* lbl_8054E178;                  // K3D render root
+void PAR_subsystem::Destroy(unsigned long flags) {
+    if (p3F8 != 0) {
+        lbl_8054E090->scene->RegisterInstanceVisibility((K3D_GraphicInstance*)p3F8, 0, 0);
+        delete (K3D_GraphicInstance*)p3F8;
+        p3F8 = 0;
+    }
+    if (p1C0 != 0) {
+        p1C0->vf7();
+    }
+    p1C0 = 0;
+    fn_8029BD30((char*)this + 0x218);
+    if (live1E4 != 0) {
+        for (unsigned long i = 0; i < n1D8; i++) {
+            fn_800403C4(lbl_804A807C, ((K3D_tt_Particule*)(live1E4 + i * 0x154))->p12C);
+        }
+        fn_800403C4(lbl_804A807C, live1E4);
+        live1E4 = 0;
+    }
+    if (gen1F8 != 0) {
+        for (unsigned long i = 0; i < n1FC; i++) {
+            fn_800403C4(lbl_804A807C, ((PAR_GenRec*)(gen1F8 + i * 0x160))->p12C);
+        }
+        fn_800403C4(lbl_804A807C, gen1F8);
+        gen1F8 = 0;
+    }
+    n1FC = 0;
+    *(unsigned long*)((char*)this + 0x200) = 0;
+    ((K3D*)lbl_8054E178)->DO_Destroy((K3D_tt_DumObj_*)((char*)this + 0x3FC), 1);
+    if (cfg214 != 0) {
+        PAR_VObj* obj = *(PAR_VObj**)((char*)cfg214 + 0x1b0);
+        if (obj != 0) {
+            obj->vf9(p3F8, 0);
+        }
+        ((K3D_PArticleModel*)cfg214)->Destroy(1);
+        cfg214 = 0;
+    }
+    if (p410 != 0) {
+        __dt__10CMetaballsFv(p410, 1);
+        p410 = 0;
+    }
+    void* p1f0 = *(void**)((char*)this + 0x1F0);
+    n1D8 = 0;
+    n1DC = 0;
+    n1D4 = 0;
+    freeHead1E0 = 0xffff;
+    liveHead1E2 = 0xffff;
+    *(void**)((char*)this + 0x414) = 0;
+    if (p1f0 != 0) {
+        fn_800403C4(lbl_804A807C, p1f0);
+    }
+    if (flags != 0) {
+        // delete this: slot 0 of the vtable (deleting destructor), called with flag 1
+        ((void (*)(void*, unsigned long))((void**)*(void**)this)[2])(this, 1);
     }
 }
 
@@ -482,32 +1103,6 @@ extern "C" void fn_801A28C0(void* self0) {
     if (self->p410 != 0) {
         ((CMetaballs*)self->p410)->Reinit();
     }
-}
-
-// NONMATCHING: 78.7% switch lowered to a different compare tree (logic verified)
-// ---- 0x801A35C8: fn_801A35C8 (child-record lookup by id; ids 0x12C..0x139 index a per-slot table)
-extern "C" char* fn_801A35C8(void* self0, unsigned short id, unsigned char idx) {
-    char* cfg = *(char**)((char*)self0 + 0x214);
-    if (cfg == 0) {
-        return 0;
-    }
-    switch (id) {
-    case 0x1: return cfg + 0x12c;
-    case 0x2: return cfg + 0x138;
-    case 0x1e: return cfg + 0x28;
-    case 0x1f: return cfg + 0x34;
-    case 0x32: return cfg + 0xa8;
-    case 0x33: return cfg + 0xb4;
-    case 0x34: return cfg + 0x9c;
-    case 0x64: return cfg + 0x9c;
-    case 0xc8: return cfg + 0x9c;
-    default:
-        break;
-    }
-    if (id >= 0x12c && id < 0x13a) {
-        return cfg + (unsigned long)(idx - 1) * 0x44 + (id - 0x12c) * 4 + 0x2b4;
-    }
-    return 0;
 }
 
 // NONMATCHING: 73.1% switch compare tree differs from the target (logic verified)
@@ -685,4 +1280,115 @@ extern "C" void fn_801A2F34(void* self0, unsigned short id, long k0, float v) {
         }
         break;
     }
+}
+
+// NONMATCHING: 58.8% switch lowered to a jump table, target uses a compare tree (logic verified)
+// ---- 0x801A31A8: fn_801A31A8 (script float property getter, counterpart of fn_801A2F34; k = value >> 8 the phase)
+extern "C" float fn_801A31A8(void* self0, unsigned short id, long k0) {
+    PAR_subsystem* self = (PAR_subsystem*)self0;
+    char* cfg = (char*)self->cfg214;
+    if (cfg == 0) {
+        return lbl_8054F080;
+    }
+#define PAR_PH() (*(char**)(cfg + 0x24c) + (k0 >> 8) * 0xe4)
+    switch (id) {
+    case 0x1: return *(float*)(cfg + 0xf8);
+    case 0x2: return *(float*)(cfg + 0xfc);
+    case 0x3: return *(float*)(cfg + 0x100);
+    case 0x4: return *(float*)(cfg + 0x104);
+    case 0x5: return *(float*)(cfg + 0x108);
+    case 0x6: return *(float*)(cfg + 0x10c);
+    case 0x7: return *(float*)(cfg + 0x110);
+    case 0x9: return *(float*)(cfg + 0x118);
+    case 0xb: return *(float*)(cfg + 0x120);
+    case 0x32: return *(float*)(cfg + 0xa8);
+    case 0x33: return *(float*)(cfg + 0xcc);
+    case 0x3c: return *(float*)(cfg + 0xa8);
+    case 0x3d: return *(float*)(cfg + 0xac);
+    case 0x3e: return *(float*)(cfg + 0xcc);
+    case 0x50: return *(float*)(cfg + 0x60);
+    case 0x51: return *(float*)(cfg + 0x64);
+    case 0x64: return *(float*)(PAR_PH() - 0xe0);
+    case 0x65: return *(float*)(PAR_PH() - 0xdc);
+    case 0x66: return *(float*)(PAR_PH() - 0x98);
+    case 0x67: return *(float*)(PAR_PH() - 0x94);
+    case 0x68: return *(float*)(PAR_PH() - 0x8c);
+    case 0x69: return *(float*)(PAR_PH() - 0x88);
+    case 0x6a: return *(float*)(PAR_PH() - 0x90);
+    case 0x6b: return *(float*)(PAR_PH() - 0x84);
+    default:
+        if (id >= 0xc8 && id < 0xd8) {
+            return *(float*)(cfg + (unsigned char)k0 * 0x44 + id * 4 - 0xb0);
+        }
+        return lbl_8054F060;
+    }
+#undef PAR_PH
+}
+
+// NONMATCHING: 83.5% switch compare tree and register use differ (logic verified)
+// ---- 0x801A341C: fn_801A341C (script vector property setter; id selects the field, k0 the record index)
+extern "C" void fn_801A341C(void* self0, unsigned short id, long k0, MTH_tt_Vector3* v) {
+    PAR_subsystem* self = (PAR_subsystem*)self0;
+    char* cfg = (char*)self->cfg214;
+    if (cfg == 0) {
+        return;
+    }
+    switch (id) {
+    case 0x1: MTH_M_VecCopy((MTH_tt_Vector3*)(cfg + 0x12c), v); break;
+    case 0x2: MTH_M_VecCopy((MTH_tt_Vector3*)(cfg + 0x138), v); break;
+    case 0x1e:
+        MTH_M_VecCopy((MTH_tt_Vector3*)(cfg + 0x28), v);
+        *(unsigned long*)((char*)self->p1BC + 0x230) = 1;
+        break;
+    case 0x1f:
+        MTH_M_VecCopy((MTH_tt_Vector3*)(cfg + 0x34), v);
+        *(unsigned long*)((char*)self->p1BC + 0x230) = 1;
+        break;
+    case 0x32:
+        MTH_M_VecCopy((MTH_tt_Vector3*)(cfg + 0xa8), v);
+        *(unsigned long*)((char*)self->p1BC + 0x230) = 1;
+        break;
+    case 0x33:
+        MTH_M_VecCopy((MTH_tt_Vector3*)(cfg + 0xb4), v);
+        *(unsigned long*)((char*)self->p1BC + 0x230) = 1;
+        break;
+    case 0x34:
+        MTH_M_VecCopy((MTH_tt_Vector3*)(cfg + 0x9c), v);
+        *(unsigned long*)((char*)self->p1BC + 0x230) = 1;
+        break;
+    case 0x64: MTH_M_VecCopy((MTH_tt_Vector3*)(cfg + 0x9c), v); break;
+    case 0xc8: MTH_M_VecCopy((MTH_tt_Vector3*)(cfg + 0x9c), v); break;
+    default:
+        if (id >= 0x12c && id < 0x13a) {
+            char* dst = cfg + ((unsigned char)k0 - 1) * 0x44 + (id - 0x12c) * 4 + 0x2b4;
+            MTH_M_VecCopy((MTH_tt_Vector3*)dst, v);
+        }
+        break;
+    }
+}
+
+// NONMATCHING: 78.7% switch lowered to a different compare tree (logic verified)
+// ---- 0x801A35C8: fn_801A35C8 (child-record lookup by id; ids 0x12C..0x139 index a per-slot table)
+extern "C" char* fn_801A35C8(void* self0, unsigned short id, unsigned char idx) {
+    char* cfg = *(char**)((char*)self0 + 0x214);
+    if (cfg == 0) {
+        return 0;
+    }
+    switch (id) {
+    case 0x1: return cfg + 0x12c;
+    case 0x2: return cfg + 0x138;
+    case 0x1e: return cfg + 0x28;
+    case 0x1f: return cfg + 0x34;
+    case 0x32: return cfg + 0xa8;
+    case 0x33: return cfg + 0xb4;
+    case 0x34: return cfg + 0x9c;
+    case 0x64: return cfg + 0x9c;
+    case 0xc8: return cfg + 0x9c;
+    default:
+        break;
+    }
+    if (id >= 0x12c && id < 0x13a) {
+        return cfg + (unsigned long)(idx - 1) * 0x44 + (id - 0x12c) * 4 + 0x2b4;
+    }
+    return 0;
 }

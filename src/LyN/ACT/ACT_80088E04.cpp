@@ -32,7 +32,7 @@ extern "C" void fn_8007E434(long v);        // push long
 
 extern "C" void* fn_80076DE4(char*, char*, unsigned long, unsigned long);
 extern "C" void fn_80083274(ACT*, unsigned char, unsigned short, long);
-extern "C" void fn_80083370(char* self, unsigned long id, void* p5);
+extern "C" void fn_80083370(char* self, unsigned long id);
 extern "C" long fn_80083464(char* self, unsigned long id, float f, unsigned long a5, unsigned long a6,
                             unsigned long a7, unsigned long idx, unsigned long a9);
 extern "C" long fn_80083744(char* self, unsigned long id, unsigned long a3, unsigned long a4, unsigned long a5, float f);
@@ -93,7 +93,24 @@ struct ACT {
 
 // Resolve the pending request packed in the state word (the common prologue of every mix native).
 // The store is written in each branch, as the target does.
-#define ACT_MIX_RESOLVE_PENDING()                                                                     {                                                                                                     char* s_ = lbl_8054DDF0 + 0x20000;                                                                unsigned long v_ = U32(s_, 0x380C);                                                               if (v_ & 1) {                                                                                         if (v_ & 0x10000) {                                                                                   U32(lbl_8054DDF0, 0x2380C) = (unsigned long)fn_80076DE4(lbl_8054DD84, PTR(lbl_8054DD84, 0xc) + 0x18,                                  (v_ & 0xFFFF0000) >> 17,                                                                          (unsigned short)(((unsigned long)(unsigned short)v_) >> 1));                 } else {                                                                                              U32(lbl_8054DDF0, 0x2380C) = (unsigned long)fn_80076DE4(lbl_8054DD84, PTR(s_, 0x3804) + 0x2c,                                  (v_ & 0xFFFF0000) >> 17,                                                                          (unsigned short)(((unsigned long)(unsigned short)v_) >> 1));                 }                                                                                             }                                                                                             }
+#define ACT_MIX_RESOLVE_PENDING()                                                 \
+    {                                                                             \
+        char* s_ = lbl_8054DDF0 + 0x20000;                                        \
+        unsigned long v_ = U32(s_, 0x380C);                                       \
+        if (v_ & 1) {                                                             \
+            if (v_ & 0x10000) {                                                   \
+                char* m_ = PTR(lbl_8054DD84, 0xc) + 0x18;                         \
+                unsigned long t_ = (v_ & 0xFFFF0000) >> 17;                       \
+                unsigned short x_ = (unsigned short)(((unsigned long)(unsigned short)v_) >> 1); \
+                U32(lbl_8054DDF0, 0x2380C) = (unsigned long)fn_80076DE4(lbl_8054DD84, m_, t_, x_); \
+            } else {                                                              \
+                char* m_ = PTR(s_, 0x3804) + 0x2c;                                \
+                unsigned long t_ = (v_ & 0xFFFF0000) >> 17;                       \
+                unsigned short x_ = (unsigned short)(((unsigned long)(unsigned short)v_) >> 1); \
+                U32(lbl_8054DDF0, 0x2380C) = (unsigned long)fn_80076DE4(lbl_8054DD84, m_, t_, x_); \
+            }                                                                     \
+        }                                                                         \
+    }
 
 // Dequeue the current mix target (the next one moves into its place).
 #define ACT_MIX_DEQUEUE(dst)                                                                      \
@@ -849,7 +866,7 @@ long ACT_MixAdd_C(ACT* a, long x, long y, float f, long z, long w) {
 }
 
 // ---- 0x8008AA78: script native for ACT_MixAdd (4 longs + float, pushes the result)
-// NONMATCHING: 89% resolve-prologue and tail schedule; logic verified
+// NONMATCHING: 88.5% resolve-prologue addis/branch-order schedule and late x-cast move; logic verified
 extern "C" char* fn_8008AA78(char* pc) {
     ACT_MIX_RESOLVE_PENDING();
     ACT* a;
@@ -870,13 +887,15 @@ long ACT_MixSetAt_C(ACT* a, long x, long y, float f, long z, long w) {
 }
 
 // ---- 0x8008ABA4: script native for ACT_MixSetAt (4 longs + float, pushes the result)
-// NONMATCHING: 86% resolve-prologue and tail schedule; logic verified
+// NONMATCHING: 85.9% resolve-prologue addis/branch-order schedule and late x-cast move; logic verified
 extern "C" char* fn_8008ABA4(char* pc) {
     ACT_MIX_RESOLVE_PENDING();
     ACT* a;
     ACT_MIX_DEQUEUE(a);
-    long w = fn_8007E2C0();
-    long z = fn_8007E2C0();
+    long z;
+    long w;
+    w = fn_8007E2C0();
+    z = fn_8007E2C0();
     float f = fn_8007F238();
     long y = fn_8007E2C0();
     long x = fn_8007E2C0();
@@ -886,7 +905,7 @@ extern "C" char* fn_8008ABA4(char* pc) {
 }
 
 // ---- 0x8008ACBC: script native for the indexed mix add (5 longs + float, pushes the result)
-// NONMATCHING: 87% resolve-prologue and tail schedule; logic verified
+// NONMATCHING: 87.0% resolve-prologue addis/branch-order schedule and argument move order; logic verified
 extern "C" char* fn_8008ACBC(char* pc) {
     ACT_MIX_RESOLVE_PENDING();
     ACT* a;
@@ -903,19 +922,18 @@ extern "C" char* fn_8008ACBC(char* pc) {
 }
 
 // ---- 0x8008ADE4: ACT_MixOff_C(ACT*, long) - tail call to fn_80083370
-// NONMATCHING: 50% the target tail-calls fn_80083370 passing the caller's r5 through; here a null third argument is set
 void ACT_MixOff_C(ACT* a, long id) {
-    fn_80083370((char*)a, (unsigned char)id, 0);
+    fn_80083370((char*)a, (unsigned char)id);
 }
 
 // ---- 0x8008ADEC: script native for ACT_MixOff (one long, no push)
-// NONMATCHING: 90% third argument of fn_80083370 is the leftover r5 in the target; logic verified
+// NONMATCHING: 91.0% resolve-prologue addis/branch-order schedule; logic verified
 extern "C" char* fn_8008ADEC(char* pc) {
-    ACT_MIX_RESOLVE_PENDING();
     ACT* a;
+    ACT_MIX_RESOLVE_PENDING();
     ACT_MIX_DEQUEUE(a);
     long id = fn_8007E2C0();
-    fn_80083370((char*)a, (unsigned char)id, 0);
+    fn_80083370((char*)a, (unsigned char)id);
     return pc + 4;
 }
 

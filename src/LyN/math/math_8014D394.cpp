@@ -509,13 +509,13 @@ void COB::NavDynWallInvalidate(COB_tt_Layer* layer) {
 
 // Tests whether the link segment (two nodes) crosses any edge of the wall polygon (s16 points).
 // Returns 1 on the first crossing edge, 0 when none.
-// NONMATCHING: 66.8% logic transcribed from the asm, loads and comparisons scheduled differently
+// NONMATCHING: 67.9% logic transcribed from the asm; target merges each rejected test into one shared exit (li r0,0) and compiles them differently
 int COB::NavWallCutLink(COB_tt_Layer* layer, COB_tt_NavWall_* wall, COB_tt_NavLink_* link) {
     short* P = *(short**)NavNodeGet(layer, link->u0);
     short* Q = *(short**)NavNodeGet(layer, link->u2);
     short* V = (short*)wall->p1C;
-    int n = wall->u0;
-    for (int i = 0; i < n; i++) {
+    unsigned short n = wall->u0;
+    for (unsigned short i = 0; i < n; i++) {
         short* Vi = V + i * 4;
         short* Vn = V + ((i + 1) % n) * 4;
         short px = P[0], py = P[1];
@@ -672,10 +672,11 @@ void COB::NavWallBitReset(COB_tt_Layer* layer) {
 
 // Tests and sets bit `bit` of wall idx's bit array (first use allocates the array state). Returns the wall
 // when the bit was newly set, 0 when it was already set.
-// NONMATCHING: 84.6% list growth and bit-array init layout
+// NONMATCHING: 92% register assignment of the word/bit split, list-count reloads and the clear loop
 void* COB::NavWallBitCheck(COB_tt_Layer* layer, unsigned short idx, unsigned short bit) {
-    unsigned long word = bit >> 5;
-    unsigned long b = bit - (word << 5);
+    unsigned long b = bit;
+    unsigned long word = b >> 5;
+    b = bit - (word << 5);
     COB_tt_NavWall_* w = NavWallGet(layer, idx);
     if ((w->u8 & 4) != 0) {
         if ((w->p14[word] & (1UL << b)) != 0) {
@@ -687,9 +688,10 @@ void* COB::NavWallBitCheck(COB_tt_Layer* layer, unsigned short idx, unsigned sho
             lbl_8054DEBE = (unsigned short)(lbl_8054DEBE + 0x14);
             lbl_8054DEC0 = (unsigned short*)fn_800404E8(lbl_804A807C, lbl_8054DEC0, lbl_8054DEBE * 2);
         }
-        lbl_8054DEC0[lbl_8054DEBC] = idx;
-        lbl_8054DEBC = lbl_8054DEBC + 1;
-        for (int k = 0; k < (int)((w->u0 >> 5) + 1); k++) {
+        unsigned short c = lbl_8054DEBC;
+        lbl_8054DEC0[c] = idx;
+        lbl_8054DEBC = (unsigned short)(c + 1);
+        for (unsigned short k = 0; k < (unsigned short)((w->u0 >> 5) + 1); k++) {
             w->p14[k] = 0;
         }
     }

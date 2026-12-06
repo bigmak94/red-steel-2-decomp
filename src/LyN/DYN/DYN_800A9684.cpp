@@ -14,7 +14,7 @@ struct DYN;
 extern void* lbl_8054DDF0;                  // script-VM globals: handle queue at +0x2380C, next head at +0x23810
 extern void* lbl_8054DD84;                  // universe (ViD singleton)
 
-extern "C" void* fn_80076DE4(void* universe, void* pool, unsigned long index, unsigned short gen);
+extern "C" unsigned long fn_80076DE4(void* universe, void* table, unsigned short type, unsigned long index);
 extern "C" long fn_8007E2C0();              // pop long
 extern "C" float fn_8007F238();             // pop float
 extern "C" MTH_tt_Vector3* fn_8007E678();   // pop vector
@@ -24,7 +24,7 @@ extern "C" void fn_8007F080(MTH_tt_Vector3* v);   // push vector
 
 // Takes the current DYN: resolve the queue head when bit 0 is set (bit 16 selects the universe pool, otherwise
 // the pool at +0x23804), then the pending head at +0x23810 becomes the head.
-#define DYN_TAKE_CUR(dst) {     unsigned long v_ = *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c);     if (v_ & 1) {         if (v_ & 0x10000) {             *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DD84 + 0xc) + 0x18, (v_ & 0xFFFF0000) >> 17, (v_ & 0xFFFF) >> 1);         } else {             *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DDF0 + 0x23804) + 0x2c, (v_ & 0xFFFF0000) >> 17, (v_ & 0xFFFF) >> 1);         }     }     dst = *(char**)((char*)lbl_8054DDF0 + 0x2380c);     *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = *(unsigned long*)((char*)lbl_8054DDF0 + 0x23810); }
+#define DYN_TAKE_CUR(dst) {     char* s_ = (char*)lbl_8054DDF0 + 0x20000;     unsigned long v_ = *(unsigned long*)(s_ + 0x380c);     if (v_ & 1) {         if (v_ & 0x10000) {             *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DD84 + 0xc) + 0x18, (v_ & 0xffff0000) >> 17, (unsigned short)((v_ & 0xffff) >> 1));         } else {             *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)(s_ + 0x3804) + 0x2c, (v_ & 0xffff0000) >> 17, (unsigned short)((v_ & 0xffff) >> 1));         }     }     dst = *(char**)((char*)lbl_8054DDF0 + 0x2380c);     *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = *(unsigned long*)((char*)lbl_8054DDF0 + 0x23810); }
 
 // 12-byte vector moves with literal displacements (psq_l / psq_st at the offsets the target uses).
 #define DYN_VEC_STORE(base, o0, o1, src) { \
@@ -42,7 +42,6 @@ extern "C" void fn_8007F080(MTH_tt_Vector3* v);   // push vector
 unsigned long DYN_FlagsGet_C(DYN* dyn) { return DYN_U32(dyn, 0x31c); }
 
 // ---- 0x800A968C: native, pushes the flags of the current DYN
-// NONMATCHING: 86% handle-take register allocation and schedule (addis/lwz pair), logic verified
 extern "C" char* fn_800A968C(char* pc) {
     char* cur;
     DYN_TAKE_CUR(cur);
@@ -54,7 +53,6 @@ extern "C" char* fn_800A968C(char* pc) {
 void DYN_SpeedSet_C(DYN* dyn, MTH_tt_Vector3* v) { DYN_VEC_STORE(dyn, 0x310, 0x318, v); }
 
 // ---- 0x800A9770: native, pops a vector and sets the speed of the current DYN
-// NONMATCHING: 87% handle-take register allocation and schedule (addis/lwz pair), logic verified
 extern "C" char* fn_800A9770(char* pc) {
     char* cur;
     DYN_TAKE_CUR(cur);
@@ -67,7 +65,6 @@ extern "C" char* fn_800A9770(char* pc) {
 void DYN_SpeedGet_C(DYN* dyn, MTH_tt_Vector3* out) { DYN_VEC_LOAD(out, dyn, 0x310, 0x318); }
 
 // ---- 0x800A985C: native, pushes the speed of the current DYN
-// NONMATCHING: 87% handle-take register allocation and schedule (addis/lwz pair), logic verified
 extern "C" char* fn_800A985C(char* pc) {
     char* cur;
     MTH_tt_Vector3 tmp;
@@ -81,7 +78,6 @@ extern "C" char* fn_800A985C(char* pc) {
 void DYN_GravitySet_C(DYN* dyn, MTH_tt_Vector3* v) { DYN_VEC_STORE(dyn, 0x2f8, 0x300, v); }
 
 // ---- 0x800A9948: native, pops a vector and sets the gravity of the current DYN
-// NONMATCHING: 87% handle-take register allocation and schedule (addis/lwz pair), logic verified
 extern "C" char* fn_800A9948(char* pc) {
     char* cur;
     DYN_TAKE_CUR(cur);
@@ -94,7 +90,6 @@ extern "C" char* fn_800A9948(char* pc) {
 void DYN_FrictionSet_C(DYN* dyn, MTH_tt_Vector3* v) { DYN_VEC_STORE(dyn, 0x2ec, 0x2f4, v); }
 
 // ---- 0x800A9A34: native, pops a vector and sets the friction of the current DYN
-// NONMATCHING: 87% handle-take register allocation and schedule (addis/lwz pair), logic verified
 extern "C" char* fn_800A9A34(char* pc) {
     char* cur;
     DYN_TAKE_CUR(cur);
@@ -107,7 +102,6 @@ extern "C" char* fn_800A9A34(char* pc) {
 extern "C" void fn_800A9B0C(DYN* dyn, MTH_tt_Vector3* out) { DYN_VEC_LOAD(out, dyn, 0x2ec, 0x2f4); }
 
 // ---- 0x800A9B20: native, pushes the friction of the current DYN
-// NONMATCHING: 87% handle-take register allocation and schedule (addis/lwz pair), logic verified
 extern "C" char* fn_800A9B20(char* pc) {
     char* cur;
     MTH_tt_Vector3 tmp;
@@ -121,7 +115,6 @@ extern "C" char* fn_800A9B20(char* pc) {
 void DYN_GravityGet_C(DYN* dyn, MTH_tt_Vector3* out) { DYN_VEC_LOAD(out, dyn, 0x2f8, 0x300); }
 
 // ---- 0x800A9C0C: native, pushes the gravity of the current DYN
-// NONMATCHING: 87% handle-take register allocation and schedule (addis/lwz pair), logic verified
 extern "C" char* fn_800A9C0C(char* pc) {
     char* cur;
     MTH_tt_Vector3 tmp;
@@ -132,7 +125,6 @@ extern "C" char* fn_800A9C0C(char* pc) {
 }
 
 // ---- 0x800A9CE4: native, pushes the crossable flags word (+0x2C8) of the current DYN
-// NONMATCHING: 86% handle-take register allocation and schedule (addis/lwz pair), logic verified
 extern "C" char* fn_800A9CE4(char* pc) {
     char* cur;
     DYN_TAKE_CUR(cur);
@@ -141,13 +133,13 @@ extern "C" char* fn_800A9CE4(char* pc) {
 }
 
 // ---- 0x800A9DB4: crossable flags: set bits a, clear bits b
-// NONMATCHING: 96% handle-take register allocation and schedule (addis/lwz pair), logic verified
 void DYN_CrossableSet_C(DYN* dyn, long a, long b) {
-    DYN_U32(dyn, 0x2c8) = (DYN_U32(dyn, 0x2c8) | a) & ~b;
+    unsigned long m = ~b;
+    a = DYN_U32(dyn, 0x2c8) | a;
+    DYN_U32(dyn, 0x2c8) = a & m;
 }
 
 // ---- 0x800A9DCC: native, pops two longs (first pop = clear mask, second = set mask)
-// NONMATCHING: 88% handle-take register allocation and schedule (addis/lwz pair), logic verified
 extern "C" char* fn_800A9DCC(char* pc) {
     char* cur;
     long b, a;
@@ -160,7 +152,6 @@ extern "C" char* fn_800A9DCC(char* pc) {
 }
 
 // ---- 0x800A9EBC: native, pushes the float at +0x2C4 of the current DYN
-// NONMATCHING: 86% handle-take register allocation and schedule (addis/lwz pair), logic verified
 extern "C" char* fn_800A9EBC(char* pc) {
     char* cur;
     DYN_TAKE_CUR(cur);
@@ -169,7 +160,6 @@ extern "C" char* fn_800A9EBC(char* pc) {
 }
 
 // ---- 0x800A9F8C: native, pops a float into +0x2C4 of the current DYN
-// NONMATCHING: 86% handle-take register allocation and schedule (addis/lwz pair), logic verified
 extern "C" char* fn_800A9F8C(char* pc) {
     char* cur;
     DYN_TAKE_CUR(cur);
@@ -178,7 +168,6 @@ extern "C" char* fn_800A9F8C(char* pc) {
 }
 
 // ---- 0x800AA05C: native, pushes the float at +0x2C0 of the current DYN
-// NONMATCHING: 86% handle-take register allocation and schedule (addis/lwz pair), logic verified
 extern "C" char* fn_800AA05C(char* pc) {
     char* cur;
     DYN_TAKE_CUR(cur);
@@ -187,7 +176,6 @@ extern "C" char* fn_800AA05C(char* pc) {
 }
 
 // ---- 0x800AA12C: native, pops a float into +0x2C0 of the current DYN
-// NONMATCHING: 86% handle-take register allocation and schedule (addis/lwz pair), logic verified
 extern "C" char* fn_800AA12C(char* pc) {
     char* cur;
     DYN_TAKE_CUR(cur);
@@ -196,7 +184,6 @@ extern "C" char* fn_800AA12C(char* pc) {
 }
 
 // ---- 0x800AA1FC: native, pops a long into the u8 max push (+0x320) of the current DYN
-// NONMATCHING: 87% handle-take register allocation and schedule (addis/lwz pair), logic verified
 extern "C" char* fn_800AA1FC(char* pc) {
     char* cur;
     DYN_TAKE_CUR(cur);

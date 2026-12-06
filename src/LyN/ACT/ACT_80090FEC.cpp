@@ -44,17 +44,17 @@ extern "C" float fn_800872F0(char*, float);
         char* s_ = lbl_8054DDF0 + 0x20000;                                                        \
         unsigned long v_ = U32(s_, 0x380C);                                                       \
         if (v_ & 1) {                                                                             \
-            void* r_;                                                                             \
             if (v_ & 0x10000) {                                                                   \
-                r_ = fn_80076DE4(lbl_8054DD84, PTR(lbl_8054DD84, 0xc) + 0x18,                     \
-                                 (v_ & 0xFFFF0000) >> 17,                                         \
-                                 (unsigned short)(((unsigned long)(unsigned short)v_) >> 1));     \
+                U32(lbl_8054DDF0, 0x2380C) = (unsigned long)fn_80076DE4(                          \
+                    lbl_8054DD84, PTR(lbl_8054DD84, 0xc) + 0x18,                                  \
+                    (v_ & 0xFFFF0000) >> 17,                                                      \
+                    (unsigned short)(((unsigned long)(unsigned short)v_) >> 1));                  \
             } else {                                                                              \
-                r_ = fn_80076DE4(lbl_8054DD84, PTR(s_, 0x3804) + 0x2c,                            \
-                                 (v_ & 0xFFFF0000) >> 17,                                         \
-                                 (unsigned short)(((unsigned long)(unsigned short)v_) >> 1));     \
+                U32(lbl_8054DDF0, 0x2380C) = (unsigned long)fn_80076DE4(                          \
+                    lbl_8054DD84, PTR(s_, 0x3804) + 0x2c,                                         \
+                    (v_ & 0xFFFF0000) >> 17,                                                      \
+                    (unsigned short)(((unsigned long)(unsigned short)v_) >> 1));                  \
             }                                                                                     \
-            U32(lbl_8054DDF0, 0x2380C) = (unsigned long)r_;                                       \
         }                                                                                         \
     }
 
@@ -66,7 +66,7 @@ extern "C" float fn_800872F0(char*, float);
     }
 
 // ---- 0x80090FEC: native, push the result of ACT_xxx(current, 5)
-// NONMATCHING: 85% resolve-prologue register allocation and tail schedule differ; logic verified
+// NONMATCHING: 90.7% shared resolve-prologue schedule (arg order, addis reg) differs; logic verified
 extern "C" char* fn_80090FEC(char* pc) {
     ACT_MIX_RESOLVE_PENDING();
     ACT* a;
@@ -91,7 +91,7 @@ extern "C" float fn_800910C0(ACT* a, long flag) {
 }
 
 // ---- 0x800910F4: native, push fn_800910C0(current, pop)
-// NONMATCHING: 85% resolve-prologue register allocation and tail schedule differ; logic verified
+// NONMATCHING: 91.0% shared resolve-prologue schedule (arg order, addis reg) differs; logic verified
 extern "C" char* fn_800910F4(char* pc) {
     ACT_MIX_RESOLVE_PENDING();
     ACT* a;
@@ -102,7 +102,7 @@ extern "C" char* fn_800910F4(char* pc) {
 }
 
 // ---- 0x800911D0: native, fn_800837F8(current, 5, pop float)
-// NONMATCHING: 85% resolve-prologue register allocation and tail schedule differ; logic verified
+// NONMATCHING: 90.8% shared resolve-prologue schedule (arg order, addis reg) differs; logic verified
 extern "C" char* fn_800911D0(char* pc) {
     ACT_MIX_RESOLVE_PENDING();
     ACT* a;
@@ -113,7 +113,7 @@ extern "C" char* fn_800911D0(char* pc) {
 }
 
 // ---- 0x800912A8: native, push current->+0x44->+0x4C
-// NONMATCHING: 85% resolve-prologue register allocation and tail schedule differ; logic verified
+// NONMATCHING: 90.7% shared resolve-prologue schedule (arg order, addis reg) differs; logic verified
 extern "C" char* fn_800912A8(char* pc) {
     ACT_MIX_RESOLVE_PENDING();
     ACT* a;
@@ -123,7 +123,7 @@ extern "C" char* fn_800912A8(char* pc) {
 }
 
 // ---- 0x8009137C: native, fn_80083964(current, 5, pop long, pop float); current->+0x44->+0x1C0 = lbl_8054DBB8
-// NONMATCHING: 87% resolve-prologue register allocation and tail schedule differ; logic verified
+// NONMATCHING: 92.0% shared resolve-prologue schedule (arg order, addis reg) differs; logic verified
 extern "C" char* fn_8009137C(char* pc) {
     ACT_MIX_RESOLVE_PENDING();
     ACT* a;
@@ -136,7 +136,7 @@ extern "C" char* fn_8009137C(char* pc) {
 }
 
 // ---- 0x80091474: native, fn_80083A08(current, 5, (unsigned char)pop); fn_80083A1C(current, 5, 0.0f)
-// NONMATCHING: 87% resolve-prologue register allocation and tail schedule differ; logic verified
+// NONMATCHING: 92.0% shared resolve-prologue schedule (arg order, addis reg) differs; logic verified
 extern "C" char* fn_80091474(char* pc) {
     ACT_MIX_RESOLVE_PENDING();
     ACT* a;
@@ -204,14 +204,15 @@ extern "C" char* fn_800916E8(char* pc) {
 // (the original calls fn_80091724 out of line: it is defined after this function on purpose)
 extern "C" void fn_80091724(ACT* a, unsigned long idx, unsigned long set, unsigned long clr);
 
-// NONMATCHING: 86% resolve-prologue register allocation and tail schedule differ; logic verified; calls fn_80091724 out of line (defined after it on purpose)
+// NONMATCHING: 91.8% shared resolve-prologue schedule (arg order, addis reg) differs; logic verified; calls fn_80091724 out of line (defined after it on purpose); pop-to-register order fixed
 extern "C" char* fn_80091758(char* pc) {
     ACT_MIX_RESOLVE_PENDING();
     ACT* a;
+    unsigned long idx, set, clr;
     ACT_MIX_DEQUEUE(a);
-    unsigned long clr = fn_8007E2C0();
-    unsigned long set = fn_8007E2C0();
-    unsigned long idx = fn_8007E2C0();
+    clr = fn_8007E2C0();
+    set = fn_8007E2C0();
+    idx = fn_8007E2C0();
     fn_80091724(a, idx, set, clr);
     return pc + 4;
 }
@@ -226,12 +227,12 @@ extern "C" void fn_80091724(ACT* a, unsigned long idx, unsigned long set, unsign
 }
 
 // ---- 0x80091848: native, push slot(current, pop idx) flag byte at +0x17E
-// NONMATCHING: 85% resolve-prologue register allocation and tail schedule differ; logic verified
+// NONMATCHING: 91.2% shared resolve-prologue schedule (arg order, addis reg) differs; logic verified; slot address operand order differs
 extern "C" char* fn_80091848(char* pc) {
     ACT_MIX_RESOLVE_PENDING();
     ACT* a;
     ACT_MIX_DEQUEUE(a);
     long idx = fn_8007E2C0();
-    fn_8007E434(U8(PTR(a, idx * 4 + 0x30), 0x17E));
+    fn_8007E434(U8(PTR((char*)a + idx * 4, 0x30), 0x17E));
     return pc + 4;
 }

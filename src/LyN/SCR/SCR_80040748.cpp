@@ -174,7 +174,7 @@ void MEM_Heap::FreeInPools(void* p) {
 
 // MEM_Heap::MovePool: unlink pool idx from the list headed by *b (when it is the head) or from its neighbours,
 // then push it on the front of the list headed by *a.
-// NONMATCHING: 88.6% logic exact; the unlink branches are compiled with different register/shift sequences (no rlwimi)
+// NONMATCHING: 98.3% logic exact; in the tail branch the target loads m_end before the prev field, we load prev first
 void MEM_Heap::MovePool(unsigned long idx, unsigned long* a, unsigned long* b) {
     MEM_Pool* pl = MEM_POOL_AT(m_end, idx);
     if (*b == idx) {
@@ -189,9 +189,9 @@ void MEM_Heap::MovePool(unsigned long idx, unsigned long* a, unsigned long* b) {
         unsigned long nx = pl->next.idx;
         MEM_Pool* pp = MEM_POOL_AT(m_end, pv);
         pp->next.idx = nx;
-        if (nx != MEM_NIL) {
-            MEM_Pool* pn = MEM_POOL_AT(m_end, nx);
-            pn->prev.idx = pv;
+        if (pl->next.idx != MEM_NIL) {
+            MEM_Pool* pn = MEM_POOL_AT(m_end, pl->next.idx);
+            pn->prev.idx = pl->prev.idx;
         }
     }
     unsigned long h = *a;
@@ -205,7 +205,7 @@ void MEM_Heap::MovePool(unsigned long idx, unsigned long* a, unsigned long* b) {
 }
 
 // MEM_Pool::GetEmptyFlag: mask of the valid slots of bitmap word idx (-1 for words before the last one).
-// NONMATCHING: 88.3% logic exact; the partial-word mask is a ternary here, the target uses subic/subfe
+// NONMATCHING: 88.3% logic exact; the target folds the mask into subic/subfe with no extra and, ours keeps an extra and
 unsigned long MEM_Pool::GetEmptyFlag(unsigned long idx) {
     unsigned long elem = (next.low << 2) + 4;
     unsigned long cnt = 0x2D0 / elem;
@@ -325,26 +325,29 @@ void MEM_Heap::Free(void* p) {
 }
 
 // MEM_Heap::p_ReallocInPlace: shrink or grow the block at p inside its own space; NULL if it is too small.
-// NONMATCHING: 78.2% logic exact; the split path and the saved-register set differ (stmw r25 in target)
 void* MEM_Heap::p_ReallocInPlace(void* p, unsigned long size) {
+    unsigned long* hp;
     unsigned long us = uUserToAllocSize(size);
-    unsigned long* hp = (unsigned long*)((char*)p - 4);
+    hp = (unsigned long*)((char*)p - 4);
     unsigned long cur = (*hp & 0x1FFFFFF) << 2;
-    if (cur < us) {
-        return 0;
+    if (cur >= us) {
+        if (cur < us + 0x10) {
+            return p;
+        }
+        fn_8004178C(this, hp);
+        char* tail = (char*)hp + us;
+        cur = (*hp & 0x1FFFFFF) << 2;
+        unsigned long rem;
+        unsigned long* nxt = (unsigned long*)((char*)hp + cur);
+        rem = cur - us;
+        if (*nxt >> 31) {
+            RemoveFreeBlock((MEM_FreeBlock*)nxt);
+            rem += (*nxt & 0x7FFFFFFF) << 2;
+        }
+        AddFreeBlock(tail, rem);
+        return pAddAllocBlock(hp, us, size, (*hp >> 30) & 1, 0);
     }
-    if (cur < us + 0x10) {
-        return p;
-    }
-    fn_8004178C(this, hp);
-    unsigned long* nxt = (unsigned long*)((char*)hp + cur);
-    unsigned long rem = cur - us;
-    if (*nxt >> 31) {
-        RemoveFreeBlock((MEM_FreeBlock*)nxt);
-        rem += (*nxt & 0x7FFFFFFF) << 2;
-    }
-    AddFreeBlock((char*)hp + us, rem);
-    return pAddAllocBlock(hp, us, size, (*hp >> 30) & 1, 0);
+    return 0;
 }
 
 // MEM_Heap::p_Realloc: in place for heap blocks when possible, else allocate, copy the smaller size, free.

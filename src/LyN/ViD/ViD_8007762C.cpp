@@ -141,8 +141,10 @@ public:
     void UpdateRayCastOptim();
     void UpdateDisplayRaycastMatrixChange();
     long b_TestFilterObject(void* o);
-    void* po_ModifierGetByType(void* arr, unsigned short type, unsigned long flags);
 };
+
+extern void* lbl_8054DD84;                                   // ViD singleton (the modifier lookup goes through it)
+extern "C" void* po_ModifierGetByType__3ViDFP8TOOarrayUsUl(void* vid, void* arr, unsigned short type, unsigned long n);
 
 class OBJ {
 public:
@@ -202,22 +204,13 @@ void ViD::InitRayCast(ViD_tt_RayCast* ray, unsigned long mask, MTH_tt_Vector3* d
 
 // ---- ray traversal: cached candidate, then the kd tree (ray optim off) or the flat object list (on) -------------
 
-// NONMATCHING: 81.3% register allocation: the target keeps the loop state (r19-r24) and the saved-register set larger
+// NONMATCHING: 90.1% the float argument of b_RayCast is ignored by OBJ::b_RayCast; the target passes a stale f1 (0.0f here), vtable load order and the end-vector interleave differ
 extern "C" long fn_80077744(ViD* self, MTH_tt_Vector3* a, MTH_tt_Vector3* b, ViD_tt_RayCast* ray) {
     long hit = 0;
     long stop = 0;
-    long skipSearch = 0;
-    if (ray->f48 != 0) {
-        void* cand = ray->f48;
-        if (((long (*)(void*))(*(void**)(*(char**)cand + 0x78)))(cand)) {
-            hit = 1;
-            ray->f44 = ray->f48;
-            if (ray->mask & 1) {
-                skipSearch = 1;
-            }
-        }
-    }
-    if (!skipSearch) {
+    void* mod = 0;
+    void* cand = ray->f48;
+    if (cand == 0 || !((long (*)(void*))(*(void**)(*(char**)cand + 0x78)))(cand) || (hit = 1, ray->f44 = ray->f48, !(ray->mask & 1))) {
         ray->f48 = 0;
         ray->f4C = -1;
         ray->f50 = -1;
@@ -229,9 +222,26 @@ extern "C" long fn_80077744(ViD* self, MTH_tt_Vector3* a, MTH_tt_Vector3* b, ViD
         if (AT(unsigned long, self, 0x712C) == 0) {
             self->UpdateDisplayRaycastMatrixChange();
             MTH_tt_Vector3 end;
-            end.x = a->x + b->x * ray->dist;
-            end.y = a->y + b->y * ray->dist;
-            end.z = a->z + b->z * ray->dist;
+            {
+                // end = a + b * dist as paired singles (ps_muls0 then ps_add: two roundings, no fmadds)
+                register MTH_tt_Vector3* _e = &end;
+                register const MTH_tt_Vector3* _a = a;
+                register const MTH_tt_Vector3* _b = b;
+                register float _d = ray->dist;
+                register float _p0, _p1, _p2;
+                asm {
+                    psq_l _p0, 0(_b), 0, 0
+                    ps_muls0 _p1, _p0, _d
+                    psq_l _p2, 0(_a), 0, 0
+                    ps_add _p2, _p1, _p2
+                    psq_st _p2, 0(_e), 0, 0
+                    psq_l _p0, 8(_b), 1, 0
+                    ps_muls0 _p0, _p0, _d
+                    psq_l _p1, 8(_a), 1, 0
+                    ps_add _p0, _p0, _p1
+                    psq_st _p0, 8(_e), 1, 0
+                }
+            }
             fn_80071E4C((char*)self + 0x7120, 0);
             AT(unsigned long, self, 0x6D34) += 1;
             MTH_tt_Vector3 bmin;
@@ -247,19 +257,16 @@ extern "C" long fn_80077744(ViD* self, MTH_tt_Vector3* a, MTH_tt_Vector3* b, ViD
                 if (AT(unsigned long, obj, 0x14) & 0x10000) {
                     continue;
                 }
-                long count = 1;
-                void* mod = 0;
+                unsigned long count = 1;
                 if (AT(unsigned long, obj, 0x14) & 0x08000000) {
-                    mod = self->po_ModifierGetByType((char*)obj + 0x2C, 6, 0);
+                    mod = po_ModifierGetByType__3ViDFP8TOOarrayUsUl(lbl_8054DD84, (char*)obj + 0x2C, 6, 0);
                     if (mod != 0 && AT(void*, mod, 0x20) != 0) {
-                        count = AT(long, AT(void*, mod, 0x20), 0x0C) + 1;
+                        count = AT(unsigned long, AT(void*, mod, 0x20), 0x0C) + 1;
                     }
                 }
-                for (long k = 0; k < count && !stop; k++) {
-                    OBJ* sub;
-                    if (k == 0) {
-                        sub = obj;
-                    } else {
+                for (unsigned long k = 0; k < count && !stop; k++) {
+                    OBJ* sub = obj;
+                    if (k != 0) {
                         sub = *(OBJ**)(AT(char*, mod, 0x24) + (k - 1) * AT(unsigned long, mod, 0x28));
                         if (AT(unsigned long, sub, 0x14) & 0x10000) {
                             continue;
@@ -271,8 +278,7 @@ extern "C" long fn_80077744(ViD* self, MTH_tt_Vector3* a, MTH_tt_Vector3* b, ViD
                     if (!self->b_TestFilterObject(sub)) {
                         continue;
                     }
-                    float unused;
-                    if (sub->b_RayCast(a, b, ray, unused)) {
+                                        if (sub->b_RayCast(a, b, ray, 0.0f)) {
                         hit = 1;
                         if (ray->mask & 1) {
                             stop = 1;
@@ -287,19 +293,16 @@ extern "C" long fn_80077744(ViD* self, MTH_tt_Vector3* a, MTH_tt_Vector3* b, ViD
                 if (obj == 0 || (AT(unsigned long, obj, 0x14) & 0x10000)) {
                     continue;
                 }
-                long count = 1;
-                void* mod = 0;
+                unsigned long count = 1;
                 if (AT(unsigned long, obj, 0x14) & 0x08000000) {
-                    mod = self->po_ModifierGetByType((char*)obj + 0x2C, 6, 0);
+                    mod = po_ModifierGetByType__3ViDFP8TOOarrayUsUl(lbl_8054DD84, (char*)obj + 0x2C, 6, 0);
                     if (mod != 0 && AT(void*, mod, 0x20) != 0) {
-                        count = AT(long, AT(void*, mod, 0x20), 0x0C) + 1;
+                        count = AT(unsigned long, AT(void*, mod, 0x20), 0x0C) + 1;
                     }
                 }
-                for (long k = 0; k < count && !stop; k++) {
-                    OBJ* sub;
-                    if (k == 0) {
-                        sub = obj;
-                    } else {
+                for (unsigned long k = 0; k < count && !stop; k++) {
+                    OBJ* sub = obj;
+                    if (k != 0) {
                         sub = *(OBJ**)(AT(char*, mod, 0x24) + (k - 1) * AT(unsigned long, mod, 0x28));
                         if (AT(unsigned long, sub, 0x14) & 0x10000) {
                             continue;
@@ -311,8 +314,7 @@ extern "C" long fn_80077744(ViD* self, MTH_tt_Vector3* a, MTH_tt_Vector3* b, ViD
                     if (!self->b_TestFilterObject(sub)) {
                         continue;
                     }
-                    float unused;
-                    if (sub->b_RayCast(a, b, ray, unused)) {
+                                        if (sub->b_RayCast(a, b, ray, 0.0f)) {
                         hit = 1;
                         if (ray->mask & 1) {
                             stop = 1;
@@ -395,9 +397,11 @@ extern "C" void SetCounter__3OBJFUl(OBJ* self, unsigned long c) {
 // ---- kd tree of OBJ --------------------------------------------------------------------------------------------
 
 // node index: cell index in the upper 24 bits (<< 8), node slot (0..6) in the low 8 bits
-// NONMATCHING: 82.7% srawi/addze carry is an asm block; the bitfield pack loads its stack word earlier in the target
+// NONMATCHING: 91.2% the target loads the idx word before the data pointer and keeps the slot in r6 (volatile read here adds a load)
 template <>
 unsigned long TOOkdtree<OBJ, MTH_tt_Vector3, 0>::uNodeAddressToIndex(const TOOkdNode* node) {
+    struct { unsigned long cell : 24; unsigned long sub : 8; } idx;
+    unsigned long w0 = *(volatile unsigned long*)&idx; (void)w0;
     unsigned long x = (unsigned long)node;
     unsigned long slot = (x >> 2) & 7;
     long v = (long)(x - slot * 4 - (unsigned long)cells.data);
@@ -407,7 +411,6 @@ unsigned long TOOkdtree<OBJ, MTH_tt_Vector3, 0>::uNodeAddressToIndex(const TOOkd
         srawi r, vv, 5;
         addze r, r
     }
-    struct { unsigned long cell : 24; unsigned long sub : 8; } idx;
     idx.cell = r;
     idx.sub = slot;
     return *(unsigned long*)&idx;
@@ -540,7 +543,146 @@ TOOkdNode* TOOkdtree<OBJ, MTH_tt_Vector3, 0>::pNodeIndexToAddress(TOOkdNodeIndex
     return (TOOkdNode*)((char*)cells.data + (cell << 5) + (slot << 2));
 }
 
-// 80078A5C std::sort<TOOkdBoundary*, TOOBoundaryComparator&>: not written (960 bytes)
+// ---- std::sort<TOOkdBoundary*, TOOBoundaryComparator&> (MSL introsort-style quicksort: selection sort up to 20
+// elements, median of three with a pseudo-random pivot slot (seed lbl_8054D130, values -4..4), recursion on the
+// smaller side). Elements are 8 bytes, so element arithmetic is pointer arithmetic.
+class TOOBoundaryComparator;
+extern "C" long fn_80078E1C(void* self, const TOOkdBoundary* a, const TOOkdBoundary* b);
+extern long lbl_8054D130;
+namespace std {
+template <class T> void swap(T& a, T& b);
+template <> void swap<TOOkdBoundary>(TOOkdBoundary& a, TOOkdBoundary& b);
+template <class RandomIt, class Compare> void sort(RandomIt first, RandomIt last, Compare comp);
+template <> void sort<TOOkdBoundary*, TOOBoundaryComparator&>(TOOkdBoundary* first, TOOkdBoundary* last,
+                                                              TOOBoundaryComparator& comp);
+}
+
+namespace std {
+// NONMATCHING: 95.3% the -4 wrap constant is materialised once early (li before the first compare) instead of at each use
+template <>
+void sort<TOOkdBoundary*, TOOBoundaryComparator&>(TOOkdBoundary* first, TOOkdBoundary* last,
+                                                  TOOBoundaryComparator& comp) {
+    TOOkdBoundary* lo = first;
+    TOOkdBoundary* hi = last;
+    for (;;) {
+        long n = hi - lo;
+        if (n <= 1) {
+            return;
+        }
+        if (n <= 20) {
+            if (lo != hi) {
+                while (lo != hi - 1) {
+                    TOOkdBoundary* m = lo;
+                    if (lo != hi) {
+                        for (TOOkdBoundary* j = lo + 1; j != hi; j++) {
+                            if (fn_80078E1C(&comp, j, m) != 0) {
+                                m = j;
+                            }
+                        }
+                    }
+                    if (m != lo) {
+                        swap<TOOkdBoundary>(*m, *lo);
+                    }
+                    lo++;
+                }
+            }
+            return;
+        }
+        long s = lbl_8054D130 + 1;
+        TOOkdBoundary* a1 = lo + (n / 4 + lbl_8054D130 % 5);
+        if (s >= 5) {
+            s = -4;
+        }
+        long s2 = s + 1;
+        lbl_8054D130 = s2;
+        TOOkdBoundary* a2 = lo + ((n * 3) / 4 + s % 5);
+        if (s2 >= 5) {
+            lbl_8054D130 = -4;
+        }
+        TOOkdBoundary* pivot = hi - 1;
+        long r26 = fn_80078E1C(&comp, pivot, a1) == 0;
+        long r0_3 = fn_80078E1C(&comp, a2, pivot) == 0;
+        if (r26 == 0 || r0_3 == 0) {
+            if (r26 == 0 && r0_3 == 0) {
+                swap<TOOkdBoundary>(*a1, *a2);
+            } else {
+                if (fn_80078E1C(&comp, a2, a1) != 0) {
+                    swap<TOOkdBoundary>(*a1, *a2);
+                }
+                if (r26 != 0) {
+                    swap<TOOkdBoundary>(*a2, *pivot);
+                } else {
+                    swap<TOOkdBoundary>(*a1, *pivot);
+                }
+            }
+        }
+        TOOkdBoundary* i = lo;
+        TOOkdBoundary* j = pivot;
+        while (fn_80078E1C(&comp, i, pivot) != 0) {
+            i++;
+        }
+        for (;;) {
+            j--;
+            if (i == j || fn_80078E1C(&comp, j, pivot) != 0) {
+                break;
+            }
+        }
+        if (i < j) {
+            swap<TOOkdBoundary>(*i, *j);
+            i++;
+            for (;;) {
+                while (fn_80078E1C(&comp, i, pivot) != 0) {
+                    i++;
+                }
+                do {
+                    j--;
+                } while (fn_80078E1C(&comp, j, pivot) == 0);
+                if (!(i < j)) {
+                    break;
+                }
+                swap<TOOkdBoundary>(*i, *j);
+                i++;
+            }
+        }
+        if (i == lo) {
+            swap<TOOkdBoundary>(*i, *pivot);
+            TOOkdBoundary* m = hi - 1;
+            TOOkdBoundary* k = i + 1;
+            if (fn_80078E1C(&comp, lo, m) == 0) {
+                while (k != hi && fn_80078E1C(&comp, lo, k) == 0) {
+                    k++;
+                }
+                if (k < m) {
+                    swap<TOOkdBoundary>(*k, *m);
+                }
+            }
+            if (k < m) {
+                for (;;) {
+                    while (fn_80078E1C(&comp, lo, k) == 0) {
+                        k++;
+                    }
+                    do {
+                        m--;
+                    } while (fn_80078E1C(&comp, lo, m) != 0);
+                    if (!(k < m)) {
+                        break;
+                    }
+                    swap<TOOkdBoundary>(*k, *m);
+                    k++;
+                }
+            }
+            lo = k;
+        } else if ((i - lo) < (hi - i)) {
+            std::sort<TOOkdBoundary*, TOOBoundaryComparator&>(lo, i, comp);
+            lo = i;
+        } else {
+            std::sort<TOOkdBoundary*, TOOBoundaryComparator&>(i, hi, comp);
+            hi = i;
+        }
+    }
+}
+}
+
 // ---- TOOBoundaryComparator and std::swap / operator= on the 8-byte kd boundary -----------------------------------
 
 extern "C" long fn_80078E1C(void* self, const TOOkdBoundary* a, const TOOkdBoundary* b) {

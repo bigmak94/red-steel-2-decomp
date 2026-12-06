@@ -98,7 +98,7 @@ void LOA_AddRefToAddress(void* p, long n);
     VIF* cur = *(VIF**)(lbl_8054DDF0 + 0x2380C);                                                    \
     *(char**)(lbl_8054DDF0 + 0x2380C) = *(char**)(lbl_8054DDF0 + 0x23810)
 
-// NONMATCHING: 89.7% take-current decode scheduling; one extra instruction in the matrix copy
+// NONMATCHING: 90.9% take-current decode scheduling (clrrwi/srwi order, table base register in the else branch)
 extern "C" char* fn_80167090(char* pc) {
     VIF_TAKE_CURRENT();
     long b = fn_8007E2C0();
@@ -107,8 +107,9 @@ extern "C" char* fn_80167090(char* pc) {
     MTH_tt_Matrix44 m;
     if (item) fn_8003A818(&m, (MTH_tt_TrMatrix*)(item + 4));
     fn_80036CC0((MTH_tt_Matrix44*)(lbl_8054DE18 + lbl_8054DE20), &m);
-    lbl_8054DE1C[lbl_8054DE24] = (unsigned long)(lbl_8054DE18 + lbl_8054DE20);
-    lbl_8054DE24 = lbl_8054DE24 + 1;
+    unsigned long n = lbl_8054DE24;
+    lbl_8054DE1C[n] = (unsigned long)(lbl_8054DE18 + lbl_8054DE20);
+    lbl_8054DE24 = n + 1;
     lbl_8054DE20 = lbl_8054DE20 + 0x40;
     return pc + 4;
 }

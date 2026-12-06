@@ -24,7 +24,9 @@ typedef long (*FCb_)(void* ctx, char* data, long step, long flag, long zero);
 // Walks the bit planes k of block s over the rows of the index table: per row j, the k==0 pass folds the
 // row values through p[0] steps (mul) and reports values under p[1]; the main pass calls cb for every set
 // flag and accumulates the results into s->acc20 and sp210[v].
-// NONMATCHING: 69.6% logic follows the asm; loop layout and register allocation differ
+// NONMATCHING: 82.3% logic follows the asm; loop layout and register allocation differ (compiled with optimize_for_size off for the target's unroll)
+#pragma push
+#pragma optimize_for_size off
 extern "C" long fn_801F2B5C(void* ctx, void* a1, FBlk_* s, char** bases, long n, long** rows, FCb_ cb) {
     long* a = s->a;
     long* p = s->p;
@@ -82,12 +84,15 @@ extern "C" long fn_801F2B5C(void* ctx, void* a1, FBlk_* s, char** bases, long n,
     }
     return 0;
 }
+#pragma pop
 
 typedef long (*FCb2_)(long flag, char* ptr, void* ctx4, long step);
 extern "C" long* fn_801FB630(void* ctx, long bytes);
 extern "C" long fn_801FD524(long* p, void* ctx4);
 extern "C" long fn_801FD564(long flag, char* ptr, void* ctx4, long step);
 extern "C" long fn_801FD7B8(long flag, char* ptr, void* ctx4, long step);
+#pragma push
+#pragma optimize_for_size off
 extern "C" long fn_801F2DE8(void* ctx, FBlk_* s, char** bases, long n, FCb2_ cb);
 extern "C" long** fn_801F272C(void* a0, void* P, char** a2, long a3);
 extern "C" long** fn_801F29A4(void* a0, void* P, long* a2, long a3);
@@ -111,7 +116,7 @@ extern "C" long fn_801F26AC(void* ctx, char* ptr, long step, long flag, long zer
 
 // Block variant of the walk above: per block of p[0] positions a row pointer table is filled (k == 0) from
 // s->t1c, then cb runs for each flagged position; a cb result of -1 or an out-of-range fill returns 0.
-// NONMATCHING: 57.1% fixed 64-entry pointer array instead of the VLA; loop and register layout differ
+// NONMATCHING: 65.5% fixed 64-entry pointer array instead of the target's alloca'd VLA (not expressible in CodeWarrior C++); loop and register layout differ
 extern "C" long fn_801F2DE8(void* ctx, FBlk_* s, char** bases, long n, FCb2_ cb) {
     long* a = s->a;
     long* p = s->p;
@@ -168,16 +173,21 @@ extern "C" long fn_801F2DE8(void* ctx, FBlk_* s, char** bases, long n, FCb2_ cb)
     }
     return 0;
 }
+#pragma pop
 
 // Compacts the bases whose flag is set, then hands them to fn_801F2DE8 with the fn_801FD564 callback.
-// NONMATCHING: 72.8% compaction loop and tail-call register use differ
+// NONMATCHING: 85.0% compaction loop: target keeps the m*4 store offset (slwi) and separate flag/source pointers
 extern "C" long fn_801F3030(void* ctx, FBlk_* s, char** bases, long* flags, long n) {
     long m = 0;
+    char** src = bases;
+    long* fp = flags;
     for (long i = 0; i < n; i++) {
-        if (flags[i] != 0) {
-            bases[m] = bases[i];
+        if (*fp != 0) {
+            bases[m] = *src;
             m++;
         }
+        fp++;
+        src++;
     }
     if (m != 0) {
         return fn_801F2DE8(ctx, s, bases, m, fn_801FD564);
@@ -193,7 +203,9 @@ struct OBJ308C_ {
     long f24;                   // +0x24: element count (halved below)
 };
 
-// NONMATCHING: 27.2% 8-wide unrolled float loops not reproduced
+// NONMATCHING: 92.1% 8-wide unrolled float loops reproduced; the B/A row pointers are reloaded per element as in the target
+#pragma push
+#pragma optimize_for_size off
 extern "C" long fn_801F308C(void* ctx, OBJ308C_* obj, FBlk_* s, float** A, float** B, long* flags, long M,
                             long** rows) {
     long half = (obj->f24 + (long)((unsigned long)obj->f24 >> 31)) >> 1;
@@ -201,10 +213,8 @@ extern "C" long fn_801F308C(void* ctx, OBJ308C_* obj, FBlk_* s, float** A, float
     for (long j = 0; j < M; j++) {
         if (flags[j] != 0) {
             if (B != 0 && half > 0) {
-                float* dst = B[j];
-                float* src = A[j];
                 for (long k = 0; k < half; k++) {
-                    dst[k] = dst[k] + src[k];
+                    B[j][k] = B[j][k] + A[j][k];
                 }
             }
             A[out] = A[j];
@@ -222,10 +232,8 @@ extern "C" long fn_801F308C(void* ctx, OBJ308C_* obj, FBlk_* s, float** A, float
     for (long j = 0; j < M; j++) {
         if (flags[j] != 0) {
             if (half > 0) {
-                float* dst = B[j];
-                float* src = A[oi];
                 for (long k = 0; k < half; k++) {
-                    dst[k] = dst[k] - src[k];
+                    B[j][k] = B[j][k] - A[oi][k];
                 }
             }
             oi++;
@@ -233,16 +241,21 @@ extern "C" long fn_801F308C(void* ctx, OBJ308C_* obj, FBlk_* s, float** A, float
     }
     return ret;
 }
+#pragma pop
 
 // Same compaction as fn_801F3030, then tail-calls fn_801F272C.
-// NONMATCHING: 70.2% compaction loop and tail-call register use differ
+// NONMATCHING: 83.5% compaction loop: target keeps the m*4 store offset (slwi) and separate flag/source pointers
 extern "C" long** fn_801F34A8(void* ctx, void* s, char** bases, long* flags, long n) {
     long m = 0;
+    char** src = bases;
+    long* fp = flags;
     for (long i = 0; i < n; i++) {
-        if (flags[i] != 0) {
-            bases[m] = bases[i];
+        if (*fp != 0) {
+            bases[m] = *src;
             m++;
         }
+        fp++;
+        src++;
     }
     if (m != 0) {
         return fn_801F272C(ctx, s, bases, m);
@@ -251,14 +264,18 @@ extern "C" long** fn_801F34A8(void* ctx, void* s, char** bases, long* flags, lon
 }
 
 // Same compaction as fn_801F3030, with the fn_801FD7B8 callback.
-// NONMATCHING: 72.8% compaction loop and tail-call register use differ
+// NONMATCHING: 85.0% compaction loop: target keeps the m*4 store offset (slwi) and separate flag/source pointers
 extern "C" long fn_801F34FC(void* ctx, FBlk_* s, char** bases, long* flags, long n) {
     long m = 0;
+    char** src = bases;
+    long* fp = flags;
     for (long i = 0; i < n; i++) {
-        if (flags[i] != 0) {
-            bases[m] = bases[i];
+        if (*fp != 0) {
+            bases[m] = *src;
             m++;
         }
+        fp++;
+        src++;
     }
     if (m != 0) {
         return fn_801F2DE8(ctx, s, bases, m, fn_801FD7B8);
@@ -267,13 +284,14 @@ extern "C" long fn_801F34FC(void* ctx, FBlk_* s, char** bases, long* flags, long
 }
 
 // Counts the set flags; if any, tail-calls fn_801F29A4 with the full count (bases untouched).
-// NONMATCHING: 88.1% count loop and tail-call register use differ
 extern "C" long** fn_801F3558(void* ctx, void* s, long* a2, long* flags, long n) {
     long cnt = 0;
+    long* fp = flags;
     for (long i = 0; i < n; i++) {
-        if (flags[i] != 0) {
+        if (*fp != 0) {
             cnt++;
         }
+        fp++;
     }
     if (cnt != 0) {
         return fn_801F29A4(ctx, s, a2, n);
@@ -283,7 +301,9 @@ extern "C" long** fn_801F3558(void* ctx, void* s, long* a2, long* flags, long n)
 
 // Transposed variant of fn_801F308C: buf[j + k*M] = A[j][k] for every j (flags only count), fn_801F2B5C runs on
 // the single buffer when any flag is set, then B[j][k] += A[j][k] - buf[j + k*M] for every j (when B is set).
-// NONMATCHING: 28.0% 8-wide unrolled float loops not reproduced
+// NONMATCHING: 53.8% 8-wide unrolled loops: fill and accumulate reach the target shape only partly; buf spill/reload differs
+#pragma push
+#pragma optimize_for_size off
 extern "C" long fn_801F3598(void* ctx, OBJ308C_* obj, FBlk_* s, float** A, float** B, long* flags, long M,
                             long** rows) {
     long half = (obj->f24 + (long)((unsigned long)obj->f24 >> 31)) >> 1;
@@ -293,8 +313,9 @@ extern "C" long fn_801F3598(void* ctx, OBJ308C_* obj, FBlk_* s, float** A, float
         if (flags[j] != 0) {
             out++;
         }
+        float* a0 = A[j];
         for (long k = 0; k < half; k++) {
-            buf[j + k * M] = A[j][k];
+            buf[j + k * M] = a0[k];
         }
     }
     if (out == 0) {
@@ -312,29 +333,30 @@ extern "C" long fn_801F3598(void* ctx, OBJ308C_* obj, FBlk_* s, float** A, float
     }
     return ret;
 }
+#pragma pop
 
 // Block walk over the bit planes like fn_801F2DE8, but one row pointer per block (no per-bases loop): the k == 0
 // pass fills the block table from s->t1c, then fn_801FDA84 runs for each flagged position. Returns 0 when all flags
 // are zero, when the fill fails, or when the callback returns -1.
 extern "C" long fn_801FDA84(long flag, char** bases, long pos, long n, void* ctx4, long step);
 
-// NONMATCHING: 80.9% callback argument order and register use not compared
+// NONMATCHING: 95.9% register allocation of the block pointer differs (logic verified against the asm)
 extern "C" long fn_801F39C8(void* ctx, FBlk_* s, char** bases, long* flags, long n) {
     long* a = s->a;
-    long* p = s->p;
-    long lo = a[0];
     long step = a[2];
-    long cnt = (a[1] - lo) / step;
-    long P0 = p[0];
+    long cnt = (a[1] - a[0]) / step;
+    long P0 = s->p[0];
     long* buf = (long*)fn_801FB630(ctx, ((cnt + P0 - 1) / P0) * 4);
-    long any = 0;
-    for (long i = 0; i < n; i++) {
-        if (flags[i] != 0) {
-            any = 1;
+    long* fp = flags;
+    long first = 0;
+    while (first < n) {
+        if (*fp != 0) {
             break;
         }
+        fp++;
+        first++;
     }
-    if (any == 0) {
+    if (first == n) {
         return 0;
     }
     for (long k = 0; k < s->nk; k++) {
@@ -344,13 +366,13 @@ extern "C" long fn_801F39C8(void* ctx, FBlk_* s, char** bases, long* flags, long
         long* bp = buf;
         while (j < cnt) {
             if (k == 0) {
-                long r = fn_801FD524(p, (char*)ctx + 4);
+                long r = fn_801FD524(s->p, (char*)ctx + 4);
                 if (r == -1) {
-                    return 0;
+                    goto END;
                 }
                 *bp = s->t1c[r];
                 if (*bp == 0) {
-                    return 0;
+                    goto END;
                 }
             }
             long c = 0;
@@ -359,9 +381,9 @@ extern "C" long fn_801F39C8(void* ctx, FBlk_* s, char** bases, long* flags, long
                 if ((a[5 + v] & bit) != 0) {
                     long fv = ((long*)s->tab[v])[k];
                     if (fv != 0) {
-                        long rr = fn_801FDA84(fv, bases, lo + acc, n, (char*)ctx + 4, step);
+                        long rr = fn_801FDA84(fv, bases, a[0] + acc, n, (char*)ctx + 4, step);
                         if (rr == -1) {
-                            return 0;
+                            goto END;
                         }
                     }
                 }
@@ -372,6 +394,7 @@ extern "C" long fn_801F39C8(void* ctx, FBlk_* s, char** bases, long* flags, long
             bp++;
         }
     }
+END:
     return 0;
 }
 
@@ -386,13 +409,13 @@ extern "C" long fn_801F3B74(unsigned long v) {
 }
 
 // Decodes a packed float word: 21-bit mantissa (low bits), exponent in bits 21..30, sign in bit 31.
-// NONMATCHING: 78.3% float constant and ldexp call order not compared
 extern "C" float fn_801F3B94(unsigned long w) {
+    int e = (int)(w & 0x7FE00000UL) >> 21;
     double m = (double)(long)(w & 0x1FFFFFUL);
     if ((w & 0x80000000UL) != 0) {
         m = -m;
     }
-    return (float)ldexp(m, (int)((w & 0x7FE00000UL) >> 21) - 0x314);
+    return (float)ldexp(m, e - 0x314);
 }
 
 // Vorbis-style codebook word builder (_make_words): canonical codeword markers for lengths lens[0..n-1]
@@ -465,7 +488,9 @@ extern "C" long* fn_801F3BF4(long* lens, long n, long sparse) {
 extern "C" double fn_802B845C(double x, double y);
 extern "C" double floor(double x);
 
-// NONMATCHING: 49.2% unrolled power loops not reproduced
+// NONMATCHING: 86.9% unrolled power loop (compiler 8x unroll with a remainder loop) reproduced; s[] reloads and guards differ
+#pragma push
+#pragma optimize_for_size off
 extern "C" long fn_801F3F10(long* s) {
     long a = s[0];
     long b = s[1];
@@ -489,6 +514,7 @@ extern "C" long fn_801F3F10(long* s) {
     }
     return r;
 }
+#pragma pop
 
 // Curve synthesis: builds the output table (s->a values per taken entry) from the float-coded parameters
 // f29 (s->w10) and f30 (s->w14) and the integer table s->tab. type 1 spreads entries with the integer root
@@ -497,7 +523,7 @@ extern "C" long fn_801F3F10(long* s) {
 extern "C" double fn_801F03C8(double x);
 extern "C" float* fn_801E8BAC(long n, long size);
 
-// NONMATCHING: 86.4% saved-FPR prologue and loop order differ
+// NONMATCHING: 87.1% saved-FPR prologue (target saves r20-r31) and loop order differ
 extern "C" float* fn_801F4098(FloorS_* s, long n, long* idx) {
     if ((unsigned long)(s->type - 1) > 1) {
         return 0;
@@ -514,7 +540,7 @@ extern "C" float* fn_801F4098(FloorS_* s, long n, long* idx) {
                 long mul = 1;
                 for (long j = 0; j < s->a; j++) {
                     long t = (i / mul) % root;
-                    float v = (float)((double)f28 + ((double)f30 * fn_801F03C8((double)s->tab[t]) + (double)f29));
+                    float v = (float)((double)f28 + ((double)f30 * fn_801F03C8((double)(float)s->tab[t]) + (double)f29));
                     if (s->acc != 0) {
                         f28 = v;
                     }
@@ -533,7 +559,7 @@ extern "C" float* fn_801F4098(FloorS_* s, long n, long* idx) {
             if ((idx == 0) || (s->flags[i] != 0)) {
                 float f28 = 0.0f;
                 for (long j = 0; j < s->a; j++) {
-                    float v = (float)((double)f28 + ((double)f30 * fn_801F03C8((double)s->tab[j + i * s->a]) + (double)f29));
+                    float v = (float)((double)f28 + ((double)f30 * fn_801F03C8((double)(float)s->tab[j + i * s->a]) + (double)f29));
                     if (s->acc != 0) {
                         f28 = v;
                     }
@@ -635,7 +661,7 @@ extern "C" void fn_801F44A0(Rec44A0_* self) {
 
 // Initialises a 0x2C-byte record from src: copies src[0], src[1] twice, stores src itself at +0x0C,
 // and fills the two sub-results at +0x14 (fn_801F3BF4) and +0x10 (fn_801F4098).
-// NONMATCHING: 74.5% register order of field stores differs
+// NONMATCHING: 74.5% register order of field stores differs; target saves r30/r31 with stw, not stmw
 extern "C" long fn_801F452C(long* self, long* src) {
     memset(self, 0, 0x2c);
     long w1 = src[1];
@@ -649,7 +675,7 @@ extern "C" long fn_801F452C(long* self, long* src) {
 }
 
 // 32-bit bit reversal (byte swap, then nibble, pair and bit swaps), written with the target's mask steps.
-// NONMATCHING: 73.8% mask steps written plainly; register use differs
+// NONMATCHING: 73.8% same ops as the target (bit reversal by mask steps); constant loads and register use differ
 extern "C" unsigned long fn_801F45AC(unsigned long x) {
     unsigned long r0 = ((x << 16) & 0xFFFF0000UL) | (x >> 16);
     unsigned long r11 = r0 >> 8;
@@ -667,17 +693,16 @@ extern "C" unsigned long fn_801F45AC(unsigned long x) {
 }
 
 // Unsigned three-way compare of **pa and **pb: 1 if a > b, -1 if a < b, 0 if equal.
-// NONMATCHING: 59.2% compare written as branches; target uses a bit trick
+// NONMATCHING: 95.8% register order of the loads and xor/cntlzw operands differs (same logic)
 extern "C" long fn_801F4648(unsigned long** pa, unsigned long** pb) {
-    unsigned long a = **pa;
     unsigned long b = **pb;
-    if (a > b) {
-        return 1;
+    unsigned long a = **pa;
+    register unsigned long x = a ^ b;
+    register unsigned long s;
+    asm {
+        cntlzw s, x
     }
-    if (a < b) {
-        return -1;
-    }
-    return 0;
+    return (long)(((a << s) >> 31) - ((b << s) >> 31));
 }
 
 // Codebook decode setup (libvorbis vorbis_book_init_decode): counts the used entries, builds the sorted
@@ -808,7 +833,9 @@ extern long lbl_80456250[4];
 extern "C" double cos(double x);
 extern "C" double sin(double x);
 
-// NONMATCHING: 51.2% factor shuffle and twiddle loops unrolled in the target
+// NONMATCHING: 85.8% factor shuffle and twiddle loops (optimize_for_size off reproduces the target unroll; register use differs)
+#pragma push
+#pragma optimize_for_size off
 extern "C" void fn_801F4D24(long n, float* wa, long* ifac) {
     long j = -1;
     long ntry = 0;
@@ -873,6 +900,7 @@ extern "C" void fn_801F4D24(long n, float* wa, long* ifac) {
         l1 = l2;
     }
 }
+#pragma pop
 
 // Twiddle setup entry: nothing to do for n == 1, otherwise fills wsave + n through fn_801F4D24.
 extern "C" void fn_801F50F0(long n, float* wsave, long* ifac) {

@@ -65,8 +65,10 @@ extern "C" char* fn_800AFB54(char* pc) {
     long idx = fn_8007E2C0();
     *(float*)(lbl_8054DE18 + lbl_8054DE20) = cur->f4c[idx].fl0;
     unsigned long n = lbl_8054DE24;
-    lbl_8054DE1C[n] = lbl_8054DE18 + lbl_8054DE20;
-    lbl_8054DE24 = n + 1;
+    char* p = lbl_8054DE18 + lbl_8054DE20;
+    unsigned long n1 = n + 1;
+    lbl_8054DE1C[n] = p;
+    lbl_8054DE24 = n1;
     lbl_8054DE20 = lbl_8054DE20 + 4;
     return pc + 4;
 }
@@ -175,13 +177,12 @@ extern "C" char* fn_800B0398(char* pc) {
 }
 
 // ---- 0x800B03EC: native, pops item and idx, then fn_800AE5F8(idx, item, value on top of the stack)
-// NONMATCHING: 98% float-stack pop: load order of the offset and count words
 extern "C" char* fn_800B03EC(char* pc) {
-    unsigned long off = lbl_8054DE20 - 4;
+    unsigned long off = lbl_8054DE20;
+    lbl_8054DE20 = off - 4;
     unsigned long n = lbl_8054DE24;
-    lbl_8054DE20 = off;
+    lbl_8054DE24 = n - 1;
     n = n - 1;
-    lbl_8054DE24 = n;
     unsigned long v = *(unsigned long*)lbl_8054DE1C[n];
     unsigned long item = fn_8007E2C0();
     unsigned long idx = fn_8007E2C0();

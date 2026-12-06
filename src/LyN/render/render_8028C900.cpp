@@ -27,6 +27,7 @@ struct AFX_S_Buffers {
 
 extern "C" void fn_8028797C(AFX_S_Buffers* buffers, unsigned long idx);   // release buffer slot idx
 extern "C" void fn_8033C330();
+extern "C" float __fabsf(float);
 extern "C" void fn_8033F820(long, long, long, long, long);
 extern "C" void fn_8033F860(long, long, long, long, long);
 extern "C" void fn_8033F8A0(long, long, long, long, long, long);
@@ -197,7 +198,7 @@ void AFX_S_Water::RetrieveDiff() {
     }
 }
 
-// NONMATCHING: 88% TEV stage and indirect setup order, a few spill/offset differences in the color word
+// NONMATCHING: 90% TEV stage and indirect setup order; target has a 0x60 frame (extra double temps) vs our 0x50
 void AFX_S_Water::Apply() {
     float mtx[6] = {0, 0, 0, 0, 0, 0};
     int r30 = !(f5c >= lbl_8054F060);
@@ -260,7 +261,7 @@ void AFX_S_Water::Apply() {
         fn_8033F900(5, 0, 0, 0, 1, 0);
         stage = 6;
     }
-    float ab = f5c < lbl_8054F060 ? -f5c : f5c;
+    float ab = __fabsf(f5c);
     unsigned long c14 = 0;
     ((unsigned char*)&c14)[3] = (unsigned char)(lbl_8054F1B0 * ab);
     unsigned long c0 = c14;

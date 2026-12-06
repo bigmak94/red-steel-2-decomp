@@ -139,16 +139,16 @@ extern "C" char* fn_80117DA0(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 81.4% vtable call: target loads obj->f90 after the matrix call and schedules the arguments differently
+// NONMATCHING: 85.8% vtable call: target keeps the visibility object in r3 for the call, we keep it in r8 (vtable load scheduled first)
 long OBJ_IsVisible_C(OBJ* obj) {
     if (!obj->f90) return 0;
     typedef long (*VisFn)(void*, MTH_tt_TrMatrix*, long, char*, float, float);
     MTH_tt_TrMatrix* m = fn_8006D108(obj, 1, 1);
     void* v = obj->f90;
-    void** vt = *(void***)((char*)v + 4);
-    VisFn f = (VisFn)vt[11];
     char* base = lbl_804C1A18;
-    return f(v, m, lbl_8054E190, base + 0x40, *(float*)(base + 0xA8), 1.0f) != 0;
+    float vis = *(float*)(base + 0xA8);
+    VisFn f = (VisFn)((void**)(*(void***)((char*)v + 4)))[11];
+    return f(v, m, lbl_8054E190, base + 0x40, vis, 1.0f) != 0;
 }
 
 extern "C" char* fn_80117E68(char* pc) {
@@ -180,12 +180,12 @@ extern "C" char* fn_80117F20(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 84.1% matrix built with the target paired-single merges; stack slots of d/M/t differ, mo/mobj call order differs
+// NONMATCHING: 92.0% other kept in r30 (target r31) and stack slots of d/M/t differ; M is 0x40 bytes but the target places t at sp+0x48 inside its footprint
 void OBJ_LocalPosGet_C(OBJ* obj, OBJ* other, MTH_tt_Vector3* out) {
     MTH_tt_Vector3 d;
-    MTH_tt_TrMatrix* mo = fn_8006D108(other, 1, 1);
-    MTH_tt_TrMatrix* mobj = fn_8006D108(obj, 1, 1);
-    fn_80010CE0(&d, &mobj->pos, &mo->pos);
+    MTH_tt_Vector3* mopos = &fn_8006D108(other, 1, 1)->pos;
+    MTH_tt_Vector3* mobjpos = &fn_8006D108(obj, 1, 1)->pos;
+    fn_80010CE0(&d, mobjpos, mopos);
     MTH_tt_TrMatrix* m = fn_8006D108(other, 1, 1);
     MTH_tt_Matrix44 M;
     MTH_tt_Vector3 t;

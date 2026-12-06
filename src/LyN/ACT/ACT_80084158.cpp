@@ -712,15 +712,14 @@ extern "C" void* fn_800851F8(void* a) {
 }
 
 // ---- 0x80085200: scale a u16 by a float; mode 0 truncates, otherwise rounds away from zero -------------------------
-// NONMATCHING: 50.3% u16-to-float conversion and the rounding order of the float ops differ
 extern "C" long fn_80085200(unsigned short v, long mode, float s) {
-    if (mode == 0) {
-        return (long)(s * (float)v);
+    if (mode != 0) {
+        if (s > lbl_8054F060) {
+            return (long)(s * (float)v + 0.5f - lbl_8054F238);
+        }
+        return (long)(s * (float)v - 0.5f + lbl_8054F238);
     }
-    if (s > lbl_8054F060) {
-        return (long)(s * (float)v + 0.5f - lbl_8054F238);
-    }
-    return (long)(s * (float)v - 0.5f + lbl_8054F238);
+    return (long)(s * (float)v);
 }
 
 // ---- 0x800852C4: copy a 0x90-byte record unless it is the same record ---------------------------------------------
@@ -745,55 +744,56 @@ extern "C" void* fn_800852EC(void* a, long idx) {
 }
 
 // ---- 0x80085310: round-robin choice between the byte counters (mode 0, 1 or 2) ------------------------------------
-// NONMATCHING: 70.2% compare-chain branch layout and byte reloads differ (logic verified against the asm)
+#define DDB(k) ((signed char)lbl_8054DDB4[k])
 extern "C" void fn_80085310(void* a) {
     char* r = (char*)a;
     long mode = U32AT(r, 0x11C);
-    if (mode == 2) {
-        signed char A2 = (signed char)lbl_8054DDB4[2];
-        signed char B3 = (signed char)lbl_8054DDB4[3];
-        signed char C4 = (signed char)lbl_8054DDB4[4];
-        if (A2 < B3 && A2 < C4) {
+    switch (mode) {
+    case 2:
+        if (DDB(2) < DDB(3)) {
+            if (DDB(2) < DDB(4)) {
+                U8AT(r, 0x121) = 0;
+                lbl_8054DDB4[2]++;
+                return;
+            }
+        }
+        if (DDB(3) < DDB(2)) {
+            if (DDB(3) < DDB(4)) {
+                U8AT(r, 0x121) = 1;
+                lbl_8054DDB4[3]++;
+                return;
+            }
+        }
+        if (DDB(4) < DDB(2)) {
+            if (DDB(4) < DDB(3)) {
+                U8AT(r, 0x121) = 2;
+                lbl_8054DDB4[4]++;
+                return;
+            }
+        }
+        if (DDB(2) == DDB(3) && DDB(3) == DDB(4)) {
+            U8AT(r, 0x121) = 1;
+            lbl_8054DDB4[3]++;
+            return;
+        }
+        if (DDB(2) == DDB(3) && DDB(2) < DDB(4)) {
+            U8AT(r, 0x121) = 1;
+            lbl_8054DDB4[3]++;
+            return;
+        }
+        if (DDB(2) == DDB(4) && DDB(2) < DDB(3)) {
             U8AT(r, 0x121) = 0;
             lbl_8054DDB4[2]++;
             return;
         }
-        if (B3 < A2 && B3 < C4) {
-            U8AT(r, 0x121) = 1;
-            lbl_8054DDB4[3]++;
-            return;
-        }
-        if (C4 < A2 && C4 < B3) {
+        if (DDB(3) == DDB(4) && DDB(3) < DDB(2)) {
             U8AT(r, 0x121) = 2;
             lbl_8054DDB4[4]++;
             return;
         }
-        if (A2 == B3 && B3 == C4) {
-            U8AT(r, 0x121) = 1;
-            lbl_8054DDB4[3]++;
-            return;
-        }
-        if (A2 == B3 && A2 < C4) {
-            U8AT(r, 0x121) = 1;
-            lbl_8054DDB4[3]++;
-            return;
-        }
-        if (A2 == C4 && A2 < B3) {
-            U8AT(r, 0x121) = 0;
-            lbl_8054DDB4[2]++;
-            return;
-        }
-        if (B3 == C4 && B3 < A2) {
-            U8AT(r, 0x121) = 2;
-            lbl_8054DDB4[4]++;
-            return;
-        }
-        return;
-    }
-    if (mode == 1) {
-        signed char b0 = (signed char)lbl_8054DDB4[0];
-        signed char b1 = (signed char)lbl_8054DDB4[1];
-        if (b0 < b1) {
+        break;
+    case 1:
+        if (DDB(0) < DDB(1)) {
             U8AT(r, 0x121) = 0;
             lbl_8054DDB4[0]++;
             return;
@@ -801,17 +801,17 @@ extern "C" void fn_80085310(void* a) {
         U8AT(r, 0x121) = 1;
         lbl_8054DDB4[1]++;
         return;
-    }
-    if (mode == 0) {
+    case 0:
         U8AT(r, 0x121) = 0;
+        return;
     }
 }
 
 // ---- 0x80085524: advance the per-object frame counter and the state of record a ------------------------------
-// NONMATCHING: 53.3% the reset path is written out twice in the asm; register order differs
+// NONMATCHING: 90.4% the not-equal path reuses the zero register differently (one extra li)
 extern "C" void fn_80085524(void* a) {
     char* r = (char*)a;
-    if (U32AT(r, 0x118) == 1) {
+    if ((long)U32AT(r, 0x118) == 1) {
         unsigned char f = U8AT(r, 0x120);
         U32AT(r, 0x110) = 0;
         U8AT(r, 0x120) = (unsigned char)(f & ~2);
@@ -821,18 +821,18 @@ extern "C" void fn_80085524(void* a) {
     unsigned long frame = U32AT(lbl_8054E178, 0xD28);
     unsigned long div = U32AT(r, 0x11C) + 1;
     unsigned long rem = frame % div;
-    if ((unsigned long)(long)(signed char)U8AT(r, 0x121) == rem) {
-        unsigned char f = U8AT(r, 0x120);
-        U32AT(r, 0x110) = 0;
-        U32AT(r, 0x114) = 1;
-        U8AT(r, 0x120) = (unsigned char)(f & ~2);
+    if ((unsigned long)(long)(signed char)U8AT(r, 0x121) != rem) {
+        U32AT(r, 0x110) = U32AT(r, 0x110) + 1;
+        unsigned char g = U8AT(r, 0x120);
+        U32AT(r, 0x114) = 0;
+        U8AT(r, 0x120) = (unsigned char)(g | 2);
+        fn_800FA860(PTRAT(r, 0x28), 0);
         return;
     }
-    U32AT(r, 0x110) = U32AT(r, 0x110) + 1;
-    unsigned char g = U8AT(r, 0x120);
-    U32AT(r, 0x114) = 0;
-    U8AT(r, 0x120) = (unsigned char)(g | 2);
-    fn_800FA860(PTRAT(r, 0x28), 0);
+    unsigned char f = U8AT(r, 0x120);
+    U32AT(r, 0x110) = 0;
+    U32AT(r, 0x114) = 1;
+    U8AT(r, 0x120) = (unsigned char)(f & ~2);
 }
 
 // ---- 0x800855CC: apply the transform of each record of ACT a into the 0x90-byte array dst ----------------------
@@ -927,21 +927,26 @@ extern "C" unsigned long fn_800858D8(void* a) {
 }
 
 // ---- 0x800858F4: apply the transforms of the ACT slots to the matrix array dst ---------------------------------
-// NONMATCHING: 84.5% sp buffers and the second matrix product differ (logic from m2c and the asm)
+// NONMATCHING: 92.5% logic follows the asm (discarded accessor calls, reloaded record flags); stack layout and the else-if register use differ
 extern "C" void fn_800858F4(void* dst, long count, long arg2, unsigned char arg3, void* arg4, long arg5, long arg6,
                             long arg7, float farg0, long sp8, void* spC) {
     if (dst == 0) {
         return;
     }
-    if (count == 0) {
-        return;
-    }
+    if (count != 0) {
     char* D = (char*)dst;
     char* A = (char*)arg4;
     long mode = spC == 0 ? -1 : (long)U32AT(spC, 0x114);
-    unsigned long i = 0;
     unsigned long off = 0;
-    while (i < U32AT(A, 0x30)) {
+    unsigned long i = 0;
+    long m3 = (arg3 & 0x40) == 0;
+    long m2 = (arg3 & 0x20) == 0;
+    long m1 = (arg3 & 0x10) == 0;
+    MTH_tt_TrMatrix sp8m;
+    MTH_tt_TrMatrix sp98;
+    MTH_tt_TrMatrix sp128;
+    MTH_tt_TrMatrix sp1b8;
+    while (i < U32AT(A, 0x30) && count != 0) {
         char* rec = PTRAT(PTRAT(A, 0x20), 0) + i * U32AT(PTRAT(A, 0x20), 4);
         char* ob = *(char**)(PTRAT(A, 0x24) + i * U32AT(A, 0x28));
         unsigned short recFlags = U16AT(rec, 4);
@@ -960,14 +965,12 @@ extern "C" void fn_800858F4(void* dst, long count, long arg2, unsigned char arg3
                 }
             }
         }
-        MTH_tt_TrMatrix sp8m;
-        MTH_tt_TrMatrix sp1b8;
-        MTH_tt_TrMatrix sp98;
-        MTH_tt_TrMatrix sp128;
         if (fn_800832F4(arg2, rv) == 0) {
             if (arg7 != 0 || sp8 == 0 || !(recFlags & 8)) {
                 if (fn_800858BC(ob) != fn_800858D8(ob)) {
+                    fn_800858D8(ob);
                     MTH_TrMatrixMul(&sp1b8, (const MTH_tt_TrMatrix*)(D + off), (const MTH_tt_TrMatrix*)fn_8006D108(ob, 1, 1));
+                    fn_800858BC(ob);
                     MTH_TrMatrixInvert(&sp8m, (const MTH_tt_TrMatrix*)fn_8006D108(ob, 1, 1));
                     MTH_TrMatrixMul(&sp128, &sp1b8, &sp8m);
                     ((OBJ*)ob)->SetLocalMatrix(&sp128);
@@ -975,8 +978,9 @@ extern "C" void fn_800858F4(void* dst, long count, long arg2, unsigned char arg3
                     ((OBJ*)ob)->SetLocalMatrix((const MTH_tt_TrMatrix*)(D + off));
                 }
             }
-        } else if (sp8 == 0 || !(recFlags & 8)) {
+        } else if (sp8 == 0 || !(U16AT(PTRAT(PTRAT(A, 0x20), 0) + i * U32AT(PTRAT(A, 0x20), 4), 4) & 8)) {
             if (fn_800858BC(ob) != fn_800858D8(ob)) {
+                fn_800858D8(ob);
                 MTH_TrMatrixInvert(&sp8m, (const MTH_tt_TrMatrix*)fn_8006D108(ob, 1, 1));
                 MTH_TrMatrixMul(&sp128, (const MTH_tt_TrMatrix*)fn_8006D108(ob, 1, 1), &sp8m);
             } else {
@@ -987,9 +991,11 @@ extern "C" void fn_800858F4(void* dst, long count, long arg2, unsigned char arg3
                 }
             }
             fn_80085184(&sp98);
-            fn_80085D18(&sp98, &sp128, D + off, (arg3 & 0x10) == 0, (arg3 & 0x20) == 0, (arg3 & 0x40) == 0, farg0);
+            fn_80085D18(&sp98, &sp128, D + off, m1, m2, m3, farg0);
             if (fn_800858BC(ob) != fn_800858D8(ob)) {
+                fn_800858BC(ob);
                 MTH_TrMatrixInvert(&sp8m, (const MTH_tt_TrMatrix*)fn_8006D108(ob, 1, 1));
+                fn_800858D8(ob);
                 MTH_TrMatrixMul(&sp1b8, &sp98, (const MTH_tt_TrMatrix*)fn_8006D108(ob, 1, 1));
                 MTH_TrMatrixMul(&sp128, &sp1b8, &sp8m);
                 ((OBJ*)ob)->SetLocalMatrix(&sp128);
@@ -1003,11 +1009,11 @@ extern "C" void fn_800858F4(void* dst, long count, long arg2, unsigned char arg3
         i++;
         off += 0x90;
     }
-    U32AT(A, 0x48) = 1;
+        U32AT(A, 0x48) = 1;
+    }
 }
 
 // ---- 0x80085D18: blend two 0x90-byte records a and b by t into dst (matrix, position and extra terms) --------------
-// NONMATCHING: 53.4% the 9-value blend and the vector blend are approximate (logic from m2c)
 extern "C" void fn_80085D18(void* dst, void* aa, void* bb, long m1, long m2, long m3, float t) {
     char* D = (char*)dst;
     char* A = (char*)aa;
@@ -1024,28 +1030,35 @@ extern "C" void fn_80085D18(void* dst, void* aa, void* bb, long m1, long m2, lon
         }
         return;
     }
-    float vec[3];
+    MTH_tt_Vector3 tmp;
     if (m1 != 0) {
         if (t < lbl_8054F060) {
-            vec[0] = FLTAT(A, 0x80);
-            vec[1] = FLTAT(A, 0x84);
-            vec[2] = FLTAT(A, 0x88);
+            MTH_M_VecCopy(&tmp, (MTH_tt_Vector3*)(A + 0x80));
         } else if (t > lbl_8054F078) {
-            vec[0] = FLTAT(B, 0x80);
-            vec[1] = FLTAT(B, 0x84);
-            vec[2] = FLTAT(B, 0x88);
+            MTH_M_VecCopy(&tmp, (MTH_tt_Vector3*)(B + 0x80));
         } else {
-            float u = lbl_8054F078 - t;
-            vec[0] = FLTAT(A, 0x80) * u + FLTAT(B, 0x80) * t;
-            vec[1] = FLTAT(A, 0x84) * u + FLTAT(B, 0x84) * t;
-            vec[2] = FLTAT(B, 0x88) * t + FLTAT(A, 0x88) * u;
+            register const float* pa = (const float*)(A + 0x80);
+            register const float* pb = (const float*)(B + 0x80);
+            register float* pt = (float*)&tmp;
+            register float rt = t;
+            register float ru = lbl_8054F078 - t;
+            asm {
+                psq_l f3, 0(pa), 0, 0
+                psq_l f4, 0(pb), 0, 0
+                ps_muls0 f5, f3, ru
+                ps_madds0 f2, f4, rt, f5
+                psq_st f2, 0(pt), 0, 0
+                lfs f2, 8(pa)
+                lfs f3, 8(pb)
+                fmuls f0, f2, ru
+                fmadds f0, f3, rt, f0
+                stfs f0, 8(pt)
+            }
         }
     } else {
-        vec[0] = FLTAT(B, 0x80);
-        vec[1] = FLTAT(B, 0x84);
-        vec[2] = FLTAT(B, 0x88);
+        MTH_M_VecCopy(&tmp, (MTH_tt_Vector3*)(B + 0x80));
     }
-    fn_80085FBC(D, vec);
+    fn_80085FBC(D, &tmp);
 
     MTH_tt_Matrix44 m44;
     if (m2 != 0) {
@@ -1055,22 +1068,26 @@ extern "C" void fn_80085D18(void* dst, void* aa, void* bb, long m1, long m2, lon
     }
     MTH_TrMatrixSetRotation((MTH_tt_TrMatrix*)D, &m44);
 
+    float out[12];
     if (m3 != 0) {
-        if ((U8AT(A, 0x8C) & 1) || (U8AT(B, 0x8C) & 1)) {
+        if ((U32AT(A, 0x8C) & 1) || (U32AT(B, 0x8C) & 1)) {
             float va[12];
             float vb[12];
-            float out[12];
             fn_8003A818(va, A);
             fn_8003A818(vb, B);
-            static const int idxs[9] = {0, 1, 2, 4, 5, 6, 8, 9, 10};
-            for (int k = 0; k < 9; k++) {
-                out[idxs[k]] = fn_80085FD0(va[idxs[k]], vb[idxs[k]], t);
-            }
+            out[0] = fn_80085FD0(va[0], vb[0], t);
+            out[1] = fn_80085FD0(va[1], vb[1], t);
+            out[2] = fn_80085FD0(va[2], vb[2], t);
+            out[4] = fn_80085FD0(va[4], vb[4], t);
+            out[5] = fn_80085FD0(va[5], vb[5], t);
+            out[6] = fn_80085FD0(va[6], vb[6], t);
+            out[8] = fn_80085FD0(va[8], vb[8], t);
+            out[9] = fn_80085FD0(va[9], vb[9], t);
+            out[10] = fn_80085FD0(va[10], vb[10], t);
             fn_80085FF8(D, out);
         }
     } else {
-        if (U8AT(B, 0x8C) & 1) {
-            float out[12];
+        if (U32AT(B, 0x8C) & 1) {
             fn_8003A818(out, B);
             fn_80085FF8(D, out);
         }

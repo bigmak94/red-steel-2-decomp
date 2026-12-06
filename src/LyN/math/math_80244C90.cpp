@@ -25,7 +25,7 @@ extern "C" void* __dt__18K3D_VisualInstanceFv(void* self, long flag);
 extern "C" void* __dt__10K3D_visualFv(void* self, long flag);
 
 // SPG vertex stream (lbl_804C1650): base pointer, element count (vertices are 12 bytes).
-struct SPGStream_ { char* base; unsigned long count; char pad[0x10]; };
+struct SPGStream_ { char* base; unsigned long count; unsigned long u8; unsigned long idxOff; char pad[0x10]; };
 extern SPGStream_ lbl_804C1650;
 
 // Lock/range record used by the SPG vertex buffer code (fields at the offsets the asm uses).
@@ -49,17 +49,20 @@ public:
     bool bAreFrameAndLODValid(K3D_VertexBuffer* vb, unsigned long frame);
 };
 
-// NONMATCHING: 81.5% target is 2 instructions longer; argument register moves scheduled differently
+// NONMATCHING: 95.7% argument register moves and pointer scheduling differ
 void SPGUpdateVertexSprite(MTH_tt_Vector3* a, MTH_tt_Vector3* b, MTH_tt_Vector3* c)
 {
     MTH_tt_Vector3 tmp;
     MTH_tt_Vector3* p = (MTH_tt_Vector3*)(lbl_804C1650.base + lbl_804C1650.count * 12);
     fn_80010CE0(&tmp, a, b);
     fn_80010CE0(p, &tmp, c);
-    MTH_Vec3Add(p + 1, &tmp, c);
+    MTH_tt_Vector3* q = p + 1;
+    MTH_Vec3Add(q, &tmp, c);
+    MTH_tt_Vector3* r = q + 1;
     MTH_Vec3Add(&tmp, a, b);
-    MTH_Vec3Add(p + 2, &tmp, c);
-    fn_80010CE0(p + 3, &tmp, c);
+    MTH_Vec3Add(r, &tmp, c);
+    MTH_tt_Vector3* s = r + 1;
+    fn_80010CE0(s, &tmp, c);
     lbl_804C1650.count += 4;
 }
 
@@ -135,6 +138,7 @@ public:
     void* u20;               // +0x20 (virtual object, slot 0x24)
     char p24[0x120];         // +0x24: K3D_vg_generator and the rest of the unit
     void vClearPoints();
+    void SPGUpdate(class K3D_veg* veg, unsigned long flag);
     void ReleaseContent(K3D_VisualInstance* vi);
 };
 
@@ -145,6 +149,11 @@ public:
     char p18[0x8];
     K3D_VegUnit* units;      // +0x20: array of K3D_VegUnit, stride 0x144
     unsigned long count;     // +0x24
+    char p28[0x220];         // +0x28..0x247
+    float time;              // +0x248
+    float f24C, f250, f254, f258, f25C, f260, f264, f268, f26C, f270, f274, f278, f27C, f280, f284;
+    char p288[0x4];          // +0x288
+    unsigned long mask28C;   // +0x28C: unit flag mask tested against unit+0xE0
     void SPGRender(K3D_VegUnit* unit);
     static void VGCallbackGEO(K3D_VegUnit* unit, void* user);
     static void VGCallbackSPG(K3D_VegUnit* unit, void* user);
@@ -152,7 +161,123 @@ public:
     void Destroy();
     unsigned long UpdateVertexFormat();
     void OnChangeRootVisual();
+    void UpdateVeg(unsigned long flag);
 };
+
+// Vegetation wind/time update (defined after the K3D_veg class, which it needs).
+extern "C" float fn_8018D758(float phase);
+extern float lbl_8054DBB8;
+// clamp to [-1, 1] with fsel (the target has no branches here)
+#define UV_CLAMP1(x) ((float)__fsel(1.0f - (x), (float)__fsel((x) - (-1.0f), (x), -1.0), 1.0))
+// NONMATCHING: 85% logic verified (time step, two wind sines, clamps to [-1,1]); fsel/fmul order and register allocation differ
+void K3D_veg::UpdateVeg(unsigned long flag)
+{
+    if (flag != 0) {
+        time = time + lbl_8054DBB8;
+        this->f24C = f270 * fn_8018D758(time * f26C);
+        float t = time;
+        float s = fn_8018D758(t * f26C);
+        float a = f270 * s;
+        f24C = f24C * UV_CLAMP1(f258);
+        f250 = a * UV_CLAMP1(f25C);
+        f254 = 0.0f * UV_CLAMP1(f260);
+    }
+    for (unsigned long i = 0; i < count; i++) {
+        K3D_VegUnit* u = (K3D_VegUnit*)((char*)units + i * 0x144);
+        if ((*(unsigned long*)((char*)u + 0xE0) & mask28C) != 0) {
+            u->SPGUpdate(this, flag);
+        }
+    }
+}
+
+// NONMATCHING: 99.7% register allocation of the pointer chain differs
+// Adds 4 quads (5 vertices, 4 pointer outputs) to the SPG stream; the index words go to base + idxOff.
+void SPGAddVertex(K3D_VegUnit* unit, MTH_tt_Vector3* v1, MTH_tt_Vector3* v2, MTH_tt_Vector3* v3,
+                  MTH_tt_Vector3* v4, MTH_tt_Vector3* v5, unsigned long ul1, unsigned long ul2,
+                  MTH_tt_Vector3** pp1, MTH_tt_Vector3** pp2, MTH_tt_Vector3** pp3, MTH_tt_Vector3** pp4)
+{
+    MTH_tt_Vector3* p = (MTH_tt_Vector3*)(lbl_804C1650.base + lbl_804C1650.count * 12);
+    fn_80010CE0(p, v1, v4);
+    fn_80010CE0(p, p, v5);
+    *pp1 = p;
+    MTH_tt_Vector3* q = p + 1;
+    fn_80010CE0(q, v1, v2);
+    MTH_Vec3Add(q, q, v3);
+    *pp2 = q;
+    MTH_tt_Vector3* r = q + 1;
+    MTH_Vec3Add(r, v1, v2);
+    MTH_Vec3Add(r, r, v3);
+    *pp3 = r;
+    MTH_tt_Vector3* s = r + 1;
+    MTH_Vec3Add(s, v1, v4);
+    fn_80010CE0(s, s, v5);
+    *pp4 = s;
+    unsigned long sel = ul2;
+    if ((*(unsigned long*)((char*)unit + 0xE0) & 0x2000) != 0) sel = ul1;
+    unsigned long* idx = (unsigned long*)(lbl_804C1650.base + lbl_804C1650.idxOff + lbl_804C1650.count * 2);
+    idx[0] = ul1 | 0xFF;
+    idx[1] = sel | 0xFF;
+}
+
+extern "C" void* memcpy(void* d, const void* s, unsigned long n);
+extern "C" void fn_8024A668(K3D_VegUnit* unit, void* a, long b, void (*cb)(K3D_VegUnit*, void*), K3D_veg* ctx);
+extern "C" void fn_8028006C(void* a, void* b);
+
+// Per-frame vegetation update (unnamed): wind phase, then one pass over the units.
+// NONMATCHING: logic verified; the wind block has the same ordering difference as UpdateVeg
+extern "C" void fn_80245C48(K3D_veg* self)
+{
+    void* o = *(void**)((char*)self + 0x23C);
+    void** vt = *(void***)o;
+    long flag = ((long (*)(void*, long))vt[4])(o, 0);
+    if (flag != 0) {
+        unsigned long sel = 0;
+        *(unsigned long*)((char*)self + 0x2C8) = 0;
+        *(unsigned long*)((char*)self + 0x2CC) = 0;
+        self->time = self->time + lbl_8054DBB8;
+        self->f24C = self->f270 * fn_8018D758(self->time * self->f26C);
+        float s = fn_8018D758(self->time * self->f26C);
+        float a = self->f270 * s;
+        self->f24C = self->f24C * UV_CLAMP1(self->f258);
+        self->f250 = a * UV_CLAMP1(self->f25C);
+        self->f254 = 0.0f * UV_CLAMP1(self->f260);
+        *(void**)(lbl_8054E178 + 0x430) = (char*)self + 0x2C;
+        void* g = *(void**)(lbl_8054E178 + 0x430);
+        if (g != 0) {
+            sel = *(unsigned char*)((char*)g + 0xCC);
+        }
+        *(unsigned long*)(lbl_8054E178 + 0x428) = sel;
+        fn_8028006C(lbl_8054E178, *(void**)((char*)self + 0xEC));
+        if (self->count != 0) {
+            unsigned long i = 0;
+            long off = 0;
+            for (; i < self->count; i++, off += 0x144) {
+                K3D_VegUnit* u = (K3D_VegUnit*)((char*)self->units + off);
+                u->vClearPoints();
+                if ((char*)u + 0x40 != (char*)self + 0x54) {
+                    memcpy((char*)u + 0x40, (char*)self + 0x54, 0x90);
+                }
+                unsigned long e0 = *(unsigned long*)((char*)u + 0xE0);
+                if (e0 & 0x20) {
+                    if (e0 & 0x200) {
+                        *(unsigned long*)((char*)self + 0x2CC) = 1;
+                    }
+                    fn_8024A668(u, *(void**)((char*)self + 0x240), flag, K3D_veg::VGCallbackSPG, self);
+                } else if (*(void**)((char*)u + 0x18) != 0) {
+                    fn_8024A668(u, *(void**)((char*)self + 0x240), flag, K3D_veg::VGCallbackGEO, self);
+                } else {
+                    void* x = *(void**)((char*)u + 0x20);
+                    if (x != 0) {
+                        void** xvt = *(void***)x;
+                        ((void (*)(void*))xvt[9])(x);
+                        *(void**)((char*)u + 0x20) = 0;
+                    }
+                }
+            }
+        }
+        *(void**)(lbl_8054E178 + 0x430) = 0;
+    }
+}
 
 // Index buffer set element refs: 4 (index, vertex) pairs, 16-byte stride, the refs are 16-bit.
 struct K3D_IndexBufferSet { char p0[0x8]; char* elements; };
@@ -178,6 +303,144 @@ void K3D_veg::VGCallbackSPG(K3D_VegUnit* unit, void* user)
     if (*(void**)((char*)unit + 0x18) != 0) {
         VGCallbackGEO(unit, user);
     }
+}
+
+// Pool of BV_OOBox pages (TOOdynpool<BV_OOBox>::PoolHeader is one page; BVPool_ is the page vector).
+struct BV_OOBox;
+template <class T> struct TOOdynpool {
+    struct PoolHeader {
+        unsigned long freeHead;   // 0x00
+        unsigned long n;          // 0x04
+        unsigned long used;       // 0x08
+        char* items;              // 0x0C
+        T* po_AllocItem();
+    };
+};
+struct BVPool_ {
+    void** data;                  // 0x00
+    unsigned long count;          // 0x04
+    unsigned long max;            // 0x08
+    unsigned long n;              // 0x0C items per new page
+    unsigned long align;          // 0x10
+};
+extern BVPool_* lbl_8054DB48;     // BV_OOBox pool
+extern float lbl_8054F07C;        // 2.0f
+extern float lbl_8054F320;        // 0.1f
+extern float lbl_8054F574;        // 100000.0f
+extern float lbl_8054FEC0;        // 200000.0f
+extern "C" void __ct__10K3D_visualFv(void* self);
+extern "C" void __ct__18K3D_VisualInstanceFv(void* self);
+extern "C" void fn_8001594C(void* p);
+extern "C" void* memset(void* p, int c, unsigned long n);
+extern "C" void* __ct__8BV_OOBoxFv(void* self);
+extern "C" void* fn_80007368(void* heap);
+extern "C" void* fn_800401B0(void* heap, unsigned long size, unsigned long align, void* owner);
+extern "C" long fn_800179D0(void* pool, unsigned long n);
+
+// NONMATCHING: 82% logic verified; pool search branch layout and constant load order differ
+// K3D_veg constructor: base constructors, vtable, default fields and parameters, then one BV_OOBox from the pool.
+extern "C" void* __ct__7K3D_vegFv(void* self)
+{
+    __ct__10K3D_visualFv(self);
+    *(void**)self = __vt__7K3D_veg;
+    __ct__18K3D_VisualInstanceFv((char*)self + 0x2C);
+    unsigned long fl = 0xC42F5;
+    fl &= ~0x4UL;
+    *(unsigned long*)((char*)self + 0x40) = fl;
+    *(void**)((char*)self + 0xE4) = self;
+    *(void**)((char*)self + 0x20) = 0;
+    *(unsigned long*)((char*)self + 0x24) = 0;
+    *(unsigned long*)((char*)self + 0x28) = 0;
+    *(void**)((char*)self + 0x23C) = 0;
+    *(void**)((char*)self + 0x240) = 0;
+    *(long*)((char*)self + 0x244) = -1;
+    *(float*)((char*)self + 0x248) = 0.0f;
+    fn_8001594C((char*)self + 0x24C);
+    fn_8001594C((char*)self + 0x258);
+    *(long*)((char*)self + 0x290) = -1;
+    *(long*)((char*)self + 0x294) = -1;
+    *(unsigned long*)((char*)self + 0x298) = 0;
+    *(float*)((char*)self + 0x268) = lbl_8054F320;
+    *(float*)((char*)self + 0x264) = lbl_8054F07C;
+    *(float*)((char*)self + 0x26C) = 0.0f;
+    *(float*)((char*)self + 0x270) = 0.0f;
+    *(float*)((char*)self + 0x27C) = 0.0f;
+    *(unsigned long*)((char*)self + 0x2C8) = 1;
+    *(float*)((char*)self + 0x274) = 0.0f;
+    *(float*)((char*)self + 0x278) = 0.0f;
+    *(float*)((char*)self + 0x280) = lbl_8054F574;
+    *(float*)((char*)self + 0x284) = lbl_8054FEC0;
+    memset((char*)self + 0x29C, 0, 0x24);
+
+    BVPool_* pool = lbl_8054DB48;
+    void* item = 0;
+    for (unsigned long i = 0; i < pool->count; i++) {
+        item = ((TOOdynpool<BV_OOBox>::PoolHeader*)pool->data[i])->po_AllocItem();
+        if (item != 0) {
+            goto found;
+        }
+    }
+    {
+        unsigned long align = pool->align;
+        unsigned long rem = 0x10 % align;
+        unsigned long pad = (rem != 0) ? align - rem : 0;
+        unsigned long hdr = pad + 0x10;
+        unsigned long size = hdr + pool->n * 0x28;
+        char* page = (char*)fn_800401B0(lbl_804A807C, size, align, *(void**)((char*)fn_80007368(lbl_804A807C) + 0x24));
+        if (page != 0) {
+            TOOdynpool<BV_OOBox>::PoolHeader* ph = (TOOdynpool<BV_OOBox>::PoolHeader*)page;
+            ph->freeHead = 0;
+            ph->n = pool->n;
+            ph->used = 0;
+            char* items = page + hdr;
+            if (items != 0) {
+                ph->items = items;
+            } else {
+                ph->items = page + 0x10;
+            }
+            char* it = ph->items;
+            unsigned long k;
+            unsigned long cnt = pool->n - 1;
+            for (k = 0; k < cnt; k++) {
+                *(unsigned long*)it = k + 1;
+                it += 0x28;
+            }
+            *(long*)it = -1;
+        }
+        long ok;
+        if (pool->data == 0 || pool->count == pool->max) {
+            unsigned long mx = pool->max;
+            unsigned long nc = ((mx * 3) >> 1) + 4;
+            if (nc > mx * 2) {
+                nc = mx * 2;
+            }
+            if (nc < 4) {
+                nc = 4;
+            }
+            ok = fn_800179D0(pool, nc);
+        } else {
+            ok = 1;
+        }
+        if (ok != 0) {
+            pool->data[pool->count] = page;
+            unsigned long c = pool->count + 1;
+            if (c > pool->max) {
+                fn_800179D0(pool, c);
+            }
+            pool->count = c;
+        }
+        item = ((TOOdynpool<BV_OOBox>::PoolHeader*)pool->data[pool->count - 1])->po_AllocItem();
+    }
+found:
+    if (item != 0) {
+        __ct__8BV_OOBoxFv(item);
+    }
+    *(void**)((char*)self + 0x14) = item;
+    ((K3D_GraphicInstance*)((char*)self + 0x2C))->SetBV((BV_BoundingVolume*)item);
+    *(unsigned char*)((char*)self + 0xFA) = 1;
+    *(unsigned long*)((char*)self + 0x2C0) = 0;
+    *(unsigned long*)((char*)self + 0x2C4) = 0;
+    return self;
 }
 
 // K3D_veg destructor (deleting form): restores the vtable, runs the virtual slot 0x24, then the base destructors.

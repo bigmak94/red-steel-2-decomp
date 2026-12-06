@@ -215,20 +215,25 @@ public:
 #define PS_CFG(s) (*(PAR_cfg_**)((char*)(s) + 0x214))
 #define PS_CHILD(s, i) (*(PAR_subsystem**)((char*)(s) + 0x204 + 4 * (i)))
 
-// NONMATCHING: 51.9% flip-mode blocks compile in a different operation order
+#define PAR_SPRITE_UV_CELL         float V0 = (float)row * invNy;         float V1 = V0 + invNy;         float U0 = (float)col * invNx;         float U1 = U0 + invNx;         float one = lbl_8054F078;
+
+// NONMATCHING: 89.7% register allocation of the cell values and the wrap switch order differ
 // ---- 0x8019A838: UpdateUVForSpriteTex(K3D_tt_Particule*)
 void PAR_subsystem::UpdateUVForSpriteTex(K3D_tt_Particule* p0) {
     K3D_tt_Particule* p = (K3D_tt_Particule*)p0;
     PAR_cfg_* cfg = PS_CFG(this);
-    unsigned short nx = cfg->nx2a8;
-    unsigned short ny = cfg->ny2aa;
     unsigned short start = cfg->start2ac;
-    unsigned long n = (unsigned long)nx * ny;
+    unsigned long n = (unsigned long)cfg->nx2a8 * cfg->ny2aa;
     unsigned long total = start + fn_802A61DC(p->t84 * cfg->f2a4);
 
     switch (cfg->wrap2a0) {
     case 0:
         total = total % n;
+        break;
+    case 2:
+        if (total >= start + n) {
+            return;
+        }
         break;
     case 1: {
         unsigned long m = n - 1;
@@ -243,68 +248,70 @@ void PAR_subsystem::UpdateUVForSpriteTex(K3D_tt_Particule* p0) {
         total = rem;
         break;
     }
-    case 2:
-        if (total >= start + n) {
-            return;
-        }
-        break;
     default:
         break;
     }
 
-    unsigned long row = total / nx;
-    unsigned long col = total - row * nx;
-    float invNx = lbl_8054F078 / (float)nx;
-    float invNy = lbl_8054F078 / (float)ny;
-    float V0 = (float)row * invNy;
-    float V1 = V0 + invNy;
-    float U0 = (float)col * invNx;
-    float U1 = U0 + invNx;
-    float one = lbl_8054F078;
+    unsigned long row = total / PS_CFG(this)->nx2a8;
+    unsigned long col = total - row * PS_CFG(this)->nx2a8;
+    float invNx = lbl_8054F078 / (float)PS_CFG(this)->nx2a8;
+    float invNy = lbl_8054F078 / (float)PS_CFG(this)->ny2aa;
 
-    switch (cfg->flip29c) {
-    case 0:
+    switch (PS_CFG(this)->flip29c) {
+    case 0: {
+        PAR_SPRITE_UV_CELL
         p->uv[0] = U0;
         p->uv[1] = one - V1;
         p->uv[2] = U1;
         p->uv[3] = one - V0;
         break;
-    case 1:
+    }
+    case 1: {
+        PAR_SPRITE_UV_CELL
         p->uv[0] = one - V1;
         p->uv[1] = one - U1;
         p->uv[2] = one - V0;
         p->uv[3] = one - U0;
         break;
-    case 2:
+    }
+    case 2: {
+        PAR_SPRITE_UV_CELL
         p->uv[0] = V0;
         p->uv[1] = U0;
         p->uv[2] = V1;
         p->uv[3] = U1;
         break;
-    case 3:
+    }
+    case 3: {
+        PAR_SPRITE_UV_CELL
         p->uv[0] = one - U1;
         p->uv[1] = V0;
         p->uv[2] = one - U0;
         p->uv[3] = V1;
         break;
-    case 4:
+    }
+    case 4: {
+        PAR_SPRITE_UV_CELL
         p->uv[0] = U0;
         p->uv[1] = V0;
         p->uv[2] = U1;
         p->uv[3] = V1;
         break;
-    case 5:
+    }
+    case 5: {
+        PAR_SPRITE_UV_CELL
         p->uv[0] = one - U1;
         p->uv[1] = one - V1;
         p->uv[2] = one - U0;
         p->uv[3] = one - V0;
         break;
+    }
     default:
         break;
     }
 }
 
-// NONMATCHING: 77.2% register and branch order differ
+// NONMATCHING: 84.7% register and load scheduling differ; two instructions longer
 // ---- 0x8019AB28: UpdateUVPhaseAnimation(K3D_tt_Particule*, PAR_tt_Phase*)
 void PAR_subsystem::UpdateUVPhaseAnimation(K3D_tt_Particule* p0, PAR_tt_Phase* ph0) {
     K3D_tt_Particule* p = (K3D_tt_Particule*)p0;
@@ -323,9 +330,10 @@ void PAR_subsystem::UpdateUVPhaseAnimation(K3D_tt_Particule* p0, PAR_tt_Phase* p
         t = p->f80 * p->f7c;
     }
     unsigned long be = ph->cols;
-    unsigned long n = (unsigned long)(ph->c6 + ph->c8 * be + 1) - (ph->c2 + ph->c4 * be);
-    unsigned long idx = fn_802A61DC(t * (float)n);
+    unsigned long hi = ph->c6 + ph->c8 * be + 1;
     unsigned long base = ph->c2 + ph->c4 * be;
+    unsigned long n = (unsigned long)hi - base;
+    unsigned long idx = fn_802A61DC(t * (float)n);
     unsigned long total = idx + base;
 
     ph->cols = be > 1 ? be : 1;
@@ -632,35 +640,31 @@ void PAR_subsystem::InterpolePBlendFast(K3D_tt_Particule* p, PAR_tt_Phase* ph0) 
     }
 }
 
-// NONMATCHING: 62.5% original recomputes the friction factor per component (same value)
 // ---- 0x8019B69C: FrictionOnContact(K3D_tt_Particule*)
 void PAR_subsystem::FrictionOnContact(K3D_tt_Particule* p0) {
     K3D_tt_Particule* p = (K3D_tt_Particule*)p0;
-    PAR_cfg_* cfg = PS_CFG(this);
-    p->vel.x *= (float)fn_802B844C(-cfg->f194 * lbl_8054DBB8);
-    p->vel.y *= (float)fn_802B844C(-cfg->f198 * lbl_8054DBB8);
-    p->vel.z *= (float)fn_802B844C(-cfg->f19c * lbl_8054DBB8);
-    float k = (float)fn_802B844C(-cfg->f1a0 * lbl_8054DBB8);
-    p->rot.x *= k;
-    p->rot.y *= k;
-    p->rot.z *= k;
+    p->vel.x *= (float)fn_802B844C(-PS_CFG(this)->f194 * lbl_8054DBB8);
+    p->vel.y *= (float)fn_802B844C(-PS_CFG(this)->f198 * lbl_8054DBB8);
+    p->vel.z *= (float)fn_802B844C(-PS_CFG(this)->f19c * lbl_8054DBB8);
+    p->rot.x *= (float)fn_802B844C(-PS_CFG(this)->f1a0 * lbl_8054DBB8);
+    p->rot.y *= (float)fn_802B844C(-PS_CFG(this)->f1a0 * lbl_8054DBB8);
+    p->rot.z *= (float)fn_802B844C(-PS_CFG(this)->f1a0 * lbl_8054DBB8);
 }
 
-// NONMATCHING: 85.1% branch layout differs
+// NONMATCHING: 96.4% one extra constant load per branch
 // ---- 0x8019B7C0: LimitSpeedAndRotate(K3D_tt_Particule*)
 void PAR_subsystem::LimitSpeedAndRotate(K3D_tt_Particule* p0) {
     K3D_tt_Particule* p = (K3D_tt_Particule*)p0;
-    PAR_cfg_* cfg = PS_CFG(this);
     if (p->vel.x != lbl_8054F060) {
-        if (fn_80016250(p->vel.x) < cfg->f184) p->vel.x = lbl_8054F060;
+        if (fn_80016250(p->vel.x) < PS_CFG(this)->f184) p->vel.x = lbl_8054F060;
     }
     if (p->vel.y != lbl_8054F060) {
-        if (fn_80016250(p->vel.y) < cfg->f188) p->vel.y = lbl_8054F060;
+        if (fn_80016250(p->vel.y) < PS_CFG(this)->f188) p->vel.y = lbl_8054F060;
     }
     if (p->vel.z != lbl_8054F060) {
-        if (fn_80016250(p->vel.z) < cfg->f18c) p->vel.z = lbl_8054F060;
+        if (fn_80016250(p->vel.z) < PS_CFG(this)->f18c) p->vel.z = lbl_8054F060;
     }
-    if (!(fn_80016250(p->rot.x) >= cfg->f190)) {
+    if (fn_80016250(p->rot.x) < PS_CFG(this)->f190) {
         p->rot.x = lbl_8054F060;
         p->rot.y = lbl_8054F060;
         p->rot.z = lbl_8054F060;
@@ -1151,52 +1155,54 @@ extern "C" unsigned long fn_8019D6C4(PAR_subsystem* self) {
     return result;
 }
 
-// NONMATCHING: 54.0% register allocation differs
+// NONMATCHING: 91.7% register allocation and the loop's cfg reload differ
 // ---- 0x8019D984: UpdateDeath(PAR_subsystem_UpdateParams&)
 long PAR_subsystem::UpdateDeath(PAR_subsystem_UpdateParams& pr) {
-    PAR_cfg_* cfg = PS_CFG(this);
+    long ret = 0;
     K3D_tt_Particule* p = pr.p;
     char* em = pr.em;
-    if ((unsigned long)p->u00 != (unsigned long)(cfg->count248 - 1)) {
+    if ((unsigned long)p->u00 != (unsigned long)(PS_CFG(this)->count248 - 1)) {
         fn_8019A04C(this, p, em + 0xe4);
         memcpy((char*)p + 0xa8, (char*)p + 0xc8, 0x20);
         memcpy((char*)p + 0x88, (char*)p + 0xc8, 0x20);
         SetPBlend((K3D_tt_ParBlend*)((char*)p + 0xc8), (PAR_tt_Phase*)(em + 0x1c8),
                   (K3D_tt_ParBlend*)((char*)p + 0x88), p->u02);
-        p->u00 = p->u00 + 1;
-        return 0;
-    }
-    if (cfg->flags240 & 0x20) {
-        for (unsigned long i = 0; i < 4; i++) {
-            long type = cfg->type70[i];
-            PAR_subsystem* child = PS_CHILD(this, i);
-            if (type != 0 && child != 0 && type == 9) {
-                child->AddTransfert(p, 0);
+        p->u00++;
+    } else {
+        if (PS_CFG(this)->flags240 & 0x20) {
+            for (long i = 0; i < 4; i++) {
+                unsigned long type = PS_CFG(this)->type70[i];
+                if (type != 0) {
+                    PAR_subsystem* child = PS_CHILD(this, i);
+                    if (child != 0 && type == 9) {
+                        child->AddTransfert(p, 0);
+                    }
+                }
             }
         }
+        ret = KillParticule(p);
     }
-    return KillParticule(p);
+    return ret;
 }
 
-// NONMATCHING: 11.9% loop structure differs from the original
+// NONMATCHING: 90.9% loop index and child pointer register allocation differ
 // ---- 0x8019DA98: UpdateTimeTransfert(PAR_subsystem_UpdateParams&)
 void PAR_subsystem::UpdateTimeTransfert(PAR_subsystem_UpdateParams& pr) {
-    PAR_cfg_* cfg = PS_CFG(this);
     char* em = pr.em;
     float one = lbl_8054F078;
     float zero = lbl_8054F060;
-    for (unsigned long i = 0; i < 4; i++) {
-        long type = cfg->type70[i];
+    for (long i = 0; i < 4; i++) {
+        unsigned long type = PS_CFG(this)->type70[i];
         if (type != 0) {
             PAR_subsystem* child = PS_CHILD(this, i);
             if (child != 0 && type == 0xb) {
-                float f29 = one;
+                float f29 = lbl_8054F078;
                 MTH_tt_Curve* curve = *(MTH_tt_Curve**)(em + 0xd4 + 4 * i);
                 if (curve != 0) {
                     f29 = MTH_f32_CurveInterpolate(curve, pr.t);
                     if (f29 > zero && f29 < one) {
                         float r = f32_RandInter(zero, one);
-                        f29 = (r < f29) ? one : zero;
+                        f29 = (r < f29) ? lbl_8054F078 : lbl_8054F060;
                     }
                 }
                 if (f29 > zero) {
@@ -1207,14 +1213,14 @@ void PAR_subsystem::UpdateTimeTransfert(PAR_subsystem_UpdateParams& pr) {
     }
 }
 
-// NONMATCHING: 68.7% register allocation and scheduling differ
+// NONMATCHING: 97.0% register allocation differs
 // ---- 0x8019DBC0: UpdateMotion(PAR_subsystem_UpdateParams&)
 void PAR_subsystem::UpdateMotion(PAR_subsystem_UpdateParams& pr) {
     K3D_tt_Particule* p = pr.p;
-    MTH_tt_Vector3 t, v;
+    MTH_tt_Vector3 v, t;
     fn_80015FD4(&t, &p->acc, lbl_8054DBB8);
     MTH_Vec3Add(&p->vel, &p->vel, &t);
-    v = p->vel;
+    MTH_M_VecCopy(&v, &p->vel);
     MTH_Vec3Add(&v, &v, &p->force);
     fn_80033584(&p->dir, &v);
     fn_8001594C(&p->force);
@@ -1339,35 +1345,35 @@ void PAR_subsystem::UpdateAngle(PAR_subsystem_UpdateParams& pr) {
     p->ang.z = p->rot.z * lbl_8054DBB8 + p->ang.z;
 }
 
-// NONMATCHING: 76.4% loop layout differs
-// ---- 0x8019E1F0: UpdateTrail(PAR_subsystem_UpdateParams&)
 struct PAR_TrailNode_ {
     MTH_tt_Vector3 pos;                     // +0x00
     MTH_tt_Vector3 vel;                     // +0x0C
     char pad[0x28 - 0x18];
 };
 
+inline PAR_TrailNode_* PAR_TrailNodeAt(char* rec, long head) {
+    return (PAR_TrailNode_*)(*(char**)(rec + 0x12c) + head * 0x28);
+}
+
+// ---- 0x8019E1F0: UpdateTrail(PAR_subsystem_UpdateParams&)
 void PAR_subsystem::UpdateTrail(PAR_subsystem_UpdateParams& pr) {
-    K3D_tt_Particule* p = pr.p;
-    PAR_cfg_* cfg = PS_CFG(this);
-    char* rec = (char*)p;
-    unsigned short head = *(unsigned short*)(rec + 0x130);
+    char* rec = (char*)pr.p;
+    long head = *(unsigned short*)(rec + 0x130);
     while (head != *(unsigned short*)(rec + 0x132)) {
-        PAR_TrailNode_* nd = (PAR_TrailNode_*)(*(char**)(rec + 0x12c) + head * 0x28);
         MTH_tt_Vector3 t;
-        fn_80015FD4(&t, &nd->vel, lbl_8054DBB8);
-        MTH_Vec3Add(&nd->pos, &nd->pos, &t);
-        if (cfg->flags240 & 0x1000) {
-            MTH_Vec3AddScaleEqual(&nd->pos, pr.dir, cfg->f270);
+        fn_80015FD4(&t, &PAR_TrailNodeAt(rec, head)->vel, lbl_8054DBB8);
+        MTH_Vec3Add(&PAR_TrailNodeAt(rec, head)->pos, &PAR_TrailNodeAt(rec, head)->pos, &t);
+        if (PS_CFG(this)->flags240 & 0x1000) {
+            MTH_Vec3AddScaleEqual(&PAR_TrailNodeAt(rec, head)->pos, pr.dir, PS_CFG(this)->f270);
         }
-        fn_8001594C(&nd->vel);
-        head = (unsigned short)((head + 1) % cfg->count14c);
+        fn_8001594C(&PAR_TrailNodeAt(rec, head)->vel);
+        head = (head + 1) % PS_CFG(this)->count14c;
     }
     MTH_tt_Vector3 t2;
-    float d = lbl_8054DBB8 / (lbl_8054FBD8 + cfg->f150);
+    float d = lbl_8054DBB8 / (lbl_8054FBD8 + PS_CFG(this)->f150);
     fn_80015FD4(&t2, (MTH_tt_Vector3*)(rec + 0x13c), d);
     *(float*)(rec + 0x148) = PSVECMag(&t2);
     *(float*)(rec + 0x138) = *(float*)(rec + 0x138) - *(float*)(rec + 0x148);
-    PAR_TrailNode_* nd = (PAR_TrailNode_*)(*(char**)(rec + 0x12c) + *(unsigned short*)(rec + 0x130) * 0x28);
+    PAR_TrailNode_* nd = PAR_TrailNodeAt(rec, *(unsigned short*)(rec + 0x130));
     MTH_Vec3Add(&nd->pos, &nd->pos, &t2);
 }
