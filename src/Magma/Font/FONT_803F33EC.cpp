@@ -3,9 +3,20 @@
 
 // use_lmw_stmw off: the speed functions of this file save their registers with separate stw / _savegpr_N (not stmw).
 #pragma use_lmw_stmw off
+#pragma function_align 4          // the original has func_align 4: no loop-head alignment nops
+
+struct Tri { unsigned long a, b, c; };               // 12-byte pointer-to-member record, passed / copied by value
+// the 256-record pointer-to-member dispatch table (0xC00 bytes): record 0 = hdr, 255 zeroed records; z() makes the
+// compiler emit its word-pair zero loop (bdnz with stwu)
+extern Tri lbl_8042DF28;                          // the empty (null) pointer-to-member record
+struct PmfTbl { Tri hdr; unsigned long z[765]; PmfTbl() : hdr(lbl_8042DF28), z() {} };
+inline void* operator new(unsigned long, void* p) { return p; }
+struct Acc { unsigned long v; };                     // 4-byte object a handler (pointer to member of Acc) is called on
+typedef void (Acc::*Pmf12)(void*, void*, long);      // 12-byte pointer-to-member record
+typedef void* (Acc::*PmfR)(void*, long);             // 12-byte pointer-to-member record returning a node
 
 extern "C" {
-void fn_803F4BE0(void* self, void* a, long b, void* c);   // constructs the dispatch object (see 0x803F4BE0)
+void* fn_803F4BE0(void* self, void* a, long b, Tri c);   // constructs the dispatch object (see 0x803F4BE0)
 void* fn_80400B98();                                             // pool allocator for 12-byte nodes
 int __ptmf_cmpr(void*, void*);
 int __ptmf_test(void*);
@@ -19,13 +30,12 @@ extern void* lbl_8055122C;                        // tag object (compared with v
 extern unsigned long lbl_80550FE8, lbl_80550EC4, lbl_80551144, lbl_805510E4, lbl_80551148;   // handler keys
 extern unsigned long lbl_80551290;                // default value
 extern signed char lbl_8054EE44;                // registration done flag
-extern char lbl_80547690[0xC00];                  // dispatch object
+extern char lbl_80547690[0xC00];                  // dispatch object (PmfTbl, constructed by fn_803F4BE0)
 extern char lbl_80497488[], lbl_8049C9E0[], lbl_80497434[];   // vtables of the node class
-extern char lbl_8042DF28[];
 extern unsigned long lbl_80449000[];
 extern signed char lbl_8054EE45;
-extern char lbl_80548290[];                       // 3-word initial data
-extern unsigned long lbl_80448FB0[20];            // 5 handler entries (key, 0, -1, function)
+extern char lbl_80548290[0xC00];                  // second dispatch object (PmfTbl, constructed by fn_803F4C98)
+extern unsigned long lbl_80448FB0[20];            // 5 handler entries {class id (patched at run time), 3-word pointer-to-member record}
 extern float lbl_80549190[4];                     // default rectangle
 extern float lbl_8054EEAC;                        // default float
 struct Pair16 { short a, b; };
@@ -55,7 +65,7 @@ int fn_803F3BF4(void* a, void* b);
 int fn_803F4934(void* a, void* b);
 void* fn_803F4894(void* self, void* arg);
 void* fn_803F495C();
-void* fn_803F4C98(void* self, void* a, long b, void* c);
+void* fn_803F4C98(void* self, void* a, long b, Tri c);
 }
 
 // 0x803F33EC: deleting hook (tail call)
@@ -63,32 +73,35 @@ extern "C" void fn_803F33EC(void* p) {
     if (p) lbl_8054DA1C(p);
 }
 
-// function pointer of a virtual slot at vtable offset n (object -> vptr -> slot)
-#define VF(o, n) (((void**)*(void***)(o))[(n) / 4])
-typedef void (*F2)(void*, void*);
-
-// NONMATCHING: 91.3% call-argument register placement and branch layout of the child dispatch
-// 0x803F3404: dispatch over the two child pointers (+0x18, +0x1c) of table entry idx (32-byte entries)
-extern "C" void fn_803F3404(void* a, long idx, void* obj) {
-    if (idx == 0) { ((F2)VF(obj, 0x1c))(a, obj); return; }
-    void** ent = (void**)((char*)lbl_8054EE40 + idx * 32);
-    if (ent[6] == 0) { ((F2)VF(obj, 0x1c))(a, obj); return; }
+// 0x803F3404: handle-returning dispatch (the hidden struct-return pointer is passed straight through to the virtual
+// slot 5 (vtable offset 0x1c) of the chosen object). Table entry idx (32-byte entries at lbl_8054EE40) has two child
+// pointers at +0x18/+0x1c; obj itself is used when idx or the first child is 0 or obj's v1() differs from the tag;
+// otherwise obj is used when a child's v1() equals the tag, else the first child whose v1() differs from the tag.
+struct H4 { unsigned long v; H4() {} H4(const H4& o) { v = o.v; } };      // non-trivial: returned through a hidden pointer
+struct FD {
+    virtual void v0(); virtual void* v1(); virtual void v2(); virtual void v3(); virtual void v4();
+    virtual H4 v5();
+};
+struct TEnt { char pad[0x18]; FD* c[2]; };           // 32-byte table entry: two child objects at +0x18 / +0x1c
+// NONMATCHING: 99.3% only the callee-saved registers of the table entry and the loop pointer are swapped (r31/r30)
+extern "C" H4 fn_803F3404(long idx, FD* obj) {
+    if (idx == 0) return obj->v5();
+    TEnt* e = (TEnt*)((char*)lbl_8054EE40 + idx * 32);
+    if (e->c[0] == 0) return obj->v5();
     void* tag = lbl_8055122C;
-    if (((FI*)obj)->v1() != tag) goto final;
-    for (long i = 0; i < 2; i++) {
-        void* k = ent[6 + i];
-        if (!k) break;
-        if (((FI*)k)->v1() == tag) { ((F2)VF(obj, 0x1c))(a, obj); return; }
+    if (obj->v1() == lbl_8055122C) {
+        for (unsigned long i = 0; i < 2; i++) {
+            FD* k = e->c[i];
+            if (!k) break;
+            if (k->v1() == tag) return obj->v5();
+        }
+        for (unsigned long i = 0; i < 2; i++) {
+            FD* k = e->c[i];
+            if (!k) break;
+            if (k->v1() != tag) return e->c[i]->v5();
+        }
     }
-    for (long i = 0; i < 2; i++) {
-        void* k = ent[6 + i];
-        if (!k) goto final;
-        if (((FI*)k)->v1() == tag) continue;
-        ((F2)VF(k, 0x1c))(a, k);
-        return;
-    }
-final:
-    ((F2)VF(obj, 0x1c))(a, obj);
+    return obj->v5();
 }
 
 // 0x803F357C: x->v8() gives a short pair (default lbl_8054EE74), y->v8() a word (default lbl_80551290);
@@ -156,9 +169,9 @@ extern "C" void fn_803F376C(void* self, FI* x, long kind, FI* y) {
 // 0x803F387C: x->v8() gives 4 shorts (default lbl_8054EE68), y->v8() a long; kind 0..5 writes or adds one short,
 // 11/12 call the 3-argument short helper; then x->v9(buf)
 extern "C" {
-void fn_803F52D0(void* self, void* tmp);
+void fn_803F52D0(void* self, Tri tmp);
 void fn_803F5254(void* self, void* a, long b);
-void fn_803F5400(void* self, void* tmp);
+void fn_803F5400(void* self, Tri tmp);
 void fn_803F5384(void* self, void* a, long b);
 void fn_803B6824(void* buf, short a, short b);
 }
@@ -203,23 +216,17 @@ extern "C" void fn_803F39DC(void* self, FI* x, long kind, FI* y) {
     x->v9(r);
 }
 
-// NONMATCHING: 95.1% member-pointer call (__ptmf_scall) emitted with different argument registers
-// 0x803F3AA8: calls self->v1() for the argument, copies the record found in the list, calls its pointer-to-member
+// 0x803F3AA8: calls self->v1() for the key, looks the handler record (a pointer-to-member of a 4-byte local) up in the
+// dispatch table and calls it with this = the local and (self, a, b)
 extern "C" void fn_803F3AA8(void* self, void* a, long b) {
     FI* o = (FI*)self;
-    void* r31 = o->v1();
+    void* key = o->v1();
     void* table = fn_803F3C1C();
-    unsigned long* rec = (unsigned long*)fn_803F3B54(table, r31);
-    unsigned long pm[3];
-    unsigned long t0 = rec[0], t1 = rec[1];
-    pm[0] = t0; pm[1] = t1; pm[2] = rec[2];
-    if (__ptmf_test(pm)) {
-        unsigned long obj8;
-        __ptmf_scall(&obj8, self, (void*)a, (void*)b);
-    }
+    Pmf12 pm = *(Pmf12*)fn_803F3B54(table, key);
+    Acc L;
+    if (pm) (L.*pm)(self, a, b);
 }
 
-// NONMATCHING: 99.8% iterator loop: list-walk layout (the stack frame and the return-value register)
 // 0x803F3B54: iterates the entries of the list lbl_80551228 (12-byte records at this+0xc) and returns the
 // first record for which fn_803F3BF4(record, this) is zero, or this when none
 extern "C" {
@@ -232,20 +239,17 @@ long fn_803E2644(void* it);
 extern void* lbl_80551228;                        // list head (value)
 extern "C" void* fn_803F3B54(void* self, void* arg) {
     FList it;
-    void* cand;
     void* r;
     fn_803E31F8(&it, lbl_80551228, arg, 1, -1);
-    goto check;
-body:
-    {
-        unsigned long idx = (unsigned char)fn_803E31A0(fn_803E31D0(&it));
-        char* p = (char*)self + idx * 12;
-        cand = p + 0xc;
+    while (fn_803E2644(&it) == 0) {
+        unsigned char lvl = fn_803E31A0(fn_803E31D0(&it));
+        void* e = (void*)(((unsigned long)self + lvl * 12) + 0xc);   // integer form: keeps self + lvl*12 in a temporary before adding 0xc
+        if (fn_803F3BF4(e, self) == 0) {
+            r = e;
+            goto done;
+        }
+        fn_803E2654(&it);
     }
-    if (fn_803F3BF4(cand, self) == 0) { r = cand; goto done; }
-    fn_803E2654(&it);
-check:
-    if (fn_803E2644(&it) == 0) goto body;
     r = self;
 done:
     return r;
@@ -256,32 +260,19 @@ extern "C" int fn_803F3BF4(void* a, void* b) {
     return __ptmf_cmpr(a, b) == 0;
 }
 
-// NONMATCHING: 85.9% the 20-word table copy is laid out differently in the original
-// 0x803F3C1C: builds the 5 handler entries and registers them once; returns the dispatch object
+// 0x803F3C1C: builds the 5 handler entries {class id, 3-word pointer-to-member record} (a constant 80-byte table copied
+// by the compiler's block-copy loop, the five class ids patched in) and registers them once; returns the dispatch object
 extern "C" void* fn_803F3C1C() {
+    struct Blk80 { unsigned long w[20]; };
     unsigned long e[20];
-    unsigned long* d = e - 1;
-    unsigned long* src = lbl_80448FB0 - 1;
-    long cnt = 10;
-    do {
-        unsigned long a = src[1];
-        src += 2;
-        unsigned long b = src[0];
-        d[1] = a;
-        d += 2;
-        d[0] = b;
-    } while (--cnt);
+    *(Blk80*)e = *(Blk80*)lbl_80448FB0;
     e[0] = lbl_80550FE8;
     e[4] = lbl_80550EC4;
     e[8] = lbl_80551144;
     e[12] = lbl_805510E4;
     e[16] = lbl_80551148;
     if (!lbl_8054EE44) {
-        unsigned long* src = (unsigned long*)lbl_8042DF28;
-        unsigned long b[3];
-        unsigned long t0 = src[0], t1 = src[1];
-        b[0] = t0; b[1] = t1; b[2] = src[2];
-        fn_803F4BE0(lbl_80547690, e, 5, b);
+        fn_803F4BE0(lbl_80547690, e, 5, lbl_8042DF28);
         lbl_8054EE44 = 1;
     }
     return lbl_80547690;
@@ -409,10 +400,9 @@ extern "C" void* fn_803F3E40(void* self, FI* x, long kind) {
     return 0;
 }
 
-// NONMATCHING: 99.3% node-builder blocks for kinds 11..16 are merged differently
 // 0x803F40F8: x->v8() gives a float rectangle (default lbl_80549190); kind 11..16 makes a node holding one of its
 // four floats (11/13: 0, 12/14: 1, 15: 2, 16: 3) with the vptr chain lbl_80497488 / lbl_8049C9E0 / lbl_80497128
-extern "C" void* fn_803F40F8(FI* x, long kind) {
+extern "C" void* fn_803F40F8(void* self, FI* x, long kind) {
     float* p = (float*)x->v8();
     if (!p) p = lbl_80549190;
     switch (kind) {
@@ -531,46 +521,34 @@ extern "C" void* fn_803F4678(void* self, FI* x, long kind) {
     return 0;
 }
 
-// NONMATCHING: 93.6% member-pointer call (__ptmf_scall) not expressible in C; logic only
-// 0x803F47C4: calls the list record's pointer-to-member on arg1 and stores the result with a reference bump
+// NONMATCHING: 97.8% the dead store of 0 into the `this` local in the no-handler path uses r0 (the original shares r3 with the result)
+// 0x803F47C4: calls the list record's pointer-to-member (this = a 4-byte local) with (obj, arg) and stores the returned
+// ref-counted node into *out with a reference bump; without a handler the local and the result are 0
 extern "C" void fn_803F47C4(void** out, void* obj, long arg) {
     FI* o = (FI*)obj;
-    void* r31 = o->v1();
-    fn_803F495C();
-    unsigned long* rec = (unsigned long*)fn_803F4894(0, r31);
-    unsigned long pm[3];
-    unsigned long t0 = rec[0], t1 = rec[1];
-    pm[0] = t0; pm[1] = t1; pm[2] = rec[2];
-    void* var;
-    unsigned long obj8;
-    if (__ptmf_test(pm)) {
-        var = __ptmf_scall(&obj8, obj, (void*)arg, pm);
-    } else {
-        obj8 = 0;
-        var = 0;
-    }
+    void* key = o->v1();
+    void* table = fn_803F495C();
+    PmfR pm = *(PmfR*)fn_803F4894(table, key);
+    Acc L;
+    void* var = pm ? (L.*pm)(obj, arg) : (void*)(L.v = 0);
     *out = var;
     if (var) ((unsigned long*)var)[1] = ((unsigned long*)var)[1] + 1;
 }
 
-// NONMATCHING: 99.8% iterator loop: helper call order differs
 // 0x803F4894: as fn_803F3B54 with fn_803F4934 as the test
 extern "C" void* fn_803F4894(void* self, void* arg) {
     FList it;
-    void* cand;
     void* r;
     fn_803E31F8(&it, lbl_80551228, arg, 1, -1);
-    goto check;
-body:
-    {
-        unsigned long idx = (unsigned char)fn_803E31A0(fn_803E31D0(&it));
-        char* p = (char*)self + idx * 12;
-        cand = p + 0xc;
+    while (fn_803E2644(&it) == 0) {
+        unsigned char lvl = fn_803E31A0(fn_803E31D0(&it));
+        void* e = (void*)(((unsigned long)self + lvl * 12) + 0xc);   // integer form: keeps self + lvl*12 in a temporary before adding 0xc
+        if (fn_803F4934(e, self) == 0) {
+            r = e;
+            goto done;
+        }
+        fn_803E2654(&it);
     }
-    if (fn_803F4934(cand, self) == 0) { r = cand; goto done; }
-    fn_803E2654(&it);
-check:
-    if (fn_803E2644(&it) == 0) goto body;
     r = self;
 done:
     return r;
@@ -588,32 +566,18 @@ void fn_80400E64(void* table, void* self);
 }
 extern char lbl_80548E9C[], lbl_80548EC4[], lbl_80548EEC[];
 
-// NONMATCHING: 85.9% table copy and global stores are scheduled differently
 // 0x803F495C: as fn_803F3C1C with the table lbl_80449000, flag lbl_8054EE45, object lbl_80548290 and fn_803F4C98
 extern "C" void* fn_803F495C() {
+    struct Blk80 { unsigned long w[20]; };
     unsigned long e[20];
-    unsigned long* d = e - 1;
-    unsigned long* src = lbl_80449000 - 1;
-    long cnt = 10;
-    do {
-        unsigned long a = src[1];
-        src += 2;
-        unsigned long b = src[0];
-        d[1] = a;
-        d += 2;
-        d[0] = b;
-    } while (--cnt);
+    *(Blk80*)e = *(Blk80*)lbl_80449000;
     e[0] = lbl_80550FE8;
     e[4] = lbl_80550EC4;
     e[8] = lbl_80551144;
     e[12] = lbl_805510E4;
     e[16] = lbl_80551148;
     if (!lbl_8054EE45) {
-        unsigned long* s3 = (unsigned long*)lbl_8042DF28;
-        unsigned long b[3];
-        unsigned long t0 = s3[0], t1 = s3[1];
-        b[0] = t0; b[1] = t1; b[2] = s3[2];
-        fn_803F4C98(lbl_80548290, e, 5, b);
+        fn_803F4C98(lbl_80548290, e, 5, lbl_8042DF28);
         lbl_8054EE45 = 1;
     }
     return lbl_80548290;
@@ -655,40 +619,23 @@ extern "C" void* fn_803F4B4C(void* self, short n) {
     return self;
 }
 
-// NONMATCHING: 79.2% zeroing loop and the copy of the initial words are scheduled differently
-// 0x803F4BE0: constructor of a 0x5FC-byte object: 3 words from lbl_8042DF28, zeroed body, then two initialisers
-extern "C" void fn_803F4BE0(void* self, void* a, long b, void* c) {
-    unsigned long* w = (unsigned long*)self;
-    unsigned long* src = (unsigned long*)lbl_8042DF28;
-    unsigned long t0 = src[0], t1 = src[1];
-    w[0] = t0; w[1] = t1;
-    w[2] = src[2];
-    unsigned long* z = w + 2;
-    long cnt = 0x17e;
-    do { z[1] = 0; z += 2; z[0] = 0; } while (--cnt);
-    z[1] = 0;
-    unsigned long tmp[3];
-    tmp[0] = ((unsigned long*)c)[0]; tmp[1] = ((unsigned long*)c)[1]; tmp[2] = ((unsigned long*)c)[2];
-    fn_803F52D0(self, tmp);
+// NONMATCHING: 95.7% the original is the class constructor itself (no null test); the placement new needed to get the
+// compiler's array value-initialisation loop adds `cmpwi r3,0 / beq` (8 bytes); everything else is identical
+// 0x803F4BE0: constructor of the 256-record pointer-to-member table (0xC00 bytes): record 0 = the empty record
+// lbl_8042DF28, the other 255 records zeroed, then `c` is stored into every record equal to record 0 (fn_803F52D0) and
+// the `b` entries `a` (16 bytes each: class object + record) are inserted (fn_803F5254)
+extern "C" void* fn_803F4BE0(void* self, void* a, long b, Tri c) {
+    new (self) PmfTbl();
+    fn_803F52D0(self, c);
     fn_803F5254(self, a, b);
-}
-
-// NONMATCHING: 81.5% zeroing loop and the copy of the initial words are scheduled differently
-// 0x803F4C98: as fn_803F4BE0 with the initialisers fn_803F5400 and fn_803F5384
-extern "C" void* fn_803F4C98(void* self, void* a, long b, void* c) {
-    unsigned long* w = (unsigned long*)self;
-    unsigned long* src = (unsigned long*)lbl_8042DF28;
-    unsigned long t0 = src[0], t1 = src[1];
-    w[0] = t0; w[1] = t1;
-    w[2] = src[2];
-    unsigned long* z = w + 2;
-    long cnt = 0x17e;
-    do { z[1] = 0; z += 2; z[0] = 0; } while (--cnt);
-    z[1] = 0;
-    unsigned long tmp[3];
-    tmp[0] = ((unsigned long*)c)[0]; tmp[1] = ((unsigned long*)c)[1]; tmp[2] = ((unsigned long*)c)[2];
-    fn_803F5400(self, tmp);
-    fn_803F5384(self, a, b);
     return self;
 }
 
+// NONMATCHING: 95.7% same as fn_803F4BE0 (placement new adds the null test): initialisers fn_803F5400 and fn_803F5384
+// 0x803F4C98: the second instantiation of the table constructor
+extern "C" void* fn_803F4C98(void* self, void* a, long b, Tri c) {
+    new (self) PmfTbl();
+    fn_803F5400(self, c);
+    fn_803F5384(self, a, b);
+    return self;
+}

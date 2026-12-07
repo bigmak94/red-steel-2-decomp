@@ -8,6 +8,10 @@
 // Node reference packed in a long: low byte = group, bits 8+ = triangle index inside the group.
 #include "LyN/lyn.h"
 
+// Vector copy through one compiler-allocated float register (the target uses f0 freely around these copies;
+// MTH_M_VecCopy names f0 in the asm, which keeps the allocator off f0 for the whole function).
+#define COB_M_VecCopyR(d, s) { register MTH_tt_Vector3* _d = (d); register const MTH_tt_Vector3* _s = (s); register float _f; asm { psq_l _f, 0(_s), 0, 0; psq_st _f, 0(_d), 0, 0; psq_l _f, 8(_s), 1, 0; psq_st _f, 8(_d), 1, 0 } }
+
 struct K3D_Lay_ { char p0[4]; char* tris; };
 struct K3D_Grp_ { unsigned long count; char p4[4]; char* verts; char* nrm; char p16[8]; };
 struct K3D_Tri_ { unsigned long e[3]; unsigned short v[3]; unsigned short ent; char p14[4]; char* extra; };
@@ -104,7 +108,7 @@ extern "C" void* memcpy(void* d, const void* s, unsigned long n);
 // Centroid of a triangle: out = (pool[v0] + pool[v1] + pool[v2]) / 3.
 // NONMATCHING: 99.3% register allocation of the three vertex adds
 extern "C" void fn_8015AF44(COB* self, unsigned short* v, MTH_tt_Vector3* out) {
-    MTH_M_VecCopy(out, &self->geo->pool[v[0]]);
+    COB_M_VecCopyR(out, &self->geo->pool[v[0]]);
     MTH_Vec3Add(out, out, &self->geo->pool[v[1]]);
     MTH_Vec3Add(out, out, &self->geo->pool[v[2]]);
     fn_80015FD4(out, out, lbl_8054F19C);
@@ -705,6 +709,12 @@ extern "C" void fn_800BAEF0(MTH_tt_Vector3* out, const void* m);
 // function is not expanded here.
 #define COB_NAV_TO_WORLD(self, v) { void* m_ = fn_8006D108((self)->unk18, 1, 1); fn_800BAEF0(v, m_);     MTH_Vec3Add(v, v, (MTH_tt_Vector3*)((char*)m_ + 0x80)); }
 
+inline void COB_NavAddBitCost(float& cost, unsigned long mask) {
+    for (unsigned long b = 0; b < 32; b++) {
+        if (mask & (1UL << b)) cost += NAVP->bitCost[b];
+    }
+}
+
 // Trigger-driven A* from packed start `start` towards cover: nodes pop in cost order (cost as in fn_8015B270, without
 // a heuristic). For each of the three edges of a node, the edge is offered to the script signal `sig` when its midpoint
 // is hidden from all nPts positions pts[] (behind the neighbour's normal and behind the edge's outward horizontal
@@ -802,7 +812,7 @@ extern "C" long fn_8015BECC(COB* self, unsigned long* out, unsigned long maxStep
                 nbGroup = t->v[e];
                 fn_8015A630(self, cn->k, cn->j, e, &edge);
                 fn_80015FD4(&edge, &edge, 0.5f);
-                MTH_M_VecCopy(&mid, &self->geo->pool[vt[e]]);
+                COB_M_VecCopyR(&mid, &self->geo->pool[vt[e]]);
                 MTH_Vec3Add(&mid, &mid, &edge);
                 MTH_Vec3CrossProduct(&n, &up, &edge);
                 register MTH_tt_Vector3* pv = &n;
@@ -841,9 +851,9 @@ extern "C" long fn_8015BECC(COB* self, unsigned long* out, unsigned long maxStep
                         st.nb = nbGroup | (nbTri << 8);
                     }
                     st.g = cn->g;
-                    MTH_M_VecCopy(&st.v50, &self->geo->pool[vt[e]]);
+                    COB_M_VecCopyR(&st.v50, &self->geo->pool[vt[e]]);
                     COB_NAV_TO_WORLD(self, &st.v50);
-                    MTH_M_VecCopy(&st.v5C, &self->geo->pool[vt[(e + 1) % 3]]);
+                    COB_M_VecCopyR(&st.v5C, &self->geo->pool[vt[(e + 1) % 3]]);
                     COB_NAV_TO_WORLD(self, &st.v5C);
                     fn_800BAEF0(&n, fn_8006D108(self->unk18, 1, 1));
                     {
@@ -998,15 +1008,15 @@ extern "C" long fn_8015C8EC(COB* self, unsigned long start, MTH_tt_Vector3* sv, 
             st.result = 0;
             st.cur = packed;
             st.g = cn->g;
-            MTH_M_VecCopy(p50, &cn->pos);
+            COB_M_VecCopyR(p50, &cn->pos);
             COB_NAV_TO_WORLD(self, p50);
-            MTH_M_VecCopy(p5C, &self->geo->pool[vt[0]]);
+            COB_M_VecCopyR(p5C, &self->geo->pool[vt[0]]);
             COB_NAV_TO_WORLD(self, p5C);
-            MTH_M_VecCopy(p68, &self->geo->pool[vt[1]]);
+            COB_M_VecCopyR(p68, &self->geo->pool[vt[1]]);
             COB_NAV_TO_WORLD(self, p68);
-            MTH_M_VecCopy(p74, &self->geo->pool[vt[2]]);
+            COB_M_VecCopyR(p74, &self->geo->pool[vt[2]]);
             COB_NAV_TO_WORLD(self, p74);
-            MTH_M_VecCopy(p80, (MTH_tt_Vector3*)(self->geo->grp[cn->k].nrm + cn->j * 12));
+            COB_M_VecCopyR(p80, (MTH_tt_Vector3*)(self->geo->grp[cn->k].nrm + cn->j * 12));
             fn_800BAEF0(p80, fn_8006D108(self->unk18, 1, 1));
             SCR::CallEGLTrigger(sig, (ViD_tt_Stock_*)&st, 0);
             if (st.result == 1) break;
@@ -1022,7 +1032,8 @@ extern "C" long fn_8015C8EC(COB* self, unsigned long start, MTH_tt_Vector3* sv, 
             if ((nb->flags & 3) != 0) continue;
             fn_8015AF44(self, (unsigned short*)(self->geo->grp[nbGroup].verts + nbTri * 12), &nb->pos);
             fn_80010CE0(&d, &cn->pos, &nb->pos);
-            float g = PSVECMag(&d) + cn->g;
+            float g = PSVECMag(&d);
+            g += cn->g;
             nb->parent = c;
             nb->steps = cn->steps + 1;
             nb->g = g;

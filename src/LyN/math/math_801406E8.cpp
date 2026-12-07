@@ -770,17 +770,42 @@ extern "C" void fn_80141AB4(COB* self, COB_tt_Layer* layer, unsigned short idx) 
     }
     MTH_tt_TrMatrix inv;
     MTH_TrMatrixInvert(&inv, o->m0);
-    float* m = (float*)inv.m;
-    float x = ref->v.x;
-    float y = ref->v.y;
-    float z = ref->v.z;
+    MTH_tt_Vector3 tmp;
+    {
+        register float* m = (float*)inv.m;
+        register MTH_tt_Vector3* t = &inv.t;
+        register MTH_tt_Vector3* sv = &ref->v;
+        register MTH_tt_Vector3* o = &tmp;
+        register float a, b, c, d, e, f, g, h;
+        asm {
+            psq_l a, 0(sv), 0, 0
+            psq_l b, 0(m), 0, 0
+            psq_l c, 0x20(m), 0, 0
+            ps_muls0 d, b, a
+            psq_l b, 0x10(m), 0, 0
+            psq_l e, 8(sv), 1, 0
+            psq_l f, 0(t), 0, 0
+            ps_madds1 d, b, a, d
+            psq_l g, 0x18(m), 1, 0
+            psq_l h, 8(t), 1, 0
+            ps_madds0 d, c, e, d
+            ps_add d, d, f
+            psq_st d, 0(o), 0, 0
+            psq_l d, 0x8(m), 1, 0
+            ps_merge00 b, d, g
+            psq_l g, 0x28(m), 1, 0
+            ps_mul d, a, b
+            ps_mul b, e, g
+            ps_sum0 f, d, g, d
+            ps_add f, b, f
+            ps_add h, f, h
+            psq_st h, 8(o), 1, 0
+        }
+    }
     COB_tt_Vector3 q;
-    float lx = m[0] * x + m[4] * y + m[8] * z + inv.t.x;
-    float ly = m[1] * x + m[5] * y + m[9] * z + inv.t.y;
-    float lz = m[2] * x + m[6] * y + m[10] * z + inv.t.z;
-    q.x = (short)(int)(100.0f * lx);
-    q.y = (short)(int)(100.0f * ly);
-    q.z = 100.0f * lz;
+    q.x = 100.0f * tmp.x;
+    q.y = 100.0f * tmp.y;
+    q.z = 100.0f * tmp.z;
     self->NavPonderationSet(layer->u0, 1);
     unsigned long a;
     unsigned long b;

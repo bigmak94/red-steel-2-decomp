@@ -1,6 +1,9 @@
 // Magma action TU (packet D0611, 0x803A58BC-0x803A602C): pointer-vector owner class with a registrar
 // static initialiser, deleting destructors, factories, class-id getters and QueryInterface-style casts.
 // Magma speed mode = the default "magma" profile (no extra header).
+// The target saves 5+ registers with _savegpr (lmw off); the profile has -use_lmw_stmw on (only fn_803A58FC depends on it).
+#pragma use_lmw_stmw off
+#pragma function_align 4          // the original has func_align 4: no loop-head alignment nops
 
 struct MgmString { char buf[12]; };
 struct MgmKey { unsigned long w0; unsigned long w1; };    // 8-byte key copied from a MgmString
@@ -65,17 +68,25 @@ extern "C" void* fn_803A58BC(void* self) {
 }
 
 // 0x803A58FC: deleting destructor (release the pointer array through the registry or the delete hook)
-// NONMATCHING: 93.8% original saves r25-r31 with _savegpr_25 (we emit stmw); register numbering of the loop differs
+// (locals declared in this order and an explicit byte offset give the target's r27-r30 allocation; the repeated
+// null tests are inlined-destructor guards: 2 on each element, 5 on the member sub-object)
 extern "C" void* fn_803A58FC(MgmOwner* self, short del) {
+    void* p;
+    unsigned long off;
+    unsigned long n;
+    unsigned long i;
     if (self) {
         self->vptr = lbl_80498A38;
-        unsigned long n = self->arr.count;
-        for (unsigned long i = 0; i < n; i++) {
-            void* p = self->arr.data[i];
+        n = self->arr.count;
+        i = 0;
+        off = 0;
+        for (; i < n; i++) {
+            p = *(void**)((char*)self->arr.data + off);
             if (p && p) {
                 if (fn_80400FC8(lbl_8053FA84, p)) fn_80400E64(lbl_8053FA84, p);
                 else lbl_8054DA1C(p);
             }
+            off += 4;
         }
         if ((char*)self + 4 && (char*)self + 4 && (char*)self + 4 && (char*)self + 4 && (char*)self + 4) fn_803A0DE0(&self->arr, 0);
         if (del > 0 && self) lbl_8054DA1C(self);
@@ -144,8 +155,8 @@ extern "C" void* fn_803A5C10() {
 }
 
 // 0x803A5C68: append a {key, callback} node (key copied from a MgmString built from name)
-// NONMATCHING: 97.6% the node is built in a temp (the zeroing is the allocation's null test) and p is stored after it;
-// the index is the old count (stored count = n+1) but the original keeps a subi of the new count, which we fold
+// (the in-capacity path is an inlined push_back: count++ then data[count - 1] = p through an index parameter)
+static inline void MgmVecSet(MgmPtrVec* v, unsigned long idx, void* x) { v->data[idx] = x; }
 extern "C" void fn_803A5C68(MgmOwner* self, const char* name, void* fn) {
     MgmKey key;
     fn_80404504(&key, name);
@@ -157,9 +168,8 @@ extern "C" void fn_803A5C68(MgmOwner* self, const char* name, void* fn) {
     p->key = key.w0;
     p->fn = fn;
     if (self->arr.count < self->arr.cap) {
-        unsigned long n = self->arr.count;
-        self->arr.count = n + 1;
-        self->arr.data[n] = p;
+        self->arr.count++;
+        MgmVecSet(&self->arr, self->arr.count - 1, p);
     } else {
         unsigned char z = 0;
         fn_803A0C0C(&self->arr, (void**)&p, &z);
@@ -167,33 +177,38 @@ extern "C" void fn_803A5C68(MgmOwner* self, const char* name, void* fn) {
 }
 
 // 0x803A5D40: find the node with this key and call its callback (or create a default object)
-// NONMATCHING: 80.9% loop branch sense and the out-of-line callback call differ (loop exit / found paths)
-extern "C" void* fn_803A5D40(MgmOwner* self, void** key) {
+// (the index search is an inlined helper with an early return: loop exits through `li r6,-1`)
+static inline long MgmFindNode(MgmOwner* self, void** key) {
     unsigned long n = self->arr.count;
-    long idx = 0;
-    unsigned long off = 0;
     for (unsigned long i = 0; i < n; i++) {
-        MgmNode* e = *(MgmNode**)((char*)self->arr.data + off);
-        if (e->key != (unsigned long)*key) { off += 4; idx++; }
-        else goto found;
+        MgmNode* e = (MgmNode*)self->arr.data[i];
+        if (e->key == (unsigned long)*key) return i;
     }
-    idx = -1;
-found:
-    if (idx != -1) {
-        MgmNode* node = (MgmNode*)self->arr.data[idx];
-        if (node->fn) return ((void* (*)(void*))node->fn)(node);
+    return -1;
+}
+extern "C" void* fn_803A5D40(MgmOwner* self, void** key) {
+    long idx = MgmFindNode(self, key);
+    void* (*fn)(void*);
+    if (idx == -1 || !(fn = (void* (*)(void*))((MgmNode*)self->arr.data[idx])->fn)) {
+        void* p = lbl_8054DA18(0x14, 0);
+        if (p) p = fn_8039F97C(p);
+        return p;
     }
-    void* p = lbl_8054DA18(0x14, 0);
-    if (p) return fn_8039F97C(p);
-    return p;
+    return fn((MgmNode*)self->arr.data[idx]);
 }
 
 // 0x803A5DEC: static initialiser of the registry (pool object, name string, global chain)
-// NONMATCHING: 82.7% the original materialises the name string (lis/addi/addi r7) before the registry address (lis r31); we do the reverse, the rest is identical
+// The pool constructor (base ctor with element size 8, then its vptr) is inlined and takes the name as a by-value
+// one-pointer struct: that makes the compiler evaluate the string address before `this` like the original.
+struct MgmCStr { const char* p; };
+static inline void MgmPoolCtor(void* self, long a, long b, MgmCStr name) {
+    fn_8040085C(self, 8, a, b, (long)name.p);
+    *(void**)self = lbl_80498A48;
+}
 extern "C" void fn_803A5DEC() {
-    char* name = lbl_80498A54 + 0x4f;
-    fn_8040085C((void*)lbl_8053FA84, 8, 0, 0x20, (long)name);
-    *(void**)lbl_8053FA84 = lbl_80498A48;
+    MgmCStr name;
+    name.p = lbl_80498A54 + 0x4f;
+    MgmPoolCtor((void*)lbl_8053FA84, 0, 0x20, name);
     __register_global_object((void*)lbl_8053FA84, (void*)fn_803A5E58, (void*)lbl_8053FA78);
 }
 

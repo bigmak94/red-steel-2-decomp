@@ -4,6 +4,11 @@
 // Itf objects (fn_80401BD0), a recursive containment test (fn_8040132C) and the registration table
 // (lbl_8054958C, lbl_8054DA20) with its key vector (lbl_8054EF24).
 
+// The target saves 5+ registers with _savegpr/_restgpr (lmw off), the "magma" profile has lmw on.
+#pragma use_lmw_stmw off
+// The Magma build has no loop alignment padding (nop after the loop entry branch): function alignment 4.
+#pragma function_align 4
+
 struct MgmPtrVec { void** data; unsigned long count; unsigned long cap; };   // pointer array (data, count, capacity)
 
 // virtual slot k is at byte offset 8 + 4k: v1 at 0xc, v2 at 0x10
@@ -32,9 +37,39 @@ struct PoolNode {
     PoolNode* next;                                // +0x18
 };
 
+// inlined pieces of the pool code (the original keeps them as MSL-style inline members)
+inline void chunk_init(Chunk* c, unsigned char* b, unsigned long esz, unsigned long n) {
+    c->base = b;
+    c->end = b + n * esz;
+    c->free = (void**)c->base;
+    c->used = 0;
+    c->cap = n;
+}
+extern "C" void fn_803A0C0C(MgmPtrVec* a, void** item, unsigned char* flag);   // push with growth
+// push_back(const T&): the argument lives in a stack slot (its address goes to the growth function)
+inline void vpush(MgmPtrVec* v, Chunk* const& x) {
+    if (v->count < v->cap) {
+        v->count++;
+        unsigned long i = v->count - 1;
+        v->data[i] = (void*)x;
+    } else {
+        unsigned char flag = 0;
+        fn_803A0C0C(v, (void**)&x, &flag);
+    }
+}
+
 // key vector: entries of 8 bytes (key, flag)
-struct KeyEnt { unsigned long key; unsigned char flag; unsigned char pad[3]; };
+struct KeyEnt { unsigned long key; unsigned char flag; };
 struct KeyVec { KeyEnt* data; unsigned long count; unsigned long cap; };
+
+// reverse iterator over a MgmPtrVec (MSL-style): It = {e (dereference slot, never initialised by end()/begin()), c (cursor)};
+// RIt(It) copies its argument member-wise (the original keeps every intermediate copy on the stack frame)
+struct It { void** e; void** c; };
+inline It vend(MgmPtrVec* v) { It r; r.c = v->data + v->count; return r; }
+inline It vbegin(MgmPtrVec* v) { It r; r.c = v->data; return r; }
+struct RIt { It cur; RIt(It x) { cur = x; } };
+inline RIt rbeginV(MgmPtrVec* v) { return RIt(vend(v)); }
+inline RIt rendV(MgmPtrVec* v) { return RIt(vbegin(v)); }
 
 extern void* (*lbl_8054DA18)(unsigned long, long);   // Magma operator new hook (size, flags)
 extern void (*lbl_8054DA1C)(void*);                  // Magma operator delete hook
@@ -51,19 +86,23 @@ extern char lbl_8049E570[];                          // vtable of PoolNode
 
 extern "C" {
 void* fn_803A0DE0(MgmPtrVec* self, short del);       // MgmPtrVec destructor (frees storage)
-void fn_803A0C0C(MgmPtrVec* a, void** item, unsigned char* flag);   // push with growth
 void** fn_803A0C58(MgmPtrVec* a, void** pos, unsigned char* flag);  // erase at pos
 void fn_802A5A10(void* p);                           // operator delete
 void fn_8040091C(PoolNode* n);
 void fn_8040125C();
-void fn_8040277C(void* kv, unsigned long* key, unsigned char* flag);
+void fn_8040277C(KeyVec* kv, KeyEnt* item, unsigned char* flag);
 void fn_80404504(unsigned long* out, unsigned long v);
 void fn_80402030(void* self);
 }
 
+// erase(pos): the zero flag byte is created after the arguments are evaluated (inlined member)
+inline void** verase(MgmPtrVec* v, void** pos) {
+    unsigned char flag = 0;
+    return fn_803A0C58(v, pos, &flag);
+}
+
 // 0x80400974: releases the chunk vector of a pool
-#pragma dont_inline on
-extern "C" void fn_80400974(PoolNode* self) {
+extern "C" __declspec(noinline) void fn_80400974(PoolNode* self) {
     MgmPtrVec* v = self->vec;
     if (v) {
         if (v) if (v) if (v) if (v) fn_803A0DE0(v, 0);
@@ -71,102 +110,93 @@ extern "C" void fn_80400974(PoolNode* self) {
     }
     self->vec = 0;
 }
-#pragma dont_inline off
 
-// NONMATCHING: 86% register allocation and the order of the chunk field stores
-// 0x804009EC: appends a chunk of n elements (n * elem bytes), threads its free list and pushes it
-extern "C" void fn_804009EC(PoolNode* self, unsigned long n, unsigned long extra) {
+// appends a chunk of n elements (n * elem bytes), threads its free list and pushes it (inlined into fn_80400B98)
+inline void pool_addchunk(PoolNode* self, unsigned long n) {
     if (n == 0) return;
     unsigned char* base = (unsigned char*)lbl_8054DA18(self->elem * n, 0);
     Chunk* c = (Chunk*)lbl_8054DA18(0x14, 0);
-    if (c) {
-        c->base = base;
-        c->end = base + n * self->elem;
-        c->free = (void**)c->base;
-        c->used = 0;
-        c->cap = n;
-    }
-    if (self->vec->count < self->vec->cap) {
-        self->vec->count++;
-        self->vec->data[self->vec->count - 1] = (void*)c;
-    } else {
-        unsigned char flag = 0;
-        Chunk* cc = c;
-        fn_803A0C0C(self->vec, (void**)&cc, &flag);
-    }
-    unsigned long stride = self->elem & ~3UL;
+    if (c) chunk_init(c, base, self->elem, n);
+    Chunk* cc = c;
+    vpush(self->vec, cc);
+    unsigned long stride;
+    unsigned char* nxt;
+    unsigned long k = n - 1;
     unsigned char* p = base;
-    unsigned char* nxt = base + stride;
-    for (unsigned long k = n - 1; k != 0; k--) {
+    stride = self->elem & ~3UL;
+    nxt = base + stride;
+    for (; k != 0; k--) {
         *(unsigned char**)p = nxt;
-        p += stride;
         nxt += stride;
+        p += stride;
     }
     *(void**)p = 0;
     self->dirty = 1;
 }
 
-// NONMATCHING: 65% the grow path is an inlined copy of fn_804009EC with different scheduling
-// 0x80400B98: takes one element from the pool (search the chunks when grow != 0, else the last chunk)
-extern "C" void fn_80400B98(PoolNode* self) {
-    if (self->grow != 0) {
-        MgmPtrVec* v = self->vec;
-        void** cur = v->data + v->count;
-        while (cur != v->data) {
-            cur--;
-            Chunk* c = (Chunk*)*cur;
-            if (c->free != 0) {
-                c->used++;
-                c->free = (void**)*c->free;
-                return;
-            }
-        }
-        unsigned long n = self->grow;
-        unsigned long esz = self->elem;
-        unsigned char* base = (unsigned char*)lbl_8054DA18(esz * n, 0);
-        Chunk* c = (Chunk*)lbl_8054DA18(0x14, 0);
-        if (c) {
-            c->base = base;
-            c->end = base + esz * n;
-            c->free = (void**)base;
-            c->used = 0;
-            c->cap = n;
-        }
-        MgmPtrVec* gv = self->vec;
-        if (gv->count < gv->cap) {
-            unsigned long k = gv->count;
-            gv->count = k + 1;
-            gv->data[k] = (void*)c;
-        } else {
-            unsigned char flag = 0;
-            fn_803A0C0C(gv, (void**)&c, &flag);
-        }
-        unsigned long stride = self->elem & ~3UL;
-        unsigned char* p = base;
-        unsigned char* nxt = base + stride;
-        for (unsigned long k = n - 1; k != 0; k--) {
-            *(unsigned char**)p = nxt;
-            p += stride;
-            nxt += stride;
-        }
-        *(void**)p = 0;
-        self->dirty = 1;
-    }
-    MgmPtrVec* v = self->vec;
-    Chunk* c = (Chunk*)v->data[v->count - 1];
+// takes the first free element of chunk c
+inline void* chunk_take(Chunk* c) {
     c->used++;
-    c->free = (void**)*c->free;
+    void** r = c->free;
+    c->free = (void**)*r;
+    return r;
 }
 
-// NONMATCHING: 61% the original keeps the chunk cursors in stack copies (iterator style); logic verified
+// 0x804009EC: appends a chunk of n elements
+extern "C" void fn_804009EC(PoolNode* self, unsigned long n, unsigned long extra) {
+    if (n == 0) return;
+    unsigned char* base = (unsigned char*)lbl_8054DA18(self->elem * n, 0);
+    Chunk* c = (Chunk*)lbl_8054DA18(0x14, 0);
+    if (c) chunk_init(c, base, self->elem, n);
+    Chunk* cc = c;
+    vpush(self->vec, cc);
+    unsigned char* nxt;
+    unsigned long stride;
+    unsigned long k = n - 1;
+    unsigned char* p = base;
+    stride = self->elem & ~3UL;
+    nxt = base + stride;
+    for (; k != 0; k--) {
+        *(unsigned char**)p = nxt;
+        nxt += stride;
+        p += stride;
+    }
+    *(void**)p = 0;
+    self->dirty = 1;
+}
+
+// 0x80400B98: takes one element from the pool (fixed pool: the last chunk; growing pool: the last chunk with a free
+// element, else a new chunk of grow elements)
+extern "C" void* fn_80400B98(PoolNode* self) {
+    if (self->grow == 0) {
+        MgmPtrVec* v = self->vec;
+        unsigned long i = v->count - 1;
+        Chunk* c = (Chunk*)v->data[i];
+        return chunk_take(c);
+    }
+    RIt it = rbeginV(self->vec);
+    RIt* ip = &it;
+    while (it.cur.c != rendV(self->vec).cur.c) {
+        ip->cur.e = ip->cur.c - 1;
+        Chunk* c = (Chunk*)*ip->cur.e;
+        if (c->free != 0) return chunk_take(c);
+        ip->cur.c = ip->cur.c - 1;
+    }
+    pool_addchunk(self, self->grow);
+    MgmPtrVec* v = self->vec;
+    unsigned long i = v->count - 1;
+    Chunk* c = (Chunk*)v->data[i];
+    return chunk_take(c);
+}
+
 // 0x80400E64: returns element p to the chunk that owns it (deletes an empty chunk of a fixed pool)
 extern "C" void fn_80400E64(PoolNode* self, void* p) {
     if (p == 0) return;
-    MgmPtrVec* v = self->vec;
-    void** cur = v->data + v->count;
-    while (cur != v->data) {
-        cur--;
-        Chunk* c = (Chunk*)*cur;
+    RIt it = rbeginV(self->vec);
+    RIt* ip = &it;
+    while (it.cur.c != rendV(self->vec).cur.c) {
+        ip->cur.e = ip->cur.c - 1;
+        Chunk* c = (Chunk*)*ip->cur.e;
         if ((unsigned char*)p >= c->base && (unsigned char*)p < c->end) {
             c->used--;
             *(void**)p = c->free;
@@ -174,45 +204,42 @@ extern "C" void fn_80400E64(PoolNode* self, void* p) {
             if (self->grow == 0 && c->used == 0) {
                 if (c->base) lbl_8054DA1C(c->base);
                 if (c) lbl_8054DA1C(c);
-                unsigned char flag = 0;
-                fn_803A0C58(self->vec, cur, &flag);
+                ip->cur.c = ip->cur.c - 1;
+                verase(self->vec, ip->cur.c);
             }
             return;
         }
+        ip->cur.c = ip->cur.c - 1;
     }
 }
 
-// NONMATCHING: 38% the original keeps the cursor copies in stack slots (iterator style); logic verified
 // 0x80400FC8: 1 if p lies inside one of the chunks of the pool, else 0
 extern "C" long fn_80400FC8(PoolNode* self, void* p) {
-    MgmPtrVec* v = self->vec;
-    void** cur = v->data + v->count;
-    while (cur != v->data) {
-        cur--;
-        Chunk* c = (Chunk*)*cur;
+    RIt it = rbeginV(self->vec);
+    RIt* ip = &it;
+    while (it.cur.c != rendV(self->vec).cur.c) {
+        ip->cur.e = ip->cur.c - 1;
+        Chunk* c = (Chunk*)*ip->cur.e;
         if ((unsigned char*)p >= c->base && (unsigned char*)p < c->end) return 1;
+        ip->cur.c = ip->cur.c - 1;
     }
     return 0;
 }
 
-// NONMATCHING: 96% the flag constant is stored in the prologue (original sinks it to the call); logic verified
 // 0x80401088: deletes the chunks of the pool that have no element in use
-#pragma dont_inline on
-extern "C" void fn_80401088(PoolNode* self) {
+extern "C" __declspec(noinline) void fn_80401088(PoolNode* self) {
     void** cur = self->vec->data;
     while (cur != self->vec->data + self->vec->count) {
         Chunk* c = (Chunk*)*cur;
         if (c->used == 0) {
             if (c->base) lbl_8054DA1C(c->base);
             if (c) lbl_8054DA1C(c);
-            unsigned char flag = 0;
-            cur = fn_803A0C58(self->vec, cur, &flag);
+            cur = verase(self->vec, cur);
         } else {
             cur++;
         }
     }
 }
-#pragma dont_inline off
 
 // 0x80401154: appends a node to the global pool list
 extern "C" void fn_80401154(PoolNode* n) {
@@ -295,59 +322,75 @@ extern "C" unsigned char fn_80402010() { return lbl_8054DA20; }
 // 0x80402018: table entry i
 extern "C" Itf* fn_80402018(unsigned char i) { return lbl_8054958C[i]; }
 
-// NONMATCHING: 87% count and table pointer register allocation; logic verified
 // 0x80402030: registers p in the table (no duplicates; p == lbl_805512F8 goes to slot 0)
 extern "C" void fn_80402030(void* p) {
     unsigned char* cnt = &lbl_8054DA20;
     void** tbl = (void**)lbl_8054958C;
-    unsigned char n = *cnt;
-    for (unsigned char i = 0; i < n; i++) {
+    unsigned char i;
+    for (i = 0; i < lbl_8054DA20; i++) {
         if (tbl[i] == p) return;
     }
     if (p == lbl_805512F8) {
         tbl[0] = p;
     } else {
-        unsigned char c = *cnt;
-        tbl[c] = p;
-        *cnt = c + 1;
+        tbl[*cnt] = p;
+        (*cnt)++;
     }
 }
 
-// NONMATCHING: 51% the original is the recursion unrolled by the compiler (1088 bytes); recursive form kept, logic verified
-// 0x80401BD0: level of the object: 1 + max level of its children (value memoised at +0x12)
-extern "C" unsigned char fn_80401BD0(Itf* self) {
+// 0x80401BD0: level of the object: 1 + max level of its children (memoised at +0x12). The compiler inlines the
+// recursion 8 levels deep (the ninth level is a real call).
+extern "C" unsigned long fn_80401BD0(Itf* self) {
     Rec* n = (Rec*)self->v2();
     if (n->b12 != 0) return n->b12;
+    Itf** p = n->w4;
+    unsigned long cnt = n->b10;
     unsigned long mx = 1;
-    for (unsigned long i = 0; i < n->b10; i++) {
-        unsigned long m = fn_80401BD0(n->w4[i]);
+    while (cnt-- != 0) {
+        unsigned long m = fn_80401BD0(*p);
         if (m >= mx) mx = m + 1;
+        p++;
     }
-    n->b12 = (unsigned char)mx;
-    return (unsigned char)mx;
+    n->b12 = mx;
+    return mx;
 }
 
-// NONMATCHING: 74% the original is the recursion unrolled 4 levels; recursive form kept, logic verified
-// 0x8040132C: containment test (other's level must not exceed self's; recurses into the children of self)
+// 0x803E2954 (defined in another TU as an inline function): level byte of the record behind p->v1()
+extern "C" inline unsigned char fn_803E2954(Itf* p) { return ((Rec*)p->v1())->b12; }
+
+// 0x8040132C: containment test: other is self itself, or (when its level does not exceed self's) is contained in
+// one of the children of self. The compiler inlines the recursion 8 levels deep.
 extern "C" long fn_8040132C(Itf* self, Itf* other) {
     if (other->v1() == self->v1()) return 1;
-    if (((Rec*)other->v1())->b12 > ((Rec*)self->v1())->b12) return 0;
-    Rec* n = (Rec*)self->v1();
-    for (unsigned long i = 0; i < n->b10; i++) {
-        if (fn_8040132C(n->w4[i], other)) return 1;
+    if (fn_803E2954(other) > ((Rec*)self->v1())->b12) return 0;
+    Itf** p = ((Rec*)self->v1())->w4;
+    unsigned long cnt = ((Rec*)self->v1())->b10;
+    while (cnt-- != 0) {
+        if (fn_8040132C(*p, other)) return 1;
+        p++;
     }
     return 0;
 }
 
-// NONMATCHING: 83% stack copies of key and flag and loop register allocation; logic verified
+// find(first, last, key): linear search, returns last when absent (inlined)
+inline KeyEnt* kfind(KeyEnt* first, KeyEnt* last, unsigned long key) {
+    for (; first != last; first++) {
+        if (key == first->key) return first;
+    }
+    return last;
+}
+
 // 0x80402098: fills the registration table (first call), creates the key vector and assigns the table indices
 extern "C" void fn_80402098() {
     unsigned char n = lbl_8054DA20;
     Itf** tbl = lbl_8054958C;
     if (lbl_8054EF28 == 0) {
-        for (unsigned char i = 0; i < n; i++) {
-            Rec* x = (Rec*)tbl[i]->v2();
-            x->b14 = i;
+        unsigned char idx;
+        unsigned long i;
+        for (i = 0; (unsigned char)i < n; i++) {
+            idx = i;
+            Rec* x = (Rec*)tbl[idx]->v2();
+            x->b14 = idx;
         }
         for (unsigned char i = 0; i < n; i++) fn_80401B00(tbl[i]);
         for (unsigned char i = 0; i < n; i++) fn_80401BD0(tbl[i]);
@@ -361,32 +404,38 @@ extern "C" void fn_80402098() {
     }
     lbl_8054EF24 = kv;
     for (unsigned char i = 1; i < n; i++) {
-        Itf* x = lbl_8054958C[i];
-        Rec* r1 = (Rec*)x->v1();
-        if (r1->b13 != 0) continue;
-        Rec* r2 = (Rec*)x->v1();
-        if (r2->w0 == 0) continue;
-        Rec* r3 = (Rec*)x->v1();
+        Itf* x = tbl[i];
+        if (((Rec*)x->v1())->b13 != 0) continue;
+        if (((Rec*)x->v1())->w0 == 0) continue;
         unsigned long key;
-        fn_80404504(&key, r3->w0);
-        KeyVec* v = lbl_8054EF24;
-        KeyEnt* e = v->data;
-        KeyEnt* end = v->data + v->count;
-        while (e != end && e->key != key) e++;
-        if (e == end) {
-            unsigned char gl = lbl_8054DA21;
+        unsigned long w = ((Rec*)x->v1())->w0;
+        fn_80404504(&key, w);
+        unsigned long k;
+        KeyEnt* end;
+        KeyVec* v;
+        KeyEnt* e;
+        k = key;
+        v = lbl_8054EF24;
+        e = v->data;
+        end = e + v->count;
+        e = kfind(e, end, k);
+        unsigned char* fp;
+        if (e != end) {
+            fp = &e->flag;
+        } else {
+            KeyEnt tmp;
+            tmp.key = k;
+            tmp.flag = lbl_8054DA21;
             if (v->count < v->cap) {
                 v->count++;
-                KeyEnt* ne = &v->data[v->count - 1];
-                ne->key = key;
-                ne->flag = gl;
+                unsigned long j = v->count - 1;
+                v->data[j] = tmp;
             } else {
                 unsigned char z = 0;
-                fn_8040277C(v, &key, &z);
+                fn_8040277C(v, &tmp, &z);
             }
-            v->data[v->count - 1].flag = i;
-        } else {
-            e->flag = i;
+            fp = &v->data[v->count - 1].flag;
         }
+        *fp = i;
     }
 }

@@ -176,7 +176,7 @@ extern "C" PAR* __dt__3PARFv(PAR* self, short flags) {
     return self;
 }
 
-// NONMATCHING: 81.8% register allocation and instruction order differ (size 284 vs 324); logic verified
+// NONMATCHING: 99.9% vtable load uses r7 instead of r12 (lwz r7,0(r3) / lwz r12,0x6c(r7)); logic verified
 // ---- 0x800C57E8: PAR::po_Duplicate(OBJ*, unsigned long, MDF*) (unnamed): copies this into a new instance
 extern "C" PAR* fn_800C57E8(PAR* self, OBJ* o, unsigned long flags, MDF* mdf) {
     PAR* n = (PAR*)((PAR* (*)(void*, OBJ*, MDF*))PAR_VSlot(self, 0x6C))(self, o, mdf);
@@ -187,15 +187,14 @@ extern "C" PAR* fn_800C57E8(PAR* self, OBJ* o, unsigned long flags, MDF* mdf) {
         n->SubSystem_SetNumber(self->count);
         for (unsigned long i = 0; i < self->count; i++) {
             if (self->table[i] != 0) {
-                PAR_subsystem* src = (PAR_subsystem*)self->table[i];
-                PAR_subsystem* d = n->po_SubSystem_Create(i, src->id1B4);
-                fn_8029C1D4((char*)src + 0x218, (char*)d + 0x218);
-                d->LinkParticleModel(src->model214);
-                d->f414 = src->f414;
-                if ((char*)d + 4 != (char*)src + 4) {
-                    memcpy((char*)d + 4, (char*)src + 4, 0x90);
+                PAR_subsystem* d = n->po_SubSystem_Create(i, ((PAR_subsystem*)self->table[i])->id1B4);
+                fn_8029C1D4((char*)self->table[i] + 0x218, (char*)d + 0x218);
+                d->LinkParticleModel(((PAR_subsystem*)self->table[i])->model214);
+                d->f414 = ((PAR_subsystem*)self->table[i])->f414;
+                if ((char*)d + 4 != (char*)self->table[i] + 4) {
+                    memcpy((char*)d + 4, (char*)self->table[i] + 4, 0x90);
                 }
-                d->w1B8 = src->w1B8;
+                d->w1B8 = ((PAR_subsystem*)self->table[i])->w1B8;
             }
         }
     }
@@ -214,7 +213,7 @@ void PAR::InitVisualInstance() {
     pt68.InitVisualInstance();
 }
 
-// NONMATCHING: 33.5% paired-single corner transform and box copies written as plain float code (size 784 vs 736); logic follows the asm
+// NONMATCHING: 0% (positional score) frame layout and paired-single corner transform (ps_muls0/ps_madds chain, dead element-matrix copy at r1+0x38) not reproduced; table-based logic verified against the asm
 // ---- 0x800C5990: PAR::ComputeGlobalBV()
 // Global box = union over the element subsystems with a model: the 8 corners of the model box (vectors model+0x28
 // and model+0x34) are mapped by the element's basis rows (element+0x4 / +0x14 / +0x24, 3x3 part only, as in the asm).
@@ -222,53 +221,49 @@ void PAR::ComputeGlobalBV() {
     if (f230 == 0) {
         return;
     }
-    if (count == 0) {
-        MTH_SetDefaultBox((MTH_tt_Box*)box2C);
-        f230 = 0;
-        return;
-    }
-    memset(box2C, 0, 0x24);
-    MTH_tt_Vector3* bmin = (MTH_tt_Vector3*)(box2C + 0x0C);
-    MTH_tt_Vector3* bmax = (MTH_tt_Vector3*)(box2C + 0x18);
-    fn_80017540(bmin, 340282346638528859811704183484516925440.0f, 340282346638528859811704183484516925440.0f, 340282346638528859811704183484516925440.0f);
-    fn_80017540(bmax, -340282346638528859811704183484516925440.0f, -340282346638528859811704183484516925440.0f, -340282346638528859811704183484516925440.0f);
-    for (unsigned long i = 0; i < count; i++) {
-        PAR_subsystem* s = (PAR_subsystem*)table[i];
-        if (s == 0 || s->model214 == 0) {
-            continue;
-        }
-        MTH_tt_Vector3 a;
+    if (table != 0) {
+        memset(box2C, 0, 0x24);
+        MTH_tt_Vector3* bmin = (MTH_tt_Vector3*)(box2C + 0x0C);
+        MTH_tt_Vector3* bmax = (MTH_tt_Vector3*)(box2C + 0x18);
+        fn_80017540(bmin, 340282346638528859811704183484516925440.0f, 340282346638528859811704183484516925440.0f, 340282346638528859811704183484516925440.0f);
+        fn_80017540(bmax, -340282346638528859811704183484516925440.0f, -340282346638528859811704183484516925440.0f, -340282346638528859811704183484516925440.0f);
         MTH_tt_Vector3 b;
-        char* m = (char*)s->model214;
-        a = *(MTH_tt_Vector3*)(m + 0x28);
-        b = *(MTH_tt_Vector3*)(m + 0x34);
-        MTH_tt_Vector3 corner[8];
-        float ax = a.x, ay = a.y, az = a.z;
-        float bx = b.x, by = b.y, bz = b.z;
-        fn_80017540(&corner[0], ax, ay, az);
-        fn_80017540(&corner[1], ax, by, az);
-        fn_80017540(&corner[2], bx, by, az);
-        fn_80017540(&corner[3], bx, ay, az);
-        fn_80017540(&corner[4], ax, ay, bz);
-        fn_80017540(&corner[5], ax, by, bz);
-        fn_80017540(&corner[6], bx, by, bz);
-        fn_80017540(&corner[7], bx, ay, bz);
-        MTH_tt_Vector3 lo;
+        MTH_tt_Vector3 a;
         MTH_tt_Vector3 hi;
-        fn_80017540(&lo, 340282346638528859811704183484516925440.0f, 340282346638528859811704183484516925440.0f, 340282346638528859811704183484516925440.0f);
-        fn_80017540(&hi, -340282346638528859811704183484516925440.0f, -340282346638528859811704183484516925440.0f, -340282346638528859811704183484516925440.0f);
-        char* e = (char*)s;
-        for (int k = 0; k < 8; k++) {
-            float cx = corner[k].x, cy = corner[k].y, cz = corner[k].z;
-            MTH_tt_Vector3 w;
-            w.x = *(float*)(e + 0x04) * cx + *(float*)(e + 0x14) * cy + *(float*)(e + 0x24) * cz;
-            w.y = *(float*)(e + 0x08) * cx + *(float*)(e + 0x18) * cy + *(float*)(e + 0x28) * cz;
-            w.z = *(float*)(e + 0x0C) * cx + *(float*)(e + 0x1C) * cy + *(float*)(e + 0x2C) * cz;
-            MTH_Vec3Min__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(&lo, &lo, &w);
-            MTH_Vec3Max__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(&hi, &hi, &w);
+        MTH_tt_Vector3 lo;
+        MTH_tt_Vector3 w[8];
+        MTH_tt_Vector3 corner[8];
+        for (void** p = table; p < table + count; p++) {
+            PAR_subsystem* s = (PAR_subsystem*)*p;
+            if (s == 0 || s->model214 == 0) {
+                continue;
+            }
+            a = *(MTH_tt_Vector3*)((char*)s->model214 + 0x28);
+            b = *(MTH_tt_Vector3*)((char*)s->model214 + 0x34);
+            fn_80017540(&corner[0], a.x, a.y, a.z);
+            fn_80017540(&corner[1], a.x, b.y, a.z);
+            fn_80017540(&corner[2], b.x, b.y, a.z);
+            fn_80017540(&corner[3], b.x, a.y, a.z);
+            fn_80017540(&corner[4], a.x, a.y, b.z);
+            fn_80017540(&corner[5], a.x, b.y, b.z);
+            fn_80017540(&corner[6], b.x, b.y, b.z);
+            fn_80017540(&corner[7], b.x, a.y, b.z);
+            fn_80017540(&lo, 340282346638528859811704183484516925440.0f, 340282346638528859811704183484516925440.0f, 340282346638528859811704183484516925440.0f);
+            fn_80017540(&hi, -340282346638528859811704183484516925440.0f, -340282346638528859811704183484516925440.0f, -340282346638528859811704183484516925440.0f);
+            char* e = (char*)s;
+            for (int k = 0; k < 8; k++) {
+                float cx = corner[k].x, cy = corner[k].y, cz = corner[k].z;
+                w[k].x = *(float*)(e + 0x04) * cx + *(float*)(e + 0x14) * cy + *(float*)(e + 0x24) * cz;
+                w[k].y = *(float*)(e + 0x08) * cx + *(float*)(e + 0x18) * cy + *(float*)(e + 0x28) * cz;
+                w[k].z = *(float*)(e + 0x0C) * cx + *(float*)(e + 0x1C) * cy + *(float*)(e + 0x2C) * cz;
+                MTH_Vec3Min__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(&lo, &lo, &w[k]);
+                MTH_Vec3Max__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(&hi, &hi, &w[k]);
+            }
+            MTH_Vec3Min__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(bmin, bmin, &lo);
+            MTH_Vec3Max__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(bmax, bmax, &hi);
         }
-        MTH_Vec3Min__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(bmin, bmin, &lo);
-        MTH_Vec3Max__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(bmax, bmax, &hi);
+    } else {
+        MTH_SetDefaultBox((MTH_tt_Box*)box2C);
     }
     f230 = 0;
 }
@@ -313,17 +308,16 @@ PAR_subsystem* PAR::po_SubSystem_GetByID(unsigned char id) {
     return 0;
 }
 
-// NONMATCHING: 60.7% element-array loop register allocation and loop form differ; logic verified
 // ---- 0x800C5DB0: PAR::K3D_LinkElementSubsystem()
 void PAR::K3D_LinkElementSubsystem() {
-    pt68.SetNumberSubSystemElement(count);
-    for (unsigned long i = 0; i < count; i++) {
+    unsigned long n = count;
+    pt68.SetNumberSubSystemElement(n);
+    for (unsigned long i = 0; i < n; i++) {
         PAR_subsystem* s = (PAR_subsystem*)table[i];
-        void** arr = *(void***)((char*)this + 0x224);
         if (s != 0 && s->model214 != 0) {
-            arr[i] = (char*)s + 0x218;
+            ((void**)(*(void***)((char*)this + 0x224)))[i] = (char*)s + 0x218;
         } else {
-            arr[i] = 0;
+            ((void**)(*(void***)((char*)this + 0x224)))[i] = 0;
         }
     }
 }
@@ -537,7 +531,7 @@ void* ZapSCRTrigger(void* p) {
     return cur;
 }
 
-// NONMATCHING: 66.7% record-by-record transcription of the loader (size 5292 vs 6364); logic follows the asm, register allocation and float expression order differ
+// NONMATCHING: 68.5% record-by-record transcription of the loader (size 5288 vs 6364); call sequence and field stores follow the asm, register allocation (r14-r31 vs r21-r31 saves), reloads of model/record pointers and unrolled loops differ
 // ---- 0x800C65BC: PAR::p_Callback_LoadPAR(LOA_tt_Ref*) (static loader callback)
 // Version (+0x8 u16) selects the record layout: < 0x2A refused, 0x2A-0x32 old per-model layout, >= 0x33 subsystem list.
 struct LOA_ref_ { char pad0[4]; unsigned long size; void* obj; };
@@ -677,8 +671,8 @@ void* PAR::p_Callback_LoadPAR(LOA_tt_Ref* ref_) {
     *(float*)(M + 0x10C) = LD_RDF(&cur);
     *(float*)(M + 0x110) = LD_RDF(&cur);
     *(float*)(M + 0x124) = LD_RDF(&cur);
+    *(float*)(M + 0x128) = LD_RDF(&cur);
     float f31 = LD_RDF(&cur);
-    *(float*)(M + 0x128) = f31;
     fn_8002CE84(M + 0x12C, &cur, 2, 0);
     fn_8002CE84(M + 0x138, &cur, 2, 0);
     *(unsigned char*)(M + 0x40) = LD_RD8(&cur);
@@ -788,15 +782,11 @@ void* PAR::p_Callback_LoadPAR(LOA_tt_Ref* ref_) {
     }
     *(float*)(M + 0x270) = LD_RDF(&cur);
     {
-        unsigned long n = *(unsigned long*)(M + 0x48);
-        if (n - 2 <= 2) {
-            // sphere
-            cur = MTH_pu8_LoadSphereFromBuffer__FP13MTH_tt_SpherePUc(M + 0x9C, cur);
-            memcpy(M + 0xC0, M + 0x9C, 0x10);
-            *(float*)(M + 0xCC) = f31;
-        } else if (n == 0) {
+        switch (*(unsigned long*)(M + 0x48)) {
+        case 0:
             fn_8002CE84(M + 0x9C, &cur, 2, 0);
-        } else if (n == 1) {
+            break;
+        case 1:
             cur = MTH_pu8_LoadBoxFromBuffer__FP10MTH_tt_BoxPUc(M + 0x9C, cur);
             memcpy(M + 0xC0, M + 0x9C, 0x24);
             *(float*)(M + 0xCC) = *(float*)(M + 0xA8) * f31;
@@ -805,10 +795,19 @@ void* PAR::p_Callback_LoadPAR(LOA_tt_Ref* ref_) {
             *(float*)(M + 0xD8) = *(float*)(M + 0xB4) * f31;
             *(float*)(M + 0xDC) = *(float*)(M + 0xB8) * f31;
             *(float*)(M + 0xE0) = *(float*)(M + 0xBC) * f31;
-        } else if (n == 5) {
+            break;
+        case 2:
+        case 3:
+        case 4:
+            cur = MTH_pu8_LoadSphereFromBuffer__FP13MTH_tt_SpherePUc(M + 0x9C, cur);
+            memcpy(M + 0xC0, M + 0x9C, 0x10);
+            *(float*)(M + 0xCC) = f31;
+            break;
+        case 5:
             cur = MTH_pu8_LoadCylinderFromBuffer__FP15MTH_tt_CylinderPUc(M + 0x9C, cur);
             memcpy(M + 0xC0, M + 0x9C, 0x14);
             *(float*)(M + 0xCC) = f31;
+            break;
         }
     }
     for (k = 0; k < 8; k++) {
@@ -822,6 +821,7 @@ void* PAR::p_Callback_LoadPAR(LOA_tt_Ref* ref_) {
     for (k = 0; k < *(unsigned long*)(M + 0x248); k++) {
         unsigned long o = k * 0xE4;
         char* R = *(char**)(M + 0x24C);
+        cur = (char*)ZapSCRTrigger(cur);
         *(unsigned short*)(R + o) = LD_RD16(&cur);
         *(unsigned short*)(R + o + 2) = LD_RD16(&cur);
         *(float*)(R + o + 4) = LD_RDF(&cur);

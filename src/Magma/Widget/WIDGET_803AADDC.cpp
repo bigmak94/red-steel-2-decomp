@@ -1,9 +1,14 @@
+#pragma use_lmw_stmw off        // the speed-mode functions save 5+ registers with _savegpr_N (not stmw)
+#pragma function_align 4        // the original has no loop alignment nops
 // Magma widget packet D0623 (speed mode = default "magma" profile, no mode header).
-// Shapes used here: a counted slot array (pointer at +4, count at +8, flag byte at +0x14, extra pointer at +0x10);
-// a vector-like buffer (data at +0, count at +4, capacity at +8); ref-counted handles (vtable at +0, count at +4,
-// release = vtable slot 0 with delete flag 1 when the count is 0 or below).
+// A binary-heap-like slot array (children of node i at 2i+1 / 2i+2): array pointer at +4, count at +8, extra
+// pointer at +0x10, flag byte at +0x14 (when set, every slot value is read through a keyed lookup).
+// Ref-counted handles (vtable at +0, count at +4, release = vtable slot 0 with delete flag 1).
+// Matching notes: the keyed slot read is an inline function (SlotGet) whose lookup key is a temporary of an `&&`
+// expression (guarded destructor flag) and a local of the second block; handles/keys are classes with an inline
+// release so the null test around the delete stays as in the asm. Index arithmetic (2i+1, 2i+2, i-1) goes through
+// tiny inline helpers: written inline it is folded (the original shows the unfolded subi/slwi/addi chain).
 
-// slot tree: array at +4, count at +8, flag byte at +0x14, extra pointer at +0x10
 struct Tree {
     long unk0;
     void** unk4;
@@ -20,24 +25,73 @@ struct Vec {
     unsigned long cap;
 };
 
+// ref-counted object: vtable slot 0 = deleting destructor, slot 8 = value accessor
+struct SlotVal {
+    virtual void* dtor(long del);
+    long refs;
+    virtual void f1(); virtual void f2(); virtual void f3(); virtual void f4();
+    virtual void f5(); virtual void f6(); virtual void f7();
+    virtual long* get();
+};
+
+// smart pointer to a SlotVal (inline release: the null test around the delete is kept as in the asm)
+struct SlotHnd {
+    SlotVal* p;
+    ~SlotHnd() { if (p) { if (p->refs <= 1) { if (p) p->dtor(1); } else p->refs = p->refs - 1; } }
+};
+
+extern "C" void fn_803F3404(SlotHnd* out, long kind, void* type);   // makes a handle into *out
+
+// lookup key: handle, kind (2), id (-1), flag (0); the generated destructor releases the handle
+struct SlotKey {
+    SlotHnd h;
+    long kind;
+    long id;
+    unsigned char flag;
+    SlotKey(void* type) {
+        {
+            SlotHnd a;
+            fn_803F3404(&a, 2, type);
+            h.p = a.p;
+            if (h.p) h.p->refs = h.p->refs + 1;
+        }
+        kind = 2;
+        id = -1;
+        flag = 0;
+    }
+};
+
+// slot object: vtable slot 12 (offset 0x38) returns the keyed value handle through a hidden pointer
+struct SlotObj {
+    virtual void v0(); virtual void v1(); virtual void v2(); virtual void v3();
+    virtual void v4(); virtual void v5(); virtual void v6(); virtual void v7();
+    virtual void v8(); virtual void v9(); virtual void v10(); virtual void v11();
+    virtual SlotHnd get(const SlotKey& k);
+};
+
+// by-value wrapper of a slot value passed by reference to the combine functions
+struct SlotArg {
+    void* v;
+    SlotArg(void* x) : v(x) {}
+};
+
 extern "C" {
 void fn_803A12E0();                                        // length_error path (fprintf + abort)
-void* fn_803F3404(void** out, long kind, void* type);      // makes a handle into *out
-long fn_803A98B8(void* obj, void* key);
-long fn_803D9310(void* obj, void** handle);
-long fn_803C9F28(void* obj, void** handle);
-void* fn_803E36D0(void* obj, void** handle);
-void** fn_803AA4A8(long type, void*** out);
-void** fn_803AE11C(void* obj, void*** out);
+long fn_803A98B8(void* obj, const SlotKey& key);
+long fn_803D9310(void* obj, const SlotArg& v);
+long fn_803C9F28(void* obj, const SlotArg& v);
+void* fn_803E36D0(void* obj, const SlotArg& v);
+void** fn_803AA4A8(long type, const SlotArg& v);
+void** fn_803AE11C(void* obj, const SlotArg& v);
 long fn_8040132C(void* obj, long id);
-void fn_803AB42C(Tree* self, unsigned long from);
+void fn_803AB42C(Tree* self, long from);
 long fn_803AB7DC(Tree* self, unsigned long* a1, unsigned long* a2);
 long fn_803AB458(Tree* self, unsigned long* a1, unsigned long* a2);
 long fn_803ABB94(Tree* self);
 unsigned long fn_803AC158(Vec* self, unsigned long n);
 void* fn_803AC230(Vec* self, short del);
 void fn_803AC2B0(Vec* self, unsigned long n, unsigned char* flag);
-void fn_803ABEE4(Vec* self, unsigned long n, void** val);
+void fn_803ABEE4(Vec* self, unsigned long n, void* const* val);
 void* fn_804008CC(void* self, long del);
 void fn_8040085C(void* self, long size, long count, long a, long b);
 void fn_804012AC(void* self);
@@ -59,39 +113,11 @@ extern char lbl_80497EA0[], lbl_80498DE8[], lbl_80498ED8[], lbl_80498EC8[];
 extern char lbl_8053FDB8[], lbl_8053FDC4[], lbl_8054D888, lbl_8054EC78;
 extern void* lbl_8054EC7C;                                // registrar object (vptr word)
 extern char lbl_8053FDD0[0x18];                          // second static object (vptr word first)
-extern char lbl_8054EE20[];                               // handle type descriptor
+extern char lbl_8054EE20;                                 // key type descriptor (small data)
 extern long lbl_8054EE70;                                 // shared zero word
 extern long lbl_8054EB10;                                 // word holding a table pointer, +0x80 used
 extern long lbl_80550FD8;
 extern char __files[];
-
-// ref-counted handle: vtable at +0 (slot 0 = deleting dtor), count at +4
-struct RefObj {
-    void** vt;
-    long refs;
-};
-
-// lookup key: ref-counted pointer, then kind (2), id (-1), flag (0) words
-struct Key {
-    RefObj* p;
-    long kind;
-    long id;
-    unsigned char flag;
-};
-
-#define REF_ACQ(p) do { if (p) (p)->refs = (p)->refs + 1; } while (0)
-#define REF_REL(p) do { \
-        if (p) { \
-            if ((p)->refs <= 1) ((void (*)(void*, long))((p)->vt[2]))((p), 1); \
-            else (p)->refs = (p)->refs - 1; \
-        } \
-    } while (0)
-
-// destructor of a local Key object (the this-check is kept as in the asm)
-#define KEY_DTOR(k) do { if (&(k) != 0) REF_REL((k).p); } while (0)
-
-// virtual call through an object pointer: VCALL(obj, 0x38) = object->vt[0x38]
-#define VPTR(o) (*(void***)(o))
 
 // static class object (0x15 bytes): vptr, name-ish word, zero word, id word, five flag bytes
 struct ClassObj {
@@ -103,114 +129,63 @@ struct ClassObj {
 };
 extern ClassObj lbl_8053FDA0;
 
+// slot accessor (returns a reference: an assignment through it loads the array pointer before the right side)
+inline void*& SlotAt(Tree* t, unsigned long i) { return t->unk4[i]; }
+
+inline unsigned long SlotPrev(unsigned long i) { return i - 1; }
+inline unsigned long SlotLeft(unsigned long i) { return i * 2 + 1; }
+inline unsigned long SlotRight(unsigned long i) { return i * 2 + 2; }
+
+// value of a keyed accessor object (shared zero word when it has none)
+inline long* SlotValPtr(const SlotHnd& r) {
+    long* p = r.p->get();
+    if (p == 0) p = &lbl_8054EE70;
+    return p;
+}
+
+// slot value: the raw slot, or (flag set) the value looked up through the slot's keyed accessor
+inline void* SlotGet(Tree* t, unsigned long idx) {
+    long v;
+    if (t->unk14 != 0) {
+        v = t->unk4[idx] != 0 && (fn_803A98B8(t->unk4[idx], SlotKey(&lbl_8054EE20)) & 1);
+        if (v) {
+            v = *SlotValPtr(((SlotObj*)t->unk4[idx])->get(SlotKey(&lbl_8054EE20)));
+        } else {
+            v = 0;
+        }
+    } else {
+        v = (long)t->unk4[idx];
+    }
+    return (void*)v;
+}
+
 // 0x803AADDC: tree->slot[idx] = *val
 extern "C" void fn_803AADDC(Tree* t, unsigned long idx, void** val) {
     t->unk4[idx] = *val;
 }
 
-// 0x803AADF0: NONMATCHING: 86% (slot search and insert follow the asm with key objects; the stack layout of the handle temporaries and the value registers differ)
+// 0x803AADF0: seed the slot array: slot 0 from the argument (or a lookup of its value), slot 1 from slot 0's value, then
+// the rest of the array through fn_803AB7DC / fn_803AB458 (counters in memory); on any failure clear all slots.
+// NONMATCHING: 99.5% (the original reloads t->unk4 at the start of both branches of the second slot read, two lwz; the
+// compiler reuses the load of the preceding null test here)
 extern "C" long fn_803AADF0(Tree* t, void** arg1) {
     if (t->unk8 == 0) {
         t->unk14 = 1;
         return 1;
     }
-    void* v28;
-    if (t->unk14 != 0) {
-        long held = 0;
-        Key k1;
-        long r28 = t->unk4[0] != 0;
-        if (r28) {
-            void* spC;
-            fn_803F3404(&spC, 2, lbl_8054EE20);
-            k1.p = (RefObj*)spC;
-            REF_ACQ(k1.p);
-            REF_REL((RefObj*)spC);
-            held = 1;
-            k1.kind = 2;
-            k1.id = -1;
-            k1.flag = 0;
-            r28 = fn_803A98B8(t->unk4[0], &k1) & 1;
-        }
-        if (held) KEY_DTOR(k1);
-        if (r28) {
-            void* sp8;
-            fn_803F3404(&sp8, 2, lbl_8054EE20);
-            Key k2;
-            k2.p = (RefObj*)sp8;
-            REF_ACQ(k2.p);
-            REF_REL((RefObj*)sp8);
-            k2.kind = 2;
-            k2.id = -1;
-            k2.flag = 0;
-            void* obj = t->unk4[0];
-            void* sp1C;
-            ((void (*)(void*, void*, void*))VPTR(obj)[0x38 / 4])(&sp1C, obj, &k2);
-            long* p = (long*)((void* (*)(void*))VPTR(sp1C)[0x28 / 4])(sp1C);
-            if (p == 0) p = &lbl_8054EE70;
-            v28 = (void*)*p;
-            REF_REL((RefObj*)sp1C);
-            KEY_DTOR(k2);
-        } else {
-            v28 = 0;
-        }
-    } else {
-        v28 = t->unk4[0];
-    }
+    void* v28 = SlotGet(t, 0);
     if (v28 != 0) {
         if (v28 == arg1[2]) {
-            t->unk4[0] = (void*)arg1;
+            SlotAt(t, 0) = (void*)arg1;
         } else {
-            void** key = (void**)v28;
-            t->unk4[0] = (void*)fn_803AA4A8(lbl_8054EB10 + 0x80, &key);
+            SlotAt(t, 0) = (void*)fn_803AA4A8(lbl_8054EB10 + 0x80, SlotArg(v28));
         }
         if (t->unk4[0] != 0) {
             unsigned long sp2C = 0;
             unsigned long sp28 = 0;
-            void* v4;
-            if (t->unk14 != 0) {
-                long held = 0;
-                long r28b = t->unk4[1] != 0;
-                Key k3;
-                if (r28b) {
-                    void* spC2;
-                    fn_803F3404(&spC2, 2, lbl_8054EE20);
-                    k3.p = (RefObj*)spC2;
-                    REF_ACQ(k3.p);
-                    REF_REL((RefObj*)spC2);
-                    held = 1;
-                    k3.kind = 2;
-                    k3.id = -1;
-                    k3.flag = 0;
-                    r28b = fn_803A98B8(t->unk4[1], &k3) & 1;
-                }
-                if (held) KEY_DTOR(k3);
-                if (r28b) {
-                    void* sp8b;
-                    fn_803F3404(&sp8b, 2, lbl_8054EE20);
-                    Key k4;
-                    k4.p = (RefObj*)sp8b;
-                    REF_ACQ(k4.p);
-                    REF_REL((RefObj*)sp8b);
-                    k4.kind = 2;
-                    k4.id = -1;
-                    k4.flag = 0;
-                    void* obj = t->unk4[1];
-                    void* sp18;
-                    ((void (*)(void*, void*, void*))VPTR(obj)[0x38 / 4])(&sp18, obj, &k4);
-                    long* p = (long*)((void* (*)(void*))VPTR(sp18)[0x28 / 4])(sp18);
-                    if (p == 0) p = &lbl_8054EE70;
-                    v4 = (void*)*p;
-                    REF_REL((RefObj*)sp18);
-                    KEY_DTOR(k4);
-                } else {
-                    v4 = 0;
-                }
-            } else {
-                v4 = t->unk4[1];
-            }
+            void* v4 = SlotGet(t, 1);
             if (v4 != 0) {
-                void** key = (void**)v4;
-                void** ins = fn_803AE11C(t->unk4[0], (void***)&key);
+                void** ins = fn_803AE11C(t->unk4[0], SlotArg(v4));
                 if (ins != 0) {
                     t->unk4[1] = (void*)ins;
                     sp2C += 1;
@@ -229,130 +204,29 @@ extern "C" long fn_803AADF0(Tree* t, void** arg1) {
     return 0;
 }
 
-// 0x803AB42C: NONMATCHING: 91% (loop body exact; the original places the loop entry branch without the alignment nop)
-// clear slots from `from` up to the count
-extern "C" void fn_803AB42C(Tree* t, unsigned long from) {
-    for (unsigned long i = from; i < t->unk8; i++) {
+// MSL length_error path without exceptions: message to stderr (FILE table + 0xA0), then abort. The literal is a
+// parameter of an inline function (the message address is built before the stderr address, as in the original).
+inline void SlotLengthError(const char* msg) {
+    fprintf((void*)(__files + 0xa0), msg);
+    abort();
+}
+
+// 0x803AB42C: clear slots from `from` up to the count
+extern "C" void fn_803AB42C(Tree* t, long from) {
+    for (long i = from; i < t->unk8; i++) {
         t->unk4[i] = 0;
     }
 }
 
-// 0x803AB458: NONMATCHING: 85% (handle temporaries follow the asm with key objects; stack slot and value register order differ)
-extern "C" long fn_803AB458(Tree* t, unsigned long* a1, unsigned long* a2) {
-    unsigned long idx = (*a1 * 2) + 1;
-    long r26 = 0;
-    void* v;
-    if (t->unk14 != 0) {
-        Key key1;
-        long held = 0;
-        r26 = t->unk4[idx] != 0;
-        if (r26) {
-            void* spC;
-            fn_803F3404(&spC, 2, lbl_8054EE20);
-            key1.p = (RefObj*)spC;
-            REF_ACQ(key1.p);
-            REF_REL((RefObj*)spC);
-            held = 1;
-            key1.kind = 2;
-            key1.id = -1;
-            key1.flag = 0;
-            r26 = fn_803A98B8(t->unk4[idx], &key1) & 1;
-        }
-        if (held) KEY_DTOR(key1);
-        if (r26) {
-            void* sp8;
-            fn_803F3404(&sp8, 2, lbl_8054EE20);
-            Key key2;
-            key2.p = (RefObj*)sp8;
-            REF_ACQ(key2.p);
-            REF_REL((RefObj*)sp8);
-            key2.kind = 2;
-            key2.id = -1;
-            key2.flag = 0;
-            void* obj = t->unk4[idx];
-            void* sp10;
-            ((void (*)(void*, void*, void*))VPTR(obj)[0x38 / 4])(&sp10, obj, &key2);
-            long* p = (long*)((void* (*)(void*))VPTR(sp10)[0x28 / 4])(sp10);
-            if (p == 0) p = &lbl_8054EE70;
-            v = (void*)*p;
-            REF_REL((RefObj*)sp10);
-            KEY_DTOR(key2);
-        } else {
-            v = 0;
-        }
-    } else {
-        v = t->unk4[idx];
-    }
-    if (v == 0) {
-        return 0;
-    }
-    void* sp14 = v;
-    void* r3 = fn_803E36D0(t->unk4[(*a2 - 1) * 2 + 2], (void**)&sp14);
-    if (r3 != 0) {
-        t->unk4[idx] = r3;
-        *a1 += 1;
-        if ((*a2 * 2) + 2 < t->unk8) {
-            return fn_803AB7DC(t, a1, a2);
-        }
-        return 1;
-    }
-    unsigned long i = idx;
-    while (i < t->unk8) {
-        t->unk4[i] = 0;
-        i++;
-    }
-    return 0;
-}
-
-// 0x803AB7DC: NONMATCHING: 85% (mirror of fn_803AB458 with the other child slot; same key objects and stack-slot differences)
+// 0x803AB7DC: mirror of fn_803AB458 for the right child of node *a2.
+// Defined BEFORE fn_803AB458 (out of address order): the original calls each other out of line; with 7DC first, 458 is
+// not inlined into it (and 458 still calls 7DC with a bl).
 extern "C" long fn_803AB7DC(Tree* t, unsigned long* a1, unsigned long* a2) {
-    unsigned long idx = (*a2 * 2) + 2;
+    unsigned long idx = SlotRight(*a2);
     long r29 = 0;
-    void* v;
-    if (t->unk14 != 0) {
-        Key key1;
-        long held = 0;
-        long r24 = t->unk4[idx] != 0;
-        if (r24) {
-            void* spC;
-            fn_803F3404(&spC, 2, lbl_8054EE20);
-            key1.p = (RefObj*)spC;
-            REF_ACQ(key1.p);
-            REF_REL((RefObj*)spC);
-            held = 1;
-            key1.kind = 2;
-            key1.id = -1;
-            key1.flag = 0;
-            r24 = fn_803A98B8(t->unk4[idx], &key1) & 1;
-        }
-        if (held) KEY_DTOR(key1);
-        if (r24) {
-            void* sp8;
-            fn_803F3404(&sp8, 2, lbl_8054EE20);
-            Key key2;
-            key2.p = (RefObj*)sp8;
-            REF_ACQ(key2.p);
-            REF_REL((RefObj*)sp8);
-            key2.kind = 2;
-            key2.id = -1;
-            key2.flag = 0;
-            void* obj = t->unk4[idx];
-            void* sp10;
-            ((void (*)(void*, void*, void*))VPTR(obj)[0x38 / 4])(&sp10, obj, &key2);
-            long* p = (long*)((void* (*)(void*))VPTR(sp10)[0x28 / 4])(sp10);
-            if (p == 0) p = &lbl_8054EE70;
-            v = (void*)*p;
-            REF_REL((RefObj*)sp10);
-            KEY_DTOR(key2);
-        } else {
-            v = 0;
-        }
-    } else {
-        v = t->unk4[idx];
-    }
+    void* v = SlotGet(t, idx);
     if (v != 0) {
-        void* sp14 = v;
-        r29 = fn_803C9F28(t->unk4[(*a1 - 1) * 2 + 1], (void**)&sp14);
+        r29 = fn_803C9F28(t->unk4[SlotLeft(*a1 - 1)], SlotArg(v));
     }
     if (r29 != 0) {
         t->unk4[idx] = (void*)r29;
@@ -360,68 +234,43 @@ extern "C" long fn_803AB7DC(Tree* t, unsigned long* a1, unsigned long* a2) {
         if (idx + 1 == t->unk8 - 1 && fn_8040132C(t->unk10, lbl_80550FD8) != 0) {
             return fn_803ABB94(t);
         }
-        if ((*a1 * 2) + 1 < t->unk8) {
+        if (SlotLeft(*a1) < t->unk8) {
             return fn_803AB458(t, a1, a2);
         }
         return 1;
     }
-    unsigned long i = idx;
-    while (i < t->unk8) {
-        t->unk4[i] = 0;
-        i++;
-    }
+    fn_803AB42C(t, idx);
     return 0;
 }
 
-// 0x803ABB94: NONMATCHING: 81% (flag path matches block by block with key objects; the original keeps six callee-saved registers and orders the stack slots differently)
+// 0x803AB458: fill the left child of node *a1 from the parent pair, then continue with the right child
+extern "C" long fn_803AB458(Tree* t, unsigned long* a1, unsigned long* a2) {
+    unsigned long idx = SlotLeft(*a1);
+    void* v = SlotGet(t, idx);
+    if (v == 0) {
+        return 0;
+    }
+    void* r3 = fn_803E36D0(t->unk4[SlotRight(*a2 - 1)], SlotArg(v));
+    if (r3 != 0) {
+        t->unk4[idx] = r3;
+        *a1 += 1;
+        if (SlotRight(*a2) < t->unk8) {
+            return fn_803AB7DC(t, a1, a2);
+        }
+        return 1;
+    }
+    fn_803AB42C(t, idx);
+    return 0;
+}
+
+// 0x803ABB94: last slot of the array from the previous slot
 extern "C" long fn_803ABB94(Tree* t) {
     long r30 = 0;
     unsigned long last = t->unk8 - 1;
-    long r26;
-    if (t->unk14 != 0) {
-        long r27 = 0;
-        Key key1;
-        r26 = t->unk4[last] != 0;
-        if (r26) {
-            void* spC;
-            fn_803F3404(&spC, 2, lbl_8054EE20);
-            key1.p = (RefObj*)spC;
-            REF_ACQ(key1.p);
-            REF_REL((RefObj*)spC);
-            r27 = 1;
-            key1.kind = 2;
-            key1.id = -1;
-            key1.flag = 0;
-            r26 = fn_803A98B8(t->unk4[last], &key1) & 1;
-        }
-        if (r27) KEY_DTOR(key1);
-        if (r26) {
-            void* sp8;
-            fn_803F3404(&sp8, 2, lbl_8054EE20);
-            Key key2;
-            key2.p = (RefObj*)sp8;
-            REF_ACQ(key2.p);
-            REF_REL((RefObj*)sp8);
-            key2.kind = 2;
-            key2.id = -1;
-            key2.flag = 0;
-            void* obj = t->unk4[last];
-            void* sp10;
-            ((void (*)(void*, void*, void*))VPTR(obj)[0x38 / 4])(&sp10, obj, &key2);
-            long* p = (long*)((void* (*)(void*))VPTR(sp10)[0x28 / 4])(sp10);
-            if (p == 0) p = &lbl_8054EE70;
-            r26 = *p;
-            REF_REL((RefObj*)sp10);
-            KEY_DTOR(key2);
-        } else {
-            r26 = 0;
-        }
-    } else {
-        r26 = (long)t->unk4[last];
-    }
-    if (r26 != 0) {
-        void* sp14 = (void*)r26;
-        r30 = fn_803D9310(t->unk4[last - 1], (void**)&sp14);
+    void* v = SlotGet(t, last);
+    if (v != 0) {
+        void* o = t->unk4[SlotPrev(last)];
+        r30 = fn_803D9310(o, SlotArg(v));
     }
     t->unk4[last] = (void*)r30;
     return r30 != 0;
@@ -433,64 +282,8 @@ extern "C" void fn_803ABE98(Vec* self, void** val) {
     fn_803ABEE4(self, 1, val);
 }
 
-// 0x803ABEE4: realloc + append n copies of *val (old elements copied backward, then swap and destroy the old buffer)
-// NONMATCHING: 74% (the original keeps the vector temporaries and a dead aux word on the stack, and the copy loop uses a counter)
-extern "C" void fn_803ABEE4(Vec* self, unsigned long n, void** val) {
-    Vec tmp;
-    tmp.data = 0;
-    tmp.count = 0;
-    tmp.cap = 0;
-    unsigned long cap = self->cap;
-    unsigned long extra = self->count + n - cap;
-    if (extra > 0x3FFFFFFFUL - cap) {
-        fn_803A12E0();
-    }
-    unsigned long newcap;
-    if (cap < 0x15555555UL) {
-        unsigned long t = (3 * (cap + 1)) / 5;
-        unsigned long* m = (t >= extra) ? &t : &extra;
-        newcap = cap + *m;
-    } else if (cap < 0x2AAAAAAAUL) {
-        unsigned long t = (cap + 1) >> 1;
-        unsigned long* m = (t >= extra) ? &t : &extra;
-        newcap = cap + *m;
-    } else {
-        newcap = 0x3FFFFFFFUL;
-    }
-    unsigned char flag = 0;
-    fn_803AC2B0(&tmp, newcap, &flag);
-    unsigned long old = self->count;
-    void** dst = tmp.data + (tmp.count + old);
-    for (unsigned long i = 0; i < n; i++) {
-        dst[i] = *val;
-    }
-    tmp.count += n;
-    void** first = self->data;
-    void** last = first + self->count;
-    dst = tmp.data + old;
-    while (last != first) {
-        last--;
-        dst--;
-        if (dst != 0) {
-            *dst = *last;
-        }
-        tmp.count++;
-        old--;
-    }
-    self->count = 0;
-    unsigned long ocap = self->cap;
-    self->cap = tmp.cap;
-    tmp.cap = ocap;
-    void** odata = self->data;
-    self->data = tmp.data;
-    tmp.data = odata;
-    self->count = tmp.count;
-    tmp.count = 0;
-    fn_803AC230(&tmp, -1);
-}
-
-// 0x803AC158: growth helper (returns the new element count, or throws length_error)
-// NONMATCHING: 99.7% (one stack-slot ordering difference)
+// 0x803AC158: new capacity for growing by n elements (length_error when n exceeds the room left); defined before
+// fn_803ABEE4 so that one inlines it (the out-of-line copy follows in the object)
 extern "C" unsigned long fn_803AC158(Vec* self, unsigned long n) {
     unsigned long cap = self->cap;
     if (n > 0x3FFFFFFFUL - cap) {
@@ -498,15 +291,65 @@ extern "C" unsigned long fn_803AC158(Vec* self, unsigned long n) {
     }
     if (cap < 0x15555555UL) {
         unsigned long t = (3 * (cap + 1)) / 5;
-        unsigned long* m = (t >= n) ? &t : &n;
+        unsigned long* m = (t < n) ? &n : &t;
         return cap + *m;
     }
     if (cap < 0x2AAAAAAAUL) {
         unsigned long t = (cap + 1) >> 1;
-        unsigned long* m = (t >= n) ? &t : &n;
+        unsigned long* m = (t < n) ? &n : &t;
         return cap + *m;
     }
     return 0x3FFFFFFFUL;
+}
+
+// temporary vector of the realloc path: data/count/cap as Vec, a pointer to the owner's capacity, the old count
+struct VecBuf {
+    Vec v;
+    unsigned long* capref;
+    unsigned long old;
+};
+
+// 0x803ABEE4: realloc + append n copies of *val (old elements copied backward, then swap and destroy the old buffer)
+extern "C" void fn_803ABEE4(Vec* self, unsigned long n, void* const* val) {
+    VecBuf tmp;
+    tmp.v.data = 0;
+    tmp.v.count = 0;
+    tmp.v.cap = 0;
+    tmp.capref = &self->cap;
+    tmp.old = 0;
+    unsigned long newcap = fn_803AC158(self, self->count + n - self->cap);
+    unsigned char flag = 0;
+    fn_803AC2B0(&tmp.v, newcap, &flag);
+    tmp.old = self->count;
+    void** dst = tmp.v.data + tmp.old + tmp.v.count;
+    unsigned long cnt = n;
+    for (; cnt > 0; cnt--, dst++) {
+        *dst = *val;
+    }
+    tmp.v.count += n;
+    void** last;
+    void** first = self->data;
+    last = first + self->count;
+    dst = tmp.v.data + tmp.old;
+    while (last > first) {
+        last--;
+        dst--;
+        if (dst != 0) {
+            *dst = *last;
+        }
+        tmp.old--;
+        tmp.v.count++;
+    }
+    self->count = 0;
+    unsigned long ocap = self->cap;
+    self->cap = tmp.v.cap;
+    tmp.v.cap = ocap;
+    void** odata = self->data;
+    self->data = tmp.v.data;
+    tmp.v.data = odata;
+    self->count = tmp.v.count;
+    tmp.v.count = 0;
+    fn_803AC230(&tmp.v, -1);
 }
 
 // 0x803AC230: vector destructor body (clear count, free data through the hook, delete when del > 0)
@@ -527,11 +370,11 @@ extern "C" void* fn_803AC230(Vec* self, short del) {
 }
 
 // 0x803AC2B0: allocate n element slots through the new hook; sets data and capacity
-// NONMATCHING: 91% (the original loads the allocator object before the stderr address for fprintf)
+// NONMATCHING: 91.4% (fprintf call: the original builds the message address (r4) before the stderr address (r3);
+// the compiler emits the two constant addresses in parameter order; same quirk as fn_803A12E0 in the ACTION files)
 extern "C" void fn_803AC2B0(Vec* self, unsigned long n, unsigned char* flag) {
     if (n > 0x3FFFFFFFUL) {
-        fprintf((void*)(__files + 0xa0), (const char*)lbl_80498EF0);
-        abort();
+        SlotLengthError("vector length error");
     }
     void* p = lbl_8054DA18(n * 4, *(void**)lbl_80544948);
     self->data = (void**)p;

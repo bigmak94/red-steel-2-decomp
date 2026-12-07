@@ -50,7 +50,24 @@ void* memset(void*, int, unsigned long);
 }
 extern unsigned char attr_list[];
 extern float lbl_8054F258;
-extern unsigned char* lbl_8054E1C8;
+// WGL shadow copy of the GX state (lbl_8054E1C8): m00 != 0 forces every cached setter to re-send its state.
+struct HW_State {
+    long m00;                                 // 0x00 force flag
+    unsigned char p04[0x84 - 4];
+    long m84;                                 // 0x84..0x94 blend mode cache (fn_8033FBF0)
+    unsigned char m88;
+    long m8c, m90;
+    unsigned char m94;
+    unsigned char p95[0xA8 - 0x95];
+    unsigned char ma8, ma9, maa, mab;         // 0xA8 number of colour channels, 0xA9 / 0xAA flags
+    long mac;
+    long ab0[16];                             // 0xB0 TEV swap tables (ras / tex sel per stage)
+    long af0[16];                             // 0xF0
+    unsigned char m130, m131;                 // 0x130 colour / alpha update
+    unsigned char p132[0x1B8 - 0x132];
+    long m1b8;                                // 0x1B8 current matrix dirty
+};
+extern HW_State* lbl_8054E1C8;
 extern "C" {
 
 void GXGetProjectionv(float* p);
@@ -98,7 +115,9 @@ public:
     void OSFontPrintErrorMsg(const char*);
     unsigned char p0[0x858];                  // after the vptr
     unsigned long u85c;                       // 0x85C
-    unsigned char p1[0x19FE4];
+    unsigned char p1[0x874 - 0x860];
+    unsigned long u874;                       // 0x874 (render height)
+    unsigned char p1b[0x1AE44 - 0x878];
     unsigned short u1AE44;                    // 0x1AE44 (width)
     unsigned short u1AE46;                    // 0x1AE46 (height)
 };
@@ -122,7 +141,10 @@ public:
     static void DrawMessage(_GXColor, char*, ...);
 };
 
-void RVL_Screen::PaintScreen(bool useTex, float x0, float y0, float x1, float y1,
+// Draws one screen-aligned quad in 2D (ortho 0..width x 0..height, y down): rows y0..y1 (floats 1-2) and columns x0..x1
+// (floats 3-4), RGBA colour (c0..c3) on every corner, optional full texture (0,0)-(1,1) when useTex. Saves and restores the
+// projection, viewport, vertex descriptors and cull mode around the draw. flagZ keeps the alpha-compare cache flag (0xAA) on.
+void RVL_Screen::PaintScreen(bool useTex, float y0, float y1, float x0, float x1,
                              unsigned char c0, unsigned char c1, unsigned char c2, unsigned char c3, bool flagZ) {
     float proj[7];
     float vp[6];
@@ -138,71 +160,75 @@ void RVL_Screen::PaintScreen(bool useTex, float x0, float y0, float x1, float y1
     float w = (float)(unsigned long)lbl_8054E178->u1AE44;
     C_MTXOrtho(m48, 0.0f, h, 0.0f, w, 0.0f, lbl_8054F258);
     GXLoadPosMtxImm(m88, 0);
-    unsigned char* K = lbl_8054E1C8;
-    if (*(unsigned long*)(K + 0x1b8) != 0 || *(unsigned long*)K != 0) {
+    HW_State* K = lbl_8054E1C8;
+    if (K->m1b8 != 0 || K->m00 != 0) {
         GXSetCurrentMtx(0);
-        *(unsigned long*)(K + 0x1b8) = 0;
+        K->m1b8 = 0;
     }
     GXSetProjection(m48, 1);
-    unsigned long hk = *(unsigned long*)((char*)lbl_8054E178 + 0x874);
-    GXSetViewport(0.0f, 0.0f, (float)(unsigned long)lbl_8054E178->u1AE44, (float)hk, 0.0f, 1.0f);
-    GXSetScissor(0, 0, lbl_8054E178->u1AE44, hk);
+    float vh = (float)lbl_8054E178->u874;
+    float vw = (float)(unsigned long)lbl_8054E178->u1AE44;
+    GXSetViewport(0.0f, 0.0f, vw, vh, 0.0f, 1.0f);
+    GXSetScissor(0, 0, lbl_8054E178->u1AE44, lbl_8054E178->u874);
     fn_8020AD6C(0);
     fn_8020A740(0, 3, 0);
-    if (*(unsigned char*)(lbl_8054E1C8 + 0xa8) != 1 || *(unsigned long*)lbl_8054E1C8 != 0) {
-        *(unsigned char*)(lbl_8054E1C8 + 0xa8) = 1;
+    K = lbl_8054E1C8;
+    if (K->ma8 != 1 || K->m00 != 0) {
+        K->ma8 = 1;
         fn_8033E030(1);
     }
     fn_8033E060(4, 0, 0, 1, 0, 0, 2);
-    if (*(unsigned char*)(lbl_8054E1C8 + 0x130) != 1 || *(unsigned long*)lbl_8054E1C8 != 0) {
+    K = lbl_8054E1C8;
+    if (K->m130 != 1 || K->m00 != 0) {
         fn_80340370(1);
-        *(unsigned char*)(lbl_8054E1C8 + 0x130) = 1;
+        K->m130 = 1;
     }
-    if (*(unsigned char*)(lbl_8054E1C8 + 0x131) != 1 || *(unsigned long*)lbl_8054E1C8 != 0) {
+    K = lbl_8054E1C8;
+    if (K->m131 != 1 || K->m00 != 0) {
         fn_803403A0(1);
-        *(unsigned char*)(lbl_8054E1C8 + 0x131) = 1;
+        K->m131 = 1;
     }
-    for (long i = 0; i < 8; i++) {
-        unsigned long off = i * 4;
-        if (*(unsigned long*)(lbl_8054E1C8 + 0xb0 + off) != 0 || *(unsigned long*)(lbl_8054E1C8 + 0xf0 + off) != 0 ||
-            *(unsigned long*)lbl_8054E1C8 != 0) {
-            *(unsigned long*)(lbl_8054E1C8 + 0xb0 + off) = 0;
-            *(unsigned long*)(lbl_8054E1C8 + 0xf0 + off) = 0;
-            fn_8033FB30(i, *(long*)(lbl_8054E1C8 + 0xb0 + off), *(long*)(lbl_8054E1C8 + 0xf0 + off));
+    for (unsigned long i = 0; i < 8; i++) {
+        K = lbl_8054E1C8;
+        if (K->ab0[i] != 0 || K->af0[i] != 0 || K->m00 != 0) {
+            K->ab0[i] = 0;
+            K->af0[i] = 0;
+            fn_8033FB30(i, K->ab0[i], K->af0[i]);
         }
         GXSetTevDirect(i);
     }
     fn_80006778(0, 0.0f, 0.0f, 0.0f, 0.0f);
     K = lbl_8054E1C8;
-    if (*(unsigned long*)(K + 0x84) != 7 || *(unsigned char*)(K + 0x88) != 0 ||
-        *(unsigned long*)(K + 0x8c) != 1 || *(unsigned long*)(K + 0x90) != 0 ||
-        *(unsigned char*)(K + 0x94) != 0 || *(unsigned long*)K != 0) {
+    if (K->m84 != 7 || K->m88 != 0 || K->m8c != 1 || K->m90 != 0 || K->m94 != 0 || K->m00 != 0) {
         fn_8033FBF0(7, 0, 1, 0, 0);
-        *(unsigned long*)(K + 0x84) = 7;
-        *(unsigned char*)(K + 0x88) = 0;
-        *(unsigned long*)(K + 0x8c) = 1;
-        *(unsigned long*)(K + 0x90) = 0;
-        *(unsigned char*)(K + 0x94) = 0;
+        K->m84 = 7;
+        K->m88 = 0;
+        K->m8c = 1;
+        K->m90 = 0;
+        K->m94 = 0;
     }
     if (flagZ) {
-        if (*(unsigned char*)(lbl_8054E1C8 + 0xaa) != 1 || *(unsigned long*)lbl_8054E1C8 != 0) {
-            *(unsigned char*)(lbl_8054E1C8 + 0xaa) = 1;
+        K = lbl_8054E1C8;
+        if (K->maa != 1 || K->m00 != 0) {
+            K->maa = 1;
             fn_8033FE20(1);
         }
+        if (useTex) {
+            GXSetTexCoordGen2(0, 1, 4, 0x3c, 0, 0x7d);
+            fn_8033FCC0(0, 0, 0, 4);
+            GXSetTevOp(0, 0);
+            K = lbl_8054E1C8;
+            K->ma9 = 1;
+            fn_8033C280(1, K);
+        } else {
+            fn_8033FCC0(0, 0xff, 0xff, 4);
+            GXSetTevOp(0, 4);
+            K = lbl_8054E1C8;
+            K->ma9 = 0;
+            fn_8033C280(0, K);
+        }
     }
-    if (useTex) {
-        GXSetTexCoordGen2(0, 1, 4, 0x3c, 0, 0x7d);
-        fn_8033FCC0(0, 0, 0, 4);
-        GXSetTevOp(0, 0);
-        *(unsigned char*)(lbl_8054E1C8 + 0xa9) = 1;
-        fn_8033C280(1, lbl_8054E1C8);
-    } else {
-        fn_8033FCC0(0, 0xff, 0xff, 4);
-        GXSetTevOp(0, 4);
-        *(unsigned char*)(lbl_8054E1C8 + 0xa9) = 0;
-        fn_8033C280(0, lbl_8054E1C8);
-    }
-    memset(lbl_8054E1C8 + 0x34, 0, 0x50);
+    memset((char*)lbl_8054E1C8 + 0x34, 0, 0x50);
     GXClearVtxDesc();
     WGL_SetVtxDesc__F7_GXAttr11_GXAttrType(9, 1);
     WGL_SetVtxDesc__F7_GXAttr11_GXAttrType(0xb, 1);
@@ -234,8 +260,9 @@ void RVL_Screen::PaintScreen(bool useTex, float x0, float y0, float x1, float y1
     fn_8020A740(1, 3, 1);
     GXSetVtxDescv(attr_list);
     if (!flagZ || useTex) {
-        *(unsigned char*)(lbl_8054E1C8 + 0xa9) = 1;
-        fn_8033C280(1, lbl_8054E1C8);
+        K = lbl_8054E1C8;
+        K->ma9 = 1;
+        fn_8033C280(1, K);
     }
 }
 
@@ -259,7 +286,6 @@ void RVL_Screen::ScreenDisplay(_GXTexObj* tex, unsigned char c, unsigned long a,
     ScreenDisplay(tex, col, a, b, d);
 }
 
-// NONMATCHING: 99.8% operand order of the fmuls for w * 0.125f
 void RVL_Screen::ScreenDisplay(_GXTexObj* tex, _GXColor col, unsigned long a, unsigned long b, unsigned long c) {
     unsigned long wasOn = 0;
     if (lbl_8054EB00 == 0 || lbl_8054EB00->u104 < 1) wasOn = 1;
@@ -279,7 +305,7 @@ void RVL_Screen::ScreenDisplay(_GXTexObj* tex, _GXColor col, unsigned long a, un
     float f3 = zero;
     if (a != 0) {
         PaintScreen(false, zero, h, zero, w, col.r, col.g, col.b, col.a, true);
-        float d = w * 0.125f;
+        float d = w / 8.0f;
         f3 = zero + d;
         w = w - d;
     }

@@ -1,6 +1,7 @@
 // Ubisoft Wii system layer: NAND save/banner state machine and NCD request handling. Packet D0553, 0x80388460-0x80389FF8.
 // Compiled with the engine flags (-O4,s -opt nopeephole): see src/Magma/include/mgm_mode_wii.h.
 #include "mgm_mode_wii.h"
+#pragma pool_data on   // the unit was built with data/string pooling (see fn_80389AC4)
 
 struct TPLHeader { unsigned short height, width; unsigned long format; char* data; };
 struct TPLDescriptor { TPLHeader* textureHeader; void* CLUTHeader; };
@@ -63,7 +64,7 @@ struct NcdReq {
     long unk80, unk84;
     void* unk88;
     long unk8C, unk90, unk94, unk98;
-    unsigned char unk9C;
+    bool unk9C;
     char pad9D[3];
     long unkA0, unkA4, unkA8, unkAC;
     unsigned char unkB0;
@@ -85,7 +86,7 @@ long fn_80389AC4(NcdReq*);
 extern char ncdMutex[];
 extern long lbl_8054EA8C;
 extern long lbl_8054EAFC;
-extern long lbl_804A8028;
+extern long lbl_804A8028[0x12];
 extern void* lbl_80495D18[];
 
 
@@ -122,9 +123,6 @@ long fn_8038B134(long);
 long fn_8038B18C(long, long);
 }
 
-extern char lbl_80446D08[];
-extern char lbl_80550DA8[];
-extern char lbl_80550DAC[];
 extern char lbl_8053EE60[];
 extern "C" {
 long fn_8038ADE4(long);
@@ -148,29 +146,25 @@ void* memset(void*, long, unsigned long);
 
 
 // NAND banner load: TPL palette -> banner buffer (banner image + up to 8 extra frames with 2-bit flags)
-// NONMATCHING: 98.2% register allocation (pal, loop counter, banner base pointer in other registers)
 extern "C" void fn_80388460(TPLPalette* pal, long arg1, long arg2, long arg3) {
     char name[256];
+    BnrBuf* b;
+    unsigned long i;
     long flag = 0;
     if (arg3 != 0) {
         flag |= 1;
     }
     NANDInitBanner(&lbl_8052FDA0, flag, arg1, arg2);
-    memcpy((char*)&lbl_8052FDA0 + 0xA0, TPLGet(pal, 0)->textureHeader->data, 0x6000);
-    for (unsigned long i = 1; i < pal->numDescriptors && (long)i < 9; i++) {
-        memcpy((char*)&lbl_8052FDA0 + 0x60A0 + (i - 1) * 0x1200, TPLGet(pal, i)->textureHeader->data, 0x1200);
-        unsigned long sh = (i - 1) * 2;
-        unsigned short f = lbl_8052FDA0.flags8;
-        unsigned long t = f & ~(3 << sh);
-        t = t | (2 << sh);
-        lbl_8052FDA0.flags8 = (unsigned short)t;
+    memcpy((char*)(b = &lbl_8052FDA0) + 0xA0, TPLGet(pal, 0)->textureHeader->data, 0x6000);
+    for (i = 1; i < pal->numDescriptors && (long)i < 9; i++) {
+        memcpy((char*)b + 0x60A0 + (i - 1) * 0x1200, TPLGet(pal, i)->textureHeader->data, 0x1200);
+        b->flags8 = (b->flags8 & ~(3 << ((i - 1) * 2))) | (2 << ((i - 1) * 2));
     }
     sprintf(name, lbl_80446CF8, lbl_8052FC00);
     fn_803886E4((long)name, (long)&lbl_8052FDA0, 0xF0A0, 0);
 }
 
 // NAND open of a file (retry on busy), async completion through fn_803893E4; *outFlag = 1 if the file exists
-// NONMATCHING: 96.7% layout of the case blocks (target falls through to the return)
 extern "C" long fn_80388584(const char* path, long* outFlag) {
     char info[0x94];
     long r;
@@ -188,14 +182,14 @@ extern "C" long fn_80388584(const char* path, long* outFlag) {
         }
     } while (lbl_8054EACC == 0);
     switch (lbl_8054EAD0) {
+    default:
+        return 3;
     case 0:
         *outFlag = 1;
         break;
     case -12:
         *outFlag = 0;
         break;
-    default:
-        return 3;
     }
     if (lbl_8054EAD0 == 0) {
         lbl_8054EACC = 0;
@@ -248,32 +242,28 @@ extern "C" long fn_80388720(long a, long b, long c, long d) {
 }
 
 // NAND save state machine (10 states, jump table jumptable_80495C08); returns 0 while busy, else the result code
-// NONMATCHING: 66.8% switch lowering and single-exit layout of the 10-state machine
 extern "C" long fn_8038874C() {
     long r;
+    long v;
     switch (lbl_8054D7C8) {
     case 0:
         lbl_8054EACC = 0;
         r = NANDOpenAsync((const char*)lbl_8054EAE4, lbl_8052FCFC, 2, (void*)fn_803893E4, lbl_8052FC40);
         if (r == -3) {
-            return 0;
+            break;
         }
-        if (r == 0) {
-            lbl_8054D7C8 = 1;
-            return 0;
+        if (r != 0 && (lbl_8054EAF4 != 0 || r != -12)) {
+            lbl_8054D7C8 = 10;
+            return 3;
         }
-        if (lbl_8054EAF4 == 0 && r == -12) {
-            lbl_8054D7C8 = 1;
-            return 0;
-        }
-        lbl_8054D7C8 = 10;
-        return 3;
+        lbl_8054D7C8 = 1;
+        break;
     case 1:
         if (lbl_8054EAD4 != 0) {
             lbl_8054EAD4(0);
         }
         if (lbl_8054EACC == 0) {
-            return 0;
+            break;
         }
         r = lbl_8054EAD0;
         if (r != 0 && (lbl_8054EAF4 != 0 || r != -12)) {
@@ -282,182 +272,186 @@ extern "C" long fn_8038874C() {
         }
         if (r == -12) {
             lbl_8054D7C8 = 2;
-            return 0;
+            break;
         }
         if (lbl_8054EAF0 > 0) {
             lbl_8054D7C8 = 4;
         } else {
             lbl_8054D7C8 = 6;
         }
-        return 0;
+        break;
     case 2:
         lbl_8054EACC = 0;
         r = fn_802BE190((void*)lbl_8054EAE4, 0x30, 0, (void*)fn_803893E4, lbl_8052FC40);
         if (r == -3) {
-            return 0;
+            break;
         }
-        if (r == 0 || r == -6) {
-            lbl_8054D7C8 = 3;
-            return 0;
+        if (r != 0 && r != -6) {
+            lbl_8054D7C8 = 10;
+            switch (r) {
+            case -4:
+                return 4;
+            case -11:
+                return 6;
+            default:
+                return 3;
+            }
         }
-        lbl_8054D7C8 = 10;
-        if (r == -4) {
-            return 4;
-        }
-        if (r == -11) {
-            return 6;
-        }
-        return 3;
+        lbl_8054D7C8 = 3;
+        break;
     case 3:
         if (lbl_8054EAD4 != 0) {
             lbl_8054EAD4(0);
         }
         if (lbl_8054EACC == 0) {
-            return 0;
+            break;
         }
         r = lbl_8054EAD0;
-        if (r == 0 || r == -6) {
-            lbl_8054EAF4 = lbl_8054EAF4 + 1;
-            lbl_8054D7C8 = 0;
-            return 0;
+        if (r != 0 && r != -6) {
+            lbl_8054D7C8 = 10;
+            switch (r) {
+            case -4:
+                return 4;
+            case -11:
+                return 6;
+            default:
+                return 3;
+            }
         }
-        lbl_8054D7C8 = 10;
-        if (r == -4) {
-            return 4;
-        }
-        if (r == -11) {
-            return 6;
-        }
-        return 3;
+        lbl_8054EAF4 = lbl_8054EAF4 + 1;
+        lbl_8054D7C8 = 0;
+        break;
     case 4:
         lbl_8054EACC = 0;
         r = NANDSeekAsync(lbl_8052FCFC, lbl_8054EAF0, 0, (void*)fn_803893E4, lbl_8052FC40);
         if (r == -3) {
-            return 0;
+            break;
         }
-        if (r == 0) {
-            lbl_8054D7C8 = 5;
-            return 0;
+        if (r != 0) {
+            lbl_8054D7C8 = 10;
+            return 3;
         }
-        lbl_8054D7C8 = 10;
-        return 3;
+        lbl_8054D7C8 = 5;
+        break;
     case 5:
         if (lbl_8054EAD4 != 0) {
             lbl_8054EAD4(0);
         }
         if (lbl_8054EACC == 0) {
-            return 0;
+            break;
         }
         r = lbl_8054EAD0;
         if (r == -12) {
             lbl_8054D7C8 = 10;
             return 2;
         }
-        if (r == lbl_8054EAF0) {
-            lbl_8054D7C8 = 6;
-            return 0;
+        if (r != lbl_8054EAF0) {
+            lbl_8054D7C8 = 10;
+            return 3;
         }
-        lbl_8054D7C8 = 10;
-        return 3;
+        lbl_8054D7C8 = 6;
+        break;
     case 6:
         lbl_8054EACC = 0;
         r = fn_802BE800(lbl_8052FCFC, (void*)lbl_8054EAE8, (unsigned long)lbl_8054EAEC, (void*)fn_803893E4, lbl_8052FC40);
         if (r == -3) {
-            return 0;
+            break;
         }
-        if (r >= 0) {
-            lbl_8054D7C8 = 7;
-            return 0;
+        if (r < 0) {
+            lbl_8054D7C8 = 10;
+            NANDClose(lbl_8052FCFC);
+            switch (r) {
+            case -9:
+                return 7;
+            case -15:
+                return 5;
+            case -4:
+                return 4;
+            default:
+                return 3;
+            }
         }
-        lbl_8054D7C8 = 10;
-        NANDClose(lbl_8052FCFC);
-        if (r == -9) {
-            return 7;
-        }
-        if (r == -15) {
-            return 5;
-        }
-        if (r == -4) {
-            return 4;
-        }
-        return 3;
+        lbl_8054D7C8 = 7;
+        break;
     case 7:
         if (lbl_8054EAD4 != 0) {
             lbl_8054EAD4(1);
         }
         if (lbl_8054EACC == 0) {
-            return 0;
+            break;
         }
-        r = lbl_8054EAD0;
-        if (r >= 0) {
-            lbl_8054D7C8 = 8;
-            return 0;
+        if (lbl_8054EAD0 < 0) {
+            lbl_8054D7C8 = 10;
+            NANDClose(lbl_8052FCFC);
+            switch (lbl_8054EAD0) {
+            case -9:
+                return 7;
+            case -15:
+                return 5;
+            case -4:
+                return 4;
+            default:
+                return 3;
+            }
         }
-        lbl_8054D7C8 = 10;
-        NANDClose(lbl_8052FCFC);
-        if (r == -9) {
-            return 7;
-        }
-        if (r == -15) {
-            return 5;
-        }
-        if (r == -4) {
-            return 4;
-        }
-        return 3;
+        lbl_8054D7C8 = 8;
+        break;
     case 8:
         lbl_8054EACC = 0;
         r = NANDCloseAsync(lbl_8052FCFC, (void*)fn_803893E4, lbl_8052FC40);
         if (r == -3) {
-            return 0;
+            break;
         }
-        if (r == 0) {
-            lbl_8054D7C8 = 9;
-            return 0;
+        if (r != 0) {
+            lbl_8054D7C8 = 10;
+            v = 3;
+            if (r == -4) {
+                v = 4;
+            }
+            return v;
         }
-        lbl_8054D7C8 = 10;
-        if (r == -4) {
-            return 4;
-        }
-        return 3;
+        lbl_8054D7C8 = 9;
+        break;
     case 9:
         if (lbl_8054EAD4 != 0) {
             lbl_8054EAD4(0);
         }
         if (lbl_8054EACC == 0) {
-            return 0;
+            break;
         }
         r = lbl_8054EAD0;
         lbl_8054D7C8 = 10;
         if (r == 0) {
-            return 0;
+            break;
         }
+        v = 3;
         if (r == -4) {
-            return 4;
+            v = 4;
         }
-        return 3;
+        return v;
     default:
         lbl_8054D7C8 = 10;
-        return 0;
+        break;
     }
+    return 0;
 }
 
 // load a save file: open, seek to offset, check length, read `size` bytes, close. Returns 0 or an error code
-// NONMATCHING: 89.7% frame size and branch order of the error returns
 extern "C" long fn_80388C2C(const char* path, void* buf, unsigned long size, long offset) {
     unsigned long len;
     char info[0x8C];
     long r;
+    long v;
     lbl_8054EACC = 0;
     do {
         r = NANDOpenAsync(path, info, 1, (void*)fn_803893E4, lbl_8052FC40);
     } while (r == -3);
     if (r != 0) {
-        long v5 = 3;
+        v = 3;
         if (r == -12) {
-            v5 = 2;
+            v = 2;
         }
-        return v5;
+        return v;
     }
     do {
         if (lbl_8054EAD4 != 0) {
@@ -515,59 +509,59 @@ extern "C" long fn_80388C2C(const char* path, void* buf, unsigned long size, lon
     } while (r == -3);
     if (r < 0) {
         NANDClose(info);
-        if (r == -15 || r == -5) {
+        switch (r) {
+        case -15: case -5:
             return 5;
-        }
-        if (r == -4) {
+        case -4:
             return 4;
+        default:
+            return 3;
         }
-        return 3;
     }
     do {
         if (lbl_8054EAD4 != 0) {
             lbl_8054EAD4(1);
         }
     } while (lbl_8054EACC == 0);
-    if (lbl_8054EAD0 != (long)size) {
+    if ((unsigned long)lbl_8054EAD0 != size) {
         NANDClose(info);
         r = lbl_8054EAD0;
-        if (r + 2 <= 1) {
-            return 3;
-        }
-        if (r == -4) {
+        switch (r) {
+        case -4:
             return 4;
-        }
-        if (r == -12 || r == -8 || r == -64 || r == -128) {
+        case -2: case -1: case -12: case -8: case -64: case -128:
             return 3;
+        default:
+            return 5;
         }
-        return 5;
     }
     lbl_8054EACC = 0;
     do {
         r = NANDCloseAsync(info, (void*)fn_803893E4, lbl_8052FC40);
     } while (r == -3);
     if (r != 0) {
+        v = 3;
         if (r == -4) {
-            return 4;
+            v = 4;
         }
-        return 3;
+        return v;
     }
     do {
         if (lbl_8054EAD4 != 0) {
             lbl_8054EAD4(0);
         }
     } while (lbl_8054EACC == 0);
-    if (lbl_8054EAD0 == 0) {
-        return 0;
+    if (lbl_8054EAD0 != 0) {
+        v = 3;
+        if (lbl_8054EAD0 == -4) {
+            v = 4;
+        }
+        return v;
     }
-    if (lbl_8054EAD0 == -4) {
-        return 4;
-    }
-    return 3;
+    return 0;
 }
 
 // NAND status query with a completion wait (fn_802BE500)
-// NONMATCHING: 92.9% block order of the nested switch
 extern "C" long fn_80388FA4(long a) {
     long r;
     lbl_8054EACC = 0;
@@ -575,33 +569,35 @@ extern "C" long fn_80388FA4(long a) {
         r = fn_802BE500(a, (void*)fn_803893E4, lbl_8052FC40);
     } while (r == -3);
     switch (r) {
+    case 0:
+        break;
     case -12:
         return 2;
     case -14:
         return 8;
     case -4:
         return 4;
-    case 0:
-        do {
-            if (lbl_8054EAD4 != 0) {
-                lbl_8054EAD4(0);
-            }
-        } while (lbl_8054EACC == 0);
-        switch (lbl_8054EAD0) {
-        case 0:
-            return 0;
-        case -12:
-            return 2;
-        case -14:
-            return 8;
-        case -4:
-            return 4;
-        default:
-            return 3;
-        }
     default:
         return 3;
     }
+    do {
+        if (lbl_8054EAD4 != 0) {
+            lbl_8054EAD4(0);
+        }
+    } while (lbl_8054EACC == 0);
+    switch (lbl_8054EAD0) {
+    case 0:
+        break;
+    case -12:
+        return 2;
+    case -14:
+        return 8;
+    case -4:
+        return 4;
+    default:
+        return 3;
+    }
+    return 0;
 }
 
 // NAND attribute query: *outIsDir = 1 for a directory, 0 otherwise; returns 7/6 for a read-only / no-access flag set
@@ -638,16 +634,16 @@ extern "C" long fn_803890A8(long a, long b, long* outFlag) {
 }
 
 // NAND status query (fn_802C02F0): 3 if it fails
-// NONMATCHING: 76.7% frame of the call (the target keeps a 16-byte frame)
 extern "C" long fn_803891BC() {
-    if (fn_802C02F0() != 0) {
-        return 3;
+    long r = fn_802C02F0();
+    long v = 0;
+    if (r != 0) {
+        v = 3;
     }
-    return 0;
+    return v;
 }
 
 // NAND query (fn_802BE9D0): *outFlag = 1 / 0 for "exists" / "does not exist" (-12)
-// NONMATCHING: 94.4% switch block order and frame
 extern "C" long fn_803891EC(long a, long* outFlag) {
     long info;
     long r;
@@ -664,20 +660,19 @@ extern "C" long fn_803891EC(long a, long* outFlag) {
         }
     } while (lbl_8054EACC == 0);
     switch (lbl_8054EAD0) {
+    default:
+        return 3;
     case 0:
         *outFlag = 1;
         break;
     case -12:
         *outFlag = 0;
         break;
-    default:
-        return 3;
     }
     return 0;
 }
 
 // NAND query (fn_802BEAB0, 0x30): result code of the wait, mapped to 0..6
-// NONMATCHING: 93.7% block order of the nested switch
 extern "C" long fn_803892B8(long a) {
     long r;
     lbl_8054EACC = 0;
@@ -685,6 +680,8 @@ extern "C" long fn_803892B8(long a) {
         r = fn_802BEAB0(a, 0x30, 0, (void*)fn_803893E4, lbl_8052FC40);
     } while (r == -3);
     switch (r) {
+    case 0:
+        break;
     case -4:
         return 4;
     case -11:
@@ -693,29 +690,29 @@ extern "C" long fn_803892B8(long a) {
         return 1;
     case -12:
         return 2;
-    case 0:
-        do {
-            if (lbl_8054EAD4 != 0) {
-                lbl_8054EAD4(0);
-            }
-        } while (lbl_8054EACC == 0);
-        switch (lbl_8054EAD0) {
-        case -4:
-            return 4;
-        case -11:
-            return 6;
-        case -6:
-            return 1;
-        case -12:
-            return 2;
-        case 0:
-            return 0;
-        default:
-            return 3;
-        }
     default:
         return 3;
     }
+    do {
+        if (lbl_8054EAD4 != 0) {
+            lbl_8054EAD4(0);
+        }
+    } while (lbl_8054EACC == 0);
+    switch (lbl_8054EAD0) {
+    case 0:
+        break;
+    case -4:
+        return 4;
+    case -11:
+        return 6;
+    case -6:
+        return 1;
+    case -12:
+        return 2;
+    default:
+        return 3;
+    }
+    return 0;
 }
 
 // completion callback of every NAND async call: stores the result and raises the done flag
@@ -855,14 +852,13 @@ extern "C" long fn_803896A0(NcdReq* p) {
 }
 
 // NCD request dispatch by the status of the current request (returns 0 when a command was issued)
-// NONMATCHING: 97.6% lis/addi scheduling of lbl_804A8028 in the else branch
 extern "C" long fn_803897B4(NcdReq* p) {
     long var = 0;
     if (p->unk80 != 0) {
         if (fn_8038B230(lbl_8054EAFC, p->unk8C, p->unk94) == 0) {
             var = 1;
         }
-    } else if (fn_8038B2E8(lbl_8054EAFC, lbl_804A8028) == 0) {
+    } else if (fn_8038B2E8(lbl_8054EAFC, lbl_804A8028[0]) == 0) {
         var = 1;
     }
     if (fn_8038B43C(lbl_8054EAFC) == 3) {
@@ -911,16 +907,14 @@ extern "C" long fn_80389908(long a, short b) {
     return a;
 }
 
-// NONMATCHING: 92.0% float conversion sequence before ceil
+// NCD request setup: sizes of the request from the table lbl_804A0ED0 (the flag unk9C is set when any of six entries is nonzero)
 extern "C" void fn_8038994C(NcdReq* p, long a, long c) {
     long i;
     fn_8038A8A0(p, c);
     p->unk8C = fn_8038AC58(lbl_8054EAFC, p->unk80);
     i = 0;
-    while (i < 6 && p->unk9C == 0) {
-        long* t = (long*)((char*)&lbl_804A0ED0 + i * 4 + 0x34);
-        i = i + 1;
-        p->unk9C = (unsigned char)((p->unk9C | *t) != 0);
+    while (i < 6 && *(volatile bool*)&p->unk9C == 0) {
+        p->unk9C = (p->unk9C | lbl_804A0ED0.f34[i++]) != 0;
     }
     if (p->unk80 != 0) {
         p->unk8C = p->unk8C + fn_8038B13C(lbl_8054EAFC, 0xF0A0);
@@ -933,7 +927,7 @@ extern "C" void fn_8038994C(NcdReq* p, long a, long c) {
         p->unk94 = 1;
     }
     {
-        unsigned long prod = (unsigned long)(p->unk8C * fn_8038B134(lbl_8054EAFC));
+        long prod = p->unk8C * fn_8038B134(lbl_8054EAFC);
         float f = (float)prod;
         float c2 = (float)ceil((double)f);
         p->unk90 = fn_8038B18C(lbl_8054EAFC, (long)fn_802A61DC(c2));
@@ -941,10 +935,11 @@ extern "C" void fn_8038994C(NcdReq* p, long a, long c) {
     p->unkA0 = 0;
 }
 
-// NCD request: virtual dispatch (slot 2 of the table at p->unk88), tail call
-// NONMATCHING: 98.0% register use of the tail call
-extern "C" void fn_80389A9C(NcdReq* p, long a, long b, long c) {
-    ((void (*)(NcdReq*, long, long))((void**)p->unk88)[2])(p, a, c);
+// NCD request: virtual call through the vptr at +0x88 (a class derived from a 0x88-byte base), slot 0, tail call
+struct NcdReqBase { char pad[0x88]; };
+struct NcdReqV : NcdReqBase { virtual void v0(long, long); };
+extern "C" void fn_80389A9C(NcdReqV* p, long a, long b, long c) {
+    p->v0(a, c);
 }
 
 // NCD request clear of the three counters, then the state step
@@ -955,39 +950,35 @@ extern "C" void fn_80389AB0(NcdReq* p) {
     fn_80389AC4(p);
 }
 
-// NCD request command processor: runs the step of p->unkB4 (0..6) and returns 1 while busy, 0 when done or failed
-// NONMATCHING: 92.4% shared "return 1" block and the buffer register (r29 for r28 of the target)
+// NCD request command processor: runs the step of p->unkB4 (0..6) and returns 1 while busy, 0 when done or failed.
+// The path format strings are real literals: the original unit pools its strings and data (pool_data on), which gives the
+// single base register r31 (+0x0, +0x10, +0x20, +0x2C, +0x40) seen in the asm.
 extern "C" long fn_80389AC4(NcdReq* p) {
-    const char* fmt = lbl_80446D08;
     switch (p->unkB4) {
     case 0:
         memset(lbl_8053EE60, 0, 0x40);
-        sprintf(lbl_8053EE60, fmt, p);
+        sprintf(lbl_8053EE60, "%s/banner.bin", p);
         fn_8038B614(lbl_8054EAFC, lbl_8053EE60);
         if (fn_803896A0(p) == 0) {
             p->unkB4 = 7;
             return 0;
         }
         p->unkB4 = 1;
-        return 1;
+        break;
     case 1:
         {
             long sz = fn_8038AFC8(lbl_8054EAFC);
             memset((void*)fn_8038AFD0(lbl_8054EAFC), 0, sz);
         }
         memset(lbl_8053EE60, 0, 0x40);
-        sprintf(lbl_8053EE60, fmt + 0x10, p);
-        {
-            long sz2 = fn_8038AFC8(lbl_8054EAFC);
-            long ptr = fn_8038AFD0(lbl_8054EAFC);
-            fn_8038B548(lbl_8054EAFC, lbl_8053EE60, ptr, sz2, 0);
-        }
+        sprintf(lbl_8053EE60, "%s/index.dat", p);
+        fn_8038B548(lbl_8054EAFC, lbl_8053EE60, fn_8038AFD0(lbl_8054EAFC), fn_8038AFC8(lbl_8054EAFC), 0);
         if (fn_803896A0(p) == 0) {
             p->unkB4 = 7;
             return 0;
         }
         p->unkB4 = 2;
-        return 1;
+        break;
     case 2:
         if (fn_8038B4E8(lbl_8054EAFC) != 0) {
             long st = 4;
@@ -995,7 +986,7 @@ extern "C" long fn_80389AC4(NcdReq* p) {
                 st = 3;
             }
             p->unkB4 = st;
-            return 1;
+            break;
         }
         fn_8038B594(lbl_8054EAFC);
         if (fn_803896A0(p) == 0) {
@@ -1003,17 +994,17 @@ extern "C" long fn_80389AC4(NcdReq* p) {
             fn_8038AE8C(lbl_8054EAFC);
             return 0;
         }
-        return 1;
+        break;
     case 3:
         memset(lbl_8053EE60, 0, 0x40);
-        sprintf(lbl_8053EE60, fmt + 0x20, p);
+        sprintf(lbl_8053EE60, "%s/share", p);
         fn_8038B650(lbl_8054EAFC, lbl_8053EE60);
         if (fn_803896A0(p) == 0) {
             p->unkB4 = 7;
             return 0;
         }
         p->unkB4 = 4;
-        return 1;
+        break;
     case 4:
         if (fn_8038ADE4(lbl_8054EAFC) == 0) {
             fn_8038AE24(lbl_8054EAFC);
@@ -1023,11 +1014,11 @@ extern "C" long fn_80389AC4(NcdReq* p) {
             if (lbl_804A0ED0.f4C[t] != 0) {
                 unsigned long sz = lbl_804A0ED0.f4[t] * ((lbl_804A0ED0.f1C[t] + 0x1F) & 0xFFFFFFE0);
                 memset(lbl_8053EE60, 0, 0x40);
-                sprintf(lbl_8053EE60, lbl_80550DA8, p);
+                sprintf(lbl_8053EE60, "%s", p);
                 if (fn_8038B6D8(lbl_8054EAFC, p->unkB8) != 0) {
-                    STD_strcat__FPcPCc(lbl_8053EE60, lbl_80550DAC);
+                    STD_strcat__FPcPCc(lbl_8053EE60, "/share");
                 }
-                sprintf(lbl_8053EE60, fmt + 0x2C, lbl_8053EE60, p->unkB8);
+                sprintf(lbl_8053EE60, "%s/slt_xx_%d.sav", lbl_8053EE60, p->unkB8);
                 fn_8038B548(lbl_8054EAFC, lbl_8053EE60, fn_8038ADE4(lbl_8054EAFC), sz, 0);
                 if (fn_803896A0(p) == 0) {
                     p->unkB4 = 7;
@@ -1035,15 +1026,15 @@ extern "C" long fn_80389AC4(NcdReq* p) {
                     return 0;
                 }
                 p->unkB4 = 5;
-                return 1;
+                break;
             }
             if (lbl_804A0ED0.f1C[t] != 0 && (unsigned long)p->unkBC < (unsigned long)lbl_804A0ED0.f4[t]) {
                 memset(lbl_8053EE60, 0, 0x40);
-                sprintf(lbl_8053EE60, lbl_80550DA8, p);
+                sprintf(lbl_8053EE60, "%s", p);
                 if (fn_8038B6D8(lbl_8054EAFC, p->unkB8) != 0) {
-                    STD_strcat__FPcPCc(lbl_8053EE60, lbl_80550DAC);
+                    STD_strcat__FPcPCc(lbl_8053EE60, "/share");
                 }
-                sprintf(lbl_8053EE60, fmt + 0x40, lbl_8053EE60, p->unkBC, p->unkB8);
+                sprintf(lbl_8053EE60, "%s/slt_%d_%d.sav", lbl_8053EE60, p->unkBC, p->unkB8);
                 fn_8038B548(lbl_8054EAFC, lbl_8053EE60, fn_8038ADE4(lbl_8054EAFC), (lbl_804A0ED0.f1C[p->unkB8] + 0x1F) & 0xFFFFFFE0, 0);
                 if (fn_803896A0(p) == 0) {
                     p->unkB4 = 7;
@@ -1051,30 +1042,31 @@ extern "C" long fn_80389AC4(NcdReq* p) {
                     return 0;
                 }
                 p->unkB4 = 5;
-                return 1;
+                break;
             }
             p->unkBC = 0;
             p->unkB8 = p->unkB8 + 1;
-            return 1;
+            break;
         }
         fn_8038AE8C(lbl_8054EAFC);
         p->unkB4 = 6;
-        return 1;
+        break;
     case 5:
         if (fn_8038B4E8(lbl_8054EAFC) != 0) {
             long t = p->unkB8;
-            if (lbl_804A0ED0.f4C[t] != 0) {
+            long* e = &lbl_804A0ED0.f4[t];   // row t of the four 6-entry arrays: e[0], e[6], e[12], e[18]
+            if (e[18] != 0) {
                 p->unkB8 = t + 1;
             } else {
                 unsigned long n = p->unkBC + 1;
                 p->unkBC = n;
-                if (n == (unsigned long)lbl_804A0ED0.f4[t]) {
+                if (n == (unsigned long)e[0]) {
                     p->unkBC = 0;
                     p->unkB8 = t + 1;
                 }
             }
             p->unkB4 = 4;
-            return 1;
+            break;
         }
         fn_8038B594(lbl_8054EAFC);
         if (fn_803896A0(p) == 0) {
@@ -1082,15 +1074,16 @@ extern "C" long fn_80389AC4(NcdReq* p) {
             fn_8038AE8C(lbl_8054EAFC);
             return 0;
         }
-        return 1;
+        break;
     case 6:
         p->unkB4 = 7;
         if (fn_8038B44C(lbl_8054EAFC) == 0 && fn_803896A0(p) == 0) {
             return 0;
         }
-        return 1;
+        break;
     default:
         p->unkB4 = 7;
-        return 1;
+        break;
     }
+    return 1;
 }

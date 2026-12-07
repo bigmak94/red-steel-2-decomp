@@ -1,24 +1,71 @@
 // Magma widget TU at 0x803D0F24 (packet D0679): pointer-to-member helpers, the widget constructor (eight child
 // records of 0x3C bytes), flag/value setters, and the "dispatch to a child record" handlers: a busy flag in the
 // record, a request block built from the key, a backwards walk over a pointer vector (virtual slot predicate and
-// member-pointer call), then a virtual call on the record's object. Speed mode = the default "magma" profile.
+// member-pointer call), then a virtual call on the record's object. Speed mode = the default "magma" profile,
+// but this TU saves callee-saved registers with _savegpr_N from 5 registers up (use_lmw_stmw off).
+#pragma use_lmw_stmw off
 
-// The widget layout is only partly known: fields are accessed by raw offsets.
-#define U8(p, o)  (*(unsigned char*)((char*)(p) + (o)))
-#define U16(p, o) (*(unsigned short*)((char*)(p) + (o)))
-#define U32(p, o) (*(unsigned long*)((char*)(p) + (o)))
-#define PTR(p, o) (*(void**)((char*)(p) + (o)))
-#define VSLOT(obj, off) ((*(void***)(obj))[(off) / 4])
+// ---- layouts (only the parts this TU touches) ----
+struct RBits { unsigned char b7 : 1, b6 : 1, b5 : 1, b4 : 1, b3 : 1, b2 : 1, b1 : 1, b0 : 1; };
+struct MapT { char a[4]; char b[4]; };                                     // std::map (compare/alloc word + tree)
+struct VecT { void** begin; unsigned long count; unsigned long cap; };    // std::vector<void*>
+// one of the eight child records (stride 0x3C): selected by key byte; busy flags per request kind at +0x34..
+struct Rec {
+    unsigned char id;           // 0x00 (record index 0..7)
+    char p1[7];
+    void* o08;                  // 0x08 object grabbed by the press handler
+    char b0c[16];               // 0x0C sub-block (handed to fn_803D6158)
+    void* o1c;                  // 0x1C object of the second kind of request
+    void* o20;                  // 0x20 object kept while the second request is pending
+    unsigned long w24;          // 0x24 saved key words
+    unsigned long w28;
+    unsigned char b2c;
+    char p2d[3];
+    unsigned long w30;
+    unsigned char busy[6];      // 0x34..0x39 busy flag per request kind
+    char pad3a[2];
+};
+struct Widget {
+    void* vptr;                 // 0x00
+    char pad04[0x4C];
+    void* kids;                 // 0x50 pointer to the child vector {begin, count}
+    unsigned long w54;          // 0x54
+    unsigned char b58;          // 0x58
+    char pad59[3];
+    Rec recs[8];                // 0x5C
+    MapT map;                   // 0x23C
+    VecT vec;                   // 0x244
+    RBits flags;                // 0x250
+};
+// key of the first two handlers (record index byte at +6, word at +8)
+struct KeyA { char p0[6]; unsigned char b6; char p7; unsigned long w8; };
+// key of the other handlers (record index byte at +8)
+struct KeyB {
+    unsigned long w0;
+    union { unsigned long w4; short hh[2]; };
+    unsigned char b8; char p9[3];
+    unsigned long wc;
+};
+// event record built on the stack for fn_803A00FC (0x34 bytes)
+struct Req {
+    void* p0; unsigned long w4;
+    union { unsigned long w8; struct { unsigned short h8; unsigned short ha; }; };
+    unsigned char bc; char pd[3];
+    unsigned long w10; long w14; unsigned long w18[7];
+};
+// result block (0x14 bytes): three words, a word, two bytes, a flag byte
+struct Res { unsigned long w0, w4, w8; unsigned long wc; unsigned char b10; unsigned char b11; RBits f; char p13; };
+struct Blk { unsigned long w0; short h4; short h6; unsigned char b8; char p9[3]; unsigned long wc; };
+// a 1-byte argument temporary takes a 4-byte slot
+struct UC4 { unsigned char v; char pad[3]; UC4(unsigned char x) { v = x; } };
 
-struct PMF_Target { void method(long, long); };
-typedef void (PMF_Target::*PMF)(long, long);
+struct Pmf12 { unsigned long a, b, c; };         // 12-byte pointer-to-member block
+// scoped busy flag of a record request: set on entry, cleared on every exit (inlined destructor)
+struct BusyGuard { unsigned char* p; BusyGuard(unsigned char* q) { p = q; *p = 1; } ~BusyGuard() { *p = 0; } };
 struct PTarget { int method(long, long); };
 typedef int (PTarget::*PMFI)(long, long);
-struct Pmf12 { PMFI pmf; unsigned long w8; };    // 12-byte block: pointer-to-member (8 bytes) and one word
-struct Tri { unsigned long a, b, c; };
-struct RBits { unsigned char b7 : 1, b6 : 1, b5 : 1, b4 : 1, b3 : 1, b2 : 1, b1 : 1, b0 : 1; };
-struct VecP { void** begin; long count; };       // {begin, count} pointer vector (at +0x50 of a widget)
-
+struct PMF_Target { void method(long, long); };
+typedef void (PMF_Target::*PMF)(long, long);
 // Virtual slots used by the handlers: slot N of this table is at offset 8 + 4*N (two header words).
 struct VS {
     virtual void v0();
@@ -61,11 +108,33 @@ struct VS {
     virtual long v37(void* a, void* b);
 };
 
-typedef long (*VCall0)(void* self);
-typedef long (*VCall2)(void* self, void* a);
-typedef long (*VCall3)(void* self, void* a, void* b);
-typedef void* (*VCallRet2)(void* self, void* a);
-
+// MSL std::vector<T*> iterator machinery as the original TU instantiated it: the vector iterator is a class
+// (WI), std::reverse_iterator holds {tmp, current} with a user constructor that leaves tmp uninitialised.
+struct WI {
+    void** i;
+    WI() {}
+    WI(void** p) : i(p) {}
+    WI& operator--() { --i; return *this; }
+    void*& operator*() const { return *i; }
+    bool operator!=(const WI& o) const { return i != o.i; }
+};
+struct RIt {
+    WI tmp;
+    WI current;
+    RIt() {}
+    RIt(WI it) : current(it) {}
+    void*& operator*() { tmp = current; return *--tmp; }
+    RIt& operator++() { --current; return *this; }
+    WI base() const { return current; }
+};
+inline bool operator!=(const RIt& l, const RIt& r) { return (l.base() != r.base()) != false; }
+struct Vec {                                     // {begin, size}: the child vector at +0x50 of a widget
+    void** mBegin; long mSize;
+    WI begin() { return WI(mBegin); }
+    WI end() { return WI(mBegin + mSize); }
+    RIt rbegin() { return RIt(end()); }
+    RIt rend() { return RIt(begin()); }
+};
 extern "C" {
 void __ptmf_scall(long a, long b, long c, long d);
 void fn_803C9040(void* self);                    // base-class constructor
@@ -88,23 +157,42 @@ void fn_803A00FC(void* self, long k, void* blk);
 void fn_803A0DE0(void* obj, long del);           // destructor of a local block (del = 0)
 void fn_803D14E4(unsigned char* p);
 void fn_803D14F0(void* p);
-void* fn_803D3A90(void* self, unsigned char* idx);
-void fn_803D5020(void* self, void* obj, void* blk, void* b, unsigned char* k, void* key, unsigned long w);
+void* fn_803D3A90(void* self, const UC4& idx);
+void fn_803D5020(void* self, void* obj, void* blk, void* b, const UC4& k, void* key, unsigned long w);
 long fn_803D6158(void* self, void* p, void* b);
-void fn_803DAC44(void* p);
+void fn_803DAC44(void* obj, void* key);
 long fn_803D5B9C(void* self, void* obj, long z);
 void fn_803D4FA4(void* self, short* p);
-void fn_803D13C8(void* self, void* pmf12, void* arg2, void* arg3);
-void fn_803D1B64(void* self, void* pmf12, void* arg2, void* arg3);
+void fn_803D13C8(void* self, Pmf12* pmf12, void* arg2, void* arg3);
+void fn_803D1B64(void* self, Pmf12* pmf12, void* arg2, void* arg3);
 extern char lbl_8049B308[];
 extern char lbl_8049B268[], lbl_8049B274[], lbl_8049B280[], lbl_8049B28C[], lbl_8049B298[];
-extern unsigned long lbl_805512C0;
+extern const unsigned long lbl_805512C0;
 }
 
-// 0x803D0F24: calls the pmf stored at holder+0xC on self with (a, b) (runtime __ptmf_scall4)
-// NONMATCHING: 99.6% the original calls fn_802A61B4 (__ptmf_scall4, the 4-byte-pmf helper), this build calls __ptmf_scall
-extern "C" void fn_803D0F24(PMF_Target* self, void* holder, long a, long b) {
-    (self->*(*(PMF*)((char*)holder + 0xC)))(a, b);
+// the walk shared by the handlers: from the last child to the first, ask each child for the interface
+// lbl_805512C0 (virtual slot 0xC) and call the pointer-to-member on the object that answers; stop on non-zero
+inline void Walk(void* self, PMFI* ppm, void* arg2, void* arg3) {
+    Vec* v = *(Vec**)((char*)self + 0x50);
+    if (v != 0) {
+        for (RIt it = v->rbegin(); it != v->rend(); ++it) {
+            void* e = *it;
+            void* obj = e ? (void*)((VS*)e)->v1((void*)lbl_805512C0) : 0;
+            if (obj != 0 && (((PTarget*)obj)->*(*ppm))((long)arg2, (long)arg3) != 0) {
+                break;
+            }
+        }
+    }
+}
+
+// 0x803D0F24: returns (by value, through the hidden result pointer that stays in r3) the result of calling the
+// pointer-to-member stored at holder+0xC on obj with one argument (runtime __ptmf_scall4: the object is in r4)
+// EQUIVALENT: runtime helper not yet named (fn_802A61B4 = __ptmf_scall4); the only difference is the callee name
+struct Ret12 { long a, b, c; };
+struct RTarget { Ret12 method(long); };
+typedef Ret12 (RTarget::*PMFR)(long);
+extern "C" Ret12 fn_803D0F24(void* holder, RTarget* obj, long arg) {
+    return (obj->*(*(PMFR*)((char*)holder + 0xC)))(arg);
 }
 
 // 0x803D0F58: calls the pmf stored at self+0x18 on obj with (a, b) (runtime __ptmf_scall)
@@ -112,37 +200,39 @@ extern "C" void fn_803D0F58(void* self, PMF_Target* obj, long a, long b) {
     (obj->*(*(PMF*)((char*)self + 0x18)))(a, b);
 }
 
-// NONMATCHING: 91.9% the loop and the local block keep one register more than the original (268 vs 252 bytes)
 // 0x803D0F90: constructor of the widget: base, vtable, eight 0x3C child records (index byte at +0),
-// two sub-objects at +0x23C/+0x244, flag bits at +0x250, then the child index bytes.
-struct WFlags { unsigned char hi : 1; unsigned char b6 : 1; unsigned char rest : 6; };
-extern "C" void* fn_803D0F90(void* self) {
+// the map/vector sub-objects at +0x23C/+0x244, flag bits at +0x250, then the child index bytes.
+// NONMATCHING: 99.9% the map's second sub-object call takes its address from the register that holds the map
+// pointer (addi r3,r30,4), this build recomputes it from the widget (addi r3,r29,0x240)
+inline void MapInit(MapT* m) { fn_803B7D50(m); fn_803B7DD8(&m->b); }
+extern "C" void* fn_803D0F90(Widget* self) {
     fn_803C9040(self);
-    PTR(self, 0) = lbl_8049B308;
-    U32(self, 0x54) = 0;
-    U8(self, 0x58) = 0;
-    for (char* p = (char*)self + 0x5C; p < (char*)self + 0x23C; p += 0x3C) {
+    self->vptr = lbl_8049B308;
+    self->w54 = 0;
+    self->b58 = 0;
+    Rec* p = &self->recs[0];
+    do {
         fn_803D3B68(p);
-    }
-    fn_803B7D50((char*)self + 0x23C);
-    fn_803B7DD8((char*)self + 0x240);
-    fn_803A1D40((char*)self + 0x244);
-    ((WFlags*)((char*)self + 0x250))->hi = 0;
-    ((WFlags*)((char*)self + 0x250))->b6 = 1;
+        p++;
+    } while (p < &self->recs[8]);
+    MapInit(&self->map);
+    fn_803A1D40(&self->vec);
+    self->flags.b7 = 0;
+    self->flags.b6 = 1;
     short tmp[4];
     tmp[0] = 0;
     tmp[1] = 0;
     tmp[2] = 0;
     tmp[3] = 0;
     fn_803CA0DC(self, tmp);
-    U8(self, 0x5C) = 0;
-    U8(self, 0x98) = 1;
-    U8(self, 0xD4) = 2;
-    U8(self, 0x110) = 3;
-    U8(self, 0x14C) = 4;
-    U8(self, 0x188) = 5;
-    U8(self, 0x1C4) = 6;
-    U8(self, 0x200) = 7;
+    self->recs[0].id = 0;
+    self->recs[1].id = 1;
+    self->recs[2].id = 2;
+    self->recs[3].id = 3;
+    self->recs[4].id = 4;
+    self->recs[5].id = 5;
+    self->recs[6].id = 6;
+    self->recs[7].id = 7;
     return self;
 }
 
@@ -162,123 +252,91 @@ extern "C" void* fn_803D10AC(void* a, void* b) {
 // 0x803D10C8: empty
 extern "C" void fn_803D10C8() {}
 
-// NONMATCHING: 82.6% logic checked against the asm; the flag bit is a bitfield copy, the frame differs (244 vs 236 bytes)
-// 0x803D10CC: copies the flag bit 0x40, the vector at +0x244 and the map at +0x23C from src to self
-extern "C" void fn_803D10CC(void* self, void* src) {
+// 0x803D10CC: copy-assign: base copy, flag bit 0x40, the vector at +0x244 and the map at +0x23C from src to self
+inline void VecAssign(VecT* v, void** first, void** last) { unsigned char tmp = 0; fn_803CBA48(v, first, last, &tmp); }
+extern "C" void fn_803D10CC(Widget* self, Widget* src) {
     fn_803C92AC(self, src);
-    ((RBits*)((char*)self + 0x250))->b6 = ((RBits*)((char*)src + 0x250))->b6;
-    if ((char*)self + 0x244 != (char*)src + 0x244) {
-        char* first = (char*)PTR(src, 0x244);
-        unsigned char tmp = 0;
-        fn_803CBA48((char*)self + 0x244, first, first + U32(src, 0x248) * 4, &tmp);
+    self->flags.b6 = src->flags.b6;
+    if (&self->vec != &src->vec) {
+        VecAssign(&self->vec, src->vec.begin, src->vec.begin + src->vec.count);
     }
-    if (fn_803B7EFC((char*)src + 0x23C)) {
-        fn_803B7EF0((char*)self + 0x23C, (char*)src + 0x23C);
+    if (fn_803B7EFC(&src->map)) {
+        fn_803B7EF0(&self->map, &src->map);
         return;
     }
     char it[8];
-    fn_803B7E30(it, (char*)src + 0x23C);
+    fn_803B7E30(it, &src->map);
     while (fn_803B7E04(it) == 0) {
         unsigned long val = *(unsigned long*)((char*)fn_803B7DF8(it) + 8);
-        fn_803B7F80((char*)self + 0x23C, fn_803B7DE4(it), &val);
+        fn_803B7F80(&self->map, fn_803B7DE4(it), &val);
         fn_803B7DF0(it);
     }
 }
 
 // 0x803D11B8: stores the word at +0x54
-extern "C" void fn_803D11B8(void* self, unsigned long v) {
-    U32(self, 0x54) = v;
+extern "C" void fn_803D11B8(Widget* self, unsigned long v) {
+    self->w54 = v;
 }
 
-// NONMATCHING: 92.2% logic checked against the asm; the frame differs by 4 bytes (516 vs 520); the pragma selects the _savegpr-style prologue of the original
-// 0x803D11C0: dispatch of one request through record key[6] (busy flag at +0x90): request block with the key
-// pointer (fn_803A00FC slot 3), the walk (fn_803D13C8, pmf lbl_8049B268), the record's object virtual slot 0x8C,
-// then fn_803D5020 on success. Result flags as one-bit stores (asm: seven rlwimi, bit 0x40 kept).
-#pragma use_lmw_stmw off
-extern "C" long fn_803D11C0(void* self, unsigned char* key, void* b) {
-    char* rec = (char*)self + key[6] * 0x3C;
-    if (U8(rec, 0x90)) {
+// 0x803D11C0: dispatch of one press request through record key[6] (busy flag 0): request block with the key
+// pointer (fn_803A00FC slot 3), the walk (fn_803D13C8, pmf lbl_8049B268), the record's object lookup
+// (fn_803D3A90), its virtual slot 0x8C, then fn_803D5020 on success.
+extern "C" long fn_803D11C0(Widget* self, KeyA* key, void* b) {
+    Rec* rec = &self->recs[key->b6];
+    if (rec->busy[0]) {
         return 0;
     }
-    U8(rec, 0x90) = 1;
-    unsigned char req[0x34];
-    U32(req, 0x04) = 0;
-    U16(req, 0x08) = 0;
-    U16(req, 0x0A) = 0;
-    U8(req, 0x0C) = 0xFF;
-    U32(req, 0x10) = 0;
-    U32(req, 0x14) = (unsigned long)-1;
-    U32(req, 0x18) = 0;
-    U32(req, 0x1C) = 0;
-    U32(req, 0x20) = 0;
-    U32(req, 0x24) = 0;
-    U32(req, 0x28) = 0;
-    U32(req, 0x2C) = 0;
-    U32(req, 0x30) = 0;
-    *(void**)req = key;
-    fn_803A00FC(self, 3, req);
-    Tri pm = *(Tri*)lbl_8049B268;
+    BusyGuard guard(&rec->busy[0]);
+    Req req;
+    req.w4 = 0;
+    req.h8 = 0;
+    req.ha = 0;
+    req.bc = 0xFF;
+    req.w10 = 0;
+    req.w14 = -1;
+    req.w18[0] = 0; req.w18[1] = 0; req.w18[2] = 0; req.w18[3] = 0; req.w18[4] = 0; req.w18[5] = 0; req.w18[6] = 0;
+    req.p0 = key;
+    fn_803A00FC(self, 3, &req);
+    Pmf12 pm = *(Pmf12*)lbl_8049B268;
     fn_803D13C8(self, &pm, self, key);
-    if (PTR(rec, 0x64) != 0) {
-        U8(rec, 0x90) = 0;
+    if (rec->o08 != 0) {
         return 0;
     }
-    unsigned char k6 = key[6];
-    void* obj = fn_803D3A90(self, &k6);
-    if (obj == 0) {
-        U8(rec, 0x90) = 0;
-        return 0;
-    }
-    unsigned char res[0x14];
-    fn_803D14F0(res);
-    U32(res, 0x0C) = 4;
-    fn_803D14E4(res + 0x10);
-    fn_803D14E4(res + 0x11);
-    RBits* rf = (RBits*)(res + 0x12);
-    rf->b7 = 0;
-    rf->b5 = 0;
-    rf->b4 = 0;
-    rf->b3 = 0;
-    rf->b2 = 0;
-    rf->b1 = 0;
-    rf->b0 = 0;
-    long r = ((VS*)obj)->v33(key, res);
-    if (r != 0) {
-        unsigned char k8 = key[6];
-        fn_803D5020(self, obj, res, b, &k8, key, U32(key, 8));
-    }
-    {
-        char* lp = (char*)res;
-        if (lp) if (lp) if (lp) if (lp) if (lp) fn_803A0DE0(lp, 0);
-    }
-    U8(rec, 0x90) = 0;
-    return r;
-}
-
-// NONMATCHING: 61.9% the walk loop shape (iterator kept on the stack, vtable global reloaded) differs; 228 vs 284 bytes
-// 0x803D13C8: walks the vector at self+0x50 backwards: for each element, the virtual slot 0xC (with
-// lbl_805512C0) gives an object, then the pointer-to-member copied from pmf12 is called on it with
-// (arg2, arg3); the walk stops when that call returns non-zero.
-extern "C" void fn_803D13C8(void* self, void* pmf12, void* arg2, void* arg3) {
-    Pmf12 pm = *(Pmf12*)pmf12;
-    VecP* v = *(VecP**)((char*)self + 0x50);
-    if (v != 0) {
-        void** it = v->begin + v->count;
-        while (it != v->begin) {
-            --it;
-            void* e = *it;
-            void* obj = 0;
-            if (e != 0) {
-                obj = (void*)((VS*)e)->v1((void*)lbl_805512C0);
-            }
-            if (obj == 0 || (((PTarget*)obj)->*pm.pmf)((long)arg2, (long)arg3) == 0) {
-                continue;
-            }
-            break;
+    void* obj = fn_803D3A90(self, UC4(key->b6));
+    if (obj != 0) {
+        Res res;
+        fn_803D14F0(&res);
+        res.wc = 4;
+        fn_803D14E4(&res.b10);
+        fn_803D14E4(&res.b11);
+        res.f.b7 = 0;
+        res.f.b5 = 0;
+        res.f.b4 = 0;
+        res.f.b3 = 0;
+        res.f.b2 = 0;
+        res.f.b1 = 0;
+        res.f.b0 = 0;
+        long r = ((VS*)obj)->v33(key, &res);
+        if (r != 0) {
+            unsigned long w8 = key->w8;
+            fn_803D5020(self, obj, &res, b, UC4(key->b6), key, w8);
         }
+        {
+            char* lp = (char*)&res;
+            if (lp) if (lp) if (lp) if (lp) if (lp) fn_803A0DE0(lp, 0);
+        }
+        return r;
     }
+    return 0;
 }
 
+// 0x803D13C8: walks the vector at self+0x50 backwards (see Walk): the pointer-to-member is copied from pmf12
+extern "C" void fn_803D13C8(void* self, Pmf12* pmf12, void* arg2, void* arg3) {
+    PMFI pm = *(PMFI*)pmf12;
+    Walk(self, &pm, arg2, arg3);
+}
+
+#pragma dont_inline on
 // 0x803D14E4: byte = 0xFF
 extern "C" void fn_803D14E4(unsigned char* p) {
     *p = 0xFF;
@@ -286,403 +344,327 @@ extern "C" void fn_803D14E4(unsigned char* p) {
 
 // 0x803D14F0: three words = 0
 extern "C" void fn_803D14F0(void* p) {
-    Tri* t = (Tri*)p;
-    t->a = 0;
-    t->b = 0;
-    t->c = 0;
+    unsigned long* t = (unsigned long*)p;
+    t[0] = 0;
+    t[1] = 0;
+    t[2] = 0;
 }
 
+#pragma dont_inline reset
 // 0x803D1504: predicate: byte at +0xC, then the virtual slot 0x6C
 extern "C" long fn_803D1504(void* self) {
     long r = 0;
-    if (U8(self, 0xC) != 0) {
+    if (*((unsigned char*)self + 0xC) != 0) {
         if (((VS*)self)->v25() != 0) r = 1;
     }
     return r;
 }
 
-// 0x803D1558: dispatch through record key[6] (busy flag at +0x91), key block at fn_803A00FC slot 4, the walk
-// calls the pmf with (self, key), the record's object (+0x64) gets slot 0x90 and fn_803D5020
-// NONMATCHING: 66.1% the walk is inline here (the original calls the pmf with self and key); the stack layout differs (628 vs 776 bytes)
-#pragma use_lmw_stmw reset
-extern "C" long fn_803D1558(void* self, unsigned char* key, void* arg2) {
-    char* rec = (char*)self + key[6] * 0x3C;
-    if (U8(rec, 0x91)) {
+// 0x803D1558: release dispatch through record key[6] (busy flag 1): request block (fn_803A00FC slot 4), the
+// walk calls the pmf lbl_8049B274 with (self, key) on every object that answers the query, then the record's
+// press object (+0x08) must accept the key (fn_803D6158) and gets slot 0x90 (the flag bit of arg2 is copied);
+// fn_803D5020 on success. Without an object the lookup result (fn_803D3A90) is released (fn_803DAC44).
+// NONMATCHING: reverse_iterator copies, see fn_803D13C8
+extern "C" long fn_803D1558(Widget* self, KeyA* key, Res* arg2) {
+    Rec* rec = &self->recs[key->b6];
+    if (rec->busy[1]) {
         return 0;
     }
-    U8(rec, 0x91) = 1;
-    unsigned char req[0x34];
-    U32(req, 0x04) = 0;
-    U16(req, 0x08) = 0;
-    U16(req, 0x0A) = 0;
-    U8(req, 0x0C) = 0xFF;
-    U32(req, 0x10) = 0;
-    U32(req, 0x14) = (unsigned long)-1;
-    U32(req, 0x18) = 0;
-    U32(req, 0x1C) = 0;
-    U32(req, 0x20) = 0;
-    U32(req, 0x24) = 0;
-    U32(req, 0x28) = 0;
-    U32(req, 0x2C) = 0;
-    U32(req, 0x30) = 0;
-    *(void**)req = key;
-    fn_803A00FC(self, 4, req);
-    Pmf12 pm = *(Pmf12*)lbl_8049B274;
-    VecP* v = *(VecP**)((char*)self + 0x50);
-    if (v != 0) {
-        void** it = v->begin + v->count;
-        while (it != v->begin) {
-            --it;
-            void* e = *it;
-            void* obj = 0;
-            if (e != 0) {
-                obj = (void*)((VS*)e)->v1((void*)lbl_805512C0);
-            }
-            if (obj == 0 || (((PTarget*)obj)->*pm.pmf)((long)self, (long)key) == 0) {
-                continue;
-            }
-            break;
+    BusyGuard guard(&rec->busy[1]);
+    Req req;
+    req.w4 = 0;
+    req.h8 = 0;
+    req.ha = 0;
+    req.bc = 0xFF;
+    req.w10 = 0;
+    req.w14 = -1;
+    req.w18[0] = 0; req.w18[1] = 0; req.w18[2] = 0; req.w18[3] = 0; req.w18[4] = 0; req.w18[5] = 0; req.w18[6] = 0;
+    req.p0 = key;
+    fn_803A00FC(self, 4, &req);
+    PMFI pm = *(PMFI*)lbl_8049B274;
+    Walk(self, &pm, self, key);
+    if (rec->o08 == 0 || fn_803D6158(self, &rec->b0c, key) == 0) {
+        void* o = fn_803D3A90(self, UC4(key->b6));
+        if (o != 0) {
+            fn_803DAC44(o, key);
         }
-    }
-    if (PTR(rec, 0x64) == 0 || fn_803D6158(self, (char*)rec + 0x68, key) == 0) {
-        unsigned char k6 = key[6];
-        if (fn_803D3A90(self, &k6) != 0) {
-            fn_803DAC44(key);
-        }
-        U8(rec, 0x91) = 0;
         return 0;
     }
-    void* obj = PTR(rec, 0x64);
-    unsigned char res[0x14];
-    fn_803D14F0(res);
-    U32(res, 0x0C) = 4;
-    fn_803D14E4(res + 0x10);
-    fn_803D14E4(res + 0x11);
-    U8(res, 0x12) &= 0x40;
-    if ((U8(arg2, 0x12) >> 7) & 1) {
-        U8(res, 0x12) |= 0x80;
+    void* obj = rec->o08;
+    if (obj != 0) {
+        Res res;
+        fn_803D14F0(&res);
+        res.wc = 4;
+        fn_803D14E4(&res.b10);
+        fn_803D14E4(&res.b11);
+        res.f.b7 = 0;
+        res.f.b5 = 0;
+        res.f.b4 = 0;
+        res.f.b3 = 0;
+        res.f.b2 = 0;
+        res.f.b1 = 0;
+        res.f.b0 = 0;
+        if (arg2->f.b7) res.f.b7 = 1;
+        long r = ((VS*)obj)->v34(key, &res);
+        if (r != 0) {
+            unsigned long w8 = key->w8;
+            fn_803D5020(self, obj, &res, arg2, UC4(key->b6), key, w8);
+        }
+        {
+            char* lp = (char*)&res;
+            if (lp) if (lp) if (lp) if (lp) if (lp) fn_803A0DE0(lp, 0);
+        }
+        return r;
     }
-    long r = ((VS*)obj)->v34(key, res);
-    if (r != 0) {
-        unsigned char k8 = key[6];
-        fn_803D5020(self, obj, res, arg2, &k8, key, U32(key, 8));
-    }
-    {
-        char* lp = (char*)res;
-        if (lp) if (lp) if (lp) if (lp) if (lp) fn_803A0DE0(lp, 0);
-    }
-    U8(rec, 0x91) = 0;
-    return r;
+    return 0;
 }
 
 // 0x803D1860: predicate: byte at +0xC, then the virtual slot 0x70
 extern "C" long fn_803D1860(void* self) {
     long r = 0;
-    if (U8(self, 0xC) != 0) {
+    if (*((unsigned char*)self + 0xC) != 0) {
         if (((VS*)self)->v26() != 0) r = 1;
     }
     return r;
 }
 
-// 0x803D18B4: dispatch through record key[8] (busy flag at +0x92): request block (fn_803A00FC slot 5) from
-// the key, the walk fn_803D1B64 (pmf lbl_8049B280), the record keeps the object (+0x78) and the key
-// (+0x7C..+0x8C), then the object's virtual slot 0x94 on a block with the key halfwords (fn_803D4FA4).
-// NONMATCHING: 77.2% logic checked against the asm; the frame (req at 0x44, blk at 0x20, res at 0x30) and the walk loop are not byte-exact
-extern "C" long fn_803D18B4(void* self, unsigned char* key, void* arg2) {
-    char* rec = (char*)self + key[8] * 0x3C;
-    if (U8(rec, 0x92)) {
+// 0x803D18B4: drag-start dispatch through record key[8] (busy flag 2): request block (fn_803A00FC slot 5) from
+// the key, the walk fn_803D1B64 (pmf lbl_8049B280), the record's object (+0x1C) must accept the key
+// (fn_803D5B9C) and is kept (+0x20) with the key words (+0x24..+0x30); then the object's virtual slot 0x94 on
+// a block with the key halfwords adjusted by fn_803D4FA4; fn_803D5020 on success.
+extern "C" long fn_803D18B4(Widget* self, KeyB* key, void* arg2) {
+    Req req;
+    Res res;
+    Blk blk;
+    Rec* rec = &self->recs[key->b8];
+    if (rec->busy[2]) {
         return 0;
     }
-    U8(rec, 0x92) = 1;
-    unsigned char req[0x34];
-    U32(req, 0x00) = 0;
-    U32(req, 0x04) = 0;
-    U16(req, 0x08) = 0;
-    U16(req, 0x0A) = 0;
-    U8(req, 0x0C) = 0xFF;
-    U32(req, 0x10) = 0;
-    U32(req, 0x14) = (unsigned long)-1;
-    U32(req, 0x18) = 0;
-    U32(req, 0x1C) = 0;
-    U32(req, 0x20) = 0;
-    U32(req, 0x24) = 0;
-    U32(req, 0x28) = 0;
-    U32(req, 0x2C) = 0;
-    U32(req, 0x30) = 0;
-    U32(req, 0x04) = U32(key, 0);
-    U32(req, 0x08) = U32(key, 4);
-    U8(req, 0x0C) = key[8];
-    U32(req, 0x10) = U32(key, 0xC);
-    fn_803A00FC(self, 5, req);
-    Tri pm = *(Tri*)lbl_8049B280;
+    BusyGuard guard(&rec->busy[2]);
+    req.p0 = 0;
+    req.w4 = 0;
+    req.h8 = 0;
+    req.ha = 0;
+    req.bc = 0xFF;
+    req.w10 = 0;
+    req.w14 = -1;
+    req.w18[0] = 0; req.w18[1] = 0; req.w18[2] = 0; req.w18[3] = 0; req.w18[4] = 0; req.w18[5] = 0; req.w18[6] = 0;
+    req.w4 = key->w0;
+    req.w8 = key->w4;
+    req.bc = key->b8;
+    req.w10 = key->wc;
+    fn_803A00FC(self, 5, &req);
+    Pmf12 pm = *(Pmf12*)lbl_8049B280;
     fn_803D1B64(self, &pm, self, key);
-    if (PTR(rec, 0x7C) != 0) {
-        U8(rec, 0x92) = 0;
+    if (rec->o20 != 0) {
         return 0;
     }
-    void* obj = PTR(rec, 0x78);
-    if (obj == 0) {
-        U8(rec, 0x92) = 0;
-        return 0;
+    void* obj = rec->o1c;
+    if (obj != 0) {
+        if (fn_803D5B9C(self, obj, 0) == 0) {
+                return 0;
+        }
+        rec->o20 = obj;
+        rec->w24 = key->w0;
+        rec->w28 = key->w4;
+        rec->b2c = key->b8;
+        rec->w30 = key->wc;
+        fn_803D14F0(&res);
+        res.wc = 4;
+        fn_803D14E4(&res.b10);
+        fn_803D14E4(&res.b11);
+        res.f.b7 = 0;
+        res.f.b5 = 0;
+        res.f.b4 = 0;
+        res.f.b3 = 0;
+        res.f.b2 = 0;
+        res.f.b1 = 0;
+        res.f.b0 = 0;
+        short sp[2];
+        sp[0] = key->hh[0];
+        sp[1] = key->hh[1];
+        fn_803D4FA4(self, sp);
+        blk.w0 = key->w0;
+        blk.h4 = key->hh[0];
+        blk.h6 = key->hh[1];
+        blk.b8 = key->b8;
+        blk.wc = key->wc;
+        blk.h4 = sp[0];
+        blk.h6 = sp[1];
+        long r = ((VS*)obj)->v35(&blk, &res);
+        if (r != 0) {
+            fn_803D5020(self, obj, &res, arg2, UC4(blk.b8), 0, blk.wc);
+        }
+        {
+            char* lp = (char*)&res;
+            if (lp) if (lp) if (lp) if (lp) if (lp) fn_803A0DE0(lp, 0);
+        }
+        return r;
     }
-    if (fn_803D5B9C(self, obj, 0) == 0) {
-        U8(rec, 0x92) = 0;
-        return 0;
-    }
-    PTR(rec, 0x7C) = obj;
-    U32(rec, 0x80) = U32(key, 0);
-    U32(rec, 0x84) = U32(key, 4);
-    U8(rec, 0x88) = key[8];
-    U32(rec, 0x8C) = U32(key, 0xC);
-    unsigned char res[0x14];
-    fn_803D14F0(res);
-    U32(res, 0x0C) = 4;
-    fn_803D14E4(res + 0x10);
-    fn_803D14E4(res + 0x11);
-    U8(res, 0x12) &= 0x40;
-    short spC[2];
-    spC[0] = *(short*)(key + 4);
-    spC[1] = *(short*)(key + 6);
-    fn_803D4FA4(self, spC);
-    unsigned char blk[0x10];
-    U32(blk, 0x00) = U32(key, 0);
-    U16(blk, 0x04) = (unsigned short)*(short*)(key + 4);
-    U16(blk, 0x06) = (unsigned short)*(short*)(key + 6);
-    U8(blk, 0x08) = key[8];
-    U32(blk, 0x0C) = U32(key, 0xC);
-    U16(blk, 0x04) = (unsigned short)spC[0];
-    U16(blk, 0x06) = (unsigned short)spC[1];
-    long r = ((VS*)obj)->v35(blk, res);
-    if (r != 0) {
-        unsigned char k8 = blk[8];
-        fn_803D5020(self, obj, res, arg2, &k8, 0, U32(blk, 0x0C));
-    }
-    {
-        char* lp = (char*)res;
-        if (lp) if (lp) if (lp) if (lp) if (lp) fn_803A0DE0(lp, 0);
-    }
-    U8(rec, 0x92) = 0;
-    return r;
+    return 0;
 }
 
-// NONMATCHING: 61.9% same walk as fn_803D13C8 (the original is a separate copy with the same loop shape difference)
 // 0x803D1B64: same code as fn_803D13C8 (the walk with the pmf copied from the first argument)
-extern "C" void fn_803D1B64(void* self, void* pmf12, void* arg2, void* arg3) {
-    Pmf12 pm = *(Pmf12*)pmf12;
-    VecP* v = *(VecP**)((char*)self + 0x50);
-    if (v != 0) {
-        void** it = v->begin + v->count;
-        while (it != v->begin) {
-            --it;
-            void* e = *it;
-            void* obj = 0;
-            if (e != 0) {
-                obj = (void*)((VS*)e)->v1((void*)lbl_805512C0);
-            }
-            if (obj == 0 || (((PTarget*)obj)->*pm.pmf)((long)arg2, (long)arg3) == 0) {
-                continue;
-            }
-            break;
-        }
-    }
+extern "C" void fn_803D1B64(void* self, Pmf12* pmf12, void* arg2, void* arg3) {
+    PMFI pm = *(PMFI*)pmf12;
+    Walk(self, &pm, arg2, arg3);
 }
 
 // 0x803D1C80: predicate: byte at +0xC, then the virtual slot 0x74
 extern "C" long fn_803D1C80(void* self) {
     long r = 0;
-    if (U8(self, 0xC) != 0) {
+    if (*((unsigned char*)self + 0xC) != 0) {
         if (((VS*)self)->v27() != 0) r = 1;
     }
     return r;
 }
 
-// NONMATCHING: 69.6% logic checked against the asm (request block, key copies, slot 0x98 on blk, fn_803D5020 args); the walk loop and the frame differ (708 vs 844 bytes)
-// 0x803D1CD4: dispatch through record key[8] (busy flag at +0x93): request block (fn_803A00FC slot 6) from
-// the key, the walk over the vector with pmf lbl_8049B28C, the record's object (+0x7C) with its slot 0x98
-// (fn_803D5020 on success). Request block, key copies and result block follow the asm order.
-extern "C" long fn_803D1CD4(void* self, unsigned char* key, void* arg2) {
-    char* rec = (char*)self + key[8] * 0x3C;
-    if (U8(rec, 0x93)) {
+// 0x803D1CD4: drag-end dispatch through record key[8] (busy flag 3): request block (fn_803A00FC slot 6) from
+// the key, the walk over the children with pmf lbl_8049B28C and (self, key), then the record's kept object
+// (+0x20) is released if the saved key word (+0x24) matches; the object's virtual slot 0x98 on a block with
+// the key halfwords adjusted by fn_803D4FA4 (the flag bit of arg2 is copied); fn_803D5020 on success.
+extern "C" long fn_803D1CD4(Widget* self, KeyB* key, Res* arg2) {
+    Req req;
+    Res res;
+    Blk blk;
+    Rec* rec = &self->recs[key->b8];
+    if (rec->busy[3]) {
         return 0;
     }
-    U8(rec, 0x93) = 1;
-    unsigned char req[0x34];
-    U32(req, 0x00) = 0;
-    U32(req, 0x04) = 0;
-    U16(req, 0x08) = 0;
-    U16(req, 0x0A) = 0;
-    U8(req, 0x0C) = 0xFF;
-    U32(req, 0x10) = 0;
-    U32(req, 0x14) = (unsigned long)-1;
-    U32(req, 0x18) = 0;
-    U32(req, 0x1C) = 0;
-    U32(req, 0x20) = 0;
-    U32(req, 0x24) = 0;
-    U32(req, 0x28) = 0;
-    U32(req, 0x2C) = 0;
-    U32(req, 0x30) = 0;
-    U32(req, 0x04) = U32(key, 0);
-    U32(req, 0x08) = U32(key, 4);
-    U8(req, 0x0C) = key[8];
-    U32(req, 0x10) = U32(key, 0xC);
-    fn_803A00FC(self, 6, req);
-    Tri pm = *(Tri*)lbl_8049B28C;
-    VecP* v = *(VecP**)((char*)self + 0x50);
-    if (v != 0) {
-        void** it = v->begin + v->count;
-        while (it != v->begin) {
-            --it;
-            void* e = *it;
-            void* obj = 0;
-            if (e != 0) {
-                obj = (void*)((VS*)e)->v1((void*)lbl_805512C0);
-            }
-            if (obj == 0 || (((PTarget*)obj)->*(*(PMFI*)&pm))((long)self, (long)key) == 0) {
-                continue;
-            }
-            break;
+    BusyGuard guard(&rec->busy[3]);
+    req.p0 = 0;
+    req.w4 = 0;
+    req.h8 = 0;
+    req.ha = 0;
+    req.bc = 0xFF;
+    req.w10 = 0;
+    req.w14 = -1;
+    req.w18[0] = 0; req.w18[1] = 0; req.w18[2] = 0; req.w18[3] = 0; req.w18[4] = 0; req.w18[5] = 0; req.w18[6] = 0;
+    req.w4 = key->w0;
+    req.w8 = key->w4;
+    req.bc = key->b8;
+    req.w10 = key->wc;
+    fn_803A00FC(self, 6, &req);
+    PMFI pm = *(PMFI*)lbl_8049B28C;
+    Walk(self, &pm, self, key);
+    void* obj = rec->o20;
+    if (obj == 0 || rec->w24 != key->w0) {
+        return 0;
+    }
+    if (obj != 0) {
+        rec->o20 = 0;
+        fn_803D14F0(&res);
+        res.wc = 4;
+        fn_803D14E4(&res.b10);
+        fn_803D14E4(&res.b11);
+        res.f.b7 = 0;
+        res.f.b5 = 0;
+        res.f.b4 = 0;
+        res.f.b3 = 0;
+        res.f.b2 = 0;
+        res.f.b1 = 0;
+        res.f.b0 = 0;
+        if (arg2->f.b7) res.f.b7 = 1;
+        short sp[2];
+        sp[0] = key->hh[0];
+        sp[1] = key->hh[1];
+        fn_803D4FA4(self, sp);
+        blk.w0 = key->w0;
+        blk.h4 = key->hh[0];
+        blk.h6 = key->hh[1];
+        blk.b8 = key->b8;
+        blk.wc = key->wc;
+        blk.h4 = sp[0];
+        blk.h6 = sp[1];
+        long r = ((VS*)obj)->v36(&blk, &res);
+        if (r != 0) {
+            fn_803D5020(self, obj, &res, arg2, UC4(blk.b8), 0, blk.wc);
         }
+        {
+            char* lp = (char*)&res;
+            if (lp) if (lp) if (lp) if (lp) if (lp) fn_803A0DE0(lp, 0);
+        }
+        return r;
     }
-    void* obj = PTR(rec, 0x7C);
-    if (obj == 0) {
-        U8(rec, 0x93) = 0;
-        return 0;
-    }
-    if (U32(rec, 0x80) != U32(key, 0)) {
-        U8(rec, 0x93) = 0;
-        return 0;
-    }
-    PTR(rec, 0x7C) = 0;
-    unsigned char res[0x14];
-    fn_803D14F0(res);
-    U32(res, 0x0C) = 4;
-    fn_803D14E4(res + 0x10);
-    fn_803D14E4(res + 0x11);
-    U8(res, 0x12) &= 0x40;
-    if ((U8(arg2, 0x12) >> 7) & 1) {
-        U8(res, 0x12) |= 0x80;
-    }
-    short spC[2];
-    spC[0] = *(short*)(key + 4);
-    spC[1] = *(short*)(key + 6);
-    fn_803D4FA4(self, spC);
-    unsigned char blk[0x10];
-    U32(blk, 0x00) = U32(key, 0);
-    U16(blk, 0x04) = (unsigned short)*(short*)(key + 4);
-    U16(blk, 0x06) = (unsigned short)*(short*)(key + 6);
-    U8(blk, 0x08) = key[8];
-    U32(blk, 0x0C) = U32(key, 0xC);
-    U16(blk, 0x04) = (unsigned short)spC[0];
-    U16(blk, 0x06) = (unsigned short)spC[1];
-    long r = ((VS*)obj)->v36(blk, res);
-    if (r != 0) {
-        unsigned char k8 = blk[8];
-        fn_803D5020(self, obj, res, arg2, &k8, 0, U32(blk, 0x0C));
-    }
-    {
-        char* lp = (char*)res;
-        if (lp) if (lp) if (lp) if (lp) if (lp) fn_803A0DE0(lp, 0);
-    }
-    U8(rec, 0x93) = 0;
-    return r;
+    return 0;
 }
 
 // 0x803D2020: predicate: byte at +0xC, then the virtual slot 0x78
 extern "C" long fn_803D2020(void* self) {
     long r = 0;
-    if (U8(self, 0xC) != 0) {
+    if (*((unsigned char*)self + 0xC) != 0) {
         if (((VS*)self)->v28() != 0) r = 1;
     }
     return r;
 }
 
-// NONMATCHING: 66.4% logic checked against the asm (request block, key copies, slot 0x9C on blk); the walk loop and the frame differ (652 vs 772 bytes)
-// 0x803D2074: dispatch through record key[8] (busy flag at +0x95): request block (fn_803A00FC slot 7) from
-// the key, the walk over the vector with pmf lbl_8049B298, the record's object (+0x78) with its slot 0x9C
-// (fn_803D5020 on success). Like fn_803D1CD4 without the record key check and without the arg2 flag copy.
-extern "C" long fn_803D2074(void* self, unsigned char* key, void* arg2) {
-    char* rec = (char*)self + key[8] * 0x3C;
-    if (U8(rec, 0x95)) {
+// 0x803D2074: like fn_803D1CD4 without the key check and without the arg2 flag copy: request block slot 7
+// (busy flag 5), pmf lbl_8049B298, the record's object (+0x1C) with its virtual slot 0x9C
+extern "C" long fn_803D2074(Widget* self, KeyB* key, void* arg2) {
+    Req req;
+    Res res;
+    Blk blk;
+    Rec* rec = &self->recs[key->b8];
+    if (rec->busy[5]) {
         return 0;
     }
-    U8(rec, 0x95) = 1;
-    unsigned char req[0x34];
-    U32(req, 0x00) = 0;
-    U32(req, 0x04) = 0;
-    U16(req, 0x08) = 0;
-    U16(req, 0x0A) = 0;
-    U8(req, 0x0C) = 0xFF;
-    U32(req, 0x10) = 0;
-    U32(req, 0x14) = (unsigned long)-1;
-    U32(req, 0x18) = 0;
-    U32(req, 0x1C) = 0;
-    U32(req, 0x20) = 0;
-    U32(req, 0x24) = 0;
-    U32(req, 0x28) = 0;
-    U32(req, 0x2C) = 0;
-    U32(req, 0x30) = 0;
-    U32(req, 0x04) = U32(key, 0);
-    U32(req, 0x08) = U32(key, 4);
-    U8(req, 0x0C) = key[8];
-    U32(req, 0x10) = U32(key, 0xC);
-    fn_803A00FC(self, 7, req);
-    Tri pm = *(Tri*)lbl_8049B298;
-    VecP* v = *(VecP**)((char*)self + 0x50);
-    if (v != 0) {
-        void** it = v->begin + v->count;
-        while (it != v->begin) {
-            --it;
-            void* e = *it;
-            void* obj = 0;
-            if (e != 0) {
-                obj = (void*)((VS*)e)->v1((void*)lbl_805512C0);
-            }
-            if (obj == 0 || (((PTarget*)obj)->*(*(PMFI*)&pm))((long)self, (long)key) == 0) {
-                continue;
-            }
-            break;
+    BusyGuard guard(&rec->busy[5]);
+    req.p0 = 0;
+    req.w4 = 0;
+    req.h8 = 0;
+    req.ha = 0;
+    req.bc = 0xFF;
+    req.w10 = 0;
+    req.w14 = -1;
+    req.w18[0] = 0; req.w18[1] = 0; req.w18[2] = 0; req.w18[3] = 0; req.w18[4] = 0; req.w18[5] = 0; req.w18[6] = 0;
+    req.w4 = key->w0;
+    req.w8 = key->w4;
+    req.bc = key->b8;
+    req.w10 = key->wc;
+    fn_803A00FC(self, 7, &req);
+    PMFI pm = *(PMFI*)lbl_8049B298;
+    Walk(self, &pm, self, key);
+    void* obj = rec->o1c;
+    if (obj != 0) {
+        fn_803D14F0(&res);
+        res.wc = 4;
+        fn_803D14E4(&res.b10);
+        fn_803D14E4(&res.b11);
+        res.f.b7 = 0;
+        res.f.b5 = 0;
+        res.f.b4 = 0;
+        res.f.b3 = 0;
+        res.f.b2 = 0;
+        res.f.b1 = 0;
+        res.f.b0 = 0;
+        short sp[2];
+        sp[0] = key->hh[0];
+        sp[1] = key->hh[1];
+        fn_803D4FA4(self, sp);
+        blk.w0 = key->w0;
+        blk.h4 = key->hh[0];
+        blk.h6 = key->hh[1];
+        blk.b8 = key->b8;
+        blk.wc = key->wc;
+        blk.h4 = sp[0];
+        blk.h6 = sp[1];
+        long r = ((VS*)obj)->v37(&blk, &res);
+        if (r != 0) {
+            fn_803D5020(self, obj, &res, arg2, UC4(blk.b8), 0, blk.wc);
         }
+        {
+            char* lp = (char*)&res;
+            if (lp) if (lp) if (lp) if (lp) if (lp) fn_803A0DE0(lp, 0);
+        }
+        return r;
     }
-    void* obj = PTR(rec, 0x78);
-    if (obj == 0) {
-        U8(rec, 0x95) = 0;
-        return 0;
-    }
-    unsigned char res[0x14];
-    fn_803D14F0(res);
-    U32(res, 0x0C) = 4;
-    fn_803D14E4(res + 0x10);
-    fn_803D14E4(res + 0x11);
-    U8(res, 0x12) &= 0x40;
-    short spC[2];
-    spC[0] = *(short*)(key + 4);
-    spC[1] = *(short*)(key + 6);
-    fn_803D4FA4(self, spC);
-    unsigned char blk[0x10];
-    U32(blk, 0x00) = U32(key, 0);
-    U16(blk, 0x04) = (unsigned short)*(short*)(key + 4);
-    U16(blk, 0x06) = (unsigned short)*(short*)(key + 6);
-    U8(blk, 0x08) = key[8];
-    U32(blk, 0x0C) = U32(key, 0xC);
-    U16(blk, 0x04) = (unsigned short)spC[0];
-    U16(blk, 0x06) = (unsigned short)spC[1];
-    long r = ((VS*)obj)->v37(blk, res);
-    if (r != 0) {
-        unsigned char k8 = blk[8];
-        fn_803D5020(self, obj, res, arg2, &k8, 0, U32(blk, 0x0C));
-    }
-    {
-        char* lp = (char*)res;
-        if (lp) if (lp) if (lp) if (lp) if (lp) fn_803A0DE0(lp, 0);
-    }
-    U8(rec, 0x95) = 0;
-    return r;
+    return 0;
 }
 
 // 0x803D2378: predicate: byte at +0xC, then the virtual slot 0x7C
 extern "C" long fn_803D2378(void* self) {
     long r = 0;
-    if (U8(self, 0xC) != 0) {
+    if (*((unsigned char*)self + 0xC) != 0) {
         if (((VS*)self)->v29() != 0) r = 1;
     }
     return r;

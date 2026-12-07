@@ -184,7 +184,6 @@ void ViD::ApplyAlwaysObjects() {
     this->flag7144 = (this->flag7144 == 0);
 }
 
-// NONMATCHING: 80% the original keeps the result in r3 and branches with bnelr; same logic
 // an object is applied in the same tick when its flags allow it (bit 0x80000 blocks; bit 0x2000000 must match the ViD flag)
 long OBJ::b_SameTickApplyAlways() {
     OBJ_* ob = (OBJ_*)this;
@@ -192,22 +191,13 @@ long OBJ::b_SameTickApplyAlways() {
     if (f & 0x80000) {
         return 0;
     }
-    unsigned long flag = lbl_8054DD84->flag7144;
-    long r5 = 0;
-    if (flag != 0 && (f & 0x02000000)) {
-        r5 = 1;
+    long result = 1;
+    if (!(lbl_8054DD84->flag7144 != 0 && (f & 0x02000000))) {
+        if (lbl_8054DD84->flag7144 != 0 || (f & 0x02000000)) {
+            result = 0;
+        }
     }
-    if (r5 != 0) {
-        return 1;
-    }
-    long r4 = 0;
-    if (flag != 0 || (f & 0x02000000)) {
-        r4 = 1;
-    }
-    if (r4 != 0) {
-        return 0;
-    }
-    return 1;
+    return result;
 }
 
 // NONMATCHING: 99% register allocation of the loop counters
@@ -2090,14 +2080,9 @@ extern "C" long fn_8007E3E4(long i) {
     return *(long*)(lbl_8054DD84->objBase + i * lbl_8054DD84->objStride);
 }
 
-// NONMATCHING: 84% scheduling of the pool loads around the stores
 // push a long on the VM value stack
 extern "C" void fn_8007E434(long v) {
     *(long*)(lbl_8054DE18 + lbl_8054DE20) = v;
-    long idx = lbl_8054DE24;
-    long next = idx + 1;
-    char** stk = (char**)lbl_8054DE1C;
-    stk[idx] = lbl_8054DE18 + lbl_8054DE20;
-    lbl_8054DE24 = next;
+    ((char**)lbl_8054DE1C)[lbl_8054DE24++] = lbl_8054DE18 + lbl_8054DE20;
     lbl_8054DE20 += 4;
 }

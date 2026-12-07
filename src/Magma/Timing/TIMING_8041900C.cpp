@@ -1,15 +1,94 @@
 #pragma use_lmw_stmw off
+// -O4,p adds loop-alignment nops (func_align 16) that the Magma build does not have: function alignment 4.
+#pragma function_align 4
+#pragma opt_strength_reduction off   // loop index/offset registers are allocated like the original only without it
 // Magma timing TU, packet D0783 (speed mode = default "magma" profile, no extra header).
 // #pragma use_lmw_stmw off: the speed-mode prologues use _savegpr_N (the magma profile says on, which gives stmw).
 // VObj: vptr, then Seq at +4 {Ent* data; long count; long cap; long head}. Virtual slot N is at vptr+(8+4N).
-// Ent (0x14 bytes): {w0; RefObj* ref; w8; w0c; b10}. Key (0x10 bytes, a lookup key record): {ref; a; b; c}.
+// Ent (0x14 bytes): {w0; Key k}. Key (0x10 bytes, a lookup key record): {RPtr ref; a; b; c}.
 // Refcounted objects: vptr, rc at +4, slot 0 = release(del).
+// Key/RPtr are real classes (ctor / destructor): the original builds Key locals with a constructor and destroys
+// them with the compiler's destructor chain; that is what gives the original register order for the loop constants.
 struct RefObj { virtual void release(long del); long rc; };
-struct Ent { void* w0; RefObj* ref; unsigned long w8; unsigned long w0c; unsigned char b10; };
-struct Seq { Ent* data; long count; unsigned long cap; unsigned long head; };
-struct Key { RefObj* ref; long a; long b; unsigned char c; };
+// refcount copy / release: `p` is copied (addref) or released (delete at count 1)
+static inline void rc_inc(RefObj* p) { if (p) p->rc++; }
+static inline void rc_dec(RefObj* p) { if (p) { if (p->rc <= 1) { if (p) p->release(1); } else p->rc--; } }
+// RefPtr member: the destructor releases (the compiler adds the this-null check around member destructor calls)
+struct RPtr {
+    RefObj* p;
+    ~RPtr() { rc_dec(p); }
+};
+struct Key {
+    RPtr ref; long a; long b; unsigned char c;
+    // takes over a RefPtr temporary: addref the copy, release the temporary, then the scalar members
+    Key(RefObj*& tmp, long a_, long b_, unsigned char c_) {
+        ref.p = tmp; rc_inc(tmp); rc_dec(tmp);
+        a = a_; b = b_; c = c_;
+    }
+    // copy constructor
+    Key(const Key& o) {
+        ref.p = o.ref.p; rc_inc(ref.p);
+        a = o.a; b = o.b; c = o.c;
+    }
+    // copy-construct into raw storage (placement new is not available)
+    void init(const Key& o) {
+        ref.p = o.ref.p; rc_inc(ref.p);
+        a = o.a; b = o.b; c = o.c;
+    }
+};
+struct Ent {
+    void* w0; Key k;
+    Ent(void* w, const Key& key) : w0(w), k(key) {}
+    void init(const Ent& o) { w0 = o.w0; k.init(o.k); }
+};
+struct Seq;
+extern "C" void fn_80419E88(Seq* s, Ent* e, unsigned char* tag);
+struct Seq {
+    Ent* data; long count; unsigned long cap; unsigned long head;
+    // push_back with a call to the grow-or-push helper when full
+    void push_back(Ent& e) {
+        if (count < cap) {
+            Ent* p = data + count;
+            if (p) p->init(e);
+            count++;
+        } else {
+            unsigned char tag = 0;
+            fn_80419E88(this, &e, &tag);
+        }
+    }
+};
 struct ArrSet { char p0[4]; long* arr; long n; };
 struct Pair { long a; long b; };
+// Split buffer used while growing a Seq: elements live in [data+pos, data+pos+count); owner = &seq.cap, pos = old count
+struct SeqBuf {
+    Ent* data; long count; unsigned long cap; unsigned long* owner; long pos;
+    // append n copies of *val behind the constructed range
+    void fill_back(unsigned long n, Ent* val) {
+        Ent* dst = data + pos + count;
+        while (n != 0) {
+            if (dst) dst->init(*val);
+            dst++;
+            count++;
+            n--;
+        }
+    }
+    // copy-construct the old elements of o backwards in front of the constructed range
+    void copy_front(Seq* o);
+};
+inline void SeqBuf::copy_front(Seq* o) {
+    Ent* b = o->data;
+    Ent* src = b + o->count;
+    Ent* d2 = data + pos;
+    while (src > b) {
+        src--;
+        d2--;
+        if (d2) d2->init(*src);
+        pos--;
+        count++;
+    }
+}
+// std::max over references (forces both operands into stack slots)
+static inline const unsigned long& ulmax(const unsigned long& a, const unsigned long& b) { return (a < b) ? b : a; }
 struct VObj {
     virtual void s0();
     virtual void s1();
@@ -105,19 +184,12 @@ void fn_8041A2AC(Seq* s, long n);
 void fn_80419BF0(Seq* s);
 void fn_80419E88(Seq* s, Ent* e, unsigned char* tag);
 void fn_80419F58(Seq* s, long n, unsigned char* unused);
-void fn_8041A008(Seq* s, long n, Ent* val);
-void fn_8041A384(Seq* s, long n);
-void fn_8041A4A8(Seq* out, long cap, unsigned char* tag);
+void fn_8041A008(Seq* s, unsigned long n, Ent* val);
+void fn_8041A384(SeqBuf* s, long n);
+void fn_8041A4A8(SeqBuf* out, long cap, unsigned char* tag);
 void fn_803A12E0();
 void fn_802A5A10(void* p);
 }
-
-// refcount copy / release: `p` is copied (addref) or released (delete at count 1)
-static inline void rc_inc(RefObj* p) { if (p) p->rc++; }
-static inline void rc_dec(RefObj* p) { if (p) { if (p->rc <= 1) p->release(1); else p->rc--; } }
-// Key destructor (member function: this-null check, then the RefPtr member)
-static inline void key_dtor(RefObj** self) { if (self) { RefObj* p = *self; if (p) { if (p->rc <= 1) { if (p) p->release(1); } else p->rc--; } } }
-
 
 extern "C" {
 
@@ -125,51 +197,39 @@ extern "C" {
 void fn_8041900C(VObj* self) { self->s32(); }
 
 // 0x8041901C: for every key of list: self->s73(key, &Key{ref=get(0), 0, -1, 0})
-// NONMATCHING: 93.6% register allocation of the loop temporaries
 void fn_8041901C(VObj* self, void* list) {
-    Key k;
     unsigned long n = fn_804061C8(list);
-    unsigned long i = 0;
-    if (n != 0) do {
+    for (unsigned long i = 0; i < n; i++) {
         void* key = fn_804061E4(list, i);
         RefObj* sp8;
         fn_803F3404(&sp8, 0, &lbl_8054EE20);
-        k.ref = sp8; rc_inc(sp8); rc_dec(sp8);
-        k.a = 0; k.b = -1; k.c = 0;
+        Key k(sp8, 0, -1, 0);
         self->s73(key, &k);
-        key_dtor(&k.ref);
-    } while (++i < n);
+    }
 }
 
 // 0x80419168: switch on the message type: 0x11 / 0x12 / 0x15 keyed call with a lookup, 0x13 pair call
-// NONMATCHING: 96.2% compiler artifact: redundant null check on the release path
 void fn_80419168(VObj* self, Msg* m) {
     switch (m->type) {
     case 0x11: {
         void* p = m->payload;
         RefObj* g; fn_803F3404(&g, 0, &lbl_8054EE20);
-        Key k; k.ref = g; rc_inc(g); rc_dec(g);
-        k.a = 0; k.b = -1; k.c = 0;
+        Key k(g, 0, -1, 0);
         self->s73(p, &k);
-        key_dtor(&k.ref);
         break;
     }
     case 0x12: {
         void* p = m->payload;
         RefObj* g; fn_803F3404(&g, 0, &lbl_8054EE20);
-        Key k; k.ref = g; rc_inc(g); rc_dec(g);
-        k.a = 0; k.b = -1; k.c = 0;
+        Key k(g, 0, -1, 0);
         self->s73(p, &k);
-        key_dtor(&k.ref);
         break;
     }
     case 0x15: {
         void* p = m->payload;
         RefObj* g; fn_803F3404(&g, 0, &lbl_8054EE20);
-        Key k; k.ref = g; rc_inc(g); rc_dec(g);
-        k.a = 0; k.b = -1; k.c = 0;
+        Key k(g, 0, -1, 0);
         self->s73(p, &k);
-        key_dtor(&k.ref);
         break;
     }
     case 0x13: {
@@ -191,17 +251,13 @@ void fn_804194B0(VObj* self, ChildHolder* arg) {
 }
 
 // 0x80419514: for each long key of the array: self->s73(key, &Key{get(0), 0, -1, 0})
-// NONMATCHING: 86.0% loop pre-check and register allocation
 void fn_80419514(VObj* self, ArrSet* a) {
     long n = a->n;
     for (long i = 0; i < n; i++) {
-        void* key = (void*)a->arr[i];
         RefObj* sp8;
         fn_803F3404(&sp8, 0, &lbl_8054EE20);
-        Key k; k.ref = sp8; rc_inc(sp8); rc_dec(sp8);
-        k.a = 0; k.b = -1; k.c = 0;
-        self->s73(key, &k);
-        key_dtor(&k.ref);
+        Key k(sp8, 0, -1, 0);
+        self->s73((void*)a->arr[i], &k);
     }
 }
 
@@ -216,112 +272,73 @@ void fn_804196B8(VObj* self) { self->s60(); }
 void fn_804196C8(VObj* self) { self->s60(); }
 
 // 0x804196D8: like 8041901C with the count/key helpers fn_803E0E44 / fn_803E0E4C
-// NONMATCHING: 93.5% register allocation of the constants
 void fn_804196D8(VObj* self, void* list) {
     long n = fn_803E0E44(list);
-    long i = 0;
-    if (n > 0) do {
+    for (long i = 0; i < n; i++) {
         RefObj* sp8;
         fn_803F3404(&sp8, 0, &lbl_8054EE20);
-        Key k; k.ref = sp8; rc_inc(sp8); rc_dec(sp8);
-        k.a = 0; k.b = -1; k.c = 0;
+        Key k(sp8, 0, -1, 0);
         self->s73(fn_803E0E4C(list, i), &k);
-        key_dtor(&k.ref);
-    } while (++i < n);
+    }
 }
 
 // 0x80419820: like 804196D8 with fn_803F8624 / fn_803F862C
-// NONMATCHING: 93.5% register allocation of the constants
 void fn_80419820(VObj* self, void* list) {
     long n = fn_803F8624(list);
-    long i = 0;
-    if (n > 0) do {
+    for (long i = 0; i < n; i++) {
         RefObj* sp8;
         fn_803F3404(&sp8, 0, &lbl_8054EE20);
-        Key k; k.ref = sp8; rc_inc(sp8); rc_dec(sp8);
-        k.a = 0; k.b = -1; k.c = 0;
+        Key k(sp8, 0, -1, 0);
         self->s73(fn_803F862C(list, i), &k);
-        key_dtor(&k.ref);
-    } while (++i < n);
+    }
 }
 
 // 0x80419968: self->s73(arg + 0xc, &Key{get(0), 0, -1, 0})
-// NONMATCHING: 96.8% compiler artifact: redundant null check on the release path
 void fn_80419968(VObj* self, char* arg) {
     RefObj* sp8;
     fn_803F3404(&sp8, 0, &lbl_8054EE20);
-    Key k; k.ref = sp8; rc_inc(sp8); rc_dec(sp8);
-    k.a = 0; k.b = -1; k.c = 0;
+    Key k(sp8, 0, -1, 0);
     self->s73(arg + 0xc, &k);
-    key_dtor(&k.ref);
 }
 
 // 0x80419A7C: tail call of slot 2 (0x10)
 void fn_80419A7C(VObj* self) { self->s2(); }
 
-// Ent with its Key part laid out in place (Ent = {w0, Key} at +0, +4)
-struct EntK { void* w0; Key k; };
-
 // 0x80419A8C: push Ent{obj, key} into self->seq, obj->s4(self), pop
-// NONMATCHING: 98.2% register allocation of the element pointer
 void fn_80419A8C(VObj* self, VObj* obj, Key* key) {
-    EntK e;
-    e.w0 = obj;
-    e.k.ref = key->ref; rc_inc(e.k.ref); e.k.a = key->a; e.k.b = key->b; e.k.c = key->c;
-    if (self->seq.count < self->seq.cap) {
-        Ent* p = self->seq.data + self->seq.count;
-        if (p) {
-            p->w0 = e.w0; p->ref = e.k.ref; rc_inc(p->ref);
-            p->w8 = e.k.a; p->w0c = e.k.b; p->b10 = e.k.c;
-        }
-        self->seq.count++;
-    } else {
-        unsigned char tag = 0;
-        fn_80419E88(&self->seq, (Ent*)&e, &tag);
+    {
+        Ent e(obj, *key);
+        self->seq.push_back(e);
     }
-    key_dtor(&e.k.ref);
     obj->s4(self);
     fn_80419BF0(&self->seq);
 }
 
 // 0x80419BF0: pop_back of Seq* (release the ref of the last element)
-// NONMATCHING: 95.9% extra p-null check on the release path (compiler artifact)
+// Ent destructor (this check) -> RefPtr member destructor (this check, then the body's own this check)
 void fn_80419BF0(Seq* s) {
     Ent* d = s->data;
     s->count--;
     Ent* e = d + s->count;
     if (e == 0) return;
-    if (&e->ref == 0) return;
-    RefObj* p = e->ref;
+    RefObj** r = &e->k.ref.p;
+    if (r == 0) return;
+    if (r == 0) return;
+    RefObj* p = *r;
     if (p == 0) return;
     if (p->rc <= 1) { if (p) p->release(1); }
     else p->rc--;
 }
 
 // 0x80419C5C: push Ent{0, Key{get(0x16), 0x16, -1, 0}}, self->s54(arg), pop
-// NONMATCHING: 98.8% register allocation of the element pointer
-static inline void rc_dec_t(RefObj* p) { if (p) { if (p->rc <= 1) { if (p) p->release(1); } else p->rc--; } }
 void fn_80419C5C(VObj* self, void* arg) {
-    RefObj* spC;
-    fn_803F3404(&spC, 0x16, &lbl_8054EE20);
-    Key k; k.ref = spC; rc_inc(spC); rc_dec_t(spC);
-    k.a = 0x16; k.b = -1; k.c = 0;
-    EntK e;
-    e.w0 = 0;
-    e.k.ref = k.ref; rc_inc(e.k.ref); e.k.a = k.a; e.k.b = k.b; e.k.c = k.c;
-    if (self->seq.count < self->seq.cap) {
-        Ent* p = self->seq.data + self->seq.count;
-        if (p) {
-            p->w0 = e.w0; p->ref = e.k.ref; rc_inc(p->ref);
-            p->w8 = e.k.a; p->w0c = e.k.b; p->b10 = e.k.c;
-        }
-        self->seq.count++;
-    } else {
-        unsigned char tag = 0;
-        fn_80419E88(&self->seq, (Ent*)&e, &tag);
+    {
+        RefObj* spC;
+        fn_803F3404(&spC, 0x16, &lbl_8054EE20);
+        Key k(spC, 0x16, -1, 0);
+        Ent e(0, k);
+        self->seq.push_back(e);
     }
-    key_dtor(&e.k.ref);
-    key_dtor(&k.ref);
     self->s54(arg);
     fn_80419BF0(&self->seq);
 }
@@ -346,65 +363,58 @@ void* fn_80419ED4(Seq* self, short del) {
     return self;
 }
 
-// 0x80419F58: release and drop the last n elements of the Seq
-// NONMATCHING: 97.4% register choice of the element pointer
+// 0x80419F58: release and drop the last n elements of the Seq (Ent destructor: this check, RefPtr member: two this checks)
 void fn_80419F58(Seq* s, long n, unsigned char* unused) {
     Ent* end = s->data + s->count;
     s->count -= n;
     while (n != 0) {
         end--;
         if (end) {
-            key_dtor((RefObj**)&end->ref);
+            RefObj** r = &end->k.ref.p;
+            if (r) {
+                if (r) {
+                    RefObj* p = *r;
+                    if (p) {
+                        if (p->rc <= 1) { if (p) p->release(1); }
+                        else p->rc--;
+                    }
+                }
+            }
         }
         n--;
     }
 }
 
-// 0x8041A008: grow the Seq and insert n copies of *val at the end
-// NONMATCHING: 71.6% growth selection and copy loops re-derived from the asm; a stack slot (s+8) of the original is not reproduced
-void fn_8041A008(Seq* s, long n, Ent* val) {
+// 0x8041A008: grow the Seq and insert n copies of *val at the end (MSL vector insert with a split buffer):
+// new capacity = cap + max(growth, need); the n new elements and then the old ones (backwards) are copy-constructed
+// into a fresh buffer, buffer and Seq are swapped, the old elements are released by the buffer destructor.
+void fn_8041A008(Seq* s, unsigned long n, Ent* val) {
+    SeqBuf nw;
+    nw.data = 0; nw.count = 0; nw.cap = 0; nw.owner = &s->cap; nw.pos = 0;
     unsigned long cap = s->cap;
-    unsigned long need = (unsigned long)(s->count + n) - cap;
+    unsigned long need = s->count + n - cap;
     if (need > 0x0CCCCCCCUL - cap) fn_803A12E0();
     unsigned long newcap;
+    unsigned long g2, g1;
     if (cap < 0x04444444UL) {
-        unsigned long g = ((cap + 1) * 4 - (cap + 1)) / 5;
-        newcap = cap + ((g < need) ? need : g);
+        g1 = (cap + 1) * 3 / 5;
+        newcap = cap + ulmax(g1, need);
     } else if (cap < 0x08888888UL) {
-        unsigned long g = (cap + 1) >> 1;
-        newcap = cap + ((g < need) ? need : g);
+        g2 = (cap + 1) >> 1;
+        newcap = cap + ulmax(g2, need);
     } else {
         newcap = 0x0CCCCCCCUL;
     }
-    Seq nw;
-    nw.data = 0; nw.count = 0; nw.cap = 0;
     unsigned char tag = 0;
     fn_8041A4A8(&nw, (long)newcap, &tag);
-    long count = s->count;
-    Ent* dst = nw.data + count;
-    for (long i = 0; i < n; i++) {
-        if (dst) {
-            dst->w0 = val->w0; dst->ref = val->ref; rc_inc(dst->ref);
-            dst->w8 = val->w8; dst->w0c = val->w0c; dst->b10 = val->b10;
-        }
-        nw.count++;
-        dst++;
-    }
-    Ent* src = s->data + count;
-    Ent* bdst = nw.data + count;
-    for (long j = 0; j < count; j++) {
-        src--;
-        bdst--;
-        if (bdst) {
-            bdst->w0 = src->w0; bdst->ref = src->ref; rc_inc(bdst->ref);
-            bdst->w8 = src->w8; bdst->w0c = src->w0c; bdst->b10 = src->b10;
-        }
-        nw.count++;
-    }
+    nw.pos = s->count;
+    nw.fill_back(n, val);
+    nw.copy_front(s);
     unsigned long t = s->cap; s->cap = nw.cap; nw.cap = t;
-    Ent* d = s->data; s->data = nw.data; nw.data = d;
+    Ent* dd = s->data; s->data = nw.data; nw.data = dd;
     long c = s->count; s->count = nw.count; nw.count = c;
     fn_8041A384(&nw, -1);
 }
+
 
 }  // extern "C"

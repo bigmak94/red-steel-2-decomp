@@ -42,7 +42,6 @@ void fn_803962D8(void* dst, void* src);
 void fn_803961F8(void* self, long n);
 void fn_80397010(void* self, unsigned char* src);
 void fn_803EFF80(void* self, long del);
-void fn_80393778(void* self, unsigned long pos, unsigned long n1, const char* j1, const char* j2, void* tag);
 void fn_8039C948(void* self);
 void fn_8039C98C(void* self, long del);
 void fn_8039BCBC(void* o, long a, long size, const char* name);
@@ -282,104 +281,92 @@ extern "C" void* fn_8039E9BC(void* self, long del) {
     return self;
 }
 
-// NONMATCHING: 88.6% the original keeps the string address and the source pointer in registers across the whole
-// function and has a 0x20-byte local area (this has 0x10); the logic (MSL basic_string growth, short/long form,
-// insert of the literal, then the virtual call) is verified block by block against the asm
-// 0x8039EA1C: builds a basic_string from the literal "Enable" (MSL short/long form, flag bit in byte 0),
-// passes it with the flag byte to the object lookup of self, and sends the flag through the manager's virtual
-// slot 0x30. The tag byte is read from a stack slot the original never writes here (uninitialised, as in the asm).
-// basic_string object as laid out on the stack at 0x14 (short form: flag byte + inline chars; long form: capacity/flag
-// word, size, data pointer); its fields stay in memory because the object is passed by address
+// 0x8039EA1C: builds a basic_string from the literal "Enable" (MSL: default constructor out of line, strlen,
+// reserve inlined, then the range replace fn_80393778 with an uninitialised iterator-tag temporary), passes it with
+// the flag byte to the object lookup of self, and sends the flag through the manager's virtual slot 0x30.
+// MSL iterator tags derive from each other, so the temporary tag is not zero-initialised (the asm copies a stack
+// byte that is never written).
+struct MgmTag0 {};
+struct MgmTag1 : MgmTag0 {};
+struct MgmTag2 : MgmTag1 {};
+struct MgmTagRA : MgmTag2 {};
+
+extern "C" void fn_80393778(void* self, unsigned long pos, unsigned long n1, const char* j1, const char* j2, MgmTagRA tag);
+
 struct MgmStr {
-    unsigned long w0;             // 0x00: flag bit 31 (long form) + capacity, or flag + size (short form)
-    unsigned long wsize;          // 0x04: size (long form)
-    void* wptr;                   // 0x08: data pointer (long form)
+    // MSL basic_string<char>: long form = {cap | 0x80000000, size, data}, short form = {size (7 bits), chars}
+    union {
+        struct { unsigned long w[3]; } raw;
+        struct { unsigned long cap; unsigned long size; char* data; } lng;
+        struct { unsigned char size; char data[11]; } sht;
+        struct { unsigned long isLong : 1; unsigned long cap : 31; unsigned long size; char* data; } fl;
+        struct { unsigned char isLong : 1; unsigned char size : 7; } sf;
+    };
+
+    void reserve(unsigned long res) {
+        if (res > 0x7FFFFFFE) {
+            fprintf(__files + 0xA0, lbl_80448890);
+            abort();
+        }
+        unsigned long cap, sz;
+        unsigned long wasLong = fl.isLong;
+        if (!wasLong) {
+            sz = sf.size;
+            cap = 0xB;
+        } else {
+            sz = lng.size;
+            cap = fl.cap;
+        }
+        if (res < sz) res = sz;
+        res = (res + 1 <= 0xB) ? 0xB : ((res + 0x10) & 0xFFFFFFF0);
+        if (res != cap) {
+            char* nd;
+            char* p;
+            unsigned long nowLong;
+            if (res == 0xB) {
+                nowLong = 0;
+                nd = sht.data;
+                p = lng.data;
+            } else {
+                if (res > cap) {
+                    nd = (char*)lbl_8054DA18(res, 0);
+                } else {
+                    nd = (char*)lbl_8054DA18(res, 0);
+                    if (nd == 0) return;
+                }
+                nowLong = 1;
+                p = wasLong ? lng.data : sht.data;
+            }
+            char* e = p + sz;
+            unsigned long cnt = e - p;
+            memmove(nd, p, cnt);
+            nd[cnt] = 0;
+            if (wasLong) lbl_8054DA1C(p);
+            fl.isLong = nowLong;
+            if (!nowLong) {
+                sf.size = sz;
+            } else {
+                lng.data = nd;
+                lng.size = sz;
+                fl.cap = res;
+            }
+        }
+    }
 };
 
 extern "C" long fn_8039EA1C(void* self) {
-    unsigned char t8;             // 0x08: never written here (uninitialised, as in the asm)
-    unsigned char tag;            // 0x0c: copy of t8, passed to fn_80393778
-    unsigned char flag;           // 0x10
-    MgmStr s;                     // 0x14
+    MgmStr s;
     MgmStr* ps = &s;
-    unsigned long slen;           // r28: strlen of the literal (used for the end pointer)
-    unsigned long len;            // r24: max(length, size)
-    unsigned long size;           // r29
-    unsigned long cap;            // r3
-    unsigned long newcap;         // r26
-    unsigned long isLong;         // r25
-    unsigned long newLong;        // r24 (reuses the len register)
-    char* src = lbl_80550EE0;
-    char* dst;
-    char* old;
-    unsigned char* b0;
+    unsigned char flag = 1;
+    const char* src = lbl_80550EE0;
+    unsigned long n;
 
-    flag = 1;
     fn_803933D8(ps);
-    slen = strlen(src);
-    if (slen > 0x7FFFFFFE) {
-        fprintf(__files + 0xA0, lbl_80448890);
-        abort();
-    }
-    b0 = (unsigned char*)ps;
-    isLong = ps->w0 >> 31;
-    if (isLong == 0) {
-        size = b0[0] & 0x7F;
-        cap = 0xB;
-    } else {
-        size = ps->wsize;
-        cap = ps->w0 & 0x7FFFFFFF;
-    }
-    len = slen;
-    if (len < size) {
-        len = size;
-    }
-    if (len + 1 > 0xB) {
-        newcap = (len + 0x10) & 0xFFFFFFF0;
-    } else {
-        newcap = 0xB;
-    }
-    if (newcap != cap) {
-        if (newcap == 0xB) {
-            old = (char*)ps->wptr;
-            dst = (char*)ps + 1;
-            newLong = 0;
-            goto copy;
-        }
-        if (newcap > cap) {
-            dst = (char*)lbl_8054DA18(newcap, 0);
-        } else {
-            dst = (char*)lbl_8054DA18(newcap, 0);
-            if (dst == 0) {
-                goto done;
-            }
-        }
-        newLong = 1;
-        if (isLong != 0) {
-            old = (char*)ps->wptr;
-        } else {
-            old = (char*)ps + 1;
-        }
-copy:
-        memmove(dst, old, size);
-        dst[size] = 0;
-        if (isLong != 0) {
-            lbl_8054DA1C(old);
-        }
-        ps->w0 = (ps->w0 & 0x7FFFFFFF) | (newLong << 31);
-        if (newLong == 0) {
-            b0[0] = (unsigned char)((b0[0] & ~0x7F) | (size & 0x7F));
-        } else {
-            ps->wptr = dst;
-            ps->wsize = size;
-            ps->w0 = (ps->w0 & 0x80000000) | (newcap & 0x7FFFFFFF);
-        }
-    }
-done:
-    tag = t8;
-    fn_80393778(ps, 0, 0, src, src + slen, &tag);
-    fn_80406088(self, ps, &flag);
-    fn_8038F8CC(ps, 0);
+    n = strlen(src);
+    ps->reserve(n);
+    fn_80393778(ps, 0, 0, src, src + n, MgmTagRA());
+    fn_80406088(self, &s, &flag);
+    fn_8038F8CC(&s, 0);
     ((MgmV*)fn_8038FAE0())->v10(flag);
     return 0;
 }

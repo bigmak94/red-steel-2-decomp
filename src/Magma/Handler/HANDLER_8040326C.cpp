@@ -1,10 +1,26 @@
+#pragma use_lmw_stmw off   // the speed region of Magma never uses lmw/stmw: 5+ saved registers go through _savegpr_N
 // Magma handler packet D0742 (0x8040326C-0x804040BC): speed mode (default "magma" profile, no include).
-// Small class (vptr lbl_8049E5A8, ref-counted member at 0x14), the table initialiser of 0x8054EF30,
-// the vector<8-byte> assign and the class copy-assign. Plain C-style logic over raw offsets.
+// Small class (vptr lbl_8049E5A8, ref-counted member at 0x14), the lookup-table initialiser of 0x8054EF30,
+// the vector<8-byte> assign, the class copy-assign and the container methods over VI_ items (intrusive smart pointer).
 
 extern signed char lbl_8054EF30;                   // table initialised flag (lbz/extsb/stb, @sda21)
-extern char lbl_80549988[0x7e8];                   // lookup table (words), built by fn_8040326C
-extern int lbl_80449050[];                        // static init data: 0x23 entries of {idx, sub, value}
+struct Init_ { int idx, sub, val; };               // static init record
+extern Init_ lbl_80449050[0x23];                   // static init data: 0x23 records {entry, sub, value}
+struct Ent_ { int v, idx; Ent_() { v = 0; idx = -1; } };    // lookup entry: direct value, base index into the sub table
+// Lookup table built once by fn_8040326C (the inlined constructor of a function-local static, written out: the
+// table is referenced as the global itself because the original `this` was a constant address).
+struct Tab_ {
+    Ent_ e[0x74];
+    int sub[0x110];
+    int next;
+};
+// value-initialised int array: gives the compiler's `stw/stwu` zero loop (2 words per iteration)
+struct Zero_ {
+    int w[0x110];
+    Zero_() : w() {}
+    static void* operator new(unsigned long, void* p) { return p; }   // in-place construction
+};
+extern Tab_ lbl_80549988;
 extern char lbl_8049E5A8[];                        // vtable of the small class (slot 0 = deleting dtor)
 extern float lbl_80551300;                         // 0.0f
 extern void* lbl_8054ED70;                         // heap handle for the ref-counted member
@@ -12,6 +28,13 @@ extern void (*lbl_8054DA1C)(void*);                // Magma delete hook (called 
 extern char lbl_8054A1C0[0x1e8];                   // static object returned by fn_804040B0
 
 struct Pair8_ { int a, b; };
+struct Vec8_ { Pair8_* begin; unsigned long size; unsigned long cap; };   // vector<Pair8_>: begin, size, capacity
+extern "C" unsigned long fn_80402AEC(Vec8_* vec, unsigned long extra);   // vector growth policy: new capacity
+extern "C" void fn_80404134(Vec8_* vec, unsigned long n, unsigned long newcap);   // drop the old block, allocate newcap
+// std::copy of Pair8_ (inlined: the 8x unrolled loop only appears in this form)
+static inline Pair8_* Copy8_(Pair8_* f, Pair8_* l, Pair8_* d) { for (; f < l; ++f, ++d) *d = *f; return d; }
+extern "C" void fn_80403954(Vec8_* vec, Pair8_* first, Pair8_* last, char* tmp);   // vector<Pair8_>::assign (this file)
+struct Blob_ { int w[0x74]; };                     // 0x1d0-byte block (struct assignment loop)
 
 extern "C" {
 void fn_803E590C(void* heap, void* p);             // release of the member object
@@ -22,72 +45,41 @@ void fn_80405A98(void* self, void* other);         // base class copy-assign
 void fn_803CBA48(void* vec, void* first, void* last, void* tmp);   // vector<4-byte> assign
 void fn_803A0DE0(void* p, short del);              // vector<4-byte> destructor
 void fn_803AA6B8(void* p, short del);              // vector<8-byte> destructor
-void fn_80403954(void* vec, void* first, void* last, long* tmp);   // vector<8-byte> assign (this file)
-void* fn_80402AEC(long n);                         // vector grow: returns the new block
-void fn_80404134(void* vec, long n, void* block);  // vector finish-grow (vec, n, block)
 long fn_803A98B8(void* item, long arg);            // predicate on a pointer item
 void fn_802A5A10(void* p);                         // runtime delete
 }
 
-// ---- 0x8040326C: lookup-table initialiser (flag at 0x8054EF30) ----------------------------------------------
-// NONMATCHING: 62% the same stores and logic; the loops are not turned into bdnz/ctr loops and the registers differ
+// ---- 0x8040326C: lookup-table initialiser (flag at 0x8054EF30) + lookup ---------------------------------------
+// The original is the inlined constructor of a function-local static (guard byte 0x8054EF30, object 0x80549988): the
+// entry array is default-constructed (do-while loop, first iteration peeled, 8x unrolled), `sub` is value-initialised
+// (the stw/stwu zero loop), then the 0x23 init records are applied. A local static cannot carry the label name
+// lbl_80549988, so the table is the extern global and only the value-initialisation goes through an in-place `new`.
+// NONMATCHING: 94% logic verified block by block; the in-place `new` of the zero loop adds a null check (cmpwi/beq/subi)
+// that the original constructor does not have, which also shifts the loop alignment (2 nops) and the register numbers
 extern "C" long fn_8040326C(long arg0, long arg1) {
     if (!lbl_8054EF30) {
-        int* t = (int*)lbl_80549988;
-        t[0] = 0;
-        t[1] = -1;
-        int* p = t + 2;
-        int* end = (int*)(lbl_80549988 + 0x3a0);
-        if (p < end) {
-            int* seg = (int*)(lbl_80549988 + 0x360);
-            unsigned long ctr = ((unsigned long)((char*)seg + 0x3f) - (unsigned long)p) >> 6;
-            if (p < seg) {
-                do {
-                    p[0] = 0;  p[1] = -1;  p[2] = 0;  p[3] = -1;
-                    p[4] = 0;  p[5] = -1;  p[6] = 0;  p[7] = -1;
-                    p[8] = 0;  p[9] = -1;  p[10] = 0; p[11] = -1;
-                    p[12] = 0; p[13] = -1; p[14] = 0; p[15] = -1;
-                    p += 16;
-                } while (--ctr != 0);
-            }
-            ctr = ((unsigned long)((char*)end + 7) - (unsigned long)p) >> 3;
-            if (p < end) {
-                do {
-                    p[0] = 0;
-                    p[1] = -1;
-                    p += 2;
-                } while (--ctr != 0);
+        Ent_* p = lbl_80549988.e;
+        do { p->v = 0; p->idx = -1; ++p; } while (p < lbl_80549988.e + 0x74);
+        new (lbl_80549988.sub) Zero_;
+        lbl_80549988.next = 0;
+        Init_* src = lbl_80449050;
+        for (int i = 0; i < 0x23; i++, src++) {
+            Ent_* e = &lbl_80549988.e[src->idx];
+            if (src->sub == -1) {
+                e->v = src->val;
+            } else {
+                if (e->idx == -1) {
+                    e->idx = lbl_80549988.next;
+                    lbl_80549988.next += 0x11;
+                }
+                lbl_80549988.sub[e->idx + src->sub] = src->val;
             }
         }
-        int* q = (int*)(lbl_80549988 + 0x39c);
-        unsigned long n = 0x88;
-        do {
-            q[1] = 0;
-            q += 2;
-            q[0] = 0;
-        } while (--n != 0);
-        t[0x7e0 / 4] = 0;
-        int* src = lbl_80449050;
-        unsigned long m = 0x23;
-        do {
-            int* e = t + src[0] * 2;
-            if (src[1] == -1) {
-                e[0] = src[2];
-            } else {
-                if (e[1] == -1) {
-                    e[1] = t[0x7e0 / 4];
-                    t[0x7e0 / 4] = t[0x7e0 / 4] + 0x11;
-                }
-                t[(e[1] + src[1]) + 0x3a0 / 4] = src[2];
-            }
-            src += 3;
-        } while (--m != 0);
         lbl_8054EF30 = 1;
     }
-    int* t = (int*)lbl_80549988;
-    int* e = t + arg0 * 2;
-    if (arg1 == -1) return e[0];
-    return t[(e[1] + arg1) + 0x3a0 / 4];
+    Ent_* e = &lbl_80549988.e[arg0];
+    if (arg1 == -1) return e->v;
+    return lbl_80549988.sub[e->idx + arg1];
 }
 
 // ---- 0x80403468: constructor of the small class ---------------------------------------------------------------
@@ -154,7 +146,6 @@ extern "C" void* fn_804037B4(void* self, short del) {
 }
 
 // ---- 0x80403868: copy-assign of the large class ----------------------------------------------------------------
-// NONMATCHING: 89.6% the copy loop is not a bdnz loop (the original counts with ctr) and the registers differ; logic as in the asm
 extern "C" void fn_80403868(void* self, void* other) {
     char* d = (char*)self;
     char* s = (char*)other;
@@ -170,15 +161,8 @@ extern "C" void fn_80403868(void* self, void* other) {
     *(int*)(d + 0x20) = *(int*)(s + 0x20);
     *(int*)(d + 0x24) = *(int*)(s + 0x24);
     *(int*)(d + 0x28) = *(int*)(s + 0x28);
-    int* dp = (int*)(d + 0x28);
-    int* sp = (int*)(s + 0x28);
-    unsigned long n = 0x3a;
-    do {
-        int a = sp[1];
-        int b = (sp += 2)[0];
-        dp[1] = a;
-        (dp += 2)[0] = b;
-    } while (--n != 0);
+    // a 0x1d0-byte sub-object at 0x2c copied by a compiler struct assignment (lwz/lwzu loop, 8 bytes per iteration)
+    *(Blob_*)(d + 0x2c) = *(Blob_*)(s + 0x2c);
     d[0x1fc] = s[0x1fc];
     d[0x1fd] = s[0x1fd];
     d[0x1fe] = s[0x1fe];
@@ -187,58 +171,70 @@ extern "C" void fn_80403868(void* self, void* other) {
         int count = *(int*)(s + 0x204);
         Pair8_* end = begin + count;
         *(unsigned char*)&tmp2 = 0;
-        fn_80403954(d + 0x200, begin, end, (long*)&tmp2);
+        fn_80403954((Vec8_*)(d + 0x200), begin, end, (char*)&tmp2);
     }
 }
 
-// ---- 0x80403954: vector<8-byte> assign (first, last); vec = {begin 0x0, size 0x4, capacity 0x8} --------------
-// NONMATCHING: 35% logic as the MSL assign (grow path, assign of the common part, copy-construct of the rest);
-// the original's unrolled 64-byte copy blocks and tail loops are not reproduced yet; tmp is not used by the original
-struct Vec8_ { Pair8_* begin; long size; unsigned long cap; };
-extern "C" void fn_80403954(void* vec, void* first_, void* last_, long* tmp) {
-    Vec8_* v = (Vec8_*)vec;
-    Pair8_* first = (Pair8_*)first_;
-    Pair8_* last = (Pair8_*)last_;
-    long n = ((char*)last - (char*)first) / 8;
-    *tmp = n;
-    if ((unsigned long)n > v->cap) {
-        fn_80404134(v, n, fn_80402AEC(n - (long)v->cap));
-        Pair8_* dst = v->begin + v->size;
-        for (Pair8_* s = first; s != last; ++s, ++dst) {
-            if (dst) *dst = *s;
-            v->size++;
+// ---- 0x80403954: vector<Pair8_>::assign(first, last); vec = {begin 0x0, size 0x4, capacity 0x8} ------------------
+extern "C" void fn_80403954(Vec8_* v, Pair8_* first, Pair8_* last, char* tmp) {
+    unsigned long n = last - first;
+    unsigned long newcap;
+    if (n > v->cap) {
+        newcap = fn_80402AEC(v, n - v->cap);
+    } else {
+        unsigned long* pm = (v->size < n) ? &v->size : &n;
+        Pair8_* mid = first + *pm;
+        Pair8_* dst = v->begin;
+        dst = Copy8_(first, mid, dst);
+        if (n < v->size) {
+            v->size -= (v->size - n);
+        } else if (v->size < n) {
+            dst = v->begin + v->size;
+            while (mid != last) {
+                if (dst) *dst = *mid;
+                ++mid; ++dst;
+                v->size++;
+            }
         }
         return;
     }
-    long m = (v->size < n) ? v->size : n;
-    Pair8_* mid = first + m;
-    Pair8_* dst = v->begin;
-    for (Pair8_* s = first; s != mid; ++s, ++dst) *dst = *s;
-    if (v->size > n) {
-        v->size = n;
-        return;
-    }
-    if (v->size < n) {
-        dst = v->begin + v->size;
-        for (Pair8_* s = mid; s != last; ++s, ++dst) {
-            if (dst) *dst = *s;
-            v->size++;
-        }
+    fn_80404134(v, n, newcap);
+    Pair8_* dst = v->begin + v->size;
+    while (first != last) {
+        if (dst) *dst = *first;
+        ++first; ++dst;
+        v->size++;
     }
 }
 
 // ---- 0x80403BE4: sum of item->v11(a,b,c) over the items that pass fn_803A98B8 -------------------------------
-// NONMATCHING: 92.9% prologue (the original saves r25-r31 with _savegpr_25, this build with stmw)
+struct VIRef_;
 struct VI_ {
-    virtual void v0(long del);
+    virtual ~VI_();                                // slot 0: deleting destructor (called by the smart pointer)
     virtual void v1(); virtual void v2(); virtual void v3();
-    virtual long v4(void* best);
+    virtual long v4(VI_* best);
     virtual void v5(); virtual void v6(); virtual void v7(); virtual void v8(); virtual void v9(); virtual void v10();
     virtual long v11(long a, long b, long c);
-    virtual void v12(void* out, long arg);
+    virtual VIRef_ v12(long arg);                  // returns a smart pointer through a hidden r3 pointer
     virtual long v13(long arg);
     virtual long v14(long arg);
     long rc;                                       // reference count at 0x4
+};
+// intrusive smart pointer to VI_ (one field at 0x0; every copy/assign/destroy is inlined)
+struct VIRef_ {
+    VI_* p;
+    VIRef_(VI_* q) { p = q; if (p) p->rc++; }
+    VIRef_(const VIRef_& o) { p = o.p; if (p) p->rc++; }
+    ~VIRef_() { if (p) { if (p->rc <= 1) delete p; else p->rc--; } }
+    VIRef_& operator=(const VIRef_& o) {
+        VI_* q = o.p;
+        if (q != p) {
+            if (p) { if (p->rc <= 1) delete p; else p->rc--; }
+            p = q;
+            if (q) q->rc++;
+        }
+        return *this;
+    }
 };
 struct Cont_ {
     char pad[0x10];
@@ -257,34 +253,28 @@ extern "C" long fn_80403BE4(Cont_* self, long a, long b, long c) {
     return sum;
 }
 
-// ---- 0x80403C98: find the first matching item and store it (ref-counted) into *out ----------------------------
-static void VI_AddRef(VI_* p) { if (p) p->rc++; }
-static void VI_Release(VI_* p) { if (p) { if (p->rc > 1) p->rc--; else p->v0(1); } }
-
-// NONMATCHING: 53.5% logic of the intrusive ref-count path; the original schedules the Add/Release ops differently
-extern "C" void fn_80403C98(VI_** out, Cont_* c, long arg) {
-    VI_* best = 0;
+// ---- 0x80403C98: Container::Find(arg) -> VIRef_ : the common item among the items that pass fn_803A98B8 ----------
+// (r3 = hidden return slot, r4 = this, r5 = arg; the first match is kept, every later match must satisfy
+// got->v4(best) or the result is a null smart pointer)
+// the compare result is materialised as a bool (cntlzw/srwi) before the test: an inline helper reproduces it
+static inline bool VI_NotV4(VI_* g, VI_* b) { return !g->v4(b); }
+extern "C" VIRef_ fn_80403C98(Cont_* c, long arg) {
+    VIRef_ best(0);
     for (VI_** it = c->items; it != c->items + c->count; ++it) {
         VI_* item = *it;
-        if ((fn_803A98B8(item, arg) & 1) != 0) {
-            VI_* got = 0;
-            item->v12(&got, arg);
-            if (best == 0) {
-                if (got) { best = got; VI_AddRef(got); }
+        bool ok = fn_803A98B8(item, arg) & 1;
+        if (ok) {
+            VIRef_ got = item->v12(arg);
+            if (best.p == 0) {
+                best = got;
             } else {
-                if (!(got && got->v4(best))) {
-                    *out = 0;
-                    VI_Release(got);
-                    VI_Release(best);
-                    return;
+                if (got.p == 0 || VI_NotV4(got.p, best.p)) {
+                    return VIRef_(0);
                 }
             }
-            VI_Release(got);
         }
     }
-    *out = best;
-    VI_AddRef(best);
-    VI_Release(best);
+    return best;
 }
 
 // ---- 0x80403F14: sum of item->v14(a) where item->v13(a) == 1 ------------------------------------------------
@@ -298,13 +288,13 @@ extern "C" long fn_80403F14(Cont_* self, long a) {
 }
 
 // ---- 0x80403FC0: common value of item->v13(a) over all items (3 when they differ) -------------------------------
-// NONMATCHING: 94.7% register allocation (the original reloads self->items for the end pointer)
+// (the first-item test reads the field through a void* type so it is not CSE'd with the loop bound: as in the original)
 extern "C" long fn_80403FC0(Cont_* self, long a) {
     VI_** it;
     long best = 0;
     for (it = self->items; it != self->items + self->count; ++it) {
         long r = (*it)->v13(a);
-        if (it == self->items) {
+        if (it == (VI_**)*(void**)((char*)self + 0x10)) {
             best = r;
         } else if (r != best) {
             return 3;

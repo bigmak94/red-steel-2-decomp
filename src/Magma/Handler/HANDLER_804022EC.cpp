@@ -11,6 +11,13 @@
 
 // Speed mode with the callee-saved registers saved by separate stw / _savegpr_N (not stmw), as in the original.
 #pragma use_lmw_stmw off
+// The Magma build has no loop alignment padding (nop after the loop entry branch): function alignment 4.
+#pragma function_align 4
+
+// Reallocating inserts (80402844 / 80402C2C) follow the MSL vector "split buffer": a local {data, size, cap, &vec.cap,
+// start} that receives the n new elements, then the old ones (backwards copy for RefEnt, memcpy + memset for the
+// trivially copyable FlagEnt), then is swapped in; its destructor is fn_80402F98 / fn_80403018 (called with -1).
+// The value to insert is a `const T*` (const makes the loads of its members shared inside the 8x unrolled fill loop).
 struct RefEnt { unsigned long key; unsigned long count; };
 struct RefVec { RefEnt* data; unsigned long size; unsigned long cap; };
 struct FlagEnt { unsigned long key; unsigned char flag; };
@@ -44,7 +51,7 @@ void abort(void);
 extern "C" {
 void fn_80402454(RefVec* v, unsigned long key, unsigned long n);
 RefEnt* fn_80402708(RefVec* v, RefEnt* pos, unsigned char* flag);
-void fn_80402844(RefVec* v, unsigned long n, RefEnt* val);
+void fn_80402844(RefVec* v, unsigned long n, const RefEnt* val);
 unsigned long fn_80402AEC(RefVec* v, unsigned long n);
 void fn_80402BC4(RefVec* v, unsigned long n, unsigned char* unused);
 void fn_80402608(RefVec* v, unsigned long n);
@@ -52,7 +59,7 @@ void* fn_80402F98(FlagVec* v, short del);
 void* fn_80403018(FlagVec* v, short del);
 void fn_80403098(FlagVec* v, unsigned long n, unsigned char* unused);
 void fn_8040311C(FlagVec* v, unsigned long n, unsigned char* unused);
-void fn_80402C2C(FlagVec* v, unsigned long n, FlagEnt* val);
+void fn_80402C2C(FlagVec* v, unsigned long n, const FlagEnt* val);
 unsigned long fn_80402EC0(RefVec* v, unsigned long n);
 void* fn_804027C8(FlagVec* v, short del);
 void fn_804025BC(RefVec* v, RefEnt* e, unsigned char* unused);
@@ -69,18 +76,18 @@ extern "C" void fn_804022EC(void) {
 }
 
 // Flag lookup: key = word at self+0, table = lbl_8054EF24; returns the element's flag byte or 0.
-// NONMATCHING: 84.1% lookup: loop exit and the second table-end test are laid out differently
-extern "C" unsigned char fn_80402354(FlagEnt* self) {
-    unsigned long key = self->key;
-    FlagVec* t = lbl_8054EF24;
-    FlagEnt* data = t->data;
-    FlagEnt* it = data;
-    FlagEnt* end = data + t->size;
-    while (it != end) {
-        if (key == it->key) break;
-        it++;
+// The search is an inlined find(first, last, key) over const data (loads of the table are shared);
+// the parameter order (last, first, key) only decides the register numbering.
+// NONMATCHING: 96.5% lookup: identical instructions, key/first/last use r5/r4/r3 instead of r4/r3/r5
+static inline const FlagEnt* fn_80402354_find(const FlagEnt* last, const FlagEnt* first, unsigned long key) {
+    for (; first != last; ++first) {
+        if (key == first->key) return first;
     }
-    if (it != data + t->size) return it->flag;
+    return last;
+}
+extern "C" unsigned char fn_80402354(const FlagEnt* self) {
+    const FlagEnt* it = fn_80402354_find(lbl_8054EF24->data + lbl_8054EF24->size, lbl_8054EF24->data, self->key);
+    if (it != lbl_8054EF24->data + lbl_8054EF24->size) return it->flag;
     return 0;
 }
 
@@ -98,7 +105,6 @@ extern "C" RefVec* fn_804023B0(RefVec* v, unsigned long a, unsigned long b, unsi
 }
 
 // Add reference: bump the count of up to n matching keys; if none was found, append {key, 1}.
-// NONMATCHING: 97.9% add-ref: one extra nop after the loop's first branch
 extern "C" void fn_80402454(RefVec* v, unsigned long key, unsigned long n) {
     if (key == 0) return;
     RefEnt* it = v->data;
@@ -150,7 +156,6 @@ extern "C" void fn_804025BC(RefVec* v, RefEnt* e, unsigned char* unused) {
 }
 
 // Reserve: allocate n elements into a temporary, copy the old elements, swap, free the old buffer.
-// NONMATCHING: 89.7% reserve: copy loop register allocation and the pointer-difference count differ
 extern "C" void fn_80402608(RefVec* v, unsigned long n) {
     RefVec tmp;
     tmp.data = 0;
@@ -158,9 +163,13 @@ extern "C" void fn_80402608(RefVec* v, unsigned long n) {
     tmp.cap = 0;
     unsigned char flag = 0;
     fn_80402BC4(&tmp, n, &flag);
-    RefEnt* src = v->data;
-    RefEnt* dst = tmp.data + tmp.size;
-    for (unsigned long i = v->size; i > 0; i--) {
+    RefEnt* last;
+    RefEnt* dst;
+    RefEnt* src;
+    src = v->data;
+    last = src + v->size;
+    dst = tmp.data + tmp.size;
+    while (src < last) {
         if (dst) {
             dst->key = src->key;
             dst->count = src->count;
@@ -199,12 +208,12 @@ extern "C" void fn_8040277C(FlagVec* v, FlagEnt* pos) {
     fn_80402C2C(v, 1, pos);
 }
 
-// NONMATCHING: 94.8% destructor: the original reads the size and clears it with subf r0,r0,r0 (x - x), folded here
+// Destructor of a FlagVec holder: clear (size -= size, kept as subf by the const copy), free the buffer, delete if del > 0.
 extern "C" void* fn_804027C8(FlagVec* v, short del) {
     if (v) {
         if (v->data) {
-            unsigned long sz = v->size;
-            v->size = sz - sz;
+            const unsigned long n = v->size;
+            v->size = v->size - n;
             lbl_8054DA1C(v->data);
         }
         if (del > 0) fn_802A5A10(v);
@@ -213,60 +222,64 @@ extern "C" void* fn_804027C8(FlagVec* v, short del) {
 }
 
 // Insert n copies of val at the end, reallocating: new capacity = cap + max(growth, extra).
-// NONMATCHING: 86.4% fill-insert with reallocation: copy-back loop counter kept in memory in the original, unroll and register allocation differ
-extern "C" void fn_80402844(RefVec* v, unsigned long n, RefEnt* val) {
-    RefVec tmp;
-    tmp.data = 0;
-    tmp.size = 0;
-    tmp.cap = 0;
+struct RefBuf { RefEnt* data; unsigned long size; unsigned long cap; void* alloc; unsigned long start; };
+static inline const unsigned long& vmax(const unsigned long& a, const unsigned long& b) { return (a < b) ? b : a; }
+extern "C" void fn_80402844(RefVec* v, unsigned long n, const RefEnt* val) {
+    RefBuf buf;
+    buf.data = 0;
+    buf.size = 0;
+    buf.cap = 0;
+    buf.alloc = &v->cap;
+    buf.start = 0;
     unsigned long cap = v->cap;
     unsigned long extra = v->size + n - cap;
+    unsigned long c2;
+    unsigned long c1;
     if (extra > 0x1FFFFFFF - cap) fn_803A12E0();
     unsigned long newcap;
     if (cap < 0x0AAAAAAA) {
-        unsigned long c = (cap + 1) * 3 / 5;
-        unsigned long* sel = (c < extra) ? &extra : &c;
-        newcap = cap + *sel;
+        c1 = (cap + 1) * 3 / 5;
+        newcap = cap + vmax(c1, extra);
     } else if (cap < 0x15555554) {
-        unsigned long c = (cap + 1) >> 1;
-        unsigned long* sel = (c < extra) ? &extra : &c;
-        newcap = cap + *sel;
+        c2 = (cap + 1) / 2;
+        newcap = cap + vmax(c2, extra);
     } else {
         newcap = 0x1FFFFFFF;
     }
     unsigned char flag = 0;
-    fn_8040311C((FlagVec*)&tmp, newcap, &flag);
-    unsigned long oldsize = v->size;
-    RefEnt* dst = tmp.data + oldsize + tmp.size;
-    unsigned long vk = val->key;
-    unsigned long vc = val->count;
-    for (unsigned long i = n; i > 0; i--) {
-        dst->key = vk;
-        dst->count = vc;
-        dst++;
+    fn_8040311C((FlagVec*)&buf, newcap, &flag);
+    buf.start = v->size;
+    RefEnt* p = buf.start + buf.data + buf.size;
+    for (unsigned long i = n; i != 0; i--, p++) {
+        p->key = val->key;
+        p->count = val->count;
     }
-    tmp.size = tmp.size + n;
-    RefEnt* last = v->data + v->size;
-    RefEnt* d = tmp.data + oldsize;
-    for (unsigned long k = oldsize; k > 0; k--) {
-        last--;
-        d--;
-        if (d) {
-            d->key = last->key;
-            d->count = last->count;
+    buf.size = buf.size + n;
+    RefEnt* q;
+    RefEnt* last;
+    RefEnt* first;
+    first = v->data;
+    last = first + v->size;
+    q = buf.data + buf.start;
+    while (last > first) {
+        --last;
+        --q;
+        if (q) {
+            *q = *last;
         }
-        tmp.size = tmp.size + 1;
+        buf.start = buf.start - 1;
+        buf.size = buf.size + 1;
     }
     v->size = 0;
     unsigned long oldcap = v->cap;
-    v->cap = tmp.cap;
-    tmp.cap = oldcap;
+    v->cap = buf.cap;
+    buf.cap = oldcap;
     RefEnt* olddata = v->data;
-    v->data = tmp.data;
-    tmp.data = olddata;
-    v->size = tmp.size;
-    tmp.size = 0;
-    fn_80402F98((FlagVec*)&tmp, -1);
+    v->data = buf.data;
+    buf.data = olddata;
+    v->size = buf.size;
+    buf.size = 0;
+    fn_80402F98((FlagVec*)&buf, -1);
 }
 
 // Growth helper: returns the new capacity for `n` extra elements (length check first).
@@ -295,55 +308,62 @@ extern "C" void fn_80402BC4(RefVec* v, unsigned long n, unsigned char* unused) {
     v->cap = n;
 }
 
-// Flag-table fill-insert: same shape as 80402844 for the {key, flag} element.
-// NONMATCHING: 89.3% flag fill-insert: value loads placed per unrolled block in the original; spill slot and pointer-difference count register allocation differ
-extern "C" void fn_80402C2C(FlagVec* v, unsigned long n, FlagEnt* val) {
-    FlagVec tmp;
-    tmp.data = 0;
-    tmp.size = 0;
-    tmp.cap = 0;
+// Flag-table fill-insert: same shape as 80402844 for the {key, flag} element (trivially copyable: the old
+// elements are moved with memcpy and the source is cleared with memset).
+struct FlagBuf { FlagEnt* data; unsigned long size; unsigned long cap; void* alloc; unsigned long start; };
+extern "C" void fn_80402C2C(FlagVec* v, unsigned long n, const FlagEnt* val) {
+    FlagBuf buf;
+    buf.data = 0;
+    buf.size = 0;
+    buf.cap = 0;
+    buf.alloc = &v->cap;
+    buf.start = 0;
     unsigned long cap = v->cap;
     unsigned long extra = v->size + n - cap;
+    unsigned long c2;
+    unsigned long c1;
     if (extra > 0x1FFFFFFF - cap) fn_803A12E0();
     unsigned long newcap;
     if (cap < 0x0AAAAAAA) {
-        unsigned long c = (cap + 1) * 3 / 5;
-        unsigned long* sel = (c < extra) ? &extra : &c;
-        newcap = cap + *sel;
+        c1 = (cap + 1) * 3 / 5;
+        newcap = cap + vmax(c1, extra);
     } else if (cap < 0x15555554) {
-        unsigned long c = (cap + 1) >> 1;
-        unsigned long* sel = (c < extra) ? &extra : &c;
-        newcap = cap + *sel;
+        c2 = (cap + 1) / 2;
+        newcap = cap + vmax(c2, extra);
     } else {
         newcap = 0x1FFFFFFF;
     }
     unsigned char flag = 0;
-    fn_80403098(&tmp, newcap, &flag);
-    unsigned long oldsize = v->size;
-    FlagEnt* dst = tmp.data + oldsize + tmp.size;
-    unsigned long vk = val->key;
-    unsigned char vf = val->flag;
-    for (unsigned long i = n; i > 0; i--) {
-        dst->key = vk;
-        dst->flag = vf;
-        dst++;
+    fn_80403098((FlagVec*)&buf, newcap, &flag);
+    buf.start = v->size;
+    FlagEnt* p = buf.start + buf.data + buf.size;
+    for (unsigned long i = n; i != 0; i--, p++) {
+        p->key = val->key;
+        p->flag = val->flag;
     }
-    tmp.size = tmp.size + n;
-    FlagEnt* start = v->data;
-    long cnt = (start + v->size) - start;
-    memcpy(tmp.data + (oldsize - cnt), start, cnt * 8);
-    memset(start, 0, cnt * 8);
-    tmp.size = tmp.size + cnt;
+    buf.size = buf.size + n;
+    unsigned long cnt;
+    FlagEnt* first;
+    FlagEnt* last;
+    unsigned long bytes;
+    first = v->data;
+    last = first + v->size;
+    cnt = ((char*)last - (char*)first) / (int)sizeof(FlagEnt);
+    buf.start = buf.start - cnt;
+    bytes = cnt * sizeof(FlagEnt);
+    memcpy(buf.data + buf.start, first, bytes);
+    memset(first, 0, bytes);
+    buf.size = buf.size + cnt;
     v->size = 0;
     unsigned long oldcap = v->cap;
-    v->cap = tmp.cap;
-    tmp.cap = oldcap;
+    v->cap = buf.cap;
+    buf.cap = oldcap;
     FlagEnt* olddata = v->data;
-    v->data = tmp.data;
-    tmp.data = olddata;
-    v->size = tmp.size;
-    tmp.size = 0;
-    fn_80403018(&tmp, -1);
+    v->data = buf.data;
+    buf.data = olddata;
+    v->size = buf.size;
+    buf.size = 0;
+    fn_80403018((FlagVec*)&buf, -1);
 }
 
 extern "C" unsigned long fn_80402EC0(RefVec* v, unsigned long n) {
@@ -390,29 +410,44 @@ extern "C" void* fn_80403018(FlagVec* v, short del) {
 }
 
 // Allocate for FlagVec with the length check; error text then abort (exceptions off).
-// NONMATCHING: 91.4% alloc with length error: call and literal order
+static inline void msl_length_error(const char* msg) {
+    fprintf(__files + 0xa0, msg);
+    abort();
+}
 extern "C" void fn_80403098(FlagVec* v, unsigned long n, unsigned char* unused) {
     if (n > 0x1FFFFFFF) {
-        fprintf(__files + 0xa0, lbl_8049E584);
-        abort();
+        msl_length_error("vector length error");
     }
     v->data = (FlagEnt*)lbl_8054DA18(n * 8, lbl_80544948[0]);
     v->cap = n;
 }
 
-// NONMATCHING: 91.4% alloc with length error: call and literal order
 extern "C" void fn_8040311C(FlagVec* v, unsigned long n, unsigned char* unused) {
     if (n > 0x1FFFFFFF) {
-        fprintf(__files + 0xa0, lbl_8049E584);
-        abort();
+        msl_length_error("vector length error");
     }
     v->data = (FlagEnt*)lbl_8054DA18(n * 8, lbl_80544948[0]);
     v->cap = n;
+}
+
+// Class-id registration (the body of fn_80402030, inlined here): no duplicates; the primary value goes to slot 0.
+static inline void register_class_id(void* p) {
+    unsigned char* cnt = &lbl_8054DA20;
+    void** tbl = (void**)lbl_8054958C;
+    unsigned char i;
+    for (i = 0; i < lbl_8054DA20; i++) {
+        if (tbl[i] == p) return;
+    }
+    if (p == (void*)lbl_805512F8) {
+        tbl[0] = p;
+    } else {
+        tbl[*cnt] = p;
+        (*cnt)++;
+    }
 }
 
 // Static initialiser: registrar object vptr + zeroed fields, class descriptor pointer, class-id
-// slot table (dedup by address), then __register_global_object(&lbl_8054EF20, dtor, chain).
-// NONMATCHING: 92.1% static initialiser: register assignment of the class-id loop variables (declaration order searched)
+// registration, then __register_global_object(&lbl_8054EF20, dtor, chain).
 extern "C" void fn_804031A0(void) {
     char* vp = lbl_8049E584 + 0x14;
     *(char**)lbl_80549568 = vp;
@@ -425,22 +460,6 @@ extern "C" void fn_804031A0(void) {
     lbl_80549568[0x13] = 0;
     lbl_80549568[0x14] = 0;
     lbl_8054EF20 = (unsigned long)lbl_8049E570;
-    unsigned char i = 0;
-    unsigned long* tbl = lbl_8054958C;
-    unsigned char* pcnt = &lbl_8054DA20;
-    unsigned char cnt = lbl_8054DA20;
-    unsigned long self = (unsigned long)&lbl_8054EF20;
-    while (i < cnt) {
-        if (tbl[i] == self) goto registered;
-        i++;
-    }
-    if (self == lbl_805512F8) {
-        tbl[0] = self;
-    } else {
-        unsigned char c = *pcnt;
-        tbl[c] = self;
-        *pcnt = c + 1;
-    }
-registered:
+    register_class_id(&lbl_8054EF20);
     __register_global_object(&lbl_8054EF20, (void*)fn_804012E8, lbl_80549580);
 }

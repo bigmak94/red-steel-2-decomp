@@ -1,249 +1,652 @@
-// Magma "MGM:Font" packet D0704 (0x803E7AD8-0x803E9EC8). Speed mode = default "magma" profile.
-// Font object: byte flags at +0x21 and +0x22 (one bit per character), a per-character table of 8-byte
-// entries at +0x08 (the value word at +0x24 of an entry is returned for a character), and a 0x14-byte
-// element vector at +0x00 (data, size, cap). Magma new/delete hooks: lbl_8054DA18 / lbl_8054DA1C.
+// Magma "MGM:Font" packet D0704 (0x803E7AD8-0x803E9EC8).
+// The part 0x803E7AD8-0x803E9E64 was compiled WITHOUT optimisation (-O0 style: every inline helper call keeps its own
+// temporaries, parameters of inlined calls live in registers or in 4-byte frame slots, bl _savegpr_N): the vector
+// member instantiations of the font object (push_back, reserve, insert, erase, __grow, __allocate ...) and the
+// bit-flag accessors of the object. A function that is defined EARLIER in the file is inlined into later callers
+// (as in the original), so the order of the definitions must stay the address order.
+// Font object: byte flags at +0x21 and +0x22 (one bit per slot), 8 slots of {short x, short y, void* obj} at +0x24,
+// a 0x14-byte element vector at +0x14 (data, size, cap), Magma new/delete hooks lbl_8054DA18 / lbl_8054DA1C.
+// Speed mode (the default profile) applies again from 0x803E9E68 (vtable store, deleting destructor).
+#pragma use_lmw_stmw off
+#pragma optimization_level 0
 
-extern "C" void* memmove(void* dst, const void* src, unsigned long n);
+inline void* operator new(unsigned long, void* p) { return p; }
 extern "C" void abort(void);
 extern "C" void fprintf(void* stream, const char* fmt, ...);
+extern "C" void* memmove(void* dst, const void* src, unsigned long n);
 
 extern char lbl_8049C588[];                         // vtable of the font class
 extern char lbl_8049C570[];                         // "vector length error" message
 extern char __files[];                              // stderr (MSL)
+extern char lbl_80544948[0x30];                     // allocator object of the new hook (its first word is passed)
 extern void (*lbl_8054DA1C)(void*);                 // Magma delete hook
 extern void* (*lbl_8054DA18)(unsigned long size, long flags);   // Magma new hook
-extern unsigned long lbl_80544948;                  // Magma allocation flags
+extern "C" void fn_803A12E0(void);                  // length error of the 8-byte vector (no message)
+extern "C" void fn_802A5A10(void* p);
 
-struct Pt16 { short x; short y; };
-struct Elem20 { unsigned long a; unsigned long b; short x; short y; unsigned char c; unsigned long d; };
-struct Vec20 { Elem20* data; long size; long cap; };
-struct Vec8 { unsigned char* data; long size; long cap; };
+// A slot index (1-byte class passed by value = by address in the ABI) and the small helper classes
+struct Key { unsigned char v; };
+struct KeyM { unsigned char v; KeyM(unsigned char c) { v = c; } };   // the slot index as a member of the element (non-trivial copy)
+struct Pt16 { short x; short y; Pt16() {} Pt16(short a, short b) { x = a; y = b; } };
+struct FontSlot { Pt16 pt; void* obj; };
+struct Rec {                                        // 16-byte slot record passed to the slot (un)binding functions
+    long a; Pt16 pt; unsigned char c; long d;
+    Rec(long a_, Pt16 p, Key k, long d_) { a = a_; pt = p; c = k.v; d = d_; }
+};
+struct Val { long a; Pt16 pt; KeyM k; long c; };     // the record as stored in the vector element
+struct Elem { unsigned long key; Val val; };        // 0x14-byte element of the vector at +0x14
+struct E8 {                                         // 8-byte entry of the object vector: owner word, flag byte (+4), level byte (+5)
+    unsigned long a; bool b; bool c;                // (bool: a plain lbz/stb byte copy without extension)
+    E8(const E8& o) { a = o.a; b = o.b; c = o.c; }
+    E8& operator=(const E8& o) { a = o.a; b = o.b; c = o.c; return *this; }
+};
+struct Alloc { };
+struct VecCap : Alloc { unsigned long cap; };       // capacity shares its address with the allocator
+union Tag4 { unsigned long w; unsigned char v; };   // empty tag objects live in 4-byte frame slots
+struct It20 {                                       // iterator of the element vector: a class around the pointer (lives in the frame)
+    Elem* p;
+    It20(Elem* q) { p = q; }
+    It20(const It20& o) { p = o.p; }
+    Elem& operator*() { return *p; }
+    Elem* operator->() { return p; }
+    It20& operator++() { p = p + 1; return *this; }
+    bool operator==(const It20& o) { return p == o.p; }
+    bool operator!=(const It20& o) { return !(*this == o); }
+    bool operator<(const It20& o) { return p < o.p; }
+};
+struct It8 {                                        // the same for the 8-byte entries
+    E8* p;
+    It8(E8* q) { p = q; }
+    It8(const It8& o) { p = o.p; }
+    E8& operator*() { return *p; }
+    E8* operator->() { return p; }
+    It8& operator++() { p = p + 1; return *this; }
+    bool operator==(const It8& o) { return p == o.p; }
+    bool operator!=(const It8& o) { return !(*this == o); }
+    bool operator<(const It8& o) { return p < o.p; }
+};
+struct Vec20 { Elem* data; long size; VecCap cp;
+    inline It20 itbegin() { return It20(data); }
+    inline It20 itend() { return It20(data + size); }
+    inline Alloc* alloc() { return &cp; }
+    inline unsigned long* capref() { return &cp.cap; }
+    inline const unsigned long& capacity() { return cp.cap; }
+    inline Elem* begin() { return data; }
+    inline Elem* end() { return data + size; }
+};
+struct Vec8 { E8* data; long size; VecCap cp;
+    inline It8 itbegin() { return It8(data); }
+    inline It8 itend() { return It8(data + size); }
+    inline Alloc* alloc() { return &cp; }
+    inline unsigned long* capref() { return &cp.cap; }
+    inline const unsigned long& capacity() { return cp.cap; }
+    inline E8* begin() { return data; }
+    inline E8* end() { return data + size; }
+};
 
-extern "C" {
-long fn_803E812C(unsigned char* self, unsigned char* idx);
-long fn_803E7D68(unsigned char* self, unsigned char* idx);
-void fn_803E6A1C(unsigned char* self, void* rec);
-void fn_803E7030(unsigned char* self, void* rec);
-unsigned char* fn_803E85E4(Vec20* v, unsigned char* it, unsigned char* unused);
-void fn_803E9C0C(Vec8* v, unsigned long n, unsigned char* flag);
-void fn_803E9DAC(Vec20* v, unsigned long n, unsigned char* flag);
-void fn_802A5A10(void* p);
-void fn_803E91C4(unsigned char* self, long n, void* rec);
-void fn_803E9848(unsigned char* self, long n);
+struct Font {                                       // the font object (only the used part)
+    char pad[0x14]; Vec20 v;                         // +0x14 element vector
+    unsigned char b20, b21, b22, pad23;              // +0x21 / +0x22 slot bit flags
+    FontSlot slots[8];                               // +0x24
+};
+struct SBufBase {                                   // split buffer: data, size, capacity, allocator reference, start
+    Elem* data; long size; unsigned long cap; Alloc* a; long start;
+    inline unsigned long* capref() { return &cap; }
+    SBufBase(Alloc* al) { data = 0; size = 0; cap = 0; a = al; capref(); capref(); start = 0; }
+};
+struct SBuf : SBufBase {
+    SBuf(Alloc* al) : SBufBase(al) { }
+    inline Alloc* alloc() { return a; }
+    inline unsigned long* capref() { return &cap; }
+    inline const unsigned long& capacity() { return cap; }
+    inline Elem* end() { return data + start + size; }
+};
+
+// helpers of the MSL vector instantiations (always inlined)
+inline const unsigned long& umax(const unsigned long& a, const unsigned long& b) { return a < b ? b : a; }
+inline unsigned long max20(Alloc* a) { unsigned long x = 0x0CCCCCCC; return x ? x : 1; }   // max_size, 0x14-byte elements
+inline unsigned long max8(Alloc* a) { unsigned long x = 0x1FFFFFFF; return x ? x : 1; }    // max_size, 8-byte elements
+inline unsigned long max_b(const unsigned long& x) { return x ? x : 1; }
+inline unsigned long max_a0() { return 0x0CCCCCCC; }
+inline unsigned long max_c20(Alloc* a) { return max_b(max_a0()); }       // max_size with the temporary bound by reference
+inline void lenerr() { const char* msg = lbl_8049C570; fprintf(__files + 0xa0, msg); abort(); }   // "vector length error"
+inline Elem* alloc20(Alloc* a, unsigned long n) { return (Elem*)lbl_8054DA18(n * 0x14, *(long*)lbl_80544948); }
+inline E8* alloc8(Alloc* a, unsigned long n) { return (E8*)lbl_8054DA18(n * 8, *(long*)lbl_80544948); }
+
+extern "C" long fn_803E812C(Font* f, Key k);
+extern "C" long fn_803E7D68(Font* f, Key k);
+extern "C" void fn_803E6A1C(Font* f, Rec* r);
+extern "C" void fn_803E7030(Font* f, Rec* r);
+extern "C" unsigned long fn_803E9848(Vec20* self, unsigned long n);
+extern "C" void fn_803E91C4(Vec20* self, unsigned long n, Elem* value);
+extern "C" Elem* fn_803E85E4(Vec20* v, Elem* it, unsigned char* unused);
+extern "C" void fn_803E9A08(Vec20* v, unsigned long n, unsigned char* flag);
+extern "C" void fn_803E9C0C(Vec8* v, unsigned long n, unsigned char* flag);
+extern "C" void fn_803E9DAC(SBuf* v, unsigned long n, unsigned char* flag);
+extern "C" void* fn_803E9CC8(SBuf* self, short del);
+
+// 0x803E7AD8: slot point of slot *key (the packed 16-bit pair), (-0x8000,-0x8000) when the slot is not loaded
+// NONMATCHING: 98.3% register numbers of the saved variables
+extern "C" Pt16 fn_803E7AD8(Font* self, Key key) {
+    bool found = false;
+    unsigned long c;
+    if (fn_803E812C(self, key)) {
+        if (fn_803E7D68(self, key)) found = true;
+    }
+    if (found) {
+        c = key.v;
+        return self->slots[c].pt;
+    }
+    return Pt16(-0x8000, -0x8000);
 }
 
-// 0x803E7AD8: value of character *key if its bits are set in 0x21 and 0x22, else (-0x8000,-0x8000)
-// NONMATCHING: 65% register allocation / local spills
-extern "C" unsigned long fn_803E7AD8(unsigned char* self, unsigned char* key) {
-    long found = 0;
-    unsigned char k1 = *key;
-    if (fn_803E812C(self, &k1)) {
-        unsigned char k2 = *key;
-        if (fn_803E7D68(self, &k2)) found = 1;
-    }
-    if (found) return *(unsigned long*)(self + (*key) * 8 + 0x24);
-    Pt16 p; p.x = -0x8000; p.y = -0x8000;
-    return *(unsigned long*)&p;
-}
+inline void SetBit22(Font* f, Key k) { unsigned long n = k.v; f->b22 |= (unsigned char)(1 << n); }
+inline void ClrBit22(Font* f, Key k) { unsigned long n = k.v; f->b22 &= (unsigned char)~(1 << n); }
+inline void SetFlag22(Font* f, Key k, bool on) { if (on) SetBit22(f, k); else ClrBit22(f, k); }
 
-// 0x803E7B88: like fn_803E7AD8, then sets (flag) or clears (!flag) the character bit in 0x22 and runs the layout step
-// NONMATCHING: 50% the local record and the dead flag test are not reproduced
-extern "C" void fn_803E7B88(unsigned char* self, unsigned char* key, long flag) {
-    long found = 0;
-    unsigned char k1 = *key;
-    if (fn_803E812C(self, &k1)) {
-        unsigned char k2 = *key;
-        if (fn_803E7D68(self, &k2)) found = 1;
-    }
-    unsigned long v;
-    Pt16 p;
-    if (found) v = *(unsigned long*)(self + (*key) * 8 + 0x24);
-    else { p.x = -0x8000; p.y = -0x8000; v = *(unsigned long*)&p; }
-    Pt16 r;
-    *(unsigned long*)&r = v;
-    struct { long a; short x; short y; unsigned char c; unsigned long z; } q;
-    q.a = 0; q.x = r.x; q.y = r.y; q.c = *key; q.z = 0;
+// 0x803E7B88: build the slot record from the slot point, then bind the slot (flag: set the bit in 0x22, then fn_803E6A1C)
+// or release it (fn_803E7030, then clear the bit)
+// NONMATCHING: 95.8% register numbers; the original copies the key for the record argument after the point copy
+extern "C" void fn_803E7B88(Font* self, Key key, long flag) {
+    Rec q(0, fn_803E7AD8(self, key), key, 0);
     if (flag) {
-        unsigned char t = *key;
-        self[0x22] = self[0x22] | (unsigned char)(1 << t);
+        SetFlag22(self, key, flag);
         fn_803E6A1C(self, &q);
     } else {
         fn_803E7030(self, &q);
-        unsigned char t = *key;
-        self[0x22] = self[0x22] & (unsigned char)~(1 << t);
+        SetFlag22(self, key, flag);
     }
 }
 
-// 0x803E7D68: bit test of *idx in byte 0x22
-// NONMATCHING: 27% the spilled index and the result copy differ
-extern "C" long fn_803E7D68(unsigned char* self, unsigned char* idx) {
-    unsigned char t = *idx;
-    unsigned char* tp = &t;
-    unsigned long n = *tp;
-    long a;
-    long b;
-    if (self[0x22] & (1 << n)) a = 1; else a = 0;
-    b = a;
-    return b;
+inline bool Test22(Font* f, Key k) {
+    unsigned long n = k.v;
+    bool a;
+    if (f->b22 & (1 << n)) a = true; else a = false;
+    return a;
+}
+inline bool Test21(Font* f, Key k) {
+    unsigned long n = k.v;
+    bool a;
+    if (f->b21 & (1 << n)) a = true; else a = false;
+    return a;
 }
 
-// 0x803E7DC4: flag set: set bit 0x21 and return; flag clear: clear bit 0x21 and erase the element with key *key
-// NONMATCHING: 13% logic from the asm; the second search pass is folded into one loop
-extern "C" void fn_803E7DC4(unsigned char* self, unsigned char* key, long flag) {
-    unsigned char c = *key;
-    if (flag) {
-        self[0x21] = self[0x21] | (unsigned char)(1 << c);
-        return;
+// 0x803E7D68: is the bit of slot *k set in byte 0x22 (slot is bound)?
+extern "C" long fn_803E7D68(Font* f, Key k) { return Test22(f, k); }
+
+inline void SetBit21(Font* f, Key k) { unsigned long n = k.v; f->b21 |= (unsigned char)(1 << n); }
+inline void ClrBit21(Font* f, Key k) { unsigned long n = k.v; f->b21 &= (unsigned char)~(1 << n); }
+inline void SetFlag21(Font* f, Key k, bool on) { if (on) SetBit21(f, k); else ClrBit21(f, k); }
+inline It20 find20(It20 first, It20 last, const unsigned long& key) {   // std::find over the element vector by key
+    while (first != last) {
+        if (key == first->key) return first;
+        ++first;
     }
-    self[0x21] = self[0x21] & (unsigned char)~(1 << c);
-    Vec20* v = (Vec20*)(self + 0x14);
-    Elem20* end = (Elem20*)((char*)v->data + v->size * 0x14);
-    unsigned long k = *key;
-    Elem20* it = end;
-    for (Elem20* p = v->data; p != end; p = (Elem20*)((char*)p + 0x14)) {
-        if (p->a == k) { it = p; break; }
-    }
-    if (it != end) fn_803E85E4(v, (unsigned char*)it, 0);
+    return last;
 }
 
-// 0x803E812C: bit test of *idx in byte 0x21
-// NONMATCHING: 27% the spilled index and the result copy differ
-extern "C" long fn_803E812C(unsigned char* self, unsigned char* idx) {
-    unsigned char t = *idx;
-    unsigned char* tp = &t;
-    unsigned long n = *tp;
-    long a;
-    long b;
-    if (self[0x21] & (1 << n)) a = 1; else a = 0;
-    b = a;
-    return b;
+// 0x803E7DC4: set (flag) or clear the bit of slot *key in byte 0x21; when cleared, erase the element with key *key
+// of the 0x14-byte element vector at +0x14 (find + erase)
+// NONMATCHING: 50.3% the original -O0 expansion of std::find / erase copies the iterators through many more frame temporaries (872 vs 488 bytes)
+extern "C" void fn_803E7DC4(Font* self, Key key, long flag) {
+    SetFlag21(self, key, flag);
+    if (flag == 0) {
+        unsigned long k = key.v;
+        It20 p = find20(self->v.itbegin(), self->v.itend(), k);
+        if (p != self->v.itend()) {
+            Tag4 t;
+            t.v = 0;
+            It20 r = It20(fn_803E85E4(&self->v, p.p, &t.v));
+        }
+    }
 }
+
+// 0x803E812C: is the bit of slot *k set in byte 0x21 (slot is loaded)?
+extern "C" long fn_803E812C(Font* f, Key k) { return Test21(f, k); }
 
 // 0x803E8188: byte 0x21 in the top 8 bits
 extern "C" unsigned long fn_803E8188(unsigned char* self) {
     return (unsigned long)self[0x21] << 24;
 }
 
-// 0x803E8194: append one record (vector end) through fn_803E91C4
-// NONMATCHING: 3% the dead fast-path block of the original (constant-false flag) is not reproduced
-extern "C" void fn_803E8194(unsigned char* self, void* rec) {
-    fn_803E91C4(self, 1, rec);
+inline unsigned long gwrap(Vec20* s, unsigned long n) { return fn_803E9848(s, n); }
+inline void construct(Alloc* a, const Elem& v, Elem* p) { new (p) Elem(v); }
+
+// 0x803E8194: push_back of one element: capacity growth query (fn_803E9848, result unused), then the in-place copy
+// (dead in this build: a constant-false flag) or fn_803E91C4 (insert of one element at the end)
+// NONMATCHING: 99.7% stack slot numbers of the temporaries
+extern "C" void fn_803E8194(Vec20* self, Elem* rec) {
+    Tag4 t0;
+    Tag4 t1;
+    t0.v = 0;
+    t1.v = t0.v;
+    gwrap(self, 1);
+    unsigned char c0 = 0;
+    unsigned char c1 = c0;
+    if (c1) {
+        construct(self->alloc(), *rec, self->end());
+        self->size = self->size + 1;
+    } else {
+        fn_803E91C4(self, 1, rec);
+    }
 }
 
-// 0x803E85E4: erase one 0x14-byte element of a vector (memmove the tail down, size--)
-// NONMATCHING: 80% the count is computed as a multiply-high; the value is the same
-extern "C" unsigned char* fn_803E85E4(Vec20* v, unsigned char* it, unsigned char* unused) {
-    unsigned char* end = (unsigned char*)v->data + v->size * 0x14;
-    long count = (end - it) / 0x14;
-    memmove(it, it + 0x14, (count - 1) * 0x14);
+struct Tmp20 { Alloc* a; Vec20 v; };               // temporary vector: allocator reference, then data / size / cap
+inline void construct20r(Alloc* a, const Elem& v, Elem* p) { new (p) Elem(v); }
+inline void ucopy20(It20 first, const It20& last, Vec20& tv) {    // copy [first, last) to the end of tv, counting the size
+    Elem* dst = tv.data + tv.size;
+    for (; first.p < last.p; ++first, ++dst, tv.size = tv.size + 1) {
+        construct20r(tv.alloc(), *first, dst);
+    }
+}
+
+// 0x803E82E0: reserve(n) of the element vector (no capacity test): builds a temporary vector with room for n elements
+// (fn_803E9A08), copies the old elements into it, then swaps data / size / cap and destroys the temporary
+// NONMATCHING: 72.0% the original walks the elements with iterator objects whose copies live in the frame (about 150 bytes more code)
+extern "C" void fn_803E82E0(Vec20* self, unsigned long n) {
+    Tmp20 tmp;
+    Tag4 t0;
+    Tag4 t1;
+    tmp.a = self->alloc();
+    tmp.v.data = 0;
+    tmp.v.size = 0;
+    tmp.v.cp.cap = 0;
+    t0.v = 0;
+    t1.v = t0.v;
+    fn_803E9A08(&tmp.v, n, &t1.v);
+    ucopy20(self->itbegin(), self->itend(), tmp.v);
+    self->size = 0;
+    unsigned long c1 = *self->capref();
+    *self->capref() = *tmp.v.capref();
+    *tmp.v.capref() = c1;
+    Elem* d1 = self->data;
+    self->data = tmp.v.data;
+    tmp.v.data = d1;
+    long s1 = self->size;
+    self->size = tmp.v.size;
+    tmp.v.size = s1;
+    if (tmp.v.data) {
+        long n2 = tmp.v.size;
+        tmp.v.size = tmp.v.size - n2;
+        lbl_8054DA1C(tmp.v.data);
+    }
+}
+
+// 0x803E85E4: erase one 0x14-byte element of the vector (memmove the tail down, size--); returns the iterator
+extern "C" Elem* fn_803E85E4(Vec20* v, Elem* it, unsigned char* unused) {
+    Elem* end = v->data + v->size;
+    memmove(it, it + 1, ((end - it) - 1) * sizeof(Elem));
     v->size = v->size - 1;
     return it;
 }
 
-// 0x803E8AC4: clear a vector (size = 0), free its storage through the delete hook, then fn_803E9C0C(self, n)
-// NONMATCHING: 46% register allocation of the flag local and the copy of n
+struct Tmp8 { Alloc* a; Vec8 v; };                 // temporary vector: allocator reference, then data / size / cap
+inline void copy8(Alloc* a, const E8& v, E8* p) { new (p) E8(v); }
+
+// 0x803E8670: reserve(n) of the 8-byte entry vector (twin of fn_803E82E0; storage from fn_803E9C0C)
+// NONMATCHING: 65.5% the original walks the entries with iterator objects whose copies live in the frame (about 180 bytes more code)
+extern "C" void fn_803E8670(Vec8* self, unsigned long n) {
+    Tmp8 tmp;
+    Tag4 t0;
+    Tag4 t1;
+    tmp.a = self->alloc();
+    tmp.v.data = 0;
+    tmp.v.size = 0;
+    tmp.v.cp.cap = 0;
+    t0.v = 0;
+    t1.v = t0.v;
+    fn_803E9C0C(&tmp.v, n, &t1.v);
+    It8 last = self->itend();
+    It8 it = self->itbegin();
+    It8 dst = It8(tmp.v.data + tmp.v.size);
+    for (; it < last; ++it, ++dst, tmp.v.size = tmp.v.size + 1) {
+        copy8(tmp.v.alloc(), *it, dst.p);
+    }
+    self->size = 0;
+    unsigned long c1 = *self->capref();
+    *self->capref() = *tmp.v.capref();
+    *tmp.v.capref() = c1;
+    E8* d1 = self->data;
+    self->data = tmp.v.data;
+    tmp.v.data = d1;
+    long s1 = self->size;
+    self->size = tmp.v.size;
+    tmp.v.size = s1;
+    if (tmp.v.data) {
+        long n2 = tmp.v.size;
+        tmp.v.size = tmp.v.size - n2;
+        lbl_8054DA1C(tmp.v.data);
+    }
+}
+
+inline unsigned long max_by(unsigned long x) { return x ? x : 1; }
+inline unsigned long max_a8(Alloc* a) { return 0x1FFFFFFF; }
+
+// 0x803E892C: MSL vector growth for the 8-byte entry vector (same rule as fn_803E9848, max_size 0x1FFFFFFF);
+// the length error path calls fn_803A12E0 (no message)
+// NONMATCHING: 95.9% the original binds the max_size temporary without a second copy
+extern "C" unsigned long fn_803E892C(Vec8* self, unsigned long n) {
+    unsigned long m = max_by(max_a8(self->alloc()));
+    unsigned long cap = self->capacity();
+    if (n > m - cap) {
+        fn_803A12E0();
+    }
+    unsigned long third = m / 3;
+    if (cap < third) {
+        return cap + umax(((cap + 1) * 3) / 5, n);
+    }
+    if (cap < third * 2) {
+        return cap + umax((cap + 1) / 2, n);
+    }
+    return m;
+}
+
+inline void touch(const unsigned long& r) { }       // takes the address of n (the parameter lives in the frame)
+inline void dealloc8(Alloc* a, E8* p, const unsigned long& cap) { lbl_8054DA1C(p); }
+
+// 0x803E8AC4: reset the entry vector to an empty vector with capacity n: size = 0, free the storage through the
+// delete hook (data = cap = 0), then allocate n entries with fn_803E9C0C
+// NONMATCHING: 98.9% register numbers
 extern "C" void fn_803E8AC4(Vec8* self, void* unused, unsigned long n) {
+    Tag4 u0;
+    Tag4 u1;
+    Tag4 t0;
+    Tag4 t1;
+    Tag4 u2;
+    unsigned char* fp;
     long old = self->size;
-    unsigned char f = 0;
+    t0.v = 0;
+    t1.v = t0.v;
     self->size = self->size - old;
     if (self->data) {
-        lbl_8054DA1C(self->data);
+        dealloc8(self->alloc(), self->data, self->capacity());
         self->data = 0;
-        self->cap = 0;
+        *self->capref() = 0;
     }
-    f = 0;
-    fn_803E9C0C(self, n, &f);
+    u0.v = 0;
+    u1.v = u0.v;
+    u2.v = u1.v;
+    touch(n);
+    fp = &u2.v;
+    fn_803E9C0C(self, n, fp);
 }
 
-// 0x803E8B80: erase one 8-byte element of a vector
-// NONMATCHING: 78% the count is computed as a shift
-extern "C" unsigned char* fn_803E8B80(Vec8* v, unsigned char* it) {
-    unsigned char* end = v->data + v->size * 8;
-    long count = (end - it) / 8;
-    memmove(it, it + 8, (count - 1) * 8);
+// 0x803E8B80: erase one 8-byte entry of the vector; returns the iterator
+extern "C" E8* fn_803E8B80(Vec8* v, E8* it) {
+    E8* end = v->data + v->size;
+    memmove(it, it + 1, ((end - it) - 1) * sizeof(E8));
     v->size = v->size - 1;
     return it;
 }
 
-// 0x803E8BFC: vector insert of one 8-byte element at pos (fast path when size < cap)
-// NONMATCHING: 16% slow path (reallocation) is approximate; fast path follows the asm
-extern "C" unsigned char* fn_803E8BFC(Vec8* self, unsigned char* pos, unsigned char* value) {
-    if (self->size < self->cap) {
-        unsigned char* end = self->data + self->size * 8;
-        if (pos <= value && value < end) value += 8;
-        memmove(pos + 8, pos, end - pos);
+extern "C" E8* fn_803E9AC4(Vec8* self, E8* first, unsigned long before, unsigned long count, unsigned long oldcap);
+// the growth rule of fn_803E892C as an inline helper (its out-of-line copy is emitted before, the callers expand it)
+inline unsigned long max_a8c() { return 0x1FFFFFFF; }
+inline unsigned long max_c8(Alloc* a) { return max_b(max_a8c()); }          // max_size with the temporary bound by reference
+inline unsigned long grow8(Vec8* self, unsigned long n) {
+    unsigned long m = max_c8(self->alloc());
+    unsigned long cap = self->capacity();
+    if (n > m - cap) {
+        fn_803A12E0();
+    }
+    unsigned long third = m / 3;
+    if (cap < third) {
+        return cap + umax(((cap + 1) * 3) / 5, n);
+    }
+    if (cap < third * 2) {
+        return cap + umax((cap + 1) / 2, n);
+    }
+    return m;
+}
+inline E8* copy_back8(E8* first, E8* last, E8* result) {     // std::copy_backward
+    while (last > first) {
+        *--result = *--last;
+    }
+    return result;
+}
+inline bool pod_grow(Vec8* v) {                     // the growth query of the dead in-place path (value unused)
+    Tag4 a1;
+    Tag4 a0;
+    a0.v = 0;
+    a1.v = a0.v;
+    unsigned long nc = grow8(v, 1);
+    bool r = false;
+    return r;
+}
+
+// 0x803E8BFC: vector<E8>::insert(pos, x) for the 8-byte entries: in place when size < capacity (shift the tail up by
+// one, x is re-addressed when it lives inside the shifted range), otherwise the growth rule (fn_803E892C inlined),
+// a new block through fn_803E9C0C, x is stored at the insertion index and fn_803E9AC4 moves the old entries over
+// NONMATCHING: 95.2% the original keeps one temporary level less in the growth chain and a 4-byte frame slot for the false flag
+inline void alloc_tag8(Vec8* v, unsigned long n, unsigned char* t) { fn_803E9C0C(v, n, t); }
+extern "C" E8* fn_803E8BFC(Vec8* self, E8* pos, const E8& x) {
+    if (self->size < self->capacity() || pod_grow(self)) {
+        E8* last = self->end();
+        const E8* v = &x;
+        if (pos <= v) {
+            if (v < last) v = v + 1;
+        }
+        last = last + 1;
         self->size = self->size + 1;
-        pos[0] = value[0]; pos[1] = value[1]; pos[2] = value[2]; pos[3] = value[3];
-        pos[4] = value[4]; pos[5] = value[5];
-        return pos;
+        copy_back8(pos, last - 1, last);
+        *pos = *v;
+    } else {
+    E8* oldd = self->begin();
+    unsigned long oldcap = self->capacity();
+    long idx = pos - self->data;
+    unsigned long nc = grow8(self, 1);
+    unsigned long sz1 = self->size + 1;
+    Tag4 t0;
+    Tag4 t1;
+    Tag4 t2;
+    t0.v = 0;
+    t1.v = t0.v;
+    t2.v = t1.v;
+    alloc_tag8(self, nc, &t2.v);
+    E8* dst = self->data + idx;
+    *dst = x;
+    pos = fn_803E9AC4(self, oldd, idx, 1, oldcap);
     }
-    unsigned long idx = (pos - self->data) / 8;
-    unsigned long oldcap = self->cap;
-    unsigned long newcap = oldcap ? oldcap * 2 : 1;
-    unsigned char* nd = (unsigned char*)lbl_8054DA18(newcap * 8, (long)lbl_80544948);
-    memmove(nd, self->data, idx * 8);
-    memmove(nd + idx * 8 + 8, self->data + idx * 8, (self->size - idx) * 8);
-    nd[idx * 8 + 0] = value[0]; nd[idx * 8 + 1] = value[1]; nd[idx * 8 + 2] = value[2];
-    nd[idx * 8 + 3] = value[3]; nd[idx * 8 + 4] = value[4]; nd[idx * 8 + 5] = value[5];
-    if (self->data) lbl_8054DA1C(self->data);
-    self->data = nd;
-    self->cap = newcap;
-    self->size = self->size + 1;
-    return nd + idx * 8;
+    return pos;
 }
 
-// 0x803E9A08: allocate storage for n 0x14-byte elements (cap = n); twin of fn_803E9DAC
-// NONMATCHING: 51% allocation helper; register allocation and the abort path differ
-extern "C" void fn_803E9A08(Vec20* v, unsigned long n, unsigned char* flag) {
-    unsigned long max = 0x0CCCCCCC;
-    unsigned long m = max ? max : 1;
-    if (n > m) {
-        fprintf(__files, lbl_8049C570);
+// the growth rule of fn_803E9848 as an inline helper: its out-of-line copy (below in the file) is emitted after this
+// function, which expands it in place
+inline unsigned long grow20(Vec20* self, unsigned long n) {
+    unsigned long m = max_c20(self->alloc());
+    unsigned long cap = self->capacity();
+    if (n > m - cap) {
+        fprintf(__files + 0xa0, lbl_8049C570);
         abort();
     }
-    v->data = (Elem20*)lbl_8054DA18(n * 0x14, (long)lbl_80544948);
-    v->cap = n;
+    unsigned long third = m / 3;
+    if (cap < third) {
+        return cap + umax(((cap + 1) * 3) / 5, n);
+    }
+    if (cap < third * 2) {
+        return cap + umax((cap + 1) / 2, n);
+    }
+    return m;
+}
+inline SBuf* sbuf_init(SBuf* s, Alloc* a) {                // constructor of the split buffer (this lives in the frame)
+    s->data = 0;
+    s->size = 0;
+    s->cap = 0;
+    s->a = a;
+    s->capref();
+    s->capref();
+    s->start = 0;
+    return s;
+}
+inline void construct20(Alloc* a, const Elem& v, Elem* p) { new (p) Elem(v); }
+inline void swapul(unsigned long& a, unsigned long& b) { unsigned long t = a; a = b; b = t; }
+inline void swapl(long& a, long& b) { long t = a; a = b; b = t; }
+inline void swapp(Elem*& a, Elem*& b) { Elem* t = a; a = b; b = t; }
+
+// 0x803E91C4: vector<Elem>::insert(end, n, value) (fill insert at the end): the split buffer tmp gets the grown
+// capacity (growth rule of fn_803E9848 inlined for extra = size + n - cap, storage from fn_803E9DAC), n copies of *value
+// are constructed after the old elements, the old elements are copied backwards in front of them, then the storage is
+// swapped in (size = 0 first) and the buffer is destroyed with fn_803E9CC8 (del = -1)
+// NONMATCHING: 82.8% the original builds the split buffer through a this pointer kept in the frame and copies more temporaries
+extern "C" void fn_803E91C4(Vec20* self, unsigned long n, Elem* value) {
+    SBuf tmp(self->alloc());
+    unsigned long extra = self->size + n - self->capacity();
+    unsigned long newcap = grow20(self, extra);
+    unsigned long total = self->size + n;
+    Tag4 t2;
+    Tag4 t1;
+    Tag4 t0;
+    t0.v = 0;
+    t1.v = t0.v;
+    t2.v = t1.v;
+    fn_803E9DAC(&tmp, newcap, &t2.v);
+    tmp.start = self->size;
+    {
+        unsigned long cnt = n;
+        Elem* p = tmp.end();
+        while (cnt != 0) {
+            construct20(tmp.alloc(), *value, p);
+            --cnt;
+            ++p;
+            tmp.size = tmp.size + 1;
+        }
+    }
+    {
+        Elem* last = self->end();
+        Elem* first = self->begin();
+        Elem* dst = tmp.data + tmp.start;
+        while (first < last) {
+            --last;
+            --dst;
+            construct20(tmp.alloc(), *last, dst);
+            tmp.start = tmp.start - 1;
+            tmp.size = tmp.size + 1;
+        }
+    }
+    self->size = 0;
+    swapul(*self->capref(), tmp.cap);
+    swapp(self->data, tmp.data);
+    swapl(self->size, tmp.size);
+    fn_803E9CC8(&tmp, -1);
 }
 
-// 0x803E9C0C: allocate storage for n 8-byte elements (cap = n); element count left as is
-// NONMATCHING: 51% allocation helper; register allocation and the abort path differ
-extern "C" void fn_803E9C0C(Vec8* v, unsigned long n, unsigned char* flag) {
-    unsigned long max = 0x1FFFFFFF;
-    unsigned long m = max ? max : 1;
-    if (n > m) {
-        fprintf(__files, lbl_8049C570);
+
+// 0x803E9848: MSL vector growth: new capacity for inserting n elements: length error when n > max_size - cap
+// ("vector length error", fprintf + abort), else cap + max(n, growth) with growth 3(cap+1)/5 below max/3,
+// (cap+1)/2 below 2*max/3, and max_size above that
+// NONMATCHING: 95.4% the original binds the max_size temporary without a second copy and keeps the message pointer in a temp
+extern "C" unsigned long fn_803E9848(Vec20* self, unsigned long n) {
+    unsigned long m = max_c20(self->alloc());
+    unsigned long cap = self->capacity();
+    if (n > m - cap) {
+        fprintf(__files + 0xa0, lbl_8049C570);
         abort();
     }
-    v->data = (unsigned char*)lbl_8054DA18(n * 8, (long)lbl_80544948);
-    v->cap = n;
+    unsigned long third = m / 3;
+    if (cap < third) {
+        return cap + umax(((cap + 1) * 3) / 5, n);
+    }
+    if (cap < third * 2) {
+        return cap + umax((cap + 1) / 2, n);
+    }
+    return m;
 }
 
-// 0x803E9CC8: vector clear + free storage (delete hook) + scalar delete when del > 0
-// NONMATCHING: 42% pointer-walk loop and dead locals not reproduced
-extern "C" void* fn_803E9CC8(Vec20* self, short del) {
+// 0x803E9A08: allocate storage for n 0x14-byte elements (cap = n); length error when n > max_size
+// NONMATCHING: 97.6% register numbers (the original keeps the max_size chain unnamed)
+extern "C" void fn_803E9A08(Vec20* self, unsigned long n, unsigned char* flag) {
+    unsigned long m;
+    m = max20(self->alloc());
+    if (n > m) {
+        lenerr();
+    }
+    self->data = alloc20(self->alloc(), n);
+    *self->capref() = n;
+}
+
+inline void dealloc8e(Alloc* a, E8* p) { lbl_8054DA1C(p); }
+inline E8* ucopy8(E8* f, E8* l, E8* d) { for (; f < l; ++f, ++d) *d = *f; return d; }
+
+// 0x803E9AC4: make room for count 8-byte entries at index `before` in the new block self->data: when `first` (the old
+// block) is non-null its first `before` entries are copied to the start, its tail to after the gap, and the old block is
+// freed through the delete hook; size += count; returns the address of the gap
+// NONMATCHING: 93.5% the original keeps one more temporary level for the gap pointer
+extern "C" E8* fn_803E9AC4(Vec8* self, E8* first, unsigned long before, unsigned long count, unsigned long oldcap) {
+    E8* mid;
+    if (first) {
+        mid = ucopy8(first, first + before, self->begin());
+        mid = mid + count;
+        E8* end = first + self->size;
+        ucopy8(first + before, end, mid);
+        dealloc8e(self->alloc(), first);
+    }
+    self->size = self->size + count;
+    return self->data + before;
+}
+
+// 0x803E9C0C: allocate storage for n 8-byte entries (cap = n); same as fn_803E9A08 for the object vector
+// NONMATCHING: 97.6% register numbers
+extern "C" void fn_803E9C0C(Vec8* self, unsigned long n, unsigned char* flag) {
+    unsigned long m;
+    m = max8(self->alloc());
+    if (n > m) {
+        lenerr();
+    }
+    self->data = alloc8(self->alloc(), n);
+    *self->capref() = n;
+}
+
+inline void destroy1(Alloc* a, Elem* p) { (void)p; }                 // trivial element destructor
+inline void dealloc(Alloc* a, Elem* p, const unsigned long& cap) { lbl_8054DA1C(p); }   // deallocate through the delete hook
+inline void sbuf_free(SBuf* s) {
+    long n = s->size;
+    Tag4 t1;
+    Tag4 t0;
+    t0.v = 0;
+    t1.v = t0.v;
+    s->size = s->size - n;
+    dealloc(s->alloc(), s->data, s->capacity());
+}
+inline SBuf* ident(SBuf* s) { return s; }
+
+// 0x803E9CC8: destructor of the split buffer: destroy the elements backwards, size = 0, free the storage through the
+// delete hook, and the scalar delete when del > 0 (the buffer is a stack object in the callers: del is -1 there)
+// NONMATCHING: 98.4% register numbers
+extern "C" void* fn_803E9CC8(SBuf* self, short del) {
+    Elem* first;
+    Elem* last;
     if (self) {
-        Elem20* begin = self->data;
-        Elem20* end = (Elem20*)((char*)begin + self->size * 0x14);
-        for (Elem20* p = end; p > begin; p = (Elem20*)((char*)p - 0x14)) { }
+        first = self->data + self->start;
+        last = first + self->size;
+        while (last > first) {
+            destroy1(self->alloc(), --last);
+        }
         self->size = 0;
-        if (self->data) lbl_8054DA1C(self->data);
+        if (self) {
+            if (self->data) {
+                sbuf_free(self);
+            }
+        }
+        ident(self);
+        if (del > 0) fn_802A5A10(self);
     }
-    if (del > 0 && self) fn_802A5A10(self);
     return self;
 }
 
-// 0x803E9DAC: allocate storage for n 0x14-byte elements (cap = n)
-// NONMATCHING: 51% 20-byte twin of fn_803E9C0C; register allocation differs
-extern "C" void fn_803E9DAC(Vec20* v, unsigned long n, unsigned char* flag) {
-    unsigned long max = 0x0CCCCCCC;
-    unsigned long m = max ? max : 1;
+// 0x803E9DAC: allocate storage for n 0x14-byte elements of a split buffer (allocator reference at +0xc, cap at +8)
+// NONMATCHING: 97.6% register numbers
+extern "C" void fn_803E9DAC(SBuf* self, unsigned long n, unsigned char* flag) {
+    unsigned long m;
+    m = max20(self->alloc());
     if (n > m) {
-        fprintf(__files, lbl_8049C570);
-        abort();
+        lenerr();
     }
-    v->data = (Elem20*)lbl_8054DA18(n * 0x14, (long)lbl_80544948);
-    v->cap = n;
+    self->data = alloc20(self->alloc(), n);
+    *self->capref() = n;
 }
+
+// ---- speed mode again (default profile): the next translation unit starts here
+#pragma optimization_level reset
 
 // 0x803E9E68: vtable pointer store
 extern "C" void fn_803E9E68(void* self) {

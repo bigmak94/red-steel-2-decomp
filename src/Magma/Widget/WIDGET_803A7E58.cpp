@@ -2,14 +2,26 @@
 // rebalance, erase) and std::vector (8-byte elements: growth, append, allocation, destructor), plus the TU's
 // static initialiser at 0x803A8E08. Node {left, right, parent|red, 8-byte value}; tree header {count, root, leftmost};
 // vector {data, size, cap}; the temporary of the append is {data, size, cap, allocator (&vector.cap), start}.
+// The speed region of Magma never uses stmw/lmw (5+ saved registers: bl _savegpr_N) and has no loop-head alignment nops.
+#pragma use_lmw_stmw off
+#pragma function_align 4
 
-struct TreeNode { TreeNode* left; TreeNode* right; unsigned long parent; unsigned long v0; unsigned long v1; };
+struct TreeNode {
+    TreeNode* left; TreeNode* right; unsigned long parent; unsigned long v0; unsigned long v1;
+    TreeNode* parentp() { return (TreeNode*)(parent & ~1ul); }
+    // volatile read: only to keep CodeWarrior from folding the bool into the branch (the original materialises it: neg/or/srwi)
+    bool isred() { return *(volatile unsigned long*)&parent & 1; }
+    void set_red() { parent |= 1; }
+    void set_black() { *(volatile unsigned long*)&parent &= ~1ul; }
+    void clr() { parent &= ~1; }                                    // plain clear (shares the word loaded by the test before it)
+    void set_parent(TreeNode* p) { parent = (unsigned long)p | (parent & 1); }
+};
+struct Pair8 { unsigned long a, b; };
 struct Tree { unsigned long count; TreeNode* root; TreeNode* leftmost; };
 struct Vec { void* data; unsigned long size; unsigned long cap; };
 struct VecTmp { void* data; unsigned long size; unsigned long cap; unsigned long* alloc; unsigned long start; };
 struct ClassDesc { const char* name; void* idptr; void* p8; void* pC; unsigned char b10, b11, b12, b13, b14; };
-// red-black helpers (bit 0 of the parent word = red), same shape as the reference __tree_node_base
-static inline bool is_red(TreeNode* n) { return n->parent & 1; }
+// red-black helper (bit 0 of the parent word = red), same shape as the reference __tree_node_base
 static inline TreeNode* parent_of(TreeNode* n) { return (TreeNode*)(n->parent & ~1ul); }
 // std::max(const T&, const T&) as the MSL header has it: the operands live on the stack
 static inline const unsigned long& max_ref(const unsigned long& a, const unsigned long& b) { return (a < b) ? b : a; }
@@ -25,9 +37,9 @@ extern void* lbl_8054EC48;                         // registrar object (vptr onl
 extern char lbl_80497EA0[];                        // vtable of the registrar
 extern char lbl_8053FAE0[];                        // __register_global_object chain node
 
+extern "C" {
 int fprintf(void* stream, const char* fmt, ...);
 void abort(void);
-extern "C" {
 void fn_803A12E0(void);                            // length_error: fprintf(stderr, "vector length error") + abort
 void fn_802A5A10(void* p);                         // operator delete
 void fn_804012AC(void* obj);                       // registrar base constructor
@@ -35,15 +47,31 @@ void fn_80402030(void* obj);                       // registrar level step
 void fn_8039FE90(void* self, long del);            // registrar destructor
 void __register_global_object(void* obj, void* dtor, void* chain);
 void fn_803A8994(TreeNode* x, TreeNode* root);
-TreeNode* fn_803A7E80(Tree* t, TreeNode* parent, unsigned long left, unsigned long lm, unsigned long* value);
+TreeNode* fn_803A7E80(Tree* t, TreeNode* parent, unsigned long left, unsigned long lm, const Pair8* value);
 void fn_803A8BA0(TreeNode* x, TreeNode** root);
 void fn_803A8C28(TreeNode* x, TreeNode** root);
 void* fn_803A8CB0(VecTmp* self, short del);
 void fn_803A8D30(Vec* out, unsigned long n, unsigned char* flag);
 void fn_803A83F4(Vec* out, unsigned long n);
 TreeNode* fn_803A845C(TreeNode* z, TreeNode* root);
-void fn_803A8074(Vec* v, unsigned long count, void* src);
+// uninitialised copy backward of 8-byte elements into the front of the temporary (placement new: null check)
+static inline void mvback(char* first, char* front, char* oldEnd, VecTmp& t) {
+    while (oldEnd > first) {
+        oldEnd -= 8;
+        front -= 8;
+        if (front) *(Pair8*)front = *(Pair8*)oldEnd;
+        t.start = t.start - 1;
+        t.size = t.size + 1;
+    }
+}
+extern "C" void fn_803A8074(Vec* v, unsigned long count, const Pair8* src);
 void fn_803A7FA8(TreeNode** out, Tree* t, TreeNode** it);
+}
+
+// MSL length error: message to stderr, then abort (exceptions are off)
+static inline void length_error(const char* msg) {
+    fprintf((void*)(__files + 0xA0), msg);
+    abort();
 }
 
 // 0x803A7E58, 0x803A7E5C, 0x803A7E78, 0x803A7E7C: empty bodies
@@ -58,30 +86,29 @@ extern "C" void fn_803A7E60(void* a, void* b) { lbl_8054DA1C(b); }
 // 0x803A7E70: address of the field at +4
 extern "C" void* fn_803A7E70(char* p) { return p + 4; }
 
-// NONMATCHING: 78.5% the guard lives in a register (original: stack slot 0xC(r1), r27..r31 saved with _savegpr_27); fprintf argument order
+// NONMATCHING: 96.1% fprintf argument order (the original computes the message address before the stderr address; same in every length-error site of Magma)
 // 0x803A7E80: tree insert of a new node under `parent` (left or right child); value copied from *value; returns the node
 // Guard: the allocation is owned by a local until the node is linked (released by the time the function returns).
-struct NodeGuard {
-    TreeNode* p;
-    NodeGuard(TreeNode* q) : p(q) {}
-    ~NodeGuard() { if (p) lbl_8054DA1C(p); }
-    TreeNode* release() { TreeNode* r = p; p = 0; return r; }
-};
-extern "C" TreeNode* fn_803A7E80(Tree* t, TreeNode* parent, unsigned long left, unsigned long lm, unsigned long* value) {
+// The guard holds {&tree->root, node}: the first word is stored by the constructor and never read again.
+extern "C" TreeNode* fn_803A7E80(Tree* t, TreeNode* parent, unsigned long left, unsigned long lm, const Pair8* value) {
+    struct NodeGuard {
+        TreeNode** hdr;
+        TreeNode* p;
+        NodeGuard(TreeNode** h, TreeNode* q) : hdr(h), p(q) {}
+        ~NodeGuard() { if (p) lbl_8054DA1C(p); }
+        TreeNode* release() { TreeNode* r = p; p = 0; return r; }
+    };
     if (t->count == 0xFFFFFFFF) {
-        const char* msg = lbl_80498C88;
-        fprintf((void*)(__files + 0xA0), msg);
-        abort();
+        length_error(lbl_80498C88);
     }
-    NodeGuard guard((TreeNode*)lbl_8054DA18(0x14, lbl_80544948[0]));
-    if (guard.p) {
-        guard.p->v0 = value[0];
-        guard.p->v1 = value[1];
-    }
+    NodeGuard guard(&t->root, (TreeNode*)lbl_8054DA18(0x14, lbl_80544948[0]));
+    Pair8* dst = (Pair8*)((char*)guard.p + 0xC);
+    if (dst) *dst = *value;
     TreeNode* node = guard.release();
     node->right = 0;
     node->left = 0;
-    if (node) node->parent = (unsigned long)parent;
+    unsigned long* pp = &node->parent;
+    if (pp) *pp = (unsigned long)parent;
     if (left) parent->left = node;
     else parent->right = node;
     t->count = t->count + 1;
@@ -90,7 +117,6 @@ extern "C" TreeNode* fn_803A7E80(Tree* t, TreeNode* parent, unsigned long left, 
     return node;
 }
 
-// NONMATCHING: 98.0% branch layout of the leftmost-successor branch (original jumps into the loop test)
 // 0x803A7FA8: erase the node *it from the tree; *out receives the successor, *it is advanced first when the node is leftmost
 extern "C" void fn_803A7FA8(TreeNode** out, Tree* t, TreeNode** it) {
     TreeNode* z = *it;
@@ -110,57 +136,43 @@ extern "C" void fn_803A7FA8(TreeNode** out, Tree* t, TreeNode** it) {
     t->count = t->count - 1;
 }
 
-// NONMATCHING: 80.9% the 8x-unrolled fill loop is shaped differently (original CSEs one load of the value per block)
-// 0x803A8074: append `count` 8-byte elements from src (reallocates through a temporary, then swaps)
-extern "C" void fn_803A8074(Vec* v, unsigned long count, void* src) {
+// 0x803A8074: append `count` copies of the 8-byte element *src (vector::insert(end, n, x): reallocates through a temporary
+// {data, size, cap, allocator, start}, fills the new tail, moves the old elements backwards in front of it, swaps).
+// `src` is const (the fill loads it once per unrolled block); mvback is the uninitialised copy-backward with the tmp counters.
+static inline void fill_n8(Pair8* first, unsigned long n, const Pair8& x) {
+    for (; n != 0; --n) {
+        *first = x;
+        ++first;
+    }
+}
+extern "C" void fn_803A8074(Vec* v, unsigned long count, const Pair8* src) {
     VecTmp tmp;
     tmp.data = 0;
     tmp.size = 0;
     tmp.cap = 0;
     tmp.alloc = (unsigned long*)&v->cap;
     tmp.start = 0;
-    tmp.start = v->size;
     unsigned long cap = v->cap;
     unsigned long need = v->size + count - cap;
     if (need > 0x1FFFFFFF - cap) fn_803A12E0();
     unsigned long newcap;
+    unsigned long g2, g1;
     if (cap < 0x0AAAAAAA) {
-        unsigned long g = (cap + 1) * 3 / 5;
-        newcap = cap + max_ref(g, need);
+        g1 = (cap + 1) * 3 / 5;
+        newcap = cap + max_ref(g1, need);
     } else if (cap < 0x15555554) {
-        unsigned long g = (cap + 1) / 2;
-        newcap = cap + max_ref(g, need);
+        g2 = (cap + 1) / 2;
+        newcap = cap + max_ref(g2, need);
     } else {
         newcap = 0x1FFFFFFF;
     }
     unsigned char flag = 0;
     fn_803A8D30((Vec*)&tmp, newcap, &flag);
-    char* dst = (char*)tmp.data + v->size * 8 + tmp.size * 8;
-    if (count) {
-        unsigned long* s = (unsigned long*)src;
-        unsigned long* d = (unsigned long*)dst;
-        for (unsigned long i = 0; i < count; i++) {
-            d[0] = s[0];
-            d[1] = s[1];
-            d += 2;
-        }
-    }
+    tmp.start = v->size;
+    Pair8* dst = (Pair8*)((char*)tmp.data + v->size * 8 + tmp.size * 8);
+    fill_n8(dst, count, *src);
     tmp.size = tmp.size + count;
-    char* oldEnd = (char*)v->data + v->size * 8;
-    char* front = (char*)tmp.data + tmp.start * 8;
-    if (oldEnd > (char*)v->data) {
-        unsigned long n = ((unsigned long)oldEnd + 7 - (unsigned long)v->data) >> 3;
-        for (unsigned long i = 0; i < n; i++) {
-            oldEnd -= 8;
-            front -= 8;
-            if (front) {
-                ((unsigned long*)front)[0] = ((unsigned long*)oldEnd)[0];
-                ((unsigned long*)front)[1] = ((unsigned long*)oldEnd)[1];
-            }
-            tmp.start = tmp.start - 1;
-            tmp.size = tmp.size + 1;
-        }
-    }
+    mvback((char*)v->data, (char*)tmp.data + tmp.start * 8, (char*)v->data + v->size * 8, tmp);
     v->size = 0;
     unsigned long oldcap = v->cap;
     v->cap = tmp.cap;
@@ -196,162 +208,182 @@ extern "C" void fn_803A83F4(Vec* out, unsigned long n) {
     out->cap = n;
 }
 
-// 0x803A845C: erase node z from the tree (relinking, the node is not freed); returns its in-order successor
-// NONMATCHING: 69.7% the successor walk and the fixup branches are laid out in another order (same operations)
+// 0x803A845C: MSL red-black balance_erase: unlink node z (the node is not freed) and rebalance; returns its in-order successor.
+// Same algorithm as libc++ __tree_remove, with the parent of x and "x is a left child" kept in locals. [OK]
+// Colour tests: children through isred() (volatile read), the sibling through (bool)(w->parent & 1) == true.
 extern "C" TreeNode* fn_803A845C(TreeNode* z, TreeNode* root) {
-    TreeNode* rt = root;
-    TreeNode* y;
-    if (z->right == 0) {
-        TreeNode* c = z;
-        for (;;) {
-            y = (TreeNode*)(c->parent & ~1ul);
-            if (c == y->left) break;
-            c = y;
+    TreeNode* next = z;
+    if (next->right != 0) {
+        TreeNode* n = next->right;
+        while (n->left != 0) {
+            n = n->left;
         }
+        next = n;
     } else {
-        y = z->right;
-        while (y->left) y = y->left;
+        while (next != next->parentp()->left) {
+            next = next->parentp();
+        }
+        next = next->parentp();
     }
-    TreeNode* n = (z->left && z->right) ? y : z;
-    TreeNode* x = n->left;
-    if (x == 0) x = n->right;
-    TreeNode* xp = (TreeNode*)(n->parent & ~1ul);
-    if (x) x->parent = (unsigned long)xp | (x->parent & 1);
-    unsigned long leftFlag;
-    if (n == xp->left) {
-        xp->left = x;
-        leftFlag = 1;
+    TreeNode* y = z;
+    if (z->left != 0 && z->right != 0) {
+        y = next;
+    }
+    TreeNode* x = y->left != 0 ? y->left : y->right;
+    TreeNode* xp = y->parentp();
+    if (x != 0) {
+        x->set_parent(xp);
+    }
+    bool left;
+    if (y == y->parentp()->left) {
+        y->parentp()->left = x;
+        left = true;
     } else {
-        xp->right = x;
-        leftFlag = 0;
+        y->parentp()->right = x;
+        left = false;
     }
-    unsigned long nBlack = (n->parent & 1) == 0;
-    if (n != z) {
-        y->parent = (z->parent & ~1ul) | (y->parent & 1);
-        TreeNode* zp = (TreeNode*)(y->parent & ~1ul);
-        if (z == zp->left) zp->left = y;
-        else zp->right = y;
+    bool removedBlack = (*(volatile unsigned long*)&y->parent & 1) == 0;
+    if (y != z) {
+        y->set_parent(z->parentp());
+        if (z == y->parentp()->left) {
+            y->parentp()->left = y;
+        } else {
+            y->parentp()->right = y;
+        }
         y->left = z->left;
-        if (y->left) y->left->parent = (y->left->parent & 1) | (unsigned long)y;
-        else xp = y;
+        if (y->left != 0) {
+            y->left->set_parent(y);
+        } else {
+            xp = y;
+        }
         y->right = z->right;
-        if (y->right) y->right->parent = (y->right->parent & 1) | (unsigned long)y;
-        else xp = y;
-        if (is_red(z)) y->parent |= 1;
-        else y->parent &= ~1ul;
-        if (root == z) rt = y;
-    } else if (x == 0 && root == z) {
-        nBlack = 0;
+        if (y->right != 0) {
+            y->right->set_parent(y);
+        } else {
+            xp = y;
+        }
+        if (z->isred()) {
+            y->set_red();
+        } else {
+            y->clr();
+        }
+        if (root == z) {
+            root = y;
+        }
+    } else if (x == 0 && z == root) {
+        removedBlack = false;
     }
-    if (nBlack) {
-        TreeNode* cur = x;
-        while (cur != rt && (cur == 0 || !is_red(cur))) {
-            if (leftFlag) {
+    if (removedBlack) {
+        while (x != root && (x == 0 || (x->parent & 1) == 0)) {
+            if (left) {
                 TreeNode* w = xp->right;
-                if (is_red(w)) {
-                    w->parent &= ~1ul;
-                    xp->parent |= 1;
-                    fn_803A8BA0(xp, &rt);
+                if ((bool)(w->parent & 1) == true) {
+                    w->parent &= ~1;
+                    xp->set_red();
+                    fn_803A8BA0(xp, &root);
                     w = xp->right;
                 }
-                if ((w->left && is_red(w->left)) || (w->right && is_red(w->right))) {
-                    if (!(w->right && is_red(w->right))) {
-                        w->left->parent &= ~1ul;
-                        w->parent |= 1;
-                        fn_803A8C28(w, &rt);
+                if ((w->left == 0 || !w->left->isred()) && (w->right == 0 || !w->right->isred())) {
+                    w->set_red();
+                    x = xp;
+                    xp = x->parentp();
+                    left = x == xp->left;
+                } else {
+                    if (w->right == 0 || !w->right->isred()) {
+                        w->left->clr();
+                        w->set_red();
+                        fn_803A8C28(w, &root);
                         w = xp->right;
                     }
-                    if (is_red(xp)) w->parent |= 1;
-                    else w->parent &= ~1ul;
-                    xp->parent &= ~1ul;
-                    w->right->parent &= ~1ul;
-                    fn_803A8BA0(xp, &rt);
-                    cur = rt;
-                } else {
-                    w->parent |= 1;
-                    cur = xp;
-                    xp = (TreeNode*)(xp->parent & ~1ul);
-                    leftFlag = (xp->left == cur);
+                    if (xp->isred()) {
+                        w->set_red();
+                    } else {
+                        w->clr();
+                    }
+                    xp->clr();
+                    w->right->clr();
+                    fn_803A8BA0(xp, &root);
+                    x = root;
                 }
             } else {
                 TreeNode* w = xp->left;
-                if (is_red(w)) {
-                    w->parent &= ~1ul;
-                    xp->parent |= 1;
-                    fn_803A8C28(xp, &rt);
+                if ((bool)(w->parent & 1) == true) {
+                    w->parent &= ~1;
+                    xp->set_red();
+                    fn_803A8C28(xp, &root);
                     w = xp->left;
                 }
-                if ((w->left && is_red(w->left)) || (w->right && is_red(w->right))) {
-                    if (!(w->left && is_red(w->left))) {
-                        w->right->parent &= ~1ul;
-                        w->parent |= 1;
-                        fn_803A8BA0(w, &rt);
+                if ((w->left == 0 || !w->left->isred()) && (w->right == 0 || !w->right->isred())) {
+                    w->set_red();
+                    x = xp;
+                    xp = x->parentp();
+                    left = x == xp->left;
+                } else {
+                    if (w->left == 0 || !w->left->isred()) {
+                        w->right->clr();
+                        w->set_red();
+                        fn_803A8BA0(w, &root);
                         w = xp->left;
                     }
-                    if (is_red(xp)) w->parent |= 1;
-                    else w->parent &= ~1ul;
-                    xp->parent &= ~1ul;
-                    w->left->parent &= ~1ul;
-                    fn_803A8C28(xp, &rt);
-                    cur = rt;
-                } else {
-                    w->parent |= 1;
-                    cur = xp;
-                    xp = (TreeNode*)(xp->parent & ~1ul);
-                    leftFlag = (xp->left == cur);
+                    if (xp->isred()) {
+                        w->set_red();
+                    } else {
+                        w->clr();
+                    }
+                    xp->clr();
+                    w->left->clr();
+                    fn_803A8C28(xp, &root);
+                    x = root;
                 }
             }
         }
-        if (cur) cur->parent &= ~1ul;
+        if (x != 0) {
+            x->clr();
+        }
     }
-    return y;
+    return next;
 }
 
-// NONMATCHING: 73.8% the rebalance case bodies reload the parents in another order (same operations)
-// 0x803A8994: insert rebalance of a red node x under root (root is a local copy, as in the original)
+// 0x803A8994: MSL red-black balance_insert (rebalance after inserting the red node x); root is a local copy. [OK]
 extern "C" void fn_803A8994(TreeNode* x, TreeNode* root) {
-    TreeNode* rt = root;
-    x->parent |= 1;
-    while (x != rt && is_red(parent_of(x))) {
-        TreeNode* p = (TreeNode*)(x->parent & ~1ul);
-        TreeNode* gp = (TreeNode*)(p->parent & ~1ul);
-        if (p == gp->left) {
-            TreeNode* u = gp->right;
-            if (u && is_red(u)) {
-                p->parent &= ~1ul;
-                u->parent &= ~1ul;
-                gp->parent |= 1;
-                x = gp;
+    x->set_red();
+    while (x != root && x->parentp()->isred() == true) {
+        TreeNode* xp = x->parentp();
+        if (xp == xp->parentp()->left) {
+            TreeNode* y = xp->parentp()->right;
+            if (y != 0 && y->isred() == true) {
+                x->parentp()->set_black();
+                y->set_black();
+                x = x->parentp()->parentp();
+                x->set_red();
             } else {
-                if (x == p->right) {
-                    x = p;
-                    fn_803A8BA0(x, &rt);
+                if (x == x->parentp()->right) {
+                    x = x->parentp();
+                    fn_803A8BA0(x, &root);
                 }
-                parent_of(x)->parent &= ~1ul;
-                gp = parent_of(parent_of(x));
-                gp->parent |= 1;
-                fn_803A8C28(gp, &rt);
+                x->parentp()->set_black();
+                x->parentp()->parentp()->set_red();
+                fn_803A8C28(x->parentp()->parentp(), &root);
             }
         } else {
-            TreeNode* u = gp->left;
-            if (u && is_red(u)) {
-                p->parent &= ~1ul;
-                u->parent &= ~1ul;
-                gp->parent |= 1;
-                x = gp;
+            TreeNode* y = xp->parentp()->left;
+            if (y != 0 && y->isred() == true) {
+                x->parentp()->set_black();
+                y->set_black();
+                x = x->parentp()->parentp();
+                x->set_red();
             } else {
-                if (x == p->left) {
-                    x = p;
-                    fn_803A8C28(x, &rt);
+                if (x == x->parentp()->left) {
+                    x = x->parentp();
+                    fn_803A8C28(x, &root);
                 }
-                parent_of(x)->parent &= ~1ul;
-                gp = parent_of(parent_of(x));
-                gp->parent |= 1;
-                fn_803A8BA0(gp, &rt);
+                x->parentp()->set_black();
+                x->parentp()->parentp()->set_red();
+                fn_803A8BA0(x->parentp()->parentp(), &root);
             }
         }
     }
-    rt->parent &= ~1ul;
+    root->set_black();
 }
 
 // 0x803A8BA0: rotate left (x, root by reference)
@@ -395,13 +427,11 @@ extern "C" void* fn_803A8CB0(VecTmp* self, short del) {
     return self;
 }
 
-// NONMATCHING: 97.9% fprintf argument evaluation order (message address is computed first in the original)
+// NONMATCHING: 98.2% fprintf argument order (the original computes the message address before the stderr address)
 // 0x803A8D30: allocate n elements of 8 bytes (fprintf + abort on overflow); the third argument is not used
 extern "C" void fn_803A8D30(Vec* out, unsigned long n, unsigned char* flag) {
     if (n > 0x1FFFFFFF) {
-        const char* msg = lbl_80498C88 + 0x1A;
-        fprintf((void*)(__files + 0xA0), msg);
-        abort();
+        length_error(lbl_80498C88 + 0x1A);
     }
     void* p = lbl_8054DA18(n * 8, lbl_80544948[0]);
     out->data = p;
