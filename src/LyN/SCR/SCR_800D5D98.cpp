@@ -16,7 +16,7 @@ extern "C" void fn_8007F080(MTH_tt_Vector3* v);                             // V
 extern "C" void fn_80036CC0(void* dst, const void* src);                    // copies a 0x40-byte matrix
 extern "C" void fn_80010CE0(MTH_tt_Vector3* out, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);   // vector sub
 extern "C" void fn_80015FD4(MTH_tt_Vector3* out, const MTH_tt_Vector3* in, float s);                  // vector scale
-extern "C" void* fn_80076DE4(void* universe, void* pool, unsigned long index, unsigned short gen);
+extern "C" unsigned long fn_80076DE4(void* vid, void* table, unsigned short type, unsigned long index);  // ViD::po_ModifierGetByType
 extern "C" float fn_800D65D8(float x);                                      // safe reciprocal (defined below)
 
 void SCR_PushE(void* p, unsigned long n);
@@ -41,19 +41,18 @@ extern long lbl_8054DE24;                        // VM stack: slot count
 // Takes the current context value (0x2380C): a flagged word (bit 0) is resolved through the universe (bit 16 set:
 // the universe's table at +0xC; clear: the context's table at 0x23804), then 0x23810 becomes the current word.
 // A macro because the target inlines this block in every handler.
+// Same shape as render_801ABEE8.cpp: read through s_ = ctx + 0x20000, write back through the global.
 #define SCR_TAKE_CUR(cur)                                                                                     \
     {                                                                                                         \
-        unsigned long v_ = CTX_W(0x2380c);                                                                    \
+        char* s_ = (char*)lbl_8054DDF0 + 0x20000;                                                             \
+        unsigned long v_ = *(unsigned long*)(s_ + 0x380c);                                                    \
         if (v_ & 1) {                                                                                         \
             if (v_ & 0x10000) {                                                                               \
-                char* u_ = (char*)lbl_8054DD84;                                                               \
-                CTX_W(0x2380c) = (unsigned long)fn_80076DE4(u_, *(char**)(u_ + 0xc) + 0x18,                   \
-                                                            (v_ & 0xFFFF0000) >> 17,                          \
-                                                            (unsigned short)((v_ & 0xFFFF) >> 1));            \
+                CTX_W(0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DD84 + 0xc) + 0x18,       \
+                                             (v_ & 0xffff0000) >> 17, (unsigned short)((v_ & 0xffff) >> 1));  \
             } else {                                                                                          \
-                CTX_W(0x2380c) = (unsigned long)fn_80076DE4(lbl_8054DD84, (void*)(CTX_W(0x23804) + 0x2c),     \
-                                                            (v_ & 0xFFFF0000) >> 17,                          \
-                                                            (unsigned short)((v_ & 0xFFFF) >> 1));            \
+                CTX_W(0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)(s_ + 0x3804) + 0x2c,                    \
+                                             (v_ & 0xffff0000) >> 17, (unsigned short)((v_ & 0xffff) >> 1));  \
             }                                                                                                 \
         }                                                                                                     \
         cur = (char*)CTX_W(0x2380c);                                                                          \
@@ -61,36 +60,39 @@ extern long lbl_8054DE24;                        // VM stack: slot count
     }
 
 // ---- variable access: element address = base + pc[1] + elemSize * index, pushed with elemSize --------------
+// The offset is built as `off = esize * idx; off += pc[1];` and added to the base last (one expression
+// reassociates to base + pc[1] first).
 
 // initvar, 2 indices (base +0xD0)
-// NONMATCHING: 84.3% base load scheduled ahead of the index math; context register choice differs
 extern "C" unsigned long* fn_800D5D98(unsigned long* pc) {
     char* cur;
     SCR_TAKE_CUR(cur);
     long i0 = fn_8007E2C0();
     long i1 = fn_8007E2C0();
     unsigned long esize = pc[2] / (pc[3] * pc[4]);
-    char* addr = *(char**)(cur + 0xd0) + pc[1] + esize * (i0 + pc[4] * i1);
-    SCR_PushE(addr, esize);
+    unsigned long off = esize * (i0 + pc[4] * i1);
+    off += pc[1];
+    SCR_PushE(*(char**)(cur + 0xd0) + off, esize);
     return pc + 5;
 }
 
 // initvar, 3 indices (base +0xD0)
-// NONMATCHING: 86.2% base load scheduled ahead of the index math; context register choice differs
 extern "C" unsigned long* fn_800D5EA0(unsigned long* pc) {
     char* cur;
     SCR_TAKE_CUR(cur);
     long i0 = fn_8007E2C0();
     long i1 = fn_8007E2C0();
     long i2 = fn_8007E2C0();
-    unsigned long esize = pc[2] / (pc[5] * pc[4] * pc[3]);
-    char* addr = *(char**)(cur + 0xd0) + pc[1] + esize * (i0 + pc[5] * (i1 + pc[4] * i2));
-    SCR_PushE(addr, esize);
+    unsigned long esize = pc[2] / (pc[3] * pc[4] * pc[5]);
+    unsigned long idx = pc[5] * (i1 + pc[4] * i2);
+    idx += i0;
+    unsigned long off = esize * idx;
+    off += pc[1];
+    SCR_PushE(*(char**)(cur + 0xd0) + off, esize);
     return pc + 6;
 }
 
 // globalvar, no index (base +0xD4)
-// NONMATCHING: 87.0% context register choice and load scheduling differ
 extern "C" unsigned long* fn_800D5FC0(unsigned long* pc) {
     char* cur;
     SCR_TAKE_CUR(cur);
@@ -100,41 +102,43 @@ extern "C" unsigned long* fn_800D5FC0(unsigned long* pc) {
 }
 
 // globalvar, 1 index (base +0xD4)
-// NONMATCHING: 84.5% base load scheduled ahead of the index math; context register choice differs
 extern "C" unsigned long* fn_800D609C(unsigned long* pc) {
     char* cur;
     SCR_TAKE_CUR(cur);
     long i0 = fn_8007E2C0();
     unsigned long esize = pc[2] / pc[3];
-    char* addr = *(char**)(cur + 0xd4) + pc[1] + esize * i0;
-    SCR_PushE(addr, esize);
+    unsigned long off = esize * i0;
+    off += pc[1];
+    SCR_PushE(*(char**)(cur + 0xd4) + off, esize);
     return pc + 4;
 }
 
 // globalvar, 2 indices (base +0xD4)
-// NONMATCHING: 84.3% base load scheduled ahead of the index math; context register choice differs
 extern "C" unsigned long* fn_800D618C(unsigned long* pc) {
     char* cur;
     SCR_TAKE_CUR(cur);
     long i0 = fn_8007E2C0();
     long i1 = fn_8007E2C0();
     unsigned long esize = pc[2] / (pc[3] * pc[4]);
-    char* addr = *(char**)(cur + 0xd4) + pc[1] + esize * (i0 + pc[4] * i1);
-    SCR_PushE(addr, esize);
+    unsigned long off = esize * (i0 + pc[4] * i1);
+    off += pc[1];
+    SCR_PushE(*(char**)(cur + 0xd4) + off, esize);
     return pc + 5;
 }
 
 // globalvar, 3 indices (base +0xD4)
-// NONMATCHING: 86.2% base load scheduled ahead of the index math; context register choice differs
 unsigned long* SCR_eval_KEYWORD_globalvar_a3(unsigned long* pc) {
     char* cur;
     SCR_TAKE_CUR(cur);
     long i0 = fn_8007E2C0();
     long i1 = fn_8007E2C0();
     long i2 = fn_8007E2C0();
-    unsigned long esize = pc[2] / (pc[5] * pc[4] * pc[3]);
-    char* addr = *(char**)(cur + 0xd4) + pc[1] + esize * (i0 + pc[5] * (i1 + pc[4] * i2));
-    SCR_PushE(addr, esize);
+    unsigned long esize = pc[2] / (pc[3] * pc[4] * pc[5]);
+    unsigned long idx = pc[5] * (i1 + pc[4] * i2);
+    idx += i0;
+    unsigned long off = esize * idx;
+    off += pc[1];
+    SCR_PushE(*(char**)(cur + 0xd4) + off, esize);
     return pc + 6;
 }
 

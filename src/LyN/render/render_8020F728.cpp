@@ -9,6 +9,8 @@
 // K3D_S (lbl_8054E178): view matrix +0x210, render matrix +0x6FC, a float at +0x19DD4 (clip limit).
 #include "LyN/lyn.h"
 
+#pragma pool_data on
+
 #define MTH_M_f32_Max(a, b) ((float)__fsel((a) - (b), (a), (b)))
 #define MTH_M_f32_Min(a, b) ((float)__fsel((a) - (b), (b), (a)))
 #define MF(m, off) (*(const float*)((const char*)(m) + (off)))
@@ -32,20 +34,56 @@ struct BV_VisibilityRegion {
     unsigned char b8;                   // +0x08
 };
 
-// Visibility frustum (0xF4 bytes): six planes, camera direction, four near corners, near/far/size, matrix.
+// Frustum matrix: its operator= copies the 64 bytes with eight paired-single loads then eight stores (inline asm);
+// the compiler-generated K3D_Frustum::operator= inlines it.
+struct K3D_FrustumMatrix : MTH_tt_Matrix44 {
+    K3D_FrustumMatrix& operator=(const K3D_FrustumMatrix& s) {
+        register float a7, a6, a5, a4, a3, a2, a1, a0;
+        register const K3D_FrustumMatrix* src = &s;
+        register K3D_FrustumMatrix* dst = this;
+        asm {
+            psq_l a7, 0x0(src), 0, 0
+            psq_l a6, 0x8(src), 0, 0
+            psq_l a5, 0x10(src), 0, 0
+            psq_l a4, 0x18(src), 0, 0
+            psq_l a3, 0x20(src), 0, 0
+            psq_l a2, 0x28(src), 0, 0
+            psq_l a1, 0x30(src), 0, 0
+            psq_l a0, 0x38(src), 0, 0
+            psq_st a7, 0x0(dst), 0, 0
+            psq_st a6, 0x8(dst), 0, 0
+            psq_st a5, 0x10(dst), 0, 0
+            psq_st a4, 0x18(dst), 0, 0
+            psq_st a3, 0x20(dst), 0, 0
+            psq_st a2, 0x28(dst), 0, 0
+            psq_st a1, 0x30(dst), 0, 0
+            psq_st a0, 0x38(dst), 0, 0
+        }
+        return *this;
+    }
+};
+
+// Visibility frustum (0xF4 bytes): six planes, camera direction plane, four near corners, near/far/size, matrix.
+// No array members: the compiler-generated operator= copies member by member (loads all, then stores all).
 struct K3D_Frustum {
-    MTH_tt_Plane planes[6];             // +0x00 left, right, top, bottom, near, far
-    MTH_tt_Vector3 dir;                 // +0x60 normalized xy direction of the near plane
-    float dirD;                         // +0x6C
-    MTH_tt_Vector3 corners[4];          // +0x70 near corners (-w,h) (w,h) (w,-h) (-w,-h)
+    MTH_tt_Plane pl0;                   // +0x00 left
+    MTH_tt_Plane pl1;                   // +0x10 right
+    MTH_tt_Plane pl2;                   // +0x20 top
+    MTH_tt_Plane pl3;                   // +0x30 bottom
+    MTH_tt_Plane pl4;                   // +0x40 near
+    MTH_tt_Plane pl5;                   // +0x50 far
+    MTH_tt_Plane dir;                   // +0x60 normalized xy direction of the near plane, d = -dot(dir, eye)
+    MTH_tt_Vector3 c0;                  // +0x70 near corners (-w,h) (w,h) (w,-h) (-w,-h)
+    MTH_tt_Vector3 c1;                  // +0x7C
+    MTH_tt_Vector3 c2;                  // +0x88
+    MTH_tt_Vector3 c3;                  // +0x94
     unsigned char orthoFlag;            // +0xA0 1 = orthographic branch
     unsigned char persFlag;             // +0xA1 1 = perspective branch
-    char padA2[2];
     float nearZ;                        // +0xA4
     float farZ;                         // +0xA8
     float w;                            // +0xAC
     float h;                            // +0xB0
-    MTH_tt_Matrix44 m;                  // +0xB4 inverse (ortho) of the view matrix
+    K3D_FrustumMatrix m;                // +0xB4 inverse (ortho) of the view matrix
 };
 
 struct K3D_HeapMgr { unsigned long stk[8]; long top20; unsigned long flags24; };
@@ -98,6 +136,7 @@ int TOOvector<T, U, N>::SetMaxSize(U n) {
 struct K3D_VisibilityManager {
     K3D_VisibilityManager();
     virtual ~K3D_VisibilityManager();
+    void operator delete(void* p);                      // K3D heap free
 
     TOOvector<K3D_Scene*, unsigned long, 0> scenes;     // +0x04
     K3D_Scene* curScene;                                // +0x10
@@ -168,7 +207,6 @@ extern float lbl_8054E18C;              // saved far culling distance
 extern unsigned long lbl_8054D200;      // visi stack size (config)
 extern unsigned long lbl_8054D204;      // max visible sectors (config)
 extern unsigned long lbl_8054D208;      // max visible sub sectors (config)
-extern char lbl_8042B6B8[];             // config key names
 
 extern "C" K3D_HeapMgr* fn_80007368(void* heap);
 extern "C" void* fn_800400DC(void* heap, unsigned long size, unsigned long flags);
@@ -197,6 +235,8 @@ void MTH_Vec3Max(MTH_tt_Vector3* d, const MTH_tt_Vector3* a, const MTH_tt_Vector
 void MTH_PlaneNormalyzeEqual(MTH_tt_Plane* p);
 void ComputeFrustumPoint(const MTH_tt_Matrix44& m, float a, float b, float c, MTH_tt_Vector3& out);
 
+inline void K3D_VisibilityManager::operator delete(void* p) { fn_800403C4(lbl_804A807C, p); }
+
 // Heap allocation with the current heap flags (K3D heap manager at lbl_804A807C).
 inline void* K3D_HeapAlloc(unsigned long size) {
     return fn_800400DC(lbl_804A807C, size, fn_80007368(lbl_804A807C)->flags24);
@@ -214,9 +254,8 @@ void K3D_VisibilityManager::GetFrustumPlaneFar(const MTH_tt_Matrix44* m, MTH_tt_
 
 // ---- K3D_VisibilityManager: ctor / dtor ----------------------------------------------------------------------
 
-// NONMATCHING: 62.6% vtable store and zeroing order differ (compiler schedules the vptr store first); logic verified
+// The 0.0f must be a literal (read-only constant): an extern float label cannot be hoisted above the vptr store.
 K3D_VisibilityManager::K3D_VisibilityManager() {
-    farCull = lbl_8054F060;
     scenes.data = 0;
     scenes.count = 0;
     scenes.maxSize = 0;
@@ -231,6 +270,7 @@ K3D_VisibilityManager::K3D_VisibilityManager() {
     secCount = 0;
     secs = 0;
     subs = 0;
+    farCull = 0.0f;
     w28a = 0;
     flags = 9;
 
@@ -251,14 +291,12 @@ K3D_VisibilityManager::K3D_VisibilityManager() {
     SetCurrentScene(u_CreateNewScene());
 }
 
-// NONMATCHING: 97.2% scheduling of the region frees; logic verified
 K3D_VisibilityManager::~K3D_VisibilityManager() {
     fn_800403C4(lbl_804A807C, visiStackBase);
     fn_800403C4(lbl_804A807C, secs);
     fn_800403C4(lbl_804A807C, subs);
     for (unsigned long i = 0; i < scenes.count; i++) {
-        K3D_Scene* s = scenes.data[i];
-        if (s) delete s;
+        delete scenes.data[i];
     }
     fn_800403C4(lbl_804A807C, regA.g->verts);
     fn_800403C4(lbl_804A807C, regA.g->planes);
@@ -288,27 +326,25 @@ void K3D_VisibilityManager::Clean() {
 
 // ---- scenes ----------------------------------------------------------------------------------------------------
 
-// NONMATCHING: 90.9% register allocation in the grow path; logic verified
 int K3D_VisibilityManager::u_CreateNewScene() {
     K3D_Scene* s = (K3D_Scene*)K3D_HeapAlloc(0x40);
     if (s) s = (K3D_Scene*)__ct__9K3D_SceneFv(s);
     int ok;
-    if (scenes.data != 0 && scenes.count != scenes.maxSize) {
-        ok = 1;
-    } else {
+    if (scenes.data == 0 || scenes.count == scenes.maxSize) {
         unsigned long n = (scenes.maxSize * 3) / 2 + 4;
         unsigned long lim = scenes.maxSize * 2;
         if (n > lim) n = lim;
         if (n < 4) n = 4;
         ok = scenes.SetMaxSize(n);
+    } else {
+        ok = 1;
     }
     if (ok == 0) return -1;
     scenes.data[scenes.count] = s;
-    unsigned long idx = scenes.count;
-    unsigned long nc = idx + 1;
+    unsigned long nc = scenes.count + 1;
     if (nc > scenes.maxSize) scenes.SetMaxSize(nc);
     scenes.count = nc;
-    return (int)idx;
+    return (int)(nc - 1);
 }
 
 void K3D_VisibilityManager::SetCurrentScene(unsigned int idx) {
@@ -372,22 +408,20 @@ void K3D_VisibilityManager::CopyGraphRegion(BV_GraphicRegion& dst, const BV_Grap
 
 // ---- visibility pass --------------------------------------------------------------------------------------------
 
-// NONMATCHING: 98.9% register choice in the two flag-0x10 blocks; logic verified
 void K3D_VisibilityManager::ComputeVisibility(K3D_RenderListPool* pool) {
     BV_GraphicRegion tr;
     K3D_Frustum tf;
-    float savedFar = lbl_8054F060;
-    const char* keys = lbl_8042B6B8;
-    BV_VisibilityRegion* vr;
+    float savedFar = 0.0f;
+    BV_VisibilityRegion* vr = 0;
     fn_80283310(lbl_8054E178);
     pool->vf1();
     if (visiStackBase == 0) {
         unsigned long found;
-        unsigned long v = fn_8002F8E4(keys, &found);
+        unsigned long v = fn_8002F8E4("SECTO_VisibilityStackSize", &found);
         if (found) lbl_8054D200 = v;
-        v = fn_8002F8E4(keys + 0x1c, &found);
+        v = fn_8002F8E4("SECTO_MaxVisibleSector", &found);
         if (found) lbl_8054D204 = v;
-        v = fn_8002F8E4(keys + 0x34, &found);
+        v = fn_8002F8E4("SECTO_MaxSubVisibleSector", &found);
         if (found) lbl_8054D208 = v;
         visiStackBase = fn_800400DC(lbl_804A807C, lbl_8054D200, 1);
         secs = (K3D_SectorVisibility*)fn_800400DC(lbl_804A807C, lbl_8054D204 << 3, 1);
@@ -424,15 +458,19 @@ void K3D_VisibilityManager::ComputeVisibility(K3D_RenderListPool* pool) {
     }
 }
 
-// NONMATCHING: 5% original copies the 0xF4-byte frustum field by field (604 bytes); this is a plain struct copy, same result
+// Compiler-generated memberwise copy (inlined with always_inline; pragmas must still be active when the next
+// top-level declaration is parsed, hence the re-declaration).
+#pragma push
+#pragma always_inline on
 extern "C" K3D_Frustum* __as__11K3D_FrustumFRC11K3D_Frustum(K3D_Frustum* d, const K3D_Frustum* s) {
     *d = *s;
     return d;
 }
+extern "C" K3D_Frustum* __as__11K3D_FrustumFRC11K3D_Frustum(K3D_Frustum* d, const K3D_Frustum* s);
+#pragma pop
 
-// NONMATCHING: 95.3% register assignment of the paired-single copy
 void K3D_VisibilityManager::SetSpecialCamera(const MTH_tt_Matrix44* m) {
-    register float a7, a6, a5, a4, a3, a2, a1, a0;
+    register float a0, a1, a2, a3, a4, a5, a6, a7;
     register const float* src = (const float*)m;
     register char* dst = (char*)this + 0x234;
     asm {
@@ -464,113 +502,131 @@ void ComputeFrustumPoint(const MTH_tt_Matrix44& m, float a, float b, float c, MT
     MTH_Vec3AddScale(&out, &out, (const MTH_tt_Vector3*)&m.m[2][0], c);
 }
 
-// NONMATCHING: 59.5% frame layout and paired-single dot product for dirD differ; path A/B/general corner logic follows the asm
+// NONMATCHING: 98.6% callee-saved GPR permutation (this/ks/persp/loop index) and volatile FPR temps in the projection
+// branches; every call, constant, branch, stack slot and saved FPR matches; logic verified block by block
+// Visibility frustum of a view matrix: the six clip planes of view * projection (K3D_S render matrix +0x6FC), the
+// inverse view matrix, the xy camera direction plane and the four near corners. With an affine projection (no w
+// term in x/y) the near distance and half extents come straight from the projection terms (perspective or
+// orthographic); otherwise the eight clip-cube corners are transformed back and their bounds are used.
 void K3D_VisibilityManager::ComputeFrustum(const MTH_tt_Matrix44* mat, K3D_Frustum* fr) {
+    MTH_tt_Vector3 pts[8];
     MTH_tt_Matrix44 tm;
+    MTH_tt_Matrix44 inv;
+    MTH_tt_Vector3 t;
+    MTH_tt_Vector3 mnN, mxN, mnF, mxF;
+    MTH_tt_Vector4 v4;
     const MTH_tt_Matrix44* ks = K3D_S_MAT(0x6fc);
+    int ortho, persp;
+    float f27, f26, f28, f31;
+
     MTH_Matrix44RealMul(&tm, mat, ks);
     MTH_Matrix44InvertOrtho(&fr->m, mat);
-    GetFrustumPlaneLeft(&tm, &fr->planes[0]);
-    GetFrustumPlaneRight(&tm, &fr->planes[1]);
-    GetFrustumPlaneTop(&tm, &fr->planes[2]);
-    GetFrustumPlaneBottom(&tm, &fr->planes[3]);
-    GetFrustumPlaneNear(&tm, &fr->planes[4]);
-    GetFrustumPlaneFar(&tm, &fr->planes[5]);
+    GetFrustumPlaneLeft(&tm, &fr->pl0);
+    GetFrustumPlaneRight(&tm, &fr->pl1);
+    GetFrustumPlaneTop(&tm, &fr->pl2);
+    GetFrustumPlaneBottom(&tm, &fr->pl3);
+    GetFrustumPlaneNear(&tm, &fr->pl4);
+    GetFrustumPlaneFar(&tm, &fr->pl5);
 
     // camera direction: near plane normal in xy, normalized
-    MTH_tt_Vector3 t;
-    t.x = fr->planes[4].n.x;
-    t.y = fr->planes[4].n.y;
-    t.z = lbl_8054F060;
+    t.x = fr->pl4.n.x;
+    t.y = fr->pl4.n.y;
+    t.z = 0.0f;
     float mag = PSVECMag(&t);
-    if (mag == lbl_8054F060) {
-        fn_80017540(&t, lbl_8054F078, lbl_8054F060, lbl_8054F060);
+    float z = 0.0f;
+    if (mag != z) {
+        fn_800865BC(&t, (0.0f == mag) ? 0.0f : (float)__fres(mag));
     } else {
-        fn_800865BC(&t, 1.0f / mag);
+        fn_80017540(&t, 1.0f, 0.0f, 0.0f);
     }
-    __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&fr->dir, &t);
-    fr->dirD = -(t.x * fr->m.m[3][0] + t.y * fr->m.m[3][1] + t.z * fr->m.m[3][2]);
-
-    float X = K3D_S_FLOAT(0x19DD4);
-    float a, f26, f27, f28, f31;
-    if (ks->m[0][3] == lbl_8054F060 && ks->m[1][3] == lbl_8054F060) {
-        // ks is an affine view (no w terms in x/y): the corner distances come from the projection row
-        bool persp = ks->m[2][3] != lbl_8054F060;
-        a = -ks->m[3][2] / ks->m[2][2];
-        if (persp) {
-            f26 = a / ks->m[0][0];
-            f28 = a / ks->m[1][1];
-            f27 = MTH_M_f32_Min(X, a * (-ks->m[2][2] / (lbl_8054F078 - ks->m[2][2])));
-        } else {
-            f26 = lbl_8054F078 / ks->m[0][0];
-            f28 = lbl_8054F078 / ks->m[1][1];
-            f27 = MTH_M_f32_Min(X, (ks->m[2][2] * a + lbl_8054F078) / ks->m[2][2]);
+    {
+        register MTH_tt_Vector3* a = &t;
+        register MTH_tt_Plane* p = &fr->dir;
+        __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&p->n, a);
+        register const float* b = &fr->m.m[3][0];
+        register float d, e, f;
+        asm {
+            psq_l e, 4(a), 0, 0
+            psq_l f, 4(b), 0, 0
+            psq_l d, 0(a), 0, 0
+            ps_mul e, e, f
+            psq_l f, 0(b), 0, 0
+            ps_madd f, d, f, e
+            ps_sum0 d, f, e, e
         }
-        fr->orthoFlag = persp ? 0 : 1;
-        fr->persFlag = persp ? 1 : 0;
-        f31 = a;
-    } else {
-        // general case: transform the eight clip-cube corners back to world space
-        MTH_tt_Matrix44 inv;
-        MTH_Matrix44InvertReal(&inv, ks);
-        MTH_tt_Vector3 pts[8];
-        fn_80017540(&pts[0], lbl_8054F080, lbl_8054F078, lbl_8054F060);
-        fn_80017540(&pts[1], lbl_8054F078, lbl_8054F078, lbl_8054F060);
-        fn_80017540(&pts[2], lbl_8054F078, lbl_8054F080, lbl_8054F060);
-        fn_80017540(&pts[3], lbl_8054F080, lbl_8054F080, lbl_8054F060);
-        fn_80017540(&pts[4], lbl_8054F080, lbl_8054F078, lbl_8054F078);
-        fn_80017540(&pts[5], lbl_8054F078, lbl_8054F078, lbl_8054F078);
-        fn_80017540(&pts[6], lbl_8054F078, lbl_8054F080, lbl_8054F078);
-        fn_80017540(&pts[7], lbl_8054F080, lbl_8054F080, lbl_8054F078);
+        p->d = -d;
+    }
 
-        MTH_tt_Vector4 v4;
-        MTH_tt_Vector3 mxN, mnN, mxF, mnF;
+    if (0.0f == ks->m[0][3] && 0.0f == ks->m[1][3]) {
+        ortho = (0.0f == ks->m[2][3]);
+        persp = !ortho;
+        if (persp) {
+            f31 = -ks->m[3][2] / ks->m[2][2];
+            float r = f31 * (-ks->m[2][2] / (1.0f - ks->m[2][2]));
+            f26 = f31 / ks->m[0][0];
+            f28 = f31 / ks->m[1][1];
+            f27 = MTH_M_f32_Min(K3D_S_FLOAT(0x19DD4), r);
+        } else {
+            f31 = -ks->m[3][2] / ks->m[2][2];
+            f26 = 1.0f / ks->m[0][0];
+            f28 = 1.0f / ks->m[1][1];
+            f27 = MTH_M_f32_Min(K3D_S_FLOAT(0x19DD4), (ks->m[2][2] * f31 + 1.0f) / ks->m[2][2]);
+        }
+    } else {
+        // general projection: transform the eight clip-cube corners back to view space
+        ortho = 0;
+        persp = 0;
+        MTH_Matrix44InvertReal(&inv, ks);
+        fn_80017540(&pts[0], -1.0f, 1.0f, 0.0f);
+        fn_80017540(&pts[1], 1.0f, 1.0f, 0.0f);
+        fn_80017540(&pts[2], 1.0f, -1.0f, 0.0f);
+        fn_80017540(&pts[3], -1.0f, -1.0f, 0.0f);
+        fn_80017540(&pts[4], -1.0f, 1.0f, 1.0f);
+        fn_80017540(&pts[5], 1.0f, 1.0f, 1.0f);
+        fn_80017540(&pts[6], 1.0f, -1.0f, 1.0f);
+        fn_80017540(&pts[7], -1.0f, -1.0f, 1.0f);
+
         MTH_Matrix44VertexRealTransform(&v4, &inv, &pts[0]);
-        fn_800865BC((MTH_tt_Vector3*)&v4, lbl_8054F078 / v4.w);
-        __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&mxN, (const MTH_tt_Vector3*)&v4);
-        __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&mnN, &mxN);
-        for (int i = 1; i < 4; i++) {
+        fn_800865BC((MTH_tt_Vector3*)&v4, 1.0f / v4.w);
+        __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&mnN, __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&mxN, (const MTH_tt_Vector3*)&v4));
+        for (unsigned long i = 1; i < 4; i++) {
             MTH_Matrix44VertexRealTransform(&v4, &inv, &pts[i]);
-            fn_800865BC((MTH_tt_Vector3*)&v4, lbl_8054F078 / v4.w);
+            fn_800865BC((MTH_tt_Vector3*)&v4, 1.0f / v4.w);
             MTH_Vec3Min(&mnN, &mnN, (const MTH_tt_Vector3*)&v4);
             MTH_Vec3Max(&mxN, &mxN, (const MTH_tt_Vector3*)&v4);
         }
         MTH_Matrix44VertexRealTransform(&v4, &inv, &pts[4]);
-        fn_800865BC((MTH_tt_Vector3*)&v4, lbl_8054F078 / v4.w);
-        __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&mxF, (const MTH_tt_Vector3*)&v4);
-        __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&mnF, &mxF);
-        for (int i = 5; i < 8; i++) {
+        fn_800865BC((MTH_tt_Vector3*)&v4, 1.0f / v4.w);
+        __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&mnF, __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&mxF, (const MTH_tt_Vector3*)&v4));
+        for (unsigned long i = 5; i < 8; i++) {
             MTH_Matrix44VertexRealTransform(&v4, &inv, &pts[i]);
-            fn_800865BC((MTH_tt_Vector3*)&v4, lbl_8054F078 / v4.w);
+            fn_800865BC((MTH_tt_Vector3*)&v4, 1.0f / v4.w);
             MTH_Vec3Min(&mnF, &mnF, (const MTH_tt_Vector3*)&v4);
             MTH_Vec3Max(&mxF, &mxF, (const MTH_tt_Vector3*)&v4);
         }
-        f27 = MTH_M_f32_Min(X, mxF.z);
+        f27 = MTH_M_f32_Min(K3D_S_FLOAT(0x19DD4), mxF.z);
         f31 = mnN.z;
-        float ax0 = fn_80016250(mnN.x), ax1 = fn_80016250(mxN.x);
-        float ay0 = fn_80016250(mnN.y), ay1 = fn_80016250(mxN.y);
-        f26 = MTH_M_f32_Max(ax0, ax1);
-        f28 = MTH_M_f32_Max(ay0, ay1);
-        fr->orthoFlag = 0;
-        fr->persFlag = 0;
+        f26 = MTH_M_f32_Max(fn_80016250(mnN.x), fn_80016250(mxN.x));
+        f28 = MTH_M_f32_Max(fn_80016250(mnN.y), fn_80016250(mxN.y));
     }
 
-    ComputeFrustumPoint(fr->m, -f26, f28, f31, fr->corners[0]);
-    ComputeFrustumPoint(fr->m, f26, f28, f31, fr->corners[1]);
-    ComputeFrustumPoint(fr->m, f26, -f28, f31, fr->corners[2]);
-    ComputeFrustumPoint(fr->m, -f26, -f28, f31, fr->corners[3]);
+    ComputeFrustumPoint(fr->m, -f26, f28, f31, fr->c0);
+    ComputeFrustumPoint(fr->m, f26, f28, f31, fr->c1);
+    ComputeFrustumPoint(fr->m, f26, -f28, f31, fr->c2);
+    ComputeFrustumPoint(fr->m, -f26, -f28, f31, fr->c3);
+    fr->orthoFlag = ortho;
+    fr->persFlag = persp;
     fr->nearZ = f31;
     fr->farZ = f27;
     fr->w = f26;
     fr->h = f28;
 }
 
-// NONMATCHING: 95.4% scheduling of the four dot products
 void MTH_Matrix44VertexRealTransform(MTH_tt_Vector4* d, const MTH_tt_Matrix44* m, const MTH_tt_Vector3* v) {
-    d->x = v->x * m->m[0][0] + v->y * m->m[1][0] + v->z * m->m[2][0] + m->m[3][0];
-    d->y = v->x * m->m[0][1] + v->y * m->m[1][1] + v->z * m->m[2][1] + m->m[3][1];
-    d->z = v->x * m->m[0][2] + v->y * m->m[1][2] + v->z * m->m[2][2] + m->m[3][2];
-    d->w = v->x * m->m[0][3] + v->y * m->m[1][3] + v->z * m->m[2][3] + m->m[3][3];
+    d->x = m->m[0][0] * v->x + m->m[1][0] * v->y + m->m[2][0] * v->z + m->m[3][0];
+    d->y = m->m[0][1] * v->x + m->m[1][1] * v->y + m->m[2][1] * v->z + m->m[3][1];
+    d->z = m->m[0][2] * v->x + m->m[1][2] * v->y + m->m[2][2] * v->z + m->m[3][2];
+    d->w = m->m[0][3] * v->x + m->m[1][3] * v->y + m->m[2][3] * v->z + m->m[3][3];
 }
 
 // ---- camera visibility regions ----------------------------------------------------------------------------------
@@ -591,16 +647,16 @@ void K3D_VisibilityManager::ComputeCameraVisibilityRegion(BV_VisibilityRegion* v
     BV_GraphicRegion* g = vr->g;
     vr->b8 = 0;
     g->count = 5;
-    __as__12MTH_tt_PlaneFRC12MTH_tt_Plane(&g->planes[0], &fr->planes[4]);
-    __as__12MTH_tt_PlaneFRC12MTH_tt_Plane(&g->planes[1], &fr->planes[0]);
-    __as__12MTH_tt_PlaneFRC12MTH_tt_Plane(&g->planes[2], &fr->planes[1]);
-    __as__12MTH_tt_PlaneFRC12MTH_tt_Plane(&g->planes[3], &fr->planes[2]);
-    __as__12MTH_tt_PlaneFRC12MTH_tt_Plane(&g->planes[4], &fr->planes[3]);
+    __as__12MTH_tt_PlaneFRC12MTH_tt_Plane(&g->planes[0], &fr->pl4);
+    __as__12MTH_tt_PlaneFRC12MTH_tt_Plane(&g->planes[1], &fr->pl0);
+    __as__12MTH_tt_PlaneFRC12MTH_tt_Plane(&g->planes[2], &fr->pl1);
+    __as__12MTH_tt_PlaneFRC12MTH_tt_Plane(&g->planes[3], &fr->pl2);
+    __as__12MTH_tt_PlaneFRC12MTH_tt_Plane(&g->planes[4], &fr->pl3);
     g->n2 = 4;
-    __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&g->verts[0], &fr->corners[0]);
-    __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&g->verts[1], &fr->corners[1]);
-    __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&g->verts[2], &fr->corners[2]);
-    __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&g->verts[3], &fr->corners[3]);
+    __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&g->verts[0], &fr->c0);
+    __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&g->verts[1], &fr->c1);
+    __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&g->verts[2], &fr->c2);
+    __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&g->verts[3], &fr->c3);
 }
 
 extern "C" MTH_tt_Plane* __as__12MTH_tt_PlaneFRC12MTH_tt_Plane(MTH_tt_Plane* d, const MTH_tt_Plane* s) {
@@ -610,12 +666,10 @@ extern "C" MTH_tt_Plane* __as__12MTH_tt_PlaneFRC12MTH_tt_Plane(MTH_tt_Plane* d, 
 
 // ---- sector / sub-sector visibility lists -------------------------------------------------------------------------
 
-// NONMATCHING: 98.3% register swap between the index and the slot offset
 void K3D_VisibilityManager::AddVisibleSector(K3D_Sector* s, BV_GraphicRegion* r) {
     unsigned long mx = lbl_8054D204;
     if (secCount < mx) {
-        K3D_SectorVisibility* e = &secs[secCount];
-        secCount++;
+        K3D_SectorVisibility* e = &secs[secCount++];
         e->sector = s;
         e->region = r;
     } else {
@@ -623,7 +677,6 @@ void K3D_VisibilityManager::AddVisibleSector(K3D_Sector* s, BV_GraphicRegion* r)
     }
 }
 
-// NONMATCHING: 96.4% register allocation after the visi stack push (4 bytes longer)
 void K3D_VisibilityManager::AddVisibleSubSector(K3D_Sub_Sector* sub, BV_GraphicRegion* r) {
     unsigned long mx = lbl_8054D208;
     if (subCount < mx) {
@@ -633,9 +686,7 @@ void K3D_VisibilityManager::AddVisibleSubSector(K3D_Sub_Sector* sub, BV_GraphicR
         v->g = r;
         v->w4 = 0;
         v->b8 = 0;
-        unsigned short idx = subCount;
-        subCount = idx + 1;
-        K3D_SubSectorVisibility* e = &subs[idx];
+        K3D_SubSectorVisibility* e = &subs[subCount++];
         e->sub = sub;
         e->vis = v;
     } else {
@@ -643,10 +694,9 @@ void K3D_VisibilityManager::AddVisibleSubSector(K3D_Sub_Sector* sub, BV_GraphicR
     }
 }
 
+// NONMATCHING: 99.4% fmuls operand order (min * 1.05f); logic verified
 void K3D_VisibilityManager::UpdateFarCullingDist() {
-    float s = lbl_804C1A18.planes[5].d + lbl_804C1A18.planes[4].d;
-    float m = MTH_M_f32_Min(K3D_S_FLOAT(0x19DD4), -s);
-    lbl_8054E18C = m * lbl_8054FDF8;
+    lbl_8054E18C = MTH_M_f32_Min(K3D_S_FLOAT(0x19DD4), -(lbl_804C1A18.pl5.d + lbl_804C1A18.pl4.d)) * lbl_8054FDF8;
 }
 
 // Defined after its callers: AddVisibleSubSector calls it out of line in the original (not inlined).

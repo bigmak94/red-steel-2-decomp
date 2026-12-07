@@ -22,13 +22,13 @@ extern "C" void fn_801A7254(void* tr, unsigned short idx);
 extern "C" void* memcpy(void* d, const void* s, unsigned long n);
 extern "C" void fn_80193E28(void* d, void* p, void* tr);
 extern "C" double __fabs(double);
-extern "C" void* fn_80076DE4(char* universe, char* pool, unsigned long index, unsigned short gen);
+extern "C" void* fn_80076DE4(char* universe, char* pool, unsigned short type, unsigned long index);   // ViD::po_ModifierGetByType in R4
 extern "C" void fn_80137B4C(char* a, char* b, char* c, long d, long e);
 extern "C" long fn_8007E2C0();                     // VM pop long
 extern "C" void fn_8007E434(long v);               // VM push long
 extern "C" void fn_8007F080(MTH_tt_Vector3* v);    // VM push vector
 
-struct MTH_tt_TrMatrix { char pad[0x90]; };
+struct MTH_tt_TrMatrix { MTH_tt_Matrix44 m; MTH_tt_Matrix44 rot; MTH_tt_Vector3 trans; unsigned long flags; };   // 0x90: +0x40 rotation, +0x80 translation
 
 struct EVE_tt_Track {
     char* items;                                   // +0x00
@@ -65,11 +65,11 @@ struct EVE_tt_SignalTrack { unsigned long u0; unsigned long count4; EVE_tt_Sig* 
 
 extern "C" unsigned long fn_8018A448(EVE_tt_Track* tr, void* item);
 extern "C" unsigned long fn_80196D7C(EVE_tt_ListTracks* lt, unsigned long idx);
-extern "C" unsigned long fn_801880C8(EVE_tt_Track* tr, unsigned short idx);
+extern "C" unsigned short fn_801880C8(EVE_tt_Track* tr, unsigned short idx);
 extern "C" void* fn_80196688(EVE_tt_Track* tr, unsigned short idx);
 extern "C" float fn_80196B88(EVE_tt_ListTracks* lt, unsigned long idx);
 extern "C" void fn_801975C4(void* out, EVE_tt_ListTracks* lt, EVE_tt_ListParams* lp, EVE_tt_Track* tr, EVE_tt_Param* p,
-                            unsigned long idx, unsigned long flagA, unsigned long flagB, float t);
+                            unsigned short idx, unsigned long flagA, unsigned long flagB, float t);
 extern "C" unsigned long fn_80197474(char* self, unsigned long idx);
 extern "C" char* fn_8018A2FC(EVE_tt_Track* tr, unsigned long idx, unsigned long* a, unsigned short* b);
 extern "C" unsigned long fn_8002CCDC(char** cur, unsigned long n, unsigned long a, unsigned long b);
@@ -119,23 +119,7 @@ public:
 #define PTR(p, o) (*(char**)((char*)(p) + (o)))
 
 // Resolve the pending request packed in the state word, then dequeue it (statement block, inlined in every native).
-#define EVE_RESOLVE_DEQUEUE() { \
-        unsigned long v_ = U32(lbl_8054DDF0 + 0x20000, 0x380C); \
-        if (v_ & 1) { \
-            if (v_ & 0x10000) { \
-                char* u_ = lbl_8054DD84; \
-                U32(lbl_8054DDF0, 0x2380C) = (unsigned long)fn_80076DE4(u_, \
-                    PTR(u_, 0xc) + 0x18, (v_ & 0xFFFF0000) >> 17, \
-                    (unsigned short)(((unsigned long)(unsigned short)v_) >> 1)); \
-            } else { \
-                unsigned long cnt_ = (v_ & 0xFFFF0000) >> 17; \
-                unsigned short h_ = (unsigned short)(((unsigned long)(unsigned short)v_) >> 1); \
-                char* p_ = PTR(lbl_8054DDF0 + 0x20000, 0x3804) + 0x2c; \
-                U32(lbl_8054DDF0, 0x2380C) = (unsigned long)fn_80076DE4(lbl_8054DD84, p_, cnt_, h_); \
-            } \
-        } \
-        U32(lbl_8054DDF0, 0x2380C) = U32(lbl_8054DDF0, 0x23810); \
-    }
+#define EVE_RESOLVE_DEQUEUE() {         char* s_ = lbl_8054DDF0 + 0x20000;         unsigned long v_ = U32(s_, 0x380C);         if (v_ & 1) {             if (v_ & 0x10000) {                 U32(lbl_8054DDF0, 0x2380C) = (unsigned long)fn_80076DE4(lbl_8054DD84, PTR(lbl_8054DD84, 0xc) + 0x18,                     (v_ & 0xffff0000) >> 17, (unsigned short)((v_ & 0xffff) >> 1));             } else {                 U32(lbl_8054DDF0, 0x2380C) = (unsigned long)fn_80076DE4(lbl_8054DD84, PTR(s_, 0x3804) + 0x2c,                     (v_ & 0xffff0000) >> 17, (unsigned short)((v_ & 0xffff) >> 1));             }         }         U32(lbl_8054DDF0, 0x2380C) = U32(lbl_8054DDF0, 0x23810);     }
 
 // ---- 0x8019647C ----
 // NONMATCHING: 94.8% register allocation of the signal search locals and float tail (logic verified; the target re-reads kindC per division)
@@ -354,10 +338,12 @@ extern "C" unsigned short fn_80196E1C(EVE_tt_ListTracks* lt, EVE_tt_ListParams* 
 }
 
 // ---- 0x80196F4C ----
-// NONMATCHING: 87.1% register allocation and block layout of the playback step (logic traced from the asm; tail constants differ in order)
+// NONMATCHING: 98.7% float register allocation only (eps/total/conversion constant swap f29/f30); logic and block layout verified
 extern "C" void fn_80196F4C(EVE_tt_ListTracks* lt, EVE_tt_ListParams* lp, unsigned long idx, long a, long b, float time) {
     EVE_tt_Track* tr = lt->tracks + idx;
     EVE_tt_Param* p = lp->params + idx;
+    float eps;
+    float acc;
     float total = fn_80196B88(lt, idx);
     while (time < 0.0f) time = total + time;
     if (tr->flagsA & 0x200) {
@@ -366,55 +352,46 @@ extern "C" void fn_80196F4C(EVE_tt_ListTracks* lt, EVE_tt_ListParams* lp, unsign
         time = total;
     }
     if (time < total && (tr->flagsA & 0x100)) p->u6 |= 1;
-    unsigned long r29 = p->u4;
-    while ((unsigned short)r29 != 0 && (unsigned short)fn_801880C8(tr, (unsigned short)(r29 - 1)) == 0) r29--;
+    unsigned short last = p->u4;
+    while (last != 0 && fn_801880C8(tr, last - 1) == 0) last--;
     p->u4 = 0;
-    p->f0 = 0.0f;
-    float acc = 0.0f;
+    p->f0 = acc = 0.0f;
     if (tr->count8 != 1 && total != 0.0f) {
-        float F = 0.001f;
-        float tf = F + time;
+        eps = 0.001f;
         for (;;) {
-            unsigned long v = fn_801880C8(tr, (unsigned short)p->u4);
-            float w = (float)(unsigned short)v / (float)lt->kindC;
-            float cand = acc + w;
-            if (cand > tf) {
+            float w = (float)fn_801880C8(tr, p->u4) / (float)lt->kindC;
+            if (acc + w > eps + time) {
                 p->f0 = time - acc;
                 break;
             }
-            float d = cand - time;
-            if (__fabs(d) < F) {
-                if (lbl_8054DDD8 != 0 || (time == 0.0f && a == 0)) {
-                    p->f0 = w;
-                    break;
-                }
-                if ((int)p->u4 >= (int)tr->count8 - 2) {
-                    p->f0 = w;
-                    break;
-                }
-                if (a == 0 && cand <= F + time) {
-                    p->u4 = p->u4 + 1;
+            if (__fabs(acc + w - time) < eps) {
+                if (lbl_8054DDD8 == 0 && (time != 0.0f || a != 0) && p->u4 < tr->count8 - 2) {
+                    if (a != 0 || acc + w > 0.001f + time) {
+                        do {
+                            p->u4++;
+                            if (fn_801880C8(tr, p->u4) != 0) break;
+                        } while (p->u4 < tr->count8 - 2);
+                    } else {
+                        p->u4++;
+                    }
                     p->f0 = 0.0f;
-                    break;
+                } else {
+                    p->f0 = w;
                 }
-                do {
-                    p->u4 = p->u4 + 1;
-                    if (fn_801880C8(tr, (unsigned short)p->u4) != 0) break;
-                } while ((int)p->u4 < (int)tr->count8 - 2);
-                p->f0 = 0.0f;
                 break;
+            } else {
+                acc += w;
+                p->u4++;
             }
-            acc = acc + w;
-            p->u4 = p->u4 + 1;
         }
-        if ((unsigned short)r29 != p->u4) p->u6 = (unsigned short)(p->u6 & 0xFFFB);
+        if (last != p->u4) p->u6 = p->u6 & ~4;
         if (tr->kindC == 0xf) {
             if (p->f0 > 0.0000001f) p->u6 |= 4;
-            else p->u6 = (unsigned short)(p->u6 & 0xFFFB);
+            else p->u6 = p->u6 & ~4;
         }
         if (b) {
             float Q = (float)(1.0 / (double)lt->kindC);
-            int n = (int)(Q * 0.5f + p->f0 / Q);
+            int n = (int)(Q / 2.0f + p->f0 / Q);
             p->f0 = Q * (float)n;
         }
     }
@@ -499,185 +476,201 @@ extern "C" void fn_801974F8(MTH_tt_TrMatrix* out, char* obj, MTH_tt_TrMatrix* sr
 }
 
 // ---- 0x801975C4 ----
-// NONMATCHING: 23% logic traced block by block from the asm (never byte-matched); codegen differs (psq copies and ps_ lerps written as float math, conversions, frame layout)
+// NONMATCHING: 98.6% register allocation only (idx gets r16 instead of r30, shifting the saved GPRs; lerp asm temps f0-f5 permuted); every instruction otherwise identical, logic verified block by block
 // Track/event transform blend: builds the TrMatrix of item idx into out. Simple path (flagA == 0) takes the
-// object or pool matrix; blend path (flagA != 0) finds the first key with each flag (4, 8, 0x10) before and after
-// idx, recurses for their transforms (fn_801975C4 with t = 0), and lerps translation, rotation and the 3x3 part.
-#define EVE_TR_COPY(d, s) { void* d_ = (void*)(d); void* s_ = (void*)(s); if (d_ != s_) memcpy(d_, s_, 0x90); }
+// object or pool matrix; blend path (flagA != 0) looks for the keys carrying each channel flag (4 translation,
+// 8 rotation, 0x10 scale) from idx on and after idx, recurses for their transforms (flagA = 0, t = 0), and
+// interpolates translation (lerp), rotation (quaternion blend) and the 3x3 scale part (fn_80085FD0 per element).
+#define EVE_C_NOKEY 3.402822e38f                   // "no key found" sentinel (0x7F7FFFF8)
+#define EVE_TR_COPY(d, s) { void* s_ = (void*)(s); void* d_ = (void*)(d); if (d_ != s_) memcpy(d_, s_, 0x90); }
+#define EVE_M_VecCopy(d, s) { register MTH_tt_Vector3* d_ = (d); register const MTH_tt_Vector3* s_ = (s); \
+    register float z_, xy_; \
+    asm { psq_l xy_, 0(s_), 0, 0; psq_l z_, 8(s_), 1, 0; psq_st xy_, 0(d_), 0, 0; psq_st z_, 8(d_), 1, 0 } }
+#define EVE_M_VecScale(d, s, k) { register MTH_tt_Vector3* d_ = (d); register const MTH_tt_Vector3* s_ = (s); \
+    register float k_ = (k); register float xy_, z_; \
+    asm { psq_l z_, 8(s_), 1, 0; psq_l xy_, 0(s_), 0, 0; ps_muls0 z_, z_, k_; ps_muls0 xy_, xy_, k_; \
+          psq_st z_, 8(d_), 1, 0; psq_st xy_, 0(d_), 0, 0 } }
+#define EVE_M_VecAddScale(d, s, k) { register MTH_tt_Vector3* d_ = (d); register const MTH_tt_Vector3* s_ = (s); \
+    register float k_ = (k); register float sxy_, sz_, dxy_, dz_; \
+    asm { psq_l dxy_, 0(d_), 0, 0; psq_l sxy_, 0(s_), 0, 0; lfs sz_, 8(s_); lfs dz_, 8(d_); \
+          ps_madds0 dxy_, sxy_, k_, dxy_; fmadds dz_, sz_, k_, dz_; psq_st dxy_, 0(d_), 0, 0; stfs dz_, 8(d_) } }
 extern "C" void fn_801975C4(void* out, EVE_tt_ListTracks* lt, EVE_tt_ListParams* lp, EVE_tt_Track* tr, EVE_tt_Param* p,
-                            unsigned long idx, unsigned long flagA, unsigned long flagB, float t) {
-    MTH_tt_TrMatrix m330, m2a0, m210;
-    MTH_tt_Matrix44 m1d0, m190, m150, m110, md0, m90, m50, m2e0, m250;
-    MTH_tt_Quaternion q28, q18;
-    MTH_tt_Vector3 v38, v44, v8, v290, v320;
-    EVE_tt_Item* item = (EVE_tt_Item*)fn_80196688(tr, (unsigned short)idx);
-    char* objA = (char*)lp->objs1c->po_GetObjById(tr->u1e);
+                            unsigned short idx, unsigned long flagA, unsigned long flagB, float t) {
+    MTH_tt_TrMatrix m;                             // 0x330
+    MTH_tt_TrMatrix src;                           // 0x2a0
+    MTH_tt_TrMatrix loc;                           // 0x210
+    MTH_tt_Matrix44 scl0;                          // 0x1d0
+    MTH_tt_Matrix44 scl1;                          // 0x190
+    MTH_tt_Matrix44 rotBlend;                      // 0x150
+    MTH_tt_Matrix44 rotKey;                        // 0x110
+    MTH_tt_Matrix44 sclBlend;                      // 0xd0
+    MTH_tt_Matrix44 scl90;                         // 0x90
+    MTH_tt_Matrix44 scl50;                         // 0x50
+    MTH_tt_Vector3 pos0;                           // 0x44
+    MTH_tt_Vector3 pos1;                           // 0x38
+    MTH_tt_Quaternion q0;                          // 0x28
+    MTH_tt_Quaternion q1;                          // 0x18
+    MTH_tt_Vector3 pos;                            // 0x08
+    EVE_tt_Item* item = (EVE_tt_Item*)fn_80196688(tr, idx);
+    OBJ* objA = lp->objs1c->po_GetObjById(tr->u1e);
     unsigned long x = fn_80197474((char*)item->u4, item->u8);
-    unsigned long y = fn_80197474(objA, item->uA);
-    if (!x || !y) return;
-    char* M;
-    if (flagA == 0) {
-        unsigned long uC = item->uC;
-        if (uC & 0x40) {
-            if (uC & 2) M = (char*)fn_8006D108((void*)y, 1, 1);
-            else M = (char*)fn_8006D108(objA, 1, 1);
-            EVE_TR_COPY(&m330, M);
+    unsigned long y = fn_80197474((char*)objA, item->uA);
+    if (x == 0 || y == 0) return;
+    if (flagA != 0) {
+        unsigned char kind = lt->kindC;
+        float tk = (float)fn_80188144(tr, idx) / (float)kind;
+        float tcur = tk + p->f0;
+        MTH_Matrix44SetIdentity(&scl0);
+        MTH_Matrix44SetIdentity(&scl1);
+        float posT0 = EVE_C_NOKEY, posT1 = EVE_C_NOKEY, rotT0 = EVE_C_NOKEY, rotT1 = EVE_C_NOKEY;
+        float sclT0 = EVE_C_NOKEY, sclT1 = EVE_C_NOKEY;
+        EVE_tt_Item* posKey = 0;
+        EVE_tt_Item* rotKey0 = 0;
+        EVE_tt_Item* sclKey = 0;
+        long i;
+        // keys from idx on (note: the counter goes UP while i >= 0, as in the original)
+        for (i = (unsigned short)idx; i >= 0 && (posT0 == EVE_C_NOKEY || rotT0 == EVE_C_NOKEY || sclT0 == EVE_C_NOKEY); i++) {
+            long done = 0;
+            EVE_tt_Item* it = (EVE_tt_Item*)fn_80196688(tr, i);
+            if (posT0 == EVE_C_NOKEY && (it->uC & 4)) {
+                unsigned char k = lt->kindC;
+                posT0 = (float)fn_80188144(tr, i) / (float)k;
+                posKey = it;
+                fn_801975C4(&m, lt, lp, tr, p, (unsigned short)i, 0, flagB, 0.0f);
+                done = 1;
+                EVE_M_VecCopy(&pos0, &m.trans);
+            }
+            if (rotT0 == EVE_C_NOKEY && (it->uC & 8)) {
+                unsigned char k = lt->kindC;
+                rotT0 = (float)fn_80188144(tr, i) / (float)k;
+                rotKey0 = it;
+                if (!done) {
+                    fn_801975C4(&m, lt, lp, tr, p, (unsigned short)i, 0, flagB, 0.0f);
+                    done = 1;
+                }
+                MTH_Matrix44ToQuaternion(&q0, &m.rot);
+            }
+            if (sclT0 == EVE_C_NOKEY && (it->uC & 0x10)) {
+                unsigned char k = lt->kindC;
+                sclT0 = (float)fn_80188144(tr, i) / (float)k;
+                sclKey = it;
+                if (!done) {
+                    fn_801975C4(&m, lt, lp, tr, p, (unsigned short)i, 0, flagB, 0.0f);
+                }
+                fn_8003A818(&scl0, &m);
+            }
+        }
+        // keys after idx (the loop test checks rotT0, not rotT1, as in the original)
+        for (i = (unsigned short)idx + 1; i < tr->count8 - 1 && (posT1 == EVE_C_NOKEY || rotT0 == EVE_C_NOKEY || sclT1 == EVE_C_NOKEY); i++) {
+            long done = 0;
+            EVE_tt_Item* it = (EVE_tt_Item*)fn_80196688(tr, i);
+            if (posT1 == EVE_C_NOKEY && (it->uC & 4)) {
+                unsigned char k = lt->kindC;
+                posT1 = (float)fn_80188144(tr, i) / (float)k;
+                if (posT1 != posT0) {
+                    fn_801975C4(&m, lt, lp, tr, p, (unsigned short)i, 0, flagB, 0.0f);
+                    done = 1;
+                }
+                EVE_M_VecCopy(&pos1, &m.trans);
+            }
+            if (rotT1 == EVE_C_NOKEY && (it->uC & 8)) {
+                unsigned char k = lt->kindC;
+                rotT1 = (float)fn_80188144(tr, i) / (float)k;
+                if (!done && rotT1 != rotT0) {
+                    fn_801975C4(&m, lt, lp, tr, p, (unsigned short)i, 0, flagB, 0.0f);
+                    done = 1;
+                }
+                MTH_Matrix44ToQuaternion(&q1, &m.rot);
+            }
+            if (sclT1 == EVE_C_NOKEY && (it->uC & 0x10)) {
+                unsigned char k = lt->kindC;
+                sclT1 = (float)fn_80188144(tr, i) / (float)k;
+                if (!done && sclT1 != sclT0) {
+                    fn_801975C4(&m, lt, lp, tr, p, (unsigned short)i, 0, flagB, 0.0f);
+                }
+                fn_8003A818(&scl1, &m);
+            }
+        }
+        EVE_TR_COPY(&m, fn_8006D108(objA, 1, 1));
+        if (posT0 != EVE_C_NOKEY) {
+            if ((posKey->uC & 0x40) && flagB == 0) posT0 = tcur - t;
+            if (posT1 != EVE_C_NOKEY && posT1 != posT0) {
+                float r;
+                if ((posKey->uC & 0x40) && flagB == 0) r = t / (posT1 - posT0);
+                else r = (tcur - posT0) / (posT1 - posT0);
+                EVE_M_VecScale(&pos, &pos0, 1.0f - r);
+                EVE_M_VecAddScale(&pos, &pos1, r);
+                fn_80085FBC(&m, &pos);
+            } else {
+                fn_80085FBC(&m, &pos0);
+            }
+        }
+        if (rotT0 != EVE_C_NOKEY) {
+            if ((rotKey0->uC & 0x40) && flagB == 0) rotT0 = tcur - t;
+            if (rotT1 != EVE_C_NOKEY && rotT1 != rotT0) {
+                float r;
+                if ((rotKey0->uC & 0x40) && flagB == 0) r = t / (rotT1 - rotT0);
+                else r = (tcur - rotT0) / (rotT1 - rotT0);
+                MTH_QuaternionBlend(&rotBlend, &q0, &q1, r);
+                MTH_TrMatrixSetRotation(&m, &rotBlend);
+            } else {
+                MTH_QuaternionToMatrix44(&rotKey, &q0);
+                MTH_TrMatrixSetRotation(&m, &rotKey);
+            }
+        }
+        if (sclT0 != EVE_C_NOKEY) {
+            if ((sclKey->uC & 0x40) && flagB == 0) sclT0 = tcur - t;
+            if (sclT1 != EVE_C_NOKEY && sclT1 != sclT0) {
+                float r;
+                if ((sclKey->uC & 0x40) && flagB == 0) r = t / (sclT1 - sclT0);
+                else r = (tcur - sclT0) / (sclT1 - sclT0);
+                sclBlend.m[0][0] = fn_80085FD0(scl0.m[0][0], scl1.m[0][0], r);
+                sclBlend.m[0][1] = fn_80085FD0(scl0.m[0][1], scl1.m[0][1], r);
+                sclBlend.m[0][2] = fn_80085FD0(scl0.m[0][2], scl1.m[0][2], r);
+                sclBlend.m[1][0] = fn_80085FD0(scl0.m[1][0], scl1.m[1][0], r);
+                sclBlend.m[1][1] = fn_80085FD0(scl0.m[1][1], scl1.m[1][1], r);
+                sclBlend.m[1][2] = fn_80085FD0(scl0.m[1][2], scl1.m[1][2], r);
+                sclBlend.m[2][0] = fn_80085FD0(scl0.m[2][0], scl1.m[2][0], r);
+                sclBlend.m[2][1] = fn_80085FD0(scl0.m[2][1], scl1.m[2][1], r);
+                sclBlend.m[2][2] = fn_80085FD0(scl0.m[2][2], scl1.m[2][2], r);
+                fn_80085FF8(&m, &sclBlend);
+            } else {
+                fn_80085FF8(&m, &scl0);
+            }
+        }
+    } else if (item->uC & 0x40) {
+        if (item->uC & 2) {
+            EVE_TR_COPY(&m, fn_8006D108((void*)y, 1, 1));
         } else {
-            if (uC & 1) {
-                M = (char*)fn_8006D108((void*)x, 1, 1);
-                MTH_TrMatrixMul(&m2a0, (MTH_tt_TrMatrix*)item->p10, (MTH_tt_TrMatrix*)M);
-            } else {
-                M = (char*)fn_8006D108((void*)x, 1, 1);
-                EVE_TR_COPY(&m2a0, M);
-            }
-            if ((uC & 2) || item->uA == 0xffff) {
-                M = (char*)fn_8006D108((void*)y, 1, 1);
-                EVE_TR_COPY(&m330, M);
-                if (uC & 4) fn_80085FBC(&m330, &v320);
-                if (uC & 8) MTH_TrMatrixSetRotation(&m330, &m2e0);
-                if (uC & 0x10) { fn_8003A818(&m90, &m2a0); fn_80085FF8(&m330, &m90); }
-            } else {
-                fn_801974F8(&m210, (char*)y, &m2a0);
-                MTH_TrMatrixOrthonormalize(&m210);
-                M = (char*)fn_8006D108(objA, 1, 1);
-                EVE_TR_COPY(&m330, M);
-                if (uC & 4) fn_80085FBC(&m330, &v290);
-                if (uC & 8) MTH_TrMatrixSetRotation(&m330, &m250);
-                if (uC & 0x10) { fn_8003A818(&m50, &m210); fn_80085FF8(&m330, &m50); }
-            }
+            EVE_TR_COPY(&m, fn_8006D108(objA, 1, 1));
         }
     } else {
-        unsigned long kind = lt->kindC;
-        float tcur = (float)fn_80188144(tr, (unsigned short)idx) / (float)kind + p->f0;
-        MTH_Matrix44SetIdentity(&m1d0);
-        MTH_Matrix44SetIdentity(&m190);
-        float FM = lbl_8054F158;
-        float f27 = FM, f26 = FM, f25 = FM, f24 = FM, f23 = FM, f22 = FM, f20 = FM;
-        char* r20 = 0;
-        char* r19 = 0;
-        char* r18 = 0;
-        unsigned long ia = (unsigned short)idx;
-        // loop A: keys before idx (the first item with flag 4, 8, 0x10 each); the 0x40 test below uses the item
-        for (;;) {
-            if ((long)ia < 0) break;
-            if (!(f20 == f27 || f20 == f25 || f20 == f23)) break;
-            char* it2 = (char*)fn_80196688(tr, (unsigned short)ia);
-            long rec = 0;
-            if (f27 == FM && (*(unsigned long*)(it2 + 0xc) & 4)) {
-                unsigned long k = lt->kindC;
-                f27 = (float)fn_80188144(tr, (unsigned short)ia) / (float)k;
-                r20 = it2;
-                fn_801975C4(&m330, lt, lp, tr, p, (unsigned short)ia, 0, flagB, 0.0f);
-                v44.x = ((MTH_tt_Vector3*)((char*)&m330 + 0x80))->x;
-                v44.y = ((MTH_tt_Vector3*)((char*)&m330 + 0x80))->y;
-                v44.z = ((MTH_tt_Vector3*)((char*)&m330 + 0x80))->z;
-                rec = 1;
-            }
-            if (f25 == FM && (*(unsigned long*)(it2 + 0xc) & 8)) {
-                unsigned long k = lt->kindC;
-                r19 = it2;
-                f25 = (float)fn_80188144(tr, (unsigned short)ia) / (float)k;
-                if (rec == 0) {
-                    fn_801975C4(&m330, lt, lp, tr, p, (unsigned short)ia, 0, flagB, 0.0f);
-                    rec = 1;
-                }
-                MTH_Matrix44ToQuaternion(&q28, (MTH_tt_Matrix44*)((char*)&m330 + 0x40));
-            }
-            if (f23 == FM && (*(unsigned long*)(it2 + 0xc) & 0x10)) {
-                unsigned long k = lt->kindC;
-                r18 = it2;
-                f23 = (float)fn_80188144(tr, (unsigned short)ia) / (float)k;
-                if (rec == 0) {
-                    fn_801975C4(&m330, lt, lp, tr, p, (unsigned short)ia, 0, flagB, 0.0f);
-                }
-                fn_8003A818(&m1d0, &m330);
-            }
-            ia++;
+        if (item->uC & 1) {
+            MTH_TrMatrixMul(&src, (MTH_tt_TrMatrix*)item->p10, fn_8006D108((void*)x, 1, 1));
+        } else {
+            EVE_TR_COPY(&src, fn_8006D108((void*)x, 1, 1));
         }
-        // loop B: keys after idx
-        float f29 = FM;
-        ia = (unsigned short)idx + 1;
-        for (;;) {
-            if ((long)ia >= (long)tr->count8 - 1) break;
-            if (!(f29 == f26 || f29 == f25 || f29 == f22)) break;
-            long rec = 0;
-            char* it3 = (char*)fn_80196688(tr, (unsigned short)ia);
-            if (f29 == f26 && (*(unsigned long*)(it3 + 0xc) & 4)) {
-                unsigned long k = lt->kindC;
-                f26 = (float)fn_80188144(tr, (unsigned short)ia) / (float)k;
-                if (!(f26 == f27)) {
-                    fn_801975C4(&m330, lt, lp, tr, p, (unsigned short)ia, 0, flagB, 0.0f);
-                    rec = 1;
-                }
-                v38.x = ((MTH_tt_Vector3*)((char*)&m330 + 0x80))->x;
-                v38.y = ((MTH_tt_Vector3*)((char*)&m330 + 0x80))->y;
-                v38.z = ((MTH_tt_Vector3*)((char*)&m330 + 0x80))->z;
+        if ((item->uC & 2) || item->uA == 0xffff) {
+            EVE_TR_COPY(&m, fn_8006D108((void*)y, 1, 1));
+            if (item->uC & 4) fn_80085FBC(&m, &src.trans);
+            if (item->uC & 8) MTH_TrMatrixSetRotation(&m, &src.rot);
+            if (item->uC & 0x10) {
+                fn_8003A818(&scl90, &src);
+                fn_80085FF8(&m, &scl90);
             }
-            if (f29 == f24 && (*(unsigned long*)(it3 + 0xc) & 8)) {
-                unsigned long k = lt->kindC;
-                f24 = (float)fn_80188144(tr, (unsigned short)ia) / (float)k;
-                if (rec == 0 && !(f24 == f25)) {
-                    fn_801975C4(&m330, lt, lp, tr, p, (unsigned short)ia, 0, flagB, 0.0f);
-                    rec = 1;
-                }
-                MTH_Matrix44ToQuaternion(&q18, (MTH_tt_Matrix44*)((char*)&m330 + 0x40));
-            }
-            if (f29 == f22 && (*(unsigned long*)(it3 + 0xc) & 0x10)) {
-                unsigned long k = lt->kindC;
-                f22 = (float)fn_80188144(tr, (unsigned short)ia) / (float)k;
-                if (rec == 0 && !(f22 == f23)) {
-                    fn_801975C4(&m330, lt, lp, tr, p, (unsigned short)ia, 0, flagB, 0.0f);
-                }
-                fn_8003A818(&m190, &m330);
-            }
-            ia++;
-        }
-        M = (char*)fn_8006D108(objA, 1, 1);
-        EVE_TR_COPY(&m330, M);
-        if (f27 != FM) {
-            if ((*(unsigned long*)(r20 + 0xc) & 0x40) && flagB == 0) f27 = tcur - t;
-            if (f26 == FM || f26 == f27) {
-                fn_80085FBC(&m330, &v44);
-            } else {
-                float ratio;
-                if ((*(unsigned long*)(r20 + 0xc) & 0x40) && flagB == 0) ratio = t / (f26 - f27);
-                else ratio = (tcur - f27) / (f26 - f27);
-                float w = 1.0f - ratio;
-                v8.x = v44.x * w + v38.x * ratio;
-                v8.y = v44.y * w + v38.y * ratio;
-                v8.z = v44.z * w + v38.z * ratio;
-                fn_80085FBC(&m330, &v8);
-            }
-        }
-        if (f25 != FM) {
-            if ((*(unsigned long*)(r19 + 0xc) & 0x40) && flagB == 0) f25 = tcur - t;
-            if (f24 == FM || f24 == f25) {
-                MTH_QuaternionToMatrix44(&m110, &q28);
-                MTH_TrMatrixSetRotation(&m330, &m110);
-            } else {
-                float ratio;
-                if ((*(unsigned long*)(r19 + 0xc) & 0x40) && flagB == 0) ratio = t / (f24 - f25);
-                else ratio = (tcur - f25) / (f24 - f25);
-                MTH_QuaternionBlend(&m150, &q28, &q18, ratio);
-                MTH_TrMatrixSetRotation(&m330, &m150);
-            }
-        }
-        if (f23 != FM) {
-            if ((*(unsigned long*)(r18 + 0xc) & 0x40) && flagB == 0) f23 = tcur - t;
-            if (f22 == FM || f22 == f23) {
-                fn_80085FF8(&m330, &m1d0);
-            } else {
-                float ratio;
-                if ((*(unsigned long*)(r18 + 0xc) & 0x40) && flagB == 0) ratio = t / (f22 - f23);
-                else ratio = (tcur - f23) / (f22 - f23);
-                for (int r = 0; r < 3; r++)
-                    for (int c = 0; c < 3; c++)
-                        md0.m[r][c] = fn_80085FD0(m1d0.m[r][c], m190.m[r][c], ratio);
-                fn_80085FF8(&m330, &md0);
+        } else {
+            fn_801974F8(&loc, (char*)y, &src);
+            MTH_TrMatrixOrthonormalize(&loc);
+            EVE_TR_COPY(&m, fn_8006D108(objA, 1, 1));
+            if (item->uC & 4) fn_80085FBC(&m, &loc.trans);
+            if (item->uC & 8) MTH_TrMatrixSetRotation(&m, &loc.rot);
+            if (item->uC & 0x10) {
+                fn_8003A818(&scl50, &loc);
+                fn_80085FF8(&m, &scl50);
             }
         }
     }
-    EVE_TR_COPY(out, &m330);
+    EVE_TR_COPY(out, &m);
 }
 
 // ---- 0x801980EC ----
@@ -726,7 +719,7 @@ void EVE::SnapTrack_Resolve(EVE_tt_ListTracks* lt, EVE_tt_Track* tr) {
 }
 
 // ---- 0x801982C0 ----
-// NONMATCHING: 93.7% idx truncation scheduled after the argument moves; branch layout of the matrix path matches
+// NONMATCHING: 97.3% register allocation (logic verified; fn_801975C4 takes idx as unsigned short)
 // Plays the event at idx: matrix of the object (or of the second pool entry when item+0xC bit 1 is set) from fn_801975C4.
 extern "C" void fn_801982C0(EVE_tt_ListTracks* lt, EVE_tt_Track* tr, unsigned long idx, EVE_tt_ListParams* lp, EVE_tt_Param* p, float time) {
     EVE_tt_Item* item = (EVE_tt_Item*)fn_80196688(tr, (unsigned short)idx);
@@ -759,7 +752,6 @@ void EVE::SnapEvent_BeforePlay(EVE_tt_ListTracks* lt, EVE_tt_Track* tr, EVE_tt_L
 
 
 // ---- 0x80198460 ----
-// NONMATCHING: 86% resolve-block register choice (state pointer in r3 not r4) and else-branch argument order; logic and calls verified
 extern "C" char* fn_80198460(char* pc) {
     EVE_RESOLVE_DEQUEUE();
     fn_8007E434(0);
@@ -767,7 +759,6 @@ extern "C" char* fn_80198460(char* pc) {
 }
 
 // ---- 0x8019852C ----
-// NONMATCHING: 86% resolve-block register choice (state pointer in r3 not r4) and else-branch argument order; logic and calls verified
 extern "C" char* fn_8019852C(char* pc) {
     EVE_RESOLVE_DEQUEUE();
     fn_8007E2C0();

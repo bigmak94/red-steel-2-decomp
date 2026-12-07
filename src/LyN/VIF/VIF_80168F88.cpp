@@ -23,7 +23,7 @@ struct MDF;
 struct LOA_tt_Ref;
 struct MTH_tt_TrMatrix { char pad[0x90]; };      // 4x4 transform block (matrix copy at instance +4)
 struct DynPool_ { void** data; unsigned long count; unsigned long cap; unsigned long perChunk; unsigned long align; };
-struct MTH_tt_Box { float center[3]; float lo[3]; float hi[3]; };   // 0x24
+struct MTH_tt_Box { MTH_tt_Vector3 center; MTH_tt_Vector3 lo; MTH_tt_Vector3 hi; };   // 0x24
 template <class T> struct TOOdynpool {
     struct PoolHeader {
         unsigned long freeHead;   // 0x00
@@ -66,7 +66,7 @@ extern void* lbl_8054E178;           // K3D render root (vertex format manager a
 extern "C" long fn_8007E2C0();
 extern "C" void fn_8007E434(long v);
 extern "C" void fn_80105190(void* inst, long v);
-extern "C" void fn_8022B144(void* ctx, unsigned long v);
+extern "C" void fn_8022B144(void* p, void* ctx, long n);
 extern "C" void* fn_800404E8(void* heap, void* p, unsigned long size);
 extern "C" void fn_800403C4(void* heap, void* p);
 extern "C" void* fn_800400DC(void* heap, unsigned long size, unsigned long pool);
@@ -115,7 +115,7 @@ extern "C" void* memcpy(void* d, const void* s, unsigned long n);
 extern "C" void* memset(void* d, int c, unsigned long n);
 extern "C" void* memset_generic(void* p, int c, unsigned long n);
 extern "C" long fn_8003101C(void* ctx, void* ref, void* out, long a, long b, long c);
-extern "C" long fn_801216E8(long cursor, unsigned long a);
+extern "C" long fn_801216E8(VIF* v, long cursor, unsigned long size);
 extern "C" void fn_8002DD9C(long a, long* cursor, long b, long c);
 extern "C" unsigned long fn_8002CCDC(long* cursor, long kind, long flags, long pad);
 extern "C" signed char fn_8002C964(long* cursor, long kind, long flags);
@@ -156,23 +156,35 @@ struct VIF {
     void UnregisterInstance(VIF_tt_Instance_* rec);
 };
 
+// Visual object at src+0xB8: slot 9 (0x2C) = attach instance, slot 10 (0x30) = resolve with the load
+// context, slot 13 (0x3C) = CleanIfOld, slot 17 (0x4C) = render mask for (instance, src+0xC0).
+struct VIFVisObj_ {
+    virtual void w0(); virtual void w1(); virtual void w2(); virtual void w3(); virtual void w4();
+    virtual void w5(); virtual void w6(); virtual void w7(); virtual void w8();
+    virtual void w9(void* inst, long f);
+    virtual void w10(void* ctx);
+    virtual void w11(); virtual void w12();
+    virtual void w13(unsigned long a);
+    virtual void w14(); virtual void w15();
+    virtual void w16();
+    virtual unsigned long w17(void* inst, void* p);
+};
+
 // ---- 80168F88: give every visual's instance records the render mask of their visual ----
-// NONMATCHING: 92.1% loop register allocation (target keeps r27-r31 saved, reloads vis table per pass)
 void VIF::ComputeRenderMask() {
     CheckVisualInstance();
     for (unsigned long i = 0; i < count20; i++) {
-        VIF_tt_Visual_* v = &vis24[i];
-        void* src = v->src;
+        void* src = vis24[i].src;
         AT(unsigned long, src, 0x10) = 0x2002;
-        void* obj = AT(void*, src, 0xB8);
+        VIFVisObj_* obj = AT(VIFVisObj_*, src, 0xB8);
         if (obj != 0) {
-            AT(unsigned long, src, 0x10) = ((unsigned long (*)(void*, void*, void*))VFN(obj, 0x4C))(obj, src, AT(void*, src, 0xC0));
+            AT(unsigned long, src, 0x10) = obj->w17(src, AT(void*, src, 0xC0));
             if (AT(long, src, 0x17C) != 0) {
                 AT(unsigned long, src, 0x10) |= 0x80000000;
             }
         }
-        for (unsigned long j = 0; j < v->n; j++) {
-            void* inst = v->recs[j].inst;
+        for (unsigned long j = 0; j < vis24[i].n; j++) {
+            void* inst = vis24[i].recs[j].inst;
             if (inst != 0) {
                 AT(unsigned long, inst, 0x10) = AT(unsigned long, src, 0x10);
             }
@@ -181,17 +193,17 @@ void VIF::ComputeRenderMask() {
 }
 
 // ---- 80169068: rebuild the instance records of every visual ----
-// NONMATCHING: 91.4% record reload order and register allocation around the instance setup calls
 void VIF::CheckVisualInstance() {
     MTH_tt_TrMatrix tmp;
-    unsigned long f = flags04 & 0xFEFFFFFF;
-    flags04 = f;
-    long show = 0;
-    if ((AT(unsigned long, src18, 0x18) & 0x800) != 0 && (f & 8) != 0) {
+    long inScene, show;
+    flags04 &= 0xFEFFFFFF;
+    show = 0;
+    unsigned long of = AT(unsigned long, src18, 0x18);
+    if ((of & 0x800) != 0 && (flags04 & 8) != 0) {
         show = 1;
     }
-    long inScene = 0;
-    if (show != 0 && (AT(unsigned long, src18, 0x18) & 0x800000) != 0) {
+    inScene = 0;
+    if (show != 0 && (of & 0x800000) != 0) {
         inScene = 1;
     }
     for (unsigned long i = 0; i < count20; i++) {
@@ -204,8 +216,9 @@ void VIF::CheckVisualInstance() {
             vis24[i].inst = 0;
             vis24[i].list = 0;
         }
-        for (unsigned long j = 0; j < vis24[i].n; j++) {
-            VIF_tt_Instance_* rec = &vis24[i].recs[j];
+        unsigned long j;
+        VIF_tt_Instance_* rec = vis24[i].recs;
+        for (j = 0; j < vis24[i].n; j++, rec++) {
             if ((rec->flags & 1) != 0) {
                 if (rec->inst != 0) {
                     UnregisterInstance(rec);
@@ -219,18 +232,18 @@ void VIF::CheckVisualInstance() {
                 Duplicate__18K3D_VisualInstanceFRC18K3D_VisualInstance(rec->inst, vis24[i].src);
                 LOA_AddRefToAddress__FPvl(AT(void*, rec->inst, 0xC0), 1);
                 if (AT(void*, rec->inst, 0xB8) != 0) {
-                    void* obj = AT(void*, rec->inst, 0xB8);
-                    LOA_AddRefToAddress__FPvl(obj, 1);
-                    ((void (*)(void*, void*, long))VFN(obj, 0x2C))(obj, rec->inst, 1);
+                    LOA_AddRefToAddress__FPvl(AT(void*, rec->inst, 0xB8), 1);
+                    AT(VIFVisObj_*, rec->inst, 0xB8)->w9(rec->inst, 1);
                     if (AT(long, rec->inst, 4) == 0) {
                         SetBV__19K3D_GraphicInstanceFP17BV_BoundingVolume(rec->inst, AT(void*, AT(void*, rec->inst, 0xB8), 0x14));
                     }
-                    if ((AT(unsigned long, src18, 0x18) & 0x08000000) != 0) {
-                        fn_801109FC(src18, 1, 1);
+                    void* o = src18;
+                    if ((AT(unsigned long, o, 0x18) & 0x08000000) != 0) {
+                        fn_801109FC(o, 1, 1);
                     }
-                    MTH_TrMatrixMul__FP15MTH_tt_TrMatrixPC15MTH_tt_TrMatrixPC15MTH_tt_TrMatrix(&tmp, (char*)rec + 4, AT(void*, src18, 0));
+                    MTH_TrMatrixMul__FP15MTH_tt_TrMatrixPC15MTH_tt_TrMatrixPC15MTH_tt_TrMatrix(&tmp, rec->m, AT(void*, o, 0));
                     SetMatrix__19K3D_GraphicInstanceFRC15MTH_tt_TrMatrix(rec->inst, &tmp);
-                    ((void (*)(void*, long))VFN(rec->inst, 0xC))(rec->inst, 0);
+                    ((VIFVV_*)rec->inst)->v1(0);
                     if (inScene != 0) {
                         fn_8021DCF0(AT(void*, lbl_8054E090, 0x10), rec->inst);
                     }
@@ -244,48 +257,42 @@ void VIF::CheckVisualInstance() {
 }
 
 // ---- 801692E8: find or create an instance record (bit 0 = disabled), copy its matrix out ----
-// NONMATCHING: 88.3% free-slot scan and record reload order
-extern "C" unsigned long fn_801692E8(VIF* self, unsigned long vi, unsigned long ii, void* dst, long flag) {
+// Takes instance slot ii of visual vi (or the first free one, growing the record array, when ii = -1),
+// copies the 0x90-byte matrix block from src into it, sets its flags (2 if flag) and returns the slot.
+extern "C" unsigned long fn_801692E8(VIF* self, unsigned long vi, unsigned long ii, void* src, long flag) {
     if (vi >= self->count20) {
         return -1;
     }
     unsigned long idx;
     if (ii == 0xFFFFFFFF) {
-        unsigned long freeCount = 0;
-        unsigned long cnt = self->vis24[vi].n;
-        unsigned long off = 0;
-        for (unsigned long q = 0; q < cnt; q++) {
-            if ((AT(unsigned long, self->vis24[vi].recs, off) & 1) != 0) {
+        VIF_tt_Visual_* e = &self->vis24[vi];
+        unsigned long cnt = e->n;
+        for (idx = 0; idx < cnt; idx++) {
+            if ((e->recs[idx].flags & 1) != 0) {
                 break;
             }
-            freeCount++;
-            off += 0xA0;
         }
-        if (freeCount == self->vis24[vi].n) {
-            idx = self->vis24[vi].n;
-            self->vis24[vi].n = idx + 1;
+        if (idx == cnt) {
+            idx = e->n++;
             self->vis24[vi].recs = (VIF_tt_Instance_*)fn_800404E8(lbl_804A807C, self->vis24[vi].recs, self->vis24[vi].n * 0xA0);
-            memset((char*)self->vis24[vi].recs + idx * 0xA0, 0, 0xA0);
-        } else {
-            idx = freeCount;
+            memset(&self->vis24[vi].recs[idx], 0, 0xA0);
         }
     } else {
         idx = ii;
         if (ii >= self->vis24[vi].n) {
             return -1;
         }
-        if ((AT(unsigned long, self->vis24[vi].recs, idx * 0xA0) & 1) == 0) {
+        if ((self->vis24[vi].recs[ii].flags & 1) == 0) {
             return -1;
         }
     }
-    char* rec = (char*)self->vis24[vi].recs + idx * 0xA0;
-    if (rec + 4 != dst) {
-        memcpy(dst, rec + 4, 0x90);
+    if ((void*)self->vis24[vi].recs[idx].m != src) {
+        memcpy(self->vis24[vi].recs[idx].m, src, 0x90);
     }
     if (flag != 0) {
-        AT(unsigned long, rec, 0) = 2;
+        self->vis24[vi].recs[idx].flags = 2;
     } else {
-        AT(unsigned long, rec, 0) = 0;
+        self->vis24[vi].recs[idx].flags = 0;
     }
     unsigned long f = self->flags04;
     if ((f & 0x10000) != 0) {
@@ -296,7 +303,6 @@ extern "C" unsigned long fn_801692E8(VIF* self, unsigned long vi, unsigned long 
     return idx;
 }
 
-// ---- 801694B8: mark one instance record disabled (bit 0) and flag the visual list dirty ----
 // NONMATCHING: 99.4% one register allocation difference
 extern "C" void fn_801694B8(VIF* self, unsigned long vi, unsigned long ii) {
     if (vi >= self->count20) {
@@ -314,7 +320,6 @@ extern "C" void fn_801694B8(VIF* self, unsigned long vi, unsigned long ii) {
 }
 
 // ---- 80169518: disable one visual's records (or all, for 0xFFFFFFFF), then re-check ----
-// NONMATCHING: 84.5% loop register allocation in the set-disabled loop
 extern "C" void fn_80169518(VIF* self, unsigned long vi) {
     if (vi == 0xFFFFFFFF) {
         for (unsigned long i = 0; i < self->count20; i++) {
@@ -336,7 +341,6 @@ extern "C" void fn_80169518(VIF* self, unsigned long vi) {
 }
 
 // ---- 801695EC: resize the visual table (creates or destroys visuals) ----
-// NONMATCHING: 89.6% resize loop shape and constructor call order
 extern "C" void fn_801695EC(VIF* self, unsigned long n) {
     if (n == self->count20) {
         return;
@@ -390,26 +394,26 @@ extern "C" void* fn_80169760(VIF* self, unsigned long vi, unsigned long ii) {
 }
 
 // ---- 801697A4: forward a cleanup code to every visual's object ----
-// NONMATCHING: 99.7% one register allocation difference
 void VIF::CleanIfOld(unsigned long a) {
     for (unsigned long i = 0; i < count20; i++) {
-        void* obj = AT(void*, vis24[i].src, 0xB8);
+        VIFVisObj_* obj = AT(VIFVisObj_*, vis24[i].src, 0xB8);
         if (obj != 0) {
-            ((void (*)(void*, unsigned long))VFN(obj, 0x3C))(obj, a);
+            obj->w13(a);
         }
     }
 }
 
 // ---- 80169818: loader callback: read one VIF resource (visual records, instance records) into a new VIF ----
-// NONMATCHING: 90.9% register allocation and stack layout; the 0x180 pool allocator is inlined here as in the target
+// NONMATCHING: 98.0% register allocation only (logic verified); the 0x180 pool allocator is inlined here as in the target
 void* VIF::p_Callback_LoadVIF(LOA_tt_Ref* ref) {
-    char sp8[8];
-    long spC = fn_8003101C(lbl_8054DD80, ref, sp8, 0, 0, -1);
+    long spC;
+    long sp8;
+    spC = fn_8003101C(lbl_8054DD80, ref, &sp8, 0, 0, -1);
     if (spC == 0) {
         return 0;
     }
     VIF* v = spo_GetNewVIFInstance((OBJ*)AT(void*, ref, 8), 0);
-    spC = fn_801216E8(spC, AT(unsigned long, ref, 4));
+    spC = fn_801216E8(v, spC, AT(unsigned long, ref, 4));
     if (spC == 0) {
         if (v != 0) {
             ((VIFVirt_*)v)->f0(1);
@@ -421,71 +425,75 @@ void* VIF::p_Callback_LoadVIF(LOA_tt_Ref* ref) {
     v->vis24 = 0;
     unsigned long count = v->count20;
     if (count != 0) {
-        unsigned long pool0 = fn_80007368(lbl_804A807C)->pool;
-        v->vis24 = (VIF_tt_Visual_*)fn_800400DC(lbl_804A807C, count * 0x18, pool0);
+        v->vis24 = (VIF_tt_Visual_*)fn_800400DC(lbl_804A807C, count * 0x18, fn_80007368(lbl_804A807C)->pool);
         memset(v->vis24, 0, v->count20 * 0x18);
-        for (unsigned long i = 0; i < count; i++) {
-            void* inst;
-            {   // fn_80168748(0x180) inlined here (the target inlines the pool allocator)
-                DynPool_* pool = (DynPool_*)lbl_8054DF60;
-                void* found = 0;
-                for (unsigned long q = 0; q < pool->count; q++) {
-                    found = fn_80168918(pool->data[q]);
-                    if (found != 0) {
-                        break;
-                    }
+        for (unsigned long i = 0; i < v->count20; i++) {
+            // inlined TOOdynpool<K3D_VisualInstance> allocation (fn_80168748(0x180) in other TUs)
+            void* item;
+            DynPool_* pool = (DynPool_*)lbl_8054DF60;
+            unsigned long q;
+            for (q = 0; q < pool->count; q++) {
+                void* it = fn_80168918(pool->data[q]);
+                if (it != 0) {
+                    item = it;
+                    goto got;
                 }
-                if (found == 0) {
-                    unsigned long align = pool->align;
-                    unsigned long r6 = 0x10 % align;
-                    unsigned long hdr = 0x10 + (r6 ? align - r6 : 0);
-                    void* blk = 0;
-                    {
-                        unsigned long size2 = hdr + pool->perChunk * 0x180;
-                        blk = fn_800401B0(lbl_804A807C, size2, align, fn_80007368(lbl_804A807C)->pool);
-                    }
-                    if (blk != 0) {
-                        PoolBlk_* b = (PoolBlk_*)blk;
-                        b->link = 0;
-                        b->perChunk = pool->perChunk;
-                        b->used = 0;
-                        char* items = (char*)blk + hdr;
-                        b->items = items == 0 ? (char*)blk + 0x10 : items;
-                        unsigned long n = pool->perChunk - 1;
-                        char* it = b->items;
-                        for (unsigned long k = 0; k < n; k++) {
-                            *(unsigned long*)it = k + 1;
-                            it += 0x180;
-                        }
-                        *(long*)it = -1;
-                    }
-                    long ok = 1;
-                    if (pool->data == 0 || pool->count == pool->cap) {
-                        unsigned long nc = (pool->cap * 3) >> 1;
-                        nc += 4;
-                        if (nc > pool->cap * 2) {
-                            nc = pool->cap * 2;
-                        }
-                        if (nc < 4) {
-                            nc = 4;
-                        }
-                        ok = fn_80168958(pool, nc);
-                    }
-                    if (ok) {
-                        pool->data[pool->count] = blk;
-                        unsigned long c = pool->count + 1;
-                        if (c > pool->cap) {
-                            fn_80168958(pool, c);
-                        }
-                        pool->count = c;
-                    }
-                    unsigned long last = pool->count - 1;
-                    found = fn_80168918(pool->data[last]);
-                }
-                inst = found;
             }
-            if (inst != 0) {
-                inst = __ct__18K3D_VisualInstanceFv(inst);
+            {
+                unsigned long align = pool->align;
+                unsigned long rem = 0x10 % align;
+                unsigned long pad = (rem != 0) ? align - rem : 0;
+                unsigned long hdr = pad + 0x10;
+                unsigned long size = hdr + pool->perChunk * 0x180;
+                char* page = (char*)fn_800401B0(lbl_804A807C, size, align, fn_80007368(lbl_804A807C)->pool);
+                if (page != 0) {
+                    PoolBlk_* ph = (PoolBlk_*)page;
+                    char* items;
+                    unsigned long cnt = pool->perChunk;
+                    ph->link = 0;
+                    ph->perChunk = cnt;
+                    ph->used = 0;
+                    items = page + hdr;
+                    if (items != 0) {
+                        ph->items = items;
+                    } else {
+                        ph->items = page + 0x10;
+                    }
+                    char* it = ph->items;
+                    for (unsigned long k = 0; k < cnt - 1; k++) {
+                        *(unsigned long*)it = k + 1;
+                        it += 0x180;
+                    }
+                    *(long*)it = -1;
+                }
+                long ok;
+                if (pool->data == 0 || pool->count == pool->cap) {
+                    unsigned long mx = pool->cap;
+                    unsigned long nc = ((mx * 3) >> 1) + 4;
+                    if (nc > mx * 2) {
+                        nc = mx * 2;
+                    }
+                    if (nc < 4) {
+                        nc = 4;
+                    }
+                    ok = fn_80168958(pool, nc);
+                } else {
+                    ok = 1;
+                }
+                if (ok != 0) {
+                    pool->data[pool->count] = page;
+                    unsigned long c = pool->count + 1;
+                    if (c > pool->cap) {
+                        fn_80168958(pool, c);
+                    }
+                    pool->count = c;
+                }
+                item = fn_80168918(pool->data[pool->count - 1]);
+            }
+        got:
+            void* inst = item;
+            if (item != 0) {
+                inst = __ct__18K3D_VisualInstanceFv(item);
             }
             v->vis24[i].src = inst;
             AT(unsigned long, inst, 0x14) = fn_8002CCDC(&spC, 2, 0, 0) & 0xCDCD7FFF;
@@ -531,12 +539,13 @@ void* VIF::p_Callback_LoadVIF(LOA_tt_Ref* ref) {
             }
         }
     }
-    for (unsigned long i = 0; i < v->count20; i++) {
-        VIF_tt_Visual_* e = &v->vis24[i];
+    VIF_tt_Visual_* e = v->vis24;
+    for (unsigned long i = 0; i < v->count20; i++, e++) {
         AT(unsigned long, e, 4) = fn_8002CCDC(&spC, 2, 0, 0);
         e->n = fn_8002CCDC(&spC, 2, 0, 0);
-        if (e->n != 0) {
-            e->recs = (VIF_tt_Instance_*)fn_800400DC(lbl_804A807C, e->n * 0xA0, fn_80007368(lbl_804A807C)->pool);
+        unsigned long n = e->n;
+        if (n != 0) {
+            e->recs = (VIF_tt_Instance_*)fn_800400DC(lbl_804A807C, n * 0xA0, fn_80007368(lbl_804A807C)->pool);
             memset(e->recs, 0, e->n * 0xA0);
             for (unsigned long j = 0; j < e->n; j++) {
                 fn_8002D1D0((char*)e->recs + j * 0xA0 + 4, &spC, 2, 0);
@@ -554,29 +563,37 @@ long VIF::Load(OBJ* obj, unsigned long a, void** b) {
 }
 
 // ---- 80169E9C: after loading every visual: attach objects, render mask, bounding volume ----
-// NONMATCHING: 88.6% call order and register allocation in the per-visual loop
+// VIF's own vtable: slot 21 (0x5C) is called by UpdateRenderState, slot 23 (0x64) after loading.
+struct VIFSelfV_ {
+    virtual void s0(); virtual void s1(); virtual void s2(); virtual void s3(); virtual void s4();
+    virtual void s5(); virtual void s6(); virtual void s7(); virtual void s8(); virtual void s9();
+    virtual void s10(); virtual void s11(); virtual void s12(); virtual void s13(); virtual void s14();
+    virtual void s15(); virtual void s16(); virtual void s17(); virtual void s18(); virtual void s19();
+    virtual void s20(); virtual void s21(); virtual void s22();
+    virtual void s23();
+};
 void VIF::AfterLoading() {
     for (unsigned long i = 0; i < count20; i++) {
         void* src = vis24[i].src;
-        if (AT(long, src, 0xC0) != 0) {
-            fn_8022B144(lbl_8054DD80, 0);
+        if (AT(void*, src, 0xC0) != 0) {
+            fn_8022B144(AT(void*, src, 0xC0), lbl_8054DD80, 0);
         }
-        void* obj = AT(void*, src, 0xB8);
-        if (obj != 0) {
-            ((void (*)(void*, void*))VFN(obj, 0x30))(obj, lbl_8054DD80);
-            ((void (*)(void*, void*, long))VFN(obj, 0x2C))(obj, src, 1);
+        if (AT(VIFVisObj_*, src, 0xB8) != 0) {
+            AT(VIFVisObj_*, src, 0xB8)->w10(lbl_8054DD80);
+            AT(VIFVisObj_*, src, 0xB8)->w9(src, 1);
         }
-        ((void (*)(void*))VFN(this, 0x64))(this);
+        ((VIFSelfV_*)this)->s23();
         ComputeRenderMask();
-        void* obj2 = AT(void*, src, 0xB8);
-        if (obj2 != 0) {
-            SetBV__19K3D_GraphicInstanceFP17BV_BoundingVolume(src, AT(void*, obj2, 0x14));
+        if (AT(void*, src, 0xB8) != 0) {
+            SetBV__19K3D_GraphicInstanceFP17BV_BoundingVolume(src, AT(void*, AT(void*, src, 0xB8), 0x14));
         }
     }
 }
 
 // ---- 80169F74: pick the vertex format of one visual instance from its object's format list ----
-// NONMATCHING: 90.9% vtable temporaries and format-list scan register allocation
+struct VIFKInst_ { char pad[0x148]; void* fmt; };                     // K3D_VisualInstance: vertex format at +0x148
+struct VIFFmtEnt_ { long id; char pad[0x10]; };                       // 0x14
+struct VIFFmtList_ { char pad[0x44]; unsigned long n; VIFFmtEnt_* list; };
 void VIF::ComputeVertexFormat(K3D_VisualInstance* ki) {
     void* in = ki;
     void* obj = AT(void*, in, 0xB8);
@@ -587,17 +604,15 @@ void VIF::ComputeVertexFormat(K3D_VisualInstance* ki) {
         return;
     }
     unsigned long mask = ((VIFObjV_*)obj)->v6();
-    void* obj2 = AT(void*, in, 0xB8);
-    void* fmt = 0;
-    if (obj2 != 0) {
-        fmt = ((VIFObjV_*)obj2)->v3(in);
+    VIFFmtList_* fmt;
+    if (AT(void*, in, 0xB8) != 0) {
+        fmt = (VIFFmtList_*)AT(VIFObjV_*, in, 0xB8)->v3(in);
+    } else {
+        fmt = 0;
     }
     if (fmt != 0) {
-        unsigned long cnt = AT(unsigned long, fmt, 0x44);
-        char* list = AT(char*, fmt, 0x48);
-        unsigned long off = 0;
-        for (unsigned long k = 0; k < cnt; k++, off += 0x14) {
-            long id = *(long*)(list + off);
+        for (unsigned long k = 0; k < fmt->n; k++) {
+            long id = fmt->list[k].id;
             if (AT(long, in, 0xFC) == id) {
                 mask |= 0x1000;
                 if ((mask & 0x3000) == 0x3000) {
@@ -613,15 +628,15 @@ void VIF::ComputeVertexFormat(K3D_VisualInstance* ki) {
     } else {
         mask |= 0x3000;
     }
-    void* cur = AT(void*, in, 0x148);
-    if (cur == 0 || *(unsigned long*)cur != mask) {
+    VIFKInst_* kin = (VIFKInst_*)in;
+    if (kin->fmt == 0 || *(unsigned long*)kin->fmt != mask) {
         void* mgr = AT(void*, lbl_8054E178, 0x19E58);
-        SetVertexFormat__23K3D_VertexFormatManagerFPP16K3D_VertexFormatUl(mgr, (void**)((char*)in + 0x148), mask);
+        SetVertexFormat__23K3D_VertexFormatManagerFPP16K3D_VertexFormatUl(mgr, &kin->fmt, mask);
     }
 }
 
 // ---- 8016A0A8: vertex formats of every visual and its instances ----
-// NONMATCHING: 98.5% one stack-frame and register difference
+// NONMATCHING: 98.5% register allocation only (vis-table base kept in r5 by the target); logic verified
 void VIF::ComputeVertexFormat() {
     CheckVisualInstance();
     for (unsigned long i = 0; i < count20; i++) {
@@ -643,22 +658,23 @@ void VIF::ComputeVertexFormat() {
 }
 
 // ---- 8016A1B8: show/hide visual instances in the K3D scene (the argument is not used) ----
-// NONMATCHING: 99.3% one register allocation difference
 void VIF::UpdateRenderState(unsigned char on) {
-    ((void (*)(void*))VFN(this, 0x5C))(this);
-    long show = 0;
+    long inScene, show;
+    ((VIFSelfV_*)this)->s21();
+    show = 0;
     unsigned long ownerFlags = AT(unsigned long, src18, 0x18);
     if ((ownerFlags & 0x800) != 0 && (flags04 & 8) != 0) {
         show = 1;
     }
-    long inScene = 0;
+    inScene = 0;
     if (show != 0 && (ownerFlags & 0x800000) != 0) {
         inScene = 1;
     }
     CheckVisualInstance();
     for (unsigned long i = 0; i < count20; i++) {
+        void* inst;
         if ((flags04 & 0x10000) != 0) {
-            void* inst = vis24[i].inst;
+            inst = vis24[i].inst;
             if (inst != 0 && AT(void*, inst, 0xB8) != 0) {
                 if (inScene != 0) {
                     fn_8021DCF0(AT(void*, lbl_8054E090, 0x10), inst);
@@ -673,7 +689,7 @@ void VIF::UpdateRenderState(unsigned char on) {
             }
         } else {
             for (unsigned long j = 0; j < vis24[i].n; j++) {
-                void* inst = vis24[i].recs[j].inst;
+                inst = vis24[i].recs[j].inst;
                 if (inst != 0 && AT(void*, inst, 0xB8) != 0) {
                     if (inScene != 0) {
                         fn_8021DCF0(AT(void*, lbl_8054E090, 0x10), inst);
@@ -692,124 +708,180 @@ void VIF::UpdateRenderState(unsigned char on) {
 }
 
 // ---- 8016A3BC: rebuild the owner's bounding volume: union of the transformed boxes of all instances ----
-// NONMATCHING: 59.0% logic reconstructed from the asm (corner transform in C instead of the paired-single sequence, stack frame layout differs; the center word of the box is left unset)
+// Bounding volumes: kind word at +0, vptr at +4 (slot 2 = SetBox, slot 11 = GetBox).
+struct VIFBV_ {
+    unsigned long kind;
+    virtual void bv0();
+    virtual void bv1();
+    virtual void SetBox(const MTH_tt_Box& box);
+    virtual void bv3(); virtual void bv4(); virtual void bv5(); virtual void bv6(); virtual void bv7();
+    virtual void bv8(); virtual void bv9(); virtual void bv10();
+    virtual void GetBox(MTH_tt_Box* box);
+};
+extern "C" unsigned long* fn_802CC540(long);
+// NONMATCHING: 97.9% register allocation only (&corner kept in r24 by the target); logic verified
 void* VIF::po_UpdateBVChange(BV_BoundingVolume* bv) {
     unsigned long any = 0;
     CheckVisualInstance();
-    MTH_tt_Box acc;                    // at 0x14: lo/hi = running extent, center left alone by the target
-    MTH_tt_Box sb;                     // at 0x38: filled by the graphic instance
-    acc.lo[0] = acc.lo[1] = acc.lo[2] = 3.402823466e+38f;
-    acc.hi[0] = acc.hi[1] = acc.hi[2] = -3.402823466e+38f;
+    MTH_tt_Box sb;                     // at 0x38: box of the graphic instance
+    MTH_tt_Box acc;                    // at 0x14: lo/hi = running extent (center unused)
+    MTH_tt_Vector3 p;                  // at 0x08: current corner
+    acc.lo.x = acc.lo.y = acc.lo.z = 3.402823466e+38f;
+    acc.hi.x = acc.hi.y = acc.hi.z = -3.402823466e+38f;
     for (unsigned long i = 0; i < count20; i++) {
         ((VIFVV_*)vis24[i].src)->v1(bv);
         for (unsigned long j = 0; j < vis24[i].n; j++) {
             void* inst = vis24[i].recs[j].inst;
             if (inst != 0) {
                 ((VIFVV_*)inst)->v1(bv);
-                void* g = AT(void*, inst, 4);
+                VIFBV_* g = AT(VIFBV_*, inst, 4);
                 if (g != 0) {
-                    ((VIFVV_*)g)->v11(&sb);
-                    float* m = (float*)((char*)&vis24[i].recs[j] + 4);
+                    g->GetBox(&sb);
                     for (unsigned long k = 0; k < 8; k++) {
-                        float x = (k & 4) ? sb.hi[0] : sb.lo[0];
-                        float y = (k & 2) ? sb.hi[1] : sb.lo[1];
-                        float z = (k & 1) ? sb.hi[2] : sb.lo[2];
-                        float cx = m[0] * x + m[4] * y + m[8] * z + m[32];
-                        float cy = m[1] * x + m[5] * y + m[9] * z + m[33];
-                        float cz = m[2] * x + m[6] * y + m[10] * z + m[34];
-                        if (cx < acc.lo[0]) acc.lo[0] = cx;
-                        if (cx > acc.hi[0]) acc.hi[0] = cx;
-                        if (cy < acc.lo[1]) acc.lo[1] = cy;
-                        if (cy > acc.hi[1]) acc.hi[1] = cy;
-                        if (cz < acc.lo[2]) acc.lo[2] = cz;
-                        if (cz > acc.hi[2]) acc.hi[2] = cz;
+                        p.x = (k & 4) ? sb.hi.x : sb.lo.x;
+                        p.y = (k & 2) ? sb.hi.y : sb.lo.y;
+                        p.z = (k & 1) ? sb.hi.z : sb.lo.z;
+                        // p = record matrix (3x3 at +4, translation at +0x84) * p
+                        register MTH_tt_Vector3* pv = &p;
+                        register char* m = (char*)&vis24[i].recs[j];
+                        register float txy, tz, vxy, vz, row, a0, a1, c, res;
+                        asm {
+                            psq_l vxy, 0x0(pv), 0, 0
+                            psq_l vz, 0x8(pv), 1, 0
+                            psq_l row, 0x4(m), 0, 0
+                            psq_l c, 0x1c(m), 1, 0
+                            ps_muls0 a0, row, vxy
+                            psq_l row, 0x14(m), 0, 0
+                            psq_l txy, 0x84(m), 0, 0
+                            psq_l tz, 0x8c(m), 1, 0
+                            ps_madds1 a1, row, vxy, a0
+                            psq_l row, 0x24(m), 0, 0
+                            ps_madds0 a0, row, vz, a1
+                            psq_l a1, 0xc(m), 1, 0
+                            ps_merge00 row, a1, c
+                            psq_l c, 0x2c(m), 1, 0
+                            ps_add txy, a0, txy
+                            ps_mul a1, vxy, row
+                            psq_st txy, 0x0(pv), 0, 0
+                            ps_mul row, vz, c
+                            ps_sum0 vxy, a1, c, a1
+                            ps_add res, row, vxy
+                            ps_add res, res, tz
+                            psq_st res, 0x8(pv), 1, 0
+                        }
+                        if (p.x < acc.lo.x) acc.lo.x = p.x;
+                        if (p.x > acc.hi.x) acc.hi.x = p.x;
+                        if (p.y < acc.lo.y) acc.lo.y = p.y;
+                        if (p.y > acc.hi.y) acc.hi.y = p.y;
+                        if (p.z < acc.lo.z) acc.lo.z = p.z;
+                        if (p.z > acc.hi.z) acc.hi.z = p.z;
                     }
                     any = 1;
                 }
             }
         }
     }
-    if (any == 0) {
-        if (bv28 != 0) {
-            Release__17BV_BoundingVolumeFv(bv28);
-            bv28 = 0;
+    if (any != 0) {
+        if (bv28 == 0) {
+            // inlined TOOdynpool<BV_OOBox> allocation: a free item of an existing page, else a new page
+            // appended to the page vector (grown by 1.5x + 4, clamped to [4, 2x])
+            void* item;
+            DynPool_* pool = (DynPool_*)lbl_8054DB48;
+            unsigned long q;
+            for (q = 0; q < pool->count; q++) {
+                void* it = ((TOOdynpool<BV_OOBox>::PoolHeader*)pool->data[q])->po_AllocItem();
+                if (it != 0) {
+                    item = it;
+                    goto got;
+                }
+            }
+            {
+                unsigned long align = pool->align;
+                unsigned long rem = 0x10 % align;
+                unsigned long pad = (rem != 0) ? align - rem : 0;
+                unsigned long hdr = pad + 0x10;
+                unsigned long size = hdr + pool->perChunk * 0x28;
+                unsigned long* tbl = fn_802CC540(0);
+                char* h = lbl_804A807C;
+                unsigned long ent = tbl ? tbl[AT(unsigned long, h, 0x388)] : 0;
+                char* page = (char*)fn_800401B0(h, size, align, AT(unsigned long, h + ent * 0x2c, 0x3c));
+                if (page != 0) {
+                    TOOdynpool<BV_OOBox>::PoolHeader* ph = (TOOdynpool<BV_OOBox>::PoolHeader*)page;
+                    char* items;
+                    unsigned long cnt = pool->perChunk;
+                    ph->freeHead = 0;
+                    ph->n = cnt;
+                    ph->used = 0;
+                    items = page + hdr;
+                    if (items != 0) {
+                        ph->items = items;
+                    } else {
+                        ph->items = page + 0x10;
+                    }
+                    char* it = ph->items;
+                    for (unsigned long k = 0; k < cnt - 1; k++) {
+                        *(unsigned long*)it = k + 1;
+                        it += 0x28;
+                    }
+                    *(long*)it = -1;
+                }
+                long ok;
+                if (pool->data == 0 || pool->count == pool->cap) {
+                    unsigned long mx = pool->cap;
+                    unsigned long nc = ((mx * 3) >> 1) + 4;
+                    if (nc > mx * 2) {
+                        nc = mx * 2;
+                    }
+                    if (nc < 4) {
+                        nc = 4;
+                    }
+                    ok = fn_800179D0(pool, nc);
+                } else {
+                    ok = 1;
+                }
+                if (ok != 0) {
+                    pool->data[pool->count] = page;
+                    unsigned long c = pool->count + 1;
+                    if (c > pool->cap) {
+                        fn_800179D0(pool, c);
+                    }
+                    pool->count = c;
+                }
+                unsigned long last = pool->count - 1;
+                item = ((TOOdynpool<BV_OOBox>::PoolHeader*)pool->data[last])->po_AllocItem();
+            }
+        got:
+            if (item != 0) {
+                item = __ct__8BV_OOBoxFRC10MTH_tt_Box(item, &acc);
+            }
+            bv28 = item;
+        } else {
+            ((VIFBV_*)bv28)->SetBox(acc);
         }
     } else if (bv28 != 0) {
-        ((void (*)(void*, MTH_tt_Box*))VFN4(bv28, 0x10))(bv28, &acc);
-    } else {
-        DynPool_* pool = (DynPool_*)lbl_8054DB48;
-        void* item = 0;
-        for (unsigned long q = 0; q < pool->count; q++) {
-            item = ((TOOdynpool<BV_OOBox>::PoolHeader*)pool->data[q])->po_AllocItem();
-            if (item != 0) {
-                break;
-            }
-        }
-        if (item == 0) {
-            unsigned long align = pool->align;
-            unsigned long rem = 0x10 % align;
-            unsigned long pad = rem != 0 ? align - rem : 0;
-            unsigned long hdr = pad + 0x10;
-            unsigned long size = hdr + pool->perChunk * 0x28;
-            char* page = (char*)fn_800401B0(lbl_804A807C, size, align, fn_80007368(lbl_804A807C)->pool);
-            if (page != 0) {
-                TOOdynpool<BV_OOBox>::PoolHeader* ph = (TOOdynpool<BV_OOBox>::PoolHeader*)page;
-                ph->freeHead = 0;
-                ph->n = pool->perChunk;
-                ph->used = 0;
-                ph->items = (page + hdr) == 0 ? page + 0x10 : page + hdr;
-                char* it = ph->items;
-                unsigned long cnt = pool->perChunk - 1;
-                for (unsigned long k = 0; k < cnt; k++) {
-                    *(unsigned long*)it = k + 1;
-                    it += 0x28;
-                }
-                *(long*)it = -1;
-            }
-            long ok = 1;
-            if (pool->data == 0 || pool->count == pool->cap) {
-                unsigned long nc = (pool->cap * 3) / 2 + 4;
-                if (nc > pool->cap * 2) {
-                    nc = pool->cap * 2;
-                }
-                if (nc < 4) {
-                    nc = 4;
-                }
-                ok = fn_800179D0(pool, nc);
-            }
-            if (ok != 0) {
-                pool->data[pool->count] = page;
-                unsigned long c = pool->count + 1;
-                if (c > pool->cap) {
-                    fn_800179D0(pool, c);
-                }
-                pool->count = c;
-            }
-            item = ((TOOdynpool<BV_OOBox>::PoolHeader*)pool->data[pool->count - 1])->po_AllocItem();
-        }
-        if (item != 0) {
-            item = __ct__8BV_OOBoxFRC10MTH_tt_Box(item, &acc);
-        }
-        bv28 = item;
+        Release__17BV_BoundingVolumeFv(bv28);
+        bv28 = 0;
     }
     return bv28;
 }
 
 // ---- 8016A84C: push the owner's display matrix into every visual and instance ----
-// NONMATCHING: 92.1% matrix call order and register allocation
 void VIF::UpdateDisplayMatrix() {
     MTH_tt_TrMatrix tmp_;
     CheckVisualInstance();
     for (unsigned long i = 0; i < count20; i++) {
-        SetMatrix__19K3D_GraphicInstanceFRC15MTH_tt_TrMatrix(vis24[i].src, fn_8006D108(src18, 1, 1));
+        void* inst;
+        unsigned long j;
+        void* src = vis24[i].src;
+        SetMatrix__19K3D_GraphicInstanceFRC15MTH_tt_TrMatrix(src, fn_8006D108(src18, 1, 1));
         if ((flags04 & 0x10000) != 0) {
-            void* inst = vis24[i].inst;
+            inst = vis24[i].inst;
             if (inst != 0) {
                 SetMatrix__19K3D_GraphicInstanceFRC15MTH_tt_TrMatrix(inst, fn_8006D108(src18, 1, 1));
             }
         } else {
-            for (unsigned long j = 0; j < vis24[i].n; j++) {
-                void* inst = vis24[i].recs[j].inst;
+            for (j = 0; j < vis24[i].n; j++) {
+                inst = vis24[i].recs[j].inst;
                 if (inst != 0) {
                     AT(unsigned long, inst, 0xFC) = AT(unsigned long, vis24[i].src, 0xFC);
                     MTH_TrMatrixMul__FP15MTH_tt_TrMatrixPC15MTH_tt_TrMatrixPC15MTH_tt_TrMatrix(&tmp_, (char*)&vis24[i].recs[j] + 4, fn_8006D108(src18, 1, 1));
@@ -854,20 +926,16 @@ extern "C" void fn_8016A990(VIF* self, long vi, void* rec) {
 }
 
 // ---- 8016AAEC: OR/AND render flags into the visual's source and all of its instances ----
-// NONMATCHING: 95.5% register allocation in the record loop
 extern "C" void fn_8016AAEC(VIF* self, unsigned long vi, unsigned long set, unsigned long clr) {
     void** p = vi < self->count20 ? (void**)((char*)self->vis24 + vi * 0x18) : 0;
-    if (p != 0) {
-        void* src = *p;
-        if (src != 0) {
-            AT(unsigned long, src, 0x14) |= set;
-            AT(unsigned long, src, 0x14) &= ~clr;
-        }
+    if (p != 0 && *p != 0) {
+        AT(unsigned long, *p, 0x14) |= set;
+        AT(unsigned long, *p, 0x14) &= ~clr;
     }
     VIF_tt_Visual_* e = &self->vis24[vi];
     unsigned long cnt = e->n;
     VIF_tt_Instance_* rec = e->recs;
-    for (; cnt != 0; cnt--, rec++) {
+    for (unsigned long k = 0; k < cnt; k++, rec++) {
         if (rec->inst != 0) {
             AT(unsigned long, rec->inst, 0x14) |= set;
             AT(unsigned long, rec->inst, 0x14) &= ~clr;
@@ -898,7 +966,7 @@ public:
     void build(T i);
 };
 
-// NONMATCHING: 82.1% heap position scan and sift order; register allocation
+// NONMATCHING: 98.2% register allocation in the decrease-key sift (logic verified)
 void NavRoutingTableCompute(unsigned long start, unsigned long n, unsigned long* row,
                             const COB_tt_NavRoutingNode_* nodes, COB_tt_NavRoutingNodeDijkstra_* dj,
                             TOObheap<unsigned long>& heap) {
@@ -910,27 +978,33 @@ void NavRoutingTableCompute(unsigned long start, unsigned long n, unsigned long*
     heap.Insert(0, start);
     while (heap.count != 0) {
         unsigned long node = heap.vals[0];
-        unsigned long last = heap.count - 1;
-        heap.count = last;
-        heap.keys[0] = heap.keys[last];
-        heap.vals[0] = heap.vals[last];
+        heap.count--;
+        heap.keys[0] = heap.keys[heap.count];
+        heap.vals[0] = heap.vals[heap.count];
         heap.build(0);
+        unsigned long k = 0;
         COB_tt_NavRoutingNodeDijkstra_* d = &dj[node];
         d->inHeap = 0;
-        unsigned long k = 0;
         const COB_tt_NavRoutingNode_* nd = &nodes[node];
         do {
-            unsigned short nb = nd->adj[k];
+            unsigned long nb = nd->adj[k];
             if (nb != 0xFFFF && d->parent != nb) {
+                unsigned long w8 = nd->adjB[k];
                 COB_tt_NavRoutingNodeDijkstra_* t = &dj[nb];
-                unsigned long nc = d->cost + nd->adjB[k];
+                unsigned long nc = d->cost;
+                nc += w8;
                 if ((t->inHeap | t->closed) == 0 || nc < t->cost) {
-                    unsigned long shift = (nb % 16) * 2;
-                    row[nb >> 4] &= ~(3UL << shift);
-                    row[nb >> 4] |= ((nd->bits >> (k * 2)) & 3) << shift;
+                    // 2-bit exit edge of nb in the routing row
+                    unsigned long w = nb >> 4;
+                    unsigned long shift = (nb - (w << 4)) * 2;
+                    unsigned long v = nd->bits >> (k * 2);
+                    row[w] &= ~(3 << shift);
+                    row[w] |= (v & 3) << shift;
                     t->parent = (unsigned short)node;
                     t->cost = nc;
                     if (t->inHeap != 0) {
+                        // decrease-key: find nb in the heap and sift it up
+                        unsigned long key = t->cost;
                         unsigned long i;
                         for (i = 0; i < heap.count; i++) {
                             if (heap.vals[i] == nb) {
@@ -938,17 +1012,17 @@ void NavRoutingTableCompute(unsigned long start, unsigned long n, unsigned long*
                             }
                         }
                         unsigned long p = (i - 1) >> 1;
-                        while (i != 0 && heap.keys[p] > nc) {
+                        while (i != 0 && heap.keys[p] > key) {
                             heap.keys[i] = heap.keys[p];
                             heap.vals[i] = heap.vals[p];
                             i = p;
                             p = (p - 1) >> 1;
                         }
-                        heap.keys[i] = nc;
+                        heap.keys[i] = key;
                         heap.vals[i] = nb;
                     } else {
                         t->inHeap = 1;
-                        heap.Insert(nc, nb);
+                        heap.Insert(t->cost, nb);
                     }
                 }
             }
@@ -974,13 +1048,14 @@ template <class T> void TOObheap<T>::Insert(T key, T val) {
 }
 
 // ---- 8016AE7C: heap sift-down of element i ----
-// NONMATCHING: 93.4% register allocation in the sift-down
 template <class T> void TOObheap<T>::build(T i) {
     unsigned long l = i * 2 + 1;
     unsigned long r = l + 1;
-    unsigned long m = i;
+    unsigned long m;
     if (l < count && keys[l] < keys[i]) {
         m = l;
+    } else {
+        m = i;
     }
     if (r < count && keys[r] < keys[m]) {
         m = r;

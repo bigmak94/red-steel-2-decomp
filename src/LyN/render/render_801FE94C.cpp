@@ -1,659 +1,1069 @@
-// LyN render TU, 0x801FE94C-0x8020186C (packet D0147).
+// LyN render TU, 0x801FE94C-0x8020186C (packet D0147): libvorbis 1.1.x floor1.c (floor1_look .. floor1_inverse2)
+// and info.c (_v_readstring .. vorbis_synthesis_headerin), compiled with loop unrolling (optimize_for_size off).
+// The code below is the reference libvorbis source with the engine's fn_ names; every function matches byte for byte.
 #pragma optimize_for_size off
 #pragma dont_inline on
 #pragma function_align 4
 #include "LyN/lyn.h"
 
 extern "C" void* memset(void* p, int c, unsigned long n);
-extern "C" void* fn_801E8BAC(long heap, unsigned long size);
-extern "C" void fn_801E8C68(void* p);
-
-extern float lbl_8045E248[];
-
-// 801FF0A0: linear interpolation of two 15-bit values over [a0, a1]
-// NONMATCHING: 96% register allocation of the abs/sign temporaries
-extern "C" long fn_801FF0A0(long a0, long a1, long a2, long a3, long a4) {
-    long t9 = a2 & 0x7FFF;
-    long t8 = (a3 & 0x7FFF) - t9;
-    long t6 = t8 >> 31;
-    long t = ((t6 ^ t8) - t6) * (a4 - a0) / (a1 - a0);
-    if (t8 < 0) {
-        return t9 - t;
-    }
-    return t9 + t;
-}
-
-// 801FF0DC: float -> clamped 0..0x3FF index
-// NONMATCHING: 73% branch layout and li hoisting of the 0x3FF clamp
-extern "C" long fn_801FF0DC(float* f) {
-    long r = (long)(7.3142858f * *f + 1023.5f);
-    if (r <= 0x3FF) {
-        r = r & ~(r >> 31);
-    } else {
-        r = 0x3FF;
-    }
-    return r;
-}
-
-// 801FF11C: multiply a float span by a table, stepping y with Bresenham steps
-// NONMATCHING: 62% loop register allocation (extra live values)
-extern "C" void fn_801FF11C(long x0, long x1, long y0, long y1, float* out) {
-    long dy = y1 - y0;
-    long dx = x1 - x0;
-    long q = dy / dx;
-    long inc = (dy < 0) ? q - 1 : q + 1;
-    long rem = q * dx;
-    long step = ((dy >> 31) ^ dy) - (dy >> 31) - (((rem >> 31) ^ rem) - (rem >> 31));
-    long acc = 0;
-    long y = y0;
-    float* p = out + x0;
-    *p *= lbl_8045E248[y0];
-    long x = x0;
-    while (++x < x1) {
-        p++;
-        acc += step;
-        if (acc >= dx) {
-            acc -= dx;
-            y += inc;
-        } else {
-            y += q;
-        }
-        *p *= lbl_8045E248[y];
-    }
-}
-
-// 801FF1D8: write a Bresenham-stepped span of y values into a long array
-// NONMATCHING: 46% loop register allocation (extra saved GPRs, loop layout)
-extern "C" void fn_801FF1D8(long x0, long x1, long y0, long y1, long* out) {
-    long dy = y1 - y0;
-    long dx = x1 - x0;
-    long q = dy / dx;
-    long inc = (dy < 0) ? q - 1 : q + 1;
-    long rem = q * dx;
-    long step = ((dy >> 31) ^ dy) - (dy >> 31) - (((rem >> 31) ^ rem) - (rem >> 31));
-    long acc = 0;
-    long y = y0;
-    long* p = out + x0;
-    *p = y0;
-    long x = x0;
-    while (++x < x1) {
-        p++;
-        acc += step;
-        if (acc < dx) {
-            y += q;
-        } else {
-            acc -= dx;
-            y += inc;
-        }
-        *p = y;
-    }
-}
-
-// 801FF25C: accumulate least-squares style sums over a float range [k0, k1] split by a threshold test; fills 8 longs
-extern "C" long fn_801FF0DC(float* f);
-extern "C" void* memset(void* p, int c, unsigned long n);
-
-// NONMATCHING: 87% register allocation of the sums and float-to-int conversion
-extern "C" long fn_801FF25C(float* arg0, float* arg1, long k0, long k1, long* out, long limit, char* spC) {
-    long a_k = 0;
-    long a_v = 0;
-    long a_n = 0;
-    long a_kk = 0;
-    long a_vv = 0;
-    long a_kv = 0;
-    long b_k = 0;
-    long b_v = 0;
-    long b_n = 0;
-    long b_kk = 0;
-    long b_vv = 0;
-    long b_kv = 0;
-    fn_801FF0DC(arg0 + k0);
-    memset(out, 0, 0x20);
-    out[0] = k0;
-    out[1] = k1;
-    if (k1 >= limit) {
-        k1 = limit - 1;
-    }
-    for (long k = k0; k <= k1; k++) {
-        long v = fn_801FF0DC(arg0 + k);
-        if (v != 0) {
-            float sum = *(float*)(spC + 0x458) + arg1[k];
-            if (sum >= arg0[k]) {
-                b_k += k;
-                b_v += v;
-                b_n += 1;
-                b_kk += k * k;
-                b_vv += v * v;
-                b_kv += k * v;
-            } else {
-                a_k += k;
-                a_v += v;
-                a_n += 1;
-                a_kk += k * k;
-                a_vv += v * v;
-                a_kv += k * v;
-            }
-        }
-    }
-    b_k += a_k;
-    b_v += a_v;
-    b_kk += a_kk;
-    b_vv += a_vv;
-    b_kv += a_kv;
-    b_n += a_n;
-    long t = (long)(((float)b_n * *(float*)(spC + 0x454)) / (float)(a_n + 1));
-    out[2] = b_k + a_k * t;
-    out[3] = b_v + a_v * t;
-    out[4] = b_kk + a_kk * t;
-    out[5] = b_vv + a_vv * t;
-    out[6] = b_kv + a_kv * t;
-    out[7] = b_n + a_n * t;
-    return a_n;
-}
-
-// 801FFB08: average of two signed words (negative = unset)
-extern "C" long fn_801FFB08(long* a, long* b, long i) {
-    long x = a[i];
-    if (x < 0) {
-        return b[i];
-    }
-    long y = b[i];
-    if (y < 0) {
-        return x;
-    }
-    return (x + y) >> 1;
-}
-
-// 802002A0: blend two 15-bit+flag arrays by factor k (16.16), allocating the result (0 if an input is null)
-extern "C" void* fn_801FB630(void* heap, unsigned long size);
-
-// NONMATCHING: 89% output pointer kept in a different register
-extern "C" long* fn_802002A0(void* heap, char* obj, long* a, long* b, long k) {
-    long n = *(long*)(obj + 0x504);
-    long* out = 0;
-    if (a != 0 && b != 0) {
-        out = (long*)fn_801FB630(heap, n * 4);
-        long* o = out;
-        for (long i = 0; i < n; i++) {
-            *o = (((0x10000 - k) * (a[i] & 0x7FFF)) + ((k * (b[i] & 0x7FFF)) + 0x8000)) >> 16;
-            if ((a[i] & 0x8000) != 0 && (b[i] & 0x8000) != 0) {
-                *o |= 0x8000;
-            }
-            o++;
-        }
-    }
-    return out;
-}
-
-// 802008B8: decode a floor/residue-style vector of 15-bit values (bit-packed) into a new long array
-extern "C" long fn_801ED548(void* b, long n);
-extern "C" void* fn_801FB630(void* heap, unsigned long size);
-extern "C" long fn_801FE4FC(long x);
-extern "C" long fn_801FD524(void* p, void* b);
-extern "C" long fn_801FF0A0(long a0, long a1, long a2, long a3, long a4);
-
-// NONMATCHING: 75% loop layout and register allocation
-extern "C" long* fn_802008B8(void* arg0, void* arg1) {
-    char* self = (char*)arg0;
-    long* s = (long*)arg1;
-    long* R = *(long**)((char*)arg1 + 0x510);
-    char* rec = *(char**)(*(char**)(*(char**)(self + 0x40) + 4) + 0x1C);
-    char* cb = *(char**)(rec + 0xB20);
-    long* out;
-    long a;
-    long i;
-    long j;
-    if (fn_801ED548(self + 4, 1) != 1) {
-        return 0;
-    }
-    out = (long*)fn_801FB630(arg0, s[0x504 / 4] * 4);
-    out[0] = fn_801ED548(self + 4, fn_801FE4FC(s[0x50C / 4] - 1));
-    out[1] = fn_801ED548(self + 4, fn_801FE4FC(s[0x50C / 4] - 1));
-    long r25 = 2;
-    for (a = 0; a < R[0]; a++) {
-        long ent = R[1 + a];
-        long bits = R[ent + 0x30];
-        long count = R[ent + 0x20];
-        long val = 0;
-        if (bits != 0) {
-            val = fn_801FD524(cb + R[ent + 0x40] * 0x2C, self + 4);
-            if (val == -1) {
-                return 0;
-            }
-        }
-        long* dst = out + r25;
-        long* sub = R + 8 * ent;
-        long mask = (1 << bits) - 1;
-        for (j = 0; j < count; j++) {
-            long idx = val & mask;
-            val = val >> bits;
-            long e = sub[0x50 + idx];
-            if (e >= 0) {
-                long v = fn_801FD524(cb + e * 0x2C, self + 4);
-                *dst = v;
-                if (v == -1) {
-                    return 0;
-                }
-            } else {
-                *dst = 0;
-            }
-            dst++;
-        }
-        r25 += count;
-    }
-    for (i = 2; i < s[0x504 / 4]; i++) {
-        long v304 = s[i + 0xC1];
-        long v400 = s[i + 0x100];
-        long t = fn_801FF0A0(R[v400 + 0xD1], R[v304 + 0xD1], out[v400], out[v304], R[i + 0xD1]);
-        long v4 = t;
-        long rem = s[0x50C / 4] - t;
-        if (rem < t) {
-            v4 = rem;
-        }
-        long cur = out[i];
-        if (cur != 0) {
-            if (cur >= v4 * 2) {
-                if (rem > t) {
-                    cur = cur - t;
-                } else {
-                    cur = -1 - (cur - rem);
-                }
-            } else {
-                long h = cur >> 1;
-                if ((cur & 1) != 0) {
-                    h = -((cur + 1) >> 1);
-                }
-                cur = h;
-            }
-            out[i] = cur + t;
-            out[v400] &= 0x7FFF;
-            out[v304] &= 0x7FFF;
-        } else {
-            out[i] = t | 0x8000;
-        }
-    }
-    return out;
-}
-
-// 80200B4C: residue-style inverse: sweep channel values through fn_801FF11C, then scale out[r29..half) by lbl_8045E248[y0]
-extern "C" void fn_801FF11C(long x0, long x1, long y0, long y1, float* out);
-extern "C" void* memset(void* p, int c, unsigned long n);
-
-// NONMATCHING: 61% vector unroll and branch chain layout (size 620 vs 676)
-extern "C" long fn_80200B4C(char* self, char* s, long* arg2, float* out) {
-    long* rec = *(long**)(*(char**)(*(char**)(self + 0x40) + 4) + 0x1C);
-    long v = rec[*(long*)(self + 0x1C)];
-    long half = (v + (long)(((unsigned long)v) >> 31)) >> 1;
-    if (arg2 == 0) {
-        memset(out, 0, half * 4);
-        return 0;
-    }
-    long* R = *(long**)(s + 0x510);
-    long x0 = 0;
-    long y0 = *arg2 * R[0xD0];
-    for (long i = 1; i < *(long*)(s + 0x504); i++) {
-        long ch = *(long*)(s + 0x104 + 4 * i);
-        long val = arg2[ch];
-        if ((val & 0x7FFF) == val) {
-            long x1 = R[ch + 0xD1];
-            long y1 = val * R[0xD0];
-            fn_801FF11C(x0, x1, y0, y1, out);
-            x0 = x1;
-            y0 = y1;
-        }
-    }
-    long r29 = x0;
-    if (r29 >= half) {
-        return 1;
-    }
-    long r10 = half - r29;
-    long r6 = half - 8;
-    long r4 = 0;
-    if (r10 > 8) {
-        long c9 = (half <= 0x7FFFFFFE) ? 1 : 0;
-        long c8 = (c9 && r29 <= 0x7FFFFFFE) ? 1 : 0;
-        long c7 = (c8 && r29 != (long)0x80000000) ? 1 : 0;
-        if (c7) {
-            long ok = 1;
-            if (((half & 0x80000000L) == ((-r29) & 0x80000000L)) && ((half & 0x80000000L) != (r10 & 0x80000000L))) {
-                ok = 0;
-            }
-            r4 = ok;
-        }
-    }
-    if (r4 != 0) {
-        float* p = out + r29;
-        float f = lbl_8045E248[y0];
-        unsigned long ctr = (unsigned long)(r6 + 7 - r29) >> 3;
-        if (r29 < r6) {
-            do {
-                r29 += 8;
-                p[0] = p[0] * f;
-                p[1] = p[1] * f;
-                p[2] = p[2] * f;
-                p[3] = p[3] * f;
-                p[4] = p[4] * f;
-                p[5] = p[5] * f;
-                p[6] = p[6] * f;
-                p[7] = p[7] * f;
-                p += 8;
-            } while (--ctr != 0);
-        }
-    }
-    float* q = out + r29;
-    if (r29 < half) {
-        float f = lbl_8045E248[y0];
-        unsigned long cnt = (unsigned long)(half - r29);
-        do {
-            *q = *q * f;
-            q++;
-        } while (--cnt != 0);
-    }
-    return 1;
-}
-
-// 80200DF0: read n bytes through fn_801ED548(s, 8) into dst
-extern "C" long fn_801ED548(void* s, long bits);
-
-extern "C" void fn_80200DF0(void* s, signed char* dst, long n) {
-    while (n-- != 0) {
-        *dst = (signed char)fn_801ED548(s, 8);
-        dst++;
-    }
-}
-
-// 80200E58: memset(p, 0, 0x10)
-extern "C" void fn_80200E58(void* p) {
-    memset(p, 0, 0x10);
-}
-
-// 80200E64: free a record's pointer table (count at +8) and its three other blocks, then clear 0x10 bytes
-extern "C" void fn_801E8C68(void* p);
-
-extern "C" void fn_80200E64(long* w) {
-    if (w != 0) {
-        for (long i = 0; i < w[2]; i++) {
-            if (((long*)w[0])[i] != 0) {
-                fn_801E8C68((void*)((long*)w[0])[i]);
-            }
-        }
-        if (w[0] != 0) {
-            fn_801E8C68((void*)w[0]);
-        }
-        if (w[1] != 0) {
-            fn_801E8C68((void*)w[1]);
-        }
-        if (w[3] != 0) {
-            fn_801E8C68((void*)w[3]);
-        }
-    }
-    memset(w, 0, 0x10);
-}
-
-// 80200F18: table lookup at this+0x1C
-extern "C" long fn_80200F18(char* self, long i) {
-    long* t = *(long**)(self + 0x1C);
-    if (t != 0) {
-        return t[i];
-    }
-    return -1;
-}
-
-// 80200F38: init a 0x20-byte block and allocate 0xE48 bytes into +0x1C
-extern "C" void fn_80200F38(char* self) {
-    memset(self, 0, 0x20);
-    *(void**)(self + 0x1C) = fn_801E8BAC(1, 0xE48);
-}
-
-extern float lbl_8045E248[];
-
-// 80200F7C: free the sub-objects of a 0x20-byte record and the record's table
-extern "C" void fn_801F4460(void* p);
-extern "C" void fn_801F44A0(void* p);
-extern "C" void fn_801ED69C(void* p);
-extern void* lbl_8054D1C8[];
-extern void* lbl_8054D1C0[];
-extern void* lbl_804561E0[];
-
-// NONMATCHING: 99.7% one register difference in the table loops
-extern "C" void fn_80200F7C(char* self) {
-    long* w = *(long**)(self + 0x1C);
-    if (w != 0) {
-        for (long i = 0; i < w[2]; i++) {
-            if (w[8 + i] != 0) {
-                fn_801E8C68((void*)w[8 + i]);
-            }
-        }
-        for (long i = 0; i < w[3]; i++) {
-            void* d = lbl_8054D1C8[w[0x48 + i]];
-            ((void (*)(long, void*))(*(void**)((char*)d + 8)))(w[0x88 + i], d);
-        }
-        for (long i = 0; i < w[4]; i++) {
-            void* d = lbl_8054D1C0[w[0xC8 + i]];
-            ((void (*)(long, void*))(*(void**)((char*)d + 0xC)))(w[0x108 + i], d);
-        }
-        for (long i = 0; i < w[5]; i++) {
-            void* d = lbl_804561E0[w[0x148 + i]];
-            ((void (*)(long, void*))(*(void**)((char*)d + 0xC)))(w[0x188 + i], d);
-        }
-        for (long i = 0; i < w[6]; i++) {
-            if (w[0x1C8 + i] != 0) {
-                fn_801F4460((void*)w[0x1C8 + i]);
-            }
-            if (w[0x2C8] != 0) {
-                fn_801F44A0((void*)(w[0x2C8] + 0x2C * i));
-            }
-        }
-        if (w[0x2C8] != 0) {
-            fn_801E8C68((void*)w[0x2C8]);
-        }
-        for (long i = 0; i < w[7]; i++) {
-            fn_801ED69C((void*)w[0x2C9 + i]);
-        }
-        fn_801E8C68(w);
-    }
-    memset(self, 0, 0x20);
-}
-
-// 80201148: read the header fields of a setup record (bit-packed); -0x81 no sub-record, -0x86 already set, -0x85 bad
-extern "C" long fn_801ED548(void* b, long n);
-extern "C" void fn_80200F7C(char* self);
-
-extern "C" long fn_80201148(long* w, void* b) {
-    long* s = (long*)w[7];
-    if (s == 0) {
-        return -0x81;
-    }
-    long v = fn_801ED548(b, 0x20);
-    w[0] = v;
-    if (v != 0) {
-        return -0x86;
-    }
-    w[1] = fn_801ED548(b, 8);
-    w[2] = fn_801ED548(b, 0x20);
-    w[3] = fn_801ED548(b, 0x20);
-    w[4] = fn_801ED548(b, 0x20);
-    w[5] = fn_801ED548(b, 0x20);
-    s[0] = 1 << fn_801ED548(b, 4);
-    s[1] = 1 << fn_801ED548(b, 4);
-    if (w[2] >= 1 && w[1] >= 1) {
-        long t = s[0];
-        if (t >= 8 && s[1] >= t && fn_801ED548(b, 1) == 1) {
-            return 0;
-        }
-    }
-    fn_80200F7C((char*)w);
-    return -0x85;
-}
-
-// 80201294: read a bit-packed table (two arrays of length-prefixed byte blobs); -0x85 on bad data
-extern "C" long fn_801ED548(void* b, long n);
-extern "C" void* fn_801E8BAC(long count, unsigned long size);
-extern "C" void fn_80200DF0(void* b, signed char* dst, long n);
-extern "C" void fn_80200E64(long* w);
-
-// NONMATCHING: 89% loop body layout (size 320 vs 304)
-extern "C" long fn_80201294(long* w, void* b) {
-    long t = fn_801ED548(b, 0x20);
-    if (t >= 0) {
-        w[3] = (long)fn_801E8BAC(t + 1, 1);
-        fn_80200DF0(b, (signed char*)w[3], t);
-        long u = fn_801ED548(b, 0x20);
-        w[2] = u;
-        if (u >= 0) {
-            long n = w[2];
-            w[0] = (long)fn_801E8BAC(u + 1, 4);
-            w[1] = (long)fn_801E8BAC(n + 1, 4);
-            long i = 0;
-            long off = 0;
-            while (i < w[2]) {
-                long len = fn_801ED548(b, 0x20);
-                if (len < 0) {
-                    fn_80200E64(w);
-                    return -0x85;
-                }
-                *(long*)(w[1] + off) = len;
-                *(long*)(w[0] + off) = (long)fn_801E8BAC(len + 1, 1);
-                fn_80200DF0(b, *(signed char**)(w[0] + off), len);
-                off += 4;
-                i++;
-            }
-            if (fn_801ED548(b, 1) == 1) {
-                return 0;
-            }
-        }
-    }
-    fn_80200E64(w);
-    return -0x85;
-}
-
-// 802013C4: read the codebook-like tables of a setup record (counts at +0x18/+0x10/+0x14/+0xC/+0x8 of the sub-record)
-extern "C" long fn_801ED548(void* b, long n);
-extern "C" void* fn_801E8BAC(long count, unsigned long size);
-extern "C" long fn_801FCFB8(void* b, void* p);
-extern "C" void fn_80200F7C(char* self);
-
-// NONMATCHING: 94% branch layout and register allocation
-extern "C" long fn_802013C4(long* a0, void* b) {
-    long* T = (long*)a0[7];
-    long c;
-    long i;
-    if (T == 0) {
-        return -0x81;
-    }
-    T[6] = fn_801ED548(b, 8) + 1;
-    for (i = 0; i < T[6]; i++) {
-        T[0x1C8 + i] = (long)fn_801E8BAC(1, 0x34);
-        if (fn_801FCFB8(b, (void*)T[0x1C8 + i]) != 0) {
-            goto fail;
-        }
-    }
-    c = fn_801ED548(b, 6) + 1;
-    for (i = 0; i < c; i++) {
-        if (fn_801ED548(b, 0x10) != 0) {
-            goto fail;
-        }
-    }
-    T[4] = fn_801ED548(b, 6) + 1;
-    for (i = 0; i < T[4]; i++) {
-        T[0xC8 + i] = fn_801ED548(b, 0x10);
-        if ((unsigned long)T[0xC8 + i] <= 1) {
-            void* d = ((void**)lbl_8054D1C0)[T[0xC8 + i]];
-            T[0x108 + i] = ((long (*)(void*, void*, void*))(*(void**)((char*)d + 4)))(a0, b, d);
-            if (T[0x108 + i] != 0) {
-                continue;
-            }
-        }
-        goto fail;
-    }
-    T[5] = fn_801ED548(b, 6) + 1;
-    for (i = 0; i < T[5]; i++) {
-        T[0x148 + i] = fn_801ED548(b, 0x10);
-        if ((unsigned long)T[0x148 + i] <= 2) {
-            void* d = ((void**)lbl_804561E0)[T[0x148 + i]];
-            T[0x188 + i] = ((long (*)(void*, void*, void*))(*(void**)((char*)d + 4)))(a0, b, d);
-            if (T[0x188 + i] != 0) {
-                continue;
-            }
-        }
-        goto fail;
-    }
-    T[3] = fn_801ED548(b, 6) + 1;
-    for (i = 0; i < T[3]; i++) {
-        T[0x48 + i] = fn_801ED548(b, 0x10);
-        if (T[0x48 + i] == 0) {
-            void* d = ((void**)lbl_8054D1C8)[T[0x48 + i]];
-            T[0x88 + i] = ((long (*)(void*, void*, void*))(*(void**)((char*)d + 4)))(a0, b, d);
-            if (T[0x88 + i] != 0) {
-                continue;
-            }
-        }
-        goto fail;
-    }
-    T[2] = fn_801ED548(b, 6) + 1;
-    for (i = 0; i < T[2]; i++) {
-        long* e = (long*)fn_801E8BAC(1, 0x10);
-        T[8 + i] = (long)e;
-        e[0] = fn_801ED548(b, 1);
-        e[1] = fn_801ED548(b, 0x10);
-        e[2] = fn_801ED548(b, 0x10);
-        e[3] = fn_801ED548(b, 8);
-        if (!(e[1] < 1 && e[2] < 1 && e[3] < T[3])) {
-            goto fail;
-        }
-    }
-    if (fn_801ED548(b, 1) == 1) {
-        return 0;
-    }
-fail:
-    fn_80200F7C((char*)a0);
-    return -0x85;
-}
-
-// 80201708: dispatch a Vorbis header packet (type byte, "vorbis" signature) to its reader; -0x84 bad signature, -0x85 bad
-extern "C" void fn_801ED3F8(void* b, void* data, long bytes);
-extern "C" long fn_801ED548(void* b, long n);
-extern "C" void fn_80200DF0(void* b, signed char* dst, long n);
-extern "C" long fn_80201148(long* w, void* b);
-extern "C" long fn_80201294(long* w, void* b);
-extern "C" long fn_802013C4(long* w, void* b);
 extern "C" int memcmp(const void* a, const void* b, unsigned long n);
-extern "C" void* memset(void* p, int c, unsigned long n);
+extern "C" void qsort(void* base, unsigned long n, unsigned long size, int (*cmp)(const void*, const void*));
+extern "C" void exit(int status);
+extern "C" void* fn_801E8BAC(long count, unsigned long size);   // _ogg_calloc
+extern "C" void fn_801E8C68(void* p);                           // _ogg_free
+extern "C" void fn_801ED3F8(void* b, unsigned char* buf, int bytes);   // oggpack_readinit
+extern "C" void fn_801ED248(void* b, unsigned long value, int bits);   // oggpack_write
+extern "C" long fn_801ED548(void* b, int bits);                 // oggpack_read
+extern "C" void fn_801ED69C(void* p);                           // _vi_psy_free
+extern "C" void fn_801F4460(struct VStaticCodebook_* b);        // vorbis_staticbook_destroy
+extern "C" void fn_801F44A0(struct VCodebook_* b);              // vorbis_book_clear
+extern "C" void* fn_801FB630(void* vb, long size);              // _vorbis_block_alloc
+extern "C" int fn_801FCFB8(void* opb, struct VStaticCodebook_* s);   // vorbis_staticbook_unpack
+extern "C" int fn_801FD2D4(struct VCodebook_* book, int a, void* b);  // vorbis_book_encode
+extern "C" long fn_801FD524(struct VCodebook_* book, void* b);  // vorbis_book_decode
+extern "C" int fn_801FE4FC(unsigned int v);                     // ilog
+extern "C" int fn_801FE934(const void* a, const void* b);       // icomp (qsort comparator)
+extern "C" double fn_802B809C(double v);                        // rint
+#define rint fn_802B809C
+#define abs(x) __abs(x)
 
-// NONMATCHING: 95% register allocation of the signature check
-extern "C" long fn_80201708(long* a0, long* a1, long* a2) {
-    if (a2 == 0) {
-        return -0x85;
-    }
-    char bits[0x14];
-    char sig[8];
-    fn_801ED3F8(bits, (void*)a2[0], a2[1]);
-    long type = fn_801ED548(bits, 8);
-    memset(sig, 0, 6);
-    fn_80200DF0(bits, (signed char*)sig, 6);
-    if (memcmp(sig, "vorbis", 6) != 0) {
-        return -0x84;
-    }
-    switch (type) {
+extern float lbl_8045E248[];   // FLOOR1_fromdB_LOOKUP[256]
+#define FLOOR1_fromdB_LOOKUP lbl_8045E248
+extern long lbl_8054E070;      // floor1_encode's static seq counter
+
+// vorbis_info_floor1 (0x460 bytes)
+struct VFloor1Info_ {
+    int partitions;
+    int partitionclass[31];
+    int class_dim[16];
+    int class_subs[16];
+    int class_book[16];
+    int class_subbook[16][8];
+    int mult;
+    int postlist[65];      // 0x344
+    float maxover;         // 0x448
+    float maxunder;
+    float maxerr;
+    float twofitweight;
+    float twofitatten;     // 0x458
+    int n;
+};
+// vorbis_look_floor1 (0x520 bytes)
+struct VFloor1Look_ {
+    int sorted_index[65];
+    int forward_index[65];
+    int reverse_index[65];
+    int hineighbor[63];
+    int loneighbor[63];
+    int posts;             // 0x504
+    int n;
+    int quant_q;
+    VFloor1Info_* vi;      // 0x510
+    long phrasebits;
+    long postbits;
+    long frames;
+};
+// lsfit_acc
+struct VLsfitAcc_ {
+    long x0;
+    long x1;
+    long xa;
+    long ya;
+    long x2a;
+    long y2a;
+    long xya;
+    long an;
+};
+struct VOggpack_ { long endbyte; int endbit; unsigned char* buffer; unsigned char* ptr; long storage; };
+struct VComment_ { char** user_comments; int* comment_lengths; int comments; char* vendor; };
+struct VOggPacket_ { unsigned char* packet; long bytes; long b_o_s; };
+struct VModeInfo_ { int blockflag; int windowtype; int transformtype; int mapping; };
+struct VStaticCodebook_ { long dim; long entries; char pad[0x34 - 8]; };
+struct VCodebook_ { long dim; long entries; char pad[0x2C - 8]; };
+// codec_setup_info (0xE48 bytes)
+struct VCodecSetup_ {
+    long blocksizes[2];
+    int modes;
+    int maps;
+    int floors;
+    int residues;
+    int books;
+    int psys;
+    VModeInfo_* mode_param[64];      // 0x20
+    int map_type[64];                // 0x120
+    void* map_param[64];             // 0x220
+    int floor_type[64];              // 0x320
+    void* floor_param[64];           // 0x420
+    int residue_type[64];            // 0x520
+    void* residue_param[64];         // 0x620
+    VStaticCodebook_* book_param[256];   // 0x720
+    VCodebook_* fullbooks;           // 0xB20
+    void* psy_param[4];              // 0xB24
+    char pad_e48[0xE48 - 0xB34];
+};
+struct VInfo_ { int version; int channels; long rate; long bitrate_upper; long bitrate_nominal; long bitrate_lower; long bitrate_window; VCodecSetup_* codec_setup; };
+struct VDsp_ { long analysisp; VInfo_* vi; };
+// vorbis_block (fields used here)
+struct VBlock_ {
+    float** pcm;
+    VOggpack_ opb;         // 0x04
+    long lW;
+    long W;                // 0x1C
+    long nW;
+    int pcmend;            // 0x24
+    char pad[0x40 - 0x28];
+    VDsp_* vd;             // 0x40
+};
+// backend function tables: _floor_P, _mapping_P, _residue_P
+struct VFuncFloor_ {
+    void (*pack)(void*, VOggpack_*);
+    void* (*unpack)(VInfo_*, VOggpack_*);
+    void* (*look)(void*, void*);
+    void (*free_info)(void*);
+};
+struct VFuncResidue_ {
+    void (*pack)(void*, VOggpack_*);
+    void* (*unpack)(VInfo_*, VOggpack_*);
+    void* (*look)(void*, void*);
+    void (*free_info)(void*);
+};
+struct VFuncMapping_ {
+    void (*pack)(VInfo_*, void*, VOggpack_*);
+    void* (*unpack)(VInfo_*, VOggpack_*);
+    void (*free_info)(void*);
+};
+extern VFuncFloor_* lbl_8054D1C0[];     // _floor_P
+extern VFuncMapping_* lbl_8054D1C8[];   // _mapping_P
+extern VFuncResidue_* lbl_804561E0[];   // _residue_P
+
+// 801FE94C floor1_look(vd, info)
+extern "C" void* fn_801FE94C(void* vd, void* in) {
+    int* sortpointer[65];
+    VFloor1Info_* info = (VFloor1Info_*)in;
+    VFloor1Look_* look = (VFloor1Look_*)fn_801E8BAC(1, sizeof(*look));
+    int i, j, n = 0;
+
+    look->vi = info;
+    look->n = info->postlist[1];
+
+    for (i = 0; i < info->partitions; i++) n += info->class_dim[info->partitionclass[i]];
+    n += 2;
+    look->posts = n;
+
+    for (i = 0; i < n; i++) sortpointer[i] = info->postlist + i;
+    qsort(sortpointer, n, sizeof(*sortpointer), fn_801FE934);
+
+    for (i = 0; i < n; i++) look->forward_index[i] = sortpointer[i] - info->postlist;
+    for (i = 0; i < n; i++) look->reverse_index[look->forward_index[i]] = i;
+    for (i = 0; i < n; i++) look->sorted_index[i] = info->postlist[look->forward_index[i]];
+
+    switch (info->mult) {
     case 1:
-        if (a2[2] == 0) {
-            return -0x85;
-        }
-        if (a0[2] != 0) {
-            return -0x85;
-        }
-        return fn_80201148(a0, bits);
+        look->quant_q = 256;
+        break;
+    case 2:
+        look->quant_q = 128;
+        break;
     case 3:
-        if (a0[2] == 0) {
-            return -0x85;
-        }
-        return fn_80201294(a1, bits);
-    case 5:
-        if (a0[2] == 0 || a1[3] == 0) {
-            return -0x85;
-        }
-        return fn_802013C4(a0, bits);
-    default:
-        return -0x85;
+        look->quant_q = 86;
+        break;
+    case 4:
+        look->quant_q = 64;
+        break;
     }
+
+    for (i = 0; i < n - 2; i++) {
+        int lo = 0;
+        int hi = 1;
+        int lx = 0;
+        int hx = look->n;
+        int currentx = info->postlist[i + 2];
+        for (j = 0; j < i + 2; j++) {
+            int x = info->postlist[j];
+            if (x > lx && x < currentx) {
+                lo = j;
+                lx = x;
+            }
+            if (x < hx && x > currentx) {
+                hi = j;
+                hx = x;
+            }
+        }
+        look->loneighbor[i] = lo;
+        look->hineighbor[i] = hi;
+    }
+    return look;
+}
+
+// 801FF0A0 render_point .. 801FFB08 post_Y
+extern "C" int fn_801FF0A0(int x0, int x1, int y0, int y1, int x) {
+    y0 &= 0x7fff;
+    y1 &= 0x7fff;
+    {
+        int dy = y1 - y0;
+        int adx = x1 - x0;
+        int ady = abs(dy);
+        int err = ady * (x - x0);
+        int off = err / adx;
+        if (dy < 0) return (y0 - off);
+        return (y0 + off);
+    }
+}
+
+extern "C" int fn_801FF0DC(const float* x) {
+    int i = *x * 7.3142857f + 1023.5f;
+    if (i > 1023) return (1023);
+    if (i < 0) return (0);
+    return i;
+}
+
+extern "C" void fn_801FF11C(int x0, int x1, int y0, int y1, float* d) {
+    int dy = y1 - y0;
+    int adx = x1 - x0;
+    int ady = abs(dy);
+    int base = dy / adx;
+    int sy = (dy < 0 ? base - 1 : base + 1);
+    int x = x0;
+    int y = y0;
+    int err = 0;
+
+    ady -= abs(base * adx);
+
+    d[x] *= FLOOR1_fromdB_LOOKUP[y];
+    while (++x < x1) {
+        err = err + ady;
+        if (err >= adx) {
+            err -= adx;
+            y += sy;
+        } else {
+            y += base;
+        }
+        d[x] *= FLOOR1_fromdB_LOOKUP[y];
+    }
+}
+
+extern "C" void fn_801FF1D8(int x0, int x1, int y0, int y1, int* d) {
+    int dy = y1 - y0;
+    int adx = x1 - x0;
+    int ady = abs(dy);
+    int base = dy / adx;
+    int sy = (dy < 0 ? base - 1 : base + 1);
+    int x = x0;
+    int y = y0;
+    int err = 0;
+
+    ady -= abs(base * adx);
+
+    d[x] = y;
+    while (++x < x1) {
+        err = err + ady;
+        if (err >= adx) {
+            err -= adx;
+            y += sy;
+        } else {
+            y += base;
+        }
+        d[x] = y;
+    }
+}
+
+extern "C" int fn_801FF25C(const float* flr, const float* mdct, int x0, int x1, VLsfitAcc_* a, int n, VFloor1Info_* info) {
+    long i;
+    int quantized = fn_801FF0DC(flr + x0);
+
+    long xa = 0, ya = 0, x2a = 0, y2a = 0, xya = 0, na = 0, xb = 0, yb = 0, x2b = 0, y2b = 0, xyb = 0, nb = 0;
+
+    memset(a, 0, sizeof(*a));
+    a->x0 = x0;
+    a->x1 = x1;
+    if (x1 >= n) x1 = n - 1;
+
+    for (i = x0; i <= x1; i++) {
+        int quantized = fn_801FF0DC(flr + i);
+        if (quantized) {
+            if (mdct[i] + info->twofitatten >= flr[i]) {
+                xa += i;
+                ya += quantized;
+                x2a += i * i;
+                y2a += quantized * quantized;
+                xya += i * quantized;
+                na++;
+            } else {
+                xb += i;
+                yb += quantized;
+                x2b += i * i;
+                y2b += quantized * quantized;
+                xyb += i * quantized;
+                nb++;
+            }
+        }
+    }
+
+    xb += xa;
+    yb += ya;
+    x2b += x2a;
+    y2b += y2a;
+    xyb += xya;
+    nb += na;
+
+    {
+        int weight = nb * info->twofitweight / (na + 1);
+
+        a->xa = xa * weight + xb;
+        a->ya = ya * weight + yb;
+        a->x2a = x2a * weight + x2b;
+        a->y2a = y2a * weight + y2b;
+        a->xya = xya * weight + xyb;
+        a->an = na * weight + nb;
+    }
+
+    return (na);
+}
+
+extern "C" void fn_801FF464(VLsfitAcc_* a, int fits, int* y0, int* y1) {
+    long x = 0, y = 0, x2 = 0, y2 = 0, xy = 0, an = 0, i;
+    long x0 = a[0].x0;
+    long x1 = a[fits - 1].x1;
+
+    for (i = 0; i < fits; i++) {
+        x += a[i].xa;
+        y += a[i].ya;
+        x2 += a[i].x2a;
+        y2 += a[i].y2a;
+        xy += a[i].xya;
+        an += a[i].an;
+    }
+
+    if (*y0 >= 0) {
+        x += x0;
+        y += *y0;
+        x2 += x0 * x0;
+        y2 += *y0 * *y0;
+        xy += *y0 * x0;
+        an++;
+    }
+
+    if (*y1 >= 0) {
+        x += x1;
+        y += *y1;
+        x2 += x1 * x1;
+        y2 += *y1 * *y1;
+        xy += *y1 * x1;
+        an++;
+    }
+
+    if (an) {
+        double fx = x;
+        double fy = y;
+        double fx2 = x2;
+        double fxy = xy;
+        double denom = 1. / (an * fx2 - fx * fx);
+        double a = (fy * fx2 - fxy * fx) * denom;
+        double b = (an * fxy - fx * fy) * denom;
+        *y0 = rint(a + b * x0);
+        *y1 = rint(a + b * x1);
+
+        if (*y0 > 1023) *y0 = 1023;
+        if (*y1 > 1023) *y1 = 1023;
+        if (*y0 < 0) *y0 = 0;
+        if (*y1 < 0) *y1 = 0;
+
+    } else {
+        *y0 = 0;
+        *y1 = 0;
+    }
+}
+
+extern "C" int fn_801FF854(int x0, int x1, int y0, int y1, const float* mask, const float* mdct, VFloor1Info_* info) {
+    int dy = y1 - y0;
+    int adx = x1 - x0;
+    int ady = abs(dy);
+    int base = dy / adx;
+    int sy = (dy < 0 ? base - 1 : base + 1);
+    int x = x0;
+    int y = y0;
+    int err = 0;
+    int val = fn_801FF0DC(mask + x);
+    int mse = 0;
+    int n = 0;
+
+    ady -= abs(base * adx);
+
+    mse = (y - val);
+    mse *= mse;
+    n++;
+    if (mdct[x] + info->twofitatten >= mask[x]) {
+        if (y + info->maxover < val) return (1);
+        if (y - info->maxunder > val) return (1);
+    }
+
+    while (++x < x1) {
+        err = err + ady;
+        if (err >= adx) {
+            err -= adx;
+            y += sy;
+        } else {
+            y += base;
+        }
+
+        val = fn_801FF0DC(mask + x);
+        mse += ((y - val) * (y - val));
+        n++;
+        if (mdct[x] + info->twofitatten >= mask[x]) {
+            if (val) {
+                if (y + info->maxover < val) return (1);
+                if (y - info->maxunder > val) return (1);
+            }
+        }
+    }
+
+    if (info->maxover * info->maxover / n > info->maxerr) return (0);
+    if (info->maxunder * info->maxunder / n > info->maxerr) return (0);
+    if (mse / n > info->maxerr) return (1);
+    return (0);
+}
+
+extern "C" int fn_801FFB08(int* A, int* B, int pos) {
+    if (A[pos] < 0)
+        return B[pos];
+    if (B[pos] < 0)
+        return A[pos];
+    return (A[pos] + B[pos]) >> 1;
+}
+
+// 801FFB3C floor1_fit .. 80200B4C floor1_inverse2
+extern "C" int* fn_801FFB3C(void* vb, VFloor1Look_* look, const float* logmdct, const float* logmask) {
+    long i, j;
+    VFloor1Info_* info = look->vi;
+    long n = look->n;
+    long posts = look->posts;
+    long nonzero = 0;
+    VLsfitAcc_ fits[64];
+    int fit_valueA[65];
+    int fit_valueB[65];
+
+    int loneighbor[65];
+    int hineighbor[65];
+    int* output = 0;
+    int memo[65];
+
+    for (i = 0; i < posts; i++) fit_valueA[i] = -200;
+    for (i = 0; i < posts; i++) fit_valueB[i] = -200;
+    for (i = 0; i < posts; i++) loneighbor[i] = 0;
+    for (i = 0; i < posts; i++) hineighbor[i] = 1;
+    for (i = 0; i < posts; i++) memo[i] = -1;
+
+    if (posts == 0) {
+        nonzero += fn_801FF25C(logmask, logmdct, 0, n, fits, n, info);
+    } else {
+        for (i = 0; i < posts - 1; i++)
+            nonzero += fn_801FF25C(logmask, logmdct, look->sorted_index[i], look->sorted_index[i + 1], fits + i, n, info);
+    }
+
+    if (nonzero) {
+        int y0 = -200;
+        int y1 = -200;
+        fn_801FF464(fits, posts - 1, &y0, &y1);
+
+        fit_valueA[0] = y0;
+        fit_valueB[0] = y0;
+        fit_valueB[1] = y1;
+        fit_valueA[1] = y1;
+
+        for (i = 2; i < posts; i++) {
+            int sortpos = look->reverse_index[i];
+            int ln = loneighbor[sortpos];
+            int hn = hineighbor[sortpos];
+
+            if (memo[ln] != hn) {
+                int lsortpos = look->reverse_index[ln];
+                int hsortpos = look->reverse_index[hn];
+                memo[ln] = hn;
+
+                {
+                    int lx = info->postlist[ln];
+                    int hx = info->postlist[hn];
+                    int ly = fn_801FFB08(fit_valueA, fit_valueB, ln);
+                    int hy = fn_801FFB08(fit_valueA, fit_valueB, hn);
+
+                    if (ly == -1 || hy == -1) {
+                        exit(1);
+                    }
+
+                    if (fn_801FF854(lx, hx, ly, hy, logmask, logmdct, info)) {
+                        int ly0 = -200;
+                        int ly1 = -200;
+                        int hy0 = -200;
+                        int hy1 = -200;
+                        fn_801FF464(fits + lsortpos, sortpos - lsortpos, &ly0, &ly1);
+                        fn_801FF464(fits + sortpos, hsortpos - sortpos, &hy0, &hy1);
+
+                        fit_valueB[ln] = ly0;
+                        if (ln == 0) fit_valueA[ln] = ly0;
+                        fit_valueA[i] = ly1;
+                        fit_valueB[i] = hy0;
+                        fit_valueA[hn] = hy1;
+                        if (hn == 1) fit_valueB[hn] = hy1;
+
+                        if (ly1 >= 0 || hy0 >= 0) {
+                            for (j = sortpos - 1; j >= 0; j--)
+                                if (hineighbor[j] == hn)
+                                    hineighbor[j] = i;
+                                else
+                                    break;
+                            for (j = sortpos + 1; j < posts; j++)
+                                if (loneighbor[j] == ln)
+                                    loneighbor[j] = i;
+                                else
+                                    break;
+                        }
+                    } else {
+                        fit_valueA[i] = -200;
+                        fit_valueB[i] = -200;
+                    }
+                }
+            }
+        }
+
+        output = (int*)fn_801FB630(vb, sizeof(*output) * posts);
+
+        output[0] = fn_801FFB08(fit_valueA, fit_valueB, 0);
+        output[1] = fn_801FFB08(fit_valueA, fit_valueB, 1);
+
+        for (i = 2; i < posts; i++) {
+            int ln = look->loneighbor[i - 2];
+            int hn = look->hineighbor[i - 2];
+            int x0 = info->postlist[ln];
+            int x1 = info->postlist[hn];
+            int y0 = output[ln];
+            int y1 = output[hn];
+
+            int predicted = fn_801FF0A0(x0, x1, y0, y1, info->postlist[i]);
+            int vx = fn_801FFB08(fit_valueA, fit_valueB, i);
+
+            if (vx >= 0 && predicted != vx) {
+                output[i] = vx;
+            } else {
+                output[i] = predicted | 0x8000;
+            }
+        }
+    }
+
+    return (output);
+}
+
+extern "C" int* fn_802002A0(void* vb, VFloor1Look_* look, int* A, int* B, int del) {
+    long i;
+    long posts = look->posts;
+    int* output = 0;
+
+    if (A && B) {
+        output = (int*)fn_801FB630(vb, sizeof(*output) * posts);
+
+        for (i = 0; i < posts; i++) {
+            output[i] = ((65536 - del) * (A[i] & 0x7fff) + del * (B[i] & 0x7fff) + 32768) >> 16;
+            if (A[i] & 0x8000 && B[i] & 0x8000) output[i] |= 0x8000;
+        }
+    }
+
+    return (output);
+}
+
+extern "C" int fn_80200390(void* opb, VBlock_* vb, VFloor1Look_* look, int* post, int* ilogmask) {
+    long i, j;
+    VFloor1Info_* info = look->vi;
+    long n = look->n;
+    long posts = look->posts;
+    VCodecSetup_* ci = vb->vd->vi->codec_setup;
+    int out[65];
+    VStaticCodebook_** sbooks = ci->book_param;
+    VCodebook_* books = ci->fullbooks;
+
+    if (post) {
+        for (i = 0; i < posts; i++) {
+            int val = post[i] & 0x7fff;
+            switch (info->mult) {
+            case 1:
+                val >>= 2;
+                break;
+            case 2:
+                val >>= 3;
+                break;
+            case 3:
+                val /= 12;
+                break;
+            case 4:
+                val >>= 4;
+                break;
+            }
+            post[i] = val | (post[i] & 0x8000);
+        }
+
+        out[0] = post[0];
+        out[1] = post[1];
+
+        for (i = 2; i < posts; i++) {
+            int ln = look->loneighbor[i - 2];
+            int hn = look->hineighbor[i - 2];
+            int x0 = info->postlist[ln];
+            int x1 = info->postlist[hn];
+            int y0 = post[ln];
+            int y1 = post[hn];
+
+            int predicted = fn_801FF0A0(x0, x1, y0, y1, info->postlist[i]);
+
+            if ((post[i] & 0x8000) || (predicted == post[i])) {
+                post[i] = predicted | 0x8000;
+                out[i] = 0;
+            } else {
+                int headroom = (look->quant_q - predicted < predicted ? look->quant_q - predicted : predicted);
+
+                int val = post[i] - predicted;
+
+                if (val < 0)
+                    if (val < -headroom)
+                        val = headroom - val - 1;
+                    else
+                        val = -1 - (val << 1);
+                else if (val >= headroom)
+                    val = val + headroom;
+                else
+                    val <<= 1;
+
+                out[i] = val;
+                post[ln] &= 0x7fff;
+                post[hn] &= 0x7fff;
+            }
+        }
+
+        fn_801ED248(opb, 1, 1);
+
+        look->frames++;
+        look->postbits += fn_801FE4FC(look->quant_q - 1) * 2;
+        fn_801ED248(opb, out[0], fn_801FE4FC(look->quant_q - 1));
+        fn_801ED248(opb, out[1], fn_801FE4FC(look->quant_q - 1));
+
+        for (i = 0, j = 2; i < info->partitions; i++) {
+            int class_ = info->partitionclass[i];
+            int cdim = info->class_dim[class_];
+            int csubbits = info->class_subs[class_];
+            int csub = 1 << csubbits;
+            int bookas[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+            int cval = 0;
+            int cshift = 0;
+            int k, l;
+
+            if (csubbits) {
+                int maxval[8];
+                for (k = 0; k < csub; k++) {
+                    int booknum = info->class_subbook[class_][k];
+                    if (booknum < 0) {
+                        maxval[k] = 1;
+                    } else {
+                        maxval[k] = sbooks[info->class_subbook[class_][k]]->entries;
+                    }
+                }
+                for (k = 0; k < cdim; k++) {
+                    for (l = 0; l < csub; l++) {
+                        int val = out[j + k];
+                        if (val < maxval[l]) {
+                            bookas[k] = l;
+                            break;
+                        }
+                    }
+                    cval |= bookas[k] << cshift;
+                    cshift += csubbits;
+                }
+                look->phrasebits += fn_801FD2D4(books + info->class_book[class_], cval, opb);
+            }
+
+            for (k = 0; k < cdim; k++) {
+                int book = info->class_subbook[class_][bookas[k]];
+                if (book >= 0) {
+                    if (out[j + k] < (books + book)->entries)
+                        look->postbits += fn_801FD2D4(books + book, out[j + k], opb);
+                }
+            }
+            j += cdim;
+        }
+
+        {
+            int hx = 0;
+            int lx = 0;
+            int ly = post[0] * info->mult;
+            for (j = 1; j < look->posts; j++) {
+                int current = look->forward_index[j];
+                int hy = post[current] & 0x7fff;
+                if (hy == post[current]) {
+                    hy *= info->mult;
+                    hx = info->postlist[current];
+
+                    fn_801FF1D8(lx, hx, ly, hy, ilogmask);
+
+                    lx = hx;
+                    ly = hy;
+                }
+            }
+            for (j = hx; j < vb->pcmend / 2; j++) ilogmask[j] = ly;
+            lbl_8054E070++;
+            return (1);
+        }
+    } else {
+        fn_801ED248(opb, 0, 1);
+        memset(ilogmask, 0, vb->pcmend / 2 * sizeof(*ilogmask));
+        lbl_8054E070++;
+        return (0);
+    }
+}
+
+extern "C" void* fn_802008B8(VBlock_* vb, VFloor1Look_* look) {
+    VFloor1Info_* info = look->vi;
+    VCodecSetup_* ci = vb->vd->vi->codec_setup;
+
+    int i, j, k;
+    VCodebook_* books = ci->fullbooks;
+
+    if (fn_801ED548(&vb->opb, 1) == 1) {
+        int* fit_value = (int*)fn_801FB630(vb, (look->posts) * sizeof(*fit_value));
+
+        fit_value[0] = fn_801ED548(&vb->opb, fn_801FE4FC(look->quant_q - 1));
+        fit_value[1] = fn_801ED548(&vb->opb, fn_801FE4FC(look->quant_q - 1));
+
+        for (i = 0, j = 2; i < info->partitions; i++) {
+            int class_ = info->partitionclass[i];
+            int cdim = info->class_dim[class_];
+            int csubbits = info->class_subs[class_];
+            int csub = 1 << csubbits;
+            int cval = 0;
+
+            if (csubbits) {
+                cval = fn_801FD524(books + info->class_book[class_], &vb->opb);
+
+                if (cval == -1) goto eop;
+            }
+
+            for (k = 0; k < cdim; k++) {
+                int book = info->class_subbook[class_][cval & (csub - 1)];
+                cval >>= csubbits;
+                if (book >= 0) {
+                    // reference: if (... == -1) goto eop; (written inverted for the branch layout)
+                    if ((fit_value[j + k] = fn_801FD524(books + book, &vb->opb)) != -1)
+                        continue;
+                    goto eop;
+                } else {
+                    fit_value[j + k] = 0;
+                }
+            }
+            j += cdim;
+        }
+
+        for (i = 2; i < look->posts; i++) {
+            int predicted = fn_801FF0A0(info->postlist[look->loneighbor[i - 2]],
+                                        info->postlist[look->hineighbor[i - 2]],
+                                        fit_value[look->loneighbor[i - 2]],
+                                        fit_value[look->hineighbor[i - 2]],
+                                        info->postlist[i]);
+            int hiroom = look->quant_q - predicted;
+            int loroom = predicted;
+            int room = (hiroom < loroom ? hiroom : loroom) << 1;
+            int val = fit_value[i];
+
+            if (val) {
+                if (val >= room) {
+                    if (hiroom > loroom) {
+                        val = val - loroom;
+                    } else {
+                        val = -1 - (val - hiroom);
+                    }
+                } else {
+                    if (val & 1) {
+                        val = -((val + 1) >> 1);
+                    } else {
+                        val >>= 1;
+                    }
+                }
+
+                fit_value[i] = val + predicted;
+                fit_value[look->loneighbor[i - 2]] &= 0x7fff;
+                fit_value[look->hineighbor[i - 2]] &= 0x7fff;
+
+            } else {
+                fit_value[i] = predicted | 0x8000;
+            }
+        }
+
+        return (fit_value);
+    }
+eop:
+    return (0);
+}
+
+extern "C" int fn_80200B4C(VBlock_* vb, VFloor1Look_* look, void* memo, float* out) {
+    VFloor1Info_* info = look->vi;
+
+    VCodecSetup_* ci = vb->vd->vi->codec_setup;
+    int n = ci->blocksizes[vb->W] / 2;
+    int j;
+
+    if (memo) {
+        int* fit_value = (int*)memo;
+        int hx = 0;
+        int lx = 0;
+        int ly = fit_value[0] * info->mult;
+        for (j = 1; j < look->posts; j++) {
+            int current = look->forward_index[j];
+            int hy = fit_value[current] & 0x7fff;
+            if (hy == fit_value[current]) {
+                hy *= info->mult;
+                hx = info->postlist[current];
+
+                fn_801FF11C(lx, hx, ly, hy, out);
+
+                lx = hx;
+                ly = hy;
+            }
+        }
+        for (j = hx; j < n; j++) out[j] *= FLOOR1_fromdB_LOOKUP[ly];
+        return (1);
+    }
+    memset(out, 0, sizeof(*out) * n);
+    return (0);
+}
+
+// 80200DF0 _v_readstring .. 80201708 vorbis_synthesis_headerin
+extern "C" void fn_80200DF0(VOggpack_* o, char* buf, int bytes) {
+    while (bytes--) {
+        *buf++ = fn_801ED548(o, 8);
+    }
+}
+
+extern "C" void fn_80200E58(VComment_* vc) {
+    memset(vc, 0, sizeof(*vc));
+}
+
+extern "C" void fn_80200E64(VComment_* vc) {
+    if (vc) {
+        long i;
+        for (i = 0; i < vc->comments; i++)
+            if (vc->user_comments[i]) fn_801E8C68(vc->user_comments[i]);
+        if (vc->user_comments) fn_801E8C68(vc->user_comments);
+        if (vc->comment_lengths) fn_801E8C68(vc->comment_lengths);
+        if (vc->vendor) fn_801E8C68(vc->vendor);
+    }
+    memset(vc, 0, sizeof(*vc));
+}
+
+extern "C" int fn_80200F18(VInfo_* vi, int zo) {
+    VCodecSetup_* ci = vi->codec_setup;
+    return ci ? ci->blocksizes[zo] : -1;
+}
+
+extern "C" void fn_80200F38(VInfo_* vi) {
+    memset(vi, 0, sizeof(*vi));
+    vi->codec_setup = (VCodecSetup_*)fn_801E8BAC(1, sizeof(VCodecSetup_));
+}
+
+extern "C" void fn_80200F7C(VInfo_* vi) {
+    VCodecSetup_* ci = vi->codec_setup;
+    int i;
+
+    if (ci) {
+        for (i = 0; i < ci->modes; i++)
+            if (ci->mode_param[i]) fn_801E8C68(ci->mode_param[i]);
+
+        for (i = 0; i < ci->maps; i++)
+            lbl_8054D1C8[ci->map_type[i]]->free_info(ci->map_param[i]);
+
+        for (i = 0; i < ci->floors; i++)
+            lbl_8054D1C0[ci->floor_type[i]]->free_info(ci->floor_param[i]);
+
+        for (i = 0; i < ci->residues; i++)
+            lbl_804561E0[ci->residue_type[i]]->free_info(ci->residue_param[i]);
+
+        for (i = 0; i < ci->books; i++) {
+            if (ci->book_param[i]) {
+                fn_801F4460(ci->book_param[i]);
+            }
+            if (ci->fullbooks)
+                fn_801F44A0(ci->fullbooks + i);
+        }
+        if (ci->fullbooks)
+            fn_801E8C68(ci->fullbooks);
+
+        for (i = 0; i < ci->psys; i++)
+            fn_801ED69C(ci->psy_param[i]);
+
+        fn_801E8C68(ci);
+    }
+
+    memset(vi, 0, sizeof(*vi));
+}
+
+extern "C" int fn_80201148(VInfo_* vi, VOggpack_* opb) {
+    VCodecSetup_* ci = vi->codec_setup;
+    if (!ci) return (-129);
+
+    vi->version = fn_801ED548(opb, 32);
+    if (vi->version != 0) return (-134);
+
+    vi->channels = fn_801ED548(opb, 8);
+    vi->rate = fn_801ED548(opb, 32);
+
+    vi->bitrate_upper = fn_801ED548(opb, 32);
+    vi->bitrate_nominal = fn_801ED548(opb, 32);
+    vi->bitrate_lower = fn_801ED548(opb, 32);
+
+    ci->blocksizes[0] = 1 << fn_801ED548(opb, 4);
+    ci->blocksizes[1] = 1 << fn_801ED548(opb, 4);
+
+    if (vi->rate < 1) goto err_out;
+    if (vi->channels < 1) goto err_out;
+    if (ci->blocksizes[0] < 8) goto err_out;
+    if (ci->blocksizes[1] < ci->blocksizes[0]) goto err_out;
+
+    if (fn_801ED548(opb, 1) != 1) goto err_out;
+
+    return (0);
+err_out:
+    fn_80200F7C(vi);
+    return (-133);
+}
+
+extern "C" int fn_80201294(VComment_* vc, VOggpack_* opb) {
+    int i;
+    int vendorlen = fn_801ED548(opb, 32);
+    if (vendorlen < 0) goto err_out;
+    vc->vendor = (char*)fn_801E8BAC(vendorlen + 1, 1);
+    fn_80200DF0(opb, vc->vendor, vendorlen);
+    vc->comments = fn_801ED548(opb, 32);
+    if (vc->comments < 0) goto err_out;
+    vc->user_comments = (char**)fn_801E8BAC(vc->comments + 1, sizeof(*vc->user_comments));
+    vc->comment_lengths = (int*)fn_801E8BAC(vc->comments + 1, sizeof(*vc->comment_lengths));
+
+    for (i = 0; i < vc->comments; i++) {
+        int len = fn_801ED548(opb, 32);
+        if (len < 0) goto err_out;
+        vc->comment_lengths[i] = len;
+        vc->user_comments[i] = (char*)fn_801E8BAC(len + 1, 1);
+        fn_80200DF0(opb, vc->user_comments[i], len);
+    }
+    if (fn_801ED548(opb, 1) != 1) goto err_out;
+
+    return (0);
+err_out:
+    fn_80200E64(vc);
+    return (-133);
+}
+
+extern "C" int fn_802013C4(VInfo_* vi, VOggpack_* opb) {
+    VCodecSetup_* ci = vi->codec_setup;
+    int i;
+    if (!ci) return (-129);
+
+    ci->books = fn_801ED548(opb, 8) + 1;
+    for (i = 0; i < ci->books; i++) {
+        ci->book_param[i] = (VStaticCodebook_*)fn_801E8BAC(1, 0x34);
+        if (fn_801FCFB8(opb, ci->book_param[i])) goto err_out;
+    }
+
+    {
+        int times = fn_801ED548(opb, 6) + 1;
+        for (i = 0; i < times; i++) {
+            int test = fn_801ED548(opb, 16);
+            if (test < 0 || test >= 1) goto err_out;
+        }
+    }
+
+    ci->floors = fn_801ED548(opb, 6) + 1;
+    for (i = 0; i < ci->floors; i++) {
+        ci->floor_type[i] = fn_801ED548(opb, 16);
+        if (ci->floor_type[i] < 0 || ci->floor_type[i] >= 2) goto err_out;
+        ci->floor_param[i] = lbl_8054D1C0[ci->floor_type[i]]->unpack(vi, opb);
+        if (!ci->floor_param[i]) goto err_out;
+    }
+
+    ci->residues = fn_801ED548(opb, 6) + 1;
+    for (i = 0; i < ci->residues; i++) {
+        ci->residue_type[i] = fn_801ED548(opb, 16);
+        if (ci->residue_type[i] < 0 || ci->residue_type[i] >= 3) goto err_out;
+        ci->residue_param[i] = lbl_804561E0[ci->residue_type[i]]->unpack(vi, opb);
+        if (!ci->residue_param[i]) goto err_out;
+    }
+
+    ci->maps = fn_801ED548(opb, 6) + 1;
+    for (i = 0; i < ci->maps; i++) {
+        ci->map_type[i] = fn_801ED548(opb, 16);
+        if (ci->map_type[i] != 0) goto err_out;   // = (< 0 || >= VI_MAPB), VI_MAPB == 1
+        ci->map_param[i] = lbl_8054D1C8[ci->map_type[i]]->unpack(vi, opb);
+        if (!ci->map_param[i]) goto err_out;
+    }
+
+    ci->modes = fn_801ED548(opb, 6) + 1;
+    for (i = 0; i < ci->modes; i++) {
+        ci->mode_param[i] = (VModeInfo_*)fn_801E8BAC(1, sizeof(*ci->mode_param[i]));
+        ci->mode_param[i]->blockflag = fn_801ED548(opb, 1);
+        ci->mode_param[i]->windowtype = fn_801ED548(opb, 16);
+        ci->mode_param[i]->transformtype = fn_801ED548(opb, 16);
+        ci->mode_param[i]->mapping = fn_801ED548(opb, 8);
+
+        if (ci->mode_param[i]->windowtype >= 1) goto err_out;
+        if (ci->mode_param[i]->transformtype >= 1) goto err_out;
+        if (ci->mode_param[i]->mapping >= ci->maps) goto err_out;
+    }
+
+    if (fn_801ED548(opb, 1) != 1) goto err_out;
+
+    return (0);
+err_out:
+    fn_80200F7C(vi);
+    return (-133);
+}
+
+extern "C" int fn_80201708(VInfo_* vi, VComment_* vc, VOggPacket_* op) {
+    VOggpack_ opb;
+
+    if (op) {
+        fn_801ED3F8(&opb, op->packet, op->bytes);
+
+        {
+            char buffer[6];
+            int packtype = fn_801ED548(&opb, 8);
+            memset(buffer, 0, 6);
+            fn_80200DF0(&opb, buffer, 6);
+            if (memcmp(buffer, "vorbis", 6)) {
+                return (-132);
+            }
+            switch (packtype) {
+            case 0x01:
+                if (!op->b_o_s) {
+                    return (-133);
+                }
+                if (vi->rate != 0) {
+                    return (-133);
+                }
+
+                return (fn_80201148(vi, &opb));
+
+            case 0x03:
+                if (vi->rate == 0) {
+                    return (-133);
+                }
+
+                return (fn_80201294(vc, &opb));
+
+            case 0x05:
+                if (vi->rate == 0 || vc->vendor == 0) {
+                    return (-133);
+                }
+
+                return (fn_802013C4(vi, &opb));
+
+            default:
+                return (-133);
+                break;
+            }
+        }
+    }
+    return (-133);
 }

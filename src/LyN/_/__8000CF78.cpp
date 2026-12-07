@@ -1,6 +1,5 @@
 // Wild Magic contact sets and intersection tests (Wml::FindIntersection, AxisTest, AxisFind, ContactConfig, ...),
 // 8000CF78-8000FA50 (packet D0517). Line3 ctor and accessors at the end.
-// Not written: 8000CF78 FindIntersection<float>(Triangle3, ...) (2348 bytes), status missing.
 #include "LyN/lyn.h"
 
 extern "C" void fn_800111D0(void* self);             // empty Vector3 default ctor, out of line (MTH_800110E4.cpp)
@@ -15,12 +14,16 @@ extern "C" void* fn_80007604(void* self);            // Box3 Center
 extern "C" void* fn_80010C48(void* self);            // Triangle3 Origin
 extern "C" void* fn_80010C50(void* self);            // Triangle3 Edge0
 extern "C" void* fn_80010C60(void* self);            // Triangle3 Edge1
+extern "C" void* fn_80010C4C(void* self);            // Triangle3 Origin (const)
+extern "C" void* fn_80010C58(void* self);            // Triangle3 Edge0 (const)
+extern "C" void* fn_80010C68(void* self);            // Triangle3 Edge1 (const)
 namespace Wml {
 
 template<int N, class Real> class Vector {
 public:
     Real Dot(const Vector& rkV) const;
     Real SquaredLength() const;
+    void Normalize();
     Vector operator+(const Vector& rkV) const;
     Vector operator-(const Vector& rkV) const;
     Vector operator-() const;
@@ -88,11 +91,12 @@ public:
     Vector3<Real> m_kDirection;
 };
 
-// ContactConfig: 9 words of vertex data (copied as words), then the projection interval.
+// ContactConfig: projection map (tie pattern), 8 vertex indices, then the projection interval.
+// No user operator=: the implicit one is emitted out of line at its first use (AxisFind), at 8000E198.
 template<class Real> class ContactConfig {
 public:
-    ContactConfig& operator=(const ContactConfig& rkC);
-    unsigned long m_aulData[9];
+    int m_iMap;                                       // 0x00
+    int m_aiIndex[8];                                 // 0x04
     Real m_fMin;                                      // 0x24
     Real m_fMax;                                      // 0x28
 };
@@ -102,6 +106,10 @@ enum ContactSide { CS_LEFT = 0, CS_RIGHT = 1 };
 template<class Real> bool FindIntersection(const Segment3<Real>& rkSeg, const Vector3<Real>& rkD, const Sphere3<Real>& rkS,
                                            const Vector3<Real>& rkE, Real& rfT, Real fTMax, int& riNum,
                                            Vector3<Real>* akPt, const Vector3<Real>& rkA);
+
+template<class Real> bool FindIntersection(const Triangle3<Real>& rkTri, const Vector3<Real>& rkTriVelocity,
+                                           const Sphere3<Real>& rkSphere, const Vector3<Real>& rkSphVelocity,
+                                           Real& rfTFirst, Real fTMax, int& riQuantity, Vector3<Real>* akP);
 
 template<class Real> void BoxProjection(const Vector3<Real>& rkP, const Box3<Real>& rkBox, Real& rfMin, Real& rfMax);
 template<class Real> void GetBoxConfiguration(const Vector3<Real>& rkP, const Box3<Real>& rkBox, ContactConfig<Real>& rkCfg);
@@ -140,7 +148,149 @@ template<class Real> bool FindTriSphrCoplanarIntersection(int i, const Wml::Vect
 
 extern Wml::Vector3<float> lbl_804A0E68;             // shared default vector, source of the copy ctors
 
-// NONMATCHING: 99.8% logic follows the asm; the discriminant/root block is scheduled differently and the frame is larger
+#define TRI_ORIGIN(t) (*(const Wml::Vector3<float>*)fn_80010C4C((void*)&(t)))
+#define TRI_EDGE0(t) (*(const Wml::Vector3<float>*)fn_80010C58((void*)&(t)))
+#define TRI_EDGE1(t) (*(const Wml::Vector3<float>*)fn_80010C68((void*)&(t)))
+#define SPH_CENTER(s) (*(const Wml::Vector3<float>*)fn_80010BF4((void*)&(s)))
+#define SPH_RADIUS(s) (*(const float*)fn_80010C00((void*)&(s)))
+#define SEG_ORIGIN(g) (*(Wml::Vector3<float>*)fn_80010B98((void*)&(g)))
+#define SEG_DIRECTION(g) (*(Wml::Vector3<float>*)fn_80010BA0((void*)&(g)))
+
+// 8000CF78: moving triangle against moving sphere (Wild Magic IntrTri3Sph3, Ubisoft variant).
+// Sphere already cutting the triangle plane: edge tests decide between the edge segments (FindIntersection on a
+// Segment3) and the coplanar edge sweeps; a sphere centre inside all three edge planes is reported as rfTFirst = -1,
+// riQuantity = 666 with the centre projected onto the plane. Otherwise the nearest sphere point is swept to the plane
+// and the hit point is classified against the edges (face hit, edge segment or vertex).
+template<> bool Wml::FindIntersection<float>(const Wml::Triangle3<float>& rkTri,
+                                             const Wml::Vector3<float>& rkTriVelocity,
+                                             const Wml::Sphere3<float>& rkSphere,
+                                             const Wml::Vector3<float>& rkSphVelocity, float& rfTFirst, float fTMax,
+                                             int& riQuantity, Wml::Vector3<float>* akP) {
+    Wml::Vector3<float> akV[3] = {TRI_ORIGIN(rkTri), TRI_ORIGIN(rkTri) + TRI_EDGE0(rkTri),
+                                  TRI_ORIGIN(rkTri) + TRI_EDGE1(rkTri)};
+    Wml::Vector3<float> akE[3] = {akV[1] - akV[0], akV[2] - akV[1], akV[0] - akV[2]};
+    rfTFirst = 0.0f;
+    Wml::Vector3<float> kN = akE[1].Cross(akE[0]);
+    float fNdC = kN.Dot(SPH_CENTER(rkSphere));
+    float fNormRadiusSqr = kN.SquaredLength() * SPH_RADIUS(rkSphere) * SPH_RADIUS(rkSphere);
+    float fNdT = kN.Dot(akV[0]);
+    float fDist = fNdC - fNdT;
+    Wml::Vector3<float> akExN[3] = {akE[0].Cross(kN), akE[1].Cross(kN), akE[2].Cross(kN)};
+    Wml::Segment3<float> kTestSeg;
+
+    if (fDist * fDist <= fNormRadiusSqr) {
+        float afDist[3];
+        bool abInside[3];
+        for (int i = 0; i < 3; i++) {
+            afDist[i] = akExN[i].Dot(SPH_CENTER(rkSphere)) - akExN[i].Dot(akV[i]);
+            abInside[i] = afDist[i] >= 0.0f;
+        }
+        if (abInside[0]) {
+            if (abInside[1]) {
+                if (abInside[2]) {
+                    Wml::Vector3<float> kPoint;
+                    Wml::Vector3<float> kNormal;
+                    Wml::Vector3<float> kVel(rkSphVelocity - rkTriVelocity);
+                    Wml::Vector3<float> kUnused;
+                    kNormal = kN;
+                    kNormal.Normalize();
+                    kPoint = SPH_CENTER(rkSphere) + SPH_RADIUS(rkSphere) * kNormal;
+                    float fPlane = kNormal.Dot(akV[0]);
+                    float fDiff = fPlane - kNormal.Dot(kPoint);
+                    rfTFirst = -1.0f;
+                    riQuantity = 666;
+                    akP[0] = kPoint + fDiff * kNormal;
+                    return true;
+                }
+                SEG_ORIGIN(kTestSeg) = akV[2];
+                SEG_DIRECTION(kTestSeg) = akE[2];
+                return Wml::FindIntersection<float>(kTestSeg, rkTriVelocity, rkSphere, rkSphVelocity, rfTFirst, fTMax,
+                                                    riQuantity, akP, kN);
+            }
+            if (abInside[2]) {
+                SEG_ORIGIN(kTestSeg) = akV[1];
+                SEG_DIRECTION(kTestSeg) = akE[1];
+                return Wml::FindIntersection<float>(kTestSeg, rkTriVelocity, rkSphere, rkSphVelocity, rfTFirst, fTMax,
+                                                    riQuantity, akP, kN);
+            }
+            return FindTriSphrCoplanarIntersection<float>(2, akV, kN, akExN[2], akE[2], rkSphere, rkTriVelocity,
+                                                          rkSphVelocity, rfTFirst, fTMax, riQuantity, akP);
+        }
+        if (abInside[1]) {
+            if (abInside[2]) {
+                SEG_ORIGIN(kTestSeg) = akV[0];
+                SEG_DIRECTION(kTestSeg) = akE[0];
+                return Wml::FindIntersection<float>(kTestSeg, rkTriVelocity, rkSphere, rkSphVelocity, rfTFirst, fTMax,
+                                                    riQuantity, akP, kN);
+            }
+            return FindTriSphrCoplanarIntersection<float>(0, akV, kN, akExN[0], akE[0], rkSphere, rkTriVelocity,
+                                                          rkSphVelocity, rfTFirst, fTMax, riQuantity, akP);
+        }
+        if (abInside[2]) {
+            return FindTriSphrCoplanarIntersection<float>(1, akV, kN, akExN[1], akE[1], rkSphere, rkTriVelocity,
+                                                          rkSphVelocity, rfTFirst, fTMax, riQuantity, akP);
+        }
+        return false;
+    }
+
+    Wml::Vector3<float> kVel(rkSphVelocity - rkTriVelocity);
+    kN.Normalize();
+    Wml::Vector3<float> kSpherePoint;
+    if (fNdC > fNdT) {
+        if (kVel.Dot(kN) >= 0.0f) return false;
+        kSpherePoint = SPH_CENTER(rkSphere) - SPH_RADIUS(rkSphere) * kN;
+    } else {
+        if (kVel.Dot(kN) <= 0.0f) return false;
+        kSpherePoint = SPH_CENTER(rkSphere) + SPH_RADIUS(rkSphere) * kN;
+    }
+    float fPlane = kN.Dot(akV[0]);
+    float fPoint = kN.Dot(kSpherePoint);
+    float fT = (fPlane - fPoint) / kN.Dot(kVel);
+    Wml::Vector3<float> kIntr(kSpherePoint + fT * kVel);
+    bool abInside[3];
+    for (int i = 0; i < 3; i++) {
+        abInside[i] = akExN[i].Dot(kIntr) >= akExN[i].Dot(akV[i]);
+    }
+    if (abInside[0]) {
+        if (abInside[1]) {
+            if (abInside[2]) {
+                if (fT > fTMax) return false;
+                rfTFirst = fT;
+                riQuantity = 1;
+                akP[0] = kIntr + fT * rkTriVelocity;
+                return true;
+            }
+            SEG_ORIGIN(kTestSeg) = akV[2];
+            SEG_DIRECTION(kTestSeg) = akE[2];
+            return Wml::FindIntersection<float>(kTestSeg, rkTriVelocity, rkSphere, rkSphVelocity, rfTFirst, fTMax,
+                                                riQuantity, akP, kN);
+        }
+        if (abInside[2]) {
+            SEG_ORIGIN(kTestSeg) = akV[1];
+            SEG_DIRECTION(kTestSeg) = akE[1];
+            return Wml::FindIntersection<float>(kTestSeg, rkTriVelocity, rkSphere, rkSphVelocity, rfTFirst, fTMax,
+                                                riQuantity, akP, kN);
+        }
+        return FindSphereVertexIntersection<float>(akV[2], rkSphere, rkSphVelocity, rkTriVelocity, rfTFirst, fTMax,
+                                                   riQuantity, akP);
+    }
+    if (abInside[1]) {
+        if (abInside[2]) {
+            SEG_ORIGIN(kTestSeg) = akV[0];
+            SEG_DIRECTION(kTestSeg) = akE[0];
+            return Wml::FindIntersection<float>(kTestSeg, rkTriVelocity, rkSphere, rkSphVelocity, rfTFirst, fTMax,
+                                                riQuantity, akP, kN);
+        }
+        return FindSphereVertexIntersection<float>(akV[0], rkSphere, rkSphVelocity, rkTriVelocity, rfTFirst, fTMax,
+                                                   riQuantity, akP);
+    }
+    if (abInside[2]) {
+        return FindSphereVertexIntersection<float>(akV[1], rkSphere, rkSphVelocity, rkTriVelocity, rfTFirst, fTMax,
+                                                   riQuantity, akP);
+    }
+    return false;
+}
+
 // 8000D8A4: swept vertex P + t*B against sphere; the first root is the contact time and point
 template<> bool FindSphereVertexIntersection<float>(const Wml::Vector3<float>& rkP, const Wml::Sphere3<float>& rkS,
                                                     const Wml::Vector3<float>& rkA, const Wml::Vector3<float>& rkB,
@@ -148,8 +298,7 @@ template<> bool FindSphereVertexIntersection<float>(const Wml::Vector3<float>& r
     Wml::Vector3<float> kD(rkA - rkB);
     Wml::Vector3<float> kCP3(*(Wml::Vector3<float>*)fn_80010BF4((void*)&rkS) - rkP);
     Wml::Vector3<float> kCross = kCP3.Cross(kD);
-    float fR = *(float*)fn_80010C00((void*)&rkS);
-    float fR2 = fR * *(float*)fn_80010C00((void*)&rkS);
+    float fR2 = *(float*)fn_80010C00((void*)&rkS) * *(float*)fn_80010C00((void*)&rkS);
     float fDSq = kD.SquaredLength();
     if (kCross.SquaredLength() > fR2 * fDSq) return false;
     float fDot = kCP3.Dot(kD);
@@ -165,7 +314,6 @@ template<> bool FindSphereVertexIntersection<float>(const Wml::Vector3<float>& r
     return true;
 }
 
-// NONMATCHING: 99.8% logic follows the asm; the Segment3 temporaries and the FindIntersection call site are laid out differently
 // 8000DA6C: edge i of triangle akTri swept against sphere rkS (coplanar case); the segment is fed to FindIntersection
 template<> bool FindTriSphrCoplanarIntersection<float>(int i, const Wml::Vector3<float>* akTri,
                                                        const Wml::Vector3<float>& rkA, const Wml::Vector3<float>& rkB,
@@ -173,8 +321,7 @@ template<> bool FindTriSphrCoplanarIntersection<float>(int i, const Wml::Vector3
                                                        const Wml::Vector3<float>& rkD, const Wml::Vector3<float>& rkE,
                                                        float& rfT, float fTMax, int& riNum, Wml::Vector3<float>* akPt) {
     Wml::Vector3<float> kPC(akTri[i] - *(Wml::Vector3<float>*)fn_80010BF4((void*)&rkS));
-    float fR = *(float*)fn_80010C00((void*)&rkS);
-    float fR2 = fR * *(float*)fn_80010C00((void*)&rkS);
+    float fR2 = *(float*)fn_80010C00((void*)&rkS) * *(float*)fn_80010C00((void*)&rkS);
     if (kPC.SquaredLength() < fR2) {
         rfT = 0.0f;
         return false;
@@ -203,313 +350,363 @@ template<> bool FindTriSphrCoplanarIntersection<float>(int i, const Wml::Vector3
     return Wml::FindIntersection<float>(kSeg, rkD, rkS, rkE, rfT, fTMax, riNum, akPt, rkA);
 }
 
-// NONMATCHING: 92.6% interval return layout differs (ble/li shared exit), logic verified
-// 8000DD2C: interval overlap of [fA,fB] and [fC,fD] along rkA, rkB, with the times rfT0 (entry) and rfT1 (exit)
-template<> bool Wml::AxisTest<float>(const Wml::Vector3<float>& rkA, const Wml::Vector3<float>& rkB, float fA,
-                                     float fB, float fC, float fD, float& rfT0, float& rfT1, float fTMax) {
-    float fDot = rkB.Dot(rkA);
-    if (fD < fA) {
-        if (fDot <= 0.0f) return false;
-        float t = (fA - fD) / fDot;
-        if (t > rfT0) rfT0 = t;
-        if (rfT0 > fTMax) return false;
-        t = (fB - fC) / fDot;
-        if (t < fTMax) rfT1 = t;
-        if (rfT0 > rfT1) return false;
-        return true;
-    }
-    if (fB < fC) {
-        if (fDot >= 0.0f) return false;
-        float t = (fB - fC) / fDot;
-        if (t > rfT0) rfT0 = t;
-        if (rfT0 > fTMax) return false;
-        t = (fA - fD) / fDot;
-        if (t < fTMax) rfT1 = t;
-        if (rfT0 > rfT1) return false;
-        return true;
-    }
-    if (fDot > 0.0f) {
-        float t = (fB - fC) / fDot;
-        if (t < rfT1) rfT1 = t;
+// 8000DD2C: separating-axis test of two moving intervals [fUMin,fUMax] (static) and [fVMin,fVMax] moving at
+// rkAxis.rkVel; narrows [rfTFirst, rfTLast]. Note: in the disjoint cases the last time is only taken when it is
+// below fTMax (not below rfTLast), as in this Wild Magic version.
+template<> bool Wml::AxisTest<float>(const Wml::Vector3<float>& rkVel, const Wml::Vector3<float>& rkAxis,
+                                     float fUMin, float fUMax, float fVMin, float fVMax, float& rfTFirst,
+                                     float& rfTLast, float fTMax) {
+    float fSpeed = rkAxis.Dot(rkVel);
+    float fT;
+    if (fVMax < fUMin) {
+        if (fSpeed <= 0.0f) return false;
+        fT = (fUMin - fVMax) / fSpeed;
+        if (fT > rfTFirst) rfTFirst = fT;
+        if (rfTFirst > fTMax) return false;
+        fT = (fUMax - fVMin) / fSpeed;
+        if (fT < fTMax) rfTLast = fT;
+        if (rfTFirst > rfTLast) return false;
+    } else if (fUMax < fVMin) {
+        if (fSpeed >= 0.0f) return false;
+        fT = (fUMax - fVMin) / fSpeed;
+        if (fT > rfTFirst) rfTFirst = fT;
+        if (rfTFirst > fTMax) return false;
+        fT = (fUMin - fVMax) / fSpeed;
+        if (fT < fTMax) rfTLast = fT;
+        if (rfTFirst > rfTLast) return false;
     } else {
-        if (fDot >= 0.0f) return true;
-        float t = (fA - fD) / fDot;
-        if (t < rfT1) rfT1 = t;
+        if (fSpeed > 0.0f) {
+            fT = (fUMax - fVMin) / fSpeed;
+            if (fT < rfTLast) rfTLast = fT;
+            if (rfTFirst > rfTLast) return false;
+        } else if (fSpeed < 0.0f) {
+            fT = (fUMin - fVMax) / fSpeed;
+            if (fT < rfTLast) rfTLast = fT;
+            if (rfTFirst > rfTLast) return false;
+        }
     }
-    if (rfT0 > rfT1) return false;
     return true;
 }
 
-// NONMATCHING: 93.2% interval return layout differs (ble/li shared exit), logic verified
-// 8000DF4C: the same interval test on two contact configurations; reSide is CS_LEFT or CS_RIGHT for the entry side
-template<> bool Wml::AxisFind<float>(const Wml::Vector3<float>& rkA0, const Wml::Vector3<float>& rkA1,
-                                     const Wml::ContactConfig<float>& rkC0, const Wml::ContactConfig<float>& rkC1,
-                                     Wml::ContactSide& reSide, Wml::ContactConfig<float>& rkOut0,
-                                     Wml::ContactConfig<float>& rkOut1, float& rfT0, float& rfT1, float fTMax) {
-    float fDot = rkA1.Dot(rkA0);
-    if (rkC1.m_fMax < rkC0.m_fMin) {
-        if (fDot <= 0.0f) return false;
-        float t = (rkC0.m_fMin - rkC1.m_fMax) / fDot;
-        if (t > rfT0) {
-            rfT0 = t;
+// 8000DF4C: AxisTest on two contact configurations; when the first contact time grows it records the side
+// (CS_LEFT: V reaches U from the left, CS_RIGHT: from the right) and copies both configurations to the outputs.
+template<> bool Wml::AxisFind<float>(const Wml::Vector3<float>& rkVel, const Wml::Vector3<float>& rkAxis,
+                                     const Wml::ContactConfig<float>& rkCfgU, const Wml::ContactConfig<float>& rkCfgV,
+                                     Wml::ContactSide& reSide, Wml::ContactConfig<float>& rkTUC,
+                                     Wml::ContactConfig<float>& rkTVC, float& rfTFirst, float& rfTLast,
+                                     float fTMax) {
+    float fSpeed = rkAxis.Dot(rkVel);
+    float fT;
+    if (rkCfgV.m_fMax < rkCfgU.m_fMin) {
+        if (fSpeed <= 0.0f) return false;
+        fT = (rkCfgU.m_fMin - rkCfgV.m_fMax) / fSpeed;
+        if (fT > rfTFirst) {
+            rfTFirst = fT;
             reSide = CS_LEFT;
-            rkOut0 = rkC0;
-            rkOut1 = rkC1;
+            rkTUC = rkCfgU;
+            rkTVC = rkCfgV;
         }
-        if (rfT0 > fTMax) return false;
-        t = (rkC0.m_fMax - rkC1.m_fMin) / fDot;
-        if (t < fTMax) rfT1 = t;
-        if (rfT0 > rfT1) return false;
-        return true;
-    }
-    if (rkC0.m_fMax < rkC1.m_fMin) {
-        if (fDot >= 0.0f) return false;
-        float t = (rkC0.m_fMax - rkC1.m_fMin) / fDot;
-        if (t > rfT0) {
-            rfT0 = t;
+        if (rfTFirst > fTMax) return false;
+        fT = (rkCfgU.m_fMax - rkCfgV.m_fMin) / fSpeed;
+        if (fT < fTMax) rfTLast = fT;
+        if (rfTFirst > rfTLast) return false;
+    } else if (rkCfgU.m_fMax < rkCfgV.m_fMin) {
+        if (fSpeed >= 0.0f) return false;
+        fT = (rkCfgU.m_fMax - rkCfgV.m_fMin) / fSpeed;
+        if (fT > rfTFirst) {
+            rfTFirst = fT;
             reSide = CS_RIGHT;
-            rkOut0 = rkC0;
-            rkOut1 = rkC1;
+            rkTUC = rkCfgU;
+            rkTVC = rkCfgV;
         }
-        if (rfT0 > fTMax) return false;
-        t = (rkC0.m_fMin - rkC1.m_fMax) / fDot;
-        if (t < fTMax) rfT1 = t;
-        if (rfT0 > rfT1) return false;
-        return true;
-    }
-    if (fDot > 0.0f) {
-        float t = (rkC0.m_fMax - rkC1.m_fMin) / fDot;
-        if (t < rfT1) rfT1 = t;
+        if (rfTFirst > fTMax) return false;
+        fT = (rkCfgU.m_fMin - rkCfgV.m_fMax) / fSpeed;
+        if (fT < fTMax) rfTLast = fT;
+        if (rfTFirst > rfTLast) return false;
     } else {
-        if (fDot >= 0.0f) return true;
-        float t = (rkC0.m_fMin - rkC1.m_fMax) / fDot;
-        if (t < rfT1) rfT1 = t;
+        if (fSpeed > 0.0f) {
+            fT = (rkCfgU.m_fMax - rkCfgV.m_fMin) / fSpeed;
+            if (fT < rfTLast) rfTLast = fT;
+            if (rfTFirst > rfTLast) return false;
+        } else if (fSpeed < 0.0f) {
+            fT = (rkCfgU.m_fMin - rkCfgV.m_fMax) / fSpeed;
+            if (fT < rfTLast) rfTLast = fT;
+            if (rfTFirst > rfTLast) return false;
+        }
     }
-    if (rfT0 > rfT1) return false;
     return true;
 }
 
-// NONMATCHING: 48.9% the target copies the 9 words with lwzu/stwu; this loop keeps separate addi updates
-// 8000E198: word copy of the 9 vertex words, then the two interval floats
-template<> Wml::ContactConfig<float>& Wml::ContactConfig<float>::operator=(const ContactConfig& rkC) {
-    unsigned long* d = m_aulData;
-    const unsigned long* s = rkC.m_aulData;
-    unsigned long w0 = s[0];
-    d[0] = w0;
-    s = s + 1;
-    d = d + 1;
-    for (int i = 0; i < 8; i++) {
-        *d++ = *s++;
-    }
-    m_fMin = rkC.m_fMin;
-    m_fMax = rkC.m_fMax;
-    return *this;
-}
+// 8000E198: Wml::ContactConfig<float>::operator= is compiler-generated (see the class).
 
-// NONMATCHING: 57.2% logic follows the asm (entry/exit intersections, wrap-around); frame and temp order differ
-// 8000E1D8: Sutherland-Hodgman clip of a convex polygon against rkN.X - fConstant >= 0 (eps-biased test).
-// The temporary polygon is written back to akVertex with its new quantity in riQuantity.
-template<> void Wml::ClipConvexPolygonAgainstPlane<float>(const Wml::Vector3<float>& rkN, float fConstant,
-                                                          int& riQuantity, Wml::Vector3<float>* akVertex) {
+// 8000E1D8: Sutherland-Hodgman clip of a convex polygon (or a segment when riQuantity == 2) against the
+// half-space rkN.X - fConstant >= 0 (the test is biased by |fConstant| * 1e-7 towards the positive side).
+// The clipped polygon (at most 8 vertices) is written back to akP and its vertex count to riQuantity.
+template<> void Wml::ClipConvexPolygonAgainstPlane<float>(const Wml::Vector3<float>& rkNormal, float fConstant,
+                                                          int& riQuantity, Wml::Vector3<float>* akP) {
+    int iQuantity = riQuantity;
+    int iPositive = 0, iNegative = 0, iPIndex = -1;
     float afTest[8];
-    Wml::Vector3<float> akTemp[8];
-    int iPositive = 0, iNegative = 0, iFirst = -1;
-    for (int i = 0; i < riQuantity; i++) {
-        float fDiff = rkN.Dot(akVertex[i]) - fConstant;
-        afTest[i] = 0.0000001f * Wml::Math<float>::FAbs(fConstant) + fDiff;
-        if (afTest[i] < 0.0f) {
-            iNegative++;
-        } else {
+    int i;
+    for (i = 0; i < riQuantity; i++) {
+        afTest[i] = rkNormal.Dot(akP[i]) - fConstant + 0.0000001f * Wml::Math<float>::FAbs(fConstant);
+        if (afTest[i] >= 0.0f) {
             iPositive++;
-            if (iFirst < 0) iFirst = i;
+            if (iPIndex < 0) iPIndex = i;
+        } else {
+            iNegative++;
         }
     }
+
     if (riQuantity == 2) {
-        if (iPositive <= 0) {
+        if (iPositive > 0) {
+            if (iNegative > 0) {
+                int iClip;
+                if (iPIndex == 0) {
+                    iClip = 1;
+                } else {
+                    iClip = 0;
+                }
+                float fT = afTest[iPIndex] / (afTest[iPIndex] - afTest[iClip]);
+                akP[iClip] = akP[iPIndex] + fT * (akP[iClip] - akP[iPIndex]);
+            }
+        } else {
             riQuantity = 0;
-            return;
-        }
-        if (iNegative <= 0) return;
-        int other = (iFirst == 0) ? 1 : 0;
-        float t = afTest[iFirst] / (afTest[iFirst] - afTest[other]);
-        Wml::Vector<3, float> d = akVertex[other] - akVertex[iFirst];
-        akVertex[other] = akVertex[iFirst] + t * d;
-        return;
-    }
-    if (iPositive <= 0) {
-        riQuantity = 0;
-        return;
-    }
-    if (iNegative <= 0) return;
-
-    int n = riQuantity;
-    int k = 0;
-    if (iFirst > 0) {
-        float t = afTest[iFirst] / (afTest[iFirst] - afTest[iFirst - 1]);
-        Wml::Vector<3, float> d = akVertex[iFirst - 1] - akVertex[iFirst];
-        akTemp[k++] = akVertex[iFirst] + t * d;
-        int i = iFirst;
-        while (i < n && afTest[i] >= 0.0f) akTemp[k++] = akVertex[i++];
-        int prev;
-        if (i >= n) {
-            i = 0;
-            prev = n - 1;
-        } else {
-            prev = i - 1;
-        }
-        t = afTest[i] / (afTest[i] - afTest[prev]);
-        d = akVertex[prev] - akVertex[i];
-        akTemp[k++] = akVertex[i] + t * d;
-    } else {
-        int i = 0;
-        while (i < n && afTest[i] >= 0.0f) akTemp[k++] = akVertex[i++];
-        float t = afTest[i] / (afTest[i] - afTest[i - 1]);
-        Wml::Vector<3, float> d = akVertex[i - 1] - akVertex[i];
-        akTemp[k++] = akVertex[i] + t * d;
-        while (i < n && afTest[i] < 0.0f) i++;
-        if (i >= n) {
-            t = afTest[0] / (afTest[0] - afTest[n - 1]);
-            d = akVertex[n - 1] - akVertex[0];
-            akTemp[k++] = akVertex[0] + t * d;
-        } else {
-            t = afTest[i] / (afTest[i] - afTest[i - 1]);
-            d = akVertex[i - 1] - akVertex[i];
-            akTemp[k++] = akVertex[i] + t * d;
-            while (i < n && afTest[i] >= 0.0f) akTemp[k++] = akVertex[i++];
-        }
-    }
-    memcpy(akVertex, akTemp, k * sizeof(Wml::Vector3<float>));
-    riQuantity = k;
-}
-
-// NONMATCHING: 91.0% accumulation order of the three |projection| terms differs (register choice)
-// 8000E768
-template<> void Wml::BoxProjection<float>(const Wml::Vector3<float>& rkP, const Wml::Box3<float>& rkBox, float& rfMin,
-                                          float& rfMax) {
-    float fC = rkP.Dot(*(const Wml::Vector3<float>*)fn_80007604((void*)&rkBox));
-    float fP1 = rkP.Dot(rkBox.Axis(1));
-    float fT1 = Wml::Math<float>::FAbs(rkBox.Extent(1) * fP1);
-    float fP0 = rkP.Dot(rkBox.Axis(0));
-    float fT0 = Wml::Math<float>::FAbs(rkBox.Extent(0) * fP0);
-    float fP2 = rkP.Dot(rkBox.Axis(2));
-    float fT2 = Wml::Math<float>::FAbs(rkBox.Extent(2) * fP2);
-    float fSum = fT2 + (fT0 + fT1);
-    rfMin = fC - fSum;
-    rfMax = fC + fSum;
-}
-
-// NONMATCHING: 17.2% decision tree transcribed leaf by leaf from the asm (same stores); spill and branch layout differ
-// 8000E8B0: which box face/edge/corner the point lies beyond; the leaves store the vertex-order words, 0x24/0x28 the interval
-template<> void Wml::GetBoxConfiguration<float>(const Wml::Vector3<float>& rkP, const Wml::Box3<float>& rkBox,
-                                                Wml::ContactConfig<float>& rkCfg) {
-    const float fEps = 0.0000001f;
-    unsigned long* w = rkCfg.m_aulData;
-    float d0 = rkP.Dot(rkBox.Axis(0));
-    float d1 = rkP.Dot(rkBox.Axis(1));
-    float d2 = rkP.Dot(rkBox.Axis(2));
-    float a0 = Wml::Math<float>::FAbs(d0);
-    float a1 = Wml::Math<float>::FAbs(d1);
-    float a2 = Wml::Math<float>::FAbs(d2);
-    float fR;
-    if (!(a0 < fEps)) {
-        if (a1 < fEps) {
-            if (!(a2 < fEps)) {
-                w[0] = 7;
-                fR = a2 * rkBox.Extent(2);
-                fR = a0 * rkBox.Extent(0) + fR;
-                if (d0 > 0.0f) {
-                    if (d2 > 0.0f) {
-                        w[1] = 0; w[2] = 2; w[7] = 5; w[8] = 7;
-                    } else {
-                        w[1] = 4; w[2] = 6; w[7] = 1; w[8] = 3;
-                    }
-                } else {
-                    if (d2 > 0.0f) {
-                        w[1] = 1; w[2] = 3; w[7] = 4; w[8] = 6;
-                    } else {
-                        w[1] = 5; w[2] = 7; w[7] = 0; w[8] = 2;
-                    }
-                }
-            } else {
-                w[0] = 6;
-                fR = a0 * rkBox.Extent(0);
-                if (d0 > 0.0f) {
-                    w[1] = 0; w[2] = 2; w[3] = 6; w[4] = 4; w[5] = 5; w[6] = 7; w[7] = 3; w[8] = 1;
-                } else {
-                    w[5] = 0; w[6] = 2; w[7] = 6; w[8] = 4; w[1] = 5; w[2] = 7; w[3] = 3; w[4] = 1;
-                }
-            }
-        } else {
-            if (a2 < fEps) {
-                w[0] = 7;
-                fR = a1 * rkBox.Extent(1);
-                fR = a0 * rkBox.Extent(0) + fR;
-                if (d0 > 0.0f) {
-                    if (d1 > 0.0f) {
-                        w[1] = 0; w[2] = 4; w[7] = 3; w[8] = 7;
-                    } else {
-                        w[1] = 2; w[2] = 6; w[7] = 1; w[8] = 5;
-                    }
-                } else {
-                    if (d1 > 0.0f) {
-                        w[1] = 1; w[2] = 5; w[7] = 2; w[8] = 6;
-                    } else {
-                        w[1] = 3; w[2] = 7; w[7] = 0; w[8] = 4;
-                    }
-                }
-            } else {
-                w[0] = 8;
-                fR = a1 * rkBox.Extent(1);
-                fR = a0 * rkBox.Extent(0) + fR;
-                fR = a2 * rkBox.Extent(2) + fR;
-                int r4 = (d1 > 0.0f) ? 0 : 2;
-                int s0 = (d0 > 0.0f) ? 0 : 1;
-                int r3 = (d2 > 0.0f) ? 0 : 4;
-                w[1] = (unsigned long)(r3 + s0 + r4);
-                w[8] = (unsigned long)(7 - (int)w[1]);
-            }
         }
     } else {
-        if (a1 >= fEps) {
-            if (a2 >= fEps) {
-                w[0] = 7;
-                fR = a2 * rkBox.Extent(2);
-                fR = a1 * rkBox.Extent(1) + fR;
-                if (d1 > 0.0f) {
-                    if (d2 > 0.0f) {
-                        w[1] = 0; w[2] = 1; w[7] = 6; w[8] = 7;
+        if (iPositive > 0) {
+            if (iNegative > 0) {
+                Wml::Vector3<float> akCV[8];
+                int iCQuantity = 0, iCur, iPrv;
+                float fT;
+                if (iPIndex > 0) {
+                    iCur = iPIndex;
+                    iPrv = iCur - 1;
+                    fT = afTest[iCur] / (afTest[iCur] - afTest[iPrv]);
+                    akCV[iCQuantity++] = akP[iCur] + fT * (akP[iPrv] - akP[iCur]);
+                    while (iCur < iQuantity && afTest[iCur] >= 0.0f) akCV[iCQuantity++] = akP[iCur++];
+                    if (iCur < iQuantity) {
+                        iPrv = iCur - 1;
                     } else {
-                        w[1] = 4; w[2] = 5; w[7] = 2; w[8] = 3;
+                        iCur = 0;
+                        iPrv = iQuantity - 1;
                     }
+                    fT = afTest[iCur] / (afTest[iCur] - afTest[iPrv]);
+                    akCV[iCQuantity++] = akP[iCur] + fT * (akP[iPrv] - akP[iCur]);
                 } else {
-                    if (d2 > 0.0f) {
-                        w[1] = 2; w[2] = 3; w[7] = 4; w[8] = 5;
+                    iCur = 0;
+                    while (iCur < iQuantity && afTest[iCur] >= 0.0f) akCV[iCQuantity++] = akP[iCur++];
+                    iPrv = iCur - 1;
+                    fT = afTest[iCur] / (afTest[iCur] - afTest[iPrv]);
+                    akCV[iCQuantity++] = akP[iCur] + fT * (akP[iPrv] - akP[iCur]);
+                    while (iCur < iQuantity && afTest[iCur] < 0.0f) iCur++;
+                    if (iCur < iQuantity) {
+                        iPrv = iCur - 1;
+                        fT = afTest[iCur] / (afTest[iCur] - afTest[iPrv]);
+                        akCV[iCQuantity++] = akP[iCur] + fT * (akP[iPrv] - akP[iCur]);
+                        while (iCur < iQuantity && afTest[iCur] >= 0.0f) akCV[iCQuantity++] = akP[iCur++];
                     } else {
-                        w[1] = 6; w[2] = 7; w[7] = 0; w[8] = 1;
+                        iPrv = iQuantity - 1;
+                        fT = afTest[0] / (afTest[0] - afTest[iPrv]);
+                        akCV[iCQuantity++] = akP[0] + fT * (akP[iPrv] - akP[0]);
                     }
                 }
-            } else {
-                w[0] = 6;
-                fR = a1 * rkBox.Extent(1);
-                if (d1 > 0.0f) {
-                    w[1] = 4; w[2] = 5; w[3] = 1; w[4] = 0; w[5] = 2; w[6] = 3; w[7] = 7; w[8] = 6;
-                } else {
-                    w[1] = 2; w[2] = 3; w[3] = 7; w[4] = 6; w[5] = 4; w[6] = 5; w[7] = 1; w[8] = 0;
-                }
+                iQuantity = iCQuantity;
+                memcpy(akP, akCV, iCQuantity * sizeof(Wml::Vector3<float>));
             }
+            riQuantity = iQuantity;
         } else {
-            w[0] = 6;
-            fR = a2 * rkBox.Extent(2);
-            if (d2 > 0.0f) {
-                w[1] = 0; w[2] = 1; w[3] = 3; w[4] = 2; w[5] = 6; w[6] = 7; w[7] = 5; w[8] = 4;
-            } else {
-                w[1] = 6; w[2] = 7; w[3] = 5; w[4] = 4; w[5] = 0; w[6] = 1; w[7] = 3; w[8] = 2;
-            }
+            riQuantity = 0;
         }
     }
-    float fD = rkP.Dot(*(const Wml::Vector3<float>*)fn_80007604((void*)&rkBox));
-    rkCfg.m_fMin = fD - fR;
-    rkCfg.m_fMax = fD + fR;
+}
+
+// 8000E768: projection interval of a box onto rkAxis
+template<> void Wml::BoxProjection<float>(const Wml::Vector3<float>& rkAxis, const Wml::Box3<float>& rkBox,
+                                          float& rfMin, float& rfMax) {
+    float fOrigin = rkAxis.Dot(*(const Wml::Vector3<float>*)fn_80007604((void*)&rkBox));
+    float fMaximumExtent = Wml::Math<float>::FAbs(rkBox.Extent(0) * rkAxis.Dot(rkBox.Axis(0))) +
+                           Wml::Math<float>::FAbs(rkBox.Extent(1) * rkAxis.Dot(rkBox.Axis(1))) +
+                           Wml::Math<float>::FAbs(rkBox.Extent(2) * rkAxis.Dot(rkBox.Axis(2)));
+    rfMin = fOrigin - fMaximumExtent;
+    rfMax = fOrigin + fMaximumExtent;
+}
+
+// 8000E8B0: projection of a box onto rkAxis. m_iMap: 6 = face (4 vertices each side), 7 = edge (2 each side),
+// 8 = corner (1 each side); m_aiIndex lists the box corners (bit 0/1/2 = sign along axis 0/1/2) in order,
+// the lowest-projecting ones first; m_fMin/m_fMax the projection interval.
+template<> void Wml::GetBoxConfiguration<float>(const Wml::Vector3<float>& rkAxis, const Wml::Box3<float>& rkBox,
+                                                Wml::ContactConfig<float>& rkConfig) {
+    float afAxis[3] = {rkAxis.Dot(rkBox.Axis(0)), rkAxis.Dot(rkBox.Axis(1)), rkAxis.Dot(rkBox.Axis(2))};
+    float afAAxis[3] = {Wml::Math<float>::FAbs(afAxis[0]), Wml::Math<float>::FAbs(afAxis[1]),
+                        Wml::Math<float>::FAbs(afAxis[2])};
+    float fMaxProjectedExtent;
+
+    if (afAAxis[0] < 0.0000001f) {
+        if (afAAxis[1] < 0.0000001f) {
+            rkConfig.m_iMap = 6;
+            fMaxProjectedExtent = afAAxis[2] * rkBox.Extent(2);
+            if (afAxis[2] > 0.0f) {
+                rkConfig.m_aiIndex[0] = 0;
+                rkConfig.m_aiIndex[1] = 1;
+                rkConfig.m_aiIndex[2] = 3;
+                rkConfig.m_aiIndex[3] = 2;
+                rkConfig.m_aiIndex[4] = 6;
+                rkConfig.m_aiIndex[5] = 7;
+                rkConfig.m_aiIndex[6] = 5;
+                rkConfig.m_aiIndex[7] = 4;
+            } else {
+                rkConfig.m_aiIndex[0] = 6;
+                rkConfig.m_aiIndex[1] = 7;
+                rkConfig.m_aiIndex[2] = 5;
+                rkConfig.m_aiIndex[3] = 4;
+                rkConfig.m_aiIndex[4] = 0;
+                rkConfig.m_aiIndex[5] = 1;
+                rkConfig.m_aiIndex[6] = 3;
+                rkConfig.m_aiIndex[7] = 2;
+            }
+        } else if (afAAxis[2] < 0.0000001f) {
+            rkConfig.m_iMap = 6;
+            fMaxProjectedExtent = afAAxis[1] * rkBox.Extent(1);
+            if (afAxis[1] > 0.0f) {
+                rkConfig.m_aiIndex[0] = 4;
+                rkConfig.m_aiIndex[1] = 5;
+                rkConfig.m_aiIndex[2] = 1;
+                rkConfig.m_aiIndex[3] = 0;
+                rkConfig.m_aiIndex[4] = 2;
+                rkConfig.m_aiIndex[5] = 3;
+                rkConfig.m_aiIndex[6] = 7;
+                rkConfig.m_aiIndex[7] = 6;
+            } else {
+                rkConfig.m_aiIndex[0] = 2;
+                rkConfig.m_aiIndex[1] = 3;
+                rkConfig.m_aiIndex[2] = 7;
+                rkConfig.m_aiIndex[3] = 6;
+                rkConfig.m_aiIndex[4] = 4;
+                rkConfig.m_aiIndex[5] = 5;
+                rkConfig.m_aiIndex[6] = 1;
+                rkConfig.m_aiIndex[7] = 0;
+            }
+        } else {
+            rkConfig.m_iMap = 7;
+            fMaxProjectedExtent = afAAxis[1] * rkBox.Extent(1) + afAAxis[2] * rkBox.Extent(2);
+            if (afAxis[1] > 0.0f) {
+                if (afAxis[2] > 0.0f) {
+                    rkConfig.m_aiIndex[0] = 0;
+                    rkConfig.m_aiIndex[1] = 1;
+                    rkConfig.m_aiIndex[6] = 6;
+                    rkConfig.m_aiIndex[7] = 7;
+                } else {
+                    rkConfig.m_aiIndex[0] = 4;
+                    rkConfig.m_aiIndex[1] = 5;
+                    rkConfig.m_aiIndex[6] = 2;
+                    rkConfig.m_aiIndex[7] = 3;
+                }
+            } else {
+                if (afAxis[2] > 0.0f) {
+                    rkConfig.m_aiIndex[0] = 2;
+                    rkConfig.m_aiIndex[1] = 3;
+                    rkConfig.m_aiIndex[6] = 4;
+                    rkConfig.m_aiIndex[7] = 5;
+                } else {
+                    rkConfig.m_aiIndex[0] = 6;
+                    rkConfig.m_aiIndex[1] = 7;
+                    rkConfig.m_aiIndex[6] = 0;
+                    rkConfig.m_aiIndex[7] = 1;
+                }
+            }
+        }
+    } else if (afAAxis[1] < 0.0000001f) {
+        if (afAAxis[2] < 0.0000001f) {
+            rkConfig.m_iMap = 6;
+            fMaxProjectedExtent = afAAxis[0] * rkBox.Extent(0);
+            if (afAxis[0] > 0.0f) {
+                rkConfig.m_aiIndex[0] = 0;
+                rkConfig.m_aiIndex[1] = 2;
+                rkConfig.m_aiIndex[2] = 6;
+                rkConfig.m_aiIndex[3] = 4;
+                rkConfig.m_aiIndex[4] = 5;
+                rkConfig.m_aiIndex[5] = 7;
+                rkConfig.m_aiIndex[6] = 3;
+                rkConfig.m_aiIndex[7] = 1;
+            } else {
+                rkConfig.m_aiIndex[4] = 0;
+                rkConfig.m_aiIndex[5] = 2;
+                rkConfig.m_aiIndex[6] = 6;
+                rkConfig.m_aiIndex[7] = 4;
+                rkConfig.m_aiIndex[0] = 5;
+                rkConfig.m_aiIndex[1] = 7;
+                rkConfig.m_aiIndex[2] = 3;
+                rkConfig.m_aiIndex[3] = 1;
+            }
+        } else {
+            rkConfig.m_iMap = 7;
+            fMaxProjectedExtent = afAAxis[0] * rkBox.Extent(0) + afAAxis[2] * rkBox.Extent(2);
+            if (afAxis[0] > 0.0f) {
+                if (afAxis[2] > 0.0f) {
+                    rkConfig.m_aiIndex[0] = 0;
+                    rkConfig.m_aiIndex[1] = 2;
+                    rkConfig.m_aiIndex[6] = 5;
+                    rkConfig.m_aiIndex[7] = 7;
+                } else {
+                    rkConfig.m_aiIndex[0] = 4;
+                    rkConfig.m_aiIndex[1] = 6;
+                    rkConfig.m_aiIndex[6] = 1;
+                    rkConfig.m_aiIndex[7] = 3;
+                }
+            } else {
+                if (afAxis[2] > 0.0f) {
+                    rkConfig.m_aiIndex[0] = 1;
+                    rkConfig.m_aiIndex[1] = 3;
+                    rkConfig.m_aiIndex[6] = 4;
+                    rkConfig.m_aiIndex[7] = 6;
+                } else {
+                    rkConfig.m_aiIndex[0] = 5;
+                    rkConfig.m_aiIndex[1] = 7;
+                    rkConfig.m_aiIndex[6] = 0;
+                    rkConfig.m_aiIndex[7] = 2;
+                }
+            }
+        }
+    } else if (afAAxis[2] < 0.0000001f) {
+        rkConfig.m_iMap = 7;
+        fMaxProjectedExtent = afAAxis[0] * rkBox.Extent(0) + afAAxis[1] * rkBox.Extent(1);
+        if (afAxis[0] > 0.0f) {
+            if (afAxis[1] > 0.0f) {
+                rkConfig.m_aiIndex[0] = 0;
+                rkConfig.m_aiIndex[1] = 4;
+                rkConfig.m_aiIndex[6] = 3;
+                rkConfig.m_aiIndex[7] = 7;
+            } else {
+                rkConfig.m_aiIndex[0] = 2;
+                rkConfig.m_aiIndex[1] = 6;
+                rkConfig.m_aiIndex[6] = 1;
+                rkConfig.m_aiIndex[7] = 5;
+            }
+        } else {
+            if (afAxis[1] > 0.0f) {
+                rkConfig.m_aiIndex[0] = 1;
+                rkConfig.m_aiIndex[1] = 5;
+                rkConfig.m_aiIndex[6] = 2;
+                rkConfig.m_aiIndex[7] = 6;
+            } else {
+                rkConfig.m_aiIndex[0] = 3;
+                rkConfig.m_aiIndex[1] = 7;
+                rkConfig.m_aiIndex[6] = 0;
+                rkConfig.m_aiIndex[7] = 4;
+            }
+        }
+    } else {
+        rkConfig.m_iMap = 8;
+        fMaxProjectedExtent = afAAxis[0] * rkBox.Extent(0) + afAAxis[1] * rkBox.Extent(1) +
+                              afAAxis[2] * rkBox.Extent(2);
+        rkConfig.m_aiIndex[0] = (afAxis[0] > 0.0f ? 0 : 1) + (afAxis[1] > 0.0f ? 0 : 2) + (afAxis[2] > 0.0f ? 0 : 4);
+        rkConfig.m_aiIndex[7] = 7 - rkConfig.m_aiIndex[0];
+    }
+
+    float fOrigin = rkAxis.Dot(*(const Wml::Vector3<float>*)fn_80007604((void*)&rkBox));
+    rkConfig.m_fMin = fOrigin - fMaxProjectedExtent;
+    rkConfig.m_fMax = fOrigin + fMaxProjectedExtent;
 }
 
 // 8000EF60
@@ -570,20 +767,20 @@ template<> void Wml::GetLineConfiguration<float>(const Wml::Vector3<float>& rkP,
     afD[0] = rkP.Dot(akLine[0]);
     afD[1] = rkP.Dot(akLine[1]);
     if (Wml::Math<float>::FAbs(afD[1] - afD[0]) < 0.0000001f) {
-        rkCfg.m_aulData[0] = 0;
+        rkCfg.m_iMap = 0;
     } else {
-        rkCfg.m_aulData[0] = 1;
+        rkCfg.m_iMap = 1;
     }
     if (afD[0] < afD[1]) {
         rkCfg.m_fMin = afD[0];
         rkCfg.m_fMax = afD[1];
-        rkCfg.m_aulData[1] = 0;
-        rkCfg.m_aulData[2] = 1;
+        rkCfg.m_aiIndex[0] = 0;
+        rkCfg.m_aiIndex[1] = 1;
     } else {
         rkCfg.m_fMin = afD[1];
         rkCfg.m_fMax = afD[0];
-        rkCfg.m_aulData[1] = 1;
-        rkCfg.m_aulData[2] = 0;
+        rkCfg.m_aiIndex[0] = 1;
+        rkCfg.m_aiIndex[1] = 0;
     }
 }
 
@@ -614,7 +811,6 @@ template<> void Wml::FindContactSetLineThroughPlane<float>(const Wml::Vector3<fl
     akOut[0] = akLine[0] + t * (akLine[1] - akLine[0]);
 }
 
-// NONMATCHING: 99.9% Cross/SquaredLength temporaries are laid out differently; logic follows the asm
 // 8000F4B0
 template<> void Wml::FindContactSetLinLin<float>(const Wml::Vector3<float>* akA, const Wml::Vector3<float>* akB,
                                                  int& riQuantity, Wml::Vector3<float>* akOut) {
@@ -627,8 +823,7 @@ template<> void Wml::FindContactSetLinLin<float>(const Wml::Vector3<float>* akA,
     if (fCC < fVV * (0.0000001f * fUU)) {
         FindContactSetColinearLines<float>(akA, akB, riQuantity, akOut);
     } else {
-        Wml::Vector3<float> kN = kCross.Cross(Wml::Vector3<float>(akA[1] - akA[0]));
-        FindContactSetLineThroughPlane<float>(akB, akA[0], kN, riQuantity, akOut);
+        FindContactSetLineThroughPlane<float>(akB, akA[0], kCross.Cross(akA[1] - akA[0]), riQuantity, akOut);
     }
 }
 
@@ -653,94 +848,107 @@ template<> void Wml::TriProjection<float>(const Wml::Vector3<float>& rkP, const 
     }
 }
 
-// NONMATCHING: 93.9% tie-pattern tree written as ternaries; the same stores
-// 8000F6A8: sorts the three projections; word 0 is the tie pattern, words 1-3 the vertex order, 0x24/0x28 min/max
-template<> void Wml::GetTriConfiguration<float>(const Wml::Vector3<float>& rkP, const Wml::Vector3<float>* akTri,
-                                                Wml::ContactConfig<float>& rkCfg) {
-    float a = rkP.Dot(akTri[0]);
-    float b = rkP.Dot(akTri[1]);
-    float c = rkP.Dot(akTri[2]);
-    unsigned long* w = rkCfg.m_aulData;
-    if (a <= b) {
-        if (b <= c) {
-            if (a == b) {
-                w[0] = (b == c) ? 2 : 3;
+// 8000F6A8: sorts the three vertex projections onto rkAxis. m_iMap is the tie pattern of the sorted projections
+// (2 = all equal, 3 = two low + one high, 4 = one low + two high, 5 = all distinct), m_aiIndex[0..2] the vertex
+// order from low to high, m_fMin/m_fMax the interval.
+template<> void Wml::GetTriConfiguration<float>(const Wml::Vector3<float>& rkAxis, const Wml::Vector3<float>* akU,
+                                                Wml::ContactConfig<float>& rkConfig) {
+    float fD0 = rkAxis.Dot(akU[0]);
+    float fD1 = rkAxis.Dot(akU[1]);
+    float fD2 = rkAxis.Dot(akU[2]);
+    if (fD0 <= fD1) {
+        if (fD1 <= fD2) {
+            if (fD0 != fD1) {
+                if (fD1 != fD2) {
+                    rkConfig.m_iMap = 5;
+                } else {
+                    rkConfig.m_iMap = 4;
+                }
             } else {
-                w[0] = (b == c) ? 4 : 5;
+                if (fD1 != fD2) {
+                    rkConfig.m_iMap = 3;
+                } else {
+                    rkConfig.m_iMap = 2;
+                }
             }
-            w[1] = 0;
-            w[2] = 1;
-            w[3] = 2;
-            rkCfg.m_fMin = a;
-            rkCfg.m_fMax = c;
-        } else if (a <= c) {
-            if (a == c) {
-                w[0] = 3;
-                w[1] = 2;
-                w[2] = 0;
-                w[3] = 1;
+            rkConfig.m_aiIndex[0] = 0;
+            rkConfig.m_aiIndex[1] = 1;
+            rkConfig.m_aiIndex[2] = 2;
+            rkConfig.m_fMin = fD0;
+            rkConfig.m_fMax = fD2;
+        } else if (fD0 <= fD2) {
+            if (fD0 != fD2) {
+                rkConfig.m_iMap = 5;
+                rkConfig.m_aiIndex[0] = 0;
+                rkConfig.m_aiIndex[1] = 2;
+                rkConfig.m_aiIndex[2] = 1;
             } else {
-                w[0] = 5;
-                w[1] = 0;
-                w[2] = 2;
-                w[3] = 1;
+                rkConfig.m_iMap = 3;
+                rkConfig.m_aiIndex[0] = 2;
+                rkConfig.m_aiIndex[1] = 0;
+                rkConfig.m_aiIndex[2] = 1;
             }
-            rkCfg.m_fMin = a;
-            rkCfg.m_fMax = b;
+            rkConfig.m_fMin = fD0;
+            rkConfig.m_fMax = fD1;
         } else {
-            w[0] = (a == b) ? 4 : 5;
-            w[1] = 2;
-            w[2] = 0;
-            w[3] = 1;
-            rkCfg.m_fMin = c;
-            rkCfg.m_fMax = b;
+            if (fD0 != fD1) {
+                rkConfig.m_iMap = 5;
+            } else {
+                rkConfig.m_iMap = 4;
+            }
+            rkConfig.m_aiIndex[0] = 2;
+            rkConfig.m_aiIndex[1] = 0;
+            rkConfig.m_aiIndex[2] = 1;
+            rkConfig.m_fMin = fD2;
+            rkConfig.m_fMax = fD1;
         }
     } else {
-        if (c <= b) {
-            if (c == b) {
-                w[0] = 3;
-                w[1] = 1;
-                w[2] = 2;
-                w[3] = 0;
+        if (fD2 <= fD1) {
+            if (fD2 != fD1) {
+                rkConfig.m_iMap = 5;
+                rkConfig.m_aiIndex[0] = 2;
+                rkConfig.m_aiIndex[1] = 1;
+                rkConfig.m_aiIndex[2] = 0;
             } else {
-                w[0] = 5;
-                w[1] = 2;
-                w[2] = 1;
-                w[3] = 0;
+                rkConfig.m_iMap = 3;
+                rkConfig.m_aiIndex[0] = 1;
+                rkConfig.m_aiIndex[1] = 2;
+                rkConfig.m_aiIndex[2] = 0;
             }
-            rkCfg.m_fMin = c;
-            rkCfg.m_fMax = a;
-        } else if (c <= a) {
-            w[0] = (c == a) ? 4 : 5;
-            w[1] = 1;
-            w[2] = 2;
-            w[3] = 0;
-            rkCfg.m_fMin = b;
-            rkCfg.m_fMax = a;
+            rkConfig.m_fMin = fD2;
+            rkConfig.m_fMax = fD0;
+        } else if (fD2 <= fD0) {
+            if (fD2 != fD0) {
+                rkConfig.m_iMap = 5;
+            } else {
+                rkConfig.m_iMap = 4;
+            }
+            rkConfig.m_aiIndex[0] = 1;
+            rkConfig.m_aiIndex[1] = 2;
+            rkConfig.m_aiIndex[2] = 0;
+            rkConfig.m_fMin = fD1;
+            rkConfig.m_fMax = fD0;
         } else {
-            w[0] = 5;
-            w[1] = 1;
-            w[2] = 0;
-            w[3] = 2;
-            rkCfg.m_fMin = b;
-            rkCfg.m_fMax = c;
+            rkConfig.m_iMap = 5;
+            rkConfig.m_aiIndex[0] = 1;
+            rkConfig.m_aiIndex[1] = 0;
+            rkConfig.m_aiIndex[2] = 2;
+            rkConfig.m_fMin = fD1;
+            rkConfig.m_fMax = fD2;
         }
     }
 }
 
-// NONMATCHING: 99.9% edge temporaries use an array (default-ctor calls differ) and the normal ordering differs
 // 8000F908
 template<> void Wml::FindContactSetColinearLineTri<float>(const Wml::Vector3<float>* akSeg,
                                                           const Wml::Vector3<float>* akTri, int& riQuantity,
                                                           Wml::Vector3<float>* akOut) {
     riQuantity = 2;
     memcpy(akOut, akSeg, 2 * sizeof(Wml::Vector3<float>));
-    Wml::Vector3<float> kE0(akTri[1] - akTri[0]);
-    Wml::Vector3<float> kE1(akTri[2] - akTri[1]);
-    Wml::Vector3<float> kE2(akTri[0] - akTri[2]);
-    Wml::Vector3<float> kN = kE0.Cross(kE1);
+    Wml::Vector3<float> akSide[3] = {akTri[1] - akTri[0], akTri[2] - akTri[1], akTri[0] - akTri[2]};
+    Wml::Vector3<float> kN = akSide[0].Cross(akSide[1]);
     for (int i = 0; i < 3; i++) {
-        Wml::Vector3<float> kPlane = kN.Cross((&kE0)[i]);
+        Wml::Vector3<float> kPlane = kN.Cross(akSide[i]);
         float fC = kPlane.Dot(akTri[i]);
         Wml::ClipConvexPolygonAgainstPlane<float>(kPlane, fC, riQuantity, akOut);
     }

@@ -17,7 +17,7 @@ extern "C" long fn_8007E2C0();                                   // pop long
 extern "C" float fn_8007F238();                                  // pop float
 extern "C" void fn_8007E434(long v);                             // push long
 extern "C" void fn_8007F298(float v);                            // push float
-extern "C" void* fn_80076DE4(Universe_* u, void* pool, unsigned long type, unsigned short index);
+extern "C" unsigned long fn_80076DE4(Universe_* u, void* pool, unsigned short type, unsigned long index);  // ViD::po_ModifierGetByType in R4
 extern "C" long fn_80251254(void* self, void* g);
 
 struct MDF { void* po_GetGeometric(long i); };
@@ -30,11 +30,10 @@ extern "C" void fn_801819C0(void* obj, void* morph, float value);
 extern "C" float fn_80181C70(void* obj, void* morph);
 extern "C" void fn_80182480(void* obj, void* morph, long idx, long val, float value);
 extern "C" long fn_8018289C(void* unused, MAT_Grid_* g, long k);
-// NONMATCHING: 90.4% cell index multiply order and zero-store register
 extern "C" void fn_80182A3C(void* self, MAT_Grid_* g, long a, long b, long c, MTH_tt_Vector3* dst);
 
 // Object pop: refill the slot from the universe pool when bit 0 is set, then pop the slot (slot[1] moves into slot[0]).
-#define MAT_SLOT_POP(o)                                                                                  unsigned long sv = *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c);                                 if (sv & 1) {                                                                                            if (sv & 0x10000) {                                                                                      Universe_* su = lbl_8054DD84;                                                                        *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(su, (char*)su->x0c + 0x18, (sv & 0xFFFF0000) >> 17, (unsigned short)((sv & 0xFFFF) >> 1));         } else {                                                                                                 *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DDF0 + 0x23804) + 0x2c, (sv & 0xFFFF0000) >> 17, (unsigned short)((sv & 0xFFFF) >> 1));         }                                                                                                }                                                                                                    void* o = *(void**)((char*)lbl_8054DDF0 + 0x2380c);                                                  *(void**)((char*)lbl_8054DDF0 + 0x2380c) = *(void**)((char*)lbl_8054DDF0 + 0x23810);
+#define MAT_SLOT_POP(o) void* o; { char* s_ = (char*)lbl_8054DDF0 + 0x20000; unsigned long v_ = *(unsigned long*)(s_ + 0x380c); if (v_ & 1) { if (v_ & 0x10000) { *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, (char*)lbl_8054DD84->x0c + 0x18, (v_ & 0xffff0000) >> 17, (unsigned short)((v_ & 0xffff) >> 1)); } else { *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)(s_ + 0x3804) + 0x2c, (v_ & 0xffff0000) >> 17, (unsigned short)((v_ & 0xffff) >> 1)); } } o = *(void**)((char*)lbl_8054DDF0 + 0x2380c); *(void**)((char*)lbl_8054DDF0 + 0x2380c) = *(void**)((char*)lbl_8054DDF0 + 0x23810); }
 
 // First MDF in 0..5 whose geometric i is found under the morph g (break on the match).
 #define MAT_FIND_GEOM(o, g)                                                                          \
@@ -44,7 +43,6 @@ extern "C" void fn_80182A3C(void* self, MAT_Grid_* g, long a, long b, long c, MT
         }                                                                                            \
     }
 
-// NONMATCHING: 89.9% slot base pointer register (r3 vs r4) in the shared pop
 extern "C" void* fn_80181674(void* self) {
     MAT_SLOT_POP(o)
     fn_8007E2C0();
@@ -55,7 +53,6 @@ extern "C" void* fn_80181674(void* self) {
     return (char*)self + 4;
 }
 
-// NONMATCHING: 89.8% slot base pointer register (r3 vs r4) in the shared pop
 extern "C" void* fn_80181790(void* self) {
     MAT_SLOT_POP(o)
     fn_8007E2C0();
@@ -65,7 +62,6 @@ extern "C" void* fn_80181790(void* self) {
     return (char*)self + 4;
 }
 
-// NONMATCHING: 89.8% slot base pointer register (r3 vs r4) in the shared pop
 extern "C" void* fn_801818A8(void* self) {
     MAT_SLOT_POP(o)
     fn_8007E2C0();
@@ -75,7 +71,6 @@ extern "C" void* fn_801818A8(void* self) {
     return (char*)self + 4;
 }
 
-// NONMATCHING: 90.6% slot base pointer register (r3 vs r4) in the shared pop
 extern "C" void* fn_80181A08(void* self) {
     MAT_SLOT_POP(o)
     float value = fn_8007F238();
@@ -85,7 +80,6 @@ extern "C" void* fn_80181A08(void* self) {
     return (char*)self + 4;
 }
 
-// NONMATCHING: 90.8% slot base pointer register (r3 vs r4) in the shared pop
 extern "C" void* fn_80181B38(void* self) {
     MAT_SLOT_POP(o)
     float value = fn_8007F238();
@@ -104,7 +98,6 @@ extern "C" void fn_801819C0(void* obj, void* morph, float value) {
     if (r) *(float*)((char*)r + 0x408) = value;
 }
 
-// NONMATCHING: 90.1% slot base pointer register (r3 vs r4) in the shared pop
 extern "C" void* fn_80181CB4(void* self) {
     MAT_SLOT_POP(o)
     void* g = (void*)fn_8007E2C0();
@@ -113,7 +106,6 @@ extern "C" void* fn_80181CB4(void* self) {
     return (char*)self + 4;
 }
 
-// NONMATCHING: 90.3% slot base pointer register (r3 vs r4) in the shared pop
 extern "C" void* fn_80181DD4(void* self) {
     MAT_SLOT_POP(o)
     fn_8007E2C0();
@@ -134,7 +126,6 @@ extern "C" float fn_80181C70(void* obj, void* morph) {
     return f;
 }
 
-// NONMATCHING: 89.6% slot base pointer register (r3 vs r4) in the shared pop
 extern "C" void* fn_80181EFC(void* self) {
     MAT_SLOT_POP(o)
     fn_8007F238();
@@ -143,7 +134,6 @@ extern "C" void* fn_80181EFC(void* self) {
     return (char*)self + 4;
 }
 
-// NONMATCHING: 89.8% slot base pointer register (r3 vs r4) in the shared pop
 extern "C" void* fn_80182010(void* self) {
     MAT_SLOT_POP(o)
     fn_8007F238();
@@ -153,7 +143,6 @@ extern "C" void* fn_80182010(void* self) {
     return (char*)self + 4;
 }
 
-// NONMATCHING: 90.1% slot base pointer register (r3 vs r4) in the shared pop
 extern "C" void* fn_80182128(void* self) {
     MAT_SLOT_POP(o)
     fn_8007E2C0();
@@ -164,7 +153,6 @@ extern "C" void* fn_80182128(void* self) {
 }
 
 // Pushes the long at +0x10 of the popped morph.
-// NONMATCHING: 89.8% slot base pointer register (r3 vs r4) in the shared pop
 extern "C" void* fn_8018224C(void* self) {
     MAT_SLOT_POP(o)
     void* g = (void*)fn_8007E2C0();
@@ -178,7 +166,6 @@ extern "C" void* fn_80182364(void* self) {
     return fn_8018224C(self);
 }
 
-// NONMATCHING: 89.8% slot base pointer register (r3 vs r4) in the shared pop
 extern "C" void* fn_80182368(void* self) {
     MAT_SLOT_POP(o)
     void* g = (void*)fn_8007E2C0();
@@ -187,27 +174,29 @@ extern "C" void* fn_80182368(void* self) {
     return (char*)self + 4;
 }
 
-// NONMATCHING: 91.0% slot base pointer register (r3 vs r4) in the shared pop
 extern "C" void* fn_801824E4(void* self) {
     MAT_SLOT_POP(o)
+    void* g;
+    long idx, val;
     float value = fn_8007F238();
-    long val = fn_8007E2C0();
-    long idx = fn_8007E2C0();
-    void* g = (void*)fn_8007E2C0();
+    val = fn_8007E2C0();
+    idx = fn_8007E2C0();
+    g = (void*)fn_8007E2C0();
     MAT_FIND_GEOM(o, g)
     fn_80182480(o, g, idx, val, value);
     return (char*)self + 4;
 }
 
-// NONMATCHING: 91.2% slot base pointer register (r3 vs r4) in the shared pop
 extern "C" void* fn_8018262C(void* self) {
     MAT_SLOT_POP(o)
+    void* g;
+    long idx, val;
     float value = fn_8007F238();
-    long val = fn_8007E2C0();
-    long idx = fn_8007E2C0();
+    val = fn_8007E2C0();
+    idx = fn_8007E2C0();
     fn_8007E2C0();
     fn_8007E2C0();
-    void* g = (void*)fn_8007E2C0();
+    g = (void*)fn_8007E2C0();
     MAT_FIND_GEOM(o, g)
     fn_80182480(o, g, idx, val, value);
     return (char*)self + 4;
@@ -223,7 +212,6 @@ extern "C" void fn_80182480(void* obj, void* morph, long idx, long val, float va
     }
 }
 
-// NONMATCHING: 90.1% slot base pointer register (r3 vs r4) in the shared pop
 extern "C" void* fn_8018277C(void* self) {
     MAT_SLOT_POP(o)
     fn_8007F238();
@@ -244,10 +232,8 @@ extern "C" void* fn_801828D8(void* self) {
     MAT_FIND_GEOM(o, g)
     long v = fn_8018289C(o, (MAT_Grid_*)g, k);
     *(long*)(lbl_8054DE18 + lbl_8054DE20) = v;
-    unsigned long n = lbl_8054DE24;
-    lbl_8054DE1C[n] = lbl_8054DE18 + lbl_8054DE20;
-    lbl_8054DE24 = n + 1;
-    lbl_8054DE20 = lbl_8054DE20 + 4;
+    lbl_8054DE1C[lbl_8054DE24++] = lbl_8054DE18 + lbl_8054DE20;
+    lbl_8054DE20 += 4;
     return (char*)self + 4;
 }
 
@@ -262,7 +248,6 @@ extern "C" long fn_8018289C(void* unused, MAT_Grid_* g, long k) {
     return 0;
 }
 
-// NONMATCHING: 92.0% shared pop register (r3 vs r4); cell copy temporaries
 extern "C" void* fn_80182AC8(void* self) {
     MAT_SLOT_POP(o)
     void* g;
@@ -274,25 +259,26 @@ extern "C" void* fn_80182AC8(void* self) {
     MAT_FIND_GEOM(o, g)
     MTH_tt_Vector3 tmp;
     fn_80182A3C(o, (MAT_Grid_*)g, a, b, c, &tmp);
-    MTH_tt_Vector3* dst = (MTH_tt_Vector3*)(lbl_8054DE18 + lbl_8054DE20);
-    MTH_M_VecCopy(dst, &tmp);
-    unsigned long n = lbl_8054DE24;
-    lbl_8054DE1C[n] = dst;
-    lbl_8054DE24 = n + 1;
-    lbl_8054DE20 = lbl_8054DE20 + 12;
+    MTH_M_VecCopy((MTH_tt_Vector3*)(lbl_8054DE18 + lbl_8054DE20), &tmp);
+    lbl_8054DE1C[lbl_8054DE24++] = lbl_8054DE18 + lbl_8054DE20;
+    lbl_8054DE20 += 12;
     return (char*)self + 4;
 }
 
 // Reads the cell (a, b, c) of the grid into dst; zero when out of range.
 // Defined after its caller (fn_80182AC8).
-// NONMATCHING: 90.4% cell index multiply order and zero-store register
 extern "C" void fn_80182A3C(void* self, MAT_Grid_* g, long a, long b, long c, MTH_tt_Vector3* dst) {
     if (a < 0 || a >= g->n0 || b < 0 || b >= g->n1 || c < 0 || c >= g->n2) {
         dst->z = 0.0f;
         dst->y = 0.0f;
         dst->x = 0.0f;
     } else {
-        MTH_tt_Vector3* src = g->cells + (a * g->n2) * g->n1 + b * g->n2 + c;
-        MTH_M_VecCopy(dst, src);
+        register MTH_tt_Vector3* src = g->cells;
+        src += a * g->n1 * g->n2;
+        src += b * g->n2;
+        src += c;
+        register MTH_tt_Vector3* d = dst;
+        register float t;
+        asm { psq_l t, 0(src), 0, 0; psq_st t, 0(d), 0, 0; psq_l t, 8(src), 1, 0; psq_st t, 8(d), 1, 0 }
     }
 }

@@ -87,7 +87,11 @@ extern "C" void fn_80010CE0(MTH_tt_Vector3* out, const MTH_tt_Vector3* a, const 
 extern "C" float PSVECMag(const MTH_tt_Vector3* v);
 extern "C" long fn_80035C10(long, unsigned long);
 extern "C" void* fn_800829C0(void* universe, long id);
-extern "C" void fn_802A2B94(void* view, MTH_tt_Vector3* out, MTH_tt_Vector3* in, long flag, float a, float b, float c, float d);
+// Camera 3D -> 2D projection (defined in render_802A282C.cpp as (view, out, in, flag, vx, vy, vw, vh)). The PPC ABI
+// assigns r3-r6 / f1-f4 per register class, so this order is call-compatible; the call-site evaluation order in
+// ROPeSystem::Render shows the original prototype lists the four viewport floats before `in` and `flag`.
+extern "C" void fn_802A2B94(void* view, MTH_tt_Vector3* out, float vx, float vy, float vw, float vh, const MTH_tt_Vector3* in,
+                            unsigned long flag);
 extern "C" double cos(double);
 extern "C" double sin(double);
 void MTH_Vec3Add(MTH_tt_Vector3* out, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
@@ -114,10 +118,12 @@ struct K3D_material { static void p_Callback_LoadMaterial(LOA_tt_Ref* loa); };
 #define U16(p, off) (*(unsigned short*)((char*)(p) + (off)))
 #define PTR(p, off) (*(char**)((char*)(p) + (off)))
 #define F32(p, off) (*(float*)((char*)(p) + (off)))
-extern "C" void* fn_802CC540(void* a, unsigned long b, unsigned long c, unsigned long d);
+extern "C" unsigned long* fn_802CC540(long);       // current heap context table (index at heap +0x388)
+struct WRG_Pool { void** data; unsigned long count; unsigned long cap; unsigned long perChunk; unsigned long align; };
+struct WRG_PoolBlk { unsigned long link; unsigned long perChunk; unsigned long used; char* items; };
 extern "C" void* fn_800401B0(void* heap, unsigned long total, unsigned long elem, void* slot);
 extern "C" void* fn_80168918(void* blk);
-extern "C" long fn_80168958(void* pool, unsigned long n);
+extern "C" long fn_80168958(WRG_Pool* pool, unsigned long n);
 extern "C" void* __ct__18K3D_VisualInstanceFv(void* self);
 extern "C" void __ct__9BV_SphereFv(void* self);
 extern "C" void __dt__9BV_SphereFv(void* self, long flag);
@@ -435,10 +441,106 @@ void WRG::AfterLoading() {
     }
 }
 
+// Virtual interfaces used by CreateWireMesh (dummy slots fill the vtable up to the used one; slot = 8 + 4 * index).
+class WRG_Geo {                           // K3D geometry: slot 0x20 returns its vertex-format flags
+public:
+    virtual void v0(); virtual void v1(); virtual void v2(); virtual void v3(); virtual void v4(); virtual void v5();
+    virtual unsigned long GetVertexFlags();
+};
+struct WRG_VisualHead { unsigned long h; };
+class WRG_Visual : public WRG_VisualHead {   // K3D visual (vptr at +4): slot 0x48 fills a bounding sphere from a matrix
+public:
+    virtual void v0(); virtual void v1(); virtual void v2(); virtual void v3(); virtual void v4(); virtual void v5();
+    virtual void v6(); virtual void v7(); virtual void v8(); virtual void v9(); virtual void v10(); virtual void v11();
+    virtual void v12(); virtual void v13(); virtual void v14(); virtual void v15();
+    virtual void ComputeBV(void* matrix, void* sphere);
+};
+class WRG_VT {                            // WRG's own vtable: slot 0x4C refreshes the render state (one byte arg, 0)
+public:
+    virtual void v0(); virtual void v1(); virtual void v2(); virtual void v3(); virtual void v4(); virtual void v5();
+    virtual void v6(); virtual void v7(); virtual void v8(); virtual void v9(); virtual void v10(); virtual void v11();
+    virtual void v12(); virtual void v13(); virtual void v14(); virtual void v15(); virtual void v16();
+    virtual void UpdateRenderState(unsigned char b);
+};
+
+// Inlined TOOdynpool<K3D_VisualInstance>::po_AllocItem: first free item of the existing pages, else a new page of
+// perChunk 0x180-byte items (free list linked by index through the first word) appended to the page vector.
+// Locals declared up front: "hdr" before "size" reproduces most of the target's register choice.
+inline __attribute__((always_inline)) void* WRG_PoolAlloc(WRG_Pool* pool) {
+    unsigned long hdr;
+    unsigned long size;
+    unsigned long k;
+    unsigned long align;
+    char* page;
+    long ok;
+    unsigned long* tbl;
+    char* heap;
+    for (k = 0; k < pool->count; k++) {
+        void* it = fn_80168918(pool->data[k]);
+        if (it != 0) {
+            return it;
+        }
+    }
+    align = pool->align;
+    unsigned long rem = 0x10 % align;
+    unsigned long pad = (rem != 0) ? align - rem : 0;
+    hdr = pad + 0x10;
+    size = hdr + pool->perChunk * 0x180;
+    tbl = fn_802CC540(0);
+    heap = lbl_804A807C;
+    page = (char*)fn_800401B0(heap, size, align, *(void**)(heap + (tbl ? tbl[U32(heap, 0x388)] : 0) * 0x2c + 0x3c));
+    if (page != 0) {
+        WRG_PoolBlk* ph = (WRG_PoolBlk*)page;
+        char* items;
+        unsigned long cnt = pool->perChunk;
+        ph->link = 0;
+        ph->perChunk = cnt;
+        ph->used = 0;
+        items = page + hdr;
+        if (items != 0) {
+            ph->items = items;
+        } else {
+            ph->items = page + 0x10;
+        }
+        char* it = ph->items;
+        for (unsigned long j = 0; j < cnt - 1; j++) {
+            *(unsigned long*)it = j + 1;
+            it += 0x180;
+        }
+        *(long*)it = -1;
+    }
+    if (pool->data == 0 || pool->count == pool->cap) {
+        unsigned long mx = pool->cap;
+        unsigned long nc = ((mx * 3) >> 1) + 4;
+        if (nc > mx * 2) {
+            nc = mx * 2;
+        }
+        if (nc < 4) {
+            nc = 4;
+        }
+        ok = fn_80168958(pool, nc);
+    } else {
+        ok = 1;
+    }
+    if (ok != 0) {
+        pool->data[pool->count] = page;
+        unsigned long c = pool->count + 1;
+        if (c > pool->cap) {
+            fn_80168958(pool, c);
+        }
+        pool->count = c;
+    }
+    unsigned long last = pool->count - 1;
+    return fn_80168918(pool->data[last]);
+}
+
 // ---- 0x801B44E4: WRG::CreateWireMesh(int i): builds the K3D visual instance of anchor i from its geometry.
 // The instance comes from a block pool (lbl_8054DF60: block list +0x0, count +0x4, capacity +0x8, elements per block
 // +0xC, element size +0x10); a new block is a free list of 0x180-byte elements linked through their first word.
-// NONMATCHING: 90% pool search/creation branch layout and register allocation; logic verified
+// The old instance (arr34[i]) is deleted through its virtual destructor first; afterwards the geometry's vertex
+// flags get 0x1000 / 0x2000 when the instance's sort ids (+0xFC / +0x100) are -1/-2 or found in the geometry's
+// id list (+0x44 count, +0x48 entries of 0x14 bytes), and the vertex format is refreshed when it changed.
+// NONMATCHING: 98% register numbering of the page alignment / header size in the inlined pool allocator; logic verified
 void WRG::CreateWireMesh(int i) {
     void* geo = this->arr30[i];
     if (geo == 0) {
@@ -447,67 +549,9 @@ void WRG::CreateWireMesh(int i) {
     ((K3D_geometric*)geo)->ComputeBV(0, 0);
     U32(geo, 0x20) |= 0x8000;
     if (this->arr34[i] != 0) {
-        ((void (*)(void*, long))VT_OF(this->arr34[i])[2])(this->arr34[i], 1);
+        delete (WRG_Obj*)this->arr34[i];
     }
-    char* pool = (char*)lbl_8054DF60;
-    void* inst = 0;
-    for (unsigned long j = 0; j < U32(pool, 0x4); j++) {
-        inst = fn_80168918(((void**)*(void**)pool)[j]);
-        if (inst != 0) {
-            goto have_inst;
-        }
-    }
-    {
-        unsigned long per = U32(pool, 0xC);
-        unsigned long size = U32(pool, 0x10);
-        unsigned long pad = 0x10 - ((0x10 / size) * size);
-        unsigned long mask = (unsigned long)(0 - (pad != 0));
-        unsigned long off = (size - pad) & mask;
-        unsigned long hdr = off + 0x10;
-        unsigned long total = hdr + per * 0x180;
-        void* res = fn_802CC540(0, off, mask, pad);
-        unsigned long hidx = (res != 0) ? *(unsigned long*)((char*)res + (*(unsigned long*)(lbl_804A807C + 0x388)) * 4) : 0;
-        void* slot = *(void**)(lbl_804A807C + hidx * 0x2c + 0x3c);
-        char* blk = (char*)fn_800401B0(lbl_804A807C, total, size, slot);
-        if (blk != 0) {
-            U32(blk, 0x0) = 0;
-            U32(blk, 0x4) = U32(pool, 0xC);
-            U32(blk, 0x8) = 0;
-            char* arr = blk + hdr;
-            *(char**)(blk + 0xC) = (arr != 0) ? arr : blk + 0x10;
-            char* e = *(char**)(blk + 0xC);
-            unsigned long n = U32(pool, 0xC) - 1;
-            for (unsigned long k = 0; k < n; k++) {
-                U32(e, 0x0) = k + 1;
-                e += 0x180;
-            }
-            U32(e, 0x0) = (unsigned long)-1;
-        }
-        long pushOk;
-        if (U32(pool, 0x0) == 0 || U32(pool, 0x4) == U32(pool, 0x8)) {
-            unsigned long c = U32(pool, 0x8);
-            unsigned long nc = ((c * 3) >> 1) + 4;
-            if (nc > c * 2) {
-                nc = c * 2;
-            }
-            if (nc < 4) {
-                nc = 4;
-            }
-            pushOk = fn_80168958(pool, nc);
-        } else {
-            pushOk = 1;
-        }
-        if (pushOk != 0) {
-            ((void**)*(void**)pool)[U32(pool, 0x4)] = blk;
-            unsigned long nn = U32(pool, 0x4) + 1;
-            if (nn > U32(pool, 0x8)) {
-                fn_80168958(pool, nn);
-            }
-            U32(pool, 0x4) = nn;
-        }
-        inst = fn_80168918(((void**)*(void**)pool)[U32(pool, 0x4) - 1]);
-    }
-have_inst:
+    void* inst = WRG_PoolAlloc((WRG_Pool*)lbl_8054DF60);
     if (inst != 0) {
         inst = __ct__18K3D_VisualInstanceFv(inst);
     }
@@ -547,9 +591,7 @@ have_inst:
             __register_global_object(lbl_804BEF98, (void*)__dt__9BV_SphereFv, lbl_804BEF88);
             lbl_8054DFD8 = 1;
         }
-        void* vis = *(void**)(v + 0x4);
-        void** visvt = *(void***)((char*)vis + 0x4);
-        ((void (*)(void*, void*, void*))visvt[18])(vis, v + 0x28, lbl_804BEF98);
+        ((WRG_Visual*)*(void**)(v + 0x4))->ComputeBV(v + 0x28, lbl_804BEF98);
         if (F32(lbl_804BEF98, 0x1C) > lbl_8054F060) {
             float f1 = MTH_f32_TrMatrixGetMaxScaleDiag((const MTH_tt_TrMatrix*)(v + 0x28));
             float f2 = F32(lbl_8054E178, 0xD30) * F32(lbl_804BEF98, 0x1C);
@@ -558,7 +600,7 @@ have_inst:
             lbl_8054E090->scene->UpdateInstanceSorting((K3D_GraphicInstance*)v);
         }
     }
-    unsigned long flags = ((unsigned long (*)(void*))VT_OF(geo)[8])(geo);
+    unsigned long flags = ((WRG_Geo*)geo)->GetVertexFlags();
     long fc = (long)U32(v, 0xFC);
     if (fc == -1 && (long)U32(v, 0x100) == -2) {
         U32(v, 0x104) = (unsigned long)-2;
@@ -576,7 +618,7 @@ have_inst:
     }
     for (unsigned long j = 0, off = 0; j < U32(geo, 0x44); j++, off += 0x14) {
         long k = *(long*)(*(char**)((char*)geo + 0x48) + off);
-        if (fc == k) {
+        if ((long)U32(v, 0xFC) == k) {
             flags |= 0x1000;
             U32(geo, 0x10) |= 0x1000;
             if ((flags & 0x3000) == 0x3000) {
@@ -597,7 +639,7 @@ have_inst:
     }
     this->arr30[i] = geo;
     this->arr34[i] = v;
-    ((void (*)(void*, long, void**))VT_OF(this)[19])(this, 0, this->arr34);
+    ((WRG_VT*)this)->UpdateRenderState(0);
 }
 
 // ---- 0x801B3E90: WRG::ComputeWirePositions(int): tail call to CreateWireMesh.
@@ -643,12 +685,9 @@ WRG::~WRG() {
 }
 
 // ---- 0x801B372C: WRG constructor (returns this). Defined after its callers so it is not inlined into them.
-// NONMATCHING: 94% register choice of the float constants in the constructor
 extern "C" void* __ct__3WRGFv(void* self) {
     WRG* w = (WRG*)self;
     fn_80120F20(self);
-    float c300 = lbl_8054FC10;
-    float one = lbl_8054F078;
     *(void**)self = (void*)lbl_8044EEC0;
     w->kind = 0x43;
     w->count = 0;
@@ -661,27 +700,35 @@ extern "C" void* __ct__3WRGFv(void* self) {
     w->p4c = 1;
     w->p3c = -1;
     w->p40 = -2;
-    w->p44 = one;
-    w->p48 = one;
-    w->p50 = c300;
-    w->p54 = one;
+    w->p44 = 1.0f;
+    w->p48 = 1.0f;
+    w->p50 = 300.0f;
+    w->p54 = 1.0f;
     w->p58 = 1;
     return self;
 }
 
+class ROPeVT {                            // ROPe vtable: slot 0x5C refreshes the sector visibility of the elements
+public:
+    virtual void v0(); virtual void v1(); virtual void v2(); virtual void v3(); virtual void v4(); virtual void v5();
+    virtual void v6(); virtual void v7(); virtual void v8(); virtual void v9(); virtual void v10(); virtual void v11();
+    virtual void v12(); virtual void v13(); virtual void v14(); virtual void v15(); virtual void v16(); virtual void v17();
+    virtual void v18(); virtual void v19(); virtual void v20();
+    virtual void RefreshVisibility();
+};
+
 // ---- 0x801B4A4C: fn_801B4A4C(ROPe*): sector registration of the element list (no real name yet).
-// NONMATCHING: 98% register choice of the element loads
 extern "C" void fn_801B4A4C(ROPe* self) {
     unsigned long cnt = 0;
     unsigned short sectors[8];
     if (self->count != 0) {
-        ((void (*)(void*))(*(void***)(void*)self)[23])(self);
+        ((ROPeVT*)self)->RefreshVisibility();
         for (long i = 0; i < (long)self->count - 1; i++) {
             void* e = self->arr34[i];
             if (e != 0) {
                 lbl_8054E090->scene->ComputeSectorListFromBV(U8(self->obj, 0x78), (const MTH_tt_TrMatrix*)((char*)e + 0x28),
                                                              *(const BV_BoundingVolume**)((char*)e + 4), 8, sectors, cnt);
-                unsigned short n = (cnt != 0) ? (unsigned short)cnt : (unsigned short)U8(self->obj, 0x74);
+                unsigned short n = (cnt != 0) ? (unsigned short)cnt : U8(self->obj, 0x74);
                 const unsigned short* ids = (cnt != 0) ? sectors : (const unsigned short*)((char*)self->obj + 0x64);
                 lbl_8054E090->scene->RegisterInstanceVisibility((K3D_GraphicInstance*)self->arr34[i], ids, n);
             }
@@ -695,64 +742,97 @@ extern "C" void fn_801B4B3C(void* self) {
 
 // ---- 0x801B4B40: ROPe bounding box (no real name yet): min/max over every element's segment list, grown by the
 // margin at +0x680, handed to the bounding volume at +0x70 (vptr at +4, slot 4), then the instance at +0x6C is set
-// to 0 through its vtable slot 3.
-// NONMATCHING: 87% register allocation and copy scheduling in the segment loop; logic verified
+// to 0 through its vtable slot 3. Every segment's two end points are also copied into the per-element arrays of
+// the record list at +0x670 (stride 0xC: point array A, point array B, count).
+// The box virtual receives the 6 bounds both in the 0x24-byte box at +0xC..+0x24 and in f1-f6 (the target keeps
+// minx..maxz in f1..f6 for the call).
+// BV object with its vptr at +4 (a 4-byte non-polymorphic head first).
+struct ROPeBVHead { unsigned long h; };
+class ROPeBV : public ROPeBVHead {
+public:
+    virtual void v0();
+    virtual void v1();
+    virtual void SetBox(ROPeBoxArg* box, float x0, float y0, float z0, float x1, float y1, float z1);
+};
+class ROPeInst {                          // K3D graphic instance at ROPe+0x6C
+public:
+    virtual void v0();
+    virtual void SetBV(BV_BoundingVolume* bv);
+};
+// NONMATCHING: 99% register numbering of the segment pointer / second point pointer in the inner loop; logic verified
 extern "C" void fn_801B4B40(void* self) {
     fn_801AEC3C((char*)self + 0x22C, &lbl_8054DBB8);
-    if (U32(self, 0x674) != 0 && *(void**)((char*)self + 0x668) != 0) {
-        float f1 = lbl_8054F178;
-        float f2 = lbl_8054F178;
-        float f3 = lbl_8054F178;
-        float f4 = lbl_8054FC18;
-        float f5 = lbl_8054FC18;
-        float f6 = lbl_8054FC18;
-        unsigned long n = U32(self, 0x674);
-        for (unsigned long k = 0; k < n; k++) {
+    // Declared up front in this order: it reproduces the target's register choice for most of the loop variables.
+    unsigned long n;
+    char* seg;
+    register MTH_tt_Vector3* d;
+    register MTH_tt_Vector3* a;
+    register float t;                     // paired-single copy temp (f0)
+    unsigned long k;
+    char* rec;
+    unsigned long j;
+    register MTH_tt_Vector3* b;
+    n = U32(self, 0x674);
+    if (n != 0 && *(void**)((char*)self + 0x668) != 0) {
+        float minx, miny, minz, maxx, maxy, maxz;
+        minx = miny = minz = lbl_8054F178;
+        maxx = maxy = maxz = lbl_8054FC18;
+        for (k = 0; k < n; k++) {
             ROPeElemCopy e = *(ROPeElemCopy*)((char*)self + k * 0x38 + 0x27C + 4);
-            unsigned long cnt = *(unsigned long*)(*(char**)((char*)self + 0x670) + k * 0xC + 8);
-            char* seg = *(char**)(e.b + 0x14);
-            unsigned long j = 0;
-            for (unsigned long c = cnt; c > 0; c--, j += 0xC) {
-                char* a = *(char**)(seg + 0xC);
-                char* b = *(char**)(seg + 0x10);
-                char* recp = *(char**)((char*)self + 0x670) + k * 0xC;
-                MTH_M_VecCopy((MTH_tt_Vector3*)(*(char**)recp + j), (MTH_tt_Vector3*)a);
-                MTH_M_VecCopy((MTH_tt_Vector3*)(*(char**)(recp + 4) + j), (MTH_tt_Vector3*)b);
-                if (F32(a, 0) < f1) {
-                    f1 = F32(a, 0);
+            rec = *(char**)((char*)self + 0x670) + k * 0xC;
+            seg = *(char**)(e.b + 0x14);
+            for (j = 0; j < *(unsigned long*)(rec + 8); j++) {
+                a = *(MTH_tt_Vector3**)(seg + 0xC);
+                d = &(*(MTH_tt_Vector3**)rec)[j];
+                asm {
+                    psq_l t, 0(a), 0, 0
+                    psq_st t, 0(d), 0, 0
+                    psq_l t, 8(a), 1, 0
+                    psq_st t, 8(d), 1, 0
                 }
-                if (F32(b, 0) < f1) {
-                    f1 = F32(b, 0);
+                b = *(MTH_tt_Vector3**)(seg + 0x10);
+                d = &(*(MTH_tt_Vector3**)(rec + 4))[j];
+                asm {
+                    psq_l t, 0(b), 0, 0
+                    psq_st t, 0(d), 0, 0
+                    psq_l t, 8(b), 1, 0
+                    psq_st t, 8(d), 1, 0
                 }
-                if (F32(a, 0) > f4) {
-                    f4 = F32(a, 0);
+                if (a->x < minx) {
+                    minx = a->x;
                 }
-                if (F32(b, 0) > f4) {
-                    f4 = F32(b, 0);
+                if (b->x < minx) {
+                    minx = b->x;
                 }
-                if (F32(a, 4) < f2) {
-                    f2 = F32(a, 4);
+                if (a->x > maxx) {
+                    maxx = a->x;
                 }
-                if (F32(b, 4) < f2) {
-                    f2 = F32(b, 4);
+                if (b->x > maxx) {
+                    maxx = b->x;
                 }
-                if (F32(a, 4) > f5) {
-                    f5 = F32(a, 4);
+                if (a->y < miny) {
+                    miny = a->y;
                 }
-                if (F32(b, 4) > f5) {
-                    f5 = F32(b, 4);
+                if (b->y < miny) {
+                    miny = b->y;
                 }
-                if (F32(a, 8) < f3) {
-                    f3 = F32(a, 8);
+                if (a->y > maxy) {
+                    maxy = a->y;
                 }
-                if (F32(b, 8) < f3) {
-                    f3 = F32(b, 8);
+                if (b->y > maxy) {
+                    maxy = b->y;
                 }
-                if (F32(a, 8) > f6) {
-                    f6 = F32(a, 8);
+                if (a->z < minz) {
+                    minz = a->z;
                 }
-                if (F32(b, 8) > f6) {
-                    f6 = F32(b, 8);
+                if (b->z < minz) {
+                    minz = b->z;
+                }
+                if (a->z > maxz) {
+                    maxz = a->z;
+                }
+                if (b->z > maxz) {
+                    maxz = b->z;
                 }
                 seg = *(char**)(seg + 0x20);
             }
@@ -760,38 +840,38 @@ extern "C" void fn_801B4B40(void* self) {
         void* bv = *(void**)((char*)self + 0x70);
         if (bv != 0) {
             float m = F32(self, 0x680);
-            f1 = f1 - m;
-            f4 = f4 + m;
-            f2 = f2 - m;
-            f5 = f5 + m;
-            f3 = f3 - m;
-            f6 = f6 + m;
+            minx = minx - m;
+            maxx = maxx + m;
+            miny = miny - m;
+            maxy = maxy + m;
+            minz = minz - m;
+            maxz = maxz + m;
             ROPeBoxArg bx;
-            bx.v[0] = f1;
-            bx.v[1] = f2;
-            bx.v[2] = f3;
-            bx.v[3] = f4;
-            bx.v[4] = f5;
-            bx.v[5] = f6;
-            void** bvt = *(void***)((char*)bv + 0x4);
-            ((void (*)(void*, void*, float, float, float, float, float, float))bvt[4])(bv, &bx, f1, f2, f3, f4, f5, f6);
-            ((void (*)(void*, long))VT_OF((char*)self + 0x6C)[3])((char*)self + 0x6C, 0);
+            bx.v[0] = minx;
+            bx.v[1] = miny;
+            bx.v[2] = minz;
+            bx.v[3] = maxx;
+            bx.v[4] = maxy;
+            bx.v[5] = maxz;
+            ((ROPeBV*)bv)->SetBox(&bx, minx, miny, minz, maxx, maxy, maxz);
+            ((ROPeInst*)((char*)self + 0x6C))->SetBV(0);
         }
     }
 }
 
-// ---- 0x801B4D88: ROPe::UpdateRenderState(unsigned char): the argument is unused.
-// NONMATCHING: 93% the flag words are reloaded differently, register temporaries
+// ---- 0x801B4D88: ROPe::UpdateRenderState(unsigned char): the argument is unused. Visible in the owner's sectors
+// when the rope has elements (+0x668), is enabled (flags 0x8) and either always visible (0x40) or its OBJ has 0x800.
+// The flags word is read through two different access paths (U32 / member): the target reloads it after the OBJ test.
 void ROPe::UpdateRenderState(unsigned char) {
     unsigned long on = 0;
     if (this->p668 != 0) {
-        if ((this->flags & 0x40) != 0 || (U32(this->obj, 0x18) & 0x800) != 0) {
+        if ((U32(this, 4) & 0x40) != 0 || (U32(this->obj, 0x18) & 0x800) != 0) {
             if ((this->flags & 0x8) != 0) {
                 on = 1;
             }
         }
     }
-    ((void (*)(void*))(*(void***)(void*)this)[23])(this);
+    ((ROPeVT*)this)->RefreshVisibility();
     if (on != 0) {
         lbl_8054E090->scene->RegisterInstanceVisibility((K3D_GraphicInstance*)this->inst, (const unsigned short*)((char*)this->obj + 0x64), (unsigned short)U8(this->obj, 0x74));
     } else {
@@ -800,9 +880,8 @@ void ROPe::UpdateRenderState(unsigned char) {
 }
 
 // ---- 0x801B4E50: ROPe::po_UpdateBVChange(BV_BoundingVolume*): hands the bounding volume to the instance, returns this->bv.
-// NONMATCHING: 99% argument load order
 BV_BoundingVolume* ROPe::po_UpdateBVChange(BV_BoundingVolume* bv) {
-    ((void (*)(void*, void*))VT_OF(this->inst)[3])(this->inst, bv);
+    ((ROPeInst*)this->inst)->SetBV(bv);
     return this->bv;
 }
 
@@ -813,11 +892,12 @@ extern "C" void fn_801B4E90(void* self) {
 
 // ---- 0x801B4EA0: Graphics_DrawLine(void*, MTH_tt_Vector3*, MTH_tt_Vector3*, unsigned long, float): a thin quad
 // of half-width 0.5 * 0.004 / |b - a| in the xy plane, perpendicular to the segment. The float argument is unused.
-// The reciprocal is the hardware estimate (fres), reproduced with inline asm.
-// NONMATCHING: 89% register numbering of the parameters; the reciprocal uses inline fres and the scaling inline ps_muls0
+// The reciprocal is the hardware estimate (fres, guarded against 0) and the scaling is inline ps_muls0. The colour is
+// rotated from 0xAARRGGBB to 0xRRGGBBAA.
+// NONMATCHING: 97% register numbering of self / colour (r29 / r30 swapped); logic verified
 void Graphics_DrawLine(void* self, MTH_tt_Vector3* p, MTH_tt_Vector3* q, unsigned long color, float width) {
     if (self != 0) {
-        unsigned long c = ((color & 0xFFFFFF) << 8) | ((color & 0xFF000000) >> 24);
+        color = ((color & 0xFFFFFF) << 8) | ((color & 0xFF000000) >> 24);
         MTH_tt_Vector3 quad[4];        // quad[0] at 0x28, quad[1] 0x34, quad[2] 0x40, quad[3] 0x4C
         MTH_tt_Vector3 d;              // 0x18
         unsigned long cols[4];         // 0x08..0x14
@@ -825,21 +905,18 @@ void Graphics_DrawLine(void* self, MTH_tt_Vector3* p, MTH_tt_Vector3* q, unsigne
         fn_80017540(&quad[2], q->x, q->y, lbl_8054DFE4);
         fn_80010CE0(&d, &quad[2], &quad[0]);
         float m = PSVECMag(&d);
-        if (lbl_8054F060 != m) {
-            register float rm = m;
-            register float ri;
-            asm {
-                fres ri, rm
-            }
-            register float s = lbl_8054F0DC * (lbl_8054FC20 * ri);
+        if (0.0f != m) {
+            float inv = (0.0f == m) ? 0.0f : (float)__fres(m);
+            register float s = 0.5f * (0.004f * inv);
             register MTH_tt_Vector3* dp = &d;
+            register float va, vb, rb;
             asm {
-                psq_l f3, 0(dp), 0, 0
-                psq_l f4, 8(dp), 1, 0
-                ps_muls0 f3, f3, s
-                ps_muls0 f4, f4, s
-                psq_st f3, 0(dp), 0, 0
-                psq_st f4, 8(dp), 1, 0
+                psq_l va, 0(dp), 0, 0
+                psq_l vb, 8(dp), 1, 0
+                ps_muls0 va, va, s
+                ps_muls0 rb, vb, s
+                psq_st va, 0(dp), 0, 0
+                psq_st rb, 8(dp), 1, 0
             }
             float ox = d.x;
             d.x = -d.y;
@@ -849,10 +926,10 @@ void Graphics_DrawLine(void* self, MTH_tt_Vector3* p, MTH_tt_Vector3* q, unsigne
             fn_80010CE0(&quad[3], &quad[0], &d);
             MTH_Vec3Add(&quad[0], &quad[0], &d);
             fn_80010CE0(&quad[2], &quad[2], &d);
-            cols[0] = c;
-            cols[1] = c;
-            cols[2] = c;
-            cols[3] = c;
+            cols[0] = color;
+            cols[1] = color;
+            cols[2] = color;
+            cols[3] = color;
             ((K3D_S*)self)->DrawQuad(quad, 0, cols, 0, 1, 0);
         }
     }
@@ -873,23 +950,20 @@ public:
     unsigned long count;                  // 0x3D4
 };
 
-// ---- 0x801B5000: ROPeSystem::Render(): builds the sin/cos tables once, then draws every segment.
-// NONMATCHING: 89% register numbering of the table constants and call argument order
+// ---- 0x801B5000: ROPeSystem::Render(): builds the sin/cos tables once (32 angles 2*pi*j/32), then projects both
+// ends of every segment with CAM view 0's viewport (+0x8C..+0x98) and draws a thin line between them.
+struct ROPeCamView { char pad[0x8c]; float fa[4]; };   // CAM view: viewport (x, y, w, h) at +0x8C
 void ROPeSystem::Render() {
-    void* cam = fn_800829C0(lbl_8054DD84, 0);
+    ROPeCamView* cam = (ROPeCamView*)fn_800829C0(lbl_8054DD84, 0);
     if (lbl_8054DFE0 == 0) {
         lbl_8054DFE0 = 1;
         for (unsigned long k = 6; k < 16; k++) {
             lbl_8044EFB8[k] = (unsigned long)fn_80035C10(0x22222222, 0x7FFFFFFF);
         }
-        register float c2 = lbl_8054F07C;
-        register float cpi = lbl_8054FC28;
-        register float c32 = lbl_8054FC24;
         for (unsigned long j = 0; j < 32; j++) {
-            float ang = c2 * (float)j;
-            ang = cpi * ang;
-            ang = c32 * ang;
-            lbl_804BEFB8[j * 2] = (float)cos((double)ang);
+            float ang = 0.03125f * (3.141593f * (2.0f * (float)j));
+            float c = (float)cos((double)ang);
+            lbl_804BEFB8[j * 2] = c;
             lbl_804BEFB8[j * 2 + 1] = (float)sin((double)ang);
         }
     }
@@ -897,12 +971,10 @@ void ROPeSystem::Render() {
         for (unsigned long i = 0; i < this->count; i++) {
             ROPeSeg* seg = *(ROPeSeg**)((char*)this + i * 0x38 + 0x68);
             while (seg != 0) {
-                MTH_tt_Vector3 p1;
                 MTH_tt_Vector3 p2;
-                fn_802A2B94(lbl_8054E194, &p1, seg->a, 1, *(float*)((char*)cam + 0x8C), *(float*)((char*)cam + 0x90),
-                            *(float*)((char*)cam + 0x94), *(float*)((char*)cam + 0x98));
-                fn_802A2B94(lbl_8054E194, &p2, seg->b, 1, *(float*)((char*)cam + 0x8C), *(float*)((char*)cam + 0x90),
-                            *(float*)((char*)cam + 0x94), *(float*)((char*)cam + 0x98));
+                MTH_tt_Vector3 p1;
+                fn_802A2B94(lbl_8054E194, &p1, cam->fa[0], cam->fa[1], cam->fa[2], cam->fa[3], seg->a, 1);
+                fn_802A2B94(lbl_8054E194, &p2, cam->fa[0], cam->fa[1], cam->fa[2], cam->fa[3], seg->b, 1);
                 Graphics_DrawLine(lbl_8054E178, &p1, &p2, 0, lbl_8054F320);
                 seg = seg->next;
             }

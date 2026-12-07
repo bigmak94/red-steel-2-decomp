@@ -45,18 +45,13 @@ extern "C" void* GetGroupInsert__4SLibFUll(void* slib, unsigned long id, long ki
 extern "C" void SetChannelPan__13SLib_instanceFUlf(void* p, unsigned long ch, float v);
 extern "C" void SetChannelSPan__13SLib_instanceFUlf(void* p, unsigned long ch, float v);
 extern "C" char* pt_GetChannelItem__13SLib_instanceFUl(void* p, unsigned long ch);
-// NONMATCHING: 98.9% loop register choice and block layout
 extern "C" void* fn_801C1C2C(char* self);
-// NONMATCHING: 98.7% register allocation of the count and loop index
 extern "C" void OnCreate__24SLib_insert_instance_panFP17SLib_set_instanceP4SLib(char* self, char* set, void* slib);
-// NONMATCHING: 87.7% logic from the asm; self/set/slib kept in r27-r29 instead of r28-r30 and the blend loop schedule differ (996 vs 1004 bytes)
 extern "C" void fn_801C2488(char* self, char* set, void* slib);
-// NONMATCHING: 91.2% register allocation in the blend loop
 extern "C" void CalcMinMax__24SLib_insert_instance_panFP4SLibUl(char* self, void* slib, unsigned long ul);
 template <class T> T SLib_Blend(T a, T b, float f);
 extern "C" unsigned long GetOutputFromRouting__4SLibFUl(void* slib, unsigned long mask);
 extern "C" void* GetNextActiveMicro__4SLibFRl(void* slib, long* idx);
-// NONMATCHING: 75.7% logic from the asm; the target keeps 0.0f/1.0f in f30/f31 across calls (literal constants used here), the frame and gpr save set differ (988 vs 996 bytes)
 extern "C" void ProcessPan__24SLib_insert_instance_panFP17SLib_set_instanceP13SLib_tt_MicroPf(char* self, char* set, char* micro, float* out);
 extern "C" void SLib_ApplyMicroBalance__FP13SLib_tt_MicroRf(void* micro, float& f);
 extern "C" float* pt_GetMicroOrientation__4SLibFl(void* slib, long ch);
@@ -64,11 +59,10 @@ extern "C" float PSVECMag(const float* v);
 extern "C" void fn_80015FD4(float* dst, const float* src, float scale);
 extern "C" void CalcOffset__17SLib_set_instanceFP14MTH_tt_Vector3lUl(void* self, float* out, long idx, unsigned long flags);
 extern "C" void* pt_GetMicroOwner__4SLibFl(void* slib, long ch);
-// NONMATCHING: 43.0% paired-single vector math written in plain floats; frsqrte normalize not reproduced
-extern "C" float f_CalcPan__24SLib_insert_instance_panFPfPfP13SLib_tt_MicroP17SLib_set_instancePC14MTH_tt_Vector3Ul(char* self, float* a, float* out, char* micro, char* set, const void* vec, unsigned long ul);
+struct SLib_insert_instance_pan_;
+struct SLib_set_instance_;
+extern "C" float f_CalcPan__24SLib_insert_instance_panFPfPfP13SLib_tt_MicroP17SLib_set_instancePC14MTH_tt_Vector3Ul(SLib_insert_instance_pan_* self, float* a, float* out, char* micro, SLib_set_instance_* set, const void* vec, unsigned long ul);
 template <class T> void SLib_Clamp(T& v, T lo, T hi);
-extern float lbl_8054F574;
-extern float lbl_8054F430;                       // minimum vector length (1e-5f)                       // constant stored to the pan output in the no-orientation path
 
 // Vtable view of the insert objects: CopyFrom is virtual index 2 (vptr +0x10, after the 8-byte header).
 class SLib_insert_dup_base {
@@ -174,14 +168,15 @@ extern "C" void __ct__28SLib_insert_instance_fadeoutFP11SLib_insert(char* self, 
 }
 
 // ---- 0x801C1AF8: instance ctor (vtable lbl_8044F538), owner at +0x08, flags 3
-// NONMATCHING: 41.7% flag word constant-folded (target builds it with li/ori around the stores), 2 instructions short
+// Flags are written through a struct member (|= on the member keeps the li/ori sequence; a local folds it).
+struct SLib_insert_instance_ { void* vt; unsigned long flags; char* ins; };
 extern "C" void* fn_801C1AF8(char* self, char* owner) {
-    unsigned long f = 0;
-    f |= 1;
-    *(void**)(self + 0x08) = owner;
-    *(void**)self = (void*)lbl_8044F538;
-    f |= 2;
-    LYN_W(self, 0x04) = f;
+    SLib_insert_instance_* s = (SLib_insert_instance_*)self;
+    s->flags = 0;
+    s->flags |= 1;
+    s->ins = owner;
+    s->vt = (void*)lbl_8044F538;
+    s->flags |= 2;
     return self;
 }
 
@@ -221,6 +216,7 @@ extern "C" void* __dt__28SLib_insert_instance_fadeoutFv(char* self, short flag) 
 }
 
 // ---- 0x801C1C2C: SLib_insert_pan::SLib_insert_pan()
+// NONMATCHING: 98.9% loop register choice and block layout
 extern "C" void* fn_801C1C2C(char* self) {
     fn_801BDF08(self);
     *(void**)self = (void*)lbl_8044F57C;
@@ -259,58 +255,91 @@ extern "C" unsigned long fn_801C1D48(char* self, unsigned long n) {
 }
 
 // ---- 0x801C1D50: SLib_insert_pan::Load(unsigned char**, unsigned long) (size selects the stream format)
-// NONMATCHING: 70.3% branch structure from the asm; the flag words are re-read from the table after each store as the target does; the tail loop (n >= 0x1003) layout and register allocation differ (896 vs 1008 bytes)
-extern "C" void fn_801C1D50(char* self, unsigned char** pp, unsigned long n) {
+struct SLib_insert_pan_ {
+    void* vt;
+    unsigned short type;              // 0x04
+    unsigned short kind;              // 0x06
+    char pad08[4];
+    unsigned long flags;              // 0x0C
+    float vol[2][8];                  // 0x10 per side, per channel
+    float v50[2];                     // 0x50
+    float v58[2];                     // 0x58
+    float v60[2];                     // 0x60
+    float v68[2];                     // 0x68
+    float f70;                        // 0x70
+    float f74;                        // 0x74
+    unsigned long chFlags[8];         // 0x78
+    long rev[8][5];                   // 0x98 (default -10000)
+};
+extern "C" void fn_801C1D50(char* self_, unsigned char** pp, unsigned long n) {
+    SLib_insert_pan_* self = (SLib_insert_pan_*)self_;
+    unsigned long i;
+    unsigned long j;
+    unsigned long k;
+    unsigned long cnt;
     if (n < 0x1000) {
-        LYN_W(self, 0x0C) = fn_8002CCDC(pp, 2, 0, 0) & ~0x40000UL;
-        for (long i = 0; i < 2; i++) {
-            LYN_F(self, 0x10 + i * 0x20) = fn_8002CE54(pp, 2, 0);
-            LYN_F(self, 0x50 + i * 4) = fn_8002CE54(pp, 2, 0);
-            LYN_F(self, 0x60 + i * 4) = fn_8002CE54(pp, 2, 0);
-            LYN_F(self, 0x58 + i * 4) = -LYN_F(self, 0x60 + i * 4);
-            LYN_F(self, 0x68 + i * 4) = fn_8002CE54(pp, 2, 0);
+        self->flags = fn_8002CCDC(pp, 2, 0, 0) & ~0x40000UL;
+        for (i = 0; i < 2; i++) {
+            self->vol[i][0] = fn_8002CE54(pp, 2, 0);
+            self->v50[i] = fn_8002CE54(pp, 2, 0);
+            self->v60[i] = fn_8002CE54(pp, 2, 0);
+            self->v58[i] = -self->v60[i];
+            self->v68[i] = fn_8002CE54(pp, 2, 0);
         }
-        LYN_F(self, 0x70) = fn_8002CE54(pp, 2, 0);
-        LYN_F(self, 0x74) = fn_8002CE54(pp, 2, 0);
+        self->f70 = fn_8002CE54(pp, 2, 0);
+        self->f74 = fn_8002CE54(pp, 2, 0);
         return;
     }
-    unsigned long fl = fn_8002CCDC(pp, 2, 0, 0);
-    fl &= ~0x10000UL;
-    fl &= ~0x20000UL;
-    fl &= ~0x80000UL;
-    LYN_W(self, 0x0C) = fl;
-    unsigned long cnt = (n < 0x1004) ? fn_8002CCDC(pp, 2, 0, 0) : 8;
-    for (long i = 0; i < 2; i++) {
-        for (unsigned long k = 0; k < cnt; k++) {
-            LYN_F(self, 0x10 + i * 0x20 + k * 4) = fn_8002CE54(pp, 2, 0);
-        }
-        LYN_F(self, 0x50 + i * 4) = fn_8002CE54(pp, 2, 0);
-        LYN_F(self, 0x58 + i * 4) = fn_8002CE54(pp, 2, 0);
-        LYN_F(self, 0x60 + i * 4) = fn_8002CE54(pp, 2, 0);
-        LYN_F(self, 0x68 + i * 4) = fn_8002CE54(pp, 2, 0);
+    self->flags = fn_8002CCDC(pp, 2, 0, 0);
+    self->flags &= ~0x10000UL;
+    self->flags &= ~0x20000UL;
+    self->flags &= ~0x80000UL;
+    if (n < 0x1004) {
+        cnt = fn_8002CCDC(pp, 2, 0, 0);
+    } else {
+        cnt = 8;
     }
-    LYN_F(self, 0x70) = fn_8002CE54(pp, 2, 0);
-    LYN_F(self, 0x74) = fn_8002CE54(pp, 2, 0);
+    for (i = 0; i < 2; i++) {
+        for (j = 0; j < cnt; j++) {
+            self->vol[i][j] = fn_8002CE54(pp, 2, 0);
+        }
+        self->v50[i] = fn_8002CE54(pp, 2, 0);
+        self->v58[i] = fn_8002CE54(pp, 2, 0);
+        self->v60[i] = fn_8002CE54(pp, 2, 0);
+        self->v68[i] = fn_8002CE54(pp, 2, 0);
+    }
+    self->f70 = fn_8002CE54(pp, 2, 0);
+    self->f74 = fn_8002CE54(pp, 2, 0);
     if (n < 0x1001) return;
     if (n < 0x1004) fn_8002CCDC(pp, 2, 0, 0);
-    for (unsigned long i = 0; i < cnt; i++) {
-        unsigned long v = fn_8002CCDC(pp, 2, 0, 0);
-        LYN_W(self, 0x78 + i * 4) = v;
-        LYN_W(self, 0x0C) = LYN_W(self, 0x0C) | (LYN_W(self, 0x78 + i * 4) & 0x10000UL);
-        LYN_W(self, 0x0C) = LYN_W(self, 0x0C) | (LYN_W(self, 0x78 + i * 4) & 0x20000UL);
-        LYN_W(self, 0x0C) = LYN_W(self, 0x0C) | (LYN_W(self, 0x78 + i * 4) & 0x80000UL);
+    for (i = 0; i < cnt; i++) {
+        self->chFlags[i] = fn_8002CCDC(pp, 2, 0, 0);
+        self->flags |= self->chFlags[i] & 0x10000UL;
+        self->flags |= self->chFlags[i] & 0x20000UL;
+        self->flags |= self->chFlags[i] & 0x80000UL;
     }
     if (n < 0x1002) return;
-    for (unsigned long j = 0; j < cnt; j++) {
-        if (n == 0x1002) {
-            for (long s = 0; s < 7; s++) fn_8002CD98(pp, 2, 0);
+    if (n == 0x1002) {
+        for (j = 0; j < cnt; j++) {
+            for (i = 0; i < 7; i++) {
+                fn_8002CD98(pp, 2, 0);
+            }
+            for (i = 0; i < 5; i++) {
+                self->rev[j][i] = fn_8002CD98(pp, 2, 0);
+                if (self->rev[j][i] != -10000) {
+                    self->flags |= 0x40000UL;
+                    self->chFlags[j] |= 0x40000UL;
+                }
+            }
         }
-        for (long k = 0; k < 5; k++) {
-            long v = fn_8002CD98(pp, 2, 0);
-            *(long*)(self + 0x98 + j * 0x14 + k * 4) = v;
-            if (*(long*)(self + 0x98 + j * 0x14 + k * 4) != -10000) {
-                LYN_W(self, 0x0C) = LYN_W(self, 0x0C) | 0x40000UL;
-                LYN_W(self, 0x78 + j * 4) = LYN_W(self, 0x78 + j * 4) | 0x40000UL;
+    }
+    if (n < 0x1003) return;
+    for (k = 0; k < cnt; k++) {
+        for (i = 0; i < 5; i++) {
+            self->rev[k][i] = fn_8002CD98(pp, 2, 0);
+            if (self->rev[k][i] != -10000) {
+                self->flags |= 0x40000UL;
+                self->chFlags[k] |= 0x40000UL;
             }
         }
     }
@@ -373,14 +402,13 @@ extern "C" void fn_801C21DC(char* self, char* src) {
 }
 
 // ---- 0x801C22D4: SLib_insert_instance_pan::SLib_insert_instance_pan(SLib_insert*)
-// NONMATCHING: 41.7% flag word constant-folded (target builds it with li/ori), 2 instructions short
 extern "C" void* __ct__24SLib_insert_instance_panFP11SLib_insert(char* self, char* ins) {
-    unsigned long f = 1;
-    *(void**)(self + 0x08) = ins;
-    *(void**)self = (void*)lbl_8044F568;
-    f |= 2;
-    f |= 8;
-    LYN_W(self, 0x04) = f;
+    SLib_insert_instance_* s = (SLib_insert_instance_*)self;
+    s->flags = 1;
+    s->flags |= 2;
+    s->ins = ins;
+    s->vt = (void*)lbl_8044F568;
+    s->flags |= 8;
     return self;
 }
 
@@ -397,6 +425,7 @@ extern "C" void Notify__24SLib_insert_instance_panFQ220SLib_insert_instance15te_
 }
 
 // ---- 0x801C2328: SLib_insert_instance_pan::OnCreate(SLib_set_instance*, SLib*)
+// NONMATCHING: 98.7% register allocation of the count and loop index
 extern "C" void OnCreate__24SLib_insert_instance_panFP17SLib_set_instanceP4SLib(char* self, char* set, void* slib) {
     unsigned long count = *(unsigned short*)(set + 0x1E0);
     memset(self + 0x0C, 0, 0x40);
@@ -435,267 +464,355 @@ extern "C" void OnCreate__24SLib_insert_instance_panFP17SLib_set_instanceP4SLib(
 }
 
 // ---- 0x801C2488: SLib_insert_instance_pan::OnUpdateCurrData(SLib_set_instance*, SLib*)
-// NONMATCHING: 87.7% register allocation of self/set/slib and the blend-loop schedule differ (996 vs 1004 bytes)
-extern "C" void fn_801C2488(char* self, char* set, void* slib) {
-    unsigned long count = *(unsigned short*)(set + 0x1E0);
-    if (LYN_W(*(char**)(self + 0x08), 0x0C) & 0x10000) {
-        CalcMinMax__24SLib_insert_instance_panFP4SLibUl(self, *(void**)(set + 0x04), LYN_W(set, 0x19C));
+struct SLib_insert_instance_pan_ {
+    void* vt;
+    unsigned long flags;              // 0x04
+    SLib_insert_pan_* ins;            // 0x08
+    float pan[2][8];                  // 0x0C current pan per side, per channel
+    float range[2];                   // 0x4C
+    float center[2];                  // 0x54
+    float gain[2];                    // 0x5C
+};
+struct SLib_channel_item_ {           // 0xB8 bytes, SLib_set_instance+0x224
+    unsigned long idx;                // 0x00
+    unsigned long flags;              // 0x04
+    char pad08[0x10];
+    float pan0;                       // 0x18
+    float pan0w;                      // 0x1C
+    char pad20[8];
+    float pan1;                       // 0x28
+    float pan1w;                      // 0x2C
+    long rev30[5];                    // 0x30
+    long rev44[5];                    // 0x44
+    char pad58[0x30];
+    float pos[3];                     // 0x88
+    char pad94[0x24];
+};
+struct SLib_set_instance_ {
+    char pad00[4];
+    void* slib;                       // 0x04
+    unsigned long flags;              // 0x08
+    char pad0C[0x3C];
+    long rev48[5];                    // 0x48
+    char pad5C[0x24];
+    long rev80[5];                    // 0x80
+    char pad94[0x14];
+    float panA8;                      // 0xA8
+    float panAC;                      // 0xAC
+    float panB0;                      // 0xB0
+    float panB4;                      // 0xB4
+    char padB8[0x20];
+    float pos[3];                     // 0xD8
+    char padE4[0xB8];
+    unsigned long routing;            // 0x19C
+    char pad1A0[0x40];
+    unsigned short count;             // 0x1E0
+    char pad1E2[0x3E];
+    unsigned long nChan;              // 0x220
+    SLib_channel_item_* chan;         // 0x224
+};
+extern "C" void fn_801C2488(char* self_, char* set_, void* slib) {
+    SLib_insert_instance_pan_* self = (SLib_insert_instance_pan_*)self_;
+    SLib_set_instance_* set = (SLib_set_instance_*)set_;
+    unsigned long count = set->count;
+    if (self->ins->flags & 0x10000) {
+        CalcMinMax__24SLib_insert_instance_panFP4SLibUl(self_, set->slib, set->routing);
     }
     float total = 0.0f;
-    float C[8];
-    float B[16];
-    float A[8];
-    memset(A, 0, 0x20);
-    memset(B, 0, 0x40);
-    unsigned long routed = GetOutputFromRouting__4SLibFUl(slib, LYN_W(set, 0x19C));
+    float cur[8];
+    float weight[8];
+    float sum[2][8];
+    memset(weight, 0, sizeof(weight));
+    memset(sum, 0, sizeof(sum));
+    unsigned long routed = GetOutputFromRouting__4SLibFUl(slib, set->routing);
     long idx = 0;
-    char* micro = (char*)GetNextActiveMicro__4SLibFRl(slib, &idx);
+    char* micro;
+    unsigned long i;
     long none = 1;
-    for (; micro != 0; micro = (char*)GetNextActiveMicro__4SLibFRl(slib, &idx)) {
-        if (routed & (1UL << LYN_W(micro, 0x04))) {
-            memset(C, 0, 0x20);
+    for (micro = (char*)GetNextActiveMicro__4SLibFRl(slib, &idx); micro != 0; micro = (char*)GetNextActiveMicro__4SLibFRl(slib, &idx)) {
+        if (routed & (1 << LYN_W(micro, 0x04))) {
             none = 0;
-            ProcessPan__24SLib_insert_instance_panFP17SLib_set_instanceP13SLib_tt_MicroPf(self, set, micro, C);
-            for (unsigned long i = 0; i < count; i++) {
-                SLib_ApplyMicroBalance__FP13SLib_tt_MicroRf(micro, C[i]);
-                float c = C[i];
-                total += c;
-                B[i] = LYN_F(self, 0x0C + i * 4) * c + B[i];
-                A[i] = A[i] + c;
-                B[8 + i] = LYN_F(self, 0x2C + i * 4) * c + B[8 + i];
+            memset(cur, 0, sizeof(cur));
+            ProcessPan__24SLib_insert_instance_panFP17SLib_set_instanceP13SLib_tt_MicroPf(self_, set_, micro, cur);
+            for (i = 0; i < count; i++) {
+                SLib_ApplyMicroBalance__FP13SLib_tt_MicroRf(micro, cur[i]);
+                total += cur[i];
+                sum[0][i] += self->pan[0][i] * cur[i];
+                sum[1][i] += self->pan[1][i] * cur[i];
+                weight[i] += cur[i];
             }
         }
     }
-    if (none == 0 && total != 0.0f) {
-        for (unsigned long i = 0; i < count; i++) {
-            LYN_F(self, 0x0C + i * 4) = B[i] / A[i];
-            LYN_F(self, 0x2C + i * 4) = B[8 + i] / A[i];
+    if (!none && total) {
+        for (i = 0; i < count; i++) {
+            self->pan[0][i] = sum[0][i] / weight[i];
+            self->pan[1][i] = sum[1][i] / weight[i];
         }
-        LYN_F(set, 0xA8) = LYN_F(self, 0x0C);
-        char* tbl = *(char**)(set + 0x224);
-        LYN_F(set, 0xB0) = LYN_F(self, 0x2C);
-        float one = 1.0f;
-        LYN_F(set, 0xAC) = one;
-        LYN_F(set, 0xB4) = one;
-        if (tbl != 0) {
-            for (unsigned long i = 0; i < count; i++) {
-                LYN_F(*(char**)(set + 0x224) + i * 0xB8, 0x18) = LYN_F(self, 0x0C + i * 4);
-                LYN_F(*(char**)(set + 0x224) + i * 0xB8, 0x1C) = one;
-                LYN_W(*(char**)(set + 0x224) + i * 0xB8, 0x04) = LYN_W(*(char**)(set + 0x224) + i * 0xB8, 0x04) | 1;
-                LYN_F(*(char**)(set + 0x224) + i * 0xB8, 0x28) = LYN_F(self, 0x2C + i * 4);
-                LYN_F(*(char**)(set + 0x224) + i * 0xB8, 0x2C) = one;
-                LYN_W(*(char**)(set + 0x224) + i * 0xB8, 0x04) = LYN_W(*(char**)(set + 0x224) + i * 0xB8, 0x04) | 2;
-                if (LYN_F(*(char**)(set + 0x224) + i * 0xB8, 0x18) == 0.0f && LYN_F(*(char**)(set + 0x224) + i * 0xB8, 0x28) == 0.0f) {
-                    unsigned long w = LYN_W(*(char**)(self + 0x08), 0x78 + i * 4) & 0xFFFF0000UL;
+        set->panA8 = self->pan[0][0];
+        set->panB0 = self->pan[1][0];
+        set->panAC = 1.0f;
+        set->panB4 = 1.0f;
+        if (set->chan != 0) {
+            for (i = 0; i < count; i++) {
+                set->chan[i].pan0 = self->pan[0][i];
+                set->chan[i].pan0w = 1.0f;
+                set->chan[i].flags |= 1;
+                set->chan[i].pan1 = self->pan[1][i];
+                set->chan[i].pan1w = 1.0f;
+                set->chan[i].flags |= 2;
+                if (!set->chan[i].pan0 && !set->chan[i].pan1) {
+                    unsigned long w = self->ins->chFlags[i] & 0xFFFF0000UL;
                     if (!(w & 0x20000UL) && !(w & 0x10000UL)) {
-                        LYN_W(*(char**)(set + 0x224) + i * 0xB8, 0x04) = LYN_W(*(char**)(set + 0x224) + i * 0xB8, 0x04) | 0x10;
+                        set->chan[i].flags |= 0x10;
                     }
                 }
             }
-        } else {
-            char* ins = *(char**)(self + 0x08);
-            if ((LYN_W(ins, 0x0C) & 0x30000UL) == 0) {
-                LYN_W(set, 0x08) = LYN_W(set, 0x08) | 0x80000UL;
-            }
+        } else if ((self->ins->flags & 0x30000UL) == 0) {
+            set->flags |= 0x80000UL;
         }
     }
     if (count > 1) {
         for (unsigned long j = 0; j < count; j++) {
-            char* ins = *(char**)(self + 0x08);
-            if (LYN_W(ins, 0x78 + j * 4) & 0x40000UL) {
-                char* ch = pt_GetChannelItem__13SLib_instanceFUl(set, j);
+            if (self->ins->chFlags[j] & 0x40000UL) {
+                SLib_channel_item_* ch = (SLib_channel_item_*)pt_GetChannelItem__13SLib_instanceFUl(set_, j);
                 for (long k = 0; k < 5; k++) {
-                    LYN_W(ch, 0x44 + k * 4) = LYN_W(ch, 0x44 + k * 4) + LYN_W(ins, 0x98 + j * 0x14 + k * 4);
+                    ch->rev44[k] += self->ins->rev[j][k];
                 }
-                LYN_W(ch, 0x04) = LYN_W(ch, 0x04) | 8;
+                ch->flags |= 8;
             }
         }
-    } else {
-        char* ins = *(char**)(self + 0x08);
-        if (LYN_W(ins, 0x0C) & 0x40000UL) {
-            for (long k = 0; k < 5; k++) {
-                LYN_W(set, 0x80 + k * 4) = LYN_W(set, 0x80 + k * 4) + LYN_W(ins, 0x98 + k * 4);
-            }
+    } else if (self->ins->flags & 0x40000UL) {
+        for (long k = 0; k < 5; k++) {
+            set->rev80[k] += self->ins->rev[0][k];
         }
     }
 }
 
 // ---- 0x801C2874: SLib_insert_instance_pan::ProcessPan(SLib_set_instance*, SLib_tt_Micro*, float*)
-// NONMATCHING: 75.7% the target keeps 0.0f/1.0f in f30/f31 across calls and saves f30/f31; frame and gpr save set differ (988 vs 996 bytes)
-extern "C" void ProcessPan__24SLib_insert_instance_panFP17SLib_set_instanceP13SLib_tt_MicroPf(char* self, char* set, char* micro, float* out) {
-    unsigned long count = *(unsigned short*)(set + 0x1E0);
-    long ok = (LYN_W((*(char**)(self + 0x08)), 0x0C) & 0x10000UL) != 0;
+// NONMATCHING: 99.6% logic verified; only scratch registers of the flag switch differ (ins/fl in r6/r3 vs r5/r6)
+extern "C" void ProcessPan__24SLib_insert_instance_panFP17SLib_set_instanceP13SLib_tt_MicroPf(char* self_, char* set_, char* micro, float* out) {
+    SLib_insert_instance_pan_* self = (SLib_insert_instance_pan_*)self_;
+    SLib_set_instance_* set = (SLib_set_instance_*)set_;
+    unsigned long count = set->count;
+    long ok = (self->ins->flags & 0x10000UL) != 0;
     if (ok) {
-        float* orient = pt_GetMicroOrientation__4SLibFl(*(void**)(set + 0x04), LYN_W(micro, 0x04));
-        void* owner = pt_GetMicroOwner__4SLibFl(*(void**)(set + 0x04), LYN_W(micro, 0x04));
-        ok = (orient != 0) && (owner != 0);
+        float* orient = pt_GetMicroOrientation__4SLibFl(set->slib, LYN_W(micro, 0x04));
+        void* owner = pt_GetMicroOwner__4SLibFl(set->slib, LYN_W(micro, 0x04));
+        if (orient == 0 || owner == 0) {
+            ok = 0;
+        }
     }
     if (ok) {
-        float tmp8[2];
-        float tmp30[16];
-        float arr[8];
-        arr[0] = f_CalcPan__24SLib_insert_instance_panFPfPfP13SLib_tt_MicroP17SLib_set_instancePC14MTH_tt_Vector3Ul(
-            self, tmp8, out, micro, set, (const void*)(set + 0xD8), 0xFFFFFFFFUL);
-        for (unsigned long i = 0; i < count; i++) {
+        float pan[2];
+        float dist[8];
+        float chanPan[8][2];
+        unsigned long i;
+        unsigned long j;
+        dist[0] = f_CalcPan__24SLib_insert_instance_panFPfPfP13SLib_tt_MicroP17SLib_set_instancePC14MTH_tt_Vector3Ul(
+            self, pan, out, micro, set, set->pos, 0xFFFFFFFFUL);
+        for (i = 0; i < count; i++) {
             out[i] = out[0];
-            tmp30[2 * i] = tmp8[0];
-            tmp30[2 * i + 1] = tmp8[1];
-            arr[i] = arr[0];
+            dist[i] = dist[0];
+            chanPan[i][0] = pan[0];
+            chanPan[i][1] = pan[1];
         }
-        unsigned long cnt2 = LYN_W(set, 0x220);
-        unsigned long orf = 0;
-        for (unsigned long k = 0; k < cnt2; k++) {
-            orf |= LYN_W(*(char**)(set + 0x224) + k * 0xB8, 0x04);
+        unsigned long all = 0;
+        for (j = 0; j < set->nChan; j++) {
+            all |= set->chan[j].flags;
         }
-        if (orf & 0x20UL) {
-            for (unsigned long k = 0; k < cnt2; k++) {
-                char* ch = *(char**)(set + 0x224) + k * 0xB8;
-                unsigned long idx = LYN_W(ch, 0x00);
-                if (LYN_W(ch, 0x04) & 0x20UL) {
-                    if (LYN_W((*(char**)(self + 0x08)), 0x78 + idx * 4) & 0x10000UL) {
-                        arr[idx] = f_CalcPan__24SLib_insert_instance_panFPfPfP13SLib_tt_MicroP17SLib_set_instancePC14MTH_tt_Vector3Ul(
-                            self, tmp30 + 2 * idx, out + idx, micro, set, (const void*)(ch + 0x88), idx);
-                    }
+        if (all & 0x20UL) {
+            for (j = 0; j < set->nChan; j++) {
+                SLib_channel_item_* ch = &set->chan[j];
+                unsigned long idx = ch->idx;
+                if ((ch->flags & 0x20UL) && (self->ins->chFlags[idx] & 0x10000UL)) {
+                    dist[idx] = f_CalcPan__24SLib_insert_instance_panFPfPfP13SLib_tt_MicroP17SLib_set_instancePC14MTH_tt_Vector3Ul(
+                        self, chanPan[idx], &out[idx], micro, set, ch->pos, idx);
                 }
             }
         }
-        for (unsigned long i = 0; i < count; i++) {
-            unsigned long fl = LYN_W((*(char**)(self + 0x08)), 0x78 + i * 4) & 0xFFFF0000UL;
-            for (unsigned long j = 0; j < 2; j++) {
-                unsigned long off = 0x0C + i * 4 + j * 0x20;
-                unsigned long m = fl & 0x30000UL;
-                if (m == 0x20000UL) {
-                    LYN_F(self, off) = LYN_F((*(char**)(self + 0x08)), 0x10 + i * 4 + j * 0x20);
-                } else if (m == 0x10000UL) {
-                    LYN_F(self, off) = tmp30[2 * i + j];
-                } else if (m == 0x30000UL) {
-                    float a = arr[i];
-                    if (a <= LYN_F((*(char**)(self + 0x08)), 0x70)) {
-                        arr[i] = 1.0f;
-                    } else if (a <= LYN_F((*(char**)(self + 0x08)), 0x74)) {
-                        arr[i] = 1.0f + (LYN_F((*(char**)(self + 0x08)), 0x70) - a) / (LYN_F((*(char**)(self + 0x08)), 0x74) - LYN_F((*(char**)(self + 0x08)), 0x70));
+        for (i = 0; i < count; i++) {
+            for (j = 0; j < 2; j++) {
+                unsigned long fl = self->ins->chFlags[i] & 0xFFFF0000UL;
+                switch (fl & 0x30000UL) {
+                case 0x20000UL:
+                    self->pan[j][i] = self->ins->vol[j][i];
+                    break;
+                case 0x10000UL:
+                    self->pan[j][i] = chanPan[i][j];
+                    break;
+                case 0x30000UL:
+                    if (dist[i] <= self->ins->f70) {
+                        dist[i] = 1.0f;
+                    } else if (dist[i] <= self->ins->f74) {
+                        dist[i] = 1.0f + (self->ins->f70 - dist[i]) / (self->ins->f74 - self->ins->f70);
                     } else {
-                        arr[i] = 0.0f;
+                        dist[i] = 0.0f;
                     }
                     if (fl & 0x80000UL) {
-                        arr[i] = 1.0f - arr[i];
+                        dist[i] = 1.0f - dist[i];
                     }
-                    LYN_F(self, off) = SLib_Blend<float>(tmp30[2 * i + j], LYN_F((*(char**)(self + 0x08)), 0x10 + i * 4 + j * 0x20), arr[i]);
-                    LYN_F(self, off) = SLib_Blend<float>(tmp30[2 * i + j], LYN_F(self, off), LYN_F((*(char**)(self + 0x08)), 0x68 + j * 4));
-                    SLib_Clamp<float>(*(float*)(self + off), -1.0f, 1.0f);
-                } else {
-                    LYN_F(self, off) = 0.0f;
+                    self->pan[j][i] = SLib_Blend<float>(chanPan[i][j], self->ins->vol[j][i], dist[i]);
+                    self->pan[j][i] = SLib_Blend<float>(chanPan[i][j], self->pan[j][i], self->ins->v68[j]);
+                    SLib_Clamp<float>(self->pan[j][i], -1.0f, 1.0f);
+                    break;
+                default:
+                    self->pan[j][i] = 0.0f;
+                    break;
                 }
             }
         }
     } else {
         for (unsigned long i = 0; i < count; i++) {
-            out[i] = lbl_8054F574;
-            unsigned long fl = LYN_W((*(char**)(self + 0x08)), 0x78 + i * 4);
+            out[i] = 100000.0f;
             for (unsigned long j = 0; j < 2; j++) {
-                unsigned long off = 0x0C + i * 4 + j * 0x20;
-                if (fl & 0x20000UL) {
-                    LYN_F(self, off) = LYN_F((*(char**)(self + 0x08)), 0x10 + i * 4 + j * 0x20);
+                if (self->ins->chFlags[i] & 0x20000UL) {
+                    self->pan[j][i] = self->ins->vol[j][i];
                 } else {
-                    LYN_F(self, off) = 0.0f;
+                    self->pan[j][i] = 0.0f;
                 }
             }
         }
     }
 }
 
+struct SLib_tt_Micro_ { char pad00[4]; long ch; char pad08[4]; float lo[2]; float hi[2]; };
 // ---- 0x801C2C58: SLib_insert_instance_pan::f_CalcPan(float*, float*, SLib_tt_Micro*, SLib_set_instance*, const MTH_tt_Vector3*, unsigned long)
-// NONMATCHING: 43.0% the target normalizes with frsqrte plus a Newton step and uses paired-single adds (psq_l/ps_add) for the vector math; plain floats here
-extern "C" float f_CalcPan__24SLib_insert_instance_panFPfPfP13SLib_tt_MicroP17SLib_set_instancePC14MTH_tt_Vector3Ul(char* self, float* a, float* b, char* micro, char* set, const void* vec, unsigned long ul) {
-    float* orient = pt_GetMicroOrientation__4SLibFl(*(void**)(set + 0x04), LYN_W(micro, 0x04));
-    char* owner = (char*)pt_GetMicroOwner__4SLibFl(*(void**)(set + 0x04), LYN_W(micro, 0x04));
-    float v20[3];
-    CalcOffset__17SLib_set_instanceFP14MTH_tt_Vector3lUl(set, v20, LYN_W(micro, 0x04), ul);
-    float t14[3];
-    float t8[3];
-    for (long c = 0; c < 3; c++) {
-        t14[c] = v20[c] + *(float*)((char*)vec + c * 4);
+// pan[k] (k = 0 left/right, 1 front/back) = dot(normalized micro->emitter direction, normalized owner axis k), mapped
+// through the micro's dead zone lo[k] / full range hi[k], scaled by SLib+0x9E4 and gain[k], clamped to [-1, 1] and
+// remapped with range/center. *inv = 1/distance (100000 when the emitter sits on the micro). Returns the distance.
+// SLib_tt_Micro: +0x04 channel, +0x0C lo[2], +0x14 hi[2].
+// NONMATCHING: 98.5% logic verified; only callee-saved GPR assignment differs (&d/&pos in r26/r25, inv/vec/ul/owner r24-r21)
+extern "C" float f_CalcPan__24SLib_insert_instance_panFPfPfP13SLib_tt_MicroP17SLib_set_instancePC14MTH_tt_Vector3Ul(SLib_insert_instance_pan_* self, float* a, float* inv, char* micro, SLib_set_instance_* set, const void* vec, unsigned long ul) {
+    register float three;
+    register float half;
+    float off[3];
+    float pos[3];
+    float d[3];
+    float* orient = pt_GetMicroOrientation__4SLibFl(set->slib, LYN_W(micro, 0x04));
+    char* owner = (char*)pt_GetMicroOwner__4SLibFl(set->slib, LYN_W(micro, 0x04));
+    CalcOffset__17SLib_set_instanceFP14MTH_tt_Vector3lUl(set, off, LYN_W(micro, 0x04), ul);
+    register float* pd = d;
+    register float* pp = pos;
+    {
+        register float* po = off;
+        register const void* pv = vec;
+        register float* pm = orient;
+        register float bz, bxy, az, axy;
+        asm {
+            psq_l axy, 0(po), 0, 0
+            psq_l bxy, 0(pv), 0, 0
+            psq_l az, 8(po), 1, 0
+            psq_l bz, 8(pv), 1, 0
+            ps_add bxy, axy, bxy
+            ps_add bz, az, bz
+            psq_st bxy, 0(pp), 0, 0
+            psq_st bz, 8(pp), 1, 0
+            psq_l az, 0(pm), 0, 0
+            ps_sub bxy, bxy, az
+            psq_st bxy, 0(pd), 0, 0
+            psq_l bxy, 8(pm), 1, 0
+            ps_sub bz, bz, bxy
+            psq_st bz, 8(pd), 1, 0
+        }
     }
-    for (long c = 0; c < 3; c++) {
-        t8[c] = t14[c] - orient[c];
-    }
-    float len = PSVECMag(t8);
-    if (len < lbl_8054F430) {
-        *b = lbl_8054F574;
-        a[0] = lbl_8054F060;
-        a[1] = lbl_8054F060;
-        return lbl_8054F060;
-    }
-    *b = lbl_8054F078 / len;
-    fn_80015FD4(t8, t8, lbl_8054F078 / len);
-    char* slib = *(char**)(set + 0x04);
+    float len = PSVECMag(pd);
+    if (len < 1e-5f) {
+        *inv = 100000.0f;
+        len = 0.0f;
+        for (unsigned long i = 0; i < 2; i++) {
+            a[i] = len;
+        }
+    } else {
+    *inv = 1.0f / len;
+    fn_80015FD4(pd, pd, *inv);
     for (unsigned long k = 0; k < 2; k++) {
-        char* src = (k == 0) ? owner : owner + 0x10;
-        float w[3];
-        for (long c = 0; c < 3; c++) {
-            w[c] = *(float*)(src + c * 4);
+        register char* src = k ? owner + 0x10 : owner;
+        register float sq;
+        register float xy;
+        asm {
+            psq_l sq, 0(src), 0, 0
+            psq_st sq, 0(pp), 0, 0
+            ps_mul xy, sq, sq
+            psq_l sq, 8(src), 1, 0
+            psq_st sq, 8(pp), 1, 0
         }
-        float d = w[0] * w[0] + w[1] * w[1] + w[2] * w[2];
-        if (lbl_8054F060 == d) {
-            w[0] = lbl_8054F060;
-            w[1] = lbl_8054F060;
-            w[2] = lbl_8054F060;
+        asm {
+            lfs sq, 8(pp)
+            ps_madd sq, sq, sq, xy
+            ps_sum0 sq, sq, xy, xy
+        }
+        if (0.0f != sq) {
+            half = 0.5f;
+            three = 3.0f;
+            register float r;
+            register float t;
+            asm {
+                frsqrte r, sq
+                fmuls t, r, r
+                fmuls r, r, half
+                fnmsubs t, t, sq, three
+                fmuls r, t, r
+            }
+            fn_80015FD4(pp, pp, r);
         } else {
-            fn_80015FD4(w, w, lbl_8054F078 / PSVECMag(w));
+            pos[2] = 0.0f;
+            pos[1] = 0.0f;
+            pos[0] = 0.0f;
         }
-        a[k] = t8[0] * w[0] + t8[1] * w[1] + t8[2] * w[2];
-        char* mp = micro + k * 4;
-        float lo = LYN_F(mp, 0x0C);
-        float hi = LYN_F(mp, 0x14);
-        float dot = a[k];
-        if (((dot < 0.0f) ? -dot : dot) <= lo) {
-            a[k] = lbl_8054F060;
-        } else if (dot >= hi) {
-            a[k] = lbl_8054F078;
-        } else if (dot <= -hi) {
-            a[k] = lbl_8054F080;
-        } else if (dot <= lo) {
-            a[k] = (dot + lo) / (hi - lo);
+        register float dot;
+        register float yz;
+        register float dx;
+        asm {
+            psq_l yz, 4(pd), 0, 0
+            psq_l dot, 4(pp), 0, 0
+            psq_l dx, 0(pd), 0, 0
+            ps_mul yz, yz, dot
+            psq_l dot, 0(pp), 0, 0
+            ps_madd dot, dx, dot, yz
+            ps_sum0 dot, dot, yz, yz
+        }
+        a[k] = dot;
+        float x = a[k];
+        float hi;
+        float lo = ((SLib_tt_Micro_*)micro)->lo[k];
+        if (__fabs(x) <= lo) {
+            a[k] = 0.0f;
+        } else if (x >= (hi = ((SLib_tt_Micro_*)micro)->hi[k])) {
+            a[k] = 1.0f;
+        } else if (x <= -hi) {
+            a[k] = -1.0f;
+        } else if (x > lo) {
+            a[k] = (x - lo) / (hi - lo);
         } else {
-            a[k] = (dot - lo) / (hi - lo);
+            a[k] = (x + lo) / (hi - lo);
         }
-        a[k] = a[k] * LYN_F(slib, 0x9E4);
-        a[k] = a[k] * LYN_F(self, 0x5C + k * 4);
-        SLib_Clamp<float>(a[k], lbl_8054F080, lbl_8054F078);
-        a[k] = LYN_F(self, 0x4C + k * 4) * a[k] + LYN_F(self, 0x54 + k * 4);
+        a[k] = a[k] * LYN_F(set->slib, 0x9E4);
+        a[k] = a[k] * self->gain[k];
+        SLib_Clamp<float>(a[k], -1.0f, 1.0f);
+        a[k] = self->range[k] * a[k] + self->center[k];
+    }
     }
     return len;
 }
 
 // ---- 0x801C2F74: SLib_insert_instance_pan::CalcMinMax(SLib*, unsigned long)
-extern "C" void CalcMinMax__24SLib_insert_instance_panFP4SLibUl(char* self, void* slib, unsigned long ul) {
-    char* grp = (char*)GetGroupInsert__4SLibFUll(slib, ul, 0);
+struct SLib_group_pan_ { char pad00[8]; float t; float gain[2]; float lo[2]; float hi[2]; };   // group insert blend
+extern "C" void CalcMinMax__24SLib_insert_instance_panFP4SLibUl(char* self_, void* slib, unsigned long ul) {
+    SLib_insert_instance_pan_* self = (SLib_insert_instance_pan_*)self_;
+    SLib_group_pan_* grp = (SLib_group_pan_*)GetGroupInsert__4SLibFUll(slib, ul, 0);
     if (grp != 0) {
-        float half = lbl_8054F0DC;
-        unsigned long i = 0;
-        unsigned long off = 0;
-        do {
-            char* g = grp + off;
-            char* d = self + off;
-            float b1 = SLib_Blend<float>(LYN_F(*(char**)(self + 0x08), 0x50 + off), LYN_F(g, 0x0C), LYN_F(grp, 0x08));
-            LYN_F(d, 0x5C) = b1;
-            float b2 = SLib_Blend<float>(LYN_F(*(char**)(self + 0x08), 0x58 + off), LYN_F(g, 0x14), LYN_F(grp, 0x08));
-            float b3 = SLib_Blend<float>(LYN_F(*(char**)(self + 0x08), 0x60 + off), LYN_F(g, 0x1C), LYN_F(grp, 0x08));
-            LYN_F(d, 0x4C) = half * (b3 - b2);
-            LYN_F(d, 0x54) = half * (b3 + b2);
-            i++;
-            off += 4;
-        } while (i < 2);
-    } else {
-        float half = lbl_8054F0DC;
         for (long i = 0; i < 2; i++) {
-            unsigned long off = i * 4;
-            char* ins = *(char**)(self + 0x08);
-            LYN_F(self, 0x5C + off) = LYN_F(ins, 0x50 + off);
-            ins = *(char**)(self + 0x08);
-            LYN_F(self, 0x4C + off) = half * (LYN_F(ins, 0x60 + off) - LYN_F(ins, 0x58 + off));
-            ins = *(char**)(self + 0x08);
-            LYN_F(self, 0x54 + off) = half * (LYN_F(ins, 0x60 + off) + LYN_F(ins, 0x58 + off));
+            self->gain[i] = SLib_Blend<float>(self->ins->v50[i], grp->gain[i], grp->t);
+            float lo = SLib_Blend<float>(self->ins->v58[i], grp->lo[i], grp->t);
+            float hi = SLib_Blend<float>(self->ins->v60[i], grp->hi[i], grp->t);
+            self->range[i] = 0.5f * (hi - lo);
+            self->center[i] = 0.5f * (hi + lo);
+        }
+    } else {
+        for (long i = 0; i < 2; i++) {
+            self->gain[i] = self->ins->v50[i];
+            self->range[i] = 0.5f * (self->ins->v60[i] - self->ins->v58[i]);
+            self->center[i] = 0.5f * (self->ins->v60[i] + self->ins->v58[i]);
         }
     }
 }
@@ -717,16 +834,14 @@ extern "C" void* fn_801C3130(char* self, short flag) {
 }
 
 // ---- 0x801C3180: SLib_insert_lfe::SLib_insert_lfe()
-// NONMATCHING: 81.3% float constant load order and mr placement differ
+struct SLib_insert_lfe_ { void* vt; short type; short kind; char pad08[4]; float a; float b; float c; };
 extern "C" void* __ct__15SLib_insert_lfeFv(char* self) {
     fn_801BDF08(self);
-    float b = lbl_8054F278;
-    float a = lbl_8054FC80;
-    float one = lbl_8054F078;
-    *(void**)self = (void*)lbl_8044F5AC;
-    LYN_F(self, 0x0C) = one;
-    LYN_F(self, 0x10) = a;
-    LYN_F(self, 0x14) = b;
-    *(short*)(self + 0x06) = 1;
+    SLib_insert_lfe_* s = (SLib_insert_lfe_*)self;
+    s->vt = (void*)lbl_8044F5AC;
+    s->a = 1.0f;
+    s->b = 1.02f;
+    s->c = 0.98f;
+    s->kind = 1;
     return self;
 }

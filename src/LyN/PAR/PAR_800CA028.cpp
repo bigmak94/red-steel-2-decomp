@@ -24,7 +24,7 @@ extern void** lbl_8054DE1C;             // pointer stack base
 extern long lbl_8054DE20;               // pointer stack byte cursor
 extern long lbl_8054DE24;               // pointer stack count
 
-extern "C" void* fn_80076DE4(void* universe, void* pool, unsigned long index, unsigned short gen);
+extern "C" unsigned long fn_80076DE4(void* universe, void* table, unsigned short type, unsigned long index);  // ViD::po_ModifierGetByType in R4
 extern "C" void fn_8007E434(long v);    // push long
 extern "C" void fn_801109FC(unsigned char* ent, long a, long b);
 
@@ -32,16 +32,16 @@ extern "C" void fn_801109FC(unsigned char* ent, long a, long b);
 // The globals are re-read after each call, as in the original.
 #define PAR_CUR_POP(cur)                                                                    \
     {                                                                                       \
-        char* s_ = lbl_8054DDF0;                                                  \
-        unsigned long h_ = *(unsigned long*)(s_ + 0x2380C);                                  \
+        char* s_ = lbl_8054DDF0 + 0x20000;                                            \
+        unsigned long h_ = *(unsigned long*)(s_ + 0x380C);                                   \
         if (h_ & 1) {                                                                       \
             if (h_ & 0x10000) {                                                             \
-                *(void**)(lbl_8054DDF0 + 0x2380C) = fn_80076DE4(lbl_8054DD84,               \
+                *(unsigned long*)(lbl_8054DDF0 + 0x2380C) = fn_80076DE4(lbl_8054DD84,               \
                     *(char**)(lbl_8054DD84 + 0xC) + 0x18, (h_ & 0xFFFF0000) >> 17,          \
                     (unsigned short)((h_ & 0xFFFF) >> 1));                                  \
             } else {                                                                        \
-                *(void**)(lbl_8054DDF0 + 0x2380C) = fn_80076DE4(lbl_8054DD84,               \
-                    *(char**)(s_ + 0x23804) + 0x2c, (h_ & 0xFFFF0000) >> 17,                 \
+                *(unsigned long*)(lbl_8054DDF0 + 0x2380C) = fn_80076DE4(lbl_8054DD84,               \
+                    *(char**)(s_ + 0x3804) + 0x2c, (h_ & 0xFFFF0000) >> 17,                 \
                     (unsigned short)((h_ & 0xFFFF) >> 1));                                  \
             }                                                                               \
         }                                                                                   \
@@ -61,7 +61,6 @@ extern "C" long fn_800CA028(PAR* self) {
     return 0;
 }
 
-// NONMATCHING: 86.2% native handle-resolve block: register allocation and arg evaluation order differ; logic verified
 // ---- 0x800CA05C: native, pushes fn_800CA028 of the current PAR
 extern "C" char* fn_800CA05C(char* pc) {
     void* cur;
@@ -83,7 +82,6 @@ extern "C" void fn_800CA12C(PAR* self, long v) {
     *(long*)((char*)e + 0x414) = v;
 }
 
-// NONMATCHING: 88.3% native handle-resolve block: register allocation and arg evaluation order differ; logic verified
 // ---- 0x800CA150: native, pops a long from the pointer stack and stores it via fn_800CA12C
 extern "C" char* fn_800CA150(char* pc) {
     void* cur;
@@ -115,7 +113,6 @@ extern "C" long fn_800CA244(PAR* self) {
     return sum;
 }
 
-// NONMATCHING: 86.2% native handle-resolve block: register allocation and arg evaluation order differ; logic verified
 // ---- 0x800CA29C: native, pushes fn_800CA244 of the current PAR
 extern "C" char* fn_800CA29C(char* pc) {
     void* cur;
@@ -135,7 +132,6 @@ extern "C" void fn_800CA36C(PAR* self) {
     MTH_M_VecCopy(&self->v5C, (MTH_tt_Vector3*)(m + 0x80));
 }
 
-// NONMATCHING: 86.0% native handle-resolve block: register allocation and arg evaluation order differ; logic verified
 // ---- 0x800CA3D4: native, runs fn_800CA36C on the current PAR
 extern "C" char* fn_800CA3D4(char* pc) {
     void* cur;

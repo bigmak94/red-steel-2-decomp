@@ -48,7 +48,8 @@ struct COB_tt_NavRouting_ {
     unsigned long** rows;              // +0xC
 };
 
-struct COB_tt_Tbl_ { unsigned short n; char p2[2]; char* ents; };   // entry table, stride 0xE4
+struct COB_TblEnt_ { char p0[8]; float cost[(0xE4 - 8) / 4]; };   // 0xE4 bytes: +8 cost factor per layer
+struct COB_tt_Tbl_ { unsigned short n; char p2[2]; COB_TblEnt_* ents; };   // entry table, stride 0xE4
 
 class COB {
 public:
@@ -96,6 +97,9 @@ extern float lbl_8054F8FC;               // 10.0f
 extern unsigned long lbl_8054DF18;       // current layer index
 
 void MTH_Vec3Add(MTH_tt_Vector3* o, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
+void MTH_Vec3CrossProduct(MTH_tt_Vector3* out, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
+float MTH_f32_Vec3DotProduct(const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
+extern "C" void* memcpy(void* d, const void* s, unsigned long n);
 
 // Centroid of a triangle: out = (pool[v0] + pool[v1] + pool[v2]) / 3.
 // NONMATCHING: 99.3% register allocation of the three vertex adds
@@ -340,44 +344,120 @@ void COB::NavRoutingDataCompute(unsigned long a) {
     }
 }
 
-static inline unsigned long NavGroupBase(const unsigned long* L, unsigned long g) { return L[g]; }
+struct SCR_tt_Signal_;
+struct SCR { static unsigned long CallEGLTrigger(SCR_tt_Signal_* sig, ViD_tt_Stock_* stock, unsigned long flag); };
+
+struct COB_NavStock_ {                 // 0x8C bytes: ViD_tt_Stock record handed to the script trigger
+    long result;                       // +0x00 written by the script: 0 go on, 1 stop the search, 2 skip the neighbours
+    unsigned long cur;                 // +0x04 packed node (group | tri << 8)
+    unsigned long nb;                  // +0x08 packed node across the edge (-1 = border edge)
+    char pC[8];
+    float g;                           // +0x14 path cost to the node
+    char p18[0x28 - 0x18];
+    void* owner;                       // +0x28 COB +0x18 (matrix owner)
+    char p2C[0x3C - 0x2C];
+    COB* cob;                          // +0x3C
+    char p40[0x50 - 0x40];
+    MTH_tt_Vector3 v50;                // +0x50 world positions / normals (meaning depends on the search)
+    MTH_tt_Vector3 v5C;
+    MTH_tt_Vector3 v68;
+    MTH_tt_Vector3 v74;
+    MTH_tt_Vector3 v80;
+};
+
+struct COB_NavPond_ {                  // lbl_804B2AF0 (0x4E4 bytes): current navigation query settings
+    unsigned long flags;               // +0x000 bit 0: fall back to the closest reached node
+    unsigned long incMask;             // +0x004 extra-link mask that must match (-1 = any)
+    unsigned long excMask;             // +0x008 extra-link mask that must not match
+    char pC[0x14 - 0xC];
+    float minDist;                     // +0x014
+    float minDist2D;                   // +0x018
+    float matCost[256];                // +0x01C cost factor per material (<= 0.0001 = not walkable)
+    unsigned long matZero[8];          // +0x41C bitset: material cost == 0
+    float bitCost[32];                 // +0x43C extra cost per triangle flag bit
+    unsigned long bitMask;             // +0x4BC bitset: bitCost != 0
+    float minNormalZ;                  // +0x4C0
+    char p4C4[0x4E4 - 0x4C4];
+};
+#define NAVP ((COB_NavPond_*)lbl_804B2AF0)
+// Vector copy split in two: the loads into two register floats, then the stores (the compiler schedules them apart).
+#define COB_M_VecLoad(a, b, s) { register const MTH_tt_Vector3* _s = (s); asm { psq_l a, 0(_s), 0, 0; psq_l b, 8(_s), 1, 0 } }
+#define COB_M_VecStore(d, a, b) { register MTH_tt_Vector3* _d = (d); asm { psq_st a, 0(_d), 0, 0; psq_st b, 8(_d), 1, 0 } }
+
+struct COB_NavHeap_ { unsigned long n; unsigned long count; void* keys; void* idx; };   // TOObheap (fn_8014A2EC)
 
 // A* search over the routing triangles from packed start `start` (group | tri << 8) to packed `goal`, starting at
-// position sv and aiming at gv. Writes the packed path (goal first) into out and returns its length, or 0 when no
-// path exists, or -1 when the COB has no layer data.
-// NONMATCHING: 70.0% block order and frame layout of the A* expansion (instruction count matches)
+// position sv and aiming at gv. Edge cost = material factor * entry cost factor * distance through the shared edge
+// point (fn_8015A480) plus the per-flag extra costs; heuristic = distance from the edge point to gv (for the extra link,
+// e == 3, the edge point of the previous edge is reused, as in the original). Without a path and with NAVP->flags bit
+// 0 set, the reached node closest to gv is used instead. Writes the packed path (goal first) into out and returns its
+// length, 0 when no path exists, or -1 when the COB has no layer data.
 extern "C" long fn_8015B270(COB* self, unsigned long* out, unsigned long maxSteps, unsigned long start,
                             MTH_tt_Vector3* sv, unsigned long goal, MTH_tt_Vector3* gv) {
+    unsigned long L[256];
+    COB_tt_NavSearchNode_* sn;
+    unsigned long total;
+    unsigned long k0;
+    MTH_tt_Vector3 d;
+    MTH_tt_Vector3 mid;
+    COB_NavHeap_ hp;
+    // @hoist
+    MTH_tt_Vector3* np;
+    COB_tt_NavSearchNode_* cn;
+    COB_tt_NavSearchNode_* nb;
+    unsigned long e;
+    unsigned long c;
+    K3D_Tri_* t;
+    COB_tt_NavSearchNode_* pool;
+    unsigned long found;
+    unsigned long n;
+    unsigned long* open;
+    unsigned long nbGroup;
+    unsigned long nbTri;
+    unsigned long nbIdx;
+    unsigned long cur;
+    // @end
+    unsigned long cnt;
     if (self->geo->lays == 0) return -1;
     if (fn_8015272C(self, start)) return 0;
-    unsigned long j0 = start >> 8;
-    unsigned long k0 = start & 0xFF;
-    unsigned long mat0 = self->geo->GMatID(0, k0, j0) & 0xFFFF;
+    unsigned long j0;
+    j0 = start >> 8;
+    k0 = start & 0xFF;
+    unsigned long mat0;
+    mat0 = self->geo->GMatID(0, k0, j0) & 0xFFFF;
     if (mat0 > 0xFF) return 0;
-    if (*(float*)((char*)lbl_804B2AF0 + 0x1C + mat0 * 4) <= lbl_8054F238) return 0;
-    unsigned long L[256];
-    unsigned long total = 0;
+    if (NAVP->matCost[mat0] <= 0.0001f) return 0;
+    total = 0;
     for (unsigned long g = 0; g < self->geo->grpCount; g++) {
         L[g] = total;
         total += self->geo->grp[g].count;
     }
     if (total == 0) return 0;
-    unsigned long goalK = goal & 0xFF;
-    unsigned long goalJ = goal >> 8;
-    char hp[16];
-    unsigned long* hw = (unsigned long*)hp;
-    fn_8014A2EC(hp, total, 0);
-    COB_tt_NavSearchNode_* pool = (COB_tt_NavSearchNode_*)fn_8001CBD8(lbl_804A807C, total * 0x2C);
-    unsigned long* open = (unsigned long*)fn_8001CBD8(lbl_804A807C, total * 4);
+    unsigned long goalJ;
+    goalJ = goal >> 8;
+    unsigned long goalK;
+    goalK = goal & 0xFF;
+    fn_8014A2EC(&hp, total, 0);
+    pool = (COB_tt_NavSearchNode_*)fn_8001CBD8(lbl_804A807C, total * 0x2C);
+    open = (unsigned long*)fn_8001CBD8(lbl_804A807C, total * 4);
     memset_generic(pool, 0, total * 0x2C);
-    unsigned long startIdx = L[k0] + j0;
-    COB_tt_NavSearchNode_* sn = pool + startIdx;
+    unsigned long startIdx;
+    startIdx = L[k0] + j0;
+    sn = pool + startIdx;
+    register float vb;
+    register float va;
+    COB_M_VecLoad(va, vb, sv);
+    float best;
+    best = 0.0f;
+    found = 0;
+    cur = 0xFFFFFFFF;
+    n = 1;
     sn->flags |= 4;
     open[0] = startIdx;
-    MTH_M_VecCopy(&sn->pos, sv);
-    MTH_tt_Vector3 d;
+    COB_M_VecStore(&sn->pos, va, vb);
     fn_80010CE0(&d, gv, &sn->pos);
-    float h0 = PSVECMag(&d);
+    float h0;
+    h0 = PSVECMag(&d);
     sn->parent = 0xFFFFFFFF;
     sn->steps = 0;
     sn->j = j0;
@@ -386,118 +466,108 @@ extern "C" long fn_8015B270(COB* self, unsigned long* out, unsigned long maxStep
     sn->h = h0;
     sn->f = h0;
     sn->flags |= 1;
-    fn_801469E8(hp, startIdx, sn->f);
-    unsigned long cur = 0xFFFFFFFF;
-    unsigned long found = 0;
-    unsigned long n = 1;
-    while (hw[1] != 0) {
-        unsigned long c = fn_80146A58(hp);
-        COB_tt_NavSearchNode_* cn = pool + c;
+    fn_801469E8(&hp, startIdx, sn->f);
+    while (hp.count != 0) {
+        c = fn_80146A58(&hp);
+        cn = pool + c;
         cn->flags &= ~1UL;
         if (cn->steps >= maxSteps) continue;
-        if (cn->j == goalJ && cn->k == goalK) {
+        if (goalJ == cn->j && goalK == cn->k) {
             cur = c;
             found = 1;
             break;
         }
-        for (unsigned long e = 0; e < 4; e++) {
-            K3D_Tri_* t = (K3D_Tri_*)(self->geo->lays[cn->k].tris + cn->j * 0x1C);
-            unsigned long nbTri;
-            unsigned long nbGroup;
-            if (e < 3) {
-                nbTri = t->e[e];
-                nbGroup = t->v[e];
-                if (nbTri == 0xFFFFFFFF) continue;
-            } else {
+        t = (K3D_Tri_*)(self->geo->lays[cn->k].tris + cn->j * 0x1C);
+        for (e = 0; e < 4; e++) {
+            if (e == 3) {
                 NavExtra_* x = (NavExtra_*)t->extra;
                 if (x == 0) break;
                 if (x->packed == 0xFFFFFFFF) continue;
-                unsigned long m1 = *(unsigned long*)((char*)lbl_804B2AF0 + 4);
-                if (m1 != 0xFFFFFFFF && (x->u10 & m1) == 0) continue;
-                if (x->u10 & *(unsigned long*)((char*)lbl_804B2AF0 + 8)) continue;
-                nbGroup = x->packed & 0xFF;
-                nbTri = x->packed >> 8;
+                if (NAVP->incMask != 0xFFFFFFFF && (x->u10 & NAVP->incMask) == 0) continue;
+                if (x->u10 & NAVP->excMask) continue;
+                nbGroup = ((NavExtra_*)t->extra)->packed & 0xFF;
+                nbTri = ((NavExtra_*)t->extra)->packed >> 8;
+            } else {
+                nbTri = t->e[e];
+                nbGroup = t->v[e];
+                if (nbTri == 0xFFFFFFFF) continue;
             }
-            unsigned long nbIdx = L[nbGroup] + nbTri;
+            nbIdx = L[nbGroup] + nbTri;
             if (nbIdx == cn->parent) continue;
             if (fn_8015AFE8(self, cn->k, cn->j, nbGroup, nbTri, e, 0xFFFFFFFF)) continue;
-            COB_tt_NavSearchNode_* nb = pool + nbIdx;
-            fn_8015AF44(self, (unsigned short*)(self->geo->grp[nbGroup].verts + nbTri * 12), &nb->pos);
+            nb = pool + nbIdx;
+            np = &nb->pos;
+            fn_8015AF44(self, (unsigned short*)(self->geo->grp[nbGroup].verts + nbTri * 12), np);
             float cost;
-            MTH_tt_Vector3 mid;
-            if (e < 3) {
-                fn_8015A480(self, cn->k, cn->j, e, &cn->pos, &nb->pos, &mid);
-                K3D_Tri_* ct = (K3D_Tri_*)(self->geo->lays[cn->k].tris + cn->j * 0x1C);
-                float fa = *(float*)((char*)lbl_804B2AF0 + 0x1C + (self->geo->GMatID(0, cn->k, cn->j) & 0xFFFF) * 4);
-                cost = fa * *(float*)((char*)self->tbl->ents + ct->ent * 0xE4 + 8 + lbl_8054DF18 * 4);
-                fn_80010CE0(&d, &cn->pos, &mid);
-                cost = cost * PSVECMag(&d);
-                K3D_Tri_* nt = (K3D_Tri_*)(self->geo->lays[nbGroup].tris + nbTri * 0x1C);
-                float fb = *(float*)((char*)lbl_804B2AF0 + 0x1C + (self->geo->GMatID(0, nbGroup, nbTri) & 0xFFFF) * 4);
-                float fe = fb * *(float*)((char*)self->tbl->ents + nt->ent * 0xE4 + 8 + lbl_8054DF18 * 4);
-                fn_80010CE0(&d, &nb->pos, &mid);
-                cost = fe * PSVECMag(&d) + cost;
+            if (e == 3) {
+                cost = ((NavExtra_*)t->extra)->cost;
             } else {
-                cost = ((K3D_Tri_*)(self->geo->lays[cn->k].tris + cn->j * 0x1C))->extra != 0
-                           ? ((NavExtra_*)((K3D_Tri_*)(self->geo->lays[cn->k].tris + cn->j * 0x1C))->extra)->cost : 0.0f;
+                fn_8015A480(self, cn->k, cn->j, e, &cn->pos, np, &mid);
+                float c1 = NAVP->matCost[self->geo->GMatID(0, cn->k, cn->j) & 0xFFFF];
+                c1 = c1 * self->tbl->ents[((K3D_Tri_*)(self->geo->lays[cn->k].tris + cn->j * 0x1C))->ent].cost[lbl_8054DF18];
+                fn_80010CE0(&d, &cn->pos, &mid);
+                c1 = c1 * PSVECMag(&d);
+                float c2 = NAVP->matCost[self->geo->GMatID(0, nbGroup, nbTri) & 0xFFFF];
+                c2 = c2 * self->tbl->ents[((K3D_Tri_*)(self->geo->lays[nbGroup].tris + nbTri * 0x1C))->ent].cost[lbl_8054DF18];
+                fn_80010CE0(&d, &nb->pos, &mid);
+                cost = c2 * PSVECMag(&d) + c1;
             }
-            K3D_Tri_* nt2 = (K3D_Tri_*)(self->geo->lays[nbGroup].tris + nbTri * 0x1C);
-            if (nt2->extra != 0 && ((NavExtra_*)nt2->extra)->mask != 0) {
-                unsigned long mask = ((NavExtra_*)nt2->extra)->mask;
-                for (unsigned long i = 0; i < 32; i++) {
-                    if (mask & (1UL << i)) cost += *(float*)((char*)lbl_804B2AF0 + 0x43C + i * 4);
+            K3D_Tri_* nt = (K3D_Tri_*)(self->geo->lays[nbGroup].tris + nbTri * 0x1C);
+            if (nt->extra != 0 && ((NavExtra_*)nt->extra)->mask != 0) {
+                unsigned long mask = ((NavExtra_*)nt->extra)->mask;
+                for (unsigned long b = 0; b < 32; b++) {
+                    if (mask & (1UL << b)) cost += NAVP->bitCost[b];
                 }
             }
-            float gNew = cost + cn->g;
-            if ((nb->flags & 3) != 0 && !(gNew < nb->g)) continue;
+            cost = cost + cn->g;
+            if ((nb->flags & 3) != 0 && !(cost < nb->g)) continue;
             nb->flags &= ~2UL;
             if (!(nb->flags & 4)) {
                 nb->flags |= 4;
-                open[n++] = nbIdx;
+                open[n] = nbIdx;
+                n++;
             }
             fn_80010CE0(&d, &mid, gv);
-            float hNew = PSVECMag(&d);
+            float h = PSVECMag(&d);
             nb->parent = c;
-            nb->f = gNew + hNew;
             nb->steps = cn->steps + 1;
-            nb->g = gNew;
-            nb->h = hNew;
+            nb->g = cost;
+            nb->h = h;
+            nb->f = cost + h;
             nb->j = nbTri;
             nb->k = nbGroup;
             if (nb->flags & 1) {
-                fn_80146AC0(hp, nbIdx, nb->f);
+                fn_80146AC0(&hp, nbIdx, nb->f);
             } else {
                 nb->flags |= 1;
-                fn_801469E8(hp, nbIdx, nb->f);
+                fn_801469E8(&hp, nbIdx, nb->f);
             }
         }
         cn->flags |= 2;
     }
-    if (!found && (*(unsigned long*)lbl_804B2AF0 & 1)) {
-        float best = 0.0f;
+    if (!found && (NAVP->flags & 1)) {
         for (unsigned long i = 0; i < n; i++) {
-            unsigned long idx = open[i];
-            COB_tt_NavSearchNode_* on = pool + idx;
+            COB_tt_NavSearchNode_* on = pool + open[i];
             fn_8015A6B0(self, on->k, on->j, gv, &d);
             fn_80010CE0(&d, &d, gv);
             float dist = fn_8001B77C(&d);
             if (i == 0 || dist < best) {
                 best = dist;
-                cur = idx;
+                cur = open[i];
                 found = 1;
             }
         }
     }
-    unsigned long cnt = 0;
+    cnt = 0;
     if (found) {
-        unsigned long i = cur;
-        while (i != 0xFFFFFFFF) {
-            COB_tt_NavSearchNode_* pn = pool + i;
-            out[cnt++] = (pn->j << 8) + pn->k;
-            i = pn->parent;
+        while (cur != 0xFFFFFFFF) {
+            COB_tt_NavSearchNode_* pn = pool + cur;
+            out[cnt] = (pn->j << 8) + pn->k;
+            cnt++;
+            cur = pn->parent;
         }
     }
-    fn_80040488(lbl_804A807C, (void*)hw[2]);
+    fn_80040488(lbl_804A807C, hp.keys);
     fn_800403C4(lbl_804A807C, pool);
     fn_800403C4(lbl_804A807C, open);
     return (long)cnt;
@@ -508,41 +578,60 @@ struct COB_tt_NavDijkNode_ {           // 0x24 bytes, one per triangle in the Di
     float g; unsigned long flags; MTH_tt_Vector3 pos;
 };
 
-// Dijkstra search from packed start to the nearest triangle that is valid and not rejected by fn_801526DC.
-// Writes the packed path (goal first) into out and returns its length (0 when none).
-// NONMATCHING: 88.0% frame layout and block order of the Dijkstra expansion
+// Dijkstra search from packed start (group | tri << 8), starting at position sv, to the nearest triangle that is valid
+// (NavTriangleIsValid) and not rejected by fn_801526DC. Edge cost = distance through the shared edge point; the edge
+// loop only covers the three triangle edges (the e == 3 extra-link cost branch is dead code, as in the original).
+// Writes the packed path (goal first) into out and returns its length (0 when none, -1 when the COB has no layers).
 extern "C" long fn_8015BA20(COB* self, unsigned long* out, unsigned long maxSteps, unsigned long start, MTH_tt_Vector3* sv) {
+    unsigned long L[256];
+    MTH_tt_Vector3 d;
+    MTH_tt_Vector3 mid;
+    COB_NavHeap_ hp;
+    // @hoist
+    register float vb;
+    register float va;
+    MTH_tt_Vector3* np;
+    COB_tt_NavDijkNode_* cn;
+    COB_tt_NavDijkNode_* nb;
+    unsigned long e;
+    unsigned long c;
+    K3D_Tri_* t;
+    COB_tt_NavDijkNode_* pool;
+    unsigned long found;
+    unsigned long nbGroup;
+    unsigned long nbTri;
+    unsigned long nbIdx;
+    unsigned long foundIdx;
+    // @end
     if (self->geo->lays == 0) return -1;
     unsigned long k0 = start & 0xFF;
     unsigned long j0 = start >> 8;
     if ((self->geo->GMatID(0, k0, j0) & 0xFFFF) > 0xFF) return 0;
-    unsigned long L[256];
     unsigned long total = 0;
     for (unsigned long g = 0; g < self->geo->grpCount; g++) {
         L[g] = total;
         total += self->geo->grp[g].count;
     }
     if (total == 0) return 0;
-    char hp[16];
-    unsigned long* hw = (unsigned long*)hp;
-    fn_8014A2EC(hp, total, 0);
-    COB_tt_NavDijkNode_* pool = (COB_tt_NavDijkNode_*)fn_8001CBD8(lbl_804A807C, total * 0x24);
-    memset(pool, 0, total * 0x24);
+    fn_8014A2EC(&hp, total, 0);
+    pool = (COB_tt_NavDijkNode_*)fn_8001CBD8(lbl_804A807C, total * 0x24);
+    memset_generic(pool, 0, total * 0x24);
+    COB_M_VecLoad(va, vb, sv);
     unsigned long startIdx = L[k0] + j0;
     COB_tt_NavDijkNode_* sn = pool + startIdx;
-    MTH_M_VecCopy(&sn->pos, sv);
+    found = 0;
+    foundIdx = 0xFFFFFFFF;
+    COB_M_VecStore(&sn->pos, va, vb);
     sn->parent = 0xFFFFFFFF;
     sn->steps = 0;
     sn->j = j0;
     sn->k = k0;
     sn->g = 0.0f;
     sn->flags |= 1;
-    fn_801469E8(hp, startIdx, sn->g);
-    unsigned long foundIdx = 0xFFFFFFFF;
-    unsigned long found = 0;
-    while (hw[1] != 0) {
-        unsigned long c = fn_80146A58(hp);
-        COB_tt_NavDijkNode_* cn = pool + c;
+    fn_801469E8(&hp, startIdx, sn->g);
+    while (hp.count != 0) {
+        c = fn_80146A58(&hp);
+        cn = pool + c;
         cn->flags &= ~1UL;
         if (cn->steps >= maxSteps) continue;
         if (self->NavTriangleIsValid(cn->k, cn->j) && fn_801526DC(self, cn->k, cn->j) == 0) {
@@ -550,94 +639,340 @@ extern "C" long fn_8015BA20(COB* self, unsigned long* out, unsigned long maxStep
             found = 1;
             break;
         }
-        K3D_Tri_* t = (K3D_Tri_*)(self->geo->lays[cn->k].tris + cn->j * 0x1C);
-        for (unsigned long e = 0; e < 4; e++) {
-            unsigned long nbTri = *(unsigned long*)((char*)t + e * 4);
-            unsigned long nbGroup = *(unsigned short*)((char*)t + 0xC + e * 2);
+        t = (K3D_Tri_*)(self->geo->lays[cn->k].tris + cn->j * 0x1C);
+        for (e = 0; e < 3; e++) {
+            nbTri = t->e[e];
+            nbGroup = t->v[e];
             if (nbTri == 0xFFFFFFFF) continue;
-            unsigned long nbIdx = L[nbGroup] + nbTri;
+            nbIdx = L[nbGroup] + nbTri;
             if (nbIdx == cn->parent) continue;
             if (fn_8015AFE8(self, cn->k, cn->j, nbGroup, nbTri, e, 0x3A)) continue;
-            COB_tt_NavDijkNode_* nb = pool + nbIdx;
-            fn_8015AF44(self, (unsigned short*)(self->geo->grp[nbGroup].verts + nbTri * 12), &nb->pos);
-            MTH_tt_Vector3 mid;
-            MTH_tt_Vector3 d;
+            nb = pool + nbIdx;
+            np = &nb->pos;
+            fn_8015AF44(self, (unsigned short*)(self->geo->grp[nbGroup].verts + nbTri * 12), np);
             float cost;
-            if (e < 3) {
-                fn_8015A480(self, cn->k, cn->j, e, &cn->pos, &nb->pos, &mid);
+            if (e == 3) {
+                cost = ((NavExtra_*)t->extra)->cost;
+            } else {
+                fn_8015A480(self, cn->k, cn->j, e, &cn->pos, np, &mid);
                 fn_80010CE0(&d, &cn->pos, &mid);
                 float c1 = PSVECMag(&d);
                 fn_80010CE0(&d, &nb->pos, &mid);
                 cost = c1 + PSVECMag(&d);
-            } else {
-                cost = ((NavExtra_*)t->extra)->cost;
             }
             K3D_Tri_* nt = (K3D_Tri_*)(self->geo->lays[nbGroup].tris + nbTri * 0x1C);
             if (nt->extra != 0 && ((NavExtra_*)nt->extra)->mask != 0) {
                 unsigned long mask = ((NavExtra_*)nt->extra)->mask;
-                for (unsigned long i = 0; i < 32; i++) {
-                    if (mask & (1UL << i)) cost += *(float*)((char*)lbl_804B2AF0 + 0x43C + i * 4);
+                for (unsigned long b = 0; b < 32; b++) {
+                    if (mask & (1UL << b)) cost += NAVP->bitCost[b];
                 }
             }
-            float gNew = cost + cn->g;
-            if ((nb->flags & 3) != 0 && !(gNew < nb->g)) continue;
+            cost = cost + cn->g;
+            if ((nb->flags & 3) != 0 && !(cost < nb->g)) continue;
             nb->flags &= ~2UL;
             nb->parent = c;
             nb->steps = cn->steps + 1;
-            nb->g = gNew;
+            nb->g = cost;
             nb->j = nbTri;
             nb->k = nbGroup;
             if (nb->flags & 1) {
-                fn_80146AC0(hp, nbIdx, gNew);
+                fn_80146AC0(&hp, nbIdx, nb->g);
             } else {
                 nb->flags |= 1;
-                fn_801469E8(hp, nbIdx, gNew);
+                fn_801469E8(&hp, nbIdx, nb->g);
             }
         }
         cn->flags |= 2;
     }
     unsigned long cnt = 0;
     if (found) {
-        unsigned long i = foundIdx;
-        while (i != 0xFFFFFFFF) {
-            COB_tt_NavDijkNode_* pn = pool + i;
-            out[cnt++] = (pn->j << 8) + pn->k;
-            i = pn->parent;
+        while (foundIdx != 0xFFFFFFFF) {
+            COB_tt_NavDijkNode_* pn = pool + foundIdx;
+            out[cnt] = (pn->j << 8) + pn->k;
+            cnt++;
+            foundIdx = pn->parent;
         }
     }
-    fn_80040488(lbl_804A807C, (void*)hw[2]);
+    fn_80040488(lbl_804A807C, hp.keys);
     fn_800403C4(lbl_804A807C, pool);
     return (long)cnt;
 }
 
 extern "C" void* fn_8006D108(void* key, long a, long b);
 extern "C" void fn_800BAEF0(MTH_tt_Vector3* out, const void* m);
-extern "C" void CallEGLTrigger__3SCRFP14SCR_tt_Signal_P13ViD_tt_Stock_Ul(void* sig, void* stock, unsigned long flag);
 
-// Trigger-driven Dijkstra from packed start `start` (group | tri << 8): nodes pop in cost order, each valid node that
-// fn_8015272C does not reject is handed to the SCR signal `sig` through a 0x8C stock (result word: 0 = expand its
-// neighbours, 2 = skip them, 1 = stop the search). Returns 0, or -1 when the COB has no layer data.
-// NONMATCHING: 56.8% draft; start-node position copy, stock vector layout and the expansion block order differ from the target
-extern "C" long fn_8015C8EC(COB* self, unsigned long start, unsigned long unused, void* sig) {
-    if (self->geo->lays == 0) return -1;
+// Local -> world: rotate by the owner matrix, then add its translation (+0x80). Written as a macro: an inline
+// function is not expanded here.
+#define COB_NAV_TO_WORLD(self, v) { void* m_ = fn_8006D108((self)->unk18, 1, 1); fn_800BAEF0(v, m_);     MTH_Vec3Add(v, v, (MTH_tt_Vector3*)((char*)m_ + 0x80)); }
+
+// Trigger-driven A* from packed start `start` towards cover: nodes pop in cost order (cost as in fn_8015B270, without
+// a heuristic). For each of the three edges of a node, the edge is offered to the script signal `sig` when its midpoint
+// is hidden from all nPts positions pts[] (behind the neighbour's normal and behind the edge's outward horizontal
+// normal); the stock record holds both packed nodes, the cost and the edge's two world corners and world normal. The
+// cheapest offered record is kept; result 1 stops the search. The best record is sent again with result = 1 and its
+// path (node first) is written to out. Returns the path length, 0 when none, or -1 when the COB has no layer data.
+extern "C" long fn_8015BECC(COB* self, unsigned long* out, unsigned long maxSteps, unsigned long start, MTH_tt_Vector3* sv,
+                            unsigned long nPts, MTH_tt_Vector3* pts, SCR_tt_Signal_* sig) {
     unsigned long L[256];
+    unsigned long k0;
+    COB_NavStock_ st;
+    COB_NavStock_ bestSt;
+    MTH_tt_Vector3 d2;
+    MTH_tt_Vector3 edge;
+    MTH_tt_Vector3 mid;
+    MTH_tt_Vector3 n;
+    MTH_tt_Vector3 up;
+    MTH_tt_Vector3 d;
+    MTH_tt_Vector3 cross;
+    COB_NavHeap_ hp;
+    register float va;
+    unsigned long stop;
+    unsigned long bestIdx;
+    unsigned short* vt;
+    COB_tt_NavDijkNode_* nb;
+    COB_tt_NavDijkNode_* cn;
+    unsigned long e;
+    K3D_Tri_* t;
+    COB_tt_NavDijkNode_* pool;
+    unsigned long nbTri;
+    unsigned long i;
+    if (self->geo->lays == 0) return -1;
+    if (fn_8015272C(self, start)) return 0;
+    unsigned long j0;
+    j0 = start >> 8;
+    k0 = start & 0xFF;
+    unsigned long mat0;
+    mat0 = self->geo->GMatID(0, k0, j0) & 0xFFFF;
+    if (mat0 > 0xFF) return 0;
+    if (NAVP->matCost[mat0] <= 0.0001f) return 0;
+    unsigned long total;
+    total = 0;
+    for (unsigned long g = 0; g < self->geo->grpCount; g++) {
+        L[g] = total;
+        total += self->geo->grp[g].count;
+    }
+    if (total == 0) return 0;
+    memset(&st, 0, 0x8C);
+    fn_8014A2EC(&hp, total, 0);
+    pool = (COB_tt_NavDijkNode_*)fn_8001CBD8(lbl_804A807C, total * 0x24);
+    memset_generic(pool, 0, total * 0x24);
+    unsigned long startIdx;
+    startIdx = L[k0] + j0;
+    up.z = 1.0f;
+    up.x = 0.0f;
+    up.y = 0.0f;
+    COB_tt_NavDijkNode_* sn;
+    sn = pool + startIdx;
+    unsigned long nbGroup;
+    register float vb;
+    COB_M_VecLoad(va, vb, sv);
+    stop = 0;
+    sn->parent = 0xFFFFFFFF;
+    sn->steps = 0;
+    sn->j = j0;
+    sn->k = k0;
+    sn->g = 0.0f;
+    sn->flags |= 3;
+    COB_M_VecStore(&sn->pos, va, vb);
+    sn->flags |= 1;
+    fn_801469E8(&hp, startIdx, sn->g);
+    float best;
+    best = 0.0f;
+    bestIdx = 0xFFFFFFFF;
+    unsigned long c;
+    while (hp.count != 0 && stop == 0) {
+        c = fn_80146A58(&hp);
+        cn = pool + c;
+        cn->flags &= ~1UL;
+        if (cn->steps >= maxSteps) continue;
+        t = (K3D_Tri_*)(self->geo->lays[cn->k].tris + cn->j * 0x1C);
+        vt = (unsigned short*)(self->geo->grp[cn->k].verts + cn->j * 12);
+        for (e = 0; e < 4; e++) {
+            if (e == 3) {
+                NavExtra_* x = (NavExtra_*)t->extra;
+                if (x == 0) break;
+                if (x->packed == 0xFFFFFFFF) continue;
+                unsigned long m1 = NAVP->incMask;
+                if (m1 != 0xFFFFFFFF && (x->u10 & m1) == 0) continue;
+                if (x->u10 & NAVP->excMask) continue;
+                nbGroup = ((NavExtra_*)t->extra)->packed & 0xFF;
+                nbTri = ((NavExtra_*)t->extra)->packed >> 8;
+            } else {
+                nbTri = t->e[e];
+                nbGroup = t->v[e];
+                fn_8015A630(self, cn->k, cn->j, e, &edge);
+                fn_80015FD4(&edge, &edge, 0.5f);
+                MTH_M_VecCopy(&mid, &self->geo->pool[vt[e]]);
+                MTH_Vec3Add(&mid, &mid, &edge);
+                MTH_Vec3CrossProduct(&n, &up, &edge);
+                register MTH_tt_Vector3* pv = &n;
+                register float l = fn_8001B77C(pv);
+                if (0.0f != l) {
+                    register float c05 = 0.5f;
+                    register float c3 = 3.0f;
+                    register float y;
+                    register float y2;
+                    register float s;
+                    asm {
+                        frsqrte y, l
+                        fmuls y2, y, y
+                        fmuls y, y, c05
+                        fnmsubs y2, y2, l, c3
+                        fmuls s, y2, y
+                    }
+                    fn_80015FD4(pv, pv, s);
+                } else {
+                    n.z = 0.0f;
+                    n.y = 0.0f;
+                    n.x = 0.0f;
+                }
+                for (i = 0; i < nPts; i++) {
+                    fn_80010CE0(&d, &mid, &pts[i]);
+                    if (nbTri != 0xFFFFFFFF &&
+                        MTH_f32_Vec3DotProduct((MTH_tt_Vector3*)(self->geo->grp[nbGroup].nrm + nbTri * 12), &d) < 0.0f) break;
+                    if (MTH_f32_Vec3DotProduct(&n, &d) < 0.0f) break;
+                }
+                if (i == nPts) {
+                    st.result = 0;
+                    st.cur = cn->k | (cn->j << 8);
+                    if (nbTri == 0xFFFFFFFF) {
+                        st.nb = 0xFFFFFFFF;
+                    } else {
+                        st.nb = nbGroup | (nbTri << 8);
+                    }
+                    st.g = cn->g;
+                    MTH_M_VecCopy(&st.v50, &self->geo->pool[vt[e]]);
+                    COB_NAV_TO_WORLD(self, &st.v50);
+                    MTH_M_VecCopy(&st.v5C, &self->geo->pool[vt[(e + 1) % 3]]);
+                    COB_NAV_TO_WORLD(self, &st.v5C);
+                    fn_800BAEF0(&n, fn_8006D108(self->unk18, 1, 1));
+                    {
+                        register float nb_;
+                        register float na_;
+                        COB_M_VecLoad(na_, nb_, &n);
+                        COB_M_VecStore(&st.v68, na_, nb_);
+                    }
+                    SCR::CallEGLTrigger(sig, (ViD_tt_Stock_*)&st, 0);
+                    if (bestIdx == 0xFFFFFFFF || st.g < best) {
+                        best = st.g;
+                        bestIdx = c;
+                        memcpy(&bestSt, &st, 0x8C);
+                    }
+                    if (st.result == 1) {
+                        stop = 1;
+                        break;
+                    }
+                }
+                if (stop) break;
+                if (nbTri == 0xFFFFFFFF) continue;
+            }
+            unsigned long nbIdx = L[nbGroup] + nbTri;
+            if (nbIdx == cn->parent) continue;
+            if (fn_8015AFE8(self, cn->k, cn->j, nbGroup, nbTri, e, 0xFFFFFFFF)) continue;
+            nb = pool + nbIdx;
+            MTH_tt_Vector3* np = &nb->pos;
+            fn_8015AF44(self, (unsigned short*)(self->geo->grp[nbGroup].verts + nbTri * 12), np);
+            float cost;
+            if (e == 3) {
+                cost = ((NavExtra_*)t->extra)->cost;
+            } else {
+                fn_8015A480(self, cn->k, cn->j, e, &cn->pos, np, &cross);
+                float c1 = NAVP->matCost[self->geo->GMatID(0, cn->k, cn->j) & 0xFFFF] *
+                           self->tbl->ents[((K3D_Tri_*)(self->geo->lays[cn->k].tris + cn->j * 0x1C))->ent].cost[lbl_8054DF18];
+                fn_80010CE0(&d2, &cn->pos, &cross);
+                c1 = c1 * PSVECMag(&d2);
+                float c2 = NAVP->matCost[self->geo->GMatID(0, nbGroup, nbTri) & 0xFFFF] *
+                           self->tbl->ents[((K3D_Tri_*)(self->geo->lays[nbGroup].tris + nbTri * 0x1C))->ent].cost[lbl_8054DF18];
+                fn_80010CE0(&d2, &nb->pos, &cross);
+                cost = c2 * PSVECMag(&d2) + c1;
+            }
+            K3D_Tri_* nt = (K3D_Tri_*)(self->geo->lays[nbGroup].tris + nbTri * 0x1C);
+            if (nt->extra != 0 && ((NavExtra_*)nt->extra)->mask != 0) {
+                unsigned long mask = ((NavExtra_*)nt->extra)->mask;
+                for (unsigned long b = 0; b < 32; b++) {
+                    if (mask & (1UL << b)) cost += NAVP->bitCost[b];
+                }
+            }
+            cost = cost + cn->g;
+            if ((nb->flags & 3) != 0 && !(cost < nb->g)) continue;
+            nb->flags &= ~2UL;
+            nb->parent = c;
+            nb->steps = cn->steps + 1;
+            nb->g = cost;
+            nb->j = nbTri;
+            nb->k = nbGroup;
+            if (nb->flags & 1) {
+                fn_80146AC0(&hp, nbIdx, nb->g);
+            } else {
+                nb->flags |= 1;
+                fn_801469E8(&hp, nbIdx, nb->g);
+            }
+        }
+        cn->flags |= 2;
+    }
+    unsigned long cnt = 0;
+    if (bestIdx != 0xFFFFFFFF) {
+        bestSt.result = 1;
+        SCR::CallEGLTrigger(sig, (ViD_tt_Stock_*)&bestSt, 0);
+        while (bestIdx != 0xFFFFFFFF) {
+            COB_tt_NavDijkNode_* pn = pool + bestIdx;
+            out[cnt] = (pn->j << 8) + pn->k;
+            cnt++;
+            bestIdx = pn->parent;
+        }
+    }
+    fn_80040488(lbl_804A807C, hp.keys);
+    fn_800403C4(lbl_804A807C, pool);
+    return (long)cnt;
+}
+
+// Trigger-driven Dijkstra from packed start `start` (group | tri << 8) over the triangle graph (edge cost = distance
+// between centroids). Each popped node that is valid (NavTriangleIsValid) and not rejected by fn_8015272C is handed to
+// the script signal `sig` through a stock record (node, cost, world centroid, three world corners, world normal); the
+// script's result word: 1 stops the search, 2 skips the node's neighbours. sv is not used. Returns 0, or -1 when the
+// COB has no layer data.
+extern "C" long fn_8015C8EC(COB* self, unsigned long start, MTH_tt_Vector3* sv, SCR_tt_Signal_* sig) {
+    unsigned long L[256];
+    COB_NavStock_ st;
+    MTH_tt_Vector3 d;
+    COB_NavHeap_ hp;
+    // @hoist
+    register MTH_tt_Vector3* p50;
+    register MTH_tt_Vector3* p5C;
+    register MTH_tt_Vector3* p68;
+    register MTH_tt_Vector3* p74;
+    register MTH_tt_Vector3* p80;
+    COB_tt_NavDijkNode_* cn;
+    COB_tt_NavDijkNode_* nb;
+    unsigned long e;
+    K3D_Tri_* t;
+    COB_tt_NavDijkNode_* pool;
+    unsigned long nbGroup;
+    unsigned long nbTri;
+    unsigned long nbIdx;
+    unsigned long packed;
+    unsigned short* vt;
+    unsigned long startIdx;
+    COB_tt_NavDijkNode_* sn;
+    unsigned long c;
+    // @end
+    if (self->geo->lays == 0) return -1;
     unsigned long total = 0;
     for (unsigned long g = 0; g < self->geo->grpCount; g++) {
         L[g] = total;
         total += self->geo->grp[g].count;
     }
     if (total == 0) return 0;
-    char hp[16];
-    unsigned long* hw = (unsigned long*)hp;
-    fn_8014A2EC(hp, total, 0);
-    COB_tt_NavDijkNode_* pool = (COB_tt_NavDijkNode_*)fn_8001CBD8(lbl_804A807C, total * 0x24);
+    fn_8014A2EC(&hp, total, 0);
+    pool = (COB_tt_NavDijkNode_*)fn_8001CBD8(lbl_804A807C, total * 0x24);
     memset_generic(pool, 0, total * 0x24);
-    char stock[0x8C];
-    memset(stock, 0, 0x8C);
+    memset(&st, 0, 0x8C);
     unsigned long j0 = start >> 8;
     unsigned long k0 = start & 0xFF;
-    unsigned long startIdx = L[k0] + j0;
-    COB_tt_NavDijkNode_* sn = pool + startIdx;
+    st.cob = self;
+    startIdx = L[k0] + j0;
+    st.owner = self->unk18;
+    sn = pool + startIdx;
     sn->parent = 0xFFFFFFFF;
     sn->steps = 0;
     sn->j = j0;
@@ -646,58 +981,59 @@ extern "C" long fn_8015C8EC(COB* self, unsigned long start, unsigned long unused
     sn->flags |= 3;
     fn_8015AF44(self, (unsigned short*)(self->geo->grp[k0].verts + j0 * 12), &sn->pos);
     sn->flags |= 1;
-    fn_801469E8(hp, startIdx, sn->g);
-    while (hw[1] != 0) {
-        unsigned long c = fn_80146A58(hp);
-        COB_tt_NavDijkNode_* cn = pool + c;
+    fn_801469E8(&hp, startIdx, sn->g);
+    p50 = &st.v50;
+    p5C = &st.v5C;
+    p68 = &st.v68;
+    p74 = &st.v74;
+    p80 = &st.v80;
+    while (hp.count != 0) {
+        c = fn_80146A58(&hp);
+        cn = pool + c;
         cn->flags &= ~1UL;
-        if (self->NavTriangleIsValid(cn->k, cn->j) && fn_8015272C(self, cn->k | (cn->j << 8)) == 0) {
-            *(long*)stock = 0;
-            *(unsigned long*)(stock + 4) = cn->k | (cn->j << 8);
-            *(float*)(stock + 0x14) = cn->g;
-            MTH_tt_Vector3 v74, v80, v8C, v98, vA4;
-            void* m;
-            m = fn_8006D108(self->unk18, 1, 1);
-            fn_800BAEF0(&v74, m);
-            MTH_Vec3Add(&v74, &v74, (MTH_tt_Vector3*)((char*)m + 0x80));
-            m = fn_8006D108(self->unk18, 1, 1);
-            fn_800BAEF0(&v80, m);
-            MTH_Vec3Add(&v80, &v80, (MTH_tt_Vector3*)((char*)m + 0x80));
-            m = fn_8006D108(self->unk18, 1, 1);
-            fn_800BAEF0(&v8C, m);
-            MTH_Vec3Add(&v8C, &v8C, (MTH_tt_Vector3*)((char*)m + 0x80));
-            m = fn_8006D108(self->unk18, 1, 1);
-            fn_800BAEF0(&v98, m);
-            MTH_Vec3Add(&v98, &v98, (MTH_tt_Vector3*)((char*)m + 0x80));
-            fn_800BAEF0(&vA4, fn_8006D108(self->unk18, 1, 1));
-            CallEGLTrigger__3SCRFP14SCR_tt_Signal_P13ViD_tt_Stock_Ul(sig, stock, 0);
-            long result = *(long*)stock;
-            if (result == 1) break;
-            if (result == 2) continue;
+        packed = cn->k | (cn->j << 8);
+        vt = (unsigned short*)(self->geo->grp[cn->k].verts + cn->j * 12);
+        t = (K3D_Tri_*)(self->geo->lays[cn->k].tris + cn->j * 0x1C);
+        if (self->NavTriangleIsValid(cn->k, cn->j) && fn_8015272C(self, packed) == 0) {
+            st.result = 0;
+            st.cur = packed;
+            st.g = cn->g;
+            MTH_M_VecCopy(p50, &cn->pos);
+            COB_NAV_TO_WORLD(self, p50);
+            MTH_M_VecCopy(p5C, &self->geo->pool[vt[0]]);
+            COB_NAV_TO_WORLD(self, p5C);
+            MTH_M_VecCopy(p68, &self->geo->pool[vt[1]]);
+            COB_NAV_TO_WORLD(self, p68);
+            MTH_M_VecCopy(p74, &self->geo->pool[vt[2]]);
+            COB_NAV_TO_WORLD(self, p74);
+            MTH_M_VecCopy(p80, (MTH_tt_Vector3*)(self->geo->grp[cn->k].nrm + cn->j * 12));
+            fn_800BAEF0(p80, fn_8006D108(self->unk18, 1, 1));
+            SCR::CallEGLTrigger(sig, (ViD_tt_Stock_*)&st, 0);
+            if (st.result == 1) break;
+            if (st.result == 2) continue;
         }
-        for (unsigned long v = 0; v < 3; v++) {
-            unsigned long nbTri = ((unsigned long*)(self->geo->lays[cn->k].tris + cn->j * 0x1C))[v];
-            unsigned long nbGroup = ((unsigned short*)(self->geo->lays[cn->k].tris + cn->j * 0x1C + 0xC))[v];
+        for (e = 0; e < 3; e++) {
+            nbTri = t->e[e];
+            nbGroup = t->v[e];
             if (nbTri == 0xFFFFFFFF) continue;
-            unsigned long nbIdx = L[nbGroup] + nbTri;
+            nbIdx = L[nbGroup] + nbTri;
             if (nbIdx == cn->parent) continue;
-            COB_tt_NavDijkNode_* nb = pool + nbIdx;
+            nb = pool + nbIdx;
             if ((nb->flags & 3) != 0) continue;
             fn_8015AF44(self, (unsigned short*)(self->geo->grp[nbGroup].verts + nbTri * 12), &nb->pos);
-            MTH_tt_Vector3 d;
             fn_80010CE0(&d, &cn->pos, &nb->pos);
             float g = PSVECMag(&d) + cn->g;
             nb->parent = c;
             nb->steps = cn->steps + 1;
+            nb->g = g;
             nb->j = nbTri;
             nb->k = nbGroup;
-            nb->g = g;
             nb->flags |= 1;
-            fn_801469E8(hp, nbIdx, g);
+            fn_801469E8(&hp, nbIdx, nb->g);
         }
         cn->flags |= 2;
     }
-    fn_80040488(lbl_804A807C, (void*)hw[2]);
+    fn_80040488(lbl_804A807C, hp.keys);
     fn_800403C4(lbl_804A807C, pool);
     return 0;
 }

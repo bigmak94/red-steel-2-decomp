@@ -6,8 +6,8 @@
 enum _GXBlendMode { _GX_BM_NONE_ = 0, _GX_BM_BLEND_ = 1, _GX_BM_LOGIC_ = 2, _GX_BM_SUBTRACT_ = 3 };
 enum _GXBlendFactor { _GX_BF_ZERO_ = 0 };
 enum _GXLogicOp { _GX_LO_CLEAR_ = 0 };
-enum _GXAttr { _GX_VA_NULL_ = 0 };
-enum _GXAttrType { _GX_NONE_ = 0 };
+enum _GXAttr { _GX_VA_NULL_ = 0, GX_VA_POS = 9, GX_VA_NRM = 10, GX_VA_CLR0 = 11, GX_VA_CLR1 = 12, GX_VA_TEX0 = 13, GX_VA_TEX1 = 14 };
+enum _GXAttrType { _GX_NONE_ = 0, GX_DIRECT = 1, GX_INDEX8 = 2, GX_INDEX16 = 3 };
 
 struct K3D_S;
 struct K3D_RenderList;
@@ -27,6 +27,9 @@ struct WGL_IndexData {
 };
 
 #define OFF(T, p, o) (*(T*)((char*)(p) + (o)))
+// Paired-single vector copy through a compiler-allocated temporary (the lyn.h macro hard-codes f0, which keeps the
+// allocator off f0 for the whole function).
+#define VCOPY(d, s) { register MTH_tt_Vector3* _d = (d); register const MTH_tt_Vector3* _s = (s); register float _t;     asm { psq_l _t, 0(_s), 0, 0; psq_st _t, 0(_d), 0, 0; psq_l _t, 8(_s), 1, 0; psq_st _t, 8(_d), 1, 0 } }
 // Virtual slot n is at vtable offset 4*n (the vptr is the first word of the object).
 #define VSLOT(o, n) ((*(void***)(o))[n])
 
@@ -77,7 +80,9 @@ struct K3D_renderer_BasicShadow {
     // Shadow stack entry, 0x78 bytes.
     struct DD_tdst_ShadowStackNode_ {
         K3D_ShadowInstance* obj;    // 0x00 (flags +0xD0, float +0x134)
-        char pad04[0x64 - 4];       // 0x04..0x63: position, box, vectors, scales
+        char pad04[0x30];           // 0x04..0x33: position, box
+        MTH_tt_Vector3 dir;         // 0x34 projection direction (filled by ComputeShadows)
+        char pad40[0x24];           // 0x40..0x63: U/V vectors, scales
         float f64;                  // 0x64 intensity limit
         float f68;                  // 0x68 scale / intensity
         unsigned long w6c;          // 0x6C colour
@@ -152,7 +157,7 @@ void K3D_renderer_FillShadow::RenderPass(K3D_RenderList* list) {
     if (first == 0) ((void (*)(void*))VSLOT(this, 9))(this);
 }
 
-// NONMATCHING: 47% repeated global loads (r3 vs r4 and store/fmr interleave), logic verified
+// The 0.0f arguments must be literals: an extern float label may alias the stores and blocks scheduling.
 void K3D_renderer_FillShadow::StartGlobals() {
     K3D_renderer::StartGlobals();
     fn_8020B0D0(this);
@@ -163,7 +168,7 @@ void K3D_renderer_FillShadow::StartGlobals() {
     k = (char*)lbl_8054E178;
     OFF(unsigned long, k, 0x1AE2C) = 0;
     OFF(unsigned long, k, 0x1AE28) = 1;
-    fn_80006778(0, lbl_8054F060, lbl_8054F060, lbl_8054F060, lbl_8054F060);
+    fn_80006778(0, 0.0f, 0.0f, 0.0f, 0.0f);
 }
 
 struct WGL_BlendSt_ {
@@ -198,15 +203,15 @@ extern "C" float MTH_f32_Vec3DotProduct__FPC14MTH_tt_Vector3PC14MTH_tt_Vector3(c
 
 // Projection matrix of one shadow: U and V axes scaled by the shadow's U/V scales and the object factors (+0x120/+0x124),
 // translated so the shadow box origin maps to the centre of the shadow map.
-// NONMATCHING: 93% fmuls operand order and f-register choice for the vector loads
+// NONMATCHING: 97.7% f-register choice for the vector loads
 void K3D_renderer_FillShadow::ComputeShadowMatrix(const K3D_renderer_BasicShadow::DD_tdst_ShadowStackNode_* node,
                                                   MTH_tt_Matrix44& out) {
     char* n = (char*)node;
     MTH_tt_Vector3 a;
     MTH_tt_Vector3 b;
-    fn_80015FD4((float*)&a, (const float*)(n + 0x40), OFF(float, OFF(void*, n, 0), 0x124) * (lbl_8054F07C * OFF(float, n, 0x58)));
+    fn_80015FD4((float*)&a, (const float*)(n + 0x40), OFF(float, OFF(void*, n, 0), 0x124) * (2.0f * OFF(float, n, 0x58)));
     float negV = -OFF(float, n, 0x5c);
-    fn_80015FD4((float*)&b, (const float*)(n + 0x4C), lbl_8054F07C * negV * OFF(float, OFF(void*, n, 0), 0x120));
+    fn_80015FD4((float*)&b, (const float*)(n + 0x4C), 2.0f * negV * OFF(float, OFF(void*, n, 0), 0x120));
     float* o = &out.m[0][0];
     o[0x00 / 4] = a.x;
     o[0x10 / 4] = a.y;
@@ -214,14 +219,14 @@ void K3D_renderer_FillShadow::ComputeShadowMatrix(const K3D_renderer_BasicShadow
     o[0x04 / 4] = b.x;
     o[0x14 / 4] = b.y;
     o[0x24 / 4] = b.z;
-    float z = lbl_8054F060;
+    float z = 0.0f;
     o[0x28 / 4] = z;
     o[0x18 / 4] = z;
     o[0x08 / 4] = z;
     o[0x30 / 4] = -MTH_f32_Vec3DotProduct__FPC14MTH_tt_Vector3PC14MTH_tt_Vector3(&a, (const MTH_tt_Vector3*)(n + 4));
     float d2 = -MTH_f32_Vec3DotProduct__FPC14MTH_tt_Vector3PC14MTH_tt_Vector3(&b, (const MTH_tt_Vector3*)(n + 4));
-    z = lbl_8054F060;
-    float one = lbl_8054F078;
+    z = 0.0f;
+    float one = 1.0f;
     o[0x34 / 4] = d2;
     o[0x38 / 4] = z;
     o[0x2c / 4] = z;
@@ -242,131 +247,142 @@ extern "C" unsigned long ABGR_u32_Interpol2Colors__FUlUlf(unsigned long a, unsig
 extern "C" void* memset(void* p, int c, unsigned long n);
 extern unsigned long lbl_8054E07C;          // shadow serial counter (stops the fill at 16)
 
-// Collects the shadows of the list entries that need a fill shadow (flags 0x4 / 0x100000 / 0x200000 / 0x400000 / 0x3)
-// into the shadow stack through AddShadow. A shadow's node (K3D_renderer_BasicShadow::DD_tdst_ShadowStackNode_)
-// is filled on the stack: object, intensity limit (+0x64), scale (+0x68), colour (+0x6C).
-// The chain stops once the object asks for a single shadow (+0xD0 bit 8) and the counter is below 16.
-// NONMATCHING: 64% chain logic follows the m2c flow; the E-loop and switch layout differ
+// Collects the shadows of the list entries into the shadow stack through AddShadow. Per object: flag 0x4 = straight
+// down, 0x100000/0x200000/0x400000 = the object's fixed directions at +0xD8/+0xE8/+0xF8 (0x800000 negates), flags 0x3 =
+// one shadow per light of the K3D_S light table (+0x8E8: count +0x400, array +0x3FC) whose light (+0xB8 in the table
+// entry: type byte, flags word +0xBC, mask byte +0xC4, range record +0xD0) reaches the object; omni (type 0) and spot
+// (type 4) lights fade the shadow with distance, directional (type 2) lights use their direction (+0x78).
+// Objects with flag 0x8 stop adding shadows once the global shadow counter (lbl_8054E07C) reaches 16.
+// NONMATCHING: 98.7% register allocation only (hoisted 1.0f/0.0f/&node.dir get the lowest saved registers)
 void K3D_renderer_FillShadow::ComputeShadows(K3D_RenderList* list) {
     typedef K3D_renderer_BasicShadow::DD_tdst_ShadowStackNode_ Node;
     unsigned long count = OFF(unsigned long, list, 8);
     SDW_PositionInfos pos;
     Node node;
-    MTH_tt_Vector3 vec;
     memset(&pos, 0, 0x58);
-    float one = lbl_8054F078;
-    float zero = lbl_8054F060;
     for (unsigned long i = 0; i < count; i++) {
-        void* obj = ((void**)OFF(void*, list, 4))[i];
-        unsigned long flags = OFF(unsigned long, obj, 0xd0);
-        if ((flags & 8) != 0) {
+        char* obj = (char*)((void**)OFF(void*, list, 4))[i];
+        if ((OFF(unsigned long, obj, 0xd0) & 8) != 0) {
             void* t = OFF(void*, obj, 0xb8);
-            if (!((t == 0 || OFF(long, t, 0xc0) != 0) && lbl_8054E07C < 0x10)) continue;
+            if (t != 0 && OFF(long, t, 0xc0) == 0) continue;
+            if (lbl_8054E07C >= 0x10) continue;
         } else {
             void* t2 = OFF(void*, obj, 0x11c);
-            if (!(t2 != 0 && OFF(long, t2, 4) != 0)) continue;
+            if (t2 == 0 || OFF(long, t2, 4) == 0) continue;
         }
-        if (zero == OFF(float, obj, 0x120) || zero == OFF(float, obj, 0x124)) continue;
-        if (OFF(float, obj, 0x130) == zero) continue;
-        bool stop = false;
-        // A: flag 0x4, always a straight-down projection
-        if ((flags & 4) != 0) {
+        if (0.0f == OFF(float, obj, 0x120)) continue;
+        if (0.0f == OFF(float, obj, 0x124)) continue;
+        if (OFF(float, obj, 0x130) <= 0.0f) continue;
+        if ((OFF(unsigned long, obj, 0xd0) & 4) != 0) {
             node.obj = (K3D_ShadowInstance*)obj;
             node.f64 = OFF(float, obj, 0x130);
-            node.f68 = one;
-            node.w6c = (flags & 0x01000000) != 0 ? OFF(unsigned long, obj, 0x138) : 0;
-            fn_80017540(&vec, zero, zero, lbl_8054F080);
+            node.f68 = 1.0f;
+            node.w6c = (OFF(unsigned long, obj, 0xd0) & 0x01000000) != 0 ? OFF(unsigned long, obj, 0x138) : 0;
+            fn_80017540(&node.dir, 0.0f, 0.0f, -1.0f);
             AddShadow(&node, &pos);
-            stop = (flags & 8) != 0 && lbl_8054E07C < 0x10;
+            if ((OFF(unsigned long, obj, 0xd0) & 8) != 0 && lbl_8054E07C >= 0x10) continue;
         }
-        // B, C, D: flags 0x100000 / 0x200000 / 0x400000 (same body, 0x800000 flips the vector)
-        unsigned long bits[3] = {0x100000, 0x200000, 0x400000};
-        for (int k = 0; k < 3 && !stop; k++) {
-            if ((flags & bits[k]) == 0) continue;
+        if ((OFF(unsigned long, obj, 0xd0) & 0x100000) != 0) {
             node.obj = (K3D_ShadowInstance*)obj;
             node.f64 = OFF(float, obj, 0x130);
-            node.f68 = one;
-            node.w6c = (flags & 0x01000000) != 0 ? OFF(unsigned long, obj, 0x138) : 0;
-            if ((flags & 0x800000) != 0) fn_800BAF3C(&vec);
+            node.f68 = 1.0f;
+            node.w6c = (OFF(unsigned long, obj, 0xd0) & 0x01000000) != 0 ? OFF(unsigned long, obj, 0x138) : 0;
+            VCOPY(&node.dir, (MTH_tt_Vector3*)(obj + 0xd8));
+            if ((OFF(unsigned long, obj, 0xd0) & 0x800000) != 0) fn_800BAF3C(&node.dir);
             AddShadow(&node, &pos);
-            stop = (flags & 8) != 0 && lbl_8054E07C < 0x10;
+            if ((OFF(unsigned long, obj, 0xd0) & 8) != 0 && lbl_8054E07C >= 0x10) continue;
         }
-        // E: flags 0x3, search the shadow-caster table (K3D_S +0x8E8) for a matching entry
-        if (!stop && (flags & 3) != 0) {
-            char* k3d = (char*)lbl_8054E178;
-            char* tab = (char*)OFF(void*, k3d, 0x8E8);
-            unsigned long idx = OFF(unsigned long, tab, 0x400);
-            unsigned char b26 = (unsigned char)(OFF(unsigned char, k3d, 0xC2) | ~OFF(unsigned char, k3d, 0xC1));
-            while (idx != 0) {
-                idx--;
-                void* e = ((void**)OFF(void*, tab, 0x3FC))[idx];
-                unsigned long link = OFF(unsigned long, obj, 0x154);
-                if (link != 0) {
-                    if (link != (unsigned long)((char*)e + 0xB8)) continue;
-                } else {
-                    unsigned char c4 = OFF(unsigned char, e, 0xC4);
-                    if (!((c4 & OFF(unsigned char, k3d, 0xBD)) == 0 && (OFF(unsigned char, obj, 0x14D) & (c4 & b26)) != 0))
-                        continue;
-                }
-                node.obj = (K3D_ShadowInstance*)obj;
-                node.f64 = OFF(float, obj, 0x130);
-                node.f68 = one;
-                node.w6c = (flags & 0x01000000) != 0 ? OFF(unsigned long, obj, 0x138) : 0;
-                unsigned char bc = OFF(unsigned char, e, 0xBC);
-                if ((bc & 0x40) != 0 && (bc & 1) != 0) {
-                    switch (OFF(unsigned char, e, 0xB8)) {
-                    case 0:
-                        if ((flags & 1) != 0) {
-                            void* r20 = OFF(void*, e, 0xD0);
-                            fn_80010CE0(&vec, (char*)e + 0xA8, (char*)obj + 0x108);
-                            float f1 = PSVECMag(&vec);
-                            if (f1 < OFF(float, r20, 0x1C)) {
-                                if (f1 > zero) {
-                                    float t = f1 / OFF(float, r20, 0xC);
-                                    node.f68 = t;
-                                    node.w6c = ABGR_u32_Interpol2Colors__FUlUlf(node.w6c, 0, t);
-                                    node.f68 = one - node.f68 * node.f68;
-                                }
-                                float f0 = OFF(float, r20, 0xC) - f1;
-                                if (node.f64 > f0) node.f64 = f0;
-                                fn_8003A7FC(&vec, &vec);
-                                fn_80033584(&vec, &vec);
-                                if ((flags & 0x800000) != 0) fn_800BAF3C(&vec);
-                                AddShadow(&node, &pos);
-                                node.f68 = one;
+        if ((OFF(unsigned long, obj, 0xd0) & 0x200000) != 0) {
+            node.obj = (K3D_ShadowInstance*)obj;
+            node.f64 = OFF(float, obj, 0x130);
+            node.f68 = 1.0f;
+            node.w6c = (OFF(unsigned long, obj, 0xd0) & 0x01000000) != 0 ? OFF(unsigned long, obj, 0x138) : 0;
+            VCOPY(&node.dir, (MTH_tt_Vector3*)(obj + 0xe8));
+            if ((OFF(unsigned long, obj, 0xd0) & 0x800000) != 0) fn_800BAF3C(&node.dir);
+            AddShadow(&node, &pos);
+            if ((OFF(unsigned long, obj, 0xd0) & 8) != 0 && lbl_8054E07C >= 0x10) continue;
+        }
+        if ((OFF(unsigned long, obj, 0xd0) & 0x400000) != 0) {
+            node.obj = (K3D_ShadowInstance*)obj;
+            node.f64 = OFF(float, obj, 0x130);
+            node.f68 = 1.0f;
+            node.w6c = (OFF(unsigned long, obj, 0xd0) & 0x01000000) != 0 ? OFF(unsigned long, obj, 0x138) : 0;
+            VCOPY(&node.dir, (MTH_tt_Vector3*)(obj + 0xf8));
+            if ((OFF(unsigned long, obj, 0xd0) & 0x800000) != 0) fn_800BAF3C(&node.dir);
+            AddShadow(&node, &pos);
+            if ((OFF(unsigned long, obj, 0xd0) & 8) != 0 && lbl_8054E07C >= 0x10) continue;
+        }
+        if ((OFF(unsigned long, obj, 0xd0) & 3) == 0) continue;
+        char* k3d = (char*)lbl_8054E178;
+        unsigned long idx = OFF(unsigned long, OFF(char*, k3d, 0x8E8), 0x400);
+        unsigned char mask = (unsigned char)(OFF(unsigned char, k3d, 0xC2) | ~OFF(unsigned char, k3d, 0xC1));
+        while (idx-- != 0) {
+            char* e = ((char**)OFF(char*, OFF(char*, lbl_8054E178, 0x8E8), 0x3FC))[idx];
+            unsigned long link = OFF(unsigned long, obj, 0x154);
+            if (link != 0) {
+                if (link != (unsigned long)(e + 0xB8)) continue;
+            } else {
+                unsigned char c4 = OFF(unsigned char, e, 0xC4);
+                if ((c4 & OFF(unsigned char, lbl_8054E178, 0xBD)) != 0) continue;
+                if ((OFF(unsigned char, obj, 0x14D) & (c4 & mask)) == 0) continue;
+            }
+            node.obj = (K3D_ShadowInstance*)obj;
+            node.f64 = OFF(float, obj, 0x130);
+            node.f68 = 1.0f;
+            node.w6c = (OFF(unsigned long, obj, 0xd0) & 0x01000000) != 0 ? OFF(unsigned long, obj, 0x138) : 0;
+            if ((OFF(unsigned long, e, 0xBC) & 0x40) != 0 && (OFF(unsigned long, e, 0xBC) & 1) != 0) {
+                switch (OFF(unsigned char, e, 0xB8)) {
+                case 0:
+                    if ((OFF(unsigned long, obj, 0xd0) & 1) != 0) {
+                        char* lt = OFF(char*, e, 0xD0);
+                        fn_80010CE0(&node.dir, e + 0xA8, obj + 0x108);
+                        float d = PSVECMag(&node.dir);
+                        if (d < OFF(float, lt, 0x1C)) {
+                            if (d > 0.0f) {
+                                node.f68 = d / OFF(float, lt, 0xC);
+                                node.w6c = ABGR_u32_Interpol2Colors__FUlUlf(node.w6c, 0, node.f68);
+                                float sq = node.f68 * node.f68;
+                                node.f68 = 1.0f - sq;
                             }
+                            float lim = OFF(float, lt, 0xC) - d;
+                            if (node.f64 > lim) node.f64 = lim;
+                            fn_8003A7FC(&node.dir, &node.dir);
+                            fn_80033584(&node.dir, &node.dir);
+                            if ((OFF(unsigned long, obj, 0xd0) & 0x800000) != 0) fn_800BAF3C(&node.dir);
+                            AddShadow(&node, &pos);
+                            node.f68 = 1.0f;
                         }
-                        break;
-                    case 4:
-                        if ((flags & 1) != 0) {
-                            void* r20 = OFF(void*, e, 0xD0);
-                            fn_80010CE0(&vec, (char*)e + 0xA8, (char*)obj + 0x108);
-                            float f1 = PSVECMag(&vec);
-                            float f2 = OFF(float, r20, 0x1C);
-                            if (f1 < f2) {
-                                float f0b = OFF(float, r20, 0xC);
-                                if (f1 > f0b) node.w6c = ABGR_u32_Interpol2Colors__FUlUlf(node.w6c, 0, (f1 - f0b) / (f2 - f0b));
-                                float f0c = OFF(float, r20, 0x1C) - f1;
-                                if (node.f64 > f0c) node.f64 = f0c;
-                                fn_80010CE0(&vec, (char*)e + 0xA8, (char*)obj + 0x108);
-                                fn_8003A7FC(&vec, &vec);
-                                fn_80033584(&vec, &vec);
-                                if ((flags & 0x800000) != 0) fn_800BAF3C(&vec);
-                                AddShadow(&node, &pos);
-                            }
-                        }
-                        break;
-                    case 2:
-                        if ((flags & 2) != 0) {
-                            fn_80033584(&vec, &vec);
-                            if ((flags & 0x800000) != 0) fn_800BAF3C(&vec);
+                    }
+                    break;
+                case 4:
+                    if ((OFF(unsigned long, obj, 0xd0) & 1) != 0) {
+                        char* lt = OFF(char*, e, 0xD0);
+                        fn_80010CE0(&node.dir, e + 0xA8, obj + 0x108);
+                        float d = PSVECMag(&node.dir);
+                        if (d < OFF(float, lt, 0x1C)) {
+                            if (d > OFF(float, lt, 0xC))
+                                node.w6c = ABGR_u32_Interpol2Colors__FUlUlf(node.w6c, 0, (d - OFF(float, lt, 0xC)) / (OFF(float, lt, 0x1C) - OFF(float, lt, 0xC)));
+                            float lim = OFF(float, lt, 0x1C) - d;
+                            if (node.f64 > lim) node.f64 = lim;
+                            fn_80010CE0(&node.dir, e + 0xA8, obj + 0x108);
+                            fn_8003A7FC(&node.dir, &node.dir);
+                            fn_80033584(&node.dir, &node.dir);
+                            if ((OFF(unsigned long, obj, 0xd0) & 0x800000) != 0) fn_800BAF3C(&node.dir);
                             AddShadow(&node, &pos);
                         }
-                        break;
                     }
+                    break;
+                case 2:
+                    if ((OFF(unsigned long, obj, 0xd0) & 2) != 0) {
+                        VCOPY(&node.dir, (MTH_tt_Vector3*)(e + 0x78));
+                        fn_80033584(&node.dir, &node.dir);
+                        if ((OFF(unsigned long, obj, 0xd0) & 0x800000) != 0) fn_800BAF3C(&node.dir);
+                        AddShadow(&node, &pos);
+                    }
+                    break;
                 }
-                if ((flags & 8) != 0 && lbl_8054E07C < 0x10) break;
             }
+            if ((OFF(unsigned long, obj, 0xd0) & 8) != 0 && lbl_8054E07C >= 0x10) break;
         }
     }
 }
@@ -379,244 +395,368 @@ extern "C" void MTH_Vec3Rotate__FP14MTH_tt_Vector3PC14MTH_tt_Vector3fPC14MTH_tt_
 extern "C" long MTH_b_Vec3NullEpsilon__FPC14MTH_tt_Vector3f(const MTH_tt_Vector3* v, float eps);
 extern "C" float MTH_f32_Vec3Angle__FPC14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(const MTH_tt_Vector3* a, const MTH_tt_Vector3* b, const MTH_tt_Vector3* axis);
 extern "C" float f32_Sqrt__Ff(float x);
-extern "C" float fn_800D65D8(float x);
-extern "C" void fn_80015A34(void* box, long flag);
+extern "C" float fn_800D65D8(float x);       // fast reciprocal (fres), 0 for 0
+extern "C" void fn_80015A34(void* box, long flag);    // BV_AABox destructor
 extern "C" void __ct__8BV_AABoxFRC10MTH_tt_Box(void* box, const void* src);
-extern "C" long b_InVisiRegion__8BV_AABoxCFRC15MTH_tt_TrMatrixRC19BV_VisibilityRegionfRC12MTH_tt_Planef(void* box, const void* trm, long region, const void* plane, const void* tr, float f, float g);
-extern "C" void GetDistFromPlane__8BV_AABoxCFRC15MTH_tt_TrMatrixRC12MTH_tt_PlaneRfRf(void* box, const void* trm, const void* plane, float* a, float* b);
+extern "C" long b_InVisiRegion__8BV_AABoxCFRC15MTH_tt_TrMatrixRC19BV_VisibilityRegionfRC12MTH_tt_Planef(const void* box, const void* trm, const void* region, float f, const void* plane, float g);
+extern "C" void GetDistFromPlane__8BV_AABoxCFRC15MTH_tt_TrMatrixRC12MTH_tt_PlaneRfRf(const void* box, const void* trm, const void* plane, float* a, float* b);
 extern "C" void AddShadowNode__24K3D_renderer_BasicShadowFPQ224K3D_renderer_BasicShadow24DD_tdst_ShadowStackNode_(void* node);
-extern float lbl_8054E18C;
-extern long lbl_8054E190;
-extern void* lbl_8054E090;
-extern float lbl_8054F0DC;
-extern float lbl_8054F158;
-extern float lbl_8054F200;
-extern float lbl_8054F238;
-extern float lbl_8054F3CC;
-extern float lbl_8054F3D4;
-extern double lbl_8054F090;
-extern double lbl_8054F340;
-extern char lbl_804C1A18[];
+extern float lbl_8054E18C;                  // shadow visibility distance
+extern void* lbl_8054E190;                  // current BV_VisibilityRegion
+extern void* lbl_8054E090;                  // render options (+0x28C bit 3: clamp to the object's +0x20 distance)
+extern char lbl_804C1A18[];                 // +0x40: main plane (MTH_tt_Plane)
+#define VSCALE(o, i, s) fn_80015FD4((float*)(o), (const float*)(i), (s))
+// Two-register paired-single vector copy (both loads before both stores).
+#define VCOPY2(d, s) { register MTH_tt_Vector3* _d = (d); register const MTH_tt_Vector3* _s = (s); register float _q, _p;     asm { psq_l _p, 0(_s), 0, 0; psq_l _q, 8(_s), 1, 0; psq_st _p, 0(_d), 0, 0; psq_st _q, 8(_d), 1, 0 } }
 
-#define fn_80015FD4_V(o, i, s) fn_80015FD4((float*)(o), (const float*)(i), (s))
-#define FVEC(p, off) (*(MTH_tt_Vector3*)((char*)(p) + (off)))
-#define FFLT(p, off) (*(float*)((char*)(p) + (off)))
-#define FMIN(a, b) ((a) < (b) ? (a) : (b))
-#define FMAX(a, b) ((a) > (b) ? (a) : (b))
+// Full field view of a shadow stack node (K3D_renderer_BasicShadow::DD_tdst_ShadowStackNode_, 0x78 bytes).
+struct SdwNode_ {
+    char* obj;                  // 0x00 K3D_ShadowInstance
+    MTH_tt_Vector3 pos;         // 0x04 shadow box centre (MTH_tt_Box: centre, min, max)
+    MTH_tt_Vector3 min;         // 0x10
+    MTH_tt_Vector3 max;         // 0x1C
+    MTH_tt_Vector3 w;           // 0x28 depth axis
+    MTH_tt_Vector3 dir;         // 0x34 projection direction
+    MTH_tt_Vector3 u;           // 0x40 U axis (normalised)
+    MTH_tt_Vector3 v;           // 0x4C V axis (normalised)
+    float invU;                 // 0x58
+    float invV;                 // 0x5C
+    float invDist;              // 0x60
+    float dist;                 // 0x64 projection distance
+    float f68;
+    unsigned long color;        // 0x6C ABGR
+    unsigned char prio;         // 0x70
+    unsigned long serial;       // 0x74
+};
+// Per-object cache (K3D_renderer_FillShadow::SDW_PositionInfos, 0x58 bytes), rebuilt when the object changes.
+struct SdwPos_ {
+    char* obj;                  // 0x00
+    MTH_tt_Vector3 scale;       // 0x04 (1,1,1) or the extent
+    MTH_tt_Vector3 extent;      // 0x10 bounding box size
+    MTH_tt_Vector3 center;      // 0x1C bounding box centre + object offsets
+    MTH_tt_Vector3 a28;         // 0x28 frame axes (modes 3..5)
+    MTH_tt_Vector3 a34;         // 0x34
+    MTH_tt_Vector3 a40;         // 0x40
+    float sU;                   // 0x4C object scales (+0x120..+0x128) times the extent
+    float sV;                   // 0x50
+    float sW;                   // 0x54
+};
+// Bounds frame returned by the object's visual (+0xD4, vptr at +4, slot 11).
+struct SdwFrame_ { MTH_tt_Vector3 c; MTH_tt_Vector3 min; MTH_tt_Vector3 max; };
+struct SdwVisBase_ { long w0; };
+struct SdwVis_ : SdwVisBase_ {
+    virtual void f0(); virtual void f1(); virtual void f2(); virtual void f3(); virtual void f4(); virtual void f5();
+    virtual void f6(); virtual void f7(); virtual void f8(); virtual void f9(); virtual void f10();
+    virtual void GetFrame(SdwFrame_* out);
+};
+#define SOBJ (N->obj)
+#define SVEC(o) ((const MTH_tt_Vector3*)(SOBJ + (o)))
 
-// NONMATCHING: 48% logic drafted from the m2c output (paired-single box code, 0x400 swap, BV_AABox size) and not verified against the asm
-void K3D_renderer_FillShadow::AddShadow(K3D_renderer_BasicShadow::DD_tdst_ShadowStackNode_* n, SDW_PositionInfos* pos) {
-    char* nb = (char*)n;
-    char* pb = (char*)pos;
-    void* obj = n->obj;
-    MTH_tt_Vector3 sp10, sp1C, sp28, sp34, sp40, sp4C, sp58, sp64, sp70;
-    MTH_tt_Vector3 spB4, spC0;
-    char spA8[0x20];
-    float f31, f30;
+// Adds one shadow of N->obj to the shadow stack: builds the per-object cache in P (bounds, offsets, frame axes) when the
+// object changes, derives the U/V/W axes of the shadow volume from the projection direction (N->dir) and the object's
+// shadow mode (+0x148: 0..2 axis-aligned, 3..5 full frame, 6 vertical cylinder; +0xD0 0x800 flips, 0x400 rotates 90
+// degrees), grows the node box over the 8 volume corners, then culls it against the visibility region, fades it with
+// the distance window K3D_S +0xD4..+0xD8 and pushes it (AddShadowNode). Colour: 0x80000 squares the channels and uses
+// priority 0x11, otherwise the colour is inverted with priority 6.
+// NONMATCHING: 99.4% the two reciprocal stores (+0x5C/+0x58) are scheduled after the argument setup
+void K3D_renderer_FillShadow::AddShadow(K3D_renderer_BasicShadow::DD_tdst_ShadowStackNode_* node, SDW_PositionInfos* pos) {
+    SdwFrame_ frame;
+    char box[0x28];
+    MTH_tt_Vector3 offs;
+    MTH_tt_Vector3 V;
+    MTH_tt_Vector3 U;
+    MTH_tt_Vector3 axis;
+    MTH_tt_Vector3 ref;
+    MTH_tt_Vector3 corner;
+    MTH_tt_Vector3 nU;
+    MTH_tt_Vector3 nV;
+    MTH_tt_Vector3 diff;
+    float a;
+    float b;
+    SdwNode_* N = (SdwNode_*)node;
+    SdwPos_* P = (SdwPos_*)pos;
+    float sU;
+    float sV;
+    float fade;
 
-    if (OFF(void*, pb, 0) != obj) {
-        // cache of the per-object frame in pos
-        OFF(void*, pb, 0) = obj;
-        void* d4 = OFF(void*, obj, 0xD4);
-        void* sub = OFF(void*, d4, 4);
-        ((void (*)(void*, void*))VSLOT(sub, 13))(d4, spA8);
-        spB4 = FVEC(spA8, 0);
-        spC0 = FVEC(spA8, 0x10);
-        fn_80010CE0((MTH_tt_Vector3*)(pb + 0x10), &spC0, &spB4);
-        if (OFF(unsigned long, obj, 0x11C) != 0 && (OFF(unsigned long, obj, 0xd0) & 8) == 0)
-            fn_80017540((MTH_tt_Vector3*)(pb + 4), lbl_8054F078, lbl_8054F078, lbl_8054F078);
-        if (!(lbl_8054F0DC < lbl_8054F060 || lbl_8054F0DC > lbl_8054F078))
-            FFLT(pb, 0x24) = spC0.z * lbl_8054F0DC + spB4.z * (lbl_8054F078 - lbl_8054F0DC);
-        MTH_Vec3AddScale__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3f((MTH_tt_Vector3*)(pb + 0x1C), (MTH_tt_Vector3*)(pb + 0x1C), (const MTH_tt_Vector3*)((char*)obj + 0xD8), OFF(float, obj, 0x13C));
-        MTH_Vec3AddScale__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3f((MTH_tt_Vector3*)(pb + 0x1C), (MTH_tt_Vector3*)(pb + 0x1C), (const MTH_tt_Vector3*)((char*)obj + 0xE8), OFF(float, obj, 0x140));
-        MTH_Vec3AddScale__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3f((MTH_tt_Vector3*)(pb + 0x1C), (MTH_tt_Vector3*)(pb + 0x1C), (const MTH_tt_Vector3*)((char*)obj + 0xF8), OFF(float, obj, 0x144));
-        fn_80017540((MTH_tt_Vector3*)(pb + 0x4C), OFF(float, obj, 0x120), OFF(float, obj, 0x124), OFF(float, obj, 0x128));
-        switch (OFF(unsigned long, obj, 0x148)) {
-        case 3: FFLT(pb, 0x4C) *= FFLT(pb, 4); FFLT(pb, 0x50) *= FFLT(pb, 8); break;
-        case 4: FFLT(pb, 0x4C) *= FFLT(pb, 4); FFLT(pb, 0x50) *= FFLT(pb, 0xC); break;
-        case 5: FFLT(pb, 0x4C) *= FFLT(pb, 8); FFLT(pb, 0x50) *= FFLT(pb, 0xC); break;
-        case 0: FFLT(pb, 0x4C) *= FFLT(pb, 4); break;
-        case 1: FFLT(pb, 0x4C) *= FFLT(pb, 8); break;
-        case 2: FFLT(pb, 0x4C) *= FFLT(pb, 0xC); break;
-        }
-    }
-
-    unsigned long mode = OFF(unsigned long, obj, 0x148);
-    f31 = FFLT(pb, 0x4C);
-    f30 = FFLT(pb, 0x50);
-    if ((unsigned long)(mode - 3) > 2) {
-        // modes 0, 1, 2 and 6: projection axis from the node's v34 rotated in the object frame
-        if (mode == 0 || mode == 1 || mode == 2) {
-            sp64 = FVEC(pb, 0x34);
-            MTH_Vec3CrossProduct__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(&sp58, &sp64, (MTH_tt_Vector3*)(nb + 0x34));
-            fn_80033584(&sp58, &sp58);
-            MTH_Vec3CrossProduct__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3((MTH_tt_Vector3*)(nb + 0x28), &sp64, &sp58);
-            float v = MTH_f32_Vec3DotProduct__FPC14MTH_tt_Vector3PC14MTH_tt_Vector3(
-                (const MTH_tt_Vector3*)((char*)obj + (mode == 0 ? 0xE8 : 0xD8)), &sp58);
-            if (v < lbl_8054F060) v = -v;
-            if (mode == 0) f30 *= (v * FFLT(pb, 8)) + ((lbl_8054F078 - v) * FFLT(pb, 0xC));
-            else if (mode == 1) f30 *= (v * FFLT(pb, 4)) + ((lbl_8054F078 - v) * FFLT(pb, 0xC));
-            else f30 *= (v * FFLT(pb, 4)) + ((lbl_8054F078 - v) * FFLT(pb, 8));
-        } else if (mode == 6) {
-            sp70 = FVEC(nb, 0x34);
-            if (sp70.z < lbl_8054F060) sp70.z = -sp70.z;
-            float t1 = f32_Sqrt__Ff((FFLT(pb, 4) * FFLT(pb, 4)) + (FFLT(pb, 8) * FFLT(pb, 8)));
-            f30 *= t1;
-            float t2 = FFLT(pb, 0xC) * f32_Sqrt__Ff(lbl_8054F078 - (sp70.z * sp70.z));
-            f31 *= (sp70.z * t1) + t2;
-            fn_80015FD4_V(&sp40, (const MTH_tt_Vector3*)((char*)obj + 0xF8), t2);
-            float d = MTH_f32_Vec3DotProduct__FPC14MTH_tt_Vector3PC14MTH_tt_Vector3(&sp40, (const MTH_tt_Vector3*)(nb + 0x34));
-            if (d < lbl_8054F3CC && d > lbl_8054F3D4)
-                MTH_Vec3CrossProduct__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(&sp58, (const MTH_tt_Vector3*)((char*)obj + 0xF8), (const MTH_tt_Vector3*)(nb + 0x34));
-            else
-                MTH_Vec3CrossProduct__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(&sp58, (const MTH_tt_Vector3*)((char*)obj + 0xD8), (const MTH_tt_Vector3*)(nb + 0x34));
-            fn_80033584(&sp58, &sp58);
-            MTH_Vec3CrossProduct__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(&sp64, &sp58, (const MTH_tt_Vector3*)(nb + 0x34));
-            MTH_Vec3CrossProduct__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3((MTH_tt_Vector3*)(nb + 0x28), &sp58, &sp64);
-        }
-    } else {
-        // modes 3, 4, 5: the frame comes from the pos cache (v28 / v34 / v40 as the axes)
-        sp58 = FVEC(pb, 0x28);
-        sp64 = FVEC(pb, 0x34);
-        *(MTH_tt_Vector3*)(nb + 0x28) = FVEC(pb, 0x40);
-        if (MTH_f32_Vec3DotProduct__FPC14MTH_tt_Vector3PC14MTH_tt_Vector3((MTH_tt_Vector3*)(nb + 0x28), (MTH_tt_Vector3*)(nb + 0x34)) < lbl_8054F060)
-            fn_8003A7FC((MTH_tt_Vector3*)(nb + 0x28), (MTH_tt_Vector3*)(nb + 0x28));
-        if (mode == 3) sp70 = *(MTH_tt_Vector3*)(nb + 0x28);
-        else if (mode == 4) sp70 = sp64;
-        else if (mode == 5) sp70 = sp58;
-        fn_80010CE0(&sp10, (MTH_tt_Vector3*)(nb + 0x34), (MTH_tt_Vector3*)(nb + 0x28));
-        if (MTH_b_Vec3NullEpsilon__FPC14MTH_tt_Vector3f(&sp10, lbl_8054F238) == 0) {
-            MTH_Vec3CrossProduct__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(&sp4C, (MTH_tt_Vector3*)(nb + 0x34), (MTH_tt_Vector3*)(nb + 0x28));
-            if (MTH_b_Vec3NullEpsilon__FPC14MTH_tt_Vector3f(&sp4C, lbl_8054F238) == 0) {
-                float ang = MTH_f32_Vec3Angle__FPC14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3((MTH_tt_Vector3*)(nb + 0x34), (MTH_tt_Vector3*)(nb + 0x28), &sp4C);
-                if (ang != lbl_8054F060) {
-                    MTH_Vec3Rotate__FP14MTH_tt_Vector3PC14MTH_tt_Vector3fPC14MTH_tt_Vector3(&sp58, &sp58, ang, &sp4C);
-                    MTH_Vec3Rotate__FP14MTH_tt_Vector3PC14MTH_tt_Vector3fPC14MTH_tt_Vector3(&sp64, &sp64, ang, &sp4C);
-                    MTH_Vec3Rotate__FP14MTH_tt_Vector3PC14MTH_tt_Vector3fPC14MTH_tt_Vector3((MTH_tt_Vector3*)(nb + 0x28), (MTH_tt_Vector3*)(nb + 0x28), ang, &sp4C);
+    if (P->obj != N->obj) {
+        P->obj = N->obj;
+        ((SdwVis_*)OFF(void*, SOBJ, 0xD4))->GetFrame(&frame);
+        fn_80010CE0(&P->extent, &frame.max, &frame.min);
+        if (OFF(void*, SOBJ, 0x11C) != 0 && (OFF(unsigned long, SOBJ, 0xD0) & 8) == 0)
+            fn_80017540(&P->scale, 1.0f, 1.0f, 1.0f);
+        else
+            VCOPY2(&P->scale, &P->extent);
+        {
+            // Inline MTH vector lerp (t = 0.5): centre of the bounds.
+            register float t = 0.5f;
+            register const MTH_tt_Vector3* la;
+            register const MTH_tt_Vector3* lb;
+            lb = &frame.max;
+            la = &frame.min;
+            if (t < 0.0f) {
+                VCOPY(&P->center, la);
+            } else if (t > 1.0f) {
+                VCOPY(&P->center, lb);
+            } else {
+                register float u = 1.0f - t;
+                register float az, pa, pb, pr;
+                register MTH_tt_Vector3* lo = &P->center;
+                asm {
+                    psq_l pa, 0(la), 0, 0
+                    lfs az, 8(la)
+                    psq_l pb, 0(lb), 0, 0
+                    ps_muls0 pr, pa, u
+                    lfs pa, 8(lb)
+                    fmuls u, az, u
+                    ps_madds0 az, pb, t, pr
+                    fmadds u, pa, t, u
+                    psq_st az, 0(lo), 0, 0
+                    stfs u, 8(lo)
                 }
             }
         }
-    }
-
-    if ((OFF(unsigned long, obj, 0xd0) & 0x800) != 0) {
-        fn_8003A7FC(&sp64, &sp64);
-        fn_8003A7FC(&sp58, &sp58);
-    }
-    if ((OFF(unsigned long, obj, 0xd0) & 0x400) != 0) {
-        float tmp = f30;
-        f30 = f31;
-        f31 = tmp;
-    }
-    {
-        float d64 = -MTH_f32_Vec3DotProduct__FPC14MTH_tt_Vector3PC14MTH_tt_Vector3(&sp64, (MTH_tt_Vector3*)(nb + 0x34));
-        MTH_Vec3AddScale__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3f(&sp64, &sp64, (MTH_tt_Vector3*)(nb + 0x34), d64);
-        float d58 = -MTH_f32_Vec3DotProduct__FPC14MTH_tt_Vector3PC14MTH_tt_Vector3(&sp58, (MTH_tt_Vector3*)(nb + 0x34));
-        MTH_Vec3AddScale__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3f(&sp58, &sp58, (MTH_tt_Vector3*)(nb + 0x34), d58);
-    }
-    fn_80015FD4_V(&sp64, &sp64, f31);
-    fn_80015FD4_V(&sp58, &sp58, f30);
-    if (MTH_f32_Vec3DotProduct__FPC14MTH_tt_Vector3PC14MTH_tt_Vector3((MTH_tt_Vector3*)(nb + 0x28), (MTH_tt_Vector3*)(nb + 0x34)) < lbl_8054F060)
-        fn_8003A7FC((MTH_tt_Vector3*)(nb + 0x28), (MTH_tt_Vector3*)(nb + 0x28));
-    if ((OFF(unsigned long, obj, 0xd0) & 0x20000000) != 0) {
-        fn_80010CE0((MTH_tt_Vector3*)(nb + 0x10), (MTH_tt_Vector3*)(nb + 4), (MTH_tt_Vector3*)(pb + 0x10));
-        MTH_Vec3Add__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3((MTH_tt_Vector3*)(nb + 0x1C), (MTH_tt_Vector3*)(nb + 4), (MTH_tt_Vector3*)(pb + 0x10));
-    } else {
-        fn_80017540((MTH_tt_Vector3*)(nb + 0x10), lbl_8054F158, lbl_8054F158, lbl_8054F158);
-        fn_80017540((MTH_tt_Vector3*)(nb + 0x1C), lbl_8054F200, lbl_8054F200, lbl_8054F200);
-    }
-    fn_80015FD4_V(&sp70, (MTH_tt_Vector3*)(nb + 0x34), FFLT(nb, 0x64));
-
-    // the eight corners of the box, each extended by the projection offsets
-    for (int k = 7; k >= 0; k--) {
-        sp34 = FVEC(nb, 4);
-        if ((k & 1) != 0) MTH_Vec3Add__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(&sp34, &sp34, &sp58);
-        else fn_80010CE0(&sp34, &sp34, &sp58);
-        if ((k & 2) != 0) MTH_Vec3Add__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(&sp34, &sp34, &sp64);
-        else fn_80010CE0(&sp34, &sp34, &sp64);
-        if ((k & 4) != 0) MTH_Vec3Add__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(&sp34, &sp34, (MTH_tt_Vector3*)(nb + 0x28));
-        else fn_80010CE0(&sp34, &sp34, (MTH_tt_Vector3*)(nb + 0x28));
-        float* o = &sp70.x;
-        float* v = &sp34.x;
-        for (int c = 0; c < 3; c++) {
-            float lo = FFLT(nb, 0x10 + 4 * c);
-            float hi = FFLT(nb, 0x1C + 4 * c);
-            if (o[c] < lbl_8054F060) {
-                lo = FMIN(lo, v[c] + o[c]);
-                hi = FMAX(hi, v[c]);
-            } else {
-                lo = FMIN(lo, v[c]);
-                hi = FMAX(hi, v[c] + o[c]);
-            }
-            FFLT(nb, 0x10 + 4 * c) = lo;
-            FFLT(nb, 0x1C + 4 * c) = hi;
+        MTH_Vec3AddScale__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3f(&P->center, &P->center, SVEC(0xD8), OFF(float, SOBJ, 0x13C));
+        MTH_Vec3AddScale__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3f(&P->center, &P->center, SVEC(0xE8), OFF(float, SOBJ, 0x140));
+        MTH_Vec3AddScale__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3f(&P->center, &P->center, SVEC(0xF8), OFF(float, SOBJ, 0x144));
+        fn_80017540((MTH_tt_Vector3*)&P->sU, OFF(float, SOBJ, 0x120), OFF(float, SOBJ, 0x124), OFF(float, SOBJ, 0x128));
+        switch (OFF(unsigned long, SOBJ, 0x148)) {
+        case 3:
+            P->sU *= P->scale.x;
+            P->sV *= P->scale.y;
+            VCOPY(&P->a34, SVEC(0xD8));
+            VCOPY(&P->a28, SVEC(0xE8));
+            VCOPY(&P->a40, SVEC(0xF8));
+            break;
+        case 4:
+            P->sU *= P->scale.x;
+            P->sV *= P->scale.z;
+            VCOPY(&P->a34, SVEC(0xD8));
+            VCOPY(&P->a28, SVEC(0xF8));
+            VCOPY(&P->a40, SVEC(0xE8));
+            break;
+        case 5:
+            P->sU *= P->scale.y;
+            P->sV *= P->scale.z;
+            VCOPY(&P->a34, SVEC(0xE8));
+            VCOPY(&P->a28, SVEC(0xF8));
+            VCOPY(&P->a40, SVEC(0xD8));
+            break;
+        case 0:
+            P->sU *= P->scale.x;
+            VCOPY(&P->a34, SVEC(0xD8));
+            break;
+        case 1:
+            P->sU *= P->scale.y;
+            VCOPY(&P->a34, SVEC(0xE8));
+            break;
+        case 2:
+            P->sU *= P->scale.z;
+            VCOPY(&P->a34, SVEC(0xF8));
+            break;
         }
     }
 
-    fn_80015FD4_V(&sp70, (MTH_tt_Vector3*)(nb + 0x34), -OFF(float, obj, 0x12C));
-    MTH_Vec3Add__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3((MTH_tt_Vector3*)(nb + 4), (MTH_tt_Vector3*)(nb + 4), &sp70);
-    MTH_Vec3Add__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3((MTH_tt_Vector3*)(nb + 0x10), (MTH_tt_Vector3*)(nb + 0x10), &sp70);
-    MTH_Vec3Add__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3((MTH_tt_Vector3*)(nb + 0x1C), (MTH_tt_Vector3*)(nb + 0x1C), &sp70);
+    VCOPY(&N->pos, &P->center);
+    sU = P->sU;
+    sV = P->sV;
+    switch (OFF(unsigned long, SOBJ, 0x148)) {
+    case 3:
+    case 4:
+    case 5:
+        U = P->a28;
+        V = P->a34;
+        N->w = P->a40;
+        if (MTH_f32_Vec3DotProduct__FPC14MTH_tt_Vector3PC14MTH_tt_Vector3(&N->w, &N->dir) < 0.0f)
+            fn_8003A7FC(&N->w, &N->w);
+        switch (OFF(unsigned long, SOBJ, 0x148)) {
+        case 3: offs = N->w; break;
+        case 4: offs = V; break;
+        case 5: offs = U; break;
+        }
+        fn_80010CE0(&diff, &N->dir, &N->w);
+        if (MTH_b_Vec3NullEpsilon__FPC14MTH_tt_Vector3f(&diff, 0.0001f) == 0) {
+            MTH_Vec3CrossProduct__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(&axis, &N->dir, &N->w);
+            if (MTH_b_Vec3NullEpsilon__FPC14MTH_tt_Vector3f(&axis, 0.0001f) == 0) {
+                fade = MTH_f32_Vec3Angle__FPC14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(&N->dir, &N->w, &axis);
+                if (fade) {
+                    MTH_Vec3Rotate__FP14MTH_tt_Vector3PC14MTH_tt_Vector3fPC14MTH_tt_Vector3(&U, &U, fade, &axis);
+                    MTH_Vec3Rotate__FP14MTH_tt_Vector3PC14MTH_tt_Vector3fPC14MTH_tt_Vector3(&V, &V, fade, &axis);
+                    MTH_Vec3Rotate__FP14MTH_tt_Vector3PC14MTH_tt_Vector3fPC14MTH_tt_Vector3(&N->w, &N->w, fade, &axis);
+                }
+            }
+        }
+        break;
+    case 0: {
+        V = P->a34;
+        MTH_Vec3CrossProduct__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(&U, &V, &N->dir);
+        fn_80033584(&U, &U);
+        MTH_Vec3CrossProduct__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(&N->w, &V, &U);
+        float d = MTH_f32_Vec3DotProduct__FPC14MTH_tt_Vector3PC14MTH_tt_Vector3(SVEC(0xE8), &U);
+        if (d < 0.0f) d = -d;
+        sV *= d * P->scale.y + (1.0f - d) * P->scale.z;
+        break;
+    }
+    case 1: {
+        V = P->a34;
+        MTH_Vec3CrossProduct__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(&U, &V, &N->dir);
+        fn_80033584(&U, &U);
+        MTH_Vec3CrossProduct__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(&N->w, &V, &U);
+        float d = MTH_f32_Vec3DotProduct__FPC14MTH_tt_Vector3PC14MTH_tt_Vector3(SVEC(0xD8), &U);
+        if (d < 0.0f) d = -d;
+        sV *= d * P->scale.x + (1.0f - d) * P->scale.z;
+        break;
+    }
+    case 2: {
+        V = P->a34;
+        MTH_Vec3CrossProduct__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(&U, &V, &N->dir);
+        fn_80033584(&U, &U);
+        MTH_Vec3CrossProduct__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(&N->w, &V, &U);
+        float d = MTH_f32_Vec3DotProduct__FPC14MTH_tt_Vector3PC14MTH_tt_Vector3(SVEC(0xD8), &U);
+        if (d < 0.0f) d = -d;
+        sV *= d * P->scale.x + (1.0f - d) * P->scale.y;
+        break;
+    }
+    case 6: {
+        offs = N->dir;
+        if (offs.z < 0.0f) offs.z = -offs.z;
+        fade = f32_Sqrt__Ff(P->scale.x * P->scale.x + P->scale.y * P->scale.y);
+        sV *= fade;
+        sU *= offs.z * fade + P->scale.z * f32_Sqrt__Ff(1.0f - offs.z * offs.z);
+        fn_80033584(&ref, SVEC(0xF8));
+        float d = MTH_f32_Vec3DotProduct__FPC14MTH_tt_Vector3PC14MTH_tt_Vector3(&ref, &N->dir);
+        if (d < 0.999f && d > -0.999f)
+            MTH_Vec3CrossProduct__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(&U, SVEC(0xF8), &N->dir);
+        else
+            MTH_Vec3CrossProduct__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(&U, SVEC(0xD8), &N->dir);
+        fn_80033584(&U, &U);
+        MTH_Vec3CrossProduct__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(&V, &U, &N->dir);
+        MTH_Vec3CrossProduct__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(&N->w, &U, &V);
+        break;
+    }
+    }
 
-    char box[0x40];
-    __ct__8BV_AABoxFRC10MTH_tt_Box(box, nb + 4);
+    if ((OFF(unsigned long, SOBJ, 0xD0) & 0x800) != 0) {
+        fn_8003A7FC(&V, &V);
+        fn_8003A7FC(&U, &U);
+    }
+    if ((OFF(unsigned long, SOBJ, 0xD0) & 0x400) != 0) {
+        VCOPY2(&offs, &V);
+        fn_8003A7FC(&V, &U);
+        VCOPY2(&U, &offs);
+        float t = sV;
+        sV = sU;
+        sU = t;
+    }
+    MTH_Vec3AddScale__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3f(&V, &V, &N->dir, -MTH_f32_Vec3DotProduct__FPC14MTH_tt_Vector3PC14MTH_tt_Vector3(&V, &N->dir));
+    MTH_Vec3AddScale__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3f(&U, &U, &N->dir, -MTH_f32_Vec3DotProduct__FPC14MTH_tt_Vector3PC14MTH_tt_Vector3(&U, &N->dir));
+    VSCALE(&V, &V, sU);
+    VSCALE(&U, &U, sV);
+    if (MTH_f32_Vec3DotProduct__FPC14MTH_tt_Vector3PC14MTH_tt_Vector3(&N->w, &N->dir) < 0.0f)
+        fn_8003A7FC(&N->w, &N->w);
+    if ((OFF(unsigned long, SOBJ, 0xD0) & 0x20000000) != 0) {
+        fn_80010CE0(&N->min, &N->pos, &P->extent);
+        MTH_Vec3Add__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(&N->max, &N->pos, &P->extent);
+    } else {
+        fn_80017540(&N->min, 3.402822e38f, 3.402822e38f, 3.402822e38f);
+        fn_80017540(&N->max, -3.402822e38f, -3.402822e38f, -3.402822e38f);
+    }
+    VSCALE(&offs, &N->dir, N->dist);
+
+    // The eight corners of the shadow volume (centre +/- U +/- V +/- W), each also pushed along the projection
+    // offset; the node box (+0x10/+0x1C) is grown to contain them.
+    for (long k = 8; k-- != 0;) {
+        corner = N->pos;
+        if ((k & 1) != 0) MTH_Vec3Add__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(&corner, &corner, &U);
+        else fn_80010CE0(&corner, &corner, &U);
+        if ((k & 2) != 0) MTH_Vec3Add__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(&corner, &corner, &V);
+        else fn_80010CE0(&corner, &corner, &V);
+        if ((k & 4) != 0) MTH_Vec3Add__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(&corner, &corner, &N->w);
+        else fn_80010CE0(&corner, &corner, &N->w);
+        if (offs.x < 0.0f) {
+            N->min.x = (float)__fsel(corner.x + offs.x - N->min.x, N->min.x, corner.x + offs.x);
+            N->max.x = (float)__fsel(N->max.x - corner.x, N->max.x, corner.x);
+        } else {
+            N->min.x = (float)__fsel(corner.x - N->min.x, N->min.x, corner.x);
+            N->max.x = (float)__fsel(N->max.x - (corner.x + offs.x), N->max.x, corner.x + offs.x);
+        }
+        if (offs.y < 0.0f) {
+            N->min.y = (float)__fsel(corner.y + offs.y - N->min.y, N->min.y, corner.y + offs.y);
+            N->max.y = (float)__fsel(N->max.y - corner.y, N->max.y, corner.y);
+        } else {
+            N->min.y = (float)__fsel(corner.y - N->min.y, N->min.y, corner.y);
+            N->max.y = (float)__fsel(N->max.y - (corner.y + offs.y), N->max.y, corner.y + offs.y);
+        }
+        if (offs.z < 0.0f) {
+            N->min.z = (float)__fsel(corner.z + offs.z - N->min.z, N->min.z, corner.z + offs.z);
+            N->max.z = (float)__fsel(N->max.z - corner.z, N->max.z, corner.z);
+        } else {
+            N->min.z = (float)__fsel(corner.z - N->min.z, N->min.z, corner.z);
+            N->max.z = (float)__fsel(N->max.z - (corner.z + offs.z), N->max.z, corner.z + offs.z);
+        }
+    }
+
+    VSCALE(&offs, &N->dir, -OFF(float, SOBJ, 0x12C));
+    MTH_Vec3Add__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(&N->pos, &N->pos, &offs);
+    MTH_Vec3Add__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(&N->min, &N->min, &offs);
+    MTH_Vec3Add__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(&N->max, &N->max, &offs);
+
+    __ct__8BV_AABoxFRC10MTH_tt_Box(box, &N->pos);
     float vis = lbl_8054E18C;
     if ((OFF(unsigned long, lbl_8054E090, 0x28C) & 8) != 0)
-        vis = FMIN(vis, OFF(float, obj, 0x20));
+        vis = (float)__fsel(OFF(float, SOBJ, 0x20) - vis, vis, OFF(float, SOBJ, 0x20));
     if (b_InVisiRegion__8BV_AABoxCFRC15MTH_tt_TrMatrixRC19BV_VisibilityRegionfRC12MTH_tt_Planef(
-            box, (char*)obj + 0x28, lbl_8054E190, lbl_804C1A18 + 0x40, obj, vis, OFF(float, lbl_8054E178, 0x1ABC8)) != 0) {
-        float f29 = lbl_8054F078;
-        float d8 = OFF(float, lbl_8054E178, 0xD8);
-        float d4 = OFF(float, lbl_8054E178, 0xD4);
-        if (d8 != lbl_8054F060 || d4 != lbl_8054F060) {
-            if (d8 == d4) {
-                float a = 0.0f, b = 0.0f;
-                GetDistFromPlane__8BV_AABoxCFRC15MTH_tt_TrMatrixRC12MTH_tt_PlaneRfRf(box, (char*)obj + 0x28, lbl_804C1A18 + 0x40, &a, &b);
-                a = -a;
-                if (a > d4 && a < d8) {
-                    float t = lbl_8054F078 + ((d4 - a) / (d8 - d4));
-                    float c = (-t >= 0.0f) ? (float)lbl_8054F340 : t;
-                    f29 = ((c - lbl_8054F078) >= 0.0f) ? (float)lbl_8054F090 : c;
+            box, SOBJ + 0x28, lbl_8054E190, vis, lbl_804C1A18 + 0x40, OFF(float, lbl_8054E178, 0x1ABC8)) != 0) {
+        // Distance fade between K3D_S +0xD4 (near) and +0xD8 (far) along the main plane.
+        fade = 1.0f;
+        if ((OFF(float, lbl_8054E178, 0xD8) || OFF(float, lbl_8054E178, 0xD4)) &&
+            OFF(float, lbl_8054E178, 0xD8) >= OFF(float, lbl_8054E178, 0xD4)) {
+            GetDistFromPlane__8BV_AABoxCFRC15MTH_tt_TrMatrixRC12MTH_tt_PlaneRfRf(box, SOBJ + 0x28, lbl_804C1A18 + 0x40, &a, &b);
+            a = -a;
+            if (a > OFF(float, lbl_8054E178, 0xD4)) {
+                if (a < OFF(float, lbl_8054E178, 0xD8)) {
+                    float one = 1.0f;
+                    float t = one + (OFF(float, lbl_8054E178, 0xD4) - a) / (OFF(float, lbl_8054E178, 0xD8) - OFF(float, lbl_8054E178, 0xD4));
+                    double cd = __fsel(-t, 0.0, t);
+                    float c = cd;
+                    fade = (float)__fsel(c - one, 1.0, c);
                 } else {
-                    f29 = lbl_8054F060;
+                    fade = 0.0f;
                 }
             }
         }
-        if (f29 > lbl_8054F060) {
-            MTH_tt_Vector3 n58, n64;
-            fn_80033584(&n58, &sp58);
-            fn_80033584(&n64, &sp64);
-            float k30 = lbl_8054F0DC * MTH_f32_Vec3DotProduct__FPC14MTH_tt_Vector3PC14MTH_tt_Vector3(&n58, &n64);
-            fn_80015FD4_V(&sp70, &n64, k30 * PSVECMag(&sp58));
-            fn_80015FD4_V(&n64, &n58, k30 * PSVECMag(&sp64));
-            fn_80010CE0((MTH_tt_Vector3*)(nb + 0x40), &sp58, &sp70);
-            fn_80010CE0((MTH_tt_Vector3*)(nb + 0x4C), &sp64, &n64);
-            float m1 = PSVECMag((MTH_tt_Vector3*)(nb + 0x4C));
-            float r1 = fn_800D65D8(m1);
-            OFF(float, nb, 0x5C) = r1;
-            fn_80015FD4_V((MTH_tt_Vector3*)(nb + 0x4C), (MTH_tt_Vector3*)(nb + 0x4C), r1);
-            float m2 = PSVECMag((MTH_tt_Vector3*)(nb + 0x40));
-            float r2 = fn_800D65D8(m2);
-            OFF(float, nb, 0x58) = r2;
-            fn_80015FD4_V((MTH_tt_Vector3*)(nb + 0x40), (MTH_tt_Vector3*)(nb + 0x40), r2);
-            OFF(float, nb, 0x60) = fn_800D65D8(FFLT(nb, 0x64));
-            if ((OFF(unsigned long, obj, 0xd0) & 0x80000) != 0) {
-                OFF(unsigned char, nb, 0x70) = 0x11;
-                ABGR_U32_SquareComp__FPUlUc((unsigned long*)(nb + 0x6C), 0x18);
-                ABGR_U32_SquareComp__FPUlUc((unsigned long*)(nb + 0x6C), 0x10);
-                ABGR_U32_SquareComp__FPUlUc((unsigned long*)(nb + 0x6C), 8);
+        if (fade > 0.0f) {
+            fn_80033584(&nU, &U);
+            fn_80033584(&nV, &V);
+            float k = 0.5f * MTH_f32_Vec3DotProduct__FPC14MTH_tt_Vector3PC14MTH_tt_Vector3(&nU, &nV);
+            VSCALE(&offs, &nV, k * PSVECMag(&U));
+            VSCALE(&nV, &nU, k * PSVECMag(&V));
+            fn_80010CE0(&N->u, &U, &offs);
+            fn_80010CE0(&N->v, &V, &nV);
+            double inv = fn_800D65D8(PSVECMag(&N->v));
+            N->invV = inv;
+            VSCALE(&N->v, &N->v, inv);
+            inv = fn_800D65D8(PSVECMag(&N->u));
+            N->invU = inv;
+            VSCALE(&N->u, &N->u, inv);
+            N->invDist = fn_800D65D8(N->dist);
+            if ((OFF(unsigned long, SOBJ, 0xD0) & 0x80000) != 0) {
+                N->prio = 0x11;
+                ABGR_U32_SquareComp__FPUlUc(&N->color, 0x18);
+                ABGR_U32_SquareComp__FPUlUc(&N->color, 0x10);
+                ABGR_U32_SquareComp__FPUlUc(&N->color, 8);
             } else {
-                OFF(unsigned char, nb, 0x70) = 6;
-                OFF(unsigned long, nb, 0x6C) = OFF(unsigned long, nb, 0x6C) ^ 0xFFFFFF00;
+                N->prio = 6;
+                N->color ^= 0xFFFFFF00;
             }
-            if (f29 < lbl_8054F078) {
-                float f64 = FFLT(nb, 0x64);
-                if (f64 > lbl_8054F078) f29 = lbl_8054F078 + ((f29 - lbl_8054F078) / f64);
-                ABGR_U32_BlendComp__FPUlfUc((unsigned long*)(nb + 0x6C), f29, 0x18);
-                ABGR_U32_BlendComp__FPUlfUc((unsigned long*)(nb + 0x6C), f29, 0x10);
-                ABGR_U32_BlendComp__FPUlfUc((unsigned long*)(nb + 0x6C), f29, 8);
+            if (fade < 1.0f) {
+                if (N->dist > 1.0f) fade = 1.0f + (fade - 1.0f) / N->dist;
+                ABGR_U32_BlendComp__FPUlfUc(&N->color, fade, 0x18);
+                ABGR_U32_BlendComp__FPUlfUc(&N->color, fade, 0x10);
+                ABGR_U32_BlendComp__FPUlfUc(&N->color, fade, 8);
             }
-            OFF(unsigned long, nb, 0x6C) = (OFF(unsigned long, nb, 0x6C) & 0xFFFFFF00) | 0xFF;
-            AddShadowNode__24K3D_renderer_BasicShadowFPQ224K3D_renderer_BasicShadow24DD_tdst_ShadowStackNode_(nb);
+            N->color = (N->color & 0xFFFFFF00) | 0xFF;
+            AddShadowNode__24K3D_renderer_BasicShadowFPQ224K3D_renderer_BasicShadow24DD_tdst_ShadowStackNode_(N);
         }
     }
     fn_80015A34(box, -1);
@@ -762,7 +902,11 @@ unsigned long GetMtxIdxFromDL(const unsigned char* dl, unsigned int i, const K3D
     return *(const unsigned short*)(dl + off);
 }
 
-// GX write-gather pipe (0xCC008000): byte and halfword writes.
+// GX write-gather pipe (0xCC008000): byte and halfword writes (SDK GXWGFifo and its inline GXPosition helpers).
+typedef union { unsigned char u8; unsigned short u16; unsigned long u32; float f32; } PPCWGPipe_;
+#define GXWGFifo_ (*(volatile PPCWGPipe_*)0xCC008000)
+static inline void GXPosition1x8(unsigned char x) { GXWGFifo_.u8 = x; }
+static inline void GXPosition1x16(unsigned short x) { GXWGFifo_.u16 = x; }
 #define WGL_PIPE8(v) (*(volatile unsigned char*)0xCC008000 = (unsigned char)(v))
 #define WGL_PIPE16(v) (*(volatile unsigned short*)0xCC008000 = (unsigned short)(v))
 // One attribute value: a single byte when its size is 1, else a halfword.
@@ -797,26 +941,36 @@ extern "C" void fn_80207CD4(unsigned char* base, unsigned long i, unsigned long 
     }
 }
 
-// One index slot: a byte when the slot's index size (obj +0xC) is 1, else a halfword; k = base + j.
-#define WGL_SLOT_EMIT(obj_, arr_, k_) do { if ((((const WGL_IdxObj_*)(obj_))->n - 1) == 0)     WGL_PIPE8(((const unsigned char*)(arr_))[k_]);     else WGL_PIPE16(((const unsigned short*)(arr_))[k_]); } while (0)
+// One index slot: a byte when the slot's index size (obj +0xC) is 1, else a halfword (tested twice on the boolean).
+#define WGL_SLOT_EMIT(d_, s_, k_) do { unsigned long b8_ = (((const WGL_IdxObj_*)(d_)->obj[s_])->n == 1);     if (b8_ != 0) GXPosition1x8(((const unsigned char*)(d_)->arr[s_])[k_]);     if (b8_ == 0) GXPosition1x16(((const unsigned short*)(d_)->arr[s_])[k_]); } while (0)
 
-// NONMATCHING: 75% the caller passes a sixth argument (pad, r8 = 0 at the only call site) that the 5-arg mangled symbol lacks, so the trailing pad branch is omitted; register allocation of the slot loads differs
-void SendSubStripVtxData(unsigned int i, unsigned int j, unsigned long flags, const WGL_IndexData& d,
-                         const K3D_IndexBufferElementParam* ep) {
-    unsigned long k = j + *(const unsigned short*)((const char*)ep->tbl + i * 4);
-    WGL_SLOT_EMIT(d.obj[0], d.arr[0], k);
-    if ((flags & 0x20) != 0) WGL_SLOT_EMIT(d.obj[1], d.arr[1], k);
-    if ((flags & 0x8) != 0) WGL_SLOT_EMIT(d.obj[2], d.arr[2], k);
-    if ((flags & 0x10) != 0) WGL_SLOT_EMIT(d.obj[3], d.arr[3], k);
-    if ((flags & 0x2) != 0) WGL_SLOT_EMIT(d.obj[4], d.arr[4], k);
-    if ((flags & 0x4) != 0) WGL_SLOT_EMIT(d.obj[5], d.arr[5], k);
+// Sends vertex j of sub-strip i: k = j + the strip's first index (u16 table of the element parameter, stride 4),
+// then the index of every enabled attribute (flags 0x20/0x8/0x10/0x2/0x4 -> slots 1..5). When slot 1 is disabled and
+// pad is set, a zero byte is sent instead.
+// The R4 name has five parameters but this build takes a sixth (pad, r8; the only caller passes 0), so the function
+// is defined under its mangled symbol with extern "C".
+extern "C" void SendSubStripVtxData__FUiUiUlRC13WGL_IndexDataPC27K3D_IndexBufferElementParam(
+    unsigned int i, unsigned int j, unsigned long flags, const WGL_IndexData* d, const K3D_IndexBufferElementParam* ep,
+    unsigned long pad) {
+    unsigned int k = j + *(const unsigned short*)((const char*)ep->tbl + i * 4);   // unsigned int, not long
+    WGL_SLOT_EMIT(d, 0, k);
+    if ((flags & 0x20) != 0) {
+        if (((const WGL_IdxObj_*)d->obj[1])->n == 1) GXPosition1x8(((const unsigned char*)d->arr[1])[k]);
+        else GXPosition1x16(((const unsigned short*)d->arr[1])[k]);
+    } else if (pad != 0) {
+        GXPosition1x8(0);
+    }
+    if ((flags & 0x8) != 0) WGL_SLOT_EMIT(d, 2, k);
+    if ((flags & 0x10) != 0) WGL_SLOT_EMIT(d, 3, k);
+    if ((flags & 0x2) != 0) {
+        WGL_SLOT_EMIT(d, 4, k);
+        if ((flags & 0x4) != 0) WGL_SLOT_EMIT(d, 5, k);
+    }
 }
 
 // Matrix index of vertex j of primitive i: the base comes from the u16 table of the element parameter.
-// NONMATCHING: 99% register allocation
 unsigned long GetMtxIdx(unsigned int i, unsigned int j, const WGL_IndexData& d, const K3D_IndexBufferElementParam* p) {
-    unsigned long base = *(const unsigned short*)((const char*)p->tbl + i * 4);
-    unsigned long k = j + base;
+    unsigned int k = j + *(const unsigned short*)((const char*)p->tbl + i * 4);
     if (((const WGL_IdxObj_*)d.obj[0])->n == 1) return ((const unsigned char*)d.arr[0])[k];
     return ((const unsigned short*)d.arr[0])[k];
 }
@@ -840,40 +994,62 @@ extern "C" void fn_80276BB0(void* set, unsigned long idx);
 extern "C" void* fn_80276B1C(void* set, long a, unsigned long flags, unsigned long idx, unsigned long c, unsigned long size);
 extern "C" void* CreateStatic__27K3D_VertexBufferManager_WIIFUlUl(void* mgr, unsigned long size, unsigned long kind);
 extern "C" void SendIBVtxData__FUiUlRC13WGL_IndexData(unsigned long i, unsigned long flags, const WGL_IndexData& d);
-extern "C" void fn_80208A24(void* unused, const char* s, unsigned long* out);
+// Static vertex buffer of K3D_VertexBufferManager_WII: size +0x14, start address +0x28.
+struct WGL_StaticVB_ { char pad00[0x14]; unsigned long size; char pad18[0x28 - 0x18]; void* start; };
+extern "C" void fn_80208A24(void* unused, WGL_StaticVB_* s, unsigned long* out);
 
-// Draws one WGL level group. Type 4 writes the raw index stream straight to the GX pipe. Other types build a cached
-// display list (a 0x40-byte entry with two static vertex buffers) on the first use and then call it.
-// NONMATCHING: 81% logic from the m2c draft; cache layout and index-slot masks not verified against the asm
+// Draws one WGL level group (entry arg0 of the K3D_S index-buffer set +0x410, 0x10 bytes: +4 u16 first index, +6 u16
+// vertex count, +8 u16 strip count, +0xA built flag, +0xC strip table). Type 4 writes the raw index stream straight to
+// the GX pipe. Other types with a cache (set +0x14 top byte) build a display-list cache entry (0x40 bytes: +8 vertex
+// descriptor list, +0xC primitive list, two static vertex buffers) on first use, then call both lists.
+// Locals are declared up front in this order on purpose: the first declared gets the highest saved register. The
+// GX enum ternaries must stay enum-typed (an int ternary 0xB/0xC or 2/3 compiles branch-free).
+// NONMATCHING: 99.4% register allocation of the type-4 bit tests and the strip-loop counters
 void WGL_DrawLevel_Generic(unsigned long arg0) {
-    char* K = (char*)lbl_8054E178;
-    char* set = (char*)OFF(void*, K, 0x410);
-    if (set == 0) return;
-    char* ent = (char*)OFF(void*, set, 8) + arg0 * 0x10;
-    if (OFF(unsigned short, ent, 6) == 0) return;
-    unsigned long var26 = OFF(unsigned long, K, 0x424);
-    unsigned short type = OFF(unsigned short, set, 0x12);
-    unsigned long prim = 0x90;
-    if (type == 1) prim = 0x98;
-    else if (type == 3) prim = 0x80;
-    unsigned long saved = *(unsigned long*)lbl_8054E1C8;
+    long isType4;
+    long hasIdx;
+    unsigned long bytes;
+    long built;
+    char* cache;
+    unsigned long var26;
+    char* set;
+    char* K;
+    char* ent;
+    unsigned long saved;
+    unsigned long prim;
+    unsigned short type;
     WGL_IndexData d;
+    unsigned long listAddr2;
+    unsigned long listAddr;
+    K = (char*)lbl_8054E178;
+    set = (char*)OFF(void*, K, 0x410);
+    if (set == 0) return;
+    ent = (char*)OFF(void*, set, 8) + arg0 * 0x10;
+    var26 = OFF(unsigned long, K, 0x424);
+    if (OFF(unsigned short, ent, 6) == 0) return;
+    type = OFF(unsigned short, set, 0x12);
+    saved = *(unsigned long*)lbl_8054E1C8;
+    if (type == 1) {
+        prim = 0x98;
+    } else {
+        prim = 0x90;
+        if (type == 3) prim = 0x80;
+    }
     memset(&d, 0, 0x34);
-    long hasIdx = OFF(unsigned short, set, 0x10) != 0;
+    hasIdx = OFF(unsigned short, set, 0x10) != 0;
     ((K3D_VertexBufferManager_WII*)OFF(void*, K, 0x8E0))->FlushCache();
-    char* cache = 0;
-    long built = 0;
-    unsigned long bytes = 0;
-    bool isType4 = (type == 4);
+    cache = 0;
+    built = 0;
+    isType4 = (type == 4);
     if (!isType4 && (OFF(unsigned long, set, 0x14) >> 24) != 0) {
         if (hasIdx) {
-            WGL_GetIndexData((K3D_S*)K, &d, OFF(unsigned long, ent, 4));
+            WGL_GetIndexData((K3D_S*)K, &d, OFF(unsigned short, ent, 4));
             var26 |= 0x3E;
-            if (d.arr[1] == 0) var26 &= 0xFFFFFFDF;
-            if (d.obj[2] == 0) var26 &= 0xFFFFFFF7;
-            if (d.obj[3] == 0) var26 &= 0xFFFFFFEF;
-            if (d.obj[4] == 0) var26 &= 0xFFFFFFFD;
-            if (d.obj[5] == 0) var26 &= 0xFFFFFFFB;
+            if (d.arr[1] == 0) var26 &= ~0x20;
+            if (d.obj[2] == 0) var26 &= ~0x8;
+            if (d.obj[3] == 0) var26 &= ~0x10;
+            if (d.obj[4] == 0) var26 &= ~0x2;
+            if (d.obj[5] == 0) var26 &= ~0x4;
         }
         if (hasIdx && fn_80276B70(set, arg0) == 0) {
             fn_80276BB0(set, arg0);
@@ -883,104 +1059,95 @@ void WGL_DrawLevel_Generic(unsigned long arg0) {
         }
         if (cache == 0) {
             built = 1;
-            unsigned long sz = fn_8027635C((const K3D_IndexBufferSet*)set);
-            if ((var26 & 0x20) != 0) sz += fn_802763C4((const K3D_IndexBufferSet*)set);
-            if ((var26 & 8) != 0) sz += fn_8027642C((const K3D_IndexBufferSet*)set);
-            if ((var26 & 0x10) != 0) sz += fn_80276494((const K3D_IndexBufferSet*)set);
-            if ((var26 & 2) != 0) sz += fn_802764FC((const K3D_IndexBufferSet*)set);
-            if ((var26 & 4) != 0) sz += fn_80276564((const K3D_IndexBufferSet*)set);
-            bytes = ((sz * OFF(unsigned short, ent, 6)) + 0x5F) & 0xFFFFFFE0;
+            bytes = fn_8027635C((const K3D_IndexBufferSet*)set);
+            if ((var26 & 0x20) != 0) bytes += fn_802763C4((const K3D_IndexBufferSet*)set);
+            if ((var26 & 8) != 0) bytes += fn_8027642C((const K3D_IndexBufferSet*)set);
+            if ((var26 & 0x10) != 0) bytes += fn_80276494((const K3D_IndexBufferSet*)set);
+            if ((var26 & 2) != 0) bytes += fn_802764FC((const K3D_IndexBufferSet*)set);
+            if ((var26 & 4) != 0) bytes += fn_80276564((const K3D_IndexBufferSet*)set);
+            bytes *= OFF(unsigned short, ent, 6);
+            bytes = (bytes + 0x5F) & ~0x1F;
             cache = (char*)fn_80276B1C(set, 0, var26, arg0, 0x40, bytes);
-            OFF(void*, cache, 8) = CreateStatic__27K3D_VertexBufferManager_WIIFUlUl(OFF(void*, K, 0x8E0), 0x40, 0);
+            OFF(void*, cache, 8) = CreateStatic__27K3D_VertexBufferManager_WIIFUlUl(OFF(void*, lbl_8054E178, 0x8E0), 0x40, 0);
         }
     }
 
     if (isType4) {
         memset((char*)lbl_8054E1C8 + 0x34, 0, 0x50);
         GXClearVtxDesc();
-        SETDESC(9, 3);
-        if ((var26 & 0x20) != 0) SETDESC(0xA, 3);
-        if ((var26 & 8) != 0) SETDESC(0xB, 3);
-        if ((var26 & 0x10) != 0) SETDESC((var26 & 8) != 0 ? 0xC : 0xB, 3);
+        WGL_SetVtxDesc(GX_VA_POS, GX_INDEX16);
+        if ((var26 & 0x20) != 0) WGL_SetVtxDesc(GX_VA_NRM, GX_INDEX16);
+        if ((var26 & 8) != 0) WGL_SetVtxDesc(GX_VA_CLR0, GX_INDEX16);
+        if ((var26 & 0x10) != 0) WGL_SetVtxDesc((var26 & 8) != 0 ? GX_VA_CLR1 : GX_VA_CLR0, GX_INDEX16);
         if ((var26 & 2) != 0) {
-            SETDESC(0xD, 3);
-            if ((var26 & 4) != 0) SETDESC(0xE, 3);
+            WGL_SetVtxDesc(GX_VA_TEX0, GX_INDEX16);
+            if ((var26 & 4) != 0) WGL_SetVtxDesc(GX_VA_TEX1, GX_INDEX16);
         }
-        unsigned short v20 = OFF(unsigned short, ent, 4);
+        unsigned long v = OFF(unsigned short, ent, 4);
         GXBegin(prim, 6, OFF(unsigned short, ent, 6));
-        for (unsigned long i = 0; i < OFF(unsigned short, ent, 6); i++) {
-            WGL_PIPE16(v20);
-            if ((var26 & 0x20) != 0) WGL_PIPE16(v20);
-            if ((var26 & 8) != 0) WGL_PIPE16(v20);
-            if ((var26 & 0x10) != 0) WGL_PIPE16(v20);
+        for (int i = 0; i < OFF(unsigned short, ent, 6); i++) {
+            GXPosition1x16(v);
+            if ((var26 & 0x20) != 0) GXPosition1x16(v);
+            if ((var26 & 8) != 0) GXPosition1x16(v);
+            if ((var26 & 0x10) != 0) GXPosition1x16(v);
             if ((var26 & 2) != 0) {
-                WGL_PIPE16(v20);
-                if ((var26 & 4) != 0) WGL_PIPE16(v20);
+                GXPosition1x16(v);
+                if ((var26 & 4) != 0) GXPosition1x16(v);
             }
-            v20 += 1;
+            v++;
         }
         return;
     }
 
     if (built != 0 && cache != 0) {
         *(unsigned long*)lbl_8054E1C8 = 1;
-        unsigned long listAddr = 0;
-        fn_80208A24(OFF(void*, K, 0x8E0), (const char*)OFF(void*, cache, 8), &listAddr);
+        fn_80208A24(OFF(void*, K, 0x8E0), (WGL_StaticVB_*)OFF(void*, cache, 8), &listAddr);
         GXBeginDisplayList((void*)listAddr, OFF(unsigned long, OFF(void*, cache, 8), 0x14));
     }
     if (built != 0 || cache == 0) {
         memset((char*)lbl_8054E1C8 + 0x34, 0, 0x50);
         GXClearVtxDesc();
-        unsigned long f = (fn_8027635C((const K3D_IndexBufferSet*)set) == 1) ? 2 : 3;
-        SETDESC(9, f);
-        if ((var26 & 0x20) != 0) SETDESC(0xA, (fn_802763C4((const K3D_IndexBufferSet*)set) == 1) ? 2 : 3);
-        if ((var26 & 8) != 0) SETDESC(0xB, (fn_8027642C((const K3D_IndexBufferSet*)set) == 1) ? 2 : 3);
+        WGL_SetVtxDesc(GX_VA_POS, fn_8027635C((const K3D_IndexBufferSet*)set) == 1 ? GX_INDEX8 : GX_INDEX16);
+        if ((var26 & 0x20) != 0) WGL_SetVtxDesc(GX_VA_NRM, fn_802763C4((const K3D_IndexBufferSet*)set) == 1 ? GX_INDEX8 : GX_INDEX16);
+        if ((var26 & 8) != 0) WGL_SetVtxDesc(GX_VA_CLR0, fn_8027642C((const K3D_IndexBufferSet*)set) == 1 ? GX_INDEX8 : GX_INDEX16);
         if ((var26 & 0x10) != 0)
-            SETDESC((var26 & 8) != 0 ? 0xC : 0xB, (fn_80276494((const K3D_IndexBufferSet*)set) == 1) ? 2 : 3);
+            WGL_SetVtxDesc((var26 & 8) != 0 ? GX_VA_CLR1 : GX_VA_CLR0, fn_80276494((const K3D_IndexBufferSet*)set) == 1 ? GX_INDEX8 : GX_INDEX16);
         if ((var26 & 2) != 0) {
-            SETDESC(0xD, (fn_802764FC((const K3D_IndexBufferSet*)set) == 1) ? 2 : 3);
-            if ((var26 & 4) != 0) SETDESC(0xE, (fn_80276564((const K3D_IndexBufferSet*)set) == 1) ? 2 : 3);
+            WGL_SetVtxDesc(GX_VA_TEX0, fn_802764FC((const K3D_IndexBufferSet*)set) == 1 ? GX_INDEX8 : GX_INDEX16);
+            if ((var26 & 4) != 0) WGL_SetVtxDesc(GX_VA_TEX1, fn_80276564((const K3D_IndexBufferSet*)set) == 1 ? GX_INDEX8 : GX_INDEX16);
         }
     }
     if (built != 0 && cache != 0) {
-        void* vb8 = OFF(void*, cache, 8);
-        fn_80277294(OFF(void*, K, 0x8E0), vb8, GXEndDisplayList());
-        fn_802C38E0(OFF(void*, vb8, 0x28), OFF(unsigned long, vb8, 0x14));
-        OFF(void*, cache, 0xC) = CreateStatic__27K3D_VertexBufferManager_WIIFUlUl(OFF(void*, K, 0x8E0), bytes, 0);
-        unsigned long listAddr = 0;
-        fn_80208A24(OFF(void*, K, 0x8E0), (const char*)OFF(void*, cache, 0xC), &listAddr);
-        GXBeginDisplayList((void*)listAddr, OFF(unsigned long, OFF(void*, cache, 0xC), 0x14));
+        fn_80277294(OFF(void*, K, 0x8E0), OFF(void*, cache, 8), GXEndDisplayList());
+        fn_802C38E0(OFF(void*, OFF(void*, cache, 8), 0x28), OFF(unsigned long, OFF(void*, cache, 8), 0x14));
+        OFF(void*, cache, 0xC) = CreateStatic__27K3D_VertexBufferManager_WIIFUlUl(OFF(void*, lbl_8054E178, 0x8E0), bytes, 0);
+        fn_80208A24(OFF(void*, K, 0x8E0), (WGL_StaticVB_*)OFF(void*, cache, 0xC), &listAddr2);
+        GXBeginDisplayList((void*)listAddr2, OFF(unsigned long, OFF(void*, cache, 0xC), 0x14));
     }
     if (built != 0 || cache == 0) {
-        if (hasIdx) WGL_GetIndexData((K3D_S*)K, &d, OFF(unsigned long, ent, 4));
+        if (hasIdx) WGL_GetIndexData((K3D_S*)K, &d, OFF(unsigned short, ent, 4));
         else DrawLevel_CalcVertexStride(OFF(unsigned long, fn_80276AB8(set, arg0), 4), (const K3D_IndexBufferSet*)set);
         unsigned short strips = OFF(unsigned short, ent, 8);
         if (strips != 0) {
-            unsigned long i = 0;
-            unsigned long off = 0;
-            while (i < strips) {
-                char* rec = (char*)OFF(void*, ent, 0xC) + off;
-                GXBegin(prim, 6, OFF(unsigned short, rec, 2));
-                unsigned long j = 0;
-                while (j < OFF(unsigned short, rec, 2)) {
-                    SendSubStripVtxData(i, j, var26, d, (const K3D_IndexBufferElementParam*)ent);
-                    j++;
-                }
-                i++;
-                off += 4;
+            for (unsigned int i = 0; i < strips; i++) {
+                GXBegin(prim, 6, OFF(unsigned short, OFF(char*, ent, 0xC) + i * 4, 2));
+                unsigned short n = OFF(unsigned short, OFF(char*, ent, 0xC) + i * 4, 2);
+                for (unsigned int j = 0; j < n; j++)
+                    SendSubStripVtxData__FUiUiUlRC13WGL_IndexDataPC27K3D_IndexBufferElementParam(
+                        i, j, var26, &d, (const K3D_IndexBufferElementParam*)ent, 0);
             }
         } else {
             GXBegin(prim, 6, OFF(unsigned short, ent, 6));
-            for (unsigned long k = 0; k < OFF(unsigned short, ent, 6); k++) SendIBVtxData__FUiUlRC13WGL_IndexData(k, var26, d);
+            unsigned short n = OFF(unsigned short, ent, 6);
+            for (unsigned int k = 0; k < n; k++) SendIBVtxData__FUiUlRC13WGL_IndexData(k, var26, d);
         }
     }
     if (built != 0 && cache != 0) {
         unsigned long tail = GXEndDisplayList();
         OFF(unsigned char, ent, 0xA) = 1;
         fn_80276680(set);
-        void* vbC = OFF(void*, cache, 0xC);
-        fn_80277294(OFF(void*, K, 0x8E0), vbC, tail);
-        fn_802C38E0(OFF(void*, vbC, 0x28), OFF(unsigned long, vbC, 0x14));
+        fn_80277294(OFF(void*, K, 0x8E0), OFF(void*, cache, 0xC), tail);
+        fn_802C38E0(OFF(void*, OFF(void*, cache, 0xC), 0x28), OFF(unsigned long, OFF(void*, cache, 0xC), 0x14));
         *(unsigned long*)lbl_8054E1C8 = saved;
     }
     if (cache != 0 && OFF(unsigned long, OFF(void*, cache, 0xC), 0x14) != 0) {
@@ -1029,8 +1196,8 @@ void WGL_SetVtxDesc(enum _GXAttr attr, enum _GXAttrType type) {
     }
 }
 
-// NONMATCHING: 77% tail call emitted, but the two loads of the start address are ordered differently
-extern "C" void fn_80208A24(void* unused, const char* s, unsigned long* out) {
-    *out = OFF(unsigned long, s, 0x28);
-    return DCInvalidateRange((void*)OFF(unsigned long, s, 0x28), OFF(unsigned long, s, 0x14));
+// Returns the buffer's start address and invalidates the buffer from the data cache.
+extern "C" void fn_80208A24(void* unused, WGL_StaticVB_* s, unsigned long* out) {
+    *out = (unsigned long)s->start;
+    DCInvalidateRange(s->start, s->size);
 }

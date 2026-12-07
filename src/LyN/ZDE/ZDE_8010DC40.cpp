@@ -1,6 +1,7 @@
 // ZDE (zone) script natives and position/size/flag accessors, engine 0x8010DC40-0x8010E9B4 (packet D0502).
 // Layouts (raw offsets, from the asm): see ZDE_8010C9D4.cpp (+0x25 shape mode, +0x26 flags u8, +0x28 flags u32,
 // +0x34 center, +0x40 lo / radius, +0x4C hi).
+// fn_80076DE4 = ViD::po_ModifierGetByType(table, unsigned short type, unsigned long index): exact types make the prologue match.
 // Script-VM handle globals as in ZDE_8010E9B4.cpp (lbl_8054DDF0 + 0x2380C current / 0x23810 pending / 0x23804 pool).
 // Virtual slots used here: 0x1C = index 7 (long result), 0x70 = index 28 (void). Only the call sites matter.
 #include "LyN/lyn.h"                        // MTH_tt_Vector3, MTH_M_VecCopy, MDF
@@ -30,7 +31,7 @@ extern unsigned long lbl_8054DE20;          // float stack offset (bytes)
 extern unsigned long lbl_8054DE24;          // stack entry count
 extern char** lbl_8054DE1C;                 // stack of pointers into the float stack
 
-extern "C" unsigned long fn_80076DE4(void* universe, void* pool, unsigned long index, unsigned short gen);
+extern "C" unsigned long fn_80076DE4(void* universe, void* table, unsigned short type, unsigned long index);  // ViD::po_ModifierGetByType in R4
 extern "C" long fn_8007E2C0();              // pop long
 extern "C" MTH_tt_Vector3* fn_8007E678();   // pop vector
 extern "C" void fn_8007E434(long v);        // push long
@@ -52,7 +53,6 @@ extern "C" long fn_8010B580(void* zde, void* ref, long flag);
 #define ZDE_TAKE_CUR(dst) {     char* s_ = (char*)lbl_8054DDF0 + 0x20000;     unsigned long v_ = *(unsigned long*)(s_ + 0x380c);     if (v_ & 1) {         if (v_ & 0x10000) {             *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DD84 + 0xc) + 0x18, (v_ & 0xffff0000) >> 17, (unsigned short)((v_ & 0xffff) >> 1));         } else {             *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)(s_ + 0x3804) + 0x2c, (v_ & 0xffff0000) >> 17, (unsigned short)((v_ & 0xffff) >> 1));         }     }     dst = (ZDE*)*(char**)((char*)lbl_8054DDF0 + 0x2380c);     *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = *(unsigned long*)((char*)lbl_8054DDF0 + 0x23810); }
 
 // ---- 0x8010DC40: native, pushes the long result of the virtual slot 0x1C of the taken zone
-// NONMATCHING: 87% take-current macro register allocation (base reg, pool temp), logic verified
 extern "C" char* fn_8010DC40(char* pc) {
     ZDE* cur;
     ZDE_TAKE_CUR(cur);
@@ -68,7 +68,6 @@ void ZDE_LocalPosSet_C(ZDE* self, MTH_tt_Vector3* v) {
 }
 
 // ---- 0x8010DD64: native, pops a vector and sets the local position of the taken zone
-// NONMATCHING: 88% take-current macro register allocation (base reg, pool temp), logic verified
 extern "C" char* fn_8010DD64(char* pc) {
     ZDE* cur;
     ZDE_TAKE_CUR(cur);
@@ -83,7 +82,6 @@ void ZDE_LocalPosGet_C(ZDE* self, MTH_tt_Vector3* out) {
 }
 
 // ---- 0x8010DE5C: native, pushes the local position of the taken zone as a vector
-// NONMATCHING: 87% take-current macro register allocation (base reg, pool temp), logic verified
 extern "C" char* fn_8010DE5C(char* pc) {
     ZDE* cur;
     ZDE_TAKE_CUR(cur);
@@ -94,7 +92,6 @@ extern "C" char* fn_8010DE5C(char* pc) {
 }
 
 // ---- 0x8010DF34: native, pushes the world-space center of the taken zone (recomputed through virtual 0x70)
-// NONMATCHING: 89% take-current macro register allocation (base reg, pool temp), logic verified
 extern "C" char* fn_8010DF34(char* pc) {
     ZDE* cur;
     ZDE_TAKE_CUR(cur);
@@ -114,7 +111,6 @@ void ZDE_SizeSet_C(ZDE* self, MTH_tt_Vector3* v) {
 }
 
 // ---- 0x8010E074: native, pops a vector and sets the size of the taken zone
-// NONMATCHING: 88% take-current macro register allocation (base reg, pool temp), logic verified
 extern "C" char* fn_8010E074(char* pc) {
     ZDE* cur;
     ZDE_TAKE_CUR(cur);
@@ -129,21 +125,17 @@ float ZDE_SizeGet_C(ZDE* self) {
 }
 
 // ---- 0x8010E16C: native, pushes the size (float) of the taken zone
-// NONMATCHING: 85% take-current macro base register (addis not in place) and push-tail register allocation, logic verified
 extern "C" char* fn_8010E16C(char* pc) {
     ZDE* cur;
     ZDE_TAKE_CUR(cur);
     float f = ZDE_SizeGet_C(cur);
     *(float*)(lbl_8054DE18 + lbl_8054DE20) = f;
-    unsigned long n = lbl_8054DE24;
-    lbl_8054DE1C[n] = lbl_8054DE18 + lbl_8054DE20;
-    lbl_8054DE24 = n + 1;
-    lbl_8054DE20 = lbl_8054DE20 + 4;
+    lbl_8054DE1C[lbl_8054DE24++] = lbl_8054DE18 + lbl_8054DE20;
+    lbl_8054DE20 += 4;
     return pc + 4;
 }
 
 // ---- 0x8010E274: native, pops two longs and updates the u8 flags at +0x26 (clear mask first pop, set mask second)
-// NONMATCHING: 89% take-current macro register allocation (base reg, pool temp), logic verified
 extern "C" char* fn_8010E274(char* pc) {
     ZDE* cur;
     ZDE_TAKE_CUR(cur);
@@ -155,7 +147,6 @@ extern "C" char* fn_8010E274(char* pc) {
 }
 
 // ---- 0x8010E36C: native, pushes the u8 flags at +0x26 of the taken zone
-// NONMATCHING: 86% take-current macro register allocation (base reg, pool temp), logic verified
 extern "C" char* fn_8010E36C(char* pc) {
     ZDE* cur;
     ZDE_TAKE_CUR(cur);
@@ -164,7 +155,6 @@ extern "C" char* fn_8010E36C(char* pc) {
 }
 
 // ---- 0x8010E43C: native, pops two longs and updates the u32 flags at +0x28 (clear mask first pop, set mask second)
-// NONMATCHING: 88% take-current macro register allocation (base reg, pool temp), logic verified
 extern "C" char* fn_8010E43C(char* pc) {
     ZDE* cur;
     ZDE_TAKE_CUR(cur);
@@ -176,7 +166,6 @@ extern "C" char* fn_8010E43C(char* pc) {
 }
 
 // ---- 0x8010E52C: native, pushes the u32 flags at +0x28 of the taken zone
-// NONMATCHING: 86% take-current macro register allocation (base reg, pool temp), logic verified
 extern "C" char* fn_8010E52C(char* pc) {
     ZDE* cur;
     ZDE_TAKE_CUR(cur);
@@ -190,7 +179,6 @@ unsigned char ZDE_TypeGet_C(ZDE* self) {
 }
 
 // ---- 0x8010E604: native, pushes the shape mode of the taken zone
-// NONMATCHING: 86% take-current macro register allocation (base reg, pool temp), logic verified
 extern "C" char* fn_8010E604(char* pc) {
     ZDE* cur;
     ZDE_TAKE_CUR(cur);
@@ -205,7 +193,6 @@ void ZDE_SetMinMax_C(ZDE* self, MTH_tt_Vector3* a, MTH_tt_Vector3* b) {
 }
 
 // ---- 0x8010E708: native, pops two vectors (first pop is b, second is a) and sets min/max of the taken zone
-// NONMATCHING: 88% take-current macro register allocation (base reg, pool temp), logic verified
 extern "C" char* fn_8010E708(char* pc) {
     ZDE* cur;
     ZDE_TAKE_CUR(cur);
@@ -221,7 +208,6 @@ void ZDE_GetMin_C(ZDE* self, MTH_tt_Vector3* out) {
 }
 
 // ---- 0x8010E7F8: native, pushes the min of the taken zone as a vector
-// NONMATCHING: 87% take-current macro register allocation (base reg, pool temp), logic verified
 extern "C" char* fn_8010E7F8(char* pc) {
     ZDE* cur;
     ZDE_TAKE_CUR(cur);
@@ -237,7 +223,6 @@ void ZDE_GetMax_C(ZDE* self, MTH_tt_Vector3* out) {
 }
 
 // ---- 0x8010E8D4: native, pushes the max of the taken zone as a vector
-// NONMATCHING: 87% take-current macro register allocation (base reg, pool temp), logic verified
 extern "C" char* fn_8010E8D4(char* pc) {
     ZDE* cur;
     ZDE_TAKE_CUR(cur);

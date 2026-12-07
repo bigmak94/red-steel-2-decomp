@@ -170,7 +170,7 @@ extern "C" void fn_801E98B0();
 extern "C" unsigned long* fn_8018A2FC(void* tr, unsigned short idx, unsigned long* cur, unsigned short* ps);
 extern "C" long fn_801C828C(void* snd, void* obj);
 extern "C" long fn_80091ED0(void* o);
-extern "C" unsigned short fn_80197378(unsigned short idx, unsigned short* out);
+extern "C" unsigned short fn_80197378(EVE_tt_Track* tr, unsigned short key, unsigned short* out);   // key index of a time (0xFFFF = past the end)
 extern "C" unsigned short* fn_80196688(void* tr, unsigned short idx);
 extern "C" void* memset(void* d, int c, unsigned long n);
 extern "C" void* fn_8001CBD8(void* heap, unsigned long size);
@@ -295,26 +295,27 @@ extern "C" void fn_80191294(void* a, EVE_tt_Item* it, void* b, EVE_tt_Param* p) 
     }
 }
 
-// NONMATCHING: 82% lerp written in plain C (target uses paired singles); register order differs
+// NONMATCHING: 95.7% scheduling of the quaternion blend factor loads (k0/k1 times vs kindC); logic verified
 // 0x80191534: evaluate the track channels at time t and build the object's transform: translation (vec, out+0x80)
 // from channel 2, rotation (quaternion, out+0x0..) from channel 3.
 extern "C" void fn_80191534(MTH_tt_TrMatrix* out, unsigned short ch, EVE_tt_ListTracks* lt, float t) {
     MTH_tt_Matrix44 m;
-    float vec[3];
+    MTH_tt_Vector3 vec;
     EVE_tt_Track* trk;
     EVE_tt_Param* prm;
     EVE_tt_Key* k0;
+    unsigned short r28;
+    unsigned short frame;
+    unsigned short r27;
     EVE_tt_Key* k1;
     unsigned short sp8;
-    unsigned short r27;
-    long r28;
     float f31;
     float f30;
-    r28 = (long)(t * (float)lt->kindC);
-    f31 = t - (((float)(unsigned short)r28) / (float)lt->kindC);
+    frame = t * (float)lt->kindC;
+    f31 = t - (((float)frame) / (float)lt->kindC);
     EVE::GetTrackByChannel(lt, 0, ch, 2, trk, prm);
     if (trk != 0) {
-        r27 = fn_80197378((unsigned short)r28, &sp8);
+        r27 = fn_80197378(trk, frame, &sp8);
         if (r27 == 0xffff) {
             f30 = lbl_8054F060;
             r27 = (unsigned short)(trk->count8 - 2);
@@ -323,28 +324,55 @@ extern "C" void fn_80191534(MTH_tt_TrMatrix* out, unsigned short ch, EVE_tt_List
         }
         k0 = (EVE_tt_Key*)fn_80196688(trk, r27);
         if (f30 > lbl_8054F238) {
-            float tt;
             k1 = (EVE_tt_Key*)fn_80196688(trk, (unsigned short)(r27 + 1));
-            tt = f30 / (((float)(k1->time - k0->time)) / (float)lt->kindC);
-            vec[0] = k0->q[0] * (1.0f - tt) + k1->q[0] * tt;
-            vec[1] = k0->q[1] * (1.0f - tt) + k1->q[1] * tt;
-            vec[2] = k0->q[2] * (1.0f - tt) + k1->q[2] * tt;
+            {
+                register MTH_tt_Vector3* pv = &vec;
+                register EVE_tt_Key* a = k0;
+                register EVE_tt_Key* b = k1;
+                register float az, axy, bxy, bz;
+                register float rk;
+                register float dz;
+                register float rt;
+                rt = f30 / (((float)(k1->time - k0->time)) / (float)lt->kindC);
+                rk = lbl_8054F078 - rt;
+                asm {
+                    psq_l az, 0x10(a), 1, 0
+                    psq_l axy, 0x8(a), 0, 0
+                    ps_muls0 dz, az, rk
+                    ps_muls0 rk, axy, rk
+                    psq_st dz, 8(pv), 1, 0
+                    psq_l bxy, 0x8(b), 0, 0
+                    lfs dz, 8(pv)
+                    lfs bz, 0x10(b)
+                    ps_madds0 rk, bxy, rt, rk
+                    fmadds dz, bz, rt, dz
+                    psq_st rk, 0(pv), 0, 0
+                    stfs dz, 8(pv)
+                }
+            }
         } else {
-            vec[0] = k0->q[0];
-            vec[1] = k0->q[1];
-            vec[2] = k0->q[2];
+            register MTH_tt_Vector3* pv = &vec;
+            register EVE_tt_Key* a = k0;
+            register float z;
+            register float xy;
+            asm {
+                psq_l xy, 0x8(a), 0, 0
+                psq_l z, 0x10(a), 1, 0
+                psq_st xy, 0(pv), 0, 0
+                psq_st z, 8(pv), 1, 0
+            }
         }
     }
     EVE::GetTrackByChannel(lt, 0, 0, 3, trk, prm);
     if (trk != 0) {
-        r28 = fn_80197378((unsigned short)r28, &sp8);
-        if ((unsigned short)r28 == 0xffff) {
+        r28 = fn_80197378(trk, frame, &sp8);
+        if (r28 == 0xffff) {
             f31 = lbl_8054F060;
             r28 = (unsigned short)(trk->count8 - 2);
         } else {
-            f31 = f31 + (float)(sp8 * lt->kindC);
+            f31 = f31 + (float)(sp8 * lt->kindC);   // (sic: multiplied here, divided in the translation channel)
         }
-        k0 = (EVE_tt_Key*)fn_80196688(trk, (unsigned short)r28);
+        k0 = (EVE_tt_Key*)fn_80196688(trk, r28);
         if (f31 > lbl_8054F238) {
             k1 = (EVE_tt_Key*)fn_80196688(trk, (unsigned short)(r28 + 1));
             MTH_QuaternionBlend(&m, (const MTH_tt_Quaternion*)k0->q, (const MTH_tt_Quaternion*)k1->q,
@@ -354,21 +382,29 @@ extern "C" void fn_80191534(MTH_tt_TrMatrix* out, unsigned short ch, EVE_tt_List
         }
     }
     memset(out, 0, 0x90);
-    *(float*)((char*)out + 0x7C) = lbl_8054F078;
-    *(float*)((char*)out + 0x68) = lbl_8054F078;
-    *(float*)((char*)out + 0x54) = lbl_8054F078;
-    *(float*)((char*)out + 0x40) = lbl_8054F078;
-    *(float*)((char*)out + 0x3C) = lbl_8054F078;
-    *(float*)((char*)out + 0x28) = lbl_8054F078;
-    *(float*)((char*)out + 0x14) = lbl_8054F078;
-    *(float*)((char*)out + 0x00) = lbl_8054F078;
+    *(float*)((char*)out + 0x7C) = 1.0f;
+    *(float*)((char*)out + 0x68) = 1.0f;
+    *(float*)((char*)out + 0x54) = 1.0f;
+    *(float*)((char*)out + 0x40) = 1.0f;
+    *(float*)((char*)out + 0x3C) = 1.0f;
+    *(float*)((char*)out + 0x28) = 1.0f;
+    *(float*)((char*)out + 0x14) = 1.0f;
+    *(float*)((char*)out + 0x00) = 1.0f;
     MTH_TrMatrixSetRotation(out, &m);
-    *(float*)((char*)out + 0x80) = vec[0];
-    *(float*)((char*)out + 0x84) = vec[1];
-    *(float*)((char*)out + 0x88) = vec[2];
+    {
+        register MTH_tt_Vector3* pv = &vec;
+        register MTH_tt_TrMatrix* d = out;
+        register float xy;
+        register float z;
+        asm {
+            psq_l xy, 0(pv), 0, 0
+            psq_l z, 8(pv), 1, 0
+            psq_st xy, 0x80(d), 0, 0
+            psq_st z, 0x88(d), 1, 0
+        }
+    }
 }
 
-// NONMATCHING: 86% fabs / mfcr branch layout and stack temporaries differ; logic verified
 // 0x8019188C: AnimationEvent_PlayAnimation: sample the item's animation at the player time (start / end clamped to the
 // item's length), set the object's matrix and the morph context of the ACT modifier (type 6), then its time.
 extern void* lbl_8054DD84;             // ViD singleton
@@ -391,32 +427,33 @@ struct EVE_tt_Act {                    // ACT modifier (type 6 here) held by EVE
     void* p50;                         // +0x50 pointer to a record whose first word is the morph block q
 };
 
+#define EVE_M_IsNear(a, b) (__fabs((a) - (b)) < lbl_8054F238)
 void EVE::AnimationEvent_PlayAnimation(OBJ* o, EVE_tt_Track* tr, EVE_tt_Param* p, unsigned long a, unsigned long b,
                                        unsigned long c, EVE_tt_ListTracks* lt) {
     EVE_tt_AnimPlayer* pl;
     EVE_tt_LoadItem* item;
-    EVE_tt_ListTracks* anim;
     EVE_tt_Act* md;
+    unsigned long mode;
     void* q;
     void* mat;
     void* p1;
-    MTH_tt_TrMatrix m1b8;
     MTH_tt_TrMatrix m2d8;
+    MTH_tt_TrMatrix m248;
+    MTH_tt_TrMatrix m1b8;
     MTH_tt_TrMatrix m128;
     MTH_tt_TrMatrix m98;
     MTH_tt_TrMatrix m8;
-    MTH_tt_TrMatrix m248;
-    unsigned long mode;
     unsigned short first;
     unsigned short second;
     unsigned short span;
+    long near;
     float len;
     float startT;
     float endT;
+    float off;
     float f29;
     float m;
     float f31;
-    float lim;
     if (p->obj8 == 0) {
         return;
     }
@@ -433,8 +470,7 @@ void EVE::AnimationEvent_PlayAnimation(OBJ* o, EVE_tt_Track* tr, EVE_tt_Param* p
     if (item == 0 || item->p8 == 0) {
         return;
     }
-    anim = (EVE_tt_ListTracks*)item->p8;
-    len = fn_80196B88(anim, 0);
+    len = fn_80196B88(item->p8, 0);
     if (len < lbl_8054F238) {
         return;
     }
@@ -446,12 +482,13 @@ void EVE::AnimationEvent_PlayAnimation(OBJ* o, EVE_tt_Track* tr, EVE_tt_Param* p
         startT = endT;
         pl->flags8 |= 0x2;
     }
-    f29 = (float)item->u0e / (float)anim->kindC;
-    m = fn_80196C68(anim, pl->c, 0);
-    startT = ((startT - (float)first / (float)lt->kindC) + f29 / item->f10) * item->f10;
+    f29 = (float)item->u0e / (float)((EVE_tt_ListTracks*)item->p8)->kindC;
+    m = fn_80196C68(item->p8, pl->c, 0);
+    off = (float)item->u0e / (float)((EVE_tt_ListTracks*)item->p8)->kindC;
+    startT = (startT - (float)first / (float)lt->kindC) + off / item->f10;
+    startT *= item->f10;
     if (a != 0) {
-        lim = len + lbl_8054F238;
-        while (startT > lim) {
+        while (startT > lbl_8054F238 + len) {
             startT -= len;
             f29 = lbl_8054F060;
         }
@@ -459,8 +496,7 @@ void EVE::AnimationEvent_PlayAnimation(OBJ* o, EVE_tt_Track* tr, EVE_tt_Param* p
             startT = len;
         }
     } else {
-        lim = len - lbl_8054F238;
-        while (startT > lim) {
+        while (startT > len - lbl_8054F238) {
             startT -= len;
             f29 = lbl_8054F060;
         }
@@ -474,22 +510,20 @@ void EVE::AnimationEvent_PlayAnimation(OBJ* o, EVE_tt_Track* tr, EVE_tt_Param* p
     f31 = startT - m;
     mode = 0;
     if ((item->u4 & 0x2) == 0) {
-        mode = 0x10;
+        mode |= 0x10;
     }
     q = 0;
-    if (md != 0 && md->u4c != 0) {
-        q = *(void**)md->p50;
+    if (md != 0) {
+        q = md->u4c == 0 ? 0 : *(void**)md->p50;
     }
     if ((item->u4 & 0x2) != 0 && q == 0) {
-        item->u4 &= ~0x2;
+        // (read through another view of the item: the original re-loads the flags here instead of reusing them)
+        item->u4 = (unsigned short)(((EVE_tt_AnimItem*)item)->u4 & ~0x2UL);
     }
     if ((item->u4 & 0x4) != 0 && q == 0) {
-        item->u4 &= ~0x4;
+        item->u4 = (unsigned short)(item->u4 & ~0x4UL);
     }
-    mat = 0;
-    if (item->u6 == 1) {
-        mat = fn_8006D108(p->obj8, 1, 1);
-    }
+    mat = (long)(unsigned char)item->u6 == 1 ? fn_8006D108(p->obj8, 1, 1) : 0;
     if (b != 0 || f31 < lbl_8054F060 || f31 > startT) {
         if (q != 0 && b == 0 && c != 0) {
             p1 = fn_8006D108(q, 1, 1);
@@ -498,12 +532,12 @@ void EVE::AnimationEvent_PlayAnimation(OBJ* o, EVE_tt_Track* tr, EVE_tt_Param* p
             }
             ((OBJ*)p->obj8)->SetMatrix(&m248, 1, 1);
         }
-        fn_80191534(&m1b8, 0, anim, f29);
+        fn_80191534(&m1b8, 0, (EVE_tt_ListTracks*)item->p8, f29);
         MTH_TrMatrixInvert(&m2d8, &m1b8);
-        EVE::SetCurTimeTrl((const EVE_tt_ListTracks*)anim, (EVE_tt_ListParams*)pl->c, lbl_8054F060, 1, 0, 0, 1, 1);
+        EVE::SetCurTimeTrl((const EVE_tt_ListTracks*)item->p8, (EVE_tt_ListParams*)pl->c, lbl_8054F060, 1, 0, 0, 1, 1);
     } else {
         if (f29 != lbl_8054F060 && p->f00 < lbl_8054F238) {
-            fn_80191534(&m128, 0, anim, f29);
+            fn_80191534(&m128, 0, (EVE_tt_ListTracks*)item->p8, f29);
             MTH_TrMatrixInvert(&m2d8, &m128);
         } else if (q != 0) {
             void* qm = *(void**)((char*)q + 8);
@@ -511,26 +545,28 @@ void EVE::AnimationEvent_PlayAnimation(OBJ* o, EVE_tt_Track* tr, EVE_tt_Param* p
         }
         startT = f31;
     }
-    fn_80188C50(anim, pl->c, (unsigned char)mode, md, 0, mat, startT);
+    fn_80188C50(item->p8, pl->c, (unsigned char)mode, md, 0, mat, startT);
     if ((item->u4 & 0x2) != 0 && (item->u4 & 0x4) != 0) {
         void* qm = *(void**)((char*)q + 8);
         MTH_TrMatrixMul(&m98, qm != 0 ? (const MTH_tt_TrMatrix*)*(void**)((char*)qm + 0xc) : 0, &m2d8);
-        mat = fn_8006D108(p->obj8, 1, 1);
-        MTH_TrMatrixMul(&m8, &m98, (const MTH_tt_TrMatrix*)mat);
+        MTH_TrMatrixMul(&m8, &m98, (const MTH_tt_TrMatrix*)fn_8006D108(p->obj8, 1, 1));
         ((OBJ*)p->obj8)->SetMatrix(&m8, 1, 1);
         return;
     }
     if ((item->u4 & 0x2) != 0) {
         return;
     }
-    if (tr->items == 0 || (int)p->u4 == (int)tr->count8 - 1) {
+    c = p->u4;   // (the dead parameter c holds the key index here: it gets c's register, as in the original)
+    if (tr->items == 0) {
+        span = 0;
+    } else if ((int)c == (int)tr->count8 - 1) {
         span = 0;
     } else {
-        first = fn_80188144(tr, p->u4);
-        second = fn_80188144(tr, (unsigned short)(p->u4 + 1));
-        span = (unsigned short)(second - first);
+        first = fn_80188144(tr, c);
+        span = (unsigned short)(fn_80188144(tr, (unsigned short)(c + 1)) - first);
     }
-    if (fabs(p->f00 - (float)span / (float)lt->kindC) < lbl_8054F238) {
+    near = EVE_M_IsNear(p->f00, (float)span / (float)lt->kindC);
+    if (near) {
         if ((item->u4 & 0x4) != 0 && q != 0 && b == 0) {
             p1 = fn_8006D108(q, 1, 1);
             ((OBJ*)p->obj8)->SetMatrix((const MTH_tt_TrMatrix*)p1, 1, 1);
@@ -593,7 +629,6 @@ extern "C" unsigned long* fn_80191F68(void* lt, EVE_tt_Track* tr, unsigned short
 extern "C" void fn_801920D4(void* lt, EVE_tt_Track* tr) {
 }
 
-// NONMATCHING: 84% kind-test and flag branch layout differs; logic verified
 // 0x801920D8: the animation pointer of a track item (kinds 0x11 / 0x13 only, skipped when bit 1 is set).
 void* EVE::AnimationEvent_pt_GetAnimation(EVE_tt_ListTracks* lt, EVE_tt_Track* tr, unsigned short idx) {
     EVE_tt_TrkItem* it;
@@ -601,14 +636,12 @@ void* EVE::AnimationEvent_pt_GetAnimation(EVE_tt_ListTracks* lt, EVE_tt_Track* t
         return 0;
     }
     it = (EVE_tt_TrkItem*)fn_80196688(tr, idx);
-    if (it != 0 && (it->u2 & 0x2) == 0) {
-        return it->p8;
-    } else {
+    if (it == 0 || (it->u2 & 0x2) != 0) {
         return 0;
     }
+    return it->p8;
 }
 
-// NONMATCHING: 98% register of the parameter record reload differs
 // 0x80192140: (re)bind the animation parameters to the track list of an object; the record is freed when no list.
 void EVE::AnimationEvent_UpdateParameters(OBJ* o, EVE_tt_ListTracks* oldLt, EVE_tt_ListTracks* newLt, EVE_tt_ListParams*& ps) {
     if (ps == 0) {
@@ -625,7 +658,7 @@ void EVE::AnimationEvent_UpdateParameters(OBJ* o, EVE_tt_ListTracks* oldLt, EVE_
         return;
     }
     {
-        EVE_tt_ParamsRec* rec = (EVE_tt_ParamsRec*)ps;
+        EVE_tt_ParamsRec* rec = *(EVE_tt_ParamsRec**)&ps;   // read through another pointer type: the call below re-loads ps
         if (rec->owner0 == o && oldLt == newLt && rec->n8 == newLt->count) {
             return;
         }
@@ -642,94 +675,96 @@ extern long lbl_8054DDD8;              // animation debug / replay flag
 extern "C" void* fn_80076DE4(void* vid, void* table, unsigned short type, unsigned long index);
 extern "C" float fn_80196B88(void* a, unsigned long b);
 
-// NONMATCHING: 85% register allocation and block order differ; logic verified
+struct TOOarray;
+struct ViD {                           // lbl_8054DD84
+    void* po_ModifierGetByType(TOOarray* arr, unsigned short type, unsigned long n);   // n-th modifier of a type, 0 when none
+};
+#define EVE_M_Objs(lp) (*(EVE_tt_ObjArray**)((char*)(lp) + 0x1c))
+
+// NONMATCHING: 98.4% the original re-extends the key index (clrlwi) after the first item lookup, and the last test
+// branches to the PlayAnimation call; logic verified
 // 0x80192248: AnimationEvent_Play: mark the object's modifiers, bring the player to the track's current item (time test on
 // the item's curve), re-bind the parameters and play the item's animation when it changed.
 void EVE::AnimationEvent_Play(EVE_tt_ListTracks* lt, EVE_tt_Track* tr, EVE_tt_BaseEvent* ev, EVE_tt_ListParams* lp, EVE_tt_Param* p,
                               OBJ* o, float t) {
-    EVE_tt_ObjArray* objs = *(EVE_tt_ObjArray**)((char*)lp + 0x1c);
     EVE_tt_AnimPlayer* pl;
     EVE_tt_ListTracks* oldLt;
     EVE_tt_ListTracks* newLt;
     EVE_tt_LoadItem* item;
     EVE_tt_LoadItem* ci;
-    unsigned short idx;
-    unsigned long i;
     unsigned long n;
+    unsigned long i;
     void* m;
-    int moved;
-    int playFlag;
+    void* mx;
+    unsigned short idx;
+    long playFlag;
+    long moved;
     float f31;
     float f3;
-    float f6;
-    float u;
-    float c;
-    float ret;
-    if (objs->po_GetObjById(tr->u1e) != 0) {
-        for (i = 0; (m = fn_80076DE4(lbl_8054DD84, (char*)objs->po_GetObjById(tr->u1e) + 0x2c, 0xf, i)) != 0; i++) {
-            *(unsigned long*)((char*)m + 4) |= 0x10000;
+    float len;
+    float sum;
+    if (EVE_M_Objs(lp)->po_GetObjById(tr->u1e) == 0) {
+        return;
+    }
+    i = 0;
+    while (n = i++, (m = ((ViD*)lbl_8054DD84)->po_ModifierGetByType(
+                (TOOarray*)((char*)EVE_M_Objs(lp)->po_GetObjById(tr->u1e) + 0x2c), 0xf, n)) != 0) {
+        *(unsigned long*)((char*)m + 4) |= 0x10000;
+    }
+    EVE::AnimationEvent_InitializePlayer(p);
+    pl = *(EVE_tt_AnimPlayer**)p->p14;
+    oldLt = (EVE_tt_ListTracks*)EVE::AnimationEvent_pt_GetAnimation(lt, tr, pl->idx);
+    f31 = lbl_8054F060;
+    idx = p->u4;
+    newLt = 0;
+    item = (EVE_tt_LoadItem*)fn_80196688(tr, pl->idx);
+    playFlag = 0;
+    if (item != 0 && (item->u4 & 0x2) == 0 && (item->u4 & 0x4) != 0) {
+        playFlag = 1;
+    }
+    moved = 0;
+    if (oldLt != 0 && (t > lbl_8054F060 || lbl_8054DDD8 != 0)) {
+        len = fn_80196B88(oldLt, 0) / item->f10;
+        sum = p->f00;
+        sum += ((float)item->u0e / (float)oldLt->kindC) / item->f10;
+        f3 = sum / len;
+        if (f3 > lbl_8054F060 && f3 <= lbl_8054F238 + (float)(int)(lbl_8054F238 + f3)) {
+            f31 = p->f00;
+            moved = 1;
+            idx = p->u4;
         }
-        EVE::AnimationEvent_InitializePlayer(p);
-        pl = *(EVE_tt_AnimPlayer**)p->p14;
-        f31 = lbl_8054F060;
-        oldLt = (EVE_tt_ListTracks*)EVE::AnimationEvent_pt_GetAnimation(lt, tr, pl->idx);
-        idx = p->u4;
-        newLt = 0;
-        item = (EVE_tt_LoadItem*)fn_80196688(tr, pl->idx);
-        playFlag = 0;
-        if (item != 0 && (item->u4 & 0x2) == 0 && (item->u4 & 0x4) != 0) {
-            playFlag = 1;
-        }
-        moved = 0;
-        if (oldLt != 0 && (t > lbl_8054F060 || lbl_8054DDD8 != 0)) {
-            ret = fn_80196B88(oldLt, 0);
-            u = ((float)item->u0e / (float)oldLt->kindC) / item->f10;
-            f6 = p->f00 + u;
-            f3 = f6 / (ret / item->f10);
-            if (f3 > lbl_8054F060) {
-                c = lbl_8054F238 + (float)(int)(lbl_8054F238 + f3);
-                if (f3 <= c) {
-                    f31 = p->f00;
-                    moved = 1;
-                    idx = p->u4;
-                }
-            }
-        }
-        ci = (EVE_tt_LoadItem*)fn_80196688(tr, idx);
-        item = (EVE_tt_LoadItem*)fn_80196688(tr, idx);
-        if (moved != 0 && ci != 0 && (((EVE_tt_TrkItem*)ci)->u2 & 0x2) == 0) {
-            EVE::AnimationEvent_SetPlayerEvent(p, p->u4);
-            newLt = (EVE_tt_ListTracks*)EVE::AnimationEvent_pt_GetAnimation(lt, tr, p->u4);
-            EVE::AnimationEvent_UpdateParameters((OBJ*)objs->po_GetObjById(tr->u1e), oldLt, newLt,
-                                                 *(EVE_tt_ListParams**)&pl->c);
-            EVE::AnimationEvent_PlayAnimation(o, tr, p, 1, 0, playFlag, lt);
-            if (lbl_8054DDD8 != 0) {
-                return;
-            }
-            if ((int)idx < (int)tr->count8 - 1) {
-                p->u4 = idx;
-                p->f00 = f31;
-            }
-        }
-        if (objs->po_GetObjById(tr->u1e) != 0 && (pl->idx != p->u4 || p->f00 < lbl_8054F238)) {
-            if ((item->u4 & 0x10) != 0 && item->p14 != 0) {
-                ((OBJ*)objs->po_GetObjById(tr->u1e))->SetMatrix((const MTH_tt_TrMatrix*)item->p14, 1, 1);
-            }
-        }
-        if (item != 0 && (((EVE_tt_TrkItem*)item)->u2 & 0x2) != 0) {
+    }
+    ci = (EVE_tt_LoadItem*)fn_80196688(tr, idx);
+    item = (EVE_tt_LoadItem*)fn_80196688(tr, idx);
+    if (moved != 0 && ci != 0 && (((EVE_tt_TrkItem*)ci)->u2 & 0x2) == 0) {
+        EVE::AnimationEvent_SetPlayerEvent(p, p->u4);
+        newLt = (EVE_tt_ListTracks*)EVE::AnimationEvent_pt_GetAnimation(lt, tr, p->u4);
+        EVE::AnimationEvent_UpdateParameters((OBJ*)EVE_M_Objs(lp)->po_GetObjById(tr->u1e), oldLt, newLt,
+                                             *(EVE_tt_ListParams**)&pl->c);
+        EVE::AnimationEvent_PlayAnimation(o, tr, p, 1, 0, playFlag, lt);
+        if (lbl_8054DDD8 != 0) {
             return;
         }
-        EVE::AnimationEvent_SetPlayerEvent(p, p->u4);
-        if (newLt == 0) {
-            newLt = (EVE_tt_ListTracks*)EVE::AnimationEvent_pt_GetAnimation(lt, tr, p->u4);
-            EVE::AnimationEvent_UpdateParameters((OBJ*)objs->po_GetObjById(tr->u1e), oldLt, newLt,
-                                                 *(EVE_tt_ListParams**)&pl->c);
-        }
         if ((int)idx < (int)tr->count8 - 1) {
-            if (ci != 0 && (((EVE_tt_TrkItem*)ci)->u2 & 0x2) == 0) {
-                EVE::AnimationEvent_PlayAnimation(o, tr, p, 0, 0, playFlag, lt);
-            }
+            p->u4 = idx;
+            p->f00 = f31;
         }
+    }
+    if (EVE_M_Objs(lp)->po_GetObjById(tr->u1e) != 0 && (pl->idx != p->u4 || p->f00 < lbl_8054F238) &&
+        (item->u4 & 0x10) != 0 && (mx = item->p14) != 0) {
+        ((OBJ*)EVE_M_Objs(lp)->po_GetObjById(tr->u1e))->SetMatrix((const MTH_tt_TrMatrix*)mx, 1, 1);
+    }
+    if (item != 0 && (((EVE_tt_TrkItem*)item)->u2 & 0x2) != 0) {
+        return;
+    }
+    EVE::AnimationEvent_SetPlayerEvent(p, p->u4);
+    if (newLt == 0) {
+        EVE::AnimationEvent_UpdateParameters((OBJ*)EVE_M_Objs(lp)->po_GetObjById(tr->u1e), oldLt,
+                                             (EVE_tt_ListTracks*)EVE::AnimationEvent_pt_GetAnimation(lt, tr, p->u4),
+                                             *(EVE_tt_ListParams**)&pl->c);
+    }
+    if ((int)idx < (int)tr->count8 - 1 && item != 0 && (((EVE_tt_TrkItem*)item)->u2 & 0x2) == 0) {
+        EVE::AnimationEvent_PlayAnimation(o, tr, p, 0, 0, playFlag, lt);
     }
 }
 
@@ -800,78 +835,78 @@ extern "C" float fn_80188C50(void* a, void* b, unsigned char f, void* c, void* d
 extern "C" float fn_80196C68(void* a, void* b, unsigned long c);
 extern "C" float fn_80196B88(void* a, unsigned long b);
 
-// NONMATCHING: 91% object lookup inlined by hand, register allocation differs; logic verified
 // 0x8019277C: morph / expression update of an animation param: re-bind the player's parameters when the track changes,
 // then drive the morph context of the modifier (time wrap, blend, expressions).
 extern "C" void fn_8019277C(EVE_tt_ListTracks* lt, EVE_tt_Track* tr, EVE_tt_Slot* sl, EVE_tt_Owner* ow, EVE_tt_Param* p) {
     EVE_tt_Modifier* md;
-    EVE_tt_AnimPlayer* pl;
     EVE_tt_ListTracks* newLt;
-    EVE_tt_ListTracks* oldLt;
-    OBJ* o;
+    EVE_tt_AnimPlayer* pl;
     MorphContext* mc;
     unsigned short u;
+    EVE_tt_ListTracks* oldLt;
+    OBJ* o;
     float base;
-    float t0;
     float uu;
-    float w;
     float ret;
     float m31;
     float var;
     float d;
-    if (p->obj8 != 0) {
-        md = (EVE_tt_Modifier*)p->c0c;
-        if (md == 0 || md->type != 0xf) {
-            p->c0c = fn_80076DE4(lbl_8054DD84, (char*)p->obj8 + 0x2c, 0xf, 0);
-        }
-        md = (EVE_tt_Modifier*)p->c0c;
-        if (md != 0) {
-            newLt = (EVE_tt_ListTracks*)EVE::AnimationEvent_pt_GetAnimation(lt, tr, p->u4);
-            if (newLt != 0) {
-                EVE::AnimationEvent_InitializePlayer(p);
-                pl = *(EVE_tt_AnimPlayer**)p->p14;
-                oldLt = (EVE_tt_ListTracks*)EVE::AnimationEvent_pt_GetAnimation(lt, tr, pl->idx);
-                o = 0;
-                if (tr->u1e < ow->objs->count) {
-                    o = (OBJ*)ow->objs->items[tr->u1e];
-                }
-                EVE::AnimationEvent_UpdateParameters(o, oldLt, newLt, *(EVE_tt_ListParams**)&pl->c);
-                pl->idx = p->u4;
-                u = fn_80188144(tr, p->u4);
-                t0 = (float)u / (float)lt->kindC;
-                base = p->f00 + t0;
-                fn_80188144(tr, p->u4);
-                m31 = fn_80196C68(sl->lt8, pl->c, 0);
-                uu = (float)sl->u0e / (float)sl->lt8->kindC;
-                w = base - ((float)u / (float)lt->kindC);
-                var = (w + uu / sl->f10) * sl->f10;
-                ret = ((float (*)(void*, unsigned long, unsigned short, float, float, float))fn_80196B88)(sl->lt8, 0, u, sl->f10, w, (float)u);
-                while (var > ret + lbl_8054F238) {
-                    var -= ret;
-                }
-                if (var > ret) {
-                    var = ret;
-                }
-                mc = md->ctx;
-                d = var - m31;
-                fn_800851DC(mc, 0);
-                mc->SetBlend(0, 0);
-                fn_800851DC(mc, 1);
-                mc->SetBlend(1, 0);
-                if (d < lbl_8054F060 || d >= var) {
-                    EVE::SetCurTimeTrl(sl->lt8, (EVE_tt_ListParams*)pl->c, lbl_8054F060, 1, 0, 0, 1, 1);
-                    fn_80188C50(sl->lt8, pl->c, 0, 0, 0, 0, var);
-                } else {
-                    fn_80188C50(sl->lt8, pl->c, 0, 0, 0, 0, d);
-                }
-                mc->ApplyExpressions(lbl_8054F060);
-                fn_80086DD0(md, lbl_8054F060);
-            }
-        }
+    if (p->obj8 == 0) {
+        return;
     }
+    md = (EVE_tt_Modifier*)p->c0c;
+    if (md == 0 || md->type != 0xf) {
+        p->c0c = fn_80076DE4(lbl_8054DD84, (char*)p->obj8 + 0x2c, 0xf, 0);
+    }
+    md = (EVE_tt_Modifier*)p->c0c;
+    if (md == 0) {
+        return;
+    }
+    newLt = (EVE_tt_ListTracks*)EVE::AnimationEvent_pt_GetAnimation(lt, tr, p->u4);
+    if (newLt == 0) {
+        return;
+    }
+    EVE::AnimationEvent_InitializePlayer(p);
+    pl = *(EVE_tt_AnimPlayer**)p->p14;
+    oldLt = (EVE_tt_ListTracks*)EVE::AnimationEvent_pt_GetAnimation(lt, tr, pl->idx);
+    {
+        EVE_tt_ObjArray* oa = ow->objs;
+        unsigned long id = tr->u1e;
+        o = id >= oa->count ? 0 : (OBJ*)oa->items[id];   // EVE_tt_ObjArray::po_GetObjById, inlined
+    }
+    EVE::AnimationEvent_UpdateParameters(o, oldLt, newLt, *(EVE_tt_ListParams**)&pl->c);
+    pl->idx = p->u4;
+    u = fn_80188144(tr, p->u4);
+    base = p->f00 + (float)u / (float)lt->kindC;
+    fn_80188144(tr, p->u4);
+    m31 = fn_80196C68(sl->lt8, pl->c, 0);
+    uu = (float)sl->u0e / (float)sl->lt8->kindC;
+    var = (base - (float)u / (float)lt->kindC) + uu / sl->f10;
+    var *= sl->f10;
+    ret = fn_80196B88(sl->lt8, 0);
+    while (var > lbl_8054F238 + ret) {
+        var -= ret;
+    }
+    if (var > ret) {
+        var = ret;
+    }
+    mc = md->ctx;
+    d = var - m31;
+    fn_800851DC(mc, 0);
+    mc->SetBlend(0, 0);
+    fn_800851DC(mc, 1);
+    mc->SetBlend(1, 0);
+    if (d < lbl_8054F060 || d >= var) {
+        EVE::SetCurTimeTrl(sl->lt8, (EVE_tt_ListParams*)pl->c, lbl_8054F060, 1, 0, 0, 1, 1);
+        fn_80188C50(sl->lt8, pl->c, 0, 0, 0, 0, var);
+    } else {
+        fn_80188C50(sl->lt8, pl->c, 0, 0, 0, 0, d);
+    }
+    mc->ApplyExpressions(lbl_8054F060);
+    fn_80086DD0(md, lbl_8054F060);
 }
 
-// NONMATCHING: 86% paired-single lerp scheduled differently; logic verified
+// NONMATCHING: 98.6% register order of the point pointer a vs the parameters; logic verified
 // 0x80192A80: interpolated event update: the event's time (or a flagged test on it) picks a point or lerps two points
 // (track points a / b), optionally through the control points of the event; then the object's translation is set.
 struct EVE_tt_INTevent { unsigned short kind0; unsigned short flags2; void* p4; };   // interpolated event, p4 = EVE_tt_INText2 when extended
@@ -886,18 +921,20 @@ extern "C" void* fn_80192D84(EVE_tt_Track* tr, unsigned short idx);
 extern "C" void* fn_80192EC4(EVE_tt_Track* tr, unsigned short idx);
 extern float lbl_8054F1F4;             // event threshold
 extern float lbl_8054F338;             // upper time limit
+#define EVE_M_VecCopyR(d, s) { register MTH_tt_Vector3* _d = (d); register const MTH_tt_Vector3* _s = (s); register float _t;     asm { psq_l _t, 0(_s), 0, 0; psq_st _t, 0(_d), 0, 0; psq_l _t, 8(_s), 1, 0; psq_st _t, 8(_d), 1, 0 } }
 extern "C" void fn_80192A80(EVE_tt_Track* tr, EVE_tt_INTevent* ev, void* ctx, EVE_tt_Param* p, const MTH_tt_TrMatrix* m) {
-    unsigned short flags;
-    MTH_tt_Vector3 v8;
-    MTH_tt_Vector3 v14;
-    MTH_tt_Vector3 v20;
     MTH_tt_TrMatrix mx;
-    MTH_tt_Vector3* a;
+    MTH_tt_Vector3 v20;
+    MTH_tt_Vector3 v14;
+    MTH_tt_Vector3 v8;
+    float t;
+    register MTH_tt_Vector3* a;
+    unsigned short flags;
     MTH_tt_Vector3* b;
     EVE_tt_INText2* txt;
-    float t;
-    float k;
-    if (p->obj8 != 0) {
+    OBJ* o;
+    o = p->obj8;
+    if (o != 0) {
         flags = fn_80088C34(tr, ev);
         if ((flags & 0x2) == 0) {
             fn_8018A448(tr, ev);
@@ -905,7 +942,7 @@ extern "C" void fn_80192A80(EVE_tt_Track* tr, EVE_tt_INTevent* ev, void* ctx, EV
                 fn_8018E5B8(ctx, tr, p, ev);
             }
             if (((flags & 0x200) != 0 && p->f00 > lbl_8054F1F4) || ((flags & 0x4000) != 0 && p->f00 < lbl_8054F1F4)) {
-                *(unsigned long*)((char*)p->obj8 + 0x18) |= 8;
+                *(unsigned long*)((char*)o + 0x18) |= 8;
                 *(unsigned long*)((char*)ctx + 0x10) = 1;
             }
             if ((tr->u18 & 0x04000000) != 0) {
@@ -921,32 +958,48 @@ extern "C" void fn_80192A80(EVE_tt_Track* tr, EVE_tt_INTevent* ev, void* ctx, EV
                 b = (MTH_tt_Vector3*)fn_80192EC4(tr, p->u4);
             }
             if (b == 0) {
-                MTH_M_VecCopy(&v8, a);
+                EVE_M_VecCopyR(&v8, a);
             } else {
-                t = lbl_8054F060;
                 if (p->f18 != lbl_8054F060) {
                     if ((flags & 0x100) != 0) {
                         t = EVE::InterpEvent_f32_EvaluateTime((EVE_tt_INTevent*)ev, p);
                     } else {
                         t = p->f00 / p->f18;
                     }
+                } else {
+                    t = lbl_8054F060;
                 }
                 if (t < lbl_8054F238) {
-                    MTH_M_VecCopy(&v8, a);
+                    EVE_M_VecCopyR(&v8, a);
                 } else if (t > lbl_8054F338) {
-                    MTH_M_VecCopy(&v8, b);
+                    EVE_M_VecCopyR(&v8, b);
                 } else if ((flags & 0x20) != 0) {
                     txt = (EVE_tt_INText2*)ev->p4;
                     EVE::GetControlPointPosAt((const EVE_tt_CtrlPts*)txt->p18, txt->u0, a, b, t, &v8);
                 } else {
-                    k = lbl_8054F078 - t;
-                    v8.x = b->x * t + a->x * k;
-                    v8.y = b->y * t + a->y * k;
-                    v8.z = b->z * t + a->z * k;
+                    register MTH_tt_Vector3* pd = &v8;
+                    register MTH_tt_Vector3* pb = b;
+                    register float rt = t;
+                    register float rk = lbl_8054F078 - t;
+                    register float az, axy, bxy, bz, dz;
+                    asm {
+                        psq_l az, 8(a), 1, 0
+                        psq_l axy, 0(a), 0, 0
+                        ps_muls0 az, az, rk
+                        ps_muls0 rk, axy, rk
+                        psq_st az, 8(pd), 1, 0
+                        psq_l bxy, 0(pb), 0, 0
+                        lfs dz, 8(pd)
+                        lfs bz, 8(pb)
+                        ps_madds0 rk, bxy, rt, rk
+                        fmadds dz, bz, rt, dz
+                        psq_st rk, 0(pd), 0, 0
+                        stfs dz, 8(pd)
+                    }
                 }
             }
             if ((tr->flagsA & 0x800) != 0 && m == 0) {
-                p->obj8->SetLocalMatrixTranslation(&v8);
+                o->SetLocalMatrixTranslation(&v8);
             } else {
                 if (m == 0) {
                     fn_8018E620(ctx, tr, p, ev, &mx);
@@ -955,11 +1008,11 @@ extern "C" void fn_80192A80(EVE_tt_Track* tr, EVE_tt_INTevent* ev, void* ctx, EV
                     fn_800B4364(&v8, m);
                 }
                 {
-                    void* f = *(void**)((char*)p->obj8 + 8);
+                    void* f = *(void**)((char*)o + 8);
                     if (f != 0 && *(unsigned long*)((char*)f + 4) != 0) {
-                        p->obj8->SetLocalMatrixTranslation(&v8);
+                        o->SetLocalMatrixTranslation(&v8);
                     } else {
-                        p->obj8->SetMatrixTranslation(&v8, 1, 1);
+                        o->SetMatrixTranslation(&v8, 1, 1);
                     }
                 }
             }
@@ -991,25 +1044,19 @@ extern "C" void fn_80192E28(EVE_tt_Track* tr, unsigned short idx, MTH_tt_Vector3
     }
 }
 
-// NONMATCHING: 93% register order of idx/tr locals differs
 // 0x80192D84: address of a track point (0 when the point is hidden); (defined after its caller on purpose).
 extern "C" void* fn_80192D84(EVE_tt_Track* tr, unsigned short idx) {
-    EVE_tt_Track* t;
-    unsigned short i;
-    EVE_tt_Ex* it;
-    i = idx;
-    t = tr;
-    it = (EVE_tt_Ex*)fn_80196688(t, i);
-    if ((fn_80088C34(t, it) & 0x2) != 0) {
+    EVE_tt_Ex* it = (EVE_tt_Ex*)fn_80196688(tr, idx);
+    if ((fn_80088C34(tr, it) & 0x2) != 0) {
         return 0;
     }
-    if ((t->u18 & 0x04000000) != 0) {
-        return t->specific + i * 6;
+    if ((tr->u18 & 0x04000000) != 0) {
+        return tr->specific + idx * 6;
     }
-    if ((t->u18 & 0x20000) != 0) {
-        return t->specific + i * 0xc;
+    if ((tr->u18 & 0x20000) != 0) {
+        return tr->specific + idx * 0xc;
     }
-    return (char*)t->items + 8;
+    return (char*)it + 8;
 }
 
 // 0x80193028: copy a track point (same as fn_80192E28 for the other point lookup fn_80192EC4).
@@ -1073,7 +1120,6 @@ extern "C" void* fn_80192EC4(EVE_tt_Track* tr, unsigned short idx) {
     return (char*)it + 0x1c;
 }
 
-// NONMATCHING: 90% cursor and record-register allocation differ; the three-short quantized path is as in the asm
 // 0x801930C4: load one point of a track (value triple, optionally its curve/quantized form) from the cursor.
 extern "C" unsigned long* fn_801930C4(EVE_tt_ListTracks* lt, EVE_tt_Track* tr, unsigned short idx, unsigned long* cur, unsigned short* ps) {
     unsigned long* sp8;
@@ -1091,9 +1137,11 @@ extern "C" unsigned long* fn_801930C4(EVE_tt_ListTracks* lt, EVE_tt_Track* tr, u
         MTH_tt_Vector3* r28 = 0;
         short* r29 = 0;
         it = (EVE_tt_Ex*)fn_80196688(tr, idx);
-        if ((tr->u18 & 0x04000000) != 0) {
+        unsigned long q = tr->u18 & 0x04000000;
+        if (q != 0) {
             r29 = (short*)(tr->specific + idx * 6);
-        } else {
+        }
+        if (q == 0) {
             r28 = (MTH_tt_Vector3*)(tr->specific + idx * 0xc);
         }
         if ((fn_80088C34(tr, it) & 0x800) != 0) {
@@ -1114,6 +1162,7 @@ extern "C" unsigned long* fn_801930C4(EVE_tt_ListTracks* lt, EVE_tt_Track* tr, u
     } else {
         it = (EVE_tt_Ex*)fn_80196688(tr, idx);
         if ((*(unsigned long*)((char*)lt + 0x14)) <= 6) {
+            MTH_M_VecCopy((MTH_tt_Vector3*)((char*)it + 8), &lbl_804BEB78);
         } else if ((*(unsigned short*)((char*)it + 2) & 0x800) != 0) {
             fn_8001594C((char*)it + 8);
         } else {

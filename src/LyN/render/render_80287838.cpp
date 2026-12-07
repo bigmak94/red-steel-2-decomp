@@ -1,6 +1,5 @@
 // AFX (post effects) EFB buffer manager, glow/refraction/water EFB copies and the big blur, 0x80287838-0x8028C900
-// (packet D0133). Not written yet: Apply of AFX_S_DepthBlur, AFX_S_ColorCorrection, AFX_S_GodRay (ps_* math),
-// AFX_S_Glow::BlurViewport, AFX_S_Aspi (UpdateIndirectTex) and fn_8028B8C4 (AFX_S_Aspi::Apply).
+// (packet D0133). All functions of the packet are written (see NONMATCHING notes).
 // AFX_S_Buffers: lives at lbl_8054E178->f1AFA8 (K3D_S +0x1AFA8). Eight 0x28-byte texture entries (dst pointer at +0x34,
 // used flag at +0x30), the bump allocator at +0x150 (base), +0x154 (initialised), +0x158 (offset), +0x15C (live count).
 // The arena is 0x2D0000 bytes long.
@@ -49,7 +48,12 @@ struct K3D_S_ {
     unsigned long f5C4;          // viewport height
     unsigned long f5C8;          // viewport x
     unsigned long f5CC;          // viewport y
-    char p5D0[0x1AD24 - 0x5D0];
+    char p5D0[0x870 - 0x5D0];
+    unsigned long f870;          // colour-correction copy width
+    unsigned long f874;          // colour-correction copy height
+    char p878[0x890 - 0x878];
+    unsigned long f890;          // destination alpha in use (depth blur variant B)
+    char p894[0x1AD24 - 0x894];
     float f1AD24[4][4];          // projection matrix (GXSetProjection)
     float f1AD64[3][4];          // position matrix (GXLoadPosMtxImm)
     char p1AD94[0x1AE59 - 0x1AD94];
@@ -154,6 +158,606 @@ void AFX_S_BigBlur::Apply() {
     AFX_BigBlur__FfUlUl(f18, 0xFFFFFFFF, f0C);
 }
 
+extern "C" void AFX_PrepareBlending__F11_GXColorSrcUlUl10_GXTevMode14_GXBlendFactor14_GXBlendFactor(long, unsigned long, unsigned long, long, long, long);
+extern "C" void AFX_DrawQuad_Screen_Z__Ffff8_GXColorffff(float, float, float, _GXColor, float, float, float, float);
+extern "C" void AFX_DrawQuad_Screen_Z_NoTex__Ffff8_GXColorff(float, float, float, _GXColor, float, float);
+extern "C" void fn_8033F820(long, long, long, long, long);
+extern "C" void fn_8033F860(long, long, long, long, long);
+extern "C" void fn_8033F8A0(long, long, long, long, long, long);
+extern "C" void fn_8033F900(long, long, long, long, long, long);
+// ---- AFX_S_DepthBlur (0x80287BEC): depth-of-field blur. Three variants chosen by globals:
+//  A (lbl_8054D248 && !lbl_8054E198 && !lbl_8054D24C): depth mask drawn as two z-tested quads, masked 4-tap blur
+//    of a half-res copy, `f24` passes from the near plane (f18) to the far plane (f1C);
+//  B (lbl_8054D24C): same, but the z threshold is fed through a TEV KColor built from the 24-bit depth
+//    (16777215 * -z, bytes swapped through swap table 1) against a Z24 copy of the depth buffer;
+//  C (otherwise): plain z-tested full-res blur, radius shrinking by 0.75 per pass.
+// Z of the quads: 0.1 * -|plane| - 0.9 (A/B) or -|plane| (C). Blur radius 2 * f20 / f0C, capped at 0.008. ----
+extern "C" void fn_8020B190(long, long, long, long, long);
+extern "C" void fn_8020B248(long);
+extern "C" void fn_80231C6C(long, long, long);
+extern "C" void GXSetTevSwapModeTable(long id, long r, long g, long b, long a);
+extern "C" void GXSetTevKColor(long id, _GXColor c);
+extern "C" void GXSetTevKColorSel(long stage, long sel);
+extern "C" void GXSetTevKAlphaSel(long id, long sel);
+extern "C" void WGL_SetAlphaUpdate__FUc(unsigned char);
+extern "C" void WGL_SetColorUpdate__FUc(unsigned char);
+extern "C" void AFX_PrepareBlending_Lite__F11_GXColorSrcUl(long, unsigned long);
+extern "C" void AFX_DrawQuad_Screen_Z__Ffff8_GXColorffff(float, float, float, _GXColor, float, float, float, float);
+extern "C" void AFX_DrawQuad_Screen_Z_NoTex__Ffff8_GXColorff(float, float, float, _GXColor, float, float);
+extern "C" void fn_8020A71C(_GXColor* dst, const _GXColor* src);   // colour copy
+extern "C" void fn_8033F820(long, long, long, long, long);
+extern "C" void fn_8033F860(long, long, long, long, long);
+extern "C" void fn_8033F8A0(long, long, long, long, long, long);
+extern "C" void fn_8033F900(long, long, long, long, long, long);
+extern long lbl_8054D248;            // depth blur variant A enabled
+extern long lbl_8054D24C;            // depth blur variant B (depth KColor)
+extern long lbl_8054E198;
+
+extern _GXColor lbl_8054FFF0, lbl_8054FFF4, lbl_8054FFF8, lbl_8054FFFC, lbl_80550000, lbl_80550004, lbl_80550008,
+    lbl_8055000C, lbl_80550010, lbl_80550014, lbl_80550018;   // white (0xFFFFFFFF) colour constants
+
+struct AFX_S_DepthBlur : AFX_S {
+    char p04[4];
+    AFX_S_Buffers* f08;          // 0x08 buffer manager
+    unsigned long f0C;           // 0x0C reference width (pixels)
+    unsigned long f10;           // 0x10 depth copy width
+    unsigned long f14;           // 0x14 depth copy height
+    float f18;                   // 0x18 near plane
+    float f1C;                   // 0x1C far plane
+    float f20;                   // 0x20 blur size (pixels)
+    unsigned long f24;           // 0x24 pass count (1..4, also selects the taps per pass)
+    void Apply();
+};
+
+// NONMATCHING: 99.5% register allocation of the byte counters, stack slot of the KColor temporary, and
+// bl fn_802A61DC (= __cvt_fp2unsigned, not yet named); logic verified block by block
+void AFX_S_DepthBlur::Apply() {
+    if (lbl_8054D248 != 0 && lbl_8054E198 == 0 && lbl_8054D24C == 0) {
+        unsigned char pass;
+        unsigned char i;
+        unsigned long passes = f24;
+        unsigned long buf[3];
+        for (i = 0; i < 3; i++) {
+            if ((buf[i] = fn_80287638(f08, 1, lbl_8054E178->f5C0, lbl_8054E178->f5C4, 6)) == 0xFFFFFFFF) {
+                while (i != 0) {
+                    i--;
+                    fn_8028797C(f08, buf[i]);
+                }
+                return;
+            }
+        }
+        unsigned long full[1];
+        for (i = 0; i < 1; i++) {
+            if ((full[i] = fn_80287638(f08, 0, lbl_8054E178->f5C0, lbl_8054E178->f5C4, 6)) == 0xFFFFFFFF) {
+                while (i != 0) {
+                    i--;
+                    fn_8028797C(f08, full[i]);
+                }
+                for (i = 0; i < 3; i++) fn_8028797C(f08, buf[i]);
+                return;
+            }
+        }
+        float zfar = f1C;
+        if (zfar > 0.0f) zfar = -zfar;
+        float znear = f18;
+        if (znear > 0.0f) znear = -znear;
+        zfar = 0.1f * zfar + -0.9f;
+        float z = 0.1f * znear + -0.9f;
+        if (z > zfar) {
+            for (i = 0; i < 3; i++) fn_8028797C(f08, buf[i]);
+            fn_8028797C(f08, full[0]);
+            return;
+        }
+        float zstep = (zfar - z) / (float)passes;
+        float r = 2.0f * f20 / (float)f0C;
+        if (r > 0.008) r = 0.008f;
+        float rpass = r;
+        float rstep = (r - 0.0015625f) / (float)(passes - 1);
+        if (r <= 0.0015625f) {
+            for (i = 0; i < 3; i++) fn_8028797C(f08, buf[i]);
+            fn_8028797C(f08, full[0]);
+            return;
+        }
+        f08->FB_CopyEFB(buf[0], 2, 0, (enum _GXTexFmt)6, 0, 0);
+        f08->FB_CopyEFB(buf[1], 2, 0, (enum _GXTexFmt)6, 0, 0);
+        f08->FB_CopyEFB(full[0], 0, 0, (enum _GXTexFmt)6, 0, 0);
+        AFX_PrepareBlending_Lite__F11_GXColorSrcUl(0, 1);
+        GXSetCopyFilter(0, lbl_8054E178->f1AE5A, 0, lbl_8054E178->f1AE72);
+        for (pass = 0; pass < passes; pass++) {
+            if (2.0f * r <= 0.0015625f) break;
+            fn_8020B190(7, 0, 0, 7, 0);
+            WGL_SetBlendMode__F12_GXBlendMode14_GXBlendFactor14_GXBlendFactor10_GXLogicOp(0, 1, 0, 5);
+            WGL_SetVtxDesc((enum _GXAttr)13, (enum _GXAttrType)0);
+            GXSetTevOp(0, 4);
+            fn_8020A740(1, 3, 0);
+            _GXColor c0 = lbl_8054FFFC;
+            AFX_DrawQuad_Screen_Z_NoTex__Ffff8_GXColorff(z, 1.0f, 1.0f, c0, 0.0f, 0.0f);
+            fn_8020A740(1, 6, 0);
+            _GXColor c1 = {0, 0, 0, 0};
+            AFX_DrawQuad_Screen_Z_NoTex__Ffff8_GXColorff(z, 1.0f, 1.0f, c1, 0.0f, 0.0f);
+            f08->FB_CopyEFB(buf[2], 2, 0, (enum _GXTexFmt)6, 0, 0);
+            fn_8021814C(2);
+            fn_8033F820(0, 8, 0xC, 8, 0xF);
+            fn_8033F8A0(0, 0xD, 0, 0, 1, 1);
+            fn_8033F860(0, 4, 7, 7, 7);
+            fn_8033F900(0, 0, 0, 0, 1, 1);
+            fn_8033FCC0(1, 0, 1, 4);
+            fn_8033F820(1, 2, 0xC, 8, 0xF);
+            fn_8033F8A0(1, 0xD, 0, 0, 1, 0);
+            fn_8033F860(1, 1, 7, 7, 7);
+            fn_8033F900(1, 0, 0, 0, 1, 0);
+            WGL_SetVtxDesc((enum _GXAttr)13, (enum _GXAttrType)1);
+            fn_8020A740(0, 7, 0);
+            GXLoadTexObj((char*)f08 + buf[2] * 0x28 + 0x10, 0);
+            GXLoadTexObj((char*)f08 + buf[1] * 0x28 + 0x10, 1);
+            _GXColor c2 = {0, 0, 0, 0};
+            AFX_DrawQuad_Screen_Z__Ffff8_GXColorffff(z, 1.0f, 1.0f, c2, -0.5f, -0.5f, 0.5f, 0.5f);
+            f08->FB_CopyEFB(buf[1], 2, 1, (enum _GXTexFmt)6, 0, 0);
+            fn_8021814C(1);
+            GXSetTevOp(0, 3);
+            GXLoadTexObj((char*)f08 + buf[0] * 0x28 + 0x10, 0);
+            _GXColor c3 = lbl_80550000;
+            AFX_DrawQuad_Screen_Z__Ffff8_GXColorffff(z, 1.0f, 1.0f, c3, -0.5f, -0.5f, 0.5f, 0.5f);
+            WGL_SetBlendMode__F12_GXBlendMode14_GXBlendFactor14_GXBlendFactor10_GXLogicOp(1, 4, 5, 5);
+            WGL_SetVtxDesc((enum _GXAttr)13, (enum _GXAttrType)1);
+            GXSetTevKAlphaSel(0, 0);
+            fn_8033F820(0, 8, 0xF, 0xF, 0xF);
+            fn_8033F8A0(0, 0, 0, 0, 1, 0);
+            fn_8033F860(0, 6, 7, 5, 7);
+            fn_8033F900(0, 0xC, 0, 0, 1, 0);
+            fn_8020B190(4, 0, 0, 7, 0);
+            unsigned long taps;
+            switch (f24) {
+            case 1:
+                taps = 4;
+                break;
+            case 2:
+                taps = 2;
+                break;
+            case 3:
+                if (pass == 2) taps = 2;
+                else taps = 1;
+                break;
+            case 4:
+                taps = 1;
+                break;
+            }
+            for (unsigned char k = 0; k < taps; k++) {
+                GXLoadTexObj((char*)f08 + buf[1] * 0x28 + 0x10, 0);
+                _GXColor c;
+                _GXColor w = lbl_8054FFF0;
+                fn_8020A71C(&c, &w);
+                AFX_DrawQuad_Screen_Z__Ffff8_GXColorffff(z, 1.0f, 1.0f, c, -r - 0.5f, -0.5f, 0.5f, 0.5f);
+                c.a = 0x7F;
+                AFX_DrawQuad_Screen_Z__Ffff8_GXColorffff(z, 1.0f, 1.0f, c, -0.5f, r - 0.5f, 0.5f, 0.5f);
+                c.a = 0x55;
+                AFX_DrawQuad_Screen_Z__Ffff8_GXColorffff(z, 1.0f, 1.0f, c, r - 0.5f, -0.5f, 0.5f, 0.5f);
+                c.a = 0x3F;
+                AFX_DrawQuad_Screen_Z__Ffff8_GXColorffff(z, 1.0f, 1.0f, c, -0.5f, -r - 0.5f, 0.5f, 0.5f);
+                f08->FB_CopyEFB(buf[1], 2, 1, (enum _GXTexFmt)6, 0, 0);
+                r *= 0.5f;
+                if (2.0f * r < 0.0015625f) break;
+            }
+            fn_8021814C(1);
+            lbl_8054E1C8[0xA9] = 1;
+            fn_8033C280(1);
+            GXSetTevOp(0, 3);
+            fn_8020B190(7, 0, 0, 7, 0);
+            WGL_SetBlendMode__F12_GXBlendMode14_GXBlendFactor14_GXBlendFactor10_GXLogicOp(0, 1, 0, 5);
+            GXLoadTexObj((char*)f08 + buf[1] * 0x28 + 0x10, 0);
+            _GXColor c4 = lbl_80550004;
+            AFX_DrawQuad_Screen_Z__Ffff8_GXColorffff(z, 1.0f, 1.0f, c4, 0.0f, 0.0f, 1.0f, 1.0f);
+            fn_8020A740(1, 6, 0);
+            GXLoadTexObj((char*)f08 + full[0] * 0x28 + 0x10, 0);
+            _GXColor c5 = lbl_80550008;
+            AFX_DrawQuad_Screen_Z__Ffff8_GXColorffff(z, 1.0f, 1.0f, c5, 0.0f, 0.0f, 1.0f, 1.0f);
+            if (pass < passes - 1) {
+                f08->FB_CopyEFB(buf[1], 2, 0, (enum _GXTexFmt)6, 0, 0);
+                rpass -= rstep;
+                r = rpass;
+                z = zfar - zstep * (float)(passes - 1 - (pass + 1));
+            }
+        }
+        GXSetCopyFilter(lbl_8054E178->f1AE59, lbl_8054E178->f1AE5A, 1, lbl_8054E178->f1AE72);
+        for (i = 0; i < 3; i++) fn_8028797C(f08, buf[i]);
+        fn_8028797C(f08, full[0]);
+        return;
+    }
+    if (lbl_8054D24C != 0) {
+        unsigned long passes = f24;
+        if (lbl_8054E178->f890 != 0) WGL_SetAlphaUpdate__FUc(1);
+        unsigned long buf[2];
+        unsigned char i;
+        for (i = 0; i < 2; i++) {
+            if ((buf[i] = fn_80287638(f08, 1, lbl_8054E178->f5C0, lbl_8054E178->f5C4, 6)) == 0xFFFFFFFF) {
+                while (i != 0) {
+                    i--;
+                    fn_8028797C(f08, buf[i]);
+                }
+                return;
+            }
+        }
+        unsigned long full[1];
+        for (i = 0; i < 1; i++) {
+            if ((full[i] = fn_80287638(f08, 0, lbl_8054E178->f5C0, lbl_8054E178->f5C4, 6)) == 0xFFFFFFFF) {
+                while (i != 0) {
+                    i--;
+                    fn_8028797C(f08, full[i]);
+                }
+                for (i = 0; i < 2; i++) fn_8028797C(f08, buf[i]);
+                return;
+            }
+        }
+        unsigned long depth = fn_80287638(f08, 1, f10, f14, 6);
+        if (depth == 0xFFFFFFFF) {
+            for (i = 0; i < 2; i++) fn_8028797C(f08, buf[i]);
+            fn_8028797C(f08, full[0]);
+            return;
+        }
+        float zfar = f1C;
+        if (zfar > 0.0f) zfar = -zfar;
+        float znear = f18;
+        if (znear > 0.0f) znear = -znear;
+        zfar = 0.1f * zfar + -0.9f;
+        float z = 0.1f * znear + -0.9f;
+        if (z > zfar) {
+            for (i = 0; i < 2; i++) fn_8028797C(f08, buf[i]);
+            fn_8028797C(f08, full[0]);
+            fn_8028797C(f08, depth);
+            return;
+        }
+        float zstep = (zfar - z) / (float)passes;
+        float r = 2.0f * f20 / (float)f0C;
+        if (r > 0.008) r = 0.008f;
+        float rpass = r;
+        float rstep = (r - 0.0015625f) / (float)(passes - 1);
+        if (r <= 0.0015625f) {
+            for (i = 0; i < 2; i++) fn_8028797C(f08, buf[i]);
+            fn_8028797C(f08, full[0]);
+            fn_8028797C(f08, depth);
+            return;
+        }
+        f08->FB_CopyEFB(buf[0], 2, 0, (enum _GXTexFmt)6, 0, 0);
+        f08->FB_CopyEFB(full[0], 0, 0, (enum _GXTexFmt)6, 0, 0);
+        f08->FB_CopyEFB(depth, 2, 0, (enum _GXTexFmt)0x16, 0, 0);
+        AFX_PrepareBlending_Lite__F11_GXColorSrcUl(0, 1);
+        fn_8020A740(0, 7, 0);
+        GXSetCopyFilter(0, lbl_8054E178->f1AE5A, 0, lbl_8054E178->f1AE72);
+        for (unsigned char pass = 0; pass < passes; pass++) {
+            if (2.0f * r <= 0.0015625f) break;
+            fn_8020B190(7, 0, 0, 7, 0);
+            fn_8021814C(2);
+            WGL_SetBlendMode__F12_GXBlendMode14_GXBlendFactor14_GXBlendFactor10_GXLogicOp(0, 1, 0, 5);
+            unsigned long d = (unsigned long)(16777215.0f * -z) << 8;
+            unsigned long kc = ((d & 0xFF00) << 16) | (((d & 0xFF000000) >> 16) | (d & 0xFF0000));
+            GXSetTevSwapModeTable(1, 2, 1, 0, 3);
+            fn_80231C6C(0, 0, 1);
+            fn_8033FCC0(1, 0, 1, 0xFF);
+            GXSetTevKColor(0, *(_GXColor*)&kc);
+            GXSetTevKAlphaSel(0, 0);
+            GXSetTevKColorSel(1, 0xC);
+            GXSetTevKAlphaSel(1, 0);
+            fn_8033F820(0, 0xF, 0xF, 0xF, 8);
+            fn_8033F8A0(0, 0, 0, 0, 1, 0);
+            fn_8033F860(0, 7, 7, 7, 6);
+            fn_8033F900(0, 0, 0, 0, 1, 0);
+            fn_8033F820(1, 0, 0xE, 8, 0xF);
+            fn_8033F8A0(1, 0xC, 0, 0, 1, 0);
+            fn_8033F860(1, 7, 7, 6, 7);
+            fn_8033F900(1, 0xC, 0, 0, 1, 0);
+            GXLoadTexObj((char*)f08 + depth * 0x28 + 0x10, 0);
+            GXLoadTexObj((char*)f08 + buf[pass != 0] * 0x28 + 0x10, 1);
+            if (lbl_8054E178->f890 != 0) WGL_SetColorUpdate__FUc(0);
+            _GXColor c2 = {0, 0, 0, 0};
+            AFX_DrawQuad_Screen_Z__Ffff8_GXColorffff(0.0f, 1.0f, 1.0f, c2, -0.5f, -0.5f, 0.5f, 0.5f);
+            if (lbl_8054E178->f890 != 0) WGL_SetColorUpdate__FUc(1);
+            fn_80231C6C(0, 0, 0);
+            f08->FB_CopyEFB(buf[1], 2, 1, (enum _GXTexFmt)6, 0, 0);
+            fn_8021814C(1);
+            GXSetTevOp(0, 3);
+            GXLoadTexObj((char*)f08 + buf[0] * 0x28 + 0x10, 0);
+            _GXColor c3 = lbl_8055000C;
+            AFX_DrawQuad_Screen_Z__Ffff8_GXColorffff(0.0f, 1.0f, 1.0f, c3, -0.5f, -0.5f, 0.5f, 0.5f);
+            WGL_SetBlendMode__F12_GXBlendMode14_GXBlendFactor14_GXBlendFactor10_GXLogicOp(1, 4, 5, 5);
+            WGL_SetVtxDesc((enum _GXAttr)13, (enum _GXAttrType)1);
+            GXSetTevKAlphaSel(0, 0);
+            fn_8033F820(0, 8, 0xF, 0xF, 0xF);
+            fn_8033F8A0(0, 0, 0, 0, 1, 0);
+            if (lbl_8054E178->f890 != 0) {
+                fn_8033F860(0, 4, 7, 5, 7);
+                fn_8033F900(0, 0xE, 0, 0, 1, 0);
+            } else {
+                fn_8033F860(0, 6, 7, 5, 7);
+                fn_8033F900(0, 0xC, 0, 0, 1, 0);
+            }
+            fn_8020B190(4, 0, 0, 7, 0);
+            unsigned long taps;
+            switch (f24) {
+            case 1:
+                taps = 4;
+                break;
+            case 2:
+                taps = 2;
+                break;
+            case 3:
+                if (pass == 2) taps = 2;
+                else taps = 1;
+                break;
+            case 4:
+                taps = 1;
+                break;
+            }
+            for (unsigned char k = 0; k < taps; k++) {
+                GXLoadTexObj((char*)f08 + buf[1] * 0x28 + 0x10, 0);
+                _GXColor c;
+                _GXColor w = lbl_8054FFF4;
+                fn_8020A71C(&c, &w);
+                AFX_DrawQuad_Screen_Z__Ffff8_GXColorffff(0.0f, 1.0f, 1.0f, c, -r - 0.5f, -0.5f, 0.5f, 0.5f);
+                c.a = 0x7F;
+                AFX_DrawQuad_Screen_Z__Ffff8_GXColorffff(0.0f, 1.0f, 1.0f, c, -0.5f, r - 0.5f, 0.5f, 0.5f);
+                c.a = 0x55;
+                AFX_DrawQuad_Screen_Z__Ffff8_GXColorffff(0.0f, 1.0f, 1.0f, c, r - 0.5f, -0.5f, 0.5f, 0.5f);
+                c.a = 0x3F;
+                AFX_DrawQuad_Screen_Z__Ffff8_GXColorffff(0.0f, 1.0f, 1.0f, c, -0.5f, -r - 0.5f, 0.5f, 0.5f);
+                f08->FB_CopyEFB(buf[1], 2, 1, (enum _GXTexFmt)6, 0, 0);
+                r *= 0.5f;
+                if (2.0f * r < 0.0015625f) break;
+            }
+            if (pass < passes - 1) {
+                rpass -= rstep;
+                r = rpass;
+                z = zfar - zstep * (float)(passes - 1 - (pass + 1));
+            }
+        }
+        GXSetCopyFilter(lbl_8054E178->f1AE59, lbl_8054E178->f1AE5A, 1, lbl_8054E178->f1AE72);
+        GXSetTevOp(0, 3);
+        fn_8020B190(7, 0, 0, 7, 0);
+        WGL_SetBlendMode__F12_GXBlendMode14_GXBlendFactor14_GXBlendFactor10_GXLogicOp(0, 1, 0, 5);
+        GXLoadTexObj((char*)f08 + buf[1] * 0x28 + 0x10, 0);
+        _GXColor c4 = lbl_80550010;
+        AFX_DrawQuad_Screen_Z__Ffff8_GXColorffff(0.0f, 1.0f, 1.0f, c4, 0.0f, 0.0f, 1.0f, 1.0f);
+        fn_8020A740(1, 6, 0);
+        GXLoadTexObj((char*)f08 + full[0] * 0x28 + 0x10, 0);
+        _GXColor c5 = lbl_80550014;
+        AFX_DrawQuad_Screen_Z__Ffff8_GXColorffff(z, 1.0f, 1.0f, c5, 0.0f, 0.0f, 1.0f, 1.0f);
+        for (i = 0; i < 2; i++) fn_8028797C(f08, buf[i]);
+        fn_8028797C(f08, full[0]);
+        fn_8028797C(f08, depth);
+        return;
+    }
+    {
+        unsigned long passes = f24;
+        unsigned char alphaUpd = ((unsigned char*)lbl_8054E1C8)[0x131];
+        unsigned char colorUpd = ((unsigned char*)lbl_8054E1C8)[0x130];
+        unsigned long buf[2];
+        unsigned char i;
+        for (i = 0; i < 2; i++) {
+            if ((buf[i] = fn_80287638(f08, 0, lbl_8054E178->f5C0, lbl_8054E178->f5C4, 6)) == 0xFFFFFFFF) {
+                while (i != 0) {
+                    i--;
+                    fn_8028797C(f08, buf[i]);
+                }
+                return;
+            }
+        }
+        float zfar = f1C;
+        if (zfar > 0.0f) zfar = -zfar;
+        float z = f18;
+        if (z > 0.0f) z = -z;
+        if (z > zfar) {
+            for (i = 0; i < 2; i++) fn_8028797C(f08, buf[i]);
+            return;
+        }
+        float zstep = (zfar - z) / (float)passes;
+        float r = 2.0f * f20 / (float)f0C;
+        if (r > 0.008) r = 0.008f;
+        float rpass = r;
+        f08->FB_CopyEFB(buf[0], 0, 0, (enum _GXTexFmt)6, 0, 0);
+        AFX_PrepareBlending_Lite__F11_GXColorSrcUl(0, 1);
+        GXSetCopyFilter(0, lbl_8054E178->f1AE5A, 0, lbl_8054E178->f1AE72);
+        for (unsigned char pass = 0; pass < passes; pass++) {
+            fn_8020B190(7, 0, 0, 7, 0);
+            WGL_SetBlendMode__F12_GXBlendMode14_GXBlendFactor14_GXBlendFactor10_GXLogicOp(1, 1, 0, 5);
+            WGL_SetVtxDesc((enum _GXAttr)13, (enum _GXAttrType)0);
+            GXSetTevOp(0, 4);
+            fn_8020A740(1, 6, 0);
+            _GXColor c1 = {0, 0, 0, 0};
+            AFX_DrawQuad_Screen_Z_NoTex__Ffff8_GXColorff(z, 1.0f, 1.0f, c1, 0.0f, 0.0f);
+            f08->FB_CopyEFB(buf[1], 0, 0, (enum _GXTexFmt)6, 0, 0);
+            WGL_SetBlendMode__F12_GXBlendMode14_GXBlendFactor14_GXBlendFactor10_GXLogicOp(1, 4, 5, 5);
+            WGL_SetVtxDesc((enum _GXAttr)13, (enum _GXAttrType)1);
+            fn_8020A740(1, 3, 0);
+            GXSetTevKAlphaSel(0, 0);
+            fn_8033F820(0, 8, 0xF, 0xF, 0xF);
+            fn_8033F8A0(0, 0, 0, 0, 1, 0);
+            fn_8033F860(0, 6, 7, 5, 7);
+            fn_8033F900(0, 0xC, 0, 0, 1, 0);
+            fn_8020B190(4, 0, 0, 7, 0);
+            fn_8020B248(0);
+            while (r > 0.0015625f) {
+                GXLoadTexObj((char*)f08 + buf[1] * 0x28 + 0x10, 0);
+                _GXColor c;
+                _GXColor w = lbl_8054FFF8;
+                fn_8020A71C(&c, &w);
+                AFX_DrawQuad_Screen_Z__Ffff8_GXColorffff(z, 1.0f, 1.0f, c, -r, 0.0f, 1.0f, 1.0f);
+                c.a = 0x7F;
+                AFX_DrawQuad_Screen_Z__Ffff8_GXColorffff(z, 1.0f, 1.0f, c, 0.0f, r, 1.0f, 1.0f);
+                c.a = 0x55;
+                AFX_DrawQuad_Screen_Z__Ffff8_GXColorffff(z, 1.0f, 1.0f, c, r, 0.0f, 1.0f, 1.0f);
+                c.a = 0x3F;
+                AFX_DrawQuad_Screen_Z__Ffff8_GXColorffff(z, 1.0f, 1.0f, c, 0.0f, -r, 1.0f, 1.0f);
+                f08->FB_CopyEFB(buf[1], 0, 0, (enum _GXTexFmt)6, 0, 0);
+                r *= 0.5f;
+            }
+            GXSetTevOp(0, 3);
+            fn_8020A740(1, 6, 0);
+            GXLoadTexObj((char*)f08 + buf[0] * 0x28 + 0x10, 0);
+            _GXColor c5 = lbl_80550018;
+            AFX_DrawQuad_Screen_Z__Ffff8_GXColorffff(z, 1.0f, 1.0f, c5, 0.0f, 0.0f, 1.0f, 1.0f);
+            rpass *= 0.75f;
+            z += zstep;
+            r = rpass;
+        }
+        GXSetCopyFilter(lbl_8054E178->f1AE59, lbl_8054E178->f1AE5A, 1, lbl_8054E178->f1AE72);
+        for (i = 0; i < 2; i++) fn_8028797C(f08, buf[i]);
+        WGL_SetAlphaUpdate__FUc(alphaUpd);
+        WGL_SetColorUpdate__FUc(colorUpd);
+    }
+}
+
+// ---- AFX_S_ColorCorrection (0x80289618): colour filter, contrast, brightness and saturation passes ----
+extern "C" void AFX_PrepareBlending_Lite__F11_GXColorSrcUl(long, unsigned long);
+
+struct AFX_S_ColorCorrection : AFX_S {
+    char p04[4];
+    AFX_S_Buffers* f08;          // 0x08 buffer manager
+    char p0C[0x18 - 0x0C];
+    float f18;                   // 0x18 saturation
+    float f1C;                   // 0x1C contrast
+    float f20;                   // 0x20 brightness
+    float f24;                   // 0x24 saturation factor
+    float f28;                   // 0x28 contrast factor
+    float f2C;                   // 0x2C brightness factor
+    float f30[3];                // 0x30 filter colour (b, g, r)
+    float f3C;                   // 0x3C filter strength
+    void Apply();
+};
+
+// EQUIVALENT: runtime helper not yet named (bl fn_802A61DC = __cvt_fp2unsigned); everything else matches
+void AFX_S_ColorCorrection::Apply() {
+    unsigned long idx2;
+    unsigned long idx;
+    float sat = f18 * f24;
+    float bright = f20 * f2C;
+    float contrast = f1C * f28;
+    _GXColor col = {0xFF, 0xFF, 0xFF, 0xFF};
+    if (0.0f != f3C) {
+        float c[3];
+        _GXColor fc;
+        c[0] = f30[0] * f3C;
+        if (c[0] > 1.0f) c[0] = 1.0f;
+        c[1] = f30[1] * f3C;
+        if (c[1] > 1.0f) c[1] = 1.0f;
+        c[2] = f30[2] * f3C;
+        if (c[2] > 1.0f) c[2] = 1.0f;
+        if (c[0] < 0.0f || c[1] < 0.0f || c[2] < 0.0f) {
+            float mn;
+            if (c[0] < c[1]) {
+                mn = c[0];
+            } else {
+                mn = c[2];
+                if (c[1] < c[2]) mn = c[1];
+            }
+            c[0] -= mn;
+            c[1] -= mn;
+            c[2] -= mn;
+        }
+        fc.b = 255.0f * c[0];
+        fc.g = 255.0f * c[1];
+        fc.r = 255.0f * c[2];
+        fc.a = f3C < 1.0f ? (unsigned char)(int)(255.0f * f3C) : (unsigned char)0xFF;
+        AFX_PrepareBlending__F11_GXColorSrcUlUl10_GXTevMode14_GXBlendFactor14_GXBlendFactor(0, 0, 0, 4, 1, 5);
+        AFX_DrawQuad_Screen_Z_NoTex__Ffff8_GXColorff(0.0f, 1.0f, 1.0f, fc, 0.0f, 0.0f);
+    }
+    if (1.0f != contrast) {
+        idx = fn_80287638(f08, 0, lbl_8054E178->f870, lbl_8054E178->f874, 1);
+        if (idx != 0xFFFFFFFF) {
+            f08->FB_CopyEFB(idx, 1, 0, (enum _GXTexFmt)0x28, 0, 0);
+            AFX_PrepareBlending_Lite__F11_GXColorSrcUl(0, 1);
+            fn_8020A740(0, 7, 0);
+            contrast -= 1.0f;
+            if (contrast < 0.0f) {
+                col.a = 255.0f * -contrast;
+                WGL_SetBlendMode__F12_GXBlendMode14_GXBlendFactor14_GXBlendFactor10_GXLogicOp(1, 4, 5, 5);
+                fn_8033F820(0, 8, 0xC, 0xF, 0xF);
+                fn_8033F8A0(0, 0, 0, 0, 1, 0);
+                fn_8033F860(0, 7, 7, 7, 5);
+                fn_8033F900(0, 0, 0, 0, 1, 0);
+                GXLoadTexObj((char*)f08 + idx * 0x28 + 0x10, 0);
+                AFX_DrawQuad_Screen_Z__Ffff8_GXColorffff(0.0f, 1.0f, 1.0f, col, 0.0f, 0.0f, 1.0f, 1.0f);
+            } else {
+                col.a = 255.0f * contrast;
+                idx2 = fn_80287638(f08, 0, lbl_8054E178->f5C0, lbl_8054E178->f5C4, 6);
+                if (idx2 != 0xFFFFFFFF) {
+                    f08->FB_CopyEFB(idx2, 0, 0, (enum _GXTexFmt)6, 0, 0);
+                    WGL_SetBlendMode__F12_GXBlendMode14_GXBlendFactor14_GXBlendFactor10_GXLogicOp(0, 1, 0, 5);
+                    fn_8021814C(4);
+                    fn_8033FCC0(0, 0, 0, 4);
+                    fn_8033FCC0(1, 0, 1, 4);
+                    fn_8033FCC0(2, 0, 1, 4);
+                    fn_8033FCC0(3, 0, 0, 4);
+                    fn_8033F820(0, 8, 0xC, 0xF, 0xF);
+                    fn_8033F8A0(0, 0, 0, 0, 1, 0);
+                    fn_8033F860(0, 7, 7, 7, 5);
+                    fn_8033F900(0, 0, 0, 0, 1, 0);
+                    fn_8033F820(1, 8, 0xC, 0xF, 0);
+                    fn_8033F8A0(1, 1, 0, 0, 1, 0);
+                    fn_8033F860(1, 7, 7, 7, 0);
+                    fn_8033F900(1, 0, 0, 0, 1, 0);
+                    fn_8033F820(2, 0xF, 0, 1, 0xF);
+                    fn_8033F8A0(2, 0, 0, 0, 1, 0);
+                    fn_8033F860(2, 7, 7, 7, 0);
+                    fn_8033F900(2, 0, 0, 0, 1, 0);
+                    fn_8033F820(3, 0xF, 0, 0xC, 8);
+                    fn_8033F8A0(3, 0, 0, 0, 1, 0);
+                    fn_8033F860(3, 7, 7, 7, 0);
+                    fn_8033F900(3, 0, 0, 0, 1, 0);
+                    GXLoadTexObj((char*)f08 + idx2 * 0x28 + 0x10, 0);
+                    GXLoadTexObj((char*)f08 + idx * 0x28 + 0x10, 1);
+                    AFX_DrawQuad_Screen_Z__Ffff8_GXColorffff(0.0f, 1.0f, 1.0f, col, 0.0f, 0.0f, 1.0f, 1.0f);
+                    fn_8028797C(f08, idx2);
+                }
+            }
+            fn_8028797C(f08, idx);
+        }
+    }
+    AFX_PrepareBlending__F11_GXColorSrcUlUl10_GXTevMode14_GXBlendFactor14_GXBlendFactor(0, 0, 0, 4, 4, 5);
+    if (1.0f != bright) {
+        bright -= 1.0f;
+        if (bright > 0.0f) {
+            while (bright > 0.0f) {
+                unsigned long v = 255.0f * bright;
+                if (v > 0xFF) v = 0xFF;
+                col.r = col.g = col.b = v;
+                col.a = 0;
+                WGL_SetBlendMode__F12_GXBlendMode14_GXBlendFactor14_GXBlendFactor10_GXLogicOp(1, 2, 1, 5);
+                AFX_DrawQuad_Screen_Z_NoTex__Ffff8_GXColorff(0.0f, 1.0f, 1.0f, col, 0.0f, 0.0f);
+                bright -= 1.0f;
+                if (bright > 2.0f) bright = 2.0f;
+            }
+        } else {
+            float t = -bright;
+            if (t > 1.0f) t = 1.0f;
+            col.r = col.g = col.b = 0x7F;
+            col.a = 255.0f * t;
+            WGL_SetBlendMode__F12_GXBlendMode14_GXBlendFactor14_GXBlendFactor10_GXLogicOp(1, 4, 5, 5);
+            AFX_DrawQuad_Screen_Z_NoTex__Ffff8_GXColorff(0.0f, 1.0f, 1.0f, col, 0.0f, 0.0f);
+        }
+    }
+    if (1.0f != sat) {
+        sat -= 1.0f;
+        long neg = 0;
+        if (sat < 0.0f) {
+            sat = -sat;
+            neg = 1;
+        }
+        if (sat > 1.0f) sat = 1.0f;
+        if (neg) {
+            WGL_SetBlendMode__F12_GXBlendMode14_GXBlendFactor14_GXBlendFactor10_GXLogicOp(1, 3, 0, 5);
+            _GXColor w = {0xFF, 0xFF, 0xFF, 0xFF};
+            AFX_DrawQuad_Screen_Z_NoTex__Ffff8_GXColorff(0.0f, 1.0f, 1.0f, w, 0.0f, 0.0f);
+        }
+        col.r = col.g = col.b = 255.0f * sat;
+        WGL_SetBlendMode__F12_GXBlendMode14_GXBlendFactor14_GXBlendFactor10_GXLogicOp(1, 1, 1, 5);
+        AFX_DrawQuad_Screen_Z_NoTex__Ffff8_GXColorff(0.0f, 1.0f, 1.0f, col, 0.0f, 0.0f);
+        if (neg) {
+            WGL_SetBlendMode__F12_GXBlendMode14_GXBlendFactor14_GXBlendFactor10_GXLogicOp(1, 3, 0, 5);
+            _GXColor w = {0xFF, 0xFF, 0xFF, 0xFF};
+            AFX_DrawQuad_Screen_Z_NoTex__Ffff8_GXColorff(0.0f, 1.0f, 1.0f, w, 0.0f, 0.0f);
+        }
+    }
+}
+
 // ---- AFX_S_Remanence (0x80289F24): glow-tinted feedback of the previous frame over the EFB ----
 extern "C" void GXSetTevKColor(long id, _GXColor c);
 extern "C" void GXSetTevKAlphaSel(long id, long sel);
@@ -177,7 +781,7 @@ struct AFX_S_Remanence : AFX_S {
     void Apply();
 };
 
-// NONMATCHING: 99% color temp copy: target keeps two stack copies, alpha byte masked with an extra clrlwi
+// NONMATCHING: 99.9% the two by-value colour temporaries sit in swapped stack slots (logic verified)
 void AFX_S_Remanence::Apply() {
     _GXColor col = lbl_80550038;
     unsigned long idx = fn_80287638(f08, 0, lbl_8054E178->f5C0, lbl_8054E178->f5C4, 6);
@@ -187,7 +791,7 @@ void AFX_S_Remanence::Apply() {
     f08->FB_CopyEFB(idx, 0, 0, (enum _GXTexFmt)6, 0, 0);
     AFX_BigBlur__FfUlUl(f1C, 0xFFFFFFFF, f0C);
     AFX_PrepareBlending__F11_GXColorSrcUlUl10_GXTevMode14_GXBlendFactor14_GXBlendFactor(0, 1, 0, 3, 1, 4);
-    col.a = (unsigned char)(int)(lbl_8054F1B0 * f18);
+    col.a = lbl_8054F1B0 * f18;
     GXSetTevKColor(0, col);
     GXSetTevKAlphaSel(0, 0x1C);
     fn_8033F820(0, 0xF, 8, 0xC, 0xF);
@@ -197,6 +801,124 @@ void AFX_S_Remanence::Apply() {
     GXLoadTexObj((char*)f08 + idx * 0x28 + 0x10, 0);
     AFX_DrawQuad_Screen_Z__Ffff8_GXColorffff(0.0f, 1.0f, 1.0f, col, 0.0f, 0.0f, 1.0f, 1.0f);
     GXSetCopyFilter(lbl_8054E178->f1AE59, lbl_8054E178->f1AE5A, 1, lbl_8054E178->f1AE72);
+    fn_8028797C(f08, idx);
+}
+
+// ---- AFX_S_GodRay (0x8028A118): radial blur from the light's screen position, faded by its view angle ----
+extern "C" float fn_802A2B3C(void* cam);                 // camera vertical fov (radians)
+extern "C" float* fn_802A2B8C(void* cam);                // camera view matrix (rows of 0x10 bytes)
+extern void* lbl_8054E194;                              // basic camera
+extern "C" double tan(double);
+extern "C" void fn_8020A71C(_GXColor* dst, const _GXColor* src);   // colour copy
+extern "C" void AFX_DrawQuad_Screen_Z_NoTex__Ffff8_GXColorff(float, float, float, _GXColor, float, float);
+extern "C" void AFX_RadialBlur__Fffff(float, float, float, float);
+extern "C" void AFX_PrepareBlending__F11_GXColorSrcUlUl10_GXTevMode14_GXBlendFactor14_GXBlendFactor(long, unsigned long, unsigned long, long, long, long);
+extern "C" void AFX_DrawQuad_Screen_Z__Ffff8_GXColorffff(float, float, float, _GXColor, float, float, float, float);
+
+struct AFX_S_GodRay : AFX_S {
+    char p04[4];
+    AFX_S_Buffers* f08;          // 0x08 buffer manager
+    unsigned long f0C;           // 0x0C ray length reference (pixels)
+    char p10[8];
+    MTH_tt_Vector3 f18;          // 0x18 light direction (world)
+    char p24[4];
+    float f28;                   // 0x28 ray length
+    float f2C;                   // 0x2C intensity (clamped to [0,1] in place)
+    float f30;                   // 0x30 alpha factor (clamped locally)
+    void Apply();
+};
+
+// NONMATCHING: 96.9% float register allocation and scheduling of the inlined matrix transform (logic verified)
+void AFX_S_GodRay::Apply() {
+    float sx, inten, len, half, alpha, sy;
+    _GXColor col = {0, 0, 0, 0xFF};
+    half = 0.5f;
+    len = f28 / (half * (float)f0C);
+    alpha = f30;
+    if (alpha < 0.0f) alpha = 0.0f;
+    else if (alpha > 1.0f) alpha = 1.0f;
+    inten = f2C;
+    if (inten < 0.0f) f2C = 0.0f;
+    else if (inten > 1.0f) f2C = 1.0f;
+    unsigned long idx = fn_80287638(f08, 0, lbl_8054E178->f5C0, lbl_8054E178->f5C4, 6);
+    if (idx == 0xFFFFFFFF) return;
+    sx = 1.0f / (float)tan(0.5f * fn_802A2B3C(lbl_8054E194));
+    float* m = fn_802A2B8C(lbl_8054E194);
+    MTH_tt_Vector3 v;
+    {
+        register MTH_tt_Vector3* _o = &v;
+        register float* _m = m;
+        register MTH_tt_Vector3* _v = &f18;
+        register float vxy, vz, a, b, c, d, e, g;
+        asm {
+            psq_l vxy, 0(_v), 0, 0
+            psq_l a, 0(_m), 0, 0
+            psq_l vz, 8(_v), 1, 0
+            ps_muls0 b, a, vxy
+            psq_l a, 0x10(_m), 0, 0
+            psq_l c, 0x18(_m), 1, 0
+            ps_madds1 d, a, vxy, b
+            psq_l a, 0x20(_m), 0, 0
+            ps_madds0 b, a, vz, d
+            psq_l d, 0x8(_m), 1, 0
+            ps_merge00 e, d, c
+            psq_st b, 0(_o), 0, 0
+            psq_l c, 0x28(_m), 1, 0
+            ps_mul d, vxy, e
+            ps_mul e, vz, c
+            ps_sum0 d, d, c, d
+            ps_add g, e, d
+            psq_st g, 8(_o), 1, 0
+        }
+    }
+    sy = sx * v.y / v.z;
+    sx = sx * v.x / v.z;
+    v.x = -v.x;
+    v.y = -v.y;
+    v.z = -v.z;
+    float z = v.z;
+    len = z * (len * (2.0f + z));
+    if (len > 0.0f) {
+        f08->FB_CopyEFB(idx, 0, 0, (enum _GXTexFmt)6, 0, 0);
+        AFX_PrepareBlending__F11_GXColorSrcUlUl10_GXTevMode14_GXBlendFactor14_GXBlendFactor(0, 0, 1, 4, 4, 5);
+        AFX_DrawQuad_Screen_Z_NoTex__Ffff8_GXColorff(-0.9999f, 1.0f, 1.0f, col, 0.0f, 0.0f);
+        AFX_RadialBlur__Fffff(v.z > 0.0f ? len : -len, half, sx, sy);
+        GXLoadTexObj((char*)f08 + idx * 0x28 + 0x10, 0);
+        AFX_PrepareBlending__F11_GXColorSrcUlUl10_GXTevMode14_GXBlendFactor14_GXBlendFactor(0, 1, 0, 0, 1, 4);
+        if (len >= 3.0f) {
+            unsigned char a8;
+            float fa = 255.0f * inten * alpha;
+            if (fa > 255.0f) a8 = 0xFF;
+            else a8 = fa;
+            _GXColor white = {0xFF, 0xFF, 0xFF, 0xFF};
+            fn_8020A71C(&col, &white);
+            col.a = a8;
+            AFX_DrawQuad_Screen_Z__Ffff8_GXColorffff(0.0f, 1.0f, 1.0f, col, 0.0f, 0.0f, 1.0f, 1.0f);
+        } else {
+            unsigned char a8;
+            float fa = alpha * (255.0f * (inten * (len / 3.0f)));
+            if (fa > 255.0f) a8 = 0xFF;
+            else a8 = fa;
+            _GXColor white = {0xFF, 0xFF, 0xFF, 0xFF};
+            fn_8020A71C(&col, &white);
+            col.a = a8;
+            AFX_DrawQuad_Screen_Z__Ffff8_GXColorffff(0.0f, 1.0f, 1.0f, col, 0.0f, 0.0f, 1.0f, 1.0f);
+            AFX_PrepareBlending__F11_GXColorSrcUlUl10_GXTevMode14_GXBlendFactor14_GXBlendFactor(0, 1, 0, 0, 4, 1);
+            fn_8020A740(1, 3, 0);
+            a8 = (alpha * (255.0f * (inten * (1.0f - len / 3.0f))));
+            col.a = a8;
+            AFX_DrawQuad_Screen_Z__Ffff8_GXColorffff(-0.9999f, 1.0f, 1.0f, col, 0.0f, 0.0f, 1.0f, 1.0f);
+        }
+    } else {
+        f08->FB_CopyEFB(idx, 0, 0, (enum _GXTexFmt)6, 0, 0);
+        GXLoadTexObj((char*)f08 + idx * 0x28 + 0x10, 0);
+        AFX_PrepareBlending__F11_GXColorSrcUlUl10_GXTevMode14_GXBlendFactor14_GXBlendFactor(0, 1, 0, 0, 1, 1);
+        fn_8020A740(1, 3, 0);
+        _GXColor white = {0xFF, 0xFF, 0xFF, 0xFF};
+        fn_8020A71C(&col, &white);
+        AFX_DrawQuad_Screen_Z__Ffff8_GXColorffff(-0.9999f, 1.0f, 1.0f, col, 0.0f, 0.0f, 1.0f, 1.0f);
+    }
+    AFX_PrepareBlending__F11_GXColorSrcUlUl10_GXTevMode14_GXBlendFactor14_GXBlendFactor(0, 1, 0, 3, 1, 0);
     fn_8028797C(f08, idx);
 }
 
@@ -213,9 +935,97 @@ struct AFX_S_Glow : AFX_S {
     long b_Prepare();
     void Apply();
     void BlurViewport();
+    unsigned long Slot(unsigned long i) { return f34[i]; }
     void ApplyNoBlur();
     void FB_FreeAll();
 };
+
+// ---- AFX_S_Glow::BlurViewport (0x8028A648): 4-tap cross blur, radius halved per pass from min(f44, 0.0125) ----
+extern "C" void GXSetTevKColorSel(long stage, long sel);
+extern "C" void WGL_SetNumIndStages__FUc(unsigned char n);
+extern "C" void PSMTXTrans(float (*m)[4], float x, float y, float z);
+extern "C" void GXLoadTexMtxImm(float (*m)[4], long id, long type);
+extern _GXColor lbl_80550050;    // 0xFFFFFFFF
+
+void AFX_S_Glow::BlurViewport() {
+    float d = f44;
+    unsigned long first = 1;
+    fn_8021814C(4);
+    lbl_8054E1C8[0xA9] = 4;
+    fn_8033C280(4);
+    WGL_SetNumIndStages__FUc(0);
+    WGL_SetNumChans(0);
+    GXSetTexCoordGen2(0, 1, 4, 0x1E, 0, 0x7D);
+    GXSetTexCoordGen2(1, 1, 4, 0x21, 0, 0x7D);
+    GXSetTexCoordGen2(2, 1, 4, 0x24, 0, 0x7D);
+    GXSetTexCoordGen2(3, 1, 4, 0x27, 0, 0x7D);
+    fn_8033FCC0(0, 0, 0, 0xFF);
+    fn_8033FCC0(1, 1, 0, 0xFF);
+    fn_8033FCC0(2, 2, 0, 0xFF);
+    fn_8033FCC0(3, 3, 0, 0xFF);
+    GXSetTevKColorSel(1, 4);
+    GXSetTevKColorSel(2, 5);
+    GXSetTevKColorSel(3, 6);
+    GXSetTevKAlphaSel(0, 0);
+    GXSetTevKAlphaSel(1, 0);
+    GXSetTevKAlphaSel(2, 5);
+    GXSetTevKAlphaSel(3, 0);
+    fn_8033F820(0, 0xF, 8, 0xC, 0xF);
+    fn_8033F8A0(0, 0, 0, 0, 1, 0);
+    fn_8033F860(0, 7, 7, 7, 6);
+    fn_8033F900(0, 0, 0, 0, 1, 0);
+    fn_8033F820(1, 0, 8, 0xE, 0xF);
+    fn_8033F8A0(1, 0, 0, 0, 1, 0);
+    fn_8033F860(1, 7, 7, 7, 6);
+    fn_8033F900(1, 0, 0, 0, 1, 0);
+    fn_8033F820(2, 0, 8, 0xE, 0xF);
+    fn_8033F8A0(2, 0, 0, 0, 1, 0);
+    fn_8033F860(2, 7, 7, 7, 6);
+    fn_8033F900(2, 0, 0, 0, 1, 0);
+    fn_8033F820(3, 0, 8, 0xE, 0xF);
+    fn_8033F8A0(3, 0, 0, 0, 1, 0);
+    fn_8033F860(3, 7, 7, 7, 6);
+    fn_8033F900(3, 0, 0, 0, 1, 0);
+    if (d > 0.0125f) d = 0.0125f;
+    while (d > 0.0015625f) {
+        float m0[3][4];
+        float m1[3][4];
+        float m2[3][4];
+        float m3[3][4];
+        PSMTXTrans(m0, d, 0.0f, 0.0f);
+        PSMTXTrans(m1, 0.0f, -d, 0.0f);
+        PSMTXTrans(m2, -d, 0.0f, 0.0f);
+        PSMTXTrans(m3, 0.0f, d, 0.0f);
+        GXLoadTexMtxImm(m0, 0x1E, 1);
+        GXLoadTexMtxImm(m1, 0x21, 1);
+        GXLoadTexMtxImm(m2, 0x24, 1);
+        GXLoadTexMtxImm(m3, 0x27, 1);
+        f08->FB_CopyEFB_VP(f34[first ? 2 : 1], f18, f1A, f1C, f1E, 2, first == 0, (enum _GXTexFmt)6, 0, 1, 0);
+        GXLoadTexObj((char*)f08 + f34[first ? 2 : 1] * 0x28 + 0x10, 0);
+        d *= 0.5f;
+        if (first == 0 && d <= 0.0015625f) {  // last pass: blend in the unblurred copy
+            fn_8021814C(6);
+            lbl_8054E1C8[0xA9] = 5;
+            fn_8033C280(5);
+            GXSetTexCoordGen2(4, 1, 4, 0x3C, 0, 0x7D);
+            GXLoadTexObj((char*)f08 + f34[2] * 0x28 + 0x10, 4);
+            GXSetTevKAlphaSel(4, 0);
+            fn_8033FCC0(4, 4, 4, 0xFF);
+            fn_8033F820(4, 8, 0, 0xF, 0xF);
+            fn_8033F8A0(4, 0, 0, 0, 1, 2);
+            fn_8033F860(4, 4, 0, 6, 7);
+            fn_8033F900(4, 0xC, 0, 0, 1, 2);
+            fn_8033FCC0(5, 4, 4, 0xFF);
+            fn_8033F820(5, 0, 8, 5, 0xF);
+            fn_8033F8A0(5, 0, 0, 0, 1, 0);
+            fn_8033F860(5, 7, 7, 7, 7);
+            fn_8033F900(5, 0, 0, 0, 1, 0);
+        }
+        _GXColor col = lbl_80550050;
+        AFX_DrawQuad_VP_Z__Ffffff8_GXColorff(qx, qy, 0.0f, 1.0f, 1.0f, col, 0.5f * qw, 0.5f * qh);
+        first = 0;
+    }
+}
 
 long AFX_S_Glow::b_Prepare() {
     f08->FB_FreeAll();
@@ -246,7 +1056,7 @@ extern "C" void GXLoadTexMtxImm(float (*m)[4], long id, long type);
 extern "C" void GXSetTexCoordGen2(long a, long b, long c, long d, long e, long f);
 extern _GXColor lbl_80550058;    // white constant, alpha replaced by the glow strength
 
-// NONMATCHING: 99% alpha byte of the colour is masked with an extra clrlwi (logic verified)
+// float -> unsigned char assigned directly (no int temporary): no clrlwi before the stb.
 void AFX_S_Glow::Apply() {
     _GXColor col = lbl_80550058;
     GXSetProjection(lbl_8054E178->f1AD24, 1);
@@ -284,8 +1094,7 @@ void AFX_S_Glow::Apply() {
     fn_8033F8A0(1, 0, 0, 0, 1, 0);
     fn_8033F860(1, 7, 7, 7, 0);
     fn_8033F900(1, 0, 0, 0, 1, 0);
-    int alpha = (int)(lbl_8054F1B0 * f40);
-    col.a = alpha;
+    col.a = lbl_8054F1B0 * f40;
     GXLoadTexObj((char*)f08 + f34[0] * 0x28 + 0x10, 0);
     GXLoadTexObj((char*)f08 + f34[1] * 0x28 + 0x10, 1);
     AFX_DrawQuad_VP_Z__Ffffff8_GXColorff(qx, qy, 0.0f, 1.0f, 1.0f, col, qw, qh);
@@ -321,6 +1130,221 @@ void AFX_S_Glow::ApplyNoBlur() {
 
 void AFX_S_Glow::FB_FreeAll() {
     for (unsigned long i = 0; i < 3; i++) fn_8028797C(f08, f34[i]);
+}
+
+// ---- AFX_S_Aspi (0x8028B394): "aspiration" distortion; a 448x448 indirect (offset) texture rebuilt once and drawn
+// rotating/scaling around the screen point (320, 240) ----
+extern "C" float fn_80038438(float x);                  // cos
+extern "C" float fn_8003834C(float x);                  // sin (x >= 0)
+extern "C" double fn_802B8454(double x);                // log
+extern "C" void DCFlushRange(void* p, unsigned long n);
+extern "C" void PSMTXIdentity(float (*m)[4]);
+extern "C" void PSMTXRotRad(float (*m)[4], char axis, float rad);
+extern "C" void PSMTXConcat(float (*a)[4], float (*b)[4], float (*ab)[4]);
+extern "C" void PSMTXScale(float (*m)[4], float x, float y, float z);
+extern "C" void GXSetIndTexMtx(long id, float (*m)[3], long scale);
+extern "C" void GXSetTevIndWarp(long a, long b, long c, long d, long e);
+extern "C" void GXSetIndTexOrder(long a, long b, long c);
+extern "C" void* memset_generic(void* p, int c, unsigned long n);
+extern unsigned char lbl_8054E19C;   // indirect texture profile (0..3)
+extern long lbl_8054E1A0;            // indirect texture built
+extern float lbl_8054E1A4;           // rotation x (degrees)
+extern float lbl_8054E1A8;           // rotation y (degrees)
+extern float lbl_8054E1AC;           // rotation z (degrees), decremented by lbl_8054E1BC each frame
+extern float lbl_8054E1B0;           // translation
+extern float lbl_8054E1B4;
+extern float lbl_8054E1B8;
+extern float lbl_8054E1BC;           // z rotation speed
+extern unsigned long lbl_8054E1C0;   // frame counter (pulse)
+extern float lbl_8054D250;           // UpdateIndirectTex arguments (unused by it)
+extern float lbl_8054D254;
+extern float lbl_8054D258;
+extern float lbl_8054D25C;
+extern unsigned char lbl_8054D260;   // offset strength (0x7F)
+
+struct AFX_S_Aspi : AFX_S {
+    char p04[4];
+    AFX_S_Buffers* f08;          // 0x08 buffer manager
+    char p0C[4];
+    unsigned long f10;           // 0x10 screen width
+    unsigned long f14;           // 0x14 screen height
+    char p18[8];
+    unsigned short f20;          // 0x20 indirect texture size
+    unsigned short f22;          // 0x22
+    unsigned char* f24;          // 0x24 indirect texture texels (IA8: dx, dy)
+    unsigned short f28;          // 0x28 centre x
+    unsigned short f2A;          // 0x2A centre y
+    char p2C[4];
+    unsigned long f30;           // 0x30 indirect texture slot (-1 = none)
+    void UpdateIndirectTex(float, float, float, float, unsigned char strength);
+};
+
+// NONMATCHING: 97.7% register allocation only (pure A-diffs; logic verified)
+void AFX_S_Aspi::UpdateIndirectTex(float, float, float, float, unsigned char strength) {
+    unsigned long c; unsigned long n; long cin; unsigned long inner; unsigned char* p; unsigned long by, bx, j, i, y, x;
+    c = (unsigned short)(f20 >> 1);
+    n = (unsigned long)f20 >> 2;
+    cin = c - 0x40;
+    inner = 0x40;
+    p = f24;
+    for (by = 0; by < n; by++) {
+        for (bx = 0; bx < n; bx++) {
+            for (j = 0; j < 4; j++) {
+                y = j + by * 4;
+                for (i = 0; i < 4; i++) {
+                    x = i + bx * 4;
+                    if (x == c && y == c) {
+                        p += 2;
+                        continue;
+                    }
+                    float dx = (float)x - (float)c;
+                    float dy = (float)y - (float)c;
+                    float d2 = dx * dx + dy * dy;
+                    float dist;
+                    if (d2 > 0.0f) {
+                        register float x2 = d2;
+                        register float r, t, d;
+                        register float c05 = 0.5f;
+                        register float c3 = 3.0f;
+                        asm {
+                            frsqrte r, x2
+                            fmuls t, r, r
+                            fmuls r, r, c05
+                            fnmsubs t, t, x2, c3
+                            fmuls r, t, r
+                            fmuls d, x2, r
+                        }
+                        dist = d;
+                    } else {
+                        dist = 0.0f;
+                    }
+                    if (dist > (float)c) {
+                        p[1] = 0x80;
+                        p[0] = 0x80;
+                        p += 2;
+                        continue;
+                    }
+                    float nx = dx / dist;
+                    float ny = dy / dist;
+                    float k;
+                    switch (lbl_8054E19C) {
+                    case 0:
+                        k = 0.1f * (0.5f * (1.0f - fn_80038438(3.1415927f * (2.0f * dist) / (float)c)));
+                        break;
+                    case 1:
+                        k = fn_80038438(3.1415927f * (4.0f * dist) / (float)c);
+                        break;
+                    case 2: {
+                        float a = (float)fn_802B8454(0.1f * (float)c + 1.0f) / (10.0f + (float)c);
+                        k = -10.0f * ((float)fn_802B8454(0.1f * dist + 1.0f) / (10.0f + dist) - a);
+                        if (k > 0.0f) k = -k;
+                        break;
+                    }
+                    case 3:
+                        if (dist > (float)inner) {
+                            float a = (float)fn_802B8454(0.1f * (float)cin + 1.0f) /
+                                      (10.0f + (float)cin);
+                            k = -10.0f * ((float)fn_802B8454(0.1f * (dist - (float)inner) + 1.0f) /
+                                              (10.0f + (dist - (float)inner)) - a);
+                        } else {
+                            k = 0.1f * (0.5f * (1.0f - fn_80038438(3.1415927f * (2.0f * dist) / (float)inner)));
+                        }
+                        break;
+                    default: {
+                        float a = (float)fn_802B8454(0.1f * (float)c + 1.0f) / (10.0f + (float)c);
+                        k = -10.0f * ((float)fn_802B8454(0.1f * dist + 1.0f) / (10.0f + dist) - a);
+                        break;
+                    }
+                    }
+                    long ox = k * ((float)strength * nx);
+                    long oy = k * ((float)strength * ny);
+                    if (x < f20 && y < f20) {
+                        p[0] = (unsigned char)(ox + 0x80);
+                        p[1] = (unsigned char)(oy + 0x80);
+                    }
+                    p += 2;
+                }
+            }
+        }
+    }
+    DCFlushRange(f24, f20 * f20 * 2);
+}
+
+// AFX_S_Aspi::Apply
+// NONMATCHING: 98.0% register allocation of the constant set-up (pure A-diffs; logic verified)
+extern "C" void fn_8028B8C4(AFX_S_Aspi* self) {
+    unsigned long sz = 0x1C0;
+    unsigned long cx = 0x140;
+    unsigned long cy = 0xF0;
+    float x, y, w, h;
+    float m[2][3] = {0};
+    w = 2.0f * (float)sz / (float)self->f10;
+    h = 2.0f * (float)sz / (float)self->f14;
+    x = 2.0f * ((float)cx / (float)self->f10 - 0.5f);
+    y = 2.0f * ((float)cy / (float)self->f14 - 0.5f);
+    self->f20 = sz;
+    self->f22 = 0;
+    self->f28 = cx;
+    self->f2A = cy;
+    unsigned long idx = fn_80287638(self->f08, 0, 0x1C0, 0x1C0, 6);
+    if (idx == 0xFFFFFFFF) return;
+    if (self->f30 == 0xFFFFFFFF) {
+        self->f30 = fn_80287638(self->f08, 0, 0x1C0, 0x1C0, 3);
+        if (self->f30 == 0xFFFFFFFF) {
+            fn_8028797C(self->f08, idx);
+            return;
+        }
+        self->f24 = *(unsigned char**)((char*)self->f08 + self->f30 * 0x28 + 0x34);
+    }
+    if (lbl_8054E1A0 == 0) {
+        self->UpdateIndirectTex(lbl_8054D250, lbl_8054D254, lbl_8054D258, lbl_8054D25C, lbl_8054D260);
+        lbl_8054E1A0++;
+    }
+    self->f08->FB_CopyEFB_VP(idx, 0x60, 0x10, 0x1C0, 0x1C0, 0, 0, (enum _GXTexFmt)6, 0, 0, 0);
+    AFX_PrepareBlending__F11_GXColorSrcUlUl10_GXTevMode14_GXBlendFactor14_GXBlendFactor(0, 1, 0, 3, 1, 0);
+    fn_8021814C(1);
+    WGL_SetNumIndStages__FUc(1);
+    lbl_8054E1C8[0xA9] = 1;
+    fn_8033C280(1);
+    WGL_SetNumChans(0);
+    GXSetTexCoordGen2(0, 1, 4, 0x3C, 0, 0x7D);
+    GXSetIndTexOrder(0, 0, 1);
+    GXSetTevIndWarp(0, 0, 1, 0, 1);
+    float a = 3.1415927f * (float)lbl_8054E1C0++ / 15.0f;
+    float s;
+    if (a < 0.0f) s = -fn_8003834C(-a);
+    else s = fn_8003834C(a);
+    float scale = 0.5f * (s - 1.0f);
+    lbl_8054E1AC = lbl_8054E1AC - lbl_8054E1BC;
+    if (0.0f == lbl_8054E1AC) lbl_8054E1AC = -1.0f;
+    float r[3][4];
+    float mt[3][4];
+    PSMTXIdentity(mt);
+    PSMTXRotRad(r, 'x', 0.017453292f * lbl_8054E1A4);
+    PSMTXConcat(r, mt, mt);
+    PSMTXRotRad(r, 'y', 0.017453292f * lbl_8054E1A8);
+    PSMTXConcat(r, mt, mt);
+    PSMTXRotRad(r, 'z', 0.017453292f * lbl_8054E1AC);
+    PSMTXConcat(r, mt, mt);
+    PSMTXTrans(r, lbl_8054E1B0, lbl_8054E1B4, lbl_8054E1B8);
+    PSMTXConcat(r, mt, mt);
+    PSMTXScale(r, scale, scale, scale);
+    PSMTXConcat(r, mt, mt);
+    m[0][0] = mt[0][0];
+    m[0][1] = mt[0][1];
+    m[0][2] = 0.0f;
+    m[1][0] = mt[1][0];
+    m[1][1] = mt[1][1];
+    m[1][2] = 0.0f;
+    GXSetIndTexMtx(1, m, 1);
+    GXLoadTexObj((char*)self->f08 + idx * 0x28 + 0x10, 0);
+    GXLoadTexObj((char*)self->f08 + self->f30 * 0x28 + 0x10, 1);
+    _GXColor col = {0, 0, 0, 0};
+    AFX_DrawQuad_VP_Z__Ffffff8_GXColorff(x - 0.5f * w, y - 0.5f * h, 0.0f, 1.0f, 1.0f, col, w, h);
+    WGL_SetNumIndStages__FUc(0);
+    memset_generic(m, 0, 0x18);
+    GXSetIndTexMtx(1, m, 1);
+    fn_8028797C(self->f08, idx);
 }
 
 // ---- AFX_S_Refraction / AFX_S_Water: EFB copy of the refraction rectangle into two slots ----
@@ -403,17 +1427,14 @@ extern "C" void WGL_SetNumIndStages__FUc(unsigned char n);
 extern "C" void* memset_generic(void* p, int c, unsigned long n);
 extern "C" void AFX_DrawQuad_VP_Z__Ffffff8_GXColorff(float, float, float, float, float, _GXColor, float, float);
 
-// NONMATCHING: 97% register allocation of the distortion matrix and its zeroing loop (logic verified)
+// NONMATCHING: 99.9% float register of the scale product (logic verified). `float m[2][3] = {0}` declared after the
+// two products gives the target stw/stwu zeroing loop.
 void AFX_S_Refraction::Apply() {
     GXInvalidateTexAll();
-    float m[2][3];
-    float ratio = f44 * ((float)f10 / (float)f14);
-    float scale = f44 * (0.00390625f * (float)f10);
-    unsigned long* zw = (unsigned long*)((char*)&m[0][0] - 4);
-    for (unsigned long i = 0; i < 3; i++) {
-        zw[1] = 0;
-        *(zw += 2) = 0;
-    }
+    float k = f44;
+    float ratio = k * ((float)f10 / (float)f14);
+    float scale = k * (0.00390625f * (float)f10);
+    float m[2][3] = {0};
     m[0][1] = scale;
     m[1][0] = ratio;
     RetreiveIndTexture();

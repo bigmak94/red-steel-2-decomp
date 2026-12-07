@@ -39,28 +39,26 @@ extern long lbl_8054DE20;           // VM stack byte cursor
 extern long lbl_8054DE24;           // VM stack count
 
 extern "C" void* memcpy(void* d, const void* s, unsigned long n);
-extern "C" unsigned long fn_80076DE4(void* universe, void* base, unsigned long hi, unsigned long lo);
+extern "C" unsigned long fn_80076DE4(void* universe, void* table, unsigned short type, unsigned long index);  // ViD::po_ModifierGetByType in R4
 extern "C" long fn_8007E2C0();
 extern "C" void fn_8007E434(long);
 extern "C" OBJ* fn_80090490();
 
 // Handle resolve (encoded or raw pointer) followed by the consume (next -> current).
-// The call result is kept in the handle variable (target keeps m in the handle's register).
+// The call result is kept in the handle variable; the context+0x20000 local, the (unsigned short) type parameter and
+// index cast make it match. Pop results must be declared AT their assignment (after the macro), else regs swap.
 #define MDF_RESOLVE_CONSUME(m) { \
-    unsigned long h_ = *(unsigned long*)(lbl_8054DDF0 + 0x2380C); \
+    char* s_ = lbl_8054DDF0 + 0x20000; \
+    unsigned long h_ = *(unsigned long*)(s_ + 0x380C); \
     if (h_ & 1) { \
         if (h_ & 0x10000) \
-            h_ = fn_80076DE4(lbl_8054DD84, *(char**)(lbl_8054DD84 + 0xC) + 0x18, (h_ & 0xFFFF0000UL) >> 17, (unsigned short)((unsigned long)(unsigned short)h_ >> 1)); \
+            h_ = fn_80076DE4(lbl_8054DD84, *(char**)(lbl_8054DD84 + 0xC) + 0x18, (h_ & 0xFFFF0000UL) >> 17, (unsigned short)((h_ & 0xFFFF) >> 1)); \
         else \
-            h_ = fn_80076DE4(lbl_8054DD84, *(char**)(lbl_8054DDF0 + 0x23804) + 0x2C, (h_ & 0xFFFF0000UL) >> 17, (unsigned short)((unsigned long)(unsigned short)h_ >> 1)); \
+            h_ = fn_80076DE4(lbl_8054DD84, *(char**)(s_ + 0x3804) + 0x2C, (h_ & 0xFFFF0000UL) >> 17, (unsigned short)((h_ & 0xFFFF) >> 1)); \
     } \
     m = (MDF*)h_; \
     *(unsigned long*)(lbl_8054DDF0 + 0x2380C) = *(unsigned long*)(lbl_8054DDF0 + 0x23810); \
 }
-
-// VM vector push: 12 bytes copied to the value buffer, pointer pushed on the pointer stack.
-#define MDF_PUSH_V(v) { memcpy(lbl_8054DE18 + lbl_8054DE20, &(v), 12); long n_ = lbl_8054DE24;      \
-    lbl_8054DE1C[n_] = lbl_8054DE18 + lbl_8054DE20; lbl_8054DE24 = n_ + 1; lbl_8054DE20 = lbl_8054DE20 + 12; }
 
 // Vector getter: *out = *m->s41(packed). Called by the native below (out of line). Exact.
 extern "C" void fn_80122984(MDF* m, long x, long y, MTH_tt_Vector3* out) {
@@ -71,34 +69,31 @@ extern "C" void fn_80122984(MDF* m, long x, long y, MTH_tt_Vector3* out) {
     o[2] = v[2];
 }
 
-// NONMATCHING: 86% handle-resolve block scheduling and register choice (logic verified)
 extern "C" char* fn_801229DC(char* pc) {
     MTH_tt_Vector3 v;
-    long x, y;
     MDF* m;
     MDF_RESOLVE_CONSUME(m);
-    y = fn_8007E2C0();
-    x = fn_8007E2C0();
+    long y = fn_8007E2C0();
+    long x = fn_8007E2C0();
     fn_80122984(m, x, y, &v);
-    MDF_PUSH_V(v);
+    memcpy(lbl_8054DE18 + lbl_8054DE20, &v, 12);
+    lbl_8054DE1C[lbl_8054DE24++] = lbl_8054DE18 + lbl_8054DE20;
+    lbl_8054DE20 += 12;
     return pc + 4;
 }
 
-// NONMATCHING: 88% handle-resolve block scheduling and register choice (logic verified)
 extern "C" char* fn_80122AF8(char* pc) {
     MDF* m;
-    long x, y, z;
     MDF_RESOLVE_CONSUME(m);
-    z = fn_8007E2C0();
-    y = fn_8007E2C0();
-    x = fn_8007E2C0();
+    long z = fn_8007E2C0();
+    long y = fn_8007E2C0();
+    long x = fn_8007E2C0();
     m->s40((y << 16) | x, z);
     return pc + 4;
 }
 
 void* MDF_OwnerGet_C(MDF* m) { return m->owner; }
 
-// NONMATCHING: 89% handle-resolve block scheduling and register choice (logic verified)
 extern "C" char* fn_80122BEC(char* pc) {
     MDF* m;
     MDF_RESOLVE_CONSUME(m);
@@ -108,7 +103,6 @@ extern "C" char* fn_80122BEC(char* pc) {
 
 unsigned short MDF_GetType_C(MDF* m) { return m->type; }
 
-// NONMATCHING: 89% handle-resolve block scheduling and register choice (logic verified)
 extern "C" char* fn_80122CB0(char* pc) {
     MDF* m;
     MDF_RESOLVE_CONSUME(m);
@@ -117,7 +111,6 @@ extern "C" char* fn_80122CB0(char* pc) {
 }
 
 // Resolves the handle (result unused) and pushes 0.
-// NONMATCHING: 89% handle-resolve block scheduling and register choice (logic verified)
 extern "C" char* fn_80122D6C(char* pc) {
     MDF* m;
     MDF_RESOLVE_CONSUME(m);
@@ -126,7 +119,6 @@ extern "C" char* fn_80122D6C(char* pc) {
 }
 
 // Pops one value and discards it, then consumes the handle.
-// NONMATCHING: 89% handle-resolve block scheduling and register choice (logic verified)
 extern "C" char* fn_80122E20(char* pc) {
     MDF* m;
     fn_8007E2C0();
@@ -136,7 +128,6 @@ extern "C" char* fn_80122E20(char* pc) {
 
 long MDF_IsRender_C(MDF* m) { return (m->flags & 0x8) != 0; }
 
-// NONMATCHING: 90% handle-resolve block scheduling and register choice (logic verified)
 extern "C" char* fn_80122EE4(char* pc) {
     MDF* m;
     MDF_RESOLVE_CONSUME(m);
@@ -146,7 +137,6 @@ extern "C" char* fn_80122EE4(char* pc) {
 
 long MDF_IsApply_C(MDF* m) { return (m->flags & 0x2) != 0; }
 
-// NONMATCHING: 90% handle-resolve block scheduling and register choice (logic verified)
 extern "C" char* fn_80122FC0(char* pc) {
     MDF* m;
     MDF_RESOLVE_CONSUME(m);
@@ -156,7 +146,6 @@ extern "C" char* fn_80122FC0(char* pc) {
 
 void MDF_Reinit_C(MDF* m) { m->s4(); }
 
-// NONMATCHING: 90% handle-resolve block scheduling and register choice (logic verified)
 extern "C" char* fn_80123098(char* pc) {
     MDF* m;
     MDF_RESOLVE_CONSUME(m);
@@ -164,14 +153,11 @@ extern "C" char* fn_80123098(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 87% handle-resolve block scheduling and register choice (logic verified)
 extern "C" char* fn_80123160(char* pc) {
     MDF* m;
-    OBJ* a;
-    OBJ* b;
     MDF_RESOLVE_CONSUME(m);
-    a = fn_80090490();
-    b = fn_80090490();
+    OBJ* a = fn_80090490();
+    OBJ* b = fn_80090490();
     m->s45(b, a);
     return pc + 4;
 }
@@ -181,7 +167,6 @@ void MDF_ApplyDistSet_C(MDF* m, long a, long b) {
     m->distB = (unsigned short)b;
 }
 
-// NONMATCHING: 87% handle-resolve block scheduling and register choice (logic verified)
 extern "C" char* fn_80123250(char* pc) {
     MDF* m;
     long a, b;
@@ -192,7 +177,6 @@ extern "C" char* fn_80123250(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 90% handle-resolve block scheduling and register choice (logic verified)
 extern "C" char* fn_80123320(char* pc) {
     MDF* m;
     MDF_RESOLVE_CONSUME(m);

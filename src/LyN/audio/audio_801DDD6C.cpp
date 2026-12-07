@@ -85,18 +85,20 @@ public:
     virtual void f7();
     virtual void f8();
     virtual void f9();
-    virtual void* f10(void* user);
+    virtual void* f10(const void* user);
 };
 
+// The copied members are `mutable`: Copy(const SLib_aux_user*) in the target loads each field right before its
+// store (one f0 temp); with plain members CW assumes stores to *this cannot change the const *src and hoists the loads.
 class SLib_aux_user {
 public:
-    unsigned long w0;          // +0x00
+    mutable unsigned long w0;  // +0x00
     unsigned long flags;       // +0x04
     void* curve;               // +0x08 MTH_tt_Curve*
-    float f0c;                 // +0x0C
-    float f10;                 // +0x10
-    float f14;                 // +0x14
-    unsigned long mode18;      // +0x18
+    mutable float f0c;         // +0x0C
+    mutable float f10;         // +0x10
+    mutable float f14;         // +0x14
+    mutable unsigned long mode18;  // +0x18
     void ConvertYMode(unsigned long);
     bool b_IsSupported() const;
     void Copy(const SLib_aux_user* src);
@@ -112,7 +114,7 @@ public:
     void NotifyUpdate(const SLib_smx_instance* smx, SLib_aux* aux);
     void NotifyPlay();
     void NotifyStop();
-    SLib_aux_user* user;       // +0x00
+    const SLib_aux_user* user; // +0x00 (const, as in the ctor: gives the target's reload pattern in NotifyUpdate)
     float f4;                  // +0x04
     float f8;                  // +0x08
     long state;               // +0x0C
@@ -210,367 +212,530 @@ SLib_aux_user* SLib_aux_user::po_Duplicate() const {
 }
 
 // ---- SLib_aux_user::Copy(const SLib_aux_user*) ----
-// NONMATCHING: 78.4% field copies scheduled differently; logic verified against the asm
 void SLib_aux_user::Copy(const SLib_aux_user* src) {
     if (!src) return;
     flags = src->flags;
     if (curve) MTH_CurveDestroyFile((MTH_tt_Curve*)curve);
     curve = src->curve;
     if (curve) LOA_AddRefToAddress(curve, 1);
-    float t = src->f0c;
-    f0c = t;
-    t = src->f10;
-    f10 = t;
-    t = src->f14;
-    f14 = t;
-    unsigned long w = src->w0;
-    w0 = w;
+    f0c = src->f0c;
+    f10 = src->f10;
+    f14 = src->f14;
+    w0 = src->w0;
     mode18 = src->mode18;
 }
 
 // ---- SLib_aux_user::ConvertYMode(unsigned long): maps the low mode word to the store offset and flags ----
-// NONMATCHING: 88.7% switch lowered as a compare tree in the target; case bodies verified against the asm
+// (each case: flags &= ~bits; flags |= 0x100; flags |= type; then the offset - matches as separate statements)
 void SLib_aux_user::ConvertYMode(unsigned long) {
-    unsigned long f0v = flags;
-    switch (f0v & 0xFFF00) {
+    switch (flags & 0xFFF00) {
     case 0x2700:
+        flags &= ~0x2700;
+        flags |= 0x100;
+        flags |= 0x4000;
         mode18 = 0;
-        flags = ((f0v & ~0x2700) | 0x100 | 0x4000);
         return;
     case 0x2800:
+        flags &= ~0x2700;
+        flags |= 0x100;
+        flags |= 0x2000;
         mode18 = 4;
-        flags = ((f0v & ~0x2700) | 0x100 | 0x2000);
         return;
     case 0x2900:
+        flags &= ~0x2900;
+        flags |= 0x100;
+        flags |= 0x4000;
         mode18 = 0;
-        flags = ((f0v & ~0x2900) | 0x100 | 0x4000);
         return;
     case 0x2A00:
+        flags &= ~0x2A00;
+        flags |= 0x100;
+        flags |= 0x3000;
         mode18 = 4;
-        flags = ((f0v & ~0x2A00) | 0x100 | 0x3000);
         return;
     case 0x2B00:
+        flags &= ~0x2B00;
+        flags |= 0x100;
+        flags |= 0x3000;
         mode18 = 8;
-        flags = ((f0v & ~0x2B00) | 0x100 | 0x3000);
         return;
     case 0x2C00:
+        flags &= ~0x2C00;
+        flags |= 0x100;
+        flags |= 0x2000;
         mode18 = 0x10;
-        flags = ((f0v & ~0x2C00) | 0x100 | 0x2000);
         return;
     case 0x2D00:
+        flags &= ~0x2D00;
+        flags |= 0x100;
+        flags |= 0x2000;
         mode18 = 0xC;
-        flags = ((f0v & ~0x2D00) | 0x100 | 0x2000);
         return;
     case 0x100:
+        flags &= 0xFFFFFEFF;
+        flags |= 0x100;
+        flags |= 0x4000;
         mode18 = 0;
-        flags = ((f0v & 0xFFFFFEFF) | 0x100 | 0x4000);
         return;
     case 0x200:
+        flags &= 0xFFFFFDFF;
+        flags |= 0x100;
+        flags |= 0x3000;
         mode18 = 0x18;
-        flags = ((f0v & 0xFFFFFDFF) | 0x100 | 0x3000);
         return;
     case 0x300:
+        flags &= 0xFFFFFCFF;
+        flags |= 0x100;
+        flags |= 0x3000;
         mode18 = 0x10;
-        flags = ((f0v & 0xFFFFFCFF) | 0x100 | 0x3000);
         return;
     case 0x400:
+        flags &= 0xFFFFFBFF;
+        flags |= 0x100;
+        flags |= 0x3000;
         mode18 = 0x14;
-        flags = ((f0v & 0xFFFFFBFF) | 0x100 | 0x3000);
         return;
     case 0x500:
+        flags &= ~0x500;
+        flags |= 0x100;
+        flags |= 0x3000;
         mode18 = 0xC;
-        flags = ((f0v & ~0x500) | 0x100 | 0x3000);
         return;
     case 0x600:
+        flags &= 0xFFFFF9FF;
+        flags |= 0x100;
+        flags |= 0x2000;
         mode18 = 4;
-        flags = ((f0v & 0xFFFFF9FF) | 0x100 | 0x2000);
         return;
     case 0x2E00:
+        flags &= ~0x2E00;
+        flags |= 0x100;
+        flags |= 0x4000;
         mode18 = 0;
-        flags = ((f0v & ~0x2E00) | 0x100 | 0x4000);
         return;
     case 0x2F00:
+        flags &= ~0x2F00;
+        flags |= 0x100;
+        flags |= 0x3000;
         mode18 = 4;
-        flags = ((f0v & ~0x2F00) | 0x100 | 0x3000);
         return;
     case 0x3000:
+        flags &= 0xFFFFCFFF;
+        flags |= 0x100;
+        flags |= 0x3000;
         mode18 = 0x14;
-        flags = ((f0v & 0xFFFFCFFF) | 0x100 | 0x3000);
         return;
     case 0x3100:
+        flags &= ~0x3100;
+        flags |= 0x100;
+        flags |= 0x3000;
         mode18 = 0x10;
-        flags = ((f0v & ~0x3100) | 0x100 | 0x3000);
         return;
     case 0x3200:
+        flags &= ~0x3200;
+        flags |= 0x100;
+        flags |= 0x3000;
         mode18 = 0xC;
-        flags = ((f0v & ~0x3200) | 0x100 | 0x3000);
         return;
     case 0x3300:
+        flags &= ~0x3200;
+        flags |= 0x100;
+        flags |= 0x2000;
         mode18 = 8;
-        flags = ((f0v & ~0x3200) | 0x100 | 0x2000);
         return;
     case 0x2100:
+        flags &= ~0x2100;
+        flags |= 0x100;
+        flags |= 0x4000;
         mode18 = 0;
-        flags = ((f0v & ~0x2100) | 0x100 | 0x4000);
         return;
     case 0x2200:
+        flags &= ~0x2200;
+        flags |= 0x100;
+        flags |= 0x3000;
         mode18 = 4;
-        flags = ((f0v & ~0x2200) | 0x100 | 0x3000);
         return;
     case 0x2300:
+        flags &= ~0x2300;
+        flags |= 0x100;
+        flags |= 0x3000;
         mode18 = 0xC;
-        flags = ((f0v & ~0x2300) | 0x100 | 0x3000);
         return;
     case 0x2400:
+        flags &= ~0x2400;
+        flags |= 0x100;
+        flags |= 0x3000;
         mode18 = 0x10;
-        flags = ((f0v & ~0x2400) | 0x100 | 0x3000);
         return;
     case 0x2500:
+        flags &= ~0x2500;
+        flags |= 0x100;
+        flags |= 0x3000;
         mode18 = 8;
-        flags = ((f0v & ~0x2500) | 0x100 | 0x3000);
         return;
     case 0x2600:
+        flags &= ~0x2600;
+        flags |= 0x100;
+        flags |= 0x3000;
         mode18 = 0x14;
-        flags = ((f0v & ~0x2600) | 0x100 | 0x3000);
         return;
     case 0x4D00:
+        flags &= ~0x4D00;
+        flags |= 0x100;
+        flags |= 0x4000;
         mode18 = 0;
-        flags = ((f0v & ~0x4D00) | 0x100 | 0x4000);
         return;
     case 0x4E00:
+        flags &= ~0x4E00;
+        flags |= 0x100;
+        flags |= 0x2000;
         mode18 = 4;
-        flags = ((f0v & ~0x4E00) | 0x100 | 0x2000);
         return;
     case 0x4F00:
+        flags &= ~0x4F00;
+        flags |= 0x100;
+        flags |= 0x3000;
         mode18 = 8;
-        flags = ((f0v & ~0x4F00) | 0x100 | 0x3000);
         // fallthrough
     case 0x5000:
+        flags &= ~0x5000;
+        flags |= 0x100;
+        flags |= 0x2000;
         mode18 = 0xC;
-        flags = ((flags & ~0x5000) | 0x100 | 0x2000);
         return;
     case 0x5100:
+        flags &= ~0x5100;
+        flags |= 0x100;
+        flags |= 0x3000;
         mode18 = 0x10;
-        flags = ((f0v & ~0x5100) | 0x100 | 0x3000);
         return;
     case 0x5200:
+        flags &= ~0x5200;
+        flags |= 0x100;
+        flags |= 0x3000;
         mode18 = 0x14;
-        flags = ((f0v & ~0x5200) | 0x100 | 0x3000);
         return;
     case 0x5300:
+        flags &= ~0x5300;
+        flags |= 0x100;
+        flags |= 0x2000;
         mode18 = 0x18;
-        flags = ((f0v & ~0x5300) | 0x100 | 0x2000);
         return;
     case 0x5400:
+        flags &= ~0x5400;
+        flags |= 0x100;
+        flags |= 0x3000;
         mode18 = 0x1C;
-        flags = ((f0v & ~0x5400) | 0x100 | 0x3000);
         return;
     case 0x5500:
+        flags &= ~0x5500;
+        flags |= 0x100;
+        flags |= 0x3000;
         mode18 = 0x20;
-        flags = ((f0v & ~0x5500) | 0x100 | 0x3000);
         return;
     case 0x5600:
+        flags &= ~0x5600;
+        flags |= 0x100;
+        flags |= 0x2000;
         mode18 = 0x24;
-        flags = ((f0v & ~0x5600) | 0x100 | 0x2000);
         return;
     case 0x5700:
+        flags &= ~0x5700;
+        flags |= 0x100;
+        flags |= 0x3000;
         mode18 = 0x28;
-        flags = ((f0v & ~0x5700) | 0x100 | 0x3000);
         return;
     case 0x3400:
+        flags &= ~0x3400;
+        flags |= 0x100;
+        flags |= 0x4000;
         mode18 = 0;
-        flags = ((f0v & ~0x3400) | 0x100 | 0x4000);
         return;
     case 0x3500:
+        flags &= ~0x3500;
+        flags |= 0x100;
+        flags |= 0x3000;
         mode18 = 0x18;
-        flags = ((f0v & ~0x3500) | 0x100 | 0x3000);
         return;
     case 0x3600:
+        flags &= ~0x3600;
+        flags |= 0x100;
+        flags |= 0x3000;
         mode18 = 0x10;
-        flags = ((f0v & ~0x3600) | 0x100 | 0x3000);
         return;
     case 0x5800:
+        flags &= ~0x5800;
+        flags |= 0x100;
+        flags |= 0x2000;
         mode18 = 8;
-        flags = ((f0v & ~0x5800) | 0x100 | 0x2000);
         return;
     case 0x3700:
+        flags &= ~0x3700;
+        flags |= 0x100;
+        flags |= 0x3000;
         mode18 = 0x14;
-        flags = ((f0v & ~0x3700) | 0x100 | 0x3000);
         return;
     case 0x3800:
+        flags &= 0xFFFFC7FF;
+        flags |= 0x100;
+        flags |= 0x3000;
         mode18 = 0xC;
-        flags = ((f0v & 0xFFFFC7FF) | 0x100 | 0x3000);
         return;
     case 0x3A00:
+        flags &= ~0x3A00;
+        flags |= 0x100;
+        flags |= 0x2000;
         mode18 = 4;
-        flags = ((f0v & ~0x3A00) | 0x100 | 0x2000);
         return;
     case 0x3B00:
+        flags &= ~0x3B00;
+        flags |= 0x100;
+        flags |= 0x4000;
         mode18 = 0;
-        flags = ((f0v & ~0x3B00) | 0x100 | 0x4000);
         // fallthrough
     case 0x3C00:
+        flags &= 0xFFFFC3FF;
+        flags |= 0x100;
+        flags |= 0x3000;
         mode18 = 4;
-        flags = ((flags & 0xFFFFC3FF) | 0x100 | 0x3000);
         return;
     case 0x3D00:
+        flags &= ~0x3D00;
+        flags |= 0x100;
+        flags |= 0x2000;
         mode18 = 8;
-        flags = ((f0v & ~0x3D00) | 0x100 | 0x2000);
         return;
     case 0x3E00:
+        flags &= 0xFFFFC1FF;
+        flags |= 0x100;
+        flags |= 0x2000;
         mode18 = 0xC;
-        flags = ((f0v & 0xFFFFC1FF) | 0x100 | 0x2000);
         return;
     case 0x4600:
+        flags &= ~0x4600;
+        flags |= 0x100;
+        flags |= 0x4000;
         mode18 = 0;
-        flags = ((f0v & ~0x4600) | 0x100 | 0x4000);
         return;
     case 0x4700:
+        flags &= ~0x4700;
+        flags |= 0x100;
+        flags |= 0x2000;
         mode18 = 4;
-        flags = ((f0v & ~0x4700) | 0x100 | 0x2000);
         return;
     case 0x4800:
+        flags &= ~0x4800;
+        flags |= 0x100;
+        flags |= 0x2000;
         mode18 = 8;
-        flags = ((f0v & ~0x4800) | 0x100 | 0x2000);
         return;
     case 0x1F00:
+        flags &= 0xFFFFE0FF;
+        flags |= 0x100;
+        flags |= 0x4000;
         mode18 = 0;
-        flags = ((f0v & 0xFFFFE0FF) | 0x100 | 0x4000);
         return;
     case 0x2000:
+        flags &= 0xFFFFDFFF;
+        flags |= 0x100;
+        flags |= 0x2000;
         mode18 = 0x10;
-        flags = ((f0v & 0xFFFFDFFF) | 0x100 | 0x2000);
         return;
     case 0x900:
+        flags &= ~0x900;
+        flags |= 0x100;
+        flags |= 0x2000;
         mode18 = 0x14;
-        flags = ((f0v & ~0x900) | 0x100 | 0x2000);
         return;
     case 0xA00:
+        flags &= ~0xA00;
+        flags |= 0x100;
+        flags |= 0x2000;
         mode18 = 0x18;
-        flags = ((f0v & ~0xA00) | 0x100 | 0x2000);
         return;
     case 0xB00:
+        flags &= ~0xB00;
+        flags |= 0x100;
+        flags |= 0x3000;
         mode18 = 0x2C;
-        flags = ((f0v & ~0xB00) | 0x100 | 0x3000);
         return;
     case 0xC00:
+        flags &= 0xFFFFF3FF;
+        flags |= 0x100;
+        flags |= 0x3000;
         mode18 = 0x40;
-        flags = ((f0v & 0xFFFFF3FF) | 0x100 | 0x3000);
         return;
     case 0xD00:
+        flags &= ~0xD00;
+        flags |= 0x100;
+        flags |= 0x3000;
         mode18 = 0x1C;
-        flags = ((f0v & ~0xD00) | 0x100 | 0x3000);
         return;
     case 0xE00:
+        flags &= 0xFFFFF1FF;
+        flags |= 0x100;
+        flags |= 0x3000;
         mode18 = 0x20;
-        flags = ((f0v & 0xFFFFF1FF) | 0x100 | 0x3000);
         return;
     case 0xF00:
+        flags &= 0xFFFFF0FF;
+        flags |= 0x100;
+        flags |= 0x3000;
         mode18 = 0x24;
-        flags = ((f0v & 0xFFFFF0FF) | 0x100 | 0x3000);
         return;
     case 0x1000:
+        flags &= 0xFFFFEFFF;
+        flags |= 0x100;
+        flags |= 0x2000;
         mode18 = 0x28;
-        flags = ((f0v & 0xFFFFEFFF) | 0x100 | 0x2000);
         return;
     case 0x1200:
+        flags &= ~0x1200;
+        flags |= 0x100;
+        flags |= 0x3000;
         mode18 = 0x30;
-        flags = ((f0v & ~0x1200) | 0x100 | 0x3000);
         return;
     case 0x1300:
+        flags &= ~0x1300;
+        flags |= 0x100;
+        flags |= 0x3000;
         mode18 = 0x34;
-        flags = ((f0v & ~0x1300) | 0x100 | 0x3000);
         return;
     case 0x1400:
+        flags &= ~0x1400;
+        flags |= 0x100;
+        flags |= 0x3000;
         mode18 = 0x38;
-        flags = ((f0v & ~0x1400) | 0x100 | 0x3000);
         return;
     case 0x1500:
+        flags &= ~0x1500;
+        flags |= 0x100;
+        flags |= 0x3000;
         mode18 = 0x44;
-        flags = ((f0v & ~0x1500) | 0x100 | 0x3000);
         return;
     case 0x1600:
+        flags &= ~0x1600;
+        flags |= 0x100;
+        flags |= 0x3000;
         mode18 = 0x48;
-        flags = ((f0v & ~0x1600) | 0x100 | 0x3000);
         return;
     case 0x1700:
+        flags &= ~0x1700;
+        flags |= 0x100;
+        flags |= 0x3000;
         mode18 = 0x4C;
-        flags = ((f0v & ~0x1700) | 0x100 | 0x3000);
         return;
     case 0x1800:
+        flags &= 0xFFFFE7FF;
+        flags |= 0x100;
+        flags |= 0x3000;
         mode18 = 0x50;
-        flags = ((f0v & 0xFFFFE7FF) | 0x100 | 0x3000);
         return;
     case 0x1900:
+        flags &= ~0x1900;
+        flags |= 0x100;
+        flags |= 0x3000;
         mode18 = 0x54;
-        flags = ((f0v & ~0x1900) | 0x100 | 0x3000);
         return;
     case 0x1A00:
+        flags &= ~0x1A00;
+        flags |= 0x100;
+        flags |= 0x3000;
         mode18 = 0x58;
-        flags = ((f0v & ~0x1A00) | 0x100 | 0x3000);
         return;
     case 0x1B00:
+        flags &= ~0x1B00;
+        flags |= 0x100;
+        flags |= 0x3000;
         mode18 = 0x5C;
-        flags = ((f0v & ~0x1B00) | 0x100 | 0x3000);
         return;
     case 0x1C00:
+        flags &= 0xFFFFE3FF;
+        flags |= 0x100;
+        flags |= 0x3000;
         mode18 = 0x60;
-        flags = ((f0v & 0xFFFFE3FF) | 0x100 | 0x3000);
         return;
     case 0x1D00:
+        flags &= ~0x1D00;
+        flags |= 0x100;
+        flags |= 0x3000;
         mode18 = 0x64;
-        flags = ((f0v & ~0x1D00) | 0x100 | 0x3000);
         return;
     case 0x1E00:
+        flags &= 0xFFFFE1FF;
+        flags |= 0x100;
+        flags |= 0x3000;
         mode18 = 0x68;
-        flags = ((f0v & 0xFFFFE1FF) | 0x100 | 0x3000);
         return;
     case 0x1100:
+        flags &= 0xFFFFE1FF;
+        flags |= 0x100;
+        flags |= 0x2000;
         mode18 = 0x3C;
-        flags = ((f0v & 0xFFFFE1FF) | 0x100 | 0x2000);
         return;
     case 0x4900:
+        flags &= ~0x4900;
+        flags |= 0x100;
+        flags |= 0x4000;
         mode18 = 0;
-        flags = ((f0v & ~0x4900) | 0x100 | 0x4000);
         return;
     case 0x4A00:
+        flags &= ~0x4A00;
+        flags |= 0x100;
+        flags |= 0x3000;
         mode18 = 4;
-        flags = ((f0v & ~0x4A00) | 0x100 | 0x3000);
         return;
     case 0x4B00:
+        flags &= ~0x4B00;
+        flags |= 0x100;
+        flags |= 0x3000;
         mode18 = 8;
-        flags = ((f0v & ~0x4B00) | 0x100 | 0x3000);
         return;
     case 0x4C00:
+        flags &= ~0x4C00;
+        flags |= 0x100;
+        flags |= 0x2000;
         mode18 = 0xC;
-        flags = ((f0v & ~0x4C00) | 0x100 | 0x2000);
         return;
     case 0x3F00:
+        flags &= 0xFFFFC0FF;
+        flags |= 0x100;
+        flags |= 0x4000;
         mode18 = 0;
-        flags = ((f0v & 0xFFFFC0FF) | 0x100 | 0x4000);
         return;
     case 0x4000:
+        flags &= 0xFFFFBFFF;
+        flags |= 0x100;
+        flags |= 0x3000;
         mode18 = 0x18;
-        flags = ((f0v & 0xFFFFBFFF) | 0x100 | 0x3000);
         return;
     case 0x4100:
+        flags &= ~0x4100;
+        flags |= 0x100;
+        flags |= 0x2000;
         mode18 = 8;
-        flags = ((f0v & ~0x4100) | 0x100 | 0x2000);
         return;
     case 0x4200:
+        flags &= ~0x4200;
+        flags |= 0x100;
+        flags |= 0x2000;
         mode18 = 0x10;
-        flags = ((f0v & ~0x4200) | 0x100 | 0x2000);
         return;
     case 0x4300:
+        flags &= ~0x4300;
+        flags |= 0x100;
+        flags |= 0x2000;
         mode18 = 4;
-        flags = ((f0v & ~0x4300) | 0x100 | 0x2000);
         return;
     case 0x4400:
+        flags &= ~0x4400;
+        flags |= 0x100;
+        flags |= 0x2000;
         mode18 = 0xC;
-        flags = ((f0v & ~0x4400) | 0x100 | 0x2000);
         return;
     case 0x4500:
-        flags = (f0v | 0x100 | 0x2000);
+        flags |= 0x100;
+        flags |= 0x2000;
         mode18 = 0x14;
         return;
     }
@@ -583,7 +748,7 @@ bool SLib_aux_user::b_IsSupported() const {
 
 // ---- SLib_aux_user_instance ctor (__ct__22SLib_aux_user_instanceFPC13SLib_aux_user) ----
 SLib_aux_user_instance::SLib_aux_user_instance(const SLib_aux_user* u) {
-    user = (SLib_aux_user*)u;
+    user = u;
     f4 = 0.0f;
     f8 = 0.0f;
     state = 0;
@@ -602,86 +767,84 @@ void SLib_aux_user_instance::Notify(te_Notification n, const SLib_smx_instance* 
     }
 }
 
+
 // ---- SLib_aux_user_instance::NotifyUpdate: advances the time/value of one aux user and writes the output ----
-// NONMATCHING: 73.0% the target reorders the mode-range compares and reloads user->curve in several paths; logic verified
+// NONMATCHING: 99.2% register allocation only (user/hi swapped r4/r6 in the curve-range part, f-regs of the
+// (f10 - f8) / f0c ramp and of the second state-2 compare); logic verified block by block against the asm
 void SLib_aux_user_instance::NotifyUpdate(const SLib_smx_instance* smx, SLib_aux* aux) {
-    SLib_aux_user* u = user;
-    if (u->curve != 0) {
-        if (state == 4 || state == 0) return;
-        if (state == 1) {
-            unsigned long mb = u->flags & 0xFF;
-            if (mb >= 1 && mb <= 0x10) {
-                float f = *(const float*)((const char*)smx + 0x19C + mb * 4);
-                if (u->f14 == 0.0f) f4 = f;
-                else f4 = f / u->f14;
-            } else if (mb >= 0x11 && mb <= 0x30) {
-                float f = *(const float*)(lbl_804BF0D0 + mb * 4 - 0x44);
-                if (u->f14 == 0.0f) f4 = f;
-                else f4 = f / u->f14;
+    if (user->curve != 0) {
+        long s = state;
+        if (s == 4) return;
+        if (s == 0) return;
+        unsigned long mb = user->flags & 0xFF;
+        if (s == 1) {
+            if (mb >= 1 && 0x10 >= mb) {
+                if (user->f14) f4 = ((const float*)((const char*)smx + 0x19C))[mb] / user->f14;
+                else f4 = ((const float*)((const char*)smx + 0x19C))[mb];
+            } else if (mb >= 0x11 && 0x30 >= mb) {
+                if (user->f14) f4 = ((float*)(lbl_804BF0D0 - 0x44))[mb] / user->f14;
+                else f4 = ((float*)(lbl_804BF0D0 - 0x44))[mb];
             } else if (mb == 0x31) {
-                float dt = *(float*)((char*)lbl_8054E004 + 0x9D0);
-                if (u->f14 == 0.0f) f4 = f4 + dt;
-                else f4 = f4 + dt / u->f14;
+                if (user->f14) f4 = f4 + *(float*)((char*)lbl_8054E004 + 0x9D0) / user->f14;
+                else f4 = f4 + *(float*)((char*)lbl_8054E004 + 0x9D0);
             }
             // range handling against the curve bounds
-            CRange_* c = (CRange_*)user->curve;
-            unsigned long hi = u->flags & 0xFFF00000;
             float t = f4;
+            CRange_* c = (CRange_*)user->curve;
+            unsigned long hi = user->flags & 0xFFF00000;
             if (t > c->hi) {
                 if (hi & 0x80000000u) {
                     f4 = c->hi;
-                    f8 = MTH_f32_CurveInterpolate((const MTH_tt_Curve*)user->curve, c->hi);
+                    f8 = MTH_f32_CurveInterpolate((const MTH_tt_Curve*)user->curve, f4);
                 } else if (hi & 0x20000000u) {
                     f4 = c->hi;
-                    f8 = MTH_f32_CurveInterpolate((const MTH_tt_Curve*)user->curve, c->hi);
+                    f8 = MTH_f32_CurveInterpolate((const MTH_tt_Curve*)user->curve, f4);
                     state = 3;
                 } else if (hi & 0x40000000u) {
-                    f4 = (u->f10 - f8) / u->f0c;
+                    f4 = (user->f10 - f8) / user->f0c;
                     state = 2;
                 } else if (hi & 0x10000000u) {
-                    while (f4 > c->hi) f4 -= (c->hi - c->lo);
+                    while (f4 > ((CRange_*)user->curve)->hi)
+                        f4 = f4 - (((float*)user->curve)[1] - ((float*)user->curve)[0]);
                     f8 = MTH_f32_CurveInterpolate((const MTH_tt_Curve*)user->curve, f4);
                 }
-            } else if (t >= c->lo) {
-                f8 = MTH_f32_CurveInterpolate((const MTH_tt_Curve*)user->curve, t);
-            } else {
+            } else if (t < c->lo) {
                 if (hi & 0x80000000u) {
                     f4 = c->lo;
-                    f8 = MTH_f32_CurveInterpolate((const MTH_tt_Curve*)user->curve, c->lo);
+                    f8 = MTH_f32_CurveInterpolate((const MTH_tt_Curve*)user->curve, f4);
                 } else if (hi & 0x20000000u) {
                     f4 = c->lo;
-                    f8 = MTH_f32_CurveInterpolate((const MTH_tt_Curve*)user->curve, c->lo);
+                    f8 = MTH_f32_CurveInterpolate((const MTH_tt_Curve*)user->curve, f4);
                     state = 3;
                 } else if (hi & 0x40000000u) {
-                    f4 = (u->f10 - f8) / u->f0c;
+                    f4 = (user->f10 - f8) / user->f0c;
                     state = 2;
                 } else if (hi & 0x10000000u) {
-                    while (f4 < c->lo) f4 += (c->hi - c->lo);
+                    while (f4 < ((CRange_*)user->curve)->lo)
+                        f4 = f4 + (((float*)user->curve)[1] - ((float*)user->curve)[0]);
                     f8 = MTH_f32_CurveInterpolate((const MTH_tt_Curve*)user->curve, f4);
                 }
+            } else {
+                f8 = MTH_f32_CurveInterpolate((const MTH_tt_Curve*)c, t);
             }
-        } else if (state == 2) {
-            float dt = *(float*)((char*)lbl_8054E004 + 0x9D0);
+        } else if (s == 2) {
             float t = f4;
-            f8 = t * dt + f8;
-            if (t > 0.0f) {
-                if (f8 >= u->f10) {
-                    f8 = u->f10;
-                    state = 3;
-                }
-            }
-            if (t < 0.0f) {
-                if (f8 <= u->f10) {
-                    f8 = u->f10;
-                    state = 3;
-                }
+            f8 = t * *(float*)((char*)lbl_8054E004 + 0x9D0) + f8;
+            if (t > 0.0f && f8 >= user->f10) {
+                f8 = user->f10;
+                state = 3;
+            } else if (f4 < 0.0f && f8 <= user->f10) {
+                f8 = user->f10;
+                state = 3;
             }
         }
     }
     // output: the aux block returned by the virtual at slot 10 gets f8 in the stored type
-    unsigned long mode = u->flags & 0xF000;
-    unsigned long off = u->mode18;
-    char* base = (char*)aux->f10(u);
+    unsigned long off;
+    long mode;
+    mode = user->flags & 0xF000;
+    off = user->mode18;
+    char* base = (char*)aux->f10(user);
     long iv = (long)(0.5f + f8);
     switch (mode) {
     case 0x1000:
@@ -696,17 +859,17 @@ void SLib_aux_user_instance::NotifyUpdate(const SLib_smx_instance* smx, SLib_aux
     case 0x4000:
         *(long*)(base + off) = (long)(100.0f * f8 + 0.5f);
         break;
-    case 0x5000:
-        *(short*)(base + off) = (short)iv;
-        break;
     case 0x6000:
         *(unsigned short*)(base + off) = (unsigned short)iv;
         break;
-    case 0x7000:
-        *(signed char*)(base + off) = (signed char)iv;
+    case 0x5000:
+        *(short*)(base + off) = (short)iv;
         break;
     case 0x8000:
         *(unsigned char*)(base + off) = (unsigned char)iv;
+        break;
+    case 0x7000:
+        *(signed char*)(base + off) = (signed char)iv;
         break;
     }
 }
@@ -720,15 +883,16 @@ void SLib_aux_user_instance::NotifyPlay() {
 }
 
 // ---- SLib_aux_user_instance::NotifyStop ----
-// NONMATCHING: 98.2% branch layout of the final mode test
 void SLib_aux_user_instance::NotifyStop() {
-    unsigned long hi = user->flags & 0xFFF00000;
+    unsigned long hi;
+    unsigned long f = user->flags;
+    hi = f & 0xFFF00000;
     if (hi & 0x02000000) {
         state = 4;
         return;
     }
     if (!(hi & 0x00100000)) return;
-    if ((user->flags & 0xFF) == 0x31) f4 = 0.0f;
+    if ((f & 0xFF) == 0x31) f4 = 0.0f;
     state = 1;
 }
 
@@ -796,10 +960,7 @@ extern "C" void* __ct__27SLib_insert_instance_dirmicFP11SLib_insert(void* self, 
 }
 
 // ---- SLib_insert_instance_dirmic::iComputeVol: volume in percent from the curves of one micro insert ----
-// NONMATCHING: 99.5% the stack slots of dist and angle are swapped (same logic)
-long SLib_insert_instance_dirmic::iComputeVol(SLib_tt_MicroInsert* mi, float dist, float angle) {
-    float d = dist;
-    float a = angle;
+long SLib_insert_instance_dirmic::iComputeVol(SLib_tt_MicroInsert* mi, float d, float a) {
     long r = 0;
     SLib_tt_MicroInsert_* m = (SLib_tt_MicroInsert_*)mi;
     if (m->c0) {
@@ -816,10 +977,7 @@ long SLib_insert_instance_dirmic::iComputeVol(SLib_tt_MicroInsert* mi, float dis
 }
 
 // ---- SLib_insert_instance_dirmic::fComputeFilter: frequency limit from the two filter curves ----
-// NONMATCHING: 99.7% the stack slots of dist and angle are swapped (same logic)
-float SLib_insert_instance_dirmic::fComputeFilter(SLib_tt_MicroInsert* mi, float dist, float angle) {
-    float d = dist;
-    float a = angle;
+float SLib_insert_instance_dirmic::fComputeFilter(SLib_tt_MicroInsert* mi, float d, float a) {
     float r = 20000.0f;
     SLib_tt_MicroInsert_* m = (SLib_tt_MicroInsert_*)mi;
     if (m->c4) {
@@ -837,96 +995,128 @@ float SLib_insert_instance_dirmic::fComputeFilter(SLib_tt_MicroInsert* mi, float
 }
 
 // ---- SLib_insert_instance_dirmic::ProcessMicroInsert: per active micro insert, volume/filter/cap update ----
-// NONMATCHING: 89.8% vector math is paired-single asm; the target allocates the float constants (f26-f31) in another order
+// The vector math is inline paired-single asm (VecSub, CrossProduct n = vd x a, SquareMag, Normalize) written with
+// register-variable operands so the compiler allocates f0-f6; constants/pointers are function-scope register locals
+// (declaration order = callee-saved register order) assigned inside the loop and hoisted by the compiler.
 void SLib_insert_instance_dirmic::ProcessMicroInsert(SLib_instance* inst_, unsigned long id) {
     SLib_instance_* inst = (SLib_instance_*)inst_;
-    long var23 = 0;
-    unsigned long acc = 20000;
-    register float angle_r;
-    register float zero = 0.0f;
-    register float k57 = 57.29578f;
-    register float dist_r;
-    register float half = 0.5f;
-    register float three = 3.0f;
+    MTH_tt_Vector3 a;
+    MTH_tt_Vector3 n;
+    MTH_tt_Vector3 vd;
+    register MTH_tt_Vector3* pa;
+    register MTH_tt_Vector3* pvd;
+    register MTH_tt_Vector3* pn;
+    register float three;
+    register float half;
+    float dist;
+    register float k57;
+    register float zero;
+    float angle;
+    unsigned long acc;
+    SLib_active_micro_* m;
+    SLib* sl_id;
+    long vol;
+    vol = 0;
+    acc = 20000;
     if (inst) {
         long cursor = 0;
-        SLib* sl_id = (SLib*)id;
+        sl_id = (SLib*)id;
         unsigned long mask = sl_id->GetOutputFromRouting(inst->routing);
-        SLib_active_micro_* m = (SLib_active_micro_*)sl_id->GetNextActiveMicro(cursor);
+        m = (SLib_active_micro_*)sl_id->GetNextActiveMicro(cursor);
         while (m) {
             if ((mask & (1u << m->index)) && m->ins) {
                 float* orient = (float*)inst->sl->pt_GetMicroOrientation(m->index);
                 float* owner = (float*)inst->sl->pt_GetMicroOwner(m->index);
-                if (orient) {
-                    MTH_tt_Vector3 a;
-                    MTH_tt_Vector3 vd;
-                    MTH_tt_Vector3 n;
-                    if (owner) MTH_M_VecCopy(&a, (MTH_tt_Vector3*)((char*)owner + 0x10));
-                    register MTH_tt_Vector3* pp = &inst->pos;
-                    register MTH_tt_Vector3* pvd = &vd;
-                    register MTH_tt_Vector3* pn = &n;
-                    register MTH_tt_Vector3* pa = &a;
-                    register float* po = orient;
-                    asm {
-                        psq_l f1, 0(pp), 0, 0
-                        psq_l f0, 0(po), 0, 0
-                        ps_sub f0, f1, f0
-                        psq_st f0, 0(pvd), 0, 0
-                        psq_l f1, 8(pp), 1, 0
-                        psq_l f0, 8(po), 1, 0
-                        ps_sub f0, f1, f0
-                        psq_st f0, 8(pvd), 1, 0
+                MTH_tt_Vector3* pos = &inst->pos;
+                if (orient && pos) {
+                    zero = 0.0f;
+                    half = 0.5f;
+                    three = 3.0f;
+                    k57 = 57.29578f;
+                    pa = &a;
+                    pvd = &vd;
+                    pn = &n;
+                    if (owner) {
+                        register const MTH_tt_Vector3* src = (const MTH_tt_Vector3*)((char*)owner + 0x10);
+                        register float c;
+                        asm {
+                            psq_l c, 0(src), 0, 0
+                            psq_st c, 0(pa), 0, 0
+                            psq_l c, 8(src), 1, 0
+                            psq_st c, 8(pa), 1, 0
+                        }
                     }
-                    dist_r = PSVECMag(&vd);
-                    asm {
-                        psq_l f5, 0(pa), 0, 0
-                        lfs f0, 8(pvd)
-                        psq_l f6, 0(pvd), 0, 0
-                        ps_merge10 f2, f5, f5
-                        ps_mul f3, f5, f0
-                        lfs f4, 8(pa)
-                        ps_muls0 f0, f5, f6
-                        ps_msub f3, f6, f4, f3
-                        ps_msub f0, f6, f2, f0
-                        ps_merge11 f5, f3, f3
-                        ps_merge01 f6, f3, f0
-                        psq_st f5, 0(pn), 1, 0
-                        ps_neg f6, f6
-                        psq_st f6, 4(pn), 0, 0
-                        psq_l f1, 0(pn), 0, 0
-                        lfs f0, 8(pn)
-                        ps_mul f1, f1, f1
-                        ps_madd f0, f0, f0, f1
-                        ps_sum0 f0, f0, f1, f1
+                    register MTH_tt_Vector3* pp = pos;
+                    register float* po = orient;
+                    {
+                        register float o_xy, p_xy, o_z, p_z;
+                        asm {
+                            psq_l p_xy, 0(pp), 0, 0
+                            psq_l o_xy, 0(po), 0, 0
+                            ps_sub o_xy, p_xy, o_xy
+                            psq_st o_xy, 0(pvd), 0, 0
+                            psq_l p_z, 8(pp), 1, 0
+                            psq_l o_z, 8(po), 1, 0
+                            ps_sub o_z, p_z, o_z
+                            psq_st o_z, 8(pvd), 1, 0
+                        }
+                    }
+                    dist = PSVECMag(pvd);
+                    {
+                        register float bz, a_yx, t0, a_z, axy, bxy;
+                        asm {
+                            psq_l axy, 0(pa), 0, 0
+                            lfs bz, 8(pvd)
+                            psq_l bxy, 0(pvd), 0, 0
+                            ps_merge10 a_yx, axy, axy
+                            ps_mul t0, axy, bz
+                            lfs a_z, 8(pa)
+                            ps_muls0 bz, axy, bxy
+                            ps_msub t0, bxy, a_z, t0
+                            ps_msub bz, bxy, a_yx, bz
+                            ps_merge11 axy, t0, t0
+                            ps_merge01 bxy, t0, bz
+                            psq_st axy, 0(pn), 1, 0
+                            ps_neg bxy, bxy
+                            psq_st bxy, 4(pn), 0, 0
+                        }
                     }
                     register float s_r;
-                    asm { fmr s_r, f0 }
-                    if (s_r != 0.0f) {
+                    {
+                        register float v_xy, v_z;
                         asm {
-                            frsqrte f1, s_r
-                            psq_l f4, 0(pn), 0, 0
-                            psq_l f3, 8(pn), 1, 0
-                            fmuls f2, f1, f1
-                            fmuls f1, f1, half
-                            fnmsubs f2, f2, s_r, three
-                            fmuls f0, f2, f1
-                            ps_muls0 f1, f4, f0
-                            ps_muls0 f0, f3, f0
-                            psq_st f1, 0(pn), 0, 0
-                            psq_st f0, 8(pn), 1, 0
+                            psq_l v_xy, 0(pn), 0, 0
+                            lfs v_z, 8(pn)
+                            ps_mul v_xy, v_xy, v_xy
+                            ps_madd s_r, v_z, v_z, v_xy
+                            ps_sum0 s_r, s_r, v_xy, v_xy
+                        }
+                    }
+                    if (zero != s_r) {
+                        register float r, rxy, rs, w0, w1, n_z, n_xy;
+                        asm {
+                            frsqrte rs, s_r
+                            psq_l n_xy, 0(pn), 0, 0
+                            psq_l n_z, 8(pn), 1, 0
+                            fmuls w0, rs, rs
+                            fmuls w1, rs, half
+                            fnmsubs w0, w0, s_r, three
+                            fmuls r, w0, w1
+                            ps_muls0 rxy, n_xy, r
+                            ps_muls0 r, n_z, r
+                            psq_st rxy, 0(pn), 0, 0
+                            psq_st r, 8(pn), 1, 0
                         }
                     } else {
-                        n.z = 0.0f;
-                        n.y = 0.0f;
-                        n.x = 0.0f;
+                        n.z = zero;
+                        n.y = zero;
+                        n.x = zero;
                     }
-                    angle_r = k57 * MTH_f32_Vec3Angle(&a, &vd, &n);
-                    SLib_tt_MicroInsert_* ins = (SLib_tt_MicroInsert_*)m->ins;
-                    if (ins->c0) var23 = iComputeVol((SLib_tt_MicroInsert*)ins, dist_r, angle_r);
-                    if (ins->c4) {
+                    angle = k57 * MTH_f32_Vec3Angle(&a, &vd, &n);
+                    if (((SLib_tt_MicroInsert_*)m->ins)->c0) vol = iComputeVol(m->ins, dist, angle);
+                    if (((SLib_tt_MicroInsert_*)m->ins)->c4) {
                         inst->flags8 |= 0x100;
-                        float fv = fComputeFilter((SLib_tt_MicroInsert*)ins, dist_r, angle_r);
-                        long v = (long)(0.5f + fv);
+                        long v = (long)(half + fComputeFilter(m->ins, dist, angle));
                         long mk = (v - 50) >> 31;
                         long lo = (mk & 50) | (v & ~mk);
                         mk = (20000 - lo) >> 31;
@@ -942,7 +1132,7 @@ void SLib_insert_instance_dirmic::ProcessMicroInsert(SLib_instance* inst_, unsig
         } else {
             inst->cap7c = acc;
         }
-        inst->acc78 += var23;
+        inst->acc78 += vol;
     }
 }
 

@@ -16,12 +16,13 @@
 
 struct ACT_Seg_ { unsigned short kind; unsigned short start; unsigned short len; };
 struct ACT_SegList_ { ACT_Seg_** items; unsigned long count; };
+struct ACT_Slots_ { char pad[0x30]; char* slots[5]; };     // slot 0 = current
 
 extern void* lbl_8054DDF0;                  // script-VM globals (handle queue at +0x2380C, next at +0x23810)
 extern void* lbl_8054DD84;                  // universe (ViD singleton)
 extern float lbl_8054F060;                  // 0.0f
 
-extern "C" void* fn_80076DE4(void* universe, void* pool, unsigned long index, unsigned short gen);
+extern "C" unsigned long fn_80076DE4(void* vid, void* table, unsigned short type, unsigned long index);  // ViD::po_ModifierGetByType in R4
 extern "C" long fn_8007E2C0();              // pop long
 extern "C" float fn_8007F238();             // pop float
 extern "C" void* fn_8007E2EC();             // pop pointer
@@ -39,24 +40,12 @@ extern "C" long fn_8008E254(char* table, unsigned long key, void** out);
 
 // Takes the current ACT: the handle at lbl_8054DDF0 + 0x2380C is resolved when bit 0 is set (bit 16 selects the
 // universe pool, otherwise the ACT slot pool at +0x23804); the pending handle at +0x23810 then becomes current.
-#define ACT_TAKE(dst) { \
-    unsigned long v_ = *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c); \
-    if (v_ & 1) { \
-        if (v_ & 0x10000) { \
-            *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DD84 + 0xc) + 0x18, (v_ & 0xFFFF0000) >> 17, (v_ & 0xFFFF) >> 1); \
-        } else { \
-            *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DDF0 + 0x23804) + 0x2c, (v_ & 0xFFFF0000) >> 17, (v_ & 0xFFFF) >> 1); \
-        } \
-    } \
-    dst = (ACT*)*(char**)((char*)lbl_8054DDF0 + 0x2380c); \
-    *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = *(unsigned long*)((char*)lbl_8054DDF0 + 0x23810); \
-}
+#define ACT_TAKE(dst) {     char* s_ = (char*)lbl_8054DDF0 + 0x20000;     unsigned long v_ = *(unsigned long*)(s_ + 0x380c);     if (v_ & 1) {         if (v_ & 0x10000) {             *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DD84 + 0xc) + 0x18, (v_ & 0xffff0000) >> 17, (unsigned short)((v_ & 0xffff) >> 1));         } else {             *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)(s_ + 0x3804) + 0x2c, (v_ & 0xffff0000) >> 17, (unsigned short)((v_ & 0xffff) >> 1));         }     }     dst = *(ACT**)((char*)lbl_8054DDF0 + 0x2380c);     *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = *(unsigned long*)((char*)lbl_8054DDF0 + 0x23810); }
 
 // ---- 0x8008EDD0: u8 blend duration of the current slot
 unsigned char ACT_CurBlendDurationGet_C(ACT* a) { return U8AT(PTRAT(a, 0x30), 0x1b7); }
 
 // ---- 0x8008EDDC: native, pushes the blend duration of the current ACT
-// NONMATCHING: 86% current-ACT take sequence: register allocation of the handle-queue base
 extern "C" char* fn_8008EDDC(char* pc) {
     ACT* cur;
     ACT_TAKE(cur);
@@ -65,18 +54,16 @@ extern "C" char* fn_8008EDDC(char* pc) {
 }
 
 // ---- 0x8008EEB0: u16 blend frame (blend time 0x1BC converted with mode 1, frame 60)
-// NONMATCHING: 88% slot pointer copied to a second register before the call
 unsigned short ACT_CurBlendFrameGet_C(ACT* a) {
-    char* slot = PTRAT(a, 0x30);
-    return (unsigned short)fn_80085200(60, 1, FLTAT(slot, 0x1bc));
+    float t = FLTAT(PTRAT(a, 0x30), 0x1bc);
+    return (unsigned short)fn_80085200(60, 1, t);
 }
 
-// ---- 0x8008EEE4: native, pushes the blend frame of the current ACT
-// NONMATCHING: 88% current-ACT take sequence: register allocation of the handle-queue base
+// ---- 0x8008EEE4: native, pushes the blend frame of the current ACT (ACT_CurBlendFrameGet_C written in place: the target inlines it)
 extern "C" char* fn_8008EEE4(char* pc) {
     ACT* cur;
     ACT_TAKE(cur);
-    fn_8007E434(ACT_CurBlendFrameGet_C(cur));
+    fn_8007E434((unsigned short)fn_80085200(60, 1, FLTAT(PTRAT(cur, 0x30), 0x1bc)));
     return pc + 4;
 }
 
@@ -84,7 +71,6 @@ extern "C" char* fn_8008EEE4(char* pc) {
 void ACT_CurPlaySpeedSet_C(ACT* a, float f) { fn_800837F8(a, 0, f); }
 
 // ---- 0x8008EFD0: native, pops a float and sets the play speed of the current ACT
-// NONMATCHING: 87% current-ACT take sequence: register allocation of the handle-queue base
 extern "C" char* fn_8008EFD0(char* pc) {
     ACT* cur;
     ACT_TAKE(cur);
@@ -96,7 +82,6 @@ extern "C" char* fn_8008EFD0(char* pc) {
 float ACT_CurPlaySpeedGet_C(ACT* a) { return FLTAT(PTRAT(a, 0x30), 0x4c); }
 
 // ---- 0x8008F0B4: native, pushes the play speed of the current ACT
-// NONMATCHING: 87% current-ACT take sequence: register allocation of the handle-queue base
 extern "C" char* fn_8008F0B4(char* pc) {
     ACT* cur;
     ACT_TAKE(cur);
@@ -108,7 +93,6 @@ extern "C" char* fn_8008F0B4(char* pc) {
 long ACT_CurFinished_C(ACT* a) { return fn_800865D8(a, 0); }
 
 // ---- 0x8008F190: native, pushes the finished flag of the current ACT
-// NONMATCHING: 87% current-ACT take sequence: register allocation of the handle-queue base
 extern "C" char* fn_8008F190(char* pc) {
     ACT* cur;
     ACT_TAKE(cur);
@@ -120,7 +104,6 @@ extern "C" char* fn_8008F190(char* pc) {
 long ACT_CurIsTransition_C(ACT* a) { return fn_80087370(a, 0); }
 
 // ---- 0x8008F26C: native, pushes the transition flag of the current ACT
-// NONMATCHING: 87% current-ACT take sequence: register allocation of the handle-queue base
 extern "C" char* fn_8008F26C(char* pc) {
     ACT* cur;
     ACT_TAKE(cur);
@@ -142,7 +125,6 @@ long ACT_ItemCurFramesNbGet_C(ACT* a) {
 }
 
 // ---- 0x8008F3B8: native, pushes the frame count of the current item
-// NONMATCHING: 86% current-ACT take sequence: register allocation of the handle-queue base
 extern "C" char* fn_8008F3B8(char* pc) {
     ACT* cur;
     ACT_TAKE(cur);
@@ -151,24 +133,18 @@ extern "C" char* fn_8008F3B8(char* pc) {
 }
 
 // ---- 0x8008F488: does the segment list of (id) hold a segment of kind (key)?
-// NONMATCHING: 91% extra saved register and loop register allocation
 long ACT_CurHasSignal_C(ACT* a, long id, long key) {
-    void* list = 0;
+    void* list;
     if (!fn_8008E254((char*)a + 0xe8, id, &list)) return 0;
     ACT_SegList_* sl = (ACT_SegList_*)list;
-    unsigned long n = 0;
-    unsigned long off = 0;
-    for (unsigned long i = 0; i < sl->count; i++) {
-        ACT_Seg_* sg = *(ACT_Seg_**)((char*)sl->items + off);
-        if (sg->kind == (unsigned short)key) break;
-        n++;
-        off += 4;
+    unsigned long i;
+    for (i = 0; i < sl->count; i++) {
+        if ((unsigned short)key == sl->items[i]->kind) break;
     }
-    return n < sl->count;
+    return i < sl->count;
 }
 
 // ---- 0x8008F518: native, pops key and id and pushes ACT_CurHasSignal_C(current, id, key)
-// NONMATCHING: 88% current-ACT take sequence: register allocation of the handle-queue base
 extern "C" char* fn_8008F518(char* pc) {
     ACT* cur;
     ACT_TAKE(cur);
@@ -179,61 +155,53 @@ extern "C" char* fn_8008F518(char* pc) {
 }
 
 // ---- 0x8008F600: copies the kinds of the segments of (id) that overlap [lo, hi] into out (at most maxn); returns the count
-// NONMATCHING: 87% segment-copy loop: register allocation
 extern "C" long fn_8008F600(ACT* a, long id, long lo, long hi, unsigned long* out, unsigned long maxn) {
-    void* list = 0;
+    void* list;
+    unsigned long i = 0;
     unsigned long found = 0;
-    unsigned long ioff = 0;
-    unsigned long ooff = 0;
     if (!fn_8008E254((char*)a + 0xe8, id, &list)) return 0;
-    ACT_SegList_* sl = (ACT_SegList_*)list;
-    unsigned long n = (maxn < sl->count) ? maxn : sl->count;
-    for (unsigned long i = 0; i < n; i++) {
-        ACT_Seg_* sg = *(ACT_Seg_**)((char*)sl->items + ioff);
-        if (sg->start <= (unsigned short)hi) {
-            if ((long)(sg->start + sg->len - 1) >= (long)(unsigned short)lo) {
-                found++;
-                *(unsigned long*)((char*)out + ooff) = sg->kind;
-                ooff += 4;
-            }
+    unsigned long n = (maxn < ((ACT_SegList_*)list)->count) ? maxn : ((ACT_SegList_*)list)->count;
+    for (; i < n; i++) {
+        ACT_Seg_* sg = ((ACT_SegList_*)list)->items[i];
+        if (sg->start <= (unsigned short)hi && (long)(sg->start + sg->len - 1) >= (long)(unsigned short)lo) {
+            out[found] = sg->kind;
+            found++;
         }
-        ioff += 4;
     }
     return found;
 }
 
 // ---- 0x8008F6CC: native, pops maxn, out pointer, hi, lo and id, pushes fn_8008F600(current, ...)
-// NONMATCHING: 89% current-ACT take sequence and pop order register allocation
 extern "C" char* fn_8008F6CC(char* pc) {
     ACT* cur;
+    long maxn, hi, lo;
+    unsigned long* out;
     ACT_TAKE(cur);
-    long maxn = fn_8007E2C0();
-    unsigned long* out = (unsigned long*)fn_8007E2EC();
-    long hi = fn_8007E2C0();
-    long lo = fn_8007E2C0();
+    maxn = fn_8007E2C0();
+    out = (unsigned long*)fn_8007E2EC();
+    hi = fn_8007E2C0();
+    lo = fn_8007E2C0();
     long id = fn_8007E2C0();
     fn_8007E434(fn_8008F600(cur, id, lo, hi, out, maxn));
     return pc + 4;
 }
 
 // ---- 0x8008F7D8: copies the kinds of the segments of (id) into out (at most maxn); returns the count
-// NONMATCHING: 90% segment-copy loop: list reload and register allocation
 extern "C" long fn_8008F7D8(ACT* a, long id, unsigned long* out, unsigned long maxn) {
-    void* list = 0;
-    unsigned long ioff = 0;
+    void* list;
+    unsigned long i;
     unsigned long written = 0;
+    i = 0;
     if (!fn_8008E254((char*)a + 0xe8, id, &list)) return 0;
     unsigned long n = (maxn < ((ACT_SegList_*)list)->count) ? maxn : ((ACT_SegList_*)list)->count;
-    for (unsigned long i = 0; i < n; i++) {
+    for (; i < n; i++) {
         written++;
-        *(unsigned long*)((char*)out + ioff) = (*(ACT_Seg_**)((char*)((ACT_SegList_*)list)->items + ioff))->kind;
-        ioff += 4;
+        out[i] = ((ACT_SegList_*)list)->items[i]->kind;
     }
     return written;
 }
 
 // ---- 0x8008F86C: native, pops maxn, out pointer and id, pushes fn_8008F7D8(current, id, out, maxn)
-// NONMATCHING: 88% current-ACT take sequence: register allocation of the handle-queue base
 extern "C" char* fn_8008F86C(char* pc) {
     ACT* cur;
     ACT_TAKE(cur);
@@ -245,21 +213,19 @@ extern "C" char* fn_8008F86C(char* pc) {
 }
 
 // ---- 0x8008F960: OR of the signal bits (record +0xA) of the five layer slots; slot 0 always, the others when flag 0x2 is set
-// NONMATCHING: 97% slot loop: register allocation of the OR accumulator
+// NONMATCHING: 98.5% slot loop: register allocation only (accumulator r8 / slot r6 / record r5 in the target); logic verified
 extern "C" unsigned long fn_8008F960(char* a) {
     unsigned long m = 0;
     for (unsigned long i = 0; i < 5; i++) {
-        char* slot = PTRAT(a, 0x30 + i * 4);
-        char* rec = PTRAT(slot, 0x44);
-        if (rec == 0) continue;
+        char* slot = ((ACT_Slots_*)a)->slots[i];
+        if (PTRAT(slot, 0x44) == 0) continue;
         if (i >= 1 && !(U8AT(slot, 0x17e) & 0x2)) continue;
-        m |= U16AT(rec, 0xa);
+        m |= U16AT(PTRAT(slot, 0x44), 0xa);
     }
     return m;
 }
 
 // ---- 0x8008F9BC: native, pushes fn_8008F960(current)
-// NONMATCHING: 86% current-ACT take sequence: register allocation of the handle-queue base
 extern "C" char* fn_8008F9BC(char* pc) {
     ACT* cur;
     ACT_TAKE(cur);
@@ -268,18 +234,16 @@ extern "C" char* fn_8008F9BC(char* pc) {
 }
 
 // ---- 0x8008FA8C: OR of the signal bits of the five layer slots, masked with m
-// NONMATCHING: 99% slot loop: base+index operand order
 extern "C" unsigned long fn_8008FA8C(char* a, unsigned long mask) {
     unsigned long m = 0;
     for (unsigned long i = 0; i < 5; i++) {
-        char* rec = PTRAT(PTRAT(a, 0x30 + i * 4), 0x44);
+        char* rec = PTRAT(((ACT_Slots_*)a)->slots[i], 0x44);
         if (rec != 0) m |= U16AT(rec, 0xa);
     }
     return m & mask;
 }
 
 // ---- 0x8008FAC8: native, pops a mask and pushes fn_8008FA8C(current, mask)
-// NONMATCHING: 87% current-ACT take sequence: register allocation of the handle-queue base
 extern "C" char* fn_8008FAC8(char* pc) {
     ACT* cur;
     ACT_TAKE(cur);

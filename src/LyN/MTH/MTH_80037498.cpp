@@ -1,9 +1,12 @@
-// MTH 4x4 / 3x3 matrix helpers (main.dol 0x80037498-0x800387A8, part of a larger TU): comparison, products,
-// transposes, inverse and axis rotations. Matrices are row-major: m[i][j] at 0x10*i + 4*j.
+// MTH 4x4 / 3x3 matrix helpers (main.dol 0x80037498-0x80038BA8, part of the original MTH_matrix44_WII.cpp, which
+// continues in MTH_80038BA8.cpp): comparison, products, transposes, inverse, axis rotations, sin/cos, axis-angle,
+// look-at frames and Euler matrices. Matrices are row-major (row vectors): m[i][j] at 0x10*i + 4*j.
+// Several routines are hand-written paired-single assembly in the original (asm functions below); their
+// comments give the exact math for a portable C version.
 #include "LyN/lyn.h"
 
 extern "C" float fn_80016250(float f);                                   // fabsf
-extern "C" void fn_80037CE0(float x, float* s, float* c);                // sin/cos of x in [0, 2pi) (see below)
+extern "C" float fn_80037CE0(float x);   // (sin x, cos x) pair in f1 for x in [0, 2pi) (asm, see below)
 extern "C" void fn_80033584(MTH_tt_Vector3* out, const MTH_tt_Vector3* in);   // normalize
 void MTH_Vec3CrossProduct(MTH_tt_Vector3* out, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
 void CosSin(float a, float* c, float* s);
@@ -11,29 +14,26 @@ void MTH_Matrix44SetIdentity(MTH_tt_Matrix44* m);
 bool MTH_b_Vec3NullEpsilon(const MTH_tt_Vector3* v, float eps);
 
 // Compares the first 3x3 block (and optionally row 3 / column 3) with a tolerance.
-// NONMATCHING: 79.3% branch layout of the nine-entry compare chain and register order differ (logic verified)
-bool MTH_b_Matrix44EqualEpsilon(const MTH_tt_Matrix44* a,
-                                                                              const MTH_tt_Matrix44* b,
-                                                                              float eps, unsigned long row3,
-                                                                              unsigned long col3) {
-    if (!(fn_80016250(a->m[0][0] - b->m[0][0]) < eps)) return false;
-    if (!(fn_80016250(a->m[0][1] - b->m[0][1]) < eps)) return false;
-    if (!(fn_80016250(a->m[0][2] - b->m[0][2]) < eps)) return false;
-    if (!(fn_80016250(a->m[1][0] - b->m[1][0]) < eps)) return false;
-    if (!(fn_80016250(a->m[1][1] - b->m[1][1]) < eps)) return false;
-    if (!(fn_80016250(a->m[1][2] - b->m[1][2]) < eps)) return false;
-    if (!(fn_80016250(a->m[2][0] - b->m[2][0]) < eps)) return false;
-    if (!(fn_80016250(a->m[2][1] - b->m[2][1]) < eps)) return false;
-    if (!(fn_80016250(a->m[2][2] - b->m[2][2]) < eps)) return false;
+bool MTH_b_Matrix44EqualEpsilon(const MTH_tt_Matrix44* a, const MTH_tt_Matrix44* b, float eps,
+                                unsigned long row3, unsigned long col3) {
+    if (!(fn_80016250(a->m[0][0] - b->m[0][0]) < eps && fn_80016250(a->m[0][1] - b->m[0][1]) < eps &&
+          fn_80016250(a->m[0][2] - b->m[0][2]) < eps && fn_80016250(a->m[1][0] - b->m[1][0]) < eps &&
+          fn_80016250(a->m[1][1] - b->m[1][1]) < eps && fn_80016250(a->m[1][2] - b->m[1][2]) < eps &&
+          fn_80016250(a->m[2][0] - b->m[2][0]) < eps && fn_80016250(a->m[2][1] - b->m[2][1]) < eps &&
+          fn_80016250(a->m[2][2] - b->m[2][2]) < eps)) {
+        return false;
+    }
     if (row3) {
-        if (!(fn_80016250(a->m[3][0] - b->m[3][0]) < eps)) return false;
-        if (!(fn_80016250(a->m[3][1] - b->m[3][1]) < eps)) return false;
-        if (!(fn_80016250(a->m[3][2] - b->m[3][2]) < eps)) return false;
+        if (!(fn_80016250(a->m[3][0] - b->m[3][0]) < eps && fn_80016250(a->m[3][1] - b->m[3][1]) < eps &&
+              fn_80016250(a->m[3][2] - b->m[3][2]) < eps)) {
+            return false;
+        }
     }
     if (col3) {
-        if (!(fn_80016250(a->m[0][3] - b->m[0][3]) < eps)) return false;
-        if (!(fn_80016250(a->m[1][3] - b->m[1][3]) < eps)) return false;
-        if (!(fn_80016250(a->m[2][3] - b->m[2][3]) < eps)) return false;
+        if (!(fn_80016250(a->m[0][3] - b->m[0][3]) < eps && fn_80016250(a->m[1][3] - b->m[1][3]) < eps &&
+              fn_80016250(a->m[2][3] - b->m[2][3]) < eps)) {
+            return false;
+        }
     }
     return true;
 }
@@ -52,307 +52,463 @@ void MTH_Matrix44MulTransp33(
     out->m[2][2] = a->m[2][0] * b->m[2][0] + a->m[2][1] * b->m[2][1] + a->m[2][2] * b->m[2][2];
 }
 
-// out = inverse of the 3x3 block of m (identity when the determinant is 0). Writes the 3x3 block only.
-// NONMATCHING: 74.6% logic verified (cofactors, det, 1/det scaling); load order and register allocation differ
+// out = inverse of the 3x3 block of in (identity when the determinant is exactly 0). Writes the 3x3 block only.
+// Cofactors written inline (the compiler shares them between the determinant and the stores); every input is
+// read before the first store, so out == in works.
+#define I(i, j) in->m[i][j]
 void MTH_Matrix44Invert33(MTH_tt_Matrix44* out, const MTH_tt_Matrix44* in) {
-    float m00 = in->m[0][0], m01 = in->m[0][1], m02 = in->m[0][2];
-    float m10 = in->m[1][0], m11 = in->m[1][1], m12 = in->m[1][2];
-    float m20 = in->m[2][0], m21 = in->m[2][1], m22 = in->m[2][2];
-    float c00 = m11 * m22 - m21 * m12;
-    float c01 = m12 * m20 - m10 * m22;
-    float c02 = m10 * m21 - m11 * m20;
-    float det = m00 * c00 + m01 * c01;
-    det = m02 * c02 + det;
+    float det = I(0, 0) * (I(1, 1) * I(2, 2) - I(2, 1) * I(1, 2)) +
+                I(0, 1) * (I(1, 2) * I(2, 0) - I(1, 0) * I(2, 2)) +
+                I(0, 2) * (I(1, 0) * I(2, 1) - I(1, 1) * I(2, 0));
     if (det == 0.0f) {
         MTH_Matrix44SetIdentity(out);
         return;
     }
-    float c10 = m02 * m21 - m01 * m22;
-    float c11 = m00 * m22 - m02 * m20;
-    float c12 = m01 * m20 - m00 * m21;
-    float c20 = m01 * m12 - m02 * m11;
-    float c21 = m02 * m10 - m00 * m12;
-    float c22 = m00 * m11 - m01 * m10;
     float r = 1.0f / det;
-    out->m[0][0] = r * c00;
-    out->m[0][1] = r * c10;
-    out->m[0][2] = r * c20;
-    out->m[1][0] = r * c01;
-    out->m[1][1] = r * c11;
-    out->m[1][2] = r * c21;
-    out->m[2][0] = r * c02;
-    out->m[2][1] = r * c12;
-    out->m[2][2] = r * c22;
+    out->m[0][0] = r * (I(1, 1) * I(2, 2) - I(2, 1) * I(1, 2));
+    out->m[0][1] = r * (I(0, 2) * I(2, 1) - I(0, 1) * I(2, 2));
+    out->m[0][2] = r * (I(0, 1) * I(1, 2) - I(0, 2) * I(1, 1));
+    out->m[1][0] = r * (I(1, 2) * I(2, 0) - I(1, 0) * I(2, 2));
+    out->m[1][1] = r * (I(0, 0) * I(2, 2) - I(0, 2) * I(2, 0));
+    out->m[1][2] = r * (I(0, 2) * I(1, 0) - I(0, 0) * I(1, 2));
+    out->m[2][0] = r * (I(1, 0) * I(2, 1) - I(1, 1) * I(2, 0));
+    out->m[2][1] = r * (I(0, 1) * I(2, 0) - I(0, 0) * I(2, 1));
+    out->m[2][2] = r * (I(0, 0) * I(1, 1) - I(0, 1) * I(1, 0));
 }
+#undef I
 
-// NONMATCHING: 6.2% target stores identity with paired-single psq_st; values verified
+// m = identity. Paired-single stores of the (1,0) / (0,1) / (0,0) pairs.
 void MTH_Matrix44SetIdentity(MTH_tt_Matrix44* m) {
-    m->m[0][0] = 1.0f; m->m[0][1] = 0.0f; m->m[0][2] = 0.0f; m->m[0][3] = 0.0f;
-    m->m[1][0] = 0.0f; m->m[1][1] = 1.0f; m->m[1][2] = 0.0f; m->m[1][3] = 0.0f;
-    m->m[2][0] = 0.0f; m->m[2][1] = 0.0f; m->m[2][2] = 1.0f; m->m[2][3] = 0.0f;
-    m->m[3][0] = 0.0f; m->m[3][1] = 0.0f; m->m[3][2] = 0.0f; m->m[3][3] = 1.0f;
-}
-
-// out = transpose of the 3x3 block of in
-// NONMATCHING: 41.4% target uses paired-single merges for the transpose; logic verified (out = transpose of the 3x3 block)
-void MTH_Matrix44Transp33(MTH_tt_Matrix44* out, const MTH_tt_Matrix44* in) {
-    float a00 = in->m[0][0], a01 = in->m[0][1], a02 = in->m[0][2];
-    float a10 = in->m[1][0], a11 = in->m[1][1], a12 = in->m[1][2];
-    float a20 = in->m[2][0], a21 = in->m[2][1], a22 = in->m[2][2];
-    out->m[0][0] = a00; out->m[0][1] = a10; out->m[0][2] = a20;
-    out->m[1][0] = a01; out->m[1][1] = a11; out->m[1][2] = a21;
-    out->m[2][0] = a02; out->m[2][1] = a12; out->m[2][2] = a22;
-}
-
-// out = a * b (full 4x4)
-// NONMATCHING: 18.2% target is hand-written paired-single (ps_muls0/ps_madds1 row sums); C form has the same sums
-void MTH_Matrix44RealMul(
-    MTH_tt_Matrix44* out, const MTH_tt_Matrix44* a, const MTH_tt_Matrix44* b) {
-    for (int i = 0; i < 4; i++) {
-        for (int j = 0; j < 4; j++) {
-            out->m[i][j] = a->m[i][0] * b->m[0][j] + a->m[i][1] * b->m[1][j] + a->m[i][2] * b->m[2][j] +
-                           a->m[i][3] * b->m[3][j];
-        }
+    register float* _m = (float*)m;
+    register float w = 1.0f;
+    register float z = 0.0f;
+    register float zw;
+    asm {
+        psq_st z, 0x8(_m), 0, 0
+        ps_merge00 zw, z, w
+        ps_merge00 w, w, z
+        psq_st z, 0x18(_m), 0, 0
+        psq_st w, 0x0(_m), 0, 0
+        psq_st zw, 0x10(_m), 0, 0
+        psq_st z, 0x20(_m), 0, 0
+        psq_st w, 0x28(_m), 0, 0
+        psq_st z, 0x30(_m), 0, 0
+        psq_st zw, 0x38(_m), 0, 0
     }
 }
 
-// out = a * b on the 3x3 block only
-// NONMATCHING: 25.9% target is hand-written paired-single (ps_mul/ps_sum); C form has the same sums
-void MTH_Matrix44Mul33(
-    MTH_tt_Matrix44* out, const MTH_tt_Matrix44* a, const MTH_tt_Matrix44* b) {
-    for (int i = 0; i < 3; i++) {
-        for (int j = 0; j < 3; j++) {
-            out->m[i][j] = a->m[i][0] * b->m[0][j] + a->m[i][1] * b->m[1][j] + a->m[i][2] * b->m[2][j];
-        }
-    }
+// Hand-written paired-single routine: out[i][j] = in[j][i] for the 3x3 block (row 3 / column 3 untouched).
+asm void MTH_Matrix44Transp33(MTH_tt_Matrix44* out, const MTH_tt_Matrix44* in) {
+    nofralloc
+    psq_l f0, 0x0(r4), 0, 0
+    psq_l f1, 0x10(r4), 0, 0
+    psq_l f2, 0x8(r4), 0, 0
+    ps_merge00 f4, f0, f1
+    psq_l f3, 0x18(r4), 0, 0
+    ps_merge11 f1, f0, f1
+    psq_l f0, 0x20(r4), 0, 0
+    psq_st f4, 0x0(r3), 0, 0
+    ps_merge00 f4, f2, f3
+    psq_st f1, 0x10(r3), 0, 0
+    ps_merge11 f1, f0, f0
+    psq_l f2, 0x28(r4), 0, 0
+    psq_st f4, 0x20(r3), 0, 0
+    stfs f0, 0x8(r3)
+    stfs f1, 0x18(r3)
+    stfs f2, 0x28(r3)
+    blr
 }
 
-// Rotation helpers. Pattern A: p' = p*c - q*s, q' = p*s + q*c. Pattern B: p' = p*c + q*s, q' = q*c - p*s.
-static inline void MTH_Rot2A(float* p, float* q, float c, float s) {
-    float P = *p, Q = *q;
-    *p = P * c - Q * s;
-    *q = P * s + Q * c;
+// Hand-written paired-single routine: out = a * b (full 4x4, row vectors):
+//   out[i][j] = a[i][0]*b[0][j] + a[i][1]*b[1][j] + a[i][2]*b[2][j] + a[i][3]*b[3][j]
+// Columns 0-1 of every row first, then columns 2-3. out must not alias a or b.
+asm void MTH_Matrix44RealMul(MTH_tt_Matrix44* out, const MTH_tt_Matrix44* a, const MTH_tt_Matrix44* b) {
+    nofralloc
+    psq_l f0, 0x0(r4), 0, 0
+    psq_l f2, 0x0(r5), 0, 0
+    ps_muls0 f6, f2, f0
+    psq_l f3, 0x10(r5), 0, 0
+    psq_l f4, 0x20(r5), 0, 0
+    ps_madds1 f6, f3, f0, f6
+    psq_l f1, 0x8(r4), 0, 0
+    psq_l f5, 0x30(r5), 0, 0
+    ps_madds0 f6, f4, f1, f6
+    psq_l f0, 0x10(r4), 0, 0
+    ps_madds1 f6, f5, f1, f6
+    psq_l f1, 0x18(r4), 0, 0
+    ps_muls0 f8, f2, f0
+    ps_madds1 f8, f3, f0, f8
+    psq_l f0, 0x20(r4), 0, 0
+    ps_madds0 f8, f4, f1, f8
+    ps_madds1 f8, f5, f1, f8
+    psq_l f1, 0x28(r4), 0, 0
+    ps_muls0 f10, f2, f0
+    ps_madds1 f10, f3, f0, f10
+    psq_l f0, 0x30(r4), 0, 0
+    ps_madds0 f10, f4, f1, f10
+    ps_madds1 f10, f5, f1, f10
+    psq_l f1, 0x38(r4), 0, 0
+    ps_muls0 f12, f2, f0
+    psq_l f2, 0x8(r5), 0, 0
+    ps_madds1 f12, f3, f0, f12
+    psq_l f0, 0x0(r4), 0, 0
+    ps_madds0 f12, f4, f1, f12
+    psq_l f3, 0x18(r5), 0, 0
+    ps_madds1 f12, f5, f1, f12
+    psq_l f1, 0x8(r4), 0, 0
+    ps_muls0 f7, f2, f0
+    psq_l f4, 0x28(r5), 0, 0
+    ps_madds1 f7, f3, f0, f7
+    psq_l f5, 0x38(r5), 0, 0
+    ps_madds0 f7, f4, f1, f7
+    psq_l f0, 0x10(r4), 0, 0
+    ps_madds1 f7, f5, f1, f7
+    psq_l f1, 0x18(r4), 0, 0
+    ps_muls0 f9, f2, f0
+    psq_st f6, 0x0(r3), 0, 0
+    ps_madds1 f9, f3, f0, f9
+    psq_l f0, 0x20(r4), 0, 0
+    ps_madds0 f9, f4, f1, f9
+    psq_st f8, 0x10(r3), 0, 0
+    ps_madds1 f9, f5, f1, f9
+    psq_l f1, 0x28(r4), 0, 0
+    ps_muls0 f11, f2, f0
+    psq_st f10, 0x20(r3), 0, 0
+    ps_madds1 f11, f3, f0, f11
+    psq_l f0, 0x30(r4), 0, 0
+    ps_madds0 f11, f4, f1, f11
+    psq_st f12, 0x30(r3), 0, 0
+    ps_madds1 f11, f5, f1, f11
+    psq_l f1, 0x38(r4), 0, 0
+    ps_muls0 f13, f2, f0
+    psq_st f7, 0x8(r3), 0, 0
+    ps_madds1 f13, f3, f0, f13
+    psq_st f9, 0x18(r3), 0, 0
+    ps_madds0 f13, f4, f1, f13
+    psq_st f11, 0x28(r3), 0, 0
+    ps_madds1 f13, f5, f1, f13
+    psq_st f13, 0x38(r3), 0, 0
+    blr
 }
 
-static inline void MTH_Rot2B(float* p, float* q, float c, float s) {
-    float P = *p, Q = *q;
-    *p = P * c + Q * s;
-    *q = Q * c - P * s;
+// Hand-written paired-single routine: out = a * b on the 3x3 block only (row 3 / column 3 of out untouched):
+//   out[i][j] = a[i][0]*b[0][j] + a[i][1]*b[1][j] + a[i][2]*b[2][j]
+// Columns 0-1 with ps_muls/ps_madds, column 2 as a dot product (ps_mul + ps_sum). out must not alias a or b.
+asm void MTH_Matrix44Mul33(MTH_tt_Matrix44* out, const MTH_tt_Matrix44* a, const MTH_tt_Matrix44* b) {
+    nofralloc
+    psq_l f0, 0x0(r4), 0, 0
+    psq_l f6, 0x0(r5), 0, 0
+    psq_l f8, 0x10(r5), 0, 0
+    ps_muls0 f12, f6, f0
+    psq_l f1, 0x8(r4), 1, 0
+    ps_madds1 f12, f8, f0, f12
+    psq_l f10, 0x20(r5), 0, 0
+    ps_madds0 f12, f10, f1, f12
+    psq_l f7, 0x8(r5), 1, 0
+    psq_l f9, 0x18(r5), 1, 0
+    psq_st f12, 0x0(r3), 0, 0
+    ps_merge00 f9, f7, f9
+    psq_l f11, 0x28(r5), 1, 0
+    ps_mul f12, f0, f9
+    ps_mul f13, f1, f11
+    psq_l f2, 0x10(r4), 0, 0
+    ps_sum1 f12, f13, f12, f12
+    psq_l f3, 0x18(r4), 1, 0
+    ps_sum0 f13, f12, f12, f12
+    psq_st f13, 0x8(r3), 1, 0
+    ps_muls0 f12, f6, f2
+    psq_l f4, 0x20(r4), 0, 0
+    ps_madds1 f13, f8, f2, f12
+    psq_l f5, 0x28(r4), 1, 0
+    ps_madds0 f7, f10, f3, f13
+    ps_mul f12, f2, f9
+    ps_mul f13, f3, f11
+    psq_st f7, 0x10(r3), 0, 0
+    ps_sum1 f12, f13, f12, f12
+    ps_sum0 f13, f12, f12, f12
+    psq_st f13, 0x18(r3), 1, 0
+    ps_muls0 f12, f6, f4
+    ps_madds1 f13, f8, f4, f12
+    ps_madds0 f7, f10, f5, f13
+    psq_st f7, 0x20(r3), 0, 0
+    ps_mul f12, f4, f9
+    ps_mul f13, f5, f11
+    ps_sum1 f12, f13, f12, f12
+    ps_sum0 f13, f12, f12, f12
+    psq_st f13, 0x28(r3), 1, 0
+    blr
 }
 
-// Rotation about the global X axis: mixes columns 1 and 2 of every row.
-// NONMATCHING: 36.9% unrolled rows, logic verified (Rot2A on columns 1/2 with c = first CosSin output); fmuls/fmadds order differs
+// Rotation about the global X axis: mixes columns 1 and 2 of every row (p' = p*c - q*s, q' = p*s + q*c).
 void MTH_Matrix44RotateAroundGlobalXAxis(MTH_tt_Matrix44* m, float angle) {
     float c, s;
+    float q2, q1, q0, p2, p1, p0;
     CosSin(angle, &c, &s);
-    MTH_Rot2A(&m->m[0][1], &m->m[0][2], c, s);
-    MTH_Rot2A(&m->m[1][1], &m->m[1][2], c, s);
-    MTH_Rot2A(&m->m[2][1], &m->m[2][2], c, s);
+    q0 = m->m[0][2]; p0 = m->m[0][1];
+    q1 = m->m[1][2]; p1 = m->m[1][1];
+    q2 = m->m[2][2]; p2 = m->m[2][1];
+    m->m[0][1] = p0 * c - q0 * s;
+    m->m[0][2] = p0 * s + q0 * c;
+    m->m[1][1] = p1 * c - q1 * s;
+    m->m[1][2] = p1 * s + q1 * c;
+    m->m[2][1] = p2 * c - q2 * s;
+    m->m[2][2] = p2 * s + q2 * c;
 }
 
-// Cos and sin of a (any sign): cos stored through the first pointer, sin through the second.
-// NONMATCHING: 0.0% target calls fn_80037CE0 for a pair in f1 and clamps each lane with ps_sel; C version has the same clamps through pointers (logic verified against the asm)
+// Cos and sin of a (any sign): cos stored through the first pointer, sin through the second. The pair
+// (sin, cos) of |a| comes from fn_80037CE0 in f1; each lane is clamped to [-1, 1] with ps_sel (the {-1, -1}
+// pair at lbl_8054F370), and sin is negated for a negative angle.
+extern const float lbl_8054F370[2];
 void CosSin(float a, float* c, float* s) {
-    float fs, fc;
+    register float* pc = c;
+    register float* ps = s;
+    register const float* k = lbl_8054F370;
+    register float x, t, lim, absl;
     if (a >= 0.0f) {
-        fn_80037CE0(a, &fs, &fc);
-        float t = (fs + 1.0f) >= 0.0f ? fs : -1.0f;
-        float u = t - 1.0f;
-        *s = (u >= 0.0f) ? 1.0f : t;
-        t = (fc + 1.0f) >= 0.0f ? fc : -1.0f;
-        u = t - 1.0f;
-        *c = (u >= 0.0f) ? 1.0f : t;
-    } else {
-        fn_80037CE0(-a, &fs, &fc);
-        float t = (fs + 1.0f) >= 0.0f ? fs : -1.0f;
-        float u = t - 1.0f;
-        *s = -((u >= 0.0f) ? 1.0f : t);
-        t = (fc + 1.0f) >= 0.0f ? fc : -1.0f;
-        u = t - 1.0f;
-        *c = (u >= 0.0f) ? 1.0f : t;
-    }
-}
-
-// sin and cos of x in [0, 2pi) with the reduction to [0, pi/2] (the original returns the pair in f1,
-// here through the out pointers).
-// NONMATCHING: 3.7% target is paired-single polynomial returning the (sin, cos) pair in f1; C returns through pointers (ABI differs); logic verified
-void fn_80037CE0(float x, float* s, float* c) {
-    const float pi = 3.14159274f, halfPi = 1.57079637f, threeHalfPi = 4.71238899f;
-    float y, ms, mc;
-    if (x > pi) {
-        if (x > threeHalfPi) {
-            y = halfPi - (x - threeHalfPi);
-            ms = -1.0f;
-            mc = 1.0f;
-        } else {
-            y = x - pi;
-            ms = -1.0f;
-            mc = -1.0f;
+        x = a;
+        asm { ps_merge00 x, x, x }
+        x = fn_80037CE0(x);
+        asm {
+            psq_l lim, 0x0(k), 0, 0
+            ps_sub t, x, lim
+            ps_abs absl, lim
+            ps_sel t, t, x, lim
+            ps_sub x, t, absl
+            ps_sel t, x, absl, t
+            psq_st t, 0x0(ps), 1, 0
+            ps_merge10 x, t, t
+            psq_st x, 0x0(pc), 1, 0
         }
-    } else if (x > halfPi) {
-        y = halfPi - (x - halfPi);
-        ms = 1.0f;
-        mc = -1.0f;
     } else {
-        y = x;
-        ms = 1.0f;
-        mc = 1.0f;
+        x = a;
+        asm {
+            ps_merge00 x, x, x
+            ps_neg x, x
+        }
+        x = fn_80037CE0(x);
+        asm {
+            psq_l lim, 0x0(k), 0, 0
+            ps_sub t, x, lim
+            ps_abs absl, lim
+            ps_sel t, t, x, lim
+            ps_sub x, t, absl
+            ps_sel t, x, absl, t
+            ps_neg t, t
+            psq_st t, 0x0(ps), 1, 0
+            ps_neg t, t
+            ps_merge10 x, t, t
+            psq_st x, 0x0(pc), 1, 0
+        }
     }
-    float x2 = y * y;
-    float ps = -2.3900000201138027e-08f;
-    float pc = -2.605000020139414e-07f;
-    ps = ps * x2 + 2.7526000394573202e-06f;
-    pc = pc * x2 + 2.476090048730839e-05f;
-    ps = ps * x2 - 0.00019840900495182723f;
-    pc = pc * x2 - 0.001388839678838849f;
-    ps = ps * x2 + 0.008333331905305386f;
-    pc = pc * x2 + 0.04166664183139801f;
-    ps = ps * x2 - 0.1666666716337204f;
-    pc = pc * x2 - 0.5f;
-    ps = ps * x2 + 1.0f;
-    pc = pc * x2 + 1.0f;
-    *s = (ps * y) * ms;
-    *c = pc * mc;
 }
 
-// Rotation about the global Y axis: mixes columns 0 and 2 of every row.
-// NONMATCHING: 36.9% unrolled rows, logic verified (Rot2B on columns 0/2); fmuls/fmadds order differs
+// Hand-written paired-single routine: x (both lanes, 0 <= x < 2pi) -> (sin x, cos x) in f1. The angle is
+// reduced to y in [0, pi/2] and the result lanes are multiplied by the quadrant signs:
+//   x <= pi/2:          y = x,               (sin, cos) = ( S(y),  C(y))
+//   pi/2 < x <= pi:     y = pi/2 - (x-pi/2), (sin, cos) = ( S(y), -C(y))
+//   pi < x <= 3pi/2:    y = x - pi,          (sin, cos) = (-S(y), -C(y))
+//   x > 3pi/2:          y = pi/2 - (x-3pi/2),(sin, cos) = (-S(y),  C(y))
+// with S(y) = y*(1 - y2/6 + y2^2/120 - ...), C(y) = 1 - y2/2 + y2^2/24 - ... (y2 = y*y), both Horner
+// polynomials evaluated in the two lanes at once (coefficient pairs at lbl_8054F390..lbl_8054F3B0).
+extern const float lbl_8054F378[2];   // { 1, -1}
+extern const float lbl_8054F380[2];   // {-1,  1}
+extern const float lbl_8054F388[2];   // {pi, pi/2}
+extern const float lbl_8054F390[2];   // {-2.39e-8, -2.605e-7}
+extern const float lbl_8054F398[2];   // {2.7526e-6, 2.47609e-5}
+extern const float lbl_8054F3A0[2];   // {1.98409e-4, 1.38884e-3}
+extern const float lbl_8054F3A8[2];   // {8.33333e-3, 4.16666e-2}
+extern const float lbl_8054F3B0[2];   // {1/6, 1/2}
+extern const float lbl_8054F3B8;      // 1
+extern const float lbl_8054F3BC;      // -1
+extern const float lbl_8054F3C0;      // pi
+extern const float lbl_8054F3C4;      // pi/2
+extern const float lbl_8054F3C8;      // 3pi/2
+extern "C" asm float fn_80037CE0(float x) {
+    nofralloc
+    la r3, lbl_8054F388(r2)
+    la r4, lbl_8054F390(r2)
+    psq_l f0, 0x0(r3), 0, 0
+    la r3, lbl_8054F398(r2)
+    la r5, lbl_8054F3A0(r2)
+    la r6, lbl_8054F3A8(r2)
+    la r8, lbl_8054F3B0(r2)
+    ps_cmpu0 cr0, f1, f0
+    psq_l f2, 0x0(r4), 0, 0
+    psq_l f3, 0x0(r3), 0, 0
+    psq_l f4, 0x0(r5), 0, 0
+    psq_l f5, 0x0(r6), 0, 0
+    psq_l f6, 0x0(r8), 0, 0
+    lfs f7, lbl_8054F3B8(r2)
+    bgt above_pi
+    ps_cmpu1 cr1, f1, f0
+    bgt cr1, above_half_pi
+    ps_mul f0, f1, f1
+    ps_madd f2, f2, f0, f3
+    ps_msub f2, f2, f0, f4
+    ps_madd f2, f2, f0, f5
+    ps_msub f2, f2, f0, f6
+    ps_madd f0, f2, f0, f7
+    ps_mul f2, f0, f1
+    ps_merge01 f2, f2, f0
+    b done
+above_half_pi:
+    lfs f0, lbl_8054F3C4(r2)
+    la r7, lbl_8054F378(r2)
+    ps_sub f1, f1, f0
+    ps_sub f1, f0, f1
+    ps_mul f0, f1, f1
+    ps_madd f2, f2, f0, f3
+    psq_l f3, 0x0(r7), 0, 0
+    ps_msub f2, f2, f0, f4
+    ps_madd f2, f2, f0, f5
+    ps_msub f2, f2, f0, f6
+    ps_madd f0, f2, f0, f7
+    ps_mul f2, f0, f1
+    ps_merge01 f2, f2, f0
+    ps_mul f2, f2, f3
+    b done
+above_pi:
+    lfs f0, lbl_8054F3C8(r2)
+    ps_cmpu0 cr0, f1, f0
+    bgt above_3half_pi
+    lfs f0, lbl_8054F3C0(r2)
+    ps_sub f1, f1, f0
+    ps_mul f0, f1, f1
+    ps_madd f2, f2, f0, f3
+    lfs f3, lbl_8054F3BC(r2)
+    ps_msub f2, f2, f0, f4
+    ps_madd f2, f2, f0, f5
+    ps_msub f2, f2, f0, f6
+    ps_madd f0, f2, f0, f7
+    ps_mul f2, f0, f1
+    ps_merge01 f2, f2, f0
+    ps_mul f2, f2, f3
+    b done
+above_3half_pi:
+    ps_sub f1, f1, f0
+    lfs f0, lbl_8054F3C4(r2)
+    la r7, lbl_8054F380(r2)
+    ps_sub f1, f0, f1
+    ps_mul f0, f1, f1
+    ps_madd f2, f2, f0, f3
+    psq_l f3, 0x0(r7), 0, 0
+    ps_msub f2, f2, f0, f4
+    ps_madd f2, f2, f0, f5
+    ps_msub f2, f2, f0, f6
+    ps_madd f0, f2, f0, f7
+    ps_mul f2, f0, f1
+    ps_merge01 f2, f2, f0
+    ps_mul f2, f2, f3
+done:
+    ps_mr f1, f2
+    blr
+}
+
+// Rotation about the global Y axis: mixes columns 0 and 2 of every row (p' = p*c + q*s, q' = q*c - p*s).
 void MTH_Matrix44RotateAroundGlobalYAxis(MTH_tt_Matrix44* m, float angle) {
     float c, s;
+    float q2, q1, q0, p2, p1, p0;
     CosSin(angle, &c, &s);
-    MTH_Rot2B(&m->m[0][0], &m->m[0][2], c, s);
-    MTH_Rot2B(&m->m[1][0], &m->m[1][2], c, s);
-    MTH_Rot2B(&m->m[2][0], &m->m[2][2], c, s);
+    q0 = m->m[0][2]; p0 = m->m[0][0];
+    q1 = m->m[1][2]; p1 = m->m[1][0];
+    q2 = m->m[2][2]; p2 = m->m[2][0];
+    m->m[0][0] = p0 * c + q0 * s;
+    m->m[0][2] = q0 * c - p0 * s;
+    m->m[1][0] = p1 * c + q1 * s;
+    m->m[1][2] = q1 * c - p1 * s;
+    m->m[2][0] = p2 * c + q2 * s;
+    m->m[2][2] = q2 * c - p2 * s;
 }
 
-// Rotation about the global Z axis: mixes columns 0 and 1 of every row.
-// NONMATCHING: 36.9% unrolled rows, logic verified (Rot2A on columns 0/1); fmuls/fmadds order differs
+// Rotation about the global Z axis: mixes columns 0 and 1 of every row (p' = p*c - q*s, q' = p*s + q*c).
 void MTH_Matrix44RotateAroundGlobalZAxis(MTH_tt_Matrix44* m, float angle) {
     float c, s;
+    float q2, q1, q0, p2, p1, p0;
     CosSin(angle, &c, &s);
-    MTH_Rot2A(&m->m[0][0], &m->m[0][1], c, s);
-    MTH_Rot2A(&m->m[1][0], &m->m[1][1], c, s);
-    MTH_Rot2A(&m->m[2][0], &m->m[2][1], c, s);
+    q0 = m->m[0][1]; p0 = m->m[0][0];
+    q1 = m->m[1][1]; p1 = m->m[1][0];
+    q2 = m->m[2][1]; p2 = m->m[2][0];
+    m->m[0][0] = p0 * c - q0 * s;
+    m->m[0][1] = p0 * s + q0 * c;
+    m->m[1][0] = p1 * c - q1 * s;
+    m->m[1][1] = p1 * s + q1 * c;
+    m->m[2][0] = p2 * c - q2 * s;
+    m->m[2][1] = p2 * s + q2 * c;
 }
 
-// Rotation about the local X axis: mixes rows 1 and 2 of every column.
-// NONMATCHING: 36.9% unrolled columns, logic verified (Rot2B on rows 1/2); fmuls/fmadds order differs
+// Rotation about the local X axis: mixes rows 1 and 2 of every column (p' = p*c + q*s, q' = q*c - p*s).
 void MTH_Matrix44RotateAroundLocalXAxis(MTH_tt_Matrix44* m, float angle) {
     float c, s;
+    float q2, q1, q0, p2, p1, p0;
     CosSin(angle, &c, &s);
-    MTH_Rot2B(&m->m[1][0], &m->m[2][0], c, s);
-    MTH_Rot2B(&m->m[1][1], &m->m[2][1], c, s);
-    MTH_Rot2B(&m->m[1][2], &m->m[2][2], c, s);
+    q0 = m->m[2][0]; p0 = m->m[1][0];
+    q1 = m->m[2][1]; p1 = m->m[1][1];
+    q2 = m->m[2][2]; p2 = m->m[1][2];
+    m->m[1][0] = p0 * c + q0 * s;
+    m->m[2][0] = q0 * c - p0 * s;
+    m->m[1][1] = p1 * c + q1 * s;
+    m->m[2][1] = q1 * c - p1 * s;
+    m->m[1][2] = p2 * c + q2 * s;
+    m->m[2][2] = q2 * c - p2 * s;
 }
 
-// Rotation about the local Y axis: mixes rows 0 and 2 of every column.
-// NONMATCHING: 36.9% unrolled columns, logic verified (Rot2A on rows 0/2); fmuls/fmadds order differs
+// Rotation about the local Y axis: mixes rows 0 and 2 of every column (p' = p*c - q*s, q' = p*s + q*c).
 void MTH_Matrix44RotateAroundLocalYAxis(MTH_tt_Matrix44* m, float angle) {
     float c, s;
+    float q2, q1, q0, p2, p1, p0;
     CosSin(angle, &c, &s);
-    MTH_Rot2A(&m->m[0][0], &m->m[2][0], c, s);
-    MTH_Rot2A(&m->m[0][1], &m->m[2][1], c, s);
-    MTH_Rot2A(&m->m[0][2], &m->m[2][2], c, s);
+    q0 = m->m[2][0]; p0 = m->m[0][0];
+    q1 = m->m[2][1]; p1 = m->m[0][1];
+    q2 = m->m[2][2]; p2 = m->m[0][2];
+    m->m[0][0] = p0 * c - q0 * s;
+    m->m[2][0] = q0 * c + p0 * s;
+    m->m[0][1] = p1 * c - q1 * s;
+    m->m[2][1] = q1 * c + p1 * s;
+    m->m[0][2] = p2 * c - q2 * s;
+    m->m[2][2] = q2 * c + p2 * s;
 }
 
-// Rotation about the local Z axis: mixes rows 0 and 1 of every column.
-// NONMATCHING: 36.9% unrolled columns, logic verified (Rot2B on rows 0/1); fmuls/fmadds order differs
+// Rotation about the local Z axis: mixes rows 0 and 1 of every column (p' = p*c + q*s, q' = q*c - p*s).
 void MTH_Matrix44RotateAroundLocalZAxis(MTH_tt_Matrix44* m, float angle) {
     float c, s;
+    float q2, q1, q0, p2, p1, p0;
     CosSin(angle, &c, &s);
-    MTH_Rot2B(&m->m[0][0], &m->m[1][0], c, s);
-    MTH_Rot2B(&m->m[0][1], &m->m[1][1], c, s);
-    MTH_Rot2B(&m->m[0][2], &m->m[1][2], c, s);
+    q0 = m->m[1][0]; p0 = m->m[0][0];
+    q1 = m->m[1][1]; p1 = m->m[0][1];
+    q2 = m->m[1][2]; p2 = m->m[0][2];
+    m->m[0][0] = p0 * c + q0 * s;
+    m->m[1][0] = q0 * c - p0 * s;
+    m->m[0][1] = p1 * c + q1 * s;
+    m->m[1][1] = q1 * c - p1 * s;
+    m->m[0][2] = p2 * c + q2 * s;
+    m->m[1][2] = q2 * c - p2 * s;
 }
 
-// sin(x) for any x in [-inf, 2pi): reduced to [0, pi/2] with the sign of the quadrant (same branches as
-// the original). Horner in y^2 with the sin coefficients, then y * P(y^2).
-// NONMATCHING: 19.1% sin reduction and Horner coefficients verified against the asm; branch layout and constant loads differ
-extern "C" float fn_8003834C(float x) {
-    const float pi = 3.14159274f, halfPi = 1.57079637f, threeHalfPi = 4.71238899f;
-    float y;
-    bool neg = false;
-    if (x > pi) {
-        if (x >= threeHalfPi) {
-            y = halfPi - (x - threeHalfPi);
-        } else {
-            y = x - pi;
-        }
-        neg = true;
-    } else if (x > halfPi) {
-        y = halfPi - (x - halfPi);
-    } else {
-        y = x;
-    }
-    float y2 = y * y;
-    float p = -2.3900000201138027e-08f;
-    p = p * y2 + 2.7526000394573202e-06f;
-    p = p * y2 - 0.00019840900495182723f;
-    p = p * y2 + 0.008333331905305386f;
-    p = p * y2 - 0.1666666716337204f;
-    p = p * y2 + 1.0f;
-    float r = p * y;
-    if (neg) r = -r;
-    return r;
-}
 
-// sin(x) for any x: odd extension of fn_8003834C.
-extern "C" float fn_80038310(float x) {
-    if (x < 0.0f) {
-        return -fn_8003834C(-x);
-    }
-    return fn_8003834C(x);
-}
 
-// cos(x): even, reduced to [0, pi/2]. Returned as double (the caller converts with frsp).
-// NONMATCHING: 19.8% cos reduction and coefficients verified against the asm; branch layout and constant loads differ
-extern "C" double fn_80038438(float x) {
-    const float pi = 3.14159274f, halfPi = 1.57079637f, threeHalfPi = 4.71238899f;
-    if (x < 0.0f) {
-        x = -x;
-    }
-    float y;
-    bool neg = false;
-    if (x > pi) {
-        if (x >= threeHalfPi) {
-            y = halfPi - (x - threeHalfPi);
-        } else {
-            y = x - pi;
-            neg = true;
-        }
-    } else if (x > halfPi) {
-        y = halfPi - (x - halfPi);
-        neg = true;
-    } else {
-        y = x;
-    }
-    float y2 = y * y;
-    float p = -2.605000020139414e-07f;
-    p = p * y2 + 2.476090048730839e-05f;
-    p = p * y2 - 0.001388839678838849f;
-    p = p * y2 + 0.04166664183139801f;
-    p = p * y2 - 0.5f;
-    p = p * y2 + 1.0f;
-    if (neg) p = -p;
-    return p;
-}
 
 void MTH_Matrix44SetExtra(MTH_tt_Matrix44* m);
 extern "C" void fn_8001594C(MTH_tt_Vector3* v);
+extern "C" float fn_80038310(float x);
+extern "C" float fn_8003834C(float x);
+extern "C" float fn_80038438(float x);
 
-// Rotation matrix about the unit axis of v by angle: quaternion (v * sin(angle/2), cos(angle/2)), then
-// the 3x3 block, the identity extras (MTH_Matrix44SetExtra) and a zeroed translation row.
-// NONMATCHING: 48.2% quaternion-to-matrix verified line by line against the asm; instruction order differs
+// Rotation matrix about the unit axis by angle (R4: MTH_Matrix44MakeRotAxisAngle): quaternion
+// (axis * sin(angle/2), cos(angle/2)) on the stack, converted to the 3x3 block, then the identity extras
+// (MTH_Matrix44SetExtra) and the translation row through fn_8001594C. The cos result goes through a float
+// local first (the compiler then emits frsp f6,f1 + stfs f1 as in the target).
 extern "C" void fn_800381D8(MTH_tt_Matrix44* m, const MTH_tt_Vector3* axis, float angle) {
+    struct { float x, y, z, w; } q;
     float s = fn_80038310(0.5f * angle);
-    float x = axis->x * s;
-    float y = axis->y * s;
-    float z = axis->z * s;
-    float w = (float)fn_80038438(0.5f * angle);
-    float kx = 2.0f * x, ky = 2.0f * y, kz = 2.0f * z;
-    float xx = x * kx, yy = y * ky, zz = z * kz;
-    float xy = x * ky, xz = x * kz, yz = y * kz;
-    float wx = w * kx, wy = w * ky, wz = w * kz;
+    q.x = axis->x * s;
+    q.y = axis->y * s;
+    q.z = axis->z * s;
+    float c = fn_80038438(0.5f * angle);
+    q.w = c;
+    float kx = 2.0f * q.x, ky = 2.0f * q.y, kz = 2.0f * q.z;
+    float wx = q.w * kx, wy = q.w * ky, wz = q.w * kz;
+    float xx = q.x * kx, xy = q.x * ky, xz = q.x * kz;
+    float yy = q.y * ky, yz = q.y * kz, zz = q.z * kz;
     m->m[0][0] = 1.0f - (yy + zz);
     m->m[0][1] = xy + wz;
     m->m[0][2] = xz - wy;
@@ -366,75 +522,248 @@ extern "C" void fn_800381D8(MTH_tt_Matrix44* m, const MTH_tt_Vector3* axis, floa
     fn_8001594C((MTH_tt_Vector3*)&m->m[3][0]);
 }
 
-// True when every component of v is within eps of zero.
-// NONMATCHING: 73.5% compare chain verified; branch layout differs
-bool MTH_b_Vec3NullEpsilon(const MTH_tt_Vector3* v, float eps) {
-    if (!(fn_80016250(v->x) <= eps)) return false;
-    if (!(fn_80016250(v->y) <= eps)) return false;
-    if (!(fn_80016250(v->z) <= eps)) return false;
-    return true;
+// sin(x) for any x: odd extension of fn_8003834C.
+extern "C" float fn_80038310(float x) {
+    if (x < 0.0f) {
+        return -fn_8003834C(-x);
+    }
+    return fn_8003834C(x);
 }
 
-// Builds m whose row 0 follows a and row 2 follows b (frame: X = a, rows 0/1/2 with the cross products).
-// NONMATCHING: 58.8% frame construction verified call by call against the asm; temporaries and call order differ
+// Shared engine float constants (one copy each in .sdata2).
+extern const float lbl_8054F060;   // 0
+extern const float lbl_8054F078;   // 1
+extern const float lbl_8054F0B0;   // -2.39e-8   (sin Horner coefficients, highest degree first)
+extern const float lbl_8054F0B4;   // 2.7526e-6
+extern const float lbl_8054F0B8;   // 1.98409e-4
+extern const float lbl_8054F0BC;   // 8.333332e-3
+extern const float lbl_8054F0C0;   // 1/6
+extern const float lbl_8054F0CC;   // -2.605e-7  (cos Horner coefficients)
+extern const float lbl_8054F0D0;   // 2.47609e-5
+extern const float lbl_8054F0D4;   // 1.3888397e-3
+extern const float lbl_8054F0D8;   // 4.166664e-2
+extern const float lbl_8054F0DC;   // 0.5
+extern const float lbl_8054F348;   // 3pi/2
+extern const float lbl_8054F34C;   // pi
+extern const float lbl_8054F354;   // pi/2
+
+// Hand-written routine: sin(x) for 0 <= x < 2pi (fn_80038310 handles the sign). y in [0, pi/2]:
+//   x <= pi/2: y = x;  x <= pi: y = pi/2 - (x - pi/2);  x < 3pi/2: y = x - pi (negated result);
+//   else: y = pi/2 - (x - 3pi/2) (negated result).
+// sin y = y * P(y*y), P(t) = 1 - t/6 + t^2*8.333332e-3 - t^3*1.98409e-4 + t^4*2.7526e-6 - t^5*2.39e-8.
+extern "C" asm float fn_8003834C(float x) {
+    nofralloc
+    lfs f2, lbl_8054F34C(r2)
+    lfs f3, lbl_8054F0B0(r2)
+    fcmpo cr0, f1, f2
+    lfs f4, lbl_8054F0B4(r2)
+    lfs f5, lbl_8054F0B8(r2)
+    lfs f6, lbl_8054F0BC(r2)
+    lfs f7, lbl_8054F0C0(r2)
+    lfs f8, lbl_8054F078(r2)
+    cror eq, lt, eq
+    bne above_pi
+    lfs f2, lbl_8054F354(r2)
+    fcmpo cr0, f1, f2
+    cror eq, lt, eq
+    bne above_half_pi
+    fmuls f0, f1, f1
+    fmadds f3, f3, f0, f4
+    fmsubs f3, f3, f0, f5
+    fmadds f3, f3, f0, f6
+    fmsubs f3, f3, f0, f7
+    fmadds f3, f3, f0, f8
+    fmuls f3, f3, f1
+    fmr f1, f3
+    blr
+above_half_pi:
+    fsubs f0, f1, f2
+    fsubs f1, f2, f0
+    fmuls f0, f1, f1
+    fmadds f3, f3, f0, f4
+    fmsubs f3, f3, f0, f5
+    fmadds f3, f3, f0, f6
+    fmsubs f3, f3, f0, f7
+    fmadds f3, f3, f0, f8
+    fmuls f3, f3, f1
+    fmr f1, f3
+    blr
+above_pi:
+    lfs f0, lbl_8054F348(r2)
+    fcmpo cr0, f1, f0
+    bge above_3half_pi
+    fsubs f1, f1, f2
+    fmuls f0, f1, f1
+    fmadds f3, f3, f0, f4
+    fmsubs f3, f3, f0, f5
+    fmadds f3, f3, f0, f6
+    fmsubs f3, f3, f0, f7
+    fmadds f3, f3, f0, f8
+    fmuls f3, f3, f1
+    fneg f1, f3
+    blr
+above_3half_pi:
+    fsubs f1, f1, f0
+    lfs f0, lbl_8054F354(r2)
+    fsubs f1, f0, f1
+    fmuls f0, f1, f1
+    fmadds f3, f3, f0, f4
+    fmsubs f3, f3, f0, f5
+    fmadds f3, f3, f0, f6
+    fmsubs f3, f3, f0, f7
+    fmadds f3, f3, f0, f8
+    fmuls f3, f3, f1
+    fneg f1, f3
+    blr
+}
+
+// Hand-written routine: cos(x) for any x (|x| taken first, valid for |x| < 2pi). y in [0, pi/2]:
+//   |x| <= pi/2: y = |x|;  |x| <= pi: y = pi/2 - (|x| - pi/2) (negated);  |x| < 3pi/2: y = |x| - pi
+//   (negated);  else y = pi/2 - (|x| - 3pi/2).
+// cos y = Q(y*y), Q(t) = 1 - t/2 + t^2*4.166664e-2 - t^3*1.3888397e-3 + t^4*2.47609e-5 - t^5*2.605e-7.
+extern "C" asm float fn_80038438(float x) {
+    nofralloc
+    lfs f0, lbl_8054F060(r2)
+    fcmpo cr0, f1, f0
+    bge positive
+    fneg f1, f1
+positive:
+    lfs f2, lbl_8054F34C(r2)
+    lfs f8, lbl_8054F0CC(r2)
+    fcmpo cr0, f1, f2
+    lfs f7, lbl_8054F0D0(r2)
+    lfs f6, lbl_8054F0D4(r2)
+    lfs f5, lbl_8054F0D8(r2)
+    lfs f4, lbl_8054F0DC(r2)
+    lfs f3, lbl_8054F078(r2)
+    cror eq, lt, eq
+    bne above_pi
+    lfs f2, lbl_8054F354(r2)
+    fcmpo cr0, f1, f2
+    cror eq, lt, eq
+    bne above_half_pi
+    fmuls f0, f1, f1
+    fmadds f8, f8, f0, f7
+    fmsubs f8, f8, f0, f6
+    fmadds f8, f8, f0, f5
+    fmsubs f8, f8, f0, f4
+    fmadds f8, f8, f0, f3
+    b done
+above_half_pi:
+    fsubs f0, f1, f2
+    fsubs f0, f2, f0
+    fmuls f0, f0, f0
+    fmadds f8, f8, f0, f7
+    fmsubs f8, f8, f0, f6
+    fmadds f8, f8, f0, f5
+    fmsubs f8, f8, f0, f4
+    fmadds f8, f8, f0, f3
+    fneg f8, f8
+    b done
+above_pi:
+    lfs f0, lbl_8054F348(r2)
+    fcmpo cr0, f1, f0
+    bge above_3half_pi
+    fsubs f0, f1, f2
+    fmuls f0, f0, f0
+    fmadds f8, f8, f0, f7
+    fmsubs f8, f8, f0, f6
+    fmadds f8, f8, f0, f5
+    fmsubs f8, f8, f0, f4
+    fmadds f8, f8, f0, f3
+    fneg f8, f8
+    b done
+above_3half_pi:
+    fsubs f1, f1, f0
+    lfs f0, lbl_8054F354(r2)
+    fsubs f0, f0, f1
+    fmuls f0, f0, f0
+    fmadds f8, f8, f0, f7
+    fmsubs f8, f8, f0, f6
+    fmadds f8, f8, f0, f5
+    fmsubs f8, f8, f0, f4
+    fmadds f8, f8, f0, f3
+done:
+    fmr f1, f8
+    blr
+}
+
+
+
+#define MTH_ROW(m, i) ((MTH_tt_Vector3*)&(m)->m[i][0])
+
+// Orthonormal frame with row 0 along a and row 2 near b: r0 = |a|, r2 = |b|, r1 = r2 x r0 (when r2 is
+// parallel to r0, r2.y is bumped by 1 and the cross product redone), r1 normalized, r2 = r0 x r1.
+// Rows 0-2 only (row 3 / column 3 untouched).
 void MTH_Matrix44MakeRotUsingX(MTH_tt_Matrix44* m, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b) {
-    MTH_tt_Vector3* r0 = (MTH_tt_Vector3*)&m->m[0][0];
-    MTH_tt_Vector3* r1 = (MTH_tt_Vector3*)&m->m[1][0];
-    MTH_tt_Vector3* r2 = (MTH_tt_Vector3*)&m->m[2][0];
-    fn_80033584(r0, a);
-    fn_80033584(r2, b);
-    MTH_Vec3CrossProduct(r1, r2, r0);
-    if (MTH_b_Vec3NullEpsilon(r1, 0.0000001f)) {
-        r2->y = r2->y + 1.0f;
-        MTH_Vec3CrossProduct(r1, r2, r0);
+    fn_80033584(MTH_ROW(m, 0), a);
+    fn_80033584(MTH_ROW(m, 2), b);
+    MTH_Vec3CrossProduct(MTH_ROW(m, 1), MTH_ROW(m, 2), MTH_ROW(m, 0));
+    if (MTH_b_Vec3NullEpsilon(MTH_ROW(m, 1), 0.0000001f)) {
+        m->m[2][1] += 1.0f;
+        MTH_Vec3CrossProduct(MTH_ROW(m, 1), MTH_ROW(m, 2), MTH_ROW(m, 0));
     }
-    fn_80033584(r1, r1);
-    MTH_Vec3CrossProduct(r2, r0, r1);
+    fn_80033584(MTH_ROW(m, 1), MTH_ROW(m, 1));
+    MTH_Vec3CrossProduct(MTH_ROW(m, 2), MTH_ROW(m, 0), MTH_ROW(m, 1));
 }
 
-// Same frame as MakeRotUsingX with the cross products in the Y order.
-// NONMATCHING: 61.0% frame construction verified call by call against the asm; temporaries differ
+// True when every component of v is within eps of zero.
+bool MTH_b_Vec3NullEpsilon(const MTH_tt_Vector3* v, float eps) {
+    bool r = false;
+    if (fn_80016250(v->x) <= eps && fn_80016250(v->y) <= eps && fn_80016250(v->z) <= eps) {
+        r = true;
+    }
+    return r;
+}
+
+// Same frame with row 1 along a and row 2 near b: r1 = |a|, r2 = |b|, r0 = r1 x r2 (r2.y bumped when
+// degenerate), r0 normalized, r2 = r0 x r1.
 extern "C" void fn_80038654(MTH_tt_Matrix44* m, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b) {
-    MTH_tt_Vector3* r0 = (MTH_tt_Vector3*)&m->m[0][0];
-    MTH_tt_Vector3* r1 = (MTH_tt_Vector3*)&m->m[1][0];
-    MTH_tt_Vector3* r2 = (MTH_tt_Vector3*)&m->m[2][0];
-    fn_80033584(r1, a);
-    fn_80033584(r2, b);
-    MTH_Vec3CrossProduct(r0, r1, r2);
-    if (MTH_b_Vec3NullEpsilon(r0, 0.0000001f)) {
-        r2->y = r2->y + 1.0f;
-        MTH_Vec3CrossProduct(r0, r1, r2);
+    fn_80033584(MTH_ROW(m, 1), a);
+    fn_80033584(MTH_ROW(m, 2), b);
+    MTH_Vec3CrossProduct(MTH_ROW(m, 0), MTH_ROW(m, 1), MTH_ROW(m, 2));
+    if (MTH_b_Vec3NullEpsilon(MTH_ROW(m, 0), 0.0000001f)) {
+        m->m[2][1] += 1.0f;
+        MTH_Vec3CrossProduct(MTH_ROW(m, 0), MTH_ROW(m, 1), MTH_ROW(m, 2));
     }
-    fn_80033584(r0, r0);
-    MTH_Vec3CrossProduct(r2, r0, r1);
+    fn_80033584(MTH_ROW(m, 0), MTH_ROW(m, 0));
+    MTH_Vec3CrossProduct(MTH_ROW(m, 2), MTH_ROW(m, 0), MTH_ROW(m, 1));
 }
 
-// Same frame with the roles of a and b swapped and the null fix on component x of row 1.
-// NONMATCHING: 62.2% frame construction verified call by call against the asm; temporaries differ
+// Same frame with row 2 along a and row 1 near b: r1 = |b|, r2 = |a|, r0 = r1 x r2 (r1.x bumped when
+// degenerate), r0 normalized, r1 = r2 x r0.
 void MTH_Matrix44MakeRotUsingZ(MTH_tt_Matrix44* m, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b) {
-    MTH_tt_Vector3* r0 = (MTH_tt_Vector3*)&m->m[0][0];
-    MTH_tt_Vector3* r1 = (MTH_tt_Vector3*)&m->m[1][0];
-    MTH_tt_Vector3* r2 = (MTH_tt_Vector3*)&m->m[2][0];
-    fn_80033584(r1, b);
-    fn_80033584(r2, a);
-    MTH_Vec3CrossProduct(r0, r1, r2);
-    if (MTH_b_Vec3NullEpsilon(r0, 0.0000001f)) {
-        r1->x = r1->x + 1.0f;
-        MTH_Vec3CrossProduct(r0, r1, r2);
+    fn_80033584(MTH_ROW(m, 1), b);
+    fn_80033584(MTH_ROW(m, 2), a);
+    MTH_Vec3CrossProduct(MTH_ROW(m, 0), MTH_ROW(m, 1), MTH_ROW(m, 2));
+    if (MTH_b_Vec3NullEpsilon(MTH_ROW(m, 0), 0.0000001f)) {
+        m->m[1][0] += 1.0f;
+        MTH_Vec3CrossProduct(MTH_ROW(m, 0), MTH_ROW(m, 1), MTH_ROW(m, 2));
     }
-    fn_80033584(r0, r0);
-    MTH_Vec3CrossProduct(r1, r2, r0);
+    fn_80033584(MTH_ROW(m, 0), MTH_ROW(m, 0));
+    MTH_Vec3CrossProduct(MTH_ROW(m, 1), MTH_ROW(m, 2), MTH_ROW(m, 0));
 }
 
-// Euler-angle rotation matrix from v (radians, x/y/z) in the order selected by 'order' (0..6, see the switch).
-// The three helpers are the local-class functions Local$11679::ZYX/XZY/ZXY of MTH_80038BA8.cpp.
-struct Local {
-    static void ZXY(float, float, float, float, float, float, MTH_tt_Matrix44*);
-    static void XZY(float, float, float, float, float, float, MTH_tt_Matrix44*);
-    static void ZYX(float, float, float, float, float, float, MTH_tt_Matrix44*);
-};
+// The three Euler helpers are static members of a class 'Local' declared inside MTH_Matrix44MakeRotAngles in
+// the original source (MTH_matrix44_WII.cpp, emitted after this function, see MTH_80038BA8.cpp). CodeWarrior
+// names a local class Local$<counter><file>, which this file cannot reproduce, so they are called by their
+// exact symbols. Arguments: (cos x, sin x, cos y, sin y, cos z, sin z, out).
+#pragma dollar_identifiers on
+extern "C" void ZYX__31Local$11679MTH_matrix44_WII_cppFffffffP15MTH_tt_Matrix44(float, float, float, float, float,
+                                                                                 float, MTH_tt_Matrix44*);
+extern "C" void XZY__31Local$11679MTH_matrix44_WII_cppFffffffP15MTH_tt_Matrix44(float, float, float, float, float,
+                                                                                 float, MTH_tt_Matrix44*);
+extern "C" void ZXY__31Local$11679MTH_matrix44_WII_cppFffffffP15MTH_tt_Matrix44(float, float, float, float, float,
+                                                                                 float, MTH_tt_Matrix44*);
+#define Local_ZYX ZYX__31Local$11679MTH_matrix44_WII_cppFffffffP15MTH_tt_Matrix44
+#define Local_XZY XZY__31Local$11679MTH_matrix44_WII_cppFffffffP15MTH_tt_Matrix44
+#define Local_ZXY ZXY__31Local$11679MTH_matrix44_WII_cppFffffffP15MTH_tt_Matrix44
 
-// NONMATCHING: 75.9% Euler matrix from m2c draft; case order and cos/sin selection verified against the asm; scheduling differs and the Local:: helper symbols are local-class names in MTH_80038BA8.cpp
+// Euler-angle rotation matrix (3x3 block, then MTH_Matrix44SetExtra) from the angles of v (radians) in the
+// order selected by 'order'. A component below 1e-7 in magnitude uses cos = 1, sin = 0 without calling the
+// trig routines. Order 0 picks ZYX when y is within 0.001 of pi/2, XZY when z is, else ZXY (gimbal-lock
+// avoidance); 1 = ZYX, 2 = XZY, 6 = ZXY; 3, 4 and 5 are written inline. The cases are in the original's
+// source order (0, 1, 4, 2, 5, 3, 6), which sets both the compare chain and the block layout.
 void MTH_Matrix44MakeRotAngles(MTH_tt_Matrix44* m, const MTH_tt_Vector3* v, unsigned short order) {
     float cx, sx, cy, sy, cz, sz;
     if (fn_80016250(v->x) > 0.0000001f) {
@@ -461,62 +790,62 @@ void MTH_Matrix44MakeRotAngles(MTH_tt_Matrix44* m, const MTH_tt_Vector3* v, unsi
     switch (order) {
     case 0:
         if (fn_80016250(v->y - 1.5707964f) < 0.001f) {
-            Local::ZYX(cx, sx, cy, sy, cz, sz, m);
+            Local_ZYX(cx, sx, cy, sy, cz, sz, m);
         } else if (fn_80016250(v->z - 1.5707964f) < 0.001f) {
-            Local::XZY(cx, sx, cy, sy, cz, sz, m);
+            Local_XZY(cx, sx, cy, sy, cz, sz, m);
         } else {
-            Local::ZXY(cx, sx, cy, sy, cz, sz, m);
+            Local_ZXY(cx, sx, cy, sy, cz, sz, m);
         }
         break;
     case 1:
-        Local::ZYX(cx, sx, cy, sy, cz, sz, m);
+        Local_ZYX(cx, sx, cy, sy, cz, sz, m);
         break;
-    case 2:
-        Local::XZY(cx, sx, cy, sy, cz, sz, m);
-        break;
-    case 3:
-        {
-            float t = -sx * sy;
-            float u = sx * cy;
-            m->m[2][1] = -sx;
-            m->m[0][1] = cx * sz;
-            m->m[1][1] = cx * cz;
-            m->m[0][0] = sz * t + cy * cz;
-            m->m[1][0] = cz * t - cy * sz;
-            m->m[2][0] = -cx * sy;
-            m->m[2][2] = cx * cy;
-            m->m[0][2] = sz * u + sy * cz;
-            m->m[1][2] = cz * u - sy * sz;
-        }
-        break;
-    case 4:
-        {
-            float t = -sx;
-            m->m[0][0] = cy * cz;
-            m->m[0][1] = cz * (t * sy) + cx * sz;
-            m->m[0][2] = cz * (cx * sy) + sx * sz;
-            m->m[1][0] = -cy * sz;
-            m->m[2][0] = -sy;
-            m->m[2][1] = t * cy;
-            m->m[2][2] = cx * cy;
-            m->m[1][1] = sz * (sx * sy) + cx * cz;
-            m->m[1][2] = sz * (-cx * sy) + sx * cz;
-        }
-        break;
-    case 5:
-        m->m[0][1] = sz;
+    case 4: {
         m->m[0][0] = cy * cz;
-        m->m[1][0] = cx * (-cy * sz) - sy * sx;
-        m->m[1][2] = cx * (-sy * sz) + cy * sx;
-        m->m[2][1] = -cz * sx;
+        m->m[0][1] = cz * (-sx * sy) + cx * sz;
+        m->m[0][2] = cz * (cx * sy) + sx * sz;
+        m->m[1][0] = -cy * sz;
+        m->m[1][1] = sz * (sx * sy) + cx * cz;
+        m->m[1][2] = sz * (-cx * sy) + sx * cz;
+        m->m[2][0] = -sy;
+        m->m[2][1] = -sx * cy;
+        m->m[2][2] = cx * cy;
+        break;
+    }
+    case 2:
+        Local_XZY(cx, sx, cy, sy, cz, sz, m);
+        break;
+    case 5: {
+        m->m[0][0] = cy * cz;
+        m->m[0][1] = sz;
         m->m[0][2] = sy * cz;
+        m->m[1][0] = cx * (-cy * sz) - sy * sx;
         m->m[1][1] = cx * cz;
+        m->m[1][2] = cx * (-sy * sz) + cy * sx;
         m->m[2][0] = sx * (cy * sz) - sy * cx;
+        m->m[2][1] = -cz * sx;
         m->m[2][2] = sx * (sy * sz) + cy * cx;
         break;
+    }
+    case 3: {
+        m->m[0][0] = sz * (-sx * sy) + cy * cz;
+        m->m[0][1] = cx * sz;
+        m->m[0][2] = sz * (sx * cy) + sy * cz;
+        m->m[1][0] = cz * (-sx * sy) - cy * sz;
+        m->m[1][1] = cx * cz;
+        m->m[1][2] = cz * (sx * cy) - sy * sz;
+        m->m[2][0] = -cx * sy;
+        m->m[2][1] = -sx;
+        m->m[2][2] = cx * cy;
+        break;
+    }
     case 6:
-        Local::ZXY(cx, sx, cy, sy, cz, sz, m);
+        Local_ZXY(cx, sx, cy, sy, cz, sz, m);
         break;
     }
     MTH_Matrix44SetExtra(m);
 }
+#undef Local_ZYX
+#undef Local_XZY
+#undef Local_ZXY
+#pragma dollar_identifiers off

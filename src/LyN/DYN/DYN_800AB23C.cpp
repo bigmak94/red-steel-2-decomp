@@ -31,7 +31,7 @@ extern "C" void fn_8007E434(long);          // push long
 extern "C" void fn_8007F298(float);         // push float
 extern "C" void fn_8007F080(MTH_tt_Vector3* v);   // push vector
 
-extern "C" void* fn_80076DE4(char*, char*, unsigned long, unsigned short);
+extern "C" unsigned long fn_80076DE4(void* vid, void* table, unsigned short type, unsigned long index);  // ViD::po_ModifierGetByType in R4
 extern "C" void fn_8001594C(MTH_tt_Vector3* v);   // zero vector
 extern "C" void fn_800A67BC(DYN* d, long i, MTH_tt_Vector3* out);
 extern "C" long fn_800A6AB0(DYN* d, long i, MTH_tt_Vector3* a, MTH_tt_Vector3* b);
@@ -45,9 +45,9 @@ extern "C" long fn_800A7014(DYN* d, long i);
         unsigned long v_ = U32AT(s_, 0x380C); \
         if (v_ & 1) { \
             if (v_ & 0x10000) { \
-                U32AT(lbl_8054DDF0 + 0x20000, 0x380C) = (unsigned long)fn_80076DE4(lbl_8054DD84, PTRAT(lbl_8054DD84, 0xc) + 0x18, (v_ & 0xFFFF0000) >> 17, (unsigned short)(((unsigned long)(unsigned short)v_) >> 1)); \
+                U32AT(lbl_8054DDF0 + 0x20000, 0x380C) = (unsigned long)fn_80076DE4(lbl_8054DD84, PTRAT(lbl_8054DD84, 0xc) + 0x18, (v_ & 0xffff0000) >> 17, (unsigned short)((v_ & 0xffff) >> 1)); \
             } else { \
-                U32AT(lbl_8054DDF0 + 0x20000, 0x380C) = (unsigned long)fn_80076DE4(lbl_8054DD84, PTRAT(s_, 0x3804) + 0x2c, (v_ & 0xFFFF0000) >> 17, (unsigned short)(((unsigned long)(unsigned short)v_) >> 1)); \
+                U32AT(lbl_8054DDF0 + 0x20000, 0x380C) = (unsigned long)fn_80076DE4(lbl_8054DD84, PTRAT(s_, 0x3804) + 0x2c, (v_ & 0xffff0000) >> 17, (unsigned short)((v_ & 0xffff) >> 1)); \
             } \
         } \
     }
@@ -69,7 +69,6 @@ void DYN_ZDMGlobalPosGet_C(DYN* d, long i, MTH_tt_Vector3* out) {
     d->ABBoxCoords();
 }
 
-// NONMATCHING: 87.5% handle-decode block register allocation differs (logic verified)
 extern "C" char* fn_800AB288(char* pc) {
     DYN* d;
     DYN_PENDING_RESOLVE();
@@ -88,7 +87,6 @@ void DYN_ZDMSizeSet_C(DYN* d, long i, MTH_tt_Vector3* v) {
     }
 }
 
-// NONMATCHING: 88.5% handle-decode block register allocation differs (logic verified)
 extern "C" char* fn_800AB3AC(char* pc) {
     DYN* d;
     DYN_PENDING_RESOLVE();
@@ -102,7 +100,6 @@ extern "C" char* fn_800AB3AC(char* pc) {
 // Byte table (stride 0x28, pointer at +0x2B4): -1 when out of range.
 extern "C" long fn_800AB4A4(DYN* d, long i);
 
-// NONMATCHING: 87.0% handle-decode block register allocation differs (logic verified)
 extern "C" char* fn_800AB4C8(char* pc) {
     DYN* d;
     DYN_PENDING_RESOLVE();
@@ -124,7 +121,6 @@ long DYN_ZDMCheckAndSet_C(DYN* d, long i, MTH_tt_Vector3* a, MTH_tt_Vector3* b) 
     return r;
 }
 
-// NONMATCHING: 88.3% handle-decode block register allocation differs (logic verified)
 extern "C" char* fn_800AB5F4(char* pc) {
     DYN* d;
     DYN_PENDING_RESOLVE();
@@ -145,7 +141,6 @@ extern "C" long fn_800AB6E8(DYN* d, long i, MTH_tt_Vector3* a, MTH_tt_Vector3* b
     return r;
 }
 
-// NONMATCHING: 88.3% handle-decode block register allocation differs (logic verified)
 extern "C" char* fn_800AB738(char* pc) {
     DYN* d;
     DYN_PENDING_RESOLVE();
@@ -161,7 +156,6 @@ extern "C" char* fn_800AB738(char* pc) {
 
 extern "C" long fn_800AB82C(DYN* d, long i);
 
-// NONMATCHING: 87.0% handle-decode block register allocation differs (logic verified)
 extern "C" char* fn_800AB848(char* pc) {
     DYN* d;
     DYN_PENDING_RESOLVE();
@@ -182,7 +176,6 @@ float DYN_ZDMSizeGet_C(DYN* d, long i) {
     return d->f32_GetSize(i);
 }
 
-// NONMATCHING: 87.0% handle-decode block register allocation differs (logic verified)
 extern "C" char* fn_800AB940(char* pc) {
     DYN* d;
     DYN_PENDING_RESOLVE();
@@ -202,7 +195,6 @@ long DYN_WallReportNumberGet_C(DYN* dyn) {
     return n;
 }
 
-// NONMATCHING: 86.2% handle-decode block register allocation differs (logic verified)
 extern "C" char* fn_800ABA74(char* pc) {
     DYN* d;
     DYN_PENDING_RESOLVE();
@@ -221,7 +213,6 @@ long DYN_GroundReportNumberGet_C(DYN* dyn) {
     return n;
 }
 
-// NONMATCHING: 86.2% handle-decode block register allocation differs (logic verified)
 extern "C" char* fn_800ABB9C(char* pc) {
     DYN* d;
     DYN_PENDING_RESOLVE();
@@ -238,7 +229,6 @@ void DYN_UnColAdd_C(DYN* d, OBJ* o) {
     if (other) other->AddUncol(d->link18);
 }
 
-// NONMATCHING: 86.8% handle-decode block register allocation differs (logic verified)
 extern "C" char* fn_800ABCC8(char* pc) {
     DYN* d;
     DYN_PENDING_RESOLVE();
@@ -254,7 +244,6 @@ void DYN_UnColRemove_C(DYN* d, OBJ* o) {
     if (other) other->RemoveUncol(d->link18);
 }
 
-// NONMATCHING: 86.8% handle-decode block register allocation differs (logic verified)
 extern "C" char* fn_800ABDFC(char* pc) {
     DYN* d;
     DYN_PENDING_RESOLVE();

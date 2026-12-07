@@ -2,7 +2,8 @@
 // Layouts (raw offsets, from the asm):
 //   ZDE: +0x20 list pointer (ZDE_List_: items at +0x6C, count at +0x70), +0x24 u8 SnP cell index.
 //   SnP_Reference: +0x68 u32 flags (bit 0 = dirty, set means re-sort the cell).
-// Script-VM handle globals as in ACT_8008DB5C.cpp (lbl_8054DDF0 + 0x2380C current / 0x23810 pending / 0x23804 pool).
+// Script-VM handle globals (lbl_8054DDF0 + 0x2380C current / 0x23810 pending / 0x23804 pool); the take uses the
+// context+0x20000 local and fn_80076DE4 = ViD::po_ModifierGetByType(table, unsigned short type, unsigned long index).
 #include "LyN/lyn.h"                        // MTH_tt_Vector3, MTH_M_VecCopy
 
 #define ZU32(p, o) (*(unsigned long*)((char*)(p) + (o)))
@@ -28,7 +29,7 @@ extern void** lbl_8054DE1C;                 // pointer stack base
 extern unsigned long lbl_8054DE20;          // pointer stack byte cursor
 extern unsigned long lbl_8054DE24;          // pointer stack count
 
-extern "C" void* fn_80076DE4(void* universe, void* pool, unsigned long index, unsigned short gen);
+extern "C" unsigned long fn_80076DE4(void* universe, void* table, unsigned short type, unsigned long index);  // ViD::po_ModifierGetByType in R4
 extern "C" long fn_8007E2C0();              // pop long
 extern "C" void* fn_8007E2EC();             // pop pointer
 extern "C" MTH_tt_Vector3* fn_8007E678();   // pop vector
@@ -48,23 +49,9 @@ void ZDE_SortRef_C(ZDE* self, long mask);
 
 // Takes the current handle: resolved when bit 0 is set (bit 16 selects the universe pool, otherwise the pool at
 // +0x23804); the pending handle at +0x23810 then becomes current.
-#define ZDE_TAKE_CUR(dst) { \
-    unsigned long v = *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c); \
-    if (v & 1) { \
-        if (v & 0x10000) { \
-            *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DD84 + 0xc) + 0x18, (v & 0xFFFF0000) >> 17, (v & 0xFFFF) >> 1); \
-        } else { \
-            char* pool = *(char**)((char*)lbl_8054DDF0 + 0x23804) + 0x2c; \
-            unsigned long idx = (v & 0xFFFF0000) >> 17; \
-            *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, pool, idx, (v & 0xFFFF) >> 1); \
-        } \
-    } \
-    dst = *(char**)((char*)lbl_8054DDF0 + 0x2380c); \
-    *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = *(unsigned long*)((char*)lbl_8054DDF0 + 0x23810); \
-}
+#define ZDE_TAKE_CUR(dst) {     char* s_ = (char*)lbl_8054DDF0 + 0x20000;     unsigned long v = *(unsigned long*)(s_ + 0x380c);     if (v & 1) {         if (v & 0x10000) {             *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DD84 + 0xc) + 0x18, (v & 0xFFFF0000) >> 17, (unsigned short)((v & 0xFFFF) >> 1));         } else {             *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)(s_ + 0x3804) + 0x2c, (v & 0xFFFF0000) >> 17, (unsigned short)((v & 0xFFFF) >> 1));         }     }     dst = *(char**)((char*)lbl_8054DDF0 + 0x2380c);     *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = *(unsigned long*)((char*)lbl_8054DDF0 + 0x23810); }
 
 // ---- 0x8010E9B4: native, zone op with flag 0 on the taken zone; pushes the result
-// NONMATCHING: 87.5% handle-take macro: base/pool register choice (r3 vs r4)
 extern "C" char* fn_8010E9B4(char* pc) {
     char* cur;
     ZDE_TAKE_CUR(cur);
@@ -74,20 +61,15 @@ extern "C" char* fn_8010E9B4(char* pc) {
 }
 
 // ---- 0x8010EA98: pops a handle pointer from the VM pointer stack and resolves it (returns the raw word when unresolved)
-// NONMATCHING: 94.3% pop-resolve: register choice of the resolved-result join
 extern "C" void* fn_8010EA98(long) {
-    unsigned long sp = lbl_8054DE20;
-    unsigned long n = lbl_8054DE24;
-    lbl_8054DE20 = sp - 4;
-    n = n - 1;
-    lbl_8054DE24 = n;
-    unsigned long h = *(unsigned long*)lbl_8054DE1C[n];
+    lbl_8054DE20 -= 4;
+    unsigned long h = *(unsigned long*)lbl_8054DE1C[--lbl_8054DE24];
     void* r = (void*)h;
     if (h & 1) {
         if (h & 0x10000) {
-            r = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DD84 + 0xc) + 0x18, (h & 0xFFFF0000) >> 17, (h & 0xFFFF) >> 1);
+            r = (void*)fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DD84 + 0xc) + 0x18, (h & 0xFFFF0000) >> 17, (unsigned short)((h & 0xFFFF) >> 1));
         } else {
-            r = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DDF0 + 0x23804) + 0x2c, (h & 0xFFFF0000) >> 17, (h & 0xFFFF) >> 1);
+            r = (void*)fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DDF0 + 0x23804) + 0x2c, (h & 0xFFFF0000) >> 17, (unsigned short)((h & 0xFFFF) >> 1));
         }
     }
     return r;
@@ -99,7 +81,6 @@ long ZDE_ZdePosOverlap_C(ZDE* z, MTH_tt_Vector3* p) {
 }
 
 // ---- 0x8010EB58: native, overlap test of the taken zone against a popped position
-// NONMATCHING: 87.0% handle-take macro: base/pool register choice (r3 vs r4)
 extern "C" char* fn_8010EB58(char* pc) {
     char* cur;
     ZDE_TAKE_CUR(cur);
@@ -116,7 +97,6 @@ long ZDE_ZdePosGetAllOverlaps_C(ZDE* z, OBJ** out, long a, long b) {
 }
 
 // ---- 0x8010EC6C: native, ZdePosGetAllOverlaps on the taken zone (out pointer, two longs popped)
-// NONMATCHING: 88.8% handle-take macro: base/pool register choice (r3 vs r4)
 extern "C" char* fn_8010EC6C(char* pc) {
     char* cur;
     ZDE_TAKE_CUR(cur);
@@ -124,9 +104,7 @@ extern "C" char* fn_8010EC6C(char* pc) {
     long a = fn_8007E2C0();
     b = fn_8007E2C0();
     void* out = fn_8007E2EC();
-    long r = fn_8010BCE8(cur, out, a, b);
-    fn_8006C02C(lbl_8054DD84);
-    fn_8007E434(r);
+    fn_8007E434(ZDE_ZdePosGetAllOverlaps_C((ZDE*)cur, (OBJ**)out, a, b));
     return pc + 4;
 }
 
@@ -137,8 +115,15 @@ long ZDE_ZdeMdfGetAllOverlaps_C(ZDE* z, OBJ** out, long a, long b) {
     return r;
 }
 
+// Inline helper (no symbol of its own): the overlap query with explicit flags, then the universe refresh,
+// as in ZDE_ZdeMdfGetAllOverlaps_C; the natives below inline it (keeps the result in the zone's register).
+inline long ZDE_MdfOverlaps_(ZDE* z, OBJ** out, long a, long b, long f1, long f2) {
+    long r = fn_8010BE98(z, out, a, b, f1, f2);
+    fn_8006C02C(lbl_8054DD84);
+    return r;
+}
+
 // ---- 0x8010EDBC: native, ZdeMdfGetAllOverlaps with flags 0 / 0
-// NONMATCHING: 89.2% handle-take macro: base/pool register choice (r3 vs r4)
 extern "C" char* fn_8010EDBC(char* pc) {
     char* cur;
     ZDE_TAKE_CUR(cur);
@@ -146,14 +131,11 @@ extern "C" char* fn_8010EDBC(char* pc) {
     long a = fn_8007E2C0();
     b = fn_8007E2C0();
     void* out = fn_8007E2EC();
-    long r = fn_8010BE98(cur, out, a, b, 0, 0);
-    fn_8006C02C(lbl_8054DD84);
-    fn_8007E434(r);
+    fn_8007E434(ZDE_ZdeMdfGetAllOverlaps_C((ZDE*)cur, (OBJ**)out, b, a));
     return pc + 4;
 }
 
 // ---- 0x8010EEC8: native, ZdeMdfGetAllOverlaps with flags 1 / 0
-// NONMATCHING: 89.2% handle-take macro: base/pool register choice (r3 vs r4)
 extern "C" char* fn_8010EEC8(char* pc) {
     char* cur;
     ZDE_TAKE_CUR(cur);
@@ -161,9 +143,7 @@ extern "C" char* fn_8010EEC8(char* pc) {
     long a = fn_8007E2C0();
     b = fn_8007E2C0();
     void* out = fn_8007E2EC();
-    long r = fn_8010BE98(cur, out, a, b, 1, 0);
-    fn_8006C02C(lbl_8054DD84);
-    fn_8007E434(r);
+    fn_8007E434(ZDE_MdfOverlaps_((ZDE*)cur, (OBJ**)out, a, b, 1, 0));
     return pc + 4;
 }
 
@@ -177,7 +157,6 @@ extern "C" long fn_8010EFD4(char* self, long) {
 }
 
 // ---- 0x8010EFF0: native, pops an index and pushes the list count
-// NONMATCHING: 87.0% handle-take macro: base/pool register choice (r3 vs r4)
 extern "C" char* fn_8010EFF0(char* pc) {
     char* cur;
     ZDE_TAKE_CUR(cur);
@@ -199,7 +178,6 @@ extern "C" unsigned long fn_8010F0CC(char* self, long idx, long) {
 }
 
 // ---- 0x8010F108: native, list entry word (second popped = index, first popped = unused third argument)
-// NONMATCHING: 87.7% handle-take macro: base/pool register choice (r3 vs r4)
 extern "C" char* fn_8010F108(char* pc) {
     char* cur;
     ZDE_TAKE_CUR(cur);
@@ -223,7 +201,6 @@ extern "C" unsigned long fn_8010F1F0(char* self, long idx, long) {
 }
 
 // ---- 0x8010F22C: native, list entry word at +4 (same argument layout as 0x8010F108)
-// NONMATCHING: 87.7% handle-take macro: base/pool register choice (r3 vs r4)
 extern "C" char* fn_8010F22C(char* pc) {
     char* cur;
     ZDE_TAKE_CUR(cur);
@@ -260,7 +237,6 @@ extern "C" void fn_8010F314(void* self, long mask) {
 }
 
 // ---- 0x8010F3A0: native, pops a mask and sorts the selected cells
-// NONMATCHING: 86.8% handle-take macro: base/pool register choice (r3 vs r4)
 extern "C" char* fn_8010F3A0(char* pc) {
     char* cur;
     ZDE_TAKE_CUR(cur);
@@ -295,7 +271,6 @@ void ZDE_SortRef_C(ZDE* self, long mask) {
 }
 
 // ---- 0x8010F508: native, pops a mask and re-sorts the selected references
-// NONMATCHING: 86.8% handle-take macro: base/pool register choice (r3 vs r4)
 extern "C" char* fn_8010F508(char* pc) {
     char* cur;
     ZDE_TAKE_CUR(cur);
@@ -305,7 +280,6 @@ extern "C" char* fn_8010F508(char* pc) {
 }
 
 // ---- 0x8010F5E0: native, zone op with flag 1 on the taken zone; pushes the result
-// NONMATCHING: 87.5% handle-take macro: base/pool register choice (r3 vs r4)
 extern "C" char* fn_8010F5E0(char* pc) {
     char* cur;
     ZDE_TAKE_CUR(cur);
@@ -315,7 +289,6 @@ extern "C" char* fn_8010F5E0(char* pc) {
 }
 
 // ---- 0x8010F6C4: native, ZdeMdfGetAllOverlaps with flags 0 / 1
-// NONMATCHING: 89.2% handle-take macro: base/pool register choice (r3 vs r4)
 extern "C" char* fn_8010F6C4(char* pc) {
     char* cur;
     ZDE_TAKE_CUR(cur);
@@ -323,14 +296,11 @@ extern "C" char* fn_8010F6C4(char* pc) {
     long a = fn_8007E2C0();
     b = fn_8007E2C0();
     void* out = fn_8007E2EC();
-    long r = fn_8010BE98(cur, out, a, b, 0, 1);
-    fn_8006C02C(lbl_8054DD84);
-    fn_8007E434(r);
+    fn_8007E434(ZDE_MdfOverlaps_((ZDE*)cur, (OBJ**)out, a, b, 0, 1));
     return pc + 4;
 }
 
 // ---- 0x8010F7D0: native, ZdeMdfGetAllOverlaps with flags 1 / 1
-// NONMATCHING: 89.2% handle-take macro: base/pool register choice (r3 vs r4)
 extern "C" char* fn_8010F7D0(char* pc) {
     char* cur;
     ZDE_TAKE_CUR(cur);
@@ -338,9 +308,7 @@ extern "C" char* fn_8010F7D0(char* pc) {
     long a = fn_8007E2C0();
     b = fn_8007E2C0();
     void* out = fn_8007E2EC();
-    long r = fn_8010BE98(cur, out, a, b, 1, 1);
-    fn_8006C02C(lbl_8054DD84);
-    fn_8007E434(r);
+    fn_8007E434(ZDE_MdfOverlaps_((ZDE*)cur, (OBJ**)out, a, b, 1, 1));
     return pc + 4;
 }
 

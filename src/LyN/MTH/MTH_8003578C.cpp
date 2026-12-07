@@ -120,47 +120,61 @@ void MTH_InitCRC() {
 }
 
 // 0x80035A74: one-time engine setup (identity matrices, asin table, rounding constant, GQRs)
-// NONMATCHING: 52.1% identity matrices are built with paired-single stores (ps_merge/psq_st) interleaved with the TrMatrix stores in the target; logic checked against the asm
 void MTH_FirstInit() {
     lbl_8054DCC8 = 3.0 * fn_802B845C(2.0, 51.0);
     memset(&MTH_gt_TrMatrixIdentity, 0, 0x90);
     float* t = (float*)&MTH_gt_TrMatrixIdentity;
-    t[0] = 1.0f;
-    t[5] = 1.0f;
-    t[10] = 1.0f;
-    t[15] = 1.0f;
-    t[16] = 1.0f;
-    t[21] = 1.0f;
-    t[26] = 1.0f;
     t[31] = 1.0f;
-    float* m = (float*)&MTH_gt_Matrix44Identity;
-    for (int i = 0; i < 16; i++) m[i] = 0.0f;
-    m[0] = 1.0f;
-    m[5] = 1.0f;
-    m[10] = 1.0f;
-    m[15] = 1.0f;
-    float* q = (float*)lbl_804A7A48;
-    for (int i = 0; i < 9; i++) q[i] = 0.0f;
-    q[0] = 1.0f;
-    q[4] = 1.0f;
-    q[8] = 1.0f;
+    t[26] = 1.0f;
+    t[21] = 1.0f;
+    t[16] = 1.0f;
+    t[15] = 1.0f;
+    t[10] = 1.0f;
+    t[5] = 1.0f;
+    *(float*)&MTH_gt_TrMatrixIdentity = 1.0f;
+    {
+        register float* m = (float*)&MTH_gt_Matrix44Identity;
+        register float* q = (float*)lbl_804A7A48;
+        register float o, zo, z, oz, oz2;
+        o = 1.0f;
+        z = 0.0f;
+        asm {
+            ps_merge00 zo, z, o
+            ps_merge00 oz, o, z
+            ps_merge01 oz2, o, z
+            psq_st oz, 0x0(m), 0, 0
+            psq_st z, 0x8(m), 0, 0
+            psq_st zo, 0x10(m), 0, 0
+            psq_st z, 0x18(m), 0, 0
+            psq_st z, 0x20(m), 0, 0
+            psq_st oz, 0x28(m), 0, 0
+            psq_st z, 0x30(m), 0, 0
+            psq_st zo, 0x38(m), 0, 0
+            psq_st oz2, 0x0(q), 0, 0
+            psq_st z, 0x8(q), 0, 0
+            psq_st oz2, 0x10(q), 0, 0
+            psq_st z, 0x18(q), 0, 0
+            psq_st oz2, 0x20(q), 1, 0
+        }
+    }
     MTH_InitCRC();
     for (unsigned long i = 0; i < 0x400; i++) {
-        float x = 0.0009765625f * (float)i;
-        MTH_gf32_TableASin[i] = (float)fn_802B8444(x);
+        MTH_gf32_TableASin[i] = (float)fn_802B8444((float)i / 1024.0f);
     }
-    register unsigned long g = 4;
-    g |= g << 16;
-    asm { mtspr GQR2, g }
-    g = 5;
-    g |= g << 16;
-    asm { mtspr GQR3, g }
-    g = 6;
-    g |= g << 16;
-    asm { mtspr GQR4, g }
-    g = 7;
-    g |= g << 16;
-    asm { mtspr GQR5, g }
+    asm {                                   // OSInitFastCast
+        li r3, 4
+        oris r3, r3, 4
+        mtspr GQR2, r3
+        li r3, 5
+        oris r3, r3, 5
+        mtspr GQR3, r3
+        li r3, 6
+        oris r3, r3, 6
+        mtspr GQR4, r3
+        li r3, 7
+        oris r3, r3, 7
+        mtspr GQR5, r3
+    }
 }
 
 // 0x80035BF0
@@ -214,15 +228,13 @@ extern "C" unsigned long fn_80035C94(const unsigned char* data, long len) {
 }
 
 // 0x80035D14: toggle bit idx
-// NONMATCHING: 83.8% register allocation of the word index (target writes srawi into the dead idx register)
 extern "C" void fn_80035D14(unsigned long* bits, long idx) {
-    long w = (idx & ~31L) >> 5;
-    unsigned long v = bits[w];
+    unsigned long* p = &bits[(idx & ~31L) >> 5];
     long m = 1L << (idx & 31);
-    if (v & m) {
-        bits[w] = v & ~m;
+    if (*p & m) {
+        *p &= ~m;
     } else {
-        bits[w] = v | m;
+        *p |= m;
     }
 }
 
@@ -241,10 +253,9 @@ extern "C" void fn_80035D80(unsigned long* bits, long idx) {
 }
 
 // 0x80035DAC: test bit idx
-// NONMATCHING: 94.5% register allocation of the word and mask
 extern "C" long fn_80035DAC(unsigned long* bits, long idx) {
-    long w = (idx & ~31L) >> 5;
-    return (bits[w] & (1UL << (idx & 31))) != 0;
+    unsigned long* p = &bits[(idx & ~31L) >> 5];
+    return (*p & (1L << (idx & 31))) != 0;
 }
 
 // 0x80035DD8: clear bits a..b (inclusive)
@@ -329,22 +340,19 @@ void MTH_Matrix44Mul3x3Transpose(MTH_tt_Matrix44* d, const MTH_tt_Matrix44* m) {
 
 // 0x80036120: Jacobi-style one-sweep decomposition of the symmetric 3x3 part of m.
 // v receives the rotations (identity-initialised), d the diagonal. Returns 0 when already diagonal.
-// NONMATCHING: 89.5% fabs/threshold and loop operand order; the target unrolls the rotation of V with byte offsets
 long MTH_Matrix44SpectralDecFast(MTH_tt_Matrix44* v, MTH_tt_Vector3* d, const MTH_tt_Matrix44* m) {
-    float* V = (float*)v;
     float* dv = (float*)d;
-    V[0] = 1.0f; V[1] = 0.0f; V[2] = 0.0f;
-    V[4] = 0.0f; V[5] = 1.0f; V[6] = 0.0f;
-    V[8] = 0.0f; V[9] = 0.0f; V[10] = 1.0f;
-    dv[0] = m->m[0][0];
-    dv[1] = m->m[1][1];
-    dv[2] = m->m[2][2];
+    v->m[0][0] = 1.0f; v->m[1][0] = 0.0f; v->m[2][0] = 0.0f;
+    v->m[0][1] = 0.0f; v->m[1][1] = 1.0f; v->m[2][1] = 0.0f;
+    v->m[0][2] = 0.0f; v->m[1][2] = 0.0f; v->m[2][2] = 1.0f;
     float a[3];   // a[0] = m12, a[1] = m20, a[2] = m01
-    a[0] = m->m[1][2];
-    a[1] = m->m[2][0];
+    dv[0] = m->m[0][0];
     a[2] = m->m[0][1];
-    float s = fn_80016250(a[1]) + fn_80016250(a[0]);
-    if (0.0f == fn_80016250(a[2]) + s) {
+    dv[1] = m->m[1][1];
+    a[0] = m->m[1][2];
+    dv[2] = m->m[2][2];
+    a[1] = m->m[2][0];
+    if (0.0f == fn_80016250(a[2]) + (fn_80016250(a[0]) + fn_80016250(a[1]))) {
         return 0;
     }
     for (long k = 2; k >= 0; k--) {
@@ -353,33 +361,31 @@ long MTH_Matrix44SpectralDecFast(MTH_tt_Matrix44* v, MTH_tt_Vector3* d, const MT
         float ak = fn_80016250(a[k]);
         float h100 = 100.0f * ak;
         if (ak > 0.0f) {
-            float dd = dv[q] - dv[p];
-            float t;
-            float adq = fn_80016250(dd);
+            float th, t;
+            float h = dv[q] - dv[p];
+            float adq = fn_80016250(h);
             if (adq == adq + h100) {
-                t = a[k] / dd;
+                t = a[k] / h;
             } else {
-                float th = (0.5f * dd) / a[k];
-                float sq = f32_Sqrt__Ff(th * th + 1.0f);
-                t = 1.0f / (fn_80016250(th) + sq);
+                th = (0.5f * h) / a[k];
+                t = 1.0f / (fn_80016250(th) + f32_Sqrt__Ff(th * th + 1.0f));
                 if (th < 0.0f) t = -t;
             }
             float c = 1.0f / f32_Sqrt__Ff(t * t + 1.0f);
             float sn = t * c;
             float tau = sn / (1.0f + c);
             float ta = t * a[k];
-            dv[p] = dv[p] - ta;
             a[k] = 0.0f;
-            dv[q] = dv[q] + ta;
-            float aq = a[q];
-            float ap = a[p];
-            a[q] = aq - sn * (tau * aq + ap);
-            a[p] = ap + sn * (aq - tau * ap);
-            for (int row = 2; row >= 0; row--) {
-                float vp = V[row * 4 + p];
-                float vq = V[row * 4 + q];
-                V[row * 4 + p] = vp - sn * (tau * vp + vq);
-                V[row * 4 + q] = vq + sn * (vp - tau * vq);
+            dv[p] -= ta;
+            dv[q] += ta;
+            float g = a[q];
+            a[q] = g - sn * (a[p] + tau * g);
+            a[p] += sn * (g - tau * a[p]);
+            for (long i = 2; i >= 0; i--) {
+                float vp = v->m[i][p];
+                float vq = v->m[i][q];
+                v->m[i][p] = vp - sn * (vq + tau * vp);
+                v->m[i][q] += sn * (vp - tau * vq);
             }
         }
     }

@@ -1,5 +1,6 @@
-// LyN render TU tail, 0x801ED1F4-0x801F012C. Starts with the libogg bit packer (oggpack_*, bitwise.c)
-// that the libogg TU in render_801EC244.cpp calls into, then float bounds helpers and a set-destructor.
+// LyN render TU tail, 0x801ED1F4-0x801F012C: libogg bitwise.c (oggpack_*), then libvorbis 1.2.x lib/psy.c
+// (encoder psychoacoustics: tone curves, _vp_psy_init/_clear, seed/mask passes, bark noise fit), written
+// verbatim from the reference sources (alloca = __alloca).
 // Built with the same optimisation flags as render_801EC244.cpp (one TU, function_align 4).
 #pragma optimize_for_size off
 #pragma dont_inline on
@@ -31,35 +32,38 @@ extern "C" void fn_801ED1F4(oggpack_buffer* b) {
 }
 
 // oggpack_write(b, value, bits)
-// NONMATCHING: 82% register allocation of the byte stores and reloads differs; logic verified
-extern "C" void fn_801ED248(oggpack_buffer* b, unsigned long value, long bits) {
+// NONMATCHING: 99.6% mask base / ptr / endbit registers rotated in the first block; logic verified
+extern "C" void fn_801ED248(oggpack_buffer* b, unsigned long value, int bits) {
     if (b->endbyte + 4 >= b->storage) {
         b->buffer = (unsigned char*)fn_801E8C54(b->buffer, b->storage + 0x100);
         b->storage += 0x100;
         b->ptr = b->buffer + b->endbyte;
     }
-    unsigned long v = value & lbl_8042B5D0[bits];
-    long total = bits + b->endbit;
-    b->ptr[0] |= (unsigned char)(v << b->endbit);
-    if (total >= 8) {
-        b->ptr[1] = (unsigned char)(v >> (8 - b->endbit));
-        if (total >= 16) {
-            b->ptr[2] = (unsigned char)(v >> (16 - b->endbit));
-            if (total >= 24) {
-                b->ptr[3] = (unsigned char)(v >> (24 - b->endbit));
-                if (total >= 32) {
-                    if (b->endbit != 0) {
-                        b->ptr[4] = (unsigned char)(v >> (32 - b->endbit));
-                    } else {
+
+    value &= lbl_8042B5D0[bits];
+    bits += b->endbit;
+
+    b->ptr[0] = b->ptr[0] | value << b->endbit;
+
+    if (bits >= 8) {
+        b->ptr[1] = value >> (8 - b->endbit);
+        if (bits >= 16) {
+            b->ptr[2] = value >> (16 - b->endbit);
+            if (bits >= 24) {
+                b->ptr[3] = value >> (24 - b->endbit);
+                if (bits >= 32) {
+                    if (b->endbit)
+                        b->ptr[4] = value >> (32 - b->endbit);
+                    else
                         b->ptr[4] = 0;
-                    }
                 }
             }
         }
     }
-    b->endbyte += total / 8;
-    b->ptr += total / 8;
-    b->endbit = total & 7;
+
+    b->endbyte += bits / 8;
+    b->ptr += bits / 8;
+    b->endbit = bits & 7;
 }
 
 // oggpack_writeclear
@@ -69,34 +73,32 @@ extern "C" void fn_801ED3B8(oggpack_buffer* b) {
 }
 
 // oggpack_readinit(b, buf, bytes)
-// NONMATCHING: 99.9% register order differs; logic verified
-extern "C" void fn_801ED3F8(oggpack_buffer* b, unsigned char* buf, long bytes) {
+extern "C" void fn_801ED3F8(oggpack_buffer* b, unsigned char* buf, int bytes) {
     memset(b, 0, 0x14);
-    b->buffer = buf;
-    b->ptr = buf;
+    b->buffer = b->ptr = buf;
     b->storage = bytes;
 }
 
 // oggpack_look(b, bits): peek without advancing, -1 past the end
-// NONMATCHING: 98% mask load and total in different registers; logic verified
-extern "C" long fn_801ED450(oggpack_buffer* b, long bits) {
+extern "C" long fn_801ED450(oggpack_buffer* b, int bits) {
+    long ret;
     unsigned long m = lbl_8042B5D0[bits];
-    long total = bits + b->endbit;
+
+    bits += b->endbit;
+
     if (b->endbyte + 4 >= b->storage) {
-        if (total + b->endbyte * 8 > b->storage * 8) {
-            return -1;
-        }
+        if (b->endbyte * 8 + bits > b->storage * 8) return -1;
     }
-    long ret = b->ptr[0] >> b->endbit;
-    if (total > 8) {
+
+    ret = b->ptr[0] >> b->endbit;
+    if (bits > 8) {
         ret |= b->ptr[1] << (8 - b->endbit);
-        if (total > 16) {
+        if (bits > 16) {
             ret |= b->ptr[2] << (16 - b->endbit);
-            if (total > 24) {
+            if (bits > 24) {
                 ret |= b->ptr[3] << (24 - b->endbit);
-                if (total > 32 && b->endbit != 0) {
+                if (bits > 32 && b->endbit)
                     ret |= b->ptr[4] << (32 - b->endbit);
-                }
             }
         }
     }
@@ -104,43 +106,44 @@ extern "C" long fn_801ED450(oggpack_buffer* b, long bits) {
 }
 
 // oggpack_adv(b, bits): skip bits
-// NONMATCHING: 98% register allocation of the advance differs; logic verified
-extern "C" void fn_801ED514(oggpack_buffer* b, long bits) {
-    long total = bits + b->endbit;
-    long bytes = total / 8;
-    b->ptr += bytes;
-    b->endbyte += bytes;
-    b->endbit = total & 7;
+extern "C" void fn_801ED514(oggpack_buffer* b, int bits) {
+    bits += b->endbit;
+    b->ptr += bits / 8;
+    b->endbyte += bits / 8;
+    b->endbit = bits & 7;
 }
 
 // oggpack_read(b, bits): read and advance, -1 past the end
-// NONMATCHING: 83% read path: eof test and mask order differ; logic verified
-extern "C" long fn_801ED548(oggpack_buffer* b, long bits) {
-    unsigned long m = lbl_8042B5D0[bits];
-    long total = bits + b->endbit;
+extern "C" long fn_801ED548(oggpack_buffer* b, int bits) {
     long ret;
-    if (b->endbyte + 4 >= b->storage && total + b->endbyte * 8 > b->storage * 8) {
-        ret = -1;
-    } else {
-        ret = b->ptr[0] >> b->endbit;
-        if (total > 8) {
-            ret |= b->ptr[1] << (8 - b->endbit);
-            if (total > 16) {
-                ret |= b->ptr[2] << (16 - b->endbit);
-                if (total > 24) {
-                    ret |= b->ptr[3] << (24 - b->endbit);
-                    if (total > 32 && b->endbit != 0) {
-                        ret |= b->ptr[4] << (32 - b->endbit);
-                    }
+    unsigned long m = lbl_8042B5D0[bits];
+
+    bits += b->endbit;
+
+    if (b->endbyte + 4 >= b->storage) {
+        ret = -1L;
+        if (b->endbyte * 8 + bits > b->storage * 8) goto overflow;
+    }
+
+    ret = b->ptr[0] >> b->endbit;
+    if (bits > 8) {
+        ret |= b->ptr[1] << (8 - b->endbit);
+        if (bits > 16) {
+            ret |= b->ptr[2] << (16 - b->endbit);
+            if (bits > 24) {
+                ret |= b->ptr[3] << (24 - b->endbit);
+                if (bits > 32 && b->endbit) {
+                    ret |= b->ptr[4] << (32 - b->endbit);
                 }
             }
         }
-        ret &= m;
     }
-    long bytes = total / 8;
-    b->ptr += bytes;
-    b->endbyte += bytes;
-    b->endbit = total & 7;
+    ret &= m;
+
+overflow:
+    b->ptr += bits / 8;
+    b->endbyte += bits / 8;
+    b->endbit = bits & 7;
     return ret;
 }
 
@@ -168,443 +171,717 @@ extern "C" void fn_801ED69C(void* p) {
     }
 }
 
-// dst = min(dst, src) over 7 blocks of 8 floats
-// NONMATCHING: 95% loop tail scheduling differs; logic verified
-extern "C" void fn_801ED6E0(float* dst, float* src) {
-    for (long n = 7; n != 0; n--) {
-        if (src[0] < dst[0]) dst[0] = src[0];
-        if (src[1] < dst[1]) dst[1] = src[1];
-        if (src[2] < dst[2]) dst[2] = src[2];
-        if (src[3] < dst[3]) dst[3] = src[3];
-        if (src[4] < dst[4]) dst[4] = src[4];
-        if (src[5] < dst[5]) dst[5] = src[5];
-        if (src[6] < dst[6]) dst[6] = src[6];
-        if (src[7] < dst[7]) dst[7] = src[7];
-        dst += 8;
-        src += 8;
-    }
-}
+// ---- libvorbis 1.2.x lib/psy.c (encoder psychoacoustics) ----
+#define P_BANDS 17
+#define P_LEVELS 8
+#define P_LEVEL_0 30.
+#define P_NOISECURVES 3
+#define NOISE_COMPAND_LEVELS 40
+#define EHMER_OFFSET 16
+#define EHMER_MAX 56
+#define MAX_ATH 88
+#define NEGINF -9999.f
+#define min(x, y) ((x) > (y) ? (y) : (x))
+#define max(x, y) ((x) < (y) ? (y) : (x))
 
-// dst = max(dst, src) over 7 blocks of 8 floats
-// NONMATCHING: 95% loop tail scheduling differs; logic verified
-extern "C" void fn_801ED7A0(float* dst, float* src) {
-    for (long n = 7; n != 0; n--) {
-        if (src[0] > dst[0]) dst[0] = src[0];
-        if (src[1] > dst[1]) dst[1] = src[1];
-        if (src[2] > dst[2]) dst[2] = src[2];
-        if (src[3] > dst[3]) dst[3] = src[3];
-        if (src[4] > dst[4]) dst[4] = src[4];
-        if (src[5] > dst[5]) dst[5] = src[5];
-        if (src[6] > dst[6]) dst[6] = src[6];
-        if (src[7] > dst[7]) dst[7] = src[7];
-        dst += 8;
-        src += 8;
-    }
-}
+extern "C" double fn_802B844C(double);    // exp
+extern "C" double fn_802B8454(double);    // log
+extern "C" double fn_802B809C(double);    // rint
+extern "C" double fn_802B75C4(double);    // atan
+extern "C" double floor(double);
+extern "C" double ceil(double);
+extern "C" void* memcpy(void* dst, const void* src, unsigned long n);
+#define exp fn_802B844C
+#define log fn_802B8454
+#define rint fn_802B809C
+#define atan fn_802B75C4
 
-// dst[i] += add over 7 blocks of 8 floats
-extern "C" void fn_801ED860(float* dst, float add) {
-    for (long n = 7; n != 0; n--) {
-        dst[0] = dst[0] + add;
-        dst[1] = dst[1] + add;
-        dst[2] = dst[2] + add;
-        dst[3] = dst[3] + add;
-        dst[4] = dst[4] + add;
-        dst[5] = dst[5] + add;
-        dst[6] = dst[6] + add;
-        dst[7] = dst[7] + add;
-        dst += 8;
-    }
-}
+#define toOC(n) (log(n) * 1.442695f - 5.965784f)
+#define fromOC(o) (exp(((o) + 5.965784f) * .693147f))
+#define toBARK(n) (13.1f * atan(.00074f * (n)) + 2.24f * atan((n) * (n) * 1.85e-8f) + 1e-4f * (n))
 
-// set destructor: 3 single pointers, 17 rows of 8 pointers (rows), 3 pointers (arr3); clears 0x34 bytes
-struct REN_Set {
-    char pad0[8];
-    void** rows;          // 0x08
-    void** arr3;          // 0x0c
-    void* p10;            // 0x10
-    void* p14;            // 0x14
-    void* p18;            // 0x18
+struct vorbis_info_psy {
+    int blockflag;                                   // 0x000
+    float ath_adjatt;                                // 0x004
+    float ath_maxatt;                                // 0x008
+    float tone_masteratt[P_NOISECURVES];             // 0x00c
+    float tone_centerboost;                          // 0x018
+    float tone_decay;                                // 0x01c
+    float tone_abs_limit;                            // 0x020
+    float toneatt[P_BANDS];                          // 0x024
+    int noisemaskp;                                  // 0x068
+    float noisemaxsupp;                              // 0x06c
+    float noisewindowlo;                             // 0x070
+    float noisewindowhi;                             // 0x074
+    int noisewindowlomin;                            // 0x078
+    int noisewindowhimin;                            // 0x07c
+    int noisewindowfixed;                            // 0x080
+    float noiseoff[P_NOISECURVES][P_BANDS];          // 0x084
+    float noisecompand[NOISE_COMPAND_LEVELS];        // 0x150
+    float max_curve_dB;                              // 0x1f0
 };
 
-// NONMATCHING: 99.7% destructor, minor register differences; logic verified
-extern "C" void fn_801EED84(REN_Set* s) {
-    if (s != 0) {
-        if (s->p10 != 0) fn_801E8C68(s->p10);
-        if (s->p14 != 0) fn_801E8C68(s->p14);
-        if (s->p18 != 0) fn_801E8C68(s->p18);
-        if (s->rows != 0) {
-            for (long i = 0; i < 0x11; i++) {
-                for (long j = 0; j < 8; j++) {
-                    fn_801E8C68(((void**)s->rows[i])[j]);
+struct vorbis_info_psy_global {
+    int eighth_octave_lines;                         // 0x00
+};
+
+struct vorbis_look_psy {
+    int n;                                           // 0x00
+    vorbis_info_psy* vi;                             // 0x04
+    float*** tonecurves;                             // 0x08
+    float** noiseoffset;                             // 0x0c
+    float* ath;                                      // 0x10
+    long* octave;                                    // 0x14 (in n.ocshift format)
+    long* bark;                                      // 0x18
+    long firstoc;                                    // 0x1c
+    long shiftoc;                                    // 0x20
+    int eighth_octave_lines;                         // 0x24 (power of two)
+    int total_octave_lines;                          // 0x28
+    long rate;                                       // 0x2c
+    float m_val;                                     // 0x30 (AoTuV HF weighting)
+};
+
+extern float lbl_80450230[MAX_ATH];                          // ATH
+extern const float lbl_80450390[P_BANDS][6][EHMER_MAX];      // tonemasks
+extern const float lbl_80455D60[256];                        // FLOOR1_fromdB_INV_LOOKUP
+#define ATH lbl_80450230
+#define tonemasks lbl_80450390
+#define FLOOR1_fromdB_INV_LOOKUP lbl_80455D60
+
+// min_curve
+extern "C" void fn_801ED6E0(float* c, float* c2) {
+    int i;
+    for (i = 0; i < EHMER_MAX; i++) if (c2[i] < c[i]) c[i] = c2[i];
+}
+
+// max_curve
+extern "C" void fn_801ED7A0(float* c, float* c2) {
+    int i;
+    for (i = 0; i < EHMER_MAX; i++) if (c2[i] > c[i]) c[i] = c2[i];
+}
+
+// attenuate_curve
+extern "C" void fn_801ED860(float* c, float att) {
+    int i;
+    for (i = 0; i < EHMER_MAX; i++)
+        c[i] += att;
+}
+
+// setup_tone_curves
+extern "C" float*** fn_801ED8D4(float curveatt_dB[P_BANDS], float binHz, int n,
+                                float center_boost, float center_decay_rate) {
+    int i, j, k, m;
+    float ath[EHMER_MAX];
+    float workc[P_BANDS][P_LEVELS][EHMER_MAX];
+    float athc[P_LEVELS][EHMER_MAX];
+    float* brute_buffer = (float*)__alloca(n * sizeof(*brute_buffer));
+
+    float*** ret = (float***)fn_801E8C00(sizeof(*ret) * P_BANDS);
+
+    memset(workc, 0, sizeof(workc));
+
+    for (i = 0; i < P_BANDS; i++) {
+        /* we add back in the ATH to avoid low level curves falling off to
+           -infinity and unnecessarily cutting off high level curves in the
+           curve limiting (last step). */
+        int ath_offset = i * 4;
+        for (j = 0; j < EHMER_MAX; j++) {
+            float min = 999.;
+            for (k = 0; k < 4; k++)
+                if (j + k + ath_offset < MAX_ATH) {
+                    if (min > ATH[j + k + ath_offset]) min = ATH[j + k + ath_offset];
+                } else {
+                    if (min > ATH[MAX_ATH - 1]) min = ATH[MAX_ATH - 1];
                 }
-                fn_801E8C68(s->rows[i]);
-            }
-            fn_801E8C68(s->rows);
+            ath[j] = min;
         }
-        if (s->arr3 != 0) {
-            for (long i = 0; i < 3; i++) {
-                fn_801E8C68(s->arr3[i]);
+
+        /* copy curves into working space, replicate the 50dB curve to 30
+           and 40, replicate the 100dB curve to 110 */
+        for (j = 0; j < 6; j++)
+            memcpy(workc[i][j + 2], tonemasks[i][j], EHMER_MAX * sizeof(*tonemasks[i][j]));
+        memcpy(workc[i][0], tonemasks[i][0], EHMER_MAX * sizeof(*tonemasks[i][0]));
+        memcpy(workc[i][1], tonemasks[i][0], EHMER_MAX * sizeof(*tonemasks[i][0]));
+
+        /* apply centered curve boost/decay */
+        for (j = 0; j < P_LEVELS; j++) {
+            for (k = 0; k < EHMER_MAX; k++) {
+                float adj = center_boost + __abs(EHMER_OFFSET - k) * center_decay_rate;
+                if (adj < 0. && center_boost > 0) adj = 0.;
+                if (adj > 0. && center_boost < 0) adj = 0.;
+                workc[i][j][k] += adj;
             }
-            fn_801E8C68(s->arr3);
         }
-        memset(s, 0, 0x34);
+
+        /* normalize curves so the driving amplitude is 0dB */
+        /* make temp curves with the ATH overlayed */
+        for (j = 0; j < P_LEVELS; j++) {
+            fn_801ED860(workc[i][j], curveatt_dB[i] + 100. - (j < 2 ? 2 : j) * 10. - P_LEVEL_0);
+            memcpy(athc[j], ath, EHMER_MAX * sizeof(**athc));
+            fn_801ED860(athc[j], +100. - j * 10.f - P_LEVEL_0);
+            fn_801ED7A0(athc[j], workc[i][j]);
+        }
+
+        /* Now limit the louder curves. */
+        for (j = 1; j < P_LEVELS; j++) {
+            fn_801ED6E0(athc[j], athc[j - 1]);
+            fn_801ED6E0(workc[i][j], athc[j]);
+        }
     }
-}
 
-extern double lbl_8054FCE8;      // 30.0
-extern float lbl_8054FD4C;       // 16.0f
-extern double lbl_8054FD50;      // 0.1
+    for (i = 0; i < P_BANDS; i++) {
+        int hi_curve, lo_curve, bin;
+        ret[i] = (float**)fn_801E8C00(sizeof(**ret) * P_LEVELS);
 
-// NONMATCHING: 64% clamp and float-to-int register allocation differs; logic verified
-// row sweep: row = tab[clamp(int((f1 + f2 - 30) * 0.1), 0, 7)]; row[0] = start, row[1] = end (ints as floats),
-// the samples at row+8 are raised to f1 + sample where they are above the destination
-extern "C" void fn_801EEE8C(float* dst, void** tab, long a, long limit, long stride, float f1, float f2) {
-    long m;
-    long idx = 7;
-    long k = (long)(lbl_8054FD50 * ((double)(f1 + f2) - lbl_8054FCE8));
-    m = k & ~(k >> 31);
-    if (m <= 7) idx = m;
-    float* row = (float*)tab[idx];
-    float first = row[0];
-    long start = (long)first;
-    long end = (long)row[1];
-    float* p = (float*)((char*)row + start * 4 + 8);
-    long pos = (long)(((first - lbl_8054FD4C) * (float)stride + (float)a) - (float)(stride >> 1));
-    float* d = dst + pos;
-    long ctr = end - start;
-    if (start < end) {
-        do {
-            if (pos > 0) {
-                float v = f1 + *p;
-                if (*d < v) {
-                    *d = v;
+        /* which octave curves will we be compositing? */
+        bin = floor(fromOC(i * .5) / binHz);
+        lo_curve = ceil(toOC(bin * binHz + 1) * 2);
+        hi_curve = floor(toOC((bin + 1) * binHz) * 2);
+        if (lo_curve > i) lo_curve = i;
+        if (lo_curve < 0) lo_curve = 0;
+        if (hi_curve >= P_BANDS) hi_curve = P_BANDS - 1;
+
+        for (m = 0; m < P_LEVELS; m++) {
+            ret[i][m] = (float*)fn_801E8C00(sizeof(***ret) * (EHMER_MAX + 2));
+
+            for (j = 0; j < n; j++) brute_buffer[j] = 999.;
+
+            /* render the curve into bins, then pull values back into curve.
+               The point is that any inherent subsampling aliasing results in
+               a safe minimum */
+            for (k = lo_curve; k <= hi_curve; k++) {
+                int l = 0;
+
+                for (j = 0; j < EHMER_MAX; j++) {
+                    int lo_bin = fromOC(j * .125 + k * .5 - 2.0625) / binHz;
+                    int hi_bin = fromOC(j * .125 + k * .5 - 1.9375) / binHz + 1;
+
+                    if (lo_bin < 0) lo_bin = 0;
+                    if (lo_bin > n) lo_bin = n;
+                    if (lo_bin < l) l = lo_bin;
+                    if (hi_bin < 0) hi_bin = 0;
+                    if (hi_bin > n) hi_bin = n;
+
+                    for (; l < hi_bin && l < n; l++)
+                        if (brute_buffer[l] > workc[k][m][j])
+                            brute_buffer[l] = workc[k][m][j];
+                }
+
+                for (; l < n; l++)
+                    if (brute_buffer[l] > workc[k][m][EHMER_MAX - 1])
+                        brute_buffer[l] = workc[k][m][EHMER_MAX - 1];
+            }
+
+            /* be equally paranoid about being valid up to next half ocatve */
+            if (i + 1 < P_BANDS) {
+                int l = 0;
+                k = i + 1;
+                for (j = 0; j < EHMER_MAX; j++) {
+                    int lo_bin = fromOC(j * .125 + i * .5 - 2.0625) / binHz;
+                    int hi_bin = fromOC(j * .125 + i * .5 - 1.9375) / binHz + 1;
+
+                    if (lo_bin < 0) lo_bin = 0;
+                    if (lo_bin > n) lo_bin = n;
+                    if (lo_bin < l) l = lo_bin;
+                    if (hi_bin < 0) hi_bin = 0;
+                    if (hi_bin > n) hi_bin = n;
+
+                    for (; l < hi_bin && l < n; l++)
+                        if (brute_buffer[l] > workc[k][m][j])
+                            brute_buffer[l] = workc[k][m][j];
+                }
+
+                for (; l < n; l++)
+                    if (brute_buffer[l] > workc[k][m][EHMER_MAX - 1])
+                        brute_buffer[l] = workc[k][m][EHMER_MAX - 1];
+            }
+
+            for (j = 0; j < EHMER_MAX; j++) {
+                int bin = fromOC(j * .125 + i * .5 - 2.) / binHz;
+                if (bin < 0) {
+                    ret[i][m][j + 2] = -999.;
+                } else {
+                    if (bin >= n) {
+                        ret[i][m][j + 2] = -999.;
+                    } else {
+                        ret[i][m][j + 2] = brute_buffer[bin];
+                    }
                 }
             }
-            pos += stride;
-            d += stride;
-            if (pos >= limit) {
-                break;
+
+            /* add fenceposts */
+            for (j = 0; j < EHMER_OFFSET; j++)
+                if (ret[i][m][j + 2] > -200.f) break;
+            ret[i][m][0] = j;
+
+            for (j = EHMER_MAX - 1; j > EHMER_OFFSET + 1; j--)
+                if (ret[i][m][j + 2] > -200.f)
+                    break;
+            ret[i][m][1] = j;
+        }
+    }
+
+    return ret;
+}
+
+// _vp_psy_init
+extern "C" void fn_801EE550(vorbis_look_psy* p, vorbis_info_psy* vi,
+                            vorbis_info_psy_global* gi, int n, long rate) {
+    long i, j, lo = -99, hi = 1;
+    long maxoc;
+    memset(p, 0, sizeof(*p));
+
+    p->eighth_octave_lines = gi->eighth_octave_lines;
+    p->shiftoc = rint(log(gi->eighth_octave_lines * 8.f) / log(2.f)) - 1;
+
+    p->firstoc = toOC(.25f * rate * .5 / n) * (1 << (p->shiftoc + 1)) - gi->eighth_octave_lines;
+    maxoc = toOC((n + .25f) * rate * .5 / n) * (1 << (p->shiftoc + 1)) + .5f;
+    p->total_octave_lines = maxoc - p->firstoc + 1;
+    p->ath = (float*)fn_801E8C00(n * sizeof(*p->ath));
+
+    p->octave = (long*)fn_801E8C00(n * sizeof(*p->octave));
+    p->bark = (long*)fn_801E8C00(n * sizeof(*p->bark));
+    p->vi = vi;
+    p->n = n;
+    p->rate = rate;
+
+    /* AoTuV HF weighting */
+    p->m_val = 1.;
+    if (rate < 26000) p->m_val = 0;
+    else if (rate < 38000) p->m_val = .94;   /* 32kHz */
+    else if (rate > 46000) p->m_val = 1.275; /* 48kHz */
+
+    /* set up the lookups for a given blocksize and sample rate */
+
+    for (i = 0, j = 0; i < MAX_ATH - 1; i++) {
+        int endpos = rint(fromOC((i + 1) * .125 - 2.) * 2 * n / rate);
+        float base = ATH[i];
+        if (j < endpos) {
+            float delta = (ATH[i + 1] - base) / (endpos - j);
+            for (; j < endpos && j < n; j++) {
+                p->ath[j] = base + 100.;
+                base += delta;
             }
-            p++;
-        } while (--ctr != 0);
+        }
+    }
+
+    for (i = 0; i < n; i++) {
+        float bark = toBARK(rate / (2 * n) * i);
+
+        int lomin = vi->noisewindowlomin;   // (the target keeps lo + lomin as one induction value)
+        for (; lo + lomin < i &&
+               toBARK(rate / (2 * n) * lo) < (bark - vi->noisewindowlo); lo++);
+
+        for (; hi <= n && (hi < i + vi->noisewindowhimin ||
+               toBARK(rate / (2 * n) * hi) < (bark + vi->noisewindowhi)); hi++);
+
+        p->bark[i] = ((lo - 1) << 16) + (hi - 1);
+    }
+
+    for (i = 0; i < n; i++)
+        p->octave[i] = toOC((i + .25f) * .5 * rate / n) * (1 << (p->shiftoc + 1)) + .5f;
+
+    p->tonecurves = fn_801ED8D4(vi->toneatt, rate * .5 / n, n,
+                                vi->tone_centerboost, vi->tone_decay);
+
+    /* set up rolling noise median */
+    p->noiseoffset = (float**)fn_801E8C00(P_NOISECURVES * sizeof(*p->noiseoffset));
+    for (i = 0; i < P_NOISECURVES; i++)
+        p->noiseoffset[i] = (float*)fn_801E8C00(n * sizeof(**p->noiseoffset));
+
+    for (i = 0; i < n; i++) {
+        float halfoc = toOC((i + .5) * rate / (2. * n)) * 2.;
+        int inthalfoc;
+        float del;
+
+        if (halfoc < 0) halfoc = 0;
+        if (halfoc >= P_BANDS - 1) halfoc = P_BANDS - 1;
+        inthalfoc = (int)halfoc;
+        del = halfoc - inthalfoc;
+
+        for (j = 0; j < P_NOISECURVES; j++)
+            p->noiseoffset[j][i] =
+                p->vi->noiseoff[j][inthalfoc] * (1. - del) +
+                p->vi->noiseoff[j][inthalfoc + 1] * del;
     }
 }
 
-struct REN_Obj {
-    char p0[4];
-    float f4;                   // 0x04
-    float f8;                   // 0x08
-    char p1[0x14];
-    float f20;                  // 0x20
-    char p2[0x5c];
-    long i80;                   // 0x80
-    char p3[0xcc];
-    float f150[0x28];           // 0x150 (clamped index 0..0x27)
-    float f1f0;                 // 0x1f0
-};
-struct REN_Ctx {
-    long count;                 // 0x00
-    REN_Obj* obj;               // 0x04
-    void** tabs;                // 0x08
-    char pad0c[4];
-    float* src;                 // 0x10
-    long* tab;                  // 0x14
-    void* p18;                  // 0x18
-    long base;                  // 0x1c
-    long shift;                 // 0x20
-    long stride;                // 0x24
-    long limit;                 // 0x28
-};
-extern float lbl_8054FBBC;       // 6.0f
+// _vp_psy_clear
+extern "C" void fn_801EED84(vorbis_look_psy* p) {
+    int i, j;
+    if (p) {
+        if (p->ath) fn_801E8C68(p->ath);
+        if (p->octave) fn_801E8C68(p->octave);
+        if (p->bark) fn_801E8C68(p->bark);
+        if (p->tonecurves) {
+            for (i = 0; i < P_BANDS; i++) {
+                for (j = 0; j < P_LEVELS; j++) {
+                    fn_801E8C68(p->tonecurves[i][j]);
+                }
+                fn_801E8C68(p->tonecurves[i]);
+            }
+            fn_801E8C68(p->tonecurves);
+        }
+        if (p->noiseoffset) {
+            for (i = 0; i < P_NOISECURVES; i++) {
+                fn_801E8C68(p->noiseoffset[i]);
+            }
+            fn_801E8C68(p->noiseoffset);
+        }
+        memset(p, 0, sizeof(*p));
+    }
+}
 
-// walks the count entries of ctx->tab, merging runs of equal keys (keeping the max of their samples),
-// and calls fn_801EEE8C for each run that is above the destination
-// NONMATCHING: 91% register allocation of the locals differs; logic verified
-extern "C" void fn_801EEFBC(REN_Ctx* c, void** tabs, float* a, float* b, float* dst, float off) {
-    long n = c->count;
-    float g = c->obj->f1f0 - off;
-    float k = lbl_8054FBBC;
-    for (long i = 0; i < n; i++) {
-        long* t = c->tab;
-        float m = a[i];
-        long cur = t[i];
-        while (i + 1 < n && t[i + 1] == cur) {
+// seed_curve
+extern "C" void fn_801EEE8C(float* seed, const float** curves, float amp,
+                            int oc, int n, int linesper, float dBoffset) {
+    int i, post1;
+    int seedptr;
+    const float *posts, *curve;
+
+    int choice = (int)((amp + dBoffset - P_LEVEL_0) * .1f);
+    choice = max(choice, 0);
+    choice = min(choice, P_LEVELS - 1);
+    posts = curves[choice];
+    curve = posts + 2;
+    post1 = (int)posts[1];
+    seedptr = oc + (posts[0] - EHMER_OFFSET) * linesper - (linesper >> 1);
+
+    for (i = posts[0]; i < post1; i++) {
+        if (seedptr > 0) {
+            float lin = amp + curve[i];
+            if (seed[seedptr] < lin) seed[seedptr] = lin;
+        }
+        seedptr += linesper;
+        if (seedptr >= n) break;
+    }
+}
+
+// seed_loop
+extern "C" void fn_801EEFBC(vorbis_look_psy* p, const float*** curves, const float* f,
+                            const float* flr, float* seed, float specmax) {
+    vorbis_info_psy* vi = p->vi;
+    long n = p->n, i;
+    float dBoffset = vi->max_curve_dB - specmax;
+
+    /* prime the working vector with peak values */
+
+    for (i = 0; i < n; i++) {
+        float max = f[i];
+        long oc = p->octave[i];
+        while (i + 1 < n && p->octave[i + 1] == oc) {
             i++;
-            if (a[i] > m) {
-                m = a[i];
-            }
+            if (f[i] > max) max = f[i];
         }
-        if (k + m > b[i]) {
-            long s = cur >> c->shift;
-            if (s >= 0x11) {
-                s = 0x10;
-            }
-            if (s < 0) {
-                s = 0;
-            }
-            fn_801EEE8C(dst, (void**)tabs[s], t[i] - c->base, c->limit, c->stride, m, g);
+
+        if (max + 6.f > flr[i]) {
+            oc = oc >> p->shiftoc;
+
+            if (oc >= P_BANDS) oc = P_BANDS - 1;
+            if (oc < 0) oc = 0;
+
+            fn_801EEE8C(seed,
+                        curves[oc],
+                        max,
+                        p->octave[i] - p->firstoc,
+                        p->total_octave_lines,
+                        p->eighth_octave_lines,
+                        dBoffset);
         }
     }
 }
 
-extern float lbl_8054FCD8;       // -9999.0f ("no sample yet")
-// in-place monotone-stack pass over dst[0..n): keeps (index, value) pairs of the stack, then fills dst from
-// the kept points. The target allocates keys/vals with alloca (count*4 rounded to 8 each); VLAs are rejected
-// by mwcceppc in C++, so fixed 0x40-entry arrays stand in here (n <= 0x40 assumed)
-// NONMATCHING: 18% alloca frame layout (fixed arrays); logic verified
-extern "C" void fn_801EF0F8(float* dst, long stride, long n) {
-    long keys[0x40];
-    float vals[0x40];
-    long k = 0;
-    float* p = dst;
-    for (long i = 0; i < n; i++, p++) {
-        float v = *p;
-        if (k < 2) {
-            keys[k] = i;
-            vals[k] = v;
-            k++;
-            continue;
-        }
-        bool push = false;
-        for (;;) {
-            if (v < vals[k - 1]) {
-                push = true;
-                break;
-            }
-            if (i >= keys[k - 1] + stride) {
-                push = true;
-                break;
-            }
-            if (k <= 1) {
-                push = true;
-                break;
-            }
-            if (vals[k - 1] <= vals[k - 2]) {
-                push = true;
-                break;
-            }
-            if (i >= keys[k - 2] + stride) {
-                push = true;
-                break;
-            }
-            k--;
-        }
-        if (push) {
-            keys[k] = i;
-            vals[k] = v;
-            k++;
-        }
-    }
-    long start = 0;
-    for (long j = 0; j < k; j++) {
-        long end;
-        if (j < k - 1 && vals[j + 1] > vals[j]) {
-            end = keys[j + 1];
+// seed_chase
+extern "C" void fn_801EF0F8(float* seeds, int linesper, long n) {
+    long* posstack = (long*)__alloca(n * sizeof(*posstack));
+    float* ampstack = (float*)__alloca(n * sizeof(*ampstack));
+    long stack = 0;
+    long pos = 0;
+    long i;
+
+    for (i = 0; i < n; i++) {
+        if (stack < 2) {
+            posstack[stack] = i;
+            ampstack[stack++] = seeds[i];
         } else {
-            end = keys[j] + stride + 1;
-        }
-        if (end > n) {
-            end = n;
-        }
-        if (start < end) {
-            for (long t = start; t < end; t++) {
-                dst[t] = vals[j];
-            }
-            start = end;
-        }
-    }
-}
-
-// pass over the rows of ctx->tab: for each run whose centre lies on the buffer a, the smallest sample above
-// -9999 (or the first one) is raised into b; the remaining entries of b are raised to a[limit - 1]
-// NONMATCHING: 94% register allocation of the scan loops; logic verified
-extern "C" void fn_801EF30C(REN_Ctx* c, float* a, float* b) {
-    long i = 0;
-    long stride = c->stride;
-    fn_801EF0F8(a, stride, c->limit);
-    float* pb = b;
-    long j = (c->tab[0] - c->base) - (stride >> 1);
-    float* pa = a + j;
-    float k0 = lbl_8054FCD8;
-    while (i + 1 < c->count) {
-        float f2 = *pa;
-        float lim = c->obj->f20;
-        long bound = ((c->tab[i] + c->tab[i + 1]) >> 1) - c->base;
-        if (f2 > lim) {
-            f2 = lim;
-        }
-        while (j + 1 <= bound) {
-            pa++;
-            j++;
-            float f0 = *pa;
-            if ((f0 > k0 && f0 < f2) || k0 == f2) {
-                f2 = *pa;
-            }
-        }
-        long bound2 = j + c->base;
-        while (i < c->count && c->tab[i] <= bound2) {
-            if (*pb < f2) {
-                *pb = f2;
-            }
-            pb++;
-            i++;
-        }
-    }
-    float last = a[c->limit - 1];
-    float* pt = b + i;
-    while (i < c->count) {
-        if (*pt < last) {
-            *pt = last;
-        }
-        pt++;
-        i++;
-    }
-}
-
-extern float lbl_80455D60[];     // float table indexed by int keys
-extern float lbl_8054F060;       // 0.0f
-
-// dst[i] = src[i] * table[idx[i]] for i < min(limit, *count); dst[i] = 0 for the rest up to *count
-// NONMATCHING: 81% target unrolls the copy by 8 with pointer walks; logic verified
-extern "C" void fn_801EF9A8(long* count, float* src, long* idx, float* dst, long limit) {
-    long n = limit;
-    if (n > *count) {
-        n = *count;
-    }
-    long i = 0;
-    for (; i < n; i++) {
-        dst[i] = src[i] * lbl_80455D60[idx[i]];
-    }
-    for (; i < *count; i++) {
-        dst[i] = lbl_8054F060;
-    }
-}
-
-extern "C" void fn_801EF48C(long n, void* p, float* a, float* b, long k, float f);
-extern double lbl_8054FB78;
-extern float lbl_8054FD58;
-
-// buf = a - b (two passes with a call to fn_801EF48C in between); then b[i] = buf[i] + f150[clamp(int(b[i] + bias))]
-// NONMATCHING: 20% alloca frame and unrolled loop layout (fixed buf array); logic verified
-extern "C" void fn_801EFBC0(REN_Ctx* c, float* a, float* b) {
-    long n = c->count;
-    float buf[0x40];
-    fn_801EF48C(n, c->p18, a, b, -1, lbl_8054FD58);
-    if (n > 0) {
-        long q = 0;
-        if (n > 8) {
-            long flag = 0;
-            if (n >= 8 && n <= 0x7FFFFFFE) {
-                flag = 1;
-            }
-            if (flag != 0) {
-                long ctr = (n - 8 + 7) >> 3;
-                if (n - 8 > 0) {
-                    do {
-                        long j = q;
-                        q += 8;
-                        buf[j + 0] = a[j + 0] - b[j + 0];
-                        buf[j + 1] = a[j + 1] - b[j + 1];
-                        buf[j + 2] = a[j + 2] - b[j + 2];
-                        buf[j + 3] = a[j + 3] - b[j + 3];
-                        buf[j + 4] = a[j + 4] - b[j + 4];
-                        buf[j + 5] = a[j + 5] - b[j + 5];
-                        buf[j + 6] = a[j + 6] - b[j + 6];
-                        buf[j + 7] = a[j + 7] - b[j + 7];
-                    } while (--ctr != 0);
+            while (1) {
+                if (seeds[i] < ampstack[stack - 1]) {
+                    posstack[stack] = i;
+                    ampstack[stack++] = seeds[i];
+                    break;
+                } else {
+                    if (i < posstack[stack - 1] + linesper) {
+                        if (stack > 1 && ampstack[stack - 1] <= ampstack[stack - 2] &&
+                            i < posstack[stack - 2] + linesper) {
+                            /* we completely overlap, making stack-1 irrelevant.  pop it */
+                            stack--;
+                            continue;
+                        }
+                    }
+                    posstack[stack] = i;
+                    ampstack[stack++] = seeds[i];
+                    break;
                 }
             }
         }
-        for (; q < n; q++) {
-            buf[q] = a[q] - b[q];
-        }
     }
-    fn_801EF48C(n, c->p18, buf, b, c->obj->i80, lbl_8054F060);
-    if (n > 0) {
-        long q = 0;
-        if (n > 8) {
-            long flag = 0;
-            if (n >= 8 && n <= 0x7FFFFFFE) {
-                flag = 1;
-            }
-            if (flag != 0) {
-                long ctr = (n - 8 + 7) >> 3;
-                if (n - 8 > 0) {
-                    do {
-                        long j = q;
-                        q += 8;
-                        buf[j + 0] = a[j + 0] - buf[j + 0];
-                        buf[j + 1] = a[j + 1] - buf[j + 1];
-                        buf[j + 2] = a[j + 2] - buf[j + 2];
-                        buf[j + 3] = a[j + 3] - buf[j + 3];
-                        buf[j + 4] = a[j + 4] - buf[j + 4];
-                        buf[j + 5] = a[j + 5] - buf[j + 5];
-                        buf[j + 6] = a[j + 6] - buf[j + 6];
-                        buf[j + 7] = a[j + 7] - buf[j + 7];
-                    } while (--ctr != 0);
-                }
-            }
+
+    /* the stack now contains only the positions that are relevant. Scan
+       'em straight through */
+
+    for (i = 0; i < stack; i++) {
+        long endpos;
+        if (i < stack - 1 && ampstack[i + 1] > ampstack[i]) {
+            endpos = posstack[i + 1];
+        } else {
+            endpos = posstack[i] + linesper + 1; /* +1 is important, else bin 0 is
+                                                    discarded in short frames */
         }
-        for (; q < n; q++) {
-            buf[q] = a[q] - buf[q];
-        }
+        if (endpos > n) endpos = n;
+        for (; pos < endpos; pos++)
+            seeds[pos] = ampstack[i];
     }
-    for (long i = 0; i < n; i++) {
-        long v = (long)(lbl_8054FB78 + (double)b[i]);
-        if (v >= 0x28) {
-            v = 0x27;
+
+    /* there.  Linear-time chase */
+}
+
+// max_seeds
+extern "C" void fn_801EF30C(vorbis_look_psy* p, float* seed, float* flr) {
+    long n = p->total_octave_lines;
+    int linesper = p->eighth_octave_lines;
+    long linpos = 0;
+    long pos;
+
+    fn_801EF0F8(seed, linesper, n); /* for masking */
+
+    pos = p->octave[0] - p->firstoc - (linesper >> 1);
+
+    while (linpos + 1 < p->n) {
+        float minV = seed[pos];
+        long end = ((p->octave[linpos] + p->octave[linpos + 1]) >> 1) - p->firstoc;
+        if (minV > p->vi->tone_abs_limit) minV = p->vi->tone_abs_limit;
+        while (pos + 1 <= end) {
+            pos++;
+            if ((seed[pos] > NEGINF && seed[pos] < minV) || minV == NEGINF)
+                minV = seed[pos];
         }
-        if (v < 0) {
-            v = 0;
-        }
-        b[i] = buf[i] + c->obj->f150[v];
+
+        end = pos + p->firstoc;
+        for (; linpos < p->n && p->octave[linpos] <= end; linpos++)
+            if (flr[linpos] < minV) flr[linpos] = minV;
+    }
+
+    {
+        float minV = seed[p->total_octave_lines - 1];
+        for (; linpos < p->n; linpos++)
+            if (flr[linpos] < minV) flr[linpos] = minV;
     }
 }
 
-// builds the per-entry sample row (sentinel-filled buffer of ctx->limit floats, the target alloca's it), runs
-// fn_801EEFBC over it and then fn_801EF30C; the body adds f2 to ctx->src in 8-wide unrolled steps
-// NONMATCHING: 27% alloca frame and unroll layout (fixed buf array); logic verified
-extern "C" void fn_801EFF10(REN_Ctx* c, float* a, float* b, float f1v, float f2v) {
-    float buf[0x40];
-    for (long i = 0; i < c->limit; i++) {
-        buf[i] = lbl_8054FCD8;
+// bark_noise_hybridmp
+// NONMATCHING: 91.5% the four for(;;)/break loops place the exit-edge pointer setup inline after the test in
+// the target (blt body; exit; b next) and the 0.f chain init uses fewer fmr; logic verified block by block
+extern "C" void fn_801EF48C(int n, const long* b, const float* f, float* noise,
+                            const float offset, const int fixed) {
+    float* N = (float*)__alloca(n * sizeof(*N));
+    float* X = (float*)__alloca(n * sizeof(*N));
+    float* XX = (float*)__alloca(n * sizeof(*N));
+    float* Y = (float*)__alloca(n * sizeof(*N));
+    float* XY = (float*)__alloca(n * sizeof(*N));
+
+    float tN, tX, tXX, tY, tXY;
+    int i;
+
+    int lo, hi;
+    float R = 0.f;
+    float A = 0.f;
+    float B = 0.f;
+    float D = 1.f;
+    float w, x, y;
+
+    tN = tX = tXX = tY = tXY = 0.f;
+
+    y = f[0] + offset;
+    if (y < 1.f) y = 1.f;
+
+    w = y * y * .5;
+
+    tN += w;
+    tX += w;
+    tY += w * y;
+
+    N[0] = tN;
+    X[0] = tX;
+    XX[0] = tXX;
+    Y[0] = tY;
+    XY[0] = tXY;
+
+    for (i = 1, x = 1.f; i < n; i++, x += 1.f) {
+        y = f[i] + offset;
+        if (y < 1.f) y = 1.f;
+
+        w = y * y;
+
+        tN += w;
+        tX += w * x;
+        tXX += w * x * x;
+        tY += w * y;
+        tXY += w * x * y;
+
+        N[i] = tN;
+        X[i] = tX;
+        XX[i] = tXX;
+        Y[i] = tY;
+        XY[i] = tXY;
     }
-    float f2 = f2v + c->obj->f4;
-    float f8 = c->obj->f8;
-    if (f2 < f8) {
-        f2 = f8;
+
+    for (i = 0, x = 0.f;; i++, x += 1.f) {
+        lo = b[i] >> 16;
+        if (lo >= 0) break;
+        hi = b[i] & 0xffff;
+
+        tN = N[hi] + N[-lo];
+        tX = X[hi] - X[-lo];
+        tXX = XX[hi] + XX[-lo];
+        tY = Y[hi] + Y[-lo];
+        tXY = XY[hi] - XY[-lo];
+
+        A = tY * tXX - tX * tXY;
+        B = tN * tXY - tX * tY;
+        D = tN * tXX - tX * tX;
+        R = (A + x * B) / D;
+        if (R < 0.f)
+            R = 0.f;
+
+        noise[i] = R - offset;
     }
-    long count = c->count;
-    long k = 0;
-    if (count > 0) {
-        if (count > 8) {
-            long flag = 0;
-            if (count >= 8 && count <= 0x7FFFFFFE) {
-                flag = 1;
-            }
-            if (flag != 0) {
-                long ctr = (count - 8 + 7) >> 3;
-                if (count - 8 > 0) {
-                    do {
-                        long q = k;
-                        k += 8;
-                        b[q + 0] = f2 + c->src[q + 0];
-                        b[q + 1] = f2 + c->src[q + 1];
-                        b[q + 2] = f2 + c->src[q + 2];
-                        b[q + 3] = f2 + c->src[q + 3];
-                        b[q + 4] = f2 + c->src[q + 4];
-                        b[q + 5] = f2 + c->src[q + 5];
-                        b[q + 6] = f2 + c->src[q + 6];
-                        b[q + 7] = f2 + c->src[q + 7];
-                    } while (--ctr != 0);
-                }
-            }
-        }
-        for (; k < count; k++) {
-            b[k] = f2 + c->src[k];
-        }
+
+    for (;; i++, x += 1.f) {
+        lo = b[i] >> 16;
+        hi = b[i] & 0xffff;
+        if (hi >= n) break;
+
+        tN = N[hi] - N[lo];
+        tX = X[hi] - X[lo];
+        tXX = XX[hi] - XX[lo];
+        tY = Y[hi] - Y[lo];
+        tXY = XY[hi] - XY[lo];
+
+        A = tY * tXX - tX * tXY;
+        B = tN * tXY - tX * tY;
+        D = tN * tXX - tX * tX;
+        R = (A + x * B) / D;
+        if (R < 0.f) R = 0.f;
+
+        noise[i] = R - offset;
     }
-    fn_801EEFBC(c, c->tabs, a, b, buf, f1v);
-    fn_801EF30C(c, buf, b);
+    for (; i < n; i++, x += 1.f) {
+        R = (A + x * B) / D;
+        if (R < 0.f) R = 0.f;
+
+        noise[i] = R - offset;
+    }
+
+    if (fixed <= 0) return;
+
+    for (i = 0, x = 0.f;; i++, x += 1.f) {
+        hi = i + fixed / 2;
+        lo = hi - fixed;
+        if (lo >= 0) break;
+
+        tN = N[hi] + N[-lo];
+        tX = X[hi] - X[-lo];
+        tXX = XX[hi] + XX[-lo];
+        tY = Y[hi] + Y[-lo];
+        tXY = XY[hi] - XY[-lo];
+
+        A = tY * tXX - tX * tXY;
+        B = tN * tXY - tX * tY;
+        D = tN * tXX - tX * tX;
+        R = (A + x * B) / D;
+
+        if (R - offset < noise[i]) noise[i] = R - offset;
+    }
+    for (;; i++, x += 1.f) {
+        hi = i + fixed / 2;
+        lo = hi - fixed;
+        if (hi >= n) break;
+
+        tN = N[hi] - N[lo];
+        tX = X[hi] - X[lo];
+        tXX = XX[hi] - XX[lo];
+        tY = Y[hi] - Y[lo];
+        tXY = XY[hi] - XY[lo];
+
+        A = tY * tXX - tX * tXY;
+        B = tN * tXY - tX * tY;
+        D = tN * tXX - tX * tX;
+        R = (A + x * B) / D;
+
+        if (R - offset < noise[i]) noise[i] = R - offset;
+    }
+    for (; i < n; i++, x += 1.f) {
+        R = (A + x * B) / D;
+        if (R - offset < noise[i]) noise[i] = R - offset;
+    }
+}
+
+// _vp_remove_floor
+extern "C" void fn_801EF9A8(vorbis_look_psy* p, float* mdct, int* codedflr, float* residue,
+                            int sliding_lowpass) {
+    int i, n = p->n;
+
+    if (sliding_lowpass > n) sliding_lowpass = n;
+
+    for (i = 0; i < sliding_lowpass; i++) {
+        residue[i] =
+            mdct[i] * FLOOR1_fromdB_INV_LOOKUP[codedflr[i]];
+    }
+
+    for (; i < n; i++)
+        residue[i] = 0.;
+}
+
+// _vp_noisemask
+extern "C" void fn_801EFBC0(vorbis_look_psy* p, float* logmdct, float* logmask) {
+    int i, n = p->n;
+    float* work = (float*)__alloca(n * sizeof(*work));
+
+    fn_801EF48C(n, p->bark, logmdct, logmask,
+                140., -1);
+
+    for (i = 0; i < n; i++) work[i] = logmdct[i] - logmask[i];
+
+    fn_801EF48C(n, p->bark, work, logmask, 0.,
+                p->vi->noisewindowfixed);
+
+    for (i = 0; i < n; i++) work[i] = logmdct[i] - work[i];
+
+    for (i = 0; i < n; i++) {
+        int dB = logmask[i] + .5;
+        if (dB >= NOISE_COMPAND_LEVELS) dB = NOISE_COMPAND_LEVELS - 1;
+        if (dB < 0) dB = 0;
+        logmask[i] = work[i] + p->vi->noisecompand[dB];
+    }
+}
+
+// _vp_tonemask
+extern "C" void fn_801EFF10(vorbis_look_psy* p, float* logfft, float* logmask,
+                            float global_specmax, float local_specmax) {
+    int i, n = p->n;
+
+    float* seed = (float*)__alloca(sizeof(*seed) * p->total_octave_lines);
+    float att = local_specmax + p->vi->ath_adjatt;
+    for (i = 0; i < p->total_octave_lines; i++) seed[i] = NEGINF;
+
+    /* set the ATH (floating below localmax, not global max by a
+       specified att) */
+    if (att < p->vi->ath_maxatt) att = p->vi->ath_maxatt;
+
+    for (i = 0; i < n; i++)
+        logmask[i] = p->ath[i] + att;
+
+    /* tone masking */
+    fn_801EEFBC(p, (const float***)p->tonecurves, logfft, logmask, seed, global_specmax);
+    fn_801EF30C(p, seed, logmask);
 }

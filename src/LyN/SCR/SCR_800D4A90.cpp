@@ -14,6 +14,7 @@ struct SCR {
     char* baseD4;                                           // +0xD4 base of the global var area
     char* pt_SearchVarInfoVarByName(char* name);
     void* GetModelVarAdress(unsigned long id, unsigned long n);
+    char* GlobAdr_(unsigned long o) { return baseD4 + o; }
 };
 
 // Record of an owner table (stride 0x2C) and of a VarInfo returned by the name search: same layout.
@@ -30,7 +31,7 @@ struct SCR_Var_ {
 };
 
 extern "C" long fn_8007E2C0();                              // VM pop (long)
-extern "C" void* fn_80076DE4(void* universe, void* pool, unsigned long index, unsigned short gen);
+extern "C" unsigned long fn_80076DE4(void* universe, void* table, unsigned short type, unsigned long index);  // ViD::po_ModifierGetByType in R4
 
 extern char* lbl_8054DDF0;                                // script-VM frame stack / pending scope state
 extern void* lbl_8054DD84;                                  // universe (ViD singleton)
@@ -169,7 +170,7 @@ unsigned long* SCR_eval_KEYWORD_localvar_a1(unsigned long* pc) {
     return pc + 2;
 }
 
-// NONMATCHING: 90.9% pop register assignment and address arithmetic order (logic verified)
+// NONMATCHING: 95.4% pop register assignment and address arithmetic order (logic verified)
 unsigned long* SCR_eval_KEYWORD_localvar_a2(unsigned long* pc) {
     unsigned long b;
     unsigned long a;
@@ -177,20 +178,28 @@ unsigned long* SCR_eval_KEYWORD_localvar_a2(unsigned long* pc) {
     b = fn_8007E2C0();
     char* ctx = SCR_CTX();
     SCR_CTX_REC(ctx, pc[1], rec);
-    unsigned long elem = rec->size / (rec->d0 * rec->d1);
-    SCR_PushE(lbl_8054DE10 + (PTRAT(ctx, 0x20) + (elem * (a + rec->d1 * b) + rec->off)), elem);
+    unsigned long d1 = rec->d1;
+    unsigned long elem = rec->size / (rec->d0 * d1);
+    unsigned long o = elem * (a + d1 * b);
+    o += rec->off;
+    SCR_PushE(lbl_8054DE10 + (PTRAT(ctx, 0x20) + o), elem);
     return pc + 2;
 }
 
-// NONMATCHING: 91.4% pop register assignment and address arithmetic order (logic verified)
+// NONMATCHING: 92.4% pop register assignment and address arithmetic order (logic verified)
 unsigned long* SCR_eval_KEYWORD_localvar_a3(unsigned long* pc) {
     unsigned long a = fn_8007E2C0();
     unsigned long b = fn_8007E2C0();
     unsigned long c = fn_8007E2C0();
     char* ctx = SCR_CTX();
     SCR_CTX_REC(ctx, pc[1], rec);
-    unsigned long elem = rec->size / (rec->d0 * rec->d1 * rec->d2);
-    SCR_PushE(lbl_8054DE10 + (PTRAT(ctx, 0x20) + (elem * (a + rec->d2 * (b + c * rec->d1)) + rec->off)), elem);
+    unsigned long d1 = rec->d1;
+    unsigned long elem = rec->size / (rec->d0 * d1 * rec->d2);
+    unsigned long i = rec->d2 * (b + d1 * c);
+    i += a;
+    unsigned long o = elem * i;
+    o += rec->off;
+    SCR_PushE(lbl_8054DE10 + (PTRAT(ctx, 0x20) + o), elem);
     return pc + 2;
 }
 
@@ -204,7 +213,6 @@ unsigned long* SCR_eval_KEYWORD_fctvar(unsigned long* pc) {
     return pc + 2;
 }
 
-// NONMATCHING: 91.7% register allocation of the array base and record (logic verified)
 unsigned long* SCR_eval_KEYWORD_fctvar_a1(unsigned long* pc) {
     unsigned long idx = fn_8007E2C0();
     char* ctx = SCR_CTX();
@@ -212,11 +220,12 @@ unsigned long* SCR_eval_KEYWORD_fctvar_a1(unsigned long* pc) {
     char* val = ((char**)PTRAT(PTRAT(ctx, 0x14), 4))[U32AT(ctx, 0x1C)];
     SCR_Var_* rec = (SCR_Var_*)(PTRAT(owner, 0x24) + pc[1] * 0x2c);
     unsigned long elem = rec->size / rec->d0;
-    SCR_PushE(val + rec->off + elem * idx, elem);
+    unsigned long o = elem * idx;
+    o += rec->off;
+    SCR_PushE(val + o, elem);
     return pc + 2;
 }
 
-// NONMATCHING: 91.7% register allocation of the array base and record (logic verified)
 unsigned long* SCR_eval_KEYWORD_fctvar_a2(unsigned long* pc) {
     unsigned long a = fn_8007E2C0();
     unsigned long b = fn_8007E2C0();
@@ -224,12 +233,14 @@ unsigned long* SCR_eval_KEYWORD_fctvar_a2(unsigned long* pc) {
     char* owner = PTRAT(PTRAT(PTRAT(ctx, 0xC), 0x10), 0);
     char* val = ((char**)PTRAT(PTRAT(ctx, 0x14), 4))[U32AT(ctx, 0x1C)];
     SCR_Var_* rec = (SCR_Var_*)(PTRAT(owner, 0x24) + pc[1] * 0x2c);
-    unsigned long elem = rec->size / (rec->d0 * rec->d1);
-    SCR_PushE(val + rec->off + elem * (a + rec->d1 * b), elem);
+    unsigned long d1 = rec->d1;
+    unsigned long elem = rec->size / (rec->d0 * d1);
+    unsigned long o = elem * (a + d1 * b);
+    o += rec->off;
+    SCR_PushE(val + o, elem);
     return pc + 2;
 }
 
-// NONMATCHING: 87.4% register allocation of the array base and record (logic verified)
 unsigned long* SCR_eval_KEYWORD_fctvar_a3(unsigned long* pc) {
     unsigned long a = fn_8007E2C0();
     unsigned long b = fn_8007E2C0();
@@ -238,13 +249,17 @@ unsigned long* SCR_eval_KEYWORD_fctvar_a3(unsigned long* pc) {
     char* owner = PTRAT(PTRAT(PTRAT(ctx, 0xC), 0x10), 0);
     char* val = ((char**)PTRAT(PTRAT(ctx, 0x14), 4))[U32AT(ctx, 0x1C)];
     SCR_Var_* rec = (SCR_Var_*)(PTRAT(owner, 0x24) + pc[1] * 0x2c);
-    unsigned long elem = rec->size / (rec->d0 * rec->d1 * rec->d2);
-    SCR_PushE(val + rec->off + elem * (a + rec->d2 * (b + c * rec->d1)), elem);
+    unsigned long d1 = rec->d1;
+    unsigned long elem = rec->size / (rec->d0 * d1 * rec->d2);
+    unsigned long i = rec->d2 * (b + d1 * c);
+    i += a;
+    unsigned long o = elem * i;
+    o += rec->off;
+    SCR_PushE(val + o, elem);
     return pc + 2;
 }
 
 // Script global var by name: pc[1] caches the VarInfo (0xFFFFFFFF = unresolved), name is the string at pc+3, pc[2] words long.
-// NONMATCHING: 89.3% scope resolve inline register allocation (logic verified)
 unsigned long* SCR_eval_KEYWORD_globalvarEX(unsigned long* pc) {
     SCR* cur;
     SCR_TAKE_CUR(cur);
@@ -256,7 +271,6 @@ unsigned long* SCR_eval_KEYWORD_globalvarEX(unsigned long* pc) {
     return pc + 3 + pc[2];
 }
 
-// NONMATCHING: 86.8% scope resolve inline register allocation (logic verified)
 extern "C" unsigned long* fn_800D5414(unsigned long* pc) {
     SCR* cur;
     SCR_TAKE_CUR(cur);
@@ -266,11 +280,12 @@ extern "C" unsigned long* fn_800D5414(unsigned long* pc) {
     unsigned long idx = fn_8007E2C0();
     SCR_Var_* info = (SCR_Var_*)pc[1];
     unsigned long elem = info->size / info->d0;
-    SCR_PushE(cur->baseD4 + info->off + elem * idx, elem);
+    unsigned long o = elem * idx;
+    o += info->off;
+    SCR_PushE(cur->baseD4 + o, elem);
     return pc + 3 + pc[2];
 }
 
-// NONMATCHING: 86.4% scope resolve inline register allocation (logic verified)
 extern "C" unsigned long* fn_800D5534(unsigned long* pc) {
     SCR* cur;
     SCR_TAKE_CUR(cur);
@@ -279,13 +294,15 @@ extern "C" unsigned long* fn_800D5534(unsigned long* pc) {
     }
     unsigned long a = fn_8007E2C0();
     unsigned long b = fn_8007E2C0();
+    unsigned long d1 = ((SCR_Var_*)pc[1])->d1;
     SCR_Var_* info = (SCR_Var_*)pc[1];
-    unsigned long elem = info->size / (info->d0 * info->d1);
-    SCR_PushE(cur->baseD4 + info->off + elem * (a + info->d1 * b), elem);
+    unsigned long elem = info->size / (info->d0 * d1);
+    unsigned long o = elem * (a + d1 * b);
+    o += info->off;
+    SCR_PushE(cur->baseD4 + o, elem);
     return pc + 3 + pc[2];
 }
 
-// NONMATCHING: 84.3% scope resolve inline register allocation (logic verified)
 extern "C" unsigned long* fn_800D566C(unsigned long* pc) {
     SCR* cur;
     SCR_TAKE_CUR(cur);
@@ -295,13 +312,17 @@ extern "C" unsigned long* fn_800D566C(unsigned long* pc) {
     unsigned long a = fn_8007E2C0();
     unsigned long b = fn_8007E2C0();
     unsigned long c = fn_8007E2C0();
+    unsigned long d1 = ((SCR_Var_*)pc[1])->d1;
     SCR_Var_* info = (SCR_Var_*)pc[1];
-    unsigned long elem = info->size / (info->d0 * info->d1 * info->d2);
-    SCR_PushE(cur->baseD4 + info->off + elem * (a + info->d2 * (b + c * info->d1)), elem);
+    unsigned long elem = info->size / (info->d0 * d1 * info->d2);
+    unsigned long i = info->d2 * (b + d1 * c);
+    i += a;
+    unsigned long o = elem * i;
+    o += info->off;
+    SCR_PushE(cur->baseD4 + o, elem);
     return pc + 3 + pc[2];
 }
 
-// NONMATCHING: 87.2% scope resolve inline register allocation; pc[2] held across the call (logic verified)
 extern "C" unsigned long* fn_800D57BC(unsigned long* pc) {
     SCR* cur;
     SCR_TAKE_CUR(cur);
@@ -311,46 +332,50 @@ extern "C" unsigned long* fn_800D57BC(unsigned long* pc) {
     return pc + 3;
 }
 
-// NONMATCHING: 81.9% pop result and q live ranges: target keeps cur in r29 and q in r30 (logic verified)
 extern "C" unsigned long* fn_800D589C(unsigned long* pc) {
+    unsigned long q;
     SCR* cur;
     SCR_TAKE_CUR(cur);
-    unsigned long q;
     unsigned long idx = fn_8007E2C0();
     q = pc[2] / pc[3];
-    void* addr = cur->GetModelVarAdress(pc[1] + q * idx, 1);
+    unsigned long o = q * idx;
+    o += pc[1];
+    void* addr = cur->GetModelVarAdress(o, 1);
     SCR_PushE(addr, q);
     return pc + 4;
 }
 
-// NONMATCHING: 85.5% index arithmetic and q register after the pops (logic verified)
 extern "C" unsigned long* fn_800D5994(unsigned long* pc) {
+    unsigned long q;
     SCR* cur;
     SCR_TAKE_CUR(cur);
-    unsigned long q;
     unsigned long a = fn_8007E2C0();
     unsigned long b = fn_8007E2C0();
-    unsigned long t = a + pc[4] * b;
     q = pc[2] / (pc[3] * pc[4]);
-    void* addr = cur->GetModelVarAdress(pc[1] + q * t, 1);
+    unsigned long o = q * (a + pc[4] * b);
+    o += pc[1];
+    void* addr = cur->GetModelVarAdress(o, 1);
     SCR_PushE(addr, q);
     return pc + 5;
 }
 
-// NONMATCHING: 86.3% pop register assignment and index arithmetic order (logic verified)
 extern "C" unsigned long* fn_800D5AA4(unsigned long* pc) {
+    unsigned long q;
     SCR* cur;
     SCR_TAKE_CUR(cur);
     unsigned long a = fn_8007E2C0();
     unsigned long b = fn_8007E2C0();
     unsigned long c = fn_8007E2C0();
-    unsigned long q = pc[2] / (pc[3] * pc[4] * pc[5]);
-    void* addr = cur->GetModelVarAdress(pc[1] + q * (a + pc[5] * (b + c * pc[4])), 1);
+    q = pc[2] / (pc[3] * pc[4] * pc[5]);
+    unsigned long i = pc[5] * (b + pc[4] * c);
+    i += a;
+    unsigned long o = q * i;
+    o += pc[1];
+    void* addr = cur->GetModelVarAdress(o, 1);
     SCR_PushE(addr, q);
     return pc + 6;
 }
 
-// NONMATCHING: 87.0% scope resolve inline register allocation (logic verified)
 extern "C" unsigned long* fn_800D5BCC(unsigned long* pc) {
     SCR* cur;
     SCR_TAKE_CUR(cur);
@@ -358,12 +383,13 @@ extern "C" unsigned long* fn_800D5BCC(unsigned long* pc) {
     return pc + 3;
 }
 
-// NONMATCHING: 84.5% scope resolve inline register allocation (logic verified)
 extern "C" unsigned long* fn_800D5CA8(unsigned long* pc) {
     SCR* cur;
     SCR_TAKE_CUR(cur);
     unsigned long idx = fn_8007E2C0();
     unsigned long elem = pc[2] / pc[3];
-    SCR_PushE(cur->baseD0 + pc[1] + elem * idx, elem);
+    unsigned long o = elem * idx;
+    o += pc[1];
+    SCR_PushE(cur->baseD0 + o, elem);
     return pc + 4;
 }

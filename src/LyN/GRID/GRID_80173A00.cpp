@@ -9,28 +9,25 @@ extern void* lbl_8054DD84;                  // universe (ViD singleton)
 extern unsigned long lbl_8054DE20;          // pointer stack byte cursor (-4 per pop)
 extern unsigned long lbl_8054DE24;          // pointer stack count
 
-extern "C" void* fn_80076DE4(void* universe, void* pool, unsigned long type, unsigned short index);   // ViD::po_ModifierGetByType in R4 (type r5, index r6)
+extern "C" unsigned long fn_80076DE4(void* universe, void* table, unsigned short type, unsigned long index);   // ViD::po_ModifierGetByType(TOOarray*, Us, Ul) in R4
 extern "C" long fn_8007E2C0();              // pop long
 extern "C" void fn_8007E434(long v);        // push long
 
-#define GRID_TAKE_PENDING() {     char* s_ = (char*)lbl_8054DDF0 + 0x20000;     unsigned long v = *(unsigned long*)(s_ + 0x380c);     if (v & 1) {         if (v & 0x10000) {             *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DD84 + 0xc) + 0x18, (v & 0xFFFF0000) >> 17, (v & 0xFFFF) >> 1);         } else {             *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)(s_ + 0x3804) + 0x2c, (v & 0xFFFF0000) >> 17, (v & 0xFFFF) >> 1);         }     }     *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = *(unsigned long*)((char*)lbl_8054DDF0 + 0x23810); }
+#define GRID_TAKE_PENDING() {     char* s_ = (char*)lbl_8054DDF0 + 0x20000;     unsigned long v = *(unsigned long*)(s_ + 0x380c);     if (v & 1) {         if (v & 0x10000) {             *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DD84 + 0xc) + 0x18, (v & 0xFFFF0000) >> 17, (unsigned short)((v & 0xFFFF) >> 1));         } else {             *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)(s_ + 0x3804) + 0x2c, (v & 0xFFFF0000) >> 17, (unsigned short)((v & 0xFFFF) >> 1));         }     }     *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = *(unsigned long*)((char*)lbl_8054DDF0 + 0x23810); }
 
 // ---- 0x80173A00: take pending handle, return self + 4
-// NONMATCHING: 85% register allocation and schedule of the inlined take sequence
 extern "C" char* fn_80173A00(char* self) {
     GRID_TAKE_PENDING();
     return self + 4;
 }
 
 // ---- 0x80173AC4: take pending handle, return self + 4
-// NONMATCHING: 85% register allocation and schedule of the inlined take sequence
 extern "C" char* fn_80173AC4(char* self) {
     GRID_TAKE_PENDING();
     return self + 4;
 }
 
 // ---- 0x80173B88: take pending handle, push long 0
-// NONMATCHING: 86% register allocation and schedule of the inlined take sequence
 extern "C" char* fn_80173B88(char* self) {
     GRID_TAKE_PENDING();
     fn_8007E434(0);
@@ -38,7 +35,6 @@ extern "C" char* fn_80173B88(char* self) {
 }
 
 // ---- 0x80173C54: take pending handle, push long 0
-// NONMATCHING: 86% register allocation and schedule of the inlined take sequence
 extern "C" char* fn_80173C54(char* self) {
     GRID_TAKE_PENDING();
     fn_8007E434(0);
@@ -46,7 +42,6 @@ extern "C" char* fn_80173C54(char* self) {
 }
 
 // ---- 0x80173D20: take pending handle, push long 0
-// NONMATCHING: 86% register allocation and schedule of the inlined take sequence
 extern "C" char* fn_80173D20(char* self) {
     GRID_TAKE_PENDING();
     fn_8007E434(0);
@@ -54,7 +49,6 @@ extern "C" char* fn_80173D20(char* self) {
 }
 
 // ---- 0x80173DEC: take pending handle, push long 0
-// NONMATCHING: 86% register allocation and schedule of the inlined take sequence
 extern "C" char* fn_80173DEC(char* self) {
     GRID_TAKE_PENDING();
     fn_8007E434(0);
@@ -69,14 +63,12 @@ extern "C" char* fn_80173EB8(char* self) {
 }
 
 // ---- 0x80173EF0: take pending handle, return self + 4
-// NONMATCHING: 85% register allocation and schedule of the inlined take sequence
 extern "C" char* fn_80173EF0(char* self) {
     GRID_TAKE_PENDING();
     return self + 4;
 }
 
 // ---- 0x80173FB4: take pending handle, push long 0
-// NONMATCHING: 86% register allocation and schedule of the inlined take sequence
 extern "C" char* fn_80173FB4(char* self) {
     GRID_TAKE_PENDING();
     fn_8007E434(0);
@@ -84,7 +76,6 @@ extern "C" char* fn_80173FB4(char* self) {
 }
 
 // ---- 0x80174080: take pending handle, return self + 4
-// NONMATCHING: 85% register allocation and schedule of the inlined take sequence
 extern "C" char* fn_80174080(char* self) {
     GRID_TAKE_PENDING();
     return self + 4;
@@ -100,7 +91,6 @@ extern "C" char* fn_80174144(char* self) {
 }
 
 // ---- 0x80174164: take pending handle, pop long
-// NONMATCHING: 86% register allocation and schedule of the inlined take sequence
 extern "C" char* fn_80174164(char* self) {
     GRID_TAKE_PENDING();
     fn_8007E2C0();
@@ -108,7 +98,6 @@ extern "C" char* fn_80174164(char* self) {
 }
 
 // ---- 0x8017422C: take pending handle, pop long
-// NONMATCHING: 86% register allocation and schedule of the inlined take sequence
 extern "C" char* fn_8017422C(char* self) {
     GRID_TAKE_PENDING();
     fn_8007E2C0();
@@ -116,14 +105,12 @@ extern "C" char* fn_8017422C(char* self) {
 }
 
 // ---- 0x801742F4: take pending handle, return self + 4
-// NONMATCHING: 85% register allocation and schedule of the inlined take sequence
 extern "C" char* fn_801742F4(char* self) {
     GRID_TAKE_PENDING();
     return self + 4;
 }
 
 // ---- 0x801743B8: take pending handle, pop long
-// NONMATCHING: 86% register allocation and schedule of the inlined take sequence
 extern "C" char* fn_801743B8(char* self) {
     GRID_TAKE_PENDING();
     fn_8007E2C0();
@@ -131,7 +118,6 @@ extern "C" char* fn_801743B8(char* self) {
 }
 
 // ---- 0x80174480: take pending handle, push long 0
-// NONMATCHING: 86% register allocation and schedule of the inlined take sequence
 extern "C" char* fn_80174480(char* self) {
     GRID_TAKE_PENDING();
     fn_8007E434(0);
@@ -139,7 +125,6 @@ extern "C" char* fn_80174480(char* self) {
 }
 
 // ---- 0x8017454C: take pending handle, pop long twice
-// NONMATCHING: 86% register allocation and schedule of the inlined take sequence
 extern "C" char* fn_8017454C(char* self) {
     GRID_TAKE_PENDING();
     fn_8007E2C0();
@@ -148,7 +133,6 @@ extern "C" char* fn_8017454C(char* self) {
 }
 
 // ---- 0x80174618: take pending handle, push long 0
-// NONMATCHING: 86% register allocation and schedule of the inlined take sequence
 extern "C" char* fn_80174618(char* self) {
     GRID_TAKE_PENDING();
     fn_8007E434(0);
@@ -156,7 +140,6 @@ extern "C" char* fn_80174618(char* self) {
 }
 
 // ---- 0x801746E4: take pending handle, push long 0
-// NONMATCHING: 86% register allocation and schedule of the inlined take sequence
 extern "C" char* fn_801746E4(char* self) {
     GRID_TAKE_PENDING();
     fn_8007E434(0);
@@ -164,7 +147,6 @@ extern "C" char* fn_801746E4(char* self) {
 }
 
 // ---- 0x801747B0: take pending handle, pop long
-// NONMATCHING: 86% register allocation and schedule of the inlined take sequence
 extern "C" char* fn_801747B0(char* self) {
     GRID_TAKE_PENDING();
     fn_8007E2C0();
@@ -172,7 +154,6 @@ extern "C" char* fn_801747B0(char* self) {
 }
 
 // ---- 0x80174878: take pending handle, push long -2
-// NONMATCHING: 86% register allocation and schedule of the inlined take sequence
 extern "C" char* fn_80174878(char* self) {
     GRID_TAKE_PENDING();
     fn_8007E434(-2);

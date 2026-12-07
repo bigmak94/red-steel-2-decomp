@@ -15,29 +15,19 @@ extern void* lbl_8054DDF0;                  // script-VM globals (see ACT_8008DB
 extern void* lbl_8054DD84;                  // universe (ViD singleton)
 extern unsigned char lbl_8054DDB4[8];       // small byte table (counters indexed by state and slot byte)
 
-extern "C" void* fn_80076DE4(void* universe, void* pool, unsigned long index, unsigned short gen);
+extern "C" unsigned long fn_80076DE4(void* universe, void* table, unsigned short type, unsigned long index);  // ViD::po_ModifierGetByType in R4
 extern "C" long fn_8007E2C0();              // pop long
 extern "C" void fn_8007E434(long v);        // push long
 extern "C" void fn_8007F080(MTH_tt_Vector3* v);   // push vector
 extern "C" void fn_8007F298(float v);       // push float
 extern "C" float fn_80087278(char* p);
 extern "C" float fn_800872F0(char* p);
-extern "C" void fn_80087A94(char* self);
+extern "C" void fn_80087A94(char* self, long state);   // sets state +0x118 = state, +0x11C = state - 1
 extern "C" void fn_80088B44(char* out, char* obj, unsigned long idx);
 extern "C" float fn_8018E354(char* list, unsigned long tbl, unsigned long rec);
 
 // Takes the current ACT (see ACT_8008DB5C.cpp): handle at lbl_8054DDF0 + 0x2380C, pending handle at +0x23810.
-#define ACT_TAKE_CUR(dst) { unsigned long v_ = *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c); \
-    if (v_ & 1) { \
-        if (v_ & 0x10000) { \
-            *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DD84 + 0xc) + 0x18, (v_ & 0xffff0000) >> 17, (unsigned short)((v_ & 0xffff) >> 1)); \
-        } else { \
-            *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DDF0 + 0x23804) + 0x2c, (v_ & 0xffff0000) >> 17, (unsigned short)((v_ & 0xffff) >> 1)); \
-        } \
-    } \
-    dst = *(char**)((char*)lbl_8054DDF0 + 0x2380c); \
-    *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = *(unsigned long*)((char*)lbl_8054DDF0 + 0x23810); \
-}
+#define ACT_TAKE_CUR(dst) { char* s_ = (char*)lbl_8054DDF0 + 0x20000;     unsigned long v_ = *(unsigned long*)(s_ + 0x380c);     if (v_ & 1) {         if (v_ & 0x10000) {             *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DD84 + 0xc) + 0x18, (v_ & 0xffff0000) >> 17, (unsigned short)((v_ & 0xffff) >> 1));         } else {             *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)(s_ + 0x3804) + 0x2c, (v_ & 0xffff0000) >> 17, (unsigned short)((v_ & 0xffff) >> 1));         }     }     dst = *(char**)((char*)lbl_8054DDF0 + 0x2380c);     *(void**)((char*)lbl_8054DDF0 + 0x2380c) = *(void**)((char*)lbl_8054DDF0 + 0x23810); }
 
 // ---- 0x8008CE94: copies the 12-byte vector at ACT+0xC8 (motion block translation)
 void ACT_MBMoveGet_C(ACT* self, MTH_tt_Vector3* out) {
@@ -45,7 +35,6 @@ void ACT_MBMoveGet_C(ACT* self, MTH_tt_Vector3* out) {
 }
 
 // ---- 0x8008CEA8: native, pushes the vector ACT_MBMoveGet_C(current ACT)
-// NONMATCHING: 86% register allocation and schedule of the inlined handle-take sequence
 extern "C" char* fn_8008CEA8(char* pc) {
     char* cur;
     ACT_TAKE_CUR(cur);
@@ -61,7 +50,6 @@ void ACT_MBRotGet_C(ACT* self, MTH_tt_Vector3* out) {
 }
 
 // ---- 0x8008CF94: native, pushes the vector ACT_MBRotGet_C(current ACT)
-// NONMATCHING: 86% register allocation and schedule of the inlined handle-take sequence
 extern "C" char* fn_8008CF94(char* pc) {
     char* cur;
     ACT_TAKE_CUR(cur);
@@ -94,7 +82,6 @@ extern "C" void fn_8008D06C(char* self, unsigned long tbl, unsigned long rec, MT
 }
 
 // ---- 0x8008D100: native, pops rec then tbl and pushes the vector of fn_8008D06C
-// NONMATCHING: 88% register allocation and schedule of the inlined handle-take sequence
 extern "C" char* fn_8008D100(char* pc) {
     char* cur;
     ACT_TAKE_CUR(cur);
@@ -115,7 +102,6 @@ extern "C" float fn_8008D1F0(char* self, unsigned long tbl, unsigned long rec) {
 }
 
 // ---- 0x8008D218: native, pops rec then tbl and pushes fn_8008D1F0(current ACT, tbl, rec)
-// NONMATCHING: 87% register allocation and schedule of the inlined handle-take sequence
 extern "C" char* fn_8008D218(char* pc) {
     char* cur;
     ACT_TAKE_CUR(cur);
@@ -131,7 +117,6 @@ extern "C" void fn_8008D300(char* self, MTH_tt_Vector3* out) {
 }
 
 // ---- 0x8008D318: native, pushes the vector of fn_8008D300 for the current ACT
-// NONMATCHING: 86% register allocation and schedule of the inlined handle-take sequence
 extern "C" char* fn_8008D318(char* pc) {
     char* cur;
     ACT_TAKE_CUR(cur);
@@ -147,7 +132,6 @@ extern "C" void fn_8008D3F0(char* self, MTH_tt_Vector3* out) {
 }
 
 // ---- 0x8008D408: native, pushes the vector of fn_8008D3F0 for the current ACT
-// NONMATCHING: 86% register allocation and schedule of the inlined handle-take sequence
 extern "C" char* fn_8008D408(char* pc) {
     char* cur;
     ACT_TAKE_CUR(cur);
@@ -163,7 +147,6 @@ extern "C" void fn_8008D4E0(char* self, MTH_tt_Vector3* out) {
 }
 
 // ---- 0x8008D4F8: native, pushes the vector of fn_8008D4E0 for the current ACT
-// NONMATCHING: 86% register allocation and schedule of the inlined handle-take sequence
 extern "C" char* fn_8008D4F8(char* pc) {
     char* cur;
     ACT_TAKE_CUR(cur);
@@ -179,7 +162,6 @@ float ACT_CurDurationGet_C(ACT* self) {
 }
 
 // ---- 0x8008D5DC: native, pushes ACT_CurDurationGet_C(current ACT)
-// NONMATCHING: 86% register allocation and schedule of the inlined handle-take sequence
 extern "C" char* fn_8008D5DC(char* pc) {
     char* cur;
     ACT_TAKE_CUR(cur);
@@ -196,7 +178,6 @@ float ACT_ItemCurDurationGet_C(ACT* self) {
 }
 
 // ---- 0x8008D6D0: native, pushes ACT_ItemCurDurationGet_C(current ACT)
-// NONMATCHING: 86% register allocation and schedule of the inlined handle-take sequence
 extern "C" char* fn_8008D6D0(char* pc) {
     char* cur;
     ACT_TAKE_CUR(cur);
@@ -210,7 +191,6 @@ long ACT_CurIsBlended_C(ACT* self) {
 }
 
 // ---- 0x8008D7B4: native, pushes ACT_CurIsBlended_C(current ACT)
-// NONMATCHING: 87% register allocation and schedule of the inlined handle-take sequence
 extern "C" char* fn_8008D7B4(char* pc) {
     char* cur;
     ACT_TAKE_CUR(cur);
@@ -219,7 +199,6 @@ extern "C" char* fn_8008D7B4(char* pc) {
 }
 
 // ---- 0x8008D890: native, pushes bit 0 of the word at +0x10C of the current ACT
-// NONMATCHING: 86% register allocation and schedule of the inlined handle-take sequence
 extern "C" char* fn_8008D890(char* pc) {
     char* cur;
     ACT_TAKE_CUR(cur);
@@ -228,7 +207,6 @@ extern "C" char* fn_8008D890(char* pc) {
 }
 
 // ---- 0x8008D964: native, pushes bit 1 (value 2) of the word at +0x10C of the current ACT
-// NONMATCHING: 86% register allocation and schedule of the inlined handle-take sequence
 extern "C" char* fn_8008D964(char* pc) {
     char* cur;
     ACT_TAKE_CUR(cur);
@@ -237,9 +215,9 @@ extern "C" char* fn_8008D964(char* pc) {
 }
 
 // ---- 0x8008DA38: decrements the counter lbl_8054DDB4[base + (signed byte +0x121)] (base 2 when state +0x118 == 3,
-// skipped when state == 1 or the byte is -1), then tail-calls fn_80087A94. The second argument is popped but unused.
-// NONMATCHING: 96% register allocation (the unused second argument frees r4, so the index base lands in r4 not r5)
-extern "C" void fn_8008DA38(char* self, long unused) {
+// skipped when state == 1 or the byte is -1), then tail-calls fn_80087A94(self, state): leaves the old state
+// (releasing its counter) and enters the new one.
+extern "C" void fn_8008DA38(char* self, long state) {
     unsigned long base = 0;
     long st = (long)U32AT(self, 0x118);
     if (st == 3) base = 2;
@@ -249,11 +227,10 @@ extern "C" void fn_8008DA38(char* self, long unused) {
             lbl_8054DDB4[base + k]--;
         }
     }
-    fn_80087A94(self);
+    fn_80087A94(self, state);
 }
 
-// ---- 0x8008DA7C: native, pops one value and calls fn_8008DA38 on the current ACT (pushes nothing)
-// NONMATCHING: 86% register allocation and schedule of the inlined handle-take sequence
+// ---- 0x8008DA7C: native, pops the new state and calls fn_8008DA38 on the current ACT (pushes nothing)
 extern "C" char* fn_8008DA7C(char* pc) {
     char* cur;
     ACT_TAKE_CUR(cur);

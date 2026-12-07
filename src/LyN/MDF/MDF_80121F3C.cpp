@@ -35,24 +35,25 @@ extern char** lbl_8054DE1C;         // VM pointer stack
 extern long lbl_8054DE20;           // VM stack byte cursor
 extern long lbl_8054DE24;           // VM stack count
 
-extern "C" unsigned long fn_80076DE4(void* universe, void* base, unsigned long hi, unsigned long lo);
+extern "C" unsigned long fn_80076DE4(void* universe, void* table, unsigned short type, unsigned long index);  // ViD::po_ModifierGetByType
 extern "C" long fn_8007E2C0();
 extern "C" void fn_8007E434(long);
 
 // Handle resolve (encoded or raw pointer) followed by the consume (next -> current).
-#define MDF_RESOLVE_CONSUME(m) {                                                                       char* s_ = lbl_8054DDF0 + 0x20000;                                                                 unsigned long h_ = *(unsigned long*)(s_ + 0x380C);                                                 m = (MDF*)h_;                                                                                      if (h_ & 1) {                                                                                          if (h_ & 0x10000)                                                                                      m = (MDF*)fn_80076DE4(lbl_8054DD84, *(char**)(lbl_8054DD84 + 0xC) + 0x18, (h_ & 0xFFFF0000UL) >> 17, (unsigned short)((unsigned long)(unsigned short)h_ >> 1));         else                                                                                                   m = (MDF*)fn_80076DE4(lbl_8054DD84, *(char**)(s_ + 0x3804) + 0x2C, (h_ & 0xFFFF0000UL) >> 17, (unsigned short)((unsigned long)(unsigned short)h_ >> 1));     }                                                                                                  *(unsigned long*)(lbl_8054DDF0 + 0x2380C) = *(unsigned long*)(lbl_8054DDF0 + 0x23810);         }
+#define MDF_RESOLVE_CONSUME(m) {                                                                       char* s_ = lbl_8054DDF0 + 0x20000;                                                                 unsigned long h_ = *(unsigned long*)(s_ + 0x380C);                                                 m = (MDF*)h_;                                                                                      if (h_ & 1) {                                                                                          if (h_ & 0x10000)                                                                                      m = (MDF*)fn_80076DE4(lbl_8054DD84, *(char**)(lbl_8054DD84 + 0xC) + 0x18, (h_ & 0xffff0000) >> 17, (unsigned short)((h_ & 0xffff) >> 1));         else                                                                                                   m = (MDF*)fn_80076DE4(lbl_8054DD84, *(char**)(s_ + 0x3804) + 0x2C, (h_ & 0xffff0000) >> 17, (unsigned short)((h_ & 0xffff) >> 1));     }                                                                                                  *(unsigned long*)(lbl_8054DDF0 + 0x2380C) = *(unsigned long*)(lbl_8054DDF0 + 0x23810);         }
+
+// Same, with the handle word in a caller-declared local (declared FIRST, it takes the register the resolved
+// pointer ends up in; needed when three or more values stay live across the pops).
+#define MDF_RESOLVE_CONSUME_H(h_, m) {                                                                     char* s_ = lbl_8054DDF0 + 0x20000;                                                                     h_ = *(unsigned long*)(s_ + 0x380C);                                                                   m = (MDF*)h_;                                                                                          if (h_ & 1) {                                                                                              if (h_ & 0x10000)                                                                                          m = (MDF*)fn_80076DE4(lbl_8054DD84, *(char**)(lbl_8054DD84 + 0xC) + 0x18, (h_ & 0xffff0000) >> 17, (unsigned short)((h_ & 0xffff) >> 1));         else                                                                                                       m = (MDF*)fn_80076DE4(lbl_8054DD84, *(char**)(s_ + 0x3804) + 0x2C, (h_ & 0xffff0000) >> 17, (unsigned short)((h_ & 0xffff) >> 1));     }                                                                                                      *(unsigned long*)(lbl_8054DDF0 + 0x2380C) = *(unsigned long*)(lbl_8054DDF0 + 0x23810);         }
 
 // VM stack pops (the body of fn_8007F238 / fn_8007E678 written out, as the target inlines them).
-#define MDF_POP_F(dst) { long top_ = lbl_8054DE20; long cnt_ = lbl_8054DE24; lbl_8054DE20 = top_ - 4;  \
-    cnt_ -= 1; char** slots_ = lbl_8054DE1C; lbl_8054DE24 = cnt_; dst = *(float*)slots_[cnt_]; }
-#define MDF_POP_V(dst) { long top_ = lbl_8054DE20; long cnt_ = lbl_8054DE24; lbl_8054DE20 = top_ - 12; \
-    cnt_ -= 1; char** slots_ = lbl_8054DE1C; lbl_8054DE24 = cnt_; dst = (MTH_tt_Vector3*)slots_[cnt_]; }
+#define MDF_POP_F(dst) { lbl_8054DE20 -= 4; dst = *(float*)lbl_8054DE1C[--lbl_8054DE24]; }
+#define MDF_POP_V(dst) { lbl_8054DE20 -= 12; dst = (MTH_tt_Vector3*)lbl_8054DE1C[--lbl_8054DE24]; }
 // VM float push (the body of fn_8007F298 written out).
 #define MDF_PUSH_F(v) { *(float*)(lbl_8054DE18 + lbl_8054DE20) = (v);                                  lbl_8054DE1C[lbl_8054DE24++] = lbl_8054DE18 + lbl_8054DE20; lbl_8054DE20 = lbl_8054DE20 + 4; }
 
 unsigned short MDF_IDGet_C(MDF* m) { return m->id; }
 
-// NONMATCHING: 89.5% handle-resolve block scheduling and register choice (logic verified)
 extern "C" char* fn_80121F44(char* pc) {
     MDF* m;
     MDF_RESOLVE_CONSUME(m);
@@ -62,7 +63,6 @@ extern "C" char* fn_80121F44(char* pc) {
 
 void MDF_IDSet_C(MDF* m, long id) { m->id = (unsigned short)id; }
 
-// NONMATCHING: 86.1% handle-resolve block scheduling and register choice (logic verified)
 extern "C" char* fn_8012200C(char* pc) {
     MDF* m;
     MDF_RESOLVE_CONSUME(m);
@@ -71,7 +71,7 @@ extern "C" char* fn_8012200C(char* pc) {
 }
 
 // Table lookup: universe slot idx (pointer at +0x18 + 4*idx), base = slot + 0x18.
-extern "C" unsigned long fn_801220CC(long idx, unsigned short hi, long lo) {
+extern "C" unsigned long fn_801220CC(long idx, unsigned long hi, unsigned long lo) {
     char* ent = *(char**)(lbl_8054DD84 + idx * 4 + 0x18);
     return fn_80076DE4(lbl_8054DD84, ent + 0x18, hi, lo);
 }
@@ -89,16 +89,12 @@ void MDF_ControlApplySet_C(MDF* m, long on) {
     unsigned long old = m->flags;
     if (on) m->flags = old | 2;
     else m->flags = old & ~2UL;
-    unsigned long nw = m->flags;
-    if (!(nw & 0x40) && !(*(unsigned long*)(m->sub + 0x14) & 0x400)) return;
-    unsigned long o2 = old & 2;
-    if (o2 == 0 && (nw & 2)) { m->s42(1, 0); return; }
-    if (o2 == 0) return;
-    if (nw & 2) return;
-    m->s42(0, 0);
+    if ((m->flags & 0x40) || (*(unsigned long*)(m->sub + 0x14) & 0x400)) {
+        if (!(old & 2) && (m->flags & 2)) m->s42(1, 0);
+        else if ((old & 2) && !(m->flags & 2)) m->s42(0, 0);
+    }
 }
 
-// NONMATCHING: 86.4% handle-resolve block scheduling and register choice (logic verified)
 extern "C" char* fn_801221E4(char* pc) {
     MDF* m;
     MDF_RESOLVE_CONSUME(m);
@@ -118,7 +114,6 @@ void MDF_ControlRenderSet_C(MDF* m, long on) {
     m->s43(0);
 }
 
-// NONMATCHING: 86.4% handle-resolve block scheduling and register choice (logic verified)
 extern "C" char* fn_8012233C(char* pc) {
     MDF* m;
     MDF_RESOLVE_CONSUME(m);
@@ -128,11 +123,11 @@ extern "C" char* fn_8012233C(char* pc) {
 
 void MDF_Seti_C(MDF* m, long x, long y, long z) { m->s35((y << 16) | x, z); }
 
-// NONMATCHING: 87.9% handle-resolve block scheduling and register choice (logic verified)
 extern "C" char* fn_8012241C(char* pc) {
+    unsigned long h;
     MDF* m;
     long x, y, z;
-    MDF_RESOLVE_CONSUME(m);
+    MDF_RESOLVE_CONSUME_H(h, m);
     z = fn_8007E2C0();
     y = fn_8007E2C0();
     x = fn_8007E2C0();
@@ -142,7 +137,6 @@ extern "C" char* fn_8012241C(char* pc) {
 
 long MDF_Geti_C(MDF* m, long x, long y) { return m->s38((y << 16) | x); }
 
-// NONMATCHING: 88.3% handle-resolve block scheduling and register choice (logic verified)
 extern "C" char* fn_80122520(char* pc) {
     MDF* m;
     long x, y;
@@ -155,7 +149,6 @@ extern "C" char* fn_80122520(char* pc) {
 
 void MDF_Setf_C(MDF* m, long x, long y, float f) { m->s36((y << 16) | x, f); }
 
-// NONMATCHING: 90.6% handle-resolve block scheduling (VM pop matches)
 extern "C" char* fn_8012261C(char* pc) {
     MDF* m;
     long x, y;
@@ -168,7 +161,6 @@ extern "C" char* fn_8012261C(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 90.6% handle-resolve block scheduling (lo/hi shift order; VM push matches)
 extern "C" char* fn_80122744(char* pc) {
     MDF* m;
     long x, y;
@@ -182,7 +174,6 @@ extern "C" char* fn_80122744(char* pc) {
 
 void MDF_Setv_C(MDF* m, long x, long y, MTH_tt_Vector3* v) { m->s37((y << 16) | x, v); }
 
-// NONMATCHING: 89.4% handle-resolve block scheduling and VM pop register choice
 extern "C" char* fn_8012287C(char* pc) {
     MDF* m;
     long x, y;

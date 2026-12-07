@@ -5,14 +5,18 @@
 
 struct PAR_tt_Phase;
 struct K3D_tt_ParBlend;
-struct MTH_tt_TrMatrix;
+struct MTH_tt_TrMatrix {                   // 0x90: matrix, inverse matrix, flags
+    MTH_tt_Matrix44 m;
+    MTH_tt_Matrix44 inv;
+    char p80[0x10];
+};
 struct MTH_tt_Curve;
 struct K3D_tt_Particule;
 
 extern float lbl_8054DBB8;                  // frame step (dt) multiplier
-extern float lbl_8054F060;                  // 0.0f
-extern float lbl_8054F078;                  // 1.0f
-extern float lbl_8054F080;                  // -1.0f (sentinel written to particle +0x78)
+extern const float lbl_8054F060;                  // 0.0f
+extern const float lbl_8054F078;                  // 1.0f
+extern const float lbl_8054F080;                  // -1.0f (sentinel written to particle +0x78)
 extern float lbl_8054F230;                  // 360.0f
 extern float lbl_8054F238;                  // 1e-4 (null epsilon)
 extern float lbl_8054F288;                  // 60.0f (frame rate)
@@ -28,7 +32,7 @@ extern MTH_tt_Vector3 lbl_80424200;         // constant axis vector
 extern "C" unsigned long fn_802A61DC(float);                  // float -> unsigned (__cvt_fp2unsigned)
 extern "C" double fn_802B844C(double);                        // exp-like helper (returns double)
 extern "C" void fn_80015FD4(MTH_tt_Vector3* out, const MTH_tt_Vector3* in, float k);   // out = in * k
-extern "C" void fn_80033584(MTH_tt_Vector3* out, const MTH_tt_Vector3* in);           // out = normalize(in)
+extern "C" float fn_80033584(MTH_tt_Vector3* out, const MTH_tt_Vector3* in);           // out = normalize(in)
 extern "C" void fn_8001594C(MTH_tt_Vector3* v);               // v = 0
 extern "C" void fn_80010CE0(MTH_tt_Vector3* out, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
 extern "C" void fn_80017540(MTH_tt_Vector3* v, float x, float y, float z);
@@ -36,8 +40,8 @@ extern "C" float fn_8001B77C(MTH_tt_Vector3* v);
 extern "C" float fn_80016250(float x);
 float MTH_f32_Vec3DotProduct(const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
 void MTH_Vec3AddScale(MTH_tt_Vector3* out, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b, float k);
-long INT_b_FullRayTriangle(const MTH_tt_Vector3* o, const MTH_tt_Vector3* d, const MTH_tt_Vector3* v0,
-                           const MTH_tt_Vector3* v1, const MTH_tt_Vector3* v2, float* t, MTH_tt_Vector3* n);
+long INT_b_FullRayTriangle(MTH_tt_Vector3* o, MTH_tt_Vector3* d, MTH_tt_Vector3* v0,
+                           MTH_tt_Vector3* v1, MTH_tt_Vector3* v2, float* t, MTH_tt_Vector3* n);
 extern "C" void fn_8003B650(MTH_tt_Vector3* out, const MTH_tt_Vector3* in, const MTH_tt_Vector3* axis, float angle);
 extern "C" void fn_800BAF3C(MTH_tt_Vector3* v);
 extern "C" float fn_80016250(float x);                        // fabs
@@ -88,6 +92,20 @@ struct K3D_tt_Particule {
     MTH_tt_Vector3 rot;                     // +0xF4: rotation rates (rot.x is also the angular speed)
     char p100[0x10c - 0x100];
     unsigned long col[8];                   // +0x10C
+    char p12c[0x154 - 0x12c];               // record size 0x154 (array at subsystem+0x1E4)
+};
+
+struct PAR_tt_Constraint {                  // stride 0x44, 8 records at cfg+0x2B0
+    unsigned long type;                     // +0x00: constraint type 0..12 (Constraints() switch)
+    union { float f04; unsigned long u04; };   // +0x04: limit / radius / zone mask (also a vector 0x04..0x0C)
+    union { float f08; unsigned long u08; };   // +0x08: bounce factor / zone mask
+    union { float f0c; unsigned long u0c; };   // +0x0C: contact strength / bit 0 = relative to the owner
+    union { float f10; unsigned long u10; };   // +0x10: radius / zone count (also a vector 0x10..0x18)
+    union { float f14; unsigned long flags14; };   // +0x14: bit 0 selects the second query
+    unsigned long u18;                      // +0x18: bit 0 = keep the speed norm (type 9)
+    float f1c, f20, f24, f28, f2c;          // +0x1C..0x2C: type 11 radius and force factors
+    unsigned long u30;                      // +0x30: bit 0 = keep the speed norm (type 11)
+    char p34[0x44 - 0x34];
 };
 
 // Per-subsystem config block (this+0x214), offsets from the asm
@@ -108,7 +126,8 @@ struct PAR_cfg_ {
     float f184, f188, f18c, f190;           // +0x184: minimum speeds (threshold for zeroing)
     float f194, f198, f19c, f1a0;           // +0x194: friction damping rates
     float f1a4;                             // +0x1A4: random bounce amplitude
-    char p1a8[0x234 - 0x1a8];
+    float f1a8, f1ac;                       // +0x1A8: collision radius factors (x/y, z)
+    char p1b0[0x234 - 0x1b0];
     float f234, f238;                       // +0x234: random range centre / half width
     char p23c[0x240 - 0x23c];
     unsigned long flags240;                 // +0x240
@@ -128,6 +147,8 @@ struct PAR_cfg_ {
     long wrap2a0;                           // +0x2A0: frame wrap mode 0..2
     float f2a4;                             // +0x2A4: UV frame rate
     unsigned short nx2a8, ny2aa, start2ac;  // +0x2A8: sprite sheet columns, rows, first frame
+    char p2ae[0x2b0 - 0x2ae];
+    PAR_tt_Constraint cons[8];              // +0x2B0: constraints (enabled by flags240 bits 24..31)
 };
 
 struct PAR_subsystem_UpdateParams {
@@ -166,15 +187,10 @@ struct K3D_tt_GZone {
     MTH_tt_Vector3 tri4c;                   // 0x4C
 };
 
-struct PAR_tt_Constraint {
-    char p00[0x0c];
-    float f0c;                              // +0x0C: contact strength
-    char p10[0x4];
-    unsigned long flags14;                  // +0x14: bit 0 selects the second query
-};
-
 struct K3D {
     void GZone_GetForce(MTH_tt_Vector3* out, K3D_tt_GZone* z, MTH_tt_Vector3* pos);
+    unsigned long GZone_GetForMatrix(K3D_tt_GZone** out, unsigned long max, unsigned long a, unsigned long b,
+                                     MTH_tt_TrMatrix* m, MTH_tt_Vector3* p0, MTH_tt_Vector3* p1, unsigned long force);
     long GZone_IntersectBox(K3D_tt_GZone* z, MTH_tt_Vector3* a, MTH_tt_Vector3* b, MTH_tt_Vector3* c,
                             MTH_tt_Vector3* d, unsigned long flag);
 };
@@ -194,7 +210,7 @@ public:
                                 PAR_tt_Constraint* c, float f1, float f2);
     void Constraints(MTH_tt_Vector3* a, K3D_tt_Particule* p);
     void RotateAxis(MTH_tt_Vector3* a, MTH_tt_Vector3* b, MTH_tt_Vector3* c, MTH_tt_Vector3* d, unsigned short mode);
-    MTH_tt_Matrix44* pt_GetParticleMatrix();
+    MTH_tt_TrMatrix* pt_GetParticleMatrix();
     void RotateAddAxis(MTH_tt_Vector3* axis, unsigned short mode, MTH_tt_Vector3* v);
     unsigned long Update();
     void UpdateFast();
@@ -215,12 +231,33 @@ public:
 #define PS_CFG(s) (*(PAR_cfg_**)((char*)(s) + 0x214))
 #define PS_CHILD(s, i) (*(PAR_subsystem**)((char*)(s) + 0x204 + 4 * (i)))
 
-#define PAR_SPRITE_UV_CELL         float V0 = (float)row * invNy;         float V1 = V0 + invNy;         float U0 = (float)col * invNx;         float U1 = U0 + invNx;         float one = lbl_8054F078;
+extern float lbl_8054F260;
+extern void* lbl_8054DD84;
+extern "C" void* memset(void* d, int c, unsigned long n);
+extern "C" void fn_801109FC(void* obj, long a, long b);
+struct ViD_tt_RayCast { MTH_tt_Vector3 hit; MTH_tt_Vector3 normal; char p18[0x5c - 0x18]; };
+class ViD { public: void InitRayCast(ViD_tt_RayCast* ray, unsigned long mask, MTH_tt_Vector3* from, unsigned long flags); };
+struct OBJ { long b_RayCast(MTH_tt_Vector3* from, MTH_tt_Vector3* dir, ViD_tt_RayCast* rc, float f); };
+void MTH_Vec3ProjPointOnLine(MTH_tt_Vector3* out, const MTH_tt_Vector3* p, const MTH_tt_Vector3* a0,
+                             const MTH_tt_Vector3* a1);
+struct PAR_owner_ { char p00[0x18]; char* obj; char p1c[0x54 - 0x1c]; float scale; };
+#define PS_OWNER(s) (*(PAR_owner_**)((char*)(s) + 0x1bc))
+#define PS_NPART(s) (*(unsigned long*)((char*)(s) + 0x1d8))
+#define PS_PARTS(s) (*(K3D_tt_Particule**)((char*)(s) + 0x1e4))
+#define PS_RAYOBJ(s) (*(OBJ**)((char*)(s) + 0x414))
+#define VCOPY(d, s) { register MTH_tt_Vector3* _d = (d); register const MTH_tt_Vector3* _s = (s); register float _a, _b; asm { psq_l _a, 0(_s), 0, 0; psq_st _a, 0(_d), 0, 0; psq_l _b, 8(_s), 1, 0; psq_st _b, 8(_d), 1, 0 } }
+struct OBJ_Mat_ { char p00[0x80]; MTH_tt_Vector3 pos; };
+inline MTH_tt_Vector3* OBJ_WorldPos(char* o) { return &((OBJ_Mat_*)fn_8006D108(o, 1, 1))->pos; }
+#define OBJ_FLAGS(o) (*(unsigned long*)((o) + 0x18))
 
-// NONMATCHING: 89.7% register allocation of the cell values and the wrap switch order differ
+
+#define PAR_SPRITE_UV_CELL V0 = (float)row * invNy; V1 = V0 + invNy; U0 = (float)col * invNx; U1 = U0 + invNx; float one = 1.0f;
+// NONMATCHING: 92.0% logic verified case by case; FPR/GPR assignment of the cell values differs
 // ---- 0x8019A838: UpdateUVForSpriteTex(K3D_tt_Particule*)
 void PAR_subsystem::UpdateUVForSpriteTex(K3D_tt_Particule* p0) {
     K3D_tt_Particule* p = (K3D_tt_Particule*)p0;
+    float invNx, invNy;
+    float U0, U1, V0, V1;
     PAR_cfg_* cfg = PS_CFG(this);
     unsigned short start = cfg->start2ac;
     unsigned long n = (unsigned long)cfg->nx2a8 * cfg->ny2aa;
@@ -254,8 +291,8 @@ void PAR_subsystem::UpdateUVForSpriteTex(K3D_tt_Particule* p0) {
 
     unsigned long row = total / PS_CFG(this)->nx2a8;
     unsigned long col = total - row * PS_CFG(this)->nx2a8;
-    float invNx = lbl_8054F078 / (float)PS_CFG(this)->nx2a8;
-    float invNy = lbl_8054F078 / (float)PS_CFG(this)->ny2aa;
+    invNx = 1.0f / (float)PS_CFG(this)->nx2a8;
+    invNy = 1.0f / (float)PS_CFG(this)->ny2aa;
 
     switch (PS_CFG(this)->flip29c) {
     case 0: {
@@ -311,16 +348,14 @@ void PAR_subsystem::UpdateUVForSpriteTex(K3D_tt_Particule* p0) {
     }
 }
 
-// NONMATCHING: 84.7% register and load scheduling differ; two instructions longer
+// NONMATCHING: 96.4% logic verified; int-to-float temp slots and a few registers are assigned differently
 // ---- 0x8019AB28: UpdateUVPhaseAnimation(K3D_tt_Particule*, PAR_tt_Phase*)
-void PAR_subsystem::UpdateUVPhaseAnimation(K3D_tt_Particule* p0, PAR_tt_Phase* ph0) {
-    K3D_tt_Particule* p = (K3D_tt_Particule*)p0;
-    PAR_tt_Phase* ph = (PAR_tt_Phase*)ph0;
+void PAR_subsystem::UpdateUVPhaseAnimation(K3D_tt_Particule* p, PAR_tt_Phase* ph) {
     PAR_cfg_* cfg = PS_CFG(this);
     if (cfg->p290 != 0) {
         ph = (PAR_tt_Phase*)cfg->table24c;
     }
-    if (ph->type != 1) {
+    if ((long)ph->type != 1) {
         return;
     }
     float t;
@@ -329,27 +364,22 @@ void PAR_subsystem::UpdateUVPhaseAnimation(K3D_tt_Particule* p0, PAR_tt_Phase* p
     } else {
         t = p->f80 * p->f7c;
     }
-    unsigned long be = ph->cols;
-    unsigned long hi = ph->c6 + ph->c8 * be + 1;
-    unsigned long base = ph->c2 + ph->c4 * be;
-    unsigned long n = (unsigned long)hi - base;
-    unsigned long idx = fn_802A61DC(t * (float)n);
-    unsigned long total = idx + base;
-
-    ph->cols = be > 1 ? be : 1;
+    unsigned long cols = ph->cols;
+    unsigned long hi = ph->c6 + ph->c8 * cols + 1;
+    unsigned long base = ph->c2 + ph->c4 * cols;
+    unsigned long total = fn_802A61DC(t * (float)(hi - base)) + base;
+    ph->cols = cols > 1 ? cols : 1;
     ph->rows = ph->rows > 1 ? ph->rows : 1;
-    be = ph->cols;
-    float invBe = lbl_8054F078 / (float)be;
-    float invC0 = lbl_8054F078 / (float)ph->rows;
-    unsigned long q = total / be;
-    unsigned long r = total - q * be;
-    float qf = (float)q * invC0;
-    float rf = (float)r * invBe;
+    float invRows = 1.0f / (float)ph->rows;
+    unsigned long q = total / ph->cols;
+    unsigned long r = total % ph->cols;
+    float invCols = 1.0f / (float)ph->cols;
+    float qf = (float)q * invRows;
+    float rf = (float)r * invCols;
     p->uv[0] = rf;
-    p->uv[1] = lbl_8054F078 - (qf + invC0);
-    p->uv[2] = rf + invBe;
-    p->uv[3] = lbl_8054F078 - qf;
-
+    p->uv[1] = 1.0f - (qf + invRows);
+    p->uv[2] = rf + invCols;
+    p->uv[3] = 1.0f - qf;
     float tmp;
     if ((ph->flagsCC & 0x4) != 0 || (p->u02 & 1) != 0) {
         tmp = p->uv[0];
@@ -363,280 +393,236 @@ void PAR_subsystem::UpdateUVPhaseAnimation(K3D_tt_Particule* p0, PAR_tt_Phase* p
     }
 }
 
-// NONMATCHING: 87.9% colour and size blend scheduling differs
+#define PH_CURVE(ph, off) (*(MTH_tt_Curve**)((char*)(ph) + (off)))
+#define PH_FLAGS(ph) (*(unsigned short*)((char*)(ph) + 0x2))
 // ---- 0x8019AD10: InterpolePBlend(K3D_tt_Particule*, PAR_tt_Phase*)
 // Blends the colour words and the three size values of the particle from the phase curves, then runs the UV update.
-void PAR_subsystem::InterpolePBlend(K3D_tt_Particule* p, PAR_tt_Phase* ph0) {
-    char* ph = (char*)ph0;
-    PAR_cfg_* cfg = PS_CFG(this);
+void PAR_subsystem::InterpolePBlend(K3D_tt_Particule* p, PAR_tt_Phase* ph) {
     float tA = p->f80 * p->f7c;
-    float tB = lbl_8054F060;
-    if (*(float*)(ph + 0x8) != lbl_8054F060) {
-        tB = p->f80 / *(float*)(ph + 0x8);
-    }
-    if (cfg == 0) {
+    float tB = (*(float*)((char*)ph + 0x8) != lbl_8054F060) ? p->f80 / *(float*)((char*)ph + 0x8) : lbl_8054F060;
+    if (PS_CFG(this) == 0) {
         return;
     }
-    char* last = cfg->table24c + (unsigned long)cfg->count248 * 0xe4 - 0xe4;
-    bool isLast = (unsigned long)ph >= (unsigned long)last;
-    unsigned long idx = 0;
-    unsigned long c74 = 0;
-    float f29 = lbl_8054F060;
-    unsigned long r30;
-    unsigned long r26;
-    MTH_tt_Curve* curve70 = *(MTH_tt_Curve**)(ph + 0x70);
-    if (curve70 != 0) {
-        f29 = MTH_f32_CurveInterpolate(curve70, tA);
-        if ((long)f29 < 0) {
-            f29 = lbl_8054F060;
+    unsigned long isLast = (unsigned long)ph >= (unsigned long)(PS_CFG(this)->table24c + PS_CFG(this)->count248 * 0xe4 - 0xe4);
+    float k;
+    unsigned long idx;
+    unsigned long rgb;
+    if (PH_CURVE(ph, 0x70) != 0) {
+        k = MTH_f32_CurveInterpolate(PH_CURVE(ph, 0x70), tA);
+        if ((long)k < 0) {
+            k = lbl_8054F060;
         }
-        if ((long)f29 > 7) {
-            f29 = lbl_8054FBC0;
+        if ((long)k > 7) {
+            k = lbl_8054FBC0;
         }
-        idx = fn_802A61DC(f29);
-        p->ca8 = p->ca8 & 0xff;
-        unsigned long col = ABGR_u32_Interpol2Colors(p->col[idx], p->col[idx + 1], f29 - (float)idx);
-        p->ca8 = (col & ~0xffUL) | p->ca8;
-        r30 = p->ca8 & ~0xffUL;
-        r26 = idx;
+        idx = fn_802A61DC(k);
+        p->ca8 &= 0xff;
+        unsigned long c = ABGR_u32_Interpol2Colors(p->col[idx], p->col[idx + 1], k - (float)idx);
+        p->ca8 |= c & ~0xff;
+        rgb = p->ca8 & ~0xff;
     } else {
-        r26 = 0;
-        f29 = lbl_8054F060;
-        r30 = p->c88 & ~0xffUL;
+        idx = 0;
+        k = lbl_8054F060;
+        rgb = p->c88 & ~0xff;
     }
-
-    MTH_tt_Curve* curve74 = *(MTH_tt_Curve**)(ph + 0x74);
-    if (curve74 != 0) {
-        if ((void*)curve74 != (void*)curve70) {
-            f29 = MTH_f32_CurveInterpolate(curve74, tA);
-            if ((long)f29 < 0) {
-                f29 = lbl_8054F060;
+    if (PH_CURVE(ph, 0x74) != 0) {
+        if (PH_CURVE(ph, 0x74) != PH_CURVE(ph, 0x70)) {
+            k = MTH_f32_CurveInterpolate(PH_CURVE(ph, 0x74), tA);
+            if ((long)k < 0) {
+                k = lbl_8054F060;
             }
-            if ((long)f29 > 7) {
-                f29 = lbl_8054FBC0;
+            if ((long)k > 7) {
+                k = lbl_8054FBC0;
             }
-            idx = fn_802A61DC(f29);
+            idx = fn_802A61DC(k);
         }
-        p->ca8 = p->ca8 & ~0xffUL;
-        unsigned long col = ABGR_u32_Interpol2Colors(p->col[idx], p->col[idx + 1], f29 - (float)idx);
-        p->ca8 = p->ca8 | (col & 0xff);
-        r26 = p->ca8 & 0xff;
+        p->ca8 &= ~0xff;
+        unsigned long c = ABGR_u32_Interpol2Colors(p->col[idx], p->col[idx + 1], k - (float)idx);
+        p->ca8 |= c & 0xff;
+        idx = p->ca8 & 0xff;
     } else {
-        r26 = p->c88 & 0xff;
+        idx = p->c88 & 0xff;
     }
-    (void)c74;
-
-    if ((*(unsigned short*)(ph + 0x2)) & 0x1) {
-        MTH_tt_Curve* curve64 = *(MTH_tt_Curve**)(ph + 0x64);
-        f29 = (curve64 != 0) ? MTH_f32_CurveInterpolate(curve64, tA) : tA;
-        if (!isLast) {
-            r30 = ABGR_u32_Interpol2Colors(p->ca8 & ~0xffUL, p->cc8 & ~0xffUL, f29);
+    if (PH_FLAGS(ph) & 0x1) {
+        if (PH_CURVE(ph, 0x64) != 0) {
+            k = MTH_f32_CurveInterpolate(PH_CURVE(ph, 0x64), tA);
         } else {
-            r30 = ABGR_u32_Interpol2Colors(p->ca8 & ~0xffUL, cfg->c254 & ~0xffUL, f29);
+            k = tA;
         }
-    }
-    if ((*(unsigned short*)(ph + 0x2)) & 0x2) {
-        MTH_tt_Curve* curve6c = *(MTH_tt_Curve**)(ph + 0x6c);
-        MTH_tt_Curve* curve64 = *(MTH_tt_Curve**)(ph + 0x64);
-        if (curve6c == 0) {
-            f29 = tA;
-        } else if ((void*)curve6c != (void*)curve64) {
-            f29 = MTH_f32_CurveInterpolate(curve6c, tA);
-        }
-        if (!isLast) {
-            r26 = ABGR_u32_Interpol2Colors(p->ca8 & 0xff, p->cc8 & 0xff, f29);
+        if (isLast) {
+            rgb = ABGR_u32_Interpol2Colors(p->ca8 & ~0xff, PS_CFG(this)->c254 & ~0xff, k);
         } else {
-            r26 = ABGR_u32_Interpol2Colors(p->ca8 & 0xff, cfg->c254 & 0xff, f29);
+            rgb = ABGR_u32_Interpol2Colors(p->ca8 & ~0xff, p->cc8 & ~0xff, k);
         }
     }
-    p->c88 = r30 | r26;
-
-    if ((*(unsigned short*)(ph + 0x2)) & 0x4) {
-        MTH_tt_Curve* curve68 = *(MTH_tt_Curve**)(ph + 0x68);
-        f29 = tA;
-        if (curve68 != 0) {
-            f29 = MTH_f32_CurveInterpolate(curve68, tA);
-        }
-        if (!isLast) {
-            p->s8c = fn_80085FD0(p->sac, p->scc, f29);
-            p->s90 = fn_80085FD0(p->sb0, p->sd0, f29);
-            p->s94 = fn_80085FD0(p->sb4, p->sd4, f29);
+    if (PH_FLAGS(ph) & 0x2) {
+        if (PH_CURVE(ph, 0x6c) != 0) {
+            if (PH_CURVE(ph, 0x6c) != PH_CURVE(ph, 0x64)) {
+                k = MTH_f32_CurveInterpolate(PH_CURVE(ph, 0x6c), tA);
+            }
         } else {
-            p->s8c = fn_80085FD0(p->sac, cfg->f258, f29);
-            p->s90 = fn_80085FD0(p->sb0, cfg->f25c, f29);
-            p->s94 = fn_80085FD0(p->sb4, cfg->f260, f29);
+            k = tA;
+        }
+        if (isLast) {
+            idx = ABGR_u32_Interpol2Colors(p->ca8 & 0xff, PS_CFG(this)->c254 & 0xff, k);
+        } else {
+            idx = ABGR_u32_Interpol2Colors(p->ca8 & 0xff, p->cc8 & 0xff, k);
+        }
+    }
+    p->c88 = rgb | idx;
+    if (PH_FLAGS(ph) & 0x4) {
+        k = tA;
+        if (PH_CURVE(ph, 0x68) != 0) {
+            k = MTH_f32_CurveInterpolate(PH_CURVE(ph, 0x68), tA);
+        }
+        if (isLast) {
+            p->s8c = fn_80085FD0(p->sac, PS_CFG(this)->f258, k);
+            p->s90 = fn_80085FD0(p->sb0, PS_CFG(this)->f25c, k);
+            p->s94 = fn_80085FD0(p->sb4, PS_CFG(this)->f260, k);
+        } else {
+            p->s8c = fn_80085FD0(p->sac, p->scc, k);
+            p->s90 = fn_80085FD0(p->sb0, p->sd0, k);
+            p->s94 = fn_80085FD0(p->sb4, p->sd4, k);
         }
     } else {
         p->s8c = p->sac;
         p->s90 = p->sb0;
         p->s94 = p->sb4;
     }
-
-    MTH_tt_Curve* curve78 = *(MTH_tt_Curve**)(ph + 0x78);
-    if (curve78 != 0) {
-        f29 = MTH_f32_CurveInterpolate(curve78, ((*(unsigned short*)(ph + 0x2)) & 0x40) ? tB : tA);
-        p->s8c = p->s8c * f29;
+    if (PH_CURVE(ph, 0x78) != 0) {
+        k = MTH_f32_CurveInterpolate(PH_CURVE(ph, 0x78), (PH_FLAGS(ph) & 0x40) ? tB : tA);
+        p->s8c = p->s8c * k;
     }
-    MTH_tt_Curve* curve7c = *(MTH_tt_Curve**)(ph + 0x7c);
-    if (curve7c != 0) {
-        if ((void*)curve7c != (void*)curve78) {
-            f29 = MTH_f32_CurveInterpolate(curve7c, ((*(unsigned short*)(ph + 0x2)) & 0x40) ? tB : tA);
+    if (PH_CURVE(ph, 0x7c) != 0) {
+        if (PH_CURVE(ph, 0x7c) != PH_CURVE(ph, 0x78)) {
+            k = MTH_f32_CurveInterpolate(PH_CURVE(ph, 0x7c), (PH_FLAGS(ph) & 0x40) ? tB : tA);
         }
-        p->s90 = p->s90 * f29;
+        p->s90 = p->s90 * k;
     }
-    MTH_tt_Curve* curve80 = *(MTH_tt_Curve**)(ph + 0x80);
-    if (curve80 != 0) {
-        if ((void*)curve80 != (void*)curve7c) {
-            if (!((*(unsigned short*)(ph + 0x2)) & 0x40)) {
-                tB = tA;
-            }
-            f29 = MTH_f32_CurveInterpolate(curve80, tB);
+    if (PH_CURVE(ph, 0x80) != 0) {
+        if (PH_CURVE(ph, 0x80) != PH_CURVE(ph, 0x7c)) {
+            tB = (PH_FLAGS(ph) & 0x40) ? tB : tA;
+            k = MTH_f32_CurveInterpolate(PH_CURVE(ph, 0x80), tB);
         }
-        p->s94 = p->s94 * f29;
+        p->s94 = p->s94 * k;
     }
-
-    long mode54 = cfg->mode54;
-    if (mode54 == 1) {
-        if (cfg->u158 == 2) {
-            return;
-        }
+    if (PS_CFG(this)->mode54 == 1 && PS_CFG(this)->u158 == 2) {
+        return;
     }
-    if (mode54 == 4) {
-        if (cfg->u294 != 0) {
+    if (PS_CFG(this)->mode54 == 4) {
+        if (PS_CFG(this)->u294 != 0) {
             UpdateUVForSpriteTex(p);
         }
     } else {
-        UpdateUVPhaseAnimation(p, ph0);
+        UpdateUVPhaseAnimation(p, ph);
     }
 }
 
-// NONMATCHING: 90.2% colour and size blend scheduling differs
 // ---- 0x8019B22C: InterpolePBlendFast(K3D_tt_Particule*, PAR_tt_Phase*)
 // Same blend as InterpolePBlend, always using the config targets (the last-phase path).
-void PAR_subsystem::InterpolePBlendFast(K3D_tt_Particule* p, PAR_tt_Phase* ph0) {
-    char* ph = (char*)ph0;
-    PAR_cfg_* cfg = PS_CFG(this);
+void PAR_subsystem::InterpolePBlendFast(K3D_tt_Particule* p, PAR_tt_Phase* ph) {
     float tA = p->f80 * p->f7c;
-    float tB = lbl_8054F060;
-    if (*(float*)(ph + 0x8) != lbl_8054F060) {
-        tB = p->f80 / *(float*)(ph + 0x8);
-    }
-    if (cfg == 0) {
+    float tB = (*(float*)((char*)ph + 0x8) != lbl_8054F060) ? p->f80 / *(float*)((char*)ph + 0x8) : lbl_8054F060;
+    if (PS_CFG(this) == 0) {
         return;
     }
-    unsigned long idx = 0;
-    float f29 = lbl_8054F060;
-    unsigned long r31;
-    unsigned long r27;
-    MTH_tt_Curve* curve70 = *(MTH_tt_Curve**)(ph + 0x70);
-    if (curve70 != 0) {
-        f29 = MTH_f32_CurveInterpolate(curve70, tA);
-        if ((long)f29 < 0) {
-            f29 = lbl_8054F060;
+    float k;
+    unsigned long idx;
+    unsigned long rgb;
+    if (PH_CURVE(ph, 0x70) != 0) {
+        k = MTH_f32_CurveInterpolate(PH_CURVE(ph, 0x70), tA);
+        if ((long)k < 0) {
+            k = lbl_8054F060;
         }
-        if ((long)f29 > 7) {
-            f29 = lbl_8054FBC0;
+        if ((long)k > 7) {
+            k = lbl_8054FBC0;
         }
-        idx = fn_802A61DC(f29);
-        p->ca8 = p->ca8 & 0xff;
-        unsigned long col = ABGR_u32_Interpol2Colors(p->col[idx], p->col[idx + 1], f29 - (float)idx);
-        p->ca8 = (col & ~0xffUL) | p->ca8;
-        r31 = p->ca8 & ~0xffUL;
-        r27 = idx;
+        idx = fn_802A61DC(k);
+        p->ca8 &= 0xff;
+        unsigned long c = ABGR_u32_Interpol2Colors(p->col[idx], p->col[idx + 1], k - (float)idx);
+        p->ca8 |= c & ~0xff;
+        rgb = p->ca8 & ~0xff;
     } else {
-        r27 = 0;
-        f29 = lbl_8054F060;
-        r31 = p->c88 & ~0xffUL;
+        idx = 0;
+        k = lbl_8054F060;
+        rgb = p->c88 & ~0xff;
     }
-
-    MTH_tt_Curve* curve74 = *(MTH_tt_Curve**)(ph + 0x74);
-    if (curve74 != 0) {
-        if ((void*)curve74 != (void*)curve70) {
-            f29 = MTH_f32_CurveInterpolate(curve74, tA);
-            if ((long)f29 < 0) {
-                f29 = lbl_8054F060;
+    if (PH_CURVE(ph, 0x74) != 0) {
+        if (PH_CURVE(ph, 0x74) != PH_CURVE(ph, 0x70)) {
+            k = MTH_f32_CurveInterpolate(PH_CURVE(ph, 0x74), tA);
+            if ((long)k < 0) {
+                k = lbl_8054F060;
             }
-            if ((long)f29 > 7) {
-                f29 = lbl_8054FBC0;
+            if ((long)k > 7) {
+                k = lbl_8054FBC0;
             }
-            idx = fn_802A61DC(f29);
-            r27 = idx;
+            idx = fn_802A61DC(k);
         }
-        p->ca8 = p->ca8 & ~0xffUL;
-        unsigned long col = ABGR_u32_Interpol2Colors(p->col[r27], p->col[r27 + 1], f29 - (float)r27);
-        p->ca8 = p->ca8 | (col & 0xff);
-        r27 = p->ca8 & 0xff;
+        p->ca8 &= ~0xff;
+        unsigned long c = ABGR_u32_Interpol2Colors(p->col[idx], p->col[idx + 1], k - (float)idx);
+        p->ca8 |= c & 0xff;
+        idx = p->ca8 & 0xff;
     } else {
-        r27 = p->c88 & 0xff;
+        idx = p->c88 & 0xff;
     }
-
-    if ((*(unsigned short*)(ph + 0x2)) & 0x1) {
-        MTH_tt_Curve* curve64 = *(MTH_tt_Curve**)(ph + 0x64);
-        f29 = (curve64 != 0) ? MTH_f32_CurveInterpolate(curve64, tA) : tA;
-        r31 = ABGR_u32_Interpol2Colors(p->ca8 & ~0xffUL, cfg->c254 & ~0xffUL, f29);
-    }
-    if ((*(unsigned short*)(ph + 0x2)) & 0x2) {
-        MTH_tt_Curve* curve6c = *(MTH_tt_Curve**)(ph + 0x6c);
-        MTH_tt_Curve* curve64 = *(MTH_tt_Curve**)(ph + 0x64);
-        if (curve6c == 0) {
-            f29 = tA;
-        } else if ((void*)curve6c != (void*)curve64) {
-            f29 = MTH_f32_CurveInterpolate(curve6c, tA);
+    if (PH_FLAGS(ph) & 0x1) {
+        if (PH_CURVE(ph, 0x64) != 0) {
+            k = MTH_f32_CurveInterpolate(PH_CURVE(ph, 0x64), tA);
+        } else {
+            k = tA;
         }
-        r27 = ABGR_u32_Interpol2Colors(p->ca8 & 0xff, cfg->c254 & 0xff, f29);
+        rgb = ABGR_u32_Interpol2Colors(p->ca8 & ~0xff, PS_CFG(this)->c254 & ~0xff, k);
     }
-    p->c88 = r31 | r27;
-
-    if ((*(unsigned short*)(ph + 0x2)) & 0x4) {
-        MTH_tt_Curve* curve68 = *(MTH_tt_Curve**)(ph + 0x68);
-        f29 = tA;
-        if (curve68 != 0) {
-            f29 = MTH_f32_CurveInterpolate(curve68, tA);
+    if (PH_FLAGS(ph) & 0x2) {
+        if (PH_CURVE(ph, 0x6c) != 0) {
+            if (PH_CURVE(ph, 0x6c) != PH_CURVE(ph, 0x64)) {
+                k = MTH_f32_CurveInterpolate(PH_CURVE(ph, 0x6c), tA);
+            }
+        } else {
+            k = tA;
         }
-        p->s8c = fn_80085FD0(p->sac, cfg->f258, f29);
-        p->s90 = fn_80085FD0(p->sb0, cfg->f25c, f29);
-        p->s94 = fn_80085FD0(p->sb4, cfg->f260, f29);
+        idx = ABGR_u32_Interpol2Colors(p->ca8 & 0xff, PS_CFG(this)->c254 & 0xff, k);
+    }
+    p->c88 = rgb | idx;
+    if (PH_FLAGS(ph) & 0x4) {
+        k = tA;
+        if (PH_CURVE(ph, 0x68) != 0) {
+            k = MTH_f32_CurveInterpolate(PH_CURVE(ph, 0x68), tA);
+        }
+        p->s8c = fn_80085FD0(p->sac, PS_CFG(this)->f258, k);
+        p->s90 = fn_80085FD0(p->sb0, PS_CFG(this)->f25c, k);
+        p->s94 = fn_80085FD0(p->sb4, PS_CFG(this)->f260, k);
     } else {
         p->s8c = p->sac;
         p->s90 = p->sb0;
         p->s94 = p->sb4;
     }
-
-    MTH_tt_Curve* curve78 = *(MTH_tt_Curve**)(ph + 0x78);
-    if (curve78 != 0) {
-        f29 = MTH_f32_CurveInterpolate(curve78, ((*(unsigned short*)(ph + 0x2)) & 0x40) ? tB : tA);
-        p->s8c = p->s8c * f29;
+    if (PH_CURVE(ph, 0x78) != 0) {
+        k = MTH_f32_CurveInterpolate(PH_CURVE(ph, 0x78), (PH_FLAGS(ph) & 0x40) ? tB : tA);
+        p->s8c = p->s8c * k;
     }
-    MTH_tt_Curve* curve7c = *(MTH_tt_Curve**)(ph + 0x7c);
-    if (curve7c != 0) {
-        if ((void*)curve7c != (void*)curve78) {
-            f29 = MTH_f32_CurveInterpolate(curve7c, ((*(unsigned short*)(ph + 0x2)) & 0x40) ? tB : tA);
+    if (PH_CURVE(ph, 0x7c) != 0) {
+        if (PH_CURVE(ph, 0x7c) != PH_CURVE(ph, 0x78)) {
+            k = MTH_f32_CurveInterpolate(PH_CURVE(ph, 0x7c), (PH_FLAGS(ph) & 0x40) ? tB : tA);
         }
-        p->s90 = p->s90 * f29;
+        p->s90 = p->s90 * k;
     }
-    MTH_tt_Curve* curve80 = *(MTH_tt_Curve**)(ph + 0x80);
-    if (curve80 != 0) {
-        if ((void*)curve80 != (void*)curve7c) {
-            if (!((*(unsigned short*)(ph + 0x2)) & 0x40)) {
-                tB = tA;
-            }
-            f29 = MTH_f32_CurveInterpolate(curve80, tB);
+    if (PH_CURVE(ph, 0x80) != 0) {
+        if (PH_CURVE(ph, 0x80) != PH_CURVE(ph, 0x7c)) {
+            tB = (PH_FLAGS(ph) & 0x40) ? tB : tA;
+            k = MTH_f32_CurveInterpolate(PH_CURVE(ph, 0x80), tB);
         }
-        p->s94 = p->s94 * f29;
+        p->s94 = p->s94 * k;
     }
-
-    long mode54 = cfg->mode54;
-    if (mode54 == 1) {
-        if (cfg->u158 == 2) {
-            return;
-        }
+    if (PS_CFG(this)->mode54 == 1 && PS_CFG(this)->u158 == 2) {
+        return;
     }
-    if (mode54 == 4) {
-        if (cfg->u294 != 0) {
+    if (PS_CFG(this)->mode54 == 4) {
+        if (PS_CFG(this)->u294 != 0) {
             UpdateUVForSpriteTex(p);
         }
     } else {
-        UpdateUVPhaseAnimation(p, ph0);
+        UpdateUVPhaseAnimation(p, ph);
     }
 }
 
@@ -651,7 +637,6 @@ void PAR_subsystem::FrictionOnContact(K3D_tt_Particule* p0) {
     p->rot.z *= (float)fn_802B844C(-PS_CFG(this)->f1a0 * lbl_8054DBB8);
 }
 
-// NONMATCHING: 96.4% one extra constant load per branch
 // ---- 0x8019B7C0: LimitSpeedAndRotate(K3D_tt_Particule*)
 void PAR_subsystem::LimitSpeedAndRotate(K3D_tt_Particule* p0) {
     K3D_tt_Particule* p = (K3D_tt_Particule*)p0;
@@ -671,61 +656,46 @@ void PAR_subsystem::LimitSpeedAndRotate(K3D_tt_Particule* p0) {
     }
 }
 
-// NONMATCHING: 75.7% branch layout of the child loop differs
 // ---- 0x8019B8A0: SetTransfertConstraintContact(unsigned long, K3D_tt_Particule*, MTH_tt_Vector3*)
-void PAR_subsystem::SetTransfertConstraintContact(unsigned long ul, K3D_tt_Particule* p0, MTH_tt_Vector3* b) {
-    K3D_tt_Particule* p = (K3D_tt_Particule*)p0;
-    PAR_cfg_* cfg = PS_CFG(this);
-    if (cfg == 0) {
+void PAR_subsystem::SetTransfertConstraintContact(unsigned long ul, K3D_tt_Particule* p, MTH_tt_Vector3* b) {
+    if (PS_CFG(this) == 0) {
         return;
     }
-    PAR_tt_Phase* rec = (PAR_tt_Phase*)(cfg->table24c + p->u00 * 0xe4);
-    if (rec->u02 & 0x20) {
-        p->f78 = lbl_8054F080;
+    if (((PAR_tt_Phase*)(PS_CFG(this)->table24c + p->u00 * 0xe4))->u02 & 0x20) {
+        p->f78 = -1.0f;
     }
-    if (cfg->flags240 & 0x100000) {
-        FrictionOnContact(p0);
+    if (PS_CFG(this)->flags240 & 0x100000) {
+        FrictionOnContact(p);
     }
-    if (cfg->f1a4 != lbl_8054F060) {
-        float r = f32_RandInter(-cfg->f1a4, cfg->f1a4);
-        fn_8003B650(&p->vel, &p->vel, &lbl_80424200, r);
+    if (PS_CFG(this)->f1a4 != lbl_8054F060) {
+        fn_8003B650(&p->vel, &p->vel, &lbl_80424200, f32_RandInter(-PS_CFG(this)->f1a4, PS_CFG(this)->f1a4));
     }
-    switch (cfg->mode5c) {
+    switch (PS_CFG(this)->mode5c) {
     case 2:
-        p->f78 = lbl_8054F080;
+        p->f78 = -1.0f;
         break;
     case 3:
-        if (!MTH_b_Vec3Null(&p->vel)) {
-            p->f78 = lbl_8054F080;
+        if (MTH_b_Vec3Null(&p->vel)) {
+            p->f78 = -1.0f;
         }
         break;
     case 4:
-        LimitSpeedAndRotate(p0);
+        LimitSpeedAndRotate(p);
         break;
     case 5:
-        LimitSpeedAndRotate(p0);
-        if (!MTH_b_Vec3Null(&p->vel)) {
-            p->f78 = lbl_8054F080;
+        LimitSpeedAndRotate(p);
+        if (MTH_b_Vec3Null(&p->vel)) {
+            p->f78 = -1.0f;
         }
         break;
-    default:
-        break;
     }
-    if (cfg->flags240 & 0x20) {
+    if (PS_CFG(this)->flags240 & 0x20) {
         for (unsigned long i = 0; i < 4; i++) {
-            long type = cfg->type70[i];
-            PAR_subsystem* child = PS_CHILD(this, i);
-            if (type != 0 && child != 0) {
-                bool ok;
-                if (ul == 0xFFFFFFFFul) {
-                    ok = (type == 10);
-                } else {
-                    ok = (ul + 1 == (unsigned long)type) || (type == 10);
-                }
-                if (ok) {
-                    child->AddTransfert(p0, b);
-                    if (cfg->flags240 & 0x10) {
-                        p->f78 = lbl_8054F080;
+            if (PS_CFG(this)->type70[i] != 0 && PS_CHILD(this, i) != 0) {
+                if ((ul != 0xFFFFFFFF && ul + 1 == PS_CFG(this)->type70[i]) || (unsigned long)PS_CFG(this)->type70[i] == 10) {
+                    PS_CHILD(this, i)->AddTransfert(p, b);
+                    if (PS_CFG(this)->flags240 & 0x10) {
+                        p->f78 = -1.0f;
                     }
                 }
             }
@@ -733,13 +703,7 @@ void PAR_subsystem::SetTransfertConstraintContact(unsigned long ul, K3D_tt_Parti
     }
 }
 
-// ---- 0x8019BA94: ConstraintGZoneForce(K3D_tt_GZone*, K3D_tt_Particule*, PAR_tt_Constraint*)
-void PAR_subsystem::ConstraintGZoneForce(K3D_tt_GZone* z, K3D_tt_Particule* p, PAR_tt_Constraint* c) {
-    MTH_tt_Vector3 f;
-    ((K3D*)lbl_8054E178)->GZone_GetForce(&f, z, &p->pos);
-    fn_80015FD4(&f, &f, *(float*)((char*)c + 0xc));
-    MTH_Vec3Add(&p->force, &p->force, &f);
-}
+// 0x8019BA94 ConstraintGZoneForce() is defined after Constraints() (below): the target calls it out of line.
 
 // NONMATCHING: 99.8% one register allocation difference
 // ---- 0x8019BAFC: ConstraintContactPhys(unsigned long, K3D_tt_Particule*, MTH_tt_Vector3*, MTH_tt_Vector3*, float)
@@ -757,100 +721,122 @@ void PAR_subsystem::ConstraintContactPhys(unsigned long ul, K3D_tt_Particule* p0
     SetTransfertConstraintContact(ul, p0, b);
 }
 
-// NONMATCHING: 72.4% case bodies scheduled differently; types 0-3 follow the asm
+#define PAR_MAXF(a, b) ((float)__fsel((a) - (b), (a), (b)))
+#define VCOPY2(d, s) { register MTH_tt_Vector3* _d = (d); register const MTH_tt_Vector3* _s = (s); register float _b, _a; asm { psq_l _a, 0(_s), 0, 0; psq_st _a, 0(_d), 0, 0; psq_l _b, 8(_s), 1, 0; psq_st _b, 8(_d), 1, 0 } }
+
+// NONMATCHING: 99.6% logic verified block by block; callee-saved FPR/GPR assignment differs in types 0, 1 and 3
 // ---- 0x8019BBCC: ConstraintGZoneContact(K3D_tt_GZone*, MTH_tt_Vector3*, K3D_tt_Particule*, unsigned long,
 //                                       PAR_tt_Constraint*, float, float)
-// Contact of a particle with a zone, by zone type: 3 = box, 0 = sphere/capsule along the axis, 1 = plane slab,
-// 2 = triangle pair. R is the larger of the two radii (f1, f2).
+// Contact of a particle with a zone, by zone type: 3 = box, 0 = sphere (bit 0 of c->flags14: keep the particle
+// inside instead of outside), 1 = capsule along the axis, 2 = triangle pair. The radius used is max(f1, f2).
 void PAR_subsystem::ConstraintGZoneContact(K3D_tt_GZone* z, MTH_tt_Vector3* a, K3D_tt_Particule* p, unsigned long ul,
                                            PAR_tt_Constraint* c, float f1, float f2) {
-    float R = (f1 - f2 >= lbl_8054F060) ? f1 : f2;
-    float cc = c->f0c;
-    MTH_tt_Vector3 t54, t60, t3c, t48, hitp, r18, r0c;
-    float tout;
+    MTH_tt_Vector3 t60, t54, t48, t3c, v30, v24, v18, v0c;
+    float t8;
     switch (z->type) {
     case 3: {
         fn_80010CE0(&t54, &p->pos, a);
-        float f29 = PSVECMag(&t54) + R;
+        float len = PSVECMag(&t54) + PAR_MAXF(f1, f2);
         fn_80033584(&t54, &t54);
-        fn_80015FD4(&t54, &t54, f29);
-        unsigned long flag = (c->flags14 & 1) ? 2 : 1;
-        if (((K3D*)lbl_8054E178)->GZone_IntersectBox(z, a, &t54, &r18, &r0c, flag) == 0) {
+        fn_80015FD4(&t54, &t54, len);
+        if (((K3D*)lbl_8054E178)->GZone_IntersectBox(z, a, &t54, &v18, &v0c, (c->flags14 & 1) ? 2 : 1) == 0) {
             break;
         }
-        fn_80010CE0(&t54, &r18, a);
-        float f31 = PSVECMag(&t54) - R;
+        fn_80010CE0(&t54, &v18, a);
+        float len2 = PSVECMag(&t54) - PAR_MAXF(f1, f2);
         fn_80033584(&t54, &t54);
-        fn_80015FD4(&t54, &t54, f31);
+        fn_80015FD4(&t54, &t54, len2);
         MTH_Vec3Add(&p->pos, &t54, a);
-        MTH_M_VecCopy(&t60, &r0c);
-        ConstraintContactPhys(ul, p, 0, &t60, cc);
+        VCOPY2(&t60, &v0c);
+        ConstraintContactPhys(ul, p, 0, &t60, c->f0c);
         break;
     }
     case 0: {
-        float f29 = z->radius;
+        float R = PAR_MAXF(f1, f2);
+        float rad = z->radius;
         fn_80010CE0(&t60, a, &z->center);
-        bool outA = (PSVECMag(&t60) - R) > f29;
-        fn_80010CE0(&t60, &p->pos, &z->center);
-        bool outP = (PSVECMag(&t60) - R) > f29;
-        if (c->flags14 & 1) {
-            if (outP || !outA) {
-                break;
-            }
-            fn_80033584(&t60, &t60);
-            fn_80015FD4(&t60, &t60, f29 - (lbl_8054F270 + R));
-        } else {
-            if (!outP || outA) {
-                break;
-            }
-            fn_80033584(&t60, &t60);
-            fn_80015FD4(&t60, &t60, R + f29);
+        long inA = 0;
+        if (PSVECMag(&t60) - R <= rad) {
+            inA = 1;
         }
-        MTH_Vec3Add(&p->pos, &t60, &z->center);
-        SetTransfertConstraintContact(ul, p, &t60);
-        ConstraintContactPhys(ul, p, 0, &t60, cc);
+        fn_80010CE0(&t60, &p->pos, &z->center);
+        long inP = 0;
+        if (PSVECMag(&t60) - R <= rad) {
+            inP = 1;
+        }
+        if (c->flags14 & 1) {
+            if (inP || !inA) {
+                break;
+            }
+            fn_80033584(&t60, &t60);
+            fn_80015FD4(&t60, &t60, rad - (lbl_8054F270 + R));
+            MTH_Vec3Add(&p->pos, &t60, &z->center);
+            fn_800BAF3C(&t60);
+            SetTransfertConstraintContact(ul, p, &t60);
+            ConstraintContactPhys(ul, p, 0, &t60, c->f0c);
+        } else {
+            if (!inP || inA) {
+                break;
+            }
+            fn_80033584(&t60, &t60);
+            fn_80015FD4(&t60, &t60, R + rad);
+            MTH_Vec3Add(&p->pos, &t60, &z->center);
+            SetTransfertConstraintContact(ul, p, &t60);
+            ConstraintContactPhys(ul, p, 0, &t60, c->f0c);
+        }
         break;
     }
     case 1: {
-        MTH_tt_Vector3 va, vb;
         fn_80010CE0(&t54, &p->pos, &z->center);
         float d = MTH_f32_Vec3DotProduct(&t54, &z->axis);
-        float z8 = z->halfLen;
-        float z4 = z->radius;
-        MTH_M_VecCopy(&va, &z->center);
-        MTH_M_VecCopy(&vb, &z->axis);
-        if (d - R > z8 + z4) {
+        float hl = z->halfLen;
+        float rad = z->radius;
+        t8 = PAR_MAXF(f1, f2);
+        VCOPY2(&v30, &z->center);
+        VCOPY2(&v24, &z->axis);
+        if (d - t8 > hl + rad) {
             break;
         }
-        if (fn_80016250(d) > z8) {
+        if (fn_80016250(d) > hl) {
             if (d > lbl_8054F060) {
-                MTH_Vec3AddScale(&t54, &va, &vb, z8);
+                MTH_Vec3AddScale(&t54, &v30, &v24, hl);
             } else {
-                MTH_Vec3AddScale(&t54, &va, &vb, -z8);
+                MTH_Vec3AddScale(&t54, &v30, &v24, -hl);
             }
+            fn_80010CE0(&t3c, &p->pos, &t54);
+            float len = PSVECMag(&t3c);
+            if (len - t8 > rad) {
+                break;
+            }
+            fn_80015FD4(&t3c, &t3c, (rad + t8) / len);
+            MTH_Vec3Add(&p->pos, &t54, &t3c);
+            VCOPY2(&t60, &t3c);
+            SetTransfertConstraintContact(ul, p, &t60);
+            ConstraintContactPhys(ul, p, 0, &t60, c->f0c);
         } else {
-            fn_80015FD4(&t54, &vb, d);
-            MTH_Vec3Add(&t54, &t54, &va);
+            fn_80015FD4(&t54, &v24, d);
+            MTH_Vec3Add(&t54, &t54, &v30);
+            fn_80010CE0(&t3c, &p->pos, &t54);
+            float len = PSVECMag(&t3c);
+            if (len - t8 > rad) {
+                break;
+            }
+            fn_80015FD4(&t3c, &t3c, (rad + t8) / len);
+            MTH_Vec3Add(&p->pos, &t54, &t3c);
+            VCOPY2(&t60, &t3c);
+            SetTransfertConstraintContact(ul, p, &t60);
+            ConstraintContactPhys(ul, p, 0, &t60, c->f0c);
         }
-        fn_80010CE0(&t3c, &p->pos, &t54);
-        float len = PSVECMag(&t3c);
-        if (len - R > z4) {
-            break;
-        }
-        fn_80015FD4(&t3c, &t3c, (z4 + R) / len);
-        MTH_Vec3Add(&p->pos, &t54, &t3c);
-        MTH_M_VecCopy(&t60, &t3c);
-        SetTransfertConstraintContact(ul, p, &t60);
-        ConstraintContactPhys(ul, p, 0, &t60, cc);
         break;
     }
     case 2: {
+        long hit = 0;
         fn_80010CE0(&t3c, &p->pos, a);
         float len0 = fn_8001B77C(&t3c);
-        int hit = 0;
-        if (INT_b_FullRayTriangle(a, &t3c, &z->tri40, &z->tri34, &z->tri28, &tout, &hitp)) {
-            fn_80010CE0(&t54, &hitp, a);
-            if (!(fn_8001B77C(&t54) >= len0)) {
+        float R = PAR_MAXF(f1, f2);
+        if (INT_b_FullRayTriangle(a, &t3c, &z->tri40, &z->tri34, &z->tri28, &t8, &v30)) {
+            fn_80010CE0(&t54, &v30, a);
+            if (fn_8001B77C(&t54) < len0) {
                 fn_80010CE0(&t54, &z->tri34, &z->tri40);
                 fn_80010CE0(&t48, &z->tri28, &z->tri40);
                 fn_80033584(&t54, &t54);
@@ -860,9 +846,9 @@ void PAR_subsystem::ConstraintGZoneContact(K3D_tt_GZone* z, MTH_tt_Vector3* a, K
             }
         }
         if (hit == 0) {
-            if (INT_b_FullRayTriangle(a, &t3c, &z->tri28, &z->tri40, &z->tri4c, &tout, &hitp)) {
-                fn_80010CE0(&t54, &hitp, a);
-                if (!(fn_8001B77C(&t54) >= len0)) {
+            if (INT_b_FullRayTriangle(a, &t3c, &z->tri28, &z->tri40, &z->tri4c, &t8, &v30)) {
+                fn_80010CE0(&t54, &v30, a);
+                if (fn_8001B77C(&t54) < len0) {
                     fn_80010CE0(&t54, &z->tri40, &z->tri28);
                     fn_80010CE0(&t48, &z->tri4c, &z->tri28);
                     fn_80033584(&t54, &t54);
@@ -880,19 +866,273 @@ void PAR_subsystem::ConstraintGZoneContact(K3D_tt_GZone* z, MTH_tt_Vector3* a, K
         }
         fn_80033584(&t3c, &t60);
         fn_80015FD4(&t3c, &t3c, lbl_8054F270 + R);
-        MTH_Vec3Add(&p->pos, &hitp, &t3c);
+        MTH_Vec3Add(&p->pos, &v30, &t3c);
         SetTransfertConstraintContact(ul, p, &t60);
-        ConstraintContactPhys(ul, p, 0, &t60, cc);
+        ConstraintContactPhys(ul, p, 0, &t60, c->f0c);
         break;
     }
-    default:
-        break;
     }
 }
 
-// NONMATCHING: 81.7% mode-2 matrix build order differs
-// Constraints() at 0x8019C2F8 (3124 bytes) is not written: a 13-way jump table over the constraint types
-// (jumptable_8044E8A8), not attempted in this pass.
+// NONMATCHING: 98.7% logic verified block by block; callee-saved GPR assignment differs (i/ph/c, address temps)
+// ---- 0x8019C2F8: Constraints(MTH_tt_Vector3*, K3D_tt_Particule*)
+// Applies the 8 constraint slots of the subsystem (cfg+0x2B0, enabled by flags240 bits 24..31, disabled per phase by
+// phase flag 0x100 << i) to one particle. rx/rz are the particle collision radii (owner scale * size * factor).
+// Types: 1..6 axis planes (x>, x<, y>, y<, z>, z< ; 5/6 optionally relative to the owner height), 7 exponential
+// damping of speed and rotation, 8 gravity zones (forces + contacts), 9 spherical attractor, 10 flocking
+// (separation + alignment with the other particles), 11 vortex around an axis, 12 ray cast against an object.
+void PAR_subsystem::Constraints(MTH_tt_Vector3* a, K3D_tt_Particule* p) {
+    float mag11 = 0.0f;
+    float rx, rz;
+    float mag9 = mag11;
+    MTH_tt_Vector3 v64, v58, v4c, v40, v34, n, v1c, v10;
+    K3D_tt_GZone* zF[32][32];
+    K3D_tt_GZone* zC[32][32];
+    ViD_tt_RayCast rc;
+    unsigned long nF[32];
+    unsigned long nC[32];
+    if (PS_CFG(this) == 0) {
+        return;
+    }
+    rx = PS_OWNER(this)->scale * (p->s8c * PS_CFG(this)->f1a8);
+    switch (PS_CFG(this)->mode54) {
+    case 1:
+    case 2:
+    case 3:
+        rz = PS_OWNER(this)->scale * (p->s8c * PS_CFG(this)->f1ac);
+        break;
+    default:
+        rz = PS_OWNER(this)->scale * (p->s90 * PS_CFG(this)->f1ac);
+        break;
+    }
+    PAR_tt_Phase* ph = (PAR_tt_Phase*)(PS_CFG(this)->table24c + p->u00 * 0xe4);
+    for (unsigned long i = 0; i < 8; i++) {
+        PAR_cfg_* cfg = PS_CFG(this);
+        if (((cfg->flags240 >> 24) & (1 << i)) == 0) {
+            continue;
+        }
+        if (ph->u02 & (0x100 << i)) {
+            continue;
+        }
+        PAR_tt_Constraint* c = &cfg->cons[i];
+        switch (c->type) {
+        case 10: {
+            long count = 0;
+            fn_8001594C(&v1c);
+            fn_8001594C(&v10);
+            for (unsigned long j = 0; j < PS_NPART(this); j++) {
+                if (p->u00 != 0xffff && i != j) {
+                    fn_80010CE0(&v64, &p->pos, &PS_PARTS(this)[j].pos);
+                    float len = PSVECMag(&v64);
+                    if (len > 0.001f && len < c->f04) {
+                        float k = 1.0f - len / c->f04;
+                        fn_80033584(&v64, &v64);
+                        fn_80015FD4(&v64, &v64, k);
+                        MTH_Vec3Add(&v1c, &v1c, &v64);
+                        count++;
+                        MTH_Vec3AddScaleEqual(&v10, &PS_PARTS(this)[j].vel, k);
+                    }
+                }
+            }
+            if (count == 0) {
+                break;
+            }
+            fn_80015FD4(&v1c, &v1c, 1.0f / (float)count);
+            fn_80015FD4(&v10, &v10, 1.0f / (float)count);
+            float speed = PSVECMag(&p->vel);
+            MTH_Vec3AddScaleEqual(&p->vel, &v1c, c->f08);
+            MTH_Vec3AddScaleEqual(&p->vel, &v10, c->f0c);
+            fn_80033584(&p->vel, &p->vel);
+            fn_80015FD4(&p->vel, &p->vel, speed);
+            break;
+        }
+        case 1:
+            if (p->pos.x - rx < c->f04) {
+                fn_80017540(&n, 1.0f, 0.0f, 0.0f);
+                p->pos.x = c->f04 + rx;
+                p->vel.x = -p->vel.x * c->f08;
+                SetTransfertConstraintContact(i, p, &n);
+            }
+            break;
+        case 2:
+            if (p->pos.x + rx > c->f04) {
+                fn_80017540(&n, -1.0f, 0.0f, 0.0f);
+                p->pos.x = c->f04 - rx;
+                p->vel.x = -p->vel.x * c->f08;
+                SetTransfertConstraintContact(i, p, &n);
+            }
+            break;
+        case 3:
+            if (p->pos.y - rx < c->f04) {
+                fn_80017540(&n, 0.0f, 1.0f, 0.0f);
+                p->pos.y = c->f04 + rx;
+                p->vel.y = -p->vel.y * c->f08;
+                SetTransfertConstraintContact(i, p, &n);
+            }
+            break;
+        case 4:
+            if (p->pos.y + rx > c->f04) {
+                fn_80017540(&n, 0.0f, -1.0f, 0.0f);
+                p->pos.y = c->f04 - rx;
+                p->vel.y = -p->vel.y * c->f08;
+                SetTransfertConstraintContact(i, p, &n);
+            }
+            break;
+        case 5: {
+            float lim = c->f04;
+            if (c->u0c & 1) {
+                char* o = PS_OWNER(this)->obj;
+                if (OBJ_FLAGS(o) & 0x08000000) {
+                    fn_801109FC(o, 1, 1);
+                }
+                lim += *(float*)(*(char**)o + 0x88);
+            }
+            if (p->pos.z - rz < lim) {
+                fn_80017540(&n, 0.0f, 0.0f, 1.0f);
+                p->pos.z = lim + rz;
+                p->vel.z = -p->vel.z * c->f08;
+                SetTransfertConstraintContact(i, p, &n);
+            }
+            break;
+        }
+        case 6: {
+            float lim = c->f04;
+            if (c->u0c & 1) {
+                lim += *(float*)(fn_8006D108(PS_OWNER(this)->obj, 1, 1) + 0x88);
+            }
+            if (p->pos.z + rz > lim) {
+                fn_80017540(&n, 0.0f, 0.0f, -1.0f);
+                p->pos.z = lim - rz;
+                p->vel.z = -p->vel.z * c->f08;
+                SetTransfertConstraintContact(i, p, &n);
+            }
+            break;
+        }
+        case 7:
+            p->vel.x *= (float)fn_802B844C(-c->f04 * lbl_8054DBB8);
+            p->vel.y *= (float)fn_802B844C(-c->f08 * lbl_8054DBB8);
+            p->vel.z *= (float)fn_802B844C(-c->f0c * lbl_8054DBB8);
+            if (c->u10 != 0) {
+                p->rot.x *= (float)fn_802B844C(-c->f14 * lbl_8054DBB8);
+                p->rot.y *= (float)fn_802B844C(-c->f14 * lbl_8054DBB8);
+                p->rot.z *= (float)fn_802B844C(-c->f14 * lbl_8054DBB8);
+            }
+            break;
+        case 11: {
+            MTH_Vec3Add(&v58, (MTH_tt_Vector3*)&c->f04, (MTH_tt_Vector3*)&c->f10);
+            MTH_Vec3Add(&v58, &v58, OBJ_WorldPos(PS_OWNER(this)->obj));
+            MTH_Vec3Add(&v4c, (MTH_tt_Vector3*)&c->f04, OBJ_WorldPos(PS_OWNER(this)->obj));
+            fn_80010CE0(&v40, &p->pos, &v4c);
+            if (!(fn_8001B77C(&v40) <= c->f2c * c->f2c)) {
+                break;
+            }
+            MTH_Vec3ProjPointOnLine(&v64, &p->pos, &v4c, &v58);
+            fn_80010CE0(&v58, &v64, &p->pos);
+            float sq = fn_8001B77C(&v58);
+            float r = c->f1c;
+            if (!(sq <= r * r)) {
+                break;
+            }
+            float k = 1.0f - ((r < 0.01f) ? 1.0f : sq / (r * r));
+            if (c->u30 & 1) {
+                mag11 = PSVECMag(&p->vel);
+            }
+            fn_80033584(&v34, &v58);
+            float s = k * c->f20;
+            fn_80033584(&v58, &v58);
+            fn_80015FD4(&v58, &v58, s);
+            MTH_Vec3Add(&p->vel, &p->vel, &v58);
+            VCOPY(&v58, &v34);
+            MTH_Vec3CrossProduct(&v4c, &v58, (MTH_tt_Vector3*)&c->f10);
+            s = k * c->f24;
+            fn_80033584(&v4c, &v4c);
+            fn_80015FD4(&v4c, &v4c, s);
+            MTH_Vec3Add(&p->vel, &p->vel, &v4c);
+            s = k * c->f28;
+            fn_80033584(&v58, (MTH_tt_Vector3*)&c->f10);
+            fn_80015FD4(&v58, &v58, s);
+            MTH_Vec3Add(&p->vel, &p->vel, &v58);
+            if ((c->u30 & 1) && mag11 > 0.001f) {
+                fn_80033584(&p->vel, &p->vel);
+                fn_80015FD4(&p->vel, &p->vel, mag11);
+            }
+            break;
+        }
+        case 9: {
+            MTH_Vec3Add(&v64, (MTH_tt_Vector3*)&c->f04, OBJ_WorldPos(PS_OWNER(this)->obj));
+            fn_80010CE0(&v64, &v64, &p->pos);
+            float sq = fn_8001B77C(&v64);
+            float r = c->f10;
+            if (!(sq <= r * r)) {
+                break;
+            }
+            float s = (1.0f - ((r < 0.01f) ? 1.0f : sq / (r * r))) * c->f14;
+            fn_80033584(&v64, &v64);
+            fn_80015FD4(&v64, &v64, s);
+            if (PS_CFG(this)->cons[i].u18 & 1) {
+                mag9 = PSVECMag(&p->vel);
+            }
+            MTH_Vec3Add(&p->vel, &p->vel, &v64);
+            if (PS_CFG(this)->cons[i].u18 & 1) {
+                fn_80033584(&p->vel, &p->vel);
+                fn_80015FD4(&p->vel, &p->vel, mag9);
+            }
+            break;
+        }
+        case 12: {
+            if (PS_RAYOBJ(this) == 0) {
+                break;
+            }
+            fn_80010CE0(&v64, &p->pos, a);
+            if (MTH_b_Vec3NullEpsilon(&v64, 0.001f)) {
+                break;
+            }
+            float R = (float)__fsel(rx - rz, rx, rz);
+            float len = R + PSVECMag(&v64);
+            fn_80033584(&v64, &v64);
+            fn_80015FD4(&v64, &v64, len);
+            memset(&rc, 0, sizeof(rc));
+            ((ViD*)lbl_8054DD84)->InitRayCast(&rc, 0, &v64, 1);
+            if (PS_RAYOBJ(this)->b_RayCast(&p->pos, &v64, &rc, fn_80033584(&v64, &v64))) {
+                VCOPY(&p->pos, &rc.hit);
+                MTH_Vec3AddScaleEqual(&p->pos, &v64, -(0.001f + R));
+                ConstraintContactPhys(0xffffffff, p, 0, &rc.normal, c->f04);
+            }
+            break;
+        }
+        case 8: {
+            unsigned long nz = 32;
+            if (c->u10 <= 32) {
+                nz = c->u10;
+            }
+            nF[nz] = ((K3D*)lbl_8054E178)->GZone_GetForMatrix(zF[nz], nz, c->u04, c->u08,
+                *(MTH_tt_TrMatrix**)PS_OWNER(this)->obj, (MTH_tt_Vector3*)((char*)cfg + 0x28),
+                (MTH_tt_Vector3*)((char*)cfg + 0x34), 1);
+            nC[nz] = ((K3D*)lbl_8054E178)->GZone_GetForMatrix(zC[nz], nz, c->u04, c->u08,
+                *(MTH_tt_TrMatrix**)PS_OWNER(this)->obj, (MTH_tt_Vector3*)((char*)PS_CFG(this) + 0x28),
+                (MTH_tt_Vector3*)((char*)PS_CFG(this) + 0x34), 0);
+            unsigned long j;
+            for (j = 0; j < nF[nz]; j++) {
+                ConstraintGZoneForce(zF[nz][j], p, c);
+            }
+            for (j = 0; j < nC[nz]; j++) {
+                ConstraintGZoneContact(zC[nz][j], a, p, i, c, rx, rz);
+            }
+            break;
+        }
+        }
+    }
+}
+
+// ---- 0x8019BA94: ConstraintGZoneForce(K3D_tt_GZone*, K3D_tt_Particule*, PAR_tt_Constraint*)
+// (out of address order: defined after its caller Constraints() so that it is not inlined there)
+void PAR_subsystem::ConstraintGZoneForce(K3D_tt_GZone* z, K3D_tt_Particule* p, PAR_tt_Constraint* c) {
+    MTH_tt_Vector3 f;
+    ((K3D*)lbl_8054E178)->GZone_GetForce(&f, z, &p->pos);
+    fn_80015FD4(&f, &f, *(float*)((char*)c + 0xc));
+    MTH_Vec3Add(&p->force, &p->force, &f);
+}
+
 // ---- 0x8019CF2C: RotateAxis(MTH_tt_Vector3*, MTH_tt_Vector3*, MTH_tt_Vector3*, MTH_tt_Vector3*, unsigned short)
 // Builds three axes (a, b, c) from the mode: identity, the particle matrix rows, the universe matrix rows, or the
 // cross products of the axis d with the particle matrix.
@@ -900,12 +1140,12 @@ void PAR_subsystem::RotateAxis(MTH_tt_Vector3* a, MTH_tt_Vector3* b, MTH_tt_Vect
                                unsigned short mode) {
     switch (mode) {
     case 0:
-        fn_80017540(a, lbl_8054F078, lbl_8054F060, lbl_8054F060);
-        fn_80017540(b, lbl_8054F060, lbl_8054F078, lbl_8054F060);
-        fn_80017540(c, lbl_8054F060, lbl_8054F060, lbl_8054F078);
+        fn_80017540(a, 1.0f, 0.0f, 0.0f);
+        fn_80017540(b, 0.0f, 1.0f, 0.0f);
+        fn_80017540(c, 0.0f, 0.0f, 1.0f);
         break;
     case 1: {
-        MTH_tt_Matrix44* m = pt_GetParticleMatrix();
+        MTH_tt_Matrix44* m = &pt_GetParticleMatrix()->m;
         MTH_M_VecCopy(a, (MTH_tt_Vector3*)((char*)m + 0x00));
         MTH_M_VecCopy(b, (MTH_tt_Vector3*)((char*)m + 0x10));
         MTH_M_VecCopy(c, (MTH_tt_Vector3*)((char*)m + 0x20));
@@ -922,41 +1162,42 @@ void PAR_subsystem::RotateAxis(MTH_tt_Vector3* a, MTH_tt_Vector3* b, MTH_tt_Vect
         MTH_tt_Vector3 center;
         GetGenCenter((MTH_tt_TrMatrix*)((char*)this + 0x94), &center);
         fn_80010CE0(a, d, &center);
-        if (MTH_b_Vec3NullEpsilon(a, lbl_8054F238) == 0) {
-            MTH_tt_Matrix44* m = pt_GetParticleMatrix();
+        if (MTH_b_Vec3NullEpsilon(a, 1e-4f)) {
+            fn_80017540(a, 1.0f, 0.0f, 0.0f);
+            fn_80017540(b, 0.0f, 1.0f, 0.0f);
+            fn_80017540(c, 0.0f, 0.0f, 1.0f);
+        } else {
+            MTH_tt_Matrix44* m = &pt_GetParticleMatrix()->m;
             fn_80033584(a, a);
             MTH_Vec3CrossProduct(b, a, (MTH_tt_Vector3*)((char*)m + 0x20));
             MTH_Vec3CrossProduct(c, a, b);
-        } else {
-            fn_80017540(a, lbl_8054F078, lbl_8054F060, lbl_8054F060);
-            fn_80017540(b, lbl_8054F060, lbl_8054F078, lbl_8054F060);
-            fn_80017540(c, lbl_8054F060, lbl_8054F060, lbl_8054F078);
         }
         break;
     }
     default:
-        fn_80017540(a, lbl_8054F078, lbl_8054F060, lbl_8054F060);
-        fn_80017540(b, lbl_8054F060, lbl_8054F078, lbl_8054F060);
-        fn_80017540(c, lbl_8054F060, lbl_8054F060, lbl_8054F078);
+        fn_80017540(a, 1.0f, 0.0f, 0.0f);
+        fn_80017540(b, 0.0f, 1.0f, 0.0f);
+        fn_80017540(c, 0.0f, 0.0f, 1.0f);
         break;
     }
 }
 
 // ---- 0x8019D130: pt_GetParticleMatrix()
-MTH_tt_Matrix44* PAR_subsystem::pt_GetParticleMatrix() {
+MTH_tt_TrMatrix* PAR_subsystem::pt_GetParticleMatrix() {
     if (*(unsigned long*)((char*)this + 0x1b8) & 0x200) {
-        return (MTH_tt_Matrix44*)((char*)this + 0x124);
+        return (MTH_tt_TrMatrix*)((char*)this + 0x124);
     }
-    return (MTH_tt_Matrix44*)((char*)this + 0x94);
+    return (MTH_tt_TrMatrix*)((char*)this + 0x94);
 }
 
-// NONMATCHING: 95.8% one-instruction difference in the mode-2 path
+// The particle matrix is a MTH_tt_TrMatrix; RotateAddAxis() uses its inverse (+0x40).
+inline MTH_tt_Matrix44* PAR_InvParticleMatrix(PAR_subsystem* s) { return &s->pt_GetParticleMatrix()->inv; }
+
 // ---- 0x8019D150: RotateAddAxis(MTH_tt_Vector3*, unsigned short, MTH_tt_Vector3*)
 void PAR_subsystem::RotateAddAxis(MTH_tt_Vector3* axis, unsigned short mode, MTH_tt_Vector3* v) {
     switch (mode) {
     case 1: {
-        MTH_tt_Matrix44* m = pt_GetParticleMatrix();
-        MTH_Matrix44Vec3Transform(v, (MTH_tt_Matrix44*)((char*)m + 0x40), v);
+        MTH_Matrix44Vec3Transform(v, PAR_InvParticleMatrix(this), v);
         break;
     }
     case 3: {
@@ -971,15 +1212,18 @@ void PAR_subsystem::RotateAddAxis(MTH_tt_Vector3* axis, unsigned short mode, MTH
         if (MTH_b_Vec3NullEpsilon(&a, lbl_8054F238)) {
             break;
         }
-        MTH_tt_Matrix44* m = pt_GetParticleMatrix();
+        MTH_tt_Matrix44* m = &pt_GetParticleMatrix()->m;
         fn_80033584(&a, &a);
         MTH_tt_Vector3 r14, r8;
         MTH_Vec3CrossProduct(&r14, &a, (MTH_tt_Vector3*)((char*)m + 0x20));
         MTH_Vec3CrossProduct(&r8, &a, &r14);
         MTH_tt_Matrix44 rm;
-        rm.m[0][0] = a.x;  rm.m[0][1] = a.y;  rm.m[0][2] = a.z;  rm.m[0][3] = lbl_8054F060;
-        rm.m[1][0] = r14.x; rm.m[1][1] = r14.y; rm.m[1][2] = r14.z; rm.m[1][3] = lbl_8054F078;
-        rm.m[2][0] = r8.x; rm.m[2][1] = r8.y; rm.m[2][2] = r8.z; rm.m[2][3] = lbl_8054F060;
+        rm.m[0][0] = a.x;  rm.m[0][1] = a.y;  rm.m[0][2] = a.z;
+        rm.m[1][0] = r14.x; rm.m[1][1] = r14.y; rm.m[1][2] = r14.z;
+        rm.m[2][0] = r8.x; rm.m[2][1] = r8.y; rm.m[2][2] = r8.z;
+        rm.m[0][3] = lbl_8054F060;
+        rm.m[1][3] = lbl_8054F078;
+        rm.m[2][3] = lbl_8054F060;
         rm.m[3][0] = lbl_8054F060; rm.m[3][1] = lbl_8054F060; rm.m[3][2] = lbl_8054F060; rm.m[3][3] = lbl_8054F078;
         MTH_Matrix44Vec3Transform(v, &rm, v);
         break;
@@ -989,43 +1233,39 @@ void PAR_subsystem::RotateAddAxis(MTH_tt_Vector3* axis, unsigned short mode, MTH
     }
 }
 
-// NONMATCHING: 81.9% loop block layout differs
+#define VCOPY1(d, s) { register MTH_tt_Vector3* _d = (d); register const MTH_tt_Vector3* _s = (s); register float _t; asm { psq_l _t, 0(_s), 0, 0; psq_st _t, 0(_d), 0, 0; psq_l _t, 8(_s), 1, 0; psq_st _t, 8(_d), 1, 0 } }
+#define PS_OWNERC(s) (*(char**)((char*)(s) + 0x1bc))
+#define PS_PHCNT(s) (*(char**)((char*)(s) + 0x250))
+
+// NONMATCHING: 98.7% logic verified block by block; callee-saved GPRs (p/ph/result vs the hoisted stack
+// addresses) are swapped
 // ---- 0x8019D2C0: Update()
 // Walks the live particle list (head at +0x1E2, records of 0x154 bytes at +0x1E4), applies death, timing, motion,
 // the speed/position/angle updates, the blend, constraints and trail, and moves each particle to the next index.
 unsigned long PAR_subsystem::Update() {
-    PAR_cfg_* cfg = PS_CFG(this);
-    if (cfg == 0 || (*(unsigned long*)((char*)this + 0x1b8) & 0x2) == 0 || lbl_8054F060 == lbl_8054DBB8) {
+    if (PS_CFG(this) == 0 || (*(unsigned long*)((char*)this + 0x1b8) & 0x2) == 0 || lbl_8054F060 == lbl_8054DBB8) {
         return 0;
     }
-    char* obj = *(char**)((char*)this + 0x1bc);
-    char* q = fn_8006D108(*(void**)(obj + 0x18), 1, 1);
     MTH_tt_Vector3 dir;
-    fn_80010CE0(&dir, (MTH_tt_Vector3*)(q + 0x80), (MTH_tt_Vector3*)(obj + 0x5c));
-
-    char* recs = *(char**)((char*)this + 0x250);
-    for (unsigned long i = 0; i < (unsigned long)cfg->count248; i++) {
-        *(unsigned short*)(recs + i * 8 + 2) = 0;
+    PAR_subsystem_UpdateParams pr;
+    MTH_tt_Vector3 vacc, vvel, vpos;
+    unsigned long result = 0;
+    fn_80010CE0(&dir, OBJ_WorldPos(*(char**)(PS_OWNERC(this) + 0x18)), (MTH_tt_Vector3*)(PS_OWNERC(this) + 0x5c));
+    for (unsigned long i = 0; i < (unsigned long)PS_CFG(this)->count248; i++) {
+        *(unsigned short*)(PS_PHCNT(this) + i * 8 + 2) = 0;
     }
     if (*(long*)((char*)this + 0x1dc) == 0) {
         *(unsigned long*)((char*)this + 0x1d8) = 0;
         *(unsigned short*)((char*)this + 0x1e0) = 0xffff;
         *(unsigned short*)((char*)this + 0x1e2) = 0xffff;
     }
-
-    unsigned long result = 0;
     unsigned short idx = *(unsigned short*)((char*)this + 0x1e2);
-    float dt = lbl_8054DBB8;
-    MTH_tt_Vector3 vacc, vvel, vpos;
     while (idx != 0xffff) {
-        K3D_tt_Particule* p = (K3D_tt_Particule*)(*(char**)((char*)this + 0x1e4) + idx * 0x154);
+        K3D_tt_Particule* p = &PS_PARTS(this)[idx];
         char* ph = PS_CFG(this)->table24c + p->u00 * 0xe4;
-        PAR_subsystem_UpdateParams pr;
         pr.p = p;
         pr.em = ph;
-        pr.t = 0.0f;
-        pr.dir = &dir;
-        if (p->f78 < dt) {
+        if (p->f78 < lbl_8054DBB8) {
             result |= UpdateDeath(pr);
             if (p->u00 == 0xffff) {
                 idx = p->u06;
@@ -1034,33 +1274,32 @@ unsigned long PAR_subsystem::Update() {
             ph = PS_CFG(this)->table24c + p->u00 * 0xe4;
             pr.em = ph;
         }
-        p->f78 = p->f78 - dt;
-        p->f80 = p->f80 + dt;
-        p->t84 = p->t84 + dt;
-
-        float f0ratio = (*(float*)(ph + 0x8) != lbl_8054F060) ? p->f80 / *(float*)(ph + 0x8) : lbl_8054F060;
-        float f1prod = p->f80 * p->f7c;
-        pr.t = (*(unsigned short*)(ph + 0x2) & 0x40) ? f0ratio : f1prod;
-
-        if (cfg->flags240 & 0x20) {
+        p->f78 = p->f78 - lbl_8054DBB8;
+        p->f80 = p->f80 + lbl_8054DBB8;
+        p->t84 = p->t84 + lbl_8054DBB8;
+        float prod = p->f80 * p->f7c;
+        float ratio = (*(float*)(ph + 0x8) != lbl_8054F060) ? p->f80 / *(float*)(ph + 0x8) : lbl_8054F060;
+        pr.t = (*(unsigned short*)(ph + 0x2) & 0x40) ? ratio : prod;
+        pr.dir = &dir;
+        if (PS_CFG(this)->flags240 & 0x20) {
             UpdateTimeTransfert(pr);
         }
-        if (cfg->mode50 == 0xe) {
+        if (PS_CFG(this)->mode50 == 0xe) {
             UpdateMotion(pr);
         } else {
             if (!MTH_b_Vec3Null(&p->acc)) {
-                MTH_M_VecCopy(&vacc, &p->acc);
+                VCOPY1(&vacc, &p->acc);
                 UpdateSpeedUp(pr, vacc);
                 MTH_Vec3Add(&p->vel, &p->vel, &vacc);
             }
             if (!MTH_b_Vec3Null(&p->vel)) {
-                MTH_M_VecCopy(&vvel, &p->vel);
+                VCOPY1(&vvel, &p->vel);
                 UpdateSpeed(pr, vvel);
                 MTH_Vec3Add(&p->pos, &p->pos, &vvel);
             }
         }
-        MTH_M_VecCopy(&vpos, &p->pos);
-        if ((cfg->flags240 & 0x1000) || *(void**)(ph + 0xac) != 0 || *(void**)(ph + 0xb0) != 0 ||
+        VCOPY1(&vpos, &p->pos);
+        if ((PS_CFG(this)->flags240 & 0x1000) || *(void**)(ph + 0xac) != 0 || *(void**)(ph + 0xb0) != 0 ||
             *(void**)(ph + 0xb4) != 0) {
             UpdatePosition(pr);
         }
@@ -1068,86 +1307,79 @@ unsigned long PAR_subsystem::Update() {
             UpdateAngle(pr);
         }
         InterpolePBlend(p, (PAR_tt_Phase*)ph);
-        if (cfg->flags240 & 0xFF000000) {
+        if (PS_CFG(this)->flags240 & 0xFF000000) {
             Constraints(&vpos, p);
-            if (p->f78 == lbl_8054F080) {
+            if (lbl_8054F080 == p->f78) {
                 result |= KillParticule(p);
                 idx = p->u06;
                 continue;
             }
         }
         if (*(void**)((char*)p + 0x12c) != 0) {
-            *(float*)((char*)p + 0x134) = *(float*)((char*)p + 0x134) + dt;
+            *(float*)((char*)p + 0x134) = *(float*)((char*)p + 0x134) + lbl_8054DBB8;
             UpdateTrail(pr);
         }
-        unsigned short* rr = (unsigned short*)(*(char**)((char*)this + 0x250) + p->u00 * 8);
-        rr[1] = rr[1] + 1;
+        ((unsigned short*)(PS_PHCNT(this) + p->u00 * 8))[1]++;
         idx = p->u06;
     }
     return result;
 }
 
-// NONMATCHING: 76.1% loop block layout differs
+// NONMATCHING: 99.8% logic verified; the two hoisted constants (0.0f, -1.0f) get f31/f30 instead of f30/f31
 // ---- 0x8019D6C4: fn_8019D6C4 (R4 name PAR_subsystem::UpdateFast), a lighter Update() that kills expired particles
 // directly and uses the first phase record for every particle.
 extern "C" unsigned long fn_8019D6C4(PAR_subsystem* self) {
-    char* s = (char*)self;
-    PAR_cfg_* cfg = PS_CFG(self);
-    if (cfg == 0 || (*(unsigned long*)(s + 0x1b8) & 0x2) == 0 || lbl_8054F060 == lbl_8054DBB8) {
+    if (PS_CFG(self) == 0 || (*(unsigned long*)((char*)self + 0x1b8) & 0x2) == 0 || lbl_8054F060 == lbl_8054DBB8) {
         return 0;
     }
-    char* obj = *(char**)(s + 0x1bc);
-    char* q = fn_8006D108(*(void**)(obj + 0x18), 1, 1);
     MTH_tt_Vector3 dir;
-    fn_80010CE0(&dir, (MTH_tt_Vector3*)(q + 0x80), (MTH_tt_Vector3*)(obj + 0x5c));
-    if (*(long*)(s + 0x1dc) == 0) {
-        *(unsigned long*)(s + 0x1d8) = 0;
-        *(unsigned short*)(s + 0x1e0) = 0xffff;
-        *(unsigned short*)(s + 0x1e2) = 0xffff;
-    }
+    PAR_subsystem_UpdateParams pr;
+    MTH_tt_Vector3 t14, t8;
     unsigned long result = 0;
-    unsigned short idx = *(unsigned short*)(s + 0x1e2);
-    char* table = cfg->table24c;
-    float dt = lbl_8054DBB8;
-    MTH_tt_Vector3 tmp14, tmp8;
+    fn_80010CE0(&dir, OBJ_WorldPos(PS_OWNER(self)->obj), (MTH_tt_Vector3*)((char*)PS_OWNER(self) + 0x5c));
+    if (*(long*)((char*)self + 0x1dc) == 0) {
+        *(unsigned long*)((char*)self + 0x1d8) = 0;
+        *(unsigned short*)((char*)self + 0x1e0) = 0xffff;
+        *(unsigned short*)((char*)self + 0x1e2) = 0xffff;
+    }
+    unsigned short idx = *(unsigned short*)((char*)self + 0x1e2);
     while (idx != 0xffff) {
-        K3D_tt_Particule* p = (K3D_tt_Particule*)(*(char**)(s + 0x1e4) + idx * 0x154);
-        if (p->f78 < dt) {
+        K3D_tt_Particule* p = &PS_PARTS(self)[idx];
+        char* ph = PS_CFG(self)->table24c;
+        pr.p = p;
+        pr.em = ph;
+        if (p->f78 < lbl_8054DBB8) {
             result |= self->KillParticule(p);
             idx = p->u06;
             continue;
         }
-        p->f78 = p->f78 - dt;
-        p->f80 = p->f80 + dt;
-        p->t84 = p->t84 + dt;
-        fn_80015FD4(&tmp14, &p->acc, dt);
-        MTH_Vec3Add(&p->vel, &p->vel, &tmp14);
-        fn_80015FD4(&tmp8, &p->vel, dt * *(float*)(obj + 0x54));
-        MTH_Vec3Add(&p->pos, &p->pos, &tmp8);
-        if (cfg->flags240 & 0x1000) {
-            MTH_Vec3AddScaleEqual(&p->pos, &dir, cfg->f270);
+        p->f78 = p->f78 - lbl_8054DBB8;
+        p->f80 = p->f80 + lbl_8054DBB8;
+        p->t84 = p->t84 + lbl_8054DBB8;
+        pr.dir = &dir;
+        fn_80015FD4(&t14, &p->acc, lbl_8054DBB8);
+        MTH_Vec3Add(&p->vel, &p->vel, &t14);
+        fn_80015FD4(&t8, &p->vel, lbl_8054DBB8 * PS_OWNER(self)->scale);
+        MTH_Vec3Add(&p->pos, &p->pos, &t8);
+        if (PS_CFG(self)->flags240 & 0x1000) {
+            MTH_Vec3AddScaleEqual(&p->pos, pr.dir, PS_CFG(self)->f270);
         }
         if (p->rot.x != lbl_8054F060 || p->rot.y != lbl_8054F060 || p->rot.z != lbl_8054F060) {
-            p->ang.x = p->rot.x * dt + p->ang.x;
-            p->ang.y = p->rot.y * dt + p->ang.y;
-            p->ang.z = p->rot.z * dt + p->ang.z;
+            p->ang.x = p->rot.x * lbl_8054DBB8 + p->ang.x;
+            p->ang.y = p->rot.y * lbl_8054DBB8 + p->ang.y;
+            p->ang.z = p->rot.z * lbl_8054DBB8 + p->ang.z;
         }
-        self->InterpolePBlendFast(p, (PAR_tt_Phase*)table);
-        if (cfg->flags240 & 0xFF000000) {
+        self->InterpolePBlendFast(p, (PAR_tt_Phase*)ph);
+        if (PS_CFG(self)->flags240 & 0xFF000000) {
             self->Constraints(&p->pos, p);
-            if (p->f78 == lbl_8054F080) {
+            if (lbl_8054F080 == p->f78) {
                 result |= self->KillParticule(p);
                 idx = p->u06;
                 continue;
             }
         }
         if (*(void**)((char*)p + 0x12c) != 0) {
-            *(float*)((char*)p + 0x134) = *(float*)((char*)p + 0x134) + dt;
-            PAR_subsystem_UpdateParams pr;
-            pr.p = p;
-            pr.em = table;
-            pr.t = 0.0f;
-            pr.dir = &dir;
+            *(float*)((char*)p + 0x134) = *(float*)((char*)p + 0x134) + lbl_8054DBB8;
             self->UpdateTrail(pr);
         }
         idx = p->u06;
@@ -1155,28 +1387,24 @@ extern "C" unsigned long fn_8019D6C4(PAR_subsystem* self) {
     return result;
 }
 
-// NONMATCHING: 91.7% register allocation and the loop's cfg reload differ
 // ---- 0x8019D984: UpdateDeath(PAR_subsystem_UpdateParams&)
 long PAR_subsystem::UpdateDeath(PAR_subsystem_UpdateParams& pr) {
-    long ret = 0;
     K3D_tt_Particule* p = pr.p;
     char* em = pr.em;
-    if ((unsigned long)p->u00 != (unsigned long)(PS_CFG(this)->count248 - 1)) {
+    long ret = 0;
+    if (p->u00 != (unsigned long)(PS_CFG(this)->count248 - 1)) {
         fn_8019A04C(this, p, em + 0xe4);
-        memcpy((char*)p + 0xa8, (char*)p + 0xc8, 0x20);
-        memcpy((char*)p + 0x88, (char*)p + 0xc8, 0x20);
-        SetPBlend((K3D_tt_ParBlend*)((char*)p + 0xc8), (PAR_tt_Phase*)(em + 0x1c8),
-                  (K3D_tt_ParBlend*)((char*)p + 0x88), p->u02);
+        memcpy(&p->ca8, &p->cc8, 0x20);
+        memcpy(&p->c88, &p->cc8, 0x20);
+        SetPBlend((K3D_tt_ParBlend*)&p->cc8, (PAR_tt_Phase*)(em + 0x1c8),
+                  (K3D_tt_ParBlend*)&p->c88, p->u02);
         p->u00++;
     } else {
         if (PS_CFG(this)->flags240 & 0x20) {
             for (long i = 0; i < 4; i++) {
-                unsigned long type = PS_CFG(this)->type70[i];
-                if (type != 0) {
-                    PAR_subsystem* child = PS_CHILD(this, i);
-                    if (child != 0 && type == 9) {
-                        child->AddTransfert(p, 0);
-                    }
+                if (PS_CFG(this)->type70[i] != 0 && PS_CHILD(this, i) != 0 &&
+                    (unsigned long)PS_CFG(this)->type70[i] == 9) {
+                    PS_CHILD(this, i)->AddTransfert(p, 0);
                 }
             }
         }
@@ -1185,29 +1413,21 @@ long PAR_subsystem::UpdateDeath(PAR_subsystem_UpdateParams& pr) {
     return ret;
 }
 
-// NONMATCHING: 90.9% loop index and child pointer register allocation differ
 // ---- 0x8019DA98: UpdateTimeTransfert(PAR_subsystem_UpdateParams&)
 void PAR_subsystem::UpdateTimeTransfert(PAR_subsystem_UpdateParams& pr) {
     char* em = pr.em;
-    float one = lbl_8054F078;
-    float zero = lbl_8054F060;
     for (long i = 0; i < 4; i++) {
-        unsigned long type = PS_CFG(this)->type70[i];
-        if (type != 0) {
-            PAR_subsystem* child = PS_CHILD(this, i);
-            if (child != 0 && type == 0xb) {
-                float f29 = lbl_8054F078;
-                MTH_tt_Curve* curve = *(MTH_tt_Curve**)(em + 0xd4 + 4 * i);
-                if (curve != 0) {
-                    f29 = MTH_f32_CurveInterpolate(curve, pr.t);
-                    if (f29 > zero && f29 < one) {
-                        float r = f32_RandInter(zero, one);
-                        f29 = (r < f29) ? lbl_8054F078 : lbl_8054F060;
-                    }
+        if (PS_CFG(this)->type70[i] != 0 && PS_CHILD(this, i) != 0 && (unsigned long)PS_CFG(this)->type70[i] == 0xb) {
+            float k = lbl_8054F078;
+            MTH_tt_Curve* curve = *(MTH_tt_Curve**)(em + 0xd4 + 4 * i);
+            if (curve != 0) {
+                k = MTH_f32_CurveInterpolate(curve, pr.t);
+                if (k > 0.0f && k < 1.0f) {
+                    k = (f32_RandInter(0.0f, 1.0f) < k) ? lbl_8054F078 : lbl_8054F060;
                 }
-                if (f29 > zero) {
-                    child->AddTransfert(pr.p, 0);
-                }
+            }
+            if (k > 0.0f) {
+                PS_CHILD(this, i)->AddTransfert(pr.p, 0);
             }
         }
     }

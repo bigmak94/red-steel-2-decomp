@@ -1,5 +1,4 @@
-// LyN render TU, 0x801F9934-0x801FCFB8 (packet D0164). Written: 0x801F9934, 0x801F9998, 0x801FA780, 0x801FAB80,
-// 0x801FABE8, 0x801FAC10, 0x801FB044, 0x801FB058, 0x801FB500-0x801FBBE8, 0x801FBE7C, 0x801FBF04, 0x801FCF00, 0x801FCF80.
+// LyN render TU, 0x801F9934-0x801FCFB8 (packet D0164): all 24 functions written.
 // Ogg Vorbis decoder support (libvorbis 1.2): vorbisfile.c (fn_801F9934 .. fn_801FAC10: ov_pcm_total,
 // ov_info, ov_read, host_is_big_endian), block.c (fn_801FB568 vorbis_block_init, fn_801FB630
 // _vorbis_block_alloc, fn_801FB6E0 block arena reset, fn_801FB794 vorbis_block_clear), synthesis.c
@@ -35,6 +34,7 @@ struct vorbis_info_ {
     void* codec_setup;          // 0x1C
 };
 
+#pragma pack(4)  // the game built libvorbis with 4-byte aligned ogg_int64_t (granulepos at 0x34)
 struct vorbis_dsp_state_ {
     long analysisp;             // 0x00
     vorbis_info_* vi;           // 0x04
@@ -49,12 +49,15 @@ struct vorbis_dsp_state_ {
     long W;                     // 0x28
     long nW;                    // 0x2C
     long centerW;               // 0x30
-    long long granulepos;       // 0x34 (packed: 4-byte aligned)
+    long long granulepos;       // 0x34 (4-byte aligned, see pragma pack)
     long long sequence;         // 0x3C
-    long long sample_count;     // 0x44
-    char pad4C[0x18];           // 0x4C
+    long long glue_bits;        // 0x44
+    long long time_bits;        // 0x4C
+    long long floor_bits;       // 0x54
+    long long res_bits;         // 0x5C
     void* backend_state;        // 0x64
 };
+#pragma pack()
 
 struct vorbis_block_ {
     float** pcm;                // 0x00
@@ -111,7 +114,7 @@ struct OggVF_ {
     long long pcm_offset;       // 0x50
     long ready_state;           // 0x58
     long current_serialno;      // 0x5C
-    long current_link;          // 0x60
+    int current_link;           // 0x60
     char bittrack[8];           // 0x64 (double, unaligned: write via *(double*)vf->bittrack)
     char samptrack[8];          // 0x6C
     char os[0x166];             // 0x74 ogg_stream_state
@@ -123,10 +126,9 @@ struct OggVF_ {
     long (*tell_func)(void*);                                        // 0x2BA
 };
 
-extern "C" long fn_801F8230(double x);                       // (long)(0.5 + x)
-extern "C" long fn_801F90DC(OggVF_* vf, void* op, long readp, long spanp);   // _fetch_and_process_packet
-// NONMATCHING: 88.7% pcmout loop register allocation and hoisting
-extern "C" long fn_801FCF00(vorbis_dsp_state_* v, float*** pcm);
+extern "C" int fn_801F8230(double x);                      // (long)(0.5 + x)
+extern "C" int fn_801F90DC(OggVF_* vf, void* op, int readp, int spanp);   // _fetch_and_process_packet
+extern "C" int fn_801FCF00(vorbis_dsp_state_* v, float*** pcm);
 extern "C" long fn_801FCF80(vorbis_dsp_state_* v, long n);
 extern "C" vorbis_info_* fn_801FAB80(OggVF_* vf, long link);
 extern "C" int fn_801FABE8();
@@ -141,9 +143,9 @@ struct ogg_packet_ {
     long long packetno;         // 0x18
 };
 struct ogg_page_ { unsigned char* header; long header_len; unsigned char* body; long body_len; };
-extern "C" long fn_801F9F98(OggVF_* vf, long pad, long long pos);       // _ov_pcm_seek_page
+extern "C" int fn_801F9F98(OggVF_* vf, long long pos);      // _ov_pcm_seek_page
 extern "C" long fn_801F8E84(OggVF_* vf);                                 // _make_decode_ready
-extern "C" long fn_801ED1EC(void* os, ogg_packet_* op);                  // ogg_stream_packetout
+extern "C" int fn_801ED1EC(void* os, ogg_packet_* op);                 // ogg_stream_packetout
 extern "C" long fn_801ED1E4(void* os, ogg_packet_* op);                  // ogg_stream_packetout (op NULL = discard)
 extern "C" long fn_801F818C(vorbis_info_* vi, ogg_packet_* op);         // vorbis_packet_blocksize
 extern "C" long fn_80200F18(vorbis_info_* vi, long flag);               // vorbis_info_blocksize
@@ -196,164 +198,273 @@ extern "C" long fn_801EC3B4(void* os, long serialno);                    // ogg_
 extern "C" long fn_801ED00C(void* os);                                   // ogg_stream_reset
 extern "C" long fn_801EC444(void* os);                                   // ogg_stream_clear
 extern "C" long fn_801EC270(ogg_page_* og);                              // ogg_page_eos
-extern "C" long fn_801F82F8(OggVF_* vf, long pad, long long pos);       // _seek_helper (page seek setup)
+extern "C" void fn_801F82F8(OggVF_* vf, long long pos);      // _seek_helper (page seek setup)
 extern "C" long fn_801FBE7C(vorbis_dsp_state_* v);                       // vorbis_synthesis_restart
 extern double lbl_8054F340;                                              // 0.0
 
-// vorbisfile.c page-seek tail: sets pcm_offset from the granule of the first packet of the target page
-// NONMATCHING: 79.8% granule-sum loop unrolling (compiler emits a plain loop, target has 8x unroll with per-element index math)
-extern "C" long fn_801F9A78(OggVF_* vf, long pad, long long pos) {
-    char sp38[0x166];
-    ogg_packet_ sp18;
-    ogg_page_ sp8;
-    long r24;
-    long r27;
-    long r28 = 0;
-    long r29 = 0;
-    long pad2;
+// ov_raw_seek(vf, pos): seek to raw byte offset pos; scans a scratch stream state for the first granulepos
+extern "C" long fn_801F9A78(OggVF_* vf, long long pos) {
+    char work_os[0x166];
     if (vf->ready_state < 2) return -131;
-    if (vf->seekable == 0) return -138;
+    if (!vf->seekable) return -138;
     if (pos < 0 || pos > vf->end) return -131;
     vf->pcm_offset = -1;
     fn_801ED050(vf->os, vf->current_serialno);
     fn_801FBE7C((vorbis_dsp_state_*)vf->vd);
-    fn_801F82F8(vf, pad2, pos);
-    r29 = 0;
-    r28 = 0;
-    fn_801EC3B4(sp38, vf->current_serialno);
-    fn_801ED00C(sp38);
-loop_8:
-    if (vf->ready_state >= 3 && fn_801ED1E4(sp38, &sp18) > 0) {
-        vorbis_info_* vi = (vorbis_info_*)((char*)vf->vi + (vf->current_link << 5));
-        if (vi->codec_setup != 0) {
-            long bs = fn_801F818C(vi, &sp18);
-            r24 = bs;
-            if (bs < 0) {
-                fn_801ED1E4(vf->os, 0);
-                r24 = 0;
-            } else if (r27 != 0) {
-                fn_801ED1E4(vf->os, 0);
-            } else if (r29 != 0) {
-                r28 += (r29 + bs) >> 2;
-            }
-            if (sp18.granulepos != -1LL) {
-                long link = vf->current_link;
-                long long acc = sp18.granulepos - vf->pcmlengths[2 * link];
-                if (acc < 0) acc = 0;
-                for (long k = 0; k < link; k++) {
-                    acc += vf->pcmlengths[2 * k + 1];
+    fn_801F82F8(vf, pos);
+    {
+        ogg_page_ og;
+        ogg_packet_ op;
+        long lastblock = 0;
+        long accblock = 0;
+        long thisblock;
+        long eosflag;
+        fn_801EC3B4(work_os, vf->current_serialno);
+        fn_801ED00C(work_os);
+        while (1) {
+            if (vf->ready_state >= 3) {
+                long result = fn_801ED1E4(work_os, &op);
+                if (result > 0) {
+                    if (((vorbis_info_*)vf->vi)[vf->current_link].codec_setup) {
+                        thisblock = fn_801F818C((vorbis_info_*)vf->vi + vf->current_link, &op);
+                        if (thisblock < 0) {
+                            fn_801ED1E4(vf->os, 0);
+                            thisblock = 0;
+                        } else {
+                            if (eosflag)
+                                fn_801ED1E4(vf->os, 0);
+                            else if (lastblock)
+                                accblock += (lastblock + thisblock) >> 2;
+                        }
+                        if (op.granulepos != -1) {
+                            int i, link = vf->current_link;
+                            long long granulepos = op.granulepos - vf->pcmlengths[link * 2];
+                            if (granulepos < 0) granulepos = 0;
+                            for (i = 0; i < link; i++)
+                                granulepos += vf->pcmlengths[i * 2 + 1];
+                            vf->pcm_offset = granulepos - accblock;
+                            break;
+                        }
+                        lastblock = thisblock;
+                        continue;
+                    } else
+                        fn_801ED1E4(vf->os, 0);
                 }
-                vf->pcm_offset = acc - (long long)r28;
-                goto cleanup;
             }
-            r29 = r24;
-            goto loop_8;
-        }
-        fn_801ED1E4(vf->os, 0);
-    }
-    if (r29 == 0) {
-        long long ret = fn_801F8368(vf, &sp8, -1LL);
-        if (ret < 0) {
-            vf->pcm_offset = fn_801F9998(vf, -1);
-            goto cleanup;
-        }
-        if (vf->ready_state >= 3) {
-            if (vf->current_serialno != fn_801EC354(&sp8)) {
-                fn_801F909C(vf);
-                fn_801EC444(sp38);
-            }
-        }
-        if (vf->ready_state < 3) {
-            vf->current_serialno = fn_801EC354(&sp8);
-            long k = 0;
-            long links = vf->links;
-            for (; k < links; k++) {
-                if (vf->current_serialno == vf->serialnos[k]) break;
-            }
-            if (k == links) {
+            if (!lastblock) {
+                if (fn_801F8368(vf, &og, -1) < 0) {
+                    vf->pcm_offset = fn_801F9998(vf, -1);
+                    break;
+                }
+            } else {
                 vf->pcm_offset = -1;
-                fn_801EC444(sp38);
-                fn_801F909C(vf);
-                return -137;
+                break;
             }
-            vf->current_link = k;
-            fn_801ED050(vf->os, vf->current_serialno);
-            fn_801ED050(sp38, vf->current_serialno);
-            vf->ready_state = 3;
+            if (vf->ready_state >= 3)
+                if (vf->current_serialno != fn_801EC354(&og)) {
+                    fn_801F909C(vf);
+                    fn_801EC444(work_os);
+                }
+            if (vf->ready_state < 3) {
+                long link;
+                vf->current_serialno = fn_801EC354(&og);
+                for (link = 0; link < vf->links; link++)
+                    if (vf->serialnos[link] == vf->current_serialno) break;
+                if (link == vf->links) goto seek_error;
+                vf->current_link = link;
+                fn_801ED050(vf->os, vf->current_serialno);
+                fn_801ED050(work_os, vf->current_serialno);
+                vf->ready_state = 3;
+            }
+            fn_801ECC78(vf->os, &og);
+            fn_801ECC78(work_os, &og);
+            eosflag = fn_801EC270(&og);
         }
-        fn_801ECC78(vf->os, &sp8);
-        fn_801ECC78(sp38, &sp8);
-        r27 = fn_801EC270(&sp8);
-        goto loop_8;
     }
-    vf->pcm_offset = -1;
-cleanup:
-    fn_801EC444(sp38);
-    *(double*)vf->bittrack = lbl_8054F340;
-    *(double*)vf->samptrack = lbl_8054F340;
+    fn_801EC444(work_os);
+    *(double*)vf->bittrack = 0.0;
+    *(double*)vf->samptrack = 0.0;
     return 0;
+seek_error:
+    vf->pcm_offset = -1;
+    fn_801EC444(work_os);
+    fn_801F909C(vf);
+    return -137;
 }
 
-// _ov_pcm_seek(vf, pos): seek to the page holding pos, discard leading packets, decode up to pos
-// NONMATCHING: 89.8% _ov_pcm_seek packet loop and discard loop differ from the asm (36 bytes short)
-extern "C" long fn_801FA780(OggVF_* vf, long pad, long long pos) {
-    ogg_packet_ op;
-    ogg_page_ og;
-    long thisblock;
-    long lastblock = 0;
-    long r;
-    long ret = fn_801F9F98(vf, pad, pos);
+extern "C" long long fn_801EC280(ogg_page_* og);                        // ogg_page_granulepos
+extern "C" int fn_801EC250(ogg_page_* og);                              // ogg_page_continued
+extern "C" long long fn_801F84C4(OggVF_* vf, ogg_page_* og);            // _get_prev_page
+
+// ov_pcm_seek_page(vf, pos): bisection search (CHUNKSIZE 8500) for the page holding pcm position pos
+extern "C" int fn_801F9F98(OggVF_* vf, long long pos) {
+    int link = -1;
+    long long result = 0;
+    long long total = fn_801F9998(vf, -1);
+    if (vf->ready_state < 2) return -131;
+    if (!vf->seekable) return -138;
+    if (pos < 0 || pos > total) return -131;
+    for (link = vf->links - 1; link >= 0; link--) {
+        total -= vf->pcmlengths[link * 2 + 1];
+        if (pos >= total) break;
+    }
+    {
+        long long end = vf->offsets[link + 1];
+        long long begin = vf->offsets[link];
+        long long begintime = vf->pcmlengths[link * 2];
+        long long endtime = vf->pcmlengths[link * 2 + 1] + begintime;
+        long long target = pos - total + begintime;
+        long long best = begin;
+        ogg_page_ og;
+        while (begin < end) {
+            long long bisect;
+            if (end - begin < 8500) {
+                bisect = begin;
+            } else {
+                bisect = begin + (target - begintime) * (end - begin) / (endtime - begintime) - 8500;
+                if (bisect <= begin) bisect = begin + 1;
+            }
+            fn_801F82F8(vf, bisect);
+            while (begin < end) {
+                result = fn_801F8368(vf, &og, end - vf->offset);
+                if (result == -128) goto seek_error;
+                if (result < 0) {
+                    if (bisect <= begin + 1)
+                        end = begin;
+                    else {
+                        if (bisect == 0) goto seek_error;
+                        bisect -= 8500;
+                        if (bisect <= begin) bisect = begin + 1;
+                        fn_801F82F8(vf, bisect);
+                    }
+                } else {
+                    long long granulepos = fn_801EC280(&og);
+                    if (granulepos == -1) continue;
+                    if (granulepos < target) {
+                        best = result;
+                        begin = vf->offset;
+                        begintime = granulepos;
+                        if (target - begintime > 44100) break;
+                        bisect = begin;
+                    } else {
+                        if (bisect <= begin + 1)
+                            end = begin;
+                        else {
+                            if (end == vf->offset) {
+                                end = result;
+                                bisect -= 8500;
+                                if (bisect <= begin) bisect = begin + 1;
+                                fn_801F82F8(vf, bisect);
+                            } else {
+                                end = result;
+                                endtime = granulepos;
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        {
+            ogg_page_ og;
+            ogg_packet_ op;
+            fn_801F82F8(vf, best);
+            vf->pcm_offset = -1;
+            if (fn_801F8368(vf, &og, -1) < 0) return -2;
+            if (link != vf->current_link) {
+                fn_801F909C(vf);
+                vf->current_link = link;
+                vf->current_serialno = fn_801EC354(&og);
+                vf->ready_state = 3;
+            } else {
+                fn_801FBE7C((vorbis_dsp_state_*)vf->vd);
+            }
+            fn_801ED050(vf->os, vf->current_serialno);
+            fn_801ECC78(vf->os, &og);
+            while (1) {
+                result = fn_801ED1EC(vf->os, &op);
+                if (result == 0) {
+                    fn_801F82F8(vf, best);
+                    while (1) {
+                        result = fn_801F84C4(vf, &og);
+                        if (result < 0) goto seek_error;
+                        if (fn_801EC280(&og) > -1 || !fn_801EC250(&og)) {
+                            return fn_801F9A78(vf, result);
+                        }
+                        vf->offset = result;
+                    }
+                }
+                if (result < 0) {
+                    result = -136;
+                    goto seek_error;
+                }
+                if (op.granulepos != -1) {
+                    vf->pcm_offset = op.granulepos - vf->pcmlengths[vf->current_link * 2];
+                    if (vf->pcm_offset < 0) vf->pcm_offset = 0;
+                    vf->pcm_offset += total;
+                    break;
+                } else
+                    result = fn_801ED1E4(vf->os, 0);
+            }
+        }
+    }
+    if (vf->pcm_offset > pos || pos > fn_801F9998(vf, -1)) {
+        result = -129;
+        goto seek_error;
+    }
+    *(double*)vf->bittrack = 0.0;
+    *(double*)vf->samptrack = 0.0;
+    return 0;
+seek_error:
+    vf->pcm_offset = -1;
+    fn_801F909C(vf);
+    return (int)result;
+}
+
+// ov_pcm_seek(vf, pos): seek to the page holding pos, discard leading packets, decode up to pos
+extern "C" int fn_801FA780(OggVF_* vf, long long pos) {
+    int thisblock, lastblock = 0;
+    int ret = fn_801F9F98(vf, pos);
     if (ret < 0) return ret;
-    ret = fn_801F8E84(vf);
-    if (ret != 0) return ret;
+    if ((ret = fn_801F8E84(vf))) return ret;
     while (1) {
-        r = fn_801ED1EC(vf->os, &op);
-        if (r > 0) {
-            vorbis_info_* vi = (vorbis_info_*)((char*)vf->vi + vf->current_link * 0x20);
-            thisblock = fn_801F818C(vi, &op);
+        ogg_packet_ op;
+        ogg_page_ og;
+        int ret = fn_801ED1EC(vf->os, &op);
+        if (ret > 0) {
+            thisblock = fn_801F818C((vorbis_info_*)vf->vi + vf->current_link, &op);
             if (thisblock < 0) {
                 fn_801ED1E4(vf->os, 0);
                 continue;
             }
-            if (lastblock != 0) {
-                vf->pcm_offset += (lastblock + thisblock) >> 2;
-            }
-            if (vf->pcm_offset + ((thisblock + fn_80200F18(vi, 1)) >> 2) >= pos) break;
+            if (lastblock) vf->pcm_offset += (lastblock + thisblock) >> 2;
+            if (vf->pcm_offset + ((thisblock + fn_80200F18((vorbis_info_*)vf->vi, 1)) >> 2) >= pos) break;
             fn_801ED1E4(vf->os, 0);
             fn_801F806C(vf->vb, &op);
             fn_801FBF50(vf->vd, vf->vb);
-            if (op.granulepos != -1) {
-                long long begin = vf->pcmlengths[vf->current_link * 2];
-                long long off = op.granulepos - begin;
-                long i;
-                if (off < 0) off = 0;
-                vf->pcm_offset = off;
-                for (i = 0; i < vf->current_link; i++) {
+            if (op.granulepos > -1) {
+                int i;
+                vf->pcm_offset = op.granulepos - vf->pcmlengths[vf->current_link * 2];
+                if (vf->pcm_offset < 0) vf->pcm_offset = 0;
+                for (i = 0; i < vf->current_link; i++)
                     vf->pcm_offset += vf->pcmlengths[i * 2 + 1];
-                }
             }
             lastblock = thisblock;
         } else {
-            if (r < 0 && r != -3) break;
-            ret = fn_801F8368(vf, &og, -1);
-            if (ret < 0) break;
-            if (vf->current_serialno != fn_801EC354(&og)) {
-                fn_801F909C(vf);
-            }
+            if (ret < 0 && ret != -3) break;
+            if (fn_801F8368(vf, &og, -1) < 0) break;
+            if (vf->current_serialno != fn_801EC354(&og)) fn_801F909C(vf);
             if (vf->ready_state < 3) {
-                long i;
-                long link = 0;
+                int link;
                 vf->current_serialno = fn_801EC354(&og);
-                for (i = 0; i < vf->links; i++) {
-                    if (vf->current_serialno == vf->serialnos[i]) break;
-                    link++;
-                }
+                for (link = 0; link < vf->links; link++)
+                    if (vf->serialnos[link] == vf->current_serialno) break;
                 if (link == vf->links) return -137;
                 vf->current_link = link;
                 fn_801ED050(vf->os, vf->current_serialno);
                 vf->ready_state = 3;
                 ret = fn_801F8E84(vf);
-                if (ret != 0) return ret;
+                if (ret) return ret;
                 lastblock = 0;
             }
             fn_801ECC78(vf->os, &og);
@@ -364,14 +475,12 @@ extern "C" long fn_801FA780(OggVF_* vf, long pad, long long pos) {
     while (vf->pcm_offset < pos) {
         long long target = pos - vf->pcm_offset;
         long samples = fn_801FCF00((vorbis_dsp_state_*)vf->vd, 0);
-        if (samples > target) samples = (long)target;
+        if (samples > target) samples = target;
         fn_801FCF80((vorbis_dsp_state_*)vf->vd, samples);
         vf->pcm_offset += samples;
-        if (samples < target) {
-            if (fn_801F90DC(vf, 0, 1, 1) <= 0) {
+        if (samples < target)
+            if (fn_801F90DC(vf, 0, 1, 1) <= 0)
                 vf->pcm_offset = fn_801F9998(vf, -1);
-            }
-        }
     }
     return 0;
 }
@@ -397,90 +506,99 @@ extern "C" int fn_801FABE8() {
 }
 
 // ov_read(vf, buffer, length, bigendianp, word, sgned, bitstream): decode and convert to 8/16-bit PCM
-// NONMATCHING: 76.2% ov_read conversion loop nest and register allocation (132 bytes short)
-extern "C" long fn_801FAC10(OggVF_* vf, char* buffer, long length, long bigendianp, long word, long sgned, long* bitstream) {
-    long host_endian = fn_801FABE8();
-    float** pcm = 0;
-    long samples = 0;
-    long ret;
-    long channels;
-    long blockbytes;
-    long off;
-    long i;
-    long k;
+// NONMATCHING: 99.1% register allocation only (host_endian/samples/channels get r28-r31 rotated)
+extern "C" long fn_801FAC10(OggVF_* vf, char* buffer, int length, int bigendianp, int word, int sgned, int* bitstream) {
+    int i, j;
+    int host_endian = fn_801FABE8();
+    float** pcm;
+    long samples;
     if (vf->ready_state < 2) return -131;
     while (1) {
         if (vf->ready_state == 4) {
             samples = fn_801FCF00((vorbis_dsp_state_*)vf->vd, &pcm);
-            if (samples > 0) break;
+            if (samples) break;
         }
-        ret = fn_801F90DC(vf, 0, 1, 1);
-        if (ret == -2) return 0;
-        if (ret <= 0) return ret;
+        {
+            int ret = fn_801F90DC(vf, 0, 1, 1);
+            if (ret == -2) return 0;
+            if (ret <= 0) return ret;
+        }
     }
-    channels = fn_801FAB80(vf, -1)->channels;
-    blockbytes = word * channels;
-    if (samples > length / blockbytes) samples = length / blockbytes;
-    if (samples <= 0) return -131;
-    if (word == 1) {
-        float scale = lbl_8054FD80;
-        off = 0x80 & ~((-sgned | sgned) >> 31);
-        for (k = 0; k < samples; k++) {
-            for (i = 0; i < channels; i++) {
-                long v = fn_801F8230(scale * pcm[i][k]);
-                if (v > 0x7F) v = 0x7F;
-                else if (v < -0x80) v = -0x80;
-                *buffer++ = (char)(v + off);
-            }
-        }
-    } else {
-        float scale = lbl_8054F284;
-        long mask = 0x8000 & ~((-sgned | sgned) >> 31);
-        if (host_endian == bigendianp) {
-            for (i = 0; i < channels; i++) {
-                char* p = buffer + i * 2;
-                for (k = 0; k < samples; k++) {
-                    long v = fn_801F8230(scale * pcm[i][k]);
-                    if (v > 0x7FFF) v = 0x7FFF;
-                    else if (v < -0x8000) v = -0x8000;
-                    if (sgned != 0) {
-                        *(short*)p = (short)v;
-                    } else {
-                        *(short*)p = (short)(v + mask);
+    if (samples > 0) {
+        long channels = fn_801FAB80(vf, -1)->channels;
+        long bytespersample = word * channels;
+        if (samples > length / bytespersample) samples = length / bytespersample;
+        if (samples <= 0) return -131;
+        {
+            int val;
+            if (word == 1) {
+                int off = (sgned ? 0 : 128);
+                for (j = 0; j < samples; j++)
+                    for (i = 0; i < channels; i++) {
+                        val = fn_801F8230(pcm[i][j] * 128.f);
+                        if (val > 127) val = 127;
+                        else if (val < -128) val = -128;
+                        *buffer++ = val + off;
                     }
-                    p += channels * 2;
-                }
-            }
-        } else if (bigendianp != 0) {
-            for (k = 0; k < samples; k++) {
-                for (i = 0; i < channels; i++) {
-                    long v = fn_801F8230(scale * pcm[i][k]);
-                    if (v > 0x7FFF) v = 0x7FFF;
-                    else if (v < -0x8000) v = -0x8000;
-                    v += mask;
-                    buffer[0] = (char)(v >> 8);
-                    buffer[1] = (char)v;
-                    buffer += 2;
-                }
-            }
-        } else {
-            for (k = 0; k < samples; k++) {
-                for (i = 0; i < channels; i++) {
-                    long v = fn_801F8230(scale * pcm[i][k]);
-                    if (v > 0x7FFF) v = 0x7FFF;
-                    else if (v < -0x8000) v = -0x8000;
-                    v += mask;
-                    buffer[0] = (char)v;
-                    buffer[1] = (char)(v >> 8);
-                    buffer += 2;
+            } else {
+                int off = (sgned ? 0 : 32768);
+                if (host_endian == bigendianp) {
+                    if (sgned) {
+                        for (i = 0; i < channels; i++) {
+                            float* src = pcm[i];
+                            short* dest = ((short*)buffer) + i;
+                            for (j = 0; j < samples; j++) {
+                                val = fn_801F8230(src[j] * 32768.f);
+                                if (val > 32767) val = 32767;
+                                else if (val < -32768) val = -32768;
+                                *dest = val;
+                                dest += channels;
+                            }
+                        }
+                    } else {
+                        for (i = 0; i < channels; i++) {
+                            float* src = pcm[i];
+                            short* dest = ((short*)buffer) + i;
+                            for (j = 0; j < samples; j++) {
+                                val = fn_801F8230(src[j] * 32768.f);
+                                if (val > 32767) val = 32767;
+                                else if (val < -32768) val = -32768;
+                                *dest = val + off;
+                                dest += channels;
+                            }
+                        }
+                    }
+                } else if (bigendianp) {
+                    for (j = 0; j < samples; j++)
+                        for (i = 0; i < channels; i++) {
+                            val = fn_801F8230(pcm[i][j] * 32768.f);
+                            if (val > 32767) val = 32767;
+                            else if (val < -32768) val = -32768;
+                            val += off;
+                            *buffer++ = (val >> 8);
+                            *buffer++ = (val & 0xff);
+                        }
+                } else {
+                    int val;
+                    for (j = 0; j < samples; j++)
+                        for (i = 0; i < channels; i++) {
+                            val = fn_801F8230(pcm[i][j] * 32768.f);
+                            if (val > 32767) val = 32767;
+                            else if (val < -32768) val = -32768;
+                            val += off;
+                            *buffer++ = (val & 0xff);
+                            *buffer++ = (val >> 8);
+                        }
                 }
             }
         }
+        fn_801FCF80((vorbis_dsp_state_*)vf->vd, samples);
+        vf->pcm_offset += samples;
+        if (bitstream) *bitstream = vf->current_link;
+        return samples * bytespersample;
+    } else {
+        return samples;
     }
-    fn_801FCF80((vorbis_dsp_state_*)vf->vd, samples);
-    vf->pcm_offset += samples;
-    if (bitstream != 0) *bitstream = vf->current_link;
-    return samples * blockbytes;
 }
 
 // fn_801FB044: entry i of the 32-bit pointer table lbl_8045E1E0
@@ -523,7 +641,6 @@ extern "C" void fn_801FB058(float* d, long* winno, long* blocksizes, long lW, lo
 extern "C" void fn_801FB500(void* p) { memset(p, 0, 0x2C); }
 
 // vb->vd->backend_state->(+0x4C) is non-null and points at a non-zero word
-// NONMATCHING: 99.9% register assignment of the backend pointer chain
 extern "C" long fn_801FB50C(vorbis_block_* vb) {
     char* p = (char*)vb->vd->backend_state + 0x4C;
     if (p != 0 && *(long*)p != 0) return 1;
@@ -816,7 +933,6 @@ extern "C" void fn_801FBBE8(vorbis_dsp_state_* v) {
 }
 
 // vorbis_synthesis_restart(v): derive centerW / pcm_current from the block sizes, reset the stream counters
-// NONMATCHING: 98.1% vorbis_synthesis_restart register assignment of the -1 and 0 stores
 extern "C" long fn_801FBE7C(vorbis_dsp_state_* v) {
     char* b = (char*)v->backend_state;
     char* ci;
@@ -831,10 +947,10 @@ extern "C" long fn_801FBE7C(vorbis_dsp_state_* v) {
     centerW = *(long*)(ci + 4) >> (hs + 1);
     v->centerW = centerW;
     v->pcm_current = centerW >> hs;
-    v->eofflag = 0;
     v->pcm_returned = -1;
-    *(long long*)((char*)v + 0x34) = -1;
-    *(long long*)((char*)v + 0x3C) = -1;
+    v->granulepos = -1;
+    v->sequence = -1;
+    v->eofflag = 0;
     *(long long*)(b + 0x78) = -1;
     return 0;
 }
@@ -846,20 +962,156 @@ extern "C" long fn_801FBF04(vorbis_dsp_state_* vd, vorbis_info_* vi) {
     return 0;
 }
 
-// Not written in this packet (logic not reconstructed reliably, see the report):
-//   fn_801F9A78 (vorbisfile page-seek tail, 1312 bytes), fn_801F9F98 (_ov_pcm_seek_page, 2024 bytes),
-//   fn_801FBF50 (vorbis_synthesis_blockin, 4016 bytes). They are called from the functions above as extern.
+// vorbis_synthesis_blockin(v, vb): overlap/add the decoded block into the pcm double buffer, track granulepos
+extern "C" long fn_801FBF50(void* vd_, void* vb_) {
+    vorbis_dsp_state_* v = (vorbis_dsp_state_*)vd_;
+    vorbis_block_* vb = (vorbis_block_*)vb_;
+    vorbis_info_* vi = v->vi;
+    codec_setup_* ci = (codec_setup_*)vi->codec_setup;
+    private_state_* b = (private_state_*)v->backend_state;
+    int hs = ci->halfrate_flag;
+    int i, j;
+
+    if (!vb) return -131;
+    if (v->pcm_current > v->pcm_returned && v->pcm_returned != -1) return -131;
+
+    v->lW = v->W;
+    v->W = vb->W;
+    v->nW = -1;
+
+    if (v->sequence == -1 || v->sequence + 1 != vb->sequence) {
+        v->granulepos = -1;
+        *(long long*)((char*)b + 0x78) = -1;
+    }
+
+    v->sequence = vb->sequence;
+
+    if (vb->pcm) {
+        int n = ci->blocksizes[v->W] >> (hs + 1);
+        int n0 = ci->blocksizes[0] >> (hs + 1);
+        int n1 = ci->blocksizes[1] >> (hs + 1);
+
+        int thisCenter;
+        int prevCenter;
+
+        v->glue_bits += *(long*)((char*)vb + 0x58);
+        v->time_bits += *(long*)((char*)vb + 0x5C);
+        v->floor_bits += *(long*)((char*)vb + 0x60);
+        v->res_bits += *(long*)((char*)vb + 0x64);
+
+        if (v->centerW) {
+            thisCenter = n1;
+            prevCenter = 0;
+        } else {
+            thisCenter = 0;
+            prevCenter = n1;
+        }
+
+        for (j = 0; j < vi->channels; j++) {
+            /* the overlap/add section */
+            if (v->lW) {
+                if (v->W) {
+                    /* large/large */
+                    float* w = (float*)fn_801FB044(b->window[1] - hs);
+                    float* pcm = v->pcm[j] + prevCenter;
+                    float* p = vb->pcm[j];
+                    for (i = 0; i < n1; i++)
+                        pcm[i] = pcm[i] * w[n1 - i - 1] + p[i] * w[i];
+                } else {
+                    /* large/small */
+                    float* w = (float*)fn_801FB044(b->window[0] - hs);
+                    float* pcm = v->pcm[j] + prevCenter + n1 / 2 - n0 / 2;
+                    float* p = vb->pcm[j];
+                    for (i = 0; i < n0; i++)
+                        pcm[i] = pcm[i] * w[n0 - i - 1] + p[i] * w[i];
+                }
+            } else {
+                if (v->W) {
+                    /* small/large */
+                    float* w = (float*)fn_801FB044(b->window[0] - hs);
+                    float* pcm = v->pcm[j] + prevCenter;
+                    float* p = vb->pcm[j] + n1 / 2 - n0 / 2;
+                    for (i = 0; i < n0; i++)
+                        pcm[i] = pcm[i] * w[n0 - i - 1] + p[i] * w[i];
+                    for (; i < n1 / 2 + n0 / 2; i++)
+                        pcm[i] = p[i];
+                } else {
+                    /* small/small */
+                    float* w = (float*)fn_801FB044(b->window[0] - hs);
+                    float* pcm = v->pcm[j] + prevCenter;
+                    float* p = vb->pcm[j];
+                    for (i = 0; i < n0; i++)
+                        pcm[i] = pcm[i] * w[n0 - i - 1] + p[i] * w[i];
+                }
+            }
+
+            /* the copy section */
+            {
+                float* pcm = v->pcm[j] + thisCenter;
+                float* p = vb->pcm[j] + n;
+                for (i = 0; i < n; i++)
+                    pcm[i] = p[i];
+            }
+        }
+
+        if (v->centerW)
+            v->centerW = 0;
+        else
+            v->centerW = n1;
+
+        if (v->pcm_returned == -1) {
+            v->pcm_returned = thisCenter;
+            v->pcm_current = thisCenter;
+        } else {
+            v->pcm_returned = prevCenter;
+            v->pcm_current = prevCenter + ((ci->blocksizes[v->lW] / 4 + ci->blocksizes[v->W] / 4) >> hs);
+        }
+    }
+
+    if (*(long long*)((char*)b + 0x78) == -1) {
+        *(long long*)((char*)b + 0x78) = 0;
+    } else {
+        *(long long*)((char*)b + 0x78) += ci->blocksizes[v->lW] / 4 + ci->blocksizes[v->W] / 4;
+    }
+
+    if (v->granulepos == -1) {
+        if (vb->granulepos != -1) {
+            v->granulepos = vb->granulepos;
+            if (*(long long*)((char*)b + 0x78) > v->granulepos) {
+                if (vb->eofflag) {
+                    v->pcm_current = v->pcm_current - ((*(long long*)((char*)b + 0x78) - v->granulepos) >> hs);
+                } else {
+                    v->pcm_returned = v->pcm_returned + ((*(long long*)((char*)b + 0x78) - v->granulepos) >> hs);
+                    if (v->pcm_returned > v->pcm_current) v->pcm_returned = v->pcm_current;
+                }
+            }
+        }
+    } else {
+        v->granulepos += ci->blocksizes[v->lW] / 4 + ci->blocksizes[v->W] / 4;
+        if (vb->granulepos != -1 && v->granulepos != vb->granulepos) {
+            if (v->granulepos > vb->granulepos) {
+                long extra = v->granulepos - vb->granulepos;
+                if (extra)
+                    if (vb->eofflag) {
+                        v->pcm_current -= extra >> hs;
+                    }
+            }
+            v->granulepos = vb->granulepos;
+        }
+    }
+
+    if (vb->eofflag) v->eofflag = 1;
+    return 0;
+}
 
 // vorbis_synthesis_pcmout(v, pcm): pointers to the not-yet-returned samples of each channel
-extern "C" long fn_801FCF00(vorbis_dsp_state_* v, float*** pcm) {
+extern "C" int fn_801FCF00(vorbis_dsp_state_* v, float*** pcm) {
     vorbis_info_* vi = v->vi;
-    long pr = v->pcm_returned;
-    if (pr > -1 && pr < v->pcm_current) {
-        if (pcm != 0) {
-            long i;
-            for (i = 0; i < vi->channels; i++) {
-                v->pcmret[i] = v->pcm[i] + pr;
-            }
+    if (v->pcm_returned > -1 && v->pcm_returned < v->pcm_current) {
+        if (pcm) {
+            int i;
+            for (i = 0; i < vi->channels; i++)
+                v->pcmret[i] = v->pcm[i] + v->pcm_returned;
             *pcm = v->pcmret;
         }
         return v->pcm_current - v->pcm_returned;

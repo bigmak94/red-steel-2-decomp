@@ -52,47 +52,60 @@ unsigned int swizz_div(unsigned int w) {
     return 1u << (32 - n);
 }
 
-// NONMATCHING: 88% register allocation differs (frame and loop bodies follow the asm)
+// NONMATCHING: 98% register allocation of the loop temporaries only (logic and block layout verified)
 // Builds the swizzled 4-bit-pair index table and copies it into the 32-byte texel blocks at buf; returns the size.
 unsigned int make_swizzler(void* buf, _GXTexObj* obj, unsigned int* out1, unsigned int* out2, unsigned int width) {
-    unsigned char tbl[0x810];
-    unsigned int w = swizz_div(width);
+    unsigned long* s;
+    unsigned long* d;
+    unsigned int row;
+    unsigned int by;
+    int y;
+    int u;
+    unsigned int bx;
+    int v;
+    unsigned int dst;
+    unsigned int pitch;
+    unsigned int n;
+    unsigned int size;
+    unsigned int w;
+    unsigned char tbl[0x800];
+    unsigned int x;
+    unsigned char* src;
+    w = swizz_div(width);
     *out1 = w;
     *out2 = 4;
-    unsigned int size = ((w * 8) + 0x7F) & ~0x7Fu;
-    unsigned int n = width >> 3;
-    unsigned int r9 = 0, r10 = 0;
-    for (unsigned int r7 = 0; r7 < 4; r7++) {
-        for (unsigned int r8 = 0; r8 < n; r8++) {
-            unsigned char b0 = (unsigned char)((r10 - r8) + 0x80);
-            unsigned char b1 = (unsigned char)((r9 - r7) + 0x80);
-            unsigned char* p = tbl + ((r8 + r7 * w) * 2);
-            p[0] = b0;
-            p[1] = b1;
-            r9 += 1;
-            if (r9 == 4) {
-                r9 = 0;
-                r10 += 1;
+    size = ((w * 8) + 0x7F) & ~0x7Fu;
+    n = width >> 3;
+    u = 0;
+    v = 0;
+    for (y = 0; y < 4; y++) {
+        for (x = 0; x < n; x++) {
+            unsigned char* p = tbl + ((x + y * w) * 2);
+            p[0] = (unsigned char)((v - x) + 0x80);
+            p[1] = (unsigned char)((u - y) + 0x80);
+            u++;
+            if (u == 4) {
+                u = 0;
+                v++;
             }
         }
     }
-    unsigned int r12 = w * 2;
-    unsigned int r11 = r12 >> 3;
-    unsigned int dst = 0;
-    unsigned int blk = 0;
-    for (unsigned int k = 0; k < r11; k++) {
-        unsigned char* src = tbl + blk;
-        for (unsigned int row = 0; row < 4; row++) {
-            unsigned long* s = (unsigned long*)(src + row * r12);
-            unsigned long* d = (unsigned long*)((char*)buf + dst + row * 8);
-            d[0] = s[0];
-            d[1] = s[1];
+    pitch = w * 2;
+    dst = 0;
+    for (by = 0; by < 4; by += 4) {
+        for (bx = 0; bx < pitch / 8; bx++) {
+            src = &tbl[bx * 8 + by * pitch];
+            for (row = 0; row < 4; row++) {
+                s = (unsigned long*)(src + row * pitch);
+                d = (unsigned long*)((char*)buf + dst + row * 8);
+                d[0] = s[0];
+                d[1] = s[1];
+            }
+            dst += 0x20;
         }
-        dst += 0x20;
-        blk += 8;
     }
     DCFlushRange(buf, size);
-    GXInitTexObj(obj, buf, (unsigned short)width, 4, 3, 1, 1, 0);
+    GXInitTexObj(obj, buf, (unsigned short)w, 4, 3, 1, 1, 0);
     GXInitTexObjLOD(obj, 0, 0, 0, 0, 0, 0.0f, 0.0f, 0.0f);
     return size;
 }
@@ -101,85 +114,123 @@ extern "C" void fn_802739A8(void* p) {
     memset(p, 0, 0x1dc);
 }
 
-// NONMATCHING: 78% register allocation and statement order differ; logic follows the asm
-// Allocates and sets up the Bink texture block: per entry four planes (GXTexObj each) in one buffer,
+// Bink SDK frame buffers (bink.h BINKFRAMEBUFFERS) followed by the GX texture objects of the RAD texture sample.
+struct BINKPLANE { long Allocate; void* Buffer; unsigned long BufferPitch; };
+struct BINKFRAMEPLANESET { BINKPLANE YPlane; BINKPLANE cRPlane; BINKPLANE cBPlane; BINKPLANE APlane; };
+struct BinkTexObj { char p[0x20]; };
+struct BINKFRAMETEXTURES { BinkTexObj Ytexture; BinkTexObj cRtexture; BinkTexObj cBtexture; BinkTexObj Atexture; };
+struct BINKTEXTURES {
+    long TotalFrames;                     // +0x00
+    unsigned long YABufferWidth;          // +0x04
+    unsigned long YABufferHeight;         // +0x08
+    unsigned long cRcBBufferWidth;        // +0x0c
+    unsigned long cRcBBufferHeight;       // +0x10
+    unsigned long FrameNum;               // +0x14
+    BINKFRAMEPLANESET Frames[2];          // +0x18
+    BINKFRAMETEXTURES textures[2];        // +0x78
+    void* base_ptr;                       // +0x178
+    unsigned long framesize;              // +0x17c
+    unsigned int swz_w0, swz_h0;          // +0x180 (Y/A swizzler)
+    unsigned int swz_w1, swz_h1;          // +0x188 (cR/cB swizzler)
+    BinkTexObj swz0;                      // +0x190
+    BinkTexObj swz1;                      // +0x1b0
+    char p1d0[8];
+    unsigned long locked;                 // +0x1d8
+};
+
+#define BINK_ALIGN128(x) (((x) + 0x7F) & ~0x7Fu)
+
+// NONMATCHING: 98.7% register allocation only (logic, block layout and frame verified)
+// Allocates and sets up the Bink texture block: per frame four planes (GXTexObj each) in one buffer,
 // then two swizzle tables appended after the planes. Returns 1 on success, 0 on failure.
 extern "C" long Create_Bink_textures(void* selfp, long flag) {
-    char* self = (char*)selfp;
-    unsigned long g23 = FLD(unsigned long, self, 0x18) ? FLD(unsigned long, self, 0x04) : 0;
-    unsigned long g24 = FLD(unsigned long, self, 0x3c) ? FLD(unsigned long, self, 0x04) : 0;
-    unsigned long g31 = FLD(unsigned long, self, 0x24) ? FLD(unsigned long, self, 0x0c) : 0;
-    unsigned long w = FLD(unsigned long, self, 0x08);
-    unsigned long a1 = (g23 * w + 0x7F) & ~0x7Fu;
-    unsigned long c = (g31 * FLD(unsigned long, self, 0x10) + 0x7F) & ~0x7Fu;
-    unsigned long r20 = swizz_div(FLD(unsigned int, self, 0x0c)) << 3;
-    unsigned long r3v = swizz_div(FLD(unsigned int, self, 0x04)) << 3;
-    unsigned long a2 = (g24 * w + 0x7F) & ~0x7Fu;
-    unsigned long r23 = g23 | g24;
-    if (r23 > 0x400) return 0;
-    unsigned long r3s = (r20 + 0x7F) & ~0x7Fu;
-    unsigned long r5s = (r3v + 0x7F) & ~0x7Fu;
-    unsigned long extra = r5s + r3s;
-    unsigned long a12 = a1 + a2;
-    unsigned long slot = a12 + 2 * c;
-    unsigned long c25 = c + a12;
-    unsigned long n = FLD(unsigned long, self, 0x00);
-    unsigned long total = extra + n * slot + 0x7F;
+    BINKTEXTURES* t;
+    unsigned long Yw;
+    unsigned long Aw;
+    unsigned long cw;
+    unsigned long h;
+    unsigned long cRoff;
+    unsigned long csize;
+    unsigned long swc;
+    unsigned long swy;
+    unsigned long Asize;
+    unsigned long swsize;
+    unsigned long Ysize;
+    unsigned long cBoff;
+    unsigned long framesize;
     void* buf;
+    char* p;
+    long i;
+    BINKFRAMEPLANESET* f;
+    BinkTexObj* o;
+    t = (BINKTEXTURES*)selfp;
+    Yw = t->Frames[0].YPlane.Allocate ? t->YABufferWidth : 0;
+    Aw = t->Frames[0].APlane.Allocate ? t->YABufferWidth : 0;
+    cw = t->Frames[0].cRPlane.Allocate ? t->cRcBBufferWidth : 0;
+    h = t->YABufferHeight;
+    Ysize = BINK_ALIGN128(Yw * h);
+    csize = BINK_ALIGN128(cw * t->cRcBBufferHeight);
+    swc = swizz_div(t->cRcBBufferWidth) << 3;
+    swy = swizz_div(t->YABufferWidth) << 3;
+    Asize = BINK_ALIGN128(Aw * h);
+    Yw |= Aw;
+    swsize = BINK_ALIGN128(swy) + BINK_ALIGN128(swc);
+    cRoff = Ysize + Asize;
+    cBoff = csize + cRoff;
+    framesize = cRoff + csize * 2;
+    if (Yw > 0x400) return 0;
     if (flag != 0) {
-        AFX_S_Buffers* afx = *(AFX_S_Buffers**)((char*)lbl_8054E178 + 0x1AFA8);
-        buf = afx->FB_pu8_Lock(total);
-        if (buf != 0) {
-            FLD(unsigned long, self, 0x1d8) = 1;
+        buf = (*(AFX_S_Buffers**)((char*)lbl_8054E178 + 0x1AFA8))->FB_pu8_Lock(swsize + framesize * t->TotalFrames + 0x7F);
+        if (buf == 0) {
+            buf = radmalloc(swsize + framesize * t->TotalFrames + 0x7F);
         } else {
-            buf = radmalloc(total);
+            t->locked = 1;
         }
     } else {
-        buf = radmalloc(total);
+        buf = radmalloc(swsize + framesize * t->TotalFrames + 0x7F);
     }
-    if (buf == 0) {
-        Free_Bink_textures(self);
-        return 0;
+    if (buf != 0) {
+        t->base_ptr = buf;
+        p = (char*)BINK_ALIGN128((unsigned long)buf);
+        for (i = 0; i < t->TotalFrames; i++) {
+            f = &t->Frames[i];
+            if (f->YPlane.Allocate) {
+                f->YPlane.Buffer = p;
+                f->YPlane.BufferPitch = Yw;
+                o = &t->textures[i].Ytexture;
+                GXInitTexObj(o, p, (unsigned short)Yw, (unsigned short)t->YABufferHeight, 1, 0, 0, 0);
+                GXInitTexObjLOD(o, 0, 0, 0, 0, 0, 0.0f, 0.0f, 0.0f);
+            }
+            if (f->cRPlane.Allocate) {
+                f->cRPlane.Buffer = p + cRoff;
+                f->cRPlane.BufferPitch = cw;
+                o = &t->textures[i].cRtexture;
+                GXInitTexObj(o, p + cRoff, (unsigned short)cw, (unsigned short)t->cRcBBufferHeight, 1, 0, 0, 0);
+                GXInitTexObjLOD(o, 0, 0, 0, 0, 0, 0.0f, 0.0f, 0.0f);
+            }
+            if (f->cBPlane.Allocate) {
+                f->cBPlane.Buffer = p + cBoff;
+                f->cBPlane.BufferPitch = cw;
+                o = &t->textures[i].cBtexture;
+                GXInitTexObj(o, p + cBoff, (unsigned short)cw, (unsigned short)t->cRcBBufferHeight, 1, 0, 0, 0);
+                GXInitTexObjLOD(o, 0, 0, 0, 0, 0, 0.0f, 0.0f, 0.0f);
+            }
+            if (f->APlane.Allocate) {
+                f->APlane.Buffer = p + Ysize;
+                f->APlane.BufferPitch = Yw;
+                o = &t->textures[i].Atexture;
+                GXInitTexObj(o, p + Ysize, (unsigned short)Yw, (unsigned short)t->YABufferHeight, 1, 0, 0, 0);
+                GXInitTexObjLOD(o, 0, 0, 0, 0, 0, 0.0f, 0.0f, 0.0f);
+            }
+            p += framesize;
+        }
+        t->framesize = framesize;
+        unsigned int sz = make_swizzler(p, (_GXTexObj*)&t->swz0, &t->swz_w0, &t->swz_h0, t->YABufferWidth);
+        make_swizzler(p + sz, (_GXTexObj*)&t->swz1, &t->swz_w1, &t->swz_h1, t->cRcBBufferWidth);
+        return 1;
     }
-    FLD(void*, self, 0x178) = buf;
-    char* base = (char*)(((unsigned long)buf + 0x7F) & ~0x7Fu);
-    long r26 = 0;
-    long r21 = 0;
-    long r20o = 0;
-    for (; r26 < (long)FLD(unsigned long, self, 0x00); r26++) {
-        char* rec = self + r20o;
-        if (FLD(unsigned long, rec, 0x18) != 0) {
-            FLD(char*, rec, 0x1c) = base;
-            FLD(unsigned long, rec, 0x20) = r23;
-            GXInitTexObj(self + r21 + 0x78, base, (unsigned short)r23, (unsigned short)FLD(unsigned long, self, 0x08), 1, 0, 0, 0);
-            GXInitTexObjLOD(self + r21 + 0x78, 0, 0, 0, 0, 0, 0.0f, 0.0f, 0.0f);
-        }
-        if (FLD(unsigned long, rec, 0x24) != 0) {
-            FLD(char*, rec, 0x28) = base + a12;
-            FLD(unsigned long, rec, 0x2c) = g31;
-            GXInitTexObj(self + r21 + 0x98, base + a12, (unsigned short)g31, (unsigned short)FLD(unsigned long, self, 0x10), 1, 0, 0, 0);
-            GXInitTexObjLOD(self + r21 + 0x98, 0, 0, 0, 0, 0, 0.0f, 0.0f, 0.0f);
-        }
-        if (FLD(unsigned long, rec, 0x30) != 0) {
-            FLD(char*, rec, 0x34) = base + c25;
-            FLD(unsigned long, rec, 0x38) = g31;
-            GXInitTexObj(self + r21 + 0xb8, base + c25, (unsigned short)g31, (unsigned short)FLD(unsigned long, self, 0x10), 1, 0, 0, 0);
-            GXInitTexObjLOD(self + r21 + 0xb8, 0, 0, 0, 0, 0, 0.0f, 0.0f, 0.0f);
-        }
-        if (FLD(unsigned long, rec, 0x3c) != 0) {
-            FLD(char*, rec, 0x40) = base + a1;
-            FLD(unsigned long, rec, 0x44) = r23;
-            GXInitTexObj(self + r21 + 0xd8, base + a1, (unsigned short)r23, (unsigned short)FLD(unsigned long, self, 0x08), 1, 0, 0, 0);
-            GXInitTexObjLOD(self + r21 + 0xd8, 0, 0, 0, 0, 0, 0.0f, 0.0f, 0.0f);
-        }
-        base += slot;
-        r21 += 0x80;
-        r20o += 0x30;
-    }
-    FLD(unsigned long, self, 0x17c) = slot;
-    unsigned long sz1 = make_swizzler(base, (_GXTexObj*)(self + 0x190), (unsigned int*)(self + 0x180), (unsigned int*)(self + 0x184), FLD(unsigned int, self, 0x04));
-    make_swizzler(base + sz1, (_GXTexObj*)(self + 0x1b0), (unsigned int*)(self + 0x188), (unsigned int*)(self + 0x18c), FLD(unsigned int, self, 0x0c));
-    return 1;
+    Free_Bink_textures(t);
+    return 0;
 }
 
 // Bink pipeline: TEV/indirect stage setup for three stages (four with the flag at +0x40), the colour registers and the
@@ -321,7 +372,7 @@ extern "C" void SetRenderStatesForBinkTexture(void* selfp) {
     GXLoadTexMtxImm(tb + 0x00, 0x27, 1);
 }
 
-// NONMATCHING: 81% register allocation and frame differ (saved FPRs, the matrix expressions are scheduled differently); logic follows the asm
+// NONMATCHING: 90.8% has5 is set branchless-then-branch (target: if/else with both arms) and the matrix conversions are scheduled differently; logic verified
 // Draws one Bink quad: the TEV/indirect setup of SetRenderStatesForBinkTexture with the texture matrices of the
 // frame (texture-space scale from the Bink block sizes, offset from the quad corners), then four GX FIFO vertices.
 extern "C" void GXClearVtxDesc();
@@ -343,9 +394,18 @@ extern unsigned long lbl_8054FF94;
 extern unsigned long lbl_8054FF98;
 void WGL_Position2f32(float x, float y);
 
+union WGPipe_ { unsigned char u8; unsigned short u16; unsigned long u32; float f32; };
+volatile WGPipe_ GXWGFifo_ : 0xCC008000;
+static inline void GXTexCoord2f32_(float s, float t) {
+    GXWGFifo_.f32 = s;
+    GXWGFifo_.f32 = t;
+}
+
 extern "C" void Draw_Bink_textures(void* selfp, const float* q, float fx, float fy) {
     char* self = (char*)selfp;
-    long has5 = FLD(unsigned long, self, 0x40) ? 1 : 0;
+    BINKTEXTURES* t = (BINKTEXTURES*)selfp;
+    long has5 = 1;
+    if (t->Frames[0].APlane.Buffer == 0) has5 = 0;
     memset((char*)lbl_8054E1C8 + 0x34, 0, 0x50);
     GXClearVtxDesc();
     WGL_SetVtxDesc__F7_GXAttr11_GXAttrType(9, 1);
@@ -426,18 +486,23 @@ extern "C" void Draw_Bink_textures(void* selfp, const float* q, float fx, float 
     GXSetTevKColor(2, &k2);
     GXSetIndTexMtx(1, lbl_8042CAA0, 4);
 
-    unsigned long S4 = FLD(unsigned long, self, 0x04);
-    unsigned long S8 = FLD(unsigned long, self, 0x08);
-    unsigned long C = FLD(unsigned long, self, 0x0c);
-    unsigned long G = FLD(unsigned long, self, 0x10);
-    lbl_804C1980[0] = ((float)(S4 >> 3) / (float)FLD(unsigned long, self, 0x180)) + ((fx - (float)S4) / (float)FLD(unsigned long, self, 0x180));
-    lbl_804C1980[5] = (((float)S8 / (float)FLD(unsigned long, self, 0x184)) + ((fy - (float)S8) / (float)FLD(unsigned long, self, 0x184)));
-    lbl_804C19A0[0] = (((float)(C >> 3) / (float)FLD(unsigned long, self, 0x188)) + (((fx * lbl_8054F0DC) - (float)C) / (float)FLD(unsigned long, self, 0x188)));
-    lbl_804C19A0[5] = (((float)G / (float)FLD(unsigned long, self, 0x18c)) + (((fy * lbl_8054F0DC) - (float)G) / (float)FLD(unsigned long, self, 0x18c)));
-    lbl_80470BE0[0] = lbl_8054F078 + (((fx * lbl_8054F0DC) - (float)C) / (float)C);
-    lbl_80470BE0[5] = lbl_8054F078 + (((fy * lbl_8054F0DC) - (float)G) / (float)G);
-    lbl_80470BC0[0] = lbl_8054F078 + ((fx - (float)S4) / (float)S4);
-    lbl_80470BC0[5] = lbl_8054F078 + ((fy - (float)S8) / (float)S8);
+    // statement order chosen for the target's instruction schedule (the values are independent)
+    unsigned long yh = t->YABufferHeight;
+    unsigned long yw = t->YABufferWidth;
+    unsigned long ch = t->cRcBBufferHeight;
+    float dx = fx - (float)yw;
+    float cdy = fy * lbl_8054F0DC - (float)ch;
+    float dy = fy - (float)yh;
+    lbl_804C1980[0] = (float)(yw >> 3) / (float)t->swz_w0 + dx / (float)t->swz_w0;
+    unsigned long cw = t->cRcBBufferWidth;
+    lbl_804C1980[5] = (float)yh / (float)t->swz_h0 + dy / (float)t->swz_h0;
+    float cdx = fx * lbl_8054F0DC - (float)cw;
+    lbl_804C19A0[0] = (float)(cw >> 3) / (float)t->swz_w1 + cdx / (float)t->swz_w1;
+    lbl_804C19A0[5] = (float)ch / (float)t->swz_h1 + cdy / (float)t->swz_h1;
+    lbl_80470BE0[0] = lbl_8054F078 + cdx / (float)cw;
+    lbl_80470BE0[5] = lbl_8054F078 + cdy / (float)ch;
+    lbl_80470BC0[0] = lbl_8054F078 + dx / (float)yw;
+    lbl_80470BC0[5] = lbl_8054F078 + dy / (float)yh;
 
     GXLoadTexMtxImm(lbl_80470BE0, 0x1e, 1);
     GXLoadTexMtxImm(lbl_804C1980, 0x21, 1);
@@ -450,25 +515,17 @@ extern "C" void Draw_Bink_textures(void* selfp, const float* q, float fx, float 
 
     GXBegin(0x80, 4, 4);
     WGL_Position2f32(q[0], q[1]);
-    *(volatile float*)0xCC008000 = lbl_8054F060;
-    *(volatile float*)0xCC008000 = lbl_8054F060;
-    *(volatile float*)0xCC008000 = lbl_8054F060;
-    *(volatile float*)0xCC008000 = lbl_8054F060;
+    GXTexCoord2f32_(0.0f, 0.0f);
+    GXTexCoord2f32_(0.0f, 0.0f);
     WGL_Position2f32(q[0], q[3]);
-    *(volatile float*)0xCC008000 = lbl_8054F060;
-    *(volatile float*)0xCC008000 = lbl_8054F078;
-    *(volatile float*)0xCC008000 = lbl_8054F060;
-    *(volatile float*)0xCC008000 = lbl_8054F078;
+    GXTexCoord2f32_(0.0f, 1.0f);
+    GXTexCoord2f32_(0.0f, 1.0f);
     WGL_Position2f32(q[2], q[3]);
-    *(volatile float*)0xCC008000 = lbl_8054F078;
-    *(volatile float*)0xCC008000 = lbl_8054F078;
-    *(volatile float*)0xCC008000 = lbl_8054F078;
-    *(volatile float*)0xCC008000 = lbl_8054F078;
+    GXTexCoord2f32_(1.0f, 1.0f);
+    GXTexCoord2f32_(1.0f, 1.0f);
     WGL_Position2f32(q[2], q[1]);
-    *(volatile float*)0xCC008000 = lbl_8054F078;
-    *(volatile float*)0xCC008000 = lbl_8054F060;
-    *(volatile float*)0xCC008000 = lbl_8054F078;
-    *(volatile float*)0xCC008000 = lbl_8054F060;
+    GXTexCoord2f32_(1.0f, 0.0f);
+    GXTexCoord2f32_(1.0f, 0.0f);
 }
 
 // Writes X and Y to the GX FIFO (0xCC008000).
@@ -489,7 +546,6 @@ extern "C" void fn_80276264(void* self);
 extern "C" void fn_80276DE8(void* self, unsigned long idx, unsigned long v);
 extern "C" void* fn_802774B4(void* obj, unsigned long a, unsigned long b, unsigned long c, unsigned long d);
 
-struct K3D_VertexFormat;
 struct K3D_IndexBufferElementParam { char p0[4]; unsigned short v4; };
 
 class K3D_SortedIndexBufferSet {
@@ -566,8 +622,8 @@ int i_TriangleSortCallback(const void* a, const void* b) {
 
 // Index buffer sort: a per-entry triangle list is built (centroid + c * sort vector, squared length as key),
 // qsorted by key and written into the locked index buffer; entries without the sort flags are copied.
-// NONMATCHING: 72% the paired-single transform of the sort vector is written as scalar float math (logic follows the asm); register allocation and the frame differ
-struct MTH_tt_TrMatrix { float m[12]; };
+// NONMATCHING: 96% register allocation only (logic, paired-single blocks and block layout verified)
+struct MTH_tt_TrMatrix { float m[16]; char p40[0x40]; MTH_tt_Vector3 t; char p8c[4]; };   // 0x90 bytes, translation at +0x80
 extern "C" void MTH_TrMatrixInvert__FP15MTH_tt_TrMatrixPC15MTH_tt_TrMatrix(MTH_tt_TrMatrix* out, const MTH_tt_TrMatrix* in);
 extern "C" void MTH_Vec3Add__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(MTH_tt_Vector3* o, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
 extern "C" float PSVECSquareMag(const MTH_tt_Vector3* v);
@@ -589,48 +645,90 @@ struct SIBRec { float key; unsigned short a, b, c; };          // 12-byte sort r
 struct SIBEntry { unsigned long w0; unsigned short base; unsigned short count; char p8[8]; };   // 16-byte entry
 
 void K3D_SortedIndexBufferSet::SortIndexBuffers() {
-    char* root = (char*)lbl_8054E178;
-    void* objA = FLD(void*, root, 0x430);
-    void* objB = FLD(void*, root, 0x104);
-    unsigned long mask = FLD(unsigned long, objB, 0x14);
-    void* filt = FLD(void*, objA, 0xC0);
-    void* objC = FLD(void*, objA, 0xB8);
+    unsigned long newBase;
+    char* root;
+    void* objA;
+    void* tmpBuf;
+    void* objB;
+    void* rec;
+    unsigned long flags;
+    unsigned long i;
+    unsigned long mask;
+    void* objC;
+    SIBRec* r;
+    unsigned short* remap;
+    unsigned short* src;
+    unsigned long first;
+    float c;
+    long tris;
+    unsigned long base;
+    SIBEntry* e;
+    void* filt;
+    SIBRec* end;
+    SIBRec* w;
+    K3D_IndexBuffer* ib;
+    unsigned short* dst;
+    MTH_tt_Vector3* vert;
+    root = (char*)lbl_8054E178;
+    ib = (K3D_IndexBuffer*)m0c[0];
+    objA = FLD(void*, root, 0x430);
+    objB = FLD(void*, root, 0x104);
+    rec = 0;
+    tmpBuf = 0;
+    mask = FLD(unsigned long, objB, 0x14);
+    filt = FLD(void*, objA, 0xC0);
     MTH_tt_TrMatrix inv;
     MTH_tt_Vector3 q;
     MTH_tt_Vector3 spC;
-    MTH_tt_Vector3 spA8;
     MTH_TrMatrixInvert__FP15MTH_tt_TrMatrixPC15MTH_tt_TrMatrix(&inv, (const MTH_tt_TrMatrix*)((char*)objA + 0x28));
-    float Vx = FLD(float, root, 0x280);
-    float Vy = FLD(float, root, 0x284);
-    float Vz = FLD(float, root, 0x288);
-    const float* M = inv.m;
-    q.x = M[0] * Vx + M[4] * Vy + M[8] * Vz;
-    q.y = M[1] * Vx + M[5] * Vy + M[9] * Vz;
-    q.z = M[2] * Vx + M[6] * Vy + M[10] * Vz;
-    MTH_Vec3Add__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(&q, &q, &spA8);
-    MTH_tt_Vector3* vert = (MTH_tt_Vector3*)FLD(char*, objC, 0x28);
-    unsigned short* remap = (unsigned short*)FLD(char*, objC, 0xA0);
-    void* sp8 = 0;
-    unsigned long spBC = ((K3D_VertexBufferManager_WII*)FLD(void*, root, 0x8E0))->u_LockIndexBufferShared(m30, 2, (K3D_IndexBuffer*)m0c[0], &sp8);
-    void* tmpBuf = 0;
-    void* rec = 0;
-    const float c = lbl_8054FFA0;
-    for (unsigned long i = 0; i < m04; i++) {
-        SIBEntry* e = (SIBEntry*)((char*)m08 + i * 16);
+    {
+        // q = camera position (root +0x280) rotated by the inverse object matrix
+        register MTH_tt_TrMatrix* m = &inv;
+        register char* v = (char*)lbl_8054E178;
+        register MTH_tt_Vector3* o = &q;
+        register float m6, m0, t1, acc, vz, vxy;
+        asm {
+            psq_l m0, 0x0(m), 0, 0
+            psq_l vxy, 0x280(v), 0, 0
+            psq_l vz, 0x288(v), 1, 0
+            ps_muls0 acc, m0, vxy
+            psq_l m0, 0x10(m), 0, 0
+            psq_l m6, 0x18(m), 1, 0
+            ps_madds1 t1, m0, vxy, acc
+            psq_l m0, 0x20(m), 0, 0
+            ps_madds0 acc, m0, vz, t1
+            psq_l t1, 0x8(m), 1, 0
+            ps_merge00 m0, t1, m6
+            psq_l m6, 0x28(m), 1, 0
+            psq_st acc, 0x0(o), 0, 0
+            ps_mul t1, vxy, m0
+            ps_mul m0, vz, m6
+            ps_sum0 m6, t1, m6, t1
+            ps_add m6, m0, m6
+            psq_st m6, 0x8(o), 1, 0
+        }
+    }
+    MTH_Vec3Add__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(&q, &q, &inv.t);
+    objC = FLD(void*, objA, 0xB8);
+    vert = FLD(MTH_tt_Vector3*, objC, 0x28);
+    remap = FLD(unsigned short*, objC, 0xA0);
+    void* dstBuf;
+    first = ((K3D_VertexBufferManager_WII*)FLD(void*, lbl_8054E178, 0x8E0))->u_LockIndexBufferShared(m30, 2, ib, &dstBuf);
+    c = lbl_8054FFA0;
+    for (i = 0; i < m04; i++) {
+        e = &((SIBEntry*)m08)[i];
         if (filt != 0) rec = fn_8022AAD8(filt, i, (unsigned short)e->w0, objA);
         if (rec == 0) continue;
-        unsigned long flags = FLD(unsigned long, rec, 0x18) & mask;
+        flags = FLD(unsigned long, rec, 0x18) & mask;
         if (flags == 0) continue;
-        unsigned long base = m34[i];
-        unsigned long spB8 = base + spBC;
+        base = m34[i];
+        newBase = base + first;
         if (flags & 0x1208) {
-            unsigned long tris = e->count / 3;
-            if (tmpBuf == 0) tmpBuf = fn_80040290(lbl_804A807C, (m30 / 3) * 0xC);
-            unsigned long r27 = base * 2;
-            SIBRec* w = (SIBRec*)tmpBuf;
-            SIBRec* end = (SIBRec*)((char*)tmpBuf + tris * 12);
-            unsigned short* src = (unsigned short*)((char*)m2c + r27);
-            while (w < end) {
+            tris = e->count / 3;
+            if (tmpBuf == 0) tmpBuf = fn_80040290(lbl_804A807C, (m30 / 3) * sizeof(SIBRec));
+            end = (SIBRec*)tmpBuf + tris;
+            src = (unsigned short*)((char*)m2c + base * 2);
+            for (w = (SIBRec*)tmpBuf; w < end; w++) {
                 w->a = src[0];
                 w->b = src[1];
                 w->c = src[2];
@@ -641,27 +739,36 @@ void K3D_SortedIndexBufferSet::SortIndexBuffers() {
                     MTH_Vec3Add__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(&spC, &vert[src[0]], &vert[src[1]]);
                     MTH_Vec3Add__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(&spC, &spC, &vert[src[2]]);
                 }
-                spC.x = q.x * c + spC.x;
-                spC.y = q.y * c + spC.y;
-                spC.z = q.z * c + spC.z;
+                {
+                    // spC += q * c (xy paired single, z scalar)
+                    register MTH_tt_Vector3* o = &spC;
+                    register MTH_tt_Vector3* a = o;
+                    register MTH_tt_Vector3* b = &q;
+                    register float s = c;
+                    register float bxy, axy;
+                    asm {
+                        psq_l bxy, 0x0(b), 0, 0
+                        psq_l axy, 0x0(a), 0, 0
+                        ps_madds0 axy, bxy, s, axy
+                        psq_st axy, 0x0(o), 0, 0
+                    }
+                    o->z = a->z + b->z * s;
+                }
                 w->key = PSVECSquareMag(&spC);
                 src += 3;
-                w = (SIBRec*)((char*)w + 12);
             }
-            fn_8003DF10(tmpBuf, tris, 12, i_TriangleSortCallback);
-            SIBRec* r = (SIBRec*)tmpBuf;
-            unsigned short* dst = (unsigned short*)((char*)sp8 + r27);
-            for (unsigned long k = 0; k < tris; k++) {
+            fn_8003DF10(tmpBuf, tris, sizeof(SIBRec), i_TriangleSortCallback);
+            dst = (unsigned short*)((char*)dstBuf + base * 2);
+            for (r = (SIBRec*)tmpBuf; r < end; r++) {
                 dst[0] = r->a;
                 dst[1] = r->b;
                 dst[2] = r->c;
                 dst += 3;
-                r++;
             }
         } else {
-            memcpy((char*)sp8 + base * 2, (char*)m2c + base * 2, e->count * 2);
+            memcpy((char*)dstBuf + base * 2, (char*)m2c + base * 2, e->count * 2);
         }
-        e->base = (unsigned short)spB8;
+        e->base = (unsigned short)newBase;
     }
     if (tmpBuf != 0) fn_80040488(lbl_804A807C, tmpBuf);
 }
@@ -697,19 +804,20 @@ extern "C" void* fn_80275414(void* p, long flag) {
     return p;
 }
 
-// NONMATCHING: 84% the two tail-call blocks are laid out in the other order
 // Frees a vertex buffer: static (0x40000000 kind) through the WII manager, shared (0x80000000 kind) through fn_80277034.
 extern "C" void fn_80275464(void* mgr, K3D_VertexBuffer* vb) {
     if (vb == 0) return;
-    unsigned long kind = vb->f1c & 0xC0000000u;
-    if (kind != 0x40000000) {
-        if (kind == 0x80000000) return fn_80277034(mgr, vb);
-        return;
+    switch (vb->f1c & 0xC0000000u) {
+    case 0x40000000:
+        ((K3D_VertexBufferManager_WII*)mgr)->DestroyStatic(vb);
+        break;
+    case 0x80000000:
+        fn_80277034(mgr, vb);
+        break;
     }
-    return ((K3D_VertexBufferManager_WII*)mgr)->DestroyStatic(vb);
 }
 
-
+struct K3D_VertexFormat;
 class K3D_VertexBufferManager_Base {
 public:
     K3D_VertexBuffer* LoadStaticFromBuffer(unsigned long** pbuf, unsigned long n);
@@ -902,15 +1010,18 @@ void* K3D_VertexBufferManager_Base::LoadIndexBufferSetFromBuffer(unsigned long**
     return obj2;
 }
 
-typedef void (*VFBigEndianFn)(void* self, void* data, K3D_VertexBuffer* vb, unsigned long a, unsigned long b, unsigned long c, unsigned long d);
+// Vertex format: vptr at +0x10 (after the data), virtual slot 1 = big-endian mesh vertex reorder.
+struct K3D_VertexFormat {
+    char p0[0x10];
+    virtual void vf0();
+    virtual void BigEndianReorder(void* data, K3D_VertexBuffer* vb, unsigned long a, unsigned long b, unsigned long c, unsigned long d);
+};
 
-// NONMATCHING: 87% the vtable pointer is loaded before the argument moves in the target
 // Locks the vertex buffer, reorders its mesh vertices through the vertex format's virtual slot 1, unlocks.
 void K3D_VertexBufferManager_Base::BigEndianReorderMeshVertices(K3D_VertexBuffer* vb, K3D_VertexFormat* vf, unsigned long a, unsigned long b, unsigned long c, unsigned long d) {
     void* data;
     fn_80245AD0(this, vb, &data, 0);
-    void* vt = *(void**)((char*)vf + 0x10);
-    (*(VFBigEndianFn*)((char*)vt + 0xc))(vf, data, vb, a, b, c, d);
+    vf->BigEndianReorder(data, vb, a, b, c, d);
     fn_80245BF4(this, vb, 0);
 }
 

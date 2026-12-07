@@ -4,48 +4,53 @@
 // texture format conversion + power-of-two downscale of a w x h image (w, h are read from and written to *pw, *ph).
 // flags & 3 selects the format family, flags & 0x10 the converter variant, bpp < 4 the other variant; flags & 4
 // runs fn_8001C944 first, flags & 8 selects the vertical downscale variant fn_8001C580. Returns 0 for a 1x1 image.
-extern "C" void fn_8001C654(void* dst, void* src, unsigned long n);
-extern "C" void fn_8001C6C0(void* dst, void* src, unsigned long n);
-extern "C" void fn_8001C73C(void* dst, void* src, unsigned long n);
-extern "C" void fn_8001C7B8(void* dst, void* src, unsigned long n);
-extern "C" void fn_8001C7F8(void* dst, void* src, unsigned long n);
-extern "C" void fn_8001C83C(void* dst, void* src, unsigned long n);
-extern "C" void fn_8001C87C(void* dst, void* src, unsigned long n);
-extern "C" void fn_8001C8B8(void* dst, void* src, unsigned long n);
-extern "C" void fn_8001C900(void* dst, void* src, unsigned long n);
+extern "C" void fn_8001C654(unsigned long* src, unsigned long* dst, unsigned long n, unsigned long color, float t);
+extern "C" void fn_8001C6C0(unsigned long* src, unsigned long* dst, unsigned long n, unsigned long color, float t);
+extern "C" void fn_8001C73C(unsigned long* src, unsigned long* dst, unsigned long n, unsigned long color, float t);
+extern "C" void fn_8001C7B8(unsigned long* src, unsigned long* dst, unsigned long n, unsigned long color);
+extern "C" void fn_8001C7F8(unsigned long* src, unsigned long* dst, unsigned long n, unsigned long color);
+extern "C" void fn_8001C83C(unsigned long* src, unsigned long* dst, unsigned long n, unsigned long color);
+extern "C" void fn_8001C87C(unsigned long* src, unsigned long* dst, unsigned long n, unsigned long color);
+extern "C" void fn_8001C8B8(unsigned long* src, unsigned long* dst, unsigned long n, unsigned long color);
+extern "C" void fn_8001C900(unsigned long* src, unsigned long* dst, unsigned long n, unsigned long color);
 extern "C" void fn_8001C944(unsigned long* img, unsigned long w, unsigned long h);
 extern "C" void fn_8001C580(unsigned long* src, unsigned long* dst, unsigned long w, unsigned long h);
-void GDK_images_CompressXo2__FPUlPUlUlUl(unsigned long* src, unsigned long* dst, unsigned long w, unsigned long h);
-void GDK_images_CompressYo2__FPUlPUlUlUl(unsigned long* src, unsigned long* dst, unsigned long w, unsigned long h);
-// NONMATCHING: 82.9% dead packed-word computation not kept, switch order differs
-extern "C" long fn_8001D228(unsigned short flags, long bpp, unsigned long* pw, unsigned long* ph, unsigned long* out, unsigned long* tmp, unsigned long packed) {
+void GDK_images_CompressXo2(unsigned long* src, unsigned long* dst, unsigned long w, unsigned long h);
+void GDK_images_CompressYo2(unsigned long* src, unsigned long* dst, unsigned long w, unsigned long h);
+// color is swapped ABGR <-> ARGB (R and B exchanged) and passed with t to the converter (t only used by the
+// 0x10 lerp variants).
+extern "C" long fn_8001D228(unsigned short flags, long bpp, unsigned long* pw, unsigned long* ph, unsigned long* out, unsigned long* tmp, unsigned long packed, float t) {
     unsigned long w = *pw;
     unsigned long h = *ph;
-    unsigned long sw = (packed & 0xFF000000) | ((packed & 0xFF) << 16) | (packed & 0xFF00) | ((packed >> 16) & 0xFF);
-    if ((flags & 3) == 3) {
+    unsigned long sw = (packed & 0xFF00FF00) | ((packed & 0xFF) << 16) | ((packed & 0xFF0000) >> 16);
+    switch (flags & 3) {
+    case 3:
         if (flags & 0x10) {
-            fn_8001C654(tmp, out, w * h);
+            fn_8001C654(tmp, out, w * h, sw, t);
         } else if (bpp < 4) {
-            fn_8001C7B8(tmp, out, w * h);
+            fn_8001C7B8(tmp, out, w * h, sw);
         } else {
-            fn_8001C7F8(tmp, out, w * h);
+            fn_8001C7F8(tmp, out, w * h, sw);
         }
-    } else if ((flags & 3) == 1) {
+        break;
+    case 1:
         if (flags & 0x10) {
-            fn_8001C6C0(tmp, out, w * h);
+            fn_8001C6C0(tmp, out, w * h, sw, t);
         } else if (bpp < 4) {
-            fn_8001C83C(tmp, out, w * h);
+            fn_8001C83C(tmp, out, w * h, sw);
         } else {
-            fn_8001C87C(tmp, out, w * h);
+            fn_8001C87C(tmp, out, w * h, sw);
         }
-    } else if ((flags & 3) == 2) {
+        break;
+    case 2:
         if (flags & 0x10) {
-            fn_8001C73C(tmp, out, w * h);
+            fn_8001C73C(tmp, out, w * h, sw, t);
         } else if (bpp < 4) {
-            fn_8001C8B8(tmp, out, w * h);
+            fn_8001C8B8(tmp, out, w * h, sw);
         } else {
-            fn_8001C900(tmp, out, w * h);
+            fn_8001C900(tmp, out, w * h, sw);
         }
+        break;
     }
     if (w > 2 && h > 2 && (flags & 4)) {
         fn_8001C944(out, w, h);
@@ -54,14 +59,14 @@ extern "C" long fn_8001D228(unsigned short flags, long bpp, unsigned long* pw, u
         return 0;
     }
     if (w > 1) {
-        GDK_images_CompressXo2__FPUlPUlUlUl(tmp, out, w, h);
+        GDK_images_CompressXo2(tmp, out, w, h);
         w = w >> 1;
     }
     if (h > 1) {
         if (flags & 8) {
             fn_8001C580(tmp, out, w, h);
         } else {
-            GDK_images_CompressYo2__FPUlPUlUlUl(tmp, out, w, h);
+            GDK_images_CompressYo2(tmp, out, w, h);
         }
         h = h >> 1;
     }
@@ -73,81 +78,81 @@ extern "C" long fn_8001D228(unsigned short flags, long bpp, unsigned long* pw, u
 // GX texture tiling: copies a w x h image into 4x4 (formats 0x20, 0x10) or 8x4 (0x08) tiles. 0x20 (RGBA8) writes
 // AR and GB planes of 32 bytes each per 4x4 tile (64 bytes per tile); 0x10 writes 2 bytes per texel, 0x08 1 byte.
 // Texels outside the image are skipped but the destination pointers still advance. Other formats return at once.
-// NONMATCHING: 68.6% per-texel format dispatch and xx loop counter layout differ
 extern "C" void fn_8001D454(unsigned char* dst, unsigned char* src, unsigned long w, unsigned long h, unsigned long fmt) {
-    unsigned long bpp = 0;
     unsigned long tw;
     unsigned long th;
-    unsigned long tcx;
-    unsigned long tcy;
+    unsigned long bpp;
+    unsigned char* gb;
+    unsigned char* out;
+    unsigned long y;
     unsigned long ty;
     unsigned long tx;
-    unsigned long yy;
     unsigned long xx;
-    unsigned long qx;
-    unsigned long qy;
-    unsigned char* ar = dst;
-    unsigned char* gb = dst + 0x20;
-    unsigned char* out = dst;
+    unsigned long yy;
 
-    if (fmt == 0x20) {
+    bpp = 0;
+    switch (fmt) {
+    case 0x20:
         tw = 4;
         th = 4;
         bpp = 4;
-    } else if (fmt == 0x10) {
+        break;
+    case 0x10:
         tw = 4;
         th = 4;
         bpp = 2;
-    } else if (fmt == 0x8) {
+        break;
+    case 0x8:
         tw = 8;
         th = 4;
-    } else {
+        break;
+    default:
         return;
     }
-    qx = w / tw;
-    tcx = 1;
-    if (qx > 1) {
-        tcx = qx;
-    }
-    qy = h / th;
-    tcy = 1;
-    if (qy > 1) {
-        tcy = qy;
-    }
+    out = dst;
+    gb = dst + 0x20;
+    unsigned long tcx = (w / tw > 1) ? w / tw : 1;
+    unsigned long tcy = (h / th > 1) ? h / th : 1;
     for (ty = 0; ty < tcy; ty++) {
         for (tx = 0; tx < tcx; tx++) {
             for (yy = 0; yy < th; yy++) {
-                unsigned long y = ty * th + yy;
                 for (xx = 0; xx < tw; xx++) {
-                    unsigned long x = tx * tw + xx;
+                    unsigned long x = xx + tx * tw;
+                    y = yy + ty * th;
                     if (x < w && y < h) {
-                        unsigned long idx = y * w + x;
-                        if (fmt == 0x20) {
-                            unsigned long p = *(unsigned long*)(src + idx * bpp);
-                            ar[0] = (unsigned char)(p >> 24);
-                            ar[1] = (unsigned char)(p >> 16);
-                            gb[0] = (unsigned char)(p >> 8);
+                        switch (fmt) {
+                        case 0x20: {
+                            unsigned long p = *(unsigned long*)(src + (x + y * w) * bpp);
+                            dst[0] = (unsigned char)((p & 0xFF000000) >> 24);
+                            dst[1] = (unsigned char)((p & 0xFF0000) >> 16);
+                            gb[0] = (unsigned char)((p & 0xFF00) >> 8);
                             gb[1] = (unsigned char)p;
-                        } else if (fmt == 0x10) {
-                            unsigned short p = *(unsigned short*)(src + idx * bpp);
+                            break;
+                        }
+                        case 0x10: {
+                            unsigned short p = *(unsigned short*)(src + (x + y * w) * bpp);
                             out[0] = (unsigned char)(p >> 8);
                             out++;
                             out[0] = (unsigned char)p;
-                        } else if (fmt == 0x8) {
-                            out[0] = src[idx];
-                        } else {
-                            ar[0] = 0xff;
-                            ar[1] = 0xff;
+                            break;
+                        }
+                        case 0x8:
+                            out[0] = src[y * w + x];
+                            break;
+                        default:
+                            dst[0] = 0xff;
+                            dst[1] = 0xff;
                             gb[0] = 0;
                             gb[1] = 0;
+                            break;
                         }
                     }
-                    ar += 2;
+                    dst += 2;
                     gb += 2;
                     out++;
                 }
             }
-            ar += 0x20;
+            dst += 0x20;
             gb += 0x20;
         }
     }
@@ -185,38 +190,51 @@ extern "C" void fn_8001D698(unsigned short* p) {
 // (fn_8001D62C) or 2-bit-field reversed (fn_8001D698) by their index inside the 4-word block pair
 extern "C" void fn_8001D62C(unsigned char* p, unsigned long n);
 extern "C" void fn_8001D698(unsigned short* p);
-// NONMATCHING: 75.0% block layout of the j-dispatch and register allocation differ from target
 extern "C" void fn_8001D704(unsigned char* src, unsigned long w, unsigned long h, unsigned long x, unsigned long y, unsigned char* dst) {
+    unsigned long j;
+    unsigned long r;
+    unsigned short* s;
+    unsigned long stride;
+    unsigned long rows;
+    unsigned long cols;
+    unsigned short* d;
+    unsigned short v;
     unsigned long hb = (h + 3) >> 2;
     unsigned long wb = (w + 3) >> 2;
-    unsigned long stride = wb << 3;
-    unsigned long rows = 2;
-    unsigned long cols = 8;
+    stride = wb << 3;
+    rows = 2;
     if (hb - y < 2) {
         rows = 1;
     }
+    cols = 8;
     if (wb - x < 2) {
         cols = 4;
     }
-    unsigned char* srow = src + x * 8;
-    unsigned long r;
-    unsigned long j;
     for (r = 0; r < rows; r++) {
-        unsigned short* s = (unsigned short*)(srow + (y + r) * stride);
-        unsigned short* d = (unsigned short*)(dst + r * 0x10);
+        d = (unsigned short*)(dst + r * 0x10);
+        s = (unsigned short*)(src + (y + r) * stride + x * 8);
         for (j = 0; j < cols; j++) {
-            if (j <= 1 || j - 4 <= 1) {
-                unsigned short v = *s;
+            switch (j) {
+            case 0:
+            case 1:
+            case 4:
+            case 5:
+                v = *s;
                 s++;
                 fn_8001D62C((unsigned char*)&v, 2);
                 *d = v;
                 d++;
-            } else if (j - 2 <= 1 || j - 6 <= 1) {
-                unsigned short v = *s;
+                break;
+            case 2:
+            case 3:
+            case 6:
+            case 7:
+                v = *s;
                 s++;
                 fn_8001D698(&v);
                 *d = v;
                 d++;
+                break;
             }
         }
     }
@@ -225,42 +243,53 @@ extern "C" void fn_8001D704(unsigned char* src, unsigned long w, unsigned long h
 // decodes one tile back into linear 8-byte blocks (inverse of fn_8001D704)
 extern "C" void fn_8001D62C(unsigned char* p, unsigned long n);
 extern "C" void fn_8001D698(unsigned short* p);
-// NONMATCHING: 72.7% block layout of the j-dispatch and register allocation differ from target
 extern "C" void fn_8001D82C(unsigned char* tile, unsigned long w, unsigned long h, unsigned long x, unsigned long y, unsigned char* dst) {
+    unsigned long j;
+    unsigned long r;
+    unsigned short* d;
+    unsigned long stride;
+    unsigned long rows;
+    unsigned long cols;
+    unsigned short* s;
+    unsigned short v;
     unsigned long hb = (h + 3) >> 2;
     unsigned long wb = (w + 3) >> 2;
-    unsigned long stride = wb << 3;
-    unsigned long rows = 2;
-    unsigned long cols = 8;
+    stride = wb << 3;
+    rows = 2;
     if (hb - y < 2) {
         rows = 1;
     }
+    cols = 8;
     if (wb - x < 2) {
         cols = 4;
     }
-    unsigned char* srow = dst + x * 8;
-    unsigned char* drow = tile;
-    unsigned long r;
-    unsigned long j;
     for (r = 0; r < rows; r++) {
-        unsigned short* s = (unsigned short*)drow;
-        unsigned short* d = (unsigned short*)(srow + (y + r) * stride);
+        s = (unsigned short*)(tile + r * 0x10);
+        d = (unsigned short*)(dst + (y + r) * stride + x * 8);
         for (j = 0; j < cols; j++) {
-            if (j <= 1 || j - 4 <= 1) {
-                unsigned short v = *s;
+            switch (j) {
+            case 0:
+            case 1:
+            case 4:
+            case 5:
+                v = *s;
                 s++;
                 fn_8001D62C((unsigned char*)&v, 2);
                 *d = v;
                 d++;
-            } else if (j - 2 <= 1 || j - 6 <= 1) {
-                unsigned short v = *s;
+                break;
+            case 2:
+            case 3:
+            case 6:
+            case 7:
+                v = *s;
                 s++;
                 fn_8001D698(&v);
                 *d = v;
                 d++;
+                break;
             }
         }
-        drow += 0x10;
     }
 }
 
@@ -396,25 +425,24 @@ extern "C" long fn_8001DA6C(MTH_tt_Vector3* p0, MTH_tt_Vector3* p1, MTH_tt_Vecto
 // closest points between segment p1..q1 and segment p2..q2 (unclamped line parameters, Ericson style):
 // *ps / *pt receive the parameters, c1 / c2 the points. Returns 0 for a degenerate segment or parallel lines.
 extern "C" float fn_80016250(float x);
-// NONMATCHING: 78.4% closest-point operation order and register allocation
-extern "C" long fn_8001DDA8(MTH_tt_Vector3* p1, MTH_tt_Vector3* q1, MTH_tt_Vector3* p2, MTH_tt_Vector3* q2, MTH_tt_Vector3* c1, MTH_tt_Vector3* c2, float* ps, float* pt) {
+extern "C" long fn_8001DDA8(const MTH_tt_Vector3* p1, const MTH_tt_Vector3* q1, const MTH_tt_Vector3* p2, const MTH_tt_Vector3* q2, MTH_tt_Vector3* c1, MTH_tt_Vector3* c2, float* ps, float* pt) {
     MTH_tt_Vector3 r;
     MTH_tt_Vector3 v;
     MTH_tt_Vector3 u;
-    float a;
-    float b;
-    float e;
-    float f;
-    float c;
     float D;
+    float b;
+    float a;
+    float e;
+    float c;
+    float f;
     float s;
 
-    v.x = q2->x - p2->x;
-    v.y = q2->y - p2->y;
-    v.z = q2->z - p2->z;
     r.x = p1->x - p2->x;
     r.y = p1->y - p2->y;
     r.z = p1->z - p2->z;
+    v.x = q2->x - p2->x;
+    v.y = q2->y - p2->y;
+    v.z = q2->z - p2->z;
     if (fn_80016250(v.x) < 0.0001f && fn_80016250(v.y) < 0.0001f && fn_80016250(v.z) < 0.0001f) {
         return 0;
     }
@@ -424,24 +452,24 @@ extern "C" long fn_8001DDA8(MTH_tt_Vector3* p1, MTH_tt_Vector3* q1, MTH_tt_Vecto
     if (fn_80016250(u.x) < 0.0001f && fn_80016250(u.y) < 0.0001f && fn_80016250(u.z) < 0.0001f) {
         return 0;
     }
-    b = (v.z * u.z) + ((v.x * u.x) + (v.y * u.y));
-    e = (v.z * v.z) + ((v.x * v.x) + (v.y * v.y));
-    a = (u.z * u.z) + ((u.x * u.x) + (u.y * u.y));
-    f = (r.z * v.z) + ((r.x * v.x) + (r.y * v.y));
-    D = (a * e) - (b * b);
+    f = r.x * v.x + r.y * v.y + r.z * v.z;
+    b = v.x * u.x + v.y * u.y + v.z * u.z;
+    e = v.x * v.x + v.y * v.y + v.z * v.z;
+    c = r.x * u.x + r.y * u.y + r.z * u.z;
+    a = u.x * u.x + u.y * u.y + u.z * u.z;
+    D = a * e - b * b;
     if (fn_80016250(D) < 0.0001f) {
         return 0;
     }
-    c = (r.z * u.z) + ((r.x * u.x) + (r.y * u.y));
-    s = ((f * b) - (c * e)) / D;
+    s = (f * b - c * e) / D;
     *ps = s;
-    *pt = ((b * (*ps)) + f) / e;
-    c1->x = (*ps * u.x) + p1->x;
-    c1->y = (*ps * u.y) + p1->y;
-    c1->z = (*ps * u.z) + p1->z;
-    c2->x = (*pt * v.x) + p2->x;
-    c2->y = (*pt * v.y) + p2->y;
-    c2->z = (*pt * v.z) + p2->z;
+    *pt = (b * s + f) / e;
+    c1->x = *ps * u.x + p1->x;
+    c1->y = *ps * u.y + p1->y;
+    c1->z = *ps * u.z + p1->z;
+    c2->x = *pt * v.x + p2->x;
+    c2->y = *pt * v.y + p2->y;
+    c2->z = *pt * v.z + p2->z;
     return 1;
 }
 

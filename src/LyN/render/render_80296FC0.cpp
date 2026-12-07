@@ -77,7 +77,7 @@ extern "C" long VIGetTvFormat();
 extern "C" long VIGetDTVStatus();
 extern "C" unsigned char SCGetProgressiveMode();
 extern "C" unsigned char SCGetEuRgb60Mode();
-extern "C" unsigned char SCGetAspectRatio(void* p);
+extern "C" unsigned char SCGetAspectRatio();
 extern "C" void fn_800073FC(void* p, ...);
 extern char lbl_8042D050[];
 extern char GXNtsc480ProgSoft[];
@@ -140,16 +140,22 @@ struct K3D_S {
     void UpdateWorldMatrixInternal();
     void SetWorldMatrix(const MTH_tt_TrMatrix* m);
     void SetViewMatrix(MTH_tt_Matrix44* m);
+    char pad0_[0x1AE14 - 4];
+    unsigned short fogAdj[10];                              // 0x1AE14 GXFogAdjTable
+    char pad1_[0x1AF18 - 0x1AE28];
+    float projGX[4][4];                                     // 0x1AF18 projection matrix in GX layout
+    char pad2_[0x1AFA8 - 0x1AF58];
+    AFX_S_Buffers* buffers;                                 // 0x1AFA8 EFB copy buffers
 };
 
 struct K3D_Video { char pad[0x86c]; unsigned long x86c; };
 
 // Viewport + fog adjust table. The float args reach GXSetViewport in the order (c, d, a, b).
-// NONMATCHING: 90.1% register allocation (saved regs start at r28 instead of r29); logic verified
+// Matched once the fog table / GX projection are real members (no CSE of the addis this+0x20000).
 void K3D_S::SetViewport(long a, long b, long c, long d, float n, float f) {
     GXSetViewport((float)c, (float)d, (float)a, (float)b, n, f);
-    GXInitFogAdjTable((char*)this + 0x1AE14, (unsigned short)*(unsigned long*)((char*)this + 0x870), (char*)this + 0x1AF18);
-    GXSetFogRangeAdj(1, (unsigned short)(c + a / 2), (char*)this + 0x1AE14);
+    GXInitFogAdjTable(fogAdj, (unsigned short)*(unsigned long*)((char*)this + 0x870), projGX);
+    GXSetFogRangeAdj(1, (unsigned short)(c + a / 2), fogAdj);
 }
 
 void K3D_S::SetScissor(long a, long b, long c, long d) {
@@ -157,29 +163,29 @@ void K3D_S::SetScissor(long a, long b, long c, long d) {
     GXSetScissorBoxOffset(0, 0);
 }
 
-// Reads a rectangle of the EFB (or a locked texture) into a 16x16 tile, converts it and returns the
-// pixel at (x, y) as a packed value. Returns the converted buffer pointer, or the tile it used for a
-// capture.
-// NONMATCHING: 86.0% block order and register allocation; logic verified
+// Screen grab: copies the whole EFB (vp == 0, through an EFB-copy buffer slot) or locks the viewpoint's render
+// texture, converts the tiled RGBA8 data to a linear buffer allocated on the K3D heap and returns it (0 if no
+// slot / no data). Width, height and byte size go to the optional out pointers; unA/unB are unused.
+// Matched once the buffers pointer is read as a real member (self->buffers): with a char* cast CW keeps
+// the addis self+0x20000 in a saved register across the calls; as a member it recomputes it each time.
 extern "C" void* fn_802970D4(K3D_S* self, K3D_tt_ViewPoint* vp, long* unA, long* unB,
                               long* outW, long* outH, unsigned long* outSize) {
+    unsigned long sz, w, h;
+    void* ret = 0;
+    void* tex = 0;
+    unsigned long idx = 0xFFFFFFFF;
+    void* src;
     WGL_WaitDrawSync__Fv();
     fn_802D65B0();
-    void* ret = 0;
-    unsigned long idx = 0xFFFFFFFF;
-    void* tex = 0;
-    unsigned long w, h, sz;
-    void* src;
     if (vp == 0) {
         w = *(unsigned long*)((char*)self + 0x870);
         h = *(unsigned long*)((char*)self + 0x874);
         sz = GXGetTexBufferSize((unsigned short)w, (unsigned short)h, 6, 0, 0);
-        char* root = (char*)lbl_8054E178;
-        AFX_S_Buffers* recs = *(AFX_S_Buffers**)((char*)self + 0x1AFA8);
-        idx = fn_80287638(recs, 0, *(unsigned long*)(root + 0x5c0) & 0xFFFF, *(unsigned long*)(root + 0x5c4) & 0xFFFF, 6);
+        idx = fn_80287638(self->buffers, 0, *(unsigned long*)((char*)lbl_8054E178 + 0x5c0) & 0xFFFF,
+                          *(unsigned long*)((char*)lbl_8054E178 + 0x5c4) & 0xFFFF, 6);
         if (idx == 0xFFFFFFFF) return 0;
-        recs->FB_CopyEFB(idx, 0, 0, (_GXTexFmt)6, 0, 0);
-        src = *(void**)((char*)*(char**)((char*)self + 0x1AFA8) + idx * 0x28 + 0x34);
+        self->buffers->FB_CopyEFB(idx, 0, 0, (_GXTexFmt)6, 0, 0);
+        src = *(void**)((char*)self->buffers + idx * 0x28 + 0x34);
         DCInvalidateRange(src, sz);
         fn_8033C330();
     } else {
@@ -194,33 +200,33 @@ extern "C" void* fn_802970D4(K3D_S* self, K3D_tt_ViewPoint* vp, long* unA, long*
         self->TexConvertRGBATileToUntile(ret, src, (unsigned short)w, (unsigned short)h);
     }
     if (tex != 0) self->UnlockTexture(tex);
-    if (idx != 0xFFFFFFFF) fn_8028797C(*(void**)((char*)self + 0x1AFA8), idx);
+    if (idx != 0xFFFFFFFF) fn_8028797C(self->buffers, idx);
     if (outSize != 0) *outSize = sz;
     if (outW != 0) *outW = w;
     if (outH != 0) *outH = h;
     return ret;
 }
 
-// Picks the color of the pixel (x, y) from a 16x16 EFB copy. Returns it as (a << 24 | rgb).
-// NONMATCHING: 92.5% register allocation and temp-index expression order; logic verified
+// Picks the color of the pixel (x, y) from a 16x16 EFB copy (window moved inside the screen and onto even
+// coordinates). Returns it as (a << 24 | rgb).
 unsigned long K3D_S::u32_PickColor(unsigned long x, unsigned long y) {
     unsigned long res = 0;
+    unsigned long idx;
     unsigned long dx = 0, dy = 0;
     if (x >= *(unsigned long*)((char*)this + 0x870) || y >= *(unsigned long*)((char*)this + 0x874)) return 0;
-    AFX_S_Buffers* recs = *(AFX_S_Buffers**)((char*)this + 0x1AFA8);
-    unsigned long idx = fn_80287638(recs, 0, 0x10, 0x10, 6);
+    idx = fn_80287638(buffers, 0, 0x10, 0x10, 6);
     if (idx == 0xFFFFFFFF) return 0;
     if (x & 1) dx = 1;
     if (*(unsigned long*)((char*)this + 0x870) - x < 0x10) dx += 0x10 - (*(unsigned long*)((char*)this + 0x870) - x);
-    unsigned long xa = x - dx;
+    x -= dx;
     if (y & 1) dy = 1;
     if (*(unsigned long*)((char*)this + 0x874) - y < 0x10) dy += 0x10 - (*(unsigned long*)((char*)this + 0x874) - y);
-    unsigned long ya = y - dy;
-    void* data = *(void**)((char*)*(char**)((char*)this + 0x1AFA8) + idx * 0x28 + 0x34);
+    y -= dy;
+    void* data = *(void**)((char*)buffers + idx * 0x28 + 0x34);
     if (data != 0) {
         unsigned long sz = GXGetTexBufferSize(0x10, 0x10, 6, 0, 0);
         DCInvalidateRange(data, sz);
-        recs->FB_CopyEFB_VP(idx, (unsigned short)xa, (unsigned short)ya, 0x10, 0x10, 0, 0, (_GXTexFmt)6, 0, 0, 0);
+        buffers->FB_CopyEFB_VP(idx, (unsigned short)x, (unsigned short)y, 0x10, 0x10, 0, 0, (_GXTexFmt)6, 0, 0, 0);
         fn_8033C880();
         void* tmp = fn_800401B0(lbl_804A807C, sz, 0x20, *(long*)((char*)fn_80007368(lbl_804A807C) + 0x24));
         this->TexConvertRGBATileToUntile(tmp, data, 0x10, 0x10);
@@ -229,7 +235,7 @@ unsigned long K3D_S::u32_PickColor(unsigned long x, unsigned long y) {
         res = (alpha << 24) | ((pix & 0xFFFFFF00) >> 8);
         fn_800403C4(lbl_804A807C, tmp);
     }
-    fn_8028797C(recs, idx);
+    fn_8028797C(buffers, idx);
     return res;
 }
 
@@ -322,131 +328,134 @@ void K3D_S::InitVertexFormats() {
 }
 
 // Video mode selector: copies the default GXRenderModeObj of the TV format into the K3D block (+0x1AE40),
-// sets the EFB/XFB sizes, the aspect-dependent viewport and the progressive flag.
-// NONMATCHING: 84.0% constant folding of (0x1E0-0x1C8)/2 (target keeps it as runtime srawi/addze), case-0 float load order; logic verified from m2c + asm
+// sets the EFB/XFB sizes, the aspect-dependent VI width (wide screen = 0x2AE/0x2AA), centers the VI window
+// and sets the progressive flag. Unsupported TV formats keep the previous render mode.
+// VR port: the Wii render mode is 640 x 456 EFB; the aspect only changes the VI (TV) width, not the EFB.
+struct RenderMode_ {                      // _GXRenderModeObj (0x3C bytes)
+    unsigned long viTVmode;
+    unsigned short fbWidth, efbHeight, xfbHeight, viXOrigin, viYOrigin, viWidth, viHeight;
+    unsigned long xFBmode;
+    unsigned char field_rendering, aa, sample_pattern[12][2], vfilter[7];
+};
+struct K3D_VideoMode_ {
+    char p0[0x868];
+    unsigned long x868;                   // 0x868 = efbHeight
+    char p1[0x870 - 0x86C];
+    unsigned long width;                  // 0x870
+    unsigned long height;                 // 0x874 = efbHeight
+    char p2[0x884 - 0x878];
+    unsigned long x884;                   // 0x884 = efbHeight
+    char p3[0x1AE40 - 0x888];
+    RenderMode_ rm;                       // 0x1AE40
+    char p4[4];
+    long ntsc;                            // 0x1AE80 1 for NTSC
+    long progressive;                     // 0x1AE84
+    float refreshRate;                    // 0x1AE88 (60 or 50)
+};
+// NONMATCHING: 95.1% the PAL-574 mode source address (target: pooled-object address r31+0x54, then -4 for the
+// copy loop; folded here) and the progressive flag kept in r0 instead of r4; logic verified block by block
 extern "C" void fn_80297510(void* k3d) {
     char* tbl = lbl_8042D050;
-    char* self = (char*)k3d;
-    struct Blk60 { unsigned long w[15]; };
-    Blk60 sp8;
-    sp8 = *(Blk60*)(tbl + 0x54);
-    long fmt = VIGetTvFormat();
-    unsigned long level = OSDisableInterrupts();
-    unsigned short h = 0x1C8;
+    K3D_VideoMode_* self = (K3D_VideoMode_*)k3d;
+    RenderMode_ pal = *(RenderMode_*)(tbl + 0x54);     // custom PAL 574 interlaced scaled mode
+    unsigned long fmt = VIGetTvFormat();
+    long level = OSDisableInterrupts();
     unsigned long dtv = VIGetDTVStatus() != 0;
     unsigned char pm = SCGetProgressiveMode();
-    long prog = pm & dtv;
-    *(long*)(self + 0x1AE84) = prog;
+    self->progressive = pm & dtv;
     switch (fmt) {
     case 0:
-        *(long*)(self + 0x1AE80) = 1;
-        *(float*)(self + 0x1AE88) = lbl_8054F288;
-        if (prog != 0) {
-            memcpy(self + 0x1AE40, GXNtsc480ProgSoft, 0x3C);
+        self->ntsc = 1;
+        self->refreshRate = lbl_8054F288;
+        if (self->progressive != 0) {
+            memcpy(&self->rm, GXNtsc480ProgSoft, 0x3C);
             fn_800073FC(tbl + 0x90);
-            *(unsigned char*)(self + 0x1AE72) = 4;
-            *(unsigned char*)(self + 0x1AE73) = 4;
-            *(unsigned char*)(self + 0x1AE74) = 0x10;
-            *(unsigned char*)(self + 0x1AE75) = 0xF;
-            *(unsigned char*)(self + 0x1AE76) = 0x10;
-            *(unsigned char*)(self + 0x1AE77) = 4;
-            *(unsigned char*)(self + 0x1AE78) = 4;
+            self->rm.vfilter[0] = 4;
+            self->rm.vfilter[1] = 4;
+            self->rm.vfilter[2] = 0x10;
+            self->rm.vfilter[3] = 0xF;
+            self->rm.vfilter[4] = 0x10;
+            self->rm.vfilter[5] = 4;
+            self->rm.vfilter[6] = 4;
         } else {
-            memcpy(self + 0x1AE40, GXNtsc480IntDf, 0x3C);
+            memcpy(&self->rm, GXNtsc480IntDf, 0x3C);
             fn_800073FC(tbl + 0xC4);
         }
-        *(unsigned short*)(self + 0x1AE46) = h;
-        *(unsigned short*)(self + 0x1AE48) = h;
-        {
-            unsigned short var = 0x29E;
-            if (SCGetAspectRatio(self + 0x20000) == 1) var = 0x2AE;
-            *(unsigned short*)(self + 0x1AE4E) = var;
-            *(unsigned short*)(self + 0x1AE50) = h;
-            *(unsigned short*)(self + 0x1AE4A) = (unsigned short)((long)(0x2D0 - var) / 2);
-        }
-        *(unsigned short*)(self + 0x1AE4C) = (unsigned short)((0x1E0 - h) / 2);
+        self->rm.efbHeight = 0x1C8;
+        self->rm.xfbHeight = 0x1C8;
+        self->rm.viWidth = (SCGetAspectRatio() == 1) ? 0x2AE : 0x29E;
+        self->rm.viHeight = 0x1C8;
+        self->rm.viXOrigin = (0x2D0 - self->rm.viWidth) / 2;
+        self->rm.viYOrigin = (0x1E0 - self->rm.viHeight) / 2;
         break;
     case 1:
-        *(long*)(self + 0x1AE80) = 0;
-        *(float*)(self + 0x1AE88) = lbl_8054F950;
-        if (prog != 0) {
-            memcpy(self + 0x1AE40, GXEurgb60Hz480ProgSoft, 0x3C);
+        self->ntsc = 0;
+        self->refreshRate = lbl_8054F950;
+        if (self->progressive != 0) {
+            memcpy(&self->rm, GXEurgb60Hz480ProgSoft, 0x3C);
             fn_800073FC(tbl + 0xF8);
-            *(unsigned short*)(self + 0x1AE46) = h;
-            *(unsigned short*)(self + 0x1AE48) = h;
-            unsigned short var = 0x29E;
-            if (SCGetAspectRatio(self + 0x20000) == 1) var = 0x2AE;
-            *(unsigned short*)(self + 0x1AE4E) = var;
-            *(unsigned short*)(self + 0x1AE50) = h;
-            *(unsigned short*)(self + 0x1AE4A) = (unsigned short)((long)(0x2D0 - var) / 2);
-            *(unsigned short*)(self + 0x1AE4C) = (unsigned short)((0x1E0 - h) / 2);
-            *(unsigned char*)(self + 0x1AE72) = 4;
-            *(unsigned char*)(self + 0x1AE73) = 4;
-            *(unsigned char*)(self + 0x1AE74) = 0x10;
-            *(unsigned char*)(self + 0x1AE75) = 0xF;
-            *(unsigned char*)(self + 0x1AE76) = 0x10;
-            *(unsigned char*)(self + 0x1AE77) = 4;
-            *(unsigned char*)(self + 0x1AE78) = 4;
+            self->rm.efbHeight = 0x1C8;
+            self->rm.xfbHeight = 0x1C8;
+            self->rm.viWidth = (SCGetAspectRatio() == 1) ? 0x2AE : 0x29E;
+            self->rm.viHeight = 0x1C8;
+            self->rm.viXOrigin = (0x2D0 - self->rm.viWidth) / 2;
+            self->rm.viYOrigin = (0x1E0 - self->rm.viHeight) / 2;
+            self->rm.vfilter[0] = 4;
+            self->rm.vfilter[1] = 4;
+            self->rm.vfilter[2] = 0x10;
+            self->rm.vfilter[3] = 0xF;
+            self->rm.vfilter[4] = 0x10;
+            self->rm.vfilter[5] = 4;
+            self->rm.vfilter[6] = 4;
         } else if (SCGetEuRgb60Mode() == 1) {
-            memcpy(self + 0x1AE40, GXEurgb60Hz480IntDf, 0x3C);
+            memcpy(&self->rm, GXEurgb60Hz480IntDf, 0x3C);
             fn_800073FC(tbl + 0x130);
-            *(unsigned short*)(self + 0x1AE46) = h;
-            *(unsigned short*)(self + 0x1AE48) = h;
-            unsigned short var = 0x29E;
-            if (SCGetAspectRatio(self + 0x20000) == 1) var = 0x2AE;
-            *(unsigned short*)(self + 0x1AE4E) = var;
-            *(unsigned short*)(self + 0x1AE50) = h;
-            *(unsigned short*)(self + 0x1AE4A) = (unsigned short)((long)(0x2D0 - var) / 2);
-            *(unsigned short*)(self + 0x1AE4C) = (unsigned short)((0x1E0 - h) / 2);
+            self->rm.efbHeight = 0x1C8;
+            self->rm.xfbHeight = 0x1C8;
+            self->rm.viWidth = (SCGetAspectRatio() == 1) ? 0x2AE : 0x29E;
+            self->rm.viHeight = 0x1C8;
+            self->rm.viXOrigin = (0x2D0 - self->rm.viWidth) / 2;
+            self->rm.viYOrigin = (0x1E0 - self->rm.viHeight) / 2;
         } else {
-            memcpy(self + 0x1AE40, &sp8, 0x3C);
+            memcpy(&self->rm, &pal, 0x3C);
             fn_800073FC(tbl + 0x168);
-            unsigned short h2 = 0x21E;
-            *(unsigned short*)(self + 0x1AE46) = h;
-            *(unsigned short*)(self + 0x1AE48) = h2;
-            unsigned short var = 0x29A;
-            if (SCGetAspectRatio(self + 0x20000) == 1) var = 0x2AA;
-            *(unsigned short*)(self + 0x1AE4E) = var;
-            *(unsigned short*)(self + 0x1AE50) = h2;
-            *(unsigned short*)(self + 0x1AE4A) = (unsigned short)((long)(0x2D0 - var) / 2);
-            *(unsigned short*)(self + 0x1AE4C) = (unsigned short)((0x23E - h2) / 2);
+            self->rm.efbHeight = 0x1C8;
+            self->rm.xfbHeight = 0x21E;
+            self->rm.viWidth = (SCGetAspectRatio() == 1) ? 0x2AA : 0x29A;
+            self->rm.viHeight = 0x21E;
+            self->rm.viXOrigin = (0x2D0 - self->rm.viWidth) / 2;
+            self->rm.viYOrigin = (0x23E - self->rm.viHeight) / 2;
         }
         break;
     case 5:
-        *(long*)(self + 0x1AE80) = 0;
-        *(float*)(self + 0x1AE88) = lbl_8054F288;
-        if (prog != 0) {
-            memcpy(self + 0x1AE40, GXEurgb60Hz480ProgSoft, 0x3C);
+        self->ntsc = 0;
+        self->refreshRate = lbl_8054F288;
+        if (self->progressive != 0) {
+            memcpy(&self->rm, GXEurgb60Hz480ProgSoft, 0x3C);
             fn_800073FC(tbl + 0x19C);
-            *(unsigned char*)(self + 0x1AE72) = 4;
-            *(unsigned char*)(self + 0x1AE73) = 4;
-            *(unsigned char*)(self + 0x1AE74) = 0x10;
-            *(unsigned char*)(self + 0x1AE75) = 0xF;
-            *(unsigned char*)(self + 0x1AE76) = 0x10;
-            *(unsigned char*)(self + 0x1AE77) = 4;
-            *(unsigned char*)(self + 0x1AE78) = 4;
+            self->rm.vfilter[0] = 4;
+            self->rm.vfilter[1] = 4;
+            self->rm.vfilter[2] = 0x10;
+            self->rm.vfilter[3] = 0xF;
+            self->rm.vfilter[4] = 0x10;
+            self->rm.vfilter[5] = 4;
+            self->rm.vfilter[6] = 4;
         } else {
-            memcpy(self + 0x1AE40, GXEurgb60Hz480IntDf, 0x3C);
+            memcpy(&self->rm, GXEurgb60Hz480IntDf, 0x3C);
             fn_800073FC(tbl + 0x1D8);
         }
-        *(unsigned short*)(self + 0x1AE46) = h;
-        *(unsigned short*)(self + 0x1AE48) = h;
-        {
-            unsigned short var = 0x29E;
-            if (SCGetAspectRatio(self + 0x20000) == 1) var = 0x2AE;
-            *(unsigned short*)(self + 0x1AE4E) = var;
-            *(unsigned short*)(self + 0x1AE50) = h;
-            *(unsigned short*)(self + 0x1AE4A) = (unsigned short)((long)(0x2D0 - var) / 2);
-            *(unsigned short*)(self + 0x1AE4C) = (unsigned short)((0x1E0 - h) / 2);
-        }
+        self->rm.efbHeight = 0x1C8;
+        self->rm.xfbHeight = 0x1C8;
+        self->rm.viWidth = (SCGetAspectRatio() == 1) ? 0x2AE : 0x29E;
+        self->rm.viHeight = 0x1C8;
+        self->rm.viXOrigin = (0x2D0 - self->rm.viWidth) / 2;
+        self->rm.viYOrigin = (0x1E0 - self->rm.viHeight) / 2;
         break;
     }
-    unsigned long t870 = *(unsigned long*)(self + 0x870);
-    unsigned short efb = *(unsigned short*)(self + 0x1AE46);
-    *(unsigned short*)(self + 0x1AE44) = (unsigned short)t870;
-    *(unsigned long*)(self + 0x874) = efb;
-    *(unsigned long*)(self + 0x884) = efb;
-    *(unsigned long*)(self + 0x868) = efb;
+    self->rm.fbWidth = self->width;
+    self->height = self->rm.efbHeight;
+    self->x884 = self->rm.efbHeight;
+    self->x868 = self->rm.efbHeight;
     OSRestoreInterrupts(level);
 }
 
@@ -591,31 +600,78 @@ void K3D_S::UpdateViewProjMatrixInternal() {
     GXSetProjection(s + 0x1AF18, type);
 }
 
-// View matrix: copies the input to +0x210, builds the inverse-like matrix at +0x250 (3x3 transpose, last row
-// from the translation row, paired-single asm in the original) and transposes it into +0x290.
-// NONMATCHING: 10.9% codegen (scalar form; the target uses ps_merge/ps_madds); logic verified against the asm.
-// Note: the target's last row uses ps_sum0 and sums only V20*V30 and V22*V32 (not the V21*V31 term).
+// View matrix: copies the input to +0x210, stores its rigid inverse at +0x250 (inlined MTH_Matrix44InvertOrtho:
+// 3x3 transpose, column 3 = (0,0,0,1), translation row = -(t * R^T) via the inlined MTH_Matrix44Vec3Transform)
+// and the transpose of that inverse at +0x290. Paired-single asm of register variables: CW schedules it and
+// forwards the stores of the first part into the loads of the second (ps_mr). Declaration order found by search.
+// NONMATCHING: 97.3% float register allocation; logic verified block by block
 void K3D_S::SetViewMatrix(MTH_tt_Matrix44* m) {
     char* s = (char*)this;
     fn_80282494(s + 0x210, m);
-    float* v = (float*)(s + 0x210);
-    float* t = (float*)(s + 0x250);
-    t[0] = v[0];
-    t[1] = v[4];
-    t[2] = v[8];
-    t[3] = 0.0f;
-    t[4] = v[1];
-    t[5] = v[5];
-    t[6] = v[9];
-    t[7] = 0.0f;
-    t[8] = v[2];
-    t[9] = v[6];
-    t[10] = v[10];
-    t[11] = 0.0f;
-    t[12] = -(v[2] * v[14] + (v[1] * v[13] + v[0] * v[12]));
-    t[13] = -(v[6] * v[14] + (v[5] * v[13] + v[4] * v[12]));
-    t[14] = 1.0f - v[8] * v[12] - v[10] * v[14];
-    t[15] = 1.0f;
+    register const float* i = (const float*)(s + 0x210);
+    register float* o = (float*)(s + 0x250);
+    register float b1;
+    register float a6;
+    register float a0;
+    register float a1;
+    register float a3;
+    register float a7;
+    register float b4;
+    register float b3;
+    register float b0;
+    register float b5;
+    register float b2;
+    register float a8;
+    register float z = 0.0f;
+    register float one = 1.0f;
+    register float a4;
+    register float a5;
+    asm {
+        psq_l a5, 0x30(i), 0, 0
+        psq_l a7, 0x0(i), 0, 0
+        psq_l a1, 0x10(i), 0, 0
+        ps_neg a8, a5
+        lfs a0, 0x38(i)
+        ps_merge00 a4, a7, a1
+        psq_l a6, 0x8(i), 0, 0
+        ps_merge11 a3, a7, a1
+        psq_l a7, 0x20(i), 0, 0
+        fneg a0, a0
+        psq_st a3, 0x10(o), 0, 0
+        ps_merge11 a3, a7, a7
+        psq_l a5, 0x18(i), 0, 0
+        psq_st a4, 0x0(o), 0, 0
+        ps_merge00 a4, a6, a5
+        psq_l a6, 0x28(i), 0, 0
+        stfs one, 0x3c(o)
+        stfs z, 0xc(o)
+        stfs z, 0x1c(o)
+        stfs z, 0x2c(o)
+        psq_st a4, 0x20(o), 0, 0
+        stfs a7, 0x8(o)
+        stfs a3, 0x18(o)
+        stfs a6, 0x28(o)
+        stfs a0, 0x38(o)
+        psq_st a8, 0x30(o), 0, 0
+        psq_l b0, 0x30(o), 0, 0
+        psq_l b2, 0x0(o), 0, 0
+        psq_l b1, 0x38(o), 1, 0
+        ps_muls0 b3, b2, b0
+        psq_l b2, 0x10(o), 0, 0
+        psq_l b5, 0x18(o), 1, 0
+        ps_madds1 b4, b2, b0, b3
+        psq_l b2, 0x20(o), 0, 0
+        ps_madds0 b3, b2, b1, b4
+        psq_l b4, 0x8(o), 1, 0
+        ps_merge00 b2, b4, b5
+        psq_l b5, 0x28(o), 1, 0
+        psq_st b3, 0x30(o), 0, 0
+        ps_mul b4, b0, b2
+        ps_mul b2, b1, b5
+        ps_sum0 b0, b4, b5, b4
+        ps_add b0, b2, b0
+        psq_st b0, 0x38(o), 1, 0
+    }
     MTH_Matrix44Transpose__FP15MTH_tt_Matrix44PC15MTH_tt_Matrix44((MTH_tt_Matrix44*)(s + 0x290), (const MTH_tt_Matrix44*)(s + 0x250));
 }
 
@@ -680,17 +736,21 @@ void K3D_S::SetWorldMatrix(const MTH_tt_TrMatrix* m) {
     UpdateWorldMatrixInternal();
 }
 
-// Copies the first two rows of a 4x4 matrix into the world block at +0x2D0 (paired-single asm), copies the
-// remaining rows with fn_801A6374 and rebuilds the world matrix.
-// NONMATCHING: 77.4% frame layout (target keeps this and m in r30/r31 across the calls); logic verified
+// Copies a 4x4 matrix into the world block at +0x2D0 (first 16 bytes with indexed paired-single loads/stores,
+// the other three rows with fn_801A6374, the paired-single 16-byte copy) and rebuilds the GX world matrices.
+// NONMATCHING: 91.0% scheduling of the mr r30/r31 copies around the second psq_lx; logic verified
 extern "C" void fn_80298524(K3D_S* self, const MTH_tt_Matrix44* m) {
     register char* _d = (char*)self;
     register const char* _s = (const char*)m;
+    register double a;
+    register unsigned long o1 = 0x2d0;
+    register unsigned long o2 = 8;
+    register unsigned long o3 = 0x2d8;
     asm {
-        psq_l f0, 0x0(_s), 0, 0
-        psq_st f0, 0x2d0(_d), 0, 0
-        psq_l f0, 0x8(_s), 0, 0
-        psq_st f0, 0x2d8(_d), 0, 0
+        psq_lx a, 0, _s, 0, 0
+        psq_stx a, _d, o1, 0, 0
+        psq_lx a, _s, o2, 0, 0
+        psq_stx a, _d, o3, 0, 0
     }
     fn_801A6374((char*)self + 0x2e0, (const char*)m + 0x10);
     fn_801A6374((char*)self + 0x2f0, (const char*)m + 0x20);

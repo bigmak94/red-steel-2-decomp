@@ -10,7 +10,6 @@
 #define LF(p, off) (*(float*)((char*)(p) + (off)))
 #define LB(p, off) (*(unsigned char*)((char*)(p) + (off)))
 #define VT_OF(p) (*(void***)(void*)(p))                    // vptr at +0
-#define BVVT(p) (*(void***)((char*)(void*)(p) + 4))        // BV vptr at +4
 
 struct OBJ {
     void* po_ModifierGetAt(unsigned long i);
@@ -20,7 +19,7 @@ struct MDF;
 struct LIG;
 struct LOA_tt_Ref { char pad0[4]; unsigned long size; OBJ* obj; };      // +4 size, +8 OBJ*
 struct MTH_tt_Box { MTH_tt_Vector3 center; MTH_tt_Vector3 lo; MTH_tt_Vector3 hi; };   // 0x24
-struct BV_BoundingVolume;
+class BV_BoundingVolume;
 struct BV_OOBox;
 struct BV_Sphere;
 struct BV_Pyramid;
@@ -63,6 +62,7 @@ struct BVPool_ {
     unsigned long max;            // 0x08
     unsigned long n;              // 0x0C items per new page
     unsigned long align;          // 0x10
+    inline __attribute__((always_inline)) void* At(unsigned long i) { return data[i]; }
 };
 struct BVPage { unsigned long freeHead; unsigned long n; unsigned long used; char* items; };   // TOOdynpool<T>::PoolHeader fields
 extern BVPool_* lbl_8054DB40;     // BV_Infinite pool (stride 0x10)
@@ -79,14 +79,11 @@ extern "C" long fn_8001AD70(void* pool, unsigned long n);
 extern "C" long fn_8001707C(void* pool, unsigned long n);
 extern "C" long fn_80019304(void* pool, unsigned long n);
 extern "C" void fn_8001594C(MTH_tt_Vector3* v);
-extern "C" void* __ct__8BV_OOBoxFv(void* self);
-extern "C" void* __ct__9BV_SphereFv(void* self);
-extern "C" void* __ct__10BV_PyramidFv(void* self);
-extern "C" void* __ct__11BV_InfiniteFv(void* self);
 extern "C" void* fn_800B8378(unsigned long size);
 extern "C" void* fn_800B8548(unsigned long size);
 extern "C" void fn_800B7884(void* self);
-extern "C" void fn_800B7A34(void* self);
+struct LIG_;
+extern "C" void fn_800B7A34(LIG_* self);
 extern "C" void fn_8026B814(void* p);
 extern "C" void fn_8026BB98(void* p, long handle);
 extern "C" void fn_801109FC(void* obj, long a, long b);
@@ -96,9 +93,6 @@ extern "C" long fn_8003101C(void* res, LOA_tt_Ref* ref, unsigned long* out, unsi
 extern "C" void fn_800312A4(unsigned long, void**, LIG* (*cb)(LOA_tt_Ref*), OBJ*, long);
 extern "C" void* memcpy(void* d, const void* s, unsigned long n);
 
-struct BV_Sphere { void Build(const MTH_tt_Vector3& c, float r); };
-struct BV_Pyramid { void Build(float a, float b); };
-struct BV_OOBox { void Build(const MTH_tt_Vector3& a, const MTH_tt_Vector3& b); };
 
 struct LIG {
     void CheckParamsOmniRT(K3D_tt_LightOmni_* p);
@@ -146,21 +140,18 @@ void LIG::CheckParamsDepthDarkLight(K3D_tt_LightDepthDark_* p) {
 }
 
 // ---- 0x800B7770: void LIG::CheckParamsModifierLight(K3D_tt_LightModifier_*)
-// Flag bit 0x4 at +0x6D. The flagged path runs as paired-single lanes (ps_sub + ps_sel = max or min per lane),
-// written as one asm block with the target's registers.
-// NONMATCHING: 86% logic verified (all paths follow the asm), scalar register allocation and the paired-single
-// scheduling differ
+// Flag bit 0x4 at +0x6D. Kind 0 (sphere): radius +0x10 and +0x20 clamped to >= 0 (and +0x10 = max of both when
+// flagged). Box kind: flagged = union of the box +0x30..+0x44 with the box +0x54..+0x68 (ps_sub + ps_sel = per-lane
+// max for the high corner +0x3C, min for the low corner +0x30), otherwise the 9 words +0x24 are copied to +0x48.
+// The asm block uses register variables; their declaration order decides the f-register colouring.
 void LIG::CheckParamsModifierLight(K3D_tt_LightModifier_* p) {
     float* f = (float*)p;
     unsigned long* w = (unsigned long*)p;
     unsigned char* b = (unsigned char*)p;
     if (w[0] == 0) {
         if ((b[0x6d] & 4) != 0) {
-            float c = f[4];
-            float a = f[8];
-            a = (float)__fsel(a, a, 0.0);
-            f[8] = a;
-            f[4] = (float)__fsel(a - c, a, c);
+            f[8] = (float)__fsel(f[8], f[8], 0.0);
+            f[4] = (float)__fsel(f[8] - f[4], f[8], f[4]);
         } else {
             float c = f[4];
             c = (float)__fsel(c, c, 0.0);
@@ -171,27 +162,28 @@ void LIG::CheckParamsModifierLight(K3D_tt_LightModifier_* p) {
     }
     if ((b[0x6d] & 4) != 0) {
         register float* _p = f;
+        register float d1, b1, a1, d0, b0, a0, d3, b3, a3, d2, b2, a2;
         asm {
-            psq_l f5, 0x3c(_p), 0, 0
-            psq_l f4, 0x60(_p), 0, 0
-            psq_l f2, 0x44(_p), 1, 0
-            psq_l f1, 0x68(_p), 1, 0
-            ps_sub f3, f5, f4
-            psq_l f8, 0x30(_p), 0, 0
-            ps_sub f0, f2, f1
-            psq_l f7, 0x54(_p), 0, 0
-            ps_sel f3, f3, f5, f4
-            psq_l f5, 0x38(_p), 1, 0
-            ps_sub f6, f8, f7
-            psq_l f4, 0x5c(_p), 1, 0
-            ps_sel f0, f0, f2, f1
-            psq_st f3, 0x3c(_p), 0, 0
-            ps_sub f1, f5, f4
-            ps_sel f6, f6, f7, f8
-            psq_st f0, 0x44(_p), 1, 0
-            ps_sel f1, f1, f4, f5
-            psq_st f6, 0x30(_p), 0, 0
-            psq_st f1, 0x38(_p), 1, 0
+            psq_l a0, 0x3c(_p), 0, 0
+            psq_l b0, 0x60(_p), 0, 0
+            ps_sub d0, a0, b0
+            ps_sel d0, d0, a0, b0
+            psq_st d0, 0x3c(_p), 0, 0
+            psq_l a1, 0x44(_p), 1, 0
+            psq_l b1, 0x68(_p), 1, 0
+            ps_sub d1, a1, b1
+            ps_sel d1, d1, a1, b1
+            psq_st d1, 0x44(_p), 1, 0
+            psq_l a2, 0x30(_p), 0, 0
+            psq_l b2, 0x54(_p), 0, 0
+            ps_sub d2, a2, b2
+            ps_sel d2, d2, b2, a2
+            psq_st d2, 0x30(_p), 0, 0
+            psq_l a3, 0x38(_p), 1, 0
+            psq_l b3, 0x5c(_p), 1, 0
+            ps_sub d3, a3, b3
+            ps_sel d3, d3, b3, a3
+            psq_st d3, 0x38(_p), 1, 0
         }
     } else {
         // 0x24..0x44 (9 words) copied to 0x48..0x68
@@ -279,13 +271,16 @@ extern "C" void fn_800B7884(void* self_) {
     }
 }
 
-// ---- BV helpers used by UpdateBV. Each reuses the current bounding volume when its kind word matches, otherwise
-// takes a new one, installs it in the instance (SetBV) and drops one reference (refs at +0x0C).
-// Raw item of the Pyramid pool (the caller runs the constructor). Same page logic as fn_800B8378.
-static void* BVRawPyramid() {
-    BVPool_* pool = lbl_8054DB50;
-    for (unsigned long i = 0; i < pool->count; i++) {
-        void* item = ((TOOdynpool<BV_Pyramid>::PoolHeader*)pool->data[i])->po_AllocItem();
+// ---- BV pool allocation inlined by UpdateBV (TOOdynpool<T>::po_Alloc): first page with a free item, otherwise a
+// new page (header 0x10 + alignment pad + n items, free list 0,1,..,n-1,-1) is pushed on the page vector.
+// The original inlines these value-returning helpers with branches, which needs always_inline here.
+#define BV_INLINE inline __attribute__((always_inline))
+// (No nested inline calls inside: CodeWarrior does not inline calls made inside an always_inline function
+// that has branches. The pool's resize function comes in as a pointer and becomes a direct call.)
+template <class T> BV_INLINE void* BVPoolAlloc(BVPool_* pool, unsigned long stride, long (*grow)(void*, unsigned long)) {
+    unsigned long i;
+    for (i = 0; i < pool->count; i++) {
+        void* item = ((typename TOOdynpool<T>::PoolHeader*)pool->data[i])->po_AllocItem();
         if (item != 0) {
             return item;
         }
@@ -294,20 +289,26 @@ static void* BVRawPyramid() {
     unsigned long rem = 0x10 % align;
     unsigned long pad = (rem != 0) ? align - rem : 0;
     unsigned long hdr = pad + 0x10;
-    unsigned long bytes = hdr + pool->n * 28;
+    unsigned long bytes = hdr + pool->n * stride;
     char* page = (char*)fn_800401B0(lbl_804A807C, bytes, align, *(void**)((char*)fn_80007368(lbl_804A807C) + 0x24));
     if (page != 0) {
+        // PoolHeader(n, items) constructed in place (placement new tests the page for 0)
         BVPage* ph = (BVPage*)page;
+        unsigned long n = pool->n;
+        char* mem = page + hdr;
         ph->freeHead = 0;
-        ph->n = pool->n;
+        ph->n = n;
         ph->used = 0;
-        char* items = page + hdr;
-        ph->items = (items != 0) ? items : page + 0x10;
+        if (mem != 0) {
+            ph->items = mem;
+        } else {
+            ph->items = (char*)(ph + 1);
+        }
+        unsigned long k;
         char* it = ph->items;
-        unsigned long cnt = pool->n - 1;
-        for (unsigned long k = 0; k < cnt; k++) {
+        for (k = 0; k < n - 1; k++) {
             *(unsigned long*)it = k + 1;
-            it += 28;
+            it += stride;
         }
         *(long*)it = -1;
     }
@@ -321,7 +322,7 @@ static void* BVRawPyramid() {
         if (nc < 4) {
             nc = 4;
         }
-        ok = fn_80019304(pool, nc);
+        ok = grow(pool, nc);
     } else {
         ok = 1;
     }
@@ -329,222 +330,231 @@ static void* BVRawPyramid() {
         pool->data[pool->count] = page;
         unsigned long c = pool->count + 1;
         if (c > pool->max) {
-            fn_80019304(pool, c);
+            grow(pool, c);
         }
         pool->count = c;
     }
-    return ((TOOdynpool<BV_Pyramid>::PoolHeader*)pool->data[pool->count - 1])->po_AllocItem();
+    unsigned long last = pool->count - 1;
+    return ((typename TOOdynpool<T>::PoolHeader*)pool->data[last])->po_AllocItem();
 }
 
-// Raw item of the Infinite pool (the caller runs the constructor). Same page logic as fn_800B8378.
-static void* BVRawInfinite() {
-    BVPool_* pool = lbl_8054DB40;
-    for (unsigned long i = 0; i < pool->count; i++) {
-        void* item = ((TOOdynpool<BV_Infinite>::PoolHeader*)pool->data[i])->po_AllocItem();
-        if (item != 0) {
-            return item;
-        }
-    }
-    unsigned long align = pool->align;
-    unsigned long rem = 0x10 % align;
-    unsigned long pad = (rem != 0) ? align - rem : 0;
-    unsigned long hdr = pad + 0x10;
-    unsigned long bytes = hdr + pool->n * 16;
-    char* page = (char*)fn_800401B0(lbl_804A807C, bytes, align, *(void**)((char*)fn_80007368(lbl_804A807C) + 0x24));
-    if (page != 0) {
-        BVPage* ph = (BVPage*)page;
-        ph->freeHead = 0;
-        ph->n = pool->n;
-        ph->used = 0;
-        char* items = page + hdr;
-        ph->items = (items != 0) ? items : page + 0x10;
-        char* it = ph->items;
-        unsigned long cnt = pool->n - 1;
-        for (unsigned long k = 0; k < cnt; k++) {
-            *(unsigned long*)it = k + 1;
-            it += 16;
-        }
-        *(long*)it = -1;
-    }
-    long ok;
-    if (pool->data == 0 || pool->count == pool->max) {
-        unsigned long mx = pool->max;
-        unsigned long nc = ((mx * 3) >> 1) + 4;
-        if (nc > mx * 2) {
-            nc = mx * 2;
-        }
-        if (nc < 4) {
-            nc = 4;
-        }
-        ok = fn_8001707C(pool, nc);
-    } else {
-        ok = 1;
-    }
-    if (ok != 0) {
-        pool->data[pool->count] = page;
-        unsigned long c = pool->count + 1;
-        if (c > pool->max) {
-            fn_8001707C(pool, c);
-        }
-        pool->count = c;
-    }
-    return ((TOOdynpool<BV_Infinite>::PoolHeader*)pool->data[pool->count - 1])->po_AllocItem();
-}
+// Bounding volumes: kind word +0x00 (0 sphere, 1 OOBox, 3 pyramid, 4 infinite), vptr +0x04, references +0x0C.
+// CodeWarrior puts the vptr after the first data member, as here. Slot +0x10 takes a MTH_tt_Box.
+class BV_BoundingVolume {
+public:
+    unsigned long type;           // 0x00
+    virtual void vf0();
+    virtual void vf1();
+    virtual void SetBox(MTH_tt_Box* box);          // +0x10
+    virtual void vf3(); virtual void vf4(); virtual void vf5(); virtual void vf6(); virtual void vf7();
+    virtual void vf8(); virtual void vf9(); virtual void vf10();
+    virtual void GetOOBox(MTH_tt_Box* box);        // +0x34
+    virtual void vf12(); virtual void vf13();
+    virtual void GetAABox(void* matrix, MTH_tt_Box* box);   // +0x40
+    char pad8[4];
+    unsigned long refs;           // 0x0C
+};
+class BV_Sphere : public BV_BoundingVolume {
+public:
+    char pad10[0x10];
+    BV_Sphere();
+    static void* operator new(unsigned long size) { return fn_800B8548(size); }
+    void Build(const MTH_tt_Vector3& c, float r);
+};
+class BV_OOBox : public BV_BoundingVolume {
+public:
+    char pad10[0x18];
+    BV_OOBox();
+    static void* operator new(unsigned long size) { return fn_800B8378(size); }
+    void Build(const MTH_tt_Vector3& a, const MTH_tt_Vector3& b);
+};
+class BV_Pyramid : public BV_BoundingVolume {
+public:
+    char pad10[0xC];
+    BV_Pyramid();
+    static void* operator new(unsigned long) { return BVPoolAlloc<BV_Pyramid>(lbl_8054DB50, 0x1C, fn_80019304); }
+    void Build(float a, float b);
+};
+class BV_Infinite : public BV_BoundingVolume {
+public:
+    BV_Infinite();
+    static void* operator new(unsigned long) { return BVPoolAlloc<BV_Infinite>(lbl_8054DB40, 0x10, fn_8001707C); }
+};
 
-static void* BVInstall(LIG* self, void* nb) {
-    K3D_GraphicInstance* inst = (K3D_GraphicInstance*)((char*)self + 0x20);
-    inst->SetBV((BV_BoundingVolume*)nb);
-    LW(nb, 0x0C) = LW(nb, 0x0C) - 1;
-    return nb;
-}
+// Kind 10 reads its block through a ternary on kind == 11 (both arms load +0xF0; the member access keeps the
+// compiler from merging them, as in the original).
+struct LIG_ModWrap_ { char dd[0x40]; };
+struct LIG_ {
+    char pad0[0x20];
+    K3D_GraphicInstance inst;     // 0x20
+    BV_BoundingVolume* bv;        // 0x24
+    char pad28[0xD8 - 0x28];
+    unsigned char kind;           // 0xD8
+    char padD9[0xF0 - 0xD9];
+    char* params;                 // 0xF0
+};
 
-static void* BVGetSphere(LIG* self) {
-    void* bv = LP(self, 0x24);
-    if (bv != 0 && LW(bv, 0) == 0) {
-        return bv;
+// Reuse the current volume when its kind word matches, otherwise install a new one (SetBV takes a reference).
+#define LIG_M_GetBV(T, bvar, self, typ)                                    \
+    bvar = (T*)(self)->bv;                                                  \
+    if (bvar == 0 || bvar->type != (typ)) {                                 \
+        bvar = new T;                                                       \
+        (self)->inst.SetBV(bvar);                       \
+        bvar->refs--;                                                       \
     }
-    void* nb = fn_800B8548(0x20);
-    if (nb != 0) {
-        nb = __ct__9BV_SphereFv(nb);
-    }
-    return BVInstall(self, nb);
-}
 
-static void* BVGetOOBox(LIG* self) {
-    void* bv = LP(self, 0x24);
-    if (bv != 0 && LW(bv, 0) == 1) {
-        return bv;
-    }
-    void* nb = fn_800B8378(0x28);
-    if (nb != 0) {
-        nb = __ct__8BV_OOBoxFv(nb);
-    }
-    return BVInstall(self, nb);
-}
-
-static void* BVGetPyramid(LIG* self) {
-    void* bv = LP(self, 0x24);
-    if (bv != 0 && LW(bv, 0) == 3) {
-        return bv;
-    }
-    void* nb = BVRawPyramid();
-    if (nb != 0) {
-        nb = __ct__10BV_PyramidFv(nb);
-    }
-    return BVInstall(self, nb);
-}
-
-static void* BVGetInfinite(LIG* self) {
-    void* nb = BVRawInfinite();
-    if (nb != 0) {
-        nb = __ct__11BV_InfiniteFv(nb);
-    }
-    return BVInstall(self, nb);
-}
-
-// ---- Sphere center/radius path shared by kinds 0, 3, 7, 10 and 11 (the asm repeats it per kind).
-static void UpdateSphere(LIG* self, void* sub, float radius) {
-    MTH_tt_Vector3 center;
-    fn_8001594C(&center);
-    void* bv = BVGetSphere(self);
-    ((BV_Sphere*)bv)->Build(center, radius);
-}
+#define MTH_M_VecSetZero(v) { register MTH_tt_Vector3* _v = (v); register float _z = 0.0f; _v->z = _z;     \
+    asm { ps_merge00 _z, _z, _z; psq_st _z, 0(_v), 0, 0 } }
 
 // ---- 0x800B7A34: void LIG::UpdateBV() (fn_800B7A34): rebuilds the bounding volume for the light kind.
-// Kinds 1 and 8 keep the volume. The OOBox kinds (5, 6, 9, 10, 11) build a box from the parameter block and call
-// the volume's virtual slot 4 with it.
-// NONMATCHING: 13.8% logic verified (13 kinds, block order follows the jump table); the asm inlines the pool
-// loops of the Infinite and Pyramid pools and calls __as__ for the vector copies, here they are helper calls and
-// plain struct copies
-extern "C" void fn_800B7A34(void* self_) {
-    LIG* self = (LIG*)self_;
-    unsigned char kind = LB(self, 0xD8);
+// Kinds 1 and 8 keep the volume; 2/13 infinite; 4 pyramid; 0/3/12/7 sphere of radius +0x1C around the origin;
+// 10/11 sphere (+0x10) or OOBox; 5/6/9 an OOBox from a box built from the parameter block (virtual slot +0x10).
+// Case bodies are in the asm's block order (jump table); the identical sphere cases are separate bodies.
+// NONMATCHING: 98.5% logic verified block by block, callee-saved register colouring differs (self r29 vs r28)
+extern "C" void fn_800B7A34(LIG_* self) {
+    MTH_tt_Box box;
+    char* sub;
+    unsigned char kind = self->kind;
     switch (kind) {
     case 9: {
-        void* sub = LP(self, 0xF0);
-        MTH_tt_Box box;
-        box.center.x = 0.0f;
-        box.center.y = 0.0f;
-        box.center.z = 0.0f;
-        box.lo = *(MTH_tt_Vector3*)((char*)sub + 0x08);
-        box.hi = *(MTH_tt_Vector3*)((char*)sub + 0x14);
-        void* bv = BVGetOOBox(self);
-        ((void (*)(void*, void*))BVVT(bv)[4])(bv, &box);
+        sub = self->params;
+        BV_OOBox* bv;
+        box.hi = *(MTH_tt_Vector3*)(sub + 0x14);
+        box.lo = *(MTH_tt_Vector3*)(sub + 0x08);
+        MTH_M_VecSetZero(&box.center);
+        LIG_M_GetBV(BV_OOBox, bv, self, 1);
+        bv->SetBox(&box);
         break;
     }
     case 2:
     case 13: {
-        void* bv = LP(self, 0x24);
-        if (bv != 0 && LW(bv, 0) == 4) {
+        BV_Infinite* bv = (BV_Infinite*)self->bv;
+        if (bv != 0 && bv->type == 4) {
             break;
         }
-        BVGetInfinite(self);
+        bv = new BV_Infinite;
+        self->inst.SetBV(bv);
+        bv->refs--;
         break;
     }
     case 4: {
-        void* sub = LP(self, 0xF0);
-        void* bv = BVGetPyramid(self);
-        ((BV_Pyramid*)bv)->Build(LF(sub, 0x1C), LF(sub, 0x24));
+        BV_Pyramid* bv;
+        bv = (BV_Pyramid*)self->bv;
+        sub = self->params;
+        if (bv == 0 || bv->type != 3) {
+            bv = new BV_Pyramid;
+            self->inst.SetBV(bv);
+            bv->refs--;
+        }
+        bv->Build(*(float*)(sub + 0x1C), *(float*)(sub + 0x24));
         break;
     }
-    case 0:
+    case 0: {
+        sub = self->params;
+        BV_Sphere* bv;
+        fn_8001594C(&box.center);
+        LIG_M_GetBV(BV_Sphere, bv, self, 0);
+        bv->Build(box.center, *(float*)(sub + 0x1C));
+        break;
+    }
     case 3:
-    case 12:
+    case 12: {
+        sub = self->params;
+        BV_Sphere* bv;
+        fn_8001594C(&box.center);
+        LIG_M_GetBV(BV_Sphere, bv, self, 0);
+        bv->Build(box.center, *(float*)(sub + 0x1C));
+        break;
+    }
     case 7: {
-        void* sub = LP(self, 0xF0);
-        UpdateSphere(self, sub, LF(sub, 0x1C));
+        sub = self->params;
+        BV_Sphere* bv;
+        fn_8001594C(&box.center);
+        LIG_M_GetBV(BV_Sphere, bv, self, 0);
+        bv->Build(box.center, *(float*)(sub + 0x1C));
         break;
     }
     case 11: {
-        void* sub = LP(self, 0xF0);
-        if (LW(sub, 0) == 0) {
-            UpdateSphere(self, sub, LF(sub, 0x10));
+        sub = self->params;
+        if (*(unsigned long*)sub == 0) {
+            BV_Sphere* bv;
+            fn_8001594C(&box.center);
+            LIG_M_GetBV(BV_Sphere, bv, self, 0);
+            bv->Build(box.center, *(float*)(sub + 0x10));
         } else {
-            void* bv = BVGetOOBox(self);
-            ((BV_OOBox*)bv)->Build(*(MTH_tt_Vector3*)((char*)sub + 0x30), *(MTH_tt_Vector3*)((char*)sub + 0x3C));
+            BV_OOBox* bv;
+            LIG_M_GetBV(BV_OOBox, bv, self, 1);
+            bv->Build(*(MTH_tt_Vector3*)(sub + 0x30), *(MTH_tt_Vector3*)(sub + 0x3C));
         }
         break;
     }
     case 10: {
-        void* sub = LP(self, 0xF0);
-        if (LW(sub, 0) == 0) {
-            UpdateSphere(self, sub, LF(sub, 0x10));
+        sub = (kind == 11) ? ((LIG_ModWrap_*)self->params)->dd : self->params;
+        if (*(unsigned long*)sub == 0) {
+            BV_Sphere* bv;
+            fn_8001594C(&box.center);
+            LIG_M_GetBV(BV_Sphere, bv, self, 0);
+            bv->Build(box.center, *(float*)(sub + 0x10));
         } else {
-            void* bv = BVGetOOBox(self);
-            ((BV_OOBox*)bv)->Build(*(MTH_tt_Vector3*)((char*)sub + 0x20), *(MTH_tt_Vector3*)((char*)sub + 0x2C));
+            BV_OOBox* bv;
+            LIG_M_GetBV(BV_OOBox, bv, self, 1);
+            bv->Build(*(MTH_tt_Vector3*)(sub + 0x20), *(MTH_tt_Vector3*)(sub + 0x2C));
         }
         break;
     }
     case 5: {
-        void* sub = LP(self, 0xF0);
-        float c = 0.0f;
-        float s3 = LF(sub, 0x0C), s4 = LF(sub, 0x10), s5 = LF(sub, 0x14);
-        MTH_tt_Box box;
-        box.center.x = c;
-        box.center.y = s4;
-        box.center.z = c;
-        box.hi.x = c + s3;
-        box.hi.y = s4 + s4;
-        box.hi.z = c + s5;
-        box.lo.x = c - s3;
-        box.lo.y = s4 - s4;
-        box.lo.z = c - s5;
-        void* bv = BVGetOOBox(self);
-        ((void (*)(void*, void*))BVVT(bv)[4])(bv, &box);
+        sub = self->params;
+        BV_OOBox* bv;
+        box.center.x = 0.0f;
+        box.center.y = *(float*)(sub + 0x10);
+        box.center.z = 0.0f;
+        {
+            register MTH_tt_Vector3* _c = &box.center;
+            register MTH_tt_Vector3* _h = &box.hi;
+            register MTH_tt_Vector3* _l = &box.lo;
+            register char* _e = sub + 0x0C;
+            register float cxy, cz, t;
+            asm {
+                psq_l cxy, 0(_c), 0, 0
+                psq_l cz, 8(_c), 1, 0
+                psq_l t, 0(_e), 0, 0
+                ps_add t, cxy, t
+                psq_st t, 0(_h), 0, 0
+                psq_l t, 8(_e), 1, 0
+                ps_add t, cz, t
+                psq_st t, 8(_h), 1, 0
+                psq_l t, 0(_e), 0, 0
+                ps_sub t, cxy, t
+                psq_st t, 0(_l), 0, 0
+                psq_l t, 8(_e), 1, 0
+                ps_sub t, cz, t
+                psq_st t, 8(_l), 1, 0
+            }
+        }
+        LIG_M_GetBV(BV_OOBox, bv, self, 1);
+        bv->SetBox(&box);
         break;
     }
     case 6: {
-        void* sub = LP(self, 0xF0);
-        float s3 = LF(sub, 0x0C), s4 = LF(sub, 0x10), s5 = LF(sub, 0x14);
-        MTH_tt_Box box;
-        box.hi.x = s3;
-        box.hi.y = s4;
-        box.hi.z = s5;
-        box.lo.x = -s3;
-        box.lo.y = -s4;
-        box.lo.z = -s5;
-        void* bv = BVGetOOBox(self);
-        ((void (*)(void*, void*))BVVT(bv)[4])(bv, &box);
+        sub = self->params;
+        BV_OOBox* bv;
+        {
+            register MTH_tt_Vector3* _h = &box.hi;
+            register MTH_tt_Vector3* _l = &box.lo;
+            register char* _e = sub + 0x0C;
+            register float xy, n;
+            asm {
+                psq_l xy, 0(_e), 0, 0
+                psq_st xy, 0(_h), 0, 0
+                ps_neg n, xy
+                psq_l xy, 8(_e), 1, 0
+                psq_st xy, 8(_h), 1, 0
+                psq_st n, 0(_l), 0, 0
+            }
+            box.lo.z = -box.hi.z;
+        }
+        LIG_M_GetBV(BV_OOBox, bv, self, 1);
+        bv->SetBox(&box);
         break;
     }
     default:
@@ -553,115 +563,15 @@ extern "C" void fn_800B7A34(void* self_) {
 }
 
 // ---- 0x800B8378: BV_OOBox pool allocation (raw item; the caller runs the constructor). Size argument unused.
-// NONMATCHING: 90.6% logic verified, block layout and register allocation of the pool loop differ
+// NONMATCHING: 98.8% logic verified, register allocation of the page set-up differs
 extern "C" void* fn_800B8378(unsigned long size) {
-    BVPool_* pool = lbl_8054DB48;
-    for (unsigned long i = 0; i < pool->count; i++) {
-        void* item = ((TOOdynpool<BV_OOBox>::PoolHeader*)pool->data[i])->po_AllocItem();
-        if (item != 0) {
-            return item;
-        }
-    }
-    unsigned long align = pool->align;
-    unsigned long rem = 0x10 % align;
-    unsigned long pad = (rem != 0) ? align - rem : 0;
-    unsigned long hdr = pad + 0x10;
-    unsigned long bytes = hdr + pool->n * 0x28;
-    char* page = (char*)fn_800401B0(lbl_804A807C, bytes, align, *(void**)((char*)fn_80007368(lbl_804A807C) + 0x24));
-    if (page != 0) {
-        BVPage* ph = (BVPage*)page;
-        ph->freeHead = 0;
-        ph->n = pool->n;
-        ph->used = 0;
-        char* items = page + hdr;
-        ph->items = (items != 0) ? items : page + 0x10;
-        char* it = ph->items;
-        unsigned long cnt = pool->n - 1;
-        for (unsigned long k = 0; k < cnt; k++) {
-            *(unsigned long*)it = k + 1;
-            it += 0x28;
-        }
-        *(long*)it = -1;
-    }
-    long ok;
-    if (pool->data == 0 || pool->count == pool->max) {
-        unsigned long mx = pool->max;
-        unsigned long nc = ((mx * 3) >> 1) + 4;
-        if (nc > mx * 2) {
-            nc = mx * 2;
-        }
-        if (nc < 4) {
-            nc = 4;
-        }
-        ok = fn_800179D0(pool, nc);
-    } else {
-        ok = 1;
-    }
-    if (ok != 0) {
-        pool->data[pool->count] = page;
-        unsigned long c = pool->count + 1;
-        if (c > pool->max) {
-            fn_800179D0(pool, c);
-        }
-        pool->count = c;
-    }
-    return ((TOOdynpool<BV_OOBox>::PoolHeader*)pool->data[pool->count - 1])->po_AllocItem();
+    return BVPoolAlloc<BV_OOBox>(lbl_8054DB48, 0x28, fn_800179D0);
 }
 
 // ---- 0x800B8548: BV_Sphere pool allocation (raw item; the caller runs the constructor). Size argument unused.
-// NONMATCHING: 90.6% logic verified, block layout and register allocation of the pool loop differ
+// NONMATCHING: 98.8% logic verified, register allocation of the page set-up differs
 extern "C" void* fn_800B8548(unsigned long size) {
-    BVPool_* pool = lbl_8054DB58;
-    for (unsigned long i = 0; i < pool->count; i++) {
-        void* item = ((TOOdynpool<BV_Sphere>::PoolHeader*)pool->data[i])->po_AllocItem();
-        if (item != 0) {
-            return item;
-        }
-    }
-    unsigned long align = pool->align;
-    unsigned long rem = 0x10 % align;
-    unsigned long pad = (rem != 0) ? align - rem : 0;
-    unsigned long hdr = pad + 0x10;
-    unsigned long bytes = hdr + pool->n * 0x20;
-    char* page = (char*)fn_800401B0(lbl_804A807C, bytes, align, *(void**)((char*)fn_80007368(lbl_804A807C) + 0x24));
-    if (page != 0) {
-        BVPage* ph = (BVPage*)page;
-        ph->freeHead = 0;
-        ph->n = pool->n;
-        ph->used = 0;
-        char* items = page + hdr;
-        ph->items = (items != 0) ? items : page + 0x10;
-        char* it = ph->items;
-        unsigned long cnt = pool->n - 1;
-        for (unsigned long k = 0; k < cnt; k++) {
-            *(unsigned long*)it = k + 1;
-            it += 0x20;
-        }
-        *(long*)it = -1;
-    }
-    long ok;
-    if (pool->data == 0 || pool->count == pool->max) {
-        unsigned long mx = pool->max;
-        unsigned long nc = ((mx * 3) >> 1) + 4;
-        if (nc > mx * 2) {
-            nc = mx * 2;
-        }
-        if (nc < 4) {
-            nc = 4;
-        }
-        ok = fn_8001AD70(pool, nc);
-    } else {
-        ok = 1;
-    }
-    if (ok != 0) {
-        pool->data[pool->count] = page;
-        unsigned long c = pool->count + 1;
-        if (c > pool->max) {
-            fn_8001AD70(pool, c);
-        }
-        pool->count = c;
-    }
-    return ((TOOdynpool<BV_Sphere>::PoolHeader*)pool->data[pool->count - 1])->po_AllocItem();
+    return BVPoolAlloc<BV_Sphere>(lbl_8054DB58, 0x20, fn_8001AD70);
 }
 
 // ---- 0x800B8718: void LIG::UpdateRenderState(): visibility registration (the argument is unused).
@@ -688,7 +598,7 @@ extern "C" void fn_800B8718(void* self_) {
 // ---- 0x800B87E4: BV_BoundingVolume* LIG::po_UpdateBVChange(BV_BoundingVolume*): returns the new bounding volume.
 // NONMATCHING: 99.5% register allocation of the call sequence
 BV_BoundingVolume* LIG::po_UpdateBVChange(BV_BoundingVolume* bv) {
-    fn_800B7A34(this);
+    fn_800B7A34((LIG_*)this);
     void* inst = (char*)this + 0x20;
     ((void (*)(void*, void*))VT_OF(inst)[3])(inst, bv);
     return (BV_BoundingVolume*)LP(this, 0x24);
@@ -696,7 +606,6 @@ BV_BoundingVolume* LIG::po_UpdateBVChange(BV_BoundingVolume* bv) {
 
 // ---- 0x800B8830: void LIG::UpdateDisplayMatrix() (fn_800B8830): copies the owner's matrix and fixes the flags.
 // The 64-byte move from +0x88 to +0x48 is eight paired-single pairs (psq_l all first, then psq_st) in an asm block.
-// NONMATCHING: 86.8% logic verified, the flag stores are scheduled around the paired-single block differently
 extern "C" void fn_800B8830(void* self_) {
     LIG* self = (LIG*)self_;
     void* owner = LP(self, 0x18);
@@ -704,8 +613,7 @@ extern "C" void fn_800B8830(void* self_) {
         fn_801109FC(owner, 1, 1);
     }
     memcpy((char*)self + 0x48, LP(owner, 0x0), 0x90);
-    unsigned long fl = LW(self, 0x28) | 0x1000;
-    unsigned long d0 = LW(self, 0xD4) & ~1ul;
+    LW(self, 0xD4) &= ~1ul;
     register char* _s = (char*)self;
     asm {
         psq_l f7, 0x88(_s), 0, 0
@@ -725,22 +633,20 @@ extern "C" void fn_800B8830(void* self_) {
         psq_st f1, 0x78(_s), 0, 0
         psq_st f0, 0x80(_s), 0, 0
     }
-    LW(self, 0xD4) = d0;
-    LW(self, 0x28) = fl;
+    LW(self, 0x28) |= 0x1000;
 }
 
-// NONMATCHING: 99.4% vtable load scheduling
+// ---- 0x800B88EC: long LIG::b_GetOOBox(MTH_tt_Box*)
 long LIG::b_GetOOBox(MTH_tt_Box* box) {
     void* bv = LP(this, 0x24);
     if (bv == 0) {
         return 0;
     }
-    ((void (*)(void*, void*))BVVT(bv)[13])(bv, box);
+    ((BV_BoundingVolume*)bv)->GetOOBox(box);
     return 1;
 }
 
 // ---- 0x800B8930: long LIG::b_GetAABox(MTH_tt_Box*, unsigned long)
-// NONMATCHING: 99.2% vtable load scheduling
 long LIG::b_GetAABox(MTH_tt_Box* box, unsigned long ul) {
     if (ul != 0) {
         return 0;
@@ -749,7 +655,7 @@ long LIG::b_GetAABox(MTH_tt_Box* box, unsigned long ul) {
     if (bv == 0) {
         return 0;
     }
-    ((void (*)(void*, void*, void*))BVVT(bv)[16])(bv, (char*)this + 0x48, box);
+    ((BV_BoundingVolume*)bv)->GetAABox((char*)this + 0x48, box);
     return 1;
 }
 
@@ -824,6 +730,6 @@ void LIG::AfterLoading() {
     LW(this, 0x30) = a | b;
     fn_8026B814(d8);
     fn_800B7884(this);
-    fn_800B7A34(this);
+    fn_800B7A34((LIG_*)this);
     UpdateVIIIfLightModifierBoundedToOBJ();
 }

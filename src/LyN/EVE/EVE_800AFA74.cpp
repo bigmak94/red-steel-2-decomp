@@ -5,7 +5,7 @@
 extern "C" void fn_8007E434(long v);                 // VM push long
 extern "C" long fn_8007E2C0();                       // VM pop long
 extern "C" float fn_8007F238();                      // VM pop float
-extern "C" void* fn_80076DE4(char* universe, char* pool, unsigned long index, unsigned short gen);
+extern "C" unsigned long fn_80076DE4(void* universe, void* table, unsigned short type, unsigned long index);  // ViD::po_ModifierGetByType
 extern "C" void fn_80196B88(void* data, unsigned long i);
 extern "C" void fn_80196F4C(void* data, void* sub, unsigned long i, long a, long b);
 extern "C" void fn_801972F8(void* data, char* item, void* track);
@@ -35,22 +35,11 @@ struct EVE {
     unsigned long f50;                     // 0x50 (count of f4c)
 };
 
-// Slot-pair shuffle that every native of this packet starts with: rebuilds the pending EVE slot when its
-// flag bit 0 is set, then pops it (slot = next slot). Leaves the popped EVE in `cur`.
-#define EVE_SLOT_POP(cur) \
-    unsigned long flags_ = *(unsigned long*)(lbl_8054DDF0 + 0x2380c); \
-    if (flags_ & 1) { \
-        if (flags_ & 0x10000) { \
-            *(void**)(lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)(lbl_8054DD84 + 0x0c) + 0x18, (flags_ & 0xFFFF0000) >> 17, (unsigned short)((flags_ & 0xFFFF) >> 1)); \
-        } else { \
-            *(void**)(lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)(lbl_8054DDF0 + 0x23804) + 0x2c, (flags_ & 0xFFFF0000) >> 17, (unsigned short)((flags_ & 0xFFFF) >> 1)); \
-        } \
-    } \
-    EVE* cur = *(EVE**)(lbl_8054DDF0 + 0x2380c); \
-    *(unsigned long*)(lbl_8054DDF0 + 0x2380c) = *(unsigned long*)(lbl_8054DDF0 + 0x23810);
+// Slot-pair shuffle that every native of this packet starts with (pool take, POP variant): head at ctx+0x2380C,
+// refilled from a modifier handle (fn_80076DE4 = ViD::po_ModifierGetByType) when bit 0 is set; next at +0x23810.
+#define EVE_SLOT_POP(CUR) EVE* CUR; {     char* s_ = (char*)lbl_8054DDF0 + 0x20000;     unsigned long v_ = *(unsigned long*)(s_ + 0x380c);     if (v_ & 1) {         if (v_ & 0x10000) {             *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DD84 + 0xc) + 0x18, (v_ & 0xffff0000) >> 17, (unsigned short)((v_ & 0xffff) >> 1));         } else {             *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)(s_ + 0x3804) + 0x2c, (v_ & 0xffff0000) >> 17, (unsigned short)((v_ & 0xffff) >> 1));         }     }     CUR = *(EVE**)((char*)lbl_8054DDF0 + 0x2380c);     *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = *(unsigned long*)((char*)lbl_8054DDF0 + 0x23810); }
 
 // ---- 0x800AFA74: native, pushes the label4 of label-list entry (pop idx) of the popped EVE
-// NONMATCHING: 87% slot-pair shuffle: state base in r3 instead of r4, pool-base load order
 extern "C" char* fn_800AFA74(char* pc) {
     EVE_SLOT_POP(cur);
     long idx = fn_8007E2C0();
@@ -59,22 +48,16 @@ extern "C" char* fn_800AFA74(char* pc) {
 }
 
 // ---- 0x800AFB54: native, pushes the float time of label entry idx onto the float stack
-// NONMATCHING: 86% slot-pair shuffle as above; float-stack push order
 extern "C" char* fn_800AFB54(char* pc) {
     EVE_SLOT_POP(cur);
     long idx = fn_8007E2C0();
     *(float*)(lbl_8054DE18 + lbl_8054DE20) = cur->f4c[idx].fl0;
-    unsigned long n = lbl_8054DE24;
-    char* p = lbl_8054DE18 + lbl_8054DE20;
-    unsigned long n1 = n + 1;
-    lbl_8054DE1C[n] = p;
-    lbl_8054DE24 = n1;
-    lbl_8054DE20 = lbl_8054DE20 + 4;
+    lbl_8054DE1C[lbl_8054DE24++] = lbl_8054DE18 + lbl_8054DE20;
+    lbl_8054DE20 += 4;
     return pc + 4;
 }
 
 // ---- 0x800AFC70: native, sets flags bit 0 (play) of track idx
-// NONMATCHING: 87% slot-pair shuffle as above
 extern "C" char* fn_800AFC70(char* pc) {
     EVE_SLOT_POP(cur);
     long idx = fn_8007E2C0();
@@ -83,7 +66,6 @@ extern "C" char* fn_800AFC70(char* pc) {
 }
 
 // ---- 0x800AFD54: native, clears flags bit 0 (play) of track idx
-// NONMATCHING: 87% slot-pair shuffle as above
 extern "C" char* fn_800AFD54(char* pc) {
     EVE_SLOT_POP(cur);
     long idx = fn_8007E2C0();
@@ -96,7 +78,6 @@ extern "C" char* fn_800AFD54(char* pc) {
 extern "C" void fn_800AFE3C(EVE* eve, unsigned long idx);
 
 // ---- 0x800AFE60: native, pops idx and calls fn_800AFE3C on the popped EVE
-// NONMATCHING: 87% slot-pair shuffle as above
 extern "C" char* fn_800AFE60(char* pc) {
     EVE_SLOT_POP(cur);
     fn_800AFE3C(cur, fn_8007E2C0());
@@ -114,7 +95,6 @@ long EVE_IsTrackRunning_C(EVE* eve, long idx) {
 }
 
 // ---- 0x800AFF50: native, pushes the play flag of track idx
-// NONMATCHING: 87% slot-pair shuffle as above
 extern "C" char* fn_800AFF50(char* pc) {
     EVE_SLOT_POP(cur);
     long idx = fn_8007E2C0();
@@ -129,7 +109,6 @@ extern "C" void fn_800B0034(EVE* eve, unsigned long idx) {
 }
 
 // ---- 0x800B0068: native, pops idx, then fn_800B0034 on the popped EVE
-// NONMATCHING: 87% slot-pair shuffle as above
 extern "C" char* fn_800B0068(char* pc) {
     EVE_SLOT_POP(cur);
     fn_800B0034(cur, fn_8007E2C0());
@@ -144,7 +123,6 @@ extern "C" void fn_800B0140(EVE* eve, unsigned long idx) {
 }
 
 // ---- 0x800B01A4: native, pops idx, then fn_800B0140 on the popped EVE
-// NONMATCHING: 87% slot-pair shuffle as above
 extern "C" char* fn_800B01A4(char* pc) {
     EVE_SLOT_POP(cur);
     fn_800B0140(cur, fn_8007E2C0());
@@ -158,7 +136,6 @@ extern "C" void fn_800B027C(EVE* eve, unsigned long idx, float t) {
 }
 
 // ---- 0x800B02AC: native, pops a float then idx, then fn_800B027C
-// NONMATCHING: 88% slot-pair shuffle as above; float pop kept in f31
 extern "C" char* fn_800B02AC(char* pc) {
     EVE_SLOT_POP(cur);
     float t = fn_8007F238();

@@ -77,7 +77,7 @@ extern "C" long fn_800312A4(void* a, void* b, void* cb, unsigned long ul, unsign
 extern "C" unsigned long fn_8002CCDC(void*, long, long, long);
 extern "C" unsigned char fn_8002C964(void*, long, long);
 extern "C" void fn_8002DD9C(void*, void*, unsigned char, const char*);
-extern "C" void* fn_80076DE4(void* universe, void* pool, unsigned long index, unsigned short gen);
+extern "C" unsigned long fn_80076DE4(void* universe, void* table, unsigned short type, unsigned long index);  // ViD::po_ModifierGetByType in R4
 extern "C" long fn_8007E2C0();              // pop long
 extern "C" void fn_8007E434(long v);        // push long
 extern "C" void fn_80025B18(void* table, long key, void* rec);
@@ -94,9 +94,7 @@ unsigned char* MTH_pu8_LoadSphereFromBuffer(MTH_tt_Sphere*, unsigned char*);
 unsigned char* MTH_pu8_LoadBoxFromBuffer(MTH_tt_Box*, unsigned char*);
 
 // Callbacks registered in fn_8010D468 (defined later in other packets).
-// NONMATCHING: 87.5% register allocation and schedule of the inlined handle-take sequence
 extern "C" char* fn_8010DA78(char* pc);
-// NONMATCHING: 87.5% register allocation and schedule of the inlined handle-take sequence
 extern "C" char* fn_8010DB5C(char* pc);
 extern "C" void fn_8010DC40(void);
 extern "C" void fn_8010DD64(void);
@@ -219,20 +217,20 @@ extern "C" void fn_8010CCB4(ZDE* self, MTH_tt_Vector3* v) {
 }
 
 // ---- 0x8010CD68: box mode sets lo/hi from center +- 0.5 * v; sphere mode sets the radius from v.x
-// NONMATCHING: 78.8% half-size constant reloaded per use in the target scheduling
-extern "C" void fn_8010CD68(ZDE* self, const MTH_tt_Vector3* v) {
+extern "C" void fn_8010CD68(ZDE* self, MTH_tt_Vector3* v) {
     char* s = (char*)self;
     unsigned long mode = ZU8(s, 0x25);
     if (mode - 1 > 1) {
         if (mode == 0) ZF32(s, 0x40) = v->x;
     } else {
-        float cx = ZF32(s, 0x34), cy = ZF32(s, 0x38), cz = ZF32(s, 0x3c);
-        ZF32(s, 0x40) = cx - lbl_8054F0DC * v->x;
-        ZF32(s, 0x44) = cy - lbl_8054F0DC * v->y;
-        ZF32(s, 0x48) = cz - lbl_8054F0DC * v->z;
-        ZF32(s, 0x4c) = cx + lbl_8054F0DC * v->x;
-        ZF32(s, 0x50) = cy + lbl_8054F0DC * v->y;
-        ZF32(s, 0x54) = cz + lbl_8054F0DC * v->z;
+        MTH_tt_Box* b = (MTH_tt_Box*)(s + 0x34);
+        float h = lbl_8054F0DC;
+        b->lo.x = b->center.x - h * v->x;
+        b->lo.y = b->center.y - h * v->y;
+        b->lo.z = b->center.z - h * v->z;
+        b->hi.x = b->center.x + h * v->x;
+        b->hi.y = b->center.y + h * v->y;
+        b->hi.z = b->center.z + h * v->z;
     }
 }
 
@@ -504,9 +502,9 @@ extern "C" void fn_8010D468(ZDE* self) {
     unsigned long v = *(unsigned long*)(s_ + 0x380c); \
     if (v & 1) { \
         if (v & 0x10000) { \
-            *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DD84 + 0xc) + 0x18, (v & 0xFFFF0000) >> 17, (unsigned short)((v & 0xFFFF) >> 1)); \
+            *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DD84 + 0xc) + 0x18, (v & 0xFFFF0000) >> 17, (unsigned short)((v & 0xFFFF) >> 1)); \
         } else { \
-            *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)(s_ + 0x3804) + 0x2c, (v & 0xFFFF0000) >> 17, (unsigned short)((v & 0xFFFF) >> 1)); \
+            *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)(s_ + 0x3804) + 0x2c, (v & 0xFFFF0000) >> 17, (unsigned short)((v & 0xFFFF) >> 1)); \
         } \
     } \
     dst = *(char**)((char*)lbl_8054DDF0 + 0x2380c); \
@@ -515,7 +513,6 @@ extern "C" void fn_8010D468(ZDE* self) {
 
 
 // ---- 0x8010DA78: native, pops a value and calls the current message's slot 6 with it
-// NONMATCHING: 87.5% register allocation and schedule of the inlined handle-take sequence
 extern "C" char* fn_8010DA78(char* pc) {
     long v = fn_8007E2C0();
     char* cur;
@@ -525,7 +522,6 @@ extern "C" char* fn_8010DA78(char* pc) {
 }
 
 // ---- 0x8010DB5C: same body as fn_8010DA78 (identical code in the target)
-// NONMATCHING: 87.5% register allocation and schedule of the inlined handle-take sequence
 extern "C" char* fn_8010DB5C(char* pc) {
     long v = fn_8007E2C0();
     char* cur;

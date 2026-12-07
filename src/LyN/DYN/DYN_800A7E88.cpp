@@ -29,7 +29,7 @@ struct DYN_NativeRec_ { char* (*fn)(char*); unsigned long key; unsigned long zer
 
 extern "C" void* memset(void* p, int c, unsigned long n);
 extern "C" void fn_80025B18(void* table, unsigned long key, void* rec);                 // register native
-extern "C" void* fn_80076DE4(void* universe, void* pool, unsigned long index, unsigned short gen);
+extern "C" void* fn_80076DE4(void* universe, void* table, unsigned short type, unsigned long index);  // ViD::po_ModifierGetByType in R4
 extern "C" long fn_8007E2C0();              // pop long
 extern "C" float fn_8007F238();             // pop float
 extern "C" MTH_tt_Vector3* fn_8007E678();   // pop vector
@@ -44,18 +44,21 @@ void MTH_Vec3AddEqual(MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
 
 // Takes the current DYN: resolve the queue head when bit 0 is set (bit 16 selects the universe pool, otherwise
 // the pool at +0x23804), then the pending head at +0x23810 becomes the head.
-#define DYN_TAKE_CUR(dst) { char* s_ = (char*)lbl_8054DDF0 + 0x20000; unsigned long v_ = *(unsigned long*)(s_ + 0x380c); if (v_ & 1) { if (v_ & 0x10000) { *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DD84 + 0xc) + 0x18, (v_ & 0xffff0000) >> 17, (v_ & 0xffff) >> 1); } else { *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)(s_ + 0x3804) + 0x2c, (v_ & 0xffff0000) >> 17, (v_ & 0xffff) >> 1); } } dst = *(char**)((char*)lbl_8054DDF0 + 0x2380c); *(void**)((char*)lbl_8054DDF0 + 0x2380c) = *(void**)((char*)lbl_8054DDF0 + 0x23810); }
+#define DYN_TAKE_CUR(dst) { char* s_ = (char*)lbl_8054DDF0 + 0x20000; unsigned long v_ = *(unsigned long*)(s_ + 0x380c); if (v_ & 1) { if (v_ & 0x10000) { *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DD84 + 0xc) + 0x18, (v_ & 0xffff0000) >> 17, (unsigned short)((v_ & 0xffff) >> 1)); } else { *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)(s_ + 0x3804) + 0x2c, (v_ & 0xffff0000) >> 17, (unsigned short)((v_ & 0xffff) >> 1)); } } dst = *(char**)((char*)lbl_8054DDF0 + 0x2380c); *(void**)((char*)lbl_8054DDF0 + 0x2380c) = *(void**)((char*)lbl_8054DDF0 + 0x23810); }
 
-// 12-byte vector moves with literal displacements (psq_l / psq_st at the offsets the target uses).
+// 12-byte vector moves with literal displacements (psq_l / psq_st at the offsets the target uses). The paired
+// single goes through a register float (not a hard-coded f0) so later float temporaries can still use f0.
 #define DYN_VEC_STORE(base, o0, o1, src) { \
     register char* _b = (char*)(base); \
     register const MTH_tt_Vector3* _s = (src); \
-    asm { psq_l f0, 0(_s), 0, 0; psq_st f0, o0(_b), 0, 0; psq_l f0, 8(_s), 1, 0; psq_st f0, o1(_b), 1, 0 } \
+    register float _r; \
+    asm { psq_l _r, 0(_s), 0, 0; psq_st _r, o0(_b), 0, 0; psq_l _r, 8(_s), 1, 0; psq_st _r, o1(_b), 1, 0 } \
 }
 #define DYN_VEC_LOAD(out, base, o0, o1) { \
     register const char* _b = (char*)(base); \
     register MTH_tt_Vector3* _d = (out); \
-    asm { psq_l f0, o0(_b), 0, 0; psq_st f0, 0(_d), 0, 0; psq_l f0, o1(_b), 1, 0; psq_st f0, 8(_d), 1, 0 } \
+    register float _r; \
+    asm { psq_l _r, o0(_b), 0, 0; psq_st _r, 0(_d), 0, 0; psq_l _r, o1(_b), 1, 0; psq_st _r, 8(_d), 1, 0 } \
 }
 
 // Script natives of this packet and of the neighbouring DYN files (registered below).
@@ -169,17 +172,20 @@ extern "C" void fn_800A7E88(char* self) {
 }
 
 // ---- 0x800A8944: native, DYN::ComputePosAfterDt on the popped vectors, pushes the result
-// NONMATCHING: 98.4% register allocation of the vector pops
 extern "C" char* fn_800A8944(char* pc) {
-    OBJ* obj = fn_80090490();
-    unsigned long flags = (unsigned long)fn_8007E2C0();
-    float gain = fn_8007F238();
-    MTH_tt_Vector3* v1 = fn_8007E678();
-    MTH_tt_Vector3* v2 = fn_8007E678();
-    MTH_tt_Vector3* v3 = fn_8007E678();
-    MTH_tt_Vector3* v4 = fn_8007E678();
-    MTH_tt_Vector3* v5 = fn_8007E678();
-    float dt = fn_8007F238();
+    MTH_tt_Vector3 *v5, *v4, *v3, *v2, *v1;
+    unsigned long flags;
+    OBJ* obj;
+    float dt, gain;
+    obj = fn_80090490();
+    flags = (unsigned long)fn_8007E2C0();
+    gain = fn_8007F238();
+    v1 = fn_8007E678();
+    v2 = fn_8007E678();
+    v3 = fn_8007E678();
+    v4 = fn_8007E678();
+    v5 = fn_8007E678();
+    dt = fn_8007F238();
     MTH_tt_Vector3 tmp;
     MTH_tt_TrMatrix* mat = obj ? (MTH_tt_TrMatrix*)fn_8006D108(obj, 1, 1) : 0;
     DYN::ComputePosAfterDt(dt, v5, v4, gain, v1, v3, v2, &tmp, mat, flags);
@@ -197,7 +203,6 @@ extern "C" void fn_800A8A1C(float dt, DYN* self, MTH_tt_Vector3* out) {
 }
 
 // ---- 0x800A8AB8: native, DYN_800A8A1C on the current DYN with a popped float, pushes the result vector
-// NONMATCHING: 87.2% take-pop register allocation (context pointer in r3 not r4)
 extern "C" char* fn_800A8AB8(char* pc) {
     char* cur;
     DYN_TAKE_CUR(cur);
@@ -209,7 +214,6 @@ extern "C" char* fn_800A8AB8(char* pc) {
 }
 
 // ---- 0x800A8B98: impulse of the DYN (gravity * mass + the vector at +0x304), minimum-impulse variant by dt sign
-// NONMATCHING: 99.8% register allocation of the impulse arguments
 void DYN_Impulse_C(DYN* self, MTH_tt_Vector3* a, MTH_tt_Vector3* b, float dt, float* pf, MTH_tt_Vector3* out) {
     MTH_tt_Vector3 tmp;
     DYN_VEC_LOAD(&tmp, self, 0x2f8, 0x300);
@@ -227,12 +231,15 @@ void DYN_Impulse_C(DYN* self, MTH_tt_Vector3* a, MTH_tt_Vector3* b, float dt, fl
 }
 
 // ---- 0x800A8CA0: native, DYN_Impulse_C on the current DYN (pointer, float, two vectors popped), pushes the result
-// NONMATCHING: 89.2% take-pop register allocation (context pointer in r3 not r4)
 extern "C" char* fn_800A8CA0(char* pc) {
-    float* pf = (float*)fn_8007E2EC();
-    float dt = fn_8007F238();
-    MTH_tt_Vector3* b = fn_8007E678();
-    MTH_tt_Vector3* a = fn_8007E678();
+    MTH_tt_Vector3* a;
+    MTH_tt_Vector3* b;
+    float* pf;
+    float dt;
+    pf = (float*)fn_8007E2EC();
+    dt = fn_8007F238();
+    b = fn_8007E678();
+    a = fn_8007E678();
     char* cur;
     DYN_TAKE_CUR(cur);
     MTH_tt_Vector3 tmp;
@@ -242,12 +249,12 @@ extern "C" char* fn_800A8CA0(char* pc) {
 }
 
 // ---- 0x800A8DB0: out = (p2 * dt + p3) impulse, MinimumImpulseWithZ when f2 != 0 else MinimumImpulse
-// NONMATCHING: 94.9% register allocation of the MinimumImpulse call arguments
+// NONMATCHING: 95.1% scheduling only: mr r23 / lwz r30 (p0, out) land after the psq copy instead of inside it
 extern "C" void fn_800A8DB0(float dt, MTH_tt_Vector3* p0, const MTH_tt_Vector3* p1, const MTH_tt_Vector3* p2,
                             const MTH_tt_Vector3* p3, const MTH_tt_Vector3* p4, unsigned long flags, OBJ* obj,
                             float* pf, MTH_tt_Vector3* out, float f2) {
     MTH_tt_Vector3 tmp;
-    MTH_M_VecCopy(&tmp, p2);
+    DYN_VEC_LOAD(&tmp, p2, 0, 8);
     fn_800865BC(&tmp, dt);
     MTH_Vec3AddEqual(&tmp, p3);
     if (f2 != 0.0f) {
@@ -259,21 +266,27 @@ extern "C" void fn_800A8DB0(float dt, MTH_tt_Vector3* p0, const MTH_tt_Vector3* 
     }
 }
 
-// ---- 0x800A8EF8: native, DYN_800A8DB0 on five popped vectors, the flags, OBJ*, pointer and two floats (no push)
-// NONMATCHING: 93.5% register allocation of the vector pops, 2 instructions short
+// ---- 0x800A8EF8: native, DYN_800A8DB0 on five popped vectors, the flags, OBJ*, pointer and two floats, pushes the result vector
 extern "C" char* fn_800A8EF8(char* pc) {
-    void* pf = fn_8007E2EC();
-    OBJ* obj = fn_80090490();
-    unsigned long flags = (unsigned long)fn_8007E2C0();
-    float f31 = fn_8007F238();
-    float f30 = fn_8007F238();
-    MTH_tt_Vector3* v1 = fn_8007E678();
-    MTH_tt_Vector3* v2 = fn_8007E678();
-    MTH_tt_Vector3* v3 = fn_8007E678();
-    MTH_tt_Vector3* v4 = fn_8007E678();
-    MTH_tt_Vector3* v5 = fn_8007E678();
+    MTH_tt_Vector3 *v4, *v3, *v2, *v1;
+    void* pf;
+    OBJ* obj;
+    unsigned long flags;
+    float f31, f30;
+    MTH_tt_Vector3* v5;
+    pf = fn_8007E2EC();
+    obj = fn_80090490();
+    flags = (unsigned long)fn_8007E2C0();
+    f31 = fn_8007F238();
+    f30 = fn_8007F238();
+    v1 = fn_8007E678();
+    v2 = fn_8007E678();
+    v3 = fn_8007E678();
+    v4 = fn_8007E678();
+    v5 = fn_8007E678();
     MTH_tt_Vector3 tmp;
     fn_800A8DB0(f30, v5, v4, v3, v2, v1, flags, obj, (float*)pf, &tmp, f31);
+    fn_8007F080(&tmp);
     return pc + 4;
 }
 
@@ -281,7 +294,6 @@ extern "C" char* fn_800A8EF8(char* pc) {
 float DYN_MassGet_C(DYN* d) { return DYN_FLT(d, 0x2d8); }
 
 // ---- 0x800A8FC0: native, pushes the mass of the current DYN
-// NONMATCHING: 86.2% take-pop register allocation (context pointer in r3 not r4)
 extern "C" char* fn_800A8FC0(char* pc) {
     char* cur;
     DYN_TAKE_CUR(cur);
@@ -293,7 +305,6 @@ extern "C" char* fn_800A8FC0(char* pc) {
 void DYN_MassSet_C(DYN* d, float f) { DYN_FLT(d, 0x2d8) = f; }
 
 // ---- 0x800A9098: native, sets the mass of the current DYN from a popped float
-// NONMATCHING: 86.2% take-pop register allocation (context pointer in r3 not r4)
 extern "C" char* fn_800A9098(char* pc) {
     char* cur;
     DYN_TAKE_CUR(cur);
@@ -306,7 +317,6 @@ extern "C" char* fn_800A9098(char* pc) {
 extern "C" void fn_800A9168(DYN* self, const MTH_tt_Vector3* v) { DYN_VEC_STORE(self, 0x304, 0x30c, v); }
 
 // ---- 0x800A917C: native, stores a popped vector at DYN +0x304 of the current DYN
-// NONMATCHING: 86.8% take-pop register allocation (context pointer in r3 not r4), pool register
 extern "C" char* fn_800A917C(char* pc) {
     char* cur;
     DYN_TAKE_CUR(cur);
@@ -318,7 +328,6 @@ extern "C" char* fn_800A917C(char* pc) {
 extern "C" void fn_800A9254(DYN* self, MTH_tt_Vector3* out) { DYN_VEC_LOAD(out, self, 0x304, 0x30c); }
 
 // ---- 0x800A9268: native, pushes the vector at +0x304 of the current DYN
-// NONMATCHING: 86.8% take-pop register allocation (context pointer in r3 not r4), pool register
 extern "C" char* fn_800A9268(char* pc) {
     char* cur;
     DYN_TAKE_CUR(cur);
@@ -329,25 +338,22 @@ extern "C" char* fn_800A9268(char* pc) {
 }
 
 // ---- 0x800A9340: shape flags (byte at +1 of shape idx, 0x28 bytes each): flags |= set, flags &= ~clr
-// NONMATCHING: 94.4% one extra clrlwi on the clear-byte path
+struct DYN_Shape_ { unsigned char b0; unsigned char flags; char pad[0x26]; };
+// (flags |= set, then flags &= ~clr; the clear goes through an unsigned long so it uses andc + clrlwi)
 void DYN_ZDMFlagsSet_C(DYN* d, long idx, long set, long clr) {
     if (idx >= DYN_S32(d, 0x2b0)) return;
-    long off = idx * 0x28;
-    char* sh = *(char**)((char*)d + 0x2b4) + off;
-    *(unsigned char*)(sh + 1) = *(unsigned char*)(sh + 1) | (unsigned char)set;
-    unsigned long c = (unsigned char)clr;
-    char* sh2 = *(char**)((char*)d + 0x2b4) + off;
-    *(unsigned char*)(sh2 + 1) = (unsigned char)(*(unsigned char*)(sh2 + 1) & ~c);
+    (*(DYN_Shape_**)((char*)d + 0x2b4))[idx].flags |= (unsigned char)set;
+    (*(DYN_Shape_**)((char*)d + 0x2b4))[idx].flags = (*(DYN_Shape_**)((char*)d + 0x2b4))[idx].flags & ~(unsigned long)(unsigned char)clr;
 }
 
 // ---- 0x800A9388: native, DYN_ZDMFlagsSet_C with three popped longs (index, set, clr)
-// NONMATCHING: 87.8% take-pop register allocation (context pointer in r3 not r4), pool register
 extern "C" char* fn_800A9388(char* pc) {
     char* cur;
+    long idx, set, clr;
     DYN_TAKE_CUR(cur);
-    long clr = fn_8007E2C0();
-    long set = fn_8007E2C0();
-    long idx = fn_8007E2C0();
+    clr = fn_8007E2C0();
+    set = fn_8007E2C0();
+    idx = fn_8007E2C0();
     DYN_ZDMFlagsSet_C((DYN*)cur, idx, set, clr);
     return pc + 4;
 }
@@ -360,7 +366,6 @@ extern "C" long fn_800A9478(DYN* self, long i) {
 }
 
 // ---- 0x800A94A0: native, pushes the shape flags of a popped index in the current DYN
-// NONMATCHING: 87.0% take-pop register allocation (context pointer in r3 not r4), pool register
 extern "C" char* fn_800A94A0(char* pc) {
     char* cur;
     DYN_TAKE_CUR(cur);
@@ -370,22 +375,17 @@ extern "C" char* fn_800A94A0(char* pc) {
 }
 
 // ---- 0x800A957C: DYN flags word at +0x31C: flags = (flags | set) & ~clr
-// NONMATCHING: 70.8% target keeps nor and and; the compiler folds ~clr into andc
 void DYN_FlagsSet_C(DYN* d, long set, long clr) {
-    unsigned long nclr = ~(unsigned long)clr;
-    unsigned long v = DYN_U32(d, 0x31c) | (unsigned long)set;
-    DYN_U32(d, 0x31c) = v & nclr;
+    DYN_U32(d, 0x31c) |= set;
+    DYN_U32(d, 0x31c) &= ~clr;
 }
 
 // ---- 0x800A9594: native, DYN_FlagsSet_C with two popped longs (clr first, then set)
-// NONMATCHING: 85.3% flags word stored then reloaded (set, then clear); register allocation
 extern "C" char* fn_800A9594(char* pc) {
     char* cur;
     DYN_TAKE_CUR(cur);
     long clr = fn_8007E2C0();
     long set = fn_8007E2C0();
-    unsigned long nclr = ~(unsigned long)clr;
-    DYN_U32(cur, 0x31c) |= (unsigned long)set;
-    DYN_U32(cur, 0x31c) &= nclr;
+    DYN_FlagsSet_C((DYN*)cur, set, clr);
     return pc + 4;
 }

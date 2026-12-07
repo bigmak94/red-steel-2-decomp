@@ -1,5 +1,4 @@
 // K3D_EFFects render path, vertex-buffer lock/unlock and line geometry at 0x80242500-0x80244C90 (packet D0162).
-// Not written yet: Lasso_FillVertexBuffer 0x80242D98, Flare_FillVertexBuffer 0x802432BC, fn_80244248 0x80244248.
 // The K3D_EFFects class layout is the one used by render_80241508.cpp.
 #include "LyN/lyn.h"
 
@@ -23,8 +22,10 @@ struct K3D_geometric_tt_UV_;
 struct BV_BoundingVolume { void Release(); };
 struct BV_OOBox;
 struct MTH_tt_Box;
+struct K3D_IndexBuffer;
 struct K3D_VertexBufferManager_WII {
     void LockStorage(unsigned long a, unsigned long b, K3D_VertexBuffer* vb, void** data, bool flag);
+    unsigned long u_LockIndexBufferShared(unsigned long n, unsigned long fmt, K3D_IndexBuffer* ib, void** out);
 };
 
 struct EFFmt;
@@ -118,6 +119,7 @@ struct K3D_geometric_tt_UV_ {
     K3D_geometric_tt_UV_& operator=(const K3D_geometric_tt_UV_& s);
 };
 extern "C" void fn_802448A4(K3D_EFFects* self);
+extern "C" void fn_8024420C(void* p);
 extern "C" bool fn_80244A7C(K3D_EFFects* self);
 extern "C" bool fn_80244248(K3D_EFFects* self, EFF_p_VBdata* data);
 
@@ -135,6 +137,8 @@ extern char lbl_804C161C[0x34];         // static K3D_VertexBuffer_S descriptor 
 extern "C" void DCStoreRangeNoSync(void* p, unsigned long n);
 extern "C" void DCFlushRangeNoSync(void* p, unsigned long n);
 
+#define EFF_M_VecCopyR(d, s) { register MTH_tt_Vector3* _d = (d); register const MTH_tt_Vector3* _s = (s); register float _t; \
+    asm { psq_l _t, 0(_s), 0, 0; psq_st _t, 0(_d), 0, 0; psq_l _t, 8(_s), 1, 0; psq_st _t, 8(_d), 1, 0 } }
 class EFRend_vt {                     // K3D renderer vtable view: slot 0x34 = index 11
 public:
     virtual void f0(); virtual void f1(); virtual void f2(); virtual void f3(); virtual void f4();
@@ -206,7 +210,7 @@ void K3D_EFFects::SetIndexInfo(unsigned long a) {
 
 // 0x802427B0 LockVertexBuffer: pick the lock path by mode (1 = static, 2 = dynamic, 3 = arg buffer) and fill the
 // vertex-buffer descriptor and the lock result (data + 0/4/8 pointers).
-// NONMATCHING: 91.9% mode 1/2/3 block layout and the reload of the vertex-count word (CodeWarrior keeps it in a register)
+// NONMATCHING: 96.4% the target reloads the just-stored descriptor word +0x8 (CodeWarrior forwards it here); regalloc
 bool K3D_EFFects::LockVertexBuffer(K3D_VertexBuffer_S* vb, EFF_p_VBdata* data) {
     unsigned long off = 0;
     unsigned char mode = mode1d8;
@@ -217,7 +221,8 @@ bool K3D_EFFects::LockVertexBuffer(K3D_VertexBuffer_S* vb, EFF_p_VBdata* data) {
         if (b == 0) return false;
         mgr = EF_PTR(lbl_8054E178, 0x8e0);
         bool busy;
-        if (EF_U32(b, 0x20) != 0) busy = false;
+        if (b == 0) busy = false;
+        else if (EF_U32(b, 0x20) != 0) busy = false;
         else busy = (EF_U32(mgr, 0) & 0xFFFFFF) == (EF_U32(b, 0x1c) & 0x3FFFFFFF);
         if (busy) return false;
     }
@@ -241,7 +246,7 @@ bool K3D_EFFects::LockVertexBuffer(K3D_VertexBuffer_S* vb, EFF_p_VBdata* data) {
     } else {
         return false;
     }
-    EF_U32(v, 0x8) = n1e4 * 12;
+    *(long*)((char*)v + 0x8) = n1e4 * 12;
     EF_U32(v, 0x0) = EF_U32(v, 0x8) + (n1e4 << 2);
     EF_U32(data, 0x8) = EF_U32(data, 0) + EF_U32(v, 0x8);
     EF_U32(data, 0x4) = EF_U32(data, 0) + EF_U32(v, 0x0);
@@ -279,7 +284,7 @@ extern "C" void fn_80242958(K3D_EFFects* self, K3D_VertexBuffer_S* vb) {
 
 // 0x80242A1C Line_FillVertexBuffer: clamp the camera direction onto the segment (seg+0x0 .. seg+0xc, up vector seg+0x18),
 // offset the quad by the half width seg+0x28 and write four positions, UVs and the color word.
-// NONMATCHING: 99.1% stack layout / register allocation; logic verified block by block
+// NONMATCHING: 99.5% stack layout / register allocation; logic verified block by block
 bool K3D_EFFects::Line_FillVertexBuffer(EFF_p_VBdata& data) {
     K3D_geometric_tt_UV_ uv0, uv1, uv2, uv3;
     uv0.u = 0.0f; uv0.v = 0.0f;
@@ -299,9 +304,9 @@ bool K3D_EFFects::Line_FillVertexBuffer(EFF_p_VBdata& data) {
     float den = MTH_f32_Vec3DotProduct(&sp8, &sp8);
     float t = MTH_f32_Vec3DotProduct(&sp14, &sp8) / den;
     if (t < 0.0f) {
-        MTH_M_VecCopy(&sp14, p0);
+        EFF_M_VecCopyR(&sp14, p0);
     } else if (t > 1.0f) {
-        MTH_M_VecCopy(&sp14, p1);
+        EFF_M_VecCopyR(&sp14, p1);
     } else {
         MTH_Vec3AddScale(&sp14, p0, &sp8, t);
     }
@@ -318,16 +323,16 @@ bool K3D_EFFects::Line_FillVertexBuffer(EFF_p_VBdata& data) {
     fn_80010CE0(&sp70, p1, &sp20);
     MTH_Vec3Add(&sp7C, p1, &sp20);
     unsigned long col = seg1d4->c24;
-    MTH_M_VecCopy((MTH_tt_Vector3*)data.pos, &sp58);
+    EFF_M_VecCopyR((MTH_tt_Vector3*)data.pos, &sp58);
     ((K3D_geometric_tt_UV_*)data.uv)[0] = uv0;
     *(unsigned long*)data.col = col;
-    MTH_M_VecCopy((MTH_tt_Vector3*)((char*)data.pos + 0xc), &sp64);
+    EFF_M_VecCopyR((MTH_tt_Vector3*)((char*)data.pos + 0xc), &sp64);
     ((K3D_geometric_tt_UV_*)data.uv)[1] = uv1;
     *(unsigned long*)((char*)data.col + 4) = col;
-    MTH_M_VecCopy((MTH_tt_Vector3*)((char*)data.pos + 0x18), &sp70);
+    EFF_M_VecCopyR((MTH_tt_Vector3*)((char*)data.pos + 0x18), &sp70);
     ((K3D_geometric_tt_UV_*)data.uv)[2] = uv2;
     *(unsigned long*)((char*)data.col + 8) = col;
-    MTH_M_VecCopy((MTH_tt_Vector3*)((char*)data.pos + 0x24), &sp7C);
+    EFF_M_VecCopyR((MTH_tt_Vector3*)((char*)data.pos + 0x24), &sp7C);
     ((K3D_geometric_tt_UV_*)data.uv)[3] = uv3;
     *(unsigned long*)((char*)data.col + 0xc) = col;
     return true;
@@ -342,7 +347,6 @@ K3D_geometric_tt_UV_& K3D_geometric_tt_UV_::operator=(const K3D_geometric_tt_UV_
 
 // 0x80242CE4 Lasso_ComputeLink: build the link frame matrix from the segment a->b and the up vector c
 // (rows: cross(c, dir), c, dir, origin-w = 1 scaled).
-// NONMATCHING: 81.7% identity init is exact (paired-single asm); the saved registers differ (CSE of m+0x10/m+0x20)
 void Lasso_ComputeLink(MTH_tt_Vector3* a, MTH_tt_Vector3* b, MTH_tt_Matrix44* m, MTH_tt_Vector3* c) {
     MTH_tt_Vector3 d;
     register float* _m = (float*)m;
@@ -365,10 +369,490 @@ void Lasso_ComputeLink(MTH_tt_Vector3* a, MTH_tt_Vector3* b, MTH_tt_Matrix44* m,
     }
     fn_80010CE0(&d, b, a);
     fn_80033584(&d, &d);
-    fn_80033584((MTH_tt_Vector3*)((char*)m + 0x20), &d);
-    fn_80033584((MTH_tt_Vector3*)((char*)m + 0x10), c);
-    MTH_Vec3CrossProduct((MTH_tt_Vector3*)m, (MTH_tt_Vector3*)((char*)m + 0x10), (MTH_tt_Vector3*)((char*)m + 0x20));
-    fn_80033584((MTH_tt_Vector3*)m, (MTH_tt_Vector3*)m);
+    fn_80033584((MTH_tt_Vector3*)m->m[2], &d);
+    fn_80033584((MTH_tt_Vector3*)m->m[1], c);
+    MTH_Vec3CrossProduct((MTH_tt_Vector3*)m->m[0], (MTH_tt_Vector3*)m->m[1], (MTH_tt_Vector3*)m->m[2]);
+    fn_80033584((MTH_tt_Vector3*)m->m[0], (MTH_tt_Vector3*)m->m[0]);
+}
+
+// Lasso description (K3D_EFFects::seg1d4 for primitive kind 6).
+struct EFLasso {
+    char p0[0x8];
+    MTH_tt_Vector3* pts;              // 0x08 intermediate points (n10 of them)
+    unsigned short side;              // 0x0c 1 = two-sided (two passes), 2 = up44, 3 = up50, else camera facing
+    char p0e[2];
+    unsigned long n10;                // 0x10 intermediate point count
+    unsigned long col;                // 0x14 color word
+    unsigned long flags;              // 0x18 bit 0: v coordinate is 1 per link instead of length / (n + 1)
+    char p1c[0x24 - 0x1c];
+    float width;                      // 0x24 half width
+    float vlen;                       // 0x28 total v length
+    MTH_tt_Vector3 start;             // 0x2c
+    MTH_tt_Vector3 end;               // 0x38
+    MTH_tt_Vector3 up44;              // 0x44
+    MTH_tt_Vector3 up50;              // 0x50
+};
+
+#define EFF_M_Matrix44Copy(d, s) {                                                                              register MTH_tt_Matrix44* _d = (d); register const MTH_tt_Matrix44* _s = (s); register float _a, _b;       asm {                                                                                                           psq_l _a, 0x00(_s), 0, 0; psq_l _b, 0x08(_s), 0, 0; psq_st _b, 0x08(_d), 0, 0; psq_st _a, 0x00(_d), 0, 0;         psq_l _a, 0x10(_s), 0, 0; psq_l _b, 0x18(_s), 0, 0; psq_st _b, 0x18(_d), 0, 0; psq_st _a, 0x10(_d), 0, 0;         psq_l _a, 0x20(_s), 0, 0; psq_l _b, 0x28(_s), 0, 0; psq_st _b, 0x28(_d), 0, 0; psq_st _a, 0x20(_d), 0, 0;         psq_l _a, 0x30(_s), 0, 0; psq_l _b, 0x38(_s), 0, 0; psq_st _b, 0x38(_d), 0, 0; psq_st _a, 0x30(_d), 0, 0      } }
+#define EFF_M_VecCopy2(d, s) { register MTH_tt_Vector3* _d = (d); register const MTH_tt_Vector3* _s = (s); register float _b; register float _a;     asm { psq_l _a, 0(_s), 0, 0; psq_l _b, 8(_s), 1, 0; psq_st _a, 0(_d), 0, 0; psq_st _b, 8(_d), 1, 0 } }
+extern "C" void fn_8003A7FC(MTH_tt_Vector3* d, const MTH_tt_Vector3* s);   // MTH_Vec3Neg
+
+// 0x80242D98 Lasso_FillVertexBuffer: walk start -> points[] -> end, build each link frame (Lasso_ComputeLink) and
+// emit a strip of quads offset by +-width along the link's side axis; v grows with the link index. Two-sided lassos
+// (side == 1) emit a second strip with the up50 vector.
+// NONMATCHING: 97.7% logic verified block by block; register allocation (GPR/FPR coloring) and one reload position
+bool K3D_EFFects::Lasso_FillVertexBuffer(EFF_p_VBdata& data) {
+    EFLasso* s = (EFLasso*)seg1d4;
+    char* root = (char*)lbl_8054E178;
+    MTH_tt_Vector3 q[4];
+    MTH_tt_Matrix44 m;
+    K3D_geometric_tt_UV_ uv[4];
+    MTH_tt_Vector3 up, cur, nxt, neg, sp14, side;
+    float vs;
+    unsigned long col;
+    unsigned long pass;
+    unsigned long i;
+    bool first;
+    unsigned long passes;
+    MTH_tt_Vector3* b;
+    if (s->pts == 0) return false;
+    switch (s->side) {
+    default:
+        EFF_M_Matrix44Copy(&m, (MTH_tt_Matrix44*)(root + 0x250));
+        fn_8003A7FC(&up, (MTH_tt_Vector3*)m.m[2]);
+        passes = 1;
+        break;
+    case 2:
+        EFF_M_VecCopyR(&up, &s->up44);
+        passes = 1;
+        break;
+    case 3:
+        EFF_M_VecCopyR(&up, &s->up50);
+        passes = 1;
+        break;
+    case 1:
+        EFF_M_VecCopyR(&up, &s->up44);
+        passes = 2;
+        break;
+    }
+    col = ((EFLasso*)seg1d4)->col;
+    for (pass = 0; pass < passes; pass++) {
+        s = (EFLasso*)seg1d4;
+        MTH_tt_Vector3* a = &s->start;
+        first = true;
+        if (s->flags & 1) vs = 1.0f;
+        else vs = s->vlen / (float)(s->n10 + 1);
+        for (i = 0; i < s->n10 + 1; i++, s = (EFLasso*)seg1d4) {
+            EFF_M_VecCopyR(&cur, a);
+            if (i < s->n10) b = &s->pts[i];
+            else b = &s->end;
+            if (s->side == 1 && pass != 0) EFF_M_VecCopyR(&up, &s->up50);
+            Lasso_ComputeLink(a, b, &m, &up);
+            fn_8003A7FC(&neg, (MTH_tt_Vector3*)m.m[0]);
+            EFF_M_VecCopy2(&side, &neg);
+            EFF_M_VecCopy2(&sp14, (MTH_tt_Vector3*)m.m[1]);
+            fn_80015FD4(&side, &side, ((EFLasso*)seg1d4)->width);
+            EFF_M_VecCopyR(&nxt, b);
+            if (first) {
+                MTH_Vec3Add(&q[0], &cur, &side);
+                fn_80010CE0(&q[1], &cur, &side);
+                MTH_Vec3Add(&q[2], &nxt, &side);
+                fn_80010CE0(&q[3], &nxt, &side);
+                uv[0].u = 1.0f; uv[0].v = 0.0f;
+                uv[1].u = 0.0f; uv[1].v = 0.0f;
+                uv[2].u = 1.0f; uv[2].v = vs * (float)(i + 1);
+                uv[3].u = 0.0f; uv[3].v = vs * (float)(i + 1);
+                EFF_M_VecCopyR((MTH_tt_Vector3*)data.pos, &q[0]);
+                ((K3D_geometric_tt_UV_*)data.uv)[0] = uv[0];
+                ((unsigned long*)data.col)[0] = col;
+                EFF_M_VecCopyR((MTH_tt_Vector3*)data.pos + 1, &q[1]);
+                ((K3D_geometric_tt_UV_*)data.uv)[1] = uv[1];
+                ((unsigned long*)data.col)[1] = col;
+                EFF_M_VecCopyR((MTH_tt_Vector3*)data.pos + 2, &q[2]);
+                ((K3D_geometric_tt_UV_*)data.uv)[2] = uv[2];
+                ((unsigned long*)data.col)[2] = col;
+                EFF_M_VecCopyR((MTH_tt_Vector3*)data.pos + 3, &q[3]);
+                ((K3D_geometric_tt_UV_*)data.uv)[3] = uv[3];
+                ((unsigned long*)data.col)[3] = col;
+                first = false;
+                data.pos = (char*)data.pos + 0x30;
+                data.uv = (char*)data.uv + 0x20;
+                data.col = (char*)data.col + 0x10;
+            } else {
+                MTH_Vec3Add(&q[0], &nxt, &side);
+                fn_80010CE0(&q[1], &nxt, &side);
+                uv[0].u = 1.0f; uv[0].v = vs * (float)(i + 1);
+                uv[1].u = 0.0f; uv[1].v = vs * (float)(i + 1);
+                EFF_M_VecCopyR((MTH_tt_Vector3*)data.pos, &q[0]);
+                ((K3D_geometric_tt_UV_*)data.uv)[0] = uv[0];
+                ((unsigned long*)data.col)[0] = col;
+                EFF_M_VecCopyR((MTH_tt_Vector3*)data.pos + 1, &q[1]);
+                ((K3D_geometric_tt_UV_*)data.uv)[1] = uv[1];
+                ((unsigned long*)data.col)[1] = col;
+                data.pos = (char*)data.pos + 0x18;
+                data.uv = (char*)data.uv + 0x10;
+                data.col = (char*)data.col + 0x8;
+            }
+            a = b;
+        }
+    }
+    return true;
+}
+
+// Flare description (K3D_EFFects::seg1d4 for primitive kind 4).
+struct EFFlare {
+    MTH_tt_Vector3 pos;               // 0x00 flare center
+    MTH_tt_Vector3 axis;              // 0x0c flare normal (oriented flares)
+    float size;                       // 0x18 half size
+    float kmax;                       // 0x1c clamp of 1 + dot(axis, view dir)
+    float dist;                       // 0x20 offset along the axis / toward the camera
+    float stretch;                    // 0x24
+    float bend;                       // 0x28
+    float arc;                        // 0x2c half angle of the fan (radians)
+    unsigned char flags;              // 0x30 bit 0 stretch, bit 1 back-face fix, bit 3 axis from the owner matrix
+    unsigned char oriented;           // 0x31
+    unsigned char count;              // 0x32 fan segment count
+    char p33[0x38 - 0x33];
+    unsigned long col;                // 0x38 color word
+};
+struct K3D_IndexBuffer { char p0[0xc]; unsigned long size; };   // 0x0c index size in bytes (1, 2, 4)
+extern char lbl_8054E0C0;               // one-time init flag of the flare vertex-buffer descriptor
+extern char lbl_804C15E8[0x34];         // static K3D_VertexBuffer_S descriptor of the flares
+extern "C" void fn_8001594C(MTH_tt_Vector3* v);     // MTH_Vec3Zero
+
+// f32_OptCos / f32_OptSin: quadrant-folded polynomial approximations on [0, 2pi), inlined in the target (written
+// as macros here: the check compiler does not expand the branchy inline functions).
+#define EFF_OPTCOS(r, x) {                                                                                  \
+    float _t; float _pi = 3.1415927f; float _one = 1.0f; float _d = 0.4967f; float _c = 0.03705f;           \
+    if ((x) <= _pi) {                                                                                       \
+        if ((x) <= 1.5707964f) {                                                                            \
+            _t = (x) * (x);                                                                                 \
+            r = ((_c * _t) - _d) * _t + _one;                                                               \
+        } else {                                                                                            \
+            _t = 1.5707964f - ((x) - 1.5707964f);                                                           \
+            _t = _t * _t;                                                                                   \
+            r = ((_c * _t) - _d) * _t + _one;                                                               \
+            r = -r;                                                                                         \
+        }                                                                                                   \
+    } else if ((x) < 4.712389f) {                                                                           \
+        _t = (x) - _pi;                                                                                     \
+        _t = _t * _t;                                                                                       \
+        r = ((_c * _t) - _d) * _t + _one;                                                                   \
+        r = -r;                                                                                             \
+    } else {                                                                                                \
+        _t = 1.5707964f - ((x) - 4.712389f);                                                                \
+        _t = _t * _t;                                                                                       \
+        r = ((_c * _t) - _d) * _t + _one;                                                                   \
+    } }
+#define EFF_OPTSIN(r, x) {                                                                                  \
+    float _t; float _pi = 3.1415927f; float _one = 1.0f; float _d = 0.16605f; float _c = 0.00761f;          \
+    if ((x) <= _pi) {                                                                                       \
+        if ((x) <= 1.5707964f) {                                                                            \
+            _t = (x) * (x);                                                                                 \
+            r = ((((_c * _t) - _d) * _t) + _one) * (x);                                                     \
+        } else {                                                                                            \
+            _t = 1.5707964f - ((x) - 1.5707964f);                                                           \
+            r = ((((_c * (_t * _t)) - _d) * (_t * _t)) + _one) * _t;                                        \
+        }                                                                                                   \
+    } else if ((x) < 4.712389f) {                                                                           \
+        _t = (x) - _pi;                                                                                     \
+        r = ((((_c * (_t * _t)) - _d) * (_t * _t)) + _one) * _t;                                            \
+        r = -r;                                                                                             \
+    } else {                                                                                                \
+        _t = 1.5707964f - ((x) - 4.712389f);                                                                \
+        r = ((((_c * (_t * _t)) - _d) * (_t * _t)) + _one) * _t;                                            \
+        r = -r;                                                                                             \
+    } }
+
+// 0x802432BC Flare_FillVertexBuffer: camera-facing (or axis-oriented) flare quad. Oriented flares with count > 1
+// add a fan of count arc vertices (cos/sin of -arc .. +arc) and optionally a back vertex; stretched flares
+// (flags bit 0) split the quad into 6 vertices. Writes its own index buffer (1/2/4-byte indices).
+// NONMATCHING: 96.1% logic verified block by block; the two sin/cos x^4 coefficients are hoisted out of the fan loop
+// here (target reloads them per iteration), register allocation
+bool K3D_EFFects::Flare_FillVertexBuffer() {
+    K3D_geometric_tt_UV_ uv[4];
+    MTH_tt_Vector3 tmp, dir, sp6c, center, up, down, sp3c, side, sp24, sp18;
+    EFF_p_VBdata data;
+    void* ip;
+    float k = 0.0f;
+    if (!lbl_8054E0C0) {
+        fn_8024420C(lbl_804C15E8);
+        lbl_8054E0C0 = 1;
+    }
+    EFFlare* s = (EFFlare*)seg1d4;
+    char* cam = (char*)lbl_8054E178 + 0x250;
+    if (s->flags & 8) EFF_M_VecCopyR(&s->axis, (MTH_tt_Vector3*)((char*)EF_PTR(this, 0x1dc) + 0x50));
+    unsigned long col = s->col;
+    float size = s->size;
+    if (s->count == 0) s->count = 1;
+    fn_80010CE0(&sp6c, &((EFFlare*)seg1d4)->pos, (MTH_tt_Vector3*)(cam + 0x30));
+    long extra = 0;
+    fn_80033584(&dir, &sp6c);
+    s = (EFFlare*)seg1d4;
+    if (s->oriented == 0) {
+        fn_80015FD4(&center, &dir, -s->dist);
+        fn_80015FD4(&side, (MTH_tt_Vector3*)(cam + 0x10), size);
+        fn_80015FD4(&up, (MTH_tt_Vector3*)cam, size);
+        fn_8003A7FC(&down, &up);
+    } else {
+        MTH_Vec3CrossProduct(&sp6c, &s->axis, &dir);
+        fn_80033584(&sp6c, &sp6c);
+        fn_80015FD4(&side, &sp6c, size);
+        MTH_Vec3CrossProduct(&up, &((EFFlare*)seg1d4)->axis, &side);
+        fn_8003A7FC(&down, &up);
+        s = (EFFlare*)seg1d4;
+        fn_80015FD4(&center, &s->axis, s->dist);
+        k = 1.0f + MTH_f32_Vec3DotProduct(&((EFFlare*)seg1d4)->axis, &dir);
+        s = (EFFlare*)seg1d4;
+        float k0 = k;
+        if (k > s->kmax) k = s->kmax;
+        if (s->flags & 1) {
+            fn_80015FD4(&center, &s->axis, k);
+            MTH_Vec3AddScale(&up, &up, &center, -((EFFlare*)seg1d4)->stretch);
+            s = (EFFlare*)seg1d4;
+            fn_80015FD4(&center, &s->axis, s->dist);
+        } else {
+            fn_80015FD4(&center, &s->axis, k * s->dist);
+            MTH_Vec3AddScale(&up, &up, &center, -((EFFlare*)seg1d4)->stretch);
+        }
+        s = (EFFlare*)seg1d4;
+        MTH_Vec3AddScale(&down, &down, &s->axis, s->bend * (k * size));
+        if (MTH_f32_Vec3DotProduct(&up, &dir) > 0.0f) {
+            register MTH_tt_Vector3* _v = &side;
+            register float _t;
+            side.z = -side.z;
+            asm {
+                psq_l _t, 0(_v), 0, 0
+                ps_neg _t, _t
+                psq_st _t, 0(_v), 0, 0
+            }
+        }
+        s = (EFFlare*)seg1d4;
+        if ((s->flags & 2) && k0 > 1.0f) {
+            MTH_Vec3CrossProduct(&sp3c, &sp6c, &s->axis);
+            fn_80015FD4(&sp3c, &sp3c, size);
+            fn_80010CE0(&sp24, &sp3c, &up);
+            MTH_Vec3CrossProduct(&sp18, &side, &sp24);
+            if (MTH_f32_Vec3DotProduct(&sp18, &dir) < 0.0f) {
+                extra = 1;
+                fn_80010CE0(&sp24, &up, &down);
+                MTH_Vec3CrossProduct(&sp18, &side, &sp24);
+                if (MTH_f32_Vec3DotProduct(&sp18, &dir) < 0.0f) fn_8001594C(&up);
+                else fn_8001594C(&down);
+            }
+        }
+    }
+    MTH_Vec3Add(&center, &center, &((EFFlare*)seg1d4)->pos);
+    K3D_IndexBuffer* ib = *(K3D_IndexBuffer**)EF_PTR(ib1cc, 0xc);
+    idx1d0->idx = h1f4;
+    uv[0].u = 0.0f; uv[0].v = 0.0f;
+    uv[1].u = 1.0f; uv[1].v = 0.0f;
+    uv[2].u = 1.0f; uv[2].v = 1.0f;
+    uv[3].u = 0.0f; uv[3].v = 1.0f;
+    s = (EFFlare*)seg1d4;
+    unsigned long fmt = n1e8 < 0x100 ? 1 : 2;
+    if (s->oriented != 0 && s->count > 1) {
+        n1e4 = extra + s->count + 3;
+        long tri = extra + 2;
+        n1e0 = 1;
+        n1ec = tri * s->count;
+        n1e8 = s->count * (tri * 3);
+        if (!LockVertexBuffer((K3D_VertexBuffer_S*)lbl_804C15E8, &data)) return false;
+        SetIndexInfo(((K3D_VertexBufferManager_WII*)EF_PTR(lbl_8054E178, 0x8e0))->u_LockIndexBufferShared(n1e8, fmt, ib, &ip));
+        s = (EFFlare*)seg1d4;
+        float step = (2.0f * s->arc) / (float)(s->count - 1);
+        float a = -s->arc;
+        fn_80015FD4(&sp6c, &sp6c, s->bend * (k * size));
+        long i;
+        for (i = 0; i < ((EFFlare*)seg1d4)->count; i++) {
+            float c;
+            EFF_OPTCOS(c, a);
+            MTH_Vec3AddScale(&tmp, &center, &down, c);
+            EFF_OPTSIN(c, a);
+            MTH_Vec3AddScale((MTH_tt_Vector3*)data.pos + (i + 3), &tmp, &sp6c, c);
+            ((unsigned long*)data.col)[i + 3] = col;
+            ((K3D_geometric_tt_UV_*)data.uv)[i + 3] = uv[3];
+            switch (ib->size) {
+            case 1:
+                ((unsigned char*)ip)[i * 6 + 0] = 0;
+                ((unsigned char*)ip)[i * 6 + 1] = 1;
+                ((unsigned char*)ip)[i * 6 + 2] = 2;
+                ((unsigned char*)ip)[i * 6 + 3] = 2;
+                ((unsigned char*)ip)[i * 6 + 4] = (unsigned char)(i + 3);
+                ((unsigned char*)ip)[i * 6 + 5] = 0;
+                break;
+            case 2:
+                ((unsigned short*)ip)[i * 6 + 0] = 0;
+                ((unsigned short*)ip)[i * 6 + 1] = 1;
+                ((unsigned short*)ip)[i * 6 + 2] = 2;
+                ((unsigned short*)ip)[i * 6 + 3] = 2;
+                ((unsigned short*)ip)[i * 6 + 4] = (unsigned short)(i + 3);
+                ((unsigned short*)ip)[i * 6 + 5] = 0;
+                break;
+            case 4:
+                ((unsigned long*)ip)[i * 6 + 0] = 0;
+                ((unsigned long*)ip)[i * 6 + 1] = 1;
+                ((unsigned long*)ip)[i * 6 + 2] = 2;
+                ((unsigned long*)ip)[i * 6 + 3] = 2;
+                ((unsigned long*)ip)[i * 6 + 4] = i + 3;
+                ((unsigned long*)ip)[i * 6 + 5] = 0;
+                break;
+            }
+            a += step;
+        }
+        if (extra) {
+            MTH_Vec3Add((MTH_tt_Vector3*)data.pos + (((EFFlare*)seg1d4)->count + 3), &center, &sp3c);
+            ((unsigned long*)data.col)[((EFFlare*)seg1d4)->count + 3] = col;
+            ((K3D_geometric_tt_UV_*)data.uv)[((EFFlare*)seg1d4)->count + 3] = uv[3];
+            switch (ib->size) {
+            case 1:
+                for (i = 0; i < ((EFFlare*)seg1d4)->count; i++) {
+                    ((unsigned char*)ip)[(i + ((EFFlare*)seg1d4)->count * 2) * 3 + 0] = 2;
+                    ((unsigned char*)ip)[(i + ((EFFlare*)seg1d4)->count * 2) * 3 + 1] = (unsigned char)(((EFFlare*)seg1d4)->count + 3);
+                    ((unsigned char*)ip)[(i + ((EFFlare*)seg1d4)->count * 2) * 3 + 2] = 0;
+                }
+                break;
+            case 2:
+                for (i = 0; i < ((EFFlare*)seg1d4)->count; i++) {
+                    ((unsigned short*)ip)[(i + ((EFFlare*)seg1d4)->count * 2) * 3 + 0] = 2;
+                    ((unsigned short*)ip)[(i + ((EFFlare*)seg1d4)->count * 2) * 3 + 1] = (unsigned short)(((EFFlare*)seg1d4)->count + 3);
+                    ((unsigned short*)ip)[(i + ((EFFlare*)seg1d4)->count * 2) * 3 + 2] = 0;
+                }
+                break;
+            case 4:
+                for (i = 0; i < ((EFFlare*)seg1d4)->count; i++) {
+                    ((unsigned long*)ip)[(i + ((EFFlare*)seg1d4)->count * 2) * 3 + 0] = 2;
+                    ((unsigned long*)ip)[(i + ((EFFlare*)seg1d4)->count * 2) * 3 + 1] = ((EFFlare*)seg1d4)->count + 3;
+                    ((unsigned long*)ip)[(i + ((EFFlare*)seg1d4)->count * 2) * 3 + 2] = 0;
+                }
+                break;
+            }
+        }
+    } else if ((s->flags & 1) && k * s->stretch > s->dist) {
+        n1e4 = 6;
+        n1ec = 4;
+        n1e0 = 1;
+        n1e8 = 12;
+        if (!LockVertexBuffer((K3D_VertexBuffer_S*)lbl_804C15E8, &data)) return false;
+        SetIndexInfo(((K3D_VertexBufferManager_WII*)EF_PTR(lbl_8054E178, 0x8e0))->u_LockIndexBufferShared(n1e8, fmt, ib, &ip));
+        s = (EFFlare*)seg1d4;
+        float t = s->dist / (k * s->stretch);
+        fn_80015FD4(&dir, &side, 1.0f - t);
+        MTH_Vec3Add((MTH_tt_Vector3*)data.pos + 3, &center, &down);
+        MTH_Vec3AddScale(&tmp, &center, &up, t);
+        EFF_M_VecCopyR((MTH_tt_Vector3*)data.pos + 4, &tmp);
+        fn_80010CE0((MTH_tt_Vector3*)data.pos + 5, &tmp, &dir);
+        MTH_Vec3Add((MTH_tt_Vector3*)data.pos + 4, (MTH_tt_Vector3*)data.pos + 4, &dir);
+        s = (EFFlare*)seg1d4;
+        fn_80015FD4(&dir, &s->axis, k * s->stretch - s->dist);
+        MTH_Vec3Add(&up, &up, &dir);
+        ((unsigned long*)data.col)[3] = col;
+        ((unsigned long*)data.col)[4] = col;
+        ((K3D_geometric_tt_UV_*)data.uv)[4].u = t;
+        ((K3D_geometric_tt_UV_*)data.uv)[4].v = 0.0f;
+        ((K3D_geometric_tt_UV_*)data.uv)[5].u = 1.0f;
+        ((K3D_geometric_tt_UV_*)data.uv)[5].v = 1.0f - t;
+        switch (ib->size) {
+        case 1:
+            ((unsigned char*)ip)[0] = 0;
+            ((unsigned char*)ip)[1] = 4;
+            ((unsigned char*)ip)[2] = 2;
+            ((unsigned char*)ip)[3] = 4;
+            ((unsigned char*)ip)[4] = 5;
+            ((unsigned char*)ip)[5] = 2;
+            ((unsigned char*)ip)[6] = 4;
+            ((unsigned char*)ip)[7] = 1;
+            ((unsigned char*)ip)[8] = 5;
+            ((unsigned char*)ip)[9] = 2;
+            ((unsigned char*)ip)[10] = 3;
+            ((unsigned char*)ip)[11] = 0;
+            break;
+        case 2:
+            ((unsigned short*)ip)[0] = 0;
+            ((unsigned short*)ip)[1] = 4;
+            ((unsigned short*)ip)[2] = 2;
+            ((unsigned short*)ip)[3] = 4;
+            ((unsigned short*)ip)[4] = 5;
+            ((unsigned short*)ip)[5] = 2;
+            ((unsigned short*)ip)[6] = 4;
+            ((unsigned short*)ip)[7] = 1;
+            ((unsigned short*)ip)[8] = 5;
+            ((unsigned short*)ip)[9] = 2;
+            ((unsigned short*)ip)[10] = 3;
+            ((unsigned short*)ip)[11] = 0;
+            break;
+        case 4:
+            ((unsigned long*)ip)[0] = 0;
+            ((unsigned long*)ip)[1] = 4;
+            ((unsigned long*)ip)[2] = 2;
+            ((unsigned long*)ip)[3] = 4;
+            ((unsigned long*)ip)[4] = 5;
+            ((unsigned long*)ip)[5] = 2;
+            ((unsigned long*)ip)[6] = 4;
+            ((unsigned long*)ip)[7] = 1;
+            ((unsigned long*)ip)[8] = 5;
+            ((unsigned long*)ip)[9] = 2;
+            ((unsigned long*)ip)[10] = 3;
+            ((unsigned long*)ip)[11] = 0;
+            break;
+        }
+    } else {
+        n1e4 = 4;
+        n1ec = 2;
+        n1e0 = 1;
+        n1e8 = 6;
+        if (!LockVertexBuffer((K3D_VertexBuffer_S*)lbl_804C15E8, &data)) return false;
+        SetIndexInfo(((K3D_VertexBufferManager_WII*)EF_PTR(lbl_8054E178, 0x8e0))->u_LockIndexBufferShared(n1e8, fmt, ib, &ip));
+        MTH_Vec3Add((MTH_tt_Vector3*)data.pos + 3, &center, &down);
+        ((unsigned long*)data.col)[3] = col;
+        switch (ib->size) {
+        case 1:
+            ((unsigned char*)ip)[0] = 0;
+            ((unsigned char*)ip)[1] = 1;
+            ((unsigned char*)ip)[2] = 2;
+            ((unsigned char*)ip)[3] = 2;
+            ((unsigned char*)ip)[4] = 3;
+            ((unsigned char*)ip)[5] = 0;
+            ((unsigned char*)ip)[6] = 2;
+            ((unsigned char*)ip)[7] = 4;
+            ((unsigned char*)ip)[8] = 0;
+            break;
+        case 2:
+            ((unsigned short*)ip)[0] = 0;
+            ((unsigned short*)ip)[1] = 1;
+            ((unsigned short*)ip)[2] = 2;
+            ((unsigned short*)ip)[3] = 2;
+            ((unsigned short*)ip)[4] = 3;
+            ((unsigned short*)ip)[5] = 0;
+            ((unsigned short*)ip)[6] = 2;
+            ((unsigned short*)ip)[7] = 4;
+            ((unsigned short*)ip)[8] = 0;
+            break;
+        case 4:
+            ((unsigned long*)ip)[0] = 0;
+            ((unsigned long*)ip)[1] = 1;
+            ((unsigned long*)ip)[2] = 2;
+            ((unsigned long*)ip)[3] = 2;
+            ((unsigned long*)ip)[4] = 3;
+            ((unsigned long*)ip)[5] = 0;
+            ((unsigned long*)ip)[6] = 2;
+            ((unsigned long*)ip)[7] = 4;
+            ((unsigned long*)ip)[8] = 0;
+            break;
+        }
+    }
+    ((K3D_geometric_tt_UV_*)data.uv)[0] = uv[0];
+    ((K3D_geometric_tt_UV_*)data.uv)[1] = uv[1];
+    ((K3D_geometric_tt_UV_*)data.uv)[2] = uv[2];
+    ((K3D_geometric_tt_UV_*)data.uv)[3] = uv[3];
+    MTH_Vec3Add((MTH_tt_Vector3*)data.pos, &center, &side);
+    MTH_Vec3Add((MTH_tt_Vector3*)data.pos + 1, &center, &up);
+    fn_80010CE0((MTH_tt_Vector3*)data.pos + 2, &center, &side);
+    ((unsigned long*)data.col)[0] = col;
+    ((unsigned long*)data.col)[1] = col;
+    ((unsigned long*)data.col)[2] = col;
+    fn_80242958(this, (K3D_VertexBuffer_S*)lbl_804C15E8);
+    return true;
 }
 
 // 0x8024420C K3D_VertexBuffer_S::K3D_VertexBuffer_S (inferred): zero the 0x34-byte descriptor.
@@ -386,6 +870,203 @@ extern "C" void fn_8024420C(void* p) {
     EF_U32(p, 0x28) = 0;
     EF_U32(p, 0x2c) = 0;
     EF_U32(p, 0x30) = 0;
+}
+
+// Curve description (K3D_EFFects::seg1d4 for primitive kind 3).
+struct EFCurvePt { float ang; float rad; float t; };   // twist angle, twist radius, position along start -> end
+struct EFCurve {
+    char p0[0x8];
+    EFCurvePt* pts;                   // 0x08 n0c intermediate points
+    unsigned long n0c;                // 0x0c
+    unsigned long col;                // 0x10 color word
+    unsigned long flags;              // 0x14 bit 0: u = point t instead of the point index
+    char p18[0x1c - 0x18];
+    float width;                      // 0x1c half width
+    MTH_tt_Vector3 start;             // 0x20
+    MTH_tt_Vector3 end;               // 0x2c
+    MTH_tt_Vector3 up;                // 0x38
+};
+
+// OptCosSin_0_2pi constants (paired-single sin/cos on [0, 2pi)).
+static const float sEF_Sgn1[2] = {1.0f, -1.0f};
+static const float sEF_Sgn2[2] = {-1.0f, 1.0f};
+static const float sEF_Lim[2] = {3.1415927f, 1.5707964f};
+static const float sEF_Hi[2] = {0.00761f, 0.03705f};
+static const float sEF_Lo[2] = {0.16605f, 0.4967f};
+static const float sEF_One = 1.0f;
+static const float sEF_MOne = -1.0f;
+static const float sEF_Pi = 3.1415927f;
+static const float sEF_HalfPi = 1.5707964f;
+static const float sEF_3HalfPi[2] = {4.712389f, 0.0f};
+
+// 0x80244248 (unnamed, K3D_EFFects curve fill): camera-facing ribbon from start to end through the n0c points; each
+// point sits at start + t * (end - start), displaced by rad * (cos(ang) * side + sin(ang) * up) (paired-single
+// OptCosSin_0_2pi). Emits two vertices per point (+-width along the camera-facing side vector).
+// NONMATCHING: 97.9% logic verified block by block; register allocation of the loop pointers / hoisted addresses
+extern "C" bool fn_80244248(K3D_EFFects* self, EFF_p_VBdata* data) {
+    register const float* pa;
+    register const float* pb;
+    register const float* pc;
+    EFCurve* s = (EFCurve*)self->seg1d4;
+    char* root = (char*)lbl_8054E178;
+    K3D_geometric_tt_UV_ uv[4];
+    MTH_tt_Vector3 q[2];
+    MTH_tt_Vector3 side, dir, sp20, sp14, sp8;
+    if (s->pts == 0) return false;
+    fn_80010CE0(&dir, &s->end, &s->start);
+    MTH_Vec3CrossProduct(&sp20, &((EFCurve*)self->seg1d4)->up, &dir);
+    fn_80033584(&sp20, &sp20);
+    fn_80010CE0(&sp14, (MTH_tt_Vector3*)(root + 0x280), &((EFCurve*)self->seg1d4)->start);
+    s = (EFCurve*)self->seg1d4;
+    fn_80010CE0(&sp8, &s->end, &s->start);
+    float den = MTH_f32_Vec3DotProduct(&sp8, &sp8);
+    float t = MTH_f32_Vec3DotProduct(&sp14, &sp8) / den;
+    if (t < 0.0f) {
+        EFF_M_VecCopyR(&sp14, &((EFCurve*)self->seg1d4)->start);
+    } else if (t > 1.0f) {
+        EFF_M_VecCopyR(&sp14, &((EFCurve*)self->seg1d4)->end);
+    } else {
+        MTH_Vec3AddScale(&sp14, &((EFCurve*)self->seg1d4)->start, &sp8, t);
+    }
+    fn_80010CE0(&sp14, &sp14, (MTH_tt_Vector3*)(root + 0x280));
+    MTH_Vec3CrossProduct(&side, &dir, &sp14);
+    if (MTH_b_Vec3Null(&side)) {
+        s = (EFCurve*)self->seg1d4;
+        fn_80015FD4(&side, &s->up, s->width);
+    } else {
+        fn_80033584(&side, &side);
+        s = (EFCurve*)self->seg1d4;
+        fn_80015FD4(&side, &side, s->width);
+    }
+    MTH_tt_Vector3* cur = &sp14;
+    MTH_tt_Vector3* other = &sp8;
+    MTH_tt_Vector3* prev = &((EFCurve*)self->seg1d4)->start;
+    unsigned long col;
+    pa = sEF_Lim;
+    pb = sEF_Hi;
+    pc = sEF_Lo;
+    unsigned long n;
+    for (unsigned long i = 0; i <= (n = (s = (EFCurve*)self->seg1d4)->n0c); i++) {
+        if (i < n) {
+            MTH_Vec3AddScale(cur, &s->start, &dir, s->pts[i].t);
+            EFCurvePt* p = &((EFCurve*)self->seg1d4)->pts[i];
+            float ang = p->ang;
+            long n = (long)(ang / 6.2831855f);
+            n = ang >= 0.0f ? n : n - 1;
+            register float x = ang - 6.2831855f * (float)n;
+            if (x <= 0.0f || x >= 6.2831855f) x = 0.0f;
+            register double pr, hi, lo, xx;
+            asm {
+                ps_merge00 xx, x, x
+                psq_l pr, 0(pa), 0, 0
+                psq_l hi, 0(pb), 0, 0
+                psq_l lo, 0(pc), 0, 0
+                ps_cmpu0 cr0, xx, pr
+                lfs f30, sEF_One
+                bgt gt_pi
+                ps_cmpu1 cr1, xx, pr
+                bgt cr1, gt_halfpi
+                ps_mul pr, xx, xx
+                ps_msub hi, hi, pr, lo
+                ps_madd pr, hi, pr, f30
+                ps_mul hi, pr, xx
+                ps_merge01 hi, hi, pr
+                b done
+            gt_halfpi:
+                lfs pr, sEF_HalfPi
+                la r7, sEF_Sgn1
+                ps_sub xx, xx, pr
+                ps_sub xx, pr, xx
+                ps_mul pr, xx, xx
+                ps_msub hi, hi, pr, lo
+                psq_l lo, 0(r7), 0, 0
+                ps_madd pr, hi, pr, f30
+                ps_mul hi, pr, xx
+                ps_merge01 hi, hi, pr
+                ps_mul hi, hi, lo
+                b done
+            gt_pi:
+                lfs pr, sEF_3HalfPi
+                ps_cmpu0 cr0, xx, pr
+                bgt gt_3halfpi
+                lfs pr, sEF_Pi
+                ps_sub xx, xx, pr
+                ps_mul pr, xx, xx
+                ps_msub hi, hi, pr, lo
+                lfs lo, sEF_MOne
+                ps_madd pr, hi, pr, f30
+                ps_mul hi, pr, xx
+                ps_merge01 hi, hi, pr
+                ps_mul hi, hi, lo
+                b done
+            gt_3halfpi:
+                ps_sub xx, xx, pr
+                lfs pr, sEF_HalfPi
+                la r7, sEF_Sgn2
+                ps_sub xx, pr, xx
+                ps_mul pr, xx, xx
+                ps_msub hi, hi, pr, lo
+                psq_l lo, 0(r7), 0, 0
+                ps_madd pr, hi, pr, f30
+                ps_mul hi, pr, xx
+                ps_merge01 hi, hi, pr
+                ps_mul hi, hi, lo
+            done:
+                ps_merge10 xx, hi, hi
+            }
+            MTH_Vec3AddScale(cur, cur, &sp20, (float)xx * p->rad);
+            s = (EFCurve*)self->seg1d4;
+            MTH_Vec3AddScale(cur, cur, &s->up, (float)hi * s->pts[i].rad);
+        } else {
+            cur = &s->end;
+        }
+        MTH_Vec3Add(&q[0], prev, &side);
+        fn_80010CE0(&q[1], prev, &side);
+        if (i == 0) {
+            uv[0].u = 0.0f; uv[0].v = 0.0f;
+            col = 0;
+            uv[1].u = 0.0f; uv[1].v = 1.0f;
+        } else {
+            s = (EFCurve*)self->seg1d4;
+            if (s->flags & 1) {
+                uv[0].u = s->pts[i - 1].t; uv[0].v = 0.0f;
+                uv[1].u = s->pts[i - 1].t; uv[1].v = 1.0f;
+            } else {
+                uv[0].u = (float)i; uv[0].v = 0.0f;
+                uv[1].u = (float)i; uv[1].v = 1.0f;
+            }
+            col = ((EFCurve*)self->seg1d4)->col;
+        }
+        prev = cur;
+        cur = other;
+        other = prev;
+        EFF_M_VecCopyR((MTH_tt_Vector3*)data->pos, &q[0]);
+        ((K3D_geometric_tt_UV_*)data->uv)[0] = uv[0];
+        ((unsigned long*)data->col)[0] = col;
+        EFF_M_VecCopyR((MTH_tt_Vector3*)data->pos + 1, &q[1]);
+        ((K3D_geometric_tt_UV_*)data->uv)[1] = uv[1];
+        ((unsigned long*)data->col)[1] = col;
+        data->pos = (char*)data->pos + 0x18;
+        data->uv = (char*)data->uv + 0x10;
+        data->col = (char*)data->col + 0x8;
+    }
+    MTH_Vec3Add(&q[0], prev, &side);
+    fn_80010CE0(&q[1], prev, &side);
+    s = (EFCurve*)self->seg1d4;
+    if (s->flags & 1) {
+        uv[0].u = 1.0f; uv[0].v = 0.0f;
+        uv[1].u = 1.0f; uv[1].v = 1.0f;
+    } else {
+        uv[0].u = 1.0f + (float)s->n0c; uv[0].v = 0.0f;
+        uv[1].u = 1.0f + (float)s->n0c; uv[1].v = 1.0f;
+    }
+    EFF_M_VecCopyR((MTH_tt_Vector3*)data->pos, &q[0]);
+    ((K3D_geometric_tt_UV_*)data->uv)[0] = uv[0];
+    ((unsigned long*)data->col)[0] = 0;
+    EFF_M_VecCopyR((MTH_tt_Vector3*)data->pos + 1, &q[1]);
+    ((K3D_geometric_tt_UV_*)data->uv)[1] = uv[1];
+    ((unsigned long*)data->col)[1] = 0;
+    return true;
 }
 
 // 0x802448A4 (unnamed): recompute the element, vertex and index counts from the primitive kind (1f6) and the segment
@@ -454,14 +1135,14 @@ extern "C" void fn_802448A4(K3D_EFFects* self) {
 
 // 0x80244A7C (unnamed): fill the static descriptor for the current primitive kind (2 line, 3 fn_80244248, 6 lasso,
 // the rest produces nothing), then unlock it.
-// NONMATCHING: 97.0% register allocation around the lock and switch
 extern "C" bool fn_80244A7C(K3D_EFFects* self) {
     EFF_p_VBdata data;
-    bool r = false;
+    bool r;
     if (!lbl_8054E0C1) {
         fn_8024420C(lbl_804C161C);
         lbl_8054E0C1 = 1;
     }
+    r = false;
     if (self->n1e4 == 0) return false;
     self->idx1d0->idx = self->h1f4;
     self->SetIndexInfo(0);

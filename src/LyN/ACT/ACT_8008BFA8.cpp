@@ -16,25 +16,24 @@
 
 extern char* lbl_8054DDF0;                  // script-VM globals: pending state at +0x2380C, pending handle +0x23810
 extern void* lbl_8054DD84;                  // universe (ViD singleton)
-extern float lbl_8054F060;                  // 0.0f
 
-extern "C" void* fn_80076DE4(void* universe, void* pool, unsigned long index, unsigned short gen);
+extern "C" unsigned long fn_80076DE4(void* universe, void* table, unsigned short type, unsigned long index);  // ViD::po_ModifierGetByType in R4
 extern "C" long fn_8007E2C0();              // pop long
 extern "C" void fn_8007E434(long v);        // push long
 extern "C" void fn_8007F298(float v);       // push float
 extern "C" long fn_800865D8(ACT* a, long idx);
-extern "C" void fn_80083A44(ACT* a, unsigned long kind, unsigned long x, unsigned long y);
+extern "C" void fn_80083A44(ACT* a, unsigned long kind, unsigned short x, long y);
 extern "C" void fn_8017C7BC(void* m, unsigned short a, unsigned short x, long y);
 extern "C" void* po_ModifierGetByType__3ViDFP8TOOarrayUsUl(void* vid, void* arr, unsigned short type, unsigned long n);
-extern "C" float fn_80087278(char* p, float f);
-extern "C" float fn_800872F0(char* p, float f);
+extern "C" float fn_80087278(char* p);      // block duration (sum of its items)
+extern "C" float fn_800872F0(char* p);      // item record duration
 extern "C" unsigned long fn_80196D7C(char* p, long n);
 extern "C" long fn_8008C664(ACT* a, long i, long j);
 extern "C" float fn_8008C950(ACT* a, long i, long j);
 extern "C" long fn_8008CA54(ACT* a, long i, long j);
 
 // Takes the current ACT: resolves the pending request in the state word (+0x2380C), then dequeues it.
-#define ACT_TAKE_CUR(dst) {     unsigned long v_ = U32AT(lbl_8054DDF0, 0x2380c);     if (v_ & 1) {         if (v_ & 0x10000) {             U32AT(lbl_8054DDF0, 0x2380c) = (unsigned long)fn_80076DE4(lbl_8054DD84, PTRAT(lbl_8054DD84, 0xc) + 0x18, (v_ & 0xFFFF0000) >> 17, (unsigned short)(((unsigned long)(unsigned short)v_) >> 1));         } else {             U32AT(lbl_8054DDF0, 0x2380c) = (unsigned long)fn_80076DE4(lbl_8054DD84, PTRAT(lbl_8054DDF0, 0x23804) + 0x2c, (v_ & 0xFFFF0000) >> 17, (unsigned short)(((unsigned long)(unsigned short)v_) >> 1));         }     }     dst = (char*)U32AT(lbl_8054DDF0, 0x2380c);     U32AT(lbl_8054DDF0, 0x2380c) = U32AT(lbl_8054DDF0, 0x23810); }
+#define ACT_TAKE_CUR(dst) {     char* s_ = (char*)lbl_8054DDF0 + 0x20000;     unsigned long v_ = *(unsigned long*)(s_ + 0x380c);     if (v_ & 1) {         if (v_ & 0x10000) {             *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DD84 + 0xc) + 0x18, (v_ & 0xffff0000) >> 17, (unsigned short)((v_ & 0xffff) >> 1));         } else {             *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)(s_ + 0x3804) + 0x2c, (v_ & 0xffff0000) >> 17, (unsigned short)((v_ & 0xffff) >> 1));         }     }     dst = *(char**)((char*)lbl_8054DDF0 + 0x2380c);     *(void**)((char*)lbl_8054DDF0 + 0x2380c) = *(void**)((char*)lbl_8054DDF0 + 0x23810); }
 
 // ---- 0x8008BFA8: slot idx (0..4) of ACT a; frames left (owner +0x140 - 1) while fn_800865D8 holds, else slot +0x4A; 0xFF if idx >= 5
 extern "C" unsigned char fn_8008BFA8(ACT* a, long idx) {
@@ -47,7 +46,6 @@ extern "C" unsigned char fn_8008BFA8(ACT* a, long idx) {
 }
 
 // ---- 0x8008C00C: native, pops slot index and pushes fn_8008BFA8(current ACT, index) (-1 for 0xFF)
-// NONMATCHING: 88.1% pending-request prologue register allocation differs (addis target reg, arg temp order)
 extern "C" char* fn_8008C00C(char* pc) {
     char* cur;
     ACT_TAKE_CUR(cur);
@@ -58,21 +56,16 @@ extern "C" char* fn_8008C00C(char* pc) {
 }
 
 // ---- 0x8008C0FC: sets the current item of ACT a to y for slot/index x (kind 5 when owner +0x142 bit 2 is set)
-// NONMATCHING: 89.1% range-check branch layout (extra b) and clrlwi placement differ
 void ACT_CurSet_C(ACT* a, long x, long y) {
-    if (!a) return;
-    char** tbl = (char**)PTRAT(a, 0x20);
-    if (!tbl) return;
-    if ((unsigned long)x > 0x1ff) return;
-    char* rec = tbl[x];
-    if (U8AT(rec, 0x142) & 4) fn_80083A44(a, 5, (unsigned short)x, y);
-    else fn_80083A44(a, 0, (unsigned short)x, y);
+    if (!a || !PTRAT(a, 0x20) || (unsigned long)x > 0x1ff) return;
+    char* rec = ((char**)PTRAT(a, 0x20))[x];
+    if (U8AT(rec, 0x142) & 4) fn_80083A44(a, 5, x, y);
+    else fn_80083A44(a, 0, x, y);
     void* m = po_ModifierGetByType__3ViDFP8TOOarrayUsUl(lbl_8054DD84, PTRAT(a, 0x18) + 0x2c, 0x2d, 0);
-    if (m) fn_8017C7BC(m, U16AT(a, 0xc), (unsigned short)x, y);
+    if (m) fn_8017C7BC(m, U16AT(a, 0xc), x, y);
 }
 
 // ---- 0x8008C1B8: native, pops y then x and calls ACT_CurSet_C(current ACT, x, y)
-// NONMATCHING: 87.5% pending-request prologue register allocation differs (addis target reg, arg temp order)
 extern "C" char* fn_8008C1B8(char* pc) {
     char* cur;
     ACT_TAKE_CUR(cur);
@@ -90,7 +83,6 @@ long ACT_CurGet_C(ACT* a) {
 }
 
 // ---- 0x8008C2B8: native, pushes ACT_CurGet_C(current ACT)
-// NONMATCHING: 86.2% pending-request prologue register allocation differs (addis target reg, arg temp order)
 extern "C" char* fn_8008C2B8(char* pc) {
     char* cur;
     ACT_TAKE_CUR(cur);
@@ -106,7 +98,6 @@ long ACT_ItemCurGet_C(ACT* a) {
 }
 
 // ---- 0x8008C3C0: native, pushes ACT_ItemCurGet_C(current ACT)
-// NONMATCHING: 87.7% pending-request prologue register allocation differs (addis target reg, arg temp order)
 extern "C" char* fn_8008C3C0(char* pc) {
     char* cur;
     ACT_TAKE_CUR(cur);
@@ -116,7 +107,6 @@ extern "C" char* fn_8008C3C0(char* pc) {
 }
 
 // ---- 0x8008C4A8: native, pushes (block table of current ACT != 0)
-// NONMATCHING: 86.8% pending-request prologue register allocation differs (addis target reg, arg temp order)
 extern "C" char* fn_8008C4A8(char* pc) {
     char* cur;
     ACT_TAKE_CUR(cur);
@@ -125,7 +115,6 @@ extern "C" char* fn_8008C4A8(char* pc) {
 }
 
 // ---- 0x8008C580: native, pops two values and stores them as bytes at current ACT +0xE0 (second pop) and +0xE1 (first pop)
-// NONMATCHING: 87.5% pending-request prologue register allocation differs (addis target reg, arg temp order)
 extern "C" char* fn_8008C580(char* pc) {
     char* cur;
     ACT_TAKE_CUR(cur);
@@ -137,7 +126,6 @@ extern "C" char* fn_8008C580(char* pc) {
 }
 
 // ---- 0x8008C680: native, pops j then i and pushes fn_8008C664(current ACT, i, j)
-// NONMATCHING: 87.7% pending-request prologue register allocation differs (addis target reg)
 extern "C" char* fn_8008C680(char* pc) {
     char* cur;
     ACT_TAKE_CUR(cur);
@@ -155,7 +143,6 @@ extern "C" long fn_8008C768(ACT* a, long i, long j, long mask) {
 }
 
 // ---- 0x8008C788: native, pops k, j, i and pushes fn_8008C768(current ACT, i, j, k)
-// NONMATCHING: 88.3% pending-request prologue register allocation differs (addis target reg, arg temp order)
 extern "C" char* fn_8008C788(char* pc) {
     char* cur;
     ACT_TAKE_CUR(cur);
@@ -167,7 +154,6 @@ extern "C" char* fn_8008C788(char* pc) {
 }
 
 // ---- 0x8008C87C: native, pops two values and pushes 0
-// NONMATCHING: 86.5% pending-request prologue register allocation differs (addis target reg, arg temp order)
 extern "C" char* fn_8008C87C(char* pc) {
     char* cur;
     ACT_TAKE_CUR(cur);
@@ -178,7 +164,6 @@ extern "C" char* fn_8008C87C(char* pc) {
 }
 
 // ---- 0x8008C96C: native, pops j then i and pushes the float fn_8008C950(current ACT, i, j)
-// NONMATCHING: 87.7% pending-request prologue register allocation differs (addis target reg, arg temp order)
 extern "C" char* fn_8008C96C(char* pc) {
     char* cur;
     ACT_TAKE_CUR(cur);
@@ -191,7 +176,6 @@ extern "C" char* fn_8008C96C(char* pc) {
 // ---- 0x8008CA54 / 0x8008C950 are small leaf callees of the natives above, defined after them so they stay out of line.
 
 // ---- 0x8008CAA0: native, pops j then i and pushes fn_8008CA54(current ACT, i, j)
-// NONMATCHING: 87.7% pending-request prologue register allocation differs (addis target reg, arg temp order)
 extern "C" char* fn_8008CAA0(char* pc) {
     char* cur;
     ACT_TAKE_CUR(cur);
@@ -227,7 +211,6 @@ unsigned long ACT_ActionItemsNbGet_C(ACT* a, long i) {
 }
 
 // ---- 0x8008CB9C: native, pops i and pushes ACT_ActionItemsNbGet_C(current ACT, i)
-// NONMATCHING: 87.2% pending-request prologue register allocation differs (addis target reg)
 extern "C" char* fn_8008CB9C(char* pc) {
     char* cur;
     ACT_TAKE_CUR(cur);
@@ -237,20 +220,19 @@ extern "C" char* fn_8008CB9C(char* pc) {
 }
 
 // ---- 0x8008CC7C: duration of item j of block i (j == -1: block duration via fn_80087278); 0.0 when the record is null
-// NONMATCHING: 92.3% one extra blr and branch layout after the tail calls
 float ACT_ActionDurationGet_C(ACT* a, long i, long j) {
-    float z = lbl_8054F060;
+    float z = 0.0f;
     char* blk = ((char**)PTRAT(a, 0x20))[i];
     if (j != -1) {
         char* p = blk + 0x14 * j;
-        if (!p) return z;
-        return fn_800872F0(p, z);
+        if (p) z = fn_800872F0(p);
+    } else {
+        z = fn_80087278(blk);
     }
-    return fn_80087278(blk, z);
+    return z;
 }
 
 // ---- 0x8008CCB0: native, pops j then i and pushes the float ACT_ActionDurationGet_C(current ACT, i, j)
-// NONMATCHING: 87.7% pending-request prologue register allocation differs (addis target reg, arg temp order)
 extern "C" char* fn_8008CCB0(char* pc) {
     char* cur;
     ACT_TAKE_CUR(cur);
@@ -266,7 +248,6 @@ long ACT_ActionExists_C(ACT* a, long i) {
 }
 
 // ---- 0x8008CDB0: native, pops i and pushes ACT_ActionExists_C(current ACT, i)
-// NONMATCHING: 87.5% pending-request prologue register allocation differs (addis target reg, arg temp order)
 extern "C" char* fn_8008CDB0(char* pc) {
     char* cur;
     ACT_TAKE_CUR(cur);

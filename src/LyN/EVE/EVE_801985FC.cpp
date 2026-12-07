@@ -20,19 +20,17 @@ extern "C" MTH_tt_Vector3* fn_8007E678();   // pop vector pointer
 extern "C" void fn_8007E434(long v);        // push long
 extern "C" void fn_8007F080(MTH_tt_Vector3* v);   // push vector
 
-extern "C" void* fn_80076DE4(char*, char*, unsigned long, unsigned short);
+extern "C" unsigned long fn_80076DE4(void* vid, void* table, unsigned short type, unsigned long index);  // ViD::po_ModifierGetByType in R4
 
 // Resolve the pending request packed in the state word, then dequeue it (statement block, inlined in every native).
-#define EVE_RESOLVE_DEQUEUE() {                                                                  char* s_ = lbl_8054DDF0 + 0x20000;                                                      unsigned long v_ = U32(s_, 0x380C);                                                     if (v_ & 1) {                                                                               if (v_ & 0x10000) {                                                                         U32(lbl_8054DDF0, 0x2380C) = (unsigned long)fn_80076DE4(lbl_8054DD84,                       PTR(lbl_8054DD84, 0xc) + 0x18, (v_ & 0xFFFF0000) >> 17,                                 (unsigned short)(((unsigned long)(unsigned short)v_) >> 1));                    } else {                                                                                    unsigned long cnt_ = (v_ & 0xFFFF0000) >> 17;                                           unsigned short h_ = (unsigned short)(((unsigned long)(unsigned short)v_) >> 1);                 char* p_ = PTR(s_, 0x3804) + 0x2c;                                                      U32(lbl_8054DDF0, 0x2380C) = (unsigned long)fn_80076DE4(lbl_8054DD84, p_, cnt_, h_);             }                                                                                   }                                                                                       U32(lbl_8054DDF0, 0x2380C) = U32(lbl_8054DDF0, 0x23810);                            }
+#define EVE_RESOLVE_DEQUEUE() {     char* s_ = lbl_8054DDF0 + 0x20000;     unsigned long v_ = U32(s_, 0x380C);     if (v_ & 1) {         if (v_ & 0x10000) {             U32(lbl_8054DDF0, 0x2380C) = fn_80076DE4(lbl_8054DD84, PTR(lbl_8054DD84, 0xc) + 0x18,                 (v_ & 0xFFFF0000) >> 17, (unsigned short)((v_ & 0xFFFF) >> 1));         } else {             U32(lbl_8054DDF0, 0x2380C) = fn_80076DE4(lbl_8054DD84, PTR(s_, 0x3804) + 0x2c,                 (v_ & 0xFFFF0000) >> 17, (unsigned short)((v_ & 0xFFFF) >> 1));         }     }     U32(lbl_8054DDF0, 0x2380C) = U32(lbl_8054DDF0, 0x23810); }
 
-// NONMATCHING: 86.0% resolve block: state pointer in r3 not r4 and argument load order in both branches (same residual in all 20 natives); logic and calls verified
 extern "C" char* fn_801985FC(char* pc) {
     EVE_RESOLVE_DEQUEUE();
     fn_8007E434(0);
     return pc + 4;
 }
 
-// NONMATCHING: 86.2% resolve block: state pointer in r3 not r4 and argument load order in both branches (same residual in all 20 natives); logic and calls verified
 extern "C" char* fn_801986C8(char* pc) {
     EVE_RESOLVE_DEQUEUE();
     fn_8007E2C0();
@@ -41,14 +39,12 @@ extern "C" char* fn_801986C8(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 86.0% resolve block: state pointer in r3 not r4 and argument load order in both branches (same residual in all 20 natives); logic and calls verified
 extern "C" char* fn_80198798(char* pc) {
     EVE_RESOLVE_DEQUEUE();
     fn_8007E434(0);
     return pc + 4;
 }
 
-// NONMATCHING: 86.2% resolve block: state pointer in r3 not r4 and argument load order in both branches (same residual in all 20 natives); logic and calls verified
 extern "C" char* fn_80198864(char* pc) {
     EVE_RESOLVE_DEQUEUE();
     fn_8007E2C0();
@@ -56,7 +52,6 @@ extern "C" char* fn_80198864(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 86.2% resolve block: state pointer in r3 not r4 and argument load order in both branches (same residual in all 20 natives); logic and calls verified
 extern "C" char* fn_80198934(char* pc) {
     EVE_RESOLVE_DEQUEUE();
     fn_8007E2C0();
@@ -64,7 +59,6 @@ extern "C" char* fn_80198934(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 86.8% resolve block: state pointer in r3 not r4 and argument load order in both branches (same residual in all 20 natives); logic and calls verified
 extern "C" char* fn_80198A04(char* pc) {
     EVE_RESOLVE_DEQUEUE();
     fn_8007E2EC();
@@ -75,7 +69,6 @@ extern "C" char* fn_80198A04(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 86.8% resolve block: state pointer in r3 not r4 and argument load order in both branches (same residual in all 20 natives); logic and calls verified
 extern "C" char* fn_80198ADC(char* pc) {
     EVE_RESOLVE_DEQUEUE();
     fn_8007E2EC();
@@ -91,7 +84,6 @@ struct VIS;
 void VIS_GeoEditStart_C(VIS* vis) {
 }
 
-// NONMATCHING: 85.4% resolve block: state pointer in r3 not r4 and argument load order in both branches (same residual in all 20 natives); logic and calls verified
 extern "C" char* fn_80198BB8(char* pc) {
     EVE_RESOLVE_DEQUEUE();
     return pc + 4;
@@ -100,25 +92,21 @@ extern "C" char* fn_80198BB8(char* pc) {
 void VIS_GeoEditStop_C(VIS* vis) {
 }
 
-// NONMATCHING: 85.4% resolve block: state pointer in r3 not r4 and argument load order in both branches (same residual in all 20 natives); logic and calls verified
 extern "C" char* fn_80198C80(char* pc) {
     EVE_RESOLVE_DEQUEUE();
     return pc + 4;
 }
 
-// NONMATCHING: 85.4% resolve block: state pointer in r3 not r4 and argument load order in both branches (same residual in all 20 natives); logic and calls verified
 extern "C" char* fn_80198D44(char* pc) {
     EVE_RESOLVE_DEQUEUE();
     return pc + 4;
 }
 
-// NONMATCHING: 85.4% resolve block: state pointer in r3 not r4 and argument load order in both branches (same residual in all 20 natives); logic and calls verified
 extern "C" char* fn_80198E08(char* pc) {
     EVE_RESOLVE_DEQUEUE();
     return pc + 4;
 }
 
-// NONMATCHING: 85.4% resolve block: state pointer in r3 not r4 and argument load order in both branches (same residual in all 20 natives); logic and calls verified
 extern "C" char* fn_80198ECC(char* pc) {
     EVE_RESOLVE_DEQUEUE();
     return pc + 4;
@@ -127,7 +115,6 @@ extern "C" char* fn_80198ECC(char* pc) {
 void VIS_GeoCleanAll_C(VIS* vis) {
 }
 
-// NONMATCHING: 85.4% resolve block: state pointer in r3 not r4 and argument load order in both branches (same residual in all 20 natives); logic and calls verified
 extern "C" char* fn_80198F94(char* pc) {
     EVE_RESOLVE_DEQUEUE();
     return pc + 4;
@@ -137,7 +124,6 @@ long VIS_GeoVertexAdd_C(VIS* vis, MTH_tt_Vector3* p) {
     return 0;
 }
 
-// NONMATCHING: 86.2% resolve block: state pointer in r3 not r4 and argument load order in both branches (same residual in all 20 natives); logic and calls verified
 extern "C" char* fn_80199060(char* pc) {
     EVE_RESOLVE_DEQUEUE();
     fn_8007E678();
@@ -145,7 +131,6 @@ extern "C" char* fn_80199060(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 86.0% resolve block: state pointer in r3 not r4 and argument load order in both branches (same residual in all 20 natives); logic and calls verified
 extern "C" char* fn_80199130(char* pc) {
     EVE_RESOLVE_DEQUEUE();
     fn_8007E678();
@@ -153,27 +138,23 @@ extern "C" char* fn_80199130(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 85.7% resolve block: state pointer in r3 not r4 and argument load order in both branches (same residual in all 20 natives); logic and calls verified
 extern "C" char* fn_801991FC(char* pc) {
     EVE_RESOLVE_DEQUEUE();
     fn_8007E2C0();
     return pc + 4;
 }
 
-// NONMATCHING: 85.4% resolve block: state pointer in r3 not r4 and argument load order in both branches (same residual in all 20 natives); logic and calls verified
 extern "C" char* fn_801992C4(char* pc) {
     EVE_RESOLVE_DEQUEUE();
     return pc + 4;
 }
 
-// NONMATCHING: 85.7% resolve block: state pointer in r3 not r4 and argument load order in both branches (same residual in all 20 natives); logic and calls verified
 extern "C" char* fn_80199388(char* pc) {
     EVE_RESOLVE_DEQUEUE();
     fn_8007E2C0();
     return pc + 4;
 }
 
-// NONMATCHING: 87.0% resolve block: state pointer in r3 not r4 and argument load order in both branches (same residual in all 20 natives); logic and calls verified
 extern "C" char* fn_80199450(char* pc) {
     EVE_RESOLVE_DEQUEUE();
     lbl_8054DE20 -= 4;

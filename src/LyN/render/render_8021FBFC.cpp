@@ -6,7 +6,8 @@
 // +0x16C/+0x170 buffers, +0x174 RdrSub[] (0x24 each), +0x178 second RdrObj (the node tables).
 // RdrEnt (0x60 bytes): +0x00 flags (0x08 skip, 0x40, 0x04, 0x10, 0x20 ...), +0x08/+0x18/+0x28 heap pointers,
 // +0x34 u16* row (3 indices), +0x58 u16[3].
-// RdrSolve (solver scratch): v0 (+0x00), v1 (+0x14), v2 (+0x28, u16 list), +0x3C/+0x40 float buffers.
+// RdrSolve (solver scratch): v0 (+0x00), v1 (+0x14), v2 (+0x28, u16 list of pending vertices), +0x3C/+0x40 float
+// cost buffers (A, tie-break B), +0x44 selected v2 index (-1 = none).
 #include "LyN/lyn.h"
 
 struct MTH_tt_Vector2 { float x, y; };
@@ -40,7 +41,7 @@ extern "C" void fn_80025094(void* v, unsigned long elem, unsigned long cap, unsi
 extern "C" void fn_80025120(void* v);
 extern "C" void fn_80025044(void* v, long flags);
 extern "C" unsigned long fn_80025230(void* v, const void* item);
-extern "C" void fn_80025548(void* v, unsigned long idx, void* base, unsigned long val);
+extern "C" void fn_80025548(void* v, unsigned long idx);   // remove element idx (last one moved in)
 extern "C" void fn_80010CE0(MTH_tt_Vector3* out, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
 extern "C" void fn_80015FD4(MTH_tt_Vector3* out, const MTH_tt_Vector3* in, float s);
 extern "C" void fn_80017540(void* v, float x, float y, float z);
@@ -155,12 +156,24 @@ struct RdrSolve {
     char p38[0x3C - 0x38];
     float* bufA;
     float* bufB;
+    unsigned long sel;                           // index of the selected v2 element (-1 = none)
 };
 
-// RdrCfg (object at +0x84): flags word at src+0x04, record at src+0x48 (u16 +0x08/+0x0A, u8 +0x10)
-struct RdrCfg { void* p00; void* p04; char pad08[0x0E - 0x08]; short s0E; short s10; char pad12[0x14 - 0x12]; unsigned long n14; unsigned long n18; };
+// RdrCfg (object at +0x84): flags word at src+0x04 (bits 31/30 set, 24 clear = valid; bit 27 -> n18), record at
+// src+0x48 (u16 +0x08/+0x0A, u8 +0x10 == 0x11)
+struct RdrCfg { void* p00; void* p04; char pad08[0x0E - 0x08]; unsigned short s0E; unsigned short s10; char pad12[0x14 - 0x12]; unsigned long n14; unsigned long n18; };
 struct RdrCfgRef { char pad00[0x08]; unsigned short u08; unsigned short u0A; char pad0C[0x10 - 0x0C]; unsigned char b10; };
-struct RdrCfgSrc { unsigned long flags; char pad04[0x48 - 0x04]; RdrCfgRef* p48; };
+// flags word at +0x04 (first field = MSB)
+struct RdrCfgFlags {
+    unsigned long b31 : 1;
+    unsigned long b30 : 1;
+    unsigned long b29_28 : 2;
+    unsigned long b27 : 1;                       // copied to RdrCfg.n18
+    unsigned long b26_25 : 2;
+    unsigned long b24 : 1;                       // set: no cfg
+    unsigned long rest : 24;
+};
+struct RdrCfgSrc { char pad00[0x04]; RdrCfgFlags flags; char pad08[0x48 - 0x08]; RdrCfgRef* p48; };
 
 struct RdrObj {
     void* p00; void* p04; void* p08; unsigned long n0C; unsigned long n10;
@@ -188,31 +201,38 @@ struct RdrObj {
     RdrObj* p178;
 };
 
-// NONMATCHING: 94% operand order of the s16 -> float scale and register choice in the table fill
 extern "C" void* fn_8021FF4C(RdrObj* self, RdrSrc* src);
-// NONMATCHING: 87% stack frame and register allocation of the node-chain walk
 extern "C" void fn_802201A0(RdrObj* self);
-// NONMATCHING: 93% branch layout of the cfg checks
 extern "C" void fn_802206C8(RdrCfg* self, RdrCfgSrc* src);
-// NONMATCHING: 81% record growth and entry init order differ; register allocation
 extern "C" RdrEnt* fn_80220754(RdrObj* self, unsigned long* arg);
 extern "C" void* fn_802208A0(void* self, short flags);
-// NONMATCHING: 76% loop shape and register allocation of the frame fill
 extern "C" void fn_80220940(RdrObj* self, unsigned short* ids);
 extern "C" unsigned long fn_802209E0(RdrObj* self, unsigned long n, unsigned long acc);
 extern "C" unsigned char fn_80220A8C(RdrObj* self, RdrEnt* e, unsigned long key);
 extern "C" RdrEnt* fn_80220BF4(RdrObj* self, unsigned long* idx);
-// NONMATCHING: 83% loop shape and register allocation of the chain walk
 extern "C" RdrEnt* fn_80220DD8(RdrObj* self, RdrEnt* e, unsigned long i, unsigned long v);
-// NONMATCHING: 53% packed-single vector math written as scalar; loop and register layout differ
-extern "C" void fn_80221918(RdrObj* self, unsigned long key, float* in);
-// NONMATCHING: 45% matrix assembly and packed math written as scalar; logic partially verified
-extern "C" void fn_802215C4(RdrObj* self, unsigned long key, const float* in);
+extern "C" void fn_80221918(RdrObj* self, unsigned short key, float* in);
+extern "C" void fn_802215C4(RdrObj* self, unsigned short key, const float* in);
 extern "C" float fn_80221528(const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
 extern "C" unsigned char fn_80221580(RdrObj* self, RdrEnt* e, unsigned long key1, unsigned long key2);
 
+#define RDR_SUB(k) ((RdrSub*)((char*)self->p174 + (k) * 0x24))
+#define RDR_POS(k) (&self->src44->pos28[k])
+// next node of the chain: high half of the node word, 0xFFFF ends the chain (breaks the enclosing loop)
+#define RDR_STEP()                                                                         \
+    {                                                                                      \
+        unsigned long hi = (((unsigned long*)self->p178->p08)[nd] & 0xFFFF0000) >> 16;     \
+        if (hi == 0xFFFF) break;                                                           \
+        nd = hi;                                                                           \
+        cur = (unsigned short)((unsigned long*)self->p178->p08)[nd];                       \
+    }
+inline float RdrDist(const MTH_tt_Vector3* a, const MTH_tt_Vector3* b) {
+    MTH_tt_Vector3 t;
+    fn_80010CE0(&t, a, b);
+    return PSVECMag(&t);
+}
+
 // ---- 0x8021FBFC: allocate the buffers of an object --------------------------------------------------------------
-// NONMATCHING: 91% loop shape and register allocation of the table fill differ (4 instructions short)
 extern "C" void fn_8021FBFC(RdrObj* self) {
     RdrSrc* src = self->src44;
     unsigned long n = src->n4C;
@@ -223,10 +243,9 @@ extern "C" void fn_8021FBFC(RdrObj* self) {
     float init = lbl_8054F158;
     for (unsigned long i = 0; i < self->p178->n10; i++) {
         for (unsigned char j = 0; j < 3; j++) {
-            RdrSub* s = (RdrSub*)((char*)self->p174 + (i * 0x6C + j * 0x24));
-            s->s1C = ((unsigned short*)((void**)self->p178->p00)[i])[j];
-            s->f18 = init;
-            s->u20 = 0;
+            self->p174[i * 3 + j].s1C = ((unsigned short*)((void**)self->p178->p00)[i])[j];
+            self->p174[i * 3 + j].f18 = init;
+            self->p174[i * 3 + j].u20 = 0;
         }
     }
 
@@ -280,6 +299,7 @@ extern "C" void fn_8021FDBC(RdrObj* self) {
 }
 
 // ---- 0x8021FF4C: build the index tables from a source record; returns the object -------------------------------
+// NONMATCHING: 99.5% fmuls operand order of the s16 -> float scale (1/1024) and loop register choice; logic verified
 extern "C" void* fn_8021FF4C(RdrObj* self, RdrSrc* src) {
     self->p00 = 0;
     self->p04 = 0;
@@ -297,8 +317,8 @@ extern "C" void* fn_8021FF4C(RdrObj* self, RdrSrc* src) {
     for (unsigned long i = 0; i < src->n4C; i++) {
         float* out = (float*)((char*)self->p04 + i * 8);
         short* in = src->p50 + i * 2;
-        out[0] = lbl_8054F360 * (float)in[0];
-        out[1] = lbl_8054F360 * (float)in[1];
+        out[0] = (float)in[0] * 0.0009765625f;
+        out[1] = (float)in[1] * 0.0009765625f;
     }
 
     self->p00 = fn_800400DC(lbl_804A807C, self->n10 * 4, 1);
@@ -326,42 +346,41 @@ extern "C" void* fn_80220128(RdrObj* self, short flags) {
 }
 
 // ---- 0x802201A0: union-find style node table: a node is (parent << 16 | payload), a root has high half 0xFFFF ----
+// Slots 0..n0C-1 are the vertex heads; every triangle corner (row i, corner k) adds a node: a free vertex head takes
+// (0xFFFF << 16 | i) directly, otherwise the end of the vertex chain is linked to a new node at `counter`.
+#define RDR_P08 ((unsigned long*)self->p08)
 extern "C" void fn_802201A0(RdrObj* self) {
+    unsigned long j;
     unsigned long counter = self->n0C;
     for (unsigned long i = 0; i < self->n10; i++) {
-        unsigned short* row = (unsigned short*)((void**)self->p00)[i];
+        unsigned short* row = ((unsigned short**)self->p00)[i];
         for (unsigned char k = 0; k < 3; k++) {
-            unsigned long idx = row[k];
-            if (((unsigned long*)self->p08)[idx] == 0xFFFFFFFF) {
-                ((unsigned long*)self->p08)[idx] = i | 0xFFFF0000;
+            j = row[k];
+            if (RDR_P08[j] == 0xFFFFFFFF) {
+                RDR_P08[j] = i | 0xFFFF0000;
                 continue;
             }
-            unsigned long j = idx;
-            unsigned long w = ((unsigned long*)self->p08)[j];
-            while ((w & 0xFFFF0000) != 0xFFFF0000) {
-                j = w >> 16;
-                w = ((unsigned long*)self->p08)[j];
-            }
-            ((unsigned long*)self->p08)[j] = w & 0xFFFF;
-            ((unsigned long*)self->p08)[j] = ((unsigned long*)self->p08)[j] | (counter << 16);
-            ((unsigned long*)self->p08)[counter] = i | 0xFFFF0000;
+            while ((RDR_P08[j] & 0xFFFF0000) != 0xFFFF0000) j = (RDR_P08[j] & 0xFFFF0000) >> 16;
+            RDR_P08[j] = RDR_P08[j] & 0xFFFF;
+            RDR_P08[j] |= counter << 16;
+            RDR_P08[counter] = i | 0xFFFF0000;
             counter++;
         }
     }
 }
 
 // ---- 0x8022027C: set up an object (solver scratch on the stack) from a source A and a record B -------------------
-// NONMATCHING: 72% solver scratch layout and register allocation; helper prototypes guessed (fn_80025548 4th argument)
+// Unfolds the mesh of A into the 2D frame of B: the first triangle (element n18 of group n1C) is placed, then the
+// pending vertex with the lowest cost (bufA, ties broken by bufB) is solved while its cost stays below w31.
+// NONMATCHING: 99.4% register order only (scratch pointer / selection-loop counter); logic verified
 extern "C" void fn_8022027C(RdrObj* self, RdrSrc* a, RdrAux* b) {
     if (a->n5C == 0) return;
     self->src44 = a;
     self->p48 = b;
-    char* ctx = (char*)self->p20;
-    fn_8021F5F0((char*)self + 0x5C, *(void**)(ctx + 0x48));
+    fn_8021F5F0(self->p5C, *(void**)((char*)self->p20 + 0x48));
     fn_8021F5F0((char*)self + 0x70, b->p00);
-    fn_802206C8(&self->p84, (RdrCfgSrc*)(ctx + 0x50));
-    if ((int)b->n4C == -1) self->nB4 = 0;
-    else self->nB4 = self->p34[b->n4C];
+    fn_802206C8(&self->p84, (RdrCfgSrc*)((char*)self->p20 + 0x50));
+    self->nB4 = ((long)b->n4C != -1) ? self->p34[b->n4C] : 0;
     self->nB8 = fn_8021DE18(self);
     if (!fn_8021FBD0(self, a)) return;
 
@@ -376,71 +395,72 @@ extern "C" void fn_8022027C(RdrObj* self, RdrSrc* a, RdrAux* b) {
     if (e && !(e->b00 & 0x40)) flag = 1;
 
     if (flag) {
-        if (self->nB8 == 0) fn_802966F8(lbl_8054E178);
-        else fn_8021E3C0(self);
+        if (self->nB8 != 0) fn_8021E3C0(self);
+        else fn_802966F8(lbl_8054E178);
 
         RdrSolve t;
+        MTH_tt_Matrix44 M;
+        float V[3];
+        float wv[2];
+        RdrSolve* ts = &t;
         unsigned long n3 = self->p178->n10 * 3;
-        fn_80025028(&t.v0);
-        fn_80025028(&t.v1);
-        fn_80025028(&t.v2);
-        fn_80025094(&t.v1, 4, 0x32, 0);
-        fn_80025094(&t.v0, 4, 0x19, 0);
-        fn_80025094(&t.v2, 2, 0x32, 0);
-        t.bufA = (float*)fn_80040290(lbl_804A807C, n3 * 4);
-        t.bufB = (float*)fn_80040290(lbl_804A807C, n3 * 4);
+        fn_80025028(&ts->v0);
+        fn_80025028(&ts->v1);
+        fn_80025028(&ts->v2);
+        ts->sel = -1;
+        fn_80025094(&ts->v1, 4, 0x32, 0);
+        fn_80025094(&ts->v0, 4, 0x19, 0);
+        fn_80025094(&ts->v2, 2, 0x32, 0);
+        ts->bufA = (float*)fn_80040290(lbl_804A807C, n3 * 4);
+        ts->bufB = (float*)fn_80040290(lbl_804A807C, n3 * 4);
 
-        float c = b->f20;
-        float d = b->f24;
         float x = b->p30->f10;
         float y = b->p30->f14;
-        float K = lbl_8054F188;
-        float w31 = K / (x * x) + K / (y * y);
-        float V[3];
-        V[0] = (lbl_8054F078 - c) - d;
-        V[1] = c;
-        V[2] = d;
-        float wv[2];
-        float a28[4];
+        float w31 = 0.25f / (x * x) + 0.25f / (y * y);
+        V[1] = b->f20;
+        V[2] = b->f24;
+        V[0] = (1.0f - b->f20) - b->f24;
 
         fn_802239AC(self);
         fn_80223EBC(self, b);
-        fn_80223B54(self, a28, e, V, wv);
-        fn_80220940(self, (unsigned short*)((char*)e->p34 + 6));
-        fn_80223FB8(self, e, b, a28);
-        fn_80221E84(self, &t, e, wv);
+        fn_80223B54(self, (float*)&M, e, V, wv);
+        fn_80220940(self, e->p34 + 3);
+        fn_80223FB8(self, e, b, (float*)&M);
+        fn_80221E84(self, ts, e, wv);
         fn_8022271C(self, e);
-        unsigned short f24 = *(unsigned short*)((char*)e + 0x24);
-        unsigned short f26 = *(unsigned short*)((char*)e + 0x26);
-        if (f24 != f26) {
+        if (*(unsigned short*)((char*)e + 0x24) != *(unsigned short*)((char*)e + 0x26)) {
             fn_802232B4(self, e);
             if (self->nB8 == 0 && (e->b00 & 0x04)) {
-                void* tmp = e;
-                fn_80025230(&t.v0, &tmp);
+                RdrEnt* tmp = e;
+                fn_80025230(&ts->v0, &tmp);
             }
         }
 
-        // element list in t.v2: take the best (lowest A, then lowest B) while its A is below w31
-        for (;;) {
-            if (t.v2.count == 0) break;
-            unsigned long best = 0;
-            unsigned short v0 = ((unsigned short*)t.v2.base)[0];
-            float bA = t.bufA[v0];
-            float bB = t.bufB[v0];
+        // while (pending vertices && cheapest pending cost < w31): solve the cheapest one
+        goto select;
+    solve: {
+            unsigned short vs = *(unsigned short*)(t.v2.base + t.sel * t.v2.stride);
+            fn_80025548(&t.v2, t.sel);
+            t.sel = -1;
+            fn_80221918(self, vs, wv);
+            fn_80222330(self, &t, vs, wv);
+        }
+    select:
+        if (t.v2.count != 0) {
+            t.sel = 0;
+            float bB;
+            float bA;
+            bA = t.bufA[*(unsigned short*)t.v2.base];
+            bB = t.bufB[*(unsigned short*)t.v2.base];
             for (unsigned long k = 1; k < t.v2.count; k++) {
                 unsigned short vk = *(unsigned short*)(t.v2.base + k * t.v2.stride);
-                float av = t.bufA[vk];
-                if (av < bA || (av == bA && t.bufB[vk] < bB)) {
-                    best = k;
-                    bA = av;
+                if (t.bufA[vk] < bA || (bA == t.bufA[vk] && t.bufB[vk] < bB)) {
+                    t.sel = k;
+                    bA = t.bufA[vk];
                     bB = t.bufB[vk];
                 }
             }
-            if (!(bA < w31)) break;
-            unsigned short vs = *(unsigned short*)(t.v2.base + best * t.v2.stride);
-            fn_80025548(&t.v2, best, t.v2.base, 0);
-            fn_80221918(self, vs, wv);
-            fn_80222330(self, &t, vs, wv);
+            if (bA < w31) goto solve;
         }
 
         if (self->nB8 != 0) {
@@ -454,7 +474,7 @@ extern "C" void fn_8022027C(RdrObj* self, RdrSrc* a, RdrAux* b) {
     }
     fn_8021FDBC(self);
     fn_80220128(self->p178, 1);
-    fn_8021FAF0((char*)self + 0x5C);
+    fn_8021FAF0(self->p5C);
 }
 
 // ---- 0x802206C8: copy the cfg flags and record of a source ----------------------------------------------------------
@@ -462,21 +482,21 @@ extern "C" void fn_802206C8(RdrCfg* self, RdrCfgSrc* src) {
     self->p04 = 0;
     self->n14 = 0;
     self->n18 = 0;
-    unsigned long f = src->flags;
-    if (!(f & 0x80000000)) return;
-    if (!(f & 0x40000000)) return;
-    if (f & 0x01000000) return;
+    if (!src->flags.b31) return;
+    if (!src->flags.b30) return;
+    if (src->flags.b24) return;
     RdrCfgRef* r = src->p48;
     if (!r) return;
     if (r->b10 != 0x11) return;
     self->p00 = r;
     self->n14 = 1;
-    self->n18 = (src->flags >> 27) & 1;
-    self->s0E = (short)(r->u08 - 1);
-    self->s10 = (short)(r->u0A - 1);
+    self->n18 = src->flags.b27;
+    self->s0E = r->u08 - 1;
+    self->s10 = r->u0A - 1;
 }
 
 // ---- 0x80220754: append an entry to the record list; returns the entry ----------------------------------------
+// NONMATCHING: 94.6% record growth and entry init order; register allocation of the arg load
 extern "C" RdrEnt* fn_80220754(RdrObj* self, unsigned long* arg) {
     RdrRec* rec = &self->p50[self->n54 - 1];
     if (rec->count == rec->cap) {
@@ -497,15 +517,14 @@ extern "C" RdrEnt* fn_80220754(RdrObj* self, unsigned long* arg) {
     rec->count = cnt + 1;
     unsigned long v = arg[0];
     self->p4C[v] = e;
-    unsigned short w = (unsigned short)(v * 3);
     e->p34 = ((unsigned short**)self->p178->p00)[v];
     e->b00 = 0x18;
     e->b10 = 2;
     e->b30 = 2;
     e->b20 = 2;
-    e->u58[0] = w;
-    e->u58[1] = (unsigned short)(w + 1);
-    e->u58[2] = (unsigned short)(w + 2);
+    e->u58[0] = (unsigned short)(v * 3);
+    e->u58[1] = (unsigned short)(e->u58[0] + 1);
+    e->u58[2] = (unsigned short)(e->u58[0] + 2);
     return e;
 }
 
@@ -529,10 +548,10 @@ extern "C" void* fn_802208A0(void* self, short flags) {
 // ---- 0x80220940: fill the 2D frame of three vertices --------------------------------------------------------------
 extern "C" void fn_80220940(RdrObj* self, unsigned short* ids) {
     for (unsigned char i = 0; i < 3; i++) {
-        unsigned long idx = ids[i];
-        if (((void**)self->p16C)[idx] == 0) {
-            ((void**)self->p16C)[idx] = fn_8001CBD8(lbl_804A807C, 8);
+        if (((void**)self->p16C)[ids[i]] == 0) {
+            void* m = fn_8001CBD8(lbl_804A807C, 8);
             unsigned long k = ids[i];
+            ((void**)self->p16C)[k] = m;
             float* base = (float*)((char*)self->p178->p04 + k * 8);
             fn_8021EFB0((float*)((void**)self->p16C)[k], base, base + 1, (const float*)((char*)self + 0xD4));
         }
@@ -564,24 +583,23 @@ extern "C" unsigned char fn_80220A8C(RdrObj* self, RdrEnt* e, unsigned long key)
 }
 
 // ---- 0x80220AC4: walk the node chain of key and update the matching entries; then the owner's list ----------------
-// NONMATCHING: 85% loop shape of the owner list scan
-extern "C" void fn_80220AC4(RdrObj* self, RdrSolve* a, unsigned short key, unsigned long val) {
-    RdrSub* sub = (RdrSub*)((char*)self->p174 + key * 0x24);
-    unsigned short row = sub->s1C;
-    unsigned long nd = row;
-    unsigned long cur = ((unsigned long*)self->p178->p08)[nd] & 0xFFFF;
-    while (cur != 0xFFFF) {
-        RdrEnt* e = fn_80220BF4(self, &cur);
+// Every entry of the chain that still maps row slot `row` to key gets val instead; key is then removed from the
+// pending list (a->v2).
+extern "C" void fn_80220AC4(RdrObj* self, RdrSolve* a, unsigned short key, unsigned short val) {
+    unsigned short row = RDR_SUB(key)->s1C;
+    int nd = row;
+    unsigned long cur = (unsigned short)((unsigned long*)self->p178->p08)[nd];
+    while ((unsigned short)cur != 0xFFFF) {
+        unsigned long c = (unsigned short)cur;
+        RdrEnt* e = fn_80220BF4(self, &c);
         unsigned char idx = fn_80220A8C(self, e, row);
-        if (!(e->b00 & 0x08) && key == e->u58[idx]) e->u58[idx] = (unsigned short)val;
-        unsigned long hi = ((unsigned long*)self->p178->p08)[nd] >> 16;
-        if (hi == 0xFFFF) break;
-        nd = hi;
-        cur = ((unsigned long*)self->p178->p08)[nd] & 0xFFFF;
+        if (!(e->b00 & 0x08) && key == e->u58[idx]) e->u58[idx] = val;
+        RDR_STEP();
     }
     for (unsigned long i = 0; i < a->v2.count; i++) {
-        if (*(unsigned short*)(a->v2.base + i * a->v2.stride) == key) {
-            fn_80025548(&a->v2, i, a->v2.base, val);
+        unsigned short* p = (unsigned short*)(a->v2.base + i * a->v2.stride);
+        if (*p == key) {
+            fn_80025548(&a->v2, i);
             break;
         }
     }
@@ -594,16 +612,16 @@ extern "C" RdrEnt* fn_80220BF4(RdrObj* self, unsigned long* idx) {
 }
 
 // ---- 0x80220C4C: update the edges of a solver entry -----------------------------------------------------------------------
-// NONMATCHING: 82% loop shape and register allocation
+// NONMATCHING: 99.1% register allocation of the loop indices and row pointers
 extern "C" void fn_80220C4C(RdrObj* self, RdrSolve* a, RdrEnt* e) {
     unsigned char lb[2];
-    for (unsigned long i = 0; i < 3; i++) {
+    for (unsigned char i = 0; i < 3; i++) {
         RdrSub* s0 = (RdrSub*)((char*)self->p174 + e->u58[i] * 0x24);
         if (s0->u20 != 0) continue;
         lb[0] = lbl_8054FE28[i];
         lb[1] = lbl_8054FE24[i];
         unsigned long rowKey = e->p34[i];
-        for (unsigned long j = 0; j < 2; j++) {
+        for (unsigned char j = 0; j < 2; j++) {
             unsigned char lbj = lb[j];
             RdrEnt* r = fn_80220DD8(self, e, i, lbj);
             if (!r) continue;
@@ -624,121 +642,115 @@ extern "C" void fn_80220C4C(RdrObj* self, RdrSolve* a, RdrEnt* e) {
 }
 
 // ---- 0x80220DD8: find an entry in the chain of row key e->p34[i] that holds key e->p34[v] ------------------------------
+#define RDR_NODE(n) (((unsigned long*)self->p178->p08)[n])
+// NONMATCHING: 99.2% register order only (key2 / loop counter / self / e); logic verified
 extern "C" RdrEnt* fn_80220DD8(RdrObj* self, RdrEnt* e, unsigned long i, unsigned long v) {
     unsigned short key1 = e->p34[(unsigned char)i];
     unsigned short key2 = e->p34[(unsigned char)v];
-    unsigned long nd = key1;
-    unsigned long cur = ((unsigned long*)self->p178->p08)[nd] & 0xFFFF;
-    while (cur != 0xFFFF) {
-        RdrEnt* ent = fn_80220BF4(self, &cur);
+    int nd = key1;
+    unsigned long cur = (unsigned short)RDR_NODE(nd);
+    while ((unsigned short)cur != 0xFFFF) {
+        unsigned long c_ent = (unsigned short)cur;
+        RdrEnt* ent = fn_80220BF4(self, &c_ent);
         if (ent && ent != e) {
             for (unsigned char k = 0; k < 3; k++) {
-                if (ent->p34[k] == key2) return ent;
+                if (key2 == ent->p34[k]) return ent;
             }
         }
-        unsigned long hi = ((unsigned long*)self->p178->p08)[nd] >> 16;
-        if (hi == 0xFFFF) return 0;
+        unsigned long hi = (RDR_NODE(nd) & 0xFFFF0000) >> 16;
+        if (hi == 0xFFFF) break;
         nd = hi;
-        cur = ((unsigned long*)self->p178->p08)[nd] & 0xFFFF;
+        cur = (unsigned short)RDR_NODE(nd);
     }
     return 0;
 }
 
 // ---- 0x80220EC4: load the normal of a sub-entry from the source (packed s8 or vec3) ---------------------------------
-// NONMATCHING: 61% packed s8 conversion and vec3 copy order differ; vec3 assignment via the struct operator
+// NONMATCHING: 98.4% register order only (source / sub-entry pointers); logic verified
 extern "C" void fn_80220EC4(RdrObj* self, unsigned long key) {
     RdrSrc* P = self->src44;
-    RdrSub* s = (RdrSub*)((char*)self->p174 + (unsigned short)key * 0x24);
     if (P->n20 & 0x800) {
+        RdrSub* s = (RdrSub*)((char*)self->p174 + (unsigned short)key * 0x24);
         signed char* d = (signed char*)P->p34 + s->s1C * 3;
-        s->f0C = lbl_8054FE2C * (float)d[0];
-        s->f10 = lbl_8054FE2C * (float)d[1];
-        s->f14 = lbl_8054FE2C * (float)d[2];
+        s->f0C = (float)d[0] / 64.0f;
+        s->f10 = (float)d[1] / 64.0f;
+        s->f14 = (float)d[2] / 64.0f;
     } else {
+        RdrSub* s = (RdrSub*)((char*)self->p174 + (unsigned short)key * 0x24);
         *(MTH_tt_Vector3*)&s->f0C = ((MTH_tt_Vector3*)P->p34)[s->s1C];
     }
 }
 
 // ---- 0x80220FB8: weight of key from the distances to its neighbours --------------------------------------------------
-// NONMATCHING: 14% first draft from asm: neighbour blocks and stack layout do not match, logic not fully verified
-extern "C" void fn_80220FB8(RdrObj* self, RdrSolve* a, unsigned long key) {
-    float f31 = lbl_8054F060;
-    float f26 = lbl_8054F158;
-    float f27 = lbl_8054F158;
-    float f28 = lbl_8054F07C;
-    float f29 = lbl_8054F158;
-    unsigned short k16 = (unsigned short)key;
-    RdrSub* sk0 = (RdrSub*)((char*)self->p174 + k16 * 0x24);
-    unsigned long row18 = sk0->s1C;
-    unsigned long nd = row18;
-    unsigned long cur = ((unsigned long*)self->p178->p08)[nd] & 0xFFFF;
-    RdrSrc* P = self->src44;
-    MTH_tt_Vector3* pos = P->pos28;
-    while (cur != 0xFFFF) {
-        RdrEnt* ent = fn_80220BF4(self, &cur);
-        unsigned char idx = fn_80220A8C(self, ent, row18);
+// NONMATCHING: 99.0% register order only (row / entry / lb values / &lb); logic verified
+extern "C" void fn_80220FB8(RdrObj* self, RdrSolve* a, unsigned short key) {
+    float maxd = 0.0f;
+    float minw = 3.40282205e+38f;
+    unsigned short row = RDR_SUB(key)->s1C;
+    int nd = row;
+    unsigned long cur = (unsigned short)((unsigned long*)self->p178->p08)[nd];
+    while ((unsigned short)cur != 0xFFFF) {
+        unsigned long c = (unsigned short)cur;
+        RdrEnt* ent = fn_80220BF4(self, &c);
+        unsigned char idx = fn_80220A8C(self, ent, row);
         unsigned char lb[2];
-        lb[0] = lbl_8054FE28[idx];
-        lb[1] = lbl_8054FE24[idx];
-        if (!(ent->b00 & 0x08) && k16 == ent->u58[idx]) {
-            for (unsigned long j = 0; j < 2; j++) {
-                unsigned long rr = lb[j];
-                RdrSub* sj = (RdrSub*)((char*)self->p174 + ent->u58[rr] * 0x24);
-                if (sj->u20 == 0) continue;
-                if (f27 == sj->f00) continue;
-                unsigned long vr = ent->p34[rr];
-                MTH_tt_Vector3 d1, d2, d3;
-                fn_80010CE0(&d1, &pos[row18], &pos[vr]);
-                fn_80010CE0(&d2, (const MTH_tt_Vector3*)sj, &pos[vr]);
-                fn_8021F018(&d1, &sj->f0C);
-                fn_8021F018(&d2, &sj->f0C);
-                float a1 = fn_80221528(&d1, &d2);
-                float w = sj->f18;
-                fn_80010CE0(&d3, &pos[vr], &pos[row18]);
-                float len = PSVECMag(&d3);
-                float cs = fn_80038438(a1);
-                float dist2 = (w * w + len * len) - 2.0f * w * len * cs;
-                float dist = f32_Sqrt__Ff(dist2);
-                if (w < f26) f26 = w;
-                if (dist >= f31) f31 = dist;
+        unsigned char l0 = lbl_8054FE28[idx];
+        unsigned char l1 = lbl_8054FE24[idx];
+        lb[0] = l0;
+        lb[1] = l1;
+        if (!(ent->b00 & 0x08) && key == ent->u58[idx]) {
+            for (unsigned char j = 0; j < 2; j++) {
+                unsigned char rr = lb[j];
+                RdrSub* sj = RDR_SUB(ent->u58[rr]);
+                if (sj->u20 != 0 && 3.40282205e+38f != sj->f00) {
+                    MTH_tt_Vector3 d2, d1;
+                    fn_80010CE0(&d1, RDR_POS(row), RDR_POS(ent->p34[rr]));
+                    fn_80010CE0(&d2, (const MTH_tt_Vector3*)RDR_SUB(ent->u58[rr]), RDR_POS(ent->p34[rr]));
+                    fn_8021F018(&d1, &RDR_SUB(ent->u58[rr])->f0C);
+                    fn_8021F018(&d2, &RDR_SUB(ent->u58[rr])->f0C);
+                    float ang = fn_80221528(&d1, &d2);
+                    float w = RDR_SUB(ent->u58[rr])->f18;
+                    float len = RdrDist(RDR_POS(ent->p34[rr]), RDR_POS(row));
+                    float d = f32_Sqrt__Ff(w * w + len * len - 2.0f * w * len * fn_80038438(ang));
+                    if (w < minw) minw = w;
+                    if (!(d < maxd)) maxd = d;
+                }
+            }
+            RdrEnt* e2 = fn_80220DD8(self, ent, l0, l1);
+            unsigned char i2 = fn_80221580(self, e2, ent->p34[l0], ent->p34[l1]);
+            RdrSub* sk = RDR_SUB(e2->u58[i2]);
+            if (sk->u20 != 0) {
+                if (3.40282205e+38f == sk->f00) {
+                    RDR_STEP();
+                    continue;
+                }
+                MTH_tt_Vector3 d2, d1;
+                fn_80010CE0(&d1, RDR_POS(row), RDR_POS(e2->p34[i2]));
+                fn_80010CE0(&d2, (const MTH_tt_Vector3*)RDR_SUB(e2->u58[i2]), RDR_POS(e2->p34[i2]));
+                fn_8021F018(&d1, &RDR_SUB(e2->u58[i2])->f0C);
+                fn_8021F018(&d2, &RDR_SUB(e2->u58[i2])->f0C);
+                float ang = fn_80221528(&d1, &d2);
+                float w = RDR_SUB(e2->u58[i2])->f18;
+                float len = RdrDist(RDR_POS(e2->p34[i2]), RDR_POS(row));
+                float d = f32_Sqrt__Ff(w * w + len * len - 2.0f * w * len * fn_80038438(ang));
+                if (d < maxd) {
+                    RDR_STEP();
+                    continue;
+                }
+                maxd = d;
             }
         }
-        // second neighbour (the entry that shares a row slot with this one)
-        if (!(ent->b00 & 0x08) && k16 == ent->u58[idx]) {
-            RdrEnt* e2 = fn_80220DD8(self, ent, lb[0], lb[1]);
-            unsigned char i2 = fn_80221580(self, e2, ent->p34[lb[0]], ent->p34[lb[1]]);
-            unsigned short kk = e2->u58[i2];
-            RdrSub* sk = (RdrSub*)((char*)self->p174 + kk * 0x24);
-            if (sk->u20 != 0 && f29 != sk->f00) {
-                unsigned long vr2 = e2->p34[i2];
-                MTH_tt_Vector3 d1b, d2b, d3b;
-                fn_80010CE0(&d1b, &pos[row18], &pos[vr2]);
-                fn_80010CE0(&d2b, (const MTH_tt_Vector3*)sk, &pos[vr2]);
-                fn_8021F018(&d1b, &sk->f0C);
-                fn_8021F018(&d2b, &sk->f0C);
-                float a2 = fn_80221528(&d1b, &d2b);
-                float w2 = sk->f18;
-                fn_80010CE0(&d3b, &pos[vr2], &pos[row18]);
-                float len2 = PSVECMag(&d3b);
-                float cs2 = fn_80038438(a2);
-                float dist3 = (w2 * w2 + len2 * len2) - 2.0f * w2 * len2 * cs2;
-                float dist4 = f32_Sqrt__Ff(dist3);
-                if (dist4 >= f31) f31 = dist4;
-            }
-        }
-        unsigned long hi = ((unsigned long*)self->p178->p08)[nd] >> 16;
-        if (hi == 0xFFFF) break;
-        nd = hi;
-        cur = ((unsigned long*)self->p178->p08)[nd] & 0xFFFF;
+        RDR_STEP();
     }
-    if (!(f31 >= f26)) f31 = f26;
-    if (sk0->f18 == lbl_8054F158) {
-        fn_80025230(&a->v2, &k16);
-        a->bufA[k16] = lbl_8054F158;
-        a->bufB[k16] = lbl_8054F078;
-        fn_80220EC4(self, k16);
+    if (maxd < minw) maxd = minw;
+    if (3.40282205e+38f == RDR_SUB(key)->f18) {
+        unsigned short k = key;
+        fn_80025230(&a->v2, &k);
+        a->bufA[k] = 3.40282205e+38f;
+        a->bufB[k] = 1.0f;
+        fn_80220EC4(self, key);
     }
-    sk0->f18 = f31;
+    RDR_SUB(key)->f18 = maxd;
 }
 
 // ---- 0x80221528: angle between two vectors (acos of their cosine, clamped) -------------------------------------------
@@ -760,73 +772,118 @@ extern "C" unsigned char fn_80221580(RdrObj* self, RdrEnt* e, unsigned long key1
 }
 
 // ---- 0x802215C4: place the output frame of key from the input vector (matrix solve) -------------------------------------
-extern "C" void fn_802215C4(RdrObj* self, unsigned long key, const float* in) {
-    float dv[2];
-    float* q = (float*)((char*)self->p170 + (key & 0xFFFF) * 8);
-    dv[0] = in[0] - q[0];
-    dv[1] = in[1] - q[1];
-    MTH_Vec2NormalizeEqual__FP14MTH_tt_Vector2((MTH_tt_Vector2*)dv);
+// The 2D frame of the triangle (Vq, with a fourth point one unit along +y) is mapped onto its 3D vertices (Vp, with the
+// normal point N): R = inverse(M2) * M1; the 2D direction (in - q[key]) is transformed by R, normalised, scaled by 0.02
+// and placed at the vertex position.
+extern "C" void fn_802215C4(RdrObj* self, unsigned short key, const float* in) {
+    MTH_tt_Matrix44 M1;
+    MTH_tt_Matrix44 M2;
+    MTH_tt_Matrix44 R;
+    MTH_tt_Matrix44 inv;
     MTH_tt_Vector3 V;
-    fn_80017540(&V, dv[0], dv[1], lbl_8054F060);
+    MTH_tt_Vector3* Vp[3];
+    float* Vq[3];
+    MTH_tt_Vector3 N;
+    MTH_tt_Vector2 dv;
+    {
+        register const float* _in = in;
+        register float* _q = (float*)self->p170;
+        register unsigned long _o = key * 8;
+        register MTH_tt_Vector2* _d = &dv;
+        register float b, a;
+        asm {
+            psq_l a, 0(_in), 0, 0
+            psq_lx b, _q, _o, 0, 0
+            ps_sub a, a, b
+            psq_st a, 0(_d), 0, 0
+        }
+    }
+    MTH_Vec2NormalizeEqual__FP14MTH_tt_Vector2(&dv);
+    fn_80017540(&V, dv.x, dv.y, 0.0f);
 
-    RdrSub* sub = (RdrSub*)((char*)self->p174 + (key & 0xFFFF) * 0x24);
-    unsigned long row = sub->s1C;
-    unsigned long nd = row;
-    unsigned long cur = ((unsigned long*)self->p178->p08)[nd] & 0xFFFF;
-    RdrSrc* P = self->src44;
-    while (cur != 0xFFFF) {
-        RdrEnt* e = fn_80220BF4(self, &cur);
+    unsigned short row = RDR_SUB(key)->s1C;
+    int nd = row;
+    unsigned long cur = (unsigned short)((unsigned long*)self->p178->p08)[nd];
+    while ((unsigned short)cur != 0xFFFF) {
+        unsigned long c = (unsigned short)cur;
+        RdrEnt* e = fn_80220BF4(self, &c);
         unsigned char idx = fn_80220A8C(self, e, row);
-        if (!(e->b00 & 0x08) && (unsigned short)key == e->u58[idx]) {
-            MTH_tt_Vector3* Vp[3];
-            float* Vq[3];
+        if (!(e->b00 & 0x08) && key == e->u58[idx]) {
             for (unsigned char k = 0; k < 3; k++) {
-                Vp[k] = &P->pos28[e->p34[k]];
+                Vp[k] = &self->src44->pos28[e->p34[k]];
                 Vq[k] = (float*)((char*)self->p170 + e->u58[k] * 8);
             }
-            MTH_tt_Vector3 N;
             fn_8003BBF0(&N, Vp[0], Vp[1], Vp[2]);
             MTH_Vec3AddEqual__FP14MTH_tt_Vector3PC14MTH_tt_Vector3(&N, Vp[0]);
 
-            float M2[4][4];
-            float M1[4][4];
-            for (int r = 0; r < 3; r++) {
-                M2[r][0] = Vq[r][0];
-                M2[r][1] = Vq[r][1];
-                M2[r][2] = lbl_8054F078;
-                M2[r][3] = lbl_8054F078;
-                M1[r][0] = ((float*)Vp[r])[0];
-                M1[r][1] = ((float*)Vp[r])[1];
-                M1[r][2] = ((float*)Vp[r])[2];
-                M1[r][3] = lbl_8054F078;
+            M1.m[0][0] = Vp[0]->x;
+            M1.m[1][0] = Vp[1]->x;
+            M1.m[2][0] = Vp[2]->x;
+            M1.m[3][0] = N.x;
+            M1.m[0][1] = Vp[0]->y;
+            M1.m[1][1] = Vp[1]->y;
+            M1.m[2][1] = Vp[2]->y;
+            M1.m[3][1] = N.y;
+            M1.m[0][2] = Vp[0]->z;
+            M1.m[1][2] = Vp[1]->z;
+            M1.m[2][2] = Vp[2]->z;
+            M1.m[3][2] = N.z;
+            M1.m[0][3] = 1.0f;
+            M1.m[1][3] = 1.0f;
+            M1.m[2][3] = 1.0f;
+            M1.m[3][3] = 1.0f;
+
+            M2.m[0][0] = Vq[0][0];
+            M2.m[0][1] = Vq[0][1];
+            M2.m[0][2] = 1.0f;
+            M2.m[0][3] = 1.0f;
+            M2.m[1][0] = Vq[1][0];
+            M2.m[1][1] = Vq[1][1];
+            M2.m[1][2] = 1.0f;
+            M2.m[1][3] = 1.0f;
+            M2.m[2][0] = Vq[2][0];
+            M2.m[2][1] = Vq[2][1];
+            M2.m[2][2] = 1.0f;
+            M2.m[2][3] = 1.0f;
+            M2.m[3][0] = Vq[0][0];
+            M2.m[3][1] = 1.0f + Vq[0][1];
+            M2.m[3][2] = 0.0f;
+            M2.m[3][3] = 1.0f;
+
+            MTH_Matrix44InvertReal__FP15MTH_tt_Matrix44PC15MTH_tt_Matrix44(&inv, &M2);
+            MTH_Matrix44RealMul__FP15MTH_tt_Matrix44PC15MTH_tt_Matrix44PC15MTH_tt_Matrix44(&R, &inv, &M1);
+            {
+                register const MTH_tt_Vector3* _v = &V;
+                register const MTH_tt_Matrix44* _m = &R;
+                register MTH_tt_Vector3* _out = (MTH_tt_Vector3*)RDR_SUB(key);
+                register float A, B, C, D, E;
+                asm {
+                    psq_l E, 0(_v), 0, 0
+                    psq_l B, 0(_m), 0, 0
+                    psq_l D, 8(_v), 1, 0
+                    ps_muls0 A, B, E
+                    psq_l B, 0x10(_m), 0, 0
+                    ps_madds1 C, B, E, A
+                    psq_l B, 0x20(_m), 0, 0
+                    ps_madds0 A, B, D, C
+                    psq_st A, 0(_out), 0, 0
+                    psq_l C, 0x8(_m), 1, 0
+                    psq_l A, 0x18(_m), 1, 0
+                    ps_merge00 B, C, A
+                    psq_l A, 0x28(_m), 1, 0
+                    ps_mul C, E, B
+                    ps_mul B, D, A
+                    ps_sum0 A, C, A, C
+                    ps_add A, B, A
+                    psq_st A, 8(_out), 1, 0
+                }
+                fn_80033584(_out, _out);
             }
-            M2[3][0] = Vq[0][0];
-            M2[3][1] = lbl_8054F078 + Vq[0][1];
-            M2[3][2] = lbl_8054F060;
-            M2[3][3] = lbl_8054F078;
-            M1[3][0] = N.x;
-            M1[3][1] = N.y;
-            M1[3][2] = N.z;
-            M1[3][3] = lbl_8054F078;
-
-            MTH_tt_Matrix44 inv, R;
-            MTH_Matrix44InvertReal__FP15MTH_tt_Matrix44PC15MTH_tt_Matrix44(&inv, (const MTH_tt_Matrix44*)M2);
-            MTH_Matrix44RealMul__FP15MTH_tt_Matrix44PC15MTH_tt_Matrix44PC15MTH_tt_Matrix44(&R, &inv, (const MTH_tt_Matrix44*)M1);
-
-            RdrSub* sk = (RdrSub*)((char*)self->p174 + (key & 0xFFFF) * 0x24);
-            float* out = &sk->f00;
-            out[0] = V.x * R.m[0][0] + V.y * R.m[1][0] + V.z * R.m[2][0];
-            out[1] = V.x * R.m[0][1] + V.y * R.m[1][1] + V.z * R.m[2][1];
-            out[2] = V.x * R.m[0][2] + V.y * R.m[1][2] + V.z * R.m[2][2];
-            fn_80033584((MTH_tt_Vector3*)out, (const MTH_tt_Vector3*)out);
-            fn_80015FD4((MTH_tt_Vector3*)out, (const MTH_tt_Vector3*)out, lbl_8054F27C);
-            MTH_Vec3AddEqual__FP14MTH_tt_Vector3PC14MTH_tt_Vector3((MTH_tt_Vector3*)out, &P->pos28[row]);
-            break;
+            fn_80015FD4((MTH_tt_Vector3*)RDR_SUB(key), (MTH_tt_Vector3*)RDR_SUB(key), 0.02f);
+            MTH_Vec3AddEqual__FP14MTH_tt_Vector3PC14MTH_tt_Vector3((MTH_tt_Vector3*)RDR_SUB(key), RDR_POS(row));
+            return;
         }
-        unsigned long hi = ((unsigned long*)self->p178->p08)[nd] >> 16;
-        if (hi == 0xFFFF) break;
-        nd = hi;
-        cur = ((unsigned long*)self->p178->p08)[nd] & 0xFFFF;
+        RDR_STEP();
     }
 }
 
@@ -843,85 +900,132 @@ extern "C" float fn_80221908(const float* v) {
 }
 
 // ---- 0x80221918: accumulate the weighted 2D offsets of key's neighbours and store its frame ---------------------------
-extern "C" void fn_80221918(RdrObj* self, unsigned long key, float* in) {
-    unsigned short k16 = (unsigned short)key;
-    RdrSub* skey = (RdrSub*)((char*)self->p174 + k16 * 0x24);
-    unsigned long row20 = skey->s1C;
-    unsigned long nd = row20;
-    unsigned long cur = ((unsigned long*)self->p178->p08)[nd] & 0xFFFF;
-    RdrSrc* P = self->src44;
-    MTH_tt_Vector3* pos = P->pos28;
-    float acc[2] = { lbl_8054F060, lbl_8054F060 };
+// For every solved neighbour j of key: rotate the 2D direction (q[j] - in) by the 3D angle between the neighbour's
+// predicted and actual edge, scale by the key weight and add to in; the average of these points (minus in), rescaled to
+// the key weight, gives the new 2D position q[key] = in + offset.
+// NONMATCHING: 98.9% register order only (&diff/&perp/&sum and kj colored lower than in the target); logic verified
+extern "C" void fn_80221918(RdrObj* self, unsigned short key, float* in) {
+    MTH_tt_Vector3 d2;
+    MTH_tt_Vector3 d1;
+    float acc[2];
+    MTH_tt_Vector2 diff;
+    MTH_tt_Vector2 perp;
+    MTH_tt_Vector2 sum;
+    MTH_tt_Vector2 res;
+    MTH_tt_Vector2 out;
+    acc[0] = 0.0f;
+    acc[1] = 0.0f;
     unsigned long count = 0;
-    while (cur != 0xFFFF) {
-        RdrEnt* ent = fn_80220BF4(self, &cur);
-        unsigned char idx = fn_80220A8C(self, ent, row20);
+    unsigned short row = RDR_SUB(key)->s1C;
+    int nd = row;
+    unsigned long cur = (unsigned short)((unsigned long*)self->p178->p08)[nd];
+    while ((unsigned short)cur != 0xFFFF) {
+        unsigned long c = (unsigned short)cur;
+        RdrEnt* ent = fn_80220BF4(self, &c);
+        unsigned char idx = fn_80220A8C(self, ent, row);
         unsigned char lb[2];
         lb[0] = lbl_8054FE28[idx];
         lb[1] = lbl_8054FE24[idx];
-        if (!(ent->b00 & 0x08) && k16 == ent->u58[idx]) {
-            for (unsigned long j = 0; j < 2; j++) {
-                unsigned long rr = lb[j];
-                unsigned short kj = ent->u58[rr];
-                RdrSub* sj = (RdrSub*)((char*)self->p174 + kj * 0x24);
-                if (sj->u20 == 0) continue;
-                MTH_tt_Vector3 d1, d2, d3;
-                fn_80010CE0(&d1, &pos[sj->s1C], (const MTH_tt_Vector3*)sj);
-                fn_8021F018(&d1, &sj->f0C);
+        if (!(ent->b00 & 0x08) && key == ent->u58[idx]) {
+            for (unsigned char j = 0; j < 2; j++) {
+                unsigned short kj = ent->u58[lb[j]];
+                if (RDR_SUB(kj)->u20 == 0) continue;
+                fn_80010CE0(&d1, RDR_POS(RDR_SUB(kj)->s1C), (const MTH_tt_Vector3*)RDR_SUB(kj));
+                fn_8021F018(&d1, &RDR_SUB(kj)->f0C);
                 fn_80033584(&d1, &d1);
-                fn_80015FD4(&d1, &d1, sj->f18);
-                fn_80010CE0(&d2, &pos[row20], &pos[sj->s1C]);
+                fn_80015FD4(&d1, &d1, RDR_SUB(kj)->f18);
+                fn_80010CE0(&d2, RDR_POS(row), RDR_POS(RDR_SUB(kj)->s1C));
                 float len = PSVECMag(&d2);
-                fn_8021F018(&d2, &sj->f0C);
+                fn_8021F018(&d2, &RDR_SUB(kj)->f0C);
                 fn_80033584(&d2, &d2);
                 fn_80015FD4(&d2, &d2, len);
                 MTH_Vec3AddEqual__FP14MTH_tt_Vector3PC14MTH_tt_Vector3(&d2, &d1);
-                float ang = MTH_f32_Vec3Angle__FPC14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(&d1, &d2, (const MTH_tt_Vector3*)&sj->f0C);
-                MTH_tt_Vector2 diff;
-                MTH_tt_Vector2* q = (MTH_tt_Vector2*)((char*)self->p170 + kj * 8);
-                diff.x = q->x - in[0];
-                diff.y = q->y - in[1];
+                float ang = MTH_f32_Vec3Angle__FPC14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(&d1, &d2, (const MTH_tt_Vector3*)&RDR_SUB(kj)->f0C);
+                {
+                    register const float* _in = in;
+                    register float* _q = (float*)self->p170;
+                    register unsigned long _o = kj * 8;
+                    register MTH_tt_Vector2* _d = &diff;
+                    register float a, b;
+                    asm {
+                        psq_l a, 0(_in), 0, 0
+                        psq_lx b, _q, _o, 0, 0
+                        ps_sub b, b, a
+                        psq_st b, 0(_d), 0, 0
+                    }
+                }
                 MTH_Vec2NormalizeEqual__FP14MTH_tt_Vector2(&diff);
-                MTH_tt_Vector2 perp;
                 perp.x = -diff.y;
                 perp.y = diff.x;
-                float s = fn_80038438(ang);
-                diff.x *= s;
-                diff.y *= s;
-                float tsin = (ang >= 0.0f) ? fn_8003834C(ang) : -fn_8003834C(-ang);
-                perp.x *= tsin;
-                perp.y *= tsin;
-                MTH_tt_Vector2 sum;
+                {
+                    register float cs = fn_80038438(ang);
+                    register MTH_tt_Vector2* _d = &diff;
+                    register float t;
+                    asm {
+                        psq_l t, 0(_d), 0, 0
+                        ps_muls0 t, t, cs
+                        psq_st t, 0(_d), 0, 0
+                    }
+                }
+                {
+                    register float sn = (ang < 0.0f) ? -fn_8003834C(-ang) : fn_8003834C(ang);
+                    register MTH_tt_Vector2* _p = &perp;
+                    register float t;
+                    asm {
+                        psq_l t, 0(_p), 0, 0
+                        ps_muls0 t, t, sn
+                        psq_st t, 0(_p), 0, 0
+                    }
+                }
                 MTH_Vec2Add__FP14MTH_tt_Vector2PC14MTH_tt_Vector2PC14MTH_tt_Vector2(&sum, &diff, &perp);
-                sum.x *= sj->f18;
-                sum.y *= sj->f18;
-                MTH_tt_Vector2 res;
+                {
+                    register MTH_tt_Vector2* _s = &sum;
+                    register float w = (&self->p174[key])->f18;
+                    register float t;
+                    asm {
+                        psq_l t, 0(_s), 0, 0
+                        ps_muls0 t, t, w
+                        psq_st t, 0(_s), 0, 0
+                    }
+                }
                 MTH_Vec2Add__FP14MTH_tt_Vector2PC14MTH_tt_Vector2PC14MTH_tt_Vector2(&res, (const MTH_tt_Vector2*)in, &sum);
                 acc[0] = acc[0] + res.x;
                 acc[1] = acc[1] + res.y;
                 count++;
             }
         }
-        unsigned long hi = ((unsigned long*)self->p178->p08)[nd] >> 16;
-        if (hi == 0xFFFF) break;
-        nd = hi;
-        cur = ((unsigned long*)self->p178->p08)[nd] & 0xFFFF;
+        RDR_STEP();
     }
 
-    float inv = lbl_8054F078 / ((float)count);
-    float outv[2];
-    outv[0] = acc[0] * inv - in[0];
-    outv[1] = acc[1] * inv - in[1];
-    float len = f32_Sqrt__Ff(fn_80221908(outv));
-    float scale = skey->f18 / len;
-    outv[0] *= scale;
-    outv[1] *= scale;
-    float* dst = (float*)((char*)self->p170 + k16 * 8);
-    dst[0] = in[0] + outv[0];
-    dst[1] = in[1] + outv[1];
-    fn_80017540(&skey->f00, lbl_8054F158, lbl_8054F158, lbl_8054F158);
-    fn_802215C4(self, k16, in);
-    skey->u20 = 1;
+    {
+        register float inv = 1.0f / (float)count;
+        register const float* _in = in;
+        register float* _a = acc;
+        register MTH_tt_Vector2* _o = &out;
+        register float x, y;
+        asm {
+            psq_l y, 0(_in), 0, 0
+            psq_l x, 0(_a), 0, 0
+            ps_muls0 x, x, inv
+            ps_sub inv, x, y
+            psq_st inv, 0(_o), 0, 0
+        }
+    }
+    float len = f32_Sqrt__Ff(fn_80221908(&out.x));
+    {
+        register MTH_tt_Vector2* _o = &out;
+        register float sc = RDR_SUB(key)->f18 / len;
+        register float t;
+        asm {
+            psq_l t, 0(_o), 0, 0
+            ps_muls0 t, t, sc
+            psq_st t, 0(_o), 0, 0
+        }
+    }
+    MTH_Vec2Add__FP14MTH_tt_Vector2PC14MTH_tt_Vector2PC14MTH_tt_Vector2((MTH_tt_Vector2*)((char*)self->p170 + key * 8), (const MTH_tt_Vector2*)in, &out);
+    fn_80017540(RDR_SUB(key), 3.40282205e+38f, 3.40282205e+38f, 3.40282205e+38f);
+    fn_802215C4(self, key, in);
+    RDR_SUB(key)->u20 = 1;
 }
 
 // ---- 0x80221D0C: a += b for 2D vectors ---------------------------------------------------------------------------------

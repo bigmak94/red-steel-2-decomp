@@ -44,7 +44,7 @@ extern "C" float fn_8007F238();                  // pop float
 extern "C" void fn_8007F298(float v);            // push float
 extern "C" MTH_tt_Vector3* fn_8007E678();        // pop vector pointer
 extern "C" void* fn_800400DC(char* heap, unsigned long size, unsigned long align);
-extern "C" void* fn_80076DE4(void* universe, void* pool, unsigned long index, unsigned short gen);
+extern "C" unsigned long fn_80076DE4(void* vid, void* table, unsigned short type, unsigned long index);  // ViD::po_ModifierGetByType (R4)
 extern "C" void* memcpy(void* d, const void* s, unsigned long n);
 extern "C" void* fn_800F0E20();                  // pop a 0x8C-byte stack item
 extern "C" void* fn_800F0FC8();                  // pop a 0x54-byte stack item
@@ -52,36 +52,49 @@ extern "C" long fn_800F1238(char* cur, long a, long b);
 long SCR_CBAdd_C(SCR* a, long b, SCR_tt_Signal_* sig);
 
 // Resolve handle word v (bit 16 selects the universe pool) into dst; the caller tests bit 0.
-#define SCR_RESOLVE(v_, dst) {                                                                  \
-        if ((v_) & 0x10000) {                                                                   \
-            dst = (char*)fn_80076DE4(lbl_8054DD84, PTR(lbl_8054DD84, 0xc) + 0x18,              \
-                  ((v_) & 0xFFFF0000) >> 17, (unsigned short)(((v_) & 0xFFFF) >> 1));           \
-        } else {                                                                                \
-            dst = (char*)fn_80076DE4(lbl_8054DD84, PTR(lbl_8054DDF0, 0x23804) + 0x2c,           \
-                  ((v_) & 0xFFFF0000) >> 17, (unsigned short)(((v_) & 0xFFFF) >> 1));           \
-        }                                                                                       \
+#define SCR_RESOLVE(v_, dst) { \
+        if ((v_) & 0x10000) { \
+            dst = (char*)fn_80076DE4(lbl_8054DD84, PTR(lbl_8054DD84, 0xc) + 0x18, \
+                  ((v_) & 0xFFFF0000) >> 17, (unsigned short)(((v_) & 0xFFFF) >> 1)); \
+        } else { \
+            dst = (char*)fn_80076DE4(lbl_8054DD84, PTR(lbl_8054DDF0, 0x23804) + 0x2c, \
+                  ((v_) & 0xFFFF0000) >> 17, (unsigned short)(((v_) & 0xFFFF) >> 1)); \
+        } \
     }
 
 // Current handle, form X: a resolved handle is stored back to the global (per branch) and re-read.
-#define SCR_TAKE_X(dst) {                                                                       \
-        unsigned long v_ = U32(lbl_8054DDF0, 0x2380C);                                          \
-        if (v_ & 1) {                                                                           \
-            if (v_ & 0x10000) {                                                                 \
-                U32(lbl_8054DDF0, 0x2380C) = (unsigned long)fn_80076DE4(lbl_8054DD84,           \
-                    PTR(lbl_8054DD84, 0xc) + 0x18, (v_ & 0xFFFF0000) >> 17,                     \
-                    (unsigned short)((v_ & 0xFFFF) >> 1));                                      \
-            } else {                                                                            \
-                U32(lbl_8054DDF0, 0x2380C) = (unsigned long)fn_80076DE4(lbl_8054DD84,           \
-                    PTR(lbl_8054DDF0, 0x23804) + 0x2c, (v_ & 0xFFFF0000) >> 17,                 \
-                    (unsigned short)((v_ & 0xFFFF) >> 1));                                      \
-            }                                                                                   \
-        }                                                                                       \
-        dst = PTR(lbl_8054DDF0, 0x2380C);                                                       \
-        U32(lbl_8054DDF0, 0x2380C) = U32(lbl_8054DDF0, 0x23810);                                \
+#define SCR_TAKE_X(dst) { \
+        char* s_ = (char*)lbl_8054DDF0 + 0x20000; \
+        unsigned long v_ = *(unsigned long*)(s_ + 0x380C); \
+        if (v_ & 1) { \
+            if (v_ & 0x10000) { \
+                U32(lbl_8054DDF0, 0x2380C) = fn_80076DE4(lbl_8054DD84, PTR(lbl_8054DD84, 0xc) + 0x18, \
+                    (v_ & 0xFFFF0000) >> 17, (unsigned short)((v_ & 0xFFFF) >> 1)); \
+            } else { \
+                U32(lbl_8054DDF0, 0x2380C) = fn_80076DE4(lbl_8054DD84, PTR(s_, 0x3804) + 0x2c, \
+                    (v_ & 0xFFFF0000) >> 17, (unsigned short)((v_ & 0xFFFF) >> 1)); \
+            } \
+        } \
+        dst = PTR(lbl_8054DDF0, 0x2380C); \
+        U32(lbl_8054DDF0, 0x2380C) = U32(lbl_8054DDF0, 0x23810); \
     }
 
 // Current handle, form Y: the resolved pointer stays in a register (global is only advanced).
-#define SCR_TAKE_Y(dst) {                                                                               char* sc_ = (char*)lbl_8054DDF0 + 0x20000;                                                      unsigned long v_ = *(unsigned long*)(sc_ + 0x380C);                                             dst = (char*)v_;                                                                                if (v_ & 1) {                                                                                       if (v_ & 0x10000) {                                                                                 dst = (char*)fn_80076DE4(lbl_8054DD84, PTR(lbl_8054DD84, 0xc) + 0x18,                                (v_ & 0xFFFF0000) >> 17, (unsigned short)((v_ & 0xFFFF) >> 1));                       } else {                                                                                            dst = (char*)fn_80076DE4(lbl_8054DD84, PTR(sc_, 0x3804) + 0x2c,                                       (v_ & 0xFFFF0000) >> 17, (unsigned short)((v_ & 0xFFFF) >> 1));                       }                                                                                           }                                                                                               U32(lbl_8054DDF0, 0x2380C) = U32(lbl_8054DDF0, 0x23810);                                    }
+#define SCR_TAKE_Y(dst) { \
+        char* s_ = (char*)lbl_8054DDF0 + 0x20000; \
+        unsigned long v_ = *(unsigned long*)(s_ + 0x380C); \
+        if (v_ & 1) { \
+            if (v_ & 0x10000) { \
+                v_ = fn_80076DE4(lbl_8054DD84, PTR(lbl_8054DD84, 0xc) + 0x18, \
+                    (v_ & 0xFFFF0000) >> 17, (unsigned short)((v_ & 0xFFFF) >> 1)); \
+            } else { \
+                v_ = fn_80076DE4(lbl_8054DD84, PTR(s_, 0x3804) + 0x2c, \
+                    (v_ & 0xFFFF0000) >> 17, (unsigned short)((v_ & 0xFFFF) >> 1)); \
+            } \
+        } \
+        dst = (char*)v_; \
+        U32(lbl_8054DDF0, 0x2380C) = U32(lbl_8054DDF0, 0x23810); \
+    }
 
 // Script API: main actor table getter (0x800F0D44).
 OBJ* SCR_MainActorGet_C(long i) { return lbl_804B28E8[i]; }
@@ -134,7 +147,6 @@ long SCR_CBGlobalAdd_C(SCR* a, long b, long c, SCR_tt_Signal_* sig) {
 }
 
 // Native: add a global callback, current handle as the SCR (0x800F0EE8).
-// NONMATCHING: 87.2% logic verified; base register of the global context and resolve argument registers differ
 extern "C" char* fn_800F0EE8(char* pc) {
     char* cur;
     SCR_TAKE_Y(cur);
@@ -148,7 +160,6 @@ extern "C" char* fn_800F0EE8(char* pc) {
 }
 
 // Native: add a callback to the current MDF (0x800F107C).
-// NONMATCHING: 86.5% logic verified; base register of the global context and resolve argument registers differ
 extern "C" char* fn_800F107C(char* pc) {
     char* cur;
     SCR_TAKE_Y(cur);
@@ -175,10 +186,11 @@ long SCR_CBAdd_C(SCR* a, long b, SCR_tt_Signal_* sig) {
 }
 
 // Native: MDF::CallCallback with a handle popped from the pointer stack (0x800F1150).
-// NONMATCHING: 95.6% logic verified; base register of the global context and resolve argument registers differ
 extern "C" char* fn_800F1150(char* pc) {
-    void* p = fn_800F0E20();
-    long a = fn_8007E2C0();
+    long a;
+    void* p;
+    p = fn_800F0E20();
+    a = fn_8007E2C0();
     lbl_8054DE20 = lbl_8054DE20 - 4;
     lbl_8054DE24 = lbl_8054DE24 - 1;
     unsigned long v = *(unsigned long*)lbl_8054DE1C[lbl_8054DE24];
@@ -191,7 +203,6 @@ extern "C" char* fn_800F1150(char* pc) {
 }
 
 // Native: call fn_800F1238 on the current handle with a 0x8C record and a long (0x800F1250).
-// NONMATCHING: 86.5% logic verified; base register of the global context and resolve argument registers differ
 extern "C" char* fn_800F1250(char* pc) {
     char* cur;
     SCR_TAKE_Y(cur);
@@ -221,7 +232,6 @@ extern "C" long fn_800F1238(char* cur, long a, long b) {
 void SCR_CBDel_C(SCR* a, long b) { ((MDF*)a)->DelCallbackDelayed(b); }
 
 // Native: delayed callback delete on the current handle (0x800F1328).
-// NONMATCHING: 85.4% logic verified; base register of the global context and resolve argument registers differ
 extern "C" char* fn_800F1328(char* pc) {
     char* cur;
     SCR_TAKE_Y(cur);
@@ -236,7 +246,6 @@ extern "C" char* fn_800F13EC(char* pc) {
 }
 
 // Native: store a long into the current object's table at 0x110, index popped (0x800F1428).
-// NONMATCHING: 87.2% logic verified; base register of the global context and resolve argument registers differ
 extern "C" char* fn_800F1428(char* pc) {
     char* cur;
     SCR_TAKE_X(cur);
@@ -247,7 +256,6 @@ extern "C" char* fn_800F1428(char* pc) {
 }
 
 // Native: store a float into the current object's table at 0x120 (0x800F1508).
-// NONMATCHING: 87.7% logic verified; base register of the global context and resolve argument registers differ
 extern "C" char* fn_800F1508(char* pc) {
     char* cur;
     SCR_TAKE_X(cur);
@@ -263,18 +271,17 @@ extern "C" void fn_800F15F0(char* obj, long idx, MTH_tt_Vector3* v) {
 }
 
 // Native: store a vector record of the current object (0x800F160C).
-// NONMATCHING: 87.1% logic verified; base register of the global context and resolve argument registers differ
 extern "C" char* fn_800F160C(char* pc) {
+    MTH_tt_Vector3* v;
     char* cur;
     SCR_TAKE_X(cur);
-    MTH_tt_Vector3* v = fn_8007E678();
+    v = fn_8007E678();
     long i = fn_8007E2C0();
     fn_800F15F0(cur, i, v);
     return pc + 4;
 }
 
 // Native: push the long at table +0x110 of the current object, index popped (0x800F16F0).
-// NONMATCHING: 87.0% logic verified; base register of the global context and resolve argument registers differ
 extern "C" char* fn_800F16F0(char* pc) {
     char* cur;
     SCR_TAKE_X(cur);
@@ -284,7 +291,6 @@ extern "C" char* fn_800F16F0(char* pc) {
 }
 
 // Native: push the float at table +0x120 of the current object, index popped (0x800F17CC).
-// NONMATCHING: 87.5% logic verified; base register of the global context and resolve argument registers differ
 extern "C" char* fn_800F17CC(char* pc) {
     char* cur;
     SCR_TAKE_X(cur);

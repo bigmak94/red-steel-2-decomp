@@ -10,7 +10,6 @@ struct MTH_tt_HVecBox { MTH_tt_Vector3 c; MTH_tt_Vector3 h; };  // center + half
 struct BV_GraphicRegion;                                        // count +0, first +1, planes +4 (16 each)
 struct K3D_Sector;
 struct K3D_Portal;
-struct K3D_RenderListPool;
 struct K3D_SubSectorVisibility;
 struct K3D_Frustum;
 struct K3D_FastOccluder;
@@ -37,7 +36,6 @@ extern "C" void* fn_800400DC(void* heap, unsigned long size, int flag);
 extern "C" void* fn_800404E8(void* heap, void* p, unsigned long size);
 extern "C" void* fn_802CC540(unsigned long a);
 unsigned short MTH_u16_ClipPolyWithPlane(const MTH_tt_Plane* pl, const MTH_tt_Vector3* in, unsigned short nin, MTH_tt_Vector3* out);
-// NONMATCHING: 99% register allocation differs
 void ComputeVertPlaneFrom2Points(MTH_tt_Plane* pl, const MTH_tt_Vector2* a, const MTH_tt_Vector2* b);
 extern "C" void fn_800865BC(MTH_tt_Vector3* v, float s);
 extern "C" void fn_80010CE0(MTH_tt_Vector3* out, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
@@ -69,6 +67,16 @@ struct K3D_SceneSectors_ {
     char pad00[4];
     K3D_Sector** sectors;             // +0x04
     unsigned long count;              // +0x08
+    char pad0C[4];
+    void* root;                       // +0x10 root node, traversed through its vtable +0x40
+};
+
+// Root node of the scene: virtual slot +0x40 runs the traversal with the current region.
+struct K3D_SceneRoot_ {
+    virtual void v08(); virtual void v0C(); virtual void v10(); virtual void v14(); virtual void v18();
+    virtual void v1C(); virtual void v20(); virtual void v24(); virtual void v28(); virtual void v2C();
+    virtual void v30(); virtual void v34(); virtual void v38(); virtual void v3C();
+    virtual void Traverse(void* region, long flag);  // +0x40
 };
 
 // {sector, portal} pair stored in the visible-sector list.
@@ -105,9 +113,21 @@ extern "C" void fn_8003DF10(void* base, unsigned long n, unsigned long size, int
 extern "C" void* memcpy(void* dst, const void* src, unsigned long n);
 int OccluderSortFn(const void* pa, const void* pb);
 
+// Graphic object of an instance: its vtable word sits at +4 (after a 4-byte non-polymorphic base).
+struct K3D_GraphicObjectBase_ { char pad00[4]; };
+struct K3D_GraphicObject_ : K3D_GraphicObjectBase_ {
+    virtual void v08(); virtual void v0C(); virtual void v10(); virtual void v14(); virtual void v18();
+    virtual void v1C(); virtual void v20(); virtual void v24(); virtual void v28();
+    virtual int b_IsVisible(void* box, unsigned long mask, void* farPlane, char* root2, float maxDist, float f2); // +0x2C
+};
+
 struct K3D_GraphicInstance {
-    void* vptr;                       // +0x00
-    void* sub4;                       // +0x04 sub-object whose vtable word is at its +4
+    virtual void v08();
+    virtual void v0C();
+    virtual void Prepare();                         // vtable +0x10
+    virtual void SetVisibleStamp(unsigned long s);  // vtable +0x14
+    virtual void Clean(unsigned long a);            // vtable +0x18
+    K3D_GraphicObject_* sub4;         // +0x04 graphic object (vtable word at its +4)
     char pad08[0x4];
     unsigned long stamp0C;            // +0x0C last-visible stamp (0 = not visible)
     unsigned long flags10;            // +0x10 pool flags
@@ -118,6 +138,13 @@ struct K3D_GraphicInstance {
     char pad24[0x4];                  // +0x28 box passed by address
 
     void CheckCleanIfOld(unsigned long now, unsigned long& cleaned);
+};
+
+struct K3D_RenderListPool {
+    virtual void v08();
+    virtual void v0C();
+    virtual void Add(K3D_GraphicInstance* gi);      // vtable +0x10
+    unsigned long mask;               // +0x04 accepted instance flags
 };
 
 struct K3D_Sub_Sector {
@@ -220,131 +247,135 @@ extern float lbl_8054F320;                      // radius of the first sphere (r
 extern float lbl_8054F4D0;                      // radius of the second sphere (sector of the first hit)
 extern char MTH_gt_TrMatrixIdentity[0x40];
 
+// Function statics of ComputeSectorVisibility (two BV_Sphere objects with their destructor-chain handles).
+struct K3D_VisStatics_ {
+    char handle1[0x10];               // +0x00
+    char sphere1[0x20];               // +0x10 rest-query sphere
+    char handle2[0x10];               // +0x30
+    char sphere2[0x20];               // +0x40 sphere around the first hit sector
+};
+
 // Sector pass: the flag bits pick the view (bit 0 enables the sector pass, bit 1 the point / frustum set,
 // bit 2 the far frustum set). The sector list comes from a point query (or a sphere query when that is empty),
 // the sphere query results are filtered by sector byte +0xA, then every listed sector is added to the visible set.
-// NONMATCHING: 74% register allocation and scheduling of the sector loops differ; logic follows the asm
+// NONMATCHING: 99% the target addresses the first destructor handle as `addi r5,r31,0` (pooled statics), ours `mr`
 void K3D_VisibilityManager::ComputeSectorVisibility() {
+    K3D_VisStatics_* st = (K3D_VisStatics_*)lbl_804C1410;
     char* self = (char*)this;
     unsigned long F = flags28C;
-    if ((F & 1) == 0) {
-        SetFullSectorVisibility();
-        return;
-    }
-    K3D_Scene* scn = (K3D_Scene*)this->scene;
-    if ((F & 2) != 0) {
-        p20C = (unsigned long*)(self + 0x210);
-        __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3((MTH_tt_Vector3*)(self + 0x228), (const MTH_tt_Vector3*)(self + 0x264));
-        __as__11K3D_FrustumFRC11K3D_Frustum((K3D_Frustum*)lbl_804C1A18, (const K3D_Frustum*)(self + 0x118));
-    } else {
-        p20C = (unsigned long*)(self + 0x21C);
-        __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3((MTH_tt_Vector3*)(self + 0x228), (const MTH_tt_Vector3*)(lbl_8054E178 + 0x280));
-        __as__11K3D_FrustumFRC11K3D_Frustum((K3D_Frustum*)lbl_804C1A18, (const K3D_Frustum*)(self + 0x24));
-    }
-    UpdateFarCullingDist();
-    unsigned short* list = (unsigned short*)(self + 0x2AC);
-    scn->ComputeSectorListFromPoint(0xff, *(const MTH_tt_Vector3*)(self + 0x228), 10, list, p2A8);
-    if (p2A8 == 0) {
-        if (lbl_8054E094 == 0) {
-            __ct__9BV_SphereFv(lbl_804C1410 + 0x10);
-            __register_global_object(lbl_804C1410 + 0x10, __dt__9BV_SphereFv, lbl_804C1410);
-            lbl_8054E094 = 1;
+    if ((F & 1) != 0) {
+        if ((F & 2) != 0) {
+            p20C = (unsigned long*)(self + 0x210);
+            __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3((MTH_tt_Vector3*)(self + 0x228), (const MTH_tt_Vector3*)(self + 0x264));
+            __as__11K3D_FrustumFRC11K3D_Frustum((K3D_Frustum*)lbl_804C1A18, (const K3D_Frustum*)(self + 0x118));
+        } else {
+            p20C = (unsigned long*)(self + 0x21C);
+            __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3((MTH_tt_Vector3*)(self + 0x228), (const MTH_tt_Vector3*)(lbl_8054E178 + 0x280));
+            __as__11K3D_FrustumFRC11K3D_Frustum((K3D_Frustum*)lbl_804C1A18, (const K3D_Frustum*)(self + 0x24));
         }
-        BV_Sphere* s1 = (BV_Sphere*)(lbl_804C1410 + 0x10);
-        s1->Build(*(const MTH_tt_Vector3*)(self + 0x228), lbl_8054F320);
-        scn->ComputeSectorListFromBV(0xff, (const MTH_tt_TrMatrix*)MTH_gt_TrMatrixIdentity, (const BV_BoundingVolume*)s1,
-                                     10, list, p2A8);
+        UpdateFarCullingDist();
+        ((K3D_Scene*)scene)->ComputeSectorListFromPoint(0xff, *(const MTH_tt_Vector3*)(self + 0x228), 10,
+                                                         (unsigned short*)(self + 0x2AC), p2A8);
         if (p2A8 == 0) {
-            SetFullSectorVisibility();
-            return;
-        }
-    } else {
-        if (lbl_8054E095 == 0) {
-            __ct__9BV_SphereFv(lbl_804C1410 + 0x40);
-            __register_global_object(lbl_804C1410 + 0x40, __dt__9BV_SphereFv, lbl_804C1410 + 0x30);
-            lbl_8054E095 = 1;
-        }
-        BV_Sphere* s2 = (BV_Sphere*)(lbl_804C1410 + 0x40);
-        unsigned char lim = *((unsigned char*)this->scene->sectors[list[0]] + 0xA);
-        s2->Build(*(const MTH_tt_Vector3*)(self + 0x228), lbl_8054F4D0);
-        unsigned short tmp[10];
-        unsigned long tcount = 0;
-        scn->ComputeSectorListFromBV(0xff, (const MTH_tt_TrMatrix*)MTH_gt_TrMatrixIdentity, (const BV_BoundingVolume*)s2,
-                                     10, tmp, tcount);
-        unsigned long total = tcount;
-        tcount = 0;
-        for (unsigned long j = 0; j < total; j++) {
-            if (*((unsigned char*)this->scene->sectors[tmp[j]] + 0xA) > lim) {
-                tmp[tcount] = tmp[j];
-                tcount++;
+            if (lbl_8054E094 == 0) {
+                __ct__9BV_SphereFv(st->sphere1);
+                __register_global_object(st->sphere1, __dt__9BV_SphereFv, st->handle1);
+                lbl_8054E094 = 1;
+            }
+            ((BV_Sphere*)(st->sphere1))->Build(*(const MTH_tt_Vector3*)(self + 0x228), lbl_8054F320);
+            ((K3D_Scene*)scene)->ComputeSectorListFromBV(0xff, (const MTH_tt_TrMatrix*)MTH_gt_TrMatrixIdentity,
+                                                          (const BV_BoundingVolume*)(st->sphere1), 10,
+                                                          (unsigned short*)(self + 0x2AC), p2A8);
+            if (p2A8 == 0) {
+                SetFullSectorVisibility();
+                return;
+            }
+        } else {
+            if (lbl_8054E095 == 0) {
+                __ct__9BV_SphereFv(st->sphere2);
+                __register_global_object(st->sphere2, __dt__9BV_SphereFv, st->handle2);
+                lbl_8054E095 = 1;
+            }
+            unsigned char lim = *((unsigned char*)scene->sectors[*(unsigned short*)(self + 0x2AC)] + 0xA);
+            ((BV_Sphere*)(st->sphere2))->Build(*(const MTH_tt_Vector3*)(self + 0x228), lbl_8054F4D0);
+            unsigned short tmp[10];
+            unsigned long tcount;
+            ((K3D_Scene*)scene)->ComputeSectorListFromBV(0xff, (const MTH_tt_TrMatrix*)MTH_gt_TrMatrixIdentity,
+                                                          (const BV_BoundingVolume*)(st->sphere2), 10, tmp, tcount);
+            unsigned long total = tcount;
+            tcount = 0;
+            for (unsigned long j = 0; j < total; j++) {
+                if (*((unsigned char*)scene->sectors[tmp[j]] + 0xA) > lim) {
+                    tmp[tcount++] = tmp[j];
+                }
+            }
+            if (tcount != 0) {
+                p2A8 = tcount;
+                memcpy(self + 0x2AC, tmp, tcount * 2);
             }
         }
-        if (tcount != 0) {
-            p2A8 = tcount;
-            memcpy(list, tmp, tcount * 2);
+        for (unsigned long i = 0; i < p2A8; i++) {
+            AddVisibleSector(scene->sectors[((unsigned short*)(self + 0x2AC))[i]], (BV_GraphicRegion*)*p20C);
         }
-    }
-    for (unsigned long i = 0; i < p2A8; i++) {
-        AddVisibleSector(this->scene->sectors[list[i]], (BV_GraphicRegion*)*p20C);
-    }
-    IncVisiDrawCount();
-    TraverseSectorVisibility();
-    if ((flags28C & 4) != 0) {
-        p20C = (unsigned long*)(self + 0x210);
-        __as__11K3D_FrustumFRC11K3D_Frustum((K3D_Frustum*)lbl_804C1A18, (const K3D_Frustum*)(self + 0x118));
+        IncVisiDrawCount();
+        TraverseSectorVisibility();
+        if ((flags28C & 4) != 0) {
+            p20C = (unsigned long*)(self + 0x210);
+            __as__11K3D_FrustumFRC11K3D_Frustum((K3D_Frustum*)lbl_804C1A18, (const K3D_Frustum*)(self + 0x118));
+        } else {
+            p20C = (unsigned long*)(self + 0x21C);
+            __as__11K3D_FrustumFRC11K3D_Frustum((K3D_Frustum*)lbl_804C1A18, (const K3D_Frustum*)(self + 0x24));
+        }
+        UpdateFarCullingDist();
+        if (((flags28C & 4) != 0 && (flags28C & 2) == 0) || ((flags28C & 4) == 0 && (flags28C & 2) != 0)) {
+            for (unsigned short k = 0; k < occCount; k++) {
+                occTable[k].list = (K3D_OccList*)p20C;
+            }
+        }
+        ((K3D_SceneRoot_*)((K3D_SceneSectors_*)scene)->root)->Traverse((void*)*p20C, 0);
+        lbl_8054E190 = p20C;
     } else {
-        p20C = (unsigned long*)(self + 0x21C);
-        __as__11K3D_FrustumFRC11K3D_Frustum((K3D_Frustum*)lbl_804C1A18, (const K3D_Frustum*)(self + 0x24));
+        SetFullSectorVisibility();
     }
-    UpdateFarCullingDist();
-    unsigned long F2 = flags28C;
-    if (((F2 & 4) != 0) != ((F2 & 2) != 0)) {
-        for (unsigned long i = 0; i < occCount; i++) {
-            occTable[i].list = (K3D_OccList*)p20C;
-        }
-    }
-    void* obj = *(void**)((char*)this->scene + 0x10);
-    VCALL(obj, 0x40, void (*)(void*, void*, long))(obj, (void*)*p20C, 0);
-    lbl_8054E190 = p20C;
 }
 
 // Object pass: asks the sub-sector for the instances inside the cull distance, then for each one not yet
 // visited in this pass (stamp18 != drawStamp) and in the pool mask: tests it (sub-object vcall, slot 0x2C),
 // or accepts it when flags14 bit 21 is set; accepted instances are stamped, re-stamped in the pool
 // (slot 0x14) and added to the render list (pool slot 0x10). Rejected ones age through CheckCleanIfOld.
-// NONMATCHING: 89% register allocation and load order differ; logic follows the asm
 void K3D_VisibilityManager::ComputeObjectVisibility(K3D_RenderListPool* pool, K3D_SubSectorVisibility* sv) {
     unsigned long flags = sv->mask;
-    unsigned long mask = *(unsigned long*)((char*)pool + 4) | 0x01000000;
+    unsigned long mask = pool->mask | 0x01000000;
     unsigned long stampNow = *(unsigned long*)(lbl_8054E178 + 0xD2C);
-    char* farPlane = (char*)lbl_804C1A18 + 0x40;
+    K3D_GraphicInstance** it;
+    K3D_GraphicInstance** end;
+    K3D_GraphicInstance* obj;
+    void* farPlane = lbl_804C1A18 + 0x40;
     float v31 = lbl_8054E18C;
     K3D_GraphicInstance** objs;
     unsigned long cnt;
     sv->sub->SearchInstanceThresholdCull(farDist2A4, objs, cnt);
+    it = objs;
+    end = objs + cnt;
     unsigned long sp8 = 0;
-    K3D_GraphicInstance** it = objs;
-    K3D_GraphicInstance** end = objs + cnt;
     while (it < end) {
-        K3D_GraphicInstance* obj = *it;
+        obj = *it;
         it++;
-        VCALL(obj, 0x10, void (*)(K3D_GraphicInstance*))(obj);
+        obj->Prepare();
         if ((obj->flags10 & mask) != 0 && obj->stamp18 != drawStamp) {
             if ((flags28C & 8) != 0) {
                 v31 = MTH_M_f32_Min(obj->f20, lbl_8054E18C);
             }
-            void* P = obj->sub4;
-            void** vt = *(void***)((char*)P + 4);
-            int (*test)(void*, void*, unsigned long, void*, char*, float, float) =
-                (int (*)(void*, void*, unsigned long, void*, char*, float, float))vt[0x2C / 4];
-            if ((obj->flags14 & 0x200000) != 0 ||
-                test(P, (char*)obj + 0x28, flags, farPlane, lbl_8054E178 + 0x20000, v31,
-                     *(float*)(lbl_8054E178 + 0x1ABC8)) != 0) {
+            unsigned long f14 = obj->flags14;
+            K3D_GraphicObject_* g = obj->sub4;
+            if ((f14 & 0x200000) != 0 ||
+                g->b_IsVisible((char*)obj + 0x28, flags, farPlane, lbl_8054E178 + 0x20000, v31,
+                                       *(float*)(lbl_8054E178 + 0x1ABC8)) != 0) {
                 obj->stamp18 = drawStamp;
                 if (stampNow != obj->stamp0C) {
-                    VCALL(obj, 0x14, void (*)(K3D_GraphicInstance*, unsigned long))(obj, stampNow);
+                    obj->SetVisibleStamp(stampNow);
                 }
-                VCALL(pool, 0x10, void (*)(K3D_RenderListPool*, K3D_GraphicInstance*))(pool, obj);
+                pool->Add(obj);
             } else if (sp8 < 0xA) {
                 obj->CheckCleanIfOld(stampNow, sp8);
             }
@@ -355,10 +386,9 @@ void K3D_VisibilityManager::ComputeObjectVisibility(K3D_RenderListPool* pool, K3
 }
 
 // Drops a stale instance (not seen for more than 0x12C stamps): vslot 0x18 with 0, then clears the stamp.
-// NONMATCHING: 99% register allocation differs
 void K3D_GraphicInstance::CheckCleanIfOld(unsigned long now, unsigned long& cleaned) {
     if (stamp0C != 0 && (now - stamp0C) > 0x12C) {
-        VCALL(this, 0x18, void (*)(K3D_GraphicInstance*, unsigned long))(this, 0);
+        Clean(0);
         stamp0C = 0;
         cleaned += 1;
     }
@@ -401,7 +431,7 @@ struct K3D_FastOccluder {
     void SetFromDesc(const K3D_FastOccluder_Desc& d);
     int b_InGraphRegion(const BV_GraphicRegion* r);
     int b_IsInsidePlane(MTH_tt_Plane& pl);
-    int b_IsOccluded(K3D_FastOccluder* occ);
+    bool b_IsOccluded(K3D_FastOccluder* occ);
     int ComputeInitialScore();
     int ComputeOcclusionVolume();
     int ComputeFinalScore();
@@ -412,71 +442,84 @@ struct K3D_FastOccluder {
 
 // Copies the descriptor points into a heap block (the heap slot comes from the table at heap+0x388), converts
 // them to a polygon, then builds the box: the paired-single min/max over the points (sp14 = min, sp8 = max),
-// centre = (min + max) / 2 after lowering the min z by lbl_8054F8F8, half extents = max - centre, and the
-// 2D radius of the extents scaled by lbl_8054F8FC into +0x6C.
-// NONMATCHING: 86% heap-select and paired-single min/max scheduling differ (asm blocks)
+// centre = (min + max) / 2 after lowering the min z by 1000, half extents = max - centre, and the
+// 2D radius of the extents scaled by 10 into +0x6C.
 void K3D_FastOccluder::SetFromDesc(const K3D_FastOccluder_Desc& d) {
     if (buf != 0) {
         fn_800403C4(lbl_804A807C, buf);
         buf = 0;
     }
     stamp08 = 0;
-    unsigned long sz = (unsigned long)d.count * 12;
-    unsigned long sel = 0;
-    void* cur = fn_802CC540(0);
+    unsigned long sz = d.count * 12;
+    unsigned long* cur = (unsigned long*)fn_802CC540(0);
+    char* heap = lbl_804A807C;
+    unsigned long sel;
     if (cur != 0) {
-        sel = ((unsigned long*)cur)[*(unsigned long*)(lbl_804A807C + 0x388)];
+        sel = cur[*(unsigned long*)(heap + 0x388)];
+    } else {
+        sel = 0;
     }
-    unsigned long flag = *(unsigned long*)(lbl_804A807C + sel * 0x2c + 0x3c);
-    buf = fn_800400DC(lbl_804A807C, sz, flag);
-    MTH_ConvertPointListToPolygon((MTH_tt_Vector3*)buf, &count, d.points, d.count, lbl_8054F238);
+    buf = fn_800400DC(heap, sz, *(int*)(heap + sel * 0x2c + 0x3c));
+    MTH_ConvertPointListToPolygon((MTH_tt_Vector3*)buf, &count, d.points, d.count, 0.0001f);
     if (count != d.count) {
         buf = fn_800404E8(lbl_804A807C, buf, count * 12);
     }
     MTH_tt_Vector3 sp14;
     MTH_tt_Vector3 sp8;
     __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&sp14, __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&sp8, (const MTH_tt_Vector3*)buf));
-    for (unsigned short i = 0; i < count; i++) {
-        register float* lo = (float*)&sp14;
-        register float* hi = (float*)&sp8;
+    register float* lo;
+    register float* hi;
+    unsigned short n = count;
+    for (unsigned short i = 0; i < n; i++) {
+        lo = (float*)&sp14;
+        hi = (float*)&sp8;
         register const float* p = (const float*)((char*)buf + i * 12);
-        asm {
-            psq_l f5, 0(lo), 0, 0
-            psq_l f2, 8(lo), 1, 0
-            psq_l f7, 0(hi), 0, 0
-            psq_l f4, 0(p), 0, 0
-            psq_l f1, 8(p), 1, 0
-            psq_l f6, 8(hi), 1, 0
-            ps_sub f3, f5, f4
-            ps_sub f0, f2, f1
-            ps_sel f3, f3, f4, f5
-            ps_sel f0, f0, f1, f2
-            psq_st f3, 0(lo), 0, 0
-            psq_st f0, 8(lo), 1, 0
-            psq_l f3, 0(p), 0, 0
-            psq_l f1, 8(p), 1, 0
-            ps_sub f2, f7, f3
-            ps_sub f0, f6, f1
-            ps_sel f2, f2, f7, f3
-            ps_sel f0, f0, f6, f1
-            psq_st f2, 0(hi), 0, 0
-            psq_st f0, 8(hi), 1, 0
+        {
+            register float d1, b1, a1, d0, b0, a0;
+            asm {
+                psq_l a0, 0(lo), 0, 0
+                psq_l a1, 8(lo), 1, 0
+                psq_l b0, 0(p), 0, 0
+                psq_l b1, 8(p), 1, 0
+                ps_sub d0, a0, b0
+                ps_sub d1, a1, b1
+                ps_sel d0, d0, b0, a0
+                ps_sel d1, d1, b1, a1
+                psq_st d0, 0(lo), 0, 0
+                psq_st d1, 8(lo), 1, 0
+            }
+        }
+        {
+            register float d1, b1, d0, b0, a1, a0;
+            asm {
+                psq_l a0, 0(hi), 0, 0
+                psq_l a1, 8(hi), 1, 0
+                psq_l b0, 0(p), 0, 0
+                psq_l b1, 8(p), 1, 0
+                ps_sub d0, a0, b0
+                ps_sub d1, a1, b1
+                ps_sel d0, d0, a0, b0
+                ps_sel d1, d1, a1, b1
+                psq_st d0, 0(hi), 0, 0
+                psq_st d1, 8(hi), 1, 0
+            }
         }
     }
-    sp14.z = sp14.z - lbl_8054F8F8;
+    sp14.z = sp14.z - 1000.0f;
     MTH_Vec3Add(&box.c, &sp14, &sp8);
     register float* c = (float*)&box.c;
-    register float half = lbl_8054F0DC;
+    register float half = 0.5f;
+    register float c0, c1, r1;
     asm {
-        psq_l f1, 0(c), 0, 0
-        psq_l f2, 8(c), 1, 0
-        ps_muls0 f1, f1, half
-        ps_muls0 f0, f2, half
-        psq_st f1, 0(c), 0, 0
-        psq_st f0, 8(c), 1, 0
+        psq_l c0, 0(c), 0, 0
+        psq_l c1, 8(c), 1, 0
+        ps_muls0 c0, c0, half
+        ps_muls0 r1, c1, half
+        psq_st c0, 0(c), 0, 0
+        psq_st r1, 8(c), 1, 0
     }
     fn_80010CE0(&box.h, &sp8, &box.c);
-    f6C = lbl_8054F8FC * MTH_f32_Vec2Norm((const MTH_tt_Vector2*)&box.h);
+    f6C = 10.0f * MTH_f32_Vec2Norm((const MTH_tt_Vector2*)&box.h);
 }
 
 K3D_FastOccluder::K3D_FastOccluder(const K3D_FastOccluder_Desc& d) {
@@ -493,13 +536,12 @@ K3D_FastOccluder::~K3D_FastOccluder() {
 }
 
 // Region test: the far plane (lbl_804C1A18 + 0x40) first, then the region planes [first, count).
-// NONMATCHING: 97% scheduling of the far-plane constant and the register of the first sum differ
+// NONMATCHING: 99.7% register allocation only (the hoisted 0.0f of the plane loop takes f31, the far-plane sum f30)
 int K3D_FastOccluder::b_InGraphRegion(const BV_GraphicRegion* r) {
     const MTH_tt_Plane* far = (const MTH_tt_Plane*)(lbl_804C1A18 + 0x40);
     float dd = far->d + MTH_f32_Vec3DotProduct(&far->n, &box.c);
-    float t = MTH_M_f32_Min(f6C, lbl_8054E18C);
-    float s = dd + t;
-    if (s < lbl_8054F060) {
+    float s = dd + MTH_M_f32_Min(f6C, lbl_8054E18C);
+    if (s < 0.0f) {
         float dist = MTH_f32_PlaneDistFromBoxSize(far, &box.h);
         if (s < -dist) return 0;
     }
@@ -509,10 +551,9 @@ int K3D_FastOccluder::b_InGraphRegion(const BV_GraphicRegion* r) {
     const char* planes = *(char* const*)(base + 4);
     const MTH_tt_Plane* pl = (const MTH_tt_Plane*)(planes + first * 0x10);
     const MTH_tt_Plane* end = (const MTH_tt_Plane*)((const char*)pl + (count - first) * 0x10);
-    float zero = lbl_8054F060;
     for (; pl < end; pl++) {
         float v = pl->d + MTH_f32_Vec3DotProduct(&pl->n, &box.c);
-        if (v > zero) {
+        if (v > 0.0f) {
             float dist = MTH_f32_PlaneDistFromBoxSize(pl, &box.h);
             if (v > dist) return 0;
         }
@@ -528,12 +569,12 @@ int K3D_FastOccluder::b_IsInsidePlane(MTH_tt_Plane& pl) {
 }
 
 // True when all four occluder planes of occ contain this occluder's box.
-// NONMATCHING: 89% branch layout of the third plane test differs
-int K3D_FastOccluder::b_IsOccluded(K3D_FastOccluder* occ) {
-    if (!b_IsInsidePlane(occ->p24)) return 0;
-    if (!b_IsInsidePlane(occ->p34)) return 0;
-    if (b_IsInsidePlane(occ->p44)) return b_IsInsidePlane(occ->p54) != 0;
-    return 0;
+bool K3D_FastOccluder::b_IsOccluded(K3D_FastOccluder* occ) {
+    if (!b_IsInsidePlane(occ->p24)) return false;
+    if (!b_IsInsidePlane(occ->p34)) return false;
+    if (!b_IsInsidePlane(occ->p44)) return false;
+    bool r = b_IsInsidePlane(occ->p54);
+    return r;
 }
 
 // Plane from a 2D edge: normal (dy, -dx, 0) normalized in xy, d = -dot(n, a).
@@ -542,29 +583,31 @@ void ComputeVertPlaneFrom2Points(MTH_tt_Plane* pl, const MTH_tt_Vector2* a, cons
     register const MTH_tt_Vector2* pa = a;
     register const MTH_tt_Vector2* pb = b;
     register MTH_tt_Vector2* pt = &t;
-    asm { psq_l f2, 0(pb), 0, 0; psq_l f1, 0(pa), 0, 0; ps_sub f2, f2, f1; psq_st f2, 0(pt), 0, 0 }
-    pl->n.z = lbl_8054F060;
+    register float va, vb;
+    asm { psq_l vb, 0(pb), 0, 0; psq_l va, 0(pa), 0, 0; ps_sub vb, vb, va; psq_st vb, 0(pt), 0, 0 }
+    pl->n.z = 0.0f;
     pl->n.x = t.y;
     pl->n.y = -t.x;
     MTH_Vec2NormalizeEqual((MTH_tt_Vector2*)pl);
     pl->d = -MTH_f32_Vec2DotProduct((const MTH_tt_Vector2*)pl, a);
 }
 
-// NONMATCHING: 90% branch layout of the zero / normalise paths differs
+// Inline MTH_Vec2Normalize shape: the outer `!= 0` test guards an inner `== 0` test (both zero paths kept).
 void MTH_Vec2NormalizeEqual(MTH_tt_Vector2* v) {
     float len = MTH_f32_Vec2Norm(v);
-    if (lbl_8054F060 == len) {
-        float z = lbl_8054F060;
-        v->x = z;
-        v->y = z;
-    } else if (lbl_8054F060 != len) {
-        register float r = fn_800D65D8(len);
-        register MTH_tt_Vector2* p = v;
-        asm { psq_l f0, 0(p), 0, 0; ps_muls0 f0, f0, r; psq_st f0, 0(p), 0, 0 }
+    if (0.0f != len) {
+        if (0.0f == len) {
+            v->x = 0.0f;
+            v->y = 0.0f;
+        } else {
+            register float r = fn_800D65D8(len);
+            register MTH_tt_Vector2* p = v;
+            register float t;
+            asm { psq_l t, 0(p), 0, 0; ps_muls0 t, t, r; psq_st t, 0(p), 0, 0 }
+        }
     } else {
-        float z = lbl_8054F060;
-        v->x = z;
-        v->y = z;
+        v->x = 0.0f;
+        v->y = 0.0f;
     }
 }
 
@@ -584,16 +627,35 @@ int K3D_FastOccluder::ComputeInitialScore() {
     return 1;
 }
 
-// Occluder volume: the 2D occluder points (clipped against the plane at lbl+0x60 when the score is 0) are
-// projected on the edge direction nrm (lbl+0xD4, normalised) and the extreme points (+0x70 min, +0x7C max) and
-// the four side planes (+0x24/+0x34/+0x44/+0x54) are built. With a non-zero score the extremes are taken along
-// the 3D axis lbl+0xC4 instead. Sets the flag byte +6 to 4.
-// NONMATCHING: 64% written from the asm with scalar code in place of the paired-single ops; register use differs
+// Occluder volume: the occluder points (clipped against the plane at lbl+0x60 when the score is 0) are compared
+// with the eye point lbl+0xE4. 2D mode (lbl+0xA0 == 0): each point direction is ranked by its angle around the
+// normalised view direction lbl+0xD4 (1 - cos on one side, cos - 1 on the other) and the extreme points (+0x70,
+// +0x7C) give the side planes; 3D mode: extremes along the axis lbl+0xC4, side planes through point + lbl+0xD4.
+// The float constants must be literals (extern labels block their hoisting out of the loop).
+// Occluder volume: the occluder points (clipped against the plane at lbl+0x60 when the score is 0) are compared
+// with the eye point lbl+0xE4. 2D mode (lbl+0xA0 == 0): each point direction is ranked by its angle around the
+// normalised view direction lbl+0xD4 (1 - cos on one side, cos - 1 on the other) and the extreme points (+0x70,
+// +0x7C) give the side planes; 3D mode: extremes along the axis lbl+0xC4, side planes through point + lbl+0xD4.
+// The float constants must be literals (extern labels block their hoisting out of the loop).
+// Occluder volume: the occluder points (clipped against the plane at lbl+0x60 when the score is 0) are compared
+// with the eye point lbl+0xE4. 2D mode (lbl+0xA0 == 0): each point direction is ranked by its angle around the
+// normalised view direction lbl+0xD4 (1 - cos on one side, cos - 1 on the other) and the extreme points (+0x70,
+// +0x7C) give the side planes; 3D mode: extremes along the ((const MTH_tt_Vector3*)(lbl_804C1A18 + 0xC4)) lbl+0xC4, side planes through point + lbl+0xD4.
+// The float constants must be literals (extern labels block their hoisting out of the loop).
+// Occluder volume: the occluder points (clipped against the plane at lbl+0x60 when the score is 0) are compared
+// with the eye point lbl+0xE4. 2D mode (lbl+0xA0 == 0): each point direction is ranked by its angle around the
+// normalised view direction lbl+0xD4 (1 - cos on one side, cos - 1 on the other) and the extreme points (+0x70,
+// +0x7C) give the side planes; 3D mode: extremes along the axis lbl+0xC4, side planes through point + lbl+0xD4.
+// The float constants must be literals (extern labels block their hoisting out of the loop).
+// NONMATCHING: 97.6% register allocation only (logic verified block by block)
 int K3D_FastOccluder::ComputeOcclusionVolume() {
-    MTH_tt_Vector3 clipOut[16];
-    unsigned short n;
+    MTH_tt_Vector3 clipOut[100];
+    const MTH_tt_Vector3* axis = (const MTH_tt_Vector3*)(lbl_804C1A18 + 0xC4);
+    unsigned long n;
+    const MTH_tt_Vector3* p0 = (const MTH_tt_Vector3*)(lbl_804C1A18 + 0xE4);
+    const MTH_tt_Vector3* edge = (const MTH_tt_Vector3*)(lbl_804C1A18 + 0xD4);
     MTH_tt_Vector3* pts;
-    if (lbl_8054F060 == f64) {
+    if (0.0f == f64) {
         n = MTH_u16_ClipPolyWithPlane((const MTH_tt_Plane*)(lbl_804C1A18 + 0x60), (const MTH_tt_Vector3*)buf, count, clipOut);
         if (n < 2) return 0;
         pts = clipOut;
@@ -601,71 +663,76 @@ int K3D_FastOccluder::ComputeOcclusionVolume() {
         n = count;
         pts = (MTH_tt_Vector3*)buf;
     }
-    const MTH_tt_Vector2* p0 = (const MTH_tt_Vector2*)(lbl_804C1A18 + 0xE4);
-    const MTH_tt_Vector3* p0v = (const MTH_tt_Vector3*)(lbl_804C1A18 + 0xE4);
     if (lbl_804C1A18[0xA0] == 0) {
-        const MTH_tt_Vector2* edge = (const MTH_tt_Vector2*)(lbl_804C1A18 + 0xD4);
         MTH_tt_Vector2 nrm;
-        float len = MTH_f32_Vec2Norm(edge);
-        if (lbl_8054F060 == len) {
-            nrm.x = lbl_8054F060;
-            nrm.y = lbl_8054F060;
-        } else {
-            float inv = lbl_8054F078 / len;
-            nrm.x = edge->x * inv;
-            nrm.y = edge->y * inv;
-        }
         MTH_tt_Vector2 perp;
+        MTH_tt_Vector2 d;
+        {
+            register MTH_tt_Vector2* pn = &nrm;
+            register const MTH_tt_Vector3* pe = edge;
+            float len = MTH_f32_Vec2Norm((const MTH_tt_Vector2*)pe);
+            if (0.0f != len) {
+                register float inv = 1.0f / len;
+                register float t;
+                asm { psq_l t, 0(pe), 0, 0; ps_muls0 t, t, inv; psq_st t, 0(pn), 0, 0 }
+            } else {
+                nrm.x = 0.0f;
+                nrm.y = 0.0f;
+            }
+        }
         perp.x = nrm.y;
         perp.y = -nrm.x;
-        float fmin = lbl_8054F07C;
-        float fmax = lbl_8054F240;
-        for (unsigned short i = 0; i < n; i++) {
-            MTH_tt_Vector2 d;
-            d.x = pts[i].x - p0->x;
-            d.y = pts[i].y - p0->y;
+        float fmin = 2.0f;
+        float fmax = -2.0f;
+        for (unsigned long i = 0; i < n; i++) {
+            register const MTH_tt_Vector3* pt = &pts[i];
+            {
+                register const MTH_tt_Vector3* pp = p0;
+                register MTH_tt_Vector2* pd = &d;
+                register float a, b;
+                asm { psq_l a, 0(pp), 0, 0; psq_l b, 0(pt), 0, 0; ps_sub b, b, a; psq_st b, 0(pd), 0, 0 }
+            }
             MTH_Vec2NormalizeEqual(&d);
-            float f28;
-            if (MTH_f32_Vec2DotProduct(&d, &perp) >= lbl_8054F060) {
-                f28 = lbl_8054F078 - MTH_f32_Vec2DotProduct(&d, &nrm);
+            float f;
+            if (MTH_f32_Vec2DotProduct(&d, &perp) >= 0.0f) {
+                f = 1.0f - MTH_f32_Vec2DotProduct(&d, &nrm);
             } else {
-                f28 = lbl_8054F080 + MTH_f32_Vec2DotProduct(&d, &nrm);
+                f = -1.0f + MTH_f32_Vec2DotProduct(&d, &nrm);
             }
-            if (f28 < fmin) {
-                fmin = f28;
-                __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&v70, &pts[i]);
+            if (f < fmin) {
+                fmin = f;
+                __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&v70, pt);
             }
-            if (f28 > fmax) {
-                fmax = f28;
-                __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&v7C, &pts[i]);
+            if (f > fmax) {
+                fmax = f;
+                __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&v7C, pt);
             }
         }
-        ComputeVertPlaneFrom2Points(&p34, (const MTH_tt_Vector2*)&v70, p0);
-        ComputeVertPlaneFrom2Points(&p44, p0, (const MTH_tt_Vector2*)&v7C);
+        ComputeVertPlaneFrom2Points(&p34, (const MTH_tt_Vector2*)&v70, (const MTH_tt_Vector2*)p0);
+        ComputeVertPlaneFrom2Points(&p44, (const MTH_tt_Vector2*)p0, (const MTH_tt_Vector2*)&v7C);
         ComputeVertPlaneFrom2Points(&p24, (const MTH_tt_Vector2*)&v70, (const MTH_tt_Vector2*)&v7C);
-        MTH_PlaneSetFrom3Points(&p54, &v70, p0v, &v7C);
+        MTH_PlaneSetFrom3Points(&p54, &v70, p0, &v7C);
     } else {
-        const MTH_tt_Vector3* offs = (const MTH_tt_Vector3*)(lbl_804C1A18 + 0xD4);
-        const MTH_tt_Vector3* axis = (const MTH_tt_Vector3*)(lbl_804C1A18 + 0xC4);
-        float fmin = lbl_8054FE00;
-        float fmax = lbl_8054FE04;
-        for (unsigned short i = 0; i < n; i++) {
-            MTH_tt_Vector3 diff;
-            fn_80010CE0(&diff, &pts[i], p0v);
+        float fmin = 1000000000.0f;
+        float fmax = -1000000000.0f;
+        MTH_tt_Vector3 diff;
+        for (unsigned long i = 0; i < n; i++) {
+            const MTH_tt_Vector3* pt = &pts[i];
+            fn_80010CE0(&diff, pt, p0);
             float t = MTH_f32_Vec3DotProduct(&diff, axis);
             if (t < fmin) {
                 fmin = t;
-                __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&v70, &pts[i]);
+                __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&v70, pt);
             }
             if (t > fmax) {
                 fmax = t;
-                __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&v7C, &pts[i]);
+                __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&v7C, pt);
             }
         }
         MTH_tt_Vector3 sp2C;
         MTH_tt_Vector3 sp20;
-        MTH_Vec3Add(&sp2C, &v70, offs);
-        MTH_Vec3Add(&sp20, &v7C, offs);
+        MTH_Vec3Add(&sp2C, &v70, edge);
+        MTH_Vec3Add(&sp20, &v7C, edge);
         ComputeVertPlaneFrom2Points(&p34, (const MTH_tt_Vector2*)&v70, (const MTH_tt_Vector2*)&sp2C);
         ComputeVertPlaneFrom2Points(&p44, (const MTH_tt_Vector2*)&sp20, (const MTH_tt_Vector2*)&v7C);
         ComputeVertPlaneFrom2Points(&p24, (const MTH_tt_Vector2*)&v70, (const MTH_tt_Vector2*)&v7C);
@@ -675,44 +742,47 @@ int K3D_FastOccluder::ComputeOcclusionVolume() {
     return 1;
 }
 
-// Screen-space area of the clipped occluder quad: the four corners (v70, v7C, v7C - z, v70 - z) are clipped
-// against the 5 cull planes, projected through the render root matrix (rows +0x310..+0x34C, w divide) and the
-// triangle fan areas (Heron) are summed into f64.
-// NONMATCHING: 70% loop structure and register allocation of the projected-quad area differ
+// Screen-space area of the occluder quad: the corners v70, v7C, v7C - z1000, v70 - z1000 are clipped against the
+// 5 cull planes (lbl_804C1A18), projected through the render root matrix (rows at K3D+0x310..+0x34C, divided by
+// w via the reciprocal fn_800D65D8) and the triangle-strip areas (Heron) are summed into f64.
 int K3D_FastOccluder::ComputeFinalScore() {
     MTH_tt_Vector3 pts[4];
     __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&pts[0], &v70);
     __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&pts[1], &v7C);
     __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&pts[2], &v7C);
     __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&pts[3], &v70);
-    pts[2].z -= lbl_8054F8F8;
-    pts[3].z -= lbl_8054F8F8;
-    MTH_tt_Vector3 clip[16];
-    unsigned short nout = 0;
-    MTH_ClipPolyWithConvexVolum(pts, 4, (const MTH_tt_Plane*)lbl_804C1A18, 5, clip, &nout);
-    if (nout < 3) return 0;
+    pts[2].z -= 1000.0f;
+    pts[3].z -= 1000.0f;
     struct Q4 { float x, y, z, w; };
+    MTH_tt_Vector3 clip[16];
     Q4 q[16];
-    char* M = lbl_8054E178;
-    for (unsigned long i = 0; i < nout; i++) {
-        float x = clip[i].x, y = clip[i].y, z = clip[i].z;
-        float w = *(float*)(M + 0x34C) + (*(float*)(M + 0x33C) * z + (*(float*)(M + 0x31C) * x + *(float*)(M + 0x32C) * y));
-        float r = fn_800D65D8(w);
-        q[i].x = (*(float*)(M + 0x340) + (*(float*)(M + 0x330) * z + (*(float*)(M + 0x310) * x + *(float*)(M + 0x320) * y))) * r;
-        q[i].y = (*(float*)(M + 0x344) + (*(float*)(M + 0x334) * z + (*(float*)(M + 0x314) * x + *(float*)(M + 0x324) * y))) * r;
-        q[i].z = (*(float*)(M + 0x348) + (*(float*)(M + 0x338) * z + (*(float*)(M + 0x318) * x + *(float*)(M + 0x328) * y))) * r;
-        q[i].w = lbl_8054F078;
+    unsigned short nout;
+    MTH_ClipPolyWithConvexVolum(pts, 4, (const MTH_tt_Plane*)lbl_804C1A18, 5, clip, &nout);
+    unsigned long i;
+    unsigned long n = nout;
+    if (n < 3) return 0;
+    for (i = 0; i < n; i++) {
+        const float* M = (const float*)(lbl_8054E178 + 0x310);
+        q[i].x = M[12] + (M[8] * clip[i].z + (M[0] * clip[i].x + M[4] * clip[i].y));
+        q[i].y = M[13] + (M[9] * clip[i].z + (M[1] * clip[i].x + M[5] * clip[i].y));
+        q[i].z = M[14] + (M[10] * clip[i].z + (M[2] * clip[i].x + M[6] * clip[i].y));
+        q[i].w = M[15] + (M[11] * clip[i].z + (M[3] * clip[i].x + M[7] * clip[i].y));
+        float r = fn_800D65D8(q[i].w);
+        q[i].x *= r;
+        q[i].y *= r;
+        q[i].z *= r;
+        q[i].w = 1.0f;
     }
-    f64 = lbl_8054F060;
-    for (unsigned long k = 0; k < nout - 2; k++) {
-        const MTH_tt_Vector2* a = (const MTH_tt_Vector2*)&q[k];
-        const MTH_tt_Vector2* b = (const MTH_tt_Vector2*)&q[k + 1];
-        const MTH_tt_Vector2* c = (const MTH_tt_Vector2*)&q[k + 2];
+    f64 = 0.0f;
+    for (i = 0; i < n - 2; i++) {
+        const MTH_tt_Vector2* a = (const MTH_tt_Vector2*)&q[i];
+        const MTH_tt_Vector2* b = (const MTH_tt_Vector2*)&q[i + 1];
+        const MTH_tt_Vector2* c = (const MTH_tt_Vector2*)&q[i + 2];
         float ab = MTH_f32_Vec2Distance(a, b);
         float bc = MTH_f32_Vec2Distance(b, c);
         float ac = MTH_f32_Vec2Distance(a, c);
-        float s = lbl_8054F0DC * (ac + (ab + bc));
-        f64 = f64 + f32_Sqrt__Ff((s - ac) * (s * (s - ab) * (s - bc)));
+        float s = 0.5f * (ac + (ab + bc));
+        f64 += f32_Sqrt__Ff((s - ac) * (s * (s - ab) * (s - bc)));
     }
     return 1;
 }
@@ -729,13 +799,14 @@ int OccluderSortFn(const void* pa, const void* pb) {
 }
 
 // Drops occluders that fail the volume / pair / score tests, sorts the rest and flags the best two.
-// NONMATCHING: 90% frame layout and loop scheduling differ
+// NONMATCHING: 96.0% register allocation only (target keeps the running count n in r31 above the parameters)
 void K3D_VisibilityManager::PostProcessOccluders(K3D_FastOccluder** occs, unsigned int& nOcc) {
     unsigned long n = nOcc;
     unsigned long j = 0;
-    while (n > j) {
-        if (occs[j]->ComputeOcclusionVolume() == 0) {
-            fn_802AB9F8(&occs[j], &occs[j + 1], (n - j - 1) * 4);
+    while (j < n) {
+        K3D_FastOccluder** p = &occs[j];
+        if ((*p)->ComputeOcclusionVolume() == 0) {
+            fn_802AB9F8(p, p + 1, (n - j - 1) * 4);
             n -= 1;
         } else {
             j += 1;
@@ -745,9 +816,10 @@ void K3D_VisibilityManager::PostProcessOccluders(K3D_FastOccluder** occs, unsign
     for (unsigned long i = 0; i < lim; i++) {
         K3D_FastOccluder* occI = occs[i];
         unsigned long k = i + 1;
-        while (n > k) {
-            if (occs[k]->b_IsOccluded(occI) != 0) {
-                fn_802AB9F8(&occs[k], &occs[k + 1], (n - k - 1) * 4);
+        while (k < n) {
+            K3D_FastOccluder** p = &occs[k];
+            if ((*p)->b_IsOccluded(occI) != 0) {
+                fn_802AB9F8(p, p + 1, (n - k - 1) * 4);
                 n -= 1;
                 lim = n < 3 ? n : 3;
             } else {
@@ -756,9 +828,10 @@ void K3D_VisibilityManager::PostProcessOccluders(K3D_FastOccluder** occs, unsign
         }
     }
     j = 0;
-    while (n > j) {
-        if (occs[j]->ComputeFinalScore() == 0) {
-            fn_802AB9F8(&occs[j], &occs[j + 1], (n - j - 1) * 4);
+    while (j < n) {
+        K3D_FastOccluder** p = &occs[j];
+        if ((*p)->ComputeFinalScore() == 0) {
+            fn_802AB9F8(p, p + 1, (n - j - 1) * 4);
             n -= 1;
         } else {
             j += 1;
@@ -826,34 +899,34 @@ struct K3D_Portal {
 
 // Copies the descriptor points into a heap block (shrunk when the polygon conversion drops points), then
 // derives the plane of the first three points, the mean centre, the radius and the two extreme points.
-// NONMATCHING: 97% register allocation of the locals differs
 void K3D_Portal::SetFromDesc(const K3D_Portal_Desc& d) {
     MTH_tt_Vector3 sp2C;
     MTH_tt_Vector3 sp20;
     MTH_tt_Vector3 sp14;
     MTH_tt_Vector3 sp8;
+    unsigned short i;
     if (pts != 0) {
         fn_800403C4(lbl_804A807C, pts);
         pts = 0;
     }
-    b03 = 0;
     b02 = d.flag;
+    b03 = 0;
     pts = (MTH_tt_Vector3*)fn_800400DC(lbl_804A807C, d.count * 0xC, 1);
-    MTH_ConvertPointListToPolygon(pts, &count, d.points, d.count, lbl_8054F238);
+    MTH_ConvertPointListToPolygon(pts, &count, d.points, d.count, 0.0001f);
     if (count != d.count) {
         pts = (MTH_tt_Vector3*)fn_800404E8(lbl_804A807C, pts, count * 0xC);
     }
     MTH_PlaneSetFrom3Points(&plane, pts, pts + 1, pts + 2);
-    float zero = lbl_8054F060;
+    float zero = 0.0f;
     center.z = zero;
     center.y = zero;
     center.x = zero;
-    for (unsigned short i = 0; i < count; i++) {
+    for (i = 0; i < count; i++) {
         MTH_Vec3Add(&center, &center, &pts[i]);
     }
-    fn_800865BC(&center, lbl_8054F078 / (float)count);
-    radius = lbl_8054F060;
-    for (unsigned short i = 0; i < count; i++) {
+    fn_800865BC(&center, 1.0f / (float)i);
+    radius = 0.0f;
+    for (i = 0; i < count; i++) {
         fn_80010CE0(&sp14, &pts[i], &center);
         float m1 = PSVECMag(&sp14);
         fn_80010CE0(&sp8, &pts[i], &center);
@@ -862,12 +935,12 @@ void K3D_Portal::SetFromDesc(const K3D_Portal_Desc& d) {
         radius = (float)__fsel(cur - m1, cur, m2);
     }
     __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&sp2C, __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&sp20, pts));
-    for (unsigned short i = 0; i < count; i++) {
+    for (i = 0; i < count; i++) {
         MTH_Vec3Min(&sp2C, &sp2C, &pts[i]);
         MTH_Vec3Min(&sp20, &sp20, &pts[i]);
     }
     MTH_Vec3Add(&box30, &sp2C, &sp20);
-    fn_800865BC(&box30, lbl_8054F0DC);
+    fn_800865BC(&box30, 0.5f);
     fn_80010CE0(&box3C, &sp20, &box30);
 }
 

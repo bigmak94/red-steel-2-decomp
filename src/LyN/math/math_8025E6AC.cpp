@@ -1,6 +1,6 @@
 // K3D_PARticule (Reinit, Type, Render, DrawElements) and K3D_PArticleModel (Destroy, ClearParticleModel,
-// DestroyPhaseContent, Reinit, SetAutoStopLoop/Count, SetNumPhase, patch_Convert*, AfterLoading) and the
-// K3D_TRG render path at 0x8025E6AC-0x80261624. Packet D0290.
+// DestroyPhaseContent, Reinit, SetAutoStopLoop/Count, SetNumPhase, patch_Convert*, pc_LoadFromBuffer, AfterLoading)
+// and the K3D_TRG render path (vertex-buffer lock/unlock, skid marks) at 0x8025E6AC-0x8026211C. Packet D0290.
 // K3D_PArticleModel: +0x0/+0x4 owned pointers, +0x14 BV-like object (vtable), +0x64 auto-stop loop (float),
 //   +0x68 auto-stop count, +0xE4/+0xF4/+0xF8 floats, +0x1B0 object (vtable), +0x1CC..+0x1F8 MTH_tt_Curve*,
 //   +0x244 count, +0x248 phase count, +0x24C phase table (0xE4 per phase).
@@ -14,6 +14,7 @@ struct MTH_tt_Vector4;
 struct MTH_tt_TrMatrix;
 class K3D_VisualInstance;
 class K3D_renderer;
+struct LOA_tt_Ref;
 struct K3D_material {                       // only the offsets read here
     char p0[2];
     unsigned short n2;                      // +0x02
@@ -22,6 +23,7 @@ struct K3D_material {                       // only the offsets read here
     void* p0C;                              // +0x0C
     char p10[8];
     unsigned long m18;                      // +0x18
+    static void* p_Callback_LoadMaterial(LOA_tt_Ref* ref);
 };
 class K3D_VertexFormatManager;
 class BV_BoundingVolume;
@@ -243,7 +245,7 @@ public:
     static void patch_ConvertOldOrientationType(unsigned char t, PAR_ORIENTTYPE* o, PAR_TYPE* ty);
     static void patch_ConvertOldSpawnShapeType(unsigned char t, PAR_SHAPETYPE* s, PAR_ORIENTSHAPE* o);
     void AfterLoading(BIG_S* b);
-    void pc_LoadFromBuffer(char* buf, BIG_S* big);
+    char* pc_LoadFromBuffer(char* buf, BIG_S* big);
     static K3D_PArticleModel* p_Callback_LoadParticleModel(LOA_tt_Ref* ref);
 
     void* m0;                               // +0x00
@@ -527,12 +529,12 @@ void K3D_PArticleModel::Reinit(K3D_VisualInstance* vi) {
 }
 
 // K3D_PArticleModel::SetAutoStopLoop
-// NONMATCHING: 87.7% float register allocation for the count conversion (fn_802A61DC written as a cast)
+// EQUIVALENT: runtime helper not yet named (fn_802A61DC = __cvt_fp2unsigned)
 void K3D_PArticleModel::SetAutoStopLoop(float f) {
+    float c = (float)m244;
     m64 = f;
-    float g = (float)(double)f;
-    m68 = (unsigned long)(g * (float)m244);
-    if (lbl_8054F060 != m64 && m68 < 1) m68 = 1;
+    m68 = (unsigned long)((float)(double)f * c);
+    if (0.0f != m64 && m68 < 1) m68 = 1;
 }
 
 // K3D_PArticleModel::SetAutoStopCount
@@ -607,7 +609,356 @@ void K3D_PArticleModel::patch_ConvertOldSpawnShapeType(unsigned char t, PAR_SHAP
     }
 }
 
-// K3D_PArticleModel::pc_LoadFromBuffer (0x8025F4E8, 6264 bytes): not attempted in this pass
+// K3D_PArticleModel::pc_LoadFromBuffer (0x8025F4E8): reads the particle model from a BIG buffer (format
+// versions 0..16, newer data is refused with FAT0013) and returns the advanced buffer pointer. Older versions
+// get defaults or are converted (patch_ConvertOld*). Resources (visuals, material, curves) are requested from
+// the loader with fn_800312A4 (id, slot, callback, big, 0): the curves of the model and of every phase.
+struct MTH_tt_Box;
+struct MTH_tt_Sphere;
+struct MTH_tt_Cylinder;
+struct PAR_tt_Phase {                       // 0xE4 bytes, table at K3D_PArticleModel+0x24C
+    unsigned short h00;                     // +0x00
+    unsigned short h02;                     // +0x02
+    float f04;                              // +0x04
+    float f08;                              // +0x08
+    unsigned long col0C[8];                 // +0x0C colours (byte-swapped on load)
+    unsigned long col2C[8];                 // +0x2C colours
+    float f4C, f50, f54, f58, f5C, f60;     // +0x4C .. +0x60
+    MTH_tt_Curve* cv64[22];                 // +0x64 .. +0xB8 curves
+    unsigned short hBC[8];                  // +0xBC .. +0xCA
+    unsigned short hCC;                     // +0xCC (not loaded)
+    unsigned short hCE;                     // +0xCE
+    unsigned short hD0;                     // +0xD0
+    unsigned short hD2;                     // +0xD2 (version >= 14)
+    MTH_tt_Curve* cvD4[4];                  // +0xD4 .. +0xE0 curves
+};
+struct PAR_ModelEntry {                     // 8 entries at K3D_PArticleModel+0x2B0
+    unsigned long id;
+    unsigned long data[16];
+};
+class K3D_visual {
+public:
+    static void* p_Callback_LoadVisual(LOA_tt_Ref* ref);
+};
+void* MTH_p_Callback_CurveLoad(LOA_tt_Ref* ref);
+extern "C" void fn_8026EA58(LOA_tt_Ref* ref);
+extern "C" unsigned long fn_8002CCDC(char** cur, long kind, long a, long b);   // read u32
+extern "C" float fn_8002CE54(char** cur, long kind, long a);                    // read float
+extern "C" unsigned char fn_8002C964(char** cur, long kind, long a);            // read u8
+extern "C" unsigned short fn_8002CC1C(char** cur, long kind, long a);           // read u16
+extern "C" long fn_8002CD98(char** cur, long kind, long a);                     // read s32
+extern "C" void fn_8002CE84(void* dst, char** cur, long kind, long a);          // read vector
+extern "C" void fn_8002DA90(void* dst, char** cur, unsigned long n, long kind, long a);   // read n words
+extern "C" unsigned long fn_80026B40(unsigned long v);                          // 32-bit byte swap
+extern "C" void fn_800312A4(unsigned long id, void* slot, void* (*cb)(LOA_tt_Ref*), BIG_S* big, long b);
+extern "C" void fn_80083024(const char* fmt, ...);
+extern "C" void* memcpy(void* d, const void* s, unsigned long n);
+unsigned char* MTH_pu8_LoadBoxFromBuffer(MTH_tt_Box* b, unsigned char* cur);
+unsigned char* MTH_pu8_LoadSphereFromBuffer(MTH_tt_Sphere* b, unsigned char* cur);
+unsigned char* MTH_pu8_LoadCylinderFromBuffer(MTH_tt_Cylinder* b, unsigned char* cur);
+
+#define RD_U32() fn_8002CCDC(&buf, 2, 0, 0)
+#define RD_F() fn_8002CE54(&buf, 2, 0)
+#define RD_U8() fn_8002C964(&buf, 2, 0)
+#define RD_U16() fn_8002CC1C(&buf, 2, 0)
+#define RD_VEC(o) fn_8002CE84(s + (o), &buf, 2, 0)
+#define M_F(o) (*(float*)(s + (o)))
+#define M_W(o) (*(unsigned long*)(s + (o)))
+#define M_H(o) (*(unsigned short*)(s + (o)))
+#define M_B(o) (*(unsigned char*)(s + (o)))
+#define LD_RES(slot, cb, b) { unsigned long id_ = RD_U32(); if (id_ != 0) fn_800312A4(id_, (slot), (cb), (b), 0); }
+#define LD_CURVE(slot) LD_RES(slot, MTH_p_Callback_CurveLoad, big)
+#define PH (((PAR_tt_Phase*)m24C)[i])
+
+// NONMATCHING: 99.9% logic verified; only the counter register of the first 4-word loop differs (r26 vs r24)
+char* K3D_PArticleModel::pc_LoadFromBuffer(char* buf, BIG_S* big) {
+    unsigned long i;
+    char* s = (char*)this;
+    unsigned long ver;
+    ver = RD_U32();
+    if (ver > 0x10) {
+        fn_80083024("[K3D]FAT0013: Can't load ParticleModel $k%x, too recent for this LyN version (data version : %d, max supported : %d). \n", 0, ver, 0x10);
+        return 0;
+    }
+    M_W(0x240) = RD_U32();
+    buf = (char*)MTH_pu8_LoadBoxFromBuffer((MTH_tt_Box*)(s + 0x1C), (unsigned char*)buf);
+    m244 = RD_U32();
+    mF4 = RD_F();
+    mF8 = mF4;
+    M_F(0x23C) = RD_F();
+    M_W(0x144) = RD_U32();
+    M_F(0x60) = RD_F();
+    if (ver >= 2) {
+        m64 = RD_F();
+    } else {
+        m68 = RD_U32();
+        m64 = (float)m68;
+        if (m244 != 0) m64 = m64 / (float)m244;
+    }
+    if (ver >= 3) M_F(0xEC) = RD_F();
+    if (ver >= 12) {
+        M_W(0x288) = RD_U32();
+        M_W(0x28C) = RD_U32();
+        M_W(0x280) = fn_80026B40(RD_U32());
+    }
+    if (ver >= 4) {
+        M_W(0x290) = RD_U32();
+        M_F(0x2A4) = RD_F();
+    }
+    M_F(0xFC) = RD_F();
+    M_F(0x100) = RD_F();
+    M_F(0x104) = RD_F();
+    M_F(0x108) = RD_F();
+    M_F(0x10C) = RD_F();
+    M_F(0x110) = RD_F();
+    if (ver >= 4) {
+        M_F(0x114) = RD_F();
+        M_F(0x118) = RD_F();
+        M_F(0x11C) = RD_F();
+        M_F(0x120) = RD_F();
+    } else {
+        M_F(0x114) = M_F(0x10C);
+        M_F(0x118) = M_F(0x110);
+        M_F(0x11C) = M_F(0x10C);
+        M_F(0x120) = M_F(0x110);
+    }
+    M_F(0x124) = RD_F();
+    M_F(0x128) = RD_F();
+    if (ver >= 9) {
+        M_F(0x1FC) = RD_F();
+        M_F(0x200) = RD_F();
+        M_F(0x204) = RD_F();
+        M_F(0x208) = RD_F();
+        M_F(0x20C) = RD_F();
+        M_F(0x210) = RD_F();
+        RD_VEC(0x214);
+        RD_VEC(0x220);
+        M_F(0x22C) = RD_F();
+        M_F(0x230) = RD_F();
+        M_F(0x234) = RD_F();
+        M_F(0x238) = RD_F();
+        M_F(0x178) = RD_F();
+        M_W(0x4C) = RD_U32();
+    }
+    float scale = RD_F();
+    RD_VEC(0x12C);
+    RD_VEC(0x138);
+    M_F(0x1A8) = RD_F();
+    M_F(0x1AC) = RD_F();
+    M_B(0x40) = RD_U8();
+    patch_ConvertOldSpawnShapeType(M_B(0x40), (PAR_SHAPETYPE*)(s + 0x48), (PAR_ORIENTSHAPE*)(s + 0x44));
+    M_W(0x50) = RD_U8();
+    M_W(0x58) = RD_U8();
+    if (ver < 5) patch_ConvertOldOrientationType(M_W(0x58), (PAR_ORIENTTYPE*)(s + 0x58), (PAR_TYPE*)(s + 0x54));
+    if (ver >= 5) {
+        M_W(0x54) = RD_U8();
+        M_W(0x18) = RD_U32();
+    }
+    if (ver >= 2) M_B(0x148) = RD_U8();
+    else M_B(0x148) = 0;
+    M_W(0x170) = M_B(0x148) != 0;
+    M_F(0x1B8) = RD_F();
+    if (ver >= 2) {
+        RD_VEC(0x1BC);
+    } else {
+        M_F(0x1BC) = RD_F();
+        M_F(0x1C0) = RD_F();
+        M_F(0x1C4) = 0.0f;
+    }
+    if (ver >= 13) M_F(0x1C8) = RD_F();
+    M_F(0x270) = RD_F();
+    if (ver >= 6) {
+        M_F(0x274) = RD_F();
+        M_F(0x278) = RD_F();
+        M_W(0x27C) = RD_U32();
+    }
+    M_W(0x264) = RD_U32();
+    M_F(0x268) = RD_F();
+    M_F(0x26C) = RD_F();
+    M_W(0x158) = RD_U32();
+    M_W(0x14C) = RD_U32();
+    M_F(0x150) = RD_F();
+    M_W(0x174) = RD_U16();
+    M_H(0x154) = RD_U16();
+    if (ver >= 12) M_H(0x156) = RD_U16();
+    M_F(0x15C) = RD_F();
+    M_F(0x160) = RD_F();
+    M_F(0x164) = RD_F();
+    if (ver >= 2) {
+        M_F(0x168) = RD_F();
+        M_W(0x16C) = RD_U32();
+    } else {
+        M_F(0x168) = 0.1f;
+        M_W(0x16C) = 0;
+    }
+    if (M_W(0x14C) < 2) M_W(0x14C) = 2;
+    else if (M_W(0x14C) > 0xFF) M_W(0x14C) = 0xFF;
+    if (ver >= 16) {
+        M_F(0x17C) = RD_F();
+        M_W(0x180) = RD_U32();
+    }
+    LD_RES(&m1B0, K3D_visual::p_Callback_LoadVisual, 0);
+    M_W(0x1B4) = RD_U32();
+    LD_RES(&m0, K3D_material::p_Callback_LoadMaterial, 0);
+    LD_RES(&m14, K3D_visual::p_Callback_LoadVisual, 0);
+    LD_CURVE(&cur[6]);
+    LD_CURVE(&cur[7]);
+    LD_CURVE(&cur[8]);
+    LD_CURVE(&cur[0]);
+    LD_CURVE(&cur[1]);
+    LD_CURVE(&cur[5]);
+    LD_CURVE(&cur[3]);
+    LD_CURVE(&cur[4]);
+    LD_CURVE(&cur[2]);
+    LD_CURVE(&cur[9]);
+    LD_CURVE(&cur[10]);
+    LD_CURVE(&cur[11]);
+    for (unsigned long i = 0; i < 4; i++) ((unsigned long*)(s + 0x70))[i] = RD_U32();
+    M_W(0x6C) = RD_U32();
+    for (unsigned long i = 0; i < 4; i++) ((unsigned long*)(s + 0x80))[i] = RD_U32();
+    if (ver >= 1) {
+        for (unsigned long i = 0; i < 4; i++) ((unsigned char*)(s + 0x90))[i] = RD_U8();
+    } else {
+        for (unsigned long i = 0; i < 4; i++) ((unsigned char*)(s + 0x90))[i] = 0;
+    }
+    switch (*(long*)(s + 0x48)) {
+    case 0:
+        RD_VEC(0x9C);
+        break;
+    case 1:
+        buf = (char*)MTH_pu8_LoadBoxFromBuffer((MTH_tt_Box*)(s + 0x9C), (unsigned char*)buf);
+        memcpy(s + 0xC0, s + 0x9C, 0x24);
+        M_F(0x98) = scale;
+        M_F(0xCC) = M_F(0xA8) * scale;
+        M_F(0xD0) = M_F(0xAC) * scale;
+        M_F(0xD4) = M_F(0xB0) * scale;
+        M_F(0xD8) = M_F(0xB4) * scale;
+        M_F(0xDC) = M_F(0xB8) * scale;
+        M_F(0xE0) = M_F(0xBC) * scale;
+        break;
+    case 2:
+    case 3:
+    case 4:
+        buf = (char*)MTH_pu8_LoadSphereFromBuffer((MTH_tt_Sphere*)(s + 0x9C), (unsigned char*)buf);
+        memcpy(s + 0xC0, s + 0x9C, 0x10);
+        M_F(0xCC) = scale;
+        break;
+    case 5:
+        buf = (char*)MTH_pu8_LoadCylinderFromBuffer((MTH_tt_Cylinder*)(s + 0x9C), (unsigned char*)buf);
+        memcpy(s + 0xC0, s + 0x9C, 0x14);
+        M_F(0xCC) = scale;
+        break;
+    }
+    for (unsigned long i = 0; i < 8; i++) {
+        unsigned long id = RD_U32();
+        PAR_ModelEntry* e = (PAR_ModelEntry*)(s + 0x2B0) + i;
+        e->id = id;
+        fn_8002DA90(e->data, &buf, 0x10, 2, 0);
+    }
+    if (ver >= 10) {
+        M_W(0x250) = RD_U32();
+        M_F(0xE4) = RD_F();
+        M_F(0xF0) = RD_F();
+        M_W(0xE8) = RD_U32();
+        M_W(0x5C) = RD_U8();
+        RD_VEC(0x184);
+        M_F(0x190) = RD_F();
+        RD_VEC(0x194);
+        M_F(0x1A0) = RD_F();
+        M_F(0x1A4) = RD_F();
+    }
+    if (ver >= 7) {
+        LD_RES(&m4, (void* (*)(LOA_tt_Ref*))fn_8026EA58, 0);
+        M_W(0x8) = fn_8002CD98(&buf, 2, 0);
+        M_F(0x10) = RD_F();
+        M_W(0xC) = RD_U32();
+    }
+    if (ver >= 11) {
+        M_W(0x254) = fn_80026B40(RD_U32());
+        M_F(0x258) = RD_F();
+        M_F(0x25C) = RD_F();
+        M_F(0x260) = RD_F();
+    }
+    if (ver >= 8) {
+        M_W(0x294) = RD_U32();
+        M_W(0x298) = RD_U32();
+        M_W(0x29C) = RD_U8();
+        M_W(0x2A0) = RD_U8();
+        M_H(0x2A8) = RD_U16();
+        M_H(0x2AA) = RD_U16();
+    }
+    m248 = RD_U32();
+    if (m248 != 0) SetNumPhase(m248, 1);
+    for (i = 0; i < m248; i++) {
+        PH.h00 = RD_U16();
+        PH.h02 = RD_U16();
+        PH.f04 = RD_F();
+        PH.f08 = RD_F();
+        for (unsigned long k = 0; k < 8; k++) {
+            PH.col0C[k] = fn_80026B40(RD_U32());
+            PH.col2C[k] = fn_80026B40(RD_U32());
+        }
+        LD_CURVE(&PH.cv64[3]);
+        LD_CURVE(&PH.cv64[4]);
+        PH.f4C = RD_F();
+        PH.f50 = RD_F();
+        PH.f58 = RD_F();
+        PH.f5C = RD_F();
+        if (ver >= 4) {
+            PH.f54 = RD_F();
+            PH.f60 = RD_F();
+        } else if (*(long*)(s + 0x54) == 2) {
+            PH.f54 = PH.f50 = PH.f4C;
+            PH.f60 = PH.f5C = PH.f58;
+        }
+        LD_CURVE(&PH.cv64[0]);
+        LD_CURVE(&PH.cv64[2]);
+        LD_CURVE(&PH.cv64[1]);
+        LD_CURVE(&PH.cv64[5]);
+        LD_CURVE(&PH.cv64[6]);
+        if (ver >= 5) LD_CURVE(&PH.cv64[7]);
+        LD_CURVE(&PH.cv64[8]);
+        LD_CURVE(&PH.cv64[9]);
+        LD_CURVE(&PH.cv64[10]);
+        LD_CURVE(&PH.cv64[11]);
+        LD_CURVE(&PH.cv64[12]);
+        LD_CURVE(&PH.cv64[13]);
+        LD_CURVE(&PH.cv64[14]);
+        LD_CURVE(&PH.cv64[15]);
+        LD_CURVE(&PH.cv64[16]);
+        LD_CURVE(&PH.cv64[17]);
+        LD_CURVE(&PH.cv64[18]);
+        LD_CURVE(&PH.cv64[19]);
+        LD_CURVE(&PH.cv64[20]);
+        LD_CURVE(&PH.cv64[21]);
+        for (unsigned long k = 0; k < 4; k++) LD_CURVE(&PH.cvD4[k]);
+        PH.hBC[0] = RD_U16();
+        PH.hBC[1] = RD_U16();
+        PH.hBC[2] = RD_U16();
+        PH.hBC[3] = RD_U16();
+        PH.hBC[4] = RD_U16();
+        PH.hBC[5] = RD_U16();
+        PH.hBC[6] = RD_U16();
+        PH.hBC[7] = RD_U16();
+        PH.hCE = RD_U16();
+        PH.hD0 = RD_U16();
+        if (ver >= 14) PH.hD2 = RD_U16();
+    }
+    if (ver > 14) M_B(0x4D0) = RD_U8();
+    return buf;
+}
+#undef PH
+#undef LD_CURVE
+#undef LD_RES
+#undef M_B
+#undef M_H
+#undef M_W
+#undef M_F
+#undef RD_VEC
+#undef RD_U16
+#undef RD_U8
+#undef RD_F
+#undef RD_U32
 
 // K3D_PArticleModel::p_Callback_LoadParticleModel (loader callback: allocate a model and read its buffer)
 extern "C" void* fn_8003101C(void* a, void* b, unsigned long* out, unsigned long c, unsigned long d, long e);
@@ -664,8 +1015,8 @@ public:
 // K3D_TRG: +0x20 vertex-buffer data (TRG_p_VBdata), +0x48 vertex format, +0x1CC index block (+0x8 data,
 // +0xC pointer to a slot), +0x1D0 element table, +0x1D4 lock mode byte, +0x1DC element count, +0x1E0..+0x1F0
 // derived sizes, +0x1F8 mode, +0x1FC flag, +0x200 mode-data pointer.
-struct TRG_p_VBdata {
-    unsigned long d00, d04, d08, d0C, d10;  // +0x00 .. +0x10 (lock output / vertex buffer pointers)
+struct K3D_VertexBuffer_S {
+    unsigned long d00, d04, d08, d0C, d10;  // +0x00 .. +0x10 (stream offsets: +0x0 uv, +0x8 colour, +0x10 normal)
     unsigned long n14;                      // +0x14 size
     unsigned long n18;                      // +0x18
     unsigned long n1C;                      // +0x1C flags (low 2 bits kept)
@@ -675,16 +1026,36 @@ struct TRG_p_VBdata {
     unsigned long n2C;                      // +0x2C offset
     unsigned long n30;                      // +0x30 flush size
 };
-struct K3D_VertexBuffer_S;
+struct TRG_p_VBdata {                       // lock output: base pointer and the stream pointers
+    unsigned long d00, d04, d08, d0C;
+};
 struct K3D_VertexBuffer;
+struct K3D_IndexBuffer;
 class K3D_VertexBufferManager_WII {
 public:
     void LockStorage(unsigned long size, unsigned long off, K3D_VertexBuffer* vb, void** out, bool lock);
+    unsigned long u_LockIndexBufferShared(unsigned long count, unsigned long size, K3D_IndexBuffer* ib, void** out);
 };
 
 extern "C" void DCStoreRangeNoSync(void* p, unsigned long n);
 extern "C" void DCFlushRangeNoSync(void* p, unsigned long n);
 
+struct TRG_ModeData {                       // +0x200 (one view per mode, only the fields read here)
+    char p0[8];
+    unsigned long x08;                      // mode 4: count
+    unsigned long x0C;                      // mode 1
+    char p10[4];
+    unsigned long x14;                      // mode 1
+    char p18[0x30 - 0x18];
+    unsigned long x30;                      // mode 4: shift
+    unsigned long x34;                      // mode 2
+    char p38[0x70 - 0x38];
+    unsigned long x70;                      // mode 3
+    char p74[4];
+    unsigned long x78;                      // mode 3
+    char p7C[4];
+    unsigned long x80;                      // mode 3
+};
 class K3D_TRG {
 public:
     virtual void vf0(unsigned long del);
@@ -706,10 +1077,11 @@ public:
     void DrawElements(K3D_VisualInstance* vi, K3D_material* mat, K3D_renderer* rnd);
     void SetIndexInfo(unsigned long a, unsigned long idx);
     void SetVertexBufferInfo();
+    int Skidmarks_FillVB();
     int LockVertexBuffer(K3D_VertexBuffer_S* vbuf, TRG_p_VBdata* out);
 
     char p4[0x20 - 4];
-    TRG_p_VBdata* vb20;                     // +0x20
+    K3D_VertexBuffer_S* vb20;               // +0x20
     char p24[0x48 - 0x24];
     K3D_VertexFormat* vf48;                 // +0x48
     char p4C[0x1CC - 0x4C];
@@ -726,7 +1098,7 @@ public:
     char p1F4[0x1F8 - 0x1F4];
     unsigned long m1F8;                     // +0x1F8
     unsigned long m1FC;                     // +0x1FC
-    char* p200;                             // +0x200
+    TRG_ModeData* p200;                     // +0x200
 };
 
 // K3D_TRG::Render
@@ -784,32 +1156,37 @@ void K3D_TRG::SetIndexInfo(unsigned long a, unsigned long idx) {
 }
 
 // K3D_TRG::LockVertexBuffer (mode 2 and 3 lock through the buffer manager, mode 1 takes the TRG buffer)
-// NONMATCHING: 88.6% register use and the busy-flag materialisation
-int K3D_TRG::LockVertexBuffer(K3D_VertexBuffer_S* vbuf_, TRG_p_VBdata* out) {
-    TRG_p_VBdata* vbuf = (TRG_p_VBdata*)vbuf_;
+// The buffer is busy while it is unlocked (+0x20 == 0) but stamped with the manager's current frame (+0x1C low
+// 30 bits): it was already filled this frame and the GPU may still read it.
+// NONMATCHING: 99.6% logic verified; scratch registers of the busy test (r7/r6 vs r9/r7)
+int K3D_TRG::LockVertexBuffer(K3D_VertexBuffer_S* vbuf, TRG_p_VBdata* out) {
     unsigned long size = 0;
     unsigned char mode = b1D4;
     if (mode != 3) {
         if (vb20 == 0) return 0;
         char* mgr = R_PTR(0x8E0);
-        unsigned long m0 = *(unsigned long*)mgr;
-        unsigned long busy = 0;
-        if (vb20->p20 == 0) busy = (m0 & 0xFFFFFF) == (vb20->n1C & 0x3FFFFFFF);
+        K3D_VertexBuffer_S* v = vb20;
+        int busy;
+        if (v == 0) busy = 0;
+        else {
+            unsigned long frame = *(unsigned long*)mgr;
+            if (v->p20 != 0) busy = 0;
+            else busy = (frame & 0xFFFFFF) == (v->n1C & 0x3FFFFFFF);
+        }
         if (busy) return 0;
     }
     if (mode == 2 || mode == 3) size = m1E0 * 0x24;
     if (mode == 2) {
-        TRG_p_VBdata* v = vb20;
-        ((K3D_VertexBufferManager_WII*)R_PTR(0x8E0))->LockStorage(size, 0, (K3D_VertexBuffer*)v, (void**)out, false);
-        vbuf = v;
+        vbuf = vb20;
+        ((K3D_VertexBufferManager_WII*)R_PTR(0x8E0))->LockStorage(size, 0, (K3D_VertexBuffer*)vbuf, (void**)out, false);
     } else if (mode == 1) {
         char* mgr = R_PTR(0x8E0);
         vbuf = vb20;
-        out->d00 = (unsigned long)vb20->d28;
-        vb20->n2C = 0;
-        vb20->n30 = vb20->n14;
-        vb20->n1C = (vb20->n1C & ~3UL) | (*(unsigned long*)mgr & 0xFFFFFF);
-        vb20->p20 = 0;
+        out->d00 = (unsigned long)vbuf->d28;
+        vbuf->n2C = 0;
+        vbuf->n30 = vbuf->n14;
+        vbuf->n1C = (vbuf->n1C & 0xC0000000UL) | (*(unsigned long*)mgr & 0xFFFFFF);
+        vbuf->p20 = 0;
     } else if (mode == 3) {
         ((K3D_VertexBufferManager_WII*)R_PTR(0x8E0))->LockStorage(size, 0, (K3D_VertexBuffer*)vbuf, (void**)out, true);
     } else {
@@ -825,18 +1202,18 @@ int K3D_TRG::LockVertexBuffer(K3D_VertexBuffer_S* vbuf_, TRG_p_VBdata* out) {
 }
 
 // fn_80261308: K3D_TRG::UnLockVertexBuffer (mode 1 flushes the locked range, 2 and 3 store the range)
-extern "C" void fn_80261308(K3D_TRG* self, TRG_p_VBdata* vb) {
+extern "C" void fn_80261308(K3D_TRG* self, K3D_VertexBuffer_S* vb) {
     int mode = self->b1D4;
     switch (mode) {
     case 2: {
-        TRG_p_VBdata* v = self->vb20;
+        K3D_VertexBuffer_S* v = self->vb20;
         char* mgr = R_PTR(0x8E0);
         DCStoreRangeNoSync(v->d28, v->n14);
         *(unsigned long*)(mgr + 0x1C) = 1;
         break;
     }
     case 1: {
-        TRG_p_VBdata* v = self->vb20;
+        K3D_VertexBuffer_S* v = self->vb20;
         *(unsigned long*)(R_PTR(0x8E0) + 0x1C) = 1;
         DCFlushRangeNoSync(v->d28 + v->n2C, v->n30);
         v->n30 = 0;
@@ -853,52 +1230,42 @@ extern "C" void fn_80261308(K3D_TRG* self, TRG_p_VBdata* vb) {
 }
 
 // K3D_TRG::SetVertexBufferInfo (the mode at +0x1F8 picks how the buffer sizes are derived from +0x200)
-// NONMATCHING: 75.9% logic verified block by block; register use and store order differ
+// +0x1E0 vertex count, +0x1E4 total vertex count, +0x1E8/+0x1EC/+0x1F0 index counts, +0x1FC flag.
 void K3D_TRG::SetVertexBufferInfo() {
     m1E0 = 0;
     n1DC = 1;
     m1E8 = 0;
     m1EC = 0;
     switch (m1F8) {
-    case 1: {
-        char* d = p200;
-        m1E4 = *(unsigned long*)(d + 0xC) * 4;
-        m1F0 = *(unsigned long*)(d + 0xC) * 6;
-        m1E0 = *(unsigned long*)(d + 0x14) * 4;
-        m1EC = *(unsigned long*)(d + 0x14) * 2;
+    case 1:
+        m1E4 = p200->x0C * 4;
+        m1F0 = p200->x0C * 6;
+        m1E0 = p200->x14 * 4;
+        m1EC = p200->x14 * 2;
         m1FC = 0;
         m1E8 = m1EC * 3;
         break;
-    }
-    case 2: {
-        char* d = p200;
-        unsigned long c = *(unsigned long*)(d + 0x34);
-        unsigned long t = c * 4;
-        m1E4 = t;
-        m1E0 = t;
-        m1F0 = c * 6;
-        m1EC = c * 6;
+    case 2:
+        m1E4 = p200->x34 * 4;
+        m1F0 = p200->x34 * 6;
+        m1E0 = m1E4;
+        m1EC = m1F0;
         m1FC = 1;
         break;
-    }
-    case 3: {
-        char* d = p200;
-        unsigned long a = *(unsigned long*)(d + 0x70) * *(unsigned long*)(d + 0x80);
-        m1E4 = a;
-        m1E0 = a;
-        m1F0 = *(unsigned long*)(d + 0x80) * (*(unsigned long*)(d + 0x78) * 6);
-        m1EC = *(unsigned long*)(d + 0x80) * (*(unsigned long*)(d + 0x78) * 2);
+    case 3:
+        m1E4 = p200->x70 * p200->x80;
+        m1F0 = p200->x80 * (p200->x78 * 6);
+        m1E0 = m1E4;
+        m1EC = p200->x80 * (p200->x78 * 2);
         m1FC = 1;
         break;
-    }
     case 4: {
-        char* d = p200;
-        unsigned long sh = 1UL << *(unsigned long*)(d + 0x30);
-        m1E0 = sh * 2 * 4;
-        m1E4 = m1E0 * *(unsigned long*)(d + 0x8);
-        m1EC = (sh - 1) * 8;
+        unsigned long n = (1 << p200->x30) * 2;
+        m1E0 = n * 4;
+        m1E4 = m1E0 * p200->x08;
+        m1EC = ((1 << p200->x30) - 1) * 8;
+        m1F0 = p200->x08 * (m1EC * 3);
         m1FC = 1;
-        m1F0 = *(unsigned long*)(d + 0x8) * (m1EC * 3);
         break;
     }
     }
@@ -914,39 +1281,347 @@ extern "C" void fn_8003A7FC(void* d, const void* s);
 extern "C" void fn_80017540(MTH_tt_Vector3* v, float x, float y, float z);
 
 struct TRG_tt_Skid_Link_ {
-    MTH_tt_Vector3 p00;                     // 0x00
+    MTH_tt_Vector3 p00;                     // 0x00 position
     char p0C[0x18 - 0x0C];
-    MTH_tt_Vector3 p18;                     // 0x18
-    char p24[0x34 - 0x24];
+    MTH_tt_Vector3 p18;                     // 0x18 up (surface normal)
+    MTH_tt_Vector3 p24;                     // 0x24 side direction
+    float f30;                              // 0x30 half width
     unsigned long a34;                      // 0x34 "use world up" flag
+    char p38[4];
+    unsigned long x3C;                      // 0x3C flags (bit 3: segment drawn)
+    float f40;                              // 0x40 travelled distance (v coordinate)
+    unsigned long x44;                      // 0x44 colour
+    unsigned long x48;                      // 0x48 index of the next link
+    unsigned long x4C;                      // 0x4C state (1 = start of a new trail, 2 = end)
+    char p50[4];
 };
 
 // Skidmarks_ComputeLink: identity, then row 2 = normalised a->b, row 1 = up, row 0 = row1 x row2
-// NONMATCHING: 78.6% saved-register choice and normalise scheduling (280 vs 272 bytes)
+#define SK_ROW(mx, i) ((MTH_tt_Vector3*)(mx)->m[i])
 void Skidmarks_ComputeLink(TRG_tt_Skid_Link_* a, TRG_tt_Skid_Link_* b, MTH_tt_Matrix44* out) {
     MTH_tt_Vector3 up;
     MTH_tt_Vector3 dir;
     MTH_Matrix44SetIdentity__FP15MTH_tt_Matrix44(out);
     fn_80010CE0(&dir, &b->p00, &a->p00);
     fn_80033584(&dir, &dir);
-    MTH_tt_Vector3* r0 = (MTH_tt_Vector3*)out->m[0];
-    MTH_tt_Vector3* r1 = (MTH_tt_Vector3*)out->m[1];
-    MTH_tt_Vector3* r2 = (MTH_tt_Vector3*)out->m[2];
     if (a->a34 != 0) {
         fn_80017540(&up, 0.0f, 0.0f, 1.0f);
-        fn_80033584(r2, &dir);
-        fn_80033584(r1, &up);
-        MTH_Vec3CrossProduct__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(r0, r1, r2);
-        fn_80033584(r0, r0);
-        MTH_Vec3CrossProduct__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(r1, r2, r0);
-        fn_80033584(r1, r1);
-        fn_8003A7FC(r2, r2);
+        fn_80033584(SK_ROW(out, 2), &dir);
+        fn_80033584(SK_ROW(out, 1), &up);
+        MTH_Vec3CrossProduct__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(SK_ROW(out, 0), SK_ROW(out, 1), SK_ROW(out, 2));
+        fn_80033584(SK_ROW(out, 0), SK_ROW(out, 0));
+        MTH_Vec3CrossProduct__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(SK_ROW(out, 1), SK_ROW(out, 2), SK_ROW(out, 0));
+        fn_80033584(SK_ROW(out, 1), SK_ROW(out, 1));
+        fn_8003A7FC(SK_ROW(out, 2), SK_ROW(out, 2));
     } else {
-        fn_80033584(r2, &dir);
-        fn_80033584(r1, &a->p18);
-        MTH_Vec3CrossProduct__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(r0, r1, r2);
-        fn_80033584(r0, r0);
+        fn_80033584(SK_ROW(out, 2), &dir);
+        fn_80033584(SK_ROW(out, 1), &a->p18);
+        MTH_Vec3CrossProduct__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(SK_ROW(out, 0), SK_ROW(out, 1), SK_ROW(out, 2));
+        fn_80033584(SK_ROW(out, 0), SK_ROW(out, 0));
     }
 }
 
-// K3D_TRG::Skidmarks_FillVB (0x80261624, 2808 bytes): not attempted in this pass
+// K3D_TRG::Skidmarks_FillVB: build the skid-mark strip. The links form a ring (+0x48 = next); with a full ring
+// the walk starts at the first link of state 1. Every drawn segment adds 2 vertices (4 when a new trail starts),
+// 2 triangles of indices (byte/short/long indices by the index-buffer element size), positions = link position
+// +/- side * width, one normal per segment, the colour of the link and UVs by the uv mode at +0x84.
+struct TRG_SkidData {                       // K3D_TRG+0x200 in mode 2 (skidmarks)
+    unsigned long x00;                      // +0x00 frame from Skidmarks_ComputeLink
+    char p04[4];
+    float f08;                              // +0x08 uv length
+    char p0C[0x34 - 0x0C];
+    unsigned long x34;                      // +0x34 capacity
+    unsigned long x38;                      // +0x38 links to draw
+    unsigned long x3C;                      // +0x3C link count
+    char p40[0x54 - 0x40];
+    unsigned long x54;                      // +0x54 compute the normal from the trail direction
+    char p58[0x84 - 0x58];
+    unsigned long x84;                      // +0x84 uv mode (0 distance, 1 link index, 2 tiled)
+    char p88[0x90 - 0x88];
+    TRG_tt_Skid_Link_* links;               // +0x90
+};
+struct K3D_IndexBuffer {
+    char p0[0xC];
+    unsigned long elemSize;                 // +0x0C bytes per index
+};
+struct K3D_geometric_tt_UV_ {
+    float u, v;
+    K3D_geometric_tt_UV_& operator=(const K3D_geometric_tt_UV_& o);
+};
+extern "C" void fn_8024420C(K3D_VertexBuffer_S* vb);         // K3D_VertexBuffer_S constructor
+extern "C" void fn_8003A7FC(void* d, const void* s);         // d = -s
+extern "C" void fn_80015FD4(MTH_tt_Vector3* d, const MTH_tt_Vector3* s, float k);   // d = s * k
+extern "C" void MTH_Vec3Add__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(MTH_tt_Vector3* d, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
+extern K3D_VertexBuffer_S lbl_804C1758;                      // static vertex buffer of Skidmarks_FillVB
+extern signed char lbl_8054E0D8;                             // its construction guard
+extern long lbl_8054E0DC;                                    // flip the triangle winding
+#define SKD ((TRG_SkidData*)p200)
+// vector copies through compiler-allocated paired-single registers (one or two; scheduled with the neighbours)
+#define SK_VecCopy1(d, s) { register MTH_tt_Vector3* _d = (d); register const MTH_tt_Vector3* _s = (s);     register float _a; asm { psq_l _a, 0(_s), 0, 0; psq_st _a, 0(_d), 0, 0; psq_l _a, 8(_s), 1, 0; psq_st _a, 8(_d), 1, 0 } }
+#define SK_VecCopy(d, s) { register MTH_tt_Vector3* _d = (d); register const MTH_tt_Vector3* _s = (s);     register float _a, _b; asm { psq_l _a, 0(_s), 0, 0; psq_l _b, 8(_s), 1, 0; psq_st _a, 0(_d), 0, 0; psq_st _b, 8(_d), 1, 0 } }
+
+// NONMATCHING: 97.8% logic verified block by block; callee-saved register numbering (this/l/n) and one
+// reload of the link count after the start search
+int K3D_TRG::Skidmarks_FillVB() {
+    MTH_tt_Matrix44 mtx;
+    MTH_tt_Vector3 pos[4];
+    K3D_geometric_tt_UV_ uv[4];
+    MTH_tt_Vector3 side;
+    MTH_tt_Vector3 nrm;
+    MTH_tt_Vector3 curSide;
+    MTH_tt_Vector3 nextSide;
+    MTH_tt_Vector3 curPos;
+    MTH_tt_Vector3 nextPos;
+    TRG_p_VBdata vbd;
+    MTH_tt_Vector3 dir;
+    void* ip;
+    int join;
+    TRG_tt_Skid_Link_* l;
+    unsigned long k;
+    TRG_tt_Skid_Link_* n;
+    if (!lbl_8054E0D8) {
+        fn_8024420C(&lbl_804C1758);
+        lbl_8054E0D8 = 1;
+    }
+    TRG_SkidData* d = SKD;
+    unsigned long first = 0;
+    unsigned long nIdx = 0;
+    if (d->x3C == 0) return 0;
+    if (d->x3C == d->x34) {
+        for (unsigned long i = 0; i < d->x3C; i++) {
+            if (SKD->links[i].x4C == 1) {
+                first = i;
+                break;
+            }
+        }
+    }
+    float step = 1.0f / (float)d->x3C;
+    unsigned long nVtx = 0;
+    TRG_tt_Skid_Link_* links = d->links;
+    l = &links[first];
+    for (k = 0; k < d->x3C - 1; k++) {
+        n = &links[l->x48];
+        if (n->x4C != 1) {
+            nIdx += 2;
+            nVtx += 2;
+        }
+        if (l->x4C == 1 && n->x4C == 2) nVtx += 2;
+        l = n;
+    }
+    if (nIdx == 0) return 0;
+    m1E0 = nVtx;
+    m1EC = nIdx;
+    n1DC = 1;
+    m1E8 = nIdx * 3;
+    if (!LockVertexBuffer(&lbl_804C1758, &vbd)) return 0;
+    K3D_IndexBuffer* ib = **(K3D_IndexBuffer***)(p1CC + 0xC);
+    SetIndexInfo(((K3D_VertexBufferManager_WII*)R_PTR(0x8E0))->u_LockIndexBufferShared(m1E8, m1E8 < 0x100 ? 1 : 2, ib, &ip), 0);
+    unsigned long vi = 0;
+    fn_80017540(&side, 0.0f, 0.0f, 0.0f);
+    l = &SKD->links[first];
+    for (k = 0; k < SKD->x3C - 1; k++) {
+        n = &SKD->links[l->x48];
+        if (n->x4C != 1) {
+            if (lbl_8054E0DC == 0) {
+                switch (ib->elemSize) {
+                case 1:
+                    ((unsigned char*)ip)[0] = (unsigned char)vi;
+                    ((unsigned char*)ip)[1] = (unsigned char)(vi + 2);
+                    ((unsigned char*)ip)[2] = (unsigned char)(vi + 3);
+                    ((unsigned char*)ip)[3] = (unsigned char)(vi + 3);
+                    ((unsigned char*)ip)[4] = (unsigned char)(vi + 1);
+                    ((unsigned char*)ip)[5] = (unsigned char)vi;
+                    ip = (unsigned char*)ip + 6;
+                    break;
+                case 2:
+                    ((unsigned short*)ip)[0] = (unsigned short)vi;
+                    ((unsigned short*)ip)[1] = (unsigned short)(vi + 2);
+                    ((unsigned short*)ip)[2] = (unsigned short)(vi + 3);
+                    ((unsigned short*)ip)[3] = (unsigned short)(vi + 3);
+                    ((unsigned short*)ip)[4] = (unsigned short)(vi + 1);
+                    ((unsigned short*)ip)[5] = (unsigned short)vi;
+                    ip = (unsigned short*)ip + 6;
+                    break;
+                case 4:
+                    ((unsigned long*)ip)[0] = vi;
+                    ((unsigned long*)ip)[1] = vi + 2;
+                    ((unsigned long*)ip)[2] = vi + 3;
+                    ((unsigned long*)ip)[3] = vi + 3;
+                    ((unsigned long*)ip)[4] = vi + 1;
+                    ((unsigned long*)ip)[5] = vi;
+                    ip = (unsigned long*)ip + 6;
+                    break;
+                }
+            } else {
+                switch (ib->elemSize) {
+                case 1:
+                    ((unsigned char*)ip)[0] = (unsigned char)vi;
+                    ((unsigned char*)ip)[1] = (unsigned char)(vi + 2);
+                    ((unsigned char*)ip)[2] = (unsigned char)(vi + 1);
+                    ((unsigned char*)ip)[3] = (unsigned char)(vi + 1);
+                    ((unsigned char*)ip)[4] = (unsigned char)(vi + 2);
+                    ((unsigned char*)ip)[5] = (unsigned char)(vi + 3);
+                    ip = (unsigned char*)ip + 6;
+                    break;
+                case 2:
+                    ((unsigned short*)ip)[0] = (unsigned short)vi;
+                    ((unsigned short*)ip)[1] = (unsigned short)(vi + 2);
+                    ((unsigned short*)ip)[2] = (unsigned short)(vi + 1);
+                    ((unsigned short*)ip)[3] = (unsigned short)(vi + 1);
+                    ((unsigned short*)ip)[4] = (unsigned short)(vi + 2);
+                    ((unsigned short*)ip)[5] = (unsigned short)(vi + 3);
+                    ip = (unsigned short*)ip + 6;
+                    break;
+                case 4:
+                    ((unsigned long*)ip)[0] = vi;
+                    ((unsigned long*)ip)[1] = vi + 2;
+                    ((unsigned long*)ip)[2] = vi + 1;
+                    ((unsigned long*)ip)[3] = vi + 1;
+                    ((unsigned long*)ip)[4] = vi + 2;
+                    ((unsigned long*)ip)[5] = vi + 3;
+                    ip = (unsigned long*)ip + 6;
+                    break;
+                }
+            }
+            vi += 2;
+        }
+        if (l->x4C == 2 && n->x4C == 1) vi += 2;
+        l = &SKD->links[l->x48];
+    }
+    l = &SKD->links[first];
+    join = 0;
+    for (k = 0; k < SKD->x38 - 1; k++) {
+        SK_VecCopy1(&curPos, &l->p00);
+        if (!(l->x3C & 8)) {
+            l = &SKD->links[l->x48];
+            continue;
+        }
+        n = &SKD->links[l->x48];
+        if (n->x4C == 1) {
+            l = n;
+            continue;
+        }
+        if (l->x4C == 1 && n->x4C == 2) join = 1;
+        if (SKD->x00 != 0) {
+            Skidmarks_ComputeLink(l, n, &mtx);
+            fn_8003A7FC(&side, &mtx);
+            SK_VecCopy(&nrm, (MTH_tt_Vector3*)mtx.m[1]);
+            SK_VecCopy(&curSide, &side);
+            fn_80015FD4(&curSide, &curSide, l->f30);
+            SK_VecCopy(&nextSide, &curSide);
+        } else {
+            SK_VecCopy1(&side, &l->p24);
+            fn_80015FD4(&curSide, &l->p24, l->f30);
+            fn_80015FD4(&nextSide, &n->p24, n->f30);
+            if (SKD->x54 != 0) {
+                fn_80010CE0(&dir, &l->p00, &n->p00);
+                fn_80033584(&dir, &dir);
+                MTH_Vec3CrossProduct__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(&nrm, &dir, &l->p24);
+                fn_80033584(&nrm, &nrm);
+            } else {
+                SK_VecCopy1(&nrm, &l->p18);
+            }
+        }
+        SK_VecCopy1(&nextPos, &n->p00);
+        if (join) {
+            MTH_Vec3Add__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(&pos[0], &curPos, &curSide);
+            fn_80010CE0(&pos[1], &curPos, &curSide);
+            MTH_Vec3Add__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(&pos[2], &nextPos, &nextSide);
+            fn_80010CE0(&pos[3], &nextPos, &nextSide);
+            switch (SKD->x84) {
+            case 0:
+                uv[0].u = 1.0f;
+                uv[0].v = l->f40 / SKD->f08;
+                uv[1].u = 0.0f;
+                uv[1].v = l->f40 / SKD->f08;
+                uv[2].u = 1.0f;
+                uv[2].v = n->f40 / SKD->f08;
+                uv[3].u = 0.0f;
+                uv[3].v = n->f40 / SKD->f08;
+                break;
+            case 1:
+                uv[0].u = 1.0f;
+                uv[0].v = (float)k * step;
+                uv[1].u = 0.0f;
+                uv[1].v = (float)k * step;
+                uv[2].u = 1.0f;
+                uv[2].v = (float)(k + 1) * step;
+                uv[3].u = 0.0f;
+                uv[3].v = (float)(k + 1) * step;
+                break;
+            case 2:
+                uv[0].u = 1.0f;
+                uv[0].v = 0.0f;
+                uv[1].u = 0.0f;
+                uv[1].v = 0.0f;
+                uv[2].u = 1.0f;
+                uv[2].v = 1.0f;
+                uv[3].u = 0.0f;
+                uv[3].v = 1.0f;
+                break;
+            }
+            unsigned long col = l->x44;
+            join = 0;
+            SK_VecCopy1((MTH_tt_Vector3*)vbd.d00, &pos[0]);
+            ((K3D_geometric_tt_UV_*)vbd.d04)[0] = uv[0];
+            ((unsigned long*)vbd.d08)[0] = col;
+            SK_VecCopy1((MTH_tt_Vector3*)vbd.d0C, &nrm);
+            SK_VecCopy1((MTH_tt_Vector3*)vbd.d00 + 1, &pos[1]);
+            ((K3D_geometric_tt_UV_*)vbd.d04)[1] = uv[1];
+            ((unsigned long*)vbd.d08)[1] = col;
+            SK_VecCopy1((MTH_tt_Vector3*)vbd.d0C + 1, &nrm);
+            SK_VecCopy1((MTH_tt_Vector3*)vbd.d00 + 2, &pos[2]);
+            ((K3D_geometric_tt_UV_*)vbd.d04)[2] = uv[2];
+            ((unsigned long*)vbd.d08)[2] = col;
+            SK_VecCopy1((MTH_tt_Vector3*)vbd.d0C + 2, &nrm);
+            SK_VecCopy1((MTH_tt_Vector3*)vbd.d00 + 3, &pos[3]);
+            ((K3D_geometric_tt_UV_*)vbd.d04)[3] = uv[3];
+            ((unsigned long*)vbd.d08)[3] = col;
+            SK_VecCopy1((MTH_tt_Vector3*)vbd.d0C + 3, &nrm);
+            vbd.d00 += 4 * sizeof(MTH_tt_Vector3);
+            vbd.d04 += 4 * sizeof(K3D_geometric_tt_UV_);
+            vbd.d08 += 4 * sizeof(unsigned long);
+            vbd.d0C += 4 * sizeof(MTH_tt_Vector3);
+        } else {
+            MTH_Vec3Add__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(&pos[0], &nextPos, &nextSide);
+            fn_80010CE0(&pos[1], &nextPos, &nextSide);
+            switch (SKD->x84) {
+            case 0:
+                uv[0].u = 1.0f;
+                uv[0].v = n->f40 / SKD->f08;
+                uv[1].u = 0.0f;
+                uv[1].v = n->f40 / SKD->f08;
+                break;
+            case 1:
+                uv[0].u = 1.0f;
+                uv[1].u = 0.0f;
+                uv[0].v = (float)(k + 1) * step;
+                uv[1].v = (float)(k + 1) * step;
+                break;
+            case 2:
+                uv[0].u = 1.0f;
+                uv[0].v = (float)(k + 1);
+                uv[1].u = 0.0f;
+                uv[1].v = (float)(k + 1);
+                break;
+            }
+            unsigned long col = n->x44;
+            SK_VecCopy1((MTH_tt_Vector3*)vbd.d00, &pos[0]);
+            ((K3D_geometric_tt_UV_*)vbd.d04)[0] = uv[0];
+            ((unsigned long*)vbd.d08)[0] = col;
+            SK_VecCopy1((MTH_tt_Vector3*)vbd.d0C, &nrm);
+            SK_VecCopy1((MTH_tt_Vector3*)vbd.d00 + 1, &pos[1]);
+            ((K3D_geometric_tt_UV_*)vbd.d04)[1] = uv[1];
+            ((unsigned long*)vbd.d08)[1] = col;
+            SK_VecCopy1((MTH_tt_Vector3*)vbd.d0C + 1, &nrm);
+            vbd.d00 += 2 * sizeof(MTH_tt_Vector3);
+            vbd.d04 += 2 * sizeof(K3D_geometric_tt_UV_);
+            vbd.d08 += 2 * sizeof(unsigned long);
+            vbd.d0C += 2 * sizeof(MTH_tt_Vector3);
+        }
+        l = &SKD->links[l->x48];
+    }
+    fn_80261308(this, &lbl_804C1758);
+    return 1;
+}
+#undef SKD

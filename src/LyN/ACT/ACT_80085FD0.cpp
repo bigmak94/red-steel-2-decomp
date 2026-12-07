@@ -23,7 +23,7 @@ extern char lbl_8044A530[];                 // ACT vtable
 extern char* lbl_8054DDA0;                  // engine-wide pooled block (freed when the count reaches 1)
 extern unsigned long lbl_8054DDA4;
 extern long lbl_8054DDA8;                   // ACT instance count
-extern float lbl_8054F080;                  // 1.0f (blend default)
+extern float lbl_8054F080;                  // -1.0f (morph time "unset")
 extern char* lbl_8054E178;                  // K3D render root
 extern float lbl_8054F060;                  // 0.0f
 extern float lbl_8054F078;                  // 1.0f
@@ -92,11 +92,12 @@ extern "C" float fn_80016250(float);
 extern "C" float fn_80196B88(long a, long b);
 extern "C" float fn_800872F0(char* a);
 extern "C" void fn_80085184(char* p);
-extern "C" void fn_800FA7F4();
+extern "C" void fn_800FA7F4(char* skel);
 extern "C" void* fn_800858A8(char* a, unsigned long idx);
 extern "C" float fn_800855CC(char* s, char* a, char* dst, char* prev, float f1, float f2);
-extern "C" void fn_800858F4(long a, unsigned long b, char* c, char* d, char* e, char* f, char* g, float h, float i);
-extern "C" void fn_80083A1C(char* a, unsigned long kind, float x, float y);
+extern "C" void fn_800858F4(char* dst, unsigned long count, char* list, unsigned char flags, char* skel, unsigned long g0,
+                            char* g4, long apply, float w, long sp8, char* act);
+extern "C" void fn_80083A1C(char* a, unsigned long kind, float x);
 extern char MTH_gt_TrMatrixIdentity[0x90];
 extern long lbl_8054DE78;
 extern float lbl_8054F270;
@@ -108,7 +109,7 @@ extern "C" void fn_8003A818(float* out, void* src);
 extern "C" void fn_8003A6C4(void* out, void* a, void* b);
 extern "C" unsigned short fn_800F9960(void* a, void* b, void* c, void* d);
 extern "C" long fn_800FA8AC(void* a, unsigned long idx, long bit, long zero);
-extern "C" long fn_800832F4(long a, unsigned short b);
+extern "C" long fn_800832F4(char* a, unsigned short b);
 extern "C" unsigned long fn_800858BC(void* a);
 extern "C" unsigned long fn_800858D8(void* a);
 extern "C" void* fn_8006D108(void* key, long a, long b);
@@ -119,7 +120,7 @@ void MTH_TrMatrixMul(MTH_tt_TrMatrix* d, const MTH_tt_TrMatrix* a, const MTH_tt_
 void MTH_TrMatrixInvert(MTH_tt_TrMatrix* d, const MTH_tt_TrMatrix* a);
 void MTH_TrMatrixSetRotation(MTH_tt_TrMatrix* d, const MTH_tt_Matrix44* m);
 void MTH_Matrix44Blend(MTH_tt_Matrix44* d, const MTH_tt_Matrix44* a, const MTH_tt_Matrix44* b, float t);
-extern "C" void fn_80120F20();
+extern "C" void fn_80120F20(char* a);
 extern "C" void fn_801612E4();
 extern "C" char* fn_800852EC(char* a, long idx);
 extern "C" void fn_80087830(char* a);
@@ -168,12 +169,15 @@ extern "C" void fn_80085FF8(char* dst, float* m) {
 }
 
 // 0x80086130: per-bone pose update of an EVE group (0x90-byte matrices, one per entry of the group list).
-// NONMATCHING: 93.1% stack matrix temporaries are placed differently; the flag word after sp198 is approximated
+// Arguments (from the caller fn_80086684 and the prologue): r3 pose buffer, r4 count, r5 list (fn_800832F4), r6 slot
+// flags, r7 skeleton, r8/r9 slot-0 words (unused), r10 apply-local flag, f1 weight, stack ACT.
+// NONMATCHING: 93.8% stack matrix temporaries are placed differently; the flag word after sp198 is approximated
 #define TM_(x) ((MTH_tt_TrMatrix*)(x))
 #define M44_(x) ((MTH_tt_Matrix44*)(x))
 #define V3_(x) ((MTH_tt_Vector3*)(x))
 #define FP_(x) ((float*)(x))
-extern "C" void fn_80086130(char* arg0, long arg2, unsigned char arg3, char* arg4, long arg7, float farg0, char* act) {
+extern "C" void fn_80086130(char* arg0, unsigned long count_, char* arg2, unsigned char arg3, char* arg4, unsigned long g0,
+                            char* g4, long arg7, float farg0, char* act) {
     char sp238[0x90], sp1A8[0x90], sp88[0x90], sp118[0x90];
     char sp158[0x40], sp48[0x40], sp278[0x40], sp2B8[0x40], sp8[0x40], sp18[0x40], sp28[0x40];
     char sp198[0x0C];
@@ -311,40 +315,46 @@ extern "C" void fn_800865F8(char* a, float t) {
     }
 }
 
-// 0x80086684: the pose pass of an ACT: rebuild the per-slot matrices (lbl_8054DDA0 block), then the slot updates.
-// NONMATCHING: 76.0% calls into fn_800858F4 / fn_80083A1C / fn_80086130 use approximated arguments; second matrix loop reconstructed
+// 0x80086684: the pose pass of an ACT. With slot-0 flag 4 (frozen) it only copies the cached local matrices
+// (skeleton +0x58, one 0x90 matrix per bone 1..n-1) back to the bones. Otherwise: reset the skeleton, put the root at
+// identity, evaluate slot 0 (fn_80084AF0), grow the shared pose buffer lbl_8054DDA0 (n matrices), blend slots 1-4
+// whose weight is above 0.001 (flag 8: fn_80086130 additive, else fn_800858F4 with 1 - w), copy the root matrix to
+// ACT+0x48, run the slot-0 morph transition (frames +0x1B7 at 60 fps), cache the local bone matrices when the skeleton
+// asks for it (+0x4 bit 0x10000 or slot-0 +0x38), then re-parent bones whose father changed.
+// NONMATCHING: 99.6% early-exit loop at the top: the target branches around a 'b' for the m == 0 test and keeps
+// the loop counter/pointer in r26/r24 (ours r28/r26); everything else matches
 extern "C" void fn_80086684(char* a, float t) {
-    char* b28 = PTRAT(a, 0x28);
-    char* grp = PTRAT(a, 0x30);
-    unsigned long n = b28 != 0 ? U32AT(b28, 0x30) : 0;
+    unsigned long n;
+    char* root;
+    char* grp;
+    char* o;
+    long saved;
+    unsigned long i;
+    grp = PTRAT(a, 0x30);
+    n = PTRAT(a, 0x28) != 0 ? U32AT(PTRAT(a, 0x28), 0x30) : 0;
     if ((U32AT(grp, 0x30) & 4) != 0) {
-        if (U32AT(grp, 0x28) == 0) {
+        if (U16AT(grp, 0x28) == 0) {
             char* p = PTRAT(PTRAT(grp, 0x2C), 0x28);
             if (p != 0) {
-                char* q = PTRAT(p, 0x58);
-                if (q == 0) {
+                char* m = PTRAT(p, 0x58);
+                if (m == 0) {
                     return;
                 }
-                for (unsigned long r = 1; r < n; r++) {
-                    ((OBJ*)fn_800858A8(b28, r))->SetLocalMatrix((MTH_tt_TrMatrix*)q);
-                    q += 0x90;
+                for (unsigned long i = 1; i < n; i++, m += 0x90) {
+                    ((OBJ*)fn_800858A8(PTRAT(a, 0x28), i))->SetLocalMatrix((MTH_tt_TrMatrix*)m);
                 }
-                return;
             }
         }
         return;
     }
-    long saved = lbl_8054DE78;
+    saved = lbl_8054DE78;
     lbl_8054DE78 = 1;
-    if (b28 != 0) {
-        fn_800FA7F4();
+    if (PTRAT(a, 0x28) != 0) {
+        fn_800FA7F4(PTRAT(a, 0x28));
     }
-    char* var30 = 0;
-    if (b28 != 0) {
-        var30 = fn_800852EC(0, 0);
-    }
-    if (var30 != 0) {
-        ((OBJ*)var30)->SetLocalMatrix((MTH_tt_TrMatrix*)MTH_gt_TrMatrixIdentity);
+    root = PTRAT(a, 0x28) != 0 ? fn_800852EC(PTRAT(a, 0x28), 0) : 0;
+    if (root != 0) {
+        ((OBJ*)root)->SetLocalMatrix((MTH_tt_TrMatrix*)MTH_gt_TrMatrixIdentity);
     }
     fn_80084AF0(a, 0, 0, t);
     if (lbl_8054DDA4 < n) {
@@ -353,86 +363,75 @@ extern "C" void fn_80086684(char* a, float t) {
         lbl_8054DDA0 = (char*)fn_8001CBD8(lbl_804A807C, lbl_8054DDA4 * 0x90);
         memset(lbl_8054DDA0, 0, lbl_8054DDA4 * 0x90);
     }
-    unsigned long s = 1;
-    do {
-        char* slot = PTRAT(a, 0x30 + s * 4);
+    for (unsigned char s = 1; s < 5; s++) {
+        char* slot = ((char**)(a + 0x30))[s];
         char* sub = slot + 0x178;
         if ((U8AT(sub, 0x6) & 1) != 0) {
-            float r = fn_800855CC(sub, b28, lbl_8054DDA0, a, FLTAT(slot, 0x1C0), t);
-            if (r != lbl_8054F270) {
-                if (b28 != 0) {
-                    fn_800FA7F4();
+            float w = fn_800855CC(sub, PTRAT(a, 0x28), lbl_8054DDA0, a, FLTAT(slot, 0x1C0), t);
+            if (!(w <= 0.001f)) {
+                if (PTRAT(a, 0x28) != 0) {
+                    fn_800FA7F4(PTRAT(a, 0x28));
                 }
                 fn_80084AF0(a, s, 0, t);
                 if ((U8AT(sub, 0x6) & 8) != 0) {
-                    fn_80086130(lbl_8054DDA0, lbl_8054DDA4, (unsigned char)1, sub + 0x10, U32AT(grp, 0x0), t, a);
+                    fn_80086130(lbl_8054DDA0, lbl_8054DDA4, sub + 0x10, U8AT(sub, 0x6), PTRAT(a, 0x28), U32AT(grp, 0x0), grp + 4, 1, w, a);
                 } else {
-                    fn_800858F4(0, lbl_8054DDA4, sub + 0x10, b28, 0, 0, 0, 0.0f, r);
+                    fn_800858F4(lbl_8054DDA0, lbl_8054DDA4, sub + 0x10, U8AT(sub, 0x6), PTRAT(a, 0x28), U32AT(grp, 0x0), grp + 4, 1, 1.0f - w, 0, 0);
                 }
             }
         }
-        s++;
-    } while (s < 5);
-    if (var30 != 0) {
-        char* m = PTRAT(var30, 0x8);
+    }
+    if (root != 0) {
+        char* m = PTRAT(root, 0x8);
         char* src = m != 0 ? PTRAT(m, 0xC) : 0;
         if (a + 0x48 != src) {
             memcpy(a + 0x48, src, 0x90);
         }
     }
     if (U8AT(grp, 0x1B7) != 0) {
-        float f0 = FLTAT(grp, 0x1C0);
-        float fv = t;
-        if (lbl_8054F060 != f0) {
-            fv = f0;
-        }
-        float f2 = (float)(U8AT(grp, 0x1B7) + 1);
-        float f29 = f2 / lbl_8054F288;
-        fn_80083A1C(a, 0, FLTAT(grp, 0x1B8) + fv, f2);
-        float f0b = FLTAT(grp, 0x1BC);
-        if (f0b == f29) {
-            U8AT(grp, 0x1B7) = 0;
-            fn_80083A1C(a, 0, lbl_8054F060, 0.0f);
+        t = (0.0f == FLTAT(grp, 0x1C0)) ? t : FLTAT(grp, 0x1C0);
+        float lim = (float)(U8AT(grp, 0x1B7) + 1) / 60.0f;
+        fn_80083A1C(a, 0, FLTAT(grp, 0x1B8) + t);
+        float cur = FLTAT(grp, 0x1BC);
+        if (cur >= lim) {
+            U8AT(PTRAT(a, 0x30), 0x1B7) = 0;
+            fn_80083A1C(a, 0, 0.0f);
         } else {
-            fn_800858F4((long)U32AT(a, 0x104), U32AT(a, 0x108), 0, 0, PTRAT(a, 0x28), 0, 0, 1.0f, (f29 - f0b) / (f29 - FLTAT(grp, 0x1B8)));
+            float d = lim - FLTAT(grp, 0x1B8);
+            fn_800858F4(PTRAT(a, 0x104), U32AT(a, 0x108), 0, 0, PTRAT(a, 0x28), U32AT(grp, 0x0), grp + 4, 1, (lim - cur) / d, 1, a);
         }
     }
-    char* b = PTRAT(a, 0x28);
-    if ((b != 0 && (U32AT(b, 0x4) & 0x10000) != 0) || U32AT(grp, 0x38) != 0) {
-        if (PTRAT(b, 0x58) == 0) {
-            U32AT(b, 0x5C) = n;
+    if ((PTRAT(a, 0x28) != 0 && (U32AT(PTRAT(a, 0x28), 0x4) & 0x10000) != 0) || U32AT(grp, 0x38) != 0) {
+        if (PTRAT(PTRAT(a, 0x28), 0x58) == 0) {
+            U32AT(PTRAT(a, 0x28), 0x5C) = n;
             PTRAT(PTRAT(a, 0x28), 0x58) = (char*)fn_8001CBD8(lbl_804A807C, (U32AT(PTRAT(a, 0x28), 0x5C) - 1) * 0x90);
         }
-        for (unsigned long q = 1; q < n; q++) {
-            char* o = (char*)fn_800858A8(PTRAT(a, 0x28), q);
-            char* ac = PTRAT(a, 0x28);
-            char* lst = PTRAT(ac, 0x20);
-            if (U32AT(ac, 0x48) == 0 && (U32AT(PTRAT(o, 0x84), 0x4) & 1) == 0 &&
-                (U32AT(*(char**)lst + q * U32AT(lst, 0x4), 0x4) & 1) != 0) {
-                unsigned long h = fn_800858D8(o);
-                if (fn_800858BC(o) == h) {
-                    if (fn_800FA8AC(PTRAT(a, 0x28), q, 1, 0) == 0 && S32AT(a, 0x114) == 1) {
+        for (i = 1; i < n; i++) {
+            o = (char*)fn_800858A8(PTRAT(a, 0x28), i);
+            char* lst = PTRAT(PTRAT(a, 0x28), 0x20);
+            unsigned short rf = U16AT(*(char**)lst + i * U32AT(lst, 0x4), 0x4);
+            if (U32AT(PTRAT(a, 0x28), 0x48) == 0 && (U32AT(PTRAT(o, 0x84), 0x4) & 1) == 0 && (rf & 1) != 0) {
+                if (fn_800858BC(o) == fn_800858D8(o)) {
+                    if (fn_800FA8AC(PTRAT(a, 0x28), i, 1, 0) == 0 && S32AT(a, 0x114) == 1) {
                         ((OBJ*)o)->ReinitTranslation();
                     }
-                    if (fn_800FA8AC(PTRAT(a, 0x28), q, 2, 0) == 0 && S32AT(a, 0x114) == 1) {
+                    if (fn_800FA8AC(PTRAT(a, 0x28), i, 2, 0) == 0 && S32AT(a, 0x114) == 1) {
                         ((OBJ*)o)->ReinitRotation();
                     }
-                    if (fn_800FA8AC(PTRAT(a, 0x28), q, 4, 0) == 0 && S32AT(a, 0x114) == 1) {
+                    if (fn_800FA8AC(PTRAT(a, 0x28), i, 4, 0) == 0 && S32AT(a, 0x114) == 1) {
                         ((OBJ*)o)->ReinitScale();
                     }
                 }
             }
-            unsigned long h2 = fn_800858D8(o);
-            if (fn_800858BC(o) != h2) {
-                fn_800858D8(o);
-                char* dst = PTRAT(PTRAT(a, 0x28), 0x58) + (q - 1) * 0x90;
-                char sp10[0x90];
-                MTH_TrMatrixInvert((MTH_tt_TrMatrix*)sp10, (const MTH_tt_TrMatrix*)fn_8006D108((void*)1, 1, 0));
-                MTH_TrMatrixMul((MTH_tt_TrMatrix*)dst, (const MTH_tt_TrMatrix*)fn_8006D108(o, 1, 1), (const MTH_tt_TrMatrix*)sp10);
+            if (fn_800858BC(o) != fn_800858D8(o)) {
+                MTH_tt_TrMatrix inv;
+                MTH_TrMatrixInvert(&inv, (const MTH_tt_TrMatrix*)fn_8006D108((void*)fn_800858D8(o), 1, 1));
+                MTH_TrMatrixMul((MTH_tt_TrMatrix*)(PTRAT(PTRAT(a, 0x28), 0x58) + (i - 1) * 0x90),
+                                (const MTH_tt_TrMatrix*)fn_8006D108(o, 1, 1), &inv);
             } else {
                 char* m = PTRAT(o, 0x8);
                 char* src = m != 0 ? PTRAT(m, 0xC) : 0;
-                char* dst = PTRAT(PTRAT(a, 0x28), 0x58) + (q - 1) * 0x90;
+                char* dst = PTRAT(PTRAT(a, 0x28), 0x58) + (i - 1) * 0x90;
                 if (dst != src) {
                     memcpy(dst, src, 0x90);
                 }
@@ -441,28 +440,25 @@ extern "C" void fn_80086684(char* a, float t) {
         U32AT(PTRAT(a, 0x28), 0x48) = 1;
     }
     if (PTRAT(a, 0x28) != 0) {
-        for (unsigned long q = 1; q < n; q++) {
-            char* o = (char*)fn_800858A8(PTRAT(a, 0x28), q);
-            char* ac = PTRAT(a, 0x28);
-            char* lst = PTRAT(ac, 0x20);
-            if (U32AT(ac, 0x48) == 0 && (U32AT(PTRAT(o, 0x84), 0x4) & 1) == 0 &&
-                (U32AT(*(char**)lst + q * U32AT(lst, 0x4), 0x4) & 1) != 0) {
-                unsigned long h = fn_800858D8(o);
-                if (fn_800858BC(o) == h) {
-                    if (fn_800FA8AC(PTRAT(a, 0x28), q, 1, 0) == 0 && S32AT(a, 0x114) == 1) {
+        for (i = 1; i < n; i++) {
+            o = (char*)fn_800858A8(PTRAT(a, 0x28), i);
+            char* lst = PTRAT(PTRAT(a, 0x28), 0x20);
+            unsigned short rf = U16AT(*(char**)lst + i * U32AT(lst, 0x4), 0x4);
+            if (U32AT(PTRAT(a, 0x28), 0x48) == 0 && (U32AT(PTRAT(o, 0x84), 0x4) & 1) == 0 && (rf & 1) != 0) {
+                if (fn_800858BC(o) == fn_800858D8(o)) {
+                    if (fn_800FA8AC(PTRAT(a, 0x28), i, 1, 0) == 0 && S32AT(a, 0x114) == 1) {
                         ((OBJ*)o)->ReinitTranslation();
                     }
-                    if (fn_800FA8AC(PTRAT(a, 0x28), q, 2, 0) == 0 && S32AT(a, 0x114) == 1) {
+                    if (fn_800FA8AC(PTRAT(a, 0x28), i, 2, 0) == 0 && S32AT(a, 0x114) == 1) {
                         ((OBJ*)o)->ReinitRotation();
                     }
-                    if (fn_800FA8AC(PTRAT(a, 0x28), q, 4, 0) == 0 && S32AT(a, 0x114) == 1) {
+                    if (fn_800FA8AC(PTRAT(a, 0x28), i, 4, 0) == 0 && S32AT(a, 0x114) == 1) {
                         ((OBJ*)o)->ReinitScale();
                     }
                 }
             }
             if ((U32AT(o, 0x18) & 8) != 0) {
-                unsigned long h4 = fn_800858D8(o);
-                if (fn_800858BC(o) != h4) {
+                if (fn_800858BC(o) != fn_800858D8(o)) {
                     ((OBJ*)o)->HieSetFather((OBJ*)fn_800858D8(o));
                 }
             }
@@ -569,14 +565,14 @@ extern "C" char* fn_800870F0(char* a) {
     return a + 0x20;
 }
 
-// 0x800870F8: append a (record key, float) pair to the MorphContext list and reset the float at +0x404.
-// NONMATCHING: 87.5% load order of the list header and the float constant
+// 0x800870F8: append a (record key, weight) pair to the owner's MorphContext list and reset its blend to 1.
+struct ACT_MorphList { unsigned long key[128]; float val[128]; unsigned long n; float w; };
 extern "C" void fn_800870F8(char* a, char* rec, float f) {
-    char* mc = PTRAT(PTRAT(a, 0x28), 0x38);
-    U32AT(mc, U32AT(mc, 0x400) * 4) = U32AT(rec, 0x4);
-    FLTAT(mc + U32AT(mc, 0x400) * 4, 0x200) = f;
-    FLTAT(mc, 0x404) = lbl_8054F078;
-    U32AT(mc, 0x400) = U32AT(mc, 0x400) + 1;
+    ACT_MorphList* mc = (ACT_MorphList*)PTRAT(PTRAT(a, 0x28), 0x38);
+    mc->key[mc->n] = U32AT(rec, 0x4);
+    mc->val[mc->n] = f;
+    mc->w = 1.0f;
+    mc->n++;
 }
 
 // 0x80087138: flush the pending modifier writes of the morph list (count +0x110 of the owner table at +0x24).
@@ -630,18 +626,14 @@ extern "C" float fn_80087278(char* a) {
     return f;
 }
 
-// 0x800872F0: scaled term (fn_80196B88(a->0) * a->0xC) / a->0x10 when a->0x10 > 0, else 0.
-// NONMATCHING: 88.6% float conversion and branch order of the scale term
+// 0x800872F0: scaled term fn_80196B88(a->0) * a->0xC / a->0x10 when a->0 is set and a->0x10 > 0, else 0.
 extern "C" float fn_800872F0(char* a) {
-    if (U32AT(a, 0) == 0) {
-        return lbl_8054F060;
+float r = 0.0f;
+    if (S32AT(a, 0) != 0) {
+        r = fn_80196B88(S32AT(a, 0), 0); r *= U8AT(a, 0xC);
+        if (FLTAT(a, 0x10) > 0.0f) { r /= FLTAT(a, 0x10); } else { r = 0.0f; }
     }
-    float v = fn_80196B88(U32AT(a, 0), 0) * (float)U8AT(a, 0xC);
-    float d = FLTAT(a, 0x10);
-    if (d > lbl_8054F060) {
-        return v / d;
-    }
-    return lbl_8054F060;
+    return r;
 }
 
 // 0x80087370: bit 0x1B0 of slot idx is set.
@@ -662,43 +654,46 @@ extern "C" void fn_8008738C(char* a, char* b, long c) {
     }
 }
 
-// 0x800873F8: refresh the slot flags of the ACT and the morph time, then apply the owner matrix when it is set.
-// NONMATCHING: 89.7% register allocation of the paired-single temporaries and the flag/branch layout around the modifier path
-extern "C" char* fn_800873F8(char* a) {
-    char* ret = a;
+// 0x800873F8: per-frame ACT refresh. Counts the slots with an object (and those whose object +0x142 bit 3 is set and
+// whose anim id, transition and morph frames are unchanged); if anything changed: clear +0x10C, flush the pending
+// signals, run the pose pass fn_800865F8 with the morph time +0xD8 (or the frame time lbl_8054DBB8 when unset, -1),
+// latch the slot times, then apply root motion: the slot-0 object flags (+0xE) bit 0 move the 0x15 modifier's
+// velocity (+0x310) = (ACT+0xC8 delta * object rotation) / frame time; bits 0-2 otherwise go to the OBJ matrix.
+extern "C" void fn_800873F8(char* a) {
     if (PTRAT(a, 0x20) != 0 || PTRAT(a, 0x24) != 0) {
-        unsigned long cnt8 = 0;
-        unsigned long cnt7 = 0;
+        char* slot;
+        unsigned long used;
+        unsigned long same;
+        same = 0;
+        used = 0;
         for (unsigned long i = 0; i < 6; i++) {
-            char* slot = PTRAT(a, 0x30 + i * 4);
+            slot = ((char**)(a + 0x30))[i];
             char* obj = PTRAT(slot, 0x40);
             if (obj != 0) {
-                cnt7++;
-                if ((U32AT(obj, 0x142) & 8) != 0) {
-                    unsigned short v = U16AT(slot, 0x48);
-                    if (U16AT(slot, 0x174) == v && S32AT(slot, 0x1B0) == 0 && U8AT(slot, 0x1B7) == 0) {
-                        cnt8++;
+                used++;
+                if ((U8AT(obj, 0x142) & 8) != 0) {
+                    if (U16AT(slot, 0x174) == U16AT(slot, 0x48) && S32AT(slot, 0x1B0) == 0 && U8AT(slot, 0x1B7) == 0) {
+                        same++;
                     } else {
-                        U16AT(slot, 0x174) = v;
+                        U16AT(slot, 0x174) = U16AT(slot, 0x48);
                     }
                 }
             }
         }
-        if (cnt7 == 0 || cnt7 != cnt8) {
+        if (used == 0 || used != same) {
             U32AT(a, 0x10C) = 0;
             if (S32AT(a, 0xF8) != 0) {
                 fn_80087DB8(a);
             }
-            float v1 = FLTAT(a, 0xD8);
-            if (v1 < lbl_8054F060) {
-                v1 = lbl_8054DBB8;
-                FLTAT(a, 0xD8) = lbl_8054F080;
-                fn_800865F8(a, v1);
+            float t = FLTAT(a, 0xD8);
+            if (t < 0.0f) {
+                t = lbl_8054DBB8;
             }
-            float zf = lbl_8054F060;
+            FLTAT(a, 0xD8) = -1.0f;
+            fn_800865F8(a, t);
             for (unsigned long i = 0; i < 6; i++) {
-                char* s = PTRAT(a, 0x30 + i * 4);
-                FLTAT(s, 0x1C0) = zf;
+                char* s = ((char**)(a + 0x30))[i];
+                FLTAT(s, 0x1C0) = 0.0f;
                 FLTAT(s, 0x1B8) = FLTAT(s, 0x1BC);
                 if (i < 5) {
                     FLTAT(s, 0x184) = FLTAT(s, 0x180);
@@ -708,74 +703,69 @@ extern "C" char* fn_800873F8(char* a) {
             unsigned long f = o != 0 ? U8AT(o, 0xE) : 0;
             if ((f & 7) != 0) {
                 if ((f & 1) != 0) {
-                    char* obj = PTRAT(a, 0x18);
-                    unsigned long idx = ((OBJ*)obj)->u32_ModifierFindByType(0x15, 0xFFFFFFFF);
+                    unsigned long idx = ((OBJ*)PTRAT(a, 0x18))->u32_ModifierFindByType(0x15, 0xFFFFFFFF);
                     if (idx != 0xFFFFFFFF) {
+                        char* obj = PTRAT(a, 0x18);
                         char* ent = *(char**)(PTRAT(obj, 0x2C) + idx * U32AT(obj, 0x30));
                         if (ent != 0) {
-                            char* mtx = (char*)fn_8006D108(obj, 1, 1);
-                            float out[3];
-                            register char* _m = mtx;
+                            MTH_tt_Vector3 out;
+                            register char* _m = (char*)fn_8006D108(obj, 1, 1);
                             register char* _a = a;
-                            register char* _o = (char*)out;
-                            register float _x, _y, _z, _t, _u, _v, _w;
+                            register MTH_tt_Vector3* _o = &out;
+                            register float vxy, vz, row, acc, mrg;
                             asm {
-                                psq_l _x, 0xc8(_a), 0, 0
-                                psq_l _w, 0x40(_m), 0, 0
-                                psq_l _z, 0xd0(_a), 1, 0
-                                ps_muls0 _v, _w, _x
-                                psq_l _w, 0x50(_m), 0, 0
-                                ps_madds1 _v, _w, _x, _v
-                                psq_l _w, 0x60(_m), 0, 0
-                                ps_madds0 _v, _w, _z, _v
-                                psq_st _v, 0(_o), 0, 0
-                                psq_l _v, 0x48(_m), 1, 0
-                                psq_l _w, 0x58(_m), 1, 0
-                                ps_merge00 _u, _v, _w
-                                psq_l _w, 0x68(_m), 1, 0
-                                ps_mul _v, _x, _u
-                                ps_mul _u, _z, _w
-                                ps_sum0 _x, _v, _w, _v
-                                ps_add _x, _u, _x
-                                psq_st _x, 8(_o), 1, 0
+                                psq_l vxy, 0xc8(_a), 0, 0
+                                psq_l row, 0x40(_m), 0, 0
+                                psq_l vz, 0xd0(_a), 1, 0
+                                ps_muls0 acc, row, vxy
+                                psq_l row, 0x50(_m), 0, 0
+                                ps_madds1 acc, row, vxy, acc
+                                psq_l row, 0x60(_m), 0, 0
+                                ps_madds0 acc, row, vz, acc
+                                psq_st acc, 0(_o), 0, 0
+                                psq_l acc, 0x48(_m), 1, 0
+                                psq_l row, 0x58(_m), 1, 0
+                                ps_merge00 mrg, acc, row
+                                psq_l row, 0x68(_m), 1, 0
+                                ps_mul acc, vxy, mrg
+                                ps_mul mrg, vz, row
+                                ps_sum0 vxy, acc, row, acc
+                                ps_add vxy, mrg, vxy
+                                psq_st vxy, 8(_o), 1, 0
                             }
-                            float sc = lbl_8054F060;
-                            if (lbl_8054DBB8 != lbl_8054F060) {
-                                register float d = lbl_8054DBB8;
-                                asm {
-                                    fres d, d
-                                }
-                                sc = d;
-                            }
-                            fn_800865BC((MTH_tt_Vector3*)out, sc);
-                            out[2] = FLTAT(ent, 0x318);
+                            float dt = lbl_8054DBB8;
+ fn_800865BC(&out, (0.0f == dt) ? 0.0f : (float)__fres(dt));
+                            out.z = FLTAT(ent, 0x318);
                             register char* _e = ent;
+                            register MTH_tt_Vector3* _s = &out;
+                            register float cp;
                             asm {
-                                psq_l _x, 0(_o), 0, 0
-                                psq_st _x, 0x310(_e), 0, 0
-                                psq_l _x, 8(_o), 1, 0
-                                psq_st _x, 0x318(_e), 1, 0
+                                psq_l cp, 0(_s), 0, 0
+                                psq_st cp, 0x310(_e), 0, 0
+                                psq_l cp, 8(_s), 1, 0
+                                psq_st cp, 0x318(_e), 1, 0
                             }
-                            U32AT(ent, 0x31C) = U32AT(ent, 0x31C) | 0x100;
-                            f &= ~1UL;
+                            U32AT(ent, 0x31C) |= 0x100;
+                            f &= ~1;
                         }
                     }
                 }
                 if (f != 0) {
-                    char sp18[0x90];
-                    fn_80189494(sp18, PTRAT(a, 0x18), a + 0x48, f & 1, f & 2, f & 4);
-                    ret = (char*)((OBJ*)PTRAT(a, 0x18))->SetMatrix((const MTH_tt_TrMatrix*)sp18, 1, 1);
+                    MTH_tt_TrMatrix m;
+                    fn_80189494(&m, PTRAT(a, 0x18), a + 0x48, f & 1, f & 2, f & 4);
+                    ((OBJ*)PTRAT(a, 0x18))->SetMatrix(&m, 1, 1);
                 }
             }
         }
     }
-    return ret;
 }
 
-// 0x80087698: constructor of an ACT (vtable, six 0x1D8-byte slot blocks, the signal hash and the trigger list).
-// NONMATCHING: 88.6% store order and scheduling of the constructor fields; the shift constant is folded
+// 0x80087698: constructor of an ACT (base ctor, vtable, six 0x1D8-byte slot blocks, the signal hash at +0xE8 with
+// 2^5 buckets, the trigger list). The bucket count is written through the field (+0xFC) so the shift stays a slw.
+typedef TOOvector<TOOhash<unsigned long, TOOvector<EVE_tt_Signal*, unsigned long, 0>*, 4>::Element, unsigned long, 0> ACT_SigVec;
 extern "C" char* fn_80087698(char* a) {
-    fn_80120F20();
+    unsigned long n;
+    fn_80120F20(a);
     *(char**)a = lbl_8044A530;
     U32AT(a, 0xEC) = 0;
     U32AT(a, 0xF0) = 0;
@@ -794,26 +784,23 @@ extern "C" char* fn_80087698(char* a) {
         if (m != 0) {
             fn_80087830(m);
         }
-        PTRAT(a, 0x30 + i * 4) = m;
+        ((char**)(a + 0x30))[i] = m;
     }
     fn_80085184(a + 0x48);
-    FLTAT(a, 0xD8) = lbl_8054F080;
+    FLTAT(a, 0xD8) = -1.0f;
     for (unsigned long i = 0; i < 5; i++) {
-        char* s = PTRAT(a, 0x30 + i * 4);
-        U32AT(s, 0x30) |= 3;
-        U32AT(s, 0x3C) = 0;
+        U32AT(((char**)(a + 0x30))[i], 0x30) |= 3;
+        U32AT(((char**)(a + 0x30))[i], 0x3C) = 0;
     }
     memset(a + 0xDC, 0, 8);
-    unsigned long shift = 5;
-    unsigned long n = 1;
-    n <<= shift;
-    U32AT(a, 0xFC) = shift;
     U16AT(a, 0xDC) = 0xFFFF;
     U16AT(a, 0xDE) = 0xFFFF;
+    U32AT(a, 0xFC) = 5;
+    n = 1 << U32AT(a, 0xFC);
     U32AT(a, 0x100) = n - 1;
     S32AT(a, 0xE8) = -1;
     if (n > U32AT(a, 0xF4)) {
-        ((TOOvector<TOOhash<unsigned long, TOOvector<EVE_tt_Signal*, unsigned long, 0>*, 4>::Element, unsigned long, 0>*)(a + 0xEC))->SetMaxSize(n);
+        ((ACT_SigVec*)(a + 0xEC))->SetMaxSize(n);
     }
     U32AT(a, 0xF0) = n;
     fn_80087920(a + 0xE8);
@@ -824,13 +811,12 @@ extern "C" char* fn_80087698(char* a) {
     U32AT(a, 0x114) = 0;
     U8AT(a, 0x120) = 0;
     U32AT(a, 0x118) = 1;
-    U8AT(a, 0x121) = 0xFF;
-    lbl_8054DDA8 = lbl_8054DDA8 + 1;
+    *(signed char*)(a + 0x121) = -1;
+    lbl_8054DDA8++;
     return a;
 }
 
 // 0x80087830: reset an ACT slot (fields at +0x0..+0x1D4, lists at +0x4 / +0x28 / +0x50 / +0xE0 / +0x178).
-// NONMATCHING: 84.7% store order of the slot reset and memset calls
 extern "C" void fn_80087830(char* a) {
     U32AT(a, 0) = 0;
     U32AT(a, 0x1AC) = 0;
@@ -838,14 +824,14 @@ extern "C" void fn_80087830(char* a) {
     U16AT(a, 0x1B4) = 0xFFFF;
     U8AT(a, 0x1B6) = 0;
     U8AT(a, 0x1B7) = 0;
-    FLTAT(a, 0x1B8) = lbl_8054F060;
-    FLTAT(a, 0x1BC) = lbl_8054F060;
-    FLTAT(a, 0x1C0) = lbl_8054F060;
+    FLTAT(a, 0x1B8) = 0.0f;
+    FLTAT(a, 0x1BC) = 0.0f;
+    FLTAT(a, 0x1C0) = 0.0f;
     U16AT(a, 0x1C4) = 0xFFFF;
-    FLTAT(a, 0x1C8) = lbl_8054F060;
+    FLTAT(a, 0x1C8) = 0.0f;
     U32AT(a, 0x1CC) = 0;
     U16AT(a, 0x1D0) = 0xFFFF;
-    FLTAT(a, 0x1D4) = lbl_8054F078;
+    FLTAT(a, 0x1D4) = 1.0f;
     memset(a + 4, 0, 0x24);
     memset(a + 0x28, 0, 0x18);
     memset(a + 0x178, 0, 0x34);
@@ -854,7 +840,7 @@ extern "C" void fn_80087830(char* a) {
     U16AT(a, 0x48) = 0xFFFF;
     U8AT(a, 0x4A) = 0xFF;
     U8AT(a, 0x4B) = 1;
-    FLTAT(a, 0x4C) = lbl_8054F078;
+    FLTAT(a, 0x4C) = 1.0f;
     fn_80085184(a + 0x50);
     fn_80085184(a + 0xE0);
     U32AT(a, 0x170) = 0;

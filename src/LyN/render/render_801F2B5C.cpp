@@ -1,913 +1,821 @@
-// Render helper block 0x801F2B5C-0x801F5804 (packet D0143, part of the renderer TU).
-// FBlk_ = table block: a (+0x00: lo, hi, step, mul; flag words at a[5+v]), nk (+0x08: bit planes),
-// p (+0x10: count at p[0], limit at p[1]), tab (+0x14: per-value row pointers), acc20 (+0x20), acc24 (+0x24).
+// libvorbis 1.1.2 block 0x801F2B5C-0x801F5804 (packet D0143): res0.c (residue 0/1/2 forward/inverse),
+// sharedbook.c (codebook construction) and smallft.c (drfti1, fdrffti, dradf2). The library TU was built
+// for speed: -O4,p (optimize_for_size off), no auto-inlining, function alignment 4 (no loop padding nops),
+// and MSL declares the math functions without side effects (__attribute__((const)): loads are CSE'd across them).
 #include "LyN/lyn.h"
+#pragma optimize_for_size off
+#pragma function_align 4
+#pragma auto_inline off
+
+typedef unsigned int ogg_uint32_t;
+
+struct oggpack_buffer;
+
+struct vorbis_block {
+    float** pcm;                // +0x00
+    char opb[0x14];             // +0x04 oggpack_buffer
+    long lW;                    // +0x18
+    long W;                     // +0x1C
+    long nW;                    // +0x20
+    int pcmend;                 // +0x24
+};
+
+struct encode_aux_nearestmatch {
+    long* ptr0;
+    long* ptr1;
+    long* p;
+    long* q;
+    long aux;
+    long alloc;
+};
+
+struct encode_aux_threshmatch {
+    float* quantthresh;
+    long* quantmap;
+    int quantvals;
+    int threshvals;
+};
+
+struct static_codebook {
+    long dim;                   // +0x00
+    long entries;               // +0x04
+    long* lengthlist;           // +0x08
+    int maptype;                // +0x0C
+    long q_min;                 // +0x10
+    long q_delta;               // +0x14
+    int q_quant;                // +0x18
+    int q_sequencep;            // +0x1C
+    long* quantlist;            // +0x20
+    encode_aux_nearestmatch* nearest_tree;  // +0x24
+    encode_aux_threshmatch* thresh_tree;    // +0x28
+    void* pigeon_tree;          // +0x2C
+    int allocedp;               // +0x30
+};
+
+struct codebook {
+    long dim;                   // +0x00
+    long entries;               // +0x04
+    long used_entries;          // +0x08
+    const static_codebook* c;   // +0x0C
+    float* valuelist;           // +0x10
+    ogg_uint32_t* codelist;     // +0x14
+    int* dec_index;             // +0x18
+    char* dec_codelengths;      // +0x1C
+    ogg_uint32_t* dec_firsttable;  // +0x20
+    int dec_firsttablen;        // +0x24
+    int dec_maxlength;          // +0x28
+};
+
+struct vorbis_info_residue0 {
+    long begin;                 // +0x00
+    long end;                   // +0x04
+    int grouping;               // +0x08
+    int partitions;             // +0x0C
+    int groupbook;              // +0x10
+    int secondstages[64];       // +0x14
+    int booklist[256];
+};
+
+struct vorbis_look_residue0 {
+    vorbis_info_residue0* info; // +0x00
+    int parts;                  // +0x04
+    int stages;                 // +0x08
+    codebook* fullbooks;        // +0x0C
+    codebook* phrasebook;       // +0x10
+    codebook*** partbooks;      // +0x14
+    int partvals;               // +0x18
+    int** decodemap;            // +0x1C
+    long postbits;              // +0x20
+    long phrasebits;            // +0x24
+    long frames;                // +0x28
+};
 
 extern "C" void* memset(void*, int, unsigned long);
-extern "C" long fn_801FD2D4(long* p, long v, void* ctx);
+extern "C" void qsort(void* base, unsigned long n, unsigned long size, int (*cmp)(const void*, const void*));
+extern "C" double ldexp(double x, int e) __attribute__((const));
+extern "C" double floor(double x) __attribute__((const));
+extern "C" double cos(double x) __attribute__((const));
+extern "C" double sin(double x) __attribute__((const));
+extern "C" double fn_802B845C(double x, double y) __attribute__((const));         // pow
+extern "C" double fn_801F03C8(double x) __attribute__((const));                   // fabs (out of line)
+extern "C" void* fn_801E8C00(unsigned long bytes);         // _ogg_malloc
+extern "C" void* fn_801E8BAC(long n, long size);           // _ogg_calloc
+extern "C" void fn_801E8C68(void* p);                      // _ogg_free
+extern "C" void* fn_801FB630(vorbis_block* vb, long bytes);   // _vorbis_block_alloc
+extern "C" int fn_801FD2D4(codebook* book, int a, oggpack_buffer* b);    // vorbis_book_encode
+extern "C" long fn_801FD524(codebook* book, oggpack_buffer* b);          // vorbis_book_decode
+extern "C" long fn_801FD564(codebook* book, float* a, oggpack_buffer* b, int n);  // vorbis_book_decodevs_add
+extern "C" long fn_801FD7B8(codebook* book, float* a, oggpack_buffer* b, int n);  // vorbis_book_decodev_add
+extern "C" long fn_801FDA84(codebook* book, float** a, long off, int ch, oggpack_buffer* b, int n);  // decodevv_add
+extern "C" int fn_801F26AC(oggpack_buffer* opb, float* vec, int n, codebook* book, long* acc);  // _encodepart
+extern "C" long** fn_801F272C(vorbis_block* vb, vorbis_look_residue0* vl, float** in, int ch);  // _01class
+extern "C" long** fn_801F29A4(vorbis_block* vb, vorbis_look_residue0* vl, float** in, int ch);  // _2class
 
-struct FBlk_ {
-    long* a;                    // +0x00
-    char p04[4];
-    long nk;                    // +0x08
-    char p0c[4];
-    long* p;                    // +0x10
-    long* tab;                  // +0x14
-    char p18[4];
-    long* t1c;                  // +0x1C
-    long acc20;                 // +0x20
-    long acc24;                 // +0x24
-};
+// _01forward
+extern "C" int fn_801F2B5C(oggpack_buffer* opb, vorbis_block* vb, vorbis_look_residue0* look, float** in, int ch,
+                           long** partword, int (*encode)(oggpack_buffer*, float*, int, codebook*, long*)) {
+    long i, j, k, s;
+    vorbis_info_residue0* info = look->info;
 
-typedef long (*FCb_)(void* ctx, char* data, long step, long flag, long zero);
+    int samples_per_partition = info->grouping;
+    int possible_partitions = info->partitions;
+    int partitions_per_word = look->phrasebook->dim;
+    int n = info->end - info->begin;
 
-// Walks the bit planes k of block s over the rows of the index table: per row j, the k==0 pass folds the
-// row values through p[0] steps (mul) and reports values under p[1]; the main pass calls cb for every set
-// flag and accumulates the results into s->acc20 and sp210[v].
-// NONMATCHING: 82.3% logic follows the asm; loop layout and register allocation differ (compiled with optimize_for_size off for the target's unroll)
-#pragma push
-#pragma optimize_for_size off
-extern "C" long fn_801F2B5C(void* ctx, void* a1, FBlk_* s, char** bases, long n, long** rows, FCb_ cb) {
-    long* a = s->a;
-    long* p = s->p;
-    long lo = a[0];
-    long step = a[2];
-    long mul = a[3];
-    long cnt = (a[1] - lo) / step;
-    long P0 = p[0];
-    long sp10[128];
-    long sp210[128];
-    memset(sp10, 0, 0x200);
-    memset(sp210, 0, 0x200);
-    for (long k = 0; k < s->nk; k++) {
-        long bit = 1L << k;
-        long j = 0;
-        long acc = 0;
-        while (j < cnt) {
-            if (k == 0) {
-                for (long i = 0; i < n; i++) {
-                    long* row = rows[i];
-                    long v = row[j];
-                    for (long m = 1; m < P0; m++) {
-                        v *= mul;
-                        if (j + m < cnt) {
-                            v += row[j + m];
-                        }
+    int partvals = n / samples_per_partition;
+    long resbits[128];
+    long resvals[128];
+
+    memset(resbits, 0, sizeof(resbits));
+    memset(resvals, 0, sizeof(resvals));
+
+    for (s = 0; s < look->stages; s++) {
+        for (i = 0; i < partvals;) {
+            if (s == 0) {
+                for (j = 0; j < ch; j++) {
+                    long val = partword[j][i];
+                    for (k = 1; k < partitions_per_word; k++) {
+                        val *= possible_partitions;
+                        if (i + k < partvals)
+                            val += partword[j][i + k];
                     }
-                    if (v < p[1]) {
-                        s->acc24 += fn_801FD2D4(p, v, ctx);
-                    }
+                    if (val < look->phrasebook->entries)
+                        look->phrasebits += fn_801FD2D4(look->phrasebook, val, opb);
                 }
             }
-            long sp414 = 0;
-            while (sp414 < P0 && j < cnt) {
-                for (long i = 0; i < n; i++) {
-                    long v = rows[i][j];
-                    if (k == 0) {
-                        sp10[v] += step;
-                    }
-                    if ((a[5 + v] & bit) != 0) {
-                        long* tv = (long*)s->tab[v];
-                        long fv = tv[k];
-                        if (fv != 0) {
-                            long r = cb(ctx, bases[i] + ((lo + acc) << 2), step, fv, 0);
-                            s->acc20 += r;
-                            sp210[v] += r;
+
+            for (k = 0; k < partitions_per_word && i < partvals; k++, i++) {
+                long offset = i * samples_per_partition + info->begin;
+
+                for (j = 0; j < ch; j++) {
+                    if (s == 0) resvals[partword[j][i]] += samples_per_partition;
+                    if (info->secondstages[partword[j][i]] & (1 << s)) {
+                        codebook* statebook = look->partbooks[partword[j][i]][s];
+                        if (statebook) {
+                            int ret;
+                            long* accumulator = 0;
+                            ret = encode(opb, in[j] + offset, samples_per_partition, statebook, accumulator);
+                            look->postbits += ret;
+                            resbits[partword[j][i]] += ret;
                         }
                     }
                 }
-                j++;
-                sp414++;
-                acc += step;
             }
         }
     }
     return 0;
 }
-#pragma pop
 
-typedef long (*FCb2_)(long flag, char* ptr, void* ctx4, long step);
-extern "C" long* fn_801FB630(void* ctx, long bytes);
-extern "C" long fn_801FD524(long* p, void* ctx4);
-extern "C" long fn_801FD564(long flag, char* ptr, void* ctx4, long step);
-extern "C" long fn_801FD7B8(long flag, char* ptr, void* ctx4, long step);
-#pragma push
-#pragma optimize_for_size off
-extern "C" long fn_801F2DE8(void* ctx, FBlk_* s, char** bases, long n, FCb2_ cb);
-extern "C" long** fn_801F272C(void* a0, void* P, char** a2, long a3);
-extern "C" long** fn_801F29A4(void* a0, void* P, long* a2, long a3);
-extern "C" long* fn_801F3BF4(long* lens, long n, long sparse);
-struct FloorS_ {
-    long a;                     // +0x00
-    long cnt;                   // +0x04
-    long* flags;                // +0x08
-    long type;                  // +0x0C
-    unsigned long w10;          // +0x10 (float-coded)
-    unsigned long w14;          // +0x14 (float-coded)
-    char p18[4];
-    long acc;                   // +0x1C
-    long* tab;                  // +0x20
-};
+// _01inverse
+extern "C" int fn_801F2DE8(vorbis_block* vb, vorbis_look_residue0* look, float** in, int ch,
+                           long (*decodepart)(codebook*, float*, oggpack_buffer*, int)) {
+    long i, j, k, l, s;
+    vorbis_info_residue0* info = look->info;
 
-extern "C" float* fn_801F4098(FloorS_* s, long n, long* idx);
-extern "C" void fn_801E8C68(void* p);
-extern "C" double ldexp(double x, int e);
-extern "C" long fn_801F26AC(void* ctx, char* ptr, long step, long flag, long zero);
+    int samples_per_partition = info->grouping;
+    int partitions_per_word = look->phrasebook->dim;
+    int n = info->end - info->begin;
 
-// Block variant of the walk above: per block of p[0] positions a row pointer table is filled (k == 0) from
-// s->t1c, then cb runs for each flagged position; a cb result of -1 or an out-of-range fill returns 0.
-// NONMATCHING: 65.5% fixed 64-entry pointer array instead of the target's alloca'd VLA (not expressible in CodeWarrior C++); loop and register layout differ
-extern "C" long fn_801F2DE8(void* ctx, FBlk_* s, char** bases, long n, FCb2_ cb) {
-    long* a = s->a;
-    long* p = s->p;
-    long lo = a[0];
-    long step = a[2];
-    long cnt = (a[1] - lo) / step;
-    long P0 = p[0];
-    long nblk = (cnt + P0 - 1) / P0;
-    long* sp8[64];
-    for (long i = 0; i < n; i++) {
-        sp8[i] = fn_801FB630(ctx, nblk * 4);
-    }
-    for (long k = 0; k < s->nk; k++) {
-        long bit = 1L << k;
-        long j = 0;
-        long blk = 0;
-        long acc = 0;
-        while (j < cnt) {
-            if (k == 0) {
-                for (long i = 0; i < n; i++) {
-                    long r = fn_801FD524(p, (char*)ctx + 4);
-                    if (r == -1) {
-                        return 0;
-                    }
-                    sp8[i][blk] = s->t1c[r];
-                    if (sp8[i][blk] == 0) {
-                        return 0;
-                    }
+    int partvals = n / samples_per_partition;
+    int partwords = (partvals + partitions_per_word - 1) / partitions_per_word;
+    int*** partword = (int***)__alloca(ch * sizeof(*partword));
+
+    for (j = 0; j < ch; j++)
+        partword[j] = (int**)fn_801FB630(vb, partwords * sizeof(*partword[j]));
+
+    for (s = 0; s < look->stages; s++) {
+        for (i = 0, l = 0; i < partvals; l++) {
+            if (s == 0) {
+                for (j = 0; j < ch; j++) {
+                    int temp = fn_801FD524(look->phrasebook, (oggpack_buffer*)vb->opb);
+                    if (temp == -1) goto eopbreak;
+                    partword[j][l] = look->decodemap[temp];
+                    if (partword[j][l] == 0) goto errout;
                 }
             }
-            long c = 0;
-            long off = 0;
-            while (c < P0 && j < cnt) {
-                for (long i = 0; i < n; i++) {
-                    long val = ((long*)sp8[i][blk])[off];
-                    if ((a[5 + val] & bit) != 0) {
-                        long* tv = (long*)s->tab[val];
-                        long fv = tv[k];
-                        if (fv != 0) {
-                            long rr = cb(fv, (char*)bases[i] + ((lo + acc) << 2), (char*)ctx + 4, step);
-                            if (rr == -1) {
-                                return 0;
-                            }
+
+            for (k = 0; k < partitions_per_word && i < partvals; k++, i++)
+                for (j = 0; j < ch; j++) {
+                    long offset = info->begin + i * samples_per_partition;
+                    if (info->secondstages[partword[j][l][k]] & (1 << s)) {
+                        codebook* stagebook = look->partbooks[partword[j][l][k]][s];
+                        if (stagebook) {
+                            if (decodepart(stagebook, in[j] + offset, (oggpack_buffer*)vb->opb,
+                                           samples_per_partition) == -1)
+                                goto eopbreak;
                         }
                     }
                 }
-                off++;
-                c++;
-                j++;
-                acc += step;
-            }
-            blk++;
         }
     }
-    return 0;
-}
-#pragma pop
 
-// Compacts the bases whose flag is set, then hands them to fn_801F2DE8 with the fn_801FD564 callback.
-// NONMATCHING: 85.0% compaction loop: target keeps the m*4 store offset (slwi) and separate flag/source pointers
-extern "C" long fn_801F3030(void* ctx, FBlk_* s, char** bases, long* flags, long n) {
-    long m = 0;
-    char** src = bases;
-    long* fp = flags;
-    for (long i = 0; i < n; i++) {
-        if (*fp != 0) {
-            bases[m] = *src;
-            m++;
-        }
-        fp++;
-        src++;
-    }
-    if (m != 0) {
-        return fn_801F2DE8(ctx, s, bases, m, fn_801FD564);
-    }
+errout:
+eopbreak:
     return 0;
 }
 
-// Accumulates float rows: for each flagged j, B[j][k] += A[j][k] for k < half (half = obj->f24 / 2), A is
-// compacted to the flagged entries, the flagged rows go through fn_801F2B5C with fn_801F26AC, and when B is set
-// B[j][k] -= A'[out][k] is applied again. Returns the fn_801F2B5C result, or 0 when nothing is flagged.
-struct OBJ308C_ {
-    char p00[0x24];
-    long f24;                   // +0x24: element count (halved below)
-};
-
-// NONMATCHING: 92.1% 8-wide unrolled float loops reproduced; the B/A row pointers are reloaded per element as in the target
-#pragma push
-#pragma optimize_for_size off
-extern "C" long fn_801F308C(void* ctx, OBJ308C_* obj, FBlk_* s, float** A, float** B, long* flags, long M,
-                            long** rows) {
-    long half = (obj->f24 + (long)((unsigned long)obj->f24 >> 31)) >> 1;
-    long out = 0;
-    for (long j = 0; j < M; j++) {
-        if (flags[j] != 0) {
-            if (B != 0 && half > 0) {
-                for (long k = 0; k < half; k++) {
-                    B[j][k] = B[j][k] + A[j][k];
-                }
-            }
-            A[out] = A[j];
-            out++;
-        }
-    }
-    if (out == 0) {
+// res0_inverse
+extern "C" int fn_801F3030(vorbis_block* vb, vorbis_look_residue0* vl, float** in, int* nonzero, int ch) {
+    int i, used = 0;
+    for (i = 0; i < ch; i++)
+        if (nonzero[i])
+            in[used++] = in[i];
+    if (used)
+        return fn_801F2DE8(vb, vl, in, used, fn_801FD564);
+    else
         return 0;
-    }
-    long ret = fn_801F2B5C(ctx, obj, s, (char**)A, out, rows, fn_801F26AC);
-    if (B == 0) {
+}
+
+// res1_forward
+extern "C" int fn_801F308C(oggpack_buffer* opb, vorbis_block* vb, vorbis_look_residue0* vl, float** in, float** out,
+                           int* nonzero, int ch, long** partword) {
+    int i, j, used = 0, n = vb->pcmend / 2;
+    for (i = 0; i < ch; i++)
+        if (nonzero[i]) {
+            if (out)
+                for (j = 0; j < n; j++)
+                    out[i][j] += in[i][j];
+            in[used++] = in[i];
+        }
+
+    if (used) {
+        int ret = fn_801F2B5C(opb, vb, vl, in, used, partword, fn_801F26AC);
+        if (out) {
+            used = 0;
+            for (i = 0; i < ch; i++)
+                if (nonzero[i]) {
+                    for (j = 0; j < n; j++)
+                        out[i][j] -= in[used][j];
+                    used++;
+                }
+        }
         return ret;
-    }
-    long oi = 0;
-    for (long j = 0; j < M; j++) {
-        if (flags[j] != 0) {
-            if (half > 0) {
-                for (long k = 0; k < half; k++) {
-                    B[j][k] = B[j][k] - A[oi][k];
-                }
-            }
-            oi++;
-        }
-    }
-    return ret;
-}
-#pragma pop
-
-// Same compaction as fn_801F3030, then tail-calls fn_801F272C.
-// NONMATCHING: 83.5% compaction loop: target keeps the m*4 store offset (slwi) and separate flag/source pointers
-extern "C" long** fn_801F34A8(void* ctx, void* s, char** bases, long* flags, long n) {
-    long m = 0;
-    char** src = bases;
-    long* fp = flags;
-    for (long i = 0; i < n; i++) {
-        if (*fp != 0) {
-            bases[m] = *src;
-            m++;
-        }
-        fp++;
-        src++;
-    }
-    if (m != 0) {
-        return fn_801F272C(ctx, s, bases, m);
-    }
-    return 0;
-}
-
-// Same compaction as fn_801F3030, with the fn_801FD7B8 callback.
-// NONMATCHING: 85.0% compaction loop: target keeps the m*4 store offset (slwi) and separate flag/source pointers
-extern "C" long fn_801F34FC(void* ctx, FBlk_* s, char** bases, long* flags, long n) {
-    long m = 0;
-    char** src = bases;
-    long* fp = flags;
-    for (long i = 0; i < n; i++) {
-        if (*fp != 0) {
-            bases[m] = *src;
-            m++;
-        }
-        fp++;
-        src++;
-    }
-    if (m != 0) {
-        return fn_801F2DE8(ctx, s, bases, m, fn_801FD7B8);
-    }
-    return 0;
-}
-
-// Counts the set flags; if any, tail-calls fn_801F29A4 with the full count (bases untouched).
-extern "C" long** fn_801F3558(void* ctx, void* s, long* a2, long* flags, long n) {
-    long cnt = 0;
-    long* fp = flags;
-    for (long i = 0; i < n; i++) {
-        if (*fp != 0) {
-            cnt++;
-        }
-        fp++;
-    }
-    if (cnt != 0) {
-        return fn_801F29A4(ctx, s, a2, n);
-    }
-    return 0;
-}
-
-// Transposed variant of fn_801F308C: buf[j + k*M] = A[j][k] for every j (flags only count), fn_801F2B5C runs on
-// the single buffer when any flag is set, then B[j][k] += A[j][k] - buf[j + k*M] for every j (when B is set).
-// NONMATCHING: 53.8% 8-wide unrolled loops: fill and accumulate reach the target shape only partly; buf spill/reload differs
-#pragma push
-#pragma optimize_for_size off
-extern "C" long fn_801F3598(void* ctx, OBJ308C_* obj, FBlk_* s, float** A, float** B, long* flags, long M,
-                            long** rows) {
-    long half = (obj->f24 + (long)((unsigned long)obj->f24 >> 31)) >> 1;
-    float* buf = (float*)fn_801FB630(obj, M * half * 4);
-    long out = 0;
-    for (long j = 0; j < M; j++) {
-        if (flags[j] != 0) {
-            out++;
-        }
-        float* a0 = A[j];
-        for (long k = 0; k < half; k++) {
-            buf[j + k * M] = a0[k];
-        }
-    }
-    if (out == 0) {
+    } else {
         return 0;
     }
-    long ret = fn_801F2B5C(ctx, obj, s, (char**)&buf, 1, rows, fn_801F26AC);
-    if (B != 0) {
-        for (long j = 0; j < M; j++) {
-            float* a = A[j];
-            float* b = B[j];
-            for (long k = 0; k < half; k++) {
-                b[k] = b[k] + (a[k] - buf[j + k * M]);
+}
+
+// res1_class
+extern "C" long** fn_801F34A8(vorbis_block* vb, vorbis_look_residue0* vl, float** in, int* nonzero, int ch) {
+    int i, used = 0;
+    for (i = 0; i < ch; i++)
+        if (nonzero[i])
+            in[used++] = in[i];
+    if (used)
+        return fn_801F272C(vb, vl, in, used);
+    else
+        return 0;
+}
+
+// res1_inverse
+extern "C" int fn_801F34FC(vorbis_block* vb, vorbis_look_residue0* vl, float** in, int* nonzero, int ch) {
+    int i, used = 0;
+    for (i = 0; i < ch; i++)
+        if (nonzero[i])
+            in[used++] = in[i];
+    if (used)
+        return fn_801F2DE8(vb, vl, in, used, fn_801FD7B8);
+    else
+        return 0;
+}
+
+// res2_class
+extern "C" long** fn_801F3558(vorbis_block* vb, vorbis_look_residue0* vl, float** in, int* nonzero, int ch) {
+    int i, used = 0;
+    for (i = 0; i < ch; i++)
+        if (nonzero[i]) used++;
+    if (used)
+        return fn_801F29A4(vb, vl, in, ch);
+    else
+        return 0;
+}
+
+// res2_forward
+extern "C" int fn_801F3598(oggpack_buffer* opb, vorbis_block* vb, vorbis_look_residue0* vl, float** in, float** out,
+                           int* nonzero, int ch, long** partword) {
+    long i, j, k, n = vb->pcmend / 2, used = 0;
+
+    float* work = (float*)fn_801FB630(vb, ch * n * sizeof(*work));
+    for (i = 0; i < ch; i++) {
+        float* pcm = in[i];
+        if (nonzero[i]) used++;
+        for (j = 0, k = i; j < n; j++, k += ch)
+            work[k] = pcm[j];
+    }
+
+    if (used) {
+        int ret = fn_801F2B5C(opb, vb, vl, &work, 1, partword, fn_801F26AC);
+        if (out) {
+            for (i = 0; i < ch; i++) {
+                float* pcm = in[i];
+                float* sofar = out[i];
+                for (j = 0, k = i; j < n; j++, k += ch)
+                    sofar[j] += pcm[j] - work[k];
             }
         }
-    }
-    return ret;
-}
-#pragma pop
-
-// Block walk over the bit planes like fn_801F2DE8, but one row pointer per block (no per-bases loop): the k == 0
-// pass fills the block table from s->t1c, then fn_801FDA84 runs for each flagged position. Returns 0 when all flags
-// are zero, when the fill fails, or when the callback returns -1.
-extern "C" long fn_801FDA84(long flag, char** bases, long pos, long n, void* ctx4, long step);
-
-// NONMATCHING: 95.9% register allocation of the block pointer differs (logic verified against the asm)
-extern "C" long fn_801F39C8(void* ctx, FBlk_* s, char** bases, long* flags, long n) {
-    long* a = s->a;
-    long step = a[2];
-    long cnt = (a[1] - a[0]) / step;
-    long P0 = s->p[0];
-    long* buf = (long*)fn_801FB630(ctx, ((cnt + P0 - 1) / P0) * 4);
-    long* fp = flags;
-    long first = 0;
-    while (first < n) {
-        if (*fp != 0) {
-            break;
-        }
-        fp++;
-        first++;
-    }
-    if (first == n) {
+        return ret;
+    } else {
         return 0;
     }
-    for (long k = 0; k < s->nk; k++) {
-        long bit = 1L << k;
-        long j = 0;
-        long acc = 0;
-        long* bp = buf;
-        while (j < cnt) {
-            if (k == 0) {
-                long r = fn_801FD524(s->p, (char*)ctx + 4);
-                if (r == -1) {
-                    goto END;
-                }
-                *bp = s->t1c[r];
-                if (*bp == 0) {
-                    goto END;
-                }
+}
+
+// res2_inverse
+extern "C" int fn_801F39C8(vorbis_block* vb, vorbis_look_residue0* look, float** in, int* nonzero, int ch) {
+    long i, k, l, s;
+    vorbis_info_residue0* info = look->info;
+
+    int samples_per_partition = info->grouping;
+    int partitions_per_word = look->phrasebook->dim;
+    int n = info->end - info->begin;
+
+    int partvals = n / samples_per_partition;
+    int partwords = (partvals + partitions_per_word - 1) / partitions_per_word;
+    int** partword = (int**)fn_801FB630(vb, partwords * sizeof(*partword));
+
+    for (i = 0; i < ch; i++) if (nonzero[i]) break;
+    if (i == ch) return 0;
+
+    for (s = 0; s < look->stages; s++) {
+        for (i = 0, l = 0; i < partvals; l++) {
+            if (s == 0) {
+                int temp = fn_801FD524(look->phrasebook, (oggpack_buffer*)vb->opb);
+                if (temp == -1) goto eopbreak;
+                partword[l] = look->decodemap[temp];
+                if (partword[l] == 0) goto errout;
             }
-            long c = 0;
-            while (c < P0 && j < cnt) {
-                long v = ((long*)(*bp))[c];
-                if ((a[5 + v] & bit) != 0) {
-                    long fv = ((long*)s->tab[v])[k];
-                    if (fv != 0) {
-                        long rr = fn_801FDA84(fv, bases, a[0] + acc, n, (char*)ctx + 4, step);
-                        if (rr == -1) {
-                            goto END;
-                        }
+
+            for (k = 0; k < partitions_per_word && i < partvals; k++, i++)
+                if (info->secondstages[partword[l][k]] & (1 << s)) {
+                    codebook* stagebook = look->partbooks[partword[l][k]][s];
+                    if (stagebook) {
+                        if (fn_801FDA84(stagebook, in, i * samples_per_partition + info->begin, ch,
+                                        (oggpack_buffer*)vb->opb, samples_per_partition) == -1)
+                            goto eopbreak;
                     }
                 }
-                c++;
-                j++;
-                acc += step;
-            }
-            bp++;
         }
     }
-END:
+
+errout:
+eopbreak:
     return 0;
 }
 
-// Bit length of v (number of significant bits, 0 for 0).
-extern "C" long fn_801F3B74(unsigned long v) {
-    long n = 0;
-    while (v != 0) {
-        n++;
+// _ilog
+extern "C" long fn_801F3B74(unsigned int v) {
+    long ret = 0;
+    while (v) {
+        ret++;
         v >>= 1;
     }
-    return n;
+    return ret;
 }
 
-// Decodes a packed float word: 21-bit mantissa (low bits), exponent in bits 21..30, sign in bit 31.
-extern "C" float fn_801F3B94(unsigned long w) {
-    int e = (int)(w & 0x7FE00000UL) >> 21;
-    double m = (double)(long)(w & 0x1FFFFFUL);
-    if ((w & 0x80000000UL) != 0) {
-        m = -m;
-    }
-    return (float)ldexp(m, e - 0x314);
+// _float32_unpack
+extern "C" float fn_801F3B94(long val) {
+    double mant = val & 0x1fffff;
+    int sign = val & 0x80000000;
+    long exp = (val & 0x7fe00000L) >> 21;
+    if (sign) mant = -mant;
+    return ldexp(mant, exp - (21 - 1) - 768);
 }
 
-// Vorbis-style codebook word builder (_make_words): canonical codeword markers for lengths lens[0..n-1]
-// (sparse != 0 keeps only the used entries), then each emitted word is bit-reversed over its length.
-// Returns the word array, or 0 when the length table over-populates the tree.
-extern "C" void* fn_801E8C00(unsigned long bytes);
+// _make_words
+extern "C" ogg_uint32_t* fn_801F3BF4(long* l, long n, long sparsecount) {
+    long i, j, count = 0;
+    ogg_uint32_t marker[33];
+    ogg_uint32_t* r = (ogg_uint32_t*)fn_801E8C00((sparsecount ? sparsecount : n) * sizeof(*r));
+    memset(marker, 0, sizeof(marker));
 
-// NONMATCHING: 48.9% unrolled bit loops and register use differ
-extern "C" long* fn_801F3BF4(long* lens, long n, long sparse) {
-    long size = (sparse != 0) ? sparse : n;
-    long* out = (long*)fn_801E8C00(size * 4);
-    unsigned long marker[33];
-    memset(marker, 0, 0x84);
-    long cnt = 0;
-    for (long i = 0; i < n; i++) {
-        long len = lens[i];
-        if (len > 0) {
-            unsigned long entry = marker[len];
-            if (len < 32 && (entry >> len) != 0) {
-                fn_801E8C68(out);
+    for (i = 0; i < n; i++) {
+        long length = l[i];
+        if (length > 0) {
+            ogg_uint32_t entry = marker[length];
+
+            if (length < 32 && (entry >> length)) {
+                fn_801E8C68(r);
                 return 0;
             }
-            out[cnt] = (long)entry;
-            cnt++;
-            for (long j = len; j > 0; j--) {
-                if ((marker[j] & 1) != 0) {
-                    if (j == 1) {
-                        marker[1]++;
-                    } else {
-                        marker[j] = marker[j - 1] << 1;
+            r[count++] = entry;
+
+            {
+                for (j = length; j > 0; j--) {
+                    if (marker[j] & 1) {
+                        if (j == 1)
+                            marker[1]++;
+                        else
+                            marker[j] = marker[j - 1] << 1;
+                        break;
                     }
-                    break;
+                    marker[j]++;
                 }
-                marker[j]++;
             }
-            for (long j = len + 1; j < 33; j++) {
+
+            for (j = length + 1; j < 33; j++)
                 if ((marker[j] >> 1) == entry) {
                     entry = marker[j];
                     marker[j] = marker[j - 1] << 1;
-                } else {
+                } else
                     break;
-                }
-            }
-        } else if (sparse == 0) {
-            cnt++;
-        }
+        } else if (sparsecount == 0)
+            count++;
     }
-    long wr = 0;
-    long idx = 0;
-    for (long i = 0; i < n; i++) {
-        long len = lens[i];
-        unsigned long code = 0;
-        if (len > 0) {
-            unsigned long w = (unsigned long)out[idx];
-            for (long b = 0; b < len; b++) {
-                code = (code << 1) | ((w >> b) & 1);
-            }
-        }
-        if (sparse == 0 || len != 0) {
-            out[wr] = (long)code;
-            wr++;
-            idx++;
-        }
-    }
-    return out;
-}
 
-// Integer a-th root of b (s[1]) with exponent a (s[0]): starts from floor(pow(b, 1/a)) and steps r until
-// r^a <= b < (r+1)^a. Returns r.
-extern "C" double fn_802B845C(double x, double y);
-extern "C" double floor(double x);
+    for (i = 0, count = 0; i < n; i++) {
+        ogg_uint32_t temp = 0;
+        for (j = 0; j < l[i]; j++) {
+            temp <<= 1;
+            temp |= (r[count] >> j) & 1;
+        }
 
-// NONMATCHING: 86.9% unrolled power loop (compiler 8x unroll with a remainder loop) reproduced; s[] reloads and guards differ
-#pragma push
-#pragma optimize_for_size off
-extern "C" long fn_801F3F10(long* s) {
-    long a = s[0];
-    long b = s[1];
-    float inv = 1.0f / (float)a;
-    long r = (long)floor(fn_802B845C((double)b, (double)inv));
-    for (;;) {
-        long p = 1;
-        long q = 1;
-        for (long t = 0; t < a; t++) {
-            p *= r;
-            q *= r + 1;
-        }
-        if (p <= b && q > b) {
-            break;
-        }
-        if (p <= b) {
-            r++;
-        } else {
-            r--;
-        }
+        if (sparsecount) {
+            if (l[i])
+                r[count++] = temp;
+        } else
+            r[count++] = temp;
     }
+
     return r;
 }
-#pragma pop
 
-// Curve synthesis: builds the output table (s->a values per taken entry) from the float-coded parameters
-// f29 (s->w10) and f30 (s->w14) and the integer table s->tab. type 1 spreads entries with the integer root
-// fn_801F3F10; type 2 reads tab[j + i*a] directly. Each value is f28 + (f30 * |tab| + f29), with f28 carried
-// forward when s->acc is set. Returns the output array, or 0 for types other than 1 and 2.
-extern "C" double fn_801F03C8(double x);
-extern "C" float* fn_801E8BAC(long n, long size);
+// _book_maptype1_quantvals
+extern "C" long fn_801F3F10(const static_codebook* b) {
+    long vals = floor(fn_802B845C((float)b->entries, 1.f / b->dim));
 
-// NONMATCHING: 87.1% saved-FPR prologue (target saves r20-r31) and loop order differ
-extern "C" float* fn_801F4098(FloorS_* s, long n, long* idx) {
-    if ((unsigned long)(s->type - 1) > 1) {
-        return 0;
-    }
-    float f29 = fn_801F3B94(s->w10);
-    float f30 = fn_801F3B94(s->w14);
-    float* out = fn_801E8BAC(n * s->a, 4);
-    long taken = 0;
-    if (s->type == 1) {
-        long root = fn_801F3F10((long*)s);
-        for (long i = 0; i < s->cnt; i++) {
-            if ((idx == 0) || (s->flags[i] != 0)) {
-                float f28 = 0.0f;
-                long mul = 1;
-                for (long j = 0; j < s->a; j++) {
-                    long t = (i / mul) % root;
-                    float v = (float)((double)f28 + ((double)f30 * fn_801F03C8((double)(float)s->tab[t]) + (double)f29));
-                    if (s->acc != 0) {
-                        f28 = v;
-                    }
-                    if (idx != 0) {
-                        out[j + s->a * idx[taken]] = v;
-                    } else {
-                        out[j + s->a * taken] = v;
-                    }
-                    mul *= root;
-                }
-                taken++;
-            }
+    while (1) {
+        long acc = 1;
+        long acc1 = 1;
+        int i;
+        for (i = 0; i < b->dim; i++) {
+            acc *= vals;
+            acc1 *= vals + 1;
         }
-    } else {
-        for (long i = 0; i < s->cnt; i++) {
-            if ((idx == 0) || (s->flags[i] != 0)) {
-                float f28 = 0.0f;
-                for (long j = 0; j < s->a; j++) {
-                    float v = (float)((double)f28 + ((double)f30 * fn_801F03C8((double)(float)s->tab[j + i * s->a]) + (double)f29));
-                    if (s->acc != 0) {
-                        f28 = v;
-                    }
-                    if (idx != 0) {
-                        out[j + s->a * idx[taken]] = v;
-                    } else {
-                        out[j + s->a * taken] = v;
-                    }
-                }
-                taken++;
-            }
-        }
-    }
-    return out;
-}
-
-// Releases the buffers of a 0x34-byte object when its flag at +0x30 is set (sub-blocks at +0x24 and +0x28),
-// then clears the object.
-struct Sub24_4374_ { void* a0; void* a4; void* a8; void* aC; };
-struct Sub28_4374_ { void* a0; void* a4; };
-struct Self4374_ {
-    char p00[8];
-    void* f08;                  // +0x08
-    char p0c[0x14];
-    void* f20;                  // +0x20
-    Sub24_4374_* f24;           // +0x24
-    Sub28_4374_* f28;           // +0x28
-    char p2c[4];
-    long f30;                   // +0x30
-};
-
-extern "C" void fn_801F4374(Self4374_* self) {
-    if (self->f30 != 0) {
-        if (self->f20 != 0) {
-            fn_801E8C68(self->f20);
-        }
-        if (self->f08 != 0) {
-            fn_801E8C68(self->f08);
-        }
-        if (self->f24 != 0) {
-            fn_801E8C68(self->f24->a0);
-            fn_801E8C68(self->f24->a4);
-            fn_801E8C68(self->f24->a8);
-            fn_801E8C68(self->f24->aC);
-            memset(self->f24, 0, 0x18);
-            fn_801E8C68(self->f24);
-        }
-        if (self->f28 != 0) {
-            fn_801E8C68(self->f28->a0);
-            fn_801E8C68(self->f28->a4);
-            memset(self->f28, 0, 0x10);
-            fn_801E8C68(self->f28);
-        }
-        memset(self, 0, 0x34);
-    }
-}
-
-// Releases the sub-objects of self when the flag at +0x30 is set.
-struct SelfTail4460_ {
-    char p00[0x30];
-    long f30;                   // +0x30
-};
-
-extern "C" void fn_801F4460(SelfTail4460_* self) {
-    if (self->f30 != 0) {
-        fn_801F4374((Self4374_*)self);
-        fn_801E8C68(self);
-    }
-}
-
-// Frees the five owned pointers of self (+0x10..+0x20) and clears the 0x2C-byte record.
-struct Rec44A0_ {
-    char p00[0x10];
-    void* p10;                  // +0x10
-    void* p14;                  // +0x14
-    void* p18;                  // +0x18
-    void* p1c;                  // +0x1C
-    void* p20;                  // +0x20
-};
-
-extern "C" void fn_801F44A0(Rec44A0_* self) {
-    if (self->p10 != 0) {
-        fn_801E8C68(self->p10);
-    }
-    if (self->p14 != 0) {
-        fn_801E8C68(self->p14);
-    }
-    if (self->p18 != 0) {
-        fn_801E8C68(self->p18);
-    }
-    if (self->p1c != 0) {
-        fn_801E8C68(self->p1c);
-    }
-    if (self->p20 != 0) {
-        fn_801E8C68(self->p20);
-    }
-    memset(self, 0, 0x2c);
-}
-
-// Initialises a 0x2C-byte record from src: copies src[0], src[1] twice, stores src itself at +0x0C,
-// and fills the two sub-results at +0x14 (fn_801F3BF4) and +0x10 (fn_801F4098).
-// NONMATCHING: 74.5% register order of field stores differs; target saves r30/r31 with stw, not stmw
-extern "C" long fn_801F452C(long* self, long* src) {
-    memset(self, 0, 0x2c);
-    long w1 = src[1];
-    self[3] = (long)src;
-    self[1] = w1;
-    self[2] = w1;
-    self[0] = src[0];
-    self[5] = (long)fn_801F3BF4((long*)src[2], w1, 0);
-    self[4] = (long)fn_801F4098((FloorS_*)src, w1, 0);
-    return 0;
-}
-
-// 32-bit bit reversal (byte swap, then nibble, pair and bit swaps), written with the target's mask steps.
-// NONMATCHING: 73.8% same ops as the target (bit reversal by mask steps); constant loads and register use differ
-extern "C" unsigned long fn_801F45AC(unsigned long x) {
-    unsigned long r0 = ((x << 16) & 0xFFFF0000UL) | (x >> 16);
-    unsigned long r11 = r0 >> 8;
-    unsigned long r9 = r0 << 8;
-    unsigned long r10 = (r11 & 0xFFUL) | (r11 & 0x00FF0000UL);
-    r0 = (r9 & 0x0000FF00UL) | (r9 & 0xFF000000UL);
-    r10 |= r0;
-    unsigned long r8 = (r10 >> 4) & 0x0F0F0F0FUL;
-    unsigned long r3 = ((r10 << 4) & 0xF0F0F0F0UL) | r8;
-    unsigned long r6 = (r3 >> 2) & 0x33333333UL;
-    r3 = ((r3 << 2) & 0xCCCCCCCCUL) | r6;
-    unsigned long r4 = (r3 >> 1) & 0x55555555UL;
-    r3 = ((r3 << 1) & 0xAAAAAAAAUL) | r4;
-    return r3;
-}
-
-// Unsigned three-way compare of **pa and **pb: 1 if a > b, -1 if a < b, 0 if equal.
-// NONMATCHING: 95.8% register order of the loads and xor/cntlzw operands differs (same logic)
-extern "C" long fn_801F4648(unsigned long** pa, unsigned long** pb) {
-    unsigned long b = **pb;
-    unsigned long a = **pa;
-    register unsigned long x = a ^ b;
-    register unsigned long s;
-    asm {
-        cntlzw s, x
-    }
-    return (long)(((a << s) >> 31) - ((b << s) >> 31));
-}
-
-// Codebook decode setup (libvorbis vorbis_book_init_decode): counts the used entries, builds the sorted
-// bit-reversed codeword list (sort by fn_801F4648), maps entries to sorted positions, fills the value table
-// (fn_801F4098), the first-level lookup table (firsttablen = ilog(used) - 4, clamped 5..8) and the search hints
-// for codewords longer than that. Returns 0 on success, -1 when the length table is invalid.
-struct CodeBook_ {
-    long dim;                   // +0x00
-    long entries;               // +0x04
-    long used;                  // +0x08
-    long f0c;                   // +0x0C
-    float* vals;                // +0x10
-    unsigned long* codelist;    // +0x14
-    long* index;                // +0x18
-    unsigned char* codelen;     // +0x1C
-    long* firsttable;           // +0x20
-    long ftlen;                 // +0x24
-    long maxlen;                // +0x28
-};
-
-extern "C" void qsort(void* base, unsigned long n, unsigned long size, long (*cmp)(unsigned long**, unsigned long**));
-
-// NONMATCHING: 40.1% in-place sorted-index map as in the target; unrolled loops and register use differ; malloc pointer array instead of VLA
-extern "C" long fn_801F4678(CodeBook_* c, FloorS_* s) {
-    memset(c, 0, 0x2C);
-    long n = 0;
-    for (long i = 0; i < s->cnt; i++) {
-        if (s->flags[i] > 0) {
-            n++;
-        }
-    }
-    c->entries = s->cnt;
-    c->used = n;
-    c->dim = s->a;
-    unsigned long* codes = (unsigned long*)fn_801F3BF4(s->flags, s->cnt, n);
-    if (codes == 0) {
-        fn_801F44A0((Rec44A0_*)c);
-        return -1;
-    }
-    unsigned long** ptrs = (unsigned long**)fn_801E8C00(n * 4);
-    long* map = (long*)ptrs;
-    for (long i = 0; i < n; i++) {
-        codes[i] = fn_801F45AC(codes[i]);
-        ptrs[i] = &codes[i];
-    }
-    qsort(ptrs, n, 4, fn_801F4648);
-    for (long i = 0; i < n; i++) {
-        map[ptrs[i] - codes] = i;
-    }
-    c->codelist = (unsigned long*)fn_801E8C00(n * 4);
-    for (long i = 0; i < n; i++) {
-        c->codelist[map[i]] = codes[i];
-    }
-    fn_801E8C68(codes);
-    c->vals = fn_801F4098(s, n, map);
-    c->index = (long*)fn_801E8C00(n * 4);
-    long k = 0;
-    for (long i = 0; i < s->cnt; i++) {
-        if (s->flags[i] > 0) {
-            c->index[map[k]] = i;
-            k++;
-        }
-    }
-    c->codelen = (unsigned char*)fn_801E8C00(n);
-    k = 0;
-    for (long i = 0; i < s->cnt; i++) {
-        if (s->flags[i] > 0) {
-            c->codelen[map[k]] = (unsigned char)s->flags[i];
-            k++;
-        }
-    }
-    fn_801E8C68(ptrs);
-    long ft = fn_801F3B74(c->used) - 4;
-    if (ft < 5) {
-        ft = 5;
-    }
-    if (ft > 8) {
-        ft = 8;
-    }
-    c->ftlen = ft;
-    long tabn = 1L << ft;
-    c->firsttable = (long*)fn_801E8BAC(tabn, 4);
-    c->maxlen = 0;
-    for (k = 0; k < n; k++) {
-        long cl = (signed char)c->codelen[k];
-        if (c->maxlen < cl) {
-            c->maxlen = cl;
-        }
-        if (cl <= ft) {
-            unsigned long orig = fn_801F45AC(c->codelist[k]);
-            for (long j = 0; j < (1L << (ft - cl)); j++) {
-                c->firsttable[orig | ((unsigned long)j << cl)] = k + 1;
-            }
-        }
-    }
-    long lo = 0;
-    long hi = 0;
-    unsigned long mask = (unsigned long)(-2L) << (31 - ft);
-    for (long i = 0; i < tabn; i++) {
-        unsigned long word = (unsigned long)i << (32 - ft);
-        if (c->firsttable[fn_801F45AC(word)] == 0) {
-            while (lo + 1 < n) {
-                if (c->codelist[lo + 1] > word) {
-                    break;
-                }
-                lo++;
-            }
-            while (hi < n && word >= (mask & c->codelist[hi])) {
-                hi++;
-            }
-            unsigned long loval = (unsigned long)lo;
-            unsigned long hival = (unsigned long)(n - hi);
-            if (loval > 0x7FFF) {
-                loval = 0x7FFF;
-            }
-            if (hival > 0x7FFF) {
-                hival = 0x7FFF;
-            }
-            c->firsttable[fn_801F45AC(word)] = (long)(0x80000000UL | (loval << 15) | hival);
-        }
-    }
-    return 0;
-}
-
-// Ogg Vorbis smallft drfti1: factorises n into ifac[2..] (ntryh 4,2,3,5, then odd steps), stores n and the factor
-// count in ifac[0..1], and fills the twiddle table wa with cos/sin pairs of (2*pi/n) * ld * fi.
-extern long lbl_80456250[4];
-extern "C" double cos(double x);
-extern "C" double sin(double x);
-
-// NONMATCHING: 85.8% factor shuffle and twiddle loops (optimize_for_size off reproduces the target unroll; register use differs)
-#pragma push
-#pragma optimize_for_size off
-extern "C" void fn_801F4D24(long n, float* wa, long* ifac) {
-    long j = -1;
-    long ntry = 0;
-    long nl = n;
-    long nf = 0;
-    for (;;) {
-        j++;
-        if (j < 4) {
-            ntry = lbl_80456250[j];
+        if (acc <= b->entries && acc1 > b->entries) {
+            return vals;
         } else {
-            ntry += 2;
-        }
-        for (;;) {
-            long nq = nl / ntry;
-            long nr = nl - ntry * nq;
-            if (nr != 0) {
-                break;
+            if (acc > b->entries) {
+                vals--;
+            } else {
+                vals++;
             }
-            nf++;
-            ifac[nf + 1] = ntry;
-            nl = nq;
-            if (ntry == 2 && nf != 1) {
-                for (long i = 1; i < nf; i++) {
-                    long ib = nf - i + 1;
-                    ifac[ib + 1] = ifac[ib];
+        }
+    }
+}
+
+// _book_unquantize
+extern "C" float* fn_801F4098(const static_codebook* b, int n, int* sparsemap) {
+    long j, k, count = 0;
+    if (b->maptype == 1 || b->maptype == 2) {
+        int quantvals;
+        float mindel = fn_801F3B94(b->q_min);
+        float delta = fn_801F3B94(b->q_delta);
+        float* r = (float*)fn_801E8BAC(n * b->dim, sizeof(*r));
+
+        switch (b->maptype) {
+        case 1:
+            quantvals = fn_801F3F10(b);
+            for (j = 0; j < b->entries; j++) {
+                if ((sparsemap && b->lengthlist[j]) || !sparsemap) {
+                    float last = 0.f;
+                    int indexdiv = 1;
+                    for (k = 0; k < b->dim; k++) {
+                        int index = (j / indexdiv) % quantvals;
+                        float val = b->quantlist[index];
+                        val = fn_801F03C8(val) * delta + mindel + last;
+                        if (b->q_sequencep) last = val;
+                        if (sparsemap)
+                            r[sparsemap[count] * b->dim + k] = val;
+                        else
+                            r[count * b->dim + k] = val;
+                        indexdiv *= quantvals;
+                    }
+                    count++;
                 }
-                ifac[2] = 2;
             }
-            if (nl == 1) {
-                break;
+            break;
+        case 2:
+            for (j = 0; j < b->entries; j++) {
+                if ((sparsemap && b->lengthlist[j]) || !sparsemap) {
+                    float last = 0.f;
+
+                    for (k = 0; k < b->dim; k++) {
+                        float val = b->quantlist[j * b->dim + k];
+                        val = fn_801F03C8(val) * delta + mindel + last;
+                        if (b->q_sequencep) last = val;
+                        if (sparsemap)
+                            r[sparsemap[count] * b->dim + k] = val;
+                        else
+                            r[count * b->dim + k] = val;
+                    }
+                    count++;
+                }
             }
-        }
-        if (nl == 1) {
             break;
         }
+
+        return r;
     }
+    return 0;
+}
+
+// vorbis_staticbook_clear
+extern "C" void fn_801F4374(static_codebook* b) {
+    if (b->allocedp) {
+        if (b->quantlist) fn_801E8C68(b->quantlist);
+        if (b->lengthlist) fn_801E8C68(b->lengthlist);
+        if (b->nearest_tree) {
+            fn_801E8C68(b->nearest_tree->ptr0);
+            fn_801E8C68(b->nearest_tree->ptr1);
+            fn_801E8C68(b->nearest_tree->p);
+            fn_801E8C68(b->nearest_tree->q);
+            memset(b->nearest_tree, 0, sizeof(*b->nearest_tree));
+            fn_801E8C68(b->nearest_tree);
+        }
+        if (b->thresh_tree) {
+            fn_801E8C68(b->thresh_tree->quantthresh);
+            fn_801E8C68(b->thresh_tree->quantmap);
+            memset(b->thresh_tree, 0, sizeof(*b->thresh_tree));
+            fn_801E8C68(b->thresh_tree);
+        }
+
+        memset(b, 0, sizeof(*b));
+    }
+}
+
+// vorbis_staticbook_destroy
+extern "C" void fn_801F4460(static_codebook* b) {
+    if (b->allocedp) {
+        fn_801F4374(b);
+        fn_801E8C68(b);
+    }
+}
+
+// vorbis_book_clear
+extern "C" void fn_801F44A0(codebook* b) {
+    if (b->valuelist) fn_801E8C68(b->valuelist);
+    if (b->codelist) fn_801E8C68(b->codelist);
+
+    if (b->dec_index) fn_801E8C68(b->dec_index);
+    if (b->dec_codelengths) fn_801E8C68(b->dec_codelengths);
+    if (b->dec_firsttable) fn_801E8C68(b->dec_firsttable);
+
+    memset(b, 0, sizeof(*b));
+}
+
+// vorbis_book_init_encode
+extern "C" int fn_801F452C(codebook* c, const static_codebook* s) {
+    memset(c, 0, sizeof(*c));
+    c->c = s;
+    c->entries = s->entries;
+    c->used_entries = s->entries;
+    c->dim = s->dim;
+    c->codelist = fn_801F3BF4(s->lengthlist, s->entries, 0);
+    c->valuelist = fn_801F4098(s, s->entries, 0);
+
+    return 0;
+}
+
+// bitreverse
+extern "C" ogg_uint32_t fn_801F45AC(ogg_uint32_t x) {
+    x = ((x >> 16) & 0x0000ffffUL) | ((x << 16) & 0xffff0000UL);
+    x = ((x >> 8) & 0x00ff00ffUL) | ((x << 8) & 0xff00ff00UL);
+    x = ((x >> 4) & 0x0f0f0f0fUL) | ((x << 4) & 0xf0f0f0f0UL);
+    x = ((x >> 2) & 0x33333333UL) | ((x << 2) & 0xccccccccUL);
+    return ((x >> 1) & 0x55555555UL) | ((x << 1) & 0xaaaaaaaaUL);
+}
+
+// sort32a
+extern "C" int fn_801F4648(const void* a, const void* b) {
+    return (**(ogg_uint32_t**)a > **(ogg_uint32_t**)b) - (**(ogg_uint32_t**)a < **(ogg_uint32_t**)b);
+}
+
+// vorbis_book_init_decode
+extern "C" int fn_801F4678(codebook* c, const static_codebook* s) {
+    int i, j, n = 0, tabn;
+    int* sortindex;
+    memset(c, 0, sizeof(*c));
+
+    for (i = 0; i < s->entries; i++)
+        if (s->lengthlist[i] > 0)
+            n++;
+
+    c->entries = s->entries;
+    c->used_entries = n;
+    c->dim = s->dim;
+
+    {
+        ogg_uint32_t* codes = fn_801F3BF4(s->lengthlist, s->entries, c->used_entries);
+        ogg_uint32_t** codep = (ogg_uint32_t**)__alloca(sizeof(*codep) * n);
+
+        if (codes == 0) goto err_out;
+
+        for (i = 0; i < n; i++) {
+            codes[i] = fn_801F45AC(codes[i]);
+            codep[i] = codes + i;
+        }
+
+        qsort(codep, n, sizeof(*codep), fn_801F4648);
+
+        sortindex = (int*)__alloca(n * sizeof(*sortindex));
+        c->codelist = (ogg_uint32_t*)fn_801E8C00(n * sizeof(*c->codelist));
+        for (i = 0; i < n; i++) {
+            int position = codep[i] - codes;
+            sortindex[position] = i;
+        }
+
+        for (i = 0; i < n; i++)
+            c->codelist[sortindex[i]] = codes[i];
+        fn_801E8C68(codes);
+    }
+
+    c->valuelist = fn_801F4098(s, n, sortindex);
+    c->dec_index = (int*)fn_801E8C00(n * sizeof(*c->dec_index));
+
+    for (n = 0, i = 0; i < s->entries; i++)
+        if (s->lengthlist[i] > 0)
+            c->dec_index[sortindex[n++]] = i;
+
+    c->dec_codelengths = (char*)fn_801E8C00(n * sizeof(*c->dec_codelengths));
+    for (n = 0, i = 0; i < s->entries; i++)
+        if (s->lengthlist[i] > 0)
+            c->dec_codelengths[sortindex[n++]] = s->lengthlist[i];
+
+    c->dec_firsttablen = fn_801F3B74(c->used_entries) - 4;
+    if (c->dec_firsttablen < 5) c->dec_firsttablen = 5;
+    if (c->dec_firsttablen > 8) c->dec_firsttablen = 8;
+
+    tabn = 1 << c->dec_firsttablen;
+    c->dec_firsttable = (ogg_uint32_t*)fn_801E8BAC(tabn, sizeof(*c->dec_firsttable));
+    c->dec_maxlength = 0;
+
+    for (i = 0; i < n; i++) {
+        if (c->dec_maxlength < c->dec_codelengths[i])
+            c->dec_maxlength = c->dec_codelengths[i];
+        if (c->dec_codelengths[i] <= c->dec_firsttablen) {
+            ogg_uint32_t orig = fn_801F45AC(c->codelist[i]);
+            for (j = 0; j < (1 << (c->dec_firsttablen - c->dec_codelengths[i])); j++)
+                c->dec_firsttable[orig | (j << c->dec_codelengths[i])] = i + 1;
+        }
+    }
+
+    {
+        ogg_uint32_t mask = 0xfffffffeUL << (31 - c->dec_firsttablen);
+        long lo = 0, hi = 0;
+
+        for (i = 0; i < tabn; i++) {
+            ogg_uint32_t word = i << (32 - c->dec_firsttablen);
+            if (c->dec_firsttable[fn_801F45AC(word)] == 0) {
+                while ((lo + 1) < n && c->codelist[lo + 1] <= word) lo++;
+                while (hi < n && word >= (c->codelist[hi] & mask)) hi++;
+
+                {
+                    unsigned long loval = lo;
+                    unsigned long hival = n - hi;
+
+                    if (loval > 0x7fff) loval = 0x7fff;
+                    if (hival > 0x7fff) hival = 0x7fff;
+                    c->dec_firsttable[fn_801F45AC(word)] = 0x80000000UL | (loval << 15) | hival;
+                }
+            }
+        }
+    }
+
+    return 0;
+err_out:
+    fn_801F44A0(c);
+    return -1;
+}
+
+// smallft.c: drfti1 (ntryh = lbl_80456250, tpi = lbl_8054D1D0 in the original data)
+
+extern "C" void fn_801F4D24(int n, float* wa, int* ifac) {
+    static int ntryh[4] = { 4, 2, 3, 5 };
+    static float tpi = 6.28318530717958648f;
+    float arg, argh, argld, fi;
+    int ntry = 0, i, j = -1;
+    int k1, l1, l2, ib;
+    int ld, ii, ip, is, nq, nr;
+    int ido, ipm, nfm1;
+    int nl = n;
+    int nf = 0;
+
+L101:
+    j++;
+    if (j < 4)
+        ntry = ntryh[j];
+    else
+        ntry += 2;
+
+L104:
+    nq = nl / ntry;
+    nr = nl - ntry * nq;
+    if (nr != 0) goto L101;
+
+    nf++;
+    ifac[nf + 1] = ntry;
+    nl = nq;
+    if (ntry != 2) goto L107;
+    if (nf == 1) goto L107;
+
+    for (i = 1; i < nf; i++) {
+        ib = nf - i + 1;
+        ifac[ib + 1] = ifac[ib];
+    }
+    ifac[2] = 2;
+
+L107:
+    if (nl != 1) goto L104;
     ifac[0] = n;
     ifac[1] = nf;
-    float arg = 6.2831855f / (float)n;
-    long is = 0;
-    long l1 = 1;
-    for (long k = 0; k < nf - 1; k++) {
-        long ip = ifac[k + 2];
-        long l2 = l1 * ip;
-        long ido = n / l2;
-        long ipm = ip - 1;
-        long ld = 0;
-        for (long jj = 0; jj < ipm; jj++) {
+    argh = tpi / n;
+    is = 0;
+    nfm1 = nf - 1;
+    l1 = 1;
+
+    if (nfm1 == 0) return;
+
+    for (k1 = 0; k1 < nfm1; k1++) {
+        ip = ifac[k1 + 2];
+        ld = 0;
+        l2 = l1 * ip;
+        ido = n / l2;
+        ipm = ip - 1;
+
+        for (j = 0; j < ipm; j++) {
             ld += l1;
-            float fi = 0.0f;
-            long idx = is;
-            float argld = (float)ld * arg;
-            for (long ii = 2; ii < ido; ii += 2) {
-                fi += 1.0f;
-                float a2 = fi * argld;
-                wa[idx] = (float)cos((double)a2);
-                wa[idx + 1] = (float)sin((double)a2);
-                idx += 2;
+            i = is;
+            argld = (float)ld * argh;
+            fi = 0.f;
+            for (ii = 2; ii < ido; ii += 2) {
+                fi += 1.f;
+                arg = fi * argld;
+                wa[i++] = cos(arg);
+                wa[i++] = sin(arg);
             }
             is += ido;
         }
         l1 = l2;
     }
 }
-#pragma pop
 
-// Twiddle setup entry: nothing to do for n == 1, otherwise fills wsave + n through fn_801F4D24.
-extern "C" void fn_801F50F0(long n, float* wsave, long* ifac) {
-    if (n == 1) {
-        return;
-    }
+// fdrffti
+extern "C" void fn_801F50F0(int n, float* wsave, int* ifac) {
+    if (n == 1) return;
     fn_801F4D24(n, wsave + n, ifac);
 }
 
-// fn_801F5108 (0x801F5108, 1788 bytes, MDCT butterfly stages) is not written in this pass.
+// dradf2
+extern "C" void fn_801F5108(int ido, int l1, float* cc, float* ch, float* wa1) {
+    int i, k;
+    float ti2, tr2;
+    int t0, t1, t2, t3, t4, t5, t6;
+
+    t1 = 0;
+    t0 = (t2 = l1 * ido);
+    t3 = ido << 1;
+    for (k = 0; k < l1; k++) {
+        ch[t1 << 1] = cc[t1] + cc[t2];
+        ch[(t1 << 1) + t3 - 1] = cc[t1] - cc[t2];
+        t1 += ido;
+        t2 += ido;
+    }
+
+    if (ido < 2) return;
+    if (ido == 2) goto L105;
+
+    t1 = 0;
+    t2 = t0;
+    for (k = 0; k < l1; k++) {
+        t3 = t2;
+        t4 = (t1 << 1) + (ido << 1);
+        t5 = t1;
+        t6 = t1 + t1;
+        for (i = 2; i < ido; i += 2) {
+            t3 += 2;
+            t4 -= 2;
+            t5 += 2;
+            t6 += 2;
+            tr2 = wa1[i - 2] * cc[t3 - 1] + wa1[i - 1] * cc[t3];
+            ti2 = wa1[i - 2] * cc[t3] - wa1[i - 1] * cc[t3 - 1];
+            ch[t6] = cc[t5] + ti2;
+            ch[t4] = ti2 - cc[t5];
+            ch[t6 - 1] = cc[t5 - 1] + tr2;
+            ch[t4 - 1] = cc[t5 - 1] - tr2;
+        }
+        t1 += ido;
+        t2 += ido;
+    }
+
+    if (ido % 2 == 1) return;
+
+L105:
+    t3 = (t2 = (t1 = ido) - 1);
+    t2 += t0;
+    for (k = 0; k < l1; k++) {
+        ch[t1] = -cc[t2];
+        ch[t1 - 1] = cc[t3];
+        t1 += ido << 1;
+        t2 += ido;
+        t3 += ido;
+    }
+}
