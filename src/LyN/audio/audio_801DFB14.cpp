@@ -29,7 +29,6 @@ const char* CFG_pz_GetPlatformString(unsigned long);
 extern "C" int fn_8003C590(char*, const char*, ...);
 extern "C" unsigned long fn_8002EAA4();
 extern char lbl_804C0E10[0x68];
-extern char lbl_8042AE30[];                // SND config key strings ("SND_XtraReroute[Out%d][%s]" at +0x190)
 extern "C" void fn_801DFC68(SLib*, void*, unsigned long);
 extern char lbl_8044FDA0[0x38];            // vtable of the 0x38-byte class at fn_801E039C
 extern char lbl_804A807C[0x480];           // engine heap (fn_800403C4 = free)
@@ -70,46 +69,61 @@ void SLib::ReadConfig() {
     fn_801DFC68(this, lbl_804C0E10, fn_8002EAA4());
 }
 
-// NONMATCHING: 95% loop/base register allocation (target keeps the table base in r30 and the byte offset in r31)
+// Reads the SND_* sound settings of the config file (per-platform keys get the platform suffix) into `out`.
+#pragma push
+#pragma pool_data on
 extern "C" void fn_801DFC68(SLib* self, void* outp, unsigned long plat) {
-    char sp8[0x40];
+    char key[0x40];
     char* out = (char*)outp;
-    char* k = lbl_8042AE30;
-    *(float*)(out + 0x0) = 0.01f * self->f_GetParameterFromConfig(k + 0x0, 100.0f);
-    *(float*)(out + 0x4) = 0.01f * self->f_GetParameterFromConfig(k + 0xc, 100.0f);
-    *(float*)(out + 0x8) = 0.01f * self->f_GetParameterFromConfig(k + 0x18, 100.0f);
-    *(long*)(out + 0xc) = self->i_GetParameterFromConfig(k + 0x28, 0);
-    *(long*)(out + 0x58) = self->i_GetParameterFromConfig(k + 0x3c, 0x320);
-    *(long*)(out + 0x5c) = self->i_GetParameterFromConfig(k + 0x54, 0x14);
-    *(float*)(out + 0x60) = 0.01f * self->f_GetParameterFromConfig(k + 0x74, 1000.0f);
-    *(unsigned long*)(out + 0x14) = self->h_GetParameterFromConfig(k + 0x84, 0);
-    *(unsigned long*)(out + 0x10) = self->h_GetParameterFromConfig(k + 0x98, 0);
-    *(unsigned long*)(out + 0x18) = self->h_GetParameterFromConfig(k + 0xa8, 0);
-    *(unsigned long*)(out + 0x34) = self->h_GetParameterFromConfig(k + 0xc0, 0);
-    *(unsigned long*)(out + 0x1c) = self->h_GetParameterFromConfig(k + 0xd0, 0);
-    *(unsigned long*)(out + 0x20) = self->h_GetParameterFromConfig(k + 0xf0, 0);
-    *(unsigned long*)(out + 0x24) = self->h_GetParameterFromConfig(k + 0x110, 0);
-    *(unsigned long*)(out + 0x28) = self->h_GetParameterFromConfig(k + 0x130, 0);
-    *(unsigned long*)(out + 0x2c) = self->h_GetParameterFromConfig(k + 0x150, 0);
-    *(unsigned long*)(out + 0x30) = self->h_GetParameterFromConfig(k + 0x170, 0);
-    long off = 4;
-    unsigned long idx = 1;
-    do {
-        fn_8003C590(sp8, k + 0x190, idx, CFG_pz_GetPlatformString(plat));
-        long v = self->i_GetParameterFromConfig(sp8, -1);
-        idx += 1;
-        *(long*)(out + off + 0x38) = v;
-        off += 4;
-    } while (idx <= 4);
-    fn_8003C590(sp8, k + 0x1ac, CFG_pz_GetPlatformString(plat));
-    *(long*)(out + 0x4c) = self->i_GetParameterFromConfig(sp8, 8);
-    fn_8003C590(sp8, k + 0x1c0, CFG_pz_GetPlatformString(plat));
-    *(long*)(out + 0x50) = self->i_GetParameterFromConfig(sp8, 0xa00000);
-    fn_8003C590(sp8, k + 0x1dc, CFG_pz_GetPlatformString(plat));
-    *(long*)(out + 0x54) = self->i_GetParameterFromConfig(sp8, 0x400000);
+    *(float*)(out + 0x0) = 0.01f * self->f_GetParameterFromConfig("SND_Rolloff", 100.0f);
+    *(float*)(out + 0x4) = 0.01f * self->f_GetParameterFromConfig("SND_Doppler", 100.0f);
+    *(float*)(out + 0x8) = 0.01f * self->f_GetParameterFromConfig("SND_Surround", 100.0f);
+    *(long*)(out + 0xc) = self->i_GetParameterFromConfig("SND_ProjectOptions", 0);
+    *(long*)(out + 0x58) = self->i_GetParameterFromConfig("SND_OcclusionInitFreq", 0x320);
+    *(long*)(out + 0x5c) = self->i_GetParameterFromConfig("SND_OcclusionInitUpdatePeriod", 0x14);
+    *(float*)(out + 0x60) = 0.01f * self->f_GetParameterFromConfig("SND_MicAccMax", 1000.0f);
+    *(unsigned long*)(out + 0x14) = self->h_GetParameterFromConfig("SND_SceneMix", 0);
+    *(unsigned long*)(out + 0x10) = self->h_GetParameterFromConfig("SND_MicroConfig", 0);
+    *(unsigned long*)(out + 0x18) = self->h_GetParameterFromConfig("SND_SoundVariablesFile", 0);
+    *(unsigned long*)(out + 0x34) = self->h_GetParameterFromConfig("SND_Category", 0);
+    *(unsigned long*)(out + 0x1c) = self->h_GetParameterFromConfig("SND_FadeInCurve[Pauselevel0]", 0);
+    *(unsigned long*)(out + 0x20) = self->h_GetParameterFromConfig("SND_FadeOutCurve[Pauselevel0]", 0);
+    *(unsigned long*)(out + 0x24) = self->h_GetParameterFromConfig("SND_FadeInCurve[Pauselevel1]", 0);
+    *(unsigned long*)(out + 0x28) = self->h_GetParameterFromConfig("SND_FadeOutCurve[Pauselevel1]", 0);
+    *(unsigned long*)(out + 0x2c) = self->h_GetParameterFromConfig("SND_FadeInCurve[Pauselevel2]", 0);
+    *(unsigned long*)(out + 0x30) = self->h_GetParameterFromConfig("SND_FadeOutCurve[Pauselevel2]", 0);
+    for (unsigned long i = 1; i <= 4; i++) {
+        fn_8003C590(key, "SND_XtraReroute[Out%d][%s]", i, CFG_pz_GetPlatformString(plat));
+        ((long*)(out + 0x38))[i] = self->i_GetParameterFromConfig(key, -1);
+    }
+    fn_8003C590(key, "SND_MaxStream[%s]", CFG_pz_GetPlatformString(plat));
+    *(long*)(out + 0x4c) = self->i_GetParameterFromConfig(key, 8);
+    fn_8003C590(key, "SND_MemorySize[Total][%s]", CFG_pz_GetPlatformString(plat));
+    *(long*)(out + 0x50) = self->i_GetParameterFromConfig(key, 0xa00000);
+    fn_8003C590(key, "SND_MemorySize[Prefetch][%s]", CFG_pz_GetPlatformString(plat));
+    *(long*)(out + 0x54) = self->i_GetParameterFromConfig(key, 0x400000);
 }
-
-
+#pragma pop
+// The config block filled by fn_801DFC68 (SLib::ReadConfig) and applied by fn_801DFEF8.
+struct SLib_config_ {
+    float rolloff;                      // 0x00  SND_Rolloff / 100
+    float doppler;                      // 0x04  SND_Doppler / 100
+    float surround;                     // 0x08  SND_Surround / 100
+    unsigned long projectOptions;       // 0x0C
+    unsigned long microConfig;          // 0x10  key
+    unsigned long sceneMix;             // 0x14  key
+    unsigned long soundVariablesFile;   // 0x18  key
+    unsigned long fadeCurve[6];         // 0x1C  keys: fade-in/fade-out curve for pause levels 0, 1, 2
+    unsigned long category;             // 0x34  key
+    unsigned long xtraReroute[5];                // 0x38  [1..4] = output reroute per extra output, -1 = none
+    unsigned long maxStream;                   // 0x4C
+    unsigned long memorySize[2];                 // 0x50  total, prefetch
+    long occlusionInitFreq;             // 0x58
+    long occlusionInitUpdatePeriod;     // 0x5C
+    float micAccMax;                    // 0x60  SND_MicAccMax / 100
+    long pad64;
+};
+#define CFG_ (*(SLib_config_*)lbl_804C0E10)
 extern "C" unsigned long fn_801E0378(char* self, unsigned long a, unsigned long b);
 
 extern long lbl_8054DD80;                  // universe / BIG pointer
@@ -120,125 +134,122 @@ extern "C" void fn_801E98B0();
 extern "C" long fn_800312A4(unsigned long, long*, void*, long, long);
 extern "C" void fn_801EC0EC();
 extern "C" void fn_801EBFD0();
-extern "C" void fn_801E9C3C(void*);
-extern "C" long fn_801E9844(void*, long);
-extern "C" long fn_801E9854(void*, long);
-extern "C" void fn_801E974C(void*, long);
-extern "C" void fn_801E97C8(void*, long);
+extern "C" void fn_801E9C3C(void* slib, void* file);           // unregisters a sound file
+extern "C" long fn_801E9844(void*, long);                      // fade-out curve of a pause level (+0xA08 + 8*level)
+extern "C" long fn_801E9854(void*, long);                      // fade-in curve of a pause level (+0xA04 + 8*level)
+extern "C" void fn_801E974C(void*, unsigned long, long);       // (re)loads the fade-out curve of a level from a key
+extern "C" void fn_801E97C8(void*, unsigned long, long);       // (re)loads the fade-in curve of a level from a key
 extern "C" void fn_801D0FD8(unsigned long);
 
-// NONMATCHING: 97% register allocation of the six LOA_h_AddressSearchKey results and the loop index differs (logic verified)
+class SLib_v_ {
+public:
+    virtual void v0(); virtual void v1(); virtual void v2(); virtual void v3(); virtual void v4(); virtual void v5();
+    virtual void v6(); virtual void v7(); virtual void v8(); virtual void v9(); virtual void v10(); virtual void v11();
+    virtual void v12(); virtual void v13(); virtual void v14(); virtual void v15(); virtual void v16(); virtual void v17();
+    virtual void v18();                 // 0x50: called after the stream count changed while streams exist
+    virtual void v19(unsigned long out); // 0x54: applies the reroute of an extra output
+};
+
+// NONMATCHING: 99.8% register allocation only (second loop index r27 vs r28; config base r4/r5 in the routing block)
+// Applies the config block read by SLib::ReadConfig to the sound library (reloads files and curves whose key changed).
 extern "C" void fn_801DFEF8(SLib* self) {
     char* s = (char*)self;
-    *(float*)(s + 0x9e0) = *(float*)(lbl_804C0E10 + 0x4);
-    *(float*)(s + 0x9dc) = *(float*)(lbl_804C0E10 + 0x0);
-    *(float*)(s + 0x9e4) = *(float*)(lbl_804C0E10 + 0x8);
-    *(float*)(s + 0x9ec) = *(float*)(lbl_804C0E10 + 0x60);
-    if (*(unsigned long*)(lbl_804C0E10 + 0xc) != *(unsigned long*)(s + 0x9e8)) {
-        self->SetProjectOptions(*(unsigned long*)(lbl_804C0E10 + 0xc));
+    *(float*)(s + 0x9e0) = CFG_.doppler;
+    *(float*)(s + 0x9dc) = CFG_.rolloff;
+    *(float*)(s + 0x9e4) = CFG_.surround;
+    *(float*)(s + 0x9ec) = CFG_.micAccMax;
+    if (CFG_.projectOptions != *(unsigned long*)(s + 0x9e8)) {
+        self->SetProjectOptions(CFG_.projectOptions);
     }
-    if (lbl_8054E060 == 0 || lbl_8054E068 != *(unsigned long*)(lbl_804C0E10 + 0x34)) {
+    if (lbl_8054E060 == 0 || lbl_8054E068 != CFG_.category) {
         fn_801EC0EC();
-        lbl_8054E068 = *(unsigned long*)(lbl_804C0E10 + 0x34);
-        fn_800312A4(*(unsigned long*)(lbl_804C0E10 + 0x34), &lbl_8054E060, (void*)fn_801EBD2C, lbl_8054DD80, 0);
+        lbl_8054E068 = CFG_.category;
+        fn_800312A4(CFG_.category, &lbl_8054E060, (void*)fn_801EBD2C, lbl_8054DD80, 0);
         LOA_Resolve((BIG*)lbl_8054DD80, 0);
         fn_801EBFD0();
     }
-    char* a3c = *(char**)(s + 0xa3c);
-    if (*(unsigned long*)(lbl_804C0E10 + 0x14) != *(unsigned long*)(a3c + 0x2650) || *(unsigned long*)(lbl_804C0E10 + 0x10) != *(unsigned long*)(a3c + 0x2654)) {
-        *(unsigned long*)(a3c + 0x2654) = *(unsigned long*)(lbl_804C0E10 + 0x10);
-        a3c = *(char**)(s + 0xa3c);
-        *(unsigned long*)(a3c + 0x2650) = *(unsigned long*)(lbl_804C0E10 + 0x14);
+    if (CFG_.sceneMix != *(unsigned long*)(*(char**)(s + 0xa3c) + 0x2650) || CFG_.microConfig != *(unsigned long*)(*(char**)(s + 0xa3c) + 0x2654)) {
+        *(unsigned long*)(*(char**)(s + 0xa3c) + 0x2654) = CFG_.microConfig;
+        *(unsigned long*)(*(char**)(s + 0xa3c) + 0x2650) = CFG_.sceneMix;
         self->CreateRouting();
     }
-    unsigned long* h9c8 = *(unsigned long**)(s + 0x9c8);
-    if (h9c8 == 0 || *h9c8 != *(unsigned long*)(lbl_804C0E10 + 0x18)) {
-        fn_801E9C3C(self);
+    unsigned long* file = *(unsigned long**)(s + 0x9c8);
+    if (file == 0 || *file != CFG_.soundVariablesFile) {
+        fn_801E9C3C(self, file);
         *(unsigned long*)(s + 0x9c8) = 0;
-        fn_800312A4(*(unsigned long*)(lbl_804C0E10 + 0x18), (long*)(s + 0x9c8), (void*)fn_801E98B0, 8, 0);
+        fn_800312A4(CFG_.soundVariablesFile, (long*)(s + 0x9c8), (void*)fn_801E98B0, 8, 0);
         LOA_Resolve((BIG*)lbl_8054DD80, 0);
         ((SLib_sound_variable_manager*)*(char**)(s + 0x9cc))->SetFile((SLib_sound_variable_file*)*(char**)(s + 0x9c8));
     }
-    unsigned long sp[6];
-    for (int i = 0; i < 6; i++) {
-        sp[i] = 0;
-    }
-    long r27 = fn_801E9854(self, 0);
-    long r28 = fn_801E9844(self, 0);
-    long r29 = fn_801E9854(self, 1);
-    long r30 = fn_801E9844(self, 1);
-    long r26 = fn_801E9854(self, 2);
-    long r25 = fn_801E9844(self, 2);
-    if (r27 != 0) {
-        sp[0] = LOA_h_AddressSearchKey((const void*)r27, 0);
-    }
-    if (r28 != 0) {
-        sp[1] = LOA_h_AddressSearchKey((const void*)r28, 0);
-    }
-    if (r29 != 0) {
-        sp[2] = LOA_h_AddressSearchKey((const void*)r29, 0);
-    }
-    if (r30 != 0) {
-        sp[3] = LOA_h_AddressSearchKey((const void*)r30, 0);
-    }
-    if (r26 != 0) {
-        sp[4] = LOA_h_AddressSearchKey((const void*)r26, 0);
-    }
-    if (r25 != 0) {
-        sp[5] = LOA_h_AddressSearchKey((const void*)r25, 0);
-    }
-    unsigned long idx = 0;
-    do {
-        if (sp[idx] != *(unsigned long*)(lbl_804C0E10 + 0x1c + idx * 4)) {
-            if (idx == 0) {
-                fn_801E97C8(self, 0);
-            } else if (idx == 2) {
-                fn_801E97C8(self, 1);
-            } else if (idx == 4) {
-                fn_801E97C8(self, 2);
-            } else if (idx == 1) {
-                fn_801E974C(self, 0);
-            } else if (idx == 3) {
-                fn_801E974C(self, 1);
-            } else if (idx == 5) {
-                fn_801E974C(self, 2);
+    unsigned long keys[6];             // resource keys of the curves currently loaded
+    unsigned long i;
+    unsigned long k;
+    long in0;
+    long out0;
+    long in1;
+    long out1;
+    long in2;
+    long out2;
+    for (i = 0; i < 6; i++) keys[i] = 0;
+    in0 = fn_801E9854(self, 0);
+    out0 = fn_801E9844(self, 0);
+    in1 = fn_801E9854(self, 1);
+    out1 = fn_801E9844(self, 1);
+    in2 = fn_801E9854(self, 2);
+    out2 = fn_801E9844(self, 2);
+    if (in0 != 0) keys[0] = LOA_h_AddressSearchKey((const void*)in0, 0);
+    if (out0 != 0) keys[1] = LOA_h_AddressSearchKey((const void*)out0, 0);
+    if (in1 != 0) keys[2] = LOA_h_AddressSearchKey((const void*)in1, 0);
+    if (out1 != 0) keys[3] = LOA_h_AddressSearchKey((const void*)out1, 0);
+    if (in2 != 0) keys[4] = LOA_h_AddressSearchKey((const void*)in2, 0);
+    if (out2 != 0) keys[5] = LOA_h_AddressSearchKey((const void*)out2, 0);
+    for (i = 0; i < 6; i++) {
+        if (keys[i] != CFG_.fadeCurve[i]) {
+            if (i == 0) {
+                fn_801E97C8(self, CFG_.fadeCurve[i], 0);
+            } else if (i == 2) {
+                fn_801E97C8(self, CFG_.fadeCurve[i], 1);
+            } else if (i == 4) {
+                fn_801E97C8(self, CFG_.fadeCurve[i], 2);
+            } else if (i == 1) {
+                fn_801E974C(self, CFG_.fadeCurve[i], 0);
+            } else if (i == 3) {
+                fn_801E974C(self, CFG_.fadeCurve[i], 1);
+            } else if (i == 5) {
+                fn_801E974C(self, CFG_.fadeCurve[i], 2);
             }
         }
-        idx += 1;
-    } while (idx < 6);
-    long k = 1;
-    do {
-        if (*(unsigned long*)(lbl_804C0E10 + 0x38 + k * 4) != *(unsigned long*)(s + 0xa40 + k * 4)) {
-            void (*fp)(void*, long) = *(void (**)(void*, long))(*(char**)s + 0x54);
-            fp(self, k);
+    }
+    for (k = 1; k <= 4; k++) {
+        if (CFG_.xtraReroute[k] != *(unsigned long*)(s + 0xa40 + k * 4)) {
+            ((SLib_v_*)self)->v19(k);
         }
-        k += 1;
-    } while (k <= 4);
-    if (*(unsigned long*)(lbl_804C0E10 + 0x4c) != *(unsigned long*)(s + 0xa00)) {
-        self->SetStreamMax(*(unsigned long*)(lbl_804C0E10 + 0x4c));
+    }
+    if (CFG_.maxStream != *(unsigned long*)(s + 0xa00)) {
+        self->SetStreamMax(CFG_.maxStream);
         if (*(unsigned long*)(s + 0x9fc) != 0) {
-            void (*fp)(void*) = *(void (**)(void*))(*(char**)s + 0x50);
-            fp(self);
+            ((SLib_v_*)self)->v18();
         }
     }
     fn_801D0FD8(*(unsigned long*)(s + 0xa00));
-    unsigned long m0 = *(unsigned long*)(lbl_804C0E10 + 0x50);
-    if (m0 != self->u_GetMemorySize(0)) {
-        self->SetMemorySize(0, m0);
+    if (CFG_.memorySize[0] != self->u_GetMemorySize(0)) {
+        self->SetMemorySize(0, CFG_.memorySize[0]);
     }
-    unsigned long m1 = *(unsigned long*)(lbl_804C0E10 + 0x54);
-    if (m1 != self->u_GetMemorySize(1)) {
-        self->SetMemorySize(1, m1);
+    if (CFG_.memorySize[1] != self->u_GetMemorySize(1)) {
+        self->SetMemorySize(1, CFG_.memorySize[1]);
     }
-    fn_801E0378(s, 0, (unsigned long)(lbl_804C0E10 + 0x58));
-    fn_801E0378(s, 2, (unsigned long)(lbl_804C0E10 + 0x5c));
+    fn_801E0378(s, 0, (unsigned long)&CFG_.occlusionInitFreq);
+    fn_801E0378(s, 2, (unsigned long)&CFG_.occlusionInitUpdatePeriod);
 }
 
-// NONMATCHING: 71% the target loads the 0 return value before the null test (scheduling); the logic (null callback -> 0, else tail call cb(a,b)) is verified
+// Calls the optional callback at +0xA38 with (a, b); returns 0 when none is installed.
 extern "C" unsigned long fn_801E0378(char* self, unsigned long a, unsigned long b) {
     unsigned long (*cb)(unsigned long, unsigned long) = *(unsigned long (**)(unsigned long, unsigned long))(self + 0xa38);
-    if (cb != 0) return cb(a, b);
-    return 0;
+    unsigned long r = 0;
+    if (cb != 0) {
+        r = cb(a, b);
+    }
+    return r;
 }
 
 extern "C" void* fn_801E039C(void* self, unsigned short id) {
@@ -262,6 +273,36 @@ extern "C" long fn_801E03DC(char* self) {
         ch->obj->f8(2, 0);
     }
     return 1;
+}
+
+class SLib_wave {
+public:
+    void DemuxDataBuffer();
+    void ReleaseDataBuffer();
+};
+extern "C" unsigned long fn_801D2068(void* wave, unsigned long* outSize);   // loads the wave data, returns its address
+extern "C" long fn_801BD434(void*);
+
+// Data-buffer readiness of a sound resource: flag 0x2 at +6 = already demuxed; type 1 (+4) = wave resource.
+extern "C" long fn_801E0440(char* self) {
+    if ((*(unsigned short*)(self + 6) & 2) == 0) {
+        if (*(unsigned short*)(self + 4) == 1) {
+            SLib_wave* w = *(SLib_wave**)(self + 8);
+            unsigned long size;
+            if (w != 0 && fn_801D2068(w, &size) != 0) {
+                if (size != 0) {
+                    *(unsigned short*)(self + 6) |= 2;
+                    (*(SLib_wave**)(self + 8))->DemuxDataBuffer();
+                    return 1;
+                }
+                (*(SLib_wave**)(self + 8))->ReleaseDataBuffer();
+                return 0;
+            }
+        } else {
+            return fn_801BD434(self);
+        }
+    }
+    return 0;
 }
 
 extern "C" void* fn_801E04E4(void* p, short n) {
@@ -316,13 +357,15 @@ extern "C" void AXSetVoiceRmtIIR(void* vpb, void* iir);
 extern "C" void AXSetVoiceRmtOn(void* vpb, unsigned long on);
 extern "C" void AXSetVoiceSrc(void* vpb, void* src);
 extern "C" void AXSetVoiceSrcType(void* vpb, unsigned long type);
-extern "C" void AXSetVoiceType(void* vpb, unsigned long type, unsigned long addr, unsigned short a, unsigned short b, unsigned short c, unsigned short d, unsigned short e);
+extern "C" void AXSetVoiceType(void* vpb, unsigned short type);
+struct SLib_adpcm_coefs_ { unsigned short c[16]; };
 extern "C" void MIXRmtSetVolumes(void* vpb, long v0, long v1, long v2, long v3, long v4, long v5, long v6, long v7, long v8);
 extern "C" void fn_8036FD50(void*, unsigned long, long, long, long, long, long, long, long);
 extern "C" void SLib_Ax_DropCallback__FPv(void*);
 extern char lbl_8042B030[0x20];            // default ADPCM coefficient table (16 halfwords)
 
-// NONMATCHING: 97% the 8-word coef copy loop is scheduled differently (target pipelines lwz/lwzu); the 16 coef loads are reordered; logic verified against the asm
+// Acquires an AX voice for a resource and programs it (addressing, ADPCM state, sample-rate converter, optional
+// biquad and Wii-remote speaker output). The default coefficient block is copied as a struct (lwz/lwzu loop).
 extern "C" void SLib_Ax_AssignVoice__FPQ215SLib_instance_S11tt_Resource(SLib_instance_S::tt_Resource* res) {
     char* r = (char*)res;
     void* v = AXAcquireVoice(0xF, SLib_Ax_DropCallback__FPv, res);
@@ -342,33 +385,30 @@ extern "C" void SLib_Ax_AssignVoice__FPQ215SLib_instance_S11tt_Resource(SLib_ins
     addr[6] = (unsigned short)(*(unsigned long*)(r + 0x38) >> 16);
     addr[7] = (unsigned short)*(unsigned long*)(r + 0x38);
     if (*(unsigned short*)(r + 0x2c) == 0) {
-        unsigned short coef[16];          // AXPBADPCM: coef[16], gain, pred_scale, yn1, yn2
-        for (int i = 0; i < 8; i++) {
-            ((unsigned long*)coef)[i] = ((unsigned long*)lbl_8042B030)[i];
-        }
-        unsigned short adpcm[20];
-        adpcm[0] = coef[0];
-        adpcm[1] = coef[1];
-        adpcm[2] = coef[2];
-        adpcm[3] = coef[3];
-        adpcm[4] = coef[4];
-        adpcm[5] = coef[5];
-        adpcm[6] = coef[6];
-        adpcm[7] = coef[7];
-        adpcm[8] = coef[8];
-        adpcm[9] = coef[9];
-        adpcm[10] = coef[10];
-        adpcm[11] = coef[11];
-        adpcm[12] = coef[12];
-        adpcm[13] = coef[13];
-        adpcm[14] = coef[14];
-        adpcm[15] = coef[15];
+        SLib_adpcm_coefs_ coef = *(const SLib_adpcm_coefs_*)lbl_8042B030;
+        unsigned short adpcm[20];          // AXPBADPCM: coef[16], gain, pred_scale, yn1, yn2
+        adpcm[0] = coef.c[0];
+        adpcm[1] = coef.c[1];
+        adpcm[2] = coef.c[2];
+        adpcm[3] = coef.c[3];
+        adpcm[4] = coef.c[4];
+        adpcm[5] = coef.c[5];
+        adpcm[6] = coef.c[6];
+        adpcm[7] = coef.c[7];
+        adpcm[8] = coef.c[8];
+        adpcm[9] = coef.c[9];
+        adpcm[10] = coef.c[10];
+        adpcm[11] = coef.c[11];
+        adpcm[12] = coef.c[12];
+        adpcm[13] = coef.c[13];
+        adpcm[14] = coef.c[14];
+        adpcm[15] = coef.c[15];
         adpcm[16] = 0;
-        unsigned long ptr = ((*(unsigned long*)(r + 0x30)) - 2) >> 1;
-        adpcm[17] = *(unsigned char*)(0x80000000u + ptr);
+        // predictor/scale = header byte of the first frame (sample address in nibbles -> cached byte address)
+        adpcm[17] = *(unsigned char*)(0x80000000u + ((*(unsigned long*)(r + 0x30) - 2) >> 1));
         adpcm[18] = 0;
         adpcm[19] = 0;
-        AXSetVoiceType(v, 1, 0x80000000u + ptr, coef[13], coef[12], coef[11], coef[10], coef[9]);
+        AXSetVoiceType(v, 1);
         AXSetVoiceAdpcm(v, adpcm);
         unsigned short loop[3];           // AXPBADPCMLOOP
         loop[0] = adpcm[17];
@@ -428,255 +468,287 @@ extern "C" void SLib_Ax_AssignVoice__FPQ215SLib_instance_S11tt_Resource(SLib_ins
 }
 
 // ---- SLib_aux_slot (sound library aux effect slot) ----
-struct AXFX_REVERBHI_EXP_DPL2;
-struct AXFX_REVERBHI_EXP;
-struct AXFX_DELAY_EXP_DPL2;
-struct AXFX_DELAY_EXP;
-struct AXFX_CHORUS_EXP_DPL2;
-struct AXFX_CHORUS_EXP;
-class AXFX_cache { public: class t_reverb; class t_delay; class t_chorus; };
+// The AX effect structs (Wii SDK axfx): only the user parameters and the bus/gain words are named; the rest
+// is the effect's internal state. Each effect exists as cached parameters (AXFX_cache::t_*), as the stereo
+// "EXP" effect and as its Dolby Pro Logic II variant; CopySettings copies the user parameters along that chain.
+struct AXFX_BUS;
+struct AXFX_REVERBHI_EXP {
+    char state[0x110];
+    unsigned long earlyMode;            // 0x110
+    float preDelayTimeMax;              // 0x114
+    float preDelayTime;                 // 0x118
+    unsigned long fusedMode;            // 0x11C
+    float fusedTime;                    // 0x120
+    float coloration;                   // 0x124
+    float damping;                      // 0x128
+    float crosstalk;                    // 0x12C
+    float earlyGain;                    // 0x130
+    float fusedGain;                    // 0x134
+    AXFX_BUS* busIn;                    // 0x138
+    AXFX_BUS* busOut;                   // 0x13C
+    float outGain;                      // 0x140
+    float sendGain;                     // 0x144
+};
+struct AXFX_REVERBHI_EXP_DPL2 {
+    char state[0x140];
+    unsigned long earlyMode;            // 0x140
+    float preDelayTimeMax;
+    float preDelayTime;
+    unsigned long fusedMode;
+    float fusedTime;
+    float coloration;
+    float damping;
+    float crosstalk;
+    float earlyGain;
+    float fusedGain;
+    AXFX_BUS* busIn;                    // 0x168
+    AXFX_BUS* busOut;
+    float outGain;                      // 0x170
+    float sendGain;
+};
+struct AXFX_DELAY_EXP {
+    char state[0x38];
+    float maxDelay;                     // 0x38
+    float delay;
+    float feedback;
+    float lpf;
+    AXFX_BUS* busIn;                    // 0x48
+    AXFX_BUS* busOut;
+    float outGain;                      // 0x50
+    float sendGain;
+};
+struct AXFX_DELAY_EXP_DPL2 {
+    char state[0x40];
+    float maxDelay;                     // 0x40
+    float delay;
+    float feedback;
+    float lpf;
+    AXFX_BUS* busIn;                    // 0x50
+    AXFX_BUS* busOut;
+    float outGain;                      // 0x58
+    float sendGain;
+};
+struct AXFX_CHORUS_EXP {
+    char state[0x80];
+    float delayTime;                    // 0x80
+    float depth;
+    float rate;
+    float feedback;
+    AXFX_BUS* busIn;                    // 0x90
+    AXFX_BUS* busOut;
+    float outGain;                      // 0x98
+    float sendGain;
+};
+struct AXFX_CHORUS_EXP_DPL2 {
+    char state[0x94];
+    float delayTime;                    // 0x94
+    float depth;
+    float rate;
+    float feedback;
+    AXFX_BUS* busIn;                    // 0xA4
+    AXFX_BUS* busOut;
+    float outGain;                      // 0xAC
+    float sendGain;
+};
+class AXFX_cache {
+public:
+    class t_reverb {
+    public:
+        unsigned long earlyMode;
+        float preDelayTimeMax;
+        float preDelayTime;
+        unsigned long fusedMode;
+        float fusedTime;
+        float coloration;
+        float damping;
+        float crosstalk;
+        float earlyGain;
+        float fusedGain;
+    };
+    class t_delay {
+    public:
+        float maxDelay;
+        float delay;
+        float feedback;
+        float lpf;
+    };
+    class t_chorus {
+    public:
+        float delayTime;
+        float depth;
+        float rate;
+        float feedback;
+    };
+};
 
 class SLib_aux_slot {
 public:
+    char base[0x10c];                   // vptr at 0, fx type at +4 (constructed by fn_801BB39C)
     void Destroy();
-    static bool b_Create(const SLib*, long);
+    bool b_Create(const SLib*, long);
 };
 
 class SLib_aux_slot_S : public SLib_aux_slot {
 public:
+    short fxA;                          // 0x10C  AXFX ids currently allocated (-1 = none)
+    short fxB;                          // 0x10E
+    AXFX_cache::t_reverb reverb;        // 0x110
+    AXFX_cache::t_delay delay;          // 0x138
+    AXFX_cache::t_chorus chorus;        // 0x148
+    AXFX_REVERBHI_EXP reverbExp;        // 0x158
+    AXFX_REVERBHI_EXP_DPL2 reverbDpl2;  // 0x2A0
+    AXFX_DELAY_EXP delayExp;            // 0x418
+    AXFX_DELAY_EXP_DPL2 delayDpl2;      // 0x470
+    AXFX_CHORUS_EXP chorusExp;          // 0x4D0
+    AXFX_CHORUS_EXP_DPL2 chorusDpl2;    // 0x570
+    short fxA2;                         // 0x624
+    short fxB2;                         // 0x626
+    long w628;
+    long w62c;
+    long w630;
+
     SLib_aux_slot_S();
     void Destroy();
-    static bool b_Create(const SLib*, long);
+    bool b_Create(const SLib*, long);
     void PrivDestroy();
     void FreeAXFX(long, long);
-    void CopySettings(AXFX_REVERBHI_EXP_DPL2*, const AXFX_REVERBHI_EXP*);
-    void CopySettings(AXFX_DELAY_EXP_DPL2*, const AXFX_DELAY_EXP*);
-    void CopySettings(AXFX_CHORUS_EXP_DPL2*, const AXFX_CHORUS_EXP*);
-    void CopySettings(AXFX_REVERBHI_EXP*, const AXFX_cache::t_reverb*);
-    void CopySettings(AXFX_DELAY_EXP*, const AXFX_cache::t_delay*);
-    void CopySettings(AXFX_CHORUS_EXP*, const AXFX_cache::t_chorus*);
+    static void CopySettings(AXFX_REVERBHI_EXP_DPL2*, const AXFX_REVERBHI_EXP*);
+    static void CopySettings(AXFX_DELAY_EXP_DPL2*, const AXFX_DELAY_EXP*);
+    static void CopySettings(AXFX_CHORUS_EXP_DPL2*, const AXFX_CHORUS_EXP*);
+    static void CopySettings(AXFX_REVERBHI_EXP*, const AXFX_cache::t_reverb*);
+    static void CopySettings(AXFX_DELAY_EXP*, const AXFX_cache::t_delay*);
+    static void CopySettings(AXFX_CHORUS_EXP*, const AXFX_cache::t_chorus*);
 };
 
-// NONMATCHING: 90% float/int load order and store scheduling differ (copy is exact in logic)
-void SLib_aux_slot_S::CopySettings(AXFX_REVERBHI_EXP_DPL2* src, const AXFX_REVERBHI_EXP*) {
-    char* s = (char*)src;
-    char* d = (char*)this;
-    long i110;
-    long i11c;
-    float v134;
-    float v130;
-    float v12c;
-    float v128;
-    float v124;
-    float v120;
-    float v118;
-    float v114;
-    i110 = *(long*)(s + 0x110);
-    v114 = *(float*)(s + 0x114);
-    v118 = *(float*)(s + 0x118);
-    i11c = *(long*)(s + 0x11c);
-    v120 = *(float*)(s + 0x120);
-    v124 = *(float*)(s + 0x124);
-    v128 = *(float*)(s + 0x128);
-    v12c = *(float*)(s + 0x12c);
-    v130 = *(float*)(s + 0x130);
-    v134 = *(float*)(s + 0x134);
-    *(long*)(d + 0x140) = i110;
-    *(float*)(d + 0x144) = v114;
-    *(float*)(d + 0x148) = v118;
-    *(long*)(d + 0x14c) = i11c;
-    *(float*)(d + 0x150) = v120;
-    *(float*)(d + 0x154) = v124;
-    *(float*)(d + 0x158) = v128;
-    *(float*)(d + 0x15c) = v12c;
-    *(float*)(d + 0x160) = v130;
-    *(float*)(d + 0x164) = v134;
+void SLib_aux_slot_S::CopySettings(AXFX_REVERBHI_EXP_DPL2* dst, const AXFX_REVERBHI_EXP* src) {
+    dst->earlyMode = src->earlyMode;
+    dst->preDelayTimeMax = src->preDelayTimeMax;
+    dst->preDelayTime = src->preDelayTime;
+    dst->fusedMode = src->fusedMode;
+    dst->fusedTime = src->fusedTime;
+    dst->coloration = src->coloration;
+    dst->damping = src->damping;
+    dst->crosstalk = src->crosstalk;
+    dst->earlyGain = src->earlyGain;
+    dst->fusedGain = src->fusedGain;
 }
 
-// NONMATCHING: 97% register assignment of the four float copies differs
-void SLib_aux_slot_S::CopySettings(AXFX_DELAY_EXP_DPL2* src, const AXFX_DELAY_EXP*) {
-    char* s = (char*)src;
-    char* d = (char*)this;
-    float v44;
-    float v40;
-    float v3c;
-    float v38;
-    v38 = *(float*)(s + 0x38);
-    v3c = *(float*)(s + 0x3c);
-    v40 = *(float*)(s + 0x40);
-    v44 = *(float*)(s + 0x44);
-    *(float*)(d + 0x40) = v38;
-    *(float*)(d + 0x44) = v3c;
-    *(float*)(d + 0x48) = v40;
-    *(float*)(d + 0x4c) = v44;
+void SLib_aux_slot_S::CopySettings(AXFX_DELAY_EXP_DPL2* dst, const AXFX_DELAY_EXP* src) {
+    dst->maxDelay = src->maxDelay;
+    dst->delay = src->delay;
+    dst->feedback = src->feedback;
+    dst->lpf = src->lpf;
 }
 
-// NONMATCHING: 97% register assignment of the four float copies differs
-void SLib_aux_slot_S::CopySettings(AXFX_CHORUS_EXP_DPL2* src, const AXFX_CHORUS_EXP*) {
-    char* s = (char*)src;
-    char* d = (char*)this;
-    float v8c;
-    float v88;
-    float v84;
-    float v80;
-    v80 = *(float*)(s + 0x80);
-    v84 = *(float*)(s + 0x84);
-    v88 = *(float*)(s + 0x88);
-    v8c = *(float*)(s + 0x8c);
-    *(float*)(d + 0x94) = v80;
-    *(float*)(d + 0x98) = v84;
-    *(float*)(d + 0x9c) = v88;
-    *(float*)(d + 0xa0) = v8c;
+void SLib_aux_slot_S::CopySettings(AXFX_CHORUS_EXP_DPL2* dst, const AXFX_CHORUS_EXP* src) {
+    dst->delayTime = src->delayTime;
+    dst->depth = src->depth;
+    dst->rate = src->rate;
+    dst->feedback = src->feedback;
 }
 
-// NONMATCHING: 90% float/int load order and store scheduling differ (copy is exact in logic)
-void SLib_aux_slot_S::CopySettings(AXFX_REVERBHI_EXP* dst, const AXFX_cache::t_reverb*) {
-    char* s = (char*)dst;
-    char* d = (char*)this;
-    long i0;
-    long ic;
-    float v24;
-    float v20;
-    float v1c;
-    float v18;
-    float v14;
-    float v10;
-    float v8;
-    float v4;
-    i0 = *(long*)(s + 0x0);
-    v4 = *(float*)(s + 0x4);
-    v8 = *(float*)(s + 0x8);
-    ic = *(long*)(s + 0xc);
-    v10 = *(float*)(s + 0x10);
-    v14 = *(float*)(s + 0x14);
-    v18 = *(float*)(s + 0x18);
-    v1c = *(float*)(s + 0x1c);
-    v20 = *(float*)(s + 0x20);
-    v24 = *(float*)(s + 0x24);
-    *(long*)(d + 0x110) = i0;
-    *(float*)(d + 0x114) = v4;
-    *(float*)(d + 0x118) = v8;
-    *(long*)(d + 0x11c) = ic;
-    *(float*)(d + 0x120) = v10;
-    *(float*)(d + 0x124) = v14;
-    *(float*)(d + 0x128) = v18;
-    *(float*)(d + 0x12c) = v1c;
-    *(float*)(d + 0x130) = v20;
-    *(float*)(d + 0x134) = v24;
+void SLib_aux_slot_S::CopySettings(AXFX_REVERBHI_EXP* dst, const AXFX_cache::t_reverb* src) {
+    dst->earlyMode = src->earlyMode;
+    dst->preDelayTimeMax = src->preDelayTimeMax;
+    dst->preDelayTime = src->preDelayTime;
+    dst->fusedMode = src->fusedMode;
+    dst->fusedTime = src->fusedTime;
+    dst->coloration = src->coloration;
+    dst->damping = src->damping;
+    dst->crosstalk = src->crosstalk;
+    dst->earlyGain = src->earlyGain;
+    dst->fusedGain = src->fusedGain;
 }
 
-// NONMATCHING: 97% register assignment of the four float copies differs
-void SLib_aux_slot_S::CopySettings(AXFX_DELAY_EXP* dst, const AXFX_cache::t_delay*) {
-    char* s = (char*)dst;
-    char* d = (char*)this;
-    float vc;
-    float v8;
-    float v4;
-    float v0;
-    v0 = *(float*)(s + 0x0);
-    v4 = *(float*)(s + 0x4);
-    v8 = *(float*)(s + 0x8);
-    vc = *(float*)(s + 0xc);
-    *(float*)(d + 0x38) = v0;
-    *(float*)(d + 0x3c) = v4;
-    *(float*)(d + 0x40) = v8;
-    *(float*)(d + 0x44) = vc;
+void SLib_aux_slot_S::CopySettings(AXFX_DELAY_EXP* dst, const AXFX_cache::t_delay* src) {
+    dst->maxDelay = src->maxDelay;
+    dst->delay = src->delay;
+    dst->feedback = src->feedback;
+    dst->lpf = src->lpf;
 }
 
-// NONMATCHING: 97% register assignment of the four float copies differs
-void SLib_aux_slot_S::CopySettings(AXFX_CHORUS_EXP* dst, const AXFX_cache::t_chorus*) {
-    char* s = (char*)dst;
-    char* d = (char*)this;
-    float vc;
-    float v8;
-    float v4;
-    float v0;
-    v0 = *(float*)(s + 0x0);
-    v4 = *(float*)(s + 0x4);
-    v8 = *(float*)(s + 0x8);
-    vc = *(float*)(s + 0xc);
-    *(float*)(d + 0x80) = v0;
-    *(float*)(d + 0x84) = v4;
-    *(float*)(d + 0x88) = v8;
-    *(float*)(d + 0x8c) = vc;
+void SLib_aux_slot_S::CopySettings(AXFX_CHORUS_EXP* dst, const AXFX_cache::t_chorus* src) {
+    dst->delayTime = src->delayTime;
+    dst->depth = src->depth;
+    dst->rate = src->rate;
+    dst->feedback = src->feedback;
 }
 
 extern "C" char __vt__15SLib_aux_slot_S[];
 extern "C" void fn_801BB39C(void*);
 extern "C" void* memset(void*, int, unsigned long);
 
-// NONMATCHING: 92% the unused second CopySettings argument is materialized as li r5,0; leftover -1 kept in a different register
 SLib_aux_slot_S::SLib_aux_slot_S() {
-    char* self = (char*)this;
-    fn_801BB39C(self);
-    *(short*)(self + 0x10c) = -1;
-    *(void**)self = __vt__15SLib_aux_slot_S;
-    *(short*)(self + 0x10e) = -1;
-    *(short*)(self + 0x624) = -1;
-    *(short*)(self + 0x626) = -1;
-    *(long*)(self + 0x628) = 0;
-    *(long*)(self + 0x62c) = 0;
-    *(long*)(self + 0x630) = 0;
-    memset(self + 0x158, 0, 0x4cc);
-    memset(self + 0x110, 0, 0x48);
-    *(float*)(self + 0x13c) = 100.0f;
-    *(float*)(self + 0x138) = 300.0f;
-    *(float*)(self + 0x140) = 0.5f;
-    *(float*)(self + 0x144) = 0.5f;
-    ((SLib_aux_slot_S*)(self + 0x418))->CopySettings((AXFX_DELAY_EXP*)(self + 0x138), 0);
-    *(long*)(self + 0x460) = 0;
-    *(long*)(self + 0x464) = 0;
-    *(float*)(self + 0x468) = 1.0f;
-    *(float*)(self + 0x46c) = 0.0f;
-    ((SLib_aux_slot_S*)(self + 0x470))->CopySettings((AXFX_DELAY_EXP_DPL2*)(self + 0x418), 0);
-    float f3 = *(float*)(self + 0x468);
-    float f2 = *(float*)(self + 0x46c);
-    *(long*)(self + 0x4c0) = 0;
-    *(long*)(self + 0x4c4) = 0;
-    *(float*)(self + 0x4c8) = f3;
-    *(float*)(self + 0x4cc) = f2;
-    *(float*)(self + 0x148) = 10.0f;
-    *(float*)(self + 0x14c) = 0.5f;
-    *(float*)(self + 0x150) = 0.5f;
-    *(float*)(self + 0x154) = 0.5f;
-    ((SLib_aux_slot_S*)(self + 0x4d0))->CopySettings((AXFX_CHORUS_EXP*)(self + 0x148), 0);
-    *(long*)(self + 0x560) = 0;
-    *(long*)(self + 0x564) = 0;
-    *(float*)(self + 0x568) = 1.0f;
-    *(float*)(self + 0x56c) = 0.0f;
-    ((SLib_aux_slot_S*)(self + 0x570))->CopySettings((AXFX_CHORUS_EXP_DPL2*)(self + 0x4d0), 0);
-    float f8 = *(float*)(self + 0x568);
-    float f7 = *(float*)(self + 0x56c);
-    *(long*)(self + 0x614) = 0;
-    *(long*)(self + 0x618) = 0;
-    *(float*)(self + 0x61c) = f8;
-    *(float*)(self + 0x620) = f7;
-    *(long*)(self + 0x110) = 3;
-    *(float*)(self + 0x114) = 0.3f;
-    *(float*)(self + 0x118) = 0.02f;
-    *(long*)(self + 0x11c) = 3;
-    *(float*)(self + 0x120) = 1.0f;
-    *(float*)(self + 0x124) = 0.65f;
-    *(float*)(self + 0x128) = 0.4f;
-    *(float*)(self + 0x130) = 0.3f;
-    *(float*)(self + 0x134) = 0.5f;
-    *(float*)(self + 0x12c) = 0.6f;
-    ((SLib_aux_slot_S*)(self + 0x158))->CopySettings((AXFX_REVERBHI_EXP*)(self + 0x110), 0);
-    *(long*)(self + 0x290) = 0;
-    *(long*)(self + 0x294) = 0;
-    *(float*)(self + 0x298) = 1.0f;
-    *(float*)(self + 0x29c) = 0.0f;
-    ((SLib_aux_slot_S*)(self + 0x2a0))->CopySettings((AXFX_REVERBHI_EXP_DPL2*)(self + 0x158), 0);
-    *(long*)(self + 0x408) = 0;
-    *(long*)(self + 0x40c) = 0;
-    *(float*)(self + 0x410) = *(float*)(self + 0x298);
-    *(float*)(self + 0x414) = *(float*)(self + 0x29c);
+    fn_801BB39C(this);                  // SLib_aux_slot base constructor
+    *(void**)this = __vt__15SLib_aux_slot_S;
+    fxA = -1;
+    fxB = -1;
+    fxA2 = -1;
+    fxB2 = -1;
+    w628 = 0;
+    w62c = 0;
+    w630 = 0;
+    memset(&reverbExp, 0, 0x4cc);       // all six AX effect structs
+    memset(&reverb, 0, 0x48);           // the three cached parameter sets
+
+    // delay: 300 ms max, 100 ms, 50% feedback, 50% low-pass
+    delay.delay = 100.0f;
+    delay.maxDelay = 300.0f;
+    delay.feedback = 0.5f;
+    delay.lpf = 0.5f;
+    CopySettings(&delayExp, &delay);
+    delayExp.busIn = 0;
+    delayExp.busOut = 0;
+    delayExp.outGain = 1.0f;
+    delayExp.sendGain = 0.0f;
+    CopySettings(&delayDpl2, &delayExp);
+    delayDpl2.busIn = 0;
+    delayDpl2.busOut = 0;
+    delayDpl2.outGain = delayExp.outGain;
+    delayDpl2.sendGain = delayExp.sendGain;
+
+    // chorus: 10 ms delay, depth/rate/feedback 0.5
+    chorus.delayTime = 10.0f;
+    chorus.depth = 0.5f;
+    chorus.rate = 0.5f;
+    chorus.feedback = 0.5f;
+    CopySettings(&chorusExp, &chorus);
+    chorusExp.busIn = 0;
+    chorusExp.busOut = 0;
+    chorusExp.outGain = 1.0f;
+    chorusExp.sendGain = 0.0f;
+    CopySettings(&chorusDpl2, &chorusExp);
+    chorusDpl2.busIn = 0;
+    chorusDpl2.busOut = 0;
+    chorusDpl2.outGain = chorusExp.outGain;
+    chorusDpl2.sendGain = chorusExp.sendGain;
+
+    // reverb
+    reverb.earlyMode = 3;
+    reverb.preDelayTimeMax = 0.3f;
+    reverb.preDelayTime = 0.02f;
+    reverb.fusedMode = 3;
+    reverb.fusedTime = 1.0f;
+    reverb.coloration = 0.65f;
+    reverb.damping = 0.4f;
+    reverb.earlyGain = 0.3f;
+    reverb.fusedGain = 0.5f;
+    reverb.crosstalk = 0.6f;
+    CopySettings(&reverbExp, &reverb);
+    reverbExp.busIn = 0;
+    reverbExp.busOut = 0;
+    reverbExp.outGain = 1.0f;
+    reverbExp.sendGain = 0.0f;
+    CopySettings(&reverbDpl2, &reverbExp);
+    reverbDpl2.busIn = 0;
+    reverbDpl2.busOut = 0;
+    reverbDpl2.outGain = reverbExp.outGain;
+    reverbDpl2.sendGain = reverbExp.sendGain;
 }
 
 extern char lbl_8044FDE4[];                // per-mode function table, called as f(0, table)
 extern char lbl_8044FDD8[];                // per-mode function table, called as f(0, 0, table)
 
-// NONMATCHING: 99% (last instruction scheduling)
 bool SLib_aux_slot_S::b_Create(const SLib* s, long n) {
     if (n > 2) {
         return 0;

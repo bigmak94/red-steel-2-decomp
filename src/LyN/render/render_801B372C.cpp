@@ -544,7 +544,8 @@ inline __attribute__((always_inline)) void* WRG_PoolAlloc(WRG_Pool* pool) {
 // The old instance (arr34[i]) is deleted through its virtual destructor first; afterwards the geometry's vertex
 // flags get 0x1000 / 0x2000 when the instance's sort ids (+0xFC / +0x100) are -1/-2 or found in the geometry's
 // id list (+0x44 count, +0x48 entries of 0x14 bytes), and the vertex format is refreshed when it changed.
-// NONMATCHING: 98% register numbering of the page alignment / header size in the inlined pool allocator; logic verified
+// NONMATCHING: 98.1% register numbering of the page alignment / header size in the inlined pool allocator (r29/r31 swapped) and the
+// order of two argument setups before SetMatrix; logic verified
 void WRG::CreateWireMesh(int i) {
     void* geo = this->arr30[i];
     if (geo == 0) {
@@ -621,9 +622,9 @@ void WRG::CreateWireMesh(int i) {
         U32(geo, 0x10) |= 0x2000;
     }
     long k;
-    unsigned long off, j;
-    for (j = 0, off = 0; j < U32(geo, 0x44); j++, off += 0x14) {
-        k = *(long*)(*(char**)((char*)geo + 0x48) + off);
+    unsigned long j;
+    for (j = 0; j < U32(geo, 0x44); j++) {
+        k = *(long*)(*(char**)((char*)geo + 0x48) + j * 0x14);
         if ((long)U32(v, 0xFC) == k) {
             flags |= 0x1000;
             U32(geo, 0x10) |= 0x1000;

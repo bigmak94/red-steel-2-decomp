@@ -1123,16 +1123,13 @@ extern "C" float fn_8017A840(SNF* self, ZON_ASlot_SNDFxBind* bind) {
 }
 
 // ---- 0x8017A8EC ----
-// NONMATCHING: 84.5% logic verified; the target evaluates the "cur == 0 || cur == this" argument after the stack stores
 void SNF::Global_RegisterActiveBind(unsigned long idx) {
     unsigned long* ref = *(unsigned long**)((char*)this + idx * 0x90 + 0x54);
     unsigned long id = ref != 0 ? *ref : (unsigned long)-1;
-    SNF* cur = (SNF*)lbl_8054DE88[idx];
     unsigned long has = 0;
+    SNF* cur = (SNF*)lbl_8054DE88[idx];
     if (cur != 0 && *(void**)((char*)cur + idx * 0x90 + 0x54) != 0) has = 1;
-    unsigned long ok = 0;
-    if (cur == 0 || cur == this) ok = 1;
-    Assert(ok,
+    Assert(cur == 0 || cur == this,
            "[SNF]ERR1004: 2 global binds are overlapping on ID%d : $k%x bind %s (UID %d) and $k%x bind %s (UID %d) !\n",
            idx, 0UL, 0UL, has ? **(unsigned long**)((char*)cur + idx * 0x90 + 0x54) : 0UL, 0UL, 0UL, id);
     lbl_8054DE88[idx] = this;

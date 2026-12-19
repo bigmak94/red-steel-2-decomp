@@ -502,8 +502,8 @@ void ComputeFrustumPoint(const MTH_tt_Matrix44& m, float a, float b, float c, MT
     MTH_Vec3AddScale(&out, &out, (const MTH_tt_Vector3*)&m.m[2][0], c);
 }
 
-// NONMATCHING: 98.6% callee-saved GPR permutation (this/ks/persp/loop index) and volatile FPR temps in the projection
-// branches; every call, constant, branch, stack slot and saved FPR matches; logic verified block by block
+// NONMATCHING: 99.1% callee-saved GPR permutation only (this/ks/ortho/persp/loop index take other registers); every instruction,
+// call, constant, branch, stack slot, saved FPR and volatile FPR matches; logic verified block by block
 // Visibility frustum of a view matrix: the six clip planes of view * projection (K3D_S render matrix +0x6FC), the
 // inverse view matrix, the xy camera direction plane and the four near corners. With an affine projection (no w
 // term in x/y) the near distance and half extents come straight from the projection terms (perspective or
@@ -563,14 +563,14 @@ void K3D_VisibilityManager::ComputeFrustum(const MTH_tt_Matrix44* mat, K3D_Frust
         if (persp) {
             f31 = -ks->m[3][2] / ks->m[2][2];
             float r = f31 * (-ks->m[2][2] / (1.0f - ks->m[2][2]));
+            f27 = MTH_M_f32_Min(K3D_S_FLOAT(0x19DD4), r);
             f26 = f31 / ks->m[0][0];
             f28 = f31 / ks->m[1][1];
-            f27 = MTH_M_f32_Min(K3D_S_FLOAT(0x19DD4), r);
         } else {
             f31 = -ks->m[3][2] / ks->m[2][2];
+            f27 = MTH_M_f32_Min(K3D_S_FLOAT(0x19DD4), (ks->m[2][2] * f31 + 1.0f) / ks->m[2][2]);
             f26 = 1.0f / ks->m[0][0];
             f28 = 1.0f / ks->m[1][1];
-            f27 = MTH_M_f32_Min(K3D_S_FLOAT(0x19DD4), (ks->m[2][2] * f31 + 1.0f) / ks->m[2][2]);
         }
     } else {
         // general projection: transform the eight clip-cube corners back to view space
@@ -604,7 +604,8 @@ void K3D_VisibilityManager::ComputeFrustum(const MTH_tt_Matrix44* mat, K3D_Frust
             MTH_Vec3Min(&mnF, &mnF, (const MTH_tt_Vector3*)&v4);
             MTH_Vec3Max(&mxF, &mxF, (const MTH_tt_Vector3*)&v4);
         }
-        f27 = MTH_M_f32_Min(K3D_S_FLOAT(0x19DD4), mxF.z);
+        float zf = mxF.z;
+        f27 = MTH_M_f32_Min(K3D_S_FLOAT(0x19DD4), zf);
         f31 = mnN.z;
         f26 = MTH_M_f32_Max(fn_80016250(mnN.x), fn_80016250(mxN.x));
         f28 = MTH_M_f32_Max(fn_80016250(mnN.y), fn_80016250(mxN.y));
