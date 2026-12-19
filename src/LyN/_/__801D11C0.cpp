@@ -1,7 +1,6 @@
 // Sound library (SLib) prefetch / wave-buffer helpers of the LyN engine, functions 0x801D11C0-0x801D2F3C (part).
 // Packet D0520. SLib_io_file is the prefetch state block at the start of an SLib_wave object (fields 0x00-0x37),
 // the wave fields (0x38-0x6C) are the same object. Device slots are virtual: vtable offset = 8 + 4 * index.
-// fn_801D11C0 (3488 bytes, the wave file loader: RIFF-style chunk walk) is not written in this pass.
 #include "LyN/lyn.h"
 
 class SLib_io_file;
@@ -22,6 +21,7 @@ extern "C" void fn_80024D30(void* p);
 extern "C" long fn_802733E8();
 extern "C" long long fn_8002B628(void* a, long b);
 extern "C" void* memset(void* p, int c, unsigned long n);
+extern "C" void* memset_generic(void* p, int c, unsigned long n);
 extern "C" void* memcpy(void* d, const void* s, unsigned long n);
 extern "C" void fn_8002D720(void* a, void* p, unsigned long b, long c, long d);
 long BIG_b_IsBinaryData();
@@ -137,6 +137,362 @@ public:
     unsigned char b8, b9, bA, bB, bC, bD, bE, bF;
 };
 
+// NONMATCHING: 77.8% logic written from the asm block by block; stack layout and register allocation differ, lwbrx byte swap is open-coded
+// 801D11C0 (3488 bytes): the wave file loader. RIFF/WAVE chunk walk: fmt (+ extensible GUID -> pitchshifter
+// table), fact, cue (+ LIST/adtl labl/ltxt), data. Reads go through fn_8002CCDC (u32 LE), fn_8002CC1C (u16 LE),
+// fn_8002C964 (u8) on the stream handle; DD9C / Priv_ReadDOEu16 / Priv_ReadDOEu8 with dst 0 skip 4 / 2 / 1 bytes.
+extern "C" unsigned long fn_8002CCDC(void* cur, long kind, long flags, long pad);
+extern "C" unsigned short fn_8002CC1C(void* cur, long kind, long flags);
+extern "C" unsigned char fn_8002C964(void* cur, long kind, long flags);
+extern "C" void fn_8002DD9C(void* dst, void* cur, long n, long mode);
+void Priv_ReadDOEu16(unsigned short* d, void** cur, unsigned char n, const char* m);
+void Priv_ReadDOEu8(unsigned char* d, void** cur, unsigned char n, const char* m);
+extern "C" void fn_80025884(void* sa);
+extern "C" void fn_80025044(void* sa, long flags);
+extern "C" void fn_80025120(void* sa);
+extern "C" void fn_800258C0(void* sa, long a, long b, long c);
+extern "C" void fn_80025B18(void* sa, unsigned long key, void* idx);
+extern "C" void SetFastMode__9TOOsarrayFUl(void* sa, unsigned long on);
+extern "C" void* fn_8003101C(void* loader, void* ref, unsigned long* size, long a, long b, long c);
+extern "C" void* __construct_new_array(void* mem, void* ctor, void* dtor, unsigned long size, unsigned long count);
+extern "C" void* fn_801E3394(unsigned short kind, void* w);
+extern "C" void fn_801D2534(SLib_io_file* self, SLib_io_dev* a, long b);
+extern "C" long fn_801D258C(SLib_io_file* self, long mode);
+extern char lbl_804BFDB0[0x60];
+
+#define WLD_RD32() ((unsigned long)fn_8002CCDC(&h, 2, 0, 0))
+#define WLD_RD16() (fn_8002CC1C(&h, 2, 0))
+#define WLD_RD8() (fn_8002C964(&h, 2, 0))
+#define WLD_SKIP(n) fn_8002D720(0, &h, (n), 1, 0)
+#define WLD_SKIP4() fn_8002DD9C(0, &h, 1, 0)
+#define WLD_SKIP2() Priv_ReadDOEu16(0, &h, 1, 0)
+#define WLD_SKIP1() Priv_ReadDOEu8(0, &h, 1, 0)
+#define WLD_FAIL() do { fn_80025044(sa, 0); return 0; } while (0)
+#define WLD_U32(off) (*(unsigned long*)(w + (off)))
+#define WLD_U16(off) (*(unsigned short*)(w + (off)))
+#define WLD_CUE(i) (*(char**)(w + 0x50) + (i) * 0x14)
+#define WLD_BLOAD(off) (((SLib_aux_pitchshifter*)(void*)&hdr)->b_Load(*(SLib_bridge::LOA::tt_File*)(lbl_804BFDB0 + (off))))
+
+extern "C" long fn_801D11C0(SLib_wave* arg0, void* arg1, long arg2, unsigned long arg3) {
+    char* w = (char*)arg0;
+    char sa[0x14];                       // TOOsarray (fn_80025884): +0 data, +4 stride, +0xC flag
+    unsigned char buf[0x400];            // sp70: string scratch
+    void* h = 0;                         // sp14: stream handle
+    struct { unsigned long f0; unsigned short h4; unsigned short h6; unsigned char b8[8]; } hdr;   // sp28..sp37
+    struct { void* a; long b; unsigned long c, d, e; } ref;                                         // sp38..sp4C
+    unsigned long sizeOut = 0;           // spC
+    unsigned long sp10 = 0;              // loop index
+    unsigned long dg[4];                 // sp18..sp24: digits
+    unsigned long pos = 0xC;             // r31: file offset
+    unsigned long left = 0;              // r17: bytes left in the chunk
+    unsigned long sz = 0;
+    unsigned long cid, cnt, cue, i;
+    long loop = 1;                       // r30
+    unsigned char* p;
+    unsigned long k, n;
+    unsigned long old;
+
+    memset(buf, 0, 0x400);
+    hdr.f0 = 0;
+    hdr.h4 = 0;
+    hdr.h6 = 0;
+    memset(hdr.b8, 0, 8);
+    ref.a = arg1;
+    ref.b = arg2;
+    ref.c = 0;
+    ref.d = 0;
+    ref.e = 0;
+    fn_80025884(sa);
+    h = fn_8003101C(arg1, &ref, &sizeOut, 0, 0, 0x19000);
+    if (h == 0) WLD_FAIL();
+    if (sizeOut == 0) WLD_FAIL();
+
+    // RIFF <size> WAVE
+    {
+        unsigned long riff = WLD_RD32();
+        WLD_RD32();
+        if (riff - 0x46460000UL != 0x4952UL) WLD_FAIL();
+        if (WLD_RD32() - 0x45560000UL != 0x4157UL) WLD_FAIL();
+    }
+    pos = 0xC;
+
+    // chunks up to fmt
+    for (;;) {
+        if (pos > 0x19000) WLD_FAIL();
+        cid = WLD_RD32();
+        if (cid - 0x20740000UL == 0x6D66UL) {       // "fmt "
+            sz = WLD_RD32();
+            break;
+        }
+        sz = WLD_RD32();
+        pos += 8;
+        WLD_SKIP(sz);
+        pos += sz;
+    }
+    if (sz < 0xE) WLD_FAIL();
+    WLD_U16(0x40) = WLD_RD16();
+    WLD_U16(0x42) = WLD_RD16();
+    WLD_U32(0x44) = WLD_RD32();
+    WLD_SKIP4();
+    WLD_SKIP2();
+    pos += 0x16;
+    left = sz - 0xE;
+    if (WLD_U16(0x42) > 1) WLD_U32(0x60) |= 1;
+
+    {
+        unsigned short fmt = WLD_U16(0x40);
+        if (fmt == 0x5050 || fmt == 0x5051 || fmt == 1 || fmt == 0x3156 || fmt == 0x166) {
+            // plain format: nothing more to read
+        } else if (fmt == 0xFFFE) {
+            WLD_SKIP2();
+            WLD_SKIP2();
+            WLD_SKIP2();
+            WLD_U32(0x48) = WLD_RD32();
+            hdr.f0 = WLD_RD32();
+            hdr.h4 = WLD_RD16();
+            hdr.h6 = WLD_RD16();
+            fn_8002D720(hdr.b8, &h, 8, 2, 0);
+            pos += 0x1A;
+            left -= 0x1A;
+            if (WLD_BLOAD(0x00)) {
+                WLD_U16(0x40) = 1;
+            } else if (WLD_BLOAD(0x20)) {
+                WLD_U16(0x40) = 0x3156;
+            } else if (WLD_BLOAD(0x30)) {
+                WLD_U16(0x40) = 0x5050;
+            } else if (WLD_BLOAD(0x50)) {
+                WLD_U16(0x40) = 0x166;
+            } else if (WLD_BLOAD(0x40)) {
+                WLD_U16(0x40) = 0x5051;
+            } else {
+                WLD_FAIL();
+            }
+        } else {
+            WLD_FAIL();
+        }
+    }
+    if (left != 0) {
+        WLD_SKIP(left);
+        pos += left;
+    }
+
+    // main chunk loop
+    while (loop) {
+        if (pos & 1) {
+            WLD_SKIP1();
+            pos += 1;
+        }
+        if (pos > 0x19000) WLD_FAIL();
+        cid = WLD_RD32();
+        sz = WLD_RD32();
+        pos += 8;
+
+        if (cid == 0x74636166UL) {                  // "fact"
+            if (sz < 8) continue;
+            WLD_U32(0x64) = WLD_RD32();
+            WLD_RD32();
+            pos += 8;
+            WLD_SKIP(sz - 8);
+            pos = pos + sz - 8;
+            continue;
+        }
+        if (cid == 0x20657563UL) {                  // "cue "
+            cnt = WLD_RD32();
+            WLD_U32(0x4C) = cnt;
+            pos += 4;
+            left = sz - 4;
+            {
+                void* heap = fn_80007368(lbl_804A807C);
+                void* mem = fn_800400DC(lbl_804A807C, cnt * 0x14 + 0x10, *(void**)((char*)heap + 0x24));
+                void* arr = __construct_new_array(mem, 0, 0, 0x14, cnt);
+                WLD_U32(0x50) = (unsigned long)arr;
+                memset(arr, 0, cnt * 0x14);
+            }
+            sp10 = 0;
+            while (sp10 < WLD_U32(0x4C)) {
+                char* e = WLD_CUE(sp10);
+                *(unsigned long*)(e + 0x0) = WLD_RD32();
+                *(unsigned long*)(e + 0x4) = WLD_RD32();
+                WLD_SKIP4();
+                WLD_SKIP4();
+                WLD_SKIP4();
+                WLD_SKIP4();
+                pos += 0x18;
+                left -= 0x18;
+                sp10 = sp10 + 1;
+            }
+            if (left != 0) {
+                WLD_SKIP(left);
+                pos += left;
+            }
+            continue;
+        }
+        if (cid == 0x5453494CUL) {                  // "LIST"
+            unsigned long ltype = WLD_RD32();
+            pos += 4;
+            if (sz != 4 && ltype != 0x6C746461UL) {  // not "adtl": skip the body
+                WLD_SKIP(sz - 4);
+                pos = pos + sz - 4;
+            }
+            continue;
+        }
+        if (cid == 0x6C62616CUL) {                  // "labl"
+            if (WLD_U32(0x4C) == 0) WLD_FAIL();
+            cue = WLD_RD32();
+            pos += 4;
+            left = sz - 4;
+            cnt = WLD_U32(0x4C);
+            sp10 = 0;
+            while (sp10 < cnt && cue != *(unsigned long*)WLD_CUE(sp10)) sp10 = sp10 + 1;
+            if (sp10 == cnt) WLD_FAIL();
+            *(unsigned long*)(WLD_CUE(sp10) + 0xC) = 0;
+            *(unsigned long*)(WLD_CUE(sp10) + 0x10) = 0;
+            memset(buf, 0, 0x400);
+            k = 0;
+            do {
+                unsigned char c = WLD_RD8();
+                buf[k] = c;
+                k++;
+                pos += 1;
+                left -= 1;
+                if (c == 0) break;
+            } while (1);
+            if (left != 0) {
+                WLD_SKIP(left);
+                pos += left;
+            }
+            {
+                char* e = WLD_CUE(sp10);
+                unsigned char* d = (unsigned char*)(e + 0xC);
+                n = 0;
+                for (k = 0; k < 4; k++) {
+                    unsigned char c = buf[k];
+                    if (c >= 'A' && c <= 'Z') {
+                        *d++ = c + 0x20;
+                    } else if (c >= 'a' && c <= 'z') {
+                        *d++ = c;
+                    } else {
+                        break;
+                    }
+                    n++;
+                }
+                old = *(unsigned long*)(e + 0xC);
+                *(unsigned long*)(e + 0xC) = ((old & 0xFF) << 24) | ((old & 0xFF00) << 8) |
+                                             ((old >> 8) & 0xFF00) | (old >> 24);
+            }
+            dg[0] = dg[1] = dg[2] = dg[3] = 0;
+            p = buf + n;
+            k = 0;
+            for (i = 0; i < 4; i++) {
+                unsigned char c = *p;
+                if (c < '0' || c > '9') break;
+                dg[k] = c - '0';
+                k++;
+                p++;
+            }
+            {
+                char* e = WLD_CUE(sp10);
+                switch (k) {
+                case 0:
+                    *(unsigned long*)(e + 0x10) = 0;
+                    break;
+                case 1:
+                    *(unsigned long*)(e + 0x10) = dg[0];
+                    break;
+                case 2:
+                    *(unsigned long*)(e + 0x10) = dg[1] + dg[0] * 10;
+                    break;
+                case 3:
+                    *(unsigned long*)(e + 0x10) = dg[1] * 10 + dg[2] + dg[0] * 100;
+                    break;
+                case 4:
+                    *(unsigned long*)(e + 0x10) = dg[3] + dg[2] * 10 + dg[0] * 1000 + dg[1] * 100;
+                    break;
+                }
+            }
+            continue;
+        }
+        if (cid == 0x7478746CUL) {                  // "ltxt"
+            if (WLD_U32(0x4C) == 0) WLD_FAIL();
+            cue = WLD_RD32();
+            cnt = WLD_U32(0x4C);
+            sp10 = 0;
+            while (sp10 < cnt && cue != *(unsigned long*)WLD_CUE(sp10)) sp10 = sp10 + 1;
+            if (sp10 == cnt) WLD_FAIL();
+            *(unsigned long*)(WLD_CUE(sp10) + 0x8) = WLD_RD32();
+            pos += 8;
+            if (sz - 8 != 0) {
+                WLD_SKIP(sz - 8);
+                pos = pos + sz - 8;
+            }
+            continue;
+        }
+        if (cid == 0x61746164UL) {                  // "data"
+            WLD_U32(0x58) = sz;
+            WLD_U32(0x5C) = pos;
+            fn_801D2534((SLib_io_file*)arg0, (SLib_io_dev*)arg1, arg2);
+            WLD_U32(0x10) = WLD_U32(0x5C) + WLD_U32(0x58);
+            if (BIG_b_IsBinaryData() && arg3 == 1) {
+                WLD_U32(0x1C) = 2;
+            } else if (fn_801D258C((SLib_io_file*)arg0, arg3) == 0) {
+                WLD_FAIL();
+            }
+            {
+                void* obj = fn_801E3394(WLD_U16(0x40), arg0);
+                WLD_U32(0x3C) = (unsigned long)obj;
+                if (obj != 0) {
+                    void** vt = *(void***)obj;
+                    h = ((void* (*)(void*, void*))vt[7])(obj, h);
+                    if (h != 0) {
+                        void* o2 = (void*)WLD_U32(0x3C);
+                        ((void (*)(void*))(*(void***)o2)[11])(o2);
+                    } else {
+                        void* o3 = (void*)WLD_U32(0x3C);
+                        if (o3 != 0) ((void (*)(void*, long))(*(void***)o3)[2])(o3, 1);
+                        WLD_U32(0x3C) = 0;
+                    }
+                }
+                if (WLD_U32(0x3C) == 0) WLD_FAIL();
+            }
+            loop = 0;
+            continue;
+        }
+        // any other chunk: not consumed (the header is already counted)
+    }
+
+    // finish: cue table -> index list
+    WLD_U32(0x54) = 0;
+    cnt = WLD_U32(0x4C);
+    if (cnt != 0) {
+        fn_800258C0(sa, 4, 0x64, 1);
+        SetFastMode__9TOOsarrayFUl(sa, 1);
+        sp10 = 0;
+        i = 0;
+        while (i < cnt) {
+            fn_80025B18(sa, *(unsigned long*)(WLD_CUE(i) + 0x4), &sp10);
+            i = sp10 + 1;
+            sp10 = i;
+        }
+        SetFastMode__9TOOsarrayFUl(sa, 0);
+        if (*(unsigned long*)(sa + 0xC) != 0) {
+            void* heap = fn_80007368(lbl_804A807C);
+            WLD_U32(0x54) = (unsigned long)fn_800400DC(lbl_804A807C, cnt * 2, *(void**)((char*)heap + 0x24));
+            i = 0;
+            while (i < cnt) {
+                unsigned long stride = *(unsigned long*)(sa + 0x4);
+                char* data = *(char**)sa;
+                unsigned long v = *(unsigned long*)(data + i * stride + 0x4);
+                ((unsigned short*)WLD_U32(0x54))[i] = (unsigned short)v;
+                sp10 = i + 1;
+                i = sp10;
+            }
+        }
+        fn_80025120(sa);
+    }
+    fn_80025044(sa, 0);
+    return 1;
+}
+
 long SLib_aux_pitchshifter::b_Load(SLib_bridge::LOA::tt_File& f) {
     const SLib_aux_pitchshifter* o = (const SLib_aux_pitchshifter*)&f;
     if (this->a0 != o->a0) return 0;
@@ -200,7 +556,7 @@ void SLib_wave::ReleaseDataBuffer() {
     this->f6c = 0;
 }
 
-// NONMATCHING: 86.8% the (n >= 5 && a8 != 0) flag is a subfic/subfe/andc sequence in the target; register order differs
+// NONMATCHING: 92% the (n > 4 ? a8 : 0) flag is a subic/subfe/andc sequence in the target; the compiler emits subfc/and instead
 // 801D2300
 extern "C" unsigned long fn_801D2300(SLib_wave* self, void* buf, unsigned long a5, unsigned long a6, long a7, unsigned long a8) {
     unsigned long n = (*(unsigned long*)((char*)lbl_8054E004 + 0x9D8)) & 0xF;
@@ -208,12 +564,12 @@ extern "C" unsigned long fn_801D2300(SLib_wave* self, void* buf, unsigned long a
     unsigned long p30 = a5 * cnt;
     unsigned long t = (n > 4) ? a8 : 0;
     unsigned long flag = t ? 4 : 0;
-    self->f3c->d8(flag, 0);
     unsigned long p28 = a6 * cnt;
+    self->f3c->d8(flag, 0);
     if (fn_801D2DA0()) {
         p28 = self->f3c->d4(p30, buf, p28, a7);
     } else {
-        memset(buf, 0, p28);
+        memset_generic(buf, 0, p28);
     }
     self->f3c->d8(0, flag);
     return p28 / cnt;
@@ -319,16 +675,16 @@ extern "C" void fn_801D26F4(SLib_io_file* self) {
     }
 }
 
-// NONMATCHING: 94.8% register allocation of copied/total and the dst+copied address
+// NONMATCHING: 97.8% register allocation of copied/total and the dst+copied address
 // 801D2788
 extern "C" unsigned long fn_801D2788(SLib_io_file* self, void* dst, unsigned long off, unsigned long len) {
     if (dst == 0 || len == 0) return 0;
     if (self->f1c != 1 && self->f1c != 2) return 0;
     if (off > self->f10) return 0;
     unsigned long n = len;
-    if (off + len > self->f10) n = self->f10 - off;
     unsigned long total = 0;
     unsigned long copied = 0;
+    if (off + len > self->f10) n = self->f10 - off;
     char* d = (char*)self->pt_PrefetchLock();
     if (d != 0) {
         char* o = *(char**)(d + 0x10);
@@ -350,7 +706,8 @@ extern "C" unsigned long fn_801D2788(SLib_io_file* self, void* dst, unsigned lon
             fn_8002D720((char*)dst + copied, &tmp, n, 2, 0);
         } else {
             n = n - copied;
-            if (self->dev->s21b(self->blk20, (char*)dst + copied, off + copied, n, 0) != 0) total = n;
+            total = self->dev->s21b(self->blk20, (char*)dst + copied, off + copied, n, 0);
+            if (total != 0) total = n;
         }
     }
     total = total + copied;
@@ -422,12 +779,16 @@ unsigned long SLib_io_file::uReadAsyncWait(void* dst, unsigned long off, unsigne
 // NONMATCHING: 82.6% register allocation of the argument copies before the virtual call
 // 801D2B64
 extern "C" long fn_801D2B64(SLib_io_file* self, void* dst, unsigned long off, unsigned long len, long a7, long a8) {
+    long p8 = a8;
+    long p7 = a7;
+    unsigned long l = len;
+    unsigned long o = off;
     if (self->f1c != 1) return 0;
-    if (dst == 0 || len == 0) return -1;
-    if (off > self->f10) return -1;
-    unsigned long n = len;
-    if (off + len > self->f10) n = self->f10 - off;
-    self->dev->s23(self->blk20, dst, off, n, a7, a8, 0);
+    if (dst == 0 || l == 0) return -1;
+    if (o > self->f10) return -1;
+    unsigned long n = l;
+    if (o + l > self->f10) n = self->f10 - o;
+    self->dev->s23(self->blk20, dst, o, n, p7, p8, 0);
     return 0;
 }
 
@@ -436,19 +797,20 @@ void SLib_io_file::CancelAsync() {
     this->dev->s26(this->blk20);
 }
 
-// NONMATCHING: 72.5% block layout of the prefetch-state branches (the store block sits between the state-1 return and the descriptor path)
+// NONMATCHING: 72.3% block layout of the prefetch-state branches (the store block sits between the state-1 return and the descriptor path)
 // 801D2C38
 SLib_prefetch_tt_Desc* SLib_io_file::pt_PrefetchLock() {
     unsigned long s = this->f18;
     this->f18 = 1;
-    if ((unsigned long)(s - 2) > 1) {
-        if (s == 1) return 0;
-        SLib_prefetch_tt_Desc* d = this->f14;
-        if (d != 0) return d;
-        this->f18 = 0;
+    if ((unsigned long)(s - 2) <= 1) {
+        this->f18 = s;
+        return 0;
+    } else if (s == 1) {
         return 0;
     }
-    this->f18 = s;
+    SLib_prefetch_tt_Desc* d = this->f14;
+    if (d != 0) return d;
+    this->f18 = 0;
     return 0;
 }
 
@@ -499,7 +861,23 @@ extern "C" long fn_801D2DA0() {
 }
 
 
-// 801D2DC8 is the static initializer of this unit (__sinit_\SLib_wave_load_cpp, 372 bytes). The compiler names it
-// after the source file, so it is not written here. Its body is six calls of
-//   fn_801D2F3C(lbl_804BFDB0 + off, id, 0, 0x10, 0x80, 0, 0, 0xAA, 0, 0x38, 0x9B, 0x71)
-// with (off, id) = (0x00, 1), (0x10, 3), (0x20, 0x3156), (0x30, 0x5050), (0x40, 0x5051), (0x50, 0x166).
+// 801D2DC8 is the static initializer of this unit (__sinit_\SLib_wave_load_cpp, 372 bytes): six calls of
+// fn_801D2F3C (the 16-byte record filler of SND) on the 0x60-byte table lbl_804BFDB0.
+extern char lbl_804BFDB0[0x60];
+extern "C" void fn_801D2F3C(void* p, unsigned long a, short b, short c, unsigned char d, unsigned char e,
+                            unsigned char f, unsigned char g, unsigned char h, unsigned char i,
+                            unsigned char j, unsigned char k);
+// NONMATCHING: 92% the compiler generates the real initializer (__sinit_\SLib_wave_load_cpp) from global objects; written as a plain function (fn_801D2DC8) with the same six calls
+extern "C" void fn_801D2DC8() {
+    char* base = lbl_804BFDB0;
+    unsigned long zero = 0;
+    unsigned long s38 = 0x38;
+    unsigned long s9b = 0x9B;
+    unsigned long s71 = 0x71;
+    fn_801D2F3C(base + 0x00, 1, 0, 0x10, 0x80, 0, 0, 0xAA, zero, s38, s9b, s71);
+    fn_801D2F3C(base + 0x10, 3, 0, 0x10, 0x80, 0, 0, 0xAA, zero, s38, s9b, s71);
+    fn_801D2F3C(base + 0x20, 0x3156, 0, 0x10, 0x80, 0, 0, 0xAA, zero, s38, s9b, s71);
+    fn_801D2F3C(base + 0x30, 0x5050, 0, 0x10, 0x80, 0, 0, 0xAA, zero, s38, s9b, s71);
+    fn_801D2F3C(base + 0x40, 0x5051, 0, 0x10, 0x80, 0, 0, 0xAA, zero, s38, s9b, s71);
+    fn_801D2F3C(base + 0x50, 0x166, 0, 0x10, 0x80, 0, 0, 0xAA, zero, s38, s9b, s71);
+}

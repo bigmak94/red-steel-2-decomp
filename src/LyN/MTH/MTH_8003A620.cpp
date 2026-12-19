@@ -262,7 +262,7 @@ float MTH_f32_TrMatrixGetMaxScaleDiag(const MTH_tt_TrMatrix* t) {
 
 // 2D slide test: rotates R - Q by the angle h (cos from the series, sin from fn_8003834C) and compares the two
 // cross products with P - Q, the sign s of the angle range deciding the result.
-// NONMATCHING: 38.0% the sqrt, the trig pair and the cos/sin branches are scalar C; target uses ps_sel and ps_mul paths (logic verified against the asm)
+// NONMATCHING: 36.8% scalar C for the pair math (target uses ps_sub/ps_mul/ps_sum0 and the ps_sel clamps, with a different branch layout); the logic follows the asm branch by branch
 extern "C" unsigned long fn_8003AE74(const MTH_tt_Vector2* p, const MTH_tt_Vector2* q, const MTH_tt_Vector2* r,
                                      float w, float h) {
     if (w <= 0.0000001f) return 0;
@@ -306,13 +306,13 @@ extern "C" unsigned long fn_8003AE74(const MTH_tt_Vector2* p, const MTH_tt_Vecto
     if (ah <= 1.5707964f) {
         c = MTH_SLIDE_COS(ah * ah);
     } else if (ah <= 3.1415927f) {
-        float t = 3.1415927f - ah;
+        float t = 1.5707964f - (ah - 1.5707964f);
         c = -MTH_SLIDE_COS(t * t);
     } else if (ah < 4.712389f) {
         float t = ah - 3.1415927f;
         c = -MTH_SLIDE_COS(t * t);
     } else {
-        float t = 6.2831855f - ah;
+        float t = 1.5707964f - (ah - 4.712389f);
         c = MTH_SLIDE_COS(t * t);
     }
     float tx = r->x - q->x;
@@ -327,8 +327,8 @@ extern "C" unsigned long fn_8003AE74(const MTH_tt_Vector2* p, const MTH_tt_Vecto
     }
     float vx = p->x - q->x;
     float vy = p->y - q->y;
-    float cross1 = s * (bx * vy - carrier * vx);
-    float cross2 = s * (ay * vx - ax * vy);
+    float cross1 = ((-carrier) * s) * vx + (bx * s) * vy;
+    float cross2 = (ay * s) * vx + ((-ax) * s) * vy;
     if (cross1 < -0.0000001f || cross2 < -0.0000001f) return 1 - in;
     return in;
 }
@@ -373,19 +373,22 @@ extern "C" float fn_80038438(float f);                                          
 extern "C" float fn_80038310(float f);                                           // sin
 extern "C" double fn_802B8440(double x);                                         // acos
 
+// Vector copy through f1 (first pair) and f0 (second pair), the register order of the engine's copies in this function.
+#define BR_VEC_COPY(d, s) { register MTH_tt_Vector3* _d = (d); register const MTH_tt_Vector3* _s = (s); asm { psq_l f1, 0(_s), 0, 0; psq_l f0, 8(_s), 1, 0; psq_st f1, 0(_d), 0, 0; psq_st f0, 8(_d), 1, 0 } }
+
 // Blend of the directions a and b by t (clamped to [0, 1]): the direction turns by t of the angle between them and
 // the length interpolates between |a| and |b|. Null inputs pass the other one through.
-// NONMATCHING: 75.3% paired-single copies and the output rotation are scalar; the length and clamp follow the asm (logic verified)
+// NONMATCHING: 97.6% constants 0.0f/1.0f are loaded into f5/f7 instead of f0/f2 (register choice only)
 void MTH_Vec3BlendRotate(MTH_tt_Vector3* out, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b, float t) {
     if (t < 0.0f) t = 0.0f;
     if (t > 1.0f) t = 1.0f;
     int done = 0;
     if (MTH_b_Vec3NullEpsilon(a, 0.0000001f)) {
-        MTH_M_VecCopy(out, b);
+        BR_VEC_COPY(out, b);
         done = 1;
     }
     if (MTH_b_Vec3NullEpsilon(b, 0.0000001f)) {
-        MTH_M_VecCopy(out, a);
+        BR_VEC_COPY(out, a);
         done = 1;
     }
     if (!done) {
@@ -393,7 +396,7 @@ void MTH_Vec3BlendRotate(MTH_tt_Vector3* out, const MTH_tt_Vector3* a, const MTH
         MTH_Vec3CrossProduct(&tmp, a, b);
         if (MTH_b_Vec3NullEpsilon(&tmp, 0.00001f)) {
             if (MTH_f32_Vec3DotProduct(a, b) > 0.0f) {
-                MTH_M_VecCopy(out, a);
+                BR_VEC_COPY(out, a);
                 done = 1;
             } else {
                 fn_80017540(&tmp, 0.0f, a->z, -a->y);
@@ -407,16 +410,36 @@ void MTH_Vec3BlendRotate(MTH_tt_Vector3* out, const MTH_tt_Vector3* a, const MTH
             float ang = t * MTH_f32_Vec3Angle(a, b, &tmp);
             MTH_tt_Matrix44 m;
             fn_800381D8(&m, &tmp, ang);
-            out->x = m.m[2][0] * a->z + (m.m[1][0] * a->y + m.m[0][0] * a->x);
-            out->y = m.m[2][1] * a->z + (m.m[1][1] * a->y + m.m[0][1] * a->x);
-            out->z = m.m[2][2] * a->z + (m.m[1][2] * a->y + m.m[0][2] * a->x);
+            register const MTH_tt_Vector3* av = a;
+            register MTH_tt_Vector3* ov = out;
+            register const float* mp = &m.m[0][0];
+            asm {
+                psq_l f4, 0(av), 0, 0
+                psq_l f1, 0(mp), 0, 0
+                psq_l f3, 8(av), 1, 0
+                ps_muls0 f0, f1, f4
+                psq_l f1, 0x10(mp), 0, 0
+                ps_madds1 f2, f1, f4, f0
+                psq_l f1, 0x20(mp), 0, 0
+                ps_madds0 f0, f1, f3, f2
+                psq_st f0, 0(ov), 0, 0
+                psq_l f2, 8(mp), 1, 0
+                psq_l f0, 0x18(mp), 1, 0
+                ps_merge00 f1, f2, f0
+                psq_l f0, 0x28(mp), 1, 0
+                ps_mul f2, f4, f1
+                ps_mul f1, f3, f0
+                ps_sum0 f0, f2, f0, f2
+                ps_add f0, f1, f0
+                psq_st f0, 8(ov), 1, 0
+            }
         }
     }
-    float lb;
     float la = PSVECMag(a);
-    lb = PSVECMag(b);
+    float lb = PSVECMag(b);
     if (!MTH_b_Vec3NullEpsilon(out, 0.0000001f)) {
-        float len = (t - 1.0f >= 0.0f) ? lb : ((1.0f - t) * la + lb * t);
+        float x = (float)__fsel(t - 1.0f, lb, (1.0f - t) * la + lb * t);
+        float len = (float)__fsel(t, x, la);
         fn_80033584(out, out);
         fn_80015FD4(out, out, len);
     } else {
@@ -439,31 +462,57 @@ void MTH_Vec3Rotate(MTH_tt_Vector3* out, const MTH_tt_Vector3* v, float angle, c
     MTH_Vec3Add(out, &t, &proj);
 }
 
-// Paired-single pair as the engine passes it to fn_80037CE0 (f1 = ps0/ps1).
-union MTH_PSPair { double d; float f[2]; };
+// Trig pair of the angle: fn_80037CE0 takes and returns the paired-single pair (ps0/ps1) in f1.
 extern "C" double fn_80037CE0(double pair);                                      // trig pair of the angle (ps0/ps1)
+extern double lbl_8054F370;                                                      // the pair (-1, -1)
 
 // Rotates v about axis by the angle s (the clamped trig pair gives the cos and sin parts), out = v-part + cross-part.
-// The pair is the paired-single math of the engine; the clamp to [-1, 1] is ps_sel.
-// NONMATCHING: 62.0% the trig pair is a union around fn_80037CE0 and the clamp is scalar fsel; target uses ps_abs/ps_sel/ps_merge (logic verified)
+// The two sign branches of s each run the pair math in asm (ps_sub/ps_abs/ps_sel/ps_merge), as the engine does.
+// NONMATCHING: 93.2% register allocation of the pair temporaries differs and the ps_mr copies are coalesced (logic verified against the asm)
 extern "C" void fn_8003B650(MTH_tt_Vector3* out, const MTH_tt_Vector3* v, float s, const MTH_tt_Vector3* axis) {
-    MTH_PSPair in, cp;
-    in.f[0] = (s >= 0.0f) ? s : -s;
-    in.f[1] = in.f[0];
-    cp.d = fn_80037CE0(in.d);
-    float e0 = (float)__fsel(cp.f[0] + 1.0f, cp.f[0], -1.0f);
-    float e1 = (float)__fsel(cp.f[1] + 1.0f, cp.f[1], -1.0f);
-    float h0 = (float)__fsel(e0 - 1.0f, 1.0f, e0);
-    float h1 = (float)__fsel(e1 - 1.0f, 1.0f, e1);
-    if (s < 0.0f) h0 = -h0;
+    register float sf = s;
+    register const double* kp = &lbl_8054F370;
+    register double h31, h30;
+    if (s >= 0.0f) {
+        register double x, c, k, d, a, e, g, hs;
+        asm { ps_merge00 x, sf, sf }
+        c = fn_80037CE0(x);
+        asm {
+            psq_l k, 0(kp), 0, 0
+            ps_sub d, c, k
+            ps_abs a, k
+            ps_sel e, d, c, k
+            ps_sub g, e, a
+            ps_sel g, g, a, e
+            ps_mr h31, g
+            ps_merge10 hs, g, g
+            ps_mr h30, hs
+        }
+    } else {
+        register double x, c, k, d, a, e, g, hs;
+        asm { ps_merge00 x, sf, sf; ps_neg x, x }
+        c = fn_80037CE0(x);
+        asm {
+            psq_l k, 0(kp), 0, 0
+            ps_sub d, c, k
+            ps_abs a, k
+            ps_sel e, d, c, k
+            ps_sub g, e, a
+            ps_sel g, g, a, e
+            ps_neg h31, g
+            ps_neg g, g
+            ps_merge10 hs, g, g
+            ps_mr h30, hs
+        }
+    }
     MTH_tt_Vector3 t14, t8;
-    fn_80015FD4(&t14, v, h1);
+    fn_80015FD4(&t14, v, (float)h30);
     float len2 = fn_8001B77C((MTH_tt_Vector3*)axis);
     float q = MTH_f32_Vec3DotProduct(axis, v) / len2;
-    MTH_Vec3AddScale(&t14, &t14, axis, (1.0f - h1) * q);
+    MTH_Vec3AddScale(&t14, &t14, axis, (1.0f - (float)h30) * q);
     MTH_Vec3CrossProduct(&t8, v, axis);
     float len = fn_80032FAC(len2);
-    MTH_Vec3AddScale(out, &t14, &t8, h0 * len);
+    MTH_Vec3AddScale(out, &t14, &t8, (float)h31 * len);
 }
 
 // Angle cosine: dot of the normalised vectors

@@ -145,8 +145,9 @@ extern "C" char* fn_8011A0CC(char* pc) {
 
 // Slerp-like object rotation: the rotation of angle asin(|n2 x n1|) * t (or the full angle when t >= 0.98) about
 // the axis n2 x n1 of the normalised vectors a and b, applied to obj's world matrix, then orthonormalised.
-// NONMATCHING: 59.3% the cross product and normalisation are scalar float here (target uses paired-single ps_* ops);
-// the cos reflection branches are re-derived from the polynomial (same values, different branch layout)
+// NONMATCHING: 58.2% the cross product and normalisation are scalar float here (target uses paired-single ps_* ops);
+// the branch structure and the matrix element formulas match the asm (logic verified block by block); the
+// remaining diff is register/stack layout and the paired-single cross product
 extern "C" void fn_8011A124(OBJ* obj, float t, MTH_tt_Vector3* a, MTH_tt_Vector3* b) {
     MTH_tt_Vector3 n1, n2;
     fn_80033584(&n1, a);
@@ -185,14 +186,17 @@ extern "C" void fn_8011A124(OBJ* obj, float t, MTH_tt_Vector3* a, MTH_tt_Vector3
     fn_80015FD4(&v8, &k, 1.0f - c);
     float kx = k.x, ky = k.y, kz = k.z;
     MTH_tt_Matrix44 r;
+    float xky = v8.x * ky;                        // shared products (not fused into the sums)
+    float zkx = v8.z * kx;
+    float ykz = v8.y * kz;
     r.m[0][0] = v8.x * kx + c;
-    r.m[0][1] = v8.x * ky - axis.z;
-    r.m[0][2] = v8.z * kx + axis.y;
-    r.m[1][0] = v8.x * ky + axis.z;
+    r.m[0][1] = xky - axis.z;
+    r.m[0][2] = zkx + axis.y;
+    r.m[1][0] = xky + axis.z;
     r.m[1][1] = v8.y * ky + c;
-    r.m[1][2] = v8.y * kz - axis.x;
-    r.m[2][0] = v8.z * kx - axis.y;
-    r.m[2][1] = v8.y * kz + axis.x;
+    r.m[1][2] = ykz - axis.x;
+    r.m[2][0] = zkx - axis.y;
+    r.m[2][1] = ykz + axis.x;
     r.m[2][2] = v8.z * kz + c;
     MTH_tt_TrMatrix tm;
     fn_80085184(&tm);

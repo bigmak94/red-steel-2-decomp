@@ -167,7 +167,7 @@ extern "C" void** fn_803A0C58(MgmPtrVec* a, void** pos, unsigned char* flag) {
     return pos;
 }
 
-// NONMATCHING: 87.4% register allocation of the grow path (old/cap/idx) and the item pointer; prologue as 0830
+// NONMATCHING: 86.7% register allocation: target keeps item in r28 and pos in r29 (this build: item r31, pos r28, so old/cap/idx shift by one); prologue `_savegpr_27` vs `stmw` as 0830. Control flow and calls verified block by block (grow path: fn_803A11A0 x2, fn_803A1278, fn_803A0E7C; fast path: memmove with count+1)
 // 0x803A0CCC: insert *item at pos, returns the slot
 extern "C" void** fn_803A0CCC(MgmPtrVec* a, void** pos, void** item, unsigned char* flag) {
     if (a->count >= a->cap) {
@@ -181,12 +181,9 @@ extern "C" void** fn_803A0CCC(MgmPtrVec* a, void** pos, void** item, unsigned ch
         *pos = *item;
         return pos;
     }
-long oldcap;
-long idx;
-void** old;
-    old = a->data;
-    oldcap = a->cap;
-    idx = pos - old;
+    void** old = a->data;
+    long oldcap = a->cap;
+    long idx = pos - old;
     void* buf = fn_803A11A0(a, 1);
     unsigned char f = 0;
     fn_803A1278(a, buf, &f);
