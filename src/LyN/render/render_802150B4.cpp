@@ -36,7 +36,7 @@ struct K3D_RenderListPool;
 struct K3D_GraphicInstance {
     char pad00[4];
     struct K3D_Object* obj;             // +0x04 object with the box virtual (slot 17)
-    char pad08[0xA0 - 8];
+    char pad08[0xA8 - 8];
     MTH_tt_Vector3 pos;                 // +0xA8 position (fallback when there is no object)
 };
 struct K3D_Object_Link_Surface {
@@ -44,9 +44,15 @@ struct K3D_Object_Link_Surface {
     MTH_tt_Vector2 mx;                  // +0x08 max
 };
 
-struct K3D_Object {
-    unsigned long hdr00;                // +0x00
-    void** vt;                          // +0x04 vtable pointer (dispatch goes through it)
+// Object with a virtual base (word +0 = base offset, vptr +4): GetBox is vtable slot 17 (byte offset 0x44).
+struct K3D_Object_VBase {
+    unsigned long pad;
+};
+struct K3D_Object : public virtual K3D_Object_VBase {
+    virtual void v00(); virtual void v01(); virtual void v02(); virtual void v03(); virtual void v04();
+    virtual void v05(); virtual void v06(); virtual void v07(); virtual void v08(); virtual void v09();
+    virtual void v10(); virtual void v11(); virtual void v12(); virtual void v13(); virtual void v14();
+    virtual void GetBox(const void* xf, MTH_tt_HVecBox* out);
 };
 
 // Visibility manager: free list of link surfaces at +0x18, occluder pass stamp at +0x20.
@@ -76,7 +82,7 @@ extern "C" void fn_80217008(K3D_Sub_Sector* s, K3D_FastOccluder* occ);
 extern "C" long i32_Limit__Flll(long v, long lo, long hi);
 extern "C" double floor(double x);
 extern "C" void __dt__14K3D_Sub_SectorFv(K3D_Sub_Sector* self, long flag);       // deleting dtor
-extern "C" void __ct__14K3D_Sub_SectorFv(K3D_Sub_Sector* self);                 // ctor (defined below)
+extern "C" K3D_Sub_Sector* __ct__14K3D_Sub_SectorFv(K3D_Sub_Sector* self);       // ctor (defined below)
 extern "C" void __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(MTH_tt_Vector3* d, const MTH_tt_Vector3* s);
 
 // {sector, portal} pair stored in the sub-sector link vectors.
@@ -114,12 +120,11 @@ struct K3D_Portal {
     void GoToSectorThroughPortal(const BV_GraphicRegion* r, K3D_Sector* s, K3D_FastOccluder** occs, unsigned int n);
 };
 
-// Bounding volume: a virtual dtor takes two vtable words (0x00 complete, 0x04 deleting), so the axis-aligned
-// box query at 0x10 is the third virtual after the dtor.
+// Bounding volume: the virtual dtor takes one vtable slot (0x08), so the axis-aligned box query at 0x10 is the
+// second virtual after the dtor.
 struct K3D_SectorBV {
     virtual ~K3D_SectorBV() {}
     virtual void vf01();
-    virtual void vf02();
     virtual void GetAABox(MTH_tt_HVecBox& out);
 };
 struct K3D_SectorBV_AABox : K3D_SectorBV {
@@ -168,8 +173,8 @@ struct K3D_Sector_Grid : K3D_Sector {
     float minY;                         // +0x64
     float maxX;                         // +0x68
     float maxY;                         // +0x6C
-    long nx;                            // +0x70
-    long ny;                            // +0x74
+    unsigned long nx;                   // +0x70
+    unsigned long ny;                   // +0x74
     unsigned long count;                // +0x78
 
     K3D_Sector_Grid(unsigned short id, const K3D_Sector_Grid_Desc& d);
@@ -207,10 +212,11 @@ inline void operator delete(void* p) { fn_800403C4(lbl_804A807C, p); }   // K3D 
 K3D_SectorBV_AABox::~K3D_SectorBV_AABox() {
 }
 
-// NONMATCHING: 98.9% f3/f4 swapped for the two loaded cell sizes; logic verified
 K3D_Sector_Grid::K3D_Sector_Grid(unsigned short id, const K3D_Sector_Grid_Desc& d) : K3D_Sector(id) {
-    float w = d.cellW;
-    float h = d.cellH;
+    float h;
+    float w;
+    w = d.cellW;
+    h = d.cellH;
     b0B = 1;
     fixedCell = d.fixedCell;
     count = 0;
@@ -233,16 +239,22 @@ K3D_Sector_Grid::~K3D_Sector_Grid() {
 
 // ---- grid preprocessing --------------------------------------------------------------------------------
 
-// NONMATCHING: 95.5% register allocation (grid pointer kept in r31, heap address in r28); logic verified
 void K3D_Sector_Grid::DoSectoPreprocess() {
     ReleaseSubSectors();
     if (bv) {
         bv->GetAABox(box);
-        float c0 = box.c.x;
-        minX = c0 - box.h.x;
-        maxX = c0 + box.h.x;
-        minY = box.c.y - box.h.y;
-        maxY = box.c.y + box.h.y;
+        float hx0;
+        float hy0;
+        float cy0;
+        float cx0;
+        cx0 = box.c.x;
+        hx0 = box.h.x;
+        cy0 = box.c.y;
+        hy0 = box.h.y;
+        minX = cx0 - hx0;
+        maxX = cx0 + hx0;
+        minY = cy0 - hy0;
+        maxY = cy0 + hy0;
         if (fixedCell != 0) {
             float invCW = fn_800D65D8(cellW0);
             float invCH = fn_800D65D8(cellH0);
@@ -271,7 +283,7 @@ void K3D_Sector_Grid::DoSectoPreprocess() {
         for (unsigned long i = 0; i < count; i++) {
             K3D_Sub_Sector* s = (K3D_Sub_Sector*)fn_8001CBD8(lbl_804A807C, 0x2C);
             if (s) {
-                __ct__14K3D_Sub_SectorFv(s);
+                s = __ct__14K3D_Sub_SectorFv(s);
             }
             subs[i] = s;
         }
@@ -288,17 +300,24 @@ void K3D_Sector_Grid::ConvertWorldToSec(const MTH_tt_Vector2& p, int* out) {
     out[1] = (int)i32_Limit__Flll((long)v.y, 0, ny - 1);
 }
 
-// NONMATCHING: 95.6% store scheduling of the four 2D bounds
 void K3D_Sector_Grid::ConvertBox3DToMinMax2D(MTH_tt_HVecBox box, MTH_tt_Vector2& mn, MTH_tt_Vector2& mx) {
-    float ex = 0.99f * box.h.x;
-    float ey = 0.99f * box.h.y;
-    float cx = box.c.x;
-    float cy = box.c.y;
-    float x0 = cx - ex;
-    float y0 = cy - ey;
+    float cy;
+    float x1;
+    float x0;
+    float y0;
+    float cx;
+    float ex;
+    float ey;
+    float y1;
+    ex = 0.99f * box.h.x;
+    ey = 0.99f * box.h.y;
+    cx = box.c.x;
+    cy = box.c.y;
+    x0 = cx - ex;
+    y0 = cy - ey;
     mn.x = x0;
-    float x1 = cx + ex;
-    float y1 = cy + ey;
+    x1 = cx + ex;
+    y1 = cy + ey;
     mn.y = y0;
     mx.x = x1;
     mx.y = y1;
@@ -306,47 +325,49 @@ void K3D_Sector_Grid::ConvertBox3DToMinMax2D(MTH_tt_HVecBox box, MTH_tt_Vector2&
 
 // ---- instance bookkeeping ------------------------------------------------------------------------------
 
-// NONMATCHING: 98.0% register allocation in the link setup and instance loop
+// NONMATCHING: 98.8% vis/link live in r29/r28 instead of r28/r29 (everything else matches); logic verified
 K3D_Object_Link_Surface* K3D_Sector_Grid::po_AddObjectInstance(K3D_GraphicInstance* gi) {
     if (!bv) return 0;
+    K3D_Object_Link_Surface* link;
     K3D_VisibilityManager* vis = lbl_8054E090;
     if (!vis->freeLinks) {
         vis->AllocManyObjectLinkSurfaces(0x100);
     }
-    K3D_Object_Link_Surface* link = (K3D_Object_Link_Surface*)vis->freeLinks;
+    link = (K3D_Object_Link_Surface*)vis->freeLinks;
     vis->freeLinks = *(void**)link;
+    MTH_tt_HVecBox b;
     if (gi->obj) {
-        MTH_tt_HVecBox b;
-        void (*fn)(K3D_Object*, const void*, MTH_tt_HVecBox*) = (void (*)(K3D_Object*, const void*, MTH_tt_HVecBox*))gi->obj->vt[17];
-        fn(gi->obj, (char*)gi + 0x28, &b);
+        gi->obj->GetBox((char*)gi + 0x28, &b);
         ConvertBox3DToMinMax2D(b, link->mn, link->mx);
     } else {
-        MTH_tt_Vector3 p;
-        __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&p, &gi->pos);
-        link->mn.x = p.x;
-        link->mn.y = p.y;
+        __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&b.c, &gi->pos);
+        link->mn.x = b.c.x;
+        link->mn.y = b.c.y;
         link->mx = link->mn;
     }
     int lo[2];
     int hi[2];
+    int x;
+    int y;
     ConvertWorldToSec(link->mn, lo);
     ConvertWorldToSec(link->mx, hi);
-    for (int y = lo[1]; y <= hi[1]; y++) {
-        for (int x = lo[0]; x <= hi[0]; x++) {
+    for (y = lo[1]; y <= hi[1]; y++) {
+        for (x = lo[0]; x <= hi[0]; x++) {
             subs[y * nx + x]->AddObjectInstance(gi);
         }
     }
     return link;
 }
 
-// NONMATCHING: 98.8% register allocation
 void K3D_Sector_Grid::RemoveObjectInstance(K3D_GraphicInstance* gi, K3D_Object_Link_Surface* link) {
     int lo[2];
     int hi[2];
+    int x;
+    int y;
     ConvertWorldToSec(link->mn, lo);
     ConvertWorldToSec(link->mx, hi);
-    for (int y = lo[1]; y <= hi[1]; y++) {
-        for (int x = lo[0]; x <= hi[0]; x++) {
+    for (y = lo[1]; y <= hi[1]; y++) {
+        for (x = lo[0]; x <= hi[0]; x++) {
             subs[y * nx + x]->RemoveObjectInstance(gi);
         }
     }
@@ -355,37 +376,36 @@ void K3D_Sector_Grid::RemoveObjectInstance(K3D_GraphicInstance* gi, K3D_Object_L
     vis->freeLinks = link;
 }
 
-// NONMATCHING: 99.2% register allocation
 void K3D_Sector_Grid::UpdateHierarchicalVisibility(K3D_GraphicInstance* gi, K3D_Object_Link_Surface* link) {
     if (!bv) return;
+    MTH_tt_HVecBox b;
+    int newLo[2];
+    int newHi[2];
     int oldLo[2];
     int oldHi[2];
+    int x;
+    int y;
     ConvertWorldToSec(link->mn, oldLo);
     ConvertWorldToSec(link->mx, oldHi);
     if (gi->obj) {
-        MTH_tt_HVecBox b;
-        void (*fn)(K3D_Object*, const void*, MTH_tt_HVecBox*) = (void (*)(K3D_Object*, const void*, MTH_tt_HVecBox*))gi->obj->vt[17];
-        fn(gi->obj, (char*)gi + 0x28, &b);
+        gi->obj->GetBox((char*)gi + 0x28, &b);
         ConvertBox3DToMinMax2D(b, link->mn, link->mx);
     } else {
-        MTH_tt_Vector3 p;
-        __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&p, &gi->pos);
-        link->mn.x = p.x;
-        link->mn.y = p.y;
+        __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&b.c, &gi->pos);
+        link->mn.x = b.c.x;
+        link->mn.y = b.c.y;
         link->mx = link->mn;
     }
-    int newLo[2];
-    int newHi[2];
     ConvertWorldToSec(link->mn, newLo);
     ConvertWorldToSec(link->mx, newHi);
     if (fn_8003BD54(newLo, oldLo, 8) != 0 || fn_8003BD54(newHi, oldHi, 8) != 0) {
-        for (int y = oldLo[1]; y <= oldHi[1]; y++) {
-            for (int x = oldLo[0]; x <= oldHi[0]; x++) {
+        for (y = oldLo[1]; y <= oldHi[1]; y++) {
+            for (x = oldLo[0]; x <= oldHi[0]; x++) {
                 subs[y * nx + x]->RemoveObjectInstance(gi);
             }
         }
-        for (int y = newLo[1]; y <= newHi[1]; y++) {
-            for (int x = newLo[0]; x <= newHi[0]; x++) {
+        for (y = newLo[1]; y <= newHi[1]; y++) {
+            for (x = newLo[0]; x <= newHi[0]; x++) {
                 subs[y * nx + x]->AddObjectInstance(gi);
             }
         }
@@ -398,14 +418,15 @@ void K3D_Sector_Grid::UnlinkAllObjectInstance() {
     }
 }
 
-// NONMATCHING: 98.7% register allocation
 void K3D_Sector_Grid::UpdateInstanceSorting(K3D_GraphicInstance* gi, K3D_Object_Link_Surface* link) {
     int lo[2];
     int hi[2];
+    int x;
+    int y;
     ConvertWorldToSec(link->mn, lo);
     ConvertWorldToSec(link->mx, hi);
-    for (int y = lo[1]; y <= hi[1]; y++) {
-        for (int x = lo[0]; x <= hi[0]; x++) {
+    for (y = lo[1]; y <= hi[1]; y++) {
+        for (x = lo[0]; x <= hi[0]; x++) {
             subs[y * nx + x]->UpdateInstanceSorting(gi);
         }
     }
@@ -413,18 +434,19 @@ void K3D_Sector_Grid::UpdateInstanceSorting(K3D_GraphicInstance* gi, K3D_Object_
 
 // ---- occluders and sector links ------------------------------------------------------------------------
 
-// NONMATCHING: 99.1% register allocation
 void K3D_Sector_Grid::AddOccluder(K3D_FastOccluder* occ) {
     MTH_tt_HVecBox b = occ->box;
     int lo[2];
     int hi[2];
     MTH_tt_Vector2 mn;
     MTH_tt_Vector2 mx;
+    int x;
+    int y;
     ConvertBox3DToMinMax2D(b, mn, mx);
     ConvertWorldToSec(mn, lo);
     ConvertWorldToSec(mx, hi);
-    for (int y = lo[1]; y <= hi[1]; y++) {
-        for (int x = lo[0]; x <= hi[0]; x++) {
+    for (y = lo[1]; y <= hi[1]; y++) {
+        for (x = lo[0]; x <= hi[0]; x++) {
             subs[y * nx + x]->AddOccluder(occ);
         }
     }
@@ -436,24 +458,25 @@ void K3D_Sector_Grid::RemoveOccluder(K3D_FastOccluder* occ) {
     }
 }
 
-// NONMATCHING: 92.0% register allocation and loop layout
 void K3D_Sector_Grid::AddSectorLink(K3D_Sector* sector, K3D_Portal* portal) {
-    if (portal == 0) {
-        AddDirectSectorLink(sector);
-        return;
-    }
-    MTH_tt_HVecBox b = *(MTH_tt_HVecBox*)((char*)portal + 0x30);
-    MTH_tt_Vector2 mn;
-    MTH_tt_Vector2 mx;
-    ConvertBox3DToMinMax2D(b, mn, mx);
     int lo[2];
     int hi[2];
-    ConvertWorldToSec(mn, lo);
-    ConvertWorldToSec(mx, hi);
-    for (int y = lo[1]; y <= hi[1]; y++) {
-        for (int x = lo[0]; x <= hi[0]; x++) {
-            subs[y * nx + x]->AddSectorLink(sector, portal);
+    MTH_tt_Vector2 mn;
+    MTH_tt_Vector2 mx;
+    int x;
+    int y;
+    if (portal != 0) {
+        MTH_tt_HVecBox b = *(MTH_tt_HVecBox*)((char*)portal + 0x30);
+        ConvertBox3DToMinMax2D(b, mn, mx);
+        ConvertWorldToSec(mn, lo);
+        ConvertWorldToSec(mx, hi);
+        for (y = lo[1]; y <= hi[1]; y++) {
+            for (x = lo[0]; x <= hi[0]; x++) {
+                subs[y * nx + x]->AddSectorLink(sector, portal);
+            }
         }
+    } else {
+        AddDirectSectorLink(sector);
     }
 }
 
@@ -509,7 +532,7 @@ void K3D_Sector_Grid::ComputeMinMaxPolygon(int* lo, int* hi, MTH_tt_Vector3* pts
 // the normal) and its x step (aArr = 1/(-nx*cellW)) give the first/last cell column inside that plane.
 // Non-empty cells are collected, culled by occluders, registered as visible sub-sectors and their portals
 // are followed once each.
-// NONMATCHING: 99.5% f5/f6 swapped for the cell-origin sums and one plane-normal y reload missing; logic verified
+// (the volatile read of the plane normal y forces the reload the original does)
 void K3D_Sector_Grid::ProcessVisibility(BV_GraphicRegion* r, unsigned long flag) {
     MTH_tt_Vector3 poly[64];
     MTH_tt_Plane planes[32];
@@ -543,8 +566,10 @@ void K3D_Sector_Grid::ProcessVisibility(BV_GraphicRegion* r, unsigned long flag)
     if (n < 2) return;
     ComputeMinMaxPolygon(lo, hi, poly, n);
     ComputePolygonPlanes(planes, poly, n);
-    float oy = minY + halfH;
-    float ox = minX + halfW;            // centre of cell (0, 0)
+    float oy;
+    float ox;
+    ox = minX + halfW;            // centre of cell (0, 0)
+    oy = minY + halfH;
     start.x = (float)lo[0] * cellW + ox;
     start.y = (float)lo[1] * cellH + oy;
     for (unsigned int i = 0; i < n; i++) {
@@ -555,7 +580,7 @@ void K3D_Sector_Grid::ProcessVisibility(BV_GraphicRegion* r, unsigned long flag)
         }
         bArr[i] = cellH * -planes[i].n.y;
         cArr[i] = -(planes[i].d + (start.x * planes[i].n.x + start.y * planes[i].n.y))
-                + (fn_80016250(halfW * planes[i].n.x) + fn_80016250(halfH * planes[i].n.y));
+                + (fn_80016250(halfW * planes[i].n.x) + fn_80016250(halfH * *(volatile float*)&planes[i].n.y));
     }
     selSubs = (K3D_Sub_Sector**)fn_8001CBD8(lbl_804A807C, lbl_8054D208 * 4);
     boxes = (MTH_tt_HVecBox*)fn_8001CBD8(lbl_804A807C, lbl_8054D208 * 24);
@@ -657,7 +682,7 @@ void K3D_Sector_Grid::ComputeSubSectorBV(MTH_tt_HVecBox& out, int ix, int iy) {
 
 // ---- sub-sector constructor (called from DoSectoPreprocess, defined after it) --------------------------
 
-extern "C" void __ct__14K3D_Sub_SectorFv(K3D_Sub_Sector* self) {
+extern "C" K3D_Sub_Sector* __ct__14K3D_Sub_SectorFv(K3D_Sub_Sector* self) {
     self->inst.data = 0;
     self->inst.count = 0;
     self->inst.maxSize = 0;
@@ -669,6 +694,7 @@ extern "C" void __ct__14K3D_Sub_SectorFv(K3D_Sub_Sector* self) {
     self->links.maxSize = 0;
     self->w24 = 0;
     self->s28 = 0;
+    return self;
 }
 
 void MTH_tt_Vector2::operator=(const MTH_tt_Vector2& o) {

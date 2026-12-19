@@ -158,7 +158,6 @@ extern "C" void fn_801B1564(char* p) {
     FLD(unsigned long, p, 0xc) = 0;
 }
 
-// NONMATCHING: 92.4% register allocation of the time-record copy loop
 extern "C" void fn_801B1584(char* p) {
     if (lbl_8054DFD0 == 0) {
         lbl_8054DFCC = lbl_8054DBAC;
@@ -181,10 +180,12 @@ extern "C" void fn_801B1584(char* p) {
         memcpy(u.a5c, lbl_804A4110, 0xc0);
     }
     char* sub = FLD(char*, p, 4);
-    if (FLD(unsigned long, sub, 0x454)) {
+    // Both arms append the record; the original keeps two copies of the call, and the address-of-member form in
+    // the second arm stops the compiler from merging them.
+    if (FLD(unsigned long, sub, 0x454) == 0) {
         fn_80025230(sub + 0x448, (void**)&u);
     } else {
-        fn_80025230(sub + 0x448, (void**)&u);
+        fn_80025230(&FLD(char, sub, 0x448), (void**)&u);
     }
     if (lbl_8054DBAC - lbl_8054DFCC > 10.0f) {
         lbl_8054DFCC = lbl_8054DBAC;
@@ -192,12 +193,13 @@ extern "C" void fn_801B1584(char* p) {
     }
 }
 
-// NONMATCHING: 99.2% branch layout of the record search loop
+// Time-record search: the first record whose time stamp is after dt is loaded back into the global state; when
+// no record is that late (the loop runs out), a mode word of 2 is reset to 0.
 extern "C" void fn_801B1704(char* p) {
     float dt = lbl_8054DBAC - FLD(float, p, 8);
     char* sub = FLD(char*, p, 4);
     unsigned long n = FLD(unsigned long, sub, 0x454);
-    unsigned long found = 1;
+    unsigned long notFound = 1;
     for (unsigned long i = 0; i < n; i++) {
         char* rec = FLD(char*, sub, 0x448) + i * FLD(unsigned long, sub, 0x44c);
         if (FLD(float, rec, 0) > dt) {
@@ -211,11 +213,11 @@ extern "C" void fn_801B1704(char* p) {
                 memcpy(lbl_804A4110, *(void**)(rec + 0x58), 0x180);
                 memcpy(lbl_804A5010, *(void**)(rec + 0x5c), 0xc0);
             }
-            found = 0;
+            notFound = 0;
             break;
         }
     }
-    if (!found && FLD(unsigned long, p, 0) == 2) {
+    if (notFound && FLD(long, p, 0) == 2) {
         FLD(unsigned long, p, 0) = 0;
     }
 }
@@ -283,60 +285,61 @@ extern "C" char* fn_801B1A48(char* pc) {
 
 
 // Engine fast cosine (same inline expansion as MTH_FloatCos_C / fn_80038438): Wml FastCos1 polynomial on
-// [0, pi/2], folded by quadrant. Stores the angle at +0x38 and its cosine at +0x54.
-// NONMATCHING: 94.0% float register allocation (the original keeps the accumulator in the k8 register);
-// the declaration order below is the best of a search, logic verified block by block.
+// [0, pi/2], folded by quadrant. Stores the angle at +0x38 and its cosine at +0x54. The original accumulates in one
+// register (no live-range splitting): opt_lifetimes off, variables declared in register order (u pi a k3..k7 r).
+#pragma push
+#pragma opt_lifetimes off
 extern "C" void fn_801B1B38(char* st, float x) {
+    float u, pi, a, k3, k4, k5, k6, k7, r;
     FLD(float, st, 0x38) = x;
-    float a = (float)(double)x;    // the target converts once more (frsp) before the abs
+    a = (float)(double)x;
     if (a < 0.0f) a = -a;
-    float pi = 3.14159274f;
-    float k3 = 2.47609005e-05f;
-    float k6 = 0.5f;
-    float u;
-    float k5 = 0.0416666418f;
-    float k4 = 0.00138883968f;
-    float y;
-    float k7 = 1.0f;
-    float k8 = -2.60500002e-07f;
+    pi = 3.14159274f;
+    r = -2.60500002e-07f;
+    k3 = 2.47609005e-05f;
+    k4 = 0.00138883968f;
+    k5 = 0.0416666418f;
+    k6 = 0.5f;
+    k7 = 1.0f;
     if (a <= pi) {
         if (a <= 1.57079637f) {
             u = a * a;
-            y = k8 * u + k3;
-            y = y * u - k4;
-            y = y * u + k5;
-            y = y * u - k6;
-            y = y * u + k7;
+            r = r * u + k3;
+            r = r * u - k4;
+            r = r * u + k5;
+            r = r * u - k6;
+            r = r * u + k7;
         } else {
-            float t = 1.57079637f - (a - 1.57079637f);
-            u = t * t;
-            y = k8 * u + k3;
-            y = y * u - k4;
-            y = y * u + k5;
-            y = y * u - k6;
-            y = y * u + k7;
-            y = -y;
+            u = 1.57079637f - (a - 1.57079637f);
+            u = u * u;
+            r = r * u + k3;
+            r = r * u - k4;
+            r = r * u + k5;
+            r = r * u - k6;
+            r = r * u + k7;
+            r = -r;
         }
     } else if (a < 4.71238899f) {
-            float t = a - pi;
-            u = t * t;
-            y = k8 * u + k3;
-            y = y * u - k4;
-            y = y * u + k5;
-            y = y * u - k6;
-            y = y * u + k7;
-            y = -y;
+        u = a - pi;
+        u = u * u;
+        r = r * u + k3;
+        r = r * u - k4;
+        r = r * u + k5;
+        r = r * u - k6;
+        r = r * u + k7;
+        r = -r;
     } else {
-            float t = 1.57079637f - (a - 4.71238899f);
-            u = t * t;
-            y = k8 * u + k3;
-            y = y * u - k4;
-            y = y * u + k5;
-            y = y * u - k6;
-            y = y * u + k7;
+        u = 1.57079637f - (a - 4.71238899f);
+        u = u * u;
+        r = r * u + k3;
+        r = r * u - k4;
+        r = r * u + k5;
+        r = r * u - k6;
+        r = r * u + k7;
     }
-    FLD(float, st, 0x54) = y;
+    FLD(float, st, 0x54) = r;
 }
+#pragma pop
 
 extern "C" char* fn_801B1C28(char* pc) {
     PNP_RESOLVE_CUR();
@@ -350,11 +353,11 @@ extern "C" char* fn_801B1C28(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 98.9% base ctor call placement
+// The vptr is stored right after the base ctor call (like a compiler-generated ctor), then the members.
 extern "C" char* __ct__3PNPFv(char* self) {
     fn_80120F20(self);
-    FLD(unsigned short, self, 0x20) = 0;
     *(char**)self = lbl_8044EDC8;
+    FLD(unsigned short, self, 0x20) = 0;
     FLD(unsigned short, self, 0x22) = 0;
     FLD(float, self, 0x24) = 0.5f;
     FLD(float, self, 0x28) = 0.5f;
@@ -415,24 +418,22 @@ PNP* PNP::po_Duplicate(OBJ* obj, unsigned long flags, MDF* mdf) {
     return x;
 }
 
-// NONMATCHING: 98.3% register allocation in the color loop
 void PNP::MTAApply(K3D_material_atomic* mat, K3D_VisualInstance* vi) {
     if (!mat) return;
-    char buf[16];
-    unsigned long i = 0;
-    unsigned long off = 0;
-    for (; i < FLD(unsigned short, mat, 2); i++, off += 4) {
-        char* tm = *(char**)(FLD(char*, mat, 0xc) + off);
+    unsigned char buf[16];
+    unsigned long i;
+    unsigned long k;
+    for (i = 0; i < FLD(unsigned short, mat, 2); i++) {
+        char* tm = FLD(char**, mat, 0xc)[i];
         if (!tm) continue;
-        unsigned long j = 0;
-        for (unsigned long k = 0; k < 4; k++, j += 4) {
+        for (k = 0; k < 4; k++) {
             char* p = (char*)i32_GetSubTexVarPointer__19K3D_material_atomicFUlUlUl(mat, i, k, 0xa0001);
             if (p) {
-                buf[j + 0] = p[0];
-                buf[j + 1] = p[1];
-                buf[j + 2] = p[2];
-                buf[j + 3] = p[3];
-                ABGR_ColorCorrection__FP5ABGR_ffffUl(buf + j, FLD(float, this, 0x24), FLD(float, this, 0x28),
+                buf[k * 4 + 0] = p[0];
+                buf[k * 4 + 1] = p[1];
+                buf[k * 4 + 2] = p[2];
+                buf[k * 4 + 3] = p[3];
+                ABGR_ColorCorrection__FP5ABGR_ffffUl(buf + k * 4, FLD(float, this, 0x24), FLD(float, this, 0x28),
                                                      FLD(float, this, 0x2c), 0.5f, FLD(unsigned long, this, 0x30));
             }
         }
@@ -441,20 +442,21 @@ void PNP::MTAApply(K3D_material_atomic* mat, K3D_VisualInstance* vi) {
     }
 }
 
-// NONMATCHING: 97.6% register allocation in the VI loop
+struct PNP_Ent8 { char* p; long x; };
 void PNP::Apply() {
     if (!(FLD(unsigned short, this, 0x20) & 1)) return;
-    for (unsigned long i = 0; i < FLD(unsigned long, this, 0x40); i++) {
+    unsigned long i;
+    unsigned long j;
+    char* M;
+    for (i = 0; i < FLD(unsigned long, this, 0x40); i++) {
         char* vi = *(char**)(FLD(char*, this, 0x34) + i * FLD(unsigned long, this, 0x38));
         if (!(FLD(unsigned long, vi, 8) & 0x100000)) {
-            char* M = FLD(char*, vi, 0xc0);
-            unsigned long j = 0;
-            unsigned long off = 0;
-            for (; j < FLD(unsigned short, M, 2); j++, off += 4) {
-                MTAApply((K3D_material_atomic*)*(char**)(FLD(char*, M, 4) + off), (K3D_VisualInstance*)vi);
+            M = FLD(char*, vi, 0xc0);
+            for (j = 0; j < FLD(unsigned short, M, 2); j++) {
+                MTAApply((K3D_material_atomic*)FLD(char**, M, 4)[j], (K3D_VisualInstance*)vi);
             }
-            for (j = 0, off = 0; j < FLD(unsigned long, vi, 0x17c); j++, off += 8) {
-                MTAApply((K3D_material_atomic*)*(char**)(FLD(char*, vi, 0x178) + off), (K3D_VisualInstance*)vi);
+            for (j = 0; j < FLD(unsigned long, vi, 0x17c); j++) {
+                MTAApply((K3D_material_atomic*)FLD(PNP_Ent8*, vi, 0x178)[j].p, (K3D_VisualInstance*)vi);
             }
             FLD(unsigned long, vi, 8) |= 0x100000;
         }
@@ -465,13 +467,15 @@ void PNP::ApplyAlways() {
     ((PNPVt*)this)->s14();
 }
 
+// po_ModifierGetByType on the modifier array of an OBJ (+0x2c); the inline wrapper gives the original argument order.
+inline char* PNP_ModGet(OBJ* o, unsigned short type, unsigned long idx) { return (char*)((ViD*)lbl_8054DD84)->po_ModifierGetByType((TOOarray*)((char*)o + 0x2c), type, idx); }
+
 // Collects the K3D_VisualInstance (+0x20) of every type-3 modifier of obj into the VI list (+0x34), and gives
 // each material template of its materials a color-adjust modifier if it has none yet.
-// NONMATCHING: 99.7% two independent instructions swapped before the po_ModifierGetByType call
 void PNP::FillListsFromOBJ(OBJ* obj) {
     char* M;
     unsigned long i = 0;
-    while ((M = (char*)((ViD*)lbl_8054DD84)->po_ModifierGetByType((TOOarray*)((char*)obj + 0x2c), 3, i++)) != 0) {
+    while ((M = PNP_ModGet(obj, 3, i++)) != 0) {
         void* xv = M + 0x20;
         FLD(unsigned long, xv, 8) &= ~0x100000UL;
         if (fn_80025638(m_VIList, xv) != 0xFFFFFFFF) continue;
@@ -493,7 +497,6 @@ void PNP::FillListsFromOBJ(OBJ* obj) {
 
 // Rebuilds the VI list from the owner OBJ (+0x18) and the OBJs referenced by its modifiers of type 4 (object
 // list: external TOOarray at +0x20 or inline array +0x24/+0x28/+0x30), 6 (indexed via fn_800852EC) and 7.
-// NONMATCHING: 97.4% register choice of the loop counters (logic and block layout verified)
 void PNP::FillLists() {
     fn_80025170(m_VIList);
     if (!(FLD(unsigned short, this, 0x20) & 1)) return;
@@ -501,32 +504,41 @@ void PNP::FillLists() {
     char* M;
     unsigned long i;
     unsigned long j;
-    i = 0;
-    while ((M = (char*)((ViD*)lbl_8054DD84)->po_ModifierGetByType((TOOarray*)(FLD(char*, this, 0x18) + 0x2c), 4, i++)) != 0) {
-        if (FLD(char*, M, 0x20)) {
-            for (j = 0; j < FLD(unsigned long, FLD(char*, M, 0x20), 0xc); j++) {
-                char* P = FLD(char*, M, 0x20);
-                FillListsFromOBJ(*(OBJ**)(FLD(char*, P, 0) + j * FLD(unsigned long, P, 4)));
+    {
+        char* M;
+        i = 0;
+        while ((M = (char*)PNP_ModGet(FLD(OBJ*, this, 0x18), 4, i++)) != 0) {
+            if (FLD(char*, M, 0x20)) {
+                for (j = 0; j < FLD(unsigned long, FLD(char*, M, 0x20), 0xc); j++) {
+                    char* P = FLD(char*, M, 0x20);
+                    FillListsFromOBJ(*(OBJ**)(FLD(char*, P, 0) + j * FLD(unsigned long, P, 4)));
+                }
+            } else {
+                for (j = 0; j < FLD(unsigned long, M, 0x30); j++) {
+                    FillListsFromOBJ(*(OBJ**)(FLD(char*, M, 0x24) + j * FLD(unsigned long, M, 0x28)));
+                }
             }
-        } else {
+        }
+    }
+    {
+        i = 0;
+        while ((M = (char*)PNP_ModGet(FLD(OBJ*, this, 0x18), 6, i++)) != 0) {
             for (j = 0; j < FLD(unsigned long, M, 0x30); j++) {
-                FillListsFromOBJ(*(OBJ**)(FLD(char*, M, 0x24) + j * FLD(unsigned long, M, 0x28)));
+                OBJ* e = (OBJ*)fn_800852EC(M, j);
+                if (e) FillListsFromOBJ(e);
             }
         }
     }
-    i = 0;
-    while ((M = (char*)((ViD*)lbl_8054DD84)->po_ModifierGetByType((TOOarray*)(FLD(char*, this, 0x18) + 0x2c), 6, i++)) != 0) {
-        for (j = 0; j < FLD(unsigned long, M, 0x30); j++) {
-            OBJ* e = (OBJ*)fn_800852EC(M, j);
-            if (e) FillListsFromOBJ(e);
-        }
-    }
-    i = 0;
-    while ((M = (char*)((ViD*)lbl_8054DD84)->po_ModifierGetByType((TOOarray*)(FLD(char*, this, 0x18) + 0x2c), 7, i++)) != 0) {
-        if (FLD(char*, M, 0x20) && FLD(char*, M, 0x30)) {
-            for (j = 0; j < FLD(unsigned long, FLD(char*, M, 0x30), 0x30); j++) {
-                OBJ* e = (OBJ*)fn_800852EC(FLD(char*, M, 0x30), j);
-                if (e) FillListsFromOBJ(e);
+    {
+        unsigned long j;
+        char* M;
+        i = 0;
+        while ((M = (char*)PNP_ModGet(FLD(OBJ*, this, 0x18), 7, i++)) != 0) {
+            if (FLD(char*, M, 0x20) && FLD(char*, M, 0x30)) {
+                for (j = 0; j < FLD(unsigned long, FLD(char*, M, 0x30), 0x30); j++) {
+                    OBJ* e = (OBJ*)fn_800852EC(FLD(char*, M, 0x30), j);
+                    if (e) FillListsFromOBJ(e);
+                }
             }
         }
     }

@@ -232,16 +232,19 @@ extern "C" void fn_8020B248(unsigned char v) {
     return fn_80340410((unsigned long)v);
 }
 
-// NONMATCHING: 99.2% z-texture cache: base/fmt/bias registers rotated (r30/r29/r28 vs r27/r28/r29), logic verified
-extern "C" void fn_8020B278(char* self) {
-    {
-        WGL_RenderState* RS = (WGL_RenderState*)lbl_8054E1C8;
-        WGL_ZTexState z;
-        z.bias = RS->zt.bias;
-        z.fmt = RS->zt.fmt;
-        z.op = 0;
-        WGL_SetZTextureCached(z);
+// Same cached setter as WGL_SetZTextureCached, with the three values passed by value (fn_8020B278 only: scores better than the struct form there).
+inline __attribute__((always_inline)) void WGL_SetZTextureV(long op, long fmt, unsigned long bias) {
+    WGL_RenderState* R = (WGL_RenderState*)lbl_8054E1C8;
+    if (R->zt.op != op || R->zt.bias != bias || R->zt.fmt != fmt || R->force != 0) {
+        fn_8033FC30(op, fmt, bias);
+        R->zt.op = op;
+        R->zt.fmt = fmt;
+        R->zt.bias = bias;
     }
+}
+// NONMATCHING: 99.5% render-state base register (r30 vs r27, and r28 vs r27 for the two state-cache reloads); logic verified
+extern "C" void fn_8020B278(char* self) {
+    WGL_SetZTextureV(0, ((WGL_RenderState*)lbl_8054E1C8)->zt.fmt, ((WGL_RenderState*)lbl_8054E1C8)->zt.bias);
     char* R = (char*)lbl_8054E1C8;
     if (!(FLD(unsigned char, R, 0x130) == 1 && FLD(long, R, 0) == 0)) {
         fn_80340370(1);

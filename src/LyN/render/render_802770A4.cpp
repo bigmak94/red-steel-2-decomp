@@ -106,14 +106,24 @@ public:
 // pool top (the 'user' word of the heap pool) for the allocator calls
 inline long VBPoolTop() { return *(long*)((char*)fn_80007368(lbl_804A807C) + 0x24); }
 
-// vtable slot calls: vptr at +0, slot offsets are the raw byte offsets in the vtable
-typedef K3D_VertexFormat* (*VFCreateFn)(void*, unsigned long);
-typedef void (*VFDelFn)(void*, int);
+// vtable slot calls (first virtual at vtable +8): the manager's slot 1 (vtable +0xC) creates a format object
+struct VFMgrVirt {
+    virtual void f0();
+    virtual K3D_VertexFormat* Create(unsigned long key);
+};
 inline K3D_VertexFormat* VFCreate(void* self, unsigned long key) {
-    return ((VFCreateFn)((*(void***)self)[3]))(self, key);
+    return ((VFMgrVirt*)self)->Create(key);
 }
+// K3D_VertexFormat is a polymorphic class on top of a 0x10-byte plain base: its vptr sits at +0x10 and slot 2
+// (vtable +0x10) is the deleting destructor. Modelled so the call compiles to the same r12 vcall.
+struct VFVBase { unsigned long key; unsigned short count; char p6[0x0a]; };
+struct VFVirt : VFVBase {
+    virtual void f0();
+    virtual void f1();
+    virtual void f2(int del);
+};
 inline void VFDelete(void* p) {
-    ((VFDelFn)((*(void***)((char*)p + 0x10))[4]))(p, 1);
+    ((VFVirt*)p)->f2(1);
 }
 
 // Bump allocator with a 0x100000 limit (path taken when the request does not fit the current storage).
@@ -197,7 +207,7 @@ void K3D_VertexBufferManager_WII::DestroyStatic(K3D_VertexBuffer* vb) {
 
 extern "C" void* fn_802774B4(void* self, unsigned long a, unsigned long b, unsigned long c, unsigned long d);
 
-// NONMATCHING: 98.7% register allocation of ib/pool across the calls
+// NONMATCHING: 98.7% register numbering only: original keeps the index buffer in r29 and the third argument in r30
 extern "C" K3D_IndexBuffer_S* fn_80277390(void* self, unsigned long a, unsigned long b, unsigned long c) {
     void* pool = fn_80007368(lbl_804A807C);
     K3D_IndexBuffer_S* ib = (K3D_IndexBuffer_S*)fn_800400DC(lbl_804A807C, 0x1c, *(long*)((char*)pool + 0x24));
@@ -246,15 +256,17 @@ extern "C" void* __dt__17K3D_IndexBuffer_SFv(void* self, short del) {
     return self;
 }
 
-// NONMATCHING: 96.4% register allocation for dup/src; one reload of dup->shared differs
+// NONMATCHING: 96.6% only the order of `cmpwi` / `mr r29,r3` after the allocation differs (original compares the variable's register)
 extern "C" void* fn_80277574(K3D_IndexBuffer_S* src) {
     void* pool = fn_80007368(lbl_804A807C);
-    K3D_IndexBuffer_S* dup = (K3D_IndexBuffer_S*)fn_800400DC(lbl_804A807C, 0x1c, *(long*)((char*)pool + 0x24));
-    if (dup) {
-        unsigned long* dw = (unsigned long*)dup;
+    K3D_IndexBuffer_S* mem = (K3D_IndexBuffer_S*)fn_800400DC(lbl_804A807C, 0x1c, *(long*)((char*)pool + 0x24));
+    K3D_IndexBuffer_S* dup = mem;
+    if (mem) {
+        unsigned long* dw = (unsigned long*)mem;
         unsigned long* sw = (unsigned long*)src;
         dw[0] = sw[0]; dw[1] = sw[1]; dw[2] = sw[2]; dw[3] = sw[3];
         dw[4] = sw[4]; dw[5] = sw[5]; dw[6] = sw[6];
+        dup = mem;
     }
     dup->data = 0;
     if (dup->shared == 0) {
@@ -280,7 +292,6 @@ extern "C" void* __ct__23K3D_VertexFormatManagerFv(void* self) {
     return self;
 }
 
-// NONMATCHING: 99.8% register allocation in the bucket loop
 extern "C" void* __dt__23K3D_VertexFormatManagerFv(void* self, short del) {
     K3D_VertexFormatManager* m = (K3D_VertexFormatManager*)self;
     if (self) {
@@ -298,7 +309,6 @@ extern "C" void* __dt__23K3D_VertexFormatManagerFv(void* self, short del) {
     return self;
 }
 
-// NONMATCHING: 99.7% register allocation in the hash-chain walk
 K3D_VertexFormat* K3D_VertexFormatManager::GetVertexFormat(unsigned long key) {
     K3D_VertexFormat** slot = &bucket[(key * 0x343FD + 0x269EC3) & 0x1f];
     K3D_VertexFormat* p = *slot;
@@ -332,12 +342,9 @@ void K3D_VertexFormatManager::SetVertexFormat(K3D_VertexFormat** slot, unsigned 
     }
 }
 
-// NONMATCHING: 95.2% register allocation in the unlink/vcall tail
 void K3D_VertexFormatManager::ReleaseVertexFormat(K3D_VertexFormat* f) {
     if (!f) return;
-    unsigned short n = f->count - 1;
-    f->count = n;
-    if (n != 0) return;
+    if (--f->count != 0) return;
     unsigned long key = f->key;
     K3D_VertexFormat** slot = &bucket[(key * 0x343FD + 0x269EC3) & 0x1f];
     K3D_VertexFormat* prev = 0;
@@ -357,7 +364,6 @@ void K3D_VertexFormatManager::ReleaseVertexFormat(K3D_VertexFormat* f) {
 extern "C" void fn_802779CC(void* self, void* data, unsigned long n) {
 }
 
-// NONMATCHING: 96.4% (+4 bytes) one extra instruction in the 0x20000000 counter block
 extern "C" void* __ct__18K3D_VertexFormat_SFUl(void* self, unsigned long fl) {
     K3D_VertexFormat_S* o = (K3D_VertexFormat_S*)self;
     int c;
@@ -384,11 +390,9 @@ extern "C" void* __ct__18K3D_VertexFormat_SFUl(void* self, unsigned long fl) {
     if (fl & 0x4000000) { c++; o->f20 |= 0x4; o->w18.n2 = (signed char)c; }
     if (fl & 0x20000000) {
         c++;
-        o->f20 |= 0x400;
-        o->f20 |= 0x200;
+        o->f20 |= 0x600;
         o->w18.n6 = (signed char)c;
-        c++;
-        o->w18.n7 = (signed char)c;
+        o->w18.n7 = (signed char)++c;
     }
     o->b1c = (signed char)(c + 1);
     return self;

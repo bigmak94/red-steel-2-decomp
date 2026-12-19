@@ -42,7 +42,6 @@ extern "C" void* fn_802764D0(void* self);
 extern "C" void* fn_80276538(void* self);
 extern "C" void* fn_802765A0(void* self);
 extern "C" void fn_80275F3C(void* self, unsigned long n);
-// NONMATCHING: 99% loop-counter register swap
 extern "C" void fn_802762D4(void* self);
 
 extern "C" void* fn_80275CC8(void* p, long flag) {
@@ -148,7 +147,7 @@ public:
     virtual void v0(); virtual void v1(unsigned long);
 };
 
-// NONMATCHING: 98.9% register choice in the copy loops; logic follows the asm
+// NONMATCHING: 99.7% loop 2: counter and destination pointer registers swapped (r27/r24 vs r24/r27); logic follows the asm (loop 1 copies each item onto itself, as the binary does)
 extern "C" void* fn_80276030(void* src) {
     void* p = fn_8001CBD8(lbl_804A807C, 0x2c);
     if (p) {
@@ -179,19 +178,24 @@ extern "C" void* fn_80276030(void* src) {
     ((RNDVObj*)p)->v1(FLD(unsigned long, src, 0x04));
     fn_80276278(p, FLD(unsigned short, src, 0x10));
     FLD(unsigned long, p, 0x1c) = FLD(unsigned long, src, 0x1c);
-    for (unsigned long i = 0; i < FLD(unsigned long, src, 0x04); i++) {
+    RND_Ent16* s;
+    unsigned long bytes;
+    unsigned long j;
+    RND_Ent16* d;
+    unsigned long i;
+    for (i = 0; i < FLD(unsigned long, src, 0x04); i++) {
         memcpy((char*)FLD(void*, p, 0x18) + i * 0x68 + 8, (char*)FLD(void*, p, 0x18) + i * 0x68 + 8, 0x60);
     }
     FLD(void*, p, 0x08) = fn_802A5A20(FLD(unsigned long, p, 0x04) << 4);
-    for (unsigned long i = 0; i < FLD(unsigned long, src, 0x04); i++) {
-        RND_Ent16* d = (RND_Ent16*)FLD(void*, p, 0x08) + i;
-        RND_Ent16* s = (RND_Ent16*)FLD(void*, src, 0x08) + i;
+    for (i = 0; i < FLD(unsigned long, src, 0x04); i++) {
+        s = (RND_Ent16*)FLD(void*, src, 0x08) + i;
+        d = (RND_Ent16*)FLD(void*, p, 0x08) + i;
         fn_80276230(d, s);
-        unsigned long bytes = (unsigned long)s->a8 << 2;
+        bytes = (unsigned long)s->a8 << 2;
         d->a12 = (unsigned long)fn_8001CBD8(lbl_804A807C, bytes);
         memcpy((void*)d->a12, (void*)s->a12, bytes);
     }
-    for (unsigned long j = 0; j < FLD(unsigned short, src, 0x10); j++) {
+    for (j = 0; j < FLD(unsigned short, src, 0x10); j++) {
         void* item = ((void**)FLD(void*, src, 0x0c))[j];
         ((void**)FLD(void*, p, 0x0c))[j] = fn_80277574(item);
     }
@@ -222,13 +226,12 @@ extern "C" void fn_80276278(void* self, long n) {
 }
 
 extern "C" void fn_802762D4(void* self) {
-    unsigned long i;
-    unsigned long off = 0;
-    i = 0;
-    for (; i < FLD(unsigned short, self, 0x10); i++) {
+    unsigned long off;
+    unsigned long i = 0;
+    off = 0;
+    for (; i < FLD(unsigned short, self, 0x10); i++, off += 4) {
         void* h = *(void**)((char*)FLD(void*, self, 0x0c) + off);
         if (h != 0) fn_8027743C(RND_Mgr(), h);
-        off += 4;
     }
     if (FLD(void*, self, 0x0c) != 0) fn_800403C4(lbl_804A807C, FLD(void*, self, 0x0c));
     FLD(unsigned long, self, 0x0c) = 0;

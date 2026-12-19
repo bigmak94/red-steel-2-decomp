@@ -72,10 +72,9 @@ extern "C" void fn_80291B54(R18_Obj_* o, float v) {
     else if (x < 0.0f) o->f44 = 0.0f;
 }
 
-// NONMATCHING: 97.9% register allocation of the clamp (logic verified)
-extern "C" void fn_80291B88(R18_Obj_* o, double v) {
-    o->f40 = (float)v;
-    if ((float)v > 1.0f) o->f40 = 1.0f;
+extern "C" void fn_80291B88(R18_Obj_* o, float v) {
+    o->f40 = v;
+    if (o->f40 > 1.0f) o->f40 = 1.0f;
 }
 
 extern "C" void fn_80291BA4(R18_Obj_* o) {
@@ -98,11 +97,12 @@ extern "C" void* fn_80291C00(void* p, short flags) {
     return p;
 }
 
-// NONMATCHING: 98.9% scheduling of the loop body (logic verified)
 extern "C" void fn_80291C50(R18_Obj_* o, RND_Param_* ps, unsigned long count, long bind) {
     if (!ps) return;
-    for (unsigned long i = 0; i < count; i++) {
-        RND_Param_* e = &ps[i];
+    RND_Param_* e;
+    unsigned long i;
+    for (i = 0; i < count; i++) {
+        e = &ps[i];
         if (e->type != 4) continue;
         if (fn_8003C4D4(e->name, lbl_8042CFD8)) {
             o->f18 = *e->src;
@@ -137,10 +137,9 @@ extern "C" void* fn_80291D8C(void* o, short flags) {
 
 extern "C" void fn_80291DE8() {}
 
-// NONMATCHING: 98.8% scheduling of the clamp (logic verified)
-extern "C" void fn_80291DEC(R18_Obj_* o, double v, long a, long b, long c, long d) {
-    o->f44 = (float)v;
-    if ((float)v > 1.0f) o->f44 = 1.0f;
+extern "C" void fn_80291DEC(R18_Obj_* o, long a, long b, long c, long d, float v) {
+    o->f44 = v;
+    if (o->f44 > 1.0f) o->f44 = 1.0f;
     if (o->f44 < -1.0f) o->f44 = -1.0f;
     return fn_80290D20(o, (unsigned short)a, (unsigned short)b, (unsigned short)c, (unsigned short)d);
 }

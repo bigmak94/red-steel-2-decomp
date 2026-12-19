@@ -39,9 +39,14 @@ struct K3D_Tab8_ {                     // sub-table at water+0x1c / +0x58 / +0xa
     unsigned char count;               // +7
     void* items[1];                    // +8, 4-byte entries
 };
-struct K3D_Node_ {                     // item of K3D_Tab8_: its vtable pointer is at +0xc
-    char pad[0xc];
-    void** vt;
+struct K3D_NodeBase_ { long a, b, c; };   // non-polymorphic 12-byte base puts the vptr at +0xc
+struct K3D_Node_ : K3D_NodeBase_ {     // item of K3D_Tab8_: its vtable pointer is at +0xc
+    virtual void s0();
+    virtual void s1();
+    virtual void s2();
+    virtual void s3();
+    virtual void s4();
+    virtual void s5();
 };
 struct K3D_Pool_ {                     // growable array header (0x18 bytes)
     unsigned short a0;                 // 0x00
@@ -92,11 +97,10 @@ extern "C" void fn_8022A598(K3D_Water_* self, void* arg) {
 extern "C" void fn_8022A624() {
 }
 
-// NONMATCHING: 99.6% vtable pointer loaded into r4 instead of r12 (logic verified)
 extern "C" void fn_8022A668(K3D_Tab8_* t) {
     for (unsigned char i = 0; i < t->count; i++) {
         K3D_Node_* n = (K3D_Node_*)t->items[i];
-        ((void (*)(K3D_Node_*))n->vt[7])(n);
+        n->s5();
     }
 }
 

@@ -44,7 +44,6 @@ extern "C" void fn_80283004() {}
 extern "C" void fn_80283008() {}
 extern "C" void fn_8028300C() {}
 
-// NONMATCHING: 99% register allocation of the 0x18/0x1c word pair (target loads 0x18 into r0, mine into r5)
 // Copies one 0x138-byte render state record: d <- s. Returns d.
 extern "C" char* fn_80283010(char* d, char* s) {
     unsigned long w0 = *(unsigned long*)(s + 0x00);
@@ -59,14 +58,8 @@ extern "C" char* fn_80283010(char* d, char* s) {
     *(unsigned char*)(d + 0x11) = *(unsigned char*)(s + 0x11);
     *(unsigned short*)(d + 0x12) = *(unsigned short*)(s + 0x12);
     *(float*)(d + 0x14) = *(float*)(s + 0x14);
-    unsigned long w1c = *(unsigned long*)(s + 0x1c);
-    unsigned long w18 = *(unsigned long*)(s + 0x18);
-    *(unsigned long*)(d + 0x1c) = w1c;
-    *(unsigned long*)(d + 0x18) = w18;
-    unsigned long w20 = *(unsigned long*)(s + 0x20);
-    unsigned long w24 = *(unsigned long*)(s + 0x24);
-    *(unsigned long*)(d + 0x24) = w24;
-    *(unsigned long*)(d + 0x20) = w20;
+    *(long long*)(d + 0x18) = *(long long*)(s + 0x18);
+    *(long long*)(d + 0x20) = *(long long*)(s + 0x20);
     unsigned long w28 = *(unsigned long*)(s + 0x28);
     unsigned long w2c = *(unsigned long*)(s + 0x2c);
     *(unsigned long*)(d + 0x2c) = w2c;
@@ -83,18 +76,14 @@ extern "C" char* fn_80283010(char* d, char* s) {
     return d;
 }
 
-// NONMATCHING: 97% psq_st order (target stores f0 before f1, mine scheduled f1 first inside the asm block)
-// Copies 16 bytes (two paired singles) from s to d.
-extern "C" void fn_8028311C(char* d, char* s) {
-    register char* _d = d;
-    register const char* _s = s;
-    register float f0, f1;
-    asm {
-        psq_l f0, 0(_s), 0, 0
-        psq_l f1, 8(_s), 0, 0
-        psq_st f0, 0(_d), 0, 0
-        psq_st f1, 8(_d), 0, 0
-    }
+// Copies 16 bytes (two paired singles) from s to d. Function-level asm: an inline asm block gets its two psq_st swapped by the scheduler.
+extern "C" asm void fn_8028311C(char* d, char* s) {
+    nofralloc
+    psq_l f0, 0(r4), 0, 0
+    psq_l f1, 8(r4), 0, 0
+    psq_st f0, 0(r3), 0, 0
+    psq_st f1, 8(r3), 0, 0
+    blr
 }
 
 // Slot layout seen through the struct below: slots[10] at 0x19E80, top at 0x1AAB0, count at 0x1AAB4.
