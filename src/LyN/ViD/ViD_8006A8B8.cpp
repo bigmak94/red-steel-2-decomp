@@ -6,7 +6,7 @@
 
 class OBJ;
 class MDF;
-class TOOarray;
+class TOOarray { public: char* data; unsigned long stride; unsigned long p8; unsigned long count; };
 class ViD;
 class K3D_S;
 struct BIG;
@@ -27,7 +27,8 @@ extern unsigned long lbl_8054DD50;
 
 #define OF(o, off) (*(unsigned long*)((char*)(o) + (off)))
 
-struct COB_Anim_ { char p0[0xc]; unsigned long a, b, c, d, e, f; };
+struct COB_Step_ { unsigned long cur, target, step; };   // value stepping toward target by at most step
+struct COB_Anim_ { char p0[0xc]; COB_Step_ x, y; };
 extern COB_Anim_ lbl_804B2AC8;
 
 extern "C" void* fn_800404E8(char* heap, void* p, unsigned long n);
@@ -69,6 +70,10 @@ public:
 
 class ViD {
 public:
+    char pad_0[0x41c8];
+    float m_ApplyAccum;                    // +0x41C8: time left over from the last ApplyOnePass
+    char pad_41cc[0x8a10 - 0x41cc];
+    unsigned long m_SectoPass;             // +0x8A10: id of the current sector-apply pass
     void AddFilter(unsigned long type, unsigned long a, unsigned long b, unsigned long c, unsigned long d);
     long b_TestFilterModifier(void* arg);
     long b_TestFilterObject(void* arg);
@@ -134,7 +139,8 @@ void CFG_ReadSwapRef();
 char* CFG_GetVariable(const char* s);
 extern char* lbl_8044CCE0[4];
 extern char lbl_804261F8[0x400];          // config key strings
-extern char lbl_804AAED8[0x600];          // config scratch buffers (+0x100 / +0x300 / +0x500)
+struct CmdBufs_ { char tok[0x100]; char def[0x200]; char undef[0x200]; char tgt[0x200]; char rec[0x100]; };
+extern CmdBufs_ lbl_804AAED8;          // command-line buffers: token, +0x100 cfg defines, +0x300 undefs, +0x500 target, +0x700 record
 extern unsigned long lbl_8054D170;
 extern unsigned long lbl_8054D160;
 extern unsigned long lbl_8054DDF8;
@@ -174,7 +180,8 @@ void STR2_Update(float f);
 
 // ---- 8006A8B8: release a 0xC-byte record (freed when the flag is positive) ----
 struct ViD_Rec_ { void* p0; unsigned long p4; unsigned long p8; };
-// NONMATCHING: 92.0% register layout of the free path
+// NONMATCHING: 92.0% the target saves r30/r31 with two stw (not stmw): it is a compiler-generated destructor
+// (this, short delete-flag) of a 0xC-byte buffer class; logic matches
 extern "C" ViD_Rec_* fn_8006A8B8(ViD_Rec_* p, long flags) {
     if (p) {
         if (p->p8) {
@@ -236,34 +243,40 @@ extern "C" void fn_8006C02C(char* self) {
 }
 
 // ---- 8006C058 ViD::b_TestFilterModifier: every modifier filter entry must accept the arg ----
-// NONMATCHING: 92.1% switch fallthrough block order
+// Modifier as seen by the filter test: type at +0xA, sub-type at +0xC, virtual filter test in slot 8 (+0x28).
+class MDF_Filter_ {
+public:
+    virtual void v0(); virtual void v1(); virtual void v2(); virtual void v3();
+    virtual void v4(); virtual void v5(); virtual void v6(); virtual void v7();
+    virtual long b_TestFilter(unsigned long a, unsigned long b, unsigned long c);
+    char p4[6];
+    unsigned short type;
+    unsigned short subType;
+};
+
 long ViD::b_TestFilterModifier(void* arg) {
-    unsigned long count = OF(this, 0x778c);
-    if (count == 0) return 1;
-    char* a = (char*)arg;
-    for (unsigned long i = 0; i < count; i++) {
+    if (OF(this, 0x778c) == 0) return 1;
+    MDF_Filter_* a = (MDF_Filter_*)arg;
+    for (unsigned long i = 0; i < OF(this, 0x778c); i++) {
         unsigned long* e = (unsigned long*)((char*)this + 0x7288 + i * 0x14);
         switch (e[0]) {
         case 0x50001:
-            if (e[1] != *(unsigned short*)(a + 0xa)) return 0;
-            if (((long (*)(void*, unsigned long, unsigned long, unsigned long))
-                    (*(void**)((char*)*(void**)a + 0x28)))(a, e[2], e[3], e[4]))
-                break;
+            if (e[1] == a->type && a->b_TestFilter(e[2], e[3], e[4])) break;
             return 0;
         case 0x40001:
-            if (e[4] == *(unsigned short*)(a + 0xa)) break;
+            if (e[4] == a->type) break;
             /* fall through */
         case 0x30001:
-            if (e[3] == *(unsigned short*)(a + 0xa)) break;
+            if (e[3] == a->type) break;
             /* fall through */
         case 0x20001:
-            if (e[2] == *(unsigned short*)(a + 0xa)) break;
+            if (e[2] == a->type) break;
             /* fall through */
         case 0x10001:
-            if (e[1] == *(unsigned short*)(a + 0xa)) break;
+            if (e[1] == a->type) break;
             /* fall through */
         case 0x90001:
-            if (*(unsigned short*)(a + 0xc) == e[1]) break;
+            if (a->subType == e[1]) break;
             return 0;
         default:
             break;
@@ -347,23 +360,20 @@ long ViD::b_TestFilterObject(void* arg) {
 }
 
 // ---- 8006C518: sector filter test against the object's flags word (+0x10 of the arg) ----
-// NONMATCHING: 91.0% branch layout of the 0x10003 test
 extern "C" long fn_8006C518(char* self, char* arg) {
     unsigned long count = OF(self, 0x7794);
     if (count == 0) return 1;
     for (unsigned long i = 0; i < count; i++) {
         unsigned long* e = (unsigned long*)(self + 0x7508 + i * 0x14);
         if (e[0] == 0x10003) {
-            unsigned long fl = OF(arg, 0x10);
-            if (e[1] != 0xFFFFFFFF && (fl & e[1]) == 0) return 0;
-            if (fl & e[2]) return 0;
+            if (e[1] != 0xFFFFFFFF && (OF(arg, 0x10) & e[1]) == 0) return 0;
+            if (OF(arg, 0x10) & e[2]) return 0;
         }
     }
     return 1;
 }
 
 // ---- 8006C5A4 ViD::b_TestFilterMaterial: material filter test against the arg's u16 at +0 ----
-// NONMATCHING: 92.8% branch layout of the material test
 long ViD::b_TestFilterMaterial(void* arg) {
     unsigned long count = OF(this, 0x7790);
     if (count == 0) return 1;
@@ -371,34 +381,28 @@ long ViD::b_TestFilterMaterial(void* arg) {
         unsigned long* e = (unsigned long*)((char*)this + 0x73c8 + i * 0x14);
         if (e[0] == 0x10002) {
             unsigned short a0 = *(unsigned short*)arg;
-            if ((a0 & e[1]) == 0) return 0;
-            if (a0 & e[2]) return 0;
+            if ((a0 & e[1]) == 0 || (a0 & e[2])) return 0;
         }
     }
     return 1;
 }
 
 // ---- 8006C618 CobFrame: step the two COB animation values toward their targets ----
-// NONMATCHING: 93.8% sub-block layout
+inline __attribute__((always_inline)) void COB_Step(COB_Step_* s) {
+    unsigned long diff = s->target - s->cur;
+    if (diff < s->step) s->cur = s->cur + diff;
+    else s->cur = s->cur + s->step;
+}
 void CobFrame() {
-    {
-        COB_Anim_* s = &lbl_804B2AC8;
-        unsigned long diff = s->b - s->a;
-        if (diff < s->c) s->a = s->a + diff;
-        else s->a = s->a + s->c;
-    }
-    {
-        COB_Anim_* s = &lbl_804B2AC8;
-        unsigned long diff = s->e - s->d;
-        if (diff < s->f) s->d = s->d + diff;
-        else s->d = s->d + s->f;
-    }
+    COB_Step(&lbl_804B2AC8.x);
+    COB_Step(&lbl_804B2AC8.y);
     lbl_8054DEF8 = 0;
     COB::NavNodeBufferApply();
 }
 
 // ---- 8006C68C ViD::b_OBJCanApply: may this object take part in the apply pass (sets the sector/apply bits) ----
-// NONMATCHING: 92.7% register allocation in the sector loop and flag update
+// Object word +0x1C: sector-apply cache (low 28 bits = ViD sector pass id, bit 28 valid, bit 29 can apply).
+struct OBJ_CA_ { char p0[0x1c]; unsigned long sect; };
 long ViD::b_OBJCanApply(OBJ* o, unsigned char*) {
     char* ob = (char*)o;
     unsigned long f18 = OF(ob, 0x18);
@@ -407,12 +411,10 @@ long ViD::b_OBJCanApply(OBJ* o, unsigned char*) {
     if (f18 & 0x300100) return 0;
     if (f18 & 0x04000000) return 0;
     if (OF(this, 0x8a04) == 0 && !(f14 & 0x40000)) {
-        unsigned long f1c = OF(ob, 0x1c);
-        if ((f1c & 0x0FFFFFFF) == OF(this, 0x8a10) && (f1c & 0x10000000)) {
-            r5 = f1c & 0x20000000;
+        if ((OF(ob, 0x1c) & 0x0FFFFFFF) == OF(this, 0x8a10) && (OF(ob, 0x1c) & 0x10000000)) {
+            r5 = OF(ob, 0x1c) & 0x20000000;
         } else {
             char* uni = (char*)lbl_8054DD84;
-            r5 = 1;
             for (int k = 0; k < 8; k++) {
                 unsigned short id = *(unsigned short*)(ob + 0x64 + 2 * k);
                 if (id == 0) continue;
@@ -425,17 +427,11 @@ long ViD::b_OBJCanApply(OBJ* o, unsigned char*) {
                 r5 = 1;
                 break;
             }
-            unsigned long v = (OF(ob, 0x1c) | 0x10000000) & 0xF0000000;
-            OF(ob, 0x1c) = v;
-            v |= OF(this, 0x8a10);
-            OF(ob, 0x1c) = v;
-            if (r5 == 0) {
-                v &= ~0x20000000ul;
-                OF(ob, 0x1c) = v;
-            } else {
-                v |= 0x20000000;
-                OF(ob, 0x1c) = v;
-            }
+            OBJ_CA_* oc = (OBJ_CA_*)ob;
+            oc->sect = (oc->sect | 0x10000000) & 0xF0000000;
+            oc->sect |= m_SectoPass;
+            if (r5 == 0) oc->sect &= ~0x20000000ul;
+            else oc->sect |= 0x20000000;
         }
     }
     long res = 0;
@@ -455,113 +451,113 @@ void ViD::AddModifierToApplyPass(MDF* m) {
 }
 
 // ---- 8006C85C ViD::ApplyOnePass: run the modifier list of one pass, with the per-frame time accumulator ----
-// NONMATCHING: 73.4% float register assignment and loop-test layout
+// NONMATCHING: 98.0% hoisting order of the 1e-7 constant vs the callback-id lis (logic verified)
+// The frame dt global (lbl_8054DBB8) is re-read in the source; CW forwards it from the stores (frsp copies).
 void ViD::ApplyOnePass(TOOarray& arr) {
-    char* ar = (char*)&arr;
-    unsigned long n = OF(ar, 0xc);
-    char* self = (char*)this;
+    unsigned long n;
+    float zero, acc, dt;
+    unsigned long i;
+    MDF* elem;
+    unsigned long k;
+    n = arr.count;
     if (n == 0) return;
-    float f28 = *(float*)((char*)lbl_8054DD84 + 0x41c4);
-    if (!(f28 >= 0.0001f)) f28 = lbl_8054DBB8;
-    float f31 = 0.0000001f;
-    float f29 = 0.0f;
-    float f30 = f29;
-    float f27 = lbl_8054DBB8;
-    unsigned long k = 0;
-    float f0 = f27 + *(float*)(self + 0x41c8);
-    while (f29 + f28 - f31 < f0) {
-        for (unsigned long i = 0; i < n; i++) {
-            MDF* elem = *(MDF**)(*(char**)ar + i * OF(ar, 4));
-            lbl_8054DBB8 = f28;
+    dt = *(float*)((char*)lbl_8054DD84 + 0x41c4);
+    if (dt < 0.0001f) dt = lbl_8054DBB8;
+    acc = 0.0f;
+    k = 0;
+    zero = acc;
+    while (acc + dt - 0.0000001f < lbl_8054DBB8 + m_ApplyAccum) {
+        for (i = 0; i < n; i++) {
+            elem = *(MDF**)(arr.data + i * arr.stride);
+            float old = lbl_8054DBB8;
+            lbl_8054DBB8 = dt;
             elem->CallCallback(0x1FFFF, 0);
             elem->Apply();
             if (OF(elem, 4) & 2) elem->CallCallback(0x2FFFF, 0);
-            lbl_8054DBB8 = f27;
+            lbl_8054DBB8 = old;
         }
         k++;
-        f29 = f29 + f28;
-        if (k >= OF(lbl_8054DD84, 0x41cc)) goto apply_done;
-        if (f30 == f27) goto apply_done;
-        f0 = f27 + *(float*)(self + 0x41c8);
+        acc += dt;
+        if (k >= OF(lbl_8054DD84, 0x41cc) || zero == lbl_8054DBB8) {
+            fn_80025170(&arr);
+            m_ApplyAccum = 0.0f;
+            return;
+        }
     }
-    *(float*)(self + 0x41c8) = f0 - f29;
-    fn_80025170(ar);
-    return;
-apply_done:
-    fn_80025170(ar);
-    *(float*)(self + 0x41c8) = 0.0f;
+    m_ApplyAccum = (lbl_8054DBB8 + m_ApplyAccum) - acc;
+    fn_80025170(&arr);
 }
 
 // ---- 8006CA18: empty virtual apply (MDF::Apply in the base) ----
 extern "C" void fn_8006CA18() {}
 
 // ---- 8006CA1C ViD::Apply: apply the WOR list, then every apply pass (tick-flag toggled at the end) ----
-// NONMATCHING: 93.0% loop and branch layout in the apply passes
+// NONMATCHING: 97.1% register allocation; the target does not load the unused 2nd argument of b_OBJCanApply
 extern "C" void fn_8006CA1C(void* vself) {
     char* self = (char*)vself;
+    unsigned long k;
+    char* e;
+    unsigned long i;
+    unsigned long n;
+    OBJ* obj;
+    char* nx;
+    long b;
+    long a;
     if (OF(self, 4) & 1) SCR_ApplyUniverse();
-    for (unsigned long i = 0; i < OF(self, 0x10); i++) {
-        void* w = *(void**)(self + 0x18 + i * 4);
+    for (k = 0; k < OF(self, 0x10); k++) {
+        void* w = *(void**)(self + 0x18 + k * 4);
         if (w) ((WOR*)w)->Apply();
     }
-    for (unsigned long k = 0, off = 0; k < 0x40; k++, off += 0x14) {
-        char* e = self + off;
-        unsigned long n = OF(e, 0x41f0);
-        unsigned long i = 0;
-        while (i < n) {
-            char* data = *(char**)(e + 0x41e4);
-            OBJ* obj = *(OBJ**)(data + i * OF(e, 0x41e8));
-            if (obj->b_SameTickApply()) {
-                i++;
-                continue;
+    for (k = 0; k < 0x40; k++) {
+        e = self + k * 0x14;
+        n = OF(e, 0x41f0);
+        for (i = 0; i < n; i++) {
+            obj = *(OBJ**)(*(char**)(e + 0x41e4) + i * OF(e, 0x41e8));
+            if (!obj->b_SameTickApply()) {
+                a = 0;
+                for (;;) {
+                    char* q = *(char**)((char*)obj + 0x8c);
+                    if (!q) break;
+                    nx = *(char**)(q + 0x18);
+                    if (!nx) break;
+                    if (((OBJ*)nx)->b_SameTickApply()) break;
+                    obj = (OBJ*)nx;
+                    a = 1;
+                }
+                b = 0;
+                for (;;) {
+                    char* q = *(char**)((char*)obj + 0x8);
+                    if (!q) break;
+                    nx = *(char**)(q + 0x4);
+                    if (!nx) break;
+                    if (((OBJ*)nx)->b_SameTickApply()) break;
+                    if (*(char**)(nx + 0x8c) != *(char**)((char*)obj + 0x8c)) break;
+                    obj = (OBJ*)nx;
+                    b = 1;
+                }
+                obj->SetTickApply();
+                if (((ViD*)self)->b_OBJCanApply(obj, 0)) {   // the target leaves r5 unset (unused argument)
+                    unsigned char before = *((unsigned char*)obj + 0x28);
+                    obj->Apply();
+                    if (!b && !a && before != *((unsigned char*)obj + 0x28)) i--;
+                }
+                if (b || a) i--;
             }
-            long a = 0, b = 0;
-            for (;;) {
-                char* q = *(char**)((char*)obj + 0x8c);
-                if (!q) break;
-                char* nx = *(char**)(q + 0x18);
-                if (!nx) break;
-                if (((OBJ*)nx)->b_SameTickApply()) break;
-                obj = (OBJ*)nx;
-                a = 1;
-            }
-            for (;;) {
-                char* q = *(char**)((char*)obj + 0x8);
-                if (!q) break;
-                char* nx = *(char**)(q + 0x4);
-                if (!nx) break;
-                if (((OBJ*)nx)->b_SameTickApply()) break;
-                if (*(char**)(nx + 0x8c) != *(char**)((char*)obj + 0x8c)) break;
-                obj = (OBJ*)nx;
-                b = 1;
-            }
-            obj->SetTickApply();
-            if (((ViD*)self)->b_OBJCanApply(obj, 0)) {
-                unsigned char before = *((unsigned char*)obj + 0x28);
-                obj->Apply();
-                if (!b && !a && *((unsigned char*)obj + 0x28) != before) i--;
-            }
-            if (b || a) i--;
-            i++;
         }
     }
     OF(self, 0x7140) = (OF(self, 0x7140) == 0);
 }
 
 // ---- 8006CBCC OBJ::b_SameTickApply: 1 when the object's tick flags already match the ViD tick state ----
-// NONMATCHING: 84.3% flag/branch layout of the early returns
 long OBJ::b_SameTickApply() {
     unsigned long f6 = OF(this, 0x18);
     if (f6 & 0x40000) return 0;
-    unsigned long u7140 = OF(lbl_8054DD84, 0x7140);
     long r = 1;
-    unsigned long a = 0;
-    if (u7140 != 0 && (f6 & 0x01000000)) a = 1;
-    if (a) return r;
-    unsigned long t = 0;
-    if (u7140 != 0) t = 1;
-    else if (f6 & 0x01000000) t = 1;
-    if (t != 0) r = 0;
+    long a = (OF(lbl_8054DD84, 0x7140) != 0 && (f6 & 0x01000000));
+    if (!a) {
+        long t = (OF(lbl_8054DD84, 0x7140) != 0 || (f6 & 0x01000000));
+        if (t) r = 0;
+    }
     return r;
 }
 
@@ -792,7 +788,7 @@ extern "C" void fn_8006D3BC(void* vo) {
 #define CFGKEY(off) ((const char*)(K + (off)))
 extern "C" void fn_8006B9EC() {
     char* K = (char*)lbl_804261F8;
-    char* B = (char*)lbl_804AAED8;
+    char* B = (char*)&lbl_804AAED8;
     char buf[8];
     unsigned long found, found2;
     fn_8003C134(buf, lbl_8044CCE0[lbl_8054D170]);
@@ -904,9 +900,9 @@ extern "C" void fn_8006B9EC() {
 }
 
 // ---- 8006A95C: command-line option tokenizer ("/mem", "/res", "/vsync", "/binload", "/inputfile"...) ----
-extern "C" int STD_strncmp(const char* a, const char* b, int n);
-extern "C" int STD_atoi(const char* s);
-extern "C" void fn_800068C0(const char* s);
+int STD_strncmp(const char* a, const char* b, int n);
+int STD_atoi(const char* s);
+extern "C" void fn_800068C0(const char* s, ...);
 extern char* lbl_8044CCE0[4];
 extern char lbl_80449C10[0x100];
 extern char lbl_8044A010[0x100];
@@ -923,143 +919,121 @@ extern char* lbl_8054DD28;
 
 #define A95_ISDIGIT(c) ((unsigned char)((c) - '0') <= 9)
 #define A95_ISHEXUP(c) ((unsigned char)((c) - 'A') <= 5)
+#define A95_HEX(var)                                                       \
+    num[0] = STD_toupper(*sp8++);                                          \
+    if (A95_ISDIGIT(num[0])) var = num[0] + var * 0x10 - '0';              \
+    else if (A95_ISHEXUP(num[0])) var = num[0] + var * 0x10 - ('A' - 10);
+#define A95_NUMBER()                                                       \
+    while (A95_ISDIGIT(*sp8)) num[k++] = *sp8++;                           \
+    num[k] = 0;
 
-// NONMATCHING: 73.6% sp8 kept in a register instead of the stack slot, block layout differs (logic checked against the asm)
+// NONMATCHING: 98.1% register allocation of the hoisted buffer pointers (the target keeps the token buffer apart
+// from the base, so the constant 5 is not hoisted); logic verified block by block
 extern "C" void fn_8006A95C(char* arg0) {
-    char num[0x20];
     char* sp8 = arg0;
+    char num[0x400];
+    int k;
+    int n;
+    char* rec = lbl_804AAED8.rec;
+    char* inp = lbl_80449C10;
+    char* outd = lbl_8044A010;
+    char* tgt = lbl_804AAED8.tgt;
+    char* undef = lbl_804AAED8.undef;
+    char* def = lbl_804AAED8.def;
+    char* tok = lbl_804AAED8.tok;
     lbl_8054DD28 = arg0;
-    char* defbuf = lbl_804AAED8 + 0x100;
-    char* undefbuf = lbl_804AAED8 + 0x300;
-    char* tgtbuf = lbl_804AAED8 + 0x500;
-    char* recbuf = lbl_804AAED8 + 0x700;
     while (*sp8 != 0) {
-        char* p = sp8;
-        while (*p == 0x20 || *p == 0x0a || *p == 0x0d || *p == 9) p++;
-        sp8 = p;
-        if (*p == 0) break;
-        if (*p != '/') {
-            int n = 0;
-            if (*p == '"') {
-                char* q = p + 1;
-                sp8 = q;
-                for (;;) {
-                    char t = *q;
-                    if (t == 0) break;
-                    if (t == '"') { sp8 = q + 1; break; }
-                    lbl_804AAED8[n++] = t;
-                    q++;
-                    sp8 = q;
-                }
+        while (*sp8 == '\n' || *sp8 == '\r' || *sp8 == ' ' || *sp8 == '\t') sp8++;
+        if (*sp8 == 0) break;
+        if (*sp8 != '/') {
+            n = 0;
+            if (*sp8 == '"') {
+                sp8++;
+                while (*sp8 != 0 && *sp8 != '"') tok[n++] = *sp8++;
+                if (*sp8 == '"') sp8++;
             } else {
-                char* q = sp8;
-                for (;;) {
-                    char t = *q;
-                    if (!(t != 0 && t != 0x0a && t != 0x0d && t != 0x20 && t != 9)) break;
-                    lbl_804AAED8[n++] = t;
-                    q++;
-                    sp8 = q;
-                }
+                while (*sp8 != 0 && *sp8 != '\n' && *sp8 != '\r' && *sp8 != ' ' && *sp8 != '\t')
+                    tok[n++] = *sp8++;
             }
-            lbl_804AAED8[n] = 0;
+            tok[n] = 0;
             continue;
         }
-        sp8 = p + 1;
-        if (STD_strncmp(sp8, "memento", 7) != 0 && fn_8006B8F0(&sp8, "mem") != 0) {
-            char* d = sp8;
-            int k = 0;
-            while (A95_ISDIGIT(*d)) { num[k++] = *d++; sp8 = d; }
-            num[k] = 0;
+        sp8++;
+        if (STD_strncmp(sp8, "memento", fn_8003C0FC("memento")) != 0 && fn_8006B8F0(&sp8, "mem")) {
+            k = 0;
+            A95_NUMBER();
             lbl_8054D110 = STD_atoi(num);
-        } else if (fn_8006B8F0(&sp8, "cfg-define") != 0) {
-            int n = (int)fn_8003C0FC(defbuf);
-            while (*sp8 != 0 && *sp8 != 0x20) { defbuf[n++] = *sp8; sp8++; }
-            defbuf[n] = ';';
-            defbuf[n + 1] = 0;
-        } else if (fn_8006B8F0(&sp8, "cfg-undef") != 0) {
-            int n = (int)fn_8003C0FC(undefbuf);
-            while (*sp8 != 0 && *sp8 != 0x20) { undefbuf[n++] = *sp8; sp8++; }
-            undefbuf[n] = ';';
-            undefbuf[n + 1] = 0;
-        } else if (fn_8006B8F0(&sp8, "cfg-target") != 0) {
-            int n = (int)fn_8003C0FC(tgtbuf);
-            if (n > 0) tgtbuf[n++] = '+';
-            while (*sp8 != 0 && *sp8 != 0x20) { tgtbuf[n++] = *sp8; sp8++; }
-            tgtbuf[n] = 0;
-        } else if (fn_8006B8F0(&sp8, "fps") != 0) {
+        } else if (fn_8006B8F0(&sp8, "cfg-define")) {
+            n = fn_8003C0FC(lbl_804AAED8.def);
+            while (*sp8 != 0 && *sp8 != ' ') def[n++] = *sp8++;
+            def[n++] = ';';
+            def[n] = 0;
+        } else if (fn_8006B8F0(&sp8, "cfg-undef")) {
+            n = fn_8003C0FC(lbl_804AAED8.undef);
+            while (*sp8 != 0 && *sp8 != ' ') undef[n++] = *sp8++;
+            undef[n++] = ';';
+            undef[n] = 0;
+        } else if (fn_8006B8F0(&sp8, "cfg-target")) {
+            n = fn_8003C0FC(lbl_804AAED8.tgt);
+            if (n > 0) tgt[n++] = '+';
+            while (*sp8 != 0 && *sp8 != ' ') tgt[n++] = *sp8++;
+            tgt[n] = 0;
+        } else if (fn_8006B8F0(&sp8, "fps")) {
             lbl_8054DD58 = 1;
-        } else if (fn_8006B8F0(&sp8, "nodirectXhardware") != 0) {
+        } else if (fn_8006B8F0(&sp8, "nodirectXhardware")) {
             lbl_8054DD5C = 1;
-        } else if (fn_8006B8F0(&sp8, "fullscreen") != 0) {
+        } else if (fn_8006B8F0(&sp8, "fullscreen")) {
             lbl_8054DD2C = 1;
-        } else if (fn_8006B8F0(&sp8, "NoNetThreads") != 0) {
+        } else if (fn_8006B8F0(&sp8, "NoNetThreads")) {
             lbl_8054DD30 = 1;
-        } else if (fn_8006B8F0(&sp8, "res") != 0) {
-            char* d = sp8;
-            int k = 0;
-            if (A95_ISDIGIT(sp8[0])) {
-                while (A95_ISDIGIT(*d)) { num[k++] = *d++; sp8 = d; }
-                num[k] = 0;
+        } else if (fn_8006B8F0(&sp8, "res")) {
+            if (A95_ISDIGIT(*sp8)) {
+                k = 0;
+                A95_NUMBER();
                 lbl_8054D114 = STD_atoi(num);
             }
-            if ((sp8[0] == 'x' || sp8[0] == '*') && A95_ISDIGIT(sp8[1])) {
-                sp8++;
-                d = sp8;
+            if ((*sp8 == 'x' || *sp8 == '*') && A95_ISDIGIT(sp8[1])) {
                 k = 0;
-                while (A95_ISDIGIT(*d)) { num[k++] = *d++; sp8 = d; }
-                num[k] = 0;
+                sp8++;
+                A95_NUMBER();
                 lbl_8054D118 = STD_atoi(num);
             }
-            if (sp8[0] == '@' && A95_ISDIGIT(sp8[1])) {
+            if (*sp8 == '@' && A95_ISDIGIT(sp8[1])) {
                 sp8++;
-                d = sp8;
                 k = 0;
-                while (A95_ISDIGIT(*d)) { num[k++] = *d++; sp8 = d; }
-                num[k] = 0;
+                A95_NUMBER();
                 lbl_8054D11C = STD_atoi(num);
             }
-        } else if (fn_8006B8F0(&sp8, "vsync") != 0) {
+        } else if (fn_8006B8F0(&sp8, "vsync")) {
             lbl_8054DD34 = 1;
-            if (sp8[0] == ':' && A95_ISDIGIT(sp8[1])) {
+            if (*sp8 == ':' && A95_ISDIGIT(sp8[1])) {
                 sp8++;
-                char* d = sp8;
-                int k = 0;
-                while (A95_ISDIGIT(*d)) { num[k++] = *d++; sp8 = d; }
-                num[k] = 0;
+                k = 0;
+                A95_NUMBER();
                 lbl_8054DD34 = STD_atoi(num);
             }
-        } else if (STD_strncmp(sp8, "wog", 3) == 0 || STD_strncmp(sp8, "wol", 3) == 0) {
-            if (STD_strncmp(sp8, "wog", 3) == 0) lbl_8054DD3C = 1;
+        } else if (STD_strncmp(sp8, "wog", fn_8003C0FC("wog")) == 0 || STD_strncmp(sp8, "wol", fn_8003C0FC("wol")) == 0) {
+            if (STD_strncmp(sp8, "wog", fn_8003C0FC("wog")) == 0) lbl_8054DD3C = 1;
             lbl_8054DD38 = 0;
             sp8 += 3;
-            for (;;) {
-                char c = *sp8;
-                if (c == 0 || c == 0x0a || c == 0x0d || c == 0x20 || c == 9) break;
-                char u = (char)STD_toupper((char)*sp8);
-                sp8++;
-                if (A95_ISDIGIT(u)) lbl_8054DD38 = (u + lbl_8054DD38 * 0x10) - 0x30;
-                else if (A95_ISHEXUP(u)) lbl_8054DD38 = (u + lbl_8054DD38 * 0x10) - 0x37;
+            while (*sp8 != 0 && *sp8 != '\n' && *sp8 != '\r' && *sp8 != ' ' && *sp8 != '\t') {
+                A95_HEX(lbl_8054DD38)
             }
         } else {
-            if (fn_8006B8F0(&sp8, "loadmask") != 0) {
+            if (fn_8006B8F0(&sp8, "loadmask")) {
                 if (sp8[0] == ':' && sp8[1] == '0') lbl_8054D120 = 0;
-                while (*sp8 != 0 && *sp8 != 0x0a && *sp8 != 0x0d && *sp8 != 0x20 && *sp8 != 9) sp8++;
+                while (*sp8 != 0 && *sp8 != '\n' && *sp8 != '\r' && *sp8 != ' ' && *sp8 != '\t') sp8++;
             }
-            if (fn_8006B8F0(&sp8, "binload") != 0) {
+            if (fn_8006B8F0(&sp8, "binload")) {
                 if (STD_strncmpi(sp8, "/no", 3) == 0) lbl_8054D12C = 0;
                 else if (STD_strncmpi(sp8, "/ed", 3) == 0) lbl_8054D12C = 1;
                 else if (STD_strncmpi(sp8, "/de", 3) == 0) lbl_8054D12C = 2;
                 else if (STD_strncmpi(sp8, "/fe", 3) == 0) lbl_8054D12C = 3;
                 sp8 += 3;
-            } else if (fn_8006B8F0(&sp8, "tracebin") != 0) {
+            } else if (fn_8006B8F0(&sp8, "tracebin")) {
                 lbl_8054DD48 = 0;
-                for (;;) {
-                    char c = *sp8;
-                    if (c == 0 || c == '/' || c == 0x0a || c == 0x0d || c == 0x20 || c == 9) break;
-                    char u = (char)STD_toupper(c);
-                    sp8++;
-                    if (A95_ISDIGIT(u)) lbl_8054DD48 = (u + lbl_8054DD48 * 0x10) - 0x30;
-                    else if (A95_ISHEXUP(u)) lbl_8054DD48 = (u + lbl_8054DD48 * 0x10) - 0x37;
+                while (*sp8 != 0 && *sp8 != '/' && *sp8 != '\n' && *sp8 != '\r' && *sp8 != ' ' && *sp8 != '\t') {
+                    A95_HEX(lbl_8054DD48)
                 }
                 if (STD_strncmpi(sp8, "/map", 4) == 0) lbl_8054DD4C = 1;
                 else if (STD_strncmpi(sp8, "/tex", 4) == 0) lbl_8054DD4C = 2;
@@ -1068,127 +1042,88 @@ extern "C" void fn_8006A95C(char* arg0) {
                 else if (STD_strncmpi(sp8, "/mgm", 4) == 0) lbl_8054DD4C = 5;
                 else if (STD_strncmpi(sp8, "/feu", 4) == 0) lbl_8054DD4C = 7;
                 sp8 += 4;
-                if (sp8[0] == '/') {
-                    sp8 += 1;
+                if (*sp8 == '/') {
+                    sp8++;
                     lbl_8054DD40 = 0;
-                    for (;;) {
-                        char c = *sp8;
-                        if (!((unsigned char)(c - 9) > 1 && c != 0 && c != 0x0d && c != 0x20)) break;
-                        if (c == '-') {
-                            sp8 += 1;
-                            lbl_8054DD44 = 0;
-                            for (;;) {
-                                char c2 = *sp8;
-                                if (c2 == 0 || c2 == 0x0a || c2 == 0x0d || c2 == 0x20 || c2 == 9 || c2 == '-') break;
-                                char u = (char)STD_toupper(c2);
-                                sp8++;
-                                if (A95_ISDIGIT(u)) lbl_8054DD44 = (u + lbl_8054DD44 * 0x10) - 0x30;
-                                else if (A95_ISHEXUP(u)) lbl_8054DD44 = (u + lbl_8054DD44 * 0x10) - 0x37;
-                            }
-                            break;
-                        }
-                        char u = (char)STD_toupper(c);
+                    while (*sp8 != '\t' && *sp8 != '\n' && *sp8 != 0 && *sp8 != '\r' && *sp8 != ' ' && *sp8 != '-') {
+                        A95_HEX(lbl_8054DD40)
+                    }
+                    if (*sp8 == '-') {
                         sp8++;
-                        if (A95_ISDIGIT(u)) lbl_8054DD40 = (u + lbl_8054DD40 * 0x10) - 0x30;
-                        else if (A95_ISHEXUP(u)) lbl_8054DD40 = (u + lbl_8054DD40 * 0x10) - 0x37;
+                        lbl_8054DD44 = 0;
+                        while (*sp8 != 0 && *sp8 != '\n' && *sp8 != '\r' && *sp8 != ' ' && *sp8 != '\t' && *sp8 != '-') {
+                            A95_HEX(lbl_8054DD44)
+                        }
                     }
                 }
-            } else if (fn_8006B8F0(&sp8, "binbuffersize") != 0) {
-                char* d = sp8;
-                int k = 0;
-                while (A95_ISDIGIT(*d)) { num[k++] = *d++; sp8 = d; }
-                num[k] = 0;
+            } else if (fn_8006B8F0(&sp8, "binbuffersize")) {
+                k = 0;
+                A95_NUMBER();
                 lbl_8054D0E8 = STD_atoi(num) << 10;
-            } else if (fn_8006B8F0(&sp8, "lang") != 0) {
-                if (sp8[0] == '/') {
-                    lbl_8054DD7C[0] = sp8[1];
-                    lbl_8054DD7C[1] = sp8[2];
-                    sp8 += 3;
+            } else if (fn_8006B8F0(&sp8, "lang")) {
+                if (*sp8 == '/') {
+                    sp8++;
+                    lbl_8054DD7C[0] = *sp8++;
+                    lbl_8054DD7C[1] = *sp8++;
                 }
-            } else if (fn_8006B8F0(&sp8, "nocpp") != 0) {
+            } else if (fn_8006B8F0(&sp8, "nocpp")) {
                 lbl_8054D128 = 0;
-            } else if (fn_8006B8F0(&sp8, "nocrashreporter") != 0) {
+            } else if (fn_8006B8F0(&sp8, "nocrashreporter")) {
                 lbl_8054DD54 = 1;
-            } else if (fn_8006B8F0(&sp8, "openshare") != 0) {
+            } else if (fn_8006B8F0(&sp8, "openshare")) {
                 lbl_8054DC18 = 1;
-            } else if (fn_8006B8F0(&sp8, "readonly") != 0) {
+            } else if (fn_8006B8F0(&sp8, "readonly")) {
                 lbl_8054DC1C = 1;
                 lbl_8054DC18 = 1;
-            } else if (fn_8006B8F0(&sp8, "gobsip") != 0) {
+            } else if (fn_8006B8F0(&sp8, "gobsip")) {
                 lbl_8054DD74 = 1;
-            } else if (fn_8006B8F0(&sp8, "gobs") != 0) {
+            } else if (fn_8006B8F0(&sp8, "gobs")) {
                 lbl_8054DD70 = 1;
-            } else if (fn_8006B8F0(&sp8, "offlineTool") != 0) {
+            } else if (fn_8006B8F0(&sp8, "offlineTool")) {
                 lbl_8054DD78 = 1;
-            } else if (fn_8006B8F0(&sp8, "loadrecord") != 0) {
+            } else if (fn_8006B8F0(&sp8, "loadrecord")) {
                 lbl_8054DD64 = 1;
-                int n = 0;
-                sp8 += 1;
-                while (*sp8 != 0x20 && *sp8 != 0) { recbuf[n++] = *sp8; sp8++; }
-                recbuf[n] = 0;
-            } else if (fn_8006B8F0(&sp8, "saverecord") != 0) {
+                k = 0;
+                sp8++;
+                while (*sp8 != ' ' && *sp8 != 0) rec[k++] = *sp8++;
+                rec[k] = 0;
+            } else if (fn_8006B8F0(&sp8, "saverecord")) {
                 lbl_8054DD60 = 1;
-            } else if (fn_8006B8F0(&sp8, "lobbatch") != 0) {
+            } else if (fn_8006B8F0(&sp8, "lobbatch")) {
                 lbl_8054DD68 = 1;
-            } else if (fn_8006B8F0(&sp8, "scriptretail") != 0) {
+            } else if (fn_8006B8F0(&sp8, "scriptretail")) {
                 lbl_8054DD6C = 1;
-            } else if (fn_8006B8F0(&sp8, "savebackup") == 0) {
-                if (fn_8006B8F0(&sp8, "inputfile") != 0) {
+            } else if (!fn_8006B8F0(&sp8, "savebackup")) {
+                if (fn_8006B8F0(&sp8, "inputfile")) {
                     lbl_8054DB68 = 1;
-                    int n = 0;
-                    while (*sp8 == 0x0a || *sp8 == 0x0d || *sp8 == 0x20 || *sp8 == 9) sp8++;
+                    n = 0;
+                    while (*sp8 == '\n' || *sp8 == '\r' || *sp8 == ' ' || *sp8 == '\t') sp8++;
                     if (*sp8 == '"') {
-                        char* q = sp8 + 1;
-                        sp8 = q;
-                        for (;;) {
-                            char t = *q;
-                            if (t == '"') break;
-                            if (t == 0) { fn_800068C0("not matching the second quote for the inputfile command"); break; }
-                            lbl_80449C10[n++] = t;
-                            q++;
-                            sp8 = q;
-                        }
-                        sp8 += 1;
+                        sp8++;
+                        while (*sp8 != '"' && *sp8 != 0) inp[n++] = *sp8++;
+                        if (*sp8 == 0) fn_800068C0("not matching the second quote for the inputfile command");
+                        sp8++;
                     } else {
-                        char* q = sp8;
-                        for (;;) {
-                            char t = *q;
-                            if (!(t != 0x0a && t != 0x0d && t != 0x20 && t != 9 && t != 0)) break;
-                            lbl_80449C10[n++] = t;
-                            q++;
-                            sp8 = q;
-                        }
+                        while (*sp8 != '\n' && *sp8 != '\r' && *sp8 != ' ' && *sp8 != '\t' && *sp8 != 0)
+                            inp[n++] = *sp8++;
                     }
-                    lbl_80449C10[n] = 0;
-                    fn_8003C134(lbl_804A0F70, lbl_80449C10);
-                } else if (fn_8006B8F0(&sp8, "outputdir") != 0) {
-                    int n = 0;
-                    while (*sp8 == 0x0a || *sp8 == 0x0d || *sp8 == 0x20 || *sp8 == 9) sp8++;
+                    inp[n] = 0;
+                    fn_8003C134(lbl_804A0F70, inp);
+                } else if (fn_8006B8F0(&sp8, "outputdir")) {
+                    n = 0;
+                    while (*sp8 == '\n' || *sp8 == '\r' || *sp8 == ' ' || *sp8 == '\t') sp8++;
                     if (*sp8 == '"') {
-                        char* q = sp8 + 1;
-                        sp8 = q;
-                        for (;;) {
-                            char t = *q;
-                            if (t == '"') break;
-                            if (t == 0) { fn_800068C0("not matching the second quote for the outputDir command"); break; }
-                            lbl_8044A010[n++] = t;
-                            q++;
-                            sp8 = q;
-                        }
-                        sp8 += 1;
+                        sp8++;
+                        while (*sp8 != '"' && *sp8 != 0) outd[n++] = *sp8++;
+                        if (*sp8 == 0) fn_800068C0("not matching the second quote for the outputDir command");
+                        sp8++;
                     } else {
-                        char* q = sp8;
-                        for (;;) {
-                            char t = *q;
-                            if (!(t != 0x0a && t != 0x0d && t != 0x20 && t != 9 && t != 0)) break;
-                            lbl_8044A010[n++] = t;
-                            q++;
-                            sp8 = q;
-                        }
+                        while (*sp8 != '\n' && *sp8 != '\r' && *sp8 != ' ' && *sp8 != '\t' && *sp8 != 0)
+                            outd[n++] = *sp8++;
                     }
-                    lbl_8044A010[n] = 0;
+                    outd[n] = 0;
                 } else {
-                    while (*sp8 != 0 && *sp8 != 0x0a && *sp8 != 0x0d && *sp8 != 0x20 && *sp8 != 9) sp8++;
+                    while (*sp8 != 0 && *sp8 != '\n' && *sp8 != '\r' && *sp8 != ' ' && *sp8 != '\t') sp8++;
                 }
             }
         }

@@ -45,11 +45,10 @@ float MTH_f32_Vec3DotProduct(const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
 void MTH_Vec3AddEqual(MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
 void MTH_Matrix44Orthonormalize(MTH_tt_Matrix44* m);
 
-// NONMATCHING: 99.8%: one register-allocation difference in the scale loop
 // 0x80036638: out = transpose-product of m (its spectral decomposition gives the scale in 'scale', sqrt'd);
 // out's rotation part from the scaled inverse, translation zeroed
 extern "C" void fn_80036638(MTH_tt_Matrix44* out, MTH_tt_Vector3* scale, const MTH_tt_Matrix44* m) {
-    MTH_tt_Matrix44 t18, t58, t98;
+    MTH_tt_Matrix44 t98, t58, t18;   // declared high to low: t18 ends at sp+0x18
     MTH_tt_Vector3 inv;
     MTH_Matrix44Mul3x3Transpose(&t18, m);
     long flag = MTH_Matrix44SpectralDecFast(&t98, scale, &t18);
@@ -91,23 +90,30 @@ void MTH_PlaneSetFrom2PointsAndAxis(MTH_tt_Plane* p, const MTH_tt_Vector3* p1, c
 // out of line and this straight-line body would otherwise be inlined.
 void MTH_MyVec3Blend(MTH_tt_Vector3* out, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b, float t);
 
-// NONMATCHING: 92%: register allocation of dPrev/dCur and the cnt/out registers differ; the dCur > 0 test uses a different branch layout
-// 0x80036850: clip a polygon against one plane; returns the new vertex count (out receives the kept/new vertices)
+// 0x80036850: clip a polygon against one plane (Sutherland-Hodgman); keeps the vertices with n.v + d <= 0 and adds
+// the crossing points; returns the new vertex count (out receives the kept/new vertices)
 unsigned short MTH_u16_ClipPolyWithPlane(const MTH_tt_Plane* p, const MTH_tt_Vector3* in, unsigned short n, MTH_tt_Vector3* out) {
-    const MTH_tt_Vector3* cur = in;
-    const MTH_tt_Vector3* prev = in + (n - 1);
-    unsigned short cnt = 0;
-    float dPrev = p->d + MTH_f32_Vec3DotProduct((const MTH_tt_Vector3*)p, prev);
+    const MTH_tt_Vector3* cur;
+    const MTH_tt_Vector3* prev;
+    MTH_tt_Vector3* o;
+    unsigned short cnt;
+    float dCur;
+    float dPrev;
+    cur = in;
+    prev = in + n - 1;
+    o = out;
+    cnt = 0;
+    dPrev = p->d + MTH_f32_Vec3DotProduct((const MTH_tt_Vector3*)p, prev);
     while (n-- != 0) {
-        float dCur = p->d + MTH_f32_Vec3DotProduct((const MTH_tt_Vector3*)p, cur);
-        if (dPrev * dCur < 0.0f) {
-            MTH_MyVec3Blend(out, prev, cur, dPrev / (dPrev - dCur));
-            out++;
+        dCur = p->d + MTH_f32_Vec3DotProduct((const MTH_tt_Vector3*)p, cur);
+        if (dCur * dPrev < 0.0f) {
+            MTH_MyVec3Blend(o, prev, cur, dPrev / (dPrev - dCur));
+            o++;
             cnt++;
         }
-        if (!(dCur <= 0.0f)) {
-            *out = *cur;
-            out++;
+        if (dCur <= 0.0f) {
+            *o = *cur;
+            o++;
             cnt++;
         }
         dPrev = dCur;
@@ -123,27 +129,24 @@ void MTH_MyVec3Blend(MTH_tt_Vector3* out, const MTH_tt_Vector3* a, const MTH_tt_
     out->z = b->z * t + a->z * (1.0f - t);
 }
 
-// NONMATCHING: 97% ping-pong loop: the buffer swap is scheduled differently
 // 0x800369A8: clip a convex polygon against every plane (ping-pong between two 200-vertex buffers)
 void MTH_ClipPolyWithConvexVolum(const MTH_tt_Vector3* pts, unsigned short npts, const MTH_tt_Plane* planes,
                                  unsigned short nplanes, MTH_tt_Vector3* out, unsigned short* outCount) {
-    MTH_tt_Vector3 bufA[200];
     MTH_tt_Vector3 bufB[200];
-    const MTH_tt_Vector3* cur = pts;
-    unsigned short cnt = npts;
+    MTH_tt_Vector3 bufA[200];
     MTH_tt_Vector3* dst = bufA;
     MTH_tt_Vector3* other = bufB;
     while (nplanes > 1) {
-        unsigned short n = MTH_u16_ClipPolyWithPlane(planes, cur, cnt, dst);
-        cur = dst;
-        cnt = n;
+        unsigned short n = MTH_u16_ClipPolyWithPlane(planes, pts, npts, dst);
         MTH_tt_Vector3* t = dst;
+        pts = dst;
         dst = other;
+        npts = n;
         other = t;
         planes++;
         nplanes--;
     }
-    *outCount = MTH_u16_ClipPolyWithPlane(planes, cur, cnt, out);
+    *outCount = MTH_u16_ClipPolyWithPlane(planes, pts, npts, out);
 }
 
 // 0x80036A10: default sphere: centre 0, radius 1
@@ -163,28 +166,49 @@ unsigned char* MTH_pu8_LoadSphereFromBuffer(MTH_tt_Sphere* s, unsigned char* p) 
     return (unsigned char*)st;
 }
 
-// NONMATCHING: 75%: the radius fabs is a double-to-float round trip (frsp), and the lo/hi stores are scheduled differently (paired-single ps_neg/ps_merge in the target)
-// 0x80036A98: axis-aligned box of a sphere under a transform (flag != 0: radius scaled by the largest diagonal)
+// 0x80036A98: axis-aligned box of a sphere under a transform (flag != 0: radius scaled by the largest diagonal
+// of the transform's matrix). Box: centre = sphere centre (untransformed copy), lo = c - r, hi = c + r with c the
+// transformed centre. The centre copy and the (r, r) / (-r, -r) pair stores are paired-single asm.
+extern "C" float __fabsf(float);
+#define MTH_M_fMax(a, b) ((float)__fsel((a) - (b), (a), (b)))
 void MTH_ComputeAABoxSphere(MTH_tt_Sphere* s, MTH_tt_Box* b, MTH_tt_TrMatrix* tr, unsigned long flag) {
-    float r = __fabs(s->radius);
+    float r = __fabsf(s->radius);
     MTH_tt_Vector3 c;
     if (flag != 0) {
         MTH_tt_Matrix44 t;
         fn_8003A818(&t, tr);
-        float mx = (float)__fsel(t.m[0][0] - t.m[1][1], t.m[0][0], t.m[1][1]);
-        mx = (float)__fsel(mx - t.m[2][2], mx, t.m[2][2]);
-        r = r * mx;
+        r = r * MTH_M_fMax(MTH_M_fMax(t.m[0][0], t.m[1][1]), t.m[2][2]);
         MTH_Matrix44Vec3Transform(&c, (const MTH_tt_Matrix44*)tr, &s->center);
     } else {
         MTH_Matrix44Vec3Transform(&c, &tr->base, &s->center);
     }
-    b->center = s->center;
-    b->lo.x = -r;
-    b->lo.y = -r;
-    b->lo.z = -r;
-    b->hi.x = r;
-    b->hi.y = r;
-    b->hi.z = r;
+    {
+        register MTH_tt_Vector3* _d = &b->center;
+        register const MTH_tt_Vector3* _s = &s->center;
+        register float v;
+        asm {
+            psq_l v, 0(_s), 0, 0
+            psq_st v, 0(_d), 0, 0
+            psq_l v, 8(_s), 1, 0
+            psq_st v, 8(_d), 1, 0
+        }
+    }
+    {
+        register double rr = r;   // double-typed: the lo.z store narrows it again (frsp before fneg)
+        register float pr, nr;
+        register MTH_tt_Vector3* lo = &b->lo;
+        register MTH_tt_Vector3* hi = &b->hi;
+        asm {
+            ps_merge00 pr, rr, rr
+            psq_st pr, 0(hi), 0, 0
+        }
+        b->hi.z = r;
+        asm {
+            ps_neg nr, pr
+            psq_st nr, 0(lo), 0, 0
+        }
+        b->lo.z = -(float)rr;
+    }
     MTH_Vec3AddEqual(&b->lo, &c);
     MTH_Vec3AddEqual(&b->hi, &c);
 }
@@ -256,7 +280,6 @@ void MTH_tt_TrMatrix::setScale(const MTH_tt_Vector3& s) {
     flags |= 1;
 }
 
-// NONMATCHING: 98%: the zero/one register pair is allocated differently
 // 0x80036E38: the transform as a matrix (identity when the flag is clear)
 extern "C" void fn_80036E38(MTH_tt_TrMatrix* self, MTH_tt_Matrix44* out) {
     if (self->flags & 1) {
@@ -266,27 +289,26 @@ extern "C" void fn_80036E38(MTH_tt_TrMatrix* self, MTH_tt_Matrix44* out) {
         out->m[2][3] = 0.0f;
         out->m[3][3] = 1.0f;
     } else {
-        // identity fill with paired-single stores (zero/one pairs built with ps_merge00)
+        // identity fill with paired-single stores (zero/one pairs built with ps_merge00; (1,0) overwrites w)
         register float* _o = (float*)out;
-        register float w = 1.0f;
+        register float zw;
         register float z = 0.0f;
-        register float zw, wz;
+        register float w = 1.0f;
         asm {
             psq_st z, 0x8(_o), 0, 0
             ps_merge00 zw, z, w
-            ps_merge00 wz, w, z
+            ps_merge00 w, w, z
             psq_st z, 0x18(_o), 0, 0
-            psq_st wz, 0x0(_o), 0, 0
+            psq_st w, 0x0(_o), 0, 0
             psq_st zw, 0x10(_o), 0, 0
             psq_st z, 0x20(_o), 0, 0
-            psq_st wz, 0x28(_o), 0, 0
+            psq_st w, 0x28(_o), 0, 0
             psq_st z, 0x30(_o), 0, 0
             psq_st zw, 0x38(_o), 0, 0
         }
     }
 }
 
-// NONMATCHING: 99%: the m[0][0] and m[1][1] loads are in a different order
 // 0x80036ED0: 1 when the transform is clear or its 3x3 part is (numerically) a uniform scale times a rotation
 extern "C" long fn_80036ED0(MTH_tt_TrMatrix* self) {
     if ((self->flags & 1) == 0) return 1;
@@ -298,9 +320,10 @@ extern "C" long fn_80036ED0(MTH_tt_TrMatrix* self) {
     if (!(fn_80016250(t.m[1][2]) < 0.0000001f)) return 0;
     if (!(fn_80016250(t.m[2][0]) < 0.0000001f)) return 0;
     if (!(fn_80016250(t.m[2][1]) < 0.0000001f)) return 0;
+    float m00 = t.m[0][0];
     float m11 = t.m[1][1];
     float m22 = t.m[2][2];
-    if (!(fn_80016250(t.m[0][0] - m11) < 0.0000001f)) return 0;
+    if (!(fn_80016250(m00 - m11) < 0.0000001f)) return 0;
     float d12 = m11 - m22;
     return fn_80016250(d12) < 0.0000001f;
 }
@@ -366,143 +389,134 @@ extern "C" double sqrt(double d) {
     return len;
 }
 
-// NONMATCHING: 48%: logic verified from the asm (3x3 product, translation row, w column zeroed, d[3][3] = 1); body is the
-// hand-scheduled paired-single code, but CodeWarrior reschedules the asm and drops the dead ps_mul f4
+// Hand-written paired-single routine (whole-function asm, nofralloc).
 // 0x800370CC: d = (3x3 of a) * c, translation row = b * c + c.translation, w column zeroed (and d[3][3] = 1)
-void MTH_Matrix33MulTr(MTH_tt_Matrix44* d, const MTH_tt_Matrix44* a, const MTH_tt_Vector3* b, const MTH_tt_Matrix44* c) {
-    register float* _d = (float*)d;
-    register const float* _a = (const float*)a;
-    register const float* _b = (const float*)b;
-    register const float* _c = (const float*)c;
-    asm {
-        psq_l f0, 0x0(_a), 0, 0
-        psq_l f6, 0x0(_c), 0, 0
-        psq_l f8, 0x10(_c), 0, 0
-        ps_muls0 f12, f6, f0
-        psq_l f1, 0x8(_a), 1, 0
-        ps_madds1 f13, f8, f0, f12
-        psq_l f10, 0x20(_c), 0, 0
-        ps_madds0 f13, f10, f1, f13
-        psq_l f7, 0x8(_c), 1, 0
-        psq_l f9, 0x18(_c), 1, 0
-        psq_st f13, 0x0(_d), 0, 0
-        ps_merge00 f7, f7, f9
-        psq_l f11, 0x28(_c), 1, 0
-        ps_mul f12, f0, f7
-        ps_mul f13, f1, f11
-        psq_l f2, 0x10(_a), 0, 0
-        ps_sum1 f12, f13, f12, f12
-        psq_l f3, 0x18(_a), 1, 0
-        ps_sum0 f13, f12, f12, f12
-        psq_st f13, 0x8(_d), 1, 0
-        ps_muls0 f12, f6, f2
-        psq_l f4, 0x20(_a), 0, 0
-        ps_madds1 f13, f8, f2, f12
-        psq_l f5, 0x28(_a), 1, 0
-        ps_madds0 f0, f10, f3, f13
-        ps_mul f12, f2, f7
-        ps_mul f13, f3, f11
-        psq_st f0, 0x10(_d), 0, 0
-        ps_sum1 f12, f13, f12, f12
-        ps_sum0 f12, f12, f12, f12
-        ps_muls0 f13, f6, f4
-        psq_st f12, 0x18(_d), 1, 0
-        ps_mul f12, f4, f7
-        ps_madds1 f0, f8, f4, f13
-        ps_mul f13, f5, f11
-        ps_madds0 f0, f10, f5, f0
-        ps_sum1 f12, f13, f12, f12
-        psq_st f0, 0x20(_d), 0, 0
-        ps_sum0 f13, f12, f12, f12
-        psq_st f13, 0x28(_d), 1, 0
-        psq_l f0, 0x0(_b), 0, 0
-        psq_l f1, 0x8(_b), 1, 0
-        psq_l f2, 0x30(_c), 0, 0
-        psq_l f3, 0x38(_c), 1, 0
-        ps_muls0 f12, f6, f0
-        ps_muls1 f13, f8, f0
-        ps_mul f4, f7, f0
-        ps_sub f6, f6, f6
-        ps_madds0 f5, f10, f1, f2
-        psq_st f6, 0xc(_d), 1, 0
-        ps_add f12, f12, f13
-        psq_st f6, 0x1c(_d), 1, 0
-        ps_add f12, f12, f5
-        psq_st f12, 0x30(_d), 0, 0
-        ps_mul f12, f7, f0
-        ps_madds0 f13, f11, f1, f3
-        psq_st f6, 0x2c(_d), 1, 0
-        ps_sum1 f4, f12, f12, f12
-        ps_sum0 f5, f13, f3, f4
-        psq_st f5, 0x38(_d), 0, 0
-    }
+asm void MTH_Matrix33MulTr(MTH_tt_Matrix44* d, const MTH_tt_Matrix44* a, const MTH_tt_Vector3* b, const MTH_tt_Matrix44* c) {
+    nofralloc
+    psq_l f0, 0x0(r4), 0, 0
+    psq_l f6, 0x0(r6), 0, 0
+    psq_l f8, 0x10(r6), 0, 0
+    ps_muls0 f12, f6, f0
+    psq_l f1, 0x8(r4), 1, 0
+    ps_madds1 f13, f8, f0, f12
+    psq_l f10, 0x20(r6), 0, 0
+    ps_madds0 f13, f10, f1, f13
+    psq_l f7, 0x8(r6), 1, 0
+    psq_l f9, 0x18(r6), 1, 0
+    psq_st f13, 0x0(r3), 0, 0
+    ps_merge00 f7, f7, f9
+    psq_l f11, 0x28(r6), 1, 0
+    ps_mul f12, f0, f7
+    ps_mul f13, f1, f11
+    psq_l f2, 0x10(r4), 0, 0
+    ps_sum1 f12, f13, f12, f12
+    psq_l f3, 0x18(r4), 1, 0
+    ps_sum0 f13, f12, f12, f12
+    psq_st f13, 0x8(r3), 1, 0
+    ps_muls0 f12, f6, f2
+    psq_l f4, 0x20(r4), 0, 0
+    ps_madds1 f13, f8, f2, f12
+    psq_l f5, 0x28(r4), 1, 0
+    ps_madds0 f0, f10, f3, f13
+    ps_mul f12, f2, f7
+    ps_mul f13, f3, f11
+    psq_st f0, 0x10(r3), 0, 0
+    ps_sum1 f12, f13, f12, f12
+    ps_sum0 f12, f12, f12, f12
+    ps_muls0 f13, f6, f4
+    psq_st f12, 0x18(r3), 1, 0
+    ps_mul f12, f4, f7
+    ps_madds1 f0, f8, f4, f13
+    ps_mul f13, f5, f11
+    ps_madds0 f0, f10, f5, f0
+    ps_sum1 f12, f13, f12, f12
+    psq_st f0, 0x20(r3), 0, 0
+    ps_sum0 f13, f12, f12, f12
+    psq_st f13, 0x28(r3), 1, 0
+    psq_l f0, 0x0(r5), 0, 0
+    psq_l f1, 0x8(r5), 1, 0
+    psq_l f2, 0x30(r6), 0, 0
+    psq_l f3, 0x38(r6), 1, 0
+    ps_muls0 f12, f6, f0
+    ps_muls1 f13, f8, f0
+    ps_mul f4, f7, f0
+    ps_sub f6, f6, f6
+    ps_madds0 f5, f10, f1, f2
+    psq_st f6, 0xc(r3), 1, 0
+    ps_add f12, f12, f13
+    psq_st f6, 0x1c(r3), 1, 0
+    ps_add f12, f12, f5
+    psq_st f12, 0x30(r3), 0, 0
+    ps_mul f12, f7, f0
+    ps_madds0 f13, f11, f1, f3
+    psq_st f6, 0x2c(r3), 1, 0
+    ps_sum1 f4, f12, f12, f12
+    ps_sum0 f5, f13, f3, f4
+    psq_st f5, 0x38(r3), 0, 0
+    blr
 }
 
-// NONMATCHING: 51%: logic verified from the asm (as MulTr, w column untouched); same asm rescheduling and dead ps_mul f4
+// Hand-written paired-single routine (whole-function asm, nofralloc).
 // 0x800371C0: as MTH_Matrix33MulTr but leaves the w column alone
-void MTH_Matrix33MulTrNoExtra(MTH_tt_Matrix44* d, const MTH_tt_Matrix44* a, const MTH_tt_Vector3* b, const MTH_tt_Matrix44* c) {
-    register float* _d = (float*)d;
-    register const float* _a = (const float*)a;
-    register const float* _b = (const float*)b;
-    register const float* _c = (const float*)c;
-    asm {
-        psq_l f0, 0x0(_a), 0, 0
-        psq_l f6, 0x0(_c), 0, 0
-        psq_l f8, 0x10(_c), 0, 0
-        ps_muls0 f12, f6, f0
-        psq_l f1, 0x8(_a), 1, 0
-        ps_madds1 f13, f8, f0, f12
-        psq_l f10, 0x20(_c), 0, 0
-        ps_madds0 f13, f10, f1, f13
-        psq_l f7, 0x8(_c), 1, 0
-        psq_l f9, 0x18(_c), 1, 0
-        psq_st f13, 0x0(_d), 0, 0
-        ps_merge00 f7, f7, f9
-        psq_l f11, 0x28(_c), 1, 0
-        ps_mul f12, f0, f7
-        ps_mul f13, f1, f11
-        psq_l f2, 0x10(_a), 0, 0
-        ps_sum1 f12, f13, f12, f12
-        psq_l f3, 0x18(_a), 1, 0
-        ps_sum0 f13, f12, f12, f12
-        psq_st f13, 0x8(_d), 1, 0
-        ps_muls0 f12, f6, f2
-        psq_l f4, 0x20(_a), 0, 0
-        ps_madds1 f13, f8, f2, f12
-        psq_l f5, 0x28(_a), 1, 0
-        ps_madds0 f0, f10, f3, f13
-        ps_mul f12, f2, f7
-        ps_mul f13, f3, f11
-        psq_st f0, 0x10(_d), 0, 0
-        ps_sum1 f12, f13, f12, f12
-        ps_sum0 f12, f12, f12, f12
-        ps_muls0 f13, f6, f4
-        psq_st f12, 0x18(_d), 1, 0
-        ps_mul f12, f4, f7
-        ps_madds1 f0, f8, f4, f13
-        ps_mul f13, f5, f11
-        ps_madds0 f0, f10, f5, f0
-        ps_sum1 f12, f13, f12, f12
-        psq_st f0, 0x20(_d), 0, 0
-        ps_sum0 f13, f12, f12, f12
-        psq_st f13, 0x28(_d), 1, 0
-        psq_l f0, 0x0(_b), 0, 0
-        psq_l f1, 0x8(_b), 1, 0
-        psq_l f2, 0x30(_c), 0, 0
-        psq_l f3, 0x38(_c), 1, 0
-        ps_muls0 f12, f6, f0
-        ps_muls1 f13, f8, f0
-        ps_mul f4, f7, f0
-        ps_madds0 f5, f10, f1, f2
-        ps_add f12, f12, f13
-        ps_add f12, f12, f5
-        psq_st f12, 0x30(_d), 0, 0
-        ps_mul f12, f7, f0
-        ps_madds0 f13, f11, f1, f3
-        ps_sum1 f4, f12, f12, f12
-        ps_sum0 f5, f13, f3, f4
-        psq_st f5, 0x38(_d), 1, 0
-    }
+asm void MTH_Matrix33MulTrNoExtra(MTH_tt_Matrix44* d, const MTH_tt_Matrix44* a, const MTH_tt_Vector3* b, const MTH_tt_Matrix44* c) {
+    nofralloc
+    psq_l f0, 0x0(r4), 0, 0
+    psq_l f6, 0x0(r6), 0, 0
+    psq_l f8, 0x10(r6), 0, 0
+    ps_muls0 f12, f6, f0
+    psq_l f1, 0x8(r4), 1, 0
+    ps_madds1 f13, f8, f0, f12
+    psq_l f10, 0x20(r6), 0, 0
+    ps_madds0 f13, f10, f1, f13
+    psq_l f7, 0x8(r6), 1, 0
+    psq_l f9, 0x18(r6), 1, 0
+    psq_st f13, 0x0(r3), 0, 0
+    ps_merge00 f7, f7, f9
+    psq_l f11, 0x28(r6), 1, 0
+    ps_mul f12, f0, f7
+    ps_mul f13, f1, f11
+    psq_l f2, 0x10(r4), 0, 0
+    ps_sum1 f12, f13, f12, f12
+    psq_l f3, 0x18(r4), 1, 0
+    ps_sum0 f13, f12, f12, f12
+    psq_st f13, 0x8(r3), 1, 0
+    ps_muls0 f12, f6, f2
+    psq_l f4, 0x20(r4), 0, 0
+    ps_madds1 f13, f8, f2, f12
+    psq_l f5, 0x28(r4), 1, 0
+    ps_madds0 f0, f10, f3, f13
+    ps_mul f12, f2, f7
+    ps_mul f13, f3, f11
+    psq_st f0, 0x10(r3), 0, 0
+    ps_sum1 f12, f13, f12, f12
+    ps_sum0 f12, f12, f12, f12
+    ps_muls0 f13, f6, f4
+    psq_st f12, 0x18(r3), 1, 0
+    ps_mul f12, f4, f7
+    ps_madds1 f0, f8, f4, f13
+    ps_mul f13, f5, f11
+    ps_madds0 f0, f10, f5, f0
+    ps_sum1 f12, f13, f12, f12
+    psq_st f0, 0x20(r3), 0, 0
+    ps_sum0 f13, f12, f12, f12
+    psq_st f13, 0x28(r3), 1, 0
+    psq_l f0, 0x0(r5), 0, 0
+    psq_l f1, 0x8(r5), 1, 0
+    psq_l f2, 0x30(r6), 0, 0
+    psq_l f3, 0x38(r6), 1, 0
+    ps_muls0 f12, f6, f0
+    ps_muls1 f13, f8, f0
+    ps_mul f4, f7, f0
+    ps_madds0 f5, f10, f1, f2
+    ps_add f12, f12, f13
+    ps_add f12, f12, f5
+    psq_st f12, 0x30(r3), 0, 0
+    ps_mul f12, f7, f0
+    ps_madds0 f13, f11, f1, f3
+    ps_sum1 f4, f12, f12, f12
+    ps_sum0 f5, f13, f3, f4
+    psq_st f5, 0x38(r3), 1, 0
+    blr
 }
 
 // 0x800372A4: all 16 entries (the last eight float arguments are on the stack)
@@ -527,20 +541,19 @@ void MTH_Matrix44Orthonormalize(MTH_tt_Matrix44* m) {
     fn_80033584(r2, r2);
 }
 
-// NONMATCHING: 93%: the first test is scheduled differently
 // 0x800373A8: as Orthonormalize, but does nothing (returns 0) when all three rows are already unit length
 bool MTH_b_Matrix44OrthonormalizeWithEpsilon(MTH_tt_Matrix44* m, float eps) {
     MTH_tt_Vector3* r0 = (MTH_tt_Vector3*)&m->m[0][0];
     MTH_tt_Vector3* r1 = (MTH_tt_Vector3*)&m->m[1][0];
     MTH_tt_Vector3* r2 = (MTH_tt_Vector3*)&m->m[2][0];
-    if (fn_80016250(PSVECMag(r0) - 1.0f) < eps && fn_80016250(PSVECMag(r1) - 1.0f) < eps &&
-        fn_80016250(PSVECMag(r2) - 1.0f) < eps) {
-        return false;
+    if (!(fn_80016250(PSVECMag(r0) - 1.0f) < eps && fn_80016250(PSVECMag(r1) - 1.0f) < eps &&
+          fn_80016250(PSVECMag(r2) - 1.0f) < eps)) {
+        fn_80033584(r0, r0);
+        MTH_Vec3CrossProduct(r1, r2, r0);
+        fn_80033584(r1, r1);
+        MTH_Vec3CrossProduct(r2, r0, r1);
+        fn_80033584(r2, r2);
+        return true;
     }
-    fn_80033584(r0, r0);
-    MTH_Vec3CrossProduct(r1, r2, r0);
-    fn_80033584(r1, r1);
-    MTH_Vec3CrossProduct(r2, r0, r1);
-    fn_80033584(r2, r2);
-    return true;
+    return false;
 }
