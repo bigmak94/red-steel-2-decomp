@@ -127,7 +127,6 @@ void SLib_InstanceId::Create() {
     }
 }
 
-// NONMATCHING: 98.9% register allocation of the generation / flag words (logic verified)
 // engine 0x801D3214, 144 bytes: allocates a slot for inst (hashed from its address), returns (gen << 12) | slot
 unsigned long SLib_InstanceId::New(SLib_instance* inst) {
     if (inst == 0) return 0;
@@ -138,9 +137,9 @@ unsigned long SLib_InstanceId::New(SLib_instance* inst) {
         } else {
             lbl_804BFE10[idx].gen = (lbl_804BFE10[idx].gen + 1) % 0xFFFFF;
             lbl_804BFE10[idx].inst = inst;
-            unsigned long g = lbl_804BFE10[idx].gen;
+            unsigned long id = idx | (lbl_804BFE10[idx].gen << 12);
             inst->x8 |= 0x4000;
-            return idx | (g << 12);
+            return id;
         }
     }
     return 0;
@@ -171,7 +170,6 @@ SLib_instance* SLib_InstanceId::po_GetInstanceFromId(unsigned long id) {
     return 0;
 }
 
-// NONMATCHING: 96.8% register allocation of the loop counters (logic verified)
 // engine 0x801D3344, 172 bytes: interleaves nch planar short channels into dst
 void SLib_pcmMux(short* dst, unsigned long dstSize, short* src, unsigned long srcSize, unsigned long nch) {
     if (nch == 1) {
@@ -180,18 +178,13 @@ void SLib_pcmMux(short* dst, unsigned long dstSize, short* src, unsigned long sr
     }
     unsigned long frames = (dstSize / nch) >> 1;
     unsigned long chStride = (srcSize / nch) >> 1;
-    unsigned long off = 0;
     for (unsigned long i = 0; i < frames; i++) {
-        short* s = (short*)((char*)src + off);
-        short* d = dst + i * nch;
         for (unsigned long j = 0; j < nch; j++) {
-            d[j] = s[j * chStride];
+            dst[i * nch + j] = src[j * chStride + i];
         }
-        off += 2;
     }
 }
 
-// NONMATCHING: 97.3% register allocation of the loop counters (logic verified)
 // engine 0x801D33F0, 172 bytes: interleaves nch planar byte channels of sample-size chunks into dst
 void SLib_Mux(unsigned char* dst, unsigned long dstSize, unsigned char* src, unsigned long srcSize,
               unsigned long nch, unsigned long sample) {
@@ -203,26 +196,21 @@ void SLib_Mux(unsigned char* dst, unsigned long dstSize, unsigned char* src, uns
     unsigned long frames = dstSize / frameBytes;
     unsigned long chBytes = srcSize / nch;
     for (unsigned long i = 0; i < frames; i++) {
-        unsigned char* d = dst + i * frameBytes;
-        unsigned char* s = src + i * sample;
         for (unsigned long j = 0; j < nch; j++) {
-            memcpy(d + j * sample, s + j * chBytes, sample);
+            memcpy(dst + i * frameBytes + j * sample, src + j * chBytes + i * sample, sample);
         }
     }
 }
 
-// NONMATCHING: 99.6% loop-counter register allocation (logic verified)
 // engine 0x801D349C, 52 bytes: copies one channel out of an interleaved short buffer
 void SLib_pcmDemuxChannel(short* dst, short* src, unsigned long size, unsigned long chan, unsigned long nch) {
     short* s = src + chan;
-    long n = size >> 1;
-    for (long i = 0; i < n; i++) {
+    for (unsigned long n = size >> 1; n != 0; n--) {
         *dst++ = *s;
         s += nch;
     }
 }
 
-// NONMATCHING: 98.2% register allocation of the loop counters (logic verified)
 // engine 0x801D34D0, 120 bytes: copies one channel out of an interleaved byte buffer
 void SLib_DemuxChannel(unsigned char* dst, unsigned char* src, unsigned long size, unsigned long chan,
                        unsigned long nch, unsigned long sample) {
@@ -231,11 +219,11 @@ void SLib_DemuxChannel(unsigned char* dst, unsigned char* src, unsigned long siz
         return;
     }
     unsigned long frames = size / sample;
-    unsigned char* s = src + chan * sample;
+    src += chan * sample;
     for (unsigned long i = 0; i < frames; i++) {
-        memcpy(dst, s, sample);
+        memcpy(dst, src, sample);
         dst += sample;
-        s += nch * sample;
+        src += nch * sample;
     }
 }
 
@@ -244,26 +232,25 @@ extern "C" long fn_801D3548(char* p) {
     return 0x20 + *(long*)(p + 0x10) * 4;
 }
 
-// NONMATCHING: 99.4% stack-slot and register order of the clamp call (logic verified)
-// engine 0x801D3558, 108 bytes: range [this[0], this[1]] lerp by t / dur, clamped, then curve-interpolated
-extern "C" void fn_801D3558(MTH_tt_Curve* c, float t, float dur) {
+// engine 0x801D3558, 108 bytes: range [r[0], r[1]] lerp by t / dur, clamped, returns the curve value at it
+extern "C" float fn_801D3558(MTH_tt_Curve* c, float t, float dur) {
     float* r = (float*)c;
     float v;
-    if (dur != 0.0f) {
+    if (dur) {
         v = r[0] + t * (r[1] - r[0]) / dur;
     } else {
         v = t;
     }
     SLib_Clamp<float>(v, r[0], r[1]);
-    MTH_f32_CurveInterpolate(c, v);
+    return MTH_f32_CurveInterpolate(c, v);
 }
 
-// NONMATCHING: 93.9% the target rounds the lerp result with frsp before the compare and stores it after it
-// engine 0x801D35C4, 148 bytes: as fn_801D3558, and *out = (v >= r[1]) after the lerp
-extern "C" void fn_801D35C4(MTH_tt_Curve* c, long* out, float t, float dur) {
+// NONMATCHING: 94.2% the target rounds the lerp result with frsp into another register and stores it after the compare (logic verified)
+// engine 0x801D35C4, 148 bytes: as fn_801D3558, and *out = (v >= r[1]) (end reached) after the lerp
+extern "C" float fn_801D35C4(MTH_tt_Curve* c, unsigned long* out, float t, float dur) {
     float* r = (float*)c;
     float v;
-    if (dur != 0.0f) {
+    if (dur) {
         v = r[0] + t * (r[1] - r[0]) / dur;
     } else {
         v = t;
@@ -274,7 +261,7 @@ extern "C" void fn_801D35C4(MTH_tt_Curve* c, long* out, float t, float dur) {
         *out = 0;
     }
     SLib_Clamp<float>(v, r[0], r[1]);
-    MTH_f32_CurveInterpolate(c, v);
+    return MTH_f32_CurveInterpolate(c, v);
 }
 
 // engine 0x801D3658 __sinit_\SLib_tools_cpp: constructs the id table (scored on a copy of this file named

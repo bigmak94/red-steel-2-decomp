@@ -92,8 +92,8 @@ extern char lbl_804B2954[16];
 extern unsigned long lbl_8054DE50;
 extern unsigned long lbl_8054DE54;
 extern unsigned long lbl_8054DE58;
-extern unsigned long lbl_8054D170;
-extern unsigned long lbl_8054D174;
+extern volatile unsigned long lbl_8054D170;                   // 8-byte global copied onto itself in po_Duplicate
+extern volatile unsigned long lbl_8054D174;
 extern float lbl_8054DBB8;
 
 extern "C" void fn_800258C0(void* table, long a, long b, long c);
@@ -160,32 +160,40 @@ extern "C" void fn_800FEC14() {
 }
 
 
-// NONMATCHING: 94.0% register allocation of this/obj/dup differs; logic verified
+// virtual factory used by po_Duplicate (the object's own class creates the new instance)
+struct TXT_VT_ {
+    virtual void f0(); virtual void f1(); virtual void f2(); virtual void f3(); virtual void f4();
+    virtual void f5(); virtual void f6(); virtual void f7(); virtual void f8(); virtual void f9();
+    virtual void f10(); virtual void f11(); virtual void f12(); virtual void f13(); virtual void f14();
+    virtual void f15(); virtual void f16(); virtual void f17(); virtual void f18(); virtual void f19();
+    virtual void f20(); virtual void f21(); virtual void f22(); virtual void f23(); virtual void f24();
+    virtual TXT* NewInstance(OBJ* obj, MDF* mdf);                // slot 25 (vtable +0x6C)
+};
 TXT* TXT::po_Duplicate(OBJ* obj, unsigned long flags, MDF* mdf) {
-    TXT* dup = (TXT*)((TXT* (*)(void*, void*, void*))(this->vt[0x6c / 4]))(this, obj, mdf);
+    unsigned long i;
+    TXT* dup = ((TXT_VT_*)this)->NewInstance(obj, mdf);
     fn_8012107C(this, obj, dup, flags);
     dup->n1 = this->n1;
     {
-        unsigned long a4 = lbl_8054D170;
-        unsigned long a0 = lbl_8054D174;
+        unsigned long a0, a4;
+        a4 = lbl_8054D170;
+        a0 = lbl_8054D174;
         lbl_8054D170 = a4;
         lbl_8054D174 = a0;
     }
     dup->t1 = (void**)fn_8001CBD8(&lbl_804A807C[0], this->n1 * 4);
-    unsigned long off = 0;
-    for (unsigned long i = 0; i < this->n1; i++, off += 4) {
-        if (*(void**)((char*)this->t1 + off)) {
-            LOA_AddRefToAddress(*(void**)((char*)this->t1 + off), 1);
-            *(void**)((char*)dup->t1 + off) = *(void**)((char*)this->t1 + off);
+    for (i = 0; i < this->n1; i++) {
+        if (this->t1[i]) {
+            LOA_AddRefToAddress(this->t1[i], 1);
+            dup->t1[i] = this->t1[i];
         }
     }
     dup->n2 = this->n2;
     dup->t2 = (void**)fn_8001CBD8(&lbl_804A807C[0], this->n2 * 4);
-    off = 0;
-    for (unsigned long i = 0; i < this->n2; i++, off += 4) {
-        if (*(void**)((char*)this->t2 + off)) {
-            LOA_AddRefToAddress(*(void**)((char*)this->t2 + off), 1);
-            *(void**)((char*)dup->t2 + off) = *(void**)((char*)this->t2 + off);
+    for (i = 0; i < this->n2; i++) {
+        if (this->t2[i]) {
+            LOA_AddRefToAddress(this->t2[i], 1);
+            dup->t2[i] = this->t2[i];
         }
     }
     dup->UpdateItemPointerTable();
@@ -197,22 +205,18 @@ long TXT::Load(OBJ* obj, unsigned long lang, void** pp) {
     return 1;
 }
 
-// NONMATCHING: 93.2% register allocation differs in the nested loops
 long TXT::TXT_LoadLangData(unsigned long lang) {
     long ret = 0;
-    unsigned long off = 0;
-    for (unsigned long i = 0; i < this->n1; i++, off += 4) {
-        if (*(void**)((char*)this->t1 + off)) {
-            if (TXT::TXG_LoadLangData((TXT_tt_TextLang_*)*(void**)((char*)this->t1 + off), lang)) ret = 1;
+    for (unsigned long i = 0; i < this->n1; i++) {
+        if (this->t1[i]) {
+            if (TXT::TXG_LoadLangData((TXT_tt_TextLang_*)this->t1[i], lang)) ret = 1;
         }
     }
-    off = 0;
-    for (unsigned long i = 0; i < this->n2; i++, off += 4) {
-        TXT_tt_DialogDescriptor_* x = *(TXT_tt_DialogDescriptor_**)((char*)this->t2 + off);
-        if (x) {
-            for (unsigned long j = 0; j < x->cnt; j++) {
-                if (x->list[j]) {
-                    if (TXT::TXG_LoadLangData((TXT_tt_TextLang_*)x->list[j], lang)) ret = 1;
+    for (unsigned long i = 0; i < this->n2; i++) {
+        if (this->t2[i]) {
+            for (unsigned long j = 0; j < ((TXT_tt_DialogDescriptor_*)this->t2[i])->cnt; j++) {
+                if (((TXT_tt_DialogDescriptor_*)this->t2[i])->list[j]) {
+                    if (TXT::TXG_LoadLangData((TXT_tt_TextLang_*)((TXT_tt_DialogDescriptor_*)this->t2[i])->list[j], lang)) ret = 1;
                 }
             }
         }
@@ -220,34 +224,26 @@ long TXT::TXT_LoadLangData(unsigned long lang) {
     return ret;
 }
 
-// NONMATCHING: 93.4% register allocation differs in the nested loops
 void TXT::TXT_LoadLangData2(unsigned long lang) {
-    unsigned long off = 0;
-    for (unsigned long i = 0; i < this->n1; i++, off += 4) {
-        if (*(void**)((char*)this->t1 + off)) {
-            TXT::TXG_LoadLangData2((TXT_tt_TextLang_*)*(void**)((char*)this->t1 + off), lang);
-        }
+    for (unsigned long i = 0; i < this->n1; i++) {
+        if (this->t1[i]) TXT::TXG_LoadLangData2((TXT_tt_TextLang_*)this->t1[i], lang);
     }
-    off = 0;
-    for (unsigned long i = 0; i < this->n2; i++, off += 4) {
-        TXT_tt_DialogDescriptor_* x = *(TXT_tt_DialogDescriptor_**)((char*)this->t2 + off);
-        if (x) {
-            for (unsigned long j = 0; j < x->cnt; j++) {
-                if (x->list[j]) TXT::TXG_LoadLangData2((TXT_tt_TextLang_*)x->list[j], lang);
+    for (unsigned long i = 0; i < this->n2; i++) {
+        if (this->t2[i]) {
+            for (unsigned long j = 0; j < ((TXT_tt_DialogDescriptor_*)this->t2[i])->cnt; j++) {
+                if (((TXT_tt_DialogDescriptor_*)this->t2[i])->list[j])
+                    TXT::TXG_LoadLangData2((TXT_tt_TextLang_*)((TXT_tt_DialogDescriptor_*)this->t2[i])->list[j], lang);
             }
         }
     }
 }
 
-// NONMATCHING: 99.4% register allocation of the two loops differs
 void TXT::TXT_AfterLoadingLangData() {
-    unsigned long off = 0;
-    for (unsigned long i = 0; i < this->n1; i++, off += 4) {
-        TXT::TXG_AfterLoadingLangData(*(TXT_tt_TextLang_**)((char*)this->t1 + off), 0);
+    for (unsigned long i = 0; i < this->n1; i++) {
+        TXT::TXG_AfterLoadingLangData((TXT_tt_TextLang_*)this->t1[i], 0);
     }
-    off = 0;
-    for (unsigned long i = 0; i < this->n2; i++, off += 4) {
-        TXT::TXD_AfterLoadingLangData(*(TXT_tt_DialogDescriptor_**)((char*)this->t2 + off));
+    for (unsigned long i = 0; i < this->n2; i++) {
+        TXT::TXD_AfterLoadingLangData((TXT_tt_DialogDescriptor_*)this->t2[i]);
     }
 }
 
@@ -259,25 +255,23 @@ void TXT::TXD_AfterLoadingLangData(TXT_tt_DialogDescriptor_* d) {
     }
 }
 
-// NONMATCHING: 99.9% one register/schedule difference in the free branch
+// frees the entry table (+0x10) and clears it with its count (+0x14)
 void TXT::TXG_AfterLoadingLangData(TXT_tt_TextLang_* g, unsigned long) {
-    if (g && g->ptr1c) {
-        fn_800403C4(&lbl_804A807C[0], g->ptr1c);
-        g->ptr1c = 0;
-        g->pending = 0;
+    if (g && g->ent) {
+        fn_800403C4(&lbl_804A807C[0], g->ent);
+        g->ent = 0;
+        g->n = 0;
     }
 }
 
-// NONMATCHING: 99.3% register allocation of the scan loop differs
 long TXT::TXG_LoadLangData(TXT_tt_TextLang_* g, unsigned long id) {
     if (id >= 0x20) return 0;
     if (!g->ent) return 0;
-    unsigned long off = 0;
-    for (unsigned long i = 0; i < g->n; i++, off += 12) {
-        TXT_Ent* e = (TXT_Ent*)((char*)g->ent + off);
+    for (unsigned long i = 0; i < g->n; i++) {
+        TXT_Ent* e = &g->ent[i];
         if (e->ref && !(e->flags & 0x10000000) && e->id == id) {
             g->pending = g->pending + 1;
-            fn_800312A4((unsigned long)((TXT_Ent*)((char*)g->ent + off))->ref, (void**)&g->ptr1c, (void (*)(LOA_tt_Ref*))&TXT::p_Callback_LoadTxl, 0, 0);
+            fn_800312A4((unsigned long)g->ent[i].ref, (void**)&g->ptr1c, (void (*)(LOA_tt_Ref*))&TXT::p_Callback_LoadTxl, 0, 0);
             return 1;
         }
     }
@@ -296,30 +290,27 @@ void TXT::TXG_LoadLangData2(TXT_tt_TextLang_* g, unsigned long id) {
     }
 }
 
-// NONMATCHING: 95.9% flag/value register swap in the loop
+// key validity test: an inline helper taking the key by const reference (reloads the key for the call)
+struct TXL_E_ { unsigned long a, b, key; char p[0x10]; };
+inline __attribute__((always_inline)) long TXL_KeyValid_(const unsigned long& k) { long ok = 0; if (k != 0 && k != 0xFFFFFFFF) ok = 1; return ok; }
 void TXT::TXL_LoadLangData2(TXT_tt_Text_* t) {
     if (t) {
         for (unsigned long i = 0; i < t->n; i++) {
-            char* e = (char*)t->ent + i * 0x1c;
-            long ok;
-            unsigned long v;
-            ok = 0;
-            v = *(unsigned long*)(e + 8);
-            if (v != 0 && v != 0xFFFFFFFF) ok = 1;
-            if (ok) fn_801BD388(*(unsigned long*)(e + 8));
+            TXL_E_* e = &((TXL_E_*)t->ent)[i];
+            if (TXL_KeyValid_(e->key)) fn_801BD388(e->key);
         }
     }
 }
 
-// NONMATCHING: 92.2% one extra instruction in the output store order
 extern "C" void fn_800FED64(TXT_Key* k, unsigned long* outId, unsigned long* outRec) {
     *outId = 0;
     *outRec = 0;
     if (k->key) {
         unsigned long* p = (unsigned long*)LOA_pt_KeySearchAddress(k->key, 0);
         if (p) {
-            *outRec = *p;
-            *outId = TXT::pt_IDToTextID(k->id, (TXT_tt_TextLang_*)*p);
+            unsigned long g = *p;
+            *outRec = g;
+            *outId = TXT::pt_IDToTextID(k->id, (TXT_tt_TextLang_*)g);
         }
     }
 }
@@ -336,44 +327,25 @@ struct TXT_ItemP_ {                                          // item fields used
     char p40[0x59];
     unsigned char n99, n9a, n9b, n9c;                        // 0x99..0x9C
 };
-// the target re-reads t2[i] and d->items after every call: keep these as macros
-#define AL_D_(off4_) ((TXT_tt_DialogDescriptor_*)*(void**)((char*)this->t2 + (off4_)))
-#define AL_IT_(d_, off_) ((TXT_ItemP_*)((d_)->items + (off_)))
-
-// NONMATCHING: 95.4% register allocation of the four item loops differs; logic verified
+// the target re-reads t2[i] and d->items after every call: array-indexing macros (k, j, i declared in that order)
+#define AD_(i_) ((TXT_tt_DialogDescriptor_*)this->t2[i_])
+#define AI_(i_, j_) (((TXT_ItemP_*)AD_(i_)->items)[j_])
 void TXT::AfterLoading() {
+    unsigned long k, j, i;
     this->UpdateItemPointerTable();
-    unsigned long i = 0;
-    unsigned long off4 = 0;
-    for (; i < this->n2; i++, off4 += 4) {
-        if (AL_D_(off4)) {
-            unsigned long off = 0;
-            for (unsigned long j = 0; j < AL_D_(off4)->nItems; j++, off += 0xa0) {
-                if (!(AL_IT_(AL_D_(off4), off)->flags & 8)) {
-                    for (unsigned long k = 0, k4 = 0; k < AL_IT_(AL_D_(off4), off)->n99; k++, k4 += 4) {
-                        void* v = this->ItemGetPointer((unsigned long)*(void**)((char*)AL_IT_(AL_D_(off4), off)->a30 + k4));
-                        *(void**)((char*)AL_IT_(AL_D_(off4), off)->a30 + k4) = v;
-                    }
-                    for (unsigned long k = 0, k4 = 0; k < AL_IT_(AL_D_(off4), off)->n9a; k++, k4 += 4) {
-                        void* v = this->ItemGetPointer((unsigned long)*(void**)((char*)AL_IT_(AL_D_(off4), off)->a34 + k4));
-                        *(void**)((char*)AL_IT_(AL_D_(off4), off)->a34 + k4) = v;
-                    }
-                    for (unsigned long k = 0, k4 = 0; k < AL_IT_(AL_D_(off4), off)->n9b; k++, k4 += 4) {
-                        void* v = this->ItemGetPointer((unsigned long)*(void**)((char*)AL_IT_(AL_D_(off4), off)->a2c + k4));
-                        *(void**)((char*)AL_IT_(AL_D_(off4), off)->a2c + k4) = v;
-                    }
-                    for (unsigned long k = 0, k4 = 0; k < AL_IT_(AL_D_(off4), off)->n9c; k++, k4 += 4) {
-                        void* v = this->ItemGetPointer((unsigned long)*(void**)((char*)AL_IT_(AL_D_(off4), off)->a38 + k4));
-                        *(void**)((char*)AL_IT_(AL_D_(off4), off)->a38 + k4) = v;
-                    }
-                    if (AL_IT_(AL_D_(off4), off)->p3c) {
-                        void* v = this->ItemGetPointer((unsigned long)*AL_IT_(AL_D_(off4), off)->p3c);
-                        *AL_IT_(AL_D_(off4), off)->p3c = v;
-                    }
-                    AL_IT_(AL_D_(off4), off)->flags |= 8;
+    for (i = 0; i < this->n2; i++) {
+        if (AD_(i)) {
+            for (j = 0; j < AD_(i)->nItems; j++) {
+                if (!(AI_(i, j).flags & 8)) {
+                    for (k = 0; k < AI_(i, j).n99; k++) AI_(i, j).a30[k] = this->ItemGetPointer((unsigned long)AI_(i, j).a30[k]);
+                    for (k = 0; k < AI_(i, j).n9a; k++) AI_(i, j).a34[k] = this->ItemGetPointer((unsigned long)AI_(i, j).a34[k]);
+                    for (k = 0; k < AI_(i, j).n9b; k++) AI_(i, j).a2c[k] = this->ItemGetPointer((unsigned long)AI_(i, j).a2c[k]);
+                    for (k = 0; k < AI_(i, j).n9c; k++) AI_(i, j).a38[k] = this->ItemGetPointer((unsigned long)AI_(i, j).a38[k]);
+                    if (AI_(i, j).p3c) *AI_(i, j).p3c = this->ItemGetPointer((unsigned long)*AI_(i, j).p3c);
+                    AI_(i, j).flags |= 8;
                 }
             }
-            TXT::AfterLoadingTxd(AL_D_(off4));
+            TXT::AfterLoadingTxd(AD_(i));
         }
     }
     void* o;
@@ -385,44 +357,42 @@ void TXT::AfterLoading() {
     }
 }
 
-// item address is re-derived from d->items after every call (the target reloads the field each time)
-#define TXT_ITEM_(d_, off_) ((TXT_tt_DialogItem_*)((d_)->items + (off_)))
-// NONMATCHING: 88.5% register allocation (frame of 6 instead of 7 saved regs) and a dead branch differ; logic verified
+// d->items[i] is re-read after every call (the target reloads the field each time); array indexing (not a byte
+// offset) and the `else return` (dead branch pair in the target) are what make this match
+#define IT_(d_, i_) (((TXT_tt_DialogItem_*)(d_)->items)[i_])
 void TXT::AfterLoadingTxd(TXT_tt_DialogDescriptor_* d) {
-    unsigned long r27 = 0;
+    unsigned long i;
+    unsigned long n = 0;                                       // entries written to d->out
     if (d->flags & 0x10000) {
         d->flags = d->flags & ~0x10000u;
-        if (!d->out) d->out = (void**)fn_8001CBD8(&lbl_804A807C[0], d->nAlloc * 4);
-        unsigned long off = 0;
-        for (unsigned long i = 0; i < d->nItems; i++, off += 0xa0) {
-            if (!(TXT_ITEM_(d, off)->flags & 0x100) && TXT_ITEM_(d, off)->trig8c) {
-                SCR::ResolveTrigger((SCR_tt_Trigger_*)TXT_ITEM_(d, off)->trig8c, 0, 0);
-                TXT_ITEM_(d, off)->flags |= 0x100;
-                void* t = TXT_ITEM_(d, off)->trig8c;
-                if (((SCR_tt_Trigger_*)t)->rc == 0) {
-                    fn_800403C4(&lbl_804A807C[0], t);
-                    TXT_ITEM_(d, off)->trig8c = 0;
-                }
+    } else {
+        return;
+    }
+    if (!d->out) d->out = (void**)fn_8001CBD8(&lbl_804A807C[0], d->nAlloc * 4);
+    for (i = 0; i < d->nItems; i++) {
+        if (!(IT_(d, i).flags & 0x100) && IT_(d, i).trig8c) {
+            SCR::ResolveTrigger((SCR_tt_Trigger_*)IT_(d, i).trig8c, 0, 0);
+            IT_(d, i).flags |= 0x100;
+            if (((SCR_tt_Trigger_*)IT_(d, i).trig8c)->rc == 0) {
+                fn_800403C4(&lbl_804A807C[0], IT_(d, i).trig8c);
+                IT_(d, i).trig8c = 0;
             }
-            if (!(TXT_ITEM_(d, off)->flags & 0x200) && TXT_ITEM_(d, off)->trig90) {
-                SCR::ResolveTrigger((SCR_tt_Trigger_*)TXT_ITEM_(d, off)->trig90, 0, 0);
-                TXT_ITEM_(d, off)->flags |= 0x200;
-                void* t = TXT_ITEM_(d, off)->trig90;
-                if (((SCR_tt_Trigger_*)t)->rc == 0) {
-                    fn_800403C4(&lbl_804A807C[0], t);
-                    TXT_ITEM_(d, off)->trig90 = 0;
-                }
+        }
+        if (!(IT_(d, i).flags & 0x200) && IT_(d, i).trig90) {
+            SCR::ResolveTrigger((SCR_tt_Trigger_*)IT_(d, i).trig90, 0, 0);
+            IT_(d, i).flags |= 0x200;
+            if (((SCR_tt_Trigger_*)IT_(d, i).trig90)->rc == 0) {
+                fn_800403C4(&lbl_804A807C[0], IT_(d, i).trig90);
+                IT_(d, i).trig90 = 0;
             }
-            if (TXT_ITEM_(d, off)->flags & 1) TXT::GlobalSetDialogItem(TXT_ITEM_(d, off));
-            if (d->out && !(TXT_ITEM_(d, off)->flags & 0x2000)) {
-                d->out[r27] = TXT_ITEM_(d, off);
-                r27++;
-            }
+        }
+        if (IT_(d, i).flags & 1) TXT::GlobalSetDialogItem(&IT_(d, i));
+        if (d->out && !(IT_(d, i).flags & 0x2000)) {
+            d->out[n++] = &IT_(d, i);
         }
     }
 }
 
-// NONMATCHING: 85.2% branch layout of the key lookup differs (zero path placed first in the target)
 // fn_801008FC: registers the 46 text-module callbacks (12-byte entries: fn, id, size) with lbl_804B2904.
 struct TXD_RegEnt_ { void* fn; unsigned long id; unsigned long size; };
 struct TXD_RegSrc_ { char p0[0xa]; unsigned short base; };      // arg0 + 0x0A: id base
@@ -804,35 +774,21 @@ extern "C" void fn_801008FC(void* arg0) {
 
 extern "C" long fn_8010128C(TXT_Key* k) {
     unsigned long* p = (unsigned long*)LOA_pt_KeySearchAddress(k->key, 0);
-    long r = 0;
-    if (p) r = TXT::pt_IDToTextIDSpec(k->id, (TXT_tt_TextLang_*)*p);
-    return r;
+    if (p == 0) return 0;
+    else return TXT::pt_IDToTextIDSpec(k->id, (TXT_tt_TextLang_*)*p);   // the explicit else gives the target layout
 }
 
 struct UNI_ { char pad0[0xc]; char* p0c; };
 struct CTX_ { char pad0[0x23804]; char* p23804; unsigned long pad23808; unsigned long cur; unsigned long next; };
-#define TXG_CURSOR_RESOLVE() \
-    { unsigned long v_ = ((CTX_*)lbl_8054DDF0)->cur; \
-      if (v_ & 1) { \
-        if (v_ & 0x10000) { \
-            UNI_* u_ = (UNI_*)lbl_8054DD84; \
-            ((CTX_*)lbl_8054DDF0)->cur = fn_80076DE4(u_, u_->p0c + 0x18, (unsigned short)((v_ & 0xFFFF0000) >> 17), (unsigned long)((v_ & 0xFFFF) >> 1)); \
-        } else { \
-            ((CTX_*)lbl_8054DDF0)->cur = fn_80076DE4(lbl_8054DD84, ((CTX_*)lbl_8054DDF0)->p23804 + 0x2c, (unsigned short)((v_ & 0xFFFF0000) >> 17), (unsigned long)((v_ & 0xFFFF) >> 1)); \
-        } \
-      } }
 
-// NONMATCHING: 99.0% register allocation of the cursor base differs
 extern "C" char* fn_801012E0(char* pc) {
-    unsigned long v_;
     char* s_ = (char*)lbl_8054DDF0 + 0x20000;
-    v_ = *(unsigned long*)(s_ + 0x380c);
+    unsigned long v_ = *(unsigned long*)(s_ + 0x380c);
     if (v_ & 1) {
         if (v_ & 0x10000) {
-            UNI_* u_ = (UNI_*)lbl_8054DD84;
-            ((CTX_*)lbl_8054DDF0)->cur = fn_80076DE4(u_, u_->p0c + 0x18, ((v_ & 0xFFFF0000) >> 17), (unsigned short)((v_ & 0xFFFF) >> 1));
+            *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DD84 + 0xc) + 0x18, (v_ & 0xffff0000) >> 17, (unsigned short)((v_ & 0xffff) >> 1));
         } else {
-            ((CTX_*)lbl_8054DDF0)->cur = fn_80076DE4(lbl_8054DD84, *(char**)(s_ + 0x3804) + 0x2c, ((v_ & 0xFFFF0000) >> 17), (unsigned short)((v_ & 0xFFFF) >> 1));
+            *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)(s_ + 0x3804) + 0x2c, (v_ & 0xffff0000) >> 17, (unsigned short)((v_ & 0xffff) >> 1));
         }
     }
     char* rec = (char*)((CTX_*)lbl_8054DDF0)->cur;
@@ -848,77 +804,74 @@ extern "C" unsigned long fn_8002CCDC(unsigned long* h, long a, long b, long c);
 extern "C" void fn_801217E8(TXT* inst, unsigned long x);
 extern "C" void* memset(void* p, int c, unsigned long n);
 
-// NONMATCHING: 94.9% register allocation of the two copy loops and the vcall differs
+struct TXT_VD_ { virtual void Destroy(long del); };              // slot 0 (vtable +0x08): destructor
+struct TXT_Rec12_ { unsigned long key; unsigned long w4; unsigned long w8; };
 TXT* TXT::p_Callback_LoadTXT(LOA_tt_Ref* ref) {
     unsigned long* rf = (unsigned long*)ref;
     unsigned long tmp;
+    unsigned long c1, c2, i, j;
+    TXT_Rec12_* buf;
+    TXT_Rec12_* bp;
     unsigned long h = fn_8003101C(lbl_8054DD80, ref, &tmp, 0, 0, -1);
     if (!h) return 0;
     TXT* inst = TXT::spo_GetNewTXTInstance((OBJ*)rf[2], 0);
     h = fn_801216E8(inst, h, rf[1]);
     if (!h) {
-        if (inst) ((void (*)(TXT*, long))inst->vt[2])(inst, 1);
+        if (inst) ((TXT_VD_*)inst)->Destroy(1);
         return 0;
     }
     if (*(unsigned short*)((char*)inst + 8) == 0) fn_8002CCDC(&h, 2, 0, 0);
-    unsigned long c1 = fn_8002CCDC(&h, 2, 0, 0);
-    unsigned long c2 = fn_8002CCDC(&h, 2, 0, 0);
+    c1 = fn_8002CCDC(&h, 2, 0, 0);
+    c2 = fn_8002CCDC(&h, 2, 0, 0);
     fn_801217E8(inst, rf[1]);
     inst->n1 = 0;
     inst->n2 = 0;
     inst->t1 = 0;
     inst->t2 = 0;
-    unsigned long buf = fn_8003101C(lbl_8054DD80, ref, &tmp, 1, 0, -1);
+    buf = (TXT_Rec12_*)fn_8003101C(lbl_8054DD80, ref, &tmp, 1, 0, -1);
     if (!buf) return inst;
     inst->t1 = (void**)fn_8001CBD8(&lbl_804A807C[0], c1 * 4);
     memset(inst->t1, 0, c1 * 4);
     inst->t2 = (void**)fn_8001CBD8(&lbl_804A807C[0], c2 * 4);
     memset(inst->t2, 0, c2 * 4);
-    unsigned long boff = 0;
-    unsigned long toff = 0;
-    for (unsigned long i = 0; i < c1; i++, boff += 0xc, toff += 4) {
-        fn_800312A4(*(unsigned long*)(buf + boff), (void**)((char*)inst->t1 + toff), (void (*)(LOA_tt_Ref*))&TXT::p_Callback_LoadTxg, 0, 0);
+    for (i = 0; i < c1; i++) {
+        fn_800312A4(buf[i].key, &inst->t1[i], (void (*)(LOA_tt_Ref*))&TXT::p_Callback_LoadTxg, 0, 0);
         inst->n1 = inst->n1 + 1;
     }
-    char* bp = (char*)buf + c1 * 0xc;
-    boff = 0;
-    toff = 0;
-    for (unsigned long j = 0; j < c2; j++, boff += 0xc, toff += 4) {
-        fn_800312A4(*(unsigned long*)(bp + boff), (void**)((char*)inst->t2 + toff), (void (*)(LOA_tt_Ref*))&TXT::p_Callback_LoadTxd, 0, 0);
+    bp = &buf[c1];
+    for (j = 0; j < c2; j++) {
+        fn_800312A4(bp[j].key, &inst->t2[j], (void (*)(LOA_tt_Ref*))&TXT::p_Callback_LoadTxd, 0, 0);
         inst->n2 = inst->n2 + 1;
     }
     return inst;
 }
 
 // p_Callback_LoadTxl: list of 0x1C-byte items (fields read in stream order), stored per record.
-// NONMATCHING: 96.9% register allocation differs
 TXL_Rec_* TXT::p_Callback_LoadTxl(LOA_tt_Ref* ref) {
     unsigned long spC;
     unsigned long sp8 = fn_8003101C(lbl_8054DD80, ref, &spC, 0, 0, -1);
     if (sp8 == 0) return 0;
+    unsigned long i;
     unsigned long ver = fn_8002CCDC(&sp8, 2, 0, 0);
     TXL_Rec_* rec = (TXL_Rec_*)fn_8001CBD8(&lbl_804A807C[0], 0x10);
     memset(rec, 0, 0x10);
     rec->count = fn_8002CCDC(&sp8, 2, 0, 0);
     if (rec->count != 0) {
         rec->items = (TXL_Item_*)fn_8001CBD8(&lbl_804A807C[0], rec->count * 0x1c);
-        float zero = 0.0f;
-        unsigned long off = 0;
-        for (unsigned long i = 0; i < rec->count; i++, off += 0x1c) {
-            ((TXL_Item_*)((char*)rec->items + off))->a = fn_8002CCDC(&sp8, 2, 0, 0);
-            ((TXL_Item_*)((char*)rec->items + off))->b = fn_8002CCDC(&sp8, 2, 0, 0);
-            if (ver > 1) ((TXL_Item_*)((char*)rec->items + off))->f14 = fn_8002CE54(&sp8, 2, 0);
-            else ((TXL_Item_*)((char*)rec->items + off))->f14 = zero;
-            if (ver > 2) ((TXL_Item_*)((char*)rec->items + off))->p18 = (void*)fn_8002CCDC(&sp8, 2, 0, 0);
-            else ((TXL_Item_*)((char*)rec->items + off))->p18 = (void*)2;
+        for (i = 0; i < rec->count; i++) {
+            rec->items[i].a = fn_8002CCDC(&sp8, 2, 0, 0);
+            rec->items[i].b = fn_8002CCDC(&sp8, 2, 0, 0);
+            if (ver > 1) rec->items[i].f14 = fn_8002CE54(&sp8, 2, 0);
+            else rec->items[i].f14 = 0.0f;
+            if (ver > 2) rec->items[i].p18 = (void*)fn_8002CCDC(&sp8, 2, 0, 0);
+            else rec->items[i].p18 = (void*)2;
             unsigned long v4 = fn_8002CCDC(&sp8, 2, 0, 0);
-            if (v4 == 0xFFFFFFFF) ((TXL_Item_*)((char*)rec->items + off))->p8 = (void*)-1;
-            else fn_800312A4(v4, (void**)&((TXL_Item_*)((char*)rec->items + off))->p8, fn_801E9864,
-                             ((TXL_Item_*)((char*)rec->items + off))->p18, 0);
+            if (v4 == 0xFFFFFFFF) rec->items[i].p8 = (void*)-1;
+            else fn_800312A4(v4, (void**)&rec->items[i].p8, fn_801E9864, rec->items[i].p18, 0);
             unsigned long v5 = fn_8002CCDC(&sp8, 2, 0, 0);
-            fn_800312A4(v5, (void**)&((TXL_Item_*)((char*)rec->items + off))->pC, (void (*)(LOA_tt_Ref*))&EVE::p_Callback_LoadTrl, 0, 0);
+            fn_800312A4(v5, (void**)&rec->items[i].pC, (void (*)(LOA_tt_Ref*))&EVE::p_Callback_LoadTrl, 0, 0);
             unsigned long v6 = fn_8002CCDC(&sp8, 2, 0, 0);
-            fn_800312A4(v6, (void**)&((TXL_Item_*)((char*)rec->items + off))->p10, (void (*)(LOA_tt_Ref*))&EVE::p_Callback_LoadTrl, 0, 0);
+            fn_800312A4(v6, (void**)&rec->items[i].p10, (void (*)(LOA_tt_Ref*))&EVE::p_Callback_LoadTrl, 0, 0);
             fn_8002DD9C(0, &sp8, 3, 0);
             fn_8002DD9C(0, &sp8, 3, 0);
         }
@@ -932,10 +885,8 @@ TXL_Rec_* TXT::p_Callback_LoadTxl(LOA_tt_Ref* ref) {
             memset_generic(rec->p8, 0, rec->count2 * 2);
             char* buf = (char*)fn_8001CBD8(&lbl_804A807C[0], rec->count2);
             fn_8002D720(buf, &sp8, rec->count2, 2, 0);
-            char* q = buf;
-            unsigned long idx = 0;
-            for (unsigned long i = 0; i < rec->count2; i++, idx += 2) {
-                *(short*)((char*)rec->p8 + idx) = (short)(signed char)*q++;
+            for (i = 0; i < rec->count2; i++) {
+                rec->p8[i] = (signed char)buf[i];
             }
             fn_800403C4(&lbl_804A807C[0], buf);
         }
@@ -1012,10 +963,10 @@ struct TXD_Item_ {
     unsigned char b98, b99, b9a, b9b, b9c;                     // 0x98..0x9C
     char pad9d[3];
 };
-#define TXD_IT_(d_, off_) ((TXD_Item_*)((d_)->items + (off_)))
-// NONMATCHING: 98.4% register allocation differs
+#define TXD_IX_(d_, i_) (&((TXD_Item_*)(d_)->items)[i_])
 TXT_tt_DialogDescriptor_* TXT::p_Callback_LoadTxd(LOA_tt_Ref* ref) {
     unsigned long spC;
+    unsigned long i, j, k;
     unsigned long sp8 = fn_8003101C(lbl_8054DD80, ref, &spC, 0, 0, -1);
     if (sp8 == 0) return 0;
     unsigned long ver = fn_8002CCDC(&sp8, 2, 0, 0);
@@ -1028,87 +979,85 @@ TXT_tt_DialogDescriptor_* TXT::p_Callback_LoadTxd(LOA_tt_Ref* ref) {
     memset(d->items, 0, d->nItems * 0xa0);
     d->list = (void**)fn_8001CBD8(&lbl_804A807C[0], d->cnt * 4);
     memset(d->list, 0, d->cnt * 4);
-    unsigned long off = 0;
-    for (unsigned long i = 0; i < d->nItems; i++, off += 0xa0) {
-        TXD_IT_(d, off)->w0 = fn_8002CCDC(&sp8, 2, 0, 0);
-        TXD_IT_(d, off)->flags = fn_8002CCDC(&sp8, 2, 0, 0);
-        if (ver < 7) TXD_IT_(d, off)->flags |= 0x80000;
-        TXD_IT_(d, off)->b98 = fn_8002C964(&sp8, 2, 0);
-        TXD_IT_(d, off)->b99 = fn_8002C964(&sp8, 2, 0);
-        TXD_IT_(d, off)->b9a = fn_8002C964(&sp8, 2, 0);
-        TXD_IT_(d, off)->b9b = fn_8002C964(&sp8, 2, 0);
-        if (ver >= 6) TXD_IT_(d, off)->b9c = fn_8002C964(&sp8, 2, 0);
-        TXD_IT_(d, off)->f8 = fn_8002CE54(&sp8, 2, 0);
-        TXD_IT_(d, off)->flags &= ~0x8u;
-        TXD_IT_(d, off)->flags &= ~0x200u;
-        TXD_IT_(d, off)->flags &= ~0x100u;
-        for (unsigned long j = 0; j < 4; j++) {
-            TXD_IT_(d, off)->pr[2 * j + 1] = fn_8002CCDC(&sp8, 2, 0, 0);
-            TXD_IT_(d, off)->pr[2 * j] = fn_8002CCDC(&sp8, 2, 0, 0);
+    for (i = 0; i < d->nItems; i++) {
+        TXD_IX_(d, i)->w0 = fn_8002CCDC(&sp8, 2, 0, 0);
+        TXD_IX_(d, i)->flags = fn_8002CCDC(&sp8, 2, 0, 0);
+        if (ver < 7) TXD_IX_(d, i)->flags |= 0x80000;
+        TXD_IX_(d, i)->b98 = fn_8002C964(&sp8, 2, 0);
+        TXD_IX_(d, i)->b99 = fn_8002C964(&sp8, 2, 0);
+        TXD_IX_(d, i)->b9a = fn_8002C964(&sp8, 2, 0);
+        TXD_IX_(d, i)->b9b = fn_8002C964(&sp8, 2, 0);
+        if (ver >= 6) TXD_IX_(d, i)->b9c = fn_8002C964(&sp8, 2, 0);
+        TXD_IX_(d, i)->f8 = fn_8002CE54(&sp8, 2, 0);
+        TXD_IX_(d, i)->flags &= ~0x8u;
+        TXD_IX_(d, i)->flags &= ~0x200u;
+        TXD_IX_(d, i)->flags &= ~0x100u;
+        for (j = 0; j < 4; j++) {
+            TXD_IX_(d, i)->pr[2 * j + 1] = fn_8002CCDC(&sp8, 2, 0, 0);
+            TXD_IX_(d, i)->pr[2 * j] = fn_8002CCDC(&sp8, 2, 0, 0);
         }
-        if (TXD_IT_(d, off)->b99) TXD_IT_(d, off)->a30 = (void**)fn_8001CBD8(&lbl_804A807C[0], TXD_IT_(d, off)->b99 * 4);
-        if (TXD_IT_(d, off)->b9a) TXD_IT_(d, off)->a34 = (void**)fn_8001CBD8(&lbl_804A807C[0], TXD_IT_(d, off)->b9a * 4);
-        if (TXD_IT_(d, off)->b9b) TXD_IT_(d, off)->a2c = (void**)fn_8001CBD8(&lbl_804A807C[0], TXD_IT_(d, off)->b9b * 4);
-        for (unsigned long k = 0; k < TXD_IT_(d, off)->b99; k++) TXD_IT_(d, off)->a30[k] = (void*)fn_8002CCDC(&sp8, 2, 0, 0);
-        for (unsigned long k = 0; k < TXD_IT_(d, off)->b9a; k++) TXD_IT_(d, off)->a34[k] = (void*)fn_8002CCDC(&sp8, 2, 0, 0);
-        for (unsigned long k = 0; k < TXD_IT_(d, off)->b9b; k++) TXD_IT_(d, off)->a2c[k] = (void*)fn_8002CCDC(&sp8, 2, 0, 0);
+        if (TXD_IX_(d, i)->b99) TXD_IX_(d, i)->a30 = (void**)fn_8001CBD8(&lbl_804A807C[0], TXD_IX_(d, i)->b99 * 4);
+        if (TXD_IX_(d, i)->b9a) TXD_IX_(d, i)->a34 = (void**)fn_8001CBD8(&lbl_804A807C[0], TXD_IX_(d, i)->b9a * 4);
+        if (TXD_IX_(d, i)->b9b) TXD_IX_(d, i)->a2c = (void**)fn_8001CBD8(&lbl_804A807C[0], TXD_IX_(d, i)->b9b * 4);
+        for (k = 0; k < TXD_IX_(d, i)->b99; k++) TXD_IX_(d, i)->a30[k] = (void*)fn_8002CCDC(&sp8, 2, 0, 0);
+        for (k = 0; k < TXD_IX_(d, i)->b9a; k++) TXD_IX_(d, i)->a34[k] = (void*)fn_8002CCDC(&sp8, 2, 0, 0);
+        for (k = 0; k < TXD_IX_(d, i)->b9b; k++) TXD_IX_(d, i)->a2c[k] = (void*)fn_8002CCDC(&sp8, 2, 0, 0);
         if (ver >= 6) {
-            if (TXD_IT_(d, off)->b9c) TXD_IT_(d, off)->a38 = (void**)fn_8001CBD8(&lbl_804A807C[0], TXD_IT_(d, off)->b9c * 4);
-            for (unsigned long k = 0; k < TXD_IT_(d, off)->b9c; k++) TXD_IT_(d, off)->a38[k] = (void*)fn_8002CCDC(&sp8, 2, 0, 0);
-            if (TXD_IT_(d, off)->flags & 0x2000) {
-                TXD_IT_(d, off)->p3c = (void**)fn_8001CBD8(&lbl_804A807C[0], 4);
-                *TXD_IT_(d, off)->p3c = (void*)fn_8002CCDC(&sp8, 2, 0, 0);
+            if (TXD_IX_(d, i)->b9c) TXD_IX_(d, i)->a38 = (void**)fn_8001CBD8(&lbl_804A807C[0], TXD_IX_(d, i)->b9c * 4);
+            for (k = 0; k < TXD_IX_(d, i)->b9c; k++) TXD_IX_(d, i)->a38[k] = (void*)fn_8002CCDC(&sp8, 2, 0, 0);
+            if (TXD_IX_(d, i)->flags & 0x2000) {
+                TXD_IX_(d, i)->p3c = (void**)fn_8001CBD8(&lbl_804A807C[0], 4);
+                *TXD_IX_(d, i)->p3c = (void*)fn_8002CCDC(&sp8, 2, 0, 0);
             }
-            if (!(TXD_IT_(d, off)->flags & 0x2000)) d->nAlloc += 1;
+            if (!(TXD_IX_(d, i)->flags & 0x2000)) d->nAlloc += 1;
         }
         fn_8002D720(0, &sp8, 0x40, 3, 0);
         if (ver >= 6) {
             fn_8002DD9C(0, &sp8, 3, 0);
             fn_8002DD9C(0, &sp8, 3, 0);
         }
-        TXD_IT_(d, off)->w40 = fn_8002CCDC(&sp8, 2, 0, 0);
-        TXD_IT_(d, off)->w44 = fn_8002CCDC(&sp8, 2, 0, 0);
+        TXD_IX_(d, i)->w40 = fn_8002CCDC(&sp8, 2, 0, 0);
+        TXD_IX_(d, i)->w44 = fn_8002CCDC(&sp8, 2, 0, 0);
         if (ver <= 4) {
-            memset_generic(TXD_IT_(d, off)->u48, -1, 0x20);
-            memset_generic(TXD_IT_(d, off)->u68, -1, 0x20);
-            TXD_IT_(d, off)->u48[0] = fn_8002CCDC(&sp8, 2, 0, 0);
-            TXD_IT_(d, off)->u68[0] = fn_8002CCDC(&sp8, 2, 0, 0);
+            memset_generic(TXD_IX_(d, i)->u48, -1, 0x20);
+            memset_generic(TXD_IX_(d, i)->u68, -1, 0x20);
+            TXD_IX_(d, i)->u48[0] = fn_8002CCDC(&sp8, 2, 0, 0);
+            TXD_IX_(d, i)->u68[0] = fn_8002CCDC(&sp8, 2, 0, 0);
         } else {
-            for (unsigned long k = 0; k < 8; k++) TXD_IT_(d, off)->u48[k] = fn_8002CCDC(&sp8, 2, 0, 0);
-            for (unsigned long k = 0; k < 8; k++) TXD_IT_(d, off)->u68[k] = fn_8002CCDC(&sp8, 2, 0, 0);
+            for (k = 0; k < 8; k++) TXD_IX_(d, i)->u48[k] = fn_8002CCDC(&sp8, 2, 0, 0);
+            for (k = 0; k < 8; k++) TXD_IX_(d, i)->u68[k] = fn_8002CCDC(&sp8, 2, 0, 0);
         }
-        TXD_IT_(d, off)->w88 = fn_8002CCDC(&sp8, 2, 0, 0);
+        TXD_IX_(d, i)->w88 = fn_8002CCDC(&sp8, 2, 0, 0);
         if ((ver - 2) <= 1) sp8 += 0x44;
         if (ver == 3) sp8 += 0x44;
         if (ver > 7) {
             unsigned char b = fn_8002C964(&sp8, 2, 0);
             if (b & 1) {
-                TXD_IT_(d, off)->p8c = fn_8001CBD8(&lbl_804A807C[0], 0xe0);
-                sp8 = SCR::LoadTrigger((SCR_tt_Trigger_*)TXD_IT_(d, off)->p8c, (void*)sp8);
+                TXD_IX_(d, i)->p8c = fn_8001CBD8(&lbl_804A807C[0], 0xe0);
+                sp8 = SCR::LoadTrigger((SCR_tt_Trigger_*)TXD_IX_(d, i)->p8c, (void*)sp8);
             }
             if (b & 2) {
-                TXD_IT_(d, off)->p90 = fn_8001CBD8(&lbl_804A807C[0], 0xe0);
-                sp8 = SCR::LoadTrigger((SCR_tt_Trigger_*)TXD_IT_(d, off)->p90, (void*)sp8);
+                TXD_IX_(d, i)->p90 = fn_8001CBD8(&lbl_804A807C[0], 0xe0);
+                sp8 = SCR::LoadTrigger((SCR_tt_Trigger_*)TXD_IX_(d, i)->p90, (void*)sp8);
             }
         } else if (ver > 3) {
-            TXD_IT_(d, off)->p8c = fn_8001CBD8(&lbl_804A807C[0], 0xe0);
-            sp8 = SCR::LoadTrigger((SCR_tt_Trigger_*)TXD_IT_(d, off)->p8c, (void*)sp8);
-            TXD_IT_(d, off)->p90 = fn_8001CBD8(&lbl_804A807C[0], 0xe0);
-            sp8 = SCR::LoadTrigger((SCR_tt_Trigger_*)TXD_IT_(d, off)->p90, (void*)sp8);
+            TXD_IX_(d, i)->p8c = fn_8001CBD8(&lbl_804A807C[0], 0xe0);
+            sp8 = SCR::LoadTrigger((SCR_tt_Trigger_*)TXD_IX_(d, i)->p8c, (void*)sp8);
+            TXD_IX_(d, i)->p90 = fn_8001CBD8(&lbl_804A807C[0], 0xe0);
+            sp8 = SCR::LoadTrigger((SCR_tt_Trigger_*)TXD_IX_(d, i)->p90, (void*)sp8);
         } else {
-            TXD_IT_(d, off)->p8c = 0;
-            TXD_IT_(d, off)->p90 = 0;
+            TXD_IX_(d, i)->p8c = 0;
+            TXD_IX_(d, i)->p90 = 0;
         }
-        TXD_IT_(d, off)->s94 = 0;
-        TXD_IT_(d, off)->s96 = 0;
+        TXD_IX_(d, i)->s94 = 0;
+        TXD_IX_(d, i)->s96 = 0;
         if (ver > 4) {
-            TXD_IT_(d, off)->s94 = fn_8002CC1C(&sp8, 2, 0);
-            TXD_IT_(d, off)->s96 = fn_8002CC1C(&sp8, 2, 0);
+            TXD_IX_(d, i)->s94 = fn_8002CC1C(&sp8, 2, 0);
+            TXD_IX_(d, i)->s96 = fn_8002CC1C(&sp8, 2, 0);
         }
     }
     if ((ver - 2) <= 1) fn_8002CCDC(&sp8, 2, 0, 0);
-    off = 0;
-    for (unsigned long k = 0; k < d->cnt; k++, off += 4) {
+    for (k = 0; k < d->cnt; k++) {
         unsigned long v = fn_8002CCDC(&sp8, 2, 0, 0);
         if (v == 0) {
             d->list[k] = 0;
