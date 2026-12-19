@@ -197,7 +197,9 @@ def report():
         part = label
         if key == "engine":
             s = sub_of.get(name, "")
-            part = s.split(":")[-1] if s else "(unassigned)"
+            part = s.split(":")[-1] if s else "other"
+            if part == "?":
+                part = "other"
         add(area(key), part, "dol", name, size)
 
     # Packets: the unit of work a contributor can claim.
