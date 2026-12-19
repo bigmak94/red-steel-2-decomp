@@ -29,6 +29,9 @@ ap.add_argument("--beam", type=int, default=3, help="candidates kept per level")
 ap.add_argument("--exclude-list", default=None)
 ap.add_argument("--only-list", default=None)
 ap.add_argument("--files", nargs="*", default=None)
+ap.add_argument("--dol-list", default=None,
+                help="main.dol mode: JSON {repo-relative source path: {symbol: pct}} (non-exact functions only); "
+                     "--files then filters by repo-relative path or file name")
 ap.add_argument("--log", default="build/tmp/autoperm/log.txt")
 ap.add_argument("--done-file", default="build/tmp/autoperm/done.txt",
                 help="functions already searched without success (symbol + hash of source and options); skipped on rerun")
@@ -51,6 +54,8 @@ def run_check(path, syms=None):
 
 
 def sym_parts(sym):
+    if re.match(r'^fn_[0-9A-Fa-f]{8}$', sym):
+        return None, sym  # unnamed main.dol function, defined extern "C" under that exact name
     if sym.startswith("__") or sym.startswith("@") or sym.startswith("fn_"):
         return None
     m = re.match(r'^(\w+?)__(\d+)', sym)
@@ -327,10 +332,15 @@ def log(msg):
 
 def work(item):
     fname, syms = item
-    fpath = SRC / fname
-    tmpdir = TMP / fname.replace('.cpp', '')
-    tmpdir.mkdir(parents=True, exist_ok=True)
-    tmp = tmpdir / fname
+    if A.dol_list:
+        # main.dol sources pick their flag profile from their folder: keep the scratch copy beside the file
+        fpath = ROOT / fname
+        tmp = fpath.parent / ("_ap_" + fpath.name)
+    else:
+        fpath = SRC / fname
+        tmpdir = TMP / fname.replace('.cpp', '')
+        tmpdir.mkdir(parents=True, exist_ok=True)
+        tmp = tmpdir / fname
     text = fpath.read_bytes().decode("latin-1")
     base = run_check(fpath)
     if base is None:
@@ -413,7 +423,11 @@ def work(item):
 
 def main():
     TMP.mkdir(parents=True, exist_ok=True)
-    m = json.load(open(ROOT / "build/matched_rso.json"))
+    if A.dol_list:
+        d = json.load(open(ROOT / A.dol_list))
+        m = {"matched": {}, "partial": {sym: (pct, path) for path, fns in d.items() for sym, pct in fns.items()}}
+    else:
+        m = json.load(open(ROOT / "build/matched_rso.json"))
     skip = set()
     if A.exclude_list:
         skip = {l.strip() for l in open(A.exclude_list) if l.strip()}
@@ -422,6 +436,9 @@ def main():
         only = {l.strip() for l in open(A.only_list) if l.strip()}
     if A.files:
         only = {Path(f).name for f in A.files}
+        if A.dol_list:
+            only |= {f.replace("\\", "/") for f in A.files}
+            only |= {p for p in d if Path(p).name in only}
     by = defaultdict(list)
     for sym, (pct, fname) in m["partial"].items():
         if sym in m["matched"] or not (A.min <= pct < A.max) or fname in skip or (only is not None and fname not in only):
