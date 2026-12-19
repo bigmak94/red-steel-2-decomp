@@ -91,13 +91,10 @@ int STR2_i32_ReadUnknow(unsigned short* p, unsigned short* end);
 int STR2_BeforeAddLetters(int n);
 void STR2_ShiftLetters(int at, int n);
 unsigned short* STD_wcscpy(unsigned short* d, const unsigned short* s);
-// NONMATCHING: 91.1% 8-byte size gap (branch layout) and register allocation
+// NONMATCHING: 98.7% register allocation only (the entry pointer e takes r31 where the original has idx; every instruction matches)
 extern "C" void fn_80279F00(long idx, long code, unsigned short* text);
-// NONMATCHING: 97.8% register allocation in the letter-count loop
 extern "C" long fn_80279DFC(long idx);
-// NONMATCHING: 98.2% register allocation in the tag scan loop
 extern "C" long fn_80279C20(long idx, long id);
-// NONMATCHING: 98.3% register allocation in the slash/count loop
 extern "C" long fn_80279D0C(long idx, long target);
 
 int STR_i32_ReadJustificationParam(unsigned short* a, unsigned short* end, STR2_tt_String_* s) {
@@ -142,9 +139,12 @@ int STR2_ReadColor(unsigned short* p, unsigned short* end, unsigned long* out) {
 // Position of the first entry-N occurrence keyed by "/M<n>" or "/m<n>" tags; -1 when not found.
 extern "C" long fn_80279C20(long idx, long id) {
     STR2_E1* e = STR2_Entry(idx);
-    unsigned short* start = (unsigned short*)(STR2_B(char*, 0x08) + e->h10 * 2);
-    unsigned short* end = (unsigned short*)((char*)start + e->h12 * 2);
-    unsigned short* p = start;
+    unsigned short* start;
+    unsigned short* p;
+    unsigned short* end;
+    start = (unsigned short*)(STR2_B(char*, 0x08) + e->h10 * 2);
+    end = (unsigned short*)((char*)start + e->h12 * 2);
+    p = start;
     while (p < end && *p != 0) {
         if (*p == '/') {
             unsigned short c2 = p[1];
@@ -153,7 +153,7 @@ extern "C" long fn_80279C20(long idx, long id) {
                 long tmp;
                 int ret = STR2_i32_Readi32(p, end, &tmp);
                 p += ret + 1;
-                if (tmp == id) return p - start;
+                if (id == tmp) return p - start;
             } else {
                 p += STR2_i32_ReadUnknow(p, end) + 1;
             }
@@ -164,19 +164,25 @@ extern "C" long fn_80279C20(long idx, long id) {
     return -1;
 }
 
+// Letter-run lookup: counts plain letters and "/&" (char code) tags up to the target-th one and returns its position;
+// any other tag is skipped (the scan continues at the TAG character, not after it: p++, then STR2_i32_ReadUnknow).
 extern "C" long fn_80279D0C(long idx, long target) {
     STR2_E1* e = STR2_Entry(idx);
-    unsigned short* start = (unsigned short*)(STR2_B(char*, 0x08) + e->h10 * 2);
-    unsigned short* end = (unsigned short*)((char*)start + e->h12 * 2);
-    unsigned short* p = start;
-    long cnt = 0;
+    unsigned short* p;
+    unsigned short* end;
+    unsigned short* start;
+    long cnt;
+    start = (unsigned short*)(STR2_B(char*, 0x08) + e->h10 * 2);
+    end = (unsigned short*)((char*)start + e->h12 * 2);
+    p = start;
+    cnt = 0;
     while (p < end && *p != 0) {
         if (*p == '/') {
             if (p[1] == '&') {
                 if (cnt == target) return p - start;
                 cnt++;
             }
-            p += 2;
+            p++;
             p += STR2_i32_ReadUnknow(p, end) + 1;
         } else {
             if (cnt == target) return p - start;
@@ -190,9 +196,12 @@ extern "C" long fn_80279D0C(long idx, long target) {
 // Number of characters of entry idx up to its NUL (bounded by h12).
 extern "C" long fn_80279DFC(long idx) {
     STR2_E1* e = STR2_Entry(idx);
-    unsigned short* start = (unsigned short*)(STR2_B(char*, 0x08) + e->h10 * 2);
-    unsigned short* end = (unsigned short*)((char*)start + e->h12 * 2);
-    unsigned short* p = start;
+    unsigned short* p;
+    unsigned short* end;
+    unsigned short* start;
+    start = (unsigned short*)(STR2_B(char*, 0x08) + e->h10 * 2);
+    end = (unsigned short*)((char*)start + e->h12 * 2);
+    p = start;
     while (p < end && *p != 0) p++;
     return p - start;
 }
@@ -211,35 +220,35 @@ extern "C" void fn_80279E58(long dst, long code, long src) {
 // Inserts text (wide, NUL-terminated) into entry idx at letter position code (ranges: >=0x4E20 absolute,
 // >0x2710 tag-relative via fn_80279C20, >=0 via fn_80279D0C, negative = append).
 extern "C" void fn_80279F00(long idx, long code, unsigned short* text) {
-    long pos;
     if (idx < 0) return;
     if (idx >= (long)STR2_B(unsigned short, 0x0c)) return;
     STR2_E1* e = STR2_Entry(idx);
     if (!(e->fl & 3)) return;
     long cur = fn_80279DFC(idx);
     if (code >= 0x4e20) {
-        pos = code - 0x4e20;
+        idx = code - 0x4e20;
     } else if (code > 0x2710) {
-        pos = fn_80279C20(idx, code - 0x2710);
+        idx = fn_80279C20(idx, code - 0x2710);
     } else if (code >= 0) {
-        pos = fn_80279D0C(idx, code);
+        idx = fn_80279D0C(idx, code);
     } else {
-        pos = cur;
+        idx = cur;
     }
-    if (pos >= 0 && pos < (long)e->h12) {
+    if (idx < 0 || idx >= (long)e->h12) return;
+    {
         long wlen = fn_8003C100(text);
         if (wlen + cur + 1 > (long)e->h12) {
             if (!STR2_BeforeAddLetters((int)wlen)) return;
             unsigned short h10 = e->h10;
-            STR2_ShiftLetters((int)(h10 + pos), (int)wlen);
+            STR2_ShiftLetters((int)(h10 + idx), (int)wlen);
             e->h10 = h10;
             e->h12 = (unsigned short)(e->h12 + (unsigned short)wlen);
         } else {
             char* s0 = STR2_B(char*, 0x08) + e->h10 * 2;
-            unsigned long tail = (unsigned long)(cur - pos) + 1;
-            fn_802AB9F8(s0 + pos * 2 + wlen * 2, s0 + pos * 2, tail * 2);
+            unsigned long tail = (unsigned long)(cur - idx) + 1;
+            fn_802AB9F8(s0 + idx * 2 + wlen * 2, s0 + idx * 2, tail * 2);
         }
-        memcpy(STR2_B(char*, 0x08) + (e->h10 + pos) * 2, text, wlen * 2);
+        memcpy(STR2_B(char*, 0x08) + e->h10 * 2 + idx * 2, text, wlen * 2);
     }
 }
 
@@ -266,7 +275,6 @@ extern char STR2_gt_Data[0x58];
 void STR2_Reinit(STR2_tdst_Data_* d);
 unsigned long STR2_pt_GetFontDesc(K3D_material* m, unsigned long i);
 extern "C" void* fn_800D196C(const char* fmt, ...);
-// NONMATCHING: 92.8% font-table loop codegen (indexed stores) and register allocation
 int STR2_SetMaterial(K3D_material* m) {
     if (STR2_B(K3D_material*, 0x1c) == m) return 0;
     STR2_Reinit((STR2_tdst_Data_*)STR2_gt_Data);
@@ -275,16 +283,17 @@ int STR2_SetMaterial(K3D_material* m) {
     STR2_B(void*, 0x20) = fn_8001CBD8(lbl_804A807C, (*(unsigned short*)((char*)m + 0x2)) << 2);
     STR2_B(void*, 0x24) = fn_8001CBD8(lbl_804A807C, (*(unsigned short*)((char*)m + 0x2)) << 2);
     memset(STR2_B(void*, 0x20), 0, (*(unsigned short*)((char*)m + 0x2)) << 2);
-    int nonzero = 0;
     unsigned long i = 0;
+    int nonzero = 0;
     while ((long)i < (long)*(unsigned short*)((char*)m + 0x2)) {
         ((unsigned long*)STR2_B(char*, 0x20))[i] = STR2_pt_GetFontDesc(m, i);
         if (((unsigned long*)STR2_B(char*, 0x20))[i]) nonzero++;
         i++;
     }
-    ((K3D*)lbl_8054E178)->DO_NeedGeom((K3D_tt_DumObj_*)((char*)lbl_8054E168 + 0x2c), *(unsigned short*)((char*)m + 0x2), 0x200, 0x200);
-    for (unsigned long j = 0; j < *(unsigned short*)((char*)m + 0x2); j++)
-        ((K3D*)lbl_8054E178)->DO_NeedElem((K3D_tt_DumObj_*)((char*)lbl_8054E168 + 0x2c), j, 0x40);
+    K3D_tt_DumObj_* d = (K3D_tt_DumObj_*)((char*)lbl_8054E168 + 0x2c);
+    ((K3D*)lbl_8054E178)->DO_NeedGeom(d, *(unsigned short*)((char*)m + 0x2), 0x200, 0x200);
+    for (long j = 0; j < *(unsigned short*)((char*)m + 0x2); j++)
+        ((K3D*)lbl_8054E178)->DO_NeedElem(d, j, 0x40);
     return nonzero;
 }
 
@@ -313,8 +322,8 @@ int STR_i32_ReadFrameParam(unsigned short* p, unsigned short* end, STR2_tt_Strin
 // /J /j justification, /n newline, /s /S scale; a line feed also starts a new line. Glyph: char -> glyph index through the font's
 // hash (one-at-a-time hash, linear probing; missing -> glyph 3); size = uv size * texture size * font scale *
 // tag scale * screen scale (STR2 +0x50/+0x54). Returns 0 when no material is bound.
-// NONMATCHING: 99.4% register allocation only: the target keeps (u16)c in a scratch register for the hash key
-// and the glyph copy
+// NONMATCHING: 99.4% register allocation only: the target keeps (u16)c in a scratch register (r4) for the compare,
+// the hash key and the glyph copy, and allocates the last fadds pair (ox + w, curY + hgt) as f1/f0
 int STR2_BuildGeomForString(STR2_tt_String_* s) {
     float scale;
     float scaleP;
@@ -551,7 +560,8 @@ extern "C" unsigned long fn_8027AB70(long set, long clr) {
 // (4) the frame quad (z == 2.0) is mapped from 0..1 onto the text box plus the margins f2c/f30.
 // Note: the justified-space sum adds (p->x + p->w) - p->x of the BREAK quad for every space (engine code uses the
 // break pointer, not the loop pointer), and the "x += 0" in the stretch loop is in the original.
-// NONMATCHING: 97.9% register allocation only (one fewer saved GPR); every instruction and block matches
+// NONMATCHING: 97.9% register allocation only (p/it, end/line and a few float temporaries are permuted); every
+// instruction and block matches
 void STR2_ComputeFrameAndJustification(STR2_tt_String_* s) {
     K3D_2DQuad* p;
     K3D_2DQuad* q;
@@ -724,7 +734,6 @@ extern "C" char __vt__14K3D_2DRenderer[];
 extern "C" void __ct__7RVL_TplFv(void* p);
 extern "C" void* __ct__25K3D_material_SimpleSpriteFv(void* p);
 extern "C" void fn_8027CB30(void* self);
-// NONMATCHING: 93.8% index-fill loop codegen (bdnz and pointer stride)
 extern "C" void fn_8027B708(void* self);
 extern "C" void fn_8027D718(void* self);
 extern "C" void fn_802762D4(void* o);
@@ -732,6 +741,11 @@ extern "C" void fn_80275464(void* sub, void* o);
 extern "C" void* fn_80275D18(void* o, unsigned long a, unsigned long b, unsigned long c);
 extern "C" void DCFlushRangeNoSync(void* addr, unsigned long len);
 
+// Dummy classes giving the original's `lwz r12,0(r3); lwz r12,slot(r12)` virtual dispatch on K3D objects whose class is
+// not declared (slot 0x8 = v0, 0xc = v1, 0x10 = v2, 0x14 = v3); K3D_Top8 is the top byte of a flags word.
+struct K3D_Top8 { unsigned long top : 8; unsigned long low : 24; };
+struct K3D_DumVD { virtual void v0(long); virtual void v1(long); virtual void v2(long);
+                  virtual void v3(unsigned long, unsigned long, unsigned long, long, unsigned long); };
 extern "C" void* __ct__14K3D_2DRendererFv(void* self) {
     char* s = (char*)self;
     *(void**)s = (void*)__vt__14K3D_2DRenderer;
@@ -750,15 +764,13 @@ extern "C" void* __ct__14K3D_2DRendererFv(void* self) {
     return self;
 }
 
-// NONMATCHING: 94.4% deleting-path register allocation
 extern "C" void* __dt__14K3D_2DRendererFv(void* self, short del) {
     if (self) {
         char* s = (char*)self;
         void* mat = *(void**)(s + 0x2188);
         *(void**)s = (void*)__vt__14K3D_2DRenderer;
         if (mat) {
-            void** vt = *(void***)mat;
-            ((void (*)(void*, long))vt[4])(mat, 1);
+            ((K3D_DumVD*)mat)->v2(1);
             *(void**)(s + 0x2188) = 0;
         }
         fn_8027D718(self);
@@ -768,11 +780,9 @@ extern "C" void* __dt__14K3D_2DRendererFv(void* self, short del) {
     return self;
 }
 
-// NONMATCHING: 97.3% register allocation in the init block
 extern "C" void fn_8027B374(void* self) {
     char* s = (char*)self;
     *(unsigned long*)(s + 0x20c4) = 0;
-    void* mat = *(void**)(s + 0x2188);
     *(unsigned long*)(s + 0x178) = 0;
     *(unsigned long*)(s + 0x170) = 0;
     *(unsigned long*)(s + 0x21a0) = 0;
@@ -784,17 +794,15 @@ extern "C" void fn_8027B374(void* self) {
     *(unsigned long*)(s + 0x21b8) = 0;
     *(unsigned long*)(s + 0x20c0) = 0;
     *(unsigned long*)(s + 0x17c) = 0;
-    *(unsigned long*)((char*)mat + 0x14) = 8;
+    *(unsigned long*)((char*)*(void**)(s + 0x2188) + 0x14) = 8;
     K3D_VertexBufferManager_WII* vbm = (K3D_VertexBufferManager_WII*)*(void**)((char*)lbl_8054E178 + 0x8e0);
     *(void**)(s + 0x216c) = vbm->CreateStatic(0x24000, 1);
     *(void**)(s + 0x2170) = ((K3D_VertexBufferManager_WII*)*(void**)((char*)lbl_8054E178 + 0x8e0))->CreateStatic(0x24000, 1);
     void* o = fn_8001CBD8(lbl_804A807C, 0x2c);
     if (o) o = fn_80275D18(o, 0xc8, 1, 0);
     *(void**)(s + 0x2174) = o;
-    void** vt = *(void***)o;
-    ((void (*)(void*, unsigned long, unsigned long, unsigned long, long, unsigned long))vt[5])(o, 0, 0x2400, 2, -1, 0);
-    unsigned long* w = (unsigned long*)((char*)*(void**)(s + 0x2174) + 0x14);
-    *w = *w & 0x00ffffff;
+    ((K3D_DumVD*)o)->v3(0, 0x2400, 2, -1, 0);
+    ((K3D_Top8*)((char*)*(void**)(s + 0x2174) + 0x14))->top = 0;
     *(unsigned long*)(s + 0x14) = 0;
     *(unsigned long*)(s + 0x4) = 0;
     *(unsigned long*)(s + 0x10) = 0;
@@ -809,7 +817,6 @@ extern "C" void fn_8027B374(void* self) {
     fn_8027CB30(self);
 }
 
-// NONMATCHING: 99.8% one instruction ordering in the buffer release
 void K3D_2DRenderer::Release() {
     char* s = (char*)this;
     Clean();
@@ -818,8 +825,7 @@ void K3D_2DRenderer::Release() {
         if (*(unsigned short*)((char*)o + 0x10) != 0) fn_802762D4(o);
         o = *(void**)(s + 0x2174);
         if (o) {
-            void** vt = *(void***)o;
-            ((void (*)(void*, long))vt[2])(o, 1);
+            ((K3D_DumVD*)o)->v0(1);
         }
         *(void**)(s + 0x2174) = 0;
     }
@@ -879,19 +885,21 @@ extern "C" void fn_8027B684(K3D_2DRenderer* self, unsigned short flags) {
 }
 
 // Fills the 0x600 six-index quad index buffer of the DumObj (pattern i,i+1,i+2,i+2,i+3,i; i += 4).
+// NONMATCHING: 97.1% register allocation (the loop's pointer and temporaries take r5/r4 where the original has r4/r5)
 extern "C" void fn_8027B708(void* self) {
     char* o = (char*)*(void**)((char*)self + 0x2174);
     unsigned short* d = (unsigned short*)*(void**)(*(char**)(*(char**)(o + 0xc)) + 0x14);
-    unsigned long i = 0;
-    for (int n = 0; n < 0x600; n++) {
-        d[0] = (unsigned short)i;
+    for (int k = 0; k < 0x600; k++) {
+        unsigned long i = k * 4;
+        unsigned short a = (unsigned short)i;
+        unsigned short b = (unsigned short)(i + 2);
+        d[0] = a;
         d[1] = (unsigned short)(i + 1);
-        d[2] = (unsigned short)(i + 2);
-        d[3] = (unsigned short)(i + 2);
+        d[2] = b;
+        d[3] = b;
         d[4] = (unsigned short)(i + 3);
-        d[5] = (unsigned short)i;
+        d[5] = a;
         d += 6;
-        i += 4;
     }
 }
 
@@ -899,7 +907,8 @@ extern "C" void fn_8027B708(void* self) {
 // match, else opens a new group (max 200; -1 and an error print when full). The mode bits come from the K3D
 // hardware state at K3D_S+0x19E74 (+0x178 bit0 -> 1 and renderer flag 0x100, else 2 | 4 when bit2, flag 0x200)
 // plus 0x10 when +0x21A8 is set, plus f.
-// NONMATCHING: 99.0% one extra clrlwi after `fl |= 4` (u16 range tracking); logic verified
+// NONMATCHING: 99.0% one extra clrlwi after `fl |= 4` (u16 range tracking; with a 32-bit accumulator the code is
+// identical but the registers differ, 96.2%); logic verified
 extern "C" long fn_8027B768(K3D_2DRenderer* self, unsigned long a, unsigned long b, unsigned long c,
                             unsigned short d, unsigned short e, unsigned short f) {
     unsigned short fl = 0;

@@ -14,6 +14,7 @@ extern char __vt__23K3D_material_WiiCartoon[];
 extern "C" void* fn_800400DC(void* heap, unsigned long size, void* user);   // K3D heap alloc
 extern "C" void fn_800403C4(void* heap, void* p);                           // K3D heap free
 extern "C" unsigned long* fn_802CC540(long);
+extern "C" unsigned long fn_802A61DC(float);                                // float -> unsigned (__cvt_fp2unsigned)
 extern "C" void* fn_80226F68(void* self, unsigned long arg);                // K3D_material_WiiMultiTex ctor
 extern "C" void fn_80226FE4(void* self, unsigned long flags);               // K3D_material_WiiMultiTex dtor
 extern "C" unsigned long fn_8002CCDC(char** pp, unsigned long n, unsigned long a, unsigned long b);
@@ -175,8 +176,7 @@ unsigned long K3D_material_WiiBrush::Drawer::BlendA(const float& a, const float&
 }
 
 // 0 for v <= 0, 255 for v >= 255, else round(v).
-// EQUIVALENT: runtime helper not yet named (98.8%: only `b fn_802A61DC` vs `b __cvt_fp2unsigned` differs; the float
-// constants differ only by label name).
+// fn_802A61DC = __cvt_fp2unsigned (float -> unsigned); called by name so the tail call matches the unnamed symbol.
 unsigned long K3D_material_WiiBrush::Drawer::RoundColor(const float& v) const {
     if (v <= 0.0f) {
         return 0;
@@ -184,7 +184,7 @@ unsigned long K3D_material_WiiBrush::Drawer::RoundColor(const float& v) const {
     if (v >= 255.0f) {
         return 0xFF;
     }
-    return (unsigned long)(v + 0.5f);
+    return fn_802A61DC(v + 0.5f);
 }
 
 // RoundColor(d * (c * (b - t) + t)) << sh, with t = a * byte(w >> sh)

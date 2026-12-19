@@ -1,5 +1,5 @@
 // LRP blend and duplicate helpers, then the LRP load callback and the AnimSnap (EVE) event code, 0x801AFA94-0x801B09D0.
-// LRP instance: vptr at +0x00, flags at +0x04 (0x20000/0x40000/0x80000/0x100000 gate the apply blocks), owner OBJ at +0x18,
+// LRP instance: vptr at +0x00, flags at +0x04 (0x20000/0x40000/0x80000/0x100000 gate the apply blocks, bits 24..31 the 8 channels), owner OBJ at +0x18,
 // sub-object (K3D_tt_RenderParams) at +0x24, float at +0x28, words at +0x2C..+0x38, byte at +0x3C.
 // LRPBlendStruct: four MTH_tt_Vector4 at +0x00/+0x10/+0x20/+0x30/+0x40, scalars at +0x54..+0x110, 8 floats at +0x110.
 #include "LyN/lyn.h"
@@ -155,7 +155,6 @@ extern "C" void fn_801AFC40(void* self) { }
 extern "C" void fn_801AFC44(void* self) { }
 
 // Forwarder-like: returns the blend factor of the LRP at point v (0 when inactive, 1 when the distance is below zero).
-// NONMATCHING: 96.1% one instruction short in the sqrt/branch layout
 float LRP::ComputeLRPFactor(const MTH_tt_Vector3* v) {
     void* owner = FLD(void*, this, 0x18);
     if (owner == 0 || (FLD(unsigned long, this, 4) & 0xFF1E0002) == 0) return 0.0f;
@@ -163,54 +162,55 @@ float LRP::ComputeLRPFactor(const MTH_tt_Vector3* v) {
     if (m == 0) return 0.0f;
     float d = fn_8010B35C(m, v, 0);
     if (d <= 0.0f) return 1.0f;
-    float t = FLD(float, this, 0x28);
-    if (t <= 0.0f) return 0.0f;
+    if (FLD(float, this, 0x28) <= 0.0f) return 0.0f;
     float len = 0.0f;
     if (d > 0.0f) {
+        // one Newton-Raphson step on the frsqrte estimate: sqrt(d) = d * 0.5 * r * (3 - r*r*d)
         register float s = d;
         register float r;
         asm { frsqrte r, s }
-        len = d * ((3.0f - r * r * d) * (0.5f * r));
+        float rr = r * r;
+        float k5 = 0.5f;
+        float k3 = 3.0f;
+        len = d * ((k3 - rr * d) * (r * k5));
     }
-    if (len > t) return 0.0f;
-    return 1.0f - len / t;
+    if (len > FLD(float, this, 0x28)) return 0.0f;
+    return 1.0f - len / FLD(float, this, 0x28);
 }
 
-// NONMATCHING: 98.9% register allocation of the temporary vector
+// (out is cast at each use: a named char* local changes the register order; one shared vector temp c)
 void LRP::ApplyBRP(LRPBlendStruct* out, float s) const {
-    char* o = (char*)out;
+    MTH_tt_Vector4 c;
     if (FLD(unsigned long, this, 4) & 0x20000) {
-        MTH_tt_Vector4 c;
         ABGR_SetABGR((ABGRf_*)&c, FLD(unsigned long, FLD(void*, this, 0x24), 8));
-        MTH_Vec4AddScaleEqual((MTH_tt_Vector4*)o, &c, s);
+        MTH_Vec4AddScaleEqual((MTH_tt_Vector4*)((char*)out), &c, s);
         ABGR_SetABGR((ABGRf_*)&c, FLD(unsigned long, FLD(void*, this, 0x24), 0xC));
-        MTH_Vec4AddScaleEqual((MTH_tt_Vector4*)(o + 0x10), &c, s);
+        MTH_Vec4AddScaleEqual((MTH_tt_Vector4*)(((char*)out) + 0x10), &c, s);
         ABGR_SetABGR((ABGRf_*)&c, FLD(unsigned long, FLD(void*, this, 0x24), 4));
-        MTH_Vec4AddScaleEqual((MTH_tt_Vector4*)(o + 0x20), &c, s);
+        MTH_Vec4AddScaleEqual((MTH_tt_Vector4*)(((char*)out) + 0x20), &c, s);
         ABGR_SetABGR((ABGRf_*)&c, FLD(unsigned long, FLD(void*, this, 0x24), 0x10));
-        MTH_Vec4AddScaleEqual((MTH_tt_Vector4*)(o + 0x40), &c, s);
+        MTH_Vec4AddScaleEqual((MTH_tt_Vector4*)(((char*)out) + 0x40), &c, s);
     }
     if (FLD(unsigned long, this, 4) & 0x40000) {
-        if (1.0f == s) FLD(unsigned long, o, 0x88) = FLD(unsigned long, FLD(void*, this, 0x24), 0x38);
-        FLD(float, o, 0x8C) = FLD(float, FLD(void*, this, 0x24), 0x3C) * s + FLD(float, o, 0x8C);
-        FLD(float, o, 0x90) = FLD(float, FLD(void*, this, 0x24), 0x40) * s + FLD(float, o, 0x90);
-        FLD(float, o, 0x98) = FLD(float, FLD(void*, this, 0x24), 0x48) * s + FLD(float, o, 0x98);
-        MTH_tt_Vector4 c;
+        if (1.0f == s) FLD(unsigned long, ((char*)out), 0x88) = FLD(unsigned long, FLD(void*, this, 0x24), 0x38);
+        FLD(float, ((char*)out), 0x8C) = FLD(float, FLD(void*, this, 0x24), 0x3C) * s + FLD(float, ((char*)out), 0x8C);
+        FLD(float, ((char*)out), 0x90) = FLD(float, FLD(void*, this, 0x24), 0x40) * s + FLD(float, ((char*)out), 0x90);
+        FLD(float, ((char*)out), 0x98) = FLD(float, FLD(void*, this, 0x24), 0x48) * s + FLD(float, ((char*)out), 0x98);
         ABGR_SetABGR((ABGRf_*)&c, FLD(unsigned long, FLD(void*, this, 0x24), 0x44));
-        MTH_Vec4AddScaleEqual((MTH_tt_Vector4*)(o + 0x30), &c, s);
+        MTH_Vec4AddScaleEqual((MTH_tt_Vector4*)(((char*)out) + 0x30), &c, s);
     }
     if (FLD(unsigned long, this, 4) & 0x80000) {
-        if (1.0f == s) FLD(unsigned long, o, 0xC8) = FLD(unsigned long, FLD(void*, this, 0x24), 0x78);
-        FLD(float, o, 0xCC) = FLD(float, FLD(void*, this, 0x24), 0x7C) * s + FLD(float, o, 0xCC);
-        FLD(float, o, 0xD0) = FLD(float, FLD(void*, this, 0x24), 0x80) * s + FLD(float, o, 0xD0);
+        if (1.0f == s) FLD(unsigned long, ((char*)out), 0xC8) = FLD(unsigned long, FLD(void*, this, 0x24), 0x78);
+        FLD(float, ((char*)out), 0xCC) = FLD(float, FLD(void*, this, 0x24), 0x7C) * s + FLD(float, ((char*)out), 0xCC);
+        FLD(float, ((char*)out), 0xD0) = FLD(float, FLD(void*, this, 0x24), 0x80) * s + FLD(float, ((char*)out), 0xD0);
     }
     if (FLD(unsigned long, this, 4) & 0x100000) {
-        FLD(float, o, 0x64) = FLD(float, FLD(void*, this, 0x24), 0x14) * s + FLD(float, o, 0x64);
-        FLD(float, o, 0x70) = FLD(float, FLD(void*, this, 0x24), 0x20) * s + FLD(float, o, 0x70);
+        FLD(float, ((char*)out), 0x64) = FLD(float, FLD(void*, this, 0x24), 0x14) * s + FLD(float, ((char*)out), 0x64);
+        FLD(float, ((char*)out), 0x70) = FLD(float, FLD(void*, this, 0x24), 0x20) * s + FLD(float, ((char*)out), 0x70);
     }
     for (int i = 0; i < 8; i++) {
-        if (FLD(unsigned long, this, 4) & (0x100u << i)) {
-            FLD(float, o, 0x110 + i * 4) = s * FLD(float, FLD(void*, this, 0x24), 0xC0 + i * 4) + FLD(float, o, 0x110 + i * 4);
+        if (FLD(unsigned long, this, 4) & (0x1000000u << i)) {
+            FLD(float, ((char*)out) + i * 4, 0x110) += s * FLD(float, (char*)FLD(void*, this, 0x24) + i * 4, 0xC0);
         }
     }
 }
@@ -232,7 +232,6 @@ void MTH_Vec4AddScaleEqual(MTH_tt_Vector4* d, const MTH_tt_Vector4* a, float s) 
 }
 
 // Multiply the LRP blend structure by the weights (4 weight slots + 8 channel weights).
-// NONMATCHING: 95.4% scalar multiply register allocation and order
 void LRP::MulBRP(LRPBlendStruct* b, float* w) {
     char* p = (char*)b;
     MTH_Vec4ScaleEqual((MTH_tt_Vector4*)p, w[0]);
@@ -247,8 +246,9 @@ void LRP::MulBRP(LRPBlendStruct* b, float* w) {
     FLD(float, p, 0xD0) = FLD(float, p, 0xD0) * w[2];
     FLD(float, p, 0x64) = FLD(float, p, 0x64) * w[3];
     FLD(float, p, 0x70) = FLD(float, p, 0x70) * w[3];
-    for (int i = 0; i < 8; i++) {
-        FLD(float, p, 0x110 + i * 4) = FLD(float, p, 0x110 + i * 4) * w[4 + i];
+    float* wp = w + 4;
+    for (int i = 0; i < 8; i++, wp++) {
+        FLD(float, p + i * 4, 0x110) *= *wp;
     }
 }
 
@@ -265,7 +265,6 @@ void MTH_Vec4ScaleEqual(MTH_tt_Vector4* v, float s) {
     }
 }
 
-// NONMATCHING: 99.7% register allocation of the zero stores
 void LRP::InitBRP(LRPBlendStruct* b, const K3D_tt_RenderParams* src) {
     char* p = (char*)b;
     const char* s = (const char*)src;
@@ -289,7 +288,7 @@ void LRP::InitBRP(LRPBlendStruct* b, const K3D_tt_RenderParams* src) {
     FLD(float, p, 0x64) = 0.0f;
     FLD(float, p, 0x70) = 0.0f;
     for (int i = 0; i < 8; i++) {
-        FLD(float, p, 0x110 + i * 4) = 0.0f;
+        FLD(float, p + i * 4, 0x110) = 0.0f;
     }
 }
 
@@ -302,7 +301,6 @@ void MTH_Vec4SetNull(MTH_tt_Vector4* v) {
 }
 
 // Blend the render parameters a towards b with the weights w (w[0..3] per group, w[4..11] per channel).
-// NONMATCHING: 91.6% lerp call order and register allocation in the channel loop
 void LRP::BlendRenderParameters(K3D_tt_RenderParams* a, const K3D_tt_RenderParams* b, float* w) {
     char* pa = (char*)a;
     const char* pb = (const char*)b;
@@ -319,20 +317,21 @@ void LRP::BlendRenderParameters(K3D_tt_RenderParams* a, const K3D_tt_RenderParam
     FLD(float, pa, 0x80) = fn_80085FD0(FLD(float, pa, 0x80), FLD(float, pb, 0x80), w[2]);
     FLD(float, pa, 0x14) = fn_80085FD0(FLD(float, pa, 0x14), FLD(float, pb, 0x14), w[3]);
     FLD(float, pa, 0x20) = fn_80085FD0(FLD(float, pa, 0x20), FLD(float, pb, 0x20), w[3]);
-    for (int i = 0; i < 8; i++) {
-        FLD(float, pa, 0xC0 + i * 4) = fn_80085FD0(FLD(float, pa, 0xC0 + i * 4), FLD(float, pb, 0xC0 + i * 4), w[4 + i]);
+    float* wp = w + 4;
+    for (unsigned long i = 0; i < 8; i++, wp++) {
+        FLD(float, pa + i * 4, 0xC0) = fn_80085FD0(FLD(float, pa + i * 4, 0xC0), FLD(float, pb + i * 4, 0xC0), *wp);
     }
-    FLD(unsigned char, pa, 0xE0) = FLD(unsigned char, pa, 0xE0) | FLD(unsigned char, pb, 0xE0);
-    FLD(unsigned char, pa, 0xE1) = FLD(unsigned char, pa, 0xE1) | FLD(unsigned char, pb, 0xE1);
+    FLD(unsigned char, pa, 0xE0) |= FLD(unsigned char, pb, 0xE0);
+    FLD(unsigned char, pa, 0xE1) |= FLD(unsigned char, pb, 0xE1);
 }
 
 extern "C" unsigned long fn_801B0310(void) { return 0x10; }
 
 // Loader callback: create the LRP for the reference, read its stream (scalars, flags, optional sub-block) and register it.
-// NONMATCHING: 95.0% stream read order and register allocation
 extern "C" LRP* fn_801B0318(LOA_tt_Ref* ref) {
+    void* cur;
     unsigned long hdr;
-    void* cur = fn_8003101C(lbl_8054DD80, ref, &hdr, 0, 0, -1);
+    cur = fn_8003101C(lbl_8054DD80, ref, &hdr, 0, 0, -1);
     if (cur == 0) return 0;
     LRP* lrp = LRP::spo_GetNewLRPInstance(FLD(OBJ*, ref, 8), 0);
     cur = fn_801216E8(lrp, cur, FLD(void*, ref, 4));
@@ -340,14 +339,15 @@ extern "C" LRP* fn_801B0318(LOA_tt_Ref* ref) {
         if (lrp != 0) lrp->vf0(1);
         return 0;
     }
-    unsigned long cnt = fn_8002CCDC(&cur, 2, 0, 0);
+    unsigned long n = fn_8002CCDC(&cur, 2, 0, 0);
+    unsigned long cnt = n;
     FLD(float, lrp, 0x28) = fn_8002CE54(&cur, 2, 0);
     FLD(unsigned long, lrp, 0x2C) = fn_8002CCDC(&cur, 2, 0, 0);
     FLD(unsigned long, lrp, 0x30) = fn_8002CCDC(&cur, 2, 0, 0);
     FLD(unsigned long, lrp, 0x34) = fn_8002CCDC(&cur, 2, 0, 0);
     FLD(unsigned long, lrp, 0x38) = fn_8002CCDC(&cur, 2, 0, 0);
     FLD(unsigned char, lrp, 0x3C) = fn_8002C964(&cur, 2, 0);
-    if (cnt < 1) {
+    if (n < 1) {
         FLD(unsigned char, FLD(void*, lrp, 0x24), 0xE0) = fn_8002C964(&cur, 2, 0);
         FLD(unsigned char, FLD(void*, lrp, 0x24), 0xE1) = fn_8002C964(&cur, 2, 0);
     }
@@ -379,33 +379,32 @@ extern "C" OBJ* fn_801B0508(OBJ* ob, unsigned short idx) {
 }
 
 // Transform of an animated snap: the object's matrix (when it has a sub-block) is inverted and combined with base.
-// NONMATCHING: 99.9% stack layout of the temporary matrices
 extern "C" void fn_801B058C(MTH_tt_TrMatrix* a, MTH_tt_TrMatrix* out, OBJ* ob, MTH_tt_TrMatrix* base) {
     void* s = FLD(void*, ob, 0x84);
     unsigned long r0 = (s != 0) ? FLD(unsigned long, s, 0) : 0;
     if (r0 == 0) {
         if ((void*)out != (void*)base) memcpy(out, base, 0x90);
     } else {
-        char tmp[0x90];
         char inv[0x90];
+        char tmp[0x90];
         MTH_TrMatrixInvert((MTH_tt_TrMatrix*)inv, (const MTH_tt_TrMatrix*)fn_8006D108(ob, 1, 1));
         MTH_TrMatrixMul((MTH_tt_TrMatrix*)tmp, a, (const MTH_tt_TrMatrix*)inv);
         MTH_TrMatrixMul(out, (const MTH_tt_TrMatrix*)tmp, base);
     }
 }
 
-// NONMATCHING: 96.8% register allocation of the cursor
 extern "C" char* fn_801B0634(EVE_tt_ListTracks* lt, EVE_tt_Track* tr, unsigned short idx, unsigned long* a, unsigned short* b) {
-    char* cur = fn_8018A2FC(tr, idx, a, b);
+    char* cur = (char*)a;
+    cur = fn_8018A2FC(tr, idx, a, b);
     fn_8002CCDC(&cur, 2, 0, 0);
     if (FLD(unsigned long, lt, 0x14) >= 0xB) fn_8002CC1C(&cur, 2, 0);
     return cur;
 }
 
-// NONMATCHING: 98.3% dead first store to the cursor and register allocation
 char* EVE::AnimSnapEvent_pu32_Load(EVE_tt_ListTracks* lt, EVE_tt_Track* tr, unsigned short idx,
                                    unsigned long* a, unsigned short* b) {
-    char* cur = fn_8018A2FC(tr, idx, a, b);
+    char* cur = (char*)a;           // dead initial store, present in the original
+    cur = fn_8018A2FC(tr, idx, a, b);
     char* rec = fn_80196688(tr, idx);
     FLD(unsigned long, rec, 4) = fn_8002CCDC(&cur, 2, 0, 0);
     FLD(unsigned short, rec, 8) = fn_8002CC1C(&cur, 2, 0);
@@ -420,22 +419,20 @@ char* EVE::AnimSnapEvent_pu32_Load(EVE_tt_ListTracks* lt, EVE_tt_Track* tr, unsi
     return cur;
 }
 
-// NONMATCHING: 95.8% loop shape (counted loop vs pointer update)
 void EVE::AnimSnapTrack_Resolve(EVE_tt_ListTracks* lt, EVE_tt_Track* tr) {
     char* rec = (char*)FLD(void*, tr, 0);
-    for (unsigned long i = 0; i < FLD(unsigned short, tr, 8); i++) {
+    for (unsigned short i = 0; i < FLD(unsigned short, tr, 8); i++) {
         fn_80137B4C(lbl_8054DD84, lbl_8054DD80, rec + 4, 0, 0);
         rec += 0x10;
     }
 }
 
-// NONMATCHING: 96.3% register allocation of the three bone lookups
+// rec+4 is the source object resolved by AnimSnapTrack_Resolve: bone b1 is looked up on it, b2/b3 on params[0].
 void EVE::AnimSnapEvent_Play(EVE_tt_ListTracks* lt, EVE_tt_Track* tr, unsigned short idx,
                              EVE_tt_ListParams* params, EVE_tt_Param* p, float f) {
     char* rec = fn_80196688(tr, idx);
-    if (FLD(void*, params, 0) == 0) return;
-    if (FLD(void*, rec, 4) == 0) return;
-    OBJ* b1 = fn_801B0508((OBJ*)FLD(void*, params, 0), FLD(unsigned short, rec, 8));
+    if (FLD(void*, params, 0) == 0 || FLD(void*, rec, 4) == 0) return;
+    OBJ* b1 = fn_801B0508((OBJ*)FLD(void*, rec, 4), FLD(unsigned short, rec, 8));
     OBJ* b2 = fn_801B0508((OBJ*)FLD(void*, params, 0), FLD(unsigned short, rec, 0xA));
     OBJ* b3 = fn_801B0508((OBJ*)FLD(void*, params, 0), FLD(unsigned short, rec, 0xC));
     if (b1 == 0 || b2 == 0) return;
@@ -449,21 +446,21 @@ void EVE::AnimSnapEvent_Play(EVE_tt_ListTracks* lt, EVE_tt_Track* tr, unsigned s
     b3->SetMatrix((const MTH_tt_TrMatrix*)tmp, 1, 1);
 }
 
-// NONMATCHING: 95.8% loop shape and register allocation
 void EVE::AnimSnapEvent_BeforePlay(EVE_tt_ListTracks* lt, EVE_tt_Track* tr, EVE_tt_ListParams* params, EVE_tt_Param* p) {
-    for (unsigned long i = 0; i < FLD(unsigned short, tr, 8); i++) {
+    OBJ* bone;
+    unsigned short i;
+    for (i = 0; i < FLD(unsigned short, tr, 8); i++) {
         char* rec = fn_80196688(tr, i);
-        OBJ* bone = fn_801B0508((OBJ*)FLD(void*, params, 0), FLD(unsigned short, rec, 0xC));
+        bone = fn_801B0508((OBJ*)FLD(void*, params, 0), FLD(unsigned short, rec, 0xC));
         bone->SetMatrix(OBJ::pt_GetMatrixInit(), 1, 1);
     }
 }
 
-// NONMATCHING: 99.8% register allocation
 void EVE::AFXEvent_Destroy(EVE_tt_Track* tr, unsigned short idx) {
     char* rec = (char*)FLD(void*, tr, 0) + (unsigned long)idx * 12;
     if (FLD(void*, rec, 4) != 0) {
         ((K3D_S*)lbl_8054E178)->AFX_Destroy((K3D_HLSL_Instance*)FLD(void*, rec, 4));
         ((K3D_HLSL_Instance*)FLD(void*, rec, 4))->Destroy();
-        FLD(void*, rec, 4) = 0;
     }
+    FLD(void*, rec, 4) = 0;
 }

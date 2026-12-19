@@ -49,6 +49,84 @@ public:
     void SetSize(unsigned long n);
     long x_Add(const T& v);
     long x_Find(const T& v);
+    inline __attribute__((always_inline)) void MergeUniqueLinkInl(const TOOvector& src) {
+        for (unsigned long j = 0; j < src.count; j++) {
+            const T& v = src.data[j];
+            T* end = data + count;
+            for (T* p = data; p < end; p++) {
+                bool eq = p->sector == v.sector && p->portal == v.portal;
+                if (eq) goto next;
+            }
+            {
+                bool ok;
+                if (data == 0 || count == maxSize) {
+                    unsigned long m = maxSize * 3 / 2 + 4;
+                    unsigned long lim = maxSize * 2;
+                    if (m > lim) m = lim;
+                    if (m < 4) m = 4;
+                    ok = SetMaxSize(m);
+                } else {
+                    ok = true;
+                }
+                if (ok) {
+                    T* d = &data[count];
+                    d->sector = v.sector;
+                    d->portal = v.portal;
+                    unsigned long n = count + 1;
+                    if (n > maxSize) SetMaxSize(n);
+                    count = n;
+                }
+            }
+        next:;
+        }
+    }
+    inline __attribute__((always_inline)) void AddUniqueInl(const T& v) {
+        T* end = data + count;
+        for (T* p = data; p < end; p++) {
+            if (*p == v) return;
+        }
+        bool ok;
+        if (data == 0 || count == maxSize) {
+            unsigned long m = maxSize * 3 / 2 + 4;
+            unsigned long lim = maxSize * 2;
+            if (m > lim) m = lim;
+            if (m < 4) m = 4;
+            ok = SetMaxSize(m);
+        } else {
+            ok = true;
+        }
+        if (ok) {
+            data[count] = v;
+            unsigned long n = count + 1;
+            if (n > maxSize) SetMaxSize(n);
+            count = n;
+        }
+    }
+    inline __attribute__((always_inline)) void AddUniqueLinkInl(const T& v) {
+        T* end = data + count;
+        for (T* p = data; p < end; p++) {
+            bool eq = p->sector == v.sector && p->portal == v.portal;
+            if (eq) return;
+        }
+        bool ok;
+        if (data == 0 || count == maxSize) {
+            unsigned long m = maxSize * 3 / 2 + 4;
+            unsigned long lim = maxSize * 2;
+            if (m > lim) m = lim;
+            if (m < 4) m = 4;
+            ok = SetMaxSize(m);
+        } else {
+            ok = true;
+        }
+        if (ok) {
+            T* d = &data[count];
+            d->sector = v.sector;
+            d->portal = v.portal;
+            unsigned long n = count + 1;
+            if (n > maxSize) SetMaxSize(n);
+            count = n;
+        }
+    }
     void push_back(const T& v);
     T& operator[](unsigned long i) { return data[i]; }
     U GetSize() const { return count; }
@@ -214,6 +292,7 @@ public:
     void ComputeAABBIntersectionNode(const TOOkdNode* node, TOOvector<TOOkdLeaf<T, N>*, unsigned long, 0>& leaves,
                                      const V* mn, const V* mx);
     bool bTryToDivideLeafRecursively(TOOkdNode* node, V mn, V mx);
+    inline __attribute__((always_inline)) void DivideAllInl() { bTryToDivideLeafRecursively(root, min, max); }
 };
 
 struct K3D_Object_Link_Surface {
@@ -227,6 +306,13 @@ struct K3D_VisibilityManager {
     char pad00[0x18];
     K3D_Object_Link_Surface* freeList;
     void AllocManyObjectLinkSurfaces(unsigned short n);
+    // Pops one surface off the free list (refilling it first when empty); inlined into po_AddObjectInstance.
+    inline __attribute__((always_inline)) K3D_Object_Link_Surface* PopSurf() {
+        if (freeList == 0) AllocManyObjectLinkSurfaces(0x100);
+        K3D_Object_Link_Surface* s = freeList;
+        freeList = *(K3D_Object_Link_Surface**)s;
+        return s;
+    }
 };
 extern K3D_VisibilityManager* lbl_8054E090;
 
@@ -406,7 +492,7 @@ extern "C" void fn_80219644(KdLeafInfoVec_* v, unsigned long n) {
 }
 
 // fn_80219684: collects the leaves under a node whose box is clipped at the split plane (recursive)
-// NONMATCHING: 94.4% instruction scheduling of the two child box copies (logic verified); the word-by-word
+// NONMATCHING: 94.6% instruction scheduling of the two child box copies (logic verified); the word-by-word
 // copy of the first child box is only there to get closer to the target's load/store order.
 extern "C" void fn_80219684(TOOkdtree<K3D_Object_Link_Surface, MTH_tt_Vector2, 4>* tree, KdLeafInfoVec_* info,
                             TOOkdNode* node, const RawBox4* box) {
@@ -437,11 +523,11 @@ extern "C" void fn_80219684(TOOkdtree<K3D_Object_Link_Surface, MTH_tt_Vector2, 4
     TOOkdNode* b;
     tree->ComputeChildPointers(node, &a, &b);
     RawBox4 b2;
-    ((unsigned long*)&b2)[1] = ((const unsigned long*)box)[1];
-    float split = *(float*)node;
     ((unsigned long*)&b2)[0] = ((const unsigned long*)box)[0];
-    ((unsigned long*)&b2)[3] = ((const unsigned long*)box)[3];
+    float split = *(float*)node;
+    ((unsigned long*)&b2)[1] = ((const unsigned long*)box)[1];
     ((unsigned long*)&b2)[2] = ((const unsigned long*)box)[2];
+    ((unsigned long*)&b2)[3] = ((const unsigned long*)box)[3];
     RawBox4 b1 = *box;
     float* p2 = &b2.f[2];
     p2[axis] = split;                            // child a: max[axis] = split
@@ -452,9 +538,10 @@ extern "C" void fn_80219684(TOOkdtree<K3D_Object_Link_Surface, MTH_tt_Vector2, 4
 
 // ---- K3D_Sector_KDTree::OptimizeTree ----------------------------------------------------------------------
 
-// NONMATCHING: 98.8% register numbering in the gather loop (the target gives the source-element base r31 and
-// the loop counters r28-r30; logic verified block by block). The vector appends and the duplicate searches are
-// written out: the target inlines them (x_Add/x_Find/SetSize of these three vector types never exist out of line).
+// The vector appends and duplicate searches are always_inline members (AddUniqueInl / MergeUniqueLinkInl): the
+// target inlines them (x_Add/x_Find/SetSize of these vector types never exist out of line), and the inline
+// parameter/this vregs are what give the target's register numbering. DivideAllInl likewise fixes the stack slots
+// of the by-value box arguments.
 void K3D_Sector_KDTree::OptimizeTree() {
     GraphicInstVec_ insts;
     OccVec_ occs;
@@ -466,89 +553,19 @@ void K3D_Sector_KDTree::OptimizeTree() {
     objCounter = 0;
     // 1. gather the instances, occluders and links of every sub-sector (the leaves, then the whole-sector
     //    one), each only once
-    for (unsigned long i = 0; i <= leaves.count; i++) {
-        K3D_Sub_Sector* sub = (i < leaves.count) ? leaves.data[i].sub : sub58;
+    K3D_Sub_Sector* sub;
+    unsigned long i;
+    for (i = 0; i <= leaves.count; i++) {
+        sub = (i < leaves.count) ? leaves.data[i].sub : sub58;
         for (unsigned long j = 0; j < sub->inst.count; j++) {
             K3D_GraphicInstance* const& v = sub->inst.data[j];
-            K3D_GraphicInstance** end = insts.data + insts.count;
-            for (K3D_GraphicInstance** p = insts.data; p < end; p++) {
-                if (*p == v) goto nextInst;
-            }
-            {
-                bool ok;
-                if (insts.data == 0 || insts.count == insts.maxSize) {
-                    unsigned long m = insts.maxSize * 3 / 2 + 4;
-                    unsigned long lim = insts.maxSize * 2;
-                    if (m > lim) m = lim;
-                    if (m < 4) m = 4;
-                    ok = insts.SetMaxSize(m);
-                } else {
-                    ok = true;
-                }
-                if (ok) {
-                    insts.data[insts.count] = v;
-                    unsigned long n = insts.count + 1;
-                    if (n > insts.maxSize) insts.SetMaxSize(n);
-                    insts.count = n;
-                }
-            }
-        nextInst:;
+            insts.AddUniqueInl(v);
         }
         for (unsigned long j = 0; j < sub->occluders.count; j++) {
             K3D_FastOccluder* const& v = sub->occluders.data[j];
-            K3D_FastOccluder** end = occs.data + occs.count;
-            for (K3D_FastOccluder** p = occs.data; p < end; p++) {
-                if (*p == v) goto nextOcc;
-            }
-            {
-                bool ok;
-                if (occs.data == 0 || occs.count == occs.maxSize) {
-                    unsigned long m = occs.maxSize * 3 / 2 + 4;
-                    unsigned long lim = occs.maxSize * 2;
-                    if (m > lim) m = lim;
-                    if (m < 4) m = 4;
-                    ok = occs.SetMaxSize(m);
-                } else {
-                    ok = true;
-                }
-                if (ok) {
-                    occs.data[occs.count] = v;
-                    unsigned long n = occs.count + 1;
-                    if (n > occs.maxSize) occs.SetMaxSize(n);
-                    occs.count = n;
-                }
-            }
-        nextOcc:;
+            occs.AddUniqueInl(v);
         }
-        for (unsigned long j = 0; j < sub->links.count; j++) {
-            const K3D_Sector_Link& lk = sub->links.data[j];
-            K3D_Sector_Link* end = links.data + links.count;
-            for (K3D_Sector_Link* p = links.data; p < end; p++) {
-                bool eq = p->sector == lk.sector && p->portal == lk.portal;
-                if (eq) goto nextLink;
-            }
-            {
-                bool ok;
-                if (links.data == 0 || links.count == links.maxSize) {
-                    unsigned long m = links.maxSize * 3 / 2 + 4;
-                    unsigned long lim = links.maxSize * 2;
-                    if (m > lim) m = lim;
-                    if (m < 4) m = 4;
-                    ok = links.SetMaxSize(m);
-                } else {
-                    ok = true;
-                }
-                if (ok) {
-                    K3D_Sector_Link* d = &links.data[links.count];
-                    d->sector = lk.sector;
-                    d->portal = lk.portal;
-                    unsigned long n = links.count + 1;
-                    if (n > links.maxSize) links.SetMaxSize(n);
-                    links.count = n;
-                }
-            }
-        nextLink:;
-        }
+        links.MergeUniqueLinkInl(sub->links);
     }
     // 2. release the sub-sectors, re-insert the surface of every instance into the tree and split it again
     ReleaseSubSectors();
@@ -562,7 +579,7 @@ void K3D_Sector_KDTree::OptimizeTree() {
         }
         tree.AddToTree(tree.root, surf, &surf->min, &surf->max);
     }
-    tree.bTryToDivideLeafRecursively(tree.root, tree.min, tree.max);
+    tree.DivideAllInl();
     UpdateSubSectorTable();
     // 3. put every instance back into the sub-sectors its surface overlaps (or the whole-sector one)
     for (unsigned long i = 0; i < insts.count; i++) {
@@ -923,14 +940,10 @@ void K3D_Sector_KDTree::DoSectoPreprocess() {
 
 // ---- K3D_Sector_KDTree::po_AddObjectInstance -------------------------------------------------------------
 
-// NONMATCHING: 98.6% register numbering (target: this r31, manager r30, surface r29); logic verified
 K3D_Object_Link_Surface* K3D_Sector_KDTree::po_AddObjectInstance(K3D_GraphicInstance* gi) {
     KdLeafPtrVec_ tmp;
     if (!bv) return 0;
-    K3D_VisibilityManager* vm = lbl_8054E090;
-    if (vm->freeList == 0) vm->AllocManyObjectLinkSurfaces(0x100);
-    K3D_Object_Link_Surface* surf = vm->freeList;
-    vm->freeList = *(K3D_Object_Link_Surface**)surf;
+    K3D_Object_Link_Surface* surf = lbl_8054E090->PopSurf();
     MTH_tt_HVecBox b;
     if (gi->obj) {
         gi->obj->GetWorldBox(gi->mat28, &b);           // vtable slot 15 (+0x44)

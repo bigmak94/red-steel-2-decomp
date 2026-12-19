@@ -334,9 +334,8 @@ long AddrMode(unsigned char m) {
 extern "C" long fn_8027E940() { return 0; }
 
 // ---- K3D_S::LockTexture(K3D_texture*, unsigned long*, unsigned long): cached pointer for the texture ----
-// NONMATCHING: 97.7% t->data is re-read after the null test in the target (logic verified)
 void* K3D_S::LockTexture(K3D_texture* t, unsigned long* p, unsigned long flag) {
-    if (*(unsigned long*)&t->data == 0) return 0;
+    if (*(void* volatile*)&t->data == 0) return 0;
     void* addr = (void*)(fn_8033E750(t->data) + 0x80000000UL);
     if (flag == 0) {
         t->locked = addr;
@@ -380,9 +379,8 @@ extern "C" long fn_8027EAE0() { return 0; }
 extern "C" void fn_8027EAE8() {}
 
 // ---- K3D_S::TexUnload(K3D_texture*): free the pixel, secondary and handle blocks ----
-// NONMATCHING: 95.3% t->data is re-read after the null test in the target (logic verified)
 void K3D_S::TexUnload(K3D_texture* t) {
-    if (t->data != 0) {
+    if (*(void* volatile*)&t->data != 0) {
         void* d = t->data;
         if (t->extra18 != 0) {
             fn_800403C4(lbl_804A807C, t->extra18);
@@ -477,7 +475,6 @@ extern "C" void fn_8027EE6C() {}
 // ---- K3D_S::TexConvertRGBATileToUntile: 4x4 GX RGBA8 tiles -> linear rows ----
 // GX RGBA8 tile = 32 bytes AR pairs then 32 bytes GB pairs; each output word is B,G,R,A in memory
 // (= little-endian A8R8G8B8 / D3D layout). `this` is unused.
-// NONMATCHING: 96.4% temp register of the two u16 counter increments (logic verified)
 void K3D_S::TexConvertRGBATileToUntile(void* dst, const void* src, unsigned short w, unsigned short h) {
     unsigned long* d = (unsigned long*)dst;
     const unsigned long* s = (const unsigned long*)src;
@@ -486,10 +483,10 @@ void K3D_S::TexConvertRGBATileToUntile(void* dst, const void* src, unsigned shor
     unsigned long r;
     unsigned short x;
     unsigned short k;
-    for (y = 0; y < h; y += 4) {
+    for (y = 0; y < h; y = y + 4) {
         for (r = 0; r < 4; r++) {
             p = s;
-            for (x = 0; x < w; x += 4, p += 14) {
+            for (x = 0; x < w; x = x + 4, p += 14) {
                 for (k = 0; k < 2; k++) {
                     unsigned long b = p[8];
                     unsigned long a = p[0];
@@ -507,7 +504,7 @@ void K3D_S::TexConvertRGBATileToUntile(void* dst, const void* src, unsigned shor
 }
 
 // ---- K3D_S::TexConvertRGBAUntileToTile: linear rows -> 4x4 GX RGBA8 tiles ----
-// NONMATCHING: 95.4% loop counter register numbering (logic verified)
+// NONMATCHING: 98.6% loop counter register numbering (logic verified)
 void K3D_S::TexConvertRGBAUntileToTile(void* dst, const void* src, unsigned short w, unsigned short h) {
     unsigned long* base = (unsigned long*)dst;
     const unsigned long* s = (const unsigned long*)src;
@@ -516,10 +513,10 @@ void K3D_S::TexConvertRGBAUntileToTile(void* dst, const void* src, unsigned shor
     unsigned short y;
     unsigned long r;
     unsigned short k;
-    for (y = 0; y < h; y += 4) {
+    for (y = 0; y < h; y = y + 4) {
         for (r = 0; r < 4; r++, base += 2) {
             t = base;
-            for (x = 0; x < w; x += 4, t += 14) {
+            for (x = 0; x < w; x = x + 4, t += 14) {
                 for (k = 0; k < 2; k++) {
                     unsigned long a = s[0];
                     unsigned long b = s[1];
@@ -555,19 +552,19 @@ void K3D_HLSLlist::Init() {
                                     ((DynPoolArena_*)(heap + 0x18))[tls ? tls[*(unsigned long*)(heap + 0x388)] : 0].owner);
 }
 
-// NONMATCHING: 92% loop/count register order
+// NONMATCHING: 98.8% loop/count register order
 void K3D_HLSLlist::DelHLSL(K3D_HLSL* h) {
     if (count == 0) return;
     int last = count - 1;
     for (unsigned short i = 0; (int)i < last; i++) {
         if (items[i] == h) {
             items[i] = items[last];
-            count = count - 1;
+            count--;
             return;
         }
     }
     if (items[last] != h) return;
-    count = count - 1;
+    count--;
 }
 
 // ---- K3D::GZone_GetForMatrixTransform: copy the matching zones and transform them by a matrix ----

@@ -433,6 +433,7 @@ struct K3D_S {
     void RSAlphaFuncSet(unsigned char a, unsigned char b);
     void RSBlend(K3D_RS_AlphaBlend m);
     void RSDepthApplyAlways();
+    inline __attribute__((always_inline)) void RSFog(K3D_RS_AlphaBlend m);
 };
 struct K3D {
     void CameraLinearDepthBias(float f);
@@ -535,7 +536,43 @@ extern "C" void fn_80340080(_GXColor c);                              // GXSetFo
 extern "C" void fn_80340370(unsigned char enable);                    // GXSetColorUpdate
 extern "C" void fn_803403A0(unsigned char enable);                    // GXSetAlphaUpdate
 
-// NONMATCHING: 98.9% register allocation (zc/blend/mode) and the case 5 / case 11 fog-colour stack slots swapped; logic verified
+inline __attribute__((always_inline)) void K3D_S::RSFog(K3D_RS_AlphaBlend m) {
+    unsigned long mode = this->fogMode;
+    if (mode & 1) {
+        switch (m) {
+        case 0: case 1: case 2: case 3: case 4: case 7: case 8: case 9: case 10: case 14:
+            if (mode != 1) {
+                this->fogMode = 1;
+                // inlined WGL_SetFogColor (0x8020A7C8)
+                _GXColor c = this->fogColor;
+                WGL_StateCache* g = WGL_STATE;
+                if (*(unsigned long*)&g->fogColor != *(unsigned long*)&c || g->force) {
+                    fn_80340080(c);
+                    fn_8020A71C(&g->fogColor, &c);
+                }
+            }
+            break;
+        case 5: case 6: case 16: case 17:
+            if (mode != 3) {
+                this->fogMode = 3;
+                _GXColor c = {0, 0, 0, 0};
+                WGL_SetFogColor(c);
+            }
+            break;
+        case 11:
+            if (mode != 5) {
+                this->fogMode = 5;
+                _GXColor c = *(_GXColor*)&lbl_8054FE40;
+                WGL_SetFogColor(c);
+            }
+            break;
+        }
+    }
+}
+
+// NONMATCHING: 99.3% the constant-1 register is r4 where the target has r5 (zc / fog mode swap), and the case 5 / case 11
+// fog-colour stack slots are swapped; logic verified. The fog block is an always_inline K3D_S member (as the target's
+// register numbering of root / blend requires).
 void WGL_material_StartLevelRenderStates(const K3D_material_template_WiiBasicLevelDesc_& d, WGL_material_MultiLevelNfo& nfo) {
     K3D_RootGet()->RSAlphaFuncSet(d.b45, d.b46);
     K3D_RootGet()->RSBlend((K3D_RS_AlphaBlend)d.b44);
@@ -553,39 +590,7 @@ void WGL_material_StartLevelRenderStates(const K3D_material_template_WiiBasicLev
         if (K3D_RootGet()->flags418 & 0x4000) zc = 1;
     }
     K3D_RootGet()->RSZCompareSet(zc);
-    unsigned char blend = d.b44;
-    K3D_S* root = K3D_RootGet();
-    unsigned long mode = root->fogMode;
-    if (mode & 1) {
-        switch (blend) {
-        case 0: case 1: case 2: case 3: case 4: case 7: case 8: case 9: case 10: case 14:
-            if (mode != 1) {
-                root->fogMode = 1;
-                // inlined WGL_SetFogColor (0x8020A7C8)
-                _GXColor c = root->fogColor;
-                WGL_StateCache* g = WGL_STATE;
-                if (*(unsigned long*)&g->fogColor != *(unsigned long*)&c || g->force) {
-                    fn_80340080(c);
-                    fn_8020A71C(&g->fogColor, &c);
-                }
-            }
-            break;
-        case 5: case 6: case 16: case 17:
-            if (mode != 3) {
-                root->fogMode = 3;
-                _GXColor c = {0, 0, 0, 0};
-                WGL_SetFogColor(c);
-            }
-            break;
-        case 11:
-            if (mode != 5) {
-                root->fogMode = 5;
-                _GXColor c = *(_GXColor*)&lbl_8054FE40;
-                WGL_SetFogColor(c);
-            }
-            break;
-        }
-    }
+    K3D_RootGet()->RSFog((K3D_RS_AlphaBlend)d.b44);
     K3D_RootGet()->RSDepthApplyAlways();
     {
         unsigned char v = d.b44 != 0x16;
