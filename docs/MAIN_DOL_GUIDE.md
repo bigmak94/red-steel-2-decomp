@@ -300,5 +300,11 @@ Try these first on a function whose diff is "same instructions, other registers 
   in the symbol file yet; mark the function `// EQUIVALENT` and move on.
 - **Static initialisers** (`__sinit_\File_cpp`) are scored through `tools/sinit_map.json`. They come from real
   global definitions (objects with constructors, non-constant initialisers), not from a hand-written function.
+- **64-bit by-value parameters.** A function that takes an `i64_` (two-word struct) by value and stores the low
+  word before the high word wants the parameter declared `const i64_`; the mangled name does not change
+  (`BIG::ReadFileHeader` 99.6% -> exact; the same applies to the other `i64_` takers in IO and time).
+- **Scratch registers** (r4-r12) are handed out lowest-first in declaration order, like the saved ones.
+- **Pool allocations.** An inlined pool allocation is `new T` with a forced-inline `T::operator new`
+  (OBJ pool: `OBJ_8011341C.cpp`, `ACT_801801E4.cpp`).
 
 Per-packet notes of this sweep: `build/tmp/lead/notes/`.
