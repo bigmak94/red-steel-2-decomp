@@ -298,7 +298,7 @@ Try these first on a function whose diff is "same instructions, other registers 
   hand-written loop never matches). A struct with an array member is copied inline (`lwz/lwzu` loop).
 - **Runtime helpers.** `bl fn_802A61DC | bl __cvt_fp2unsigned` as the only difference: the helpers are not named
   in the symbol file yet; mark the function `// EQUIVALENT` and move on.
-- **Static initialisers** (`__sinit_\\File_cpp`) are scored through `tools/sinit_map.json`. They come from real
+- **Static initialisers** (`__sinit_\File_cpp`) are scored through `tools/sinit_map.json`. They come from real
   global definitions (objects with constructors, non-constant initialisers), not from a hand-written function.
 
 Per-packet notes of this sweep: `build/tmp/lead/notes/`.
