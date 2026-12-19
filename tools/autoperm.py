@@ -330,6 +330,19 @@ def log(msg):
             f.write(msg + "\n")
 
 
+def write_retry(path, data, tries=6):
+    """Scratch writes can fail for a moment on Windows when a scanner or an editor has the file open."""
+    import time
+    for k in range(tries):
+        try:
+            path.write_bytes(data)
+            return
+        except OSError:
+            if k == tries - 1:
+                raise
+            time.sleep(0.5 * (k + 1))
+
+
 def work(item):
     fname, syms = item
     if A.dol_list:
@@ -379,7 +392,7 @@ def work(item):
                     seen.add(key)
                     budget -= 1
                     body = ('\r\n' if use_cr else '\n').join(L)
-                    tmp.write_bytes((text[:s] + body + text[e:]).encode("latin-1"))
+                    write_retry(tmp, (text[:s] + body + text[e:]).encode("latin-1"))
                     r = run_check(tmp, [sym])
                     if not r or sym not in r:
                         continue
@@ -404,7 +417,7 @@ def work(item):
         ls = new_text.rfind('\n', 0, s - 1) + 1
         if new_text[ls:s].lstrip().startswith('// NONMATCHING'):
             new_text = new_text[:ls] + new_text[s:]
-        tmp.write_bytes(new_text.encode("latin-1"))
+        write_retry(tmp, new_text.encode("latin-1"))
         full = run_check(tmp)
         if full is None or full.get(sym, 0) < 100.0 or any(v >= 100.0 and full.get(k, 0) < 100.0 for k, v in base.items()):
             log(f"  rejected (file regression) {sym}")
