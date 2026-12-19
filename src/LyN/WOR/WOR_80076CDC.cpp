@@ -4,8 +4,8 @@
 // +0x9B18 (count +0x9C18). MDF: vtable, flags +4 (0x400 = out of range, 0x800 = queued, 0x2 = active,
 // 0x4000-bit tested by the modifier tests), type +0xA, id +0xC, radius A +0x10, radius B +0x12, owner +0x18,
 // callback +0x1C. Virtual slot at 8 + 4*index: vf14 = 0x40, vf15 = 0x44, vf22 = 0x60.
-// The static initializer (__sinit_\ViD_mdf_reg_cpp, 0x800775E4) is written as fn_800775E4 (ctor + dtor
-// registration of ViD_go_Modifiers) as in the audio units; its real symbol is the compiler name.
+// The static initializer (__sinit_\ViD_mdf_reg_cpp, 0x800775E4) is compiler-generated from the global
+// ViD_go_Modifiers (a TOOsarray with constructor and destructor), defined below.
 #include "LyN/lyn.h"
 
 #define TOO_AT(a, i)  (*(void**)((char*)(a)->data + (i) * (a)->stride))
@@ -88,17 +88,29 @@ struct ViD {
 };
 
 extern void* lbl_8054DD84;                      // ViD universe
-extern TOOarray ViD_go_Modifiers;               // TOOsarray of the modifier list (static)
-extern char lbl_804AC450[0xC];                  // dso handle of ViD_go_Modifiers
 extern "C" void fn_800254D8(void* v, unsigned long idx);
 extern "C" void** fn_80025A9C(void*, unsigned long, long);
-extern "C" void fn_80025884(void*);
 extern "C" void fn_80085524(void* m);
 extern "C" void fn_801109FC(void* obj, long, long);
-extern "C" void __dt__9TOOsarrayFv(void*);
-extern "C" void __register_global_object(void* obj, void (*dtor)(void*), void* handle);
 
-TOOarray ViD_go_Modifiers;
+// The modifier list: a TOOsarray (0x1C bytes, same layout as TOOarray above) with constructor and destructor
+// (the ctor is still the unnamed fn_80025884 in the target, the dtor is __dt__9TOOsarrayFv). Defining it makes the
+// compiler emit the unit's static initializer __sinit_\ViD_mdf_reg_cpp (0x800775E4): ctor call plus
+// __register_global_object(dtor); its 12-byte registration record (lbl_804AC450) is compiler-made.
+class TOOsarray {
+public:
+    TOOsarray();
+    ~TOOsarray();
+    void* data;                     // +0x00
+    unsigned long stride;           // +0x04
+    char pad08[4];
+    unsigned long count;            // +0x0C
+    char pad10[4];
+    unsigned long fastMode;         // +0x14
+    long isFloat;                   // +0x18
+};
+
+TOOsarray ViD_go_Modifiers;
 
 // ---- 0x80076CDC: ViD list lookup for id (fallback lookup of key 0x11).
 // NONMATCHING: 94.8% early-return branch: target keeps an extra b to the epilogue
@@ -343,11 +355,4 @@ extern "C" void fn_80077540(void* self, TOOarray* arr, OBJ* o) {
 
 // ---- 0x800775E0: MDF::RenderVP (empty virtual).
 extern "C" void fn_800775E0() {
-}
-
-// ---- 0x800775E4: static initializer of ViD_go_Modifiers (constructor + dtor registration).
-// NONMATCHING: 98.6% compiler names the initializer __sinit_\ViD_mdf_reg_cpp; body is the same
-extern "C" void fn_800775E4() {
-    fn_80025884(&ViD_go_Modifiers);
-    __register_global_object(&ViD_go_Modifiers, __dt__9TOOsarrayFv, lbl_804AC450);
 }

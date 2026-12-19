@@ -2,7 +2,8 @@
 // Each script native first resolves the pending request in the mix state word (lbl_8054DDF0 +0x2380C, see ACT_8008AFC4.cpp),
 // dequeues the next request (+0x23810 -> +0x2380C), pops its arguments and pushes the result. The accessors
 // (fn_800CC8E4 / CA30 / CB78 / CCCC4 / CCE0C) read a link through a ComLinkID and return one of its fields.
-// The static initializer of the original unit (__sinit_\SCR_com_cpp) is written by hand as fn_800CD10C at the end.
+// The static initializer of the original unit (__sinit_\SCR_com_cpp, 0x800CD10C) is compiler-generated from the
+// two channel tables defined at the end of the file.
 #include "LyN/lyn.h"
 
 #define U32(p, o) (*(unsigned long*)((char*)(p) + (o)))
@@ -50,7 +51,9 @@ public:
     unsigned long limit;           // +0x1C
 };
 
-struct SCR_tt_ComChannel_ {
+struct SCR_tt_ComLinkChannel_ {    // 0x38 bytes; ctor/dtor are in SCR_800CD198.cpp (SCR_com.cpp unit)
+    SCR_tt_ComLinkChannel_();
+    ~SCR_tt_ComLinkChannel_();
     unsigned short count;          // +0x00
     unsigned short cap;            // +0x02
     unsigned short grow;           // +0x04
@@ -62,7 +65,7 @@ struct SCR_tt_ComChannel_ {
     TOOsarray sarr;                // +0x18 (0x38 bytes per channel)
 };
 
-extern SCR_tt_ComChannel_ lbl_804AEF48[0x80];      // table A
+extern SCR_tt_ComLinkChannel_ lbl_804AEF48[0x80];  // table A
 extern char* lbl_8054DDF0;                          // mix state (pointer)
 extern char* lbl_8054DD84;                          // ViD singleton
 extern unsigned long lbl_8054DE20;
@@ -226,26 +229,12 @@ extern "C" char* fn_800CD028(char* pc) {
     return pc + 4;
 }
 
-// ---- 0x800CD10C: static initializer of the unit (__sinit_\SCR_com_cpp in the map), written by hand under the
-// packet's symbol: constructs the two 0x80-entry SCR_tt_ComLinkChannel_ tables (A at +0x98 = lbl_804AEF48, B at
-// +0x1CA8 = lbl_804B0B58, 0x38 bytes each) and registers their array destructors (__arraydtor$53541 / $53551,
-// 0x800CD22C / 0x800CD248, which call __destroy_arr) with the destructor-chain nodes at +0x8C / +0x1C98.
-extern char lbl_804AEEB0[];
-extern "C" void __ct__22SCR_tt_ComLinkChannel_Fv(void*);
-extern "C" void __dt__22SCR_tt_ComLinkChannel_Fv(void*, short);
-extern "C" void __construct_array(void* block, void* ctor, void* dtor, unsigned long size, unsigned long count);
-extern "C" void __register_global_object(void* obj, void* dtor, void* chain);
-extern "C" void fn_800CD22C(void*);                 // __arraydtor$53541 (table A)
-extern "C" void fn_800CD248(void*);                 // __arraydtor$53551 (table B)
-
-// EQUIVALENT: byte-identical; only relocation names differ (the target object still calls the ctor/dtor/array
-// helper fn_800CD198 / fn_800CD1CC / fn_802A5EF4, now named __ct__/__dt__22SCR_tt_ComLinkChannel_ and __construct_array).
-extern "C" void fn_800CD10C() {
-    char* b = lbl_804AEEB0;
-    __construct_array(b + 0x98, (void*)__ct__22SCR_tt_ComLinkChannel_Fv, (void*)__dt__22SCR_tt_ComLinkChannel_Fv,
-                      0x38, 0x80);
-    __register_global_object(0, (void*)fn_800CD22C, b + 0x8C);
-    __construct_array(b + 0x1CA8, (void*)__ct__22SCR_tt_ComLinkChannel_Fv, (void*)__dt__22SCR_tt_ComLinkChannel_Fv,
-                      0x38, 0x80);
-    __register_global_object(0, (void*)fn_800CD248, b + 0x1C98);
-}
+// ---- The unit's globals (original unit SCR_com.cpp), defined here in bss order: the callback info block, then the two
+// 0x80-entry SCR_tt_ComLinkChannel_ tables A (+0x98) and B (+0x1CA8). Their construction is the unit's static
+// initializer __sinit_\SCR_com_cpp (0x800CD10C): __construct_array(table, ctor, dtor, 0x38, 0x80) plus
+// __register_global_object(0, __arraydtor$N, chain) for each table; the 12-byte chains (+0x8C / +0x1C98) and the
+// array destructors (__arraydtor$53541 / $53551, 0x800CD22C / 0x800CD248) are compiler-made.
+#pragma pool_data on
+char lbl_804AEEB0[0x8C];                           // SCR_ComCbInfo_ of PAR_800CB680.cpp
+SCR_tt_ComLinkChannel_ lbl_804AEF48[0x80];         // table A
+SCR_tt_ComLinkChannel_ lbl_804B0B58[0x80];         // table B
