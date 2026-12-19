@@ -432,6 +432,8 @@ void WGL_ComputeUVPlanarMtx(const K3D_material_tt_UVParams* p, float (&out)[3][4
             out[0][0] = R0.x; out[0][1] = R0.y; out[0][2] = R0.z; out[0][3] = 0.0f;
             out[1][0] = R1.x; out[1][1] = R1.y; out[1][2] = R1.z; out[1][3] = 0.0f;
             out[2][0] = 0.0f; out[2][1] = 0.0f; out[2][2] = 0.0f; out[2][3] = 0.0f;
+        } else {
+            return;
         }
     } else {
     if (type == 3) {
@@ -600,12 +602,10 @@ unsigned long WGL_StartLevel_SetUV(const K3D_material_tt_UVParams* p, _GXTexCoor
 // through a post matrix when K3D +0x424 bit 9 is set), 3 light map (when +0x424 bit 2) or zeroed, 4 subsurface,
 // other = plain UVs. The UV animation matrix (WGL_ComputeUVMtx) is concatenated in front when present.
 // Returns flags for the caller (bit 0 subsurface, 0x20 chrome, 2 plain, 6 light map, 0x1000 << id projected chrome).
-// NONMATCHING: 98.9% scheduling of one argument move before the first call; logic verified
 unsigned long WGL_StartLevel_SetUV(const K3D_material_tt_UVParams* p, _GXTexCoordID id, float a, float b) {
     float t[3][4];
     float m1[3][4];
     float m3[3][4];
-    unsigned long ID = (unsigned long)id;
     unsigned long gen = 1;      // GX_TG_MTX2x4 / MTX3x4
     unsigned long mtxType = 1;
     long post = 0x7d;           // GX_PTIDENTITY
@@ -614,6 +614,7 @@ unsigned long WGL_StartLevel_SetUV(const K3D_material_tt_UVParams* p, _GXTexCoor
     unsigned long flags = 0;
     unsigned long src = 4;      // GX_TG_TEX0
     uv = WGL_ComputeUVMtx(m1, p, a, b) != 0;
+    unsigned long ID = (unsigned long)id;
     switch (p->b04) {
     case 1:
         WGL_ComputeUVPlanarMtx(p, t, (const float(*)[3][4])(uv ? (unsigned long)&m1 : 0));
@@ -872,24 +873,31 @@ struct K3D_renderer_WiiWater {
     void RefracElement(unsigned long idx);
 };
 
+// Cached GXSetZTexture setter (state +0x1E8 op, +0x1EC fmt, +0x1F0 bias): the original inlines it with the arguments
+// read back from the cache through a const reference, which keeps the self-compares and gives its register order.
+struct WGL_ZTexState_ { long op; long fmt; unsigned long bias; };
+inline __attribute__((always_inline)) void WGL_SetZTextureCached_(const WGL_ZTexState_& z) {
+    WGL_HW_States* R = (WGL_HW_States*)lbl_8054E1C8;
+    if (R->m1e8 != z.op || R->m1f0 != z.bias || R->m1ec != z.fmt || R->m00 != 0) {
+        fn_8033FC30(z.op, z.fmt, z.bias);
+        R->m1e8 = z.op;
+        R->m1ec = z.fmt;
+        R->m1f0 = z.bias;
+    }
+}
+
 // Fog on when the fog feature (K3D +0x418 bit 4) and the fog state are set; z compare off (z func / update kept).
-// NONMATCHING: 98.2% register assignment of the z-mode temporaries (r29/r30/r31 rotated); logic verified
 void K3D_renderer_WiiWater::StartObject() {
     unsigned long on = 0;
     if ((FLD(unsigned long, lbl_8054E178, 0x418) & 0x10) != 0 && FLD(long, lbl_8054E178, 0x5bc) != 0) on = 1;
     lbl_8054E178->RSFogged(on);
-    WGL_HW_States* st;
-    unsigned long upd;
-    long func;
-    long en = 0;
-    upd = ((WGL_HW_States*)lbl_8054E1C8)->m1f0;
-    func = ((WGL_HW_States*)lbl_8054E1C8)->m1ec;
-    st = (WGL_HW_States*)lbl_8054E1C8;
-    if (st->m1e8 != en || st->m1f0 != upd || st->m1ec != func || st->m00 != 0) {
-        fn_8033FC30(en, func, upd);
-        st->m1e8 = en;
-        st->m1ec = func;
-        st->m1f0 = upd;
+    {
+        WGL_HW_States* R = (WGL_HW_States*)lbl_8054E1C8;
+        WGL_ZTexState_ z;
+        z.bias = R->m1f0;
+        z.fmt = R->m1ec;
+        z.op = 0;
+        WGL_SetZTextureCached_(z);
     }
     FLD(long, lbl_8054E178, 0x4d8) = 0;
     if (FLD(long, lbl_8054E178, 0x430) != 0) fn_80267E68();
@@ -974,10 +982,9 @@ unsigned long K3D_renderer_WiiWater::u32_PrepareWiiWaterElement(WiiWater_Refract
 
 // Refraction element: snapshot of the render state, forced states for the refraction draw through the object's
 // effect slot, then the snapshot is re-applied and the fog colour / fog state restored.
-// NONMATCHING: 99.9% the fog-colour block keeps the state pointer in r31 instead of r30; logic verified
 void K3D_renderer_WiiWater::RefracElement(unsigned long idx) {
-    WGL_HW_States* st;
     AFX_S_Water* afx = K3D_AFX_SLOT(idx);
+    WGL_HW_States* st;
     WGL_HW_States snap;
     st = (WGL_HW_States*)lbl_8054E1C8;
     HWS_COPY(&snap, st);
@@ -1015,11 +1022,11 @@ void K3D_renderer_WiiWater::RefracElement(unsigned long idx) {
     GXLoadPosMtxImm((char*)lbl_8054E178 + 0x1AF58, 0);
     snap.Apply(1);
     unsigned long fog = FLD(unsigned long, lbl_8054E178, 0x1AE0C);
-    st = (WGL_HW_States*)lbl_8054E1C8;
-    if (st->m1d4 != fog || st->m00 != 0) {
+    WGL_HW_States* fs = (WGL_HW_States*)lbl_8054E1C8;
+    if (fs->m1d4 != fog || fs->m00 != 0) {
         unsigned long tmp = fog;
         fn_80340080(&tmp);
-        fn_8020A71C(&st->m1d4, &fog);
+        fn_8020A71C(&fs->m1d4, &fog);
     }
     lbl_8054E178->RSFogged(FLD(unsigned long, lbl_8054E178, 0x5bc));
 }
