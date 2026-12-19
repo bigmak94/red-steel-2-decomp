@@ -127,6 +127,7 @@ struct K3D_texture {
     K3D_TexSrc_* src;           // 0x3C source mip chain
     unsigned char u8_GetNumMipMapLevel();
     unsigned long u32_GetMemNeeded(unsigned long level, unsigned long n);
+    void SetFlags(unsigned long set, unsigned long clr) { flags |= set; flags &= ~clr; }   // inline flag update
 };
 
 struct K3D_S {
@@ -188,7 +189,8 @@ struct K3D {
 // Render targets (flag 0x8) get an empty RGBA8 image of the texture size. Other textures copy their mip chain
 // (from the first mip level t->u24) into one 32-byte aligned block (or take over the source block when the source
 // owns exactly the needed levels, flag 2), then set wrap modes, filters, LOD range and LOD bias.
-// NONMATCHING: 97% saved-register permutation; flags |= 0x800 lacks the target's no-op "clrrwi r0,r0,0" (logic verified)
+// NONMATCHING: 99.7% the two block-local variables of the render-target path (obj, size) take r26/r27 where the target
+// has r21/r26, and the final obj / address-mode temporaries take r25/r28 where it has r31/r22 (logic verified)
 void K3D_S::TexLoad(K3D_texture* t) {
     unsigned long size;
     unsigned short w;
@@ -204,7 +206,7 @@ void K3D_S::TexLoad(K3D_texture* t) {
         void* obj = fn_800400DC(lbl_804A807C, 0x20, fn_80007368(lbl_804A807C)->owner);
         unsigned long size = GXGetTexBufferSize(t->width, t->height, 6, 0, 0);
         t->extra18 = fn_800401B0(lbl_804A807C, size, 0x20, fn_80007368(lbl_804A807C)->owner);
-        t->flags |= 0x800;
+        t->SetFlags(0x800, 0);
         LockDisplay();
         GXInitTexObj(obj, t->extra18, t->width, t->height, 6, AddrMode(t->wrapS), AddrMode(t->wrapT), 0);
         GXInitTexObjLOD(obj, 1, 1, 0.0f, 0.0f, 0.0f, 0, 0, 0);
@@ -225,12 +227,14 @@ void K3D_S::TexLoad(K3D_texture* t) {
     w = mw >> (unsigned short)(level < last ? level : last);
     h = mh >> (unsigned short)(level < last ? level : last);
     if (n <= 1 || (fl & 0x800)) {
-        t->flags |= 0x800;
+        t->SetFlags(0x800, 0);
         level = 0;
         levels = 1;
     } else {
-        unsigned long m = (unsigned char)t->u8_GetNumMipMapLevel();
-        unsigned long first = t->u24;
+        unsigned long first;
+        unsigned long m;
+        m = (unsigned char)t->u8_GetNumMipMapLevel();
+        first = t->u24;
         if (m < n) n = m;
         unsigned long cnt = n - first;
         levels = 1;
@@ -255,7 +259,8 @@ void K3D_S::TexLoad(K3D_texture* t) {
     size = GXGetTexBufferSize(w, h, fmt, levels > 1, levels);
     src = t->src;
     reuse = 0;
-    if ((src->flags & 2) && levels == src->nMips - t->u24) reuse = 1;
+    // reuse++ (not = 1): keeps the compiler from sharing this constant 1 with the one of `levels > 1` above
+    if ((src->flags & 2) && levels == src->nMips - t->u24) reuse++;
     if (reuse) {
         t->extra18 = src->mips[level].data;
         t->src->mips[level].data = 0;
@@ -264,12 +269,17 @@ void K3D_S::TexLoad(K3D_texture* t) {
     }
     if (!reuse) {
         fn_8026D3A0(t, 0, 0);
-        char* dst = (char*)t->extra18;
-        unsigned long cw = w;
-        unsigned long ch = h;
+        unsigned long sz;
+        unsigned long cw;
+        unsigned long ch;
+        char* dst;
+        void* p;
+        dst = (char*)t->extra18;
+        cw = w;
+        ch = h;
         for (; level < levels; level++) {
-            void* p = fn_8026D3A0(t, level, 0);
-            unsigned long sz = GXGetTexBufferSize(cw, ch, fmt, 0, 0);
+            p = fn_8026D3A0(t, level, 0);
+            sz = GXGetTexBufferSize(cw, ch, fmt, 0, 0);
             memcpy(dst, p, sz);
             dst += sz;
             cw >>= 1;
@@ -504,15 +514,15 @@ void K3D_S::TexConvertRGBATileToUntile(void* dst, const void* src, unsigned shor
 }
 
 // ---- K3D_S::TexConvertRGBAUntileToTile: linear rows -> 4x4 GX RGBA8 tiles ----
-// NONMATCHING: 98.6% loop counter register numbering (logic verified)
+// NONMATCHING: 98.8% the inner counter k takes r6 and the word b r11 (swapped in the target); logic verified
 void K3D_S::TexConvertRGBAUntileToTile(void* dst, const void* src, unsigned short w, unsigned short h) {
     unsigned long* base = (unsigned long*)dst;
     const unsigned long* s = (const unsigned long*)src;
-    unsigned short x;
-    unsigned long* t;
-    unsigned short y;
-    unsigned long r;
     unsigned short k;
+    unsigned short y;
+    unsigned long* t;
+    unsigned long r;
+    unsigned short x;
     for (y = 0; y < h; y = y + 4) {
         for (r = 0; r < 4; r++, base += 2) {
             t = base;
@@ -552,18 +562,16 @@ void K3D_HLSLlist::Init() {
                                     ((DynPoolArena_*)(heap + 0x18))[tls ? tls[*(unsigned long*)(heap + 0x388)] : 0].owner);
 }
 
-// NONMATCHING: 98.8% loop/count register order
 void K3D_HLSLlist::DelHLSL(K3D_HLSL* h) {
     if (count == 0) return;
-    int last = count - 1;
-    for (unsigned short i = 0; (int)i < last; i++) {
+    for (unsigned short i = 0; (int)i < count - 1; i++) {
         if (items[i] == h) {
-            items[i] = items[last];
+            items[i] = items[count - 1];
             count--;
             return;
         }
     }
-    if (items[last] != h) return;
+    if (items[count - 1] != h) return;
     count--;
 }
 

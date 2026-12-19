@@ -781,7 +781,7 @@ void K3D_material_WiiSimpleTex::EndLevel() {
 // KColorSet (0x80236D9C): constant-colour / alpha selection. Argument bytes c0..c3 (MSB first) read back from
 // the spilled argument; c0 and c3 select konst-colour and alpha slots, c0..c2 a record of 4 stages at +0x5C
 // (the TEV konst-colour table), stage use mask at +0x6C (0xE colour / 0x1 alpha per 4-bit stage nibble).
-// NONMATCHING: 99.0% logic verified block by block; one lbz scheduled one slot earlier
+// NONMATCHING: 99.1% logic verified block by block; one lbz scheduled one slot earlier, and the c[3] byte / shift count swap r5/r6 in the alpha-slot store
 void WGL_material_MultiLevelNfo::KColorSet(_GXTevKColorSel& sel, _GXTevKAlphaSel& asel, unsigned long arg, bool flag) {
     unsigned char* c = (unsigned char*)&arg;
     unsigned char r, g, b, a;
@@ -827,8 +827,9 @@ void WGL_material_MultiLevelNfo::KColorSet(_GXTevKColorSel& sel, _GXTevKAlphaSel
             }
         }
         if (!afound) {
+            long used;
             for (long j = 0; j < 4; j++) {
-                long used = flags & (1 << (j * 4));
+                used = flags & (1 << (j * 4));
                 if (!used || a == rec[j][3]) {
                     afound = 1;
                     if (!used) {
@@ -907,14 +908,14 @@ void WGL_material_MultiLevelNfo::KColorSet(_GXTevKColorSel& sel, _GXTevKAlphaSel
 }
 
 // KColorSetC (0x802371A8): colour-only variant of KColorSet.
-// NONMATCHING: 98.1% logic verified block by block; only the hoisted r/g/b vs record-pointer registers differ.
+// NONMATCHING: 99.8% logic verified block by block; only the callee-saved numbers of g and the record pointer (r26/r28) are swapped.
 // Engine quirk kept from the asm: when all four konst slots are taken, idx is never set (the target reuses the
 // register holding c[0]), so the slot written is out of range - a PC port should clamp it.
 void WGL_material_MultiLevelNfo::KColorSetC(_GXTevKColorSel& sel, unsigned long arg) {
     unsigned char* c = (unsigned char*)&arg;
     unsigned char c2 = c[2];
     long k;
-    unsigned char g, r, b;
+    unsigned char b, g;
     long found = 0;
     long slot = 0;
 
@@ -930,9 +931,8 @@ void WGL_material_MultiLevelNfo::KColorSetC(_GXTevKColorSel& sel, unsigned long 
     if (!found) {
         g = c[1];
         b = c[2];
-        r = c[0];
         for (k = 0; k < 4; k++) {
-            if ((r == rec[k][0] || !(flags & (8 << (k * 4)))) &&
+            if ((c[0] == rec[k][0] || !(flags & (8 << (k * 4)))) &&
                 (g == rec[k][1] || !(flags & (4 << (k * 4)))) &&
                 (b == rec[k][2] || !(flags & (2 << (k * 4))))) {
                 found = 1;

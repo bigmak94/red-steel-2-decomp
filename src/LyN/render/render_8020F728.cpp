@@ -694,9 +694,9 @@ void K3D_VisibilityManager::AddVisibleSubSector(K3D_Sub_Sector* sub, BV_GraphicR
     }
 }
 
-// NONMATCHING: 99.4% fmuls operand order (min * 1.05f); logic verified
 void K3D_VisibilityManager::UpdateFarCullingDist() {
-    lbl_8054E18C = MTH_M_f32_Min(K3D_S_FLOAT(0x19DD4), -(lbl_804C1A18.pl5.d + lbl_804C1A18.pl4.d)) * lbl_8054FDF8;
+    float m = MTH_M_f32_Min(K3D_S_FLOAT(0x19DD4), -(lbl_804C1A18.pl5.d + lbl_804C1A18.pl4.d));
+    lbl_8054E18C = m * lbl_8054FDF8;
 }
 
 // Defined after its callers: AddVisibleSubSector calls it out of line in the original (not inlined).

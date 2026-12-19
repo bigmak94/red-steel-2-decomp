@@ -145,6 +145,17 @@ class K3D_VertexFormatManager { public: unsigned long* GetVertexFormat(unsigned 
 
 #define VT_OF(p) (*(void***)(void*)(p))
 
+// Dummy class with virtual slots only: a virtual call through it loads `lwz r12,0(r3); lwz r12,slot(r12)` (slot k at
+// 8 + 4*k). f7 = slot 0x24 (arr30 element release), f25 = slot 0x6c (po_GetNewInstance).
+struct WRG_VD_ {
+    virtual void f0(); virtual void f1(); virtual void f2(); virtual void f3(); virtual void f4();
+    virtual void f5(); virtual void f6(); virtual void f7(); virtual void f8(); virtual void f9();
+    virtual void f10(); virtual void f11(); virtual void f12(); virtual void f13(); virtual void f14();
+    virtual void f15(); virtual void f16(); virtual void f17(); virtual void f18(); virtual void f19();
+    virtual void f20(); virtual void f21(); virtual void f22(); virtual void f23(); virtual void f24();
+    virtual void* f25(OBJ* o, MDF* m);
+};
+
 struct WRG_Rec {                          // 0x24 bytes: one anchor
     float a00;
     float a04;
@@ -222,9 +233,8 @@ void WRG::Destroy(unsigned long a, unsigned long b) {
 }
 
 // ---- 0x801B3A5C: WRG::po_Duplicate(OBJ*, unsigned long, MDF*)
-// NONMATCHING: 99% one register choice in the copy
 WRG* WRG::po_Duplicate(OBJ* o, unsigned long ul, MDF* m) {
-    WRG* n = ((WRG* (*)(void*, OBJ*, MDF*))VT_OF(this)[27])(this, o, m);
+    WRG* n = (WRG*)((WRG_VD_*)this)->f25(o, m);
     n->p50 = this->p50;
     n->p54 = this->p54;
     n->p58 = this->p58;
@@ -235,7 +245,6 @@ WRG* WRG::po_Duplicate(OBJ* o, unsigned long ul, MDF* m) {
 }
 
 // ---- 0x801B3AF0: WRG::SetAnchorNumber(unsigned long n): resize the anchor records and their pointer arrays.
-// NONMATCHING: 97% float constant load order in the grow loop
 void WRG::SetAnchorNumber(unsigned long n) {
     if (n == this->count) {
         return;
@@ -253,15 +262,15 @@ void WRG::SetAnchorNumber(unsigned long n) {
             }
             if (i != 0) {
                 if (this->arr30[i - 1] != 0) {
-                    ((void (*)(void*))VT_OF(this->arr30[i - 1])[9])(this->arr30[i - 1]);
+                    ((WRG_VD_*)this->arr30[i - 1])->f7();
+                    this->arr30[i - 1] = 0;
                 }
-                this->arr30[i - 1] = 0;
             }
             if (i != 0) {
                 if (this->arr34[i - 1] != 0) {
                     delete (WRG_Obj*)this->arr34[i - 1];
+                    this->arr34[i - 1] = 0;
                 }
-                this->arr34[i - 1] = 0;
             }
         }
     }
@@ -277,12 +286,10 @@ void WRG::SetAnchorNumber(unsigned long n) {
         this->arr38 = (void**)fn_8001CBD8(lbl_804A807C, n * 4);
     }
     if (n > this->count) {
-        float f1 = lbl_8054F078;
-        float f50 = lbl_8054F950;
         for (unsigned long k = this->count; k < n; k++) {
-            this->recs[k].a00 = f50;
-            this->recs[k].a04 = f1;
-            this->recs[k].a08 = f1;
+            this->recs[k].a00 = 50.0f;
+            this->recs[k].a04 = 1.0f;
+            this->recs[k].a08 = 1.0f;
             this->recs[k].p14 = 0;
             this->recs[k].count18 = 0;
             this->recs[k].p1c = 0;
@@ -328,7 +335,6 @@ extern "C" unsigned long fn_801B3E94(void* self) {
 
 // ---- 0x801B3E9C: WRG::p_Callback_LoadWRG(LOA_tt_Ref*): LOA callback that builds the wire object from the stream
 // (anchor records, per-anchor LOA sub-requests). Returns the new WRG or 0.
-// NONMATCHING: 97% register allocation and loop schedule; logic verified block by block
 WRG* WRG::p_Callback_LoadWRG(LOA_tt_Ref* ref) {
     char tmpbuf[0x5C];
     __ct__3WRGFv(tmpbuf);
@@ -342,9 +348,7 @@ WRG* WRG::p_Callback_LoadWRG(LOA_tt_Ref* ref) {
     WRG* w = ((WRG*)tmpbuf)->po_GetNewInstance((OBJ*)PTR(ref, 0x8), 0);
     cur = fn_801216E8((char*)w, cur, PTR(ref, 0x4));
     if (cur == 0) {
-        if (w != 0) {
-            ((void (*)(WRG*, long))VT_OF(w)[2])(w, 1);
-        }
+        delete w;
         ((WRG*)tmpbuf)->WRG::~WRG();
         return 0;
     }
@@ -393,8 +397,7 @@ WRG* WRG::p_Callback_LoadWRG(LOA_tt_Ref* ref) {
             fn_8002DD9C(0, &cur, 1, 0);
             fn_8002DD9C(0, &cur, 1, 0);
             for (unsigned long j = 0; j < ((unsigned long*)w->arr38[i])[1]; j++) {
-                unsigned long* a2 = (unsigned long*)((void**)w->arr38[i])[3];
-                a2[j] = fn_80026B40(a2[j]);
+                ((unsigned long**)w->arr38[i])[3][j] = fn_80026B40(((unsigned long**)w->arr38[i])[3][j]);
             }
             ((void**)w->arr38[i])[4] = 0;
         } else {
@@ -502,8 +505,9 @@ inline __attribute__((always_inline)) void* WRG_PoolAlloc(WRG_Pool* pool) {
         } else {
             ph->items = page + 0x10;
         }
+        unsigned long j;
         char* it = ph->items;
-        for (unsigned long j = 0; j < cnt - 1; j++) {
+        for (j = 0; j < cnt - 1; j++) {
             *(unsigned long*)it = j + 1;
             it += 0x180;
         }
@@ -616,8 +620,10 @@ void WRG::CreateWireMesh(int i) {
         flags |= 0x2000;
         U32(geo, 0x10) |= 0x2000;
     }
-    for (unsigned long j = 0, off = 0; j < U32(geo, 0x44); j++, off += 0x14) {
-        long k = *(long*)(*(char**)((char*)geo + 0x48) + off);
+    long k;
+    unsigned long off, j;
+    for (j = 0, off = 0; j < U32(geo, 0x44); j++, off += 0x14) {
+        k = *(long*)(*(char**)((char*)geo + 0x48) + off);
         if ((long)U32(v, 0xFC) == k) {
             flags |= 0x1000;
             U32(geo, 0x10) |= 0x1000;
@@ -648,7 +654,6 @@ extern "C" void fn_801B3E90(void* self, long i) {
 }
 
 // ---- 0x801B37C4: WRG::~WRG() (deleting). Frees the anchor records and arrays.
-// NONMATCHING: 99% one register choice in the anchor loop
 WRG::~WRG() {
     void* p28 = this->p28;
     if (p28 != 0) {
@@ -670,7 +675,7 @@ WRG::~WRG() {
             fn_800403C4(lbl_804A807C, this->recs[i].arr20);
         }
         if (this->arr30[i] != 0) {
-            ((void (*)(void*))VT_OF(this->arr30[i])[9])(this->arr30[i]);
+            ((WRG_VD_*)this->arr30[i])->f7();
         }
         if (this->arr34[i] != 0) {
             delete (WRG_Obj*)this->arr34[i];
@@ -759,19 +764,20 @@ public:
     virtual void v0();
     virtual void SetBV(BV_BoundingVolume* bv);
 };
-// NONMATCHING: 99% register numbering of the segment pointer / second point pointer in the inner loop; logic verified
+// NONMATCHING: 99.7% only the struct-copy counter/pointer pair (r7/r6 swapped in the e = element copy); logic verified
 extern "C" void fn_801B4B40(void* self) {
     fn_801AEC3C((char*)self + 0x22C, &lbl_8054DBB8);
-    // Declared up front in this order: it reproduces the target's register choice for most of the loop variables.
+    // Declared up front in this order (searched): it reproduces the target's register choice for the loop variables;
+    // the variable declared last (seg) gets the callee-saved register.
+    char* rec;
+    register float t;                     // paired-single copy temp (f0)
     unsigned long n;
-    char* seg;
     register MTH_tt_Vector3* d;
     register MTH_tt_Vector3* a;
-    register float t;                     // paired-single copy temp (f0)
-    unsigned long k;
-    char* rec;
     unsigned long j;
     register MTH_tt_Vector3* b;
+    unsigned long k;
+    char* seg;
     n = U32(self, 0x674);
     if (n != 0 && *(void**)((char*)self + 0x668) != 0) {
         float minx, miny, minz, maxx, maxy, maxz;
@@ -894,21 +900,26 @@ extern "C" void fn_801B4E90(void* self) {
 // of half-width 0.5 * 0.004 / |b - a| in the xy plane, perpendicular to the segment. The float argument is unused.
 // The reciprocal is the hardware estimate (fres, guarded against 0) and the scaling is inline ps_muls0. The colour is
 // rotated from 0xAARRGGBB to 0xRRGGBBAA.
-// NONMATCHING: 97% register numbering of self / colour (r29 / r30 swapped); logic verified
+// qq (a copy of q) is reused as the pointer to the direction vector for the inline paired-single scaling: that shares
+// one saved register between them like the target (without the copy the r29/r30/r31 order of self/colour/q comes out
+// permuted).
 void Graphics_DrawLine(void* self, MTH_tt_Vector3* p, MTH_tt_Vector3* q, unsigned long color, float width) {
     if (self != 0) {
+        MTH_tt_Vector3* qq = q;
+        K3D_S* ks = (K3D_S*)self;
         color = ((color & 0xFFFFFF) << 8) | ((color & 0xFF000000) >> 24);
         MTH_tt_Vector3 quad[4];        // quad[0] at 0x28, quad[1] 0x34, quad[2] 0x40, quad[3] 0x4C
         MTH_tt_Vector3 d;              // 0x18
         unsigned long cols[4];         // 0x08..0x14
         fn_80017540(&quad[0], p->x, p->y, lbl_8054DFE4);
-        fn_80017540(&quad[2], q->x, q->y, lbl_8054DFE4);
+        fn_80017540(&quad[2], qq->x, qq->y, lbl_8054DFE4);
         fn_80010CE0(&d, &quad[2], &quad[0]);
         float m = PSVECMag(&d);
         if (0.0f != m) {
             float inv = (0.0f == m) ? 0.0f : (float)__fres(m);
             register float s = 0.5f * (0.004f * inv);
-            register MTH_tt_Vector3* dp = &d;
+            qq = &d;
+            register MTH_tt_Vector3* dp = qq;
             register float va, vb, rb;
             asm {
                 psq_l va, 0(dp), 0, 0
@@ -930,7 +941,7 @@ void Graphics_DrawLine(void* self, MTH_tt_Vector3* p, MTH_tt_Vector3* q, unsigne
             cols[1] = color;
             cols[2] = color;
             cols[3] = color;
-            ((K3D_S*)self)->DrawQuad(quad, 0, cols, 0, 1, 0);
+            ks->DrawQuad(quad, 0, cols, 0, 1, 0);
         }
     }
 }

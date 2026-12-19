@@ -201,6 +201,20 @@ struct RdrObj {
     RdrObj* p178;
 };
 
+inline __attribute__((always_inline)) float RdrPick(RdrSolve* tp) {
+    tp->sel = 0;
+    float bA = tp->bufA[*(unsigned short*)tp->v2.base];
+    float bB = tp->bufB[*(unsigned short*)tp->v2.base];
+    for (unsigned long k = 1; k < tp->v2.count; k++) {
+        unsigned short vk = *(unsigned short*)(tp->v2.base + k * tp->v2.stride);
+        if (tp->bufA[vk] < bA || (bA == tp->bufA[vk] && tp->bufB[vk] < bB)) {
+            tp->sel = k;
+            bA = tp->bufA[vk];
+            bB = tp->bufB[vk];
+        }
+    }
+    return bA;
+}
 extern "C" void* fn_8021FF4C(RdrObj* self, RdrSrc* src);
 extern "C" void fn_802201A0(RdrObj* self);
 extern "C" void fn_802206C8(RdrCfg* self, RdrCfgSrc* src);
@@ -299,7 +313,6 @@ extern "C" void fn_8021FDBC(RdrObj* self) {
 }
 
 // ---- 0x8021FF4C: build the index tables from a source record; returns the object -------------------------------
-// NONMATCHING: 99.5% fmuls operand order of the s16 -> float scale (1/1024) and loop register choice; logic verified
 extern "C" void* fn_8021FF4C(RdrObj* self, RdrSrc* src) {
     self->p00 = 0;
     self->p04 = 0;
@@ -314,11 +327,13 @@ extern "C" void* fn_8021FF4C(RdrObj* self, RdrSrc* src) {
     memset_generic(self->p08, -1, size);
 
     self->p04 = fn_800400DC(lbl_804A807C, src->n4C * 8, 1);
+    float* out;
+    short* in;
     for (unsigned long i = 0; i < src->n4C; i++) {
-        float* out = (float*)((char*)self->p04 + i * 8);
-        short* in = src->p50 + i * 2;
-        out[0] = (float)in[0] * 0.0009765625f;
-        out[1] = (float)in[1] * 0.0009765625f;
+        out = (float*)((char*)self->p04 + i * 8);
+        in = src->p50 + i * 2;
+        out[0] = (float)in[0] / 1024.0f;
+        out[1] = (float)in[1] / 1024.0f;
     }
 
     self->p00 = fn_800400DC(lbl_804A807C, self->n10 * 4, 1);
@@ -372,7 +387,7 @@ extern "C" void fn_802201A0(RdrObj* self) {
 // ---- 0x8022027C: set up an object (solver scratch on the stack) from a source A and a record B -------------------
 // Unfolds the mesh of A into the 2D frame of B: the first triangle (element n18 of group n1C) is placed, then the
 // pending vertex with the lowest cost (bufA, ties broken by bufB) is solved while its cost stays below w31.
-// NONMATCHING: 99.4% register order only (scratch pointer / selection-loop counter); logic verified
+// NONMATCHING: 99.7% register order only (solver pointer / buffer size saved registers, sp-relative vs pointer addresses); logic verified
 extern "C" void fn_8022027C(RdrObj* self, RdrSrc* a, RdrAux* b) {
     if (a->n5C == 0) return;
     self->src44 = a;
@@ -437,30 +452,12 @@ extern "C" void fn_8022027C(RdrObj* self, RdrSrc* a, RdrAux* b) {
         }
 
         // while (pending vertices && cheapest pending cost < w31): solve the cheapest one
-        goto select;
-    solve: {
+        while (t.v2.count != 0 && RdrPick(&t) < w31) {
             unsigned short vs = *(unsigned short*)(t.v2.base + t.sel * t.v2.stride);
             fn_80025548(&t.v2, t.sel);
             t.sel = -1;
             fn_80221918(self, vs, wv);
             fn_80222330(self, &t, vs, wv);
-        }
-    select:
-        if (t.v2.count != 0) {
-            t.sel = 0;
-            float bB;
-            float bA;
-            bA = t.bufA[*(unsigned short*)t.v2.base];
-            bB = t.bufB[*(unsigned short*)t.v2.base];
-            for (unsigned long k = 1; k < t.v2.count; k++) {
-                unsigned short vk = *(unsigned short*)(t.v2.base + k * t.v2.stride);
-                if (t.bufA[vk] < bA || (bA == t.bufA[vk] && t.bufB[vk] < bB)) {
-                    t.sel = k;
-                    bA = t.bufA[vk];
-                    bB = t.bufB[vk];
-                }
-            }
-            if (bA < w31) goto solve;
         }
 
         if (self->nB8 != 0) {
@@ -612,15 +609,17 @@ extern "C" RdrEnt* fn_80220BF4(RdrObj* self, unsigned long* idx) {
 }
 
 // ---- 0x80220C4C: update the edges of a solver entry -----------------------------------------------------------------------
-// NONMATCHING: 99.1% register allocation of the loop indices and row pointers
+// NONMATCHING: 99.6% register order only (&lb / edge-table pointers / rowKey saved registers); logic verified
 extern "C" void fn_80220C4C(RdrObj* self, RdrSolve* a, RdrEnt* e) {
+    unsigned long rowKey;
+    unsigned char i;
     unsigned char lb[2];
-    for (unsigned char i = 0; i < 3; i++) {
+    for (i = 0; i < 3; i++) {
         RdrSub* s0 = (RdrSub*)((char*)self->p174 + e->u58[i] * 0x24);
         if (s0->u20 != 0) continue;
+        rowKey = e->p34[i];
         lb[0] = lbl_8054FE28[i];
         lb[1] = lbl_8054FE24[i];
-        unsigned long rowKey = e->p34[i];
         for (unsigned char j = 0; j < 2; j++) {
             unsigned char lbj = lb[j];
             RdrEnt* r = fn_80220DD8(self, e, i, lbj);
@@ -682,8 +681,10 @@ extern "C" void fn_80220EC4(RdrObj* self, unsigned long key) {
 }
 
 // ---- 0x80220FB8: weight of key from the distances to its neighbours --------------------------------------------------
-// NONMATCHING: 99.0% register order only (row / entry / lb values / &lb); logic verified
+// NONMATCHING: 99.3% register order only (&lb / edge-table pointers / hoisted offsets); logic verified
 extern "C" void fn_80220FB8(RdrObj* self, RdrSolve* a, unsigned short key) {
+    unsigned char l1;
+    unsigned char l0;
     float maxd = 0.0f;
     float minw = 3.40282205e+38f;
     unsigned short row = RDR_SUB(key)->s1C;
@@ -694,8 +695,8 @@ extern "C" void fn_80220FB8(RdrObj* self, RdrSolve* a, unsigned short key) {
         RdrEnt* ent = fn_80220BF4(self, &c);
         unsigned char idx = fn_80220A8C(self, ent, row);
         unsigned char lb[2];
-        unsigned char l0 = lbl_8054FE28[idx];
-        unsigned char l1 = lbl_8054FE24[idx];
+        l0 = lbl_8054FE28[idx];
+        l1 = lbl_8054FE24[idx];
         lb[0] = l0;
         lb[1] = l1;
         if (!(ent->b00 & 0x08) && key == ent->u58[idx]) {

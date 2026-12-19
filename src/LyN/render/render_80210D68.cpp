@@ -8,7 +8,14 @@ struct MTH_tt_Vector2 { float x, y; };
 struct MTH_tt_Plane { MTH_tt_Vector3 n; float d; };             // 16 bytes: normal + distance
 struct MTH_tt_HVecBox { MTH_tt_Vector3 c; MTH_tt_Vector3 h; };  // center + half extents
 struct BV_GraphicRegion;                                        // count +0, first +1, planes +4 (16 each)
-struct K3D_Sector;
+struct K3D_Portal;
+struct K3D_Sector {
+    virtual void v08(); virtual void v0C(); virtual void v10(); virtual void v14(); virtual void v18();
+    virtual void v1C(); virtual void v20(); virtual void v24(); virtual void v28(); virtual void v2C();
+    virtual void v30(); virtual void v34(); virtual void v38(); virtual void v3C();
+    virtual void Traverse(K3D_Portal* portal, long flag);   // +0x40
+    virtual void Clear(unsigned long stamp);                // +0x44
+};
 struct K3D_Portal;
 struct K3D_SubSectorVisibility;
 struct K3D_Frustum;
@@ -191,7 +198,6 @@ struct K3D_VisibilityManager {
     void PostProcessOccluders(K3D_FastOccluder** occs, unsigned int& n);
 };
 
-// NONMATCHING: 99% register allocation of the sector loop differs
 void K3D_VisibilityManager::SetFullSectorVisibility() {
     p2A8 = 0;
     p20C = (unsigned long*)((char*)this + 0x21C);
@@ -199,7 +205,7 @@ void K3D_VisibilityManager::SetFullSectorVisibility() {
     for (unsigned short i = 0; i < scene->count; i++) {
         K3D_Sector* s = scene->sectors[i];
         if (s != 0) {
-            VCALL(s, 0x44, void (*)(K3D_Sector*, unsigned long))(s, *p20C);
+            s->Clear(*p20C);
         }
     }
     __as__11K3D_FrustumFRC11K3D_Frustum((K3D_Frustum*)lbl_804C1A18, (const K3D_Frustum*)((char*)this + 0x24));
@@ -216,11 +222,10 @@ void K3D_VisibilityManager::IncVisiDrawCount() {
 }
 
 // Walks the visible {sector, portal} list and runs each sector's traversal (virtual slot 0x40).
-// NONMATCHING: 99% loop scheduling differs
 void K3D_VisibilityManager::TraverseSectorVisibility() {
     for (unsigned short i = 0; i < visCount; i++) {
         K3D_Sector_Link* e = &visList[i];
-        VCALL(e->sector, 0x40, void (*)(K3D_Sector*, K3D_Portal*, long))(e->sector, e->portal, 1);
+        e->sector->Traverse(e->portal, 1);
     }
 }
 
@@ -536,14 +541,14 @@ K3D_FastOccluder::~K3D_FastOccluder() {
 }
 
 // Region test: the far plane (lbl_804C1A18 + 0x40) first, then the region planes [first, count).
-// NONMATCHING: 99.7% register allocation only (the hoisted 0.0f of the plane loop takes f31, the far-plane sum f30)
 int K3D_FastOccluder::b_InGraphRegion(const BV_GraphicRegion* r) {
     const MTH_tt_Plane* far = (const MTH_tt_Plane*)(lbl_804C1A18 + 0x40);
+    float v;
     float dd = far->d + MTH_f32_Vec3DotProduct(&far->n, &box.c);
-    float s = dd + MTH_M_f32_Min(f6C, lbl_8054E18C);
-    if (s < 0.0f) {
+    v = dd + MTH_M_f32_Min(f6C, lbl_8054E18C);
+    if (v < 0.0f) {
         float dist = MTH_f32_PlaneDistFromBoxSize(far, &box.h);
-        if (s < -dist) return 0;
+        if (v < -dist) return 0;
     }
     const unsigned char* base = (const unsigned char*)r;
     unsigned char first = base[1];
@@ -552,7 +557,7 @@ int K3D_FastOccluder::b_InGraphRegion(const BV_GraphicRegion* r) {
     const MTH_tt_Plane* pl = (const MTH_tt_Plane*)(planes + first * 0x10);
     const MTH_tt_Plane* end = (const MTH_tt_Plane*)((const char*)pl + (count - first) * 0x10);
     for (; pl < end; pl++) {
-        float v = pl->d + MTH_f32_Vec3DotProduct(&pl->n, &box.c);
+        v = pl->d + MTH_f32_Vec3DotProduct(&pl->n, &box.c);
         if (v > 0.0f) {
             float dist = MTH_f32_PlaneDistFromBoxSize(pl, &box.h);
             if (v > dist) return 0;
@@ -847,11 +852,11 @@ void K3D_VisibilityManager::PostProcessOccluders(K3D_FastOccluder** occs, unsign
 }
 
 // Copies the occluders selected by the 2-bit mask into a fresh record block for object id (sorted by id).
-// NONMATCHING: 99% register allocation of the record loop differs
+// NONMATCHING: 99.5% register allocation of the record loop differs (target: n r22, ent r23; ours r23, r24)
 void K3D_VisibilityManager::AddObjectOccluders(unsigned int id, K3D_FastOccluder** occs, unsigned int mask) {
     if (mask == 0) return;
-    K3D_OccEntry* ent = &occTable[id];
     unsigned char n = lbl_8045EEA8[mask];
+    K3D_OccEntry* ent = &occTable[id];
     K3D_OccRec* rec = (K3D_OccRec*)p_PushVisiStack(n * 12);
     ent->list->recs = rec;
     ent->list->count = n;

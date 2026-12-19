@@ -92,8 +92,13 @@ extern "C" long fn_802720B0(TexproBink_* self);
 extern "C" const char* fn_80373E20();                                   // BinkGetError
 extern "C" void fn_80376810(void* bink, unsigned long frame, long flag); // BinkGoto
 extern "C" void fn_80376DB0(void* bink, long on);                       // BinkPause
-extern "C" void fn_80376F00(void* bink, unsigned long* out, long flag);
+struct BinkRealtime_ {     // BINKREALTIME (0x38 bytes), filled by BinkGetRealtime; FrameNum is the first word
+    unsigned long FrameNum, FrameRate, FrameRateDiv, Frames, FramesTime, FramesVideoDecompTime, FramesAudioDecompTime,
+        FramesReadTime, FramesIdleReadTime, FramesThreadReadTime, FramesBlitTime, ReadBufferSize, ReadBufferUsed, FramesDataRate;
+};
+extern "C" void fn_80376F00(void* bink, BinkRealtime_* out, long flag);   // BinkGetRealtime
 extern "C" void BinkSetFrameRate(unsigned long num, unsigned long den);
+extern "C" float __fabsf(float);
 
 // ---- TOOvector<unsigned long, unsigned long, 0>::SetMaxSize (same body as render_802166B8.cpp) ----
 template <class T, class U, int N>
@@ -344,7 +349,7 @@ extern "C" long fn_802724AC(TexproBink_* self) {
 }
 
 // ---- set the frame rate of the current handle (num/den), reopening it when the rate changed ---------------
-// NONMATCHING: 96.1% scheduling of the epsilon constant load (lfs issued early in the target)
+
 extern "C" void fn_802724B8(TexproBink_* self, unsigned long num, unsigned long den) {
     unsigned char saved = self->f1d;
     BinkHandle_* bink = self->f38;
@@ -352,9 +357,9 @@ extern "C" void fn_802724B8(TexproBink_* self, unsigned long num, unsigned long 
     float q1 = (float)bink->f14 / (float)bink->f18;
     float q2 = (float)num / (float)den;
     float d = q1 - q2;
-    if (__fabs(d) < 0.0001f) return;
-    unsigned long frame;
-    fn_80376F00(bink, &frame, 0);
+    if (__fabsf(d) < 0.0001f) return;
+    BinkRealtime_ rt;
+    fn_80376F00(bink, &rt, 0);
     fn_80272018(self, 1);
     BinkSetFrameRate(num, den);
     void* h = fn_802726BC(self);
@@ -366,7 +371,7 @@ extern "C" void fn_802724B8(TexproBink_* self, unsigned long num, unsigned long 
         return;
     }
     self->f1d = saved;
-    fn_802722E0(self, frame);
+    fn_802722E0(self, rt.FrameNum);
 }
 
 // ---- set the stream id of the player (switching the current player), and open it when it changed ------------

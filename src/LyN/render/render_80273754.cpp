@@ -267,11 +267,12 @@ extern unsigned long lbl_8054FF7C;
 extern unsigned long lbl_8054FF80;
 extern unsigned long lbl_8054FF84;
 
-// NONMATCHING: 91% the flag and the slot offsets are reloaded per call as in the target; register allocation and the frame differ
+// NONMATCHING: 95.5% self/has5/matrix-pointer registers are numbered differently (self r30 vs r29), the GXLoadTexMtxImm(tb + 0) argument is `mr` instead of `addi r3,r31,0`, and the float conversions are scheduled differently
 extern "C" void SetRenderStatesForBinkTexture(void* selfp) {
-    char* self = (char*)selfp;
-    long has5 = FLD(unsigned long, self, 0x40) ? 1 : 0;
     char* tb = (char*)lbl_80470B60;
+    char* self = (char*)selfp;
+    long has5 = 0;
+    if (FLD(unsigned long, self, 0x40) != 0) has5 = 1;
     GXLoadTexObj(self + (FLD(unsigned long, self, 0x14) << 7) + 0x78, 0);
     GXLoadTexObj(self + 0x190, 1);
     GXLoadTexObj(self + 0x1b0, 2);
@@ -357,18 +358,20 @@ extern "C" void SetRenderStatesForBinkTexture(void* selfp) {
     float F = (float)FLD(unsigned long, self, 0x188);
     float G = (float)FLD(unsigned long, self, 0x10);
     float H = (float)FLD(unsigned long, self, 0x18c);
+    float* m1 = (float*)(tb + 0x20);
+    float* m2 = (float*)(tb + 0x40);
     *(float*)(tb + 0x20) = A / D;
-    *(float*)(tb + 0x34) = -(B / C);
+    m1[5] = -(B / C);
     *(float*)(tb + 0x40) = E / F;
-    *(float*)(tb + 0x54) = -(G / H);
+    m2[5] = -(G / H);
 
     GXSetTexCoordGen2(0, 1, 4, 0x1e, 0, 0x7d);
     GXSetTexCoordGen2(1, 1, 4, 0x21, 0, 0x7d);
     GXSetTexCoordGen2(2, 1, 4, 0x24, 0, 0x7d);
     GXSetTexCoordGen2(3, 1, 4, 0x27, 0, 0x7d);
     GXLoadTexMtxImm(tb + 0x00, 0x1e, 1);
-    GXLoadTexMtxImm(tb + 0x20, 0x21, 1);
-    GXLoadTexMtxImm(tb + 0x40, 0x24, 1);
+    GXLoadTexMtxImm(m1, 0x21, 1);
+    GXLoadTexMtxImm(m2, 0x24, 1);
     GXLoadTexMtxImm(tb + 0x00, 0x27, 1);
 }
 
@@ -548,33 +551,38 @@ extern "C" void* fn_802774B4(void* obj, unsigned long a, unsigned long b, unsign
 
 struct K3D_IndexBufferElementParam { char p0[4]; unsigned short v4; };
 
-class K3D_SortedIndexBufferSet {
+// Base class of the sorted set (constructor 0x80275D18, not renamed yet): count, entry/handle arrays, 0x2C bytes.
+class K3D_IndexBufferSet {
 public:
+    K3D_IndexBufferSet(unsigned long a, unsigned long b, unsigned long c);
     virtual void vf0();                             // +0x08
     virtual void SetElementNb(unsigned long n);     // +0x0c
-    K3D_SortedIndexBufferSet(unsigned long n);
-    virtual ~K3D_SortedIndexBufferSet();
-    void SetIBElementParam(unsigned long idx, K3D_IndexBufferElementParam& p);
-    virtual void AddIndexBuffer(unsigned long a, unsigned long b, unsigned long c, unsigned long d, unsigned long e);   // +0x14 (after the dtor slot at +0x10)
-    void FillIndexBuffer(unsigned long idx, unsigned short* src, unsigned long n);
-    void SortIndexBuffers();
     unsigned long m04;                              // +0x04 element count
     void* m08;                                      // +0x08 16-byte entries
     void** m0c;                                     // +0x0c handle array
     char p10[0x1c - 0x10];
     long m1c;                                       // +0x1c (-1 after SetElementNb)
     char p20[0x2c - 0x20];
+};
+
+class K3D_SortedIndexBufferSet : public K3D_IndexBufferSet {
+public:
+    K3D_SortedIndexBufferSet(unsigned long n);
+    virtual ~K3D_SortedIndexBufferSet();
+    void SetIBElementParam(unsigned long idx, K3D_IndexBufferElementParam& p);
+    virtual void SetElementNb(unsigned long n);
+    virtual void AddIndexBuffer(unsigned long a, unsigned long b, unsigned long c, unsigned long d, unsigned long e);   // +0x14 (after the dtor slot at +0x10)
+    void FillIndexBuffer(unsigned long idx, unsigned short* src, unsigned long n);
+    void SortIndexBuffers();
     void* m2c;                                      // +0x2c
     unsigned long m30;                              // +0x30 count
     unsigned long* m34;                             // +0x34 index values
     void operator delete(void* p) { fn_800403C4(lbl_804A807C, p); }
 };
 
-// NONMATCHING: 90% the compiler also emits the implicit vptr store at entry; the target has only the store after the base ctor call (no base class modelled); logic identical
-extern char __vt__24K3D_SortedIndexBufferSet[];
-K3D_SortedIndexBufferSet::K3D_SortedIndexBufferSet(unsigned long n) {
-    fn_80275D18(this, 0, 1, 0);
-    *(void**)this = __vt__24K3D_SortedIndexBufferSet;
+// NONMATCHING: 99.8% only the callee name differs: the base constructor is still `fn_80275D18` in config/symbols.txt (rename it to
+// __ct__18K3D_IndexBufferSetFUlUlUl and this becomes [OK]); the base class is modelled so the vptr store follows the base ctor call
+K3D_SortedIndexBufferSet::K3D_SortedIndexBufferSet(unsigned long n) : K3D_IndexBufferSet(0, 1, 0) {
     m2c = 0;
     m30 = 0;
     m34 = 0;
@@ -622,7 +630,7 @@ int i_TriangleSortCallback(const void* a, const void* b) {
 
 // Index buffer sort: a per-entry triangle list is built (centroid + c * sort vector, squared length as key),
 // qsorted by key and written into the locked index buffer; entries without the sort flags are copied.
-// NONMATCHING: 96% register allocation only (logic, paired-single blocks and block layout verified)
+// NONMATCHING: 96.9% register allocation, plus the z accumulate loads b->z before a->z (target: a->z first); logic, paired-single blocks and block layout verified
 struct MTH_tt_TrMatrix { float m[16]; char p40[0x40]; MTH_tt_Vector3 t; char p8c[4]; };   // 0x90 bytes, translation at +0x80
 extern "C" void MTH_TrMatrixInvert__FP15MTH_tt_TrMatrixPC15MTH_tt_TrMatrix(MTH_tt_TrMatrix* out, const MTH_tt_TrMatrix* in);
 extern "C" void MTH_Vec3Add__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(MTH_tt_Vector3* o, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
@@ -747,8 +755,8 @@ void K3D_SortedIndexBufferSet::SortIndexBuffers() {
                     register float s = c;
                     register float bxy, axy;
                     asm {
-                        psq_l bxy, 0x0(b), 0, 0
                         psq_l axy, 0x0(a), 0, 0
+                        psq_l bxy, 0x0(b), 0, 0
                         ps_madds0 axy, bxy, s, axy
                         psq_st axy, 0x0(o), 0, 0
                     }
@@ -827,7 +835,7 @@ public:
 
 extern "C" unsigned long fn_8002CCDC(unsigned long** s, long kind, long a, long b);
 extern "C" void fn_8002DA90(void* dst, unsigned long** src, unsigned long count, long kind, long z);
-extern "C" short fn_8002CC1C(unsigned long** s, long kind, long a, void* extra = 0);
+extern "C" unsigned short fn_8002CC1C(unsigned long** s, long kind, long a);
 extern "C" void* __ct__24K3D_SortedIndexBufferSetFUl(void* self, unsigned long n);
 
 // Reads a static vertex buffer record: magic (0xC0DE0001 / 0xC0DE0002 gate the extra words), size, the words, then the data.
@@ -906,7 +914,7 @@ struct IBPair { unsigned short a; unsigned short b; };
 
 extern "C" void fn_802755F0(void* mgr, void* ibs, unsigned long idx, unsigned long** pbuf);
 
-// NONMATCHING: 93% the 3-argument fn_8002CC1C calls get a zeroed fourth argument register (one prototype for both call forms)
+// NONMATCHING: 97.9% register allocation only (the hoisted `lis` of the K3D heap gets r31 in the target; here r22, which shifts the loop registers)
 // Reads an index buffer set: a 0x1000-flag record builds a K3D_SortedIndexBufferSet, other records a 0x2C set.
 void* K3D_VertexBufferManager_Base::LoadIndexBufferSetFromBuffer(unsigned long** pbuf) {
     unsigned long hdr = fn_8002CCDC(pbuf, 2, 0, 0);
@@ -941,10 +949,8 @@ void* K3D_VertexBufferManager_Base::LoadIndexBufferSetFromBuffer(unsigned long**
                         unsigned short vb = (unsigned short)fn_8002CCDC(pbuf, 2, 0, 0);
                         ((IBPair*)((char*)e->uC + offj))->b = vb;
                     } else {
-                        unsigned short va = (unsigned short)fn_8002CC1C(pbuf, 2, 0);
-                        ((IBPair*)((char*)e->uC + offj))->a = va;
-                        unsigned short vb = (unsigned short)fn_8002CC1C(pbuf, 2, 0, e->uC);
-                        ((IBPair*)((char*)e->uC + offj))->b = vb;
+                        ((IBPair*)((char*)e->uC + offj))->a = fn_8002CC1C(pbuf, 2, 0);
+                        ((IBPair*)((char*)e->uC + offj))->b = fn_8002CC1C(pbuf, 2, 0);
                     }
                     offj += 4;
                 }
@@ -955,7 +961,7 @@ void* K3D_VertexBufferManager_Base::LoadIndexBufferSetFromBuffer(unsigned long**
         unsigned long k;
         unsigned long off2 = 0;
         for (k = 0; k < obj->m30; k++) {
-            *(unsigned short*)((char*)obj->m2c + off2) = (unsigned short)fn_8002CC1C(pbuf, 2, 0);
+            *(unsigned short*)((char*)obj->m2c + off2) = fn_8002CC1C(pbuf, 2, 0);
             off2 += 2;
         }
         return obj;
@@ -993,10 +999,8 @@ void* K3D_VertexBufferManager_Base::LoadIndexBufferSetFromBuffer(unsigned long**
                     unsigned short vb = (unsigned short)fn_8002CCDC(pbuf, 2, 0, 0);
                     ((IBPair*)((char*)e->uC + offj2))->b = vb;
                 } else {
-                    unsigned short va = (unsigned short)fn_8002CC1C(pbuf, 2, 0);
-                    ((IBPair*)((char*)e->uC + offj2))->a = va;
-                    unsigned short vb = (unsigned short)fn_8002CC1C(pbuf, 2, 0, e->uC);
-                    ((IBPair*)((char*)e->uC + offj2))->b = vb;
+                    ((IBPair*)((char*)e->uC + offj2))->a = fn_8002CC1C(pbuf, 2, 0);
+                    ((IBPair*)((char*)e->uC + offj2))->b = fn_8002CC1C(pbuf, 2, 0);
                 }
                 offj2 += 4;
             }

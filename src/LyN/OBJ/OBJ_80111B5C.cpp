@@ -736,12 +736,9 @@ extern "C" OBJ* fn_801130B0(unsigned long size) {
 extern "C" OBJ* fn_8011326C(OBJChunk* c) {
     unsigned long h = c->head;
     if (h == 0xFFFFFFFF) return 0;
-    char* base = c->base;
-    unsigned long used = c->used;
-    char* e = base + h * 0x9c;
-    unsigned long nu = used + 1;
+    char* e = c->base + h * 0x9c;
     c->head = *(unsigned long*)e;
-    c->used = nu;
+    c->used = (c->used + 1);
     return (OBJ*)e;
 }
 

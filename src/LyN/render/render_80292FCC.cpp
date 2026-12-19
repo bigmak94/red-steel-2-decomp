@@ -351,7 +351,8 @@ unsigned long GOM_skin::GetVertexComponents() const {
     PPCSync();                                                                                  \
 }
 
-// NONMATCHING: 98.3% logic verified block by block (calls, offsets, loop bounds, paired-single math); GPR coloring differs
+// NONMATCHING: 98.9% logic verified block by block (calls, offsets, loop bounds, paired-single math); GPR coloring differs
+// (instruction order now identical; only the callee-saved GPR numbers of blk/aligned/off/blocks and the loop temporaries differ)
 void GOM_skin::Apply() {
     MTH_tt_Matrix44* gm;
     MTH_tt_Vector3 nrm;
@@ -508,8 +509,9 @@ void GOM_skin::Apply() {
             b = m_bones[nb2];
             n = b->nInf;
             p = b->infl;
+            unsigned short gid = b->id;   // read before the null test of the gizmo array (target schedules the lhz above the branch)
             if (*(K3D_GizmosArray**)(blk + 0xF0) != 0 &&
-                (*(K3D_GizmosArray**)(blk + 0xF0))->b_GetGizmosMatrixPtr((unsigned char)b->id, &gm)) {
+                (*(K3D_GizmosArray**)(blk + 0xF0))->b_GetGizmosMatrixPtr((unsigned char)gid, &gm)) {
                 MTH_tt_Matrix44* bm = &m_bones[nb2]->m;
                 MTH_Matrix33MulTrNoExtra(&m, bm, (const MTH_tt_Vector3*)((char*)bm + 0x30), gm);
             } else {

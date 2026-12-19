@@ -334,21 +334,26 @@ void AFX_S_Water::RetrieveDiff() {
     }
 }
 
-// NONMATCHING: 90% TEV stage and indirect setup order; target has a 0x60 frame (extra double temps) vs our 0x50
+// GXSetTevKColor with its by-value color copied into the local of an inline helper (the copy then sits below the
+// by-value temporaries of later calls in the caller).
+inline void AFX_SetKColor(unsigned long id, unsigned long v) { unsigned long c = v; GXSetTevKColor(id, &c); }
+// Water refraction pass: indirect offset matrix {{0, cx, 0}, {cy, 0, 0}} with cx = 0.5 * f4c * (x10 * K) and
+// cy = 0.5 * f4c * (x10 / x14), then the TEV chain and a viewport quad.
 void AFX_S_Water::Apply() {
-    float mtx[6] = {0, 0, 0, 0, 0, 0};
+    unsigned long c14 = 0;
     int r30 = !(f5c >= lbl_8054F060);
     GXInvalidateTexAll();
-    float wf = (float)x10;
-    float cx = lbl_8054F0DC * (f4c * (wf * lbl_8054F1B4));
-    float cy = lbl_8054F0DC * (f4c * (wf / (float)x14));
-    mtx[2] = cx;
-    mtx[5] = cy;
+    float f = f4c;
+    float cy = f * ((float)x10 / (float)x14);
+    f *= ((float)x10 * lbl_8054F1B4);
+    float cx = f;
+    float mtx[2][3] = {{0, lbl_8054F0DC * cx, 0}, {lbl_8054F0DC * cy, 0, 0}};
     GXSetProjection(lbl_8054E178 + 0x1AD24, 1);
     GXLoadPosMtxImm(lbl_8054E178 + 0x1AD64, 0);
     GXSetTexCoordGen2(0, 1, 4, 0x3C, 0, 0x7D);
-    *(unsigned char*)(lbl_8054E1C8 + 0xA9) = 1;
-    fn_8033C280(1, lbl_8054E1C8);
+    char* rs = lbl_8054E1C8;
+    *(unsigned char*)(rs + 0xA9) = 1;
+    fn_8033C280(1, rs);
     WGL_SetBlendMode((_GXBlendMode)0, (_GXBlendFactor)1, (_GXBlendFactor)0, (_GXLogicOp)5);
     WGL_SetNumChans(0);
     fn_8033E060(4, 0, 0, 0, 0, 0, 2);
@@ -398,14 +403,11 @@ void AFX_S_Water::Apply() {
         stage = 6;
     }
     float ab = __fabsf(f5c);
-    unsigned long c14 = 0;
     ((unsigned char*)&c14)[3] = (unsigned char)(lbl_8054F1B0 * ab);
-    unsigned long c0 = c14;
-    GXSetTevKColor(0, &c0);
-    unsigned long c1 = c14;
-    ((unsigned char*)&c1)[3] = (unsigned char)(lbl_8054F1B0 * f60);
-    GXSetTevKColor(1, &c1);
-    GXSetIndTexMtx(3, mtx, 1);
+    AFX_SetKColor(0, c14);
+    ((unsigned char*)&c14)[3] = (unsigned char)(lbl_8054F1B0 * f60);
+    AFX_SetKColor(1, c14);
+    GXSetIndTexMtx(3, &mtx[0][0], 1);
     GXSetTevIndWarp(0, 0, 1, 0, 3);
     GXSetTevIndWarp(1, 0, 1, 0, 3);
     fn_8021814C(stage);
@@ -492,7 +494,6 @@ extern "C" void fn_8028D1D0(AFX_VP_* s, float a, float b, float c, float d, floa
     GXColor4u8(col, col, col, col);
 }
 
-// NONMATCHING: 96.1% grid loop matches; the prologue schedule differs (h14 load / clrlwi / zero load order)
 extern "C" void fn_8028D2CC(AFX_VP_* s, float a, float b, float c) {
     if (!(a <= lbl_8054F060)) {
         AFX_PrepareBlending((_GXColorSrc)1, 0, 0, (_GXTevMode)4, (_GXBlendFactor)4, (_GXBlendFactor)5);
@@ -504,11 +505,11 @@ extern "C" void fn_8028D2CC(AFX_VP_* s, float a, float b, float c) {
         fn_8020A740(0, 7, 0);
         WGL_SetBlendMode((_GXBlendMode)0, (_GXBlendFactor)1, (_GXBlendFactor)0, (_GXLogicOp)5);
         unsigned long n = lbl_8054D264;
+        unsigned long i = n;
         float sx = (float)s->w10 / (float)n;
         float sy = (float)s->h14 / (float)n;
+        float x = 0.0f;
         GXBegin(0x80, 3, (4 * n * n) & 0xFFFF);
-        float x = lbl_8054F060;
-        unsigned long i = n;
         while (i-- != 0) {
             unsigned long k = lbl_8054D264;
             float y = lbl_8054F060;
@@ -1136,7 +1137,7 @@ extern _GXColor lbl_80550078;               // {255, 255, 255, 255}
 extern _GXColor lbl_8055007C;               // {255, 255, 255, 255}
 // Textured screen quad (x0,y0)-(x1,y1) at z -0.5 with UV 0..1 and a constant color (inlined in the blur loops).
 inline __attribute__((always_inline)) void AFX_DrawQuadUV(float x0, float y0, float x1, float y1, _GXColor c) {
-    fn_8033DF50(4, (unsigned long*)&c);
+    ((void (*)(long, _GXColor))fn_8033DF50)(4, c);   // by-value call: the copy sits below the other color temporaries
     GXBegin(0x80, 3, 4);
     GX_WG_F32 = x0; GX_WG_F32 = y0; GX_WG_F32 = -0.5f; GX_WG_F32 = 0.0f; GX_WG_F32 = 0.0f;
     GX_WG_F32 = x1; GX_WG_F32 = y0; GX_WG_F32 = -0.5f; GX_WG_F32 = 1.0f; GX_WG_F32 = 0.0f;
@@ -1144,8 +1145,11 @@ inline __attribute__((always_inline)) void AFX_DrawQuadUV(float x0, float y0, fl
     GX_WG_F32 = x0; GX_WG_F32 = y1; GX_WG_F32 = -0.5f; GX_WG_F32 = 0.0f; GX_WG_F32 = 1.0f;
 }
 #define AFX_MAX(a, b) ((float)__fsel((a) - (b), (a), (b)))
-// NONMATCHING: 99.1% callee-saved f-register assignment of the pre-loop values and stack slot order of the loop color copies
+// NONMATCHING: 99.3% callee-saved f-register numbering of the pre-loop values (target keeps e0 above z, ours reuses b)
 void AFX_RadialBlur(float amount, float b, float cx, float cy) {
+    float z;
+    float m;
+    float ex;
     if (lbl_8054D268 != 0) {
         long n = 11;
         _GXColor col = {0xFF, 0xFF, 0xFF, 0xFF};
@@ -1157,16 +1161,16 @@ void AFX_RadialBlur(float amount, float b, float cx, float cy) {
         if (tmp == 0xFFFFFFFF) {
             return;
         }
-        float sa = f32_Sqrt(1.0f + amount);
+        amount = f32_Sqrt(1.0f + amount);
         float sb = (b > 1.0f) ? 1.0f : 1.0f / f32_Sqrt(b);
-        float z = f32_Sqrt(sa);
+        float z = f32_Sqrt(amount);
         float w = f32_Sqrt(sb);
         float e0 = fn_80016250((1.0f + cx) * (z - 1.0f));
         float e1 = fn_80016250((cx - 1.0f) * (z - 1.0f));
         float e2 = fn_80016250((1.0f + cy) * (z - 1.0f));
         float e3 = fn_80016250((cy - 1.0f) * (z - 1.0f));
         float ey = AFX_MAX(e2, e3);
-        float ex = AFX_MAX(e0, e1);
+        ex = AFX_MAX(e0, e1);
         float x0, x1, y0, y1;
         float m = AFX_MAX(ey, ex);
         AFX_PrepareBlending((_GXColorSrc)0, 1, 0, (_GXTevMode)0, (_GXBlendFactor)4, (_GXBlendFactor)5);
@@ -1220,17 +1224,15 @@ void AFX_RadialBlur(float amount, float b, float cx, float cy) {
         if (tmp == 0xFFFFFFFF) {
             return;
         }
-        float sa = f32_Sqrt(1.0f + amount);
+        amount = f32_Sqrt(1.0f + amount);
         float sb = (b > 1.0f) ? 1.0f : 1.0f / f32_Sqrt(b);
-        float z = f32_Sqrt(sa);
+        z = f32_Sqrt(amount);
         float w = f32_Sqrt(sb);
         float e0 = fn_80016250((1.0f + cx) * (z - 1.0f));
         float e1 = fn_80016250((cx - 1.0f) * (z - 1.0f));
         float e2 = fn_80016250((1.0f + cy) * (z - 1.0f));
         float e3 = fn_80016250((cy - 1.0f) * (z - 1.0f));
-        float ey = AFX_MAX(e2, e3);
-        float ex = AFX_MAX(e0, e1);
-        float m = AFX_MAX(ey, ex);
+        m = AFX_MAX(AFX_MAX(e2, e3), AFX_MAX(e0, e1));
         AFX_PrepareBlending((_GXColorSrc)0, 1, 0, (_GXTevMode)0, (_GXBlendFactor)4, (_GXBlendFactor)5);
         while (n-- != 0 && m > 0.0015625f) {
             RB()->FB_CopyEFB(tmp, 0, 0, (_GXTexFmt)6, 0, 0);

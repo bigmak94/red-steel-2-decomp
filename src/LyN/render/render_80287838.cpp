@@ -16,6 +16,7 @@ extern "C" void GXPixModeSync();
 extern "C" void GXInvalidateTexAll();
 class AFX_S_Buffers;
 extern "C" void fn_8028797C(AFX_S_Buffers* mgr, unsigned long idx);
+extern "C" unsigned long fn_802A61DC(float);   // float -> unsigned (__cvt_fp2unsigned)
 extern "C" void fn_8033C880();
 extern "C" void fn_8033C330();
 extern "C" void fn_802182C8(unsigned long* clr, unsigned long z);
@@ -177,6 +178,9 @@ extern "C" void fn_8020B248(long);
 extern "C" void fn_80231C6C(long, long, long);
 extern "C" void GXSetTevSwapModeTable(long id, long r, long g, long b, long a);
 extern "C" void GXSetTevKColor(long id, _GXColor c);
+// The original reaches GXSetTevKColor through an inline wrapper: its by-value colour temporary then sits in the lowest
+// stack slot of the caller (a direct call puts it first, above the other temporaries).
+inline void AFX_SetTevKColor(long id, _GXColor c) { GXSetTevKColor(id, c); }
 extern "C" void GXSetTevKColorSel(long stage, long sel);
 extern "C" void GXSetTevKAlphaSel(long id, long sel);
 extern "C" void WGL_SetAlphaUpdate__FUc(unsigned char);
@@ -209,8 +213,9 @@ struct AFX_S_DepthBlur : AFX_S {
     void Apply();
 };
 
-// NONMATCHING: 99.5% register allocation of the byte counters, stack slot of the KColor temporary, and
-// bl fn_802A61DC (= __cvt_fp2unsigned, not yet named); logic verified block by block
+// NONMATCHING: 99.7% only the last block (no depth buffer) differs, in the registers of colorUpd, the buffer products
+// and the hoisted 0x7F/0x55/0x3F/0 constants; logic verified block by block (float -> unsigned goes through the runtime
+// helper fn_802A61DC = __cvt_fp2unsigned)
 void AFX_S_DepthBlur::Apply() {
     if (lbl_8054D248 != 0 && lbl_8054E198 == 0 && lbl_8054D24C == 0) {
         unsigned char pass;
@@ -306,6 +311,7 @@ void AFX_S_DepthBlur::Apply() {
             fn_8033F860(0, 6, 7, 5, 7);
             fn_8033F900(0, 0xC, 0, 0, 1, 0);
             fn_8020B190(4, 0, 0, 7, 0);
+            unsigned char k;
             unsigned long taps;
             switch (f24) {
             case 1:
@@ -322,7 +328,7 @@ void AFX_S_DepthBlur::Apply() {
                 taps = 1;
                 break;
             }
-            for (unsigned char k = 0; k < taps; k++) {
+            for (k = 0; k < taps; k++) {
                 GXLoadTexObj((char*)f08 + buf[1] * 0x28 + 0x10, 0);
                 _GXColor c;
                 _GXColor w = lbl_8054FFF0;
@@ -364,10 +370,12 @@ void AFX_S_DepthBlur::Apply() {
         return;
     }
     if (lbl_8054D24C != 0) {
+        unsigned char pass;
+        unsigned char i;
         unsigned long passes = f24;
+        unsigned char k;
         if (lbl_8054E178->f890 != 0) WGL_SetAlphaUpdate__FUc(1);
         unsigned long buf[2];
-        unsigned char i;
         for (i = 0; i < 2; i++) {
             if ((buf[i] = fn_80287638(f08, 1, lbl_8054E178->f5C0, lbl_8054E178->f5C4, 6)) == 0xFFFFFFFF) {
                 while (i != 0) {
@@ -423,17 +431,17 @@ void AFX_S_DepthBlur::Apply() {
         AFX_PrepareBlending_Lite__F11_GXColorSrcUl(0, 1);
         fn_8020A740(0, 7, 0);
         GXSetCopyFilter(0, lbl_8054E178->f1AE5A, 0, lbl_8054E178->f1AE72);
-        for (unsigned char pass = 0; pass < passes; pass++) {
+        for (pass = 0; pass < passes; pass++) {
             if (2.0f * r <= 0.0015625f) break;
             fn_8020B190(7, 0, 0, 7, 0);
             fn_8021814C(2);
             WGL_SetBlendMode__F12_GXBlendMode14_GXBlendFactor14_GXBlendFactor10_GXLogicOp(0, 1, 0, 5);
-            unsigned long d = (unsigned long)(16777215.0f * -z) << 8;
+            unsigned long d = fn_802A61DC(16777215.0f * -z) << 8;
             unsigned long kc = ((d & 0xFF00) << 16) | (((d & 0xFF000000) >> 16) | (d & 0xFF0000));
             GXSetTevSwapModeTable(1, 2, 1, 0, 3);
             fn_80231C6C(0, 0, 1);
             fn_8033FCC0(1, 0, 1, 0xFF);
-            GXSetTevKColor(0, *(_GXColor*)&kc);
+            AFX_SetTevKColor(0, *(_GXColor*)&kc);
             GXSetTevKAlphaSel(0, 0);
             GXSetTevKColorSel(1, 0xC);
             GXSetTevKAlphaSel(1, 0);
@@ -487,7 +495,7 @@ void AFX_S_DepthBlur::Apply() {
                 taps = 1;
                 break;
             }
-            for (unsigned char k = 0; k < taps; k++) {
+            for (k = 0; k < taps; k++) {
                 GXLoadTexObj((char*)f08 + buf[1] * 0x28 + 0x10, 0);
                 _GXColor c;
                 _GXColor w = lbl_8054FFF4;
@@ -526,11 +534,15 @@ void AFX_S_DepthBlur::Apply() {
         return;
     }
     {
-        unsigned long passes = f24;
-        unsigned char alphaUpd = ((unsigned char*)lbl_8054E1C8)[0x131];
-        unsigned char colorUpd = ((unsigned char*)lbl_8054E1C8)[0x130];
+        unsigned char colorUpd;
+        unsigned char pass;
+        unsigned long passes;
+        unsigned char alphaUpd;
         unsigned long buf[2];
         unsigned char i;
+        passes = f24;
+        alphaUpd = ((unsigned char*)lbl_8054E1C8)[0x131];
+        colorUpd = ((unsigned char*)lbl_8054E1C8)[0x130];
         for (i = 0; i < 2; i++) {
             if ((buf[i] = fn_80287638(f08, 0, lbl_8054E178->f5C0, lbl_8054E178->f5C4, 6)) == 0xFFFFFFFF) {
                 while (i != 0) {
@@ -555,7 +567,7 @@ void AFX_S_DepthBlur::Apply() {
         f08->FB_CopyEFB(buf[0], 0, 0, (enum _GXTexFmt)6, 0, 0);
         AFX_PrepareBlending_Lite__F11_GXColorSrcUl(0, 1);
         GXSetCopyFilter(0, lbl_8054E178->f1AE5A, 0, lbl_8054E178->f1AE72);
-        for (unsigned char pass = 0; pass < passes; pass++) {
+        for (pass = 0; pass < passes; pass++) {
             fn_8020B190(7, 0, 0, 7, 0);
             WGL_SetBlendMode__F12_GXBlendMode14_GXBlendFactor14_GXBlendFactor10_GXLogicOp(1, 1, 0, 5);
             WGL_SetVtxDesc((enum _GXAttr)13, (enum _GXAttrType)0);
@@ -623,7 +635,8 @@ struct AFX_S_ColorCorrection : AFX_S {
     void Apply();
 };
 
-// EQUIVALENT: runtime helper not yet named (bl fn_802A61DC = __cvt_fp2unsigned); everything else matches
+// Colour correction: the float -> unsigned conversion is the runtime helper fn_802A61DC (= __cvt_fp2unsigned), called
+// by name so the symbol matches; on PC it is a plain (unsigned long) cast.
 void AFX_S_ColorCorrection::Apply() {
     unsigned long idx2;
     unsigned long idx;
@@ -716,7 +729,7 @@ void AFX_S_ColorCorrection::Apply() {
         bright -= 1.0f;
         if (bright > 0.0f) {
             while (bright > 0.0f) {
-                unsigned long v = 255.0f * bright;
+                unsigned long v = fn_802A61DC(255.0f * bright);
                 if (v > 0xFF) v = 0xFF;
                 col.r = col.g = col.b = v;
                 col.a = 0;
@@ -781,7 +794,6 @@ struct AFX_S_Remanence : AFX_S {
     void Apply();
 };
 
-// NONMATCHING: 99.9% the two by-value colour temporaries sit in swapped stack slots (logic verified)
 void AFX_S_Remanence::Apply() {
     _GXColor col = lbl_80550038;
     unsigned long idx = fn_80287638(f08, 0, lbl_8054E178->f5C0, lbl_8054E178->f5C4, 6);
@@ -792,7 +804,7 @@ void AFX_S_Remanence::Apply() {
     AFX_BigBlur__FfUlUl(f1C, 0xFFFFFFFF, f0C);
     AFX_PrepareBlending__F11_GXColorSrcUlUl10_GXTevMode14_GXBlendFactor14_GXBlendFactor(0, 1, 0, 3, 1, 4);
     col.a = lbl_8054F1B0 * f18;
-    GXSetTevKColor(0, col);
+    AFX_SetTevKColor(0, col);
     GXSetTevKAlphaSel(0, 0x1C);
     fn_8033F820(0, 0xF, 8, 0xC, 0xF);
     fn_8033F8A0(0, 0, 0, 0, 1, 0);
@@ -828,7 +840,7 @@ struct AFX_S_GodRay : AFX_S {
     void Apply();
 };
 
-// NONMATCHING: 96.9% float register allocation and scheduling of the inlined matrix transform (logic verified)
+// NONMATCHING: 99.2% register allocation only: `this`/idx and half/sx/sy take swapped GPRs/FPRs (logic verified)
 void AFX_S_GodRay::Apply() {
     float sy, half, len, inten, alpha, sx;
     _GXColor col = {0, 0, 0, 0xFF};
@@ -1182,7 +1194,7 @@ struct AFX_S_Aspi : AFX_S {
     void UpdateIndirectTex(float, float, float, float, unsigned char strength);
 };
 
-// NONMATCHING: 97.7% register allocation only (pure A-diffs; logic verified)
+// NONMATCHING: 98.3% register allocation only (c/cin GPRs and the float constant/`a` registers; logic verified)
 void AFX_S_Aspi::UpdateIndirectTex(float, float, float, float, unsigned char strength) {
     unsigned long c; unsigned long n; long cin; unsigned long inner; unsigned long bx, by, i, j, x, y; unsigned char* p;
     register float c05, c3;
@@ -1276,7 +1288,8 @@ void AFX_S_Aspi::UpdateIndirectTex(float, float, float, float, unsigned char str
 }
 
 // AFX_S_Aspi::Apply
-// NONMATCHING: 98.0% register allocation of the constant set-up (pure A-diffs; logic verified)
+// NONMATCHING: 98.0% the target keeps separate `li` copies of 0x140/0xF0 for the stores and the float conversions
+// (8 bytes larger); everything else is register allocation (logic verified)
 extern "C" void fn_8028B8C4(AFX_S_Aspi* self) {
     unsigned long sz = 0x1C0;
     unsigned long cx = 0x140;
@@ -1581,12 +1594,12 @@ void AFX_S_Water::RetrieveIndTexture() {
 
 // Out of address order: called (bl) from AFX_S_Glow::b_Prepare and AFX_S_Buffers::FB_CopyEFB, so it must not be
 // inlined into them (it is a separate function in the original).
-// NONMATCHING: 98% register allocation of the 16-bit mask update (logic verified)
 extern "C" void fn_8028797C(AFX_S_Buffers* mgr, unsigned long idx) {
+    unsigned short* g;   // declared first: this gives the target's add order (entry address before group address)
     if (idx >= 8) return;
     unsigned short gi = (unsigned short)(idx >> 2);
     unsigned short* e = (unsigned short*)((char*)mgr + idx * 0x28);
-    unsigned short* g = (unsigned short*)((char*)mgr + gi * 8);
+    g = (unsigned short*)((char*)mgr + gi * 8);
     unsigned short ev = e[0x18];
     g[2] = (unsigned short)(g[2] & ~ev);
     e[0x18] = 0;

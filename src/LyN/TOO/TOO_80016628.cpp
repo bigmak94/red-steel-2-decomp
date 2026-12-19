@@ -204,96 +204,111 @@ void BV_AABox::GetDistFromOOBox(const MTH_tt_TrMatrix&, const MTH_tt_Matrix44& m
     MTH_tt_Vector3 t14;
     MTH_tt_Vector3 t8;
     {
-        register float* _d = &T.m[0][0];
-        register const float* _s = &m.m[0][0];
-        register float c0, c1, nt, a1, ntz, a3, a5, a4, a0, a2;
-        // transpose the 3x3 (F reuses D's variable, m21 reuses C's: needed for the ps_mr row copies)
+        register const float* i = (const float*)&m;
+        register float* o = (float*)&T;
+        register float* t = (float*)&T + 12;
+        register float w0;
+        register float z = 0.0f;
+        register float x3;
+        register float p2;
+        register float p4;
+        register float vB;
+        register float x4;
+        register float p5;
+        register float p3;
+        register float p0;
+        register float vC;
+        register float x1;
+        register float vA;
+        register float vK;
+        register float vH;
+        register float x2;
+        register float x7;
+        register float x5;
+        register float x0;
+        register float vD;
+        register float vF;
+        register float one = 1.0f;
+        register float q2;
+        register float x6;
+        register float vJ;
+        register float vE;
+        register float p1;
         asm {
-            psq_l a0, 0x00(_s), 0, 0
-            psq_l a1, 0x10(_s), 0, 0
-            psq_l a2, 0x08(_s), 0, 0
-            ps_merge00 c0, a0, a1
-            ps_merge11 c1, a0, a1
-            psq_st c0, 0x00(_d), 0, 0
-            psq_l a3, 0x18(_s), 0, 0
-            psq_st c1, 0x10(_d), 0, 0
-            ps_merge00 c1, a2, a3
-            psq_l a4, 0x20(_s), 0, 0
-            psq_st c1, 0x20(_d), 0, 0
-            ps_merge11 c0, a4, a4
-            psq_l a5, 0x28(_s), 0, 0
-            stfs a5, 0x28(_d)
-            stfs a4, 0x08(_d)
-            stfs c0, 0x18(_d)
-            psq_l nt, 0x30(_s), 0, 0
-            ps_neg nt, nt
-            psq_st nt, 0x30(_d), 0, 0
-            lfs ntz, 0x38(_s)
-            fneg ntz, ntz
-            stfs ntz, 0x38(_d)
+            psq_l vA, 0x0(i), 0, 0
+            psq_l vB, 0x10(i), 0, 0
+            psq_l vC, 0x30(i), 0, 0
+            ps_merge00 vD, vA, vB
+            lfs vE, 0x38(i)
+            ps_merge11 vF, vA, vB
+            psq_l vA, 0x20(i), 0, 0
+            ps_neg vH, vC
+            psq_st vF, 0x10(o), 0, 0
+            ps_merge11 vF, vA, vA
+            fneg vE, vE
+            psq_l vJ, 0x8(i), 0, 0
+            psq_l vK, 0x18(i), 0, 0
+            psq_st vD, 0x0(o), 0, 0
+            ps_merge00 vD, vJ, vK
+            psq_l vJ, 0x28(i), 0, 0
+            stfs one, 0x3c(o)
+            stfs z, 0xc(o)
+            stfs z, 0x1c(o)
+            stfs z, 0x2c(o)
+            psq_st vD, 0x20(o), 0, 0
+            stfs vA, 0x8(o)
+            stfs vF, 0x18(o)
+            stfs vJ, 0x28(o)
+            psq_st vH, 0x0(t), 0, 0
+            stfs vE, 0x38(o)
+            psq_l p0, 0(t), 0, 0
+            psq_l p2, 0(o), 0, 0
+            psq_l p1, 8(t), 1, 0
+            ps_muls0 p3, p2, p0
+            psq_l p2, 0x10(o), 0, 0
+            psq_l p5, 0x18(o), 1, 0
+            ps_madds1 p4, p2, p0, p3
+            psq_l p2, 0x20(o), 0, 0
+            ps_madds0 p3, p2, p1, p4
+            psq_l p4, 0x8(o), 1, 0
+            ps_merge00 q2, p4, p5
+            psq_l p5, 0x28(o), 1, 0
+            psq_st p3, 0(t), 0, 0
+            ps_mul p4, p0, q2
+            ps_mul q2, p1, p5
+            ps_sum0 p4, p4, p5, p4
+            ps_add w0, q2, p4
+            psq_st w0, 8(t), 1, 0
         }
-        // translation row = -t, then transformed in place by the transposed rotation
-        _d[3] = 0.0f;
-        _d[7] = 0.0f;
-        _d[11] = 0.0f;
-        _d[15] = 1.0f;
         {
-            register float* _o = _d + 12;
-            register const float* _m = _d;
-            register const float* _v = _d + 12;
-            register float p3, p0, p2, p5, p4, p1, p6;
-            asm {
-                psq_l p0, 0(_v), 0, 0
-                psq_l p2, 0(_m), 0, 0
-                psq_l p1, 8(_v), 1, 0
-                ps_muls0 p3, p2, p0
-                psq_l p6, 0x10(_m), 0, 0
-                psq_l p5, 0x18(_m), 1, 0
-                ps_madds1 p4, p6, p0, p3
-                psq_l p2, 0x20(_m), 0, 0
-                ps_madds0 p3, p2, p1, p4
-                psq_l p4, 0x8(_m), 1, 0
-                ps_merge00 p2, p4, p5
-                psq_l p5, 0x28(_m), 1, 0
-                psq_st p3, 0(_o), 0, 0
-                ps_mul p4, p0, p2
-                ps_mul p2, p1, p5
-                ps_sum0 p0, p4, p5, p4
-                ps_add p0, p2, p0
-                psq_st p0, 8(_o), 1, 0
-            }
+        register float* oo = (float*)&out;
+        register const float* mm = (const float*)&T;
+        register const float* vin = (const float*)&center;
+        asm {
+            psq_l x7, 0x0(vin), 0, 0
+            psq_l x2, 0x0(mm), 0, 0
+            psq_l x5, 0x20(mm), 0, 0
+            ps_muls0 x4, x2, x7
+            psq_l x2, 0x10(mm), 0, 0
+            psq_l x6, 0x8(vin), 1, 0
+            psq_l x1, 0x30(mm), 0, 0
+            ps_madds1 x4, x2, x7, x4
+            psq_l x3, 0x18(mm), 1, 0
+            psq_l x0, 0x38(mm), 1, 0
+            ps_madds0 x4, x5, x6, x4
+            ps_add x4, x4, x1
+            psq_st x4, 0x0(oo), 0, 0
+            psq_l x4, 0x8(mm), 1, 0
+            ps_merge00 x2, x4, x3
+            psq_l x3, 0x28(mm), 1, 0
+            ps_mul x4, x7, x2
+            ps_mul x2, x6, x3
+            ps_sum0 x1, x4, x3, x4
+            ps_add x1, x2, x1
+            ps_add x0, x1, x0
+            psq_st x0, 0x8(oo), 1, 0
         }
     }
-    // out = center * T (vertex transform with the translation row)
-    {
-        register MTH_tt_Vector3* _o = &out;
-        register const float* _m = &T.m[0][0];
-        register const MTH_tt_Vector3* _v = &center;
-        register float t1, q2, g0, q3, t0, q4, q5, g1;
-        asm {
-            psq_l g0, 0(_v), 0, 0
-            psq_l q2, 0(_m), 0, 0
-            psq_l q5, 0x20(_m), 0, 0
-            ps_muls0 q4, q2, g0
-            psq_l q2, 0x10(_m), 0, 0
-            psq_l g1, 8(_v), 1, 0
-            psq_l t1, 0x30(_m), 0, 0
-            ps_madds1 q4, q2, g0, q4
-            psq_l q3, 0x18(_m), 1, 0
-            psq_l t0, 0x38(_m), 1, 0
-            ps_madds0 q4, q5, g1, q4
-            ps_add q4, q4, t1
-            psq_st q4, 0(_o), 0, 0
-            psq_l q4, 8(_m), 1, 0
-            ps_merge00 q2, q4, q3
-            psq_l q3, 0x28(_m), 1, 0
-            ps_mul q4, g0, q2
-            ps_mul q2, g1, q3
-            ps_sum0 t1, q4, q3, q4
-            ps_add t1, q2, t1
-            ps_add t0, t1, t0
-            psq_st t0, 8(_o), 1, 0
-        }
     }
     MTH_Vec3AbsEqual(&out);
     dots.x = MTH_f32_Vec3DotProduct(&size, (const MTH_tt_Vector3*)m.m[0]);

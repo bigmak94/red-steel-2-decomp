@@ -390,21 +390,22 @@ extern "C" void fn_800403C4(void* heap, void* p);
 
 // Constructor: when the lookup says the table is needed, allocates it and fills 255 quantised normals
 // (x, y, z scaled by 64 and truncated to bytes). R4 exact: UniqueNormalArray::UniqueNormalArray().
-// NONMATCHING: 92.4% target re-tests the stored flag as (flag != 0) (subic/subfe), and hoists &s after the table base
-// (logic verified; float -> byte stores need no cast: an (unsigned char) cast adds clrlwi)
+// NONMATCHING: 95.5% the target schedules the &s address after the table base (loop preheader order only; logic
+// verified; float -> byte stores need no cast: an (unsigned char) cast adds clrlwi)
+// `bool need = (self->f04 = (r == 0)); if (need)` keeps the bool materialised (subic/subfe) like the target.
 // Paired-single vector scale (dst = src * k) through compiler-allocated registers.
 #define CAM_VecScaleR(d, s, k) { register MTH_tt_Vector3* _d = (d); register const MTH_tt_Vector3* _s = (s); register float _k = (k);     register float _a, _b; asm { psq_l _a, 0(_s), 0, 0; psq_l _b, 8(_s), 1, 0; ps_muls0 _a, _a, _k; ps_muls0 _b, _b, _k;     psq_st _a, 0(_d), 0, 0; psq_st _b, 8(_d), 1, 0 } }
 extern "C" UniqueNormalArray* __ct__17UniqueNormalArrayFv(UniqueNormalArray* self) {
     unsigned long ok;
     long r = fn_8002F8E4(lbl_8042DEB8, &ok);
     if (ok == 0) r = 0;
-    long need = (r == 0);
-    self->f04 = need;
-    if (need != 0) {
+    bool need = (self->f04 = (r == 0));
+    if (need) {
         char* heap = fn_80007368(lbl_804A807C);
         void* pool = *(void**)(heap + 0x24);
         self->table = (unsigned char*)fn_800401B0(lbl_804A807C, 0x2FD, 0x20, pool);
         for (unsigned long i = 0; i < 0xFF; i++) {
+            unsigned char* t = self->table + i * 3;
             register const MTH_tt_Vector3* vp = &lbl_8042D2C0[i];
             MTH_tt_Vector3 s;
             register MTH_tt_Vector3* dst = &s;
@@ -418,7 +419,6 @@ extern "C" UniqueNormalArray* __ct__17UniqueNormalArrayFv(UniqueNormalArray* sel
                 psq_st p0, 0(dst), 0, 0
                 psq_st p1, 8(dst), 1, 0
             }
-            unsigned char* t = self->table + i * 3;
             t[0] = s.x;
             t[1] = s.y;
             t[2] = s.z;

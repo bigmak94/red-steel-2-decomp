@@ -175,7 +175,6 @@ extern "C" void fn_8027D718(K3D_SplashTex_* self) {
 }
 
 // ---- fn_8027D788: draw the splash texture with alpha, then time out after 2000 ticks ----
-// NONMATCHING: 84.7%, the target calls ScreenDisplay(tex, color, ...) with only two ul args set (r7 untouched); ours zeroes r7 and orders the color byte stores differently
 extern "C" void fn_8027D788(K3D_SplashTex_* self, unsigned char alpha) {
     _GXColor col;
     unsigned long unused;
@@ -371,22 +370,23 @@ extern "C" long fn_8027DDF4(K3D_texturelist* self, unsigned long big) {
     LOA_Request_ req;
     pCount = (char*)&count;
     pH = (char*)&h;
-    BIG* b = (BIG*)big;
+    // `big` is reused as the current loader handle (a separate BIG* local gets a different saved register)
     if (big != 0) {
-        lbl_8054E170 = b;
+        lbl_8054E170 = (BIG*)big;
     }
     if (big == 0) {
-        b = lbl_8054E170;
+        big = (unsigned long)lbl_8054E170;
     }
     count = fn_8002CC1C(&pCount, 2, 0);
     req.data = req.buf;
+    K3D_texture* t;
     for (unsigned short k = 0; k < count; k++) {
         if (lbl_8054E180 != 0) break;
-        K3D_texture* t = self->FindTexFromHTexData(fn_8002CCDC(&pH, 2, 0, 0), cursor);
+        t = self->FindTexFromHTexData(fn_8002CCDC(&pH, 2, 0, 0), cursor);
         if (t != 0 && t->u4 == 0 && t->u3C == 0) {
             t->u3C = &req;
             fn_800312A4(t->u38, &t->u3C, fn_8026EEA4, t, 0);
-            LOA_Resolve(b, 0);
+            LOA_Resolve((BIG*)big, 0);
             if (t->u3C != 0 && t->u3C->data != 0) {
                 lbl_8054E178->vf29(t);
             }
@@ -460,13 +460,20 @@ void K3D_texturelist::ReinitProcedural() {
 }
 
 // fn_8027E180: budget pass (computes memory use and steps mip levels down)
-// NONMATCHING: 97.8% budget pass; logic verified block by block, remaining diff is register allocation and one folded memLeft reload
+// The loop variables are declared first: the compiler hands out the saved registers in declaration order and the
+// target keeps the three inner-loop variables above the three outer counters.
 extern "C" void fn_8027E180(K3D_texturelist* self) {
+    unsigned short v31;
+    K3D_texture* tt;
+    unsigned short v29;
+    unsigned short var28;
+    long var27;
+    long var26;
     self->memTotal = 0;
     self->memUsed = 0;
-    long var26 = 0;
-    long var27 = -1;
-    unsigned short var28 = 0;
+    var28 = 0;
+    var27 = -1;
+    var26 = 0;
     for (unsigned short i = 0; i < self->count; i++) {
         K3D_texture* t = self->items[i].tex;
         if (t != 0) {
@@ -475,27 +482,27 @@ extern "C" void fn_8027E180(K3D_texturelist* self) {
         }
     }
     self->memLeft = (long)(self->budget - self->memUsed);
-    long v4 = self->memLeft;
-    while (self->memLeft < 0) {
-        unsigned short v29 = 0;
+    long v4;
+    while ((v4 = self->memLeft) < 0) {
+        v29 = 0;
         while (v29 <= var28) {
-            for (unsigned short v31 = 0; v31 < self->count; v31++) {
-                K3D_texture* t = self->items[v31].tex;
-                if (t != 0 && t->proc == 0 && t->u34 == 0 && t->u13 == v29) {
-                    if (t->u4 != 0) {
+            for (v31 = 0; v31 < self->count; v31++) {
+                tt = self->items[v31].tex;
+                if (tt != 0 && tt->proc == 0 && tt->u34 == 0 && tt->u13 == v29) {
+                    if (tt->u4 != 0) {
                         if (var26 == 0) {
                             continue;
                         }
-                        lbl_8054E178->vf30(t);
+                        lbl_8054E178->vf30(tt);
                     }
-                    self->memUsed -= t->u32_GetMemNeeded(1, 1);
-                    unsigned short cap = (unsigned short)(t->u8_GetNumMipMapLevel() - 1);
-                    unsigned short next = t->u24 + 1;
+                    self->memUsed -= tt->u32_GetMemNeeded(1, 1);
+                    unsigned short cap = (unsigned short)(tt->u8_GetNumMipMapLevel() - 1);
+                    unsigned short next = tt->u24 + 1;
                     if (next < cap) {
                         cap = next;
                     }
-                    t->u24 = (unsigned short)cap;
-                    self->memUsed += t->u32_GetMemNeeded(1, 1);
+                    tt->u24 = (unsigned short)cap;
+                    self->memUsed += tt->u32_GetMemNeeded(1, 1);
                     self->memLeft = (long)(self->budget - self->memUsed);
                     v4 = self->memLeft;
                     if (v4 > 0) {
