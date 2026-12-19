@@ -12,13 +12,22 @@ struct BV_OOBox { char p0[0x0C]; unsigned long refs; char p10[0x0C]; float e[3];
 struct K3D_VisualInstance;
 
 typedef void (*K3D_VFunc_)(void*);
+// Bounding volumes: one data word, then the vptr at +0x04 (vtable +0x14 = Update after an edit, +0x34 = GetBox).
+struct BV_Head_ { unsigned long w0; };
+struct BV_V_ : BV_Head_ {
+    virtual void vf0(); virtual void vf1(); virtual void vf2();
+    virtual void Update();                                      // +0x14
+    virtual void vf4(); virtual void vf5(); virtual void vf6(); virtual void vf7(); virtual void vf8();
+    virtual void vf9(); virtual void vf10();
+    virtual void GetBox(MTH_tt_Box* out);                       // +0x34
+};
 typedef void (*K3D_VFuncBox_)(void*, MTH_tt_Box*);
 
 extern "C" void Duplicate__19K3D_GraphicInstanceFRC19K3D_GraphicInstance(void* self, const void* src);
 extern "C" void SetBV__19K3D_GraphicInstanceFP17BV_BoundingVolume(void* self, void* bv);
 extern "C" void fn_80025170(void* p);
 extern "C" void fn_80036CC0(void* dst, const void* src);
-extern "C" void fn_8027DA78(void* p);
+extern "C" void fn_8027DA78(void* texMgr, void* tex);      // releases a texture reference
 extern "C" void LOA_AddRefToAddress__FPvl(void* p, long n);
 extern "C" void* fn_800B8378(long size);
 extern "C" void* __ct__8BV_OOBoxFv(void* p);
@@ -27,8 +36,7 @@ extern "C" void* __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(void* d, const void* 
 extern "C" char* lbl_8054E178;
 extern char lbl_804A807C[0x480];
 extern "C" void fn_800403C4(void* heap, void* p);
-extern "C" void fn_8027E3B4(void* p);
-typedef void (*K3D_VFuncUL_)(void*, unsigned long);
+extern "C" void fn_8027E3B4(void* k3d, void* tex);         // = fn_8027DA78(k3d + 0x498, tex)
 typedef void (*K3D_VFuncL_)(void*, long);
 
 void MTH_TransformBox(const MTH_tt_Box* in, MTH_tt_Box* out, const MTH_tt_Matrix44* m);
@@ -36,12 +44,13 @@ void MTH_SetDefaultBox(MTH_tt_Box* b);
 
 // K3D_ShadowInstance: vptr +0x00, size 0x158. Standalone: the base K3D_GraphicInstance is called by its symbol.
 struct K3D_ShadowInstance {
-    virtual void vf0();
-    virtual void vf1();
-    virtual void vf2();
-    virtual void vf3(long flag);                                // slot 3 (+0x0C)
-    virtual void vf4();
-    virtual void vf5();
+    // vtable (__vt__18K3D_ShadowInstance): +0x08 dtor (fn_802657CC), +0x0C UpdateBVChange, +0x10 fn_800FAB78,
+    // +0x14 Preprocess, +0x18 CleanIfOld, +0x1C GetSortInfo (K3D_GraphicInstance's).
+    virtual void vf0();                                         // +0x08 destructor
+    virtual void UpdateBVChange(BV_BoundingVolume* bv);         // +0x0C
+    virtual void vf2();                                         // +0x10
+    virtual void Preprocess(unsigned long t);                   // +0x14
+    virtual void CleanIfOld(unsigned long t);                   // +0x18
     BV_OOBox* box;                                              // +0x04
     char p08[0x0C - 0x08];
     unsigned long timeStamp;                                    // +0x0C (set by Preprocess)
@@ -72,11 +81,17 @@ struct K3D_ShadowInstance {
     void DuplicateShadow(const K3D_ShadowInstance& src);
     void Duplicate(const K3D_ShadowInstance& src);
     long b_IsMergeable(const K3D_ShadowInstance* o) const;
-    void UpdateBVChange(BV_BoundingVolume* unused);
-    void Preprocess(unsigned long t);
-    void CleanIfOld(unsigned long t);
     long b_Contains(K3D_VisualInstance* vi);
     void Render();
+};
+
+// Virtual interface shared by the K3D_GraphicInstance family (used for the K3D_VisualInstance at +0xB8).
+struct K3D_GraphicInstanceV_ {
+    virtual void vf0();                                         // +0x08 destructor
+    virtual void UpdateBVChange(BV_BoundingVolume* bv);         // +0x0C
+    virtual void vf2();                                         // +0x10
+    virtual void Preprocess(unsigned long t);                   // +0x14
+    virtual void CleanIfOld(unsigned long t);                   // +0x18
 };
 
 // K3D_VisualInstance (fields known from the ctor, dtor and the functions below; the rest is padding).
@@ -217,17 +232,16 @@ long K3D_ShadowInstance::b_IsMergeable(const K3D_ShadowInstance* o) const {
     return r7;
 }
 
-// NONMATCHING: 99.5% branch layout differs
 // 0x80265DC0
 void K3D_ShadowInstance::ReleaseTexture() {
     if (n11C != 0) {
-        fn_8027DA78(lbl_8054E178 + 0x498);
+        fn_8027DA78(lbl_8054E178 + 0x498, (void*)n11C);
         n11C = 0;
         n118 = 0;
     }
 }
 
-// NONMATCHING: 93.2% paired-single extent add scheduling differs
+// NONMATCHING: 93.5% paired-single extent add scheduling differs
 // 0x80265E0C
 void K3D_ShadowInstance::SetBox(BV_OOBox* b) {
     if ((BV_OOBox*)bv != b) {
@@ -256,14 +270,12 @@ void K3D_ShadowInstance::SetBox(BV_OOBox* b) {
             psq_st f0, 0(pe), 0, 0
         }
         me->e[2] = me->e[2] + s;
-        K3D_VFunc_* vt = *(K3D_VFunc_**)((char*)me + 4);
-        vt[5](me);
+        ((BV_V_*)me)->Update();
     } else {
         SetBV__19K3D_GraphicInstanceFP17BV_BoundingVolume(this, 0);
     }
 }
 
-// NONMATCHING: 100.0% per check, instruction-level difference not found
 // 0x80265F1C
 void K3D_ShadowInstance::SetMatrix(const MTH_tt_TrMatrix* m) {
     if (d0 & 0x10000000UL) {
@@ -271,7 +283,7 @@ void K3D_ShadowInstance::SetMatrix(const MTH_tt_TrMatrix* m) {
     } else {
         fn_80265FE4(this);
     }
-    vf3(0);
+    UpdateBVChange(0);
 }
 
 // 0x80265F7C
@@ -299,7 +311,14 @@ void* MTH_TrMatrixExtractMatrix44(MTH_tt_Matrix44* out, const MTH_tt_TrMatrix* i
     return __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3((char*)out + 0x30, &in->t);
 }
 
-// NONMATCHING: 85.6% lerp argument order and float constant scheduling differ
+inline __attribute__((always_inline)) void MTH_Matrix44Lerp_(MTH_tt_Matrix44* out, const MTH_tt_Matrix44* a, const MTH_tt_Matrix44* b, float t) {
+    MTH_Vec4Lerp((MTH_tt_Vector4*)out->m[0], (const MTH_tt_Vector4*)a->m[0], (const MTH_tt_Vector4*)b->m[0], t);
+    MTH_Vec4Lerp((MTH_tt_Vector4*)out->m[1], (const MTH_tt_Vector4*)a->m[1], (const MTH_tt_Vector4*)b->m[1], t);
+    MTH_Vec4Lerp((MTH_tt_Vector4*)out->m[2], (const MTH_tt_Vector4*)a->m[2], (const MTH_tt_Vector4*)b->m[2], t);
+    MTH_Vec4Lerp((MTH_tt_Vector4*)out->m[3], (const MTH_tt_Vector4*)a->m[3], (const MTH_tt_Vector4*)b->m[3], t);
+}
+
+// Matrix lerp is an inlined helper (4 row lerps); a plain call sequence schedules the args differently
 // 0x80265FE4 (unnamed; R4: K3D_ShadowInstance::ComputeMatrix())
 extern "C" void fn_80265FE4(K3D_ShadowInstance* self) {
     unsigned long first = 1;
@@ -313,10 +332,7 @@ extern "C" void fn_80265FE4(K3D_ShadowInstance* self) {
             fn_80036CC0(&self->mat, &e->mat);
             first = 0;
         } else {
-            MTH_Vec4Lerp((MTH_tt_Vector4*)((char*)self + 0xD8), (MTH_tt_Vector4*)((char*)self + 0xD8), (MTH_tt_Vector4*)((char*)e + 0xD8), 0.5f);
-            MTH_Vec4Lerp((MTH_tt_Vector4*)((char*)self + 0xE8), (MTH_tt_Vector4*)((char*)self + 0xE8), (MTH_tt_Vector4*)((char*)e + 0xE8), 0.5f);
-            MTH_Vec4Lerp((MTH_tt_Vector4*)((char*)self + 0xF8), (MTH_tt_Vector4*)((char*)self + 0xF8), (MTH_tt_Vector4*)((char*)e + 0xF8), 0.5f);
-            MTH_Vec4Lerp((MTH_tt_Vector4*)((char*)self + 0x108), (MTH_tt_Vector4*)((char*)self + 0x108), (MTH_tt_Vector4*)((char*)e + 0x108), 0.5f);
+            MTH_Matrix44Lerp_(&self->mat, &self->mat, &e->mat, 0.5f);
         }
     }
 }
@@ -345,38 +361,41 @@ void MTH_Vec4Lerp(MTH_tt_Vector4* out, const MTH_tt_Vector4* a, const MTH_tt_Vec
     }
 }
 
-// NONMATCHING: 90.8% asm merge block scheduling and register choice differ
+// NONMATCHING: 92.6% the min/max asm block is rescheduled in ours (the target keeps its text order; #pragma scheduling off makes the block exact but moves the C code)
 // 0x80266108 (R4 exact: K3D_ShadowInstance::UpdateBVChange(BV_BoundingVolume*); the argument is unused)
 void K3D_ShadowInstance::UpdateBVChange(BV_BoundingVolume* unused) {
     MTH_tt_Box tmp;
     MTH_tt_Box acc;
-    unsigned long first = 1;
+    register char* pl;
+    register char* pl2;
+    register char* ph;
+    register char* ph2;
+    unsigned long first;
+    unsigned long i;
+    first = 1;
     if (vi != 0) {
         char* vb = *(char**)((char*)vi + 4);
         if (vb != 0) {
-            K3D_VFuncBox_* vt = *(K3D_VFuncBox_**)(vb + 4);
-            vt[13](vb, &tmp);
+            ((BV_V_*)vb)->GetBox(&tmp);
             MTH_TransformBox(&tmp, &acc, (const MTH_tt_Matrix44*)((char*)this + 0xD8));
             first = 0;
         }
     }
     if (count != 0) {
-        for (unsigned long i = 0; i < count; i++) {
+        for (i = 0; i < count; i++) {
             K3D_ShadowInstance* e = *(K3D_ShadowInstance**)((char*)base + i * stride);
             BV_BoundingVolume* eb = e->bv;
             if (eb != 0) {
                 if (first != 0) {
-                    K3D_VFuncBox_* vt = *(K3D_VFuncBox_**)((char*)eb + 4);
-                    vt[13](eb, &acc);
+                    ((BV_V_*)eb)->GetBox(&acc);
                     first = 0;
                 } else {
-                    K3D_VFuncBox_* vt = *(K3D_VFuncBox_**)((char*)eb + 4);
-                    vt[13](eb, &tmp);
+                    ((BV_V_*)eb)->GetBox(&tmp);
                     // lo = componentwise min, hi = componentwise max (paired-single ps_sub / ps_sel)
-                    register char* pl = (char*)&acc + 0xC;
-                    register char* pl2 = (char*)&tmp + 0xC;
-                    register char* ph = (char*)&acc + 0x18;
-                    register char* ph2 = (char*)&tmp + 0x18;
+                    pl2 = (char*)&tmp + 0xC;
+                    pl = (char*)&acc + 0xC;
+                    ph2 = (char*)&tmp + 0x18;
+                    ph = (char*)&acc + 0x18;
                     asm {
                         psq_l f5, 0(pl), 0, 0
                         psq_l f4, 0(pl2), 0, 0
@@ -410,43 +429,36 @@ void K3D_ShadowInstance::UpdateBVChange(BV_BoundingVolume* unused) {
     ((BV_BoundingVolume*)nb)->Release();
 }
 
-// NONMATCHING: 99.6% one instruction scheduling difference
 // 0x80266298 (R4 exact: K3D_ShadowInstance::Preprocess(unsigned long))
 void K3D_ShadowInstance::Preprocess(unsigned long t) {
     timeStamp = t;
     if (*(unsigned long*)(lbl_8054E178 + 0x1AAB8) <= 1) f24 = lbl_8054E0E8;
     if (vi != 0 && t != *(unsigned long*)((char*)vi + 0xC)) {
-        K3D_VFuncUL_* vt = *(K3D_VFuncUL_**)vi;
-        vt[5](vi, t);
+        ((K3D_GraphicInstanceV_*)vi)->Preprocess(t);
     }
     for (unsigned long i = 0; i < count; i++) {
         K3D_ShadowInstance* e = *(K3D_ShadowInstance**)((char*)base + i * stride);
         if (i == 0) d0 = e->d0 | 0x02000000;
         if (t != e->timeStamp) {
-            K3D_VFuncUL_* vt = *(K3D_VFuncUL_**)e;
-            vt[5](e, t);
+            e->Preprocess(t);
         }
     }
 }
 
-// NONMATCHING: 93.2% register allocation differs
 // 0x80266374
 void K3D_ShadowInstance::CleanIfOld(unsigned long t) {
     if (vi != 0) {
-        K3D_VFuncUL_* vt = *(K3D_VFuncUL_**)vi;
-        vt[6](vi, t);
+        ((K3D_GraphicInstanceV_*)vi)->CleanIfOld(t);
     }
     for (unsigned long i = 0; i < count; i++) {
         K3D_ShadowInstance* e = *(K3D_ShadowInstance**)((char*)base + i * stride);
-        K3D_VFuncUL_* vt = *(K3D_VFuncUL_**)e;
-        vt[6](e, t);
+        e->CleanIfOld(t);
     }
 }
 
-// NONMATCHING: 99.7% register allocation differs
 // 0x802663FC
 long K3D_ShadowInstance::b_Contains(K3D_VisualInstance* v) {
-    if (vi == (void*)v) return 1;
+    if ((void*)v == vi) return 1;
     for (unsigned long i = 0; i < count; i++) {
         K3D_ShadowInstance* e = *(K3D_ShadowInstance**)((char*)base + i * stride);
         if (e->b_Contains(v) != 0) return 1;
@@ -454,14 +466,21 @@ long K3D_ShadowInstance::b_Contains(K3D_VisualInstance* v) {
     return 0;
 }
 
-// NONMATCHING: 99.7% register allocation differs
+// Object at K3D_VisualInstance+0xBC: only its Render virtual (vtable +0x48) is used here.
+struct K3D_VisObj_ {
+    virtual void vf0(); virtual void vf1(); virtual void vf2(); virtual void vf3(); virtual void vf4();
+    virtual void vf5(); virtual void vf6(); virtual void vf7(); virtual void vf8(); virtual void vf9();
+    virtual void vf10(); virtual void vf11(); virtual void vf12(); virtual void vf13(); virtual void vf14();
+    virtual void vf15();
+    virtual void Render();                                      // vtable +0x48
+};
+
 // 0x80266480
 void K3D_ShadowInstance::Render() {
     if (vi != 0) {
-        void* vis = *(void**)((char*)vi + 0xBC);
+        K3D_VisObj_* vis = *(K3D_VisObj_**)((char*)vi + 0xBC);
         if (vis != 0) {
-            K3D_VFunc_* vt = *(K3D_VFunc_**)vis;
-            vt[18](vis);
+            vis->Render();
         }
     }
     for (unsigned long i = 0; i < count; i++) {
@@ -526,11 +545,10 @@ extern "C" void* __ct__18K3D_VisualInstanceFv(void* self) {
     return self;
 }
 
-// NONMATCHING: 99.4% register allocation differs
 // 0x8026662C
 void K3D_VisualInstance::DestroyLightmap() {
     if (lightmap != 0) {
-        fn_8027E3B4(lbl_8054E178);
+        fn_8027E3B4(lbl_8054E178, lightmap);
         lightmap = 0;
     }
 }

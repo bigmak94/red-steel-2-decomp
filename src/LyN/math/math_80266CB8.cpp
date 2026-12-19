@@ -204,9 +204,7 @@ extern char lbl_8054E0F8;
 extern char lbl_8054E100;
 extern float lbl_8054E0E8;
 extern float lbl_8054F574;
-extern float lbl_8054F1D8;
 extern char* lbl_8054E194;
-extern float lbl_8054FC4C;
 
 // 0x80266CB8 (unnamed; R4: ComputeRenderMask)
 extern "C" void fn_80266CB8(K3D_VisualInstance* self) {
@@ -478,13 +476,12 @@ void K3D_VisualInstance::InvalidateAllColorVertexBuffer() {
     }
 }
 
-// NONMATCHING: 95% loop shape of the RLI search (logic verified)
+// The obj read goes through the raw byte offset (lwzx base,off) while the key uses the entry address.
 // 0x80267530 (unnamed; R4: po_FindSubMatAnim(unsigned long) const)
 extern "C" void* fn_80267530(K3D_VisualInstance* self, unsigned long key) {
     for (unsigned long i = 0; i < self->rliCount; i++) {
-        RLI_entry* e = (RLI_entry*)((char*)self->rli + i * 8);
-        if (e->key == key) {
-            return e->obj;
+        if (key == self->rli[i].key) {
+            return *(void**)((char*)self->rli + i * 8);
         }
     }
     return 0;
@@ -569,7 +566,6 @@ void K3D_VisualInstance::UpdateBVChange(BV_BoundingVolume* bv_) {
     }
 }
 
-// NONMATCHING: 92% register order of the dot-product terms and the constant load schedule (logic verified)
 // 0x8026780C
 void K3D_VisualInstance::GetSortInfo(MTH_tt_Vector3& pos, float& outDist, K3D_geometric_tt_SortingPlane_*& outPlane) const {
     K3D_S* root = lbl_8054E178;
@@ -580,10 +576,8 @@ void K3D_VisualInstance::GetSortInfo(MTH_tt_Vector3& pos, float& outDist, K3D_ge
         pos.y = vA8.y;
         pos.z = vA8.z;
     }
-    float d = root->f248 + (root->f238 * pos.z + (root->f218 * pos.x + root->f228 * pos.y));
-    outDist = d;
-    float cd = (float)a_cd;
-    outDist = lbl_8054FC4C * (lbl_8054F1D8 - cd) + d;
+    outDist = root->f248 + (root->f238 * pos.z + (root->f218 * pos.x + root->f228 * pos.y));
+    outDist += 5000.0f * (3.0f - (float)a_cd);
     outPlane = sortPlane;
 }
 
@@ -597,11 +591,13 @@ extern float lbl_8054D22C;
 extern float lbl_8054D230;
 extern float lbl_8054D234;
 
-// NONMATCHING: 84.6% GPR/FPR allocation order (dir/m/out, scale/falloff) and tail scheduling of the
-// paired-single point transform; every call, argument, constant and branch verified against the asm
+// NONMATCHING: 98.9% register allocation only: dir/outAlpha GPRs and scale/falloff/inv FPRs are colored in
+// another order (instruction stream identical except one load swap); logic verified block by block.
+// camPos is declared first on purpose (it shares a register with useCenter, as in the target).
 // 0x802678F4
 void K3D_VisualInstance::CalculateSubsurfaceTexgenMatrix(float scale, float falloff, unsigned long useCenter,
                                                          const MTH_tt_Vector3* dir, unsigned char* outAlpha) const {
+    MTH_tt_Vector3* camPos;
     MTH_tt_Matrix44* m = &lbl_804C1530;
     BV_Sphere sphere;
     MTH_tt_Vector3 v68;
@@ -623,22 +619,24 @@ void K3D_VisualInstance::CalculateSubsurfaceTexgenMatrix(float scale, float fall
     {
         register MTH_tt_Matrix44* _d = m;
         register const char* _s = (const char*)lbl_8054E178 + 0x350;
+        register float fb, fa;
         asm {
-            psq_l f1, 0x00(_s), 0, 0; psq_l f0, 0x08(_s), 0, 0; psq_st f0, 0x08(_d), 0, 0; psq_st f1, 0x00(_d), 0, 0
-            psq_l f1, 0x10(_s), 0, 0; psq_l f0, 0x18(_s), 0, 0; psq_st f0, 0x18(_d), 0, 0; psq_st f1, 0x10(_d), 0, 0
-            psq_l f1, 0x20(_s), 0, 0; psq_l f0, 0x28(_s), 0, 0; psq_st f0, 0x28(_d), 0, 0; psq_st f1, 0x20(_d), 0, 0
-            psq_l f1, 0x30(_s), 0, 0; psq_l f0, 0x38(_s), 0, 0; psq_st f0, 0x38(_d), 0, 0; psq_st f1, 0x30(_d), 0, 0
+            psq_l fa, 0x00(_s), 0, 0; psq_l fb, 0x08(_s), 0, 0; psq_st fb, 0x08(_d), 0, 0; psq_st fa, 0x00(_d), 0, 0
+            psq_l fa, 0x10(_s), 0, 0; psq_l fb, 0x18(_s), 0, 0; psq_st fb, 0x18(_d), 0, 0; psq_st fa, 0x10(_d), 0, 0
+            psq_l fa, 0x20(_s), 0, 0; psq_l fb, 0x28(_s), 0, 0; psq_st fb, 0x28(_d), 0, 0; psq_st fa, 0x20(_d), 0, 0
+            psq_l fa, 0x30(_s), 0, 0; psq_l fb, 0x38(_s), 0, 0; psq_st fb, 0x38(_d), 0, 0; psq_st fa, 0x30(_d), 0, 0
         }
     }
     if (useCenter != 0) {
         register MTH_tt_Vector3* _d = &v68;
         register const MTH_tt_Vector3* _s = &sphere.center;
+        register float z, xy;
         asm {
-            psq_l f1, 0(_s), 0, 0; psq_l f0, 8(_s), 1, 0; psq_st f1, 0(_d), 0, 0; psq_st f0, 8(_d), 1, 0
+            psq_l xy, 0(_s), 0, 0; psq_l z, 8(_s), 1, 0; psq_st xy, 0(_d), 0, 0; psq_st z, 8(_d), 1, 0
         }
         *outAlpha = 0xFF;
     } else {
-        MTH_tt_Vector3* camPos = (MTH_tt_Vector3*)((char*)lbl_8054E178 + 0x280);
+        camPos = (MTH_tt_Vector3*)((char*)lbl_8054E178 + 0x280);
         fn_80010CE0(&v38, &sphere.center, camPos);
         fn_80015FD4(&v20, dir, -lbl_8054D234 * sphere.radius);
         MTH_Vec3Add(&v14, &v38, &v20);
@@ -670,9 +668,11 @@ void K3D_VisualInstance::CalculateSubsurfaceTexgenMatrix(float scale, float fall
         if (1.0f != falloff) {
             fn_80010CE0(&v50, &sphere.center, &v68);
             PSVECMag(&v50);
-            float t = 1.0f - (1.0f + MTH_f32_Vec3DotProduct(&v8, dir));
+            float t = 1.0f + MTH_f32_Vec3DotProduct(&v8, dir);
+            t = 1.0f - t;
             t = 1.0f - t * t;
-            fn_80015FD4(&v44, &v50, (t * (lbl_8054D230 - lbl_8054D22C) + lbl_8054D22C) * (1.0f - falloff));
+            float k = t * (lbl_8054D230 - lbl_8054D22C) + lbl_8054D22C;
+            fn_80015FD4(&v44, &v50, k * (1.0f - falloff));
             MTH_Vec3Add(&v68, &v68, &v44);
         }
         fn_80015FD4(&v44, dir, -lbl_8054D228 * sphere.radius);
@@ -683,30 +683,30 @@ void K3D_VisualInstance::CalculateSubsurfaceTexgenMatrix(float scale, float fall
         register MTH_tt_Vector3* _o = &v5c;
         register const char* _m = (const char*)lbl_8054E178 + 0x210;
         register const MTH_tt_Vector3* _v = &v68;
-        register float vz, acc, vxy, w0, w1, w2, w3, c0, c1, c2, c3, t, p, q, sm, u, w;
+        register float A, vxy, vz, acc, fin, U, sum, c3, w3, w2, B;
         asm {
             psq_l vxy, 0(_v), 0, 0
-            psq_l w0, 0(_m), 0, 0
-            psq_l w2, 0x20(_m), 0, 0
+            psq_l A, 0(_m), 0, 0
             psq_l vz, 8(_v), 1, 0
-            ps_muls0 acc, w0, vxy
-            psq_l w1, 0x10(_m), 0, 0
-            psq_l w3, 0x30(_m), 0, 0
-            psq_l c1, 0x18(_m), 1, 0
-            ps_madds1 acc, w1, vxy, acc
+            ps_muls0 acc, A, vxy
+            psq_l A, 0x10(_m), 0, 0
+            ps_madds1 acc, A, vxy, acc
+            psq_l w2, 0x20(_m), 0, 0
             ps_madds0 acc, w2, vz, acc
+            psq_l w3, 0x30(_m), 0, 0
             ps_add acc, acc, w3
-            psq_l c3, 0x38(_m), 1, 0
             psq_st acc, 0(_o), 0, 0
-            psq_l c0, 8(_m), 1, 0
-            ps_merge00 t, c0, c1
-            psq_l c2, 0x28(_m), 1, 0
-            ps_mul p, vxy, t
-            ps_mul q, vz, c2
-            ps_sum0 sm, p, c2, p
-            ps_add u, q, sm
-            ps_add w, u, c3
-            psq_st w, 8(_o), 1, 0
+            psq_l acc, 8(_m), 1, 0
+            psq_l B, 0x18(_m), 1, 0
+            ps_merge00 A, acc, B
+            psq_l B, 0x28(_m), 1, 0
+            ps_mul acc, vxy, A
+            ps_mul A, vz, B
+            ps_sum0 sum, acc, B, acc
+            ps_add U, A, sum
+            psq_l c3, 0x38(_m), 1, 0
+            ps_add fin, U, c3
+            psq_st fin, 8(_o), 1, 0
         }
     }
     m->m[3][0] -= v5c.x;
@@ -723,15 +723,14 @@ void K3D_VisualInstance::CalculateSubsurfaceTexgenMatrix(float scale, float fall
     m->m[3][1] += 0.5f;
 }
 
-// NONMATCHING: 98.7% compiler-generated static guard (target uses lbl_8054E0F8)
+// NONMATCHING: 98.8% only the compiler-generated names of the local static, its guard (lbl_8054E0F8) and dtor record differ
 // 0x80267CF4
 void K3D_VisualInstance::ComputeCullDistanceFromFactor() {
     static BV_Sphere sphere;
     if (bv != 0) {
         bv->GetSphere(tr28, &sphere);
         if (sphere.radius > 0.0f) {
-            float scale = MTH_f32_TrMatrixGetMaxScaleDiag((const MTH_tt_TrMatrix*)tr28);
-            cullDist = factor * (lbl_8054E178->fD30 * sphere.radius * scale);
+            cullDist = factor * (lbl_8054E178->fD30 * sphere.radius * MTH_f32_TrMatrixGetMaxScaleDiag((const MTH_tt_TrMatrix*)tr28));
             lbl_8054E090->scene->UpdateInstanceSorting((K3D_GraphicInstance*)this);
         }
     }
@@ -745,15 +744,17 @@ void K3D_S::LIG_SetNoLight() {
     nB2C4 = 0;
 }
 
-// NONMATCHING: 90% extra compare-reuse branch after the root load (logic verified)
+// The repeated count test is in the original (the second beq reuses cr0); probably an inlined helper.
 // 0x80267DF0
 void ApplyHWLight() {
     if (lbl_8054E10C != 0) {
         char* p = (char*)lbl_8054E178 + 0x1B0C0;
-        GXLoadLightObjImm(p, 1);
-        for (unsigned long i = 1; i < lbl_8054E10C; i++) {
-            p += 0x40;
-            GXLoadLightObjImm(p, 1u << i);
+        if (lbl_8054E10C != 0) {
+            GXLoadLightObjImm(p, 1);
+            for (unsigned long i = 1; i < lbl_8054E10C; i++) {
+                p += 0x40;
+                GXLoadLightObjImm(p, 1u << i);
+            }
         }
     }
 }
