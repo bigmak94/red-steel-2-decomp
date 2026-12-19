@@ -14,7 +14,9 @@ struct K3D_material_atomic { char p0[0x18]; unsigned long f18; };   // +0x18 fla
 struct K3D_VisualInstance;
 struct K3D_VertexFormat;
 struct K3D_material;
-struct K3D_VertexBuffer { char p0[0x24]; unsigned char f24; };
+// Vertex buffer: stream offsets inside the locked storage (uv1 +0x00, uv2 +0x04, normals +0x10), flags at +0x24
+// (bit 1: normals compressed to 3 signed bytes).
+struct K3D_VertexBuffer { unsigned long uv0; unsigned long uv4; char p8[8]; unsigned long nrm10; char p14[0x24 - 0x14]; unsigned char f24; };
 struct K3D_VertexFormat { unsigned long flags0; };
 struct K3D_VisualInstance {                                 // fields read by Render, b_SetStaticGeometry, fn_8024E574
     char p0[0x10];
@@ -235,8 +237,9 @@ public:
 };
 
 // Object at K3D_geometric+0x98: virtual deleting destructor in slot 0.
-class K3D_geoAux98_ { public: virtual void Dtor(int del); };
+class K3D_geoAux98_ { public: virtual ~K3D_geoAux98_(); };
 
+class BIG_S;
 class K3D_geometric {
 public:
     virtual void vf0();
@@ -302,10 +305,12 @@ public:
     void DrawElements(K3D_VisualInstance* vi, K3D_material* mat, K3D_renderer* rd);
     void InvalidateAllColorVertexBuffer();
     void RemoveVertexBuffers();
-    void UpdateVertexFormat();
+    unsigned long UpdateVertexFormat();                     // returns the format bits (virtual slot 6)
     void GetDynamicPointVertexBuffer(K3D_VertexBuffer* vb, K3D_VisualInstance* vi);
     void GetDynamicNormalVertexBuffer(K3D_VertexBuffer* vb, K3D_VisualInstance* vi);
     void GetDynamicColor1VertexBuffer(K3D_VertexBuffer* vb, K3D_VisualInstance* vi);
+    void ComputeVertexBuffers(BIG_S* big);
+    void RedirectGeometricData();
 };
 
 // K3D_MeshComputeParam_Wii: four heap buffers at +0x24..+0x30.
@@ -315,6 +320,7 @@ struct K3D_MeshComputeParam_Wii_ { char p0[0x24]; void* b24; void* b28; void* b2
 class UniqueNormalArray {
 public:
     static UniqueNormalArray* po_GetInstance();
+    unsigned short GetBestNormalsApproximationIndex(const MTH_tt_Vector3* n) const;
     char p0[4];
     unsigned long n4;                                       // +0x04
 };
@@ -330,7 +336,8 @@ struct K3D_IBElem_ {                                        // 0x10 bytes
 };
 struct K3D_IBFmt_ {
     unsigned long count0;                                   // +0x00 entries written
-    char p4[8];
+    char p4[4];
+    unsigned long n8;                                       // +0x08 index count
     unsigned long kind;                                     // +0x0C index size in bytes (1, 2 or 4)
     char p10[4];
     void* data14;                                           // +0x14 destination buffer
@@ -341,9 +348,15 @@ public:
     virtual void vf1();
     virtual void vf2();
     virtual void AllocIndexData(unsigned long off, unsigned long size, unsigned long kind, unsigned long stride, unsigned long extra);
+    virtual void vf4();
+    virtual void SetElement(unsigned long i, K3D_IBElem_* src);
     unsigned long count;                                    // +0x04
     K3D_IBElem_* elems;                                     // +0x08
     K3D_IBFmt_** fmts;                                      // +0x0C one format per index buffer
+    char p10[2];
+    unsigned short u12;                                     // +0x12
+    char p14[0x2C - 0x14];
+    void* sorted2C;                                         // +0x2C sorted sets only: index table (2 bytes per index)
 };
 
 extern "C" unsigned long fn_802765CC(void* o);
@@ -355,7 +368,6 @@ extern "C" void fn_8024EEC0(void* self, void* src);
 
 // ---- 0x8024E178: K3D_geometric::Render(K3D_VisualInstance*)
 extern "C" bool fn_8024E574(K3D_geometric* self, K3D_VisualInstance* vi, K3D_VertexFormat* fmt, unsigned char* out);
-// NONMATCHING: 99.1% register allocation of the state stores
 void K3D_geometric::Render(K3D_VisualInstance* vi) {
     K3D_VertexFormat* spC;
     unsigned char sp8;
@@ -364,10 +376,10 @@ void K3D_geometric::Render(K3D_VisualInstance* vi) {
     lbl_8054E178->frame428 = (lbl_8054E178->vi430 != 0) ? lbl_8054E178->vi430->bCC : 0;
     lbl_8054E178->t454 = (K3D_tplTbl_*)vi->pC0;
     lbl_8054E178->u42C = vi->uBC;
-    lbl_8054E178->p440 = (char*)vi + 0x28;
+    lbl_8054E178->p440 = vi->p28;
     lbl_8054E178->f418 = vi->uC4;
     ((K3D_renderer*)lbl_8054E178->o104)->vf8();
-    ((K3D_S*)lbl_8054E178)->SetWorldMatrix((const MTH_tt_TrMatrix*)((char*)vi + 0x28));
+    ((K3D_S*)lbl_8054E178)->SetWorldMatrix((const MTH_tt_TrMatrix*)vi->p28);
     if (fmt9C == 0) {
         vf6();
     }
@@ -376,7 +388,7 @@ void K3D_geometric::Render(K3D_VisualInstance* vi) {
     }
     lbl_8054E178->f41C &= 0xF3F9F7E3UL;
     spC = (vi != 0) ? vi->fmt148 : fmt9C;
-    if (f10 != (f10 & spC->flags0)) {
+    if ((spC->flags0 & f10) != f10) {
         lbl_8054E178->vfm19E58->SetVertexFormat(&spC, spC->flags0 | f10);
         if (vi != 0) {
             vi->fmt148 = spC;
@@ -403,7 +415,6 @@ void K3D_geometric::Render(K3D_VisualInstance* vi) {
 }
 
 // ---- 0x8024E398: K3D_geometric::b_SetStaticGeometry(K3D_VisualInstance*, K3D_VertexFormat*, unsigned char&)
-// NONMATCHING: 99.9% stack frame is 0x30 bytes (target 0x50); the code matches
 bool K3D_geometric::b_SetStaticGeometry(K3D_VisualInstance* vi, K3D_VertexFormat* fmt, unsigned char& out) {
     lbl_8054E178->u434 = u24;
     lbl_8054E178->p444 = (unsigned char*)p28;
@@ -418,7 +429,7 @@ bool K3D_geometric::b_SetStaticGeometry(K3D_VisualInstance* vi, K3D_VertexFormat
     ApplyGeometryModifiers(1);
     out = 2;
     unsigned long cnt = 1;
-    void* bufs[3];
+    void* bufs[10];                                         // submit list: up to 10 streams
     bufs[0] = vb94;
     lbl_8054E178->dl410 = (K3D_drawList_*)o98;
     if ((flags & 0x1000) != 0) {
@@ -464,69 +475,82 @@ bool K3D_geometric::b_SetStaticGeometry(K3D_VisualInstance* vi, K3D_VertexFormat
 }
 
 // ---- 0x8024E574: K3D_geometric::b_SetDynamicGeometry(K3D_VisualInstance*, K3D_VertexFormat*, unsigned char&)
-// Logic follows the asm block by block; the byte-level scheduling is not matched yet.
 extern "C" void* fn_80276FD4(void* mgr);
 extern "C" void fn_802925D0(void* g);
 extern unsigned long lbl_8054FED8;
 extern unsigned long lbl_8054FEDC;
-// NONMATCHING: 80.5% logic follows the asm block by block; register allocation and block order differ
+// NONMATCHING: 98.4% register allocation; the compressed-normals bool is not materialised (subic/subfe) as in the target
+inline bool K3D_b_NormalsCompressed() { return (lbl_8054E178->f41C & 0x04000000UL) != 0; }
+inline __attribute__((always_inline)) void K3D_VB_SetFlag2(K3D_VertexBuffer* vb, bool on) {
+    if (on) {
+        vb->f24 |= 2;
+    } else {
+        vb->f24 = (unsigned char)(vb->f24 & ~2);
+    }
+}
 extern "C" bool fn_8024E574(K3D_geometric* self, K3D_VisualInstance* vi, K3D_VertexFormat* fmt, unsigned char* out) {
-    K3D_S_* s = lbl_8054E178;
+    void* arr[10];                                          // submit list: up to 10 streams
     K3D_VertexFormat* spC;
     K3D_VertexFormat* sp8;
-    void* arr[8];
-    s->frame428 = vi->bCC;
-    unsigned long inv = 0;                                  // bits of the buffers that are not valid this frame
+    lbl_8054E178->frame428 = vi->bCC;
+    unsigned long allValid = 1;                             // every dynamic buffer is valid for this frame/LOD
     unsigned long lck = 0;                                  // bits of the buffers locked this frame
-    GOM* g = self->po_GetGOM(GOM_Type_0, 0);
+    GOM* g = self->po_GetGOM((GOM_Type)2, 0);
     if (g != 0) {
-        unsigned char lod = ((GOM_skin*)g)->ApplyLOD();
+        unsigned long lod = ((GOM_skin*)g)->ApplyLOD();
         unsigned long bits = self->vf6() | (fmt->flags0 & 0x3000);
-        s->vfm19E58->SetVertexFormat(&g->fmtF8, bits);
+        lbl_8054E178->vfm19E58->SetVertexFormat(&g->fmtF8, bits);
         fmt = g->fmtF8;
         if ((bits & 0x20000000UL) != 0) {
-            s->frame428 |= ((unsigned long)(unsigned char)(lod + 1)) << 8;
+            lbl_8054E178->frame428 |= ((lod + 1) << 8) & 0xFF00;
             if ((g->flags & 0x10000) != 0) {
-                s->f41C |= 0x08000000UL;
+                lbl_8054E178->f41C |= 0x08000000UL;
             }
         }
     }
     unsigned long fl = fmt->flags0;
-    K3D_VertexBufferManager_Base* base = (K3D_VertexBufferManager_Base*)s->mgr8E0;
-    if ((fl & 0x100000) != 0 && !base->bAreFrameAndLODValid((K3D_VertexBuffer*)vi->p14C, s->frame428)) {
+    unsigned long inv = 0;                                  // bits of the buffers that are not valid this frame
+    unsigned long hasPt = fl & 0x100000;
+    if (hasPt != 0 && !((K3D_VertexBufferManager_Base*)lbl_8054E178->mgr8E0)->bAreFrameAndLODValid((K3D_VertexBuffer*)vi->p14C, lbl_8054E178->frame428)) {
         inv |= 0x100000;
+        allValid = 0;
     }
-    if ((fl & 0x200000) != 0 && !base->bAreFrameAndLODValid((K3D_VertexBuffer*)vi->p150, s->frame428)) {
+    unsigned long hasNrm = fl & 0x200000;
+    if (hasNrm != 0 && !((K3D_VertexBufferManager_Base*)lbl_8054E178->mgr8E0)->bAreFrameAndLODValid((K3D_VertexBuffer*)vi->p150, lbl_8054E178->frame428)) {
         inv |= 0x200000;
+        allValid = 0;
     }
-    if ((fl & 0x800000) != 0 && !base->bAreFrameAndLODValid((K3D_VertexBuffer*)vi->p154, s->frame428)) {
+    unsigned long hasCol = fl & 0x800000;
+    if (hasCol != 0 && !((K3D_VertexBufferManager_Base*)lbl_8054E178->mgr8E0)->bAreFrameAndLODValid((K3D_VertexBuffer*)vi->p154, lbl_8054E178->frame428)) {
         inv |= 0x800000;
+        allValid = 0;
     }
-    if ((fl & 0x20000000) != 0 && !base->bAreFrameAndLODValid((K3D_VertexBuffer*)vi->p15C, s->frame428)) {
+    unsigned long hasSkin = fl & 0x20000000;
+    if (hasSkin != 0 && !((K3D_VertexBufferManager_Base*)lbl_8054E178->mgr8E0)->bAreFrameAndLODValid((K3D_VertexBuffer*)vi->p15C, lbl_8054E178->frame428)) {
         inv |= 0x20000000;
+        allValid = 0;
     }
-    s->f41C &= 0xF3F9F7E3UL;
-    s->u434 = self->u24;
-    s->p444 = (unsigned char*)self->p28;
-    s->u438 = self->u30;
-    s->p448 = (unsigned char*)self->p34;
-    s->u43C = self->n3c;
-    s->u44C = (unsigned long)self->p40;
+    lbl_8054E178->f41C &= 0xF3F9F7E3UL;
+    lbl_8054E178->u434 = self->u24;
+    lbl_8054E178->p444 = (unsigned char*)self->p28;
+    lbl_8054E178->u438 = self->u30;
+    lbl_8054E178->p448 = (unsigned char*)self->p34;
+    lbl_8054E178->u43C = self->n3c;
+    lbl_8054E178->u44C = (unsigned long)self->p40;
     if ((self->f20 & 0x800) != 0) {
-        s->f41C |= 0x04000000UL;
+        lbl_8054E178->f41C |= 0x04000000UL;
     }
-    s->u8A0 = s->u8A8;
-    s->u8A4 = s->u8AC;
-    if (inv == 0 && g != 0 && ((GOM_vt*)g)->vf9() != 0) {
+    lbl_8054E178->u8A0 = lbl_8054E178->u8A8;
+    lbl_8054E178->u8A4 = lbl_8054E178->u8AC;
+    if (allValid != 0 && g != 0 && ((GOM_vt*)g)->vf9() != 0) {
         fn_802925D0(g);
     }
-    unsigned long cnt;
-    if (inv != 0) {
+    if (allValid == 0) {
+        lbl_8054E178->u42C = (unsigned long)self;
+        lbl_8054E178->p45C = 0;
+        lbl_8054E178->u460 = 0;
+        lbl_8054E178->u464 = 0;
         *out = 1;
-        s->u42C = (unsigned long)self;
-        s->p45C = 0;
-        s->u460 = 0;
-        s->u464 = 0;
         unsigned long idx = 0;
         unsigned long m24 = lbl_8054FED8;
         unsigned long m25 = lbl_8054FEDC;
@@ -535,10 +559,10 @@ extern "C" bool fn_8024E574(K3D_geometric* self, K3D_VisualInstance* vi, K3D_Ver
             while (node != 0) {
                 if (node->vf9() != 0) {
                     unsigned long t = node->GetFormatBits();
-                    if ((fl & 0x100000) != 0 && (t & 0x100000) != 0) {
+                    if (hasPt != 0 && (t & 0x100000) != 0) {
                         m24 = idx;
                     }
-                    if ((fl & 0x200000) != 0 && (t & 0x200000) != 0) {
+                    if (hasNrm != 0 && (t & 0x200000) != 0) {
                         m25 = idx;
                     }
                 }
@@ -548,62 +572,59 @@ extern "C" bool fn_8024E574(K3D_geometric* self, K3D_VisualInstance* vi, K3D_Ver
         }
         spC = 0;
         sp8 = 0;
-        unsigned long c1 = (unsigned long)fn_802765CC(self->o98);
-        unsigned long c2 = (unsigned long)fn_80276608(self->o98);
+        unsigned long c1 = fn_802765CC(self->o98);
+        unsigned long c2 = fn_80276608(self->o98);
         if (m24 != 0xFFFFFFFFUL) {
             lck |= 0x100000;
             if (vi->p14C == 0) {
-                vi->p14C = fn_80276FD4(s->mgr8E0);
+                vi->p14C = fn_80276FD4(lbl_8054E178->mgr8E0);
             }
-            s->mgr8E0->LockStorage(c1 * 12, s->frame428, (K3D_VertexBuffer*)vi->p14C, (void**)&spC, 0);
+            lbl_8054E178->mgr8E0->LockStorage(c1 * 12, lbl_8054E178->frame428, (K3D_VertexBuffer*)vi->p14C, (void**)&spC, 0);
         }
         if (m25 != 0xFFFFFFFFUL) {
             lck |= 0x200000;
             if (vi->p150 == 0) {
-                vi->p150 = fn_80276FD4(s->mgr8E0);
+                vi->p150 = fn_80276FD4(lbl_8054E178->mgr8E0);
             }
-            s->mgr8E0->LockStorage(c2 * 12, s->frame428, (K3D_VertexBuffer*)vi->p150, (void**)&sp8, 0);
+            lbl_8054E178->mgr8E0->LockStorage(c2 * 12, lbl_8054E178->frame428, (K3D_VertexBuffer*)vi->p150, (void**)&sp8, 0);
         }
         idx = 0;
-        s->f41C |= 0x01800000UL;
+        lbl_8054E178->f41C |= 0x01800000UL;
         node = self->list64;
         while (node != 0) {
             node->owner = self;
             if (node->vf9() != 0) {
                 if (m24 == idx) {
-                    s->f41C &= 0xFF7FFFFFUL;
-                    s->u8A4 = (unsigned long)spC;
+                    lbl_8054E178->f41C &= ~0x00800000UL;
+                    lbl_8054E178->u8A4 = (unsigned long)spC;
                 }
                 if (m25 == idx) {
-                    s->f41C &= 0xFEFFFFFFUL;
-                    s->u8A0 = (unsigned long)sp8;
+                    lbl_8054E178->f41C &= ~0x01000000UL;
+                    lbl_8054E178->u8A0 = (unsigned long)sp8;
                 }
                 node->vf10();
             }
             node = node->next8;
             idx++;
         }
-        if ((s->f41C & 0x01800000UL) != 0x01800000UL) {
-            if ((s->f41C & 0x800000UL) == 0) {
-                MEM_M_clearmemDC(spC, c1 * 12);
-                memcpy(spC, s->p444, c1 * 12);
+        unsigned long f = lbl_8054E178->f41C;
+        if ((f & 0x01800000UL) != 0x01800000UL) {
+            if ((f & 0x800000UL) == 0) {
+                unsigned long size = c1 * 12;
+                MEM_M_clearmemDC(spC, size);
+                memcpy(spC, lbl_8054E178->p444, size);
             }
-            if ((s->f41C & 0x01000000UL) == 0) {
-                MEM_M_clearmemDC(sp8, c1 * 12);
-                memcpy(sp8, s->p448, c2 * 12);
+            if ((lbl_8054E178->f41C & 0x01000000UL) == 0) {
+                MEM_M_clearmemDC(sp8, c1 * 12);             // engine bug: cleared with the point count
+                memcpy(sp8, lbl_8054E178->p448, c2 * 12);
             }
         }
         if (m24 != 0xFFFFFFFFUL) {
-            fn_8024EEC0(s->mgr8E0, vi->p14C);
+            fn_8024EEC0(lbl_8054E178->mgr8E0, vi->p14C);
         }
         if (m25 != 0xFFFFFFFFUL) {
-            fn_8024EEC0(s->mgr8E0, vi->p150);
-            K3D_VertexBuffer* vb = (K3D_VertexBuffer*)vi->p150;
-            if ((s->f41C & 0x04000000UL) != 0) {
-                vb->f24 = (unsigned char)(vb->f24 | 2);
-            } else {
-                vb->f24 = (unsigned char)(vb->f24 & 0xFD);
-            }
+            fn_8024EEC0(lbl_8054E178->mgr8E0, vi->p150);
+            K3D_VB_SetFlag2((K3D_VertexBuffer*)vi->p150, K3D_b_NormalsCompressed());
         }
         if ((inv & 0x800000) != 0) {
             if ((vi->u10 & 0x40000000UL) != 0) {
@@ -616,72 +637,75 @@ extern "C" bool fn_8024E574(K3D_geometric* self, K3D_VisualInstance* vi, K3D_Ver
     }
     // buffer array for the submit: own vertex buffer, then the color buffers
     arr[0] = self->vb94;
-    cnt = 1;
-    s->dl410 = (K3D_drawList_*)self->o98;
+    unsigned long cnt = 1;
+    lbl_8054E178->dl410 = (K3D_drawList_*)self->o98;
     if ((fl & 0x1000) != 0) {
-        void* c = 0;
+        void* c;
         if (vi->i104 >= 0) {
             c = self->po_GetColorVertexBuffer((unsigned long)vi->i104, 0);
-        }
-        if (c == 0) {
-            c = s->pEC;
+            if (c == 0) {
+                c = lbl_8054E178->pEC;
+            }
+        } else {
+            c = lbl_8054E178->pEC;
         }
         cnt = 2;
         arr[1] = c;
     }
     if ((fl & 0x2000) != 0) {
-        void* c = 0;
+        void* c;
         if (vi->i108 >= 0) {
             c = self->po_GetColorVertexBuffer((unsigned long)vi->i108, 0);
+            if (c == 0) {
+                c = lbl_8054E178->pEC;
+            }
+        } else {
+            c = lbl_8054E178->pEC;
         }
-        if (c == 0) {
-            c = s->pEC;
-        }
-        arr[cnt] = c;
-        cnt++;
+        arr[cnt++] = c;
     }
-    if (inv != 0) {
-        if ((fl & 0x100000) != 0) {
+    if (allValid == 0) {
+        if (hasPt != 0) {
             if ((lck & 0x100000) == 0) {
                 if (vi->p14C == 0) {
-                    vi->p14C = fn_80276FD4(s->mgr8E0);
+                    vi->p14C = fn_80276FD4(lbl_8054E178->mgr8E0);
                 }
                 self->GetDynamicPointVertexBuffer((K3D_VertexBuffer*)vi->p14C, vi);
             }
             arr[cnt++] = vi->p14C;
         }
-        if ((fl & 0x200000) != 0) {
+        if (hasNrm != 0) {
             if ((lck & 0x200000) == 0) {
                 if (vi->p150 == 0) {
-                    vi->p150 = fn_80276FD4(s->mgr8E0);
+                    vi->p150 = fn_80276FD4(lbl_8054E178->mgr8E0);
                 }
                 self->GetDynamicNormalVertexBuffer((K3D_VertexBuffer*)vi->p150, vi);
             }
             arr[cnt++] = vi->p150;
         }
-        if ((fl & 0x800000) != 0) {
+        if (hasCol != 0) {
             if (vi->p154 == 0) {
-                vi->p154 = fn_80276FD4(s->mgr8E0);
+                vi->p154 = fn_80276FD4(lbl_8054E178->mgr8E0);
             }
             self->GetDynamicColor1VertexBuffer((K3D_VertexBuffer*)vi->p154, vi);
             arr[cnt++] = vi->p154;
         }
-        if ((fl & 0x20000000) != 0) {
+        if (hasSkin != 0) {
             arr[cnt++] = vi->p15C;
             arr[cnt++] = vi->p160;
             arr[cnt++] = vi->p164;
         }
     } else {
-        if ((fl & 0x100000) != 0) {
+        if (hasPt != 0) {
             arr[cnt++] = vi->p14C;
         }
-        if ((fl & 0x200000) != 0) {
+        if (hasNrm != 0) {
             arr[cnt++] = vi->p150;
         }
-        if ((fl & 0x800000) != 0) {
+        if (hasCol != 0) {
             arr[cnt++] = vi->p154;
         }
-        if ((fl & 0x20000000) != 0) {
+        if (hasSkin != 0) {
             arr[cnt++] = vi->p15C;
             arr[cnt++] = vi->p160;
             arr[cnt++] = vi->p164;
@@ -702,7 +726,6 @@ extern "C" unsigned long fn_8024EE10() {
 }
 
 // ---- 0x8024EE18: MEM_M_clearmemDC(void*, unsigned long): zero a buffer, using DCZeroRange on the cache-aligned middle
-// NONMATCHING: 92.9% loop and branch layout differs (register allocation)
 void MEM_M_clearmemDC(void* p, unsigned long n) {
     char* a = (char*)(((unsigned long)p + 31) & ~31UL);
     unsigned long head = (unsigned long)a - (unsigned long)p;
@@ -713,9 +736,8 @@ void MEM_M_clearmemDC(void* p, unsigned long n) {
         for (unsigned long i = 0; i < head; i++) {
             *q++ = 0;
         }
-        q = (char*)p + body;
-        for (unsigned long i = 0; i < n - body; i++) {
-            *q++ = 0;
+        for (unsigned long i = body; i < n; i++) {
+            ((char*)p)[i] = 0;
         }
     } else {
         memset(p, 0, n);
@@ -731,27 +753,32 @@ extern "C" void fn_8024EEC0(void* self, void* src) {
 }
 
 // ---- 0x8024EEFC: K3D_geometric::b_CanDrawBatch(K3D_material_atomic**)
-// NONMATCHING: 91.8% register allocation of the table pointers; store placed before the test
+// NONMATCHING: 95.1% volatile register choice of the root/table pointers; *out stored before the subic
 bool K3D_geometric::b_CanDrawBatch(K3D_material_atomic** out) {
-    K3D_S_* s = lbl_8054E178;
+    unsigned long ok;
+    unsigned long a;
+    unsigned long* t;
+    unsigned long* m;
+    unsigned long cnt;
+    K3D_tplTbl_* tbl;
+    K3D_S_* s;
+    s = lbl_8054E178;
     if (s->o104->f18 == 0) {
         return false;
     }
     if (b8C == 0) {
         return false;
     }
-    K3D_tplTbl_* tbl = s->t454;
-    unsigned long* m = m84;
-    unsigned long cnt = tbl->n14;
+    tbl = s->t454;
+    cnt = tbl->n14;
+    m = m84;
+    t = tbl->a10;
     if (n88 < cnt) {
         cnt = n88;
     }
-    unsigned long* t = tbl->a10;
-    unsigned long ok;
     do {
-        unsigned long a = *m++;
-        unsigned long b = *t++;
-        if (a != (a & b)) {
+        a = *m++;
+        if (a != (a & *t++)) {
             ok = 0;
             goto done;
         }
@@ -762,19 +789,22 @@ done:
         return false;
     }
     K3D_material_atomic* r = (K3D_material_atomic*)fn_8022AAD8(tbl, idx8D, elems[idx8D].id, s->vi430);
-    bool nz = r != 0;
     *out = r;
-    return nz;
+    return r != 0;
 }
 
 // ---- 0x8024EFE8: K3D_geometric::DrawElements(K3D_VisualInstance*, K3D_material*, K3D_renderer*)
-// NONMATCHING: 98.5% register allocation in the draw loop
+// NONMATCHING: 99.9% operand order of the idx8D + b8E add
 void K3D_geometric::DrawElements(K3D_VisualInstance* vi, K3D_material* mat, K3D_renderer* rd) {
+    unsigned long mask;
+    unsigned long n;
+    unsigned long i;
+    K3D_drawList_* dl;
     K3D_material_atomic* sp8 = 0;
-    K3D_drawList_* dl = lbl_8054E178->dl410;
-    unsigned long mask = rd->mask14;
-    unsigned long n = dl->count4;
-    unsigned long i = 0;
+    dl = lbl_8054E178->dl410;
+    mask = rd->mask14;
+    n = dl->count4;
+    i = 0;
     if (b8C != 0) {
         n -= 1;
     }
@@ -782,7 +812,7 @@ void K3D_geometric::DrawElements(K3D_VisualInstance* vi, K3D_material* mat, K3D_
         if (mask & sp8->f18) {
             rd->DrawBatch(b8F, sp8);
         }
-        i = b8E + idx8D;
+        i = (unsigned long)idx8D + b8E;
     }
     while (i < n) {
         K3D_material_atomic* m = (K3D_material_atomic*)fn_8022AAD8(mat, i, (unsigned short)dl->elems8[i].w0, vi);
@@ -795,45 +825,35 @@ void K3D_geometric::DrawElements(K3D_VisualInstance* vi, K3D_material* mat, K3D_
 }
 
 // ---- 0x8024F100: CopyIBDataWithoutDegenerate(K3D_IndexBufferSet*, unsigned long, void*, unsigned short*, unsigned short*, unsigned long)
-// NONMATCHING: 90.6% per-kind store code is laid out differently (size +16)
 void CopyIBDataWithoutDegenerate(K3D_IndexBufferSet* ibs, unsigned long idx, void* dst, unsigned short* src, unsigned short* remap, unsigned long count) {
-    K3D_IBFmt_* fmt = ibs->fmts[idx];
-    unsigned long written = 0;
+    K3D_IBElem_* e;
+    unsigned long i;
+    unsigned long j;
+    K3D_IBFmt_* fmt;
+    unsigned long written;
+    fmt = ibs->fmts[idx];
+    written = 0;
     bool any = false;
-    for (unsigned long i = 0; i < ibs->count; i++) {
-        K3D_IBElem_* e = &ibs->elems[i];
+    for (i = 0; i < ibs->count; i++) {
+        e = &ibs->elems[i];
         if (e->w0 == 0xFFFFFFFEUL) {
             return;
         }
         if (e->n8 != 0) {
-            for (unsigned long j = 0; j < e->n8; j++) {
-                K3D_IBRec_* rec = &e->recs[j];
+            for (j = 0; j < e->n8; j++) {
                 if (fmt != 0) {
-                    for (unsigned long k = 0; k < rec->b; k++) {
+                    for (unsigned long k = 0; k < e->recs[j].b; k++, written++) {
                         switch (fmt->kind) {
                         case 1:
-                            if (remap != 0) {
-                                ((unsigned char*)dst)[written] = (unsigned char)remap[src[rec->a + e->base4 + k]];
-                            } else {
-                                ((unsigned char*)dst)[written] = (unsigned char)src[rec->a + e->base4 + k];
-                            }
+                            ((unsigned char*)dst)[written] = remap ? (unsigned char)remap[src[k + (e->base4 + e->recs[j].a)]] : (unsigned char)src[k + (e->base4 + e->recs[j].a)];
                             break;
                         case 2:
-                            if (remap != 0) {
-                                ((unsigned short*)dst)[written] = remap[src[rec->a + e->base4 + k]];
-                            } else {
-                                ((unsigned short*)dst)[written] = src[rec->a + e->base4 + k];
-                            }
+                            ((unsigned short*)dst)[written] = remap ? remap[src[k + (e->base4 + e->recs[j].a)]] : src[k + (e->base4 + e->recs[j].a)];
                             break;
                         case 4:
-                            if (remap != 0) {
-                                ((unsigned long*)dst)[written] = remap[src[rec->a + e->base4 + k]];
-                            } else {
-                                ((unsigned long*)dst)[written] = src[rec->a + e->base4 + k];
-                            }
+                            ((unsigned long*)dst)[written] = remap ? remap[src[k + (e->base4 + e->recs[j].a)]] : src[k + (e->base4 + e->recs[j].a)];
                             break;
                         }
-                        written++;
                     }
                 }
             }
@@ -846,29 +866,17 @@ void CopyIBDataWithoutDegenerate(K3D_IndexBufferSet* ibs, unsigned long idx, voi
     switch (fmt->kind) {
     case 1:
         for (unsigned long k = 0; k < count; k++) {
-            if (remap != 0) {
-                ((unsigned char*)dst)[k] = (unsigned char)remap[src[k]];
-            } else {
-                ((unsigned char*)dst)[k] = (unsigned char)src[k];
-            }
+            ((unsigned char*)dst)[k] = remap ? (unsigned char)remap[src[k]] : (unsigned char)src[k];
         }
         break;
     case 2:
         for (unsigned long k = 0; k < count; k++) {
-            if (remap != 0) {
-                ((unsigned short*)dst)[k] = remap[src[k]];
-            } else {
-                ((unsigned short*)dst)[k] = src[k];
-            }
+            ((unsigned short*)dst)[k] = remap ? remap[src[k]] : src[k];
         }
         break;
     case 4:
         for (unsigned long k = 0; k < count; k++) {
-            if (remap != 0) {
-                ((unsigned long*)dst)[k] = remap[src[k]];
-            } else {
-                ((unsigned long*)dst)[k] = src[k];
-            }
+            ((unsigned long*)dst)[k] = remap ? remap[src[k]] : src[k];
         }
         break;
     }
@@ -876,11 +884,13 @@ void CopyIBDataWithoutDegenerate(K3D_IndexBufferSet* ibs, unsigned long idx, voi
 
 // ---- 0x8024F3D0: u32_GetIBSizeWithoutDegenerateTriangles(K3D_IndexBufferSet*, unsigned long)
 
-// NONMATCHING: 97.7% loop register allocation
 unsigned long u32_GetIBSizeWithoutDegenerateTriangles(K3D_IndexBufferSet* ibs, unsigned long def) {
-    unsigned long total = 0;
-    for (unsigned long i = 0; i < ibs->count; i++) {
-        K3D_IBElem_* e = &ibs->elems[i];
+    K3D_IBElem_* e;
+    unsigned long total;
+    unsigned long i;
+    total = 0;
+    for (i = 0; i < ibs->count; i++) {
+        e = &ibs->elems[i];
         if (e->w0 == 0xFFFFFFFEUL) {
             return def;
         }
@@ -890,10 +900,10 @@ unsigned long u32_GetIBSizeWithoutDegenerateTriangles(K3D_IndexBufferSet* ibs, u
             }
         }
     }
-    if (total == 0) {
-        return def;
+    if (total != 0) {
+        def = total;
     }
-    return total;
+    return def;
 }
 
 // ---- 0x8024F45C: ComputeColorVertexBuffersFromD3DToWii(K3D_geometric*, K3D_IndexBufferSet*, unsigned long&)
@@ -918,7 +928,7 @@ extern "C" unsigned long fn_80276644(void* o);
 extern "C" void* memset_generic(void* p, int c, unsigned long n);
 extern "C" void* memcpy(void* d, const void* s, unsigned long n);
 
-// NONMATCHING: 93.7% register allocation of the CopyIB argument setup
+// NONMATCHING: 97.6% register allocation of the unique count and the source index pointer (r28/r24 swapped)
 extern "C" void fn_8024F45C(GeoF_* g, K3D_IndexBufferSet* ibs, unsigned long* cnt) {
     unsigned long n31, kind;
     GeoHdr2_* hdr;
@@ -952,8 +962,9 @@ extern "C" void fn_8024F45C(GeoF_* g, K3D_IndexBufferSet* ibs, unsigned long* cn
         unsigned short* src = hdr->src14;
         unsigned long size = u32_GetIBSizeWithoutDegenerateTriangles(ibs, n31);
         ibs->AllocIndexData(*cnt, size, kind, 0x18, 0);
-        CopyIBDataWithoutDegenerate(ibs, *cnt, ibs->fmts[*cnt]->data14, src, remap, n31);
-        ibs->fmts[*cnt]->count0 = n28;
+        K3D_IBFmt_* f = ibs->fmts[*cnt];
+        CopyIBDataWithoutDegenerate(ibs, *cnt, f->data14, src, remap, n31);
+        f->count0 = n28;
         (*cnt)++;
     }
 }
@@ -1017,8 +1028,395 @@ bool K3D_geometric::b_AreGlobalNormalsAllowed() {
     return false;
 }
 
+// ---- 0x8024F7B8: K3D_geometric::ComputeVertexBuffers(BIG_S*): builds the Wii vertex buffer and index-buffer set
+// from the per-stream source arrays (points, normals, uv1, uv2) and their index tables. Sorted geometry (f20 bit 3)
+// gets one interleaved-per-stream buffer indexed by the vertex number; other geometry keeps one index buffer per
+// stream with the degenerate triangles removed.
+class K3D_SortedIndexBufferSet;
+extern "C" K3D_IndexBufferSet* __ct__24K3D_SortedIndexBufferSetFUl(void* p, unsigned long n);
+extern "C" K3D_IndexBufferSet* fn_80275D18(void* p, unsigned long n, unsigned long nbufs, unsigned short u);   // K3D_IndexBufferSet ctor
+extern "C" void* fn_80040290(void* heap, unsigned long size);                        // temporary alloc
+extern "C" void fn_80040488(void* heap, void* p);                                    // temporary free
+extern "C" void fn_80245AD0(void* mgr, void* vb, void** out, long b);                // lock static storage
+extern "C" void fn_80245BF4(void* mgr, void* vb, long b);                            // unlock
+// Allocation tag stack of the K3D heap (fn_80007368): cur at +0x24, tag stack indexed by +0x20.
+struct HeapTags_ { unsigned long stack[8]; long idx20; unsigned long cur24; };
+inline __attribute__((always_inline)) bool K3D_b_ColStream(unsigned long dyn, unsigned long n) { return lbl_8054E178->f19E70 != 0 && dyn == 0 && n != 0; }
+inline unsigned long K3D_u32_ColStream(bool b) { return b ? 1 : 0; }
+inline void* K3D_HeapAlloc(unsigned long size) {
+    return fn_800400DC(lbl_804A807C, size, (void*)((HeapTags_*)fn_80007368(lbl_804A807C))->cur24);
+}
+struct K3D_MeshComputeParam_Wii {                           // 0x64 bytes, zeroed on construction
+    MTH_tt_Vector3* pts;                                    // +0x00
+    MTH_tt_Vector3* nrm;                                    // +0x04
+    MTH_tt_Vector2* uv1;                                    // +0x08
+    MTH_tt_Vector2* uv2;                                    // +0x0C
+    unsigned long nPts;                                     // +0x10
+    unsigned long nNrm;                                     // +0x14
+    unsigned long nUV1;                                     // +0x18
+    unsigned long nUV2;                                     // +0x1C
+    char p20[0x64 - 0x20];
+    K3D_MeshComputeParam_Wii() { memset_generic(this, 0, sizeof(*this)); }
+    ~K3D_MeshComputeParam_Wii();
+};
+// NONMATCHING: 98.1% register allocation (hasNrm/nStreams not coalesced) and the color-stream bool is not
+// re-normalised before the stream count select; logic follows the asm block by block
+void K3D_geometric::ComputeVertexBuffers(BIG_S* big) {
+    unsigned long fl;
+    K3D_VertexBuffer* vb;
+    unsigned long kind;
+    unsigned long hasNrm;
+    unsigned long nStreams;
+    unsigned long dyn;
+    unsigned long hasPts;
+    unsigned long hasUV1;
+    K3D_IBFmt_* hdr;
+    unsigned long nIdx;
+    unsigned char* spC;
+    if ((f20 & 0x80) != 0) {
+        return;
+    }
+    vf6();
+    fl = fmt9C->flags0;
+    if (vb94 != 0 && o98 != 0) {
+        hasUV1 = fl & 2;
+        if (hasUV1 == 0 || pAC != 0) {
+            hasPts = fl & 1;
+            if (hasPts == 0 && hasUV1 == 0 && (fl & 4) == 0 && (fl & 0x10) == 0) {
+                RemoveVertexBuffers();
+            } else {
+                HeapTags_* t = (HeapTags_*)fn_80007368(lbl_804A807C);
+                t->cur24 = 1;
+                t->stack[++t->idx20] = 1;
+                hdr = *((K3D_IndexBufferSet*)o98)->fmts;
+                nIdx = hdr->n8;
+                kind = (nIdx < 0x100) ? 1 : 2;           // index size in bytes
+                K3D_MeshComputeParam_Wii param;
+                hasNrm = fl & 0x10;
+                dyn = 0;
+                f20 |= 0x80;
+                if (hasNrm != 0) {
+                    f20 |= 0x800;
+                }
+                if (hasUV1 != 0) {
+                    f20 |= 0x1000;
+                }
+                unsigned long hasUV2 = fl & 4;
+                if (hasUV2 != 0) {
+                    f20 |= 0x2000;
+                }
+                if (hasPts != 0 && hasNrm != 0) {
+                    for (K3D_geoNode* n = list64; n != 0; n = n->next8) {
+                        if ((n->GetFormatBits() & 0x300000) != 0) {
+                            dyn = 1;
+                            break;
+                        }
+                    }
+                }
+                if (hasPts != 0) {
+                    param.pts = (MTH_tt_Vector3*)p28;
+                    param.nPts = u24;
+                }
+                if (hasNrm != 0) {
+                    param.nrm = (MTH_tt_Vector3*)p34;
+                    param.nNrm = u30;
+                }
+                if (hasUV1 != 0) {
+                    param.uv1 = (MTH_tt_Vector2*)p50;
+                    param.nUV1 = u4C;
+                }
+                if (hasUV2 != 0) {
+                    param.uv2 = (MTH_tt_Vector2*)p58;
+                    param.nUV2 = u54;
+                }
+                if ((f20 & 8) != 0) {
+                    // sorted: one vertex per index, streams one after the other
+                    unsigned long stride = 0;
+                    if (hasPts != 0) {
+                        stride = 12;
+                    }
+                    if (hasNrm != 0) {
+                        stride += 3;
+                    }
+                    if (hasUV1 != 0) {
+                        stride += 4;
+                    }
+                    if (hasUV2 != 0) {
+                        stride += 4;
+                    }
+                    vb = lbl_8054E178->mgr8E0->CreateStatic(stride * nIdx + 0x22, 0);
+                    fn_80245AD0(lbl_8054E178->mgr8E0, vb, (void**)&spC, 0);
+                    unsigned long off = 0;
+                    vb->f24 |= 2;
+                    MTH_tt_Vector3* dst = (MTH_tt_Vector3*)spC;
+                    if (hasPts != 0) {
+                        for (unsigned long i = 0; i < nIdx; i++) {
+                            MTH_tt_Vector3* v = &((MTH_tt_Vector3*)p28)[((unsigned short*)pA0)[i]];
+                            dst->x = v->x;
+                            dst->y = v->y;
+                            dst->z = v->z;
+                            dst++;
+                        }
+                        off = nIdx * 12;
+                    }
+                    if (hasNrm != 0) {
+                        unsigned long o = (off + 31) & ~31;
+                        vb->nrm10 = o;
+                        unsigned char* q = spC + o;
+                        for (unsigned long i = 0; i < nIdx; i++) {
+                            K3D_CompressNormalWii(*(MTH_tt_Vector3i8*)q, ((MTH_tt_Vector3*)p34)[((unsigned short*)pA8)[i]]);
+                            q += 3;
+                        }
+                        o += nIdx * 3;
+                        off = (o + 3) & ~3;
+                    }
+                    if (hasUV1 != 0) {
+                        vb->uv0 = off;
+                        unsigned char* q = spC + off;
+                        for (unsigned long i = 0; i < nIdx; i++) {
+                            K3D_CompressUVWii(*(MTH_tt_Vector2i16*)q, ((MTH_tt_Vector2*)p50)[((unsigned short*)pAC)[i]]);
+                            q += 4;
+                        }
+                        off += nIdx * 4;
+                    }
+                    if (hasUV2 != 0) {
+                        vb->uv4 = off;
+                        unsigned char* q = spC + off;
+                        for (unsigned long i = 0; i < nIdx; i++) {
+                            K3D_CompressUVWii(*(MTH_tt_Vector2i16*)q, ((MTH_tt_Vector2*)p58)[((unsigned short*)pB0)[i]]);
+                            q += 4;
+                        }
+                    }
+                    nStreams = 1;
+                } else {
+                    // indexed: each stream keeps its own array
+                    unsigned long size = 0;
+                    nStreams = 0;
+                    if (param.pts != 0) {
+                        nStreams = 1;
+                        size = param.nPts * 12;
+                    }
+                    if (param.nrm != 0) {
+                        if (!b_AreGlobalNormalsAllowed()) {
+                            size = ((size + 31) & ~31) + param.nNrm * 3;
+                            size = (size + 3) & ~3;
+                        }
+                        nStreams++;
+                    }
+                    if (param.uv1 != 0) {
+                        nStreams++;
+                        size += param.nUV1 * 4;
+                    }
+                    if (param.uv2 != 0) {
+                        nStreams++;
+                        size += param.nUV2 * 4;
+                    }
+                    vb = lbl_8054E178->mgr8E0->CreateStatic(size, 0);
+                    fn_80245AD0(lbl_8054E178->mgr8E0, vb, (void**)&spC, 0);
+                    unsigned long off = 0;
+                    unsigned char* base = spC;
+                    unsigned long nrmOff = 0;
+                    unsigned long uv1Off = 0;
+                    unsigned long uv2Off = 0;
+                    if (param.nPts != 0) {
+                        memcpy(base, param.pts, param.nPts * 12);
+                        off = param.nPts * 12;
+                    }
+                    if (param.nNrm != 0) {
+                        if (!b_AreGlobalNormalsAllowed()) {
+                            off = (off + 31) & ~31;
+                            nrmOff = off;
+                            for (unsigned long i = 0; i < param.nNrm; i++) {
+                                K3D_CompressNormalWii(*(MTH_tt_Vector3i8*)(base + off), param.nrm[i]);
+                                off += 3;
+                            }
+                            off = (off + 3) & ~3;
+                        } else {
+                            nrmOff = 0xFFFFFFFF;                // normals come from the global unique-normal array
+                        }
+                    }
+                    if (param.nUV1 != 0) {
+                        uv1Off = off;
+                        for (unsigned long i = 0; i < param.nUV1; i++) {
+                            K3D_CompressUVWii(*(MTH_tt_Vector2i16*)(base + off), param.uv1[i]);
+                            off += 4;
+                        }
+                    }
+                    if (param.nUV2 != 0) {
+                        uv2Off = off;
+                        for (unsigned long i = 0; i < param.nUV2; i++) {
+                            K3D_CompressUVWii(*(MTH_tt_Vector2i16*)(base + off), param.uv2[i]);
+                            off += 4;
+                        }
+                    }
+                    vb->nrm10 = nrmOff;
+                    vb->uv0 = uv1Off;
+                    vb->uv4 = uv2Off;
+                    vb->f24 |= 2;
+                }
+                fn_80245BF4(lbl_8054E178->mgr8E0, vb, 0);
+                bool col = lbl_8054E178->f19E70 != 0 && dyn == 0 && n3c != 0;
+                unsigned long nb = col ? nStreams + 1 : nStreams;
+                K3D_IndexBufferSet* ibs;
+                if ((f20 & 8) != 0) {
+                    kind = 2;
+                    void* p = fn_800400DC(lbl_804A807C, 0x38, (void*)((HeapTags_*)fn_80007368(lbl_804A807C))->cur24);
+                    ibs = (K3D_IndexBufferSet*)p;
+                    if (p != 0) {
+                        ibs = __ct__24K3D_SortedIndexBufferSetFUl(p, ((K3D_IndexBufferSet*)o98)->count);
+                    }
+                } else {
+                    void* p = fn_800400DC(lbl_804A807C, 0x2C, (void*)((HeapTags_*)fn_80007368(lbl_804A807C))->cur24);
+                    ibs = (K3D_IndexBufferSet*)p;
+                    if (p != 0) {
+                        ibs = fn_80275D18(p, ((K3D_IndexBufferSet*)o98)->count, nb, ((K3D_IndexBufferSet*)o98)->u12);
+                    }
+                }
+                for (unsigned long i = 0; i < ibs->count; i++) {
+                    ibs->SetElement(i, &((K3D_IndexBufferSet*)o98)->elems[i]);
+                    if ((f20 & 8) != 0) {
+                        ibs->elems[i].recs = 0;
+                    } else {
+                        ibs->elems[i].recs = (K3D_IBRec_*)K3D_HeapAlloc(ibs->elems[i].n8 * 4);
+                        memcpy(ibs->elems[i].recs, ((K3D_IndexBufferSet*)o98)->elems[i].recs, ibs->elems[i].n8 * 4);
+                    }
+                }
+                if (nStreams != 0) {
+                    if ((f20 & 8) != 0) {
+                        ibs->AllocIndexData(0, nIdx, kind, 0x3F, 0);
+                        memcpy(ibs->sorted2C, ((K3D_IndexBufferSet*)o98)->sorted2C, nIdx * 2);
+                        ibs->fmts[0]->count0 = param.nPts;
+                    } else {
+                        unsigned long cnt = 0;
+                        unsigned short* remap = 0;
+                        unsigned long bits = 0;
+                        unsigned short* src = (unsigned short*)hdr->data14;
+                        unsigned long n = 0;
+                        unsigned long s = 0;
+                        do {
+                            switch (s) {
+                            case 0:
+                                remap = (unsigned short*)pA0;
+                                bits = 0x19;
+                                n = param.nPts;
+                                break;
+                            case 1:
+                                if (b_AreGlobalNormalsAllowed() && param.nrm != 0) {
+                                    remap = (unsigned short*)fn_80040290(lbl_804A807C, uB4 * 2);
+                                    for (unsigned long i = 0; i < uB4; i++) {
+                                        unsigned long best = UniqueNormalArray::po_GetInstance()->GetBestNormalsApproximationIndex(&param.nrm[((unsigned short*)pA8)[i]]);
+                                        remap[i] = best;
+                                    }
+                                } else {
+                                    remap = (unsigned short*)pA8;
+                                }
+                                n = param.nNrm;
+                                bits = 0x20;
+                                break;
+                            case 2:
+                                remap = (unsigned short*)pAC;
+                                bits = 2;
+                                n = param.nUV1;
+                                break;
+                            case 3:
+                                remap = (unsigned short*)pB0;
+                                bits = 4;
+                                n = param.nUV2;
+                                break;
+                            }
+                            if (n != 0) {
+                                unsigned long k = kind;
+                                if (bits == 0x20 && b_AreGlobalNormalsAllowed()) {
+                                    k = 1;
+                                }
+                                ibs->AllocIndexData(cnt, u32_GetIBSizeWithoutDegenerateTriangles(ibs, nIdx), k, bits, 0);
+                                K3D_IBFmt_* f = ibs->fmts[cnt];
+                                CopyIBDataWithoutDegenerate(ibs, cnt, f->data14, src, remap, nIdx);
+                                f->count0 = n;
+                                cnt++;
+                                if (b_AreGlobalNormalsAllowed() && bits == 0x20) {
+                                    fn_80040488(lbl_804A807C, remap);
+                                }
+                            }
+                            s++;
+                        } while (s < 4);
+                        if (dyn == 0) {
+                            fn_8024F45C((GeoF_*)this, ibs, &cnt);
+                        }
+                    }
+                    if ((f20 & 8) == 0) {
+                        // close the gaps left by the removed degenerate triangles
+                        for (unsigned long i = 0; i < ibs->count; i++) {
+                            K3D_IBElem_* e = &ibs->elems[i];
+                            if (e->w0 == 0xFFFFFFFEUL) {
+                                break;
+                            }
+                            if (e->n8 != 0) {
+                                for (unsigned long j = 0; j < e->n8; j++) {
+                                    if (j != e->n8 - 1) {
+                                        K3D_IBRec_* r = &e->recs[j];
+                                        unsigned short end = r->a + r->b;
+                                        unsigned short gap = r[1].a - end;
+                                        for (unsigned long k = j + 1; k < e->n8; k++) {
+                                            e->recs[k].a = (unsigned short)(e->recs[k].a - gap);
+                                        }
+                                        for (unsigned long m = 0; m < ibs->count; m++) {
+                                            K3D_IBElem_* o = &ibs->elems[m];
+                                            if (o->w0 == 0xFFFFFFFEUL) {
+                                                break;
+                                            }
+                                            if (o->base4 > e->base4 + end) {
+                                                o->base4 = (unsigned short)(o->base4 - gap);
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        if (pA0 != 0) {
+                            fn_800403C4(lbl_804A807C, pA0);
+                            pA0 = 0;
+                        }
+                        if (pA4 != 0) {
+                            fn_800403C4(lbl_804A807C, pA4);
+                            pA4 = 0;
+                        }
+                        uB4 = 0;
+                    }
+                    if ((lbl_8054E178->f19E70 == 0 || (f20 & 8) == 0) && pA8 != 0) {
+                        fn_800403C4(lbl_804A807C, pA8);
+                        pA8 = 0;
+                    }
+                    if (pAC != 0) {
+                        fn_800403C4(lbl_804A807C, pAC);
+                        pAC = 0;
+                    }
+                    if (pB0 != 0) {
+                        fn_800403C4(lbl_804A807C, pB0);
+                        pB0 = 0;
+                    }
+                }
+                lbl_8054E178->mgr8E0->DestroyStatic(vb94);
+                delete o98;
+                vb94 = vb;
+                o98 = (K3D_geoAux98_*)ibs;
+                u90 = 2;
+                InvalidateAllColorVertexBuffer();
+                RedirectGeometricData();
+                t = (HeapTags_*)fn_80007368(lbl_804A807C);
+                if (t->idx20 == 0) {
+                    t->cur24 = 0;
+                    t->idx20 = -1;
+                } else {
+                    t->cur24 = t->stack[--t->idx20];
+                }
+            }
+        }
+    }
+    InvalidateAllColorVertexBuffer();
+}
+
 // ---- 0x8025046C: K3D_geometric::RemoveVertexBuffers()
-// NONMATCHING: 98.6% size -4 bytes; ordering of the zeroing stores
 void K3D_geometric::RemoveVertexBuffers() {
     K3D_VertexBuffer* v = vb94;
     u90 = 0;
@@ -1028,7 +1426,7 @@ void K3D_geometric::RemoveVertexBuffers() {
         vb94 = 0;
     }
     if (o98 != 0) {
-        o98->Dtor(1);
+        delete o98;
         o98 = 0;
     }
     uB4 = 0;
@@ -1055,11 +1453,10 @@ void K3D_geometric::RemoveVertexBuffers() {
 }
 
 // ---- 0x80250594: K3D_geometric::UpdateVertexFormat()
-// NONMATCHING: 97.3% register allocation in the node loop
-void K3D_geometric::UpdateVertexFormat() {
+unsigned long K3D_geometric::UpdateVertexFormat() {
     f0C = 1;
     if (u4C != 0) {
-        f0C = 3;
+        f0C |= 2;
     }
     if (u54 != 0) {
         f0C |= 4;
@@ -1074,6 +1471,7 @@ void K3D_geometric::UpdateVertexFormat() {
     if (fmt9C == 0 || (fmt9C->flags0 & 0xFFF) != (f0C & 0xFFF)) {
         lbl_8054E178->vfm19E58->SetVertexFormat(&fmt9C, f0C & 0xFFF);
     }
+    return f0C;
 }
 
 // ---- 0x80250684: K3D_geometric::po_GetColorVertexBuffer(unsigned long, K3D_VisualInstance*)
@@ -1085,7 +1483,6 @@ struct VBRaw_ {                                             // 0x34-byte buffer 
     char p25[3];
     unsigned long w28[3];                                   // +0x28..+0x30
 };
-// NONMATCHING: 83.4% the search loop and the 0xFF000000 fill are laid out differently
 K3D_VertexBuffer* K3D_geometric::po_GetColorVertexBuffer(unsigned long idx, K3D_VisualInstance* vi) {
     if (idx >= n44 && (idx + 0x10000UL) != 0xFFFEUL) {
         return 0;
@@ -1112,27 +1509,22 @@ K3D_VertexBuffer* K3D_geometric::po_GetColorVertexBuffer(unsigned long idx, K3D_
             e->vb10 = lbl_8054E178->mgr8E0->CreateStatic(n * 4, 0);
             unsigned long* sp8;
             fn_80245AD0(lbl_8054E178->mgr8E0, e->vb10, (void**)&sp8, 0);
-            unsigned long i;
-            for (i = 0; i < n; i++) {
-                unsigned short a0i = ((unsigned short*)pA0)[i];
+            sp8--;
+            for (unsigned long i = 0; i < n; i++) {
                 if (e->mode8 == 0) {
-                    sp8++;
-                    *sp8 = e->tbl[a0i];
+                    *++sp8 = e->tbl[((unsigned short*)pA0)[i]];
                 } else {
                     unsigned long cnt = n3c;
-                    unsigned long m = 0;
-                    K3D_IBRec_* rec = (K3D_IBRec_*)p40;
-                    for (unsigned long j = 0; j < cnt; j++) {
-                        if (rec[j].a == a0i && rec[j].b == ((unsigned short*)pA8)[i]) {
+                    unsigned long m;
+                    for (m = 0; m < cnt; m++) {
+                        if (((K3D_IBRec_*)p40)[m].a == ((unsigned short*)pA0)[i] && ((K3D_IBRec_*)p40)[m].b == ((unsigned short*)pA8)[i]) {
                             break;
                         }
-                        m++;
                     }
-                    sp8++;
                     if (m < cnt) {
-                        *sp8 = e->tbl[m];
+                        *++sp8 = e->tbl[m];
                     } else {
-                        *sp8 = 0xFF000000UL;
+                        *++sp8 = 0xFF000000UL;
                     }
                 }
             }
@@ -1175,14 +1567,15 @@ void K3D_geometric::InvalidateAllColorVertexBuffer() {
 }
 
 // ---- 0x8025098C: K3D_geometric::GetDynamicPointVertexBuffer(K3D_VertexBuffer*, K3D_VisualInstance*)
-// NONMATCHING: 99.2% register allocation
 void K3D_geometric::GetDynamicPointVertexBuffer(K3D_VertexBuffer* vb, K3D_VisualInstance* vi) {
     if (((K3D_VertexBufferManager_Base*)lbl_8054E178->mgr8E0)->bAreFrameAndLODValid(vb, lbl_8054E178->frame428)) {
         return;
     }
+    unsigned long size;
+    unsigned char* src;
     unsigned long n = fn_802765CC(o98);
-    unsigned char* src = lbl_8054E178->p444;
-    unsigned long size = n * 0xC;
+    src = lbl_8054E178->p444;
+    size = n * 0xC;
     void* tmp;
     lbl_8054E178->mgr8E0->LockStorage(size, lbl_8054E178->frame428, vb, &tmp, false);
     MEM_M_clearmemDC(tmp, size);
@@ -1191,7 +1584,6 @@ void K3D_geometric::GetDynamicPointVertexBuffer(K3D_VertexBuffer* vb, K3D_Visual
 }
 
 // ---- 0x80250A2C: K3D_geometric::GetDynamicNormalVertexBuffer(K3D_VertexBuffer*, K3D_VisualInstance*)
-// NONMATCHING: 99.8% register allocation
 void K3D_geometric::GetDynamicNormalVertexBuffer(K3D_VertexBuffer* vb, K3D_VisualInstance* vi) {
     if (((K3D_VertexBufferManager_Base*)lbl_8054E178->mgr8E0)->bAreFrameAndLODValid(vb, lbl_8054E178->frame428)) {
         return;
@@ -1201,7 +1593,7 @@ void K3D_geometric::GetDynamicNormalVertexBuffer(K3D_VertexBuffer* vb, K3D_Visua
     void* tmp;
     lbl_8054E178->mgr8E0->LockStorage(n * 12, lbl_8054E178->frame428, vb, &tmp, false);
     unsigned long stride = 0xC;
-    if (lbl_8054E178->f41C & 4) {
+    if (lbl_8054E178->f41C & 0x04000000UL) {               // normals compressed to 3 bytes
         stride = 3;
         vb->f24 = (unsigned char)(vb->f24 | 2);
     } else {
@@ -1214,29 +1606,29 @@ void K3D_geometric::GetDynamicNormalVertexBuffer(K3D_VertexBuffer* vb, K3D_Visua
 }
 
 // ---- 0x80250B0C: K3D_geometric::GetDynamicColor1VertexBuffer(K3D_VertexBuffer*, K3D_VisualInstance*)
-// NONMATCHING: 90.0% size -16 bytes; the indirect gather path is laid out differently
 void K3D_geometric::GetDynamicColor1VertexBuffer(K3D_VertexBuffer* vb, K3D_VisualInstance* vi) {
     if (((K3D_VertexBufferManager_Base*)lbl_8054E178->mgr8E0)->bAreFrameAndLODValid(vb, lbl_8054E178->frame428)) {
         return;
     }
-    unsigned long n = fn_80276644(o98);
+    unsigned long size;
+    unsigned long* src;
+    unsigned long n;
+    n = fn_80276644(o98);
+    src = lbl_8054E178->p45C;
     if (f20 & 8) {
         n = uB4;
     }
-    unsigned long* src = lbl_8054E178->p45C;
-    unsigned long size = n << 2;
-    void* tmp;
-    lbl_8054E178->mgr8E0->LockStorage(size, lbl_8054E178->frame428, vb, &tmp, false);
+    size = n << 2;
+    unsigned long* tmp;
+    lbl_8054E178->mgr8E0->LockStorage(size, lbl_8054E178->frame428, vb, (void**)&tmp, false);
     if (src != 0) {
         if ((f20 & 8) == 0) {
             MEM_M_clearmemDC(tmp, size);
             memcpy(tmp, src, size);
         } else {
-            unsigned long* q = (unsigned long*)tmp - 1;
+            tmp--;
             for (unsigned long i = 0; i < n; i++) {
-                unsigned short idx = ((unsigned short*)pA4)[i];
-                q++;
-                *q = src[idx];
+                *++tmp = src[((unsigned short*)pA4)[i]];
             }
         }
     } else {
@@ -1246,7 +1638,7 @@ void K3D_geometric::GetDynamicColor1VertexBuffer(K3D_VertexBuffer* vb, K3D_Visua
 }
 
 // ---- 0x80250C3C: K3D_geometric::CleanGeometricData(): free the buffers that the current format no longer needs
-// NONMATCHING: 99.2% loop layout of the node walk
+// NONMATCHING: 99.7% register allocation (node pointer r25, third element loop counter r24)
 void K3D_geometric::CleanGeometricData() {
     unsigned long mask = 0;
     if ((f20 & 0x40) != 0) {
@@ -1257,7 +1649,8 @@ void K3D_geometric::CleanGeometricData() {
         mask |= 0x40;
     }
     K3D_geoNode* n = list64;
-    if (n != 0) do {
+    if (n != 0) {
+        while (n != 0) {
         switch (n->vf4()) {
         case 0:
         case 11:
@@ -1276,7 +1669,8 @@ void K3D_geometric::CleanGeometricData() {
             break;
         }
         n = n->next8;
-    } while (n != 0);
+        }
+    }
     if (p68 != 0) {
         mask |= 0x40;
     }
@@ -1341,7 +1735,3 @@ void K3D_geometric::CleanGeometricData() {
     }
     f20 |= 0x40;
 }
-
-// Not written yet: fn_8024F7B8 ComputeVertexBuffers(BIG_S*) (3252 bytes, index-set construction through unnamed
-// vtable slots and a local param struct); it belongs between b_AreGlobalNormalsAllowed (8024F754) and
-// RemoveVertexBuffers (8025046C).

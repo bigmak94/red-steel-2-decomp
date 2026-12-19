@@ -30,15 +30,10 @@ struct BIG_Ret_ {
     BIG_tt_TmpBuffer_* tb;             // +8
 };
 
-struct BIG_RefsOut_ {
-    i64_ pos;                          // +0
-    unsigned long size;                // +8 size of the reference table in bytes
-};
-
 struct BIG_RefsAsync_ {                // lbl_804A57C0: state of the async reference read
     unsigned long count;               // +0 number of 12-byte entries
     unsigned long* entries;            // +4 destination buffer
-    void (*cb)(long, void*);           // +8 completion callback
+    void (*cb)();                      // +8 user completion callback, called with no arguments
     unsigned long pad;                 // +0xC
 };
 
@@ -90,7 +85,7 @@ public:
     virtual void vf11();
     virtual void vf12();
     virtual void vf13();
-    virtual void vf14(i64_* pos, void* out);                    // slot 0x40
+    virtual void ReadFileHeader(const i64_ pos, BIG_tt_FileHeader_* hdr);   // slot 0x40
     virtual void vf15();
     virtual void vf16();
     virtual long vf17(void* hdr, unsigned long mode, void* buf); // slot 0x4C
@@ -110,8 +105,8 @@ public:
     void InitBigAccessStructs();
     int b_RequestTmpBuf(BIG_tt_TmpBuffer_* tb, unsigned long n);
     int b_ReadFileShortcutPathPriv(BIG_tt_FileHeader_* hdr, void* dst);
-    void* pt_RefsReadFileTmpWPos(i64_ pos, unsigned long* outCount, unsigned long alloc);
-    long RefsReadFileHeaderAsync(BIG_tt_FileHeader_* hdr, void* a, unsigned long b, i64_ c, void* d);
+    void* pt_RefsReadFileTmpWPos(const i64_ pos, unsigned long* outCount, unsigned long alloc);
+    long RefsReadFileHeaderAsync(BIG_tt_FileHeader_* hdr, void* a, unsigned long b, const i64_ c, void* d);
 };
 
 class BIG_S : public BIG {
@@ -120,11 +115,11 @@ public:
     long b_IOOpenBigFile(char* path, unsigned long mode);
     void IOCloseBigFile();
     long b_IOReadBigFile(void* dst, unsigned long n);
-    long b_IOReadBigFileAsync(void* dst, unsigned long n, i64_ pos, void* cb, void* state);
+    long b_IOReadBigFileAsync(void* dst, unsigned long n, const i64_ pos, void* cb, void* state);
     long b_IOWriteBigFile(void* src, unsigned long n);
-    i64_ i64_IOSeekBigFile(i64_ pos, unsigned long mode);
-    void b_IOLockBigFile(i64_ pos, unsigned long a, unsigned long b);
-    void b_IOUnlockBigFile(i64_ pos, unsigned long a);
+    i64_ i64_IOSeekBigFile(const i64_ pos, unsigned long mode);
+    void b_IOLockBigFile(const i64_ pos, unsigned long a, unsigned long b);
+    void b_IOUnlockBigFile(const i64_ pos, unsigned long a);
     long i32_IOCompareTime64BigFile(unsigned long* a, unsigned long* b);
     i64_ i64_IOGetFileLength();
     long b_ReadFileShortcutPriv(BIG_tt_FileHeader_* hdr, void* dst, void* unused);
@@ -162,25 +157,27 @@ template TOOvector<unsigned long, unsigned long, 0>::TOOvector();
 template TOOvector<unsigned long, unsigned long, 0>::~TOOvector();
 
 
-// pt_RefsReadFileTmpWPos: reads the reference table (12-byte entries) and byte-swaps it. Returns the buffer.
-// NONMATCHING: 98% frame 8 bytes larger than the original; alloc-path table lookup scheduled differently
-void* BIG::pt_RefsReadFileTmpWPos(i64_ pos, unsigned long* outCount, unsigned long alloc) {
-    i64_ p = pos;
-    BIG_RefsOut_ info;
-    vf14(&p, &info);
-    unsigned long n = info.size / 12;
+// pt_RefsReadFileTmpWPos: reads the file header (slot 0x40, ReadFileHeader; w2 = size of the reference table),
+// then the reference table itself (12-byte entries) into a heap block (alloc != 0) or the archive's temp buffer,
+// and byte-swaps it. Returns the buffer (zero-filled when the table is empty), or 0 on failure.
+void* BIG::pt_RefsReadFileTmpWPos(const i64_ pos, unsigned long* outCount, unsigned long alloc) {
+    unsigned long bytes;
+    void* buf;
+    unsigned long n;
+    BIG_tt_FileHeader_ info;
+    ReadFileHeader(pos, &info);
+    n = info.w2 / 12;
     if (outCount != 0) {
         *outCount = n;
     }
-    unsigned long bytes = 12;
-    if (info.size != 0) {
-        bytes = info.size;
+    bytes = 12;
+    if (info.w2 != 0) {
+        bytes = info.w2;
     }
-    void* buf;
     if (alloc != 0) {
         unsigned long* t = fn_802CC540(0);
-        void* user = *(void**)(lbl_804A807C + (t != 0 ? t[*(unsigned long*)(lbl_804A807C + 0x388)] : 0) * 0x2c + 0x3c);
-        buf = fn_800400DC(lbl_804A807C, bytes, user);
+        char* heap = lbl_804A807C;
+        buf = fn_800400DC(heap, bytes, *(void**)(heap + (t != 0 ? t[*(unsigned long*)(heap + 0x388)] : 0) * 0x2c + 0x3c));
         if (buf == 0) {
             return 0;
         }
@@ -192,7 +189,7 @@ void* BIG::pt_RefsReadFileTmpWPos(i64_ pos, unsigned long* outCount, unsigned lo
         r = vf28();
         buf = r->tb->data;
     }
-    if (info.size == 0) {
+    if (info.w2 == 0) {
         memset(buf, 0, bytes);
         return buf;
     }
@@ -201,7 +198,7 @@ void* BIG::pt_RefsReadFileTmpWPos(i64_ pos, unsigned long* outCount, unsigned lo
     }
     unsigned long* e = (unsigned long*)buf;
     for (unsigned long i = 0; i < n; i++) {
-        unsigned long t2, t1, t0;
+        unsigned long t0, t1, t2;
         t0 = e[0];
         e[0] = __lwbrx(&t0, 0);
         t1 = e[1];
@@ -213,13 +210,13 @@ void* BIG::pt_RefsReadFileTmpWPos(i64_ pos, unsigned long* outCount, unsigned lo
     return buf;
 }
 
-// Completion callback of RefsReadFileHeaderAsync: byte-swaps the entries, then calls the user callback.
-// NONMATCHING: 97% loop register assignment and swap temporaries differ
+// Completion callback of RefsReadFileHeaderAsync: byte-swaps the entries, then calls the user callback with NO
+// arguments (the target leaves r3 = &t2: the callback is a plain void(*)(), as in ReadFileHeaderAsyncCB).
 void RefsReadFileHeaderAsyncCB(long arg, void* st) {
     BIG_RefsAsync_* s = (BIG_RefsAsync_*)st;
     unsigned long* e = s->entries;
     for (unsigned long i = 0; i < s->count; i++) {
-        unsigned long t2, t1, t0;
+        unsigned long t0, t1, t2;
         t0 = e[0];
         e[0] = __lwbrx(&t0, 0);
         t1 = e[1];
@@ -228,14 +225,14 @@ void RefsReadFileHeaderAsyncCB(long arg, void* st) {
         e[2] = __lwbrx(&t2, 0);
         e += 3;
     }
-    s->cb(arg, st);
+    s->cb();
 }
 
 // Starts the async read of a file's reference table: the table (hdr->w2 bytes, 12-byte entries) sits after the
-// 0x20-byte file header and the hdr->w0 data bytes; the callback byte-swaps it and calls d(arg, state).
-// NONMATCHING: 86.7% logic verified block by block; same stack slots, only the hi/lo store order of the by-value
-// i64_ copies and the scheduling around them differ (project-wide open issue, see time_8003DF10.cpp)
-long BIG::RefsReadFileHeaderAsync(BIG_tt_FileHeader_* hdr, void* a, unsigned long b, i64_ c, void* d) {
+// 0x20-byte file header and the hdr->w0 data bytes; the callback byte-swaps it and calls d().
+// The i64_ parameter is const (hi-then-lo copy order, loads hoisted above the state stores), yet the original
+// writes the two sums back into the parameter's memory: a const_cast reference reproduces that.
+long BIG::RefsReadFileHeaderAsync(BIG_tt_FileHeader_* hdr, void* a, unsigned long b, const i64_ c, void* d) {
     if (hdr->w2 == 0) {
         return 0;
     }
@@ -244,11 +241,12 @@ long BIG::RefsReadFileHeaderAsync(BIG_tt_FileHeader_* hdr, void* a, unsigned lon
     }
     lbl_804A57C0.count = hdr->w2 / 12;
     lbl_804A57C0.entries = (unsigned long*)a;
-    lbl_804A57C0.cb = (void (*)(long, void*))d;
-    c = i64_64Add32(c, 0x20);
-    c = i64_64Add32(c, hdr->w0);
+    lbl_804A57C0.cb = (void (*)())d;
+    i64_& p = const_cast<i64_&>(c);
+    p = i64_64Add32(c, 0x20);
+    p = i64_64Add32(p, hdr->w0);
     if (a != 0) {
-        return v6(a, hdr->w2, c, RefsReadFileHeaderAsyncCB, &lbl_804A57C0);
+        return v6(a, hdr->w2, p, RefsReadFileHeaderAsyncCB, &lbl_804A57C0);
     }
     return 0;
 }
@@ -301,8 +299,8 @@ long BIG_S::b_IOReadBigFile(void* dst, unsigned long n) {
     return fn_8003D550(vf28()->handle, dst, n);
 }
 
-// NONMATCHING: 99.6% by-value i64_ argument copy stores lo before hi (project-wide open issue)
-long BIG_S::b_IOReadBigFileAsync(void* dst, unsigned long n, i64_ pos, void* cb, void* state) {
+// The by-value i64_ parameter is const in the original: that gives the target's hi-then-lo copy order.
+long BIG_S::b_IOReadBigFileAsync(void* dst, unsigned long n, const i64_ pos, void* cb, void* state) {
     return fn_8003DA60(vf28()->handle, pos, dst, n, cb, state);
 }
 
@@ -310,18 +308,18 @@ long BIG_S::b_IOWriteBigFile(void* src, unsigned long n) {
     return fn_8003DCE0(vf28()->handle, src, n);
 }
 
-// NONMATCHING: 99.5% by-value i64_ argument copy stores lo before hi (project-wide open issue)
-i64_ BIG_S::i64_IOSeekBigFile(i64_ pos, unsigned long mode) {
+// The by-value i64_ parameter is const in the original: that gives the target's hi-then-lo copy order.
+i64_ BIG_S::i64_IOSeekBigFile(const i64_ pos, unsigned long mode) {
     return fn_8003DD08(vf28()->handle, pos, mode);
 }
 
-// NONMATCHING: 99.5% by-value i64_ argument copy stores lo before hi (project-wide open issue)
-void BIG_S::b_IOLockBigFile(i64_ pos, unsigned long a, unsigned long b) {
+// The by-value i64_ parameter is const in the original: that gives the target's hi-then-lo copy order.
+void BIG_S::b_IOLockBigFile(const i64_ pos, unsigned long a, unsigned long b) {
     fn_8003DDC4(vf28()->handle, pos, a, b);
 }
 
-// NONMATCHING: 99.5% by-value i64_ argument copy stores lo before hi (project-wide open issue)
-void BIG_S::b_IOUnlockBigFile(i64_ pos, unsigned long a) {
+// The by-value i64_ parameter is const in the original: that gives the target's hi-then-lo copy order.
+void BIG_S::b_IOUnlockBigFile(const i64_ pos, unsigned long a) {
     fn_8003DDCC(vf28()->handle, pos, a);
 }
 
@@ -337,9 +335,9 @@ i64_ BIG_S::i64_IOGetFileLength() {
     return fn_8003DDA4(vf28()->handle);
 }
 
-// NONMATCHING: 99.7% register allocation in the shortcut path
+// Shortcut file: reads the target path, opens it and reads hdr->w1 bytes of references into dst.
 long BIG_S::b_ReadFileShortcutPriv(BIG_tt_FileHeader_* hdr, void* dst, void* unused) {
-    char path[0x40C];
+    char path[0x400];
     path[0] = 0;
     if (hdr->w0 != 0) {
         if (!b_ReadFileShortcutPathPriv(hdr, path)) {
