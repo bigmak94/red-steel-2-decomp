@@ -255,7 +255,7 @@ static inline void* VCall2(void* o, unsigned long off, long a, long b) {
 }
 
 // 0x802417C8 K3D_material_WiiSubsurface::ApplyStrengthToSubsurfaceLevel_Start: matched.
-// 0x80241860 ABGR_::operator=: 97% (register allocation of the four byte copies, logic exact).
+// 0x80241860 ABGR_::operator=: matched.
 // 0x80241884 ApplyStrengthToSubsurfaceLevel_End: matched.
 // 0x80241508 K3D_material_WiiChrome::StartLevelBasic: matched.
 // 0x802415FC K3D_material_WiiSubsurface::StartLevelBasic: matched.
@@ -322,10 +322,8 @@ void K3D_material_WiiSubsurface::ApplyStrengthToSubsurfaceLevel_Start(unsigned c
     DESC_U8(this->desc, 0xa2) = (unsigned char)((DESC_U8(this->desc, 0xa2) * strength) / 255);
 }
 
-// NONMATCHING: 97% register allocation of the four byte copies (logic exact)
 ABGR_& ABGR_::operator=(const ABGR_& s) {
-    unsigned char a = s.c0, b = s.c1, c = s.c2, d = s.c3;
-    c0 = a; c1 = b; c2 = c; c3 = d;
+    c0 = s.c0; c1 = s.c1; c2 = s.c2; c3 = s.c3;
     return *this;
 }
 

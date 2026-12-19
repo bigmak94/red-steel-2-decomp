@@ -12,10 +12,10 @@ struct K3D_tt_ViewPoint { char pad0[4]; unsigned long f4; };
 
 struct ViD_tt_View { char pad0[0x8C]; float vp[4]; unsigned long flags; };
 
-// ViD parameter block (u4 at +4), the K3D basic camera (size 0xD0 on the stack), the visibility state at lbl_8054E090
+// ViD parameter block (u4 at +4), the K3D basic camera (a ViD_tt_View on the stack: 0xA4 bytes, f0A0 = K3D state), the visibility state at lbl_8054E090
 struct ViD_Params_ { char p0[4]; unsigned long u4; };
-struct K3D_BasicCamera { char pad[0xD0]; void SetMatrix(const MTH_tt_Matrix44* m); void SetPerspective(unsigned long on); };
-struct VisiStk_ { char p0[0x28A]; unsigned short cnt28A; unsigned long flags28C; };
+struct K3D_BasicCamera { char pad[0xA4]; void SetMatrix(const MTH_tt_Matrix44* m); void SetPerspective(unsigned long on); };
+struct VisiStk_ { char p0[0x28A]; unsigned short cnt28A; unsigned long flags28C; unsigned long stack[1]; };
 #define VPU(v, o) (*(unsigned long*)((char*)(v) + (o)))
 #define VPF(v, o) (*(float*)((char*)(v) + (o)))
 #define VPP(v, o) (*(void**)((char*)(v) + (o)))
@@ -37,7 +37,8 @@ extern "C" unsigned long fn_80282F08(void* k);
 extern "C" unsigned long fn_80282F18(void* k);
 extern "C" void fn_80282F10(void* k, unsigned long v);
 extern "C" void fn_80282F20(void* k, unsigned long v);
-extern "C" void fn_80039174(MTH_tt_Matrix44* m, const float* pl);
+struct MTH_tt_Vector4 { float x, y, z, w; };
+extern "C" void fn_80039174(MTH_tt_Matrix44* m, MTH_tt_Vector4 pl);   // MTH_Matrix44Reflect (plane passed by value)
 void MTH_Matrix33MulTr(MTH_tt_Matrix44* d, const MTH_tt_Matrix44* a, const MTH_tt_Vector3* b, const MTH_tt_Matrix44* c);
 
 
@@ -51,7 +52,10 @@ struct OBJ_ {
     char p2A[0x8C - 0x2A]; OBJ_LinkB* f8C;
 };
 
+struct ViD_VPRec_ { char d[0x118]; };
+
 // OBJ member functions used by the ViD code
+
 class OBJ {
 public:
     long b_SameTickApplyAlways();
@@ -83,6 +87,12 @@ public:
     unsigned long objCount;                              // +0x40C8
     char pad40CC[0x7144 - 0x40CC];
     unsigned long flag7144;                              // +0x7144
+    char pad7148[0x7AE8 - 0x7148];
+    ViD_VPRec_ vpRec[10];                                // +0x7AE8 viewpoint records (K3D_tt_ViewPoint, 0x118 bytes)
+    unsigned long vpCount;                               // +0x85D8 viewpoint records (max 10)
+    unsigned long vpCount5;                              // +0x85DC records of kind 5
+    unsigned long renderParam;                           // +0x85E0 render parameter of the current pass
+    ViD_tt_View* curView;                                // +0x85E4 view being rendered
 };
 
 // K3D render root (lbl_8054E178): virtual slot i is at 8 + 4*i
@@ -127,35 +137,39 @@ extern "C" long fn_8007E3E4(long i);                    // object record word i 
 extern "C" void fn_8007E1C4(unsigned long k0, unsigned long k1, unsigned long k2, unsigned long k3);
 extern "C" void fn_8007E314(unsigned long k0, unsigned long k1, unsigned long k2, unsigned long k3);
 
-// NONMATCHING: 96% loop-index registers and the j-- placement differ (r29/r30 swapped)
 // apply every always-object table (64 entries, 0x14 bytes each at +0x46E4); unlinks chained objects
 void ViD::ApplyAlwaysObjects() {
+    char* rec;
     unsigned long i;
     unsigned long j;
+    unsigned long count;
+    OBJ_* ob;
+    long r26;
+    long r25;
+    OBJ* q;
     for (i = 0; i < 0x40; i++) {
-        char* rec = (char*)this + i * 0x14;
-        unsigned long count = *(unsigned long*)(rec + 0x46F0);
+        rec = (char*)this + i * 0x14;
+        count = *(unsigned long*)(rec + 0x46F0);
         for (j = 0; j < count; j++) {
-            OBJ* obj = *(OBJ**)(*(char**)(rec + 0x46E4) + j * *(unsigned long*)(rec + 0x46E8));
-            if (obj->b_SameTickApplyAlways()) {
+            ob = *(OBJ_**)(*(char**)(rec + 0x46E4) + j * *(unsigned long*)(rec + 0x46E8));
+            if (((OBJ*)ob)->b_SameTickApplyAlways()) {
                 continue;
             }
-            long r25 = 0;
-            long r26 = 0;
-            OBJ_* ob = (OBJ_*)obj;
+            r25 = 0;
             for (;;) {
                 OBJ_LinkB* p = ob->f8C;
                 if (p == 0) break;
-                OBJ* q = p->f18;
+                q = p->f18;
                 if (q == 0) break;
                 if (q->b_SameTickApplyAlways()) break;
                 ob = (OBJ_*)q;
                 r25 = 1;
             }
+            r26 = 0;
             for (;;) {
                 OBJ_LinkA* a = ob->f08;
                 if (a == 0) break;
-                OBJ* q = a->f04;
+                q = a->f04;
                 if (q == 0) break;
                 if (q->b_SameTickApplyAlways()) break;
                 if (((OBJ_*)q)->f8C != ob->f8C) break;
@@ -192,19 +206,18 @@ long OBJ::b_SameTickApplyAlways() {
         return 0;
     }
     long result = 1;
-    if (!(lbl_8054DD84->flag7144 != 0 && (f & 0x02000000))) {
-        if (lbl_8054DD84->flag7144 != 0 || (f & 0x02000000)) {
-            result = 0;
-        }
+    long a = (lbl_8054DD84->flag7144 != 0 && (f & 0x02000000)) ? 1 : 0;
+    if (!a) {
+        long b = (lbl_8054DD84->flag7144 != 0 || (f & 0x02000000)) ? 1 : 0;
+        if (b) result = 0;
     }
     return result;
 }
 
-// NONMATCHING: 99% register allocation of the loop counters
 // render the viewpoints of the object table that can be applied
 void ViD::RenderViewpoint() {
-    unsigned long n = *(unsigned long*)((char*)this + 0x41DC);
     unsigned long i;
+    unsigned long n = *(unsigned long*)((char*)this + 0x41DC);
     for (i = 0; i < n; i++) {
         OBJ* o = *(OBJ**)(*(char**)((char*)this + 0x41D0) + i * *(unsigned long*)((char*)this + 0x41D4));
         if (o != 0) {
@@ -215,7 +228,7 @@ void ViD::RenderViewpoint() {
     }
 }
 
-// NONMATCHING: 96% register allocation (this/vp/hi pointer kept in other registers); the record copy is paired-single asm
+// NONMATCHING: 99.1% register allocation only (vp/trm/off in r29/r30/r31 instead of r31/r29/r30); the record copy is paired-single asm
 // append a viewpoint record (0x118 bytes, count at +0x85D8, max 10): its 4x4 transform is built from trm
 extern "C" void fn_8003A7FC(void* dst, const void* src);
 void ViD::AddViewpoint(K3D_tt_ViewPoint* vp, MTH_tt_TrMatrix* trm) {
@@ -225,7 +238,7 @@ void ViD::AddViewpoint(K3D_tt_ViewPoint* vp, MTH_tt_TrMatrix* trm) {
     if (fn_80282558(lbl_8054E178) != 0) {
         return;
     }
-    if (*(unsigned long*)((char*)this + 0x85D8) == 0xA) {
+    if (this->vpCount == 0xA) {
         return;
     }
     n = *(unsigned long*)((char*)lbl_8054DD84 + 0x85D8);
@@ -261,10 +274,11 @@ void ViD::AddViewpoint(K3D_tt_ViewPoint* vp, MTH_tt_TrMatrix* trm) {
             psq_st f0, 0x38(_r), 0, 0
         }
     }
-    *(unsigned long*)((char*)this + 0x85D8) += 1;
+    this->vpCount += 1;
     if (vp->f4 == 5) {
-        *(unsigned long*)((char*)this + 0x85DC) += 1;
+        this->vpCount5 += 1;
     }
+
 }
 
 
@@ -299,32 +313,30 @@ void ComputeCubeViewMatrix(MTH_tt_Matrix44* m, unsigned long face) {
     MTH_Matrix44Transp33__FP15MTH_tt_Matrix44PC15MTH_tt_Matrix44(m, &tmp);
 }
 
-// NONMATCHING: 82% the view-plane and matrix math is C (the asm uses paired singles); the transform tail is asm; registers and frame differ
 // render one viewpoint record: camera setup from the record, push the view state, draw (per record kind), restore.
 // record kind f8: 0 = scene with the K3D viewpoint state, 1/2/3 = scene with an object list (3 = list with flags 0x20 cleared)
+// kind 4 (f4) = mirror: reflection plane through the viewpoint (normal at +0x1C, position at +0x3C, stored at +0xCC);
+// kind 3 = cube map: 6 faces (index at +0xF4), each face matrix gets the viewpoint position as translation.
 void ViD::RenderOneViewpoint(K3D_tt_ViewPoint* vp) {
     K3D_BasicCamera cam;
+    MTH_tt_Matrix44 refl;
+    MTH_tt_Matrix44 mulm;
+    MTH_tt_Matrix44 view;
+    MTH_tt_Matrix44 cube;
+    MTH_tt_Vector4 plane;
     ViD_Params_* prm;
+    float* cpos;                    // cube face translation (&cube.m[3][0]), kept in a saved register
     unsigned long saveW;
     unsigned long saveH;
-    OBJ* sp8;
-    MTH_tt_Matrix44 sp30;
-    MTH_tt_Matrix44 sp70;
-    MTH_tt_Matrix44 spB0;
-    MTH_tt_Matrix44 spF0;
-    MTH_tt_Vector3 spE0;
-    MTH_tt_Vector3 sp120;
-    float plane[4];
-    float x0;
-    float x1;
-    float c;
-    float w;
+    OBJ* one;
+    float eps;
     fn_802A26F0(&cam);
     if ((K3DU(lbl_8054E178, 0x41C) & 0x100000) != 0) {
         fn_802A2720(&cam, -1);
         return;
     }
     prm = this->pt_GetActiverRenderParams(0);
+    eps = 0.005f;
     fn_80282560(lbl_8054E178, 1);
     if (VPU(vp, 4) != 5 && VPU(vp, 0xEC) == 0) {
         fn_802A2720(&cam, -1);
@@ -334,22 +346,15 @@ void ViD::RenderOneViewpoint(K3D_tt_ViewPoint* vp) {
         this->RenderViewAssign(*(ViD_tt_View**)((char*)this + 0x85E4));
         fn_80282BE8(lbl_8054E178, (MTH_tt_Matrix44*)((char*)vp + 0x4C), (MTH_tt_Matrix44*)((char*)vp + 0x8C), 0);
     }
-    // push the visibility state (count at +0x28A, flags at +0x28C, slots at +0x290)
+    // push the visibility flags (count at +0x28A, flags at +0x28C, stack at +0x290)
     {
         VisiStk_* st = lbl_8054E090;
-        unsigned short n = st->cnt28A;
-        unsigned long oldFlags = st->flags28C;
-        *(unsigned long*)((char*)st + 0x290 + n * 4) = oldFlags;
-        st->cnt28A = (unsigned short)(n + 1);
+        st->stack[st->cnt28A++] = st->flags28C;
         st->flags28C = 0;
         st->flags28C = st->flags28C | 9;
     }
     fn_800829D0(this, &cam);
-    if (VPU(vp, 4) == 3) {
-        fn_802A2B44(&cam, lbl_8054F354);
-    } else {
-        fn_802A2B44(&cam, VPF(vp, 0xE4));
-    }
+    fn_802A2B44(&cam, VPU(vp, 4) == 3 ? lbl_8054F354 : VPF(vp, 0xE4));
     fn_802A2B78(&cam, VPF(vp, 0xE4));
     cam.SetPerspective((VPU(vp, 0xE8) & 0x200) == 0);
     saveW = fn_80282F08(lbl_8054E178);
@@ -359,58 +364,77 @@ void ViD::RenderOneViewpoint(K3D_tt_ViewPoint* vp) {
     if (VPU(vp, 4) == 4) {
         K3DU(lbl_8054E178, 0x41C) = K3DU(lbl_8054E178, 0x41C) | 0x100000;
         lbl_8054E178->InvertBackFaceCulling();
-        // the view transform from the record: plane of (x0, x1, c), then the 4x4 products (asm below)
-        x0 = VPF(vp, 0x1C);
-        x1 = VPF(vp, 0x20);
-        c = VPF(vp, 0x24);
+        // mirror plane (n, -n.pos + eps), stored in the record at +0xCC
         {
-            float p0 = VPF(vp, 0x40);
-            float p1 = VPF(vp, 0x44);
-            float q0 = VPF(vp, 0x3C);
-            float m3_0 = p0 * x1;
-            float m3_1 = p1 * c;
-            float f1_0 = q0 * x0 + m3_0;
-            float s = f1_0 + m3_1;
-            w = -s + 0.005f;
-        }
-        VPF(vp, 0xCC) = x0;
-        VPF(vp, 0xD0) = x1;
-        VPF(vp, 0xD4) = c;
-        VPF(vp, 0xD8) = w;
-        plane[0] = x0;
-        plane[1] = x1;
-        plane[2] = c;
-        plane[3] = w;
-        fn_80039174(&spF0, plane);
-        MTH_Matrix33MulTr(&sp70, &spF0, &sp120, (MTH_tt_Matrix44*)fn_802A2B8C(lbl_8054E194));
-        MTH_Matrix44SetExtra__FP15MTH_tt_Matrix44(&spB0);
-        MTH_Matrix44Transp33__FP15MTH_tt_Matrix44PC15MTH_tt_Matrix44(&spB0, &sp70);
-        fn_8003A7FC(&spE0, &sp70.m[3][0]);
-        {
-            register float* _e = (float*)&spE0;
-            register float* _b = (float*)&spB0;
+            register double d;
+            register float w2;
+            register float nx;
+            register float ny;
+            register float nz;
+            register float zero;
+            register MTH_tt_Vector4* p = &plane;
+            register char* v = (char*)vp;
+            register float a;
+            register float b;
+            zero = 0.0f;
+            nz = VPF(vp, 0x24);
+            ny = VPF(vp, 0x20);
+            nx = VPF(vp, 0x1C);
             asm {
-                psq_l f5, 0(_e), 0, 0
-                psq_l f1, 0(_b), 0, 0
-                psq_l f4, 8(_e), 1, 0
-                ps_muls0 f3, f1, f5
-                psq_l f1, 0x10(_b), 0, 0
-                psq_l f0, 0x18(_b), 1, 0
-                ps_madds1 f2, f1, f5, f3
-                psq_l f1, 0x20(_b), 0, 0
-                ps_madds0 f3, f1, f4, f2
-                psq_l f2, 8(_b), 1, 0
-                ps_merge00 f1, f2, f0
-                psq_l f0, 0x28(_b), 1, 0
-                psq_st f3, 0(_e), 0, 0
-                ps_mul f2, f5, f1
-                ps_mul f1, f4, f0
-                ps_sum0 f0, f2, f0, f2
-                ps_add f0, f1, f0
-                psq_st f0, 8(_e), 1, 0
+                ps_merge00 nz, nz, zero
+                psq_l a, 0x40(v), 0, 0
+                ps_merge00 nx, nx, ny
+                psq_st nz, 8(p), 0, 0
+                psq_l b, 0x3c(v), 0, 0
+                psq_st nx, 0(p), 0, 0
+                psq_l ny, 4(p), 0, 0
+                psq_st nx, 0xcc(v), 0, 0
+                ps_mul a, a, ny
+                ps_madd ny, b, nx, a
+                ps_sum0 d, ny, a, a
+            }
+            plane.w = (float)-d + eps;
+            asm {
+                psq_l w2, 8(p), 0, 0
+                psq_st w2, 0xd4(v), 0, 0
             }
         }
-        lbl_8054E194->SetMatrix(&spB0);
+        fn_80039174(&refl, plane);
+        MTH_Matrix33MulTr(&view, &refl, (MTH_tt_Vector3*)&refl.m[3][0], (MTH_tt_Matrix44*)fn_802A2B8C(lbl_8054E194));
+        MTH_Matrix44SetExtra__FP15MTH_tt_Matrix44(&mulm);
+        MTH_Matrix44Transp33__FP15MTH_tt_Matrix44PC15MTH_tt_Matrix44(&mulm, &view);
+        fn_8003A7FC(&mulm.m[3][0], &view.m[3][0]);
+        {
+            register float* _e = &mulm.m[3][0];
+            register float* _b = (float*)&mulm;
+            register float t0;
+            register float t1;
+            register float t2;
+            register float t3;
+            register float t4;
+            register float t5;
+            asm {
+                psq_l t5, 0(_e), 0, 0
+                psq_l t1, 0(_b), 0, 0
+                psq_l t4, 8(_e), 1, 0
+                ps_muls0 t3, t1, t5
+                psq_l t1, 0x10(_b), 0, 0
+                psq_l t0, 0x18(_b), 1, 0
+                ps_madds1 t2, t1, t5, t3
+                psq_l t1, 0x20(_b), 0, 0
+                ps_madds0 t3, t1, t4, t2
+                psq_l t2, 8(_b), 1, 0
+                ps_merge00 t1, t2, t0
+                psq_l t0, 0x28(_b), 1, 0
+                psq_st t3, 0(_e), 0, 0
+                ps_mul t2, t5, t1
+                ps_mul t1, t4, t0
+                ps_sum0 t0, t2, t0, t2
+                ps_add t0, t1, t0
+                psq_st t0, 8(_e), 1, 0
+            }
+        }
+        lbl_8054E194->SetMatrix(&mulm);
     } else {
         lbl_8054E194->SetMatrix((MTH_tt_Matrix44*)((char*)vp + 0xC));
     }
@@ -418,15 +442,27 @@ void ViD::RenderOneViewpoint(K3D_tt_ViewPoint* vp) {
     if (VPU(vp, 4) == 3) {
         VPU(vp, 0xF4) = 0;
     }
-    for (;;) {
+    do {
         if (VPU(vp, 4) == 3) {
             lbl_8054E178->VP_SetParam(1, VPU(vp, 0xF4), 1);
-            ComputeCubeViewMatrix(&sp30, lbl_8054E178->VP_u32_GetParam(1, 1));
-            lbl_8054E194->SetMatrix(&sp30);
+            ComputeCubeViewMatrix(&cube, lbl_8054E178->VP_u32_GetParam(1, 1));
+            {
+                register float* _d;
+                cpos = &cube.m[3][0];
+                _d = cpos;
+                register char* _s = (char*)vp;
+                register float _t;
+                asm {
+                    psq_l _t, 0x3c(_s), 0, 0
+                    psq_st _t, 0(_d), 0, 0
+                    psq_l _t, 0x44(_s), 1, 0
+                    psq_st _t, 8(_d), 1, 0
+                }
+            }
+            lbl_8054E194->SetMatrix(&cube);
         }
         cam.SetMatrix((const MTH_tt_Matrix44*)fn_802A2B1C((char*)lbl_8054E194));
-        switch (VPU(vp, 8)) {
-        case 0:
+        if (VPU(vp, 8) == 0) {
             {
                 unsigned long saveFlags = fn_802825AC(lbl_8054E178);
                 if (VPU(vp, 4) == 3) {
@@ -437,52 +473,35 @@ void ViD::RenderOneViewpoint(K3D_tt_ViewPoint* vp) {
                 this->RenderScene((ViD_tt_View*)&cam, 3, 0, 0);
                 fn_802825B4(lbl_8054E178, saveFlags);
             }
-            break;
-        case 1:
-            sp8 = (OBJ*)VPP(vp, 0x104);
+        } else if (VPU(vp, 8) == 1) {
+            one = (OBJ*)VPP(vp, 0x104);
             *(unsigned long*)((char*)this + 0x85E0) = VPU(vp, 0x108);
-            this->RenderScene((ViD_tt_View*)&cam, 3, &sp8, 1);
-            break;
-        case 2:
+            this->RenderScene((ViD_tt_View*)&cam, 3, &one, 1);
+        } else if (VPU(vp, 8) == 2) {
             *(unsigned long*)((char*)this + 0x85E0) = VPU(vp, 0x10C);
             this->RenderScene((ViD_tt_View*)&cam, 3, (OBJ**)VPP(vp, 0x104), VPU(vp, 0x108));
-            break;
-        case 3:
+        } else if (VPU(vp, 8) == 3) {
             {
                 OBJ** objs = (OBJ**)VPP(vp, 0x104);
                 unsigned long cnt = VPU(vp, 0x108);
                 unsigned long* saved = (unsigned long*)VPP(vp, 0x110);
                 unsigned long i;
-                if (cnt > 0) {
-                    for (i = 0; i < cnt; i++) {
-                        OBJ* o = objs[i];
-                        if (o != 0) {
-                            saved[i] = *(unsigned long*)((char*)o + 0x14);
-                            *(unsigned long*)((char*)o + 0x14) = *(unsigned long*)((char*)o + 0x14) & 0xFFFFFFDFUL;
-                        }
+                for (i = 0; i < cnt; i++) {
+                    if (objs[i] != 0) {
+                        saved[i] = *(unsigned long*)((char*)objs[i] + 0x14);
+                        *(unsigned long*)((char*)objs[i] + 0x14) &= 0xFFFFFFDFUL;
                     }
                 }
                 *(unsigned long*)((char*)this + 0x85E0) = prm->u4;
                 this->RenderScene((ViD_tt_View*)&cam, 3, 0, 0);
-                if (cnt > 0) {
-                    for (i = 0; i < cnt; i++) {
-                        OBJ* o = objs[i];
-                        if (o != 0) {
-                            *(unsigned long*)((char*)o + 0x14) = saved[i];
-                        }
+                for (i = 0; i < cnt; i++) {
+                    if (objs[i] != 0) {
+                        *(unsigned long*)((char*)objs[i] + 0x14) = saved[i];
                     }
                 }
             }
-            break;
         }
-        if (VPU(vp, 4) != 3) {
-            break;
-        }
-        VPU(vp, 0xF4) = VPU(vp, 0xF4) + 1;
-        if (VPU(vp, 0xF4) >= 6) {
-            break;
-        }
-    }
+    } while (VPU(vp, 4) == 3 && ++VPU(vp, 0xF4) < 6);
     if ((K3DU(lbl_8054E178, 0x41C) & 0x100000) != 0) {
         K3DU(lbl_8054E178, 0x41C) = K3DU(lbl_8054E178, 0x41C) & 0xFFEFFFFF;
         lbl_8054E178->InvertBackFaceCulling();
@@ -491,9 +510,7 @@ void ViD::RenderOneViewpoint(K3D_tt_ViewPoint* vp) {
     fn_80282F20(lbl_8054E178, saveH);
     {
         VisiStk_* st = lbl_8054E090;
-        unsigned short n = (unsigned short)(st->cnt28A - 1);
-        st->cnt28A = n;
-        st->flags28C = *(unsigned long*)((char*)st + 0x290 + (unsigned long)n * 4);
+        st->flags28C = st->stack[--st->cnt28A];
     }
     fn_802A2720(&cam, -1);
 }
@@ -504,28 +521,20 @@ void K3D::InvertBackFaceCulling() {
     *p = (*p == 0);
 }
 
-// NONMATCHING: 98% loop counter and offset registers swapped (r29/r31); 4-byte extra in the original
 // one view: clear its buffer, callbacks 5 and 6 around the viewpoints and the scene
 void ViD::RenderView(ViD_tt_View* view) {
     unsigned long buf[0x8C / 4];
-    unsigned long off;
     unsigned long i;
-    char* hi;
     memset(buf, 0, 0x8C);
     buf[0] = *(unsigned long*)((char*)lbl_8054E178 + 0x5D8);
     this->CallCallback(5, buf);
-    hi = (char*)this + 0x10000;
-    *(ViD_tt_View**)(hi - 0x7A1C) = view;
+    this->curView = view;
     this->RenderViewpoint();
-    off = 0;
-    i = 0;
-    while (i < *(unsigned long*)(hi - 0x7A28)) {
-        this->RenderOneViewpoint((K3D_tt_ViewPoint*)((char*)this + off + 0x7AE8));
-        i++;
-        off += 0x118;
+    for (i = 0; i < this->vpCount; i++) {
+        this->RenderOneViewpoint((K3D_tt_ViewPoint*)&this->vpRec[i]);
     }
-    *(unsigned long*)(hi - 0x7A28) = 0;
-    *(unsigned long*)(hi - 0x7A24) = 0;
+    this->vpCount = 0;
+    this->vpCount5 = 0;
     fn_80282560(lbl_8054E178, 0);
     this->RenderScene(view, ((*(unsigned long*)((char*)lbl_8054DD84 + 0xC) == 0) ? 3 : 0), 0, 0);
     memset(buf, 0, 0x8C);
@@ -533,7 +542,6 @@ void ViD::RenderView(ViD_tt_View* view) {
     this->CallCallback(6, buf);
 }
 
-// NONMATCHING: 99% one instruction order difference in the vtable calls
 // scene pass for a view: display params, callback point and the K3D draw calls
 void ViD::RenderScene(ViD_tt_View* view, unsigned long flags, OBJ** objs, unsigned long n) {
     this->SetDisplayParams(view, flags);
@@ -541,7 +549,7 @@ void ViD::RenderScene(ViD_tt_View* view, unsigned long flags, OBJ** objs, unsign
         fn_8007999C(this, view);
     }
     lbl_8054E178->s18();
-    if (fn_80282558(lbl_8054E178) == 1) {
+    if ((unsigned long)fn_80282558(lbl_8054E178) == 1) {
         lbl_8054E178->RenderViewpoint((view->flags & 0x800000) == 0);
     } else {
         fn_802858E4(lbl_8054E178, (view->flags & 0x800000) == 0);
@@ -2027,24 +2035,22 @@ void ViD_Reapply_C() {
 
 // ---- helpers below: defined after their callers so that they are called out of line (bl) ----------------------
 
-// NONMATCHING: 94% register allocation of the loop index and the table pointer
 // remove the table entry equal to (k0,k1,k2,k3) (the first match): the last entry is moved into its slot.
 // table at ViD+0x8A14, 16 bytes per entry, count at ViD+0x9A14
 extern "C" void fn_8007E1C4(unsigned long k0, unsigned long k1, unsigned long k2, unsigned long k3) {
-    unsigned long i;
+    unsigned long* cnt;
     char* self = (char*)lbl_8054DD84;
-    unsigned long n = *(unsigned long*)(self + 0x9A14);
-    for (i = 0; i < n; i++) {
+    unsigned long i;
+    cnt = (unsigned long*)(self + 0x9A14);
+    for (i = 0; i < *cnt; i++) {
         char* ep = self + i * 16;
         if (k0 == *(unsigned long*)(ep + 0x8A14) && *(unsigned long*)(ep + 0x8A18) == k1 &&
             k2 == *(unsigned long*)(ep + 0x8A1C) && k3 == *(unsigned long*)(ep + 0x8A20)) {
-            unsigned long c = *(unsigned long*)((char*)lbl_8054DD84 + 0x9A14);
-            *(unsigned long*)((char*)lbl_8054DD84 + 0x9A14) = c - 1;
+            (*cnt)--;
             unsigned long m = *(unsigned long*)((char*)lbl_8054DD84 + 0x9A14);
-            if (i >= m) {
-                return;
+            if (i < m) {
+                memcpy((char*)lbl_8054DD84 + 0x8A14 + i * 16, (char*)lbl_8054DD84 + 0x8A14 + m * 16, 16);
             }
-            memcpy((char*)lbl_8054DD84 + 0x8A14 + i * 16, (char*)lbl_8054DD84 + 0x8A14 + m * 16, 16);
             return;
         }
     }

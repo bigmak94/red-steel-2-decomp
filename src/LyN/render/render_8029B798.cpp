@@ -12,6 +12,7 @@
 #define U16(p, off) (*(unsigned short*)((char*)(p) + (off)))
 #define U8(p, off)  (*(unsigned char*)((char*)(p) + (off)))
 #define PTR(p, off) (*(char**)((char*)(p) + (off)))
+#define V32(p, off) (*(volatile unsigned long*)((char*)(p) + (off)))
 
 struct K3D_tt_RenderParams {                 // 0xE2 bytes used (layout as in ViD_8006FAE4.cpp)
     unsigned char b0, b1, b2, b3;            // +0x00
@@ -40,6 +41,9 @@ extern char lbl_804C1A18[0xF8];              // static object used by PARticule 
 extern float lbl_8054F060;                   // 0.0f
 extern float lbl_8054F0DC;                   // 0.5f
 
+#define PAR_VecCopy(d, s) { register MTH_tt_Vector3* _d = (d); register const MTH_tt_Vector3* _s = (s); register float _f; \
+    asm { psq_l _f, 0(_s), 0, 0; psq_st _f, 0(_d), 0, 0; psq_l _f, 8(_s), 1, 0; psq_st _f, 8(_d), 1, 0 } }
+
 #define ROOT_PTR(off) (*(char**)(lbl_8054E178 + (off)))
 #define ROOT_U32(off) (*(unsigned long*)(lbl_8054E178 + (off)))
 
@@ -64,7 +68,7 @@ extern "C" void* fn_80275D18(void* mem, unsigned long a, unsigned long b, unsign
 extern "C" void fn_802768A4(void* vb, unsigned long a, unsigned long size, unsigned long mode, long c, unsigned long d);
 extern "C" void fn_8003A7FC(void* dst, const void* src);
 extern "C" void fn_8029B41C(char* root, unsigned long i);
-extern "C" void __ct__25K3D_material_SimpleSpriteFv(void* p);
+extern "C" void* __ct__25K3D_material_SimpleSpriteFv(void* p);
 extern "C" int bAreFrameAndLODValid__28K3D_VertexBufferManager_BaseFP16K3D_VertexBufferUl(void* vbm, void* vb, unsigned long a);
 extern "C" int LockStorage__27K3D_VertexBufferManager_WIIFUlUlP16K3D_VertexBufferPPvb(void* vbm, unsigned long off, unsigned long a, void* vb, void* d, unsigned char lock);
 extern "C" void fn_80245AD0(void* vbm, void* vb, void* d, unsigned long mode);
@@ -197,12 +201,13 @@ struct K3D_VertexBuffer_S {
     unsigned long w1C;
 };
 
-struct K3D_VBObj {                       // object whose vtable (at +4 in the elem's VB object) has the release slots
-    virtual void vf0();
-    virtual void vf1();
-    virtual void vf2(unsigned long del);
-    virtual void vf3();
-    virtual void vf4(unsigned long del);
+struct K3D_VBObj {                       // index buffer object, deleted through its deleting dtor (slot 0x08)
+    virtual ~K3D_VBObj();
+};
+struct K3D_MatObj {                      // K3D_material_SimpleSprite: vtable +0x10 = release(del)
+    virtual void v0();
+    virtual void v1();
+    virtual void Release(unsigned long del);
 };
 
 struct PAR_p_VBdata { unsigned char* p0; unsigned char* p4; unsigned char* p8; unsigned char* pC; };
@@ -261,10 +266,7 @@ public:
 };
 
 // fn_8029BBB8: K3D_PARticule_Elem constructor body (R4: K3D_PARticule_Elem::K3D_PARticule_Elem())
-// NONMATCHING: 92% float constant load order
 extern "C" void fn_8029BBB8(K3D_PARticule_Elem* p) {
-    float zero = lbl_8054F060;
-    float half = lbl_8054F0DC;
     p->buf0 = 0;
     p->vb4 = 0;
     p->buf8 = 0;
@@ -272,8 +274,8 @@ extern "C" void fn_8029BBB8(K3D_PARticule_Elem* p) {
     p->w34 = 0;
     p->buf38 = 0;
     p->state24 = 2;
-    p->f3C = zero;
-    p->f40 = zero;
+    p->f3C = 0.0f;
+    p->f40 = 0.0f;
     p->w44 = 0;
     p->w0C = 0;
     p->w4C = 1;
@@ -282,10 +284,10 @@ extern "C" void fn_8029BBB8(K3D_PARticule_Elem* p) {
     p->tex10 = 0;
     p->w14 = 1;
     p->w18 = 0;
-    p->f1C = half;
-    p->f6C = zero;
+    p->f1C = 0.5f;
+    p->f6C = 0.0f;
     p->w70 = (unsigned long)-1;
-    p->f50 = zero;
+    p->f50 = 0.0f;
 }
 
 extern "C" void fn_8029BD30(K3D_PARticule_Elem* self);
@@ -296,10 +298,9 @@ K3D_PARticule_Elem::~K3D_PARticule_Elem() {
 }
 
 // Release the GPU buffers (VB, heap buffer). Returns 1.
-// NONMATCHING: 96% VB pointer reload order around the virtual release
 int K3D_PARticule_Elem::DestroyBuffers() {
     if (vb4 != 0) {
-        ((void (*)(void*, unsigned long))((*(void***)vb4)[2]))(vb4, 1);
+        delete vb4;
         vb4 = 0;
     }
     if (buf0 != 0) {
@@ -317,7 +318,6 @@ int K3D_PARticule_Elem::DestroyBuffers() {
 // Full release: sorting state, heap buffer, material, texture.
 extern "C" void fn_8029C2A4(K3D_PARticule_Elem* self);
 
-// NONMATCHING: 99.8% register allocation of the material release
 extern "C" void fn_8029BD30(K3D_PARticule_Elem* self) {
     fn_8029C2A4(self);
     self->DestroyBuffers();
@@ -327,7 +327,7 @@ extern "C" void fn_8029BD30(K3D_PARticule_Elem* self) {
     }
     self->w34 = 0;
     if (self->mat20 != 0) {
-        ((void (*)(void*, unsigned long))((*(void***)self->mat20)[4]))(self->mat20, 1);
+        ((K3D_MatObj*)self->mat20)->Release(1);
         self->mat20 = 0;
     }
     if (self->tex10 != 0) {
@@ -400,7 +400,6 @@ struct K3D_IBuf { char p0[0x14]; unsigned long top : 8; unsigned long rest : 24;
 
 // Create the vertex buffer (dynamic or static by state24), regrow the shared index buffer (6 indices per
 // particle, 8-bit if < 256 else 16-bit), the per-element table and the optional extra index buffer.
-// NONMATCHING: 99.3% register allocation of the index-format temp (logic verified)
 int K3D_PARticule_Elem::CreateBuffers() {
     char* prm = params2C;
     if (prm == 0) return 0;
@@ -430,8 +429,9 @@ int K3D_PARticule_Elem::CreateBuffers() {
         if (mem != 0) mem = (char*)fn_80275D18(mem, 0x14, 1, 0);
         ROOT_PTR(0xF4) = mem;
         unsigned long cnt = U32(params2C, 0x244) * 6;
+        unsigned long fmt = cnt < 0x100 ? 1 : 2;
         ((K3D_IBuf*)ROOT_PTR(0xF4))->top = 0;
-        ((K3D_IBufV*)ROOT_PTR(0xF4))->Create(0, cnt, cnt < 0x100 ? 1 : 2, -1, 0);
+        ((K3D_IBufV*)ROOT_PTR(0xF4))->Create(0, cnt, fmt, -1, 0);
         fn_8029BE4C(this);
     }
     buf8 = fn_8001CBD8(lbl_804A807C, U32(params2C, 0x248) << 2);
@@ -441,8 +441,9 @@ int K3D_PARticule_Elem::CreateBuffers() {
         if (mem != 0) mem = (char*)fn_80275D18(mem, 1, 1, 0);
         vb4 = (K3D_VBObj*)mem;
         unsigned long cnt = U32(params2C, 0x244) * U32(params2C, 0x14C) * 6;
+        unsigned long fmt = cnt < 0x100 ? 1 : 2;
         ((K3D_IBuf*)mem)->top = 0;
-        fn_802768A4(vb4, 0, cnt, cnt < 0x100 ? 1 : 2, -1, 0);
+        fn_802768A4(vb4, 0, cnt, fmt, -1, 0);
     }
     w5C = U32(params2C, 0x244);
     return 1;
@@ -498,49 +499,6 @@ extern "C" void fn_8029C2A4(K3D_PARticule_Elem* self) {
     }
 }
 
-// Visible-particle setup: material, sprite fields, geometry, draw.
-// NONMATCHING: 96% register allocation
-void K3D_PARticule_Elem::Render(K3D_VisualInstance* vi) {
-    char* prm = params2C;
-    if (U32(prm, 0x240) & 0x80000) {
-        unsigned long m = U32(prm, 0x54);
-        if (m == 0 || m == 4 || m == 2) {
-            float tmp = lbl_8054F060;
-            char* obj = *(char**)((char*)vi + 4);
-            void** vt = *(void***)(obj + 4);
-            ((void (*)(void*, void*, void*, void*, void*))vt[7])(obj, (char*)vi + 0x28, lbl_804C1A18 + 0x40,
-                                                                  &f50, &tmp);
-            f50 = -f50;
-        }
-    }
-    if (w60 != 0 && w4C != 0 && (flags28 & 1)) {
-        char* p = params2C;
-        if (U32(p, 0x54) == 4 && mat20 == 0) {
-            void* m = fn_8001CBD8(lbl_804A807C, 0x1A8);
-            if (m != 0) __ct__25K3D_material_SimpleSpriteFv(m);
-            mat20 = m;
-        }
-        ROOT_U32(0x454) = w0C;
-        *(void**)(lbl_8054E178 + 0x440) = m108;
-        ((K3D_S*)lbl_8054E178)->SetWorldMatrix((const MTH_tt_TrMatrix*)m108);
-        ROOT_U32(0x418) = flags28;
-        MTH_M_VecCopy((MTH_tt_Vector3*)pV198, (MTH_tt_Vector3*)(lbl_8054E178 + 0x250));
-        MTH_M_VecCopy((MTH_tt_Vector3*)(pV198 + 0xC), (MTH_tt_Vector3*)(lbl_8054E178 + 0x260));
-        MTH_M_VecCopy((MTH_tt_Vector3*)(pV198 + 0x18), (MTH_tt_Vector3*)(lbl_8054E178 + 0x270));
-        fn_8003A7FC(pV198 + 0x24, lbl_8054E178 + 0x250);
-        fn_8003A7FC(pV1C8, lbl_8054E178 + 0x260);
-        fn_8003A7FC(pV1D4, lbl_8054E178 + 0x270);
-        if (SetPARticuleGeometry(vi)) {
-            if (!(U32(vi, 0xC4) & 0x10)) ROOT_U32(0x418) &= ~0x10UL;
-            K3D_renderer* r = (K3D_renderer*)ROOT_PTR(0x104);
-            ((void (*)(void*))((*(void***)r)[0x2C / 4]))(r);
-            DrawElements(vi, (K3D_material*)ROOT_PTR(0x454), (K3D_renderer*)ROOT_PTR(0x104));
-            r = (K3D_renderer*)ROOT_PTR(0x104);
-            ((void (*)(void*))((*(void***)r)[0x30 / 4]))(r);
-        }
-    }
-}
-
 struct PAR_SortMgr {                    // K3D root +0x19E74: vtable +0x0C = flush
     virtual void v0();
     virtual void Flush();
@@ -555,6 +513,49 @@ struct PAR_RendererV {                  // K3D_renderer: vtable +0x34 = draw one
     virtual void v10();
     virtual void DrawElement(unsigned long idx, void* elem);
 };
+
+struct PAR_VisObjBase { long w0; };
+struct PAR_VisObj : PAR_VisObjBase {      // object of the visual instance: vptr at +4, slot 0x1c = transform hook
+    virtual void v0(); virtual void v1(); virtual void v2(); virtual void v3(); virtual void v4();
+    virtual void Hook(void* a, void* b, void* c, void* d);
+};
+
+// Visible-particle setup: material, sprite fields, geometry, draw.
+void K3D_PARticule_Elem::Render(K3D_VisualInstance* vi) {
+    char* prm = params2C;
+    if (U32(prm, 0x240) & 0x80000) {
+        long m = (long)U32(prm, 0x54);
+        if (m == 0 || m == 4 || m == 2) {
+            float tmp = 0.0f;
+            ((PAR_VisObj*)*(char**)((char*)vi + 4))->Hook((char*)vi + 0x28, lbl_804C1A18 + 0x40, &f50, &tmp);
+            f50 = -f50;
+        }
+    }
+    if (w60 != 0 && w4C != 0 && (flags28 & 1)) {
+        char* p = params2C;
+        if ((long)U32(p, 0x54) == 4 && mat20 == 0) {
+            void* m = fn_8001CBD8(lbl_804A807C, 0x1A8);
+            if (m != 0) m = __ct__25K3D_material_SimpleSpriteFv(m);
+            mat20 = m;
+        }
+        ROOT_U32(0x454) = w0C;
+        *(void**)(lbl_8054E178 + 0x440) = m108;
+        ((K3D_S*)lbl_8054E178)->SetWorldMatrix((const MTH_tt_TrMatrix*)m108);
+        ROOT_U32(0x418) = flags28;
+        PAR_VecCopy((MTH_tt_Vector3*)pV198, (MTH_tt_Vector3*)(lbl_8054E178 + 0x250));
+        PAR_VecCopy((MTH_tt_Vector3*)(pV198 + 0xC), (MTH_tt_Vector3*)(lbl_8054E178 + 0x260));
+        PAR_VecCopy((MTH_tt_Vector3*)(pV198 + 0x18), (MTH_tt_Vector3*)(lbl_8054E178 + 0x270));
+        fn_8003A7FC(pV198 + 0x24, lbl_8054E178 + 0x250);
+        fn_8003A7FC(pV1C8, lbl_8054E178 + 0x260);
+        fn_8003A7FC(pV1D4, lbl_8054E178 + 0x270);
+        if (SetPARticuleGeometry(vi)) {
+            if (!(U32(vi, 0xC4) & 0x10)) ROOT_U32(0x418) &= ~0x10UL;
+            ((PAR_RendererV*)ROOT_PTR(0x104))->v9();
+            DrawElements(vi, (K3D_material*)ROOT_PTR(0x454), (K3D_renderer*)ROOT_PTR(0x104));
+            ((PAR_RendererV*)ROOT_PTR(0x104))->v10();
+        }
+    }
+}
 
 // Sprite path (mode 4): draw through the SimpleSprite material; otherwise one renderer call per material element.
 void K3D_PARticule_Elem::DrawElements(K3D_VisualInstance* vi, K3D_material* mat, K3D_renderer* rnd) {
@@ -604,7 +605,6 @@ void K3D_PARticule_Elem::DrawElements(K3D_VisualInstance* vi, K3D_material* mat,
     }
 }
 
-// NONMATCHING: 93% register allocation and reload pattern
 int K3D_PARticule_Elem::LockVertexBuffer(K3D_VertexBuffer_S* vbp, PAR_p_VBdata* d) {
     unsigned long off = 0;
     if (state24 != 3) {
@@ -612,30 +612,30 @@ int K3D_PARticule_Elem::LockVertexBuffer(K3D_VertexBuffer_S* vbp, PAR_p_VBdata* 
         if (bAreFrameAndLODValid__28K3D_VertexBufferManager_BaseFP16K3D_VertexBufferUl(ROOT_PTR(0x8E0), buf0, 0))
             return 1;
     }
-    if (((state24 + 0xFE) & 0xFF) <= 1) off = w54 * 0x24;
-    K3D_VertexBuffer_S* out = vbp;
+    unsigned char st = (unsigned char)((state24 + 0xFE) & 0xFF);
+    if (st <= 1) off = w54 * 0x24;
+    K3D_VertexBuffer_S* out;
     if (state24 == 2) {
-        LockStorage__27K3D_VertexBufferManager_WIIFUlUlP16K3D_VertexBufferPPvb(ROOT_PTR(0x8E0), off, 0, buf0, d, 0);
         out = buf0;
+        LockStorage__27K3D_VertexBufferManager_WIIFUlUlP16K3D_VertexBufferPPvb(ROOT_PTR(0x8E0), off, 0, out, d, 0);
     } else if (state24 == 1) {
-        fn_80245AD0(ROOT_PTR(0x8E0), buf0, d, 1);
         out = buf0;
+        fn_80245AD0(ROOT_PTR(0x8E0), out, d, 1);
     } else if (state24 == 3) {
-        LockStorage__27K3D_VertexBufferManager_WIIFUlUlP16K3D_VertexBufferPPvb(ROOT_PTR(0x8E0), off, 0, vbp, d, 1);
         out = vbp;
+        LockStorage__27K3D_VertexBufferManager_WIIFUlUlP16K3D_VertexBufferPPvb(ROOT_PTR(0x8E0), off, 0, out, d, 1);
     } else {
         return 0;
     }
     U32(out, 0x10) = w54 * 12;
-    U32(out, 0x8) = U32(out, 0x10) + w54 * 12;
-    U32(out, 0x0) = U32(out, 0x8) + w54 * 4;
+    U32(out, 0x8) = V32(out, 0x10) + w54 * 12;
+    U32(out, 0x0) = V32(out, 0x8) + w54 * 4;
     U32(d, 0xC) = U32(d, 0x0) + U32(out, 0x10);
     U32(d, 0x8) = U32(d, 0x0) + U32(out, 0x8);
     U32(d, 0x4) = U32(d, 0x0) + U32(out, 0x0);
     return 2;
 }
 
-// NONMATCHING: 93% register allocation and reload pattern
 int K3D_PARticule_Elem::LockVertexBufferBLD(K3D_VertexBuffer_S* vbp, PAR_p_VBdataBLD* d) {
     unsigned long off = 0;
     if (state24 != 3) {
@@ -643,24 +643,25 @@ int K3D_PARticule_Elem::LockVertexBufferBLD(K3D_VertexBuffer_S* vbp, PAR_p_VBdat
         if (bAreFrameAndLODValid__28K3D_VertexBufferManager_BaseFP16K3D_VertexBufferUl(ROOT_PTR(0x8E0), buf0, 0))
             return 1;
     }
-    if (((state24 + 0xFE) & 0xFF) <= 1) off = w54 * 0x24;
-    K3D_VertexBuffer_S* out = vbp;
+    unsigned char st = (unsigned char)((state24 + 0xFE) & 0xFF);
+    if (st <= 1) off = w54 * 0x24;
+    K3D_VertexBuffer_S* out;
     if (state24 == 2) {
-        LockStorage__27K3D_VertexBufferManager_WIIFUlUlP16K3D_VertexBufferPPvb(ROOT_PTR(0x8E0), off, 0, buf0, d, 0);
         out = buf0;
+        LockStorage__27K3D_VertexBufferManager_WIIFUlUlP16K3D_VertexBufferPPvb(ROOT_PTR(0x8E0), off, 0, out, d, 0);
     } else if (state24 == 1) {
-        fn_80245AD0(ROOT_PTR(0x8E0), buf0, d, 1);
         out = buf0;
+        fn_80245AD0(ROOT_PTR(0x8E0), out, d, 1);
     } else if (state24 == 3) {
-        LockStorage__27K3D_VertexBufferManager_WIIFUlUlP16K3D_VertexBufferPPvb(ROOT_PTR(0x8E0), off, 0, vbp, d, 1);
         out = vbp;
+        LockStorage__27K3D_VertexBufferManager_WIIFUlUlP16K3D_VertexBufferPPvb(ROOT_PTR(0x8E0), off, 0, out, d, 1);
     } else {
         return 0;
     }
     U32(out, 0x8) = w54 * 12;
-    U32(out, 0xC) = U32(out, 0x8) + w54 * 4;
-    U32(out, 0x0) = U32(out, 0xC) + w54 * 4;
-    U32(out, 0x4) = U32(out, 0x0) + w54 * 8;
+    U32(out, 0xC) = V32(out, 0x8) + w54 * 4;
+    U32(out, 0x0) = V32(out, 0xC) + w54 * 4;
+    U32(out, 0x4) = V32(out, 0x0) + w54 * 8;
     U32(d, 0xC) = U32(d, 0x0) + U32(out, 0x8);
     U32(d, 0x10) = U32(d, 0x0) + U32(out, 0xC);
     U32(d, 0x4) = U32(d, 0x0) + U32(out, 0x0);
