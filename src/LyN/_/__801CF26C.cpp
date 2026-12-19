@@ -32,7 +32,7 @@ extern "C" void fn_801C5938(void* self);
 extern "C" void fn_801C6FE8(void* self, long s);
 extern "C" unsigned long fn_801D3548(void* c, long k);
 extern "C" float fn_801D3558(void* c, float f, float g);
-extern "C" float fn_801D35C4(void* c, float f, float g);
+extern "C" float fn_801D35C4(void* c, unsigned long* out, float f, float g);  // writes *out (r4 = flags, passed through)
 extern "C" unsigned long fn_801D3BF8(void* g, unsigned long flag);
 extern "C" void* fn_801D39B0(void* g);
 extern "C" void* fn_801D3A0C(void* g, void* cur);
@@ -477,7 +477,7 @@ float SLib_smx::f_GetMorphInTimeRq() const {
 // 801CFE00
 long SLib_smx::i_GetFadeInVolume(float f, unsigned long* flags) const {
     if (curve18 != 0) {
-        float v = fn_801D35C4(curve18, f, f2c);
+        float v = fn_801D35C4(curve18, flags, f, f2c);
         return (long)(0.5f + (float)(100.0f * v));
     }
     *flags = 1;
@@ -487,7 +487,7 @@ long SLib_smx::i_GetFadeInVolume(float f, unsigned long* flags) const {
 // 801CFE60
 long SLib_smx::i_GetFadeOutVolume(float f, unsigned long* flags) const {
     if (curve1c != 0) {
-        float v = fn_801D35C4(curve1c, f, f30);
+        float v = fn_801D35C4(curve1c, flags, f, f30);
         return (long)(0.5f + (float)(100.0f * v));
     }
     *flags = 1;
