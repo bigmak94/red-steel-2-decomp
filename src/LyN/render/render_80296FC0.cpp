@@ -239,7 +239,7 @@ unsigned long K3D_S::u32_PickColor(unsigned long x, unsigned long y) {
     return res;
 }
 
-// NONMATCHING: 99.8% register allocation (pilot code, not re-verified here)
+// EQUIVALENT: runtime helper not yet named (bl fn_802A61DC = __cvt_fp2unsigned for the float -> unsigned store)
 extern "C" void fn_802974AC(K3D_Video* k, long keepBlack) {
     fn_80297510(k);
     fn_802D6B40((char*)k + 0x1AE40);
@@ -247,7 +247,8 @@ extern "C" void fn_802974AC(K3D_Video* k, long keepBlack) {
     k->x86c = *(float*)((char*)k + 0x1AE88);
 }
 
-// NONMATCHING: 91.5% register allocation around the GX init calls; logic verified
+// NONMATCHING: 91.5% schedule of the five byte/halfword stores around the InitGXWithRenderMode argument setup
+// (all 120 orders of the stores tried: best 91.6%); logic verified
 void K3D_S::BaseGXInit() {
     *(void**)((char*)this + 0x1AE94) = GXInit(*(void**)((char*)this + 0x1AE90), *(unsigned long*)((char*)this + 0x1AE8C));
     GXDisableBreakPt();
@@ -352,8 +353,10 @@ struct K3D_VideoMode_ {
     long progressive;                     // 0x1AE84
     float refreshRate;                    // 0x1AE88 (60 or 50)
 };
-// NONMATCHING: 95.1% the PAL-574 mode source address (target: pooled-object address r31+0x54, then -4 for the
-// copy loop; folded here) and the progressive flag kept in r0 instead of r4; logic verified block by block
+// NONMATCHING: 96.0% (a) the PAL-574 mode source is a pooled OBJECT in the original (addi r3,r31,0x54 then
+// subi r4,r3,4 for the copy loop: CW never folds the -4 into a global's address, it does for base+constant, so
+// this needs pool_data on with the unit's rodata defined in address order); (b) the original compares the
+// progressive flag (r0) before the ntsc/refreshRate stores, ours keeps it in r4; logic verified block by block
 extern "C" void fn_80297510(void* k3d) {
     char* tbl = lbl_8042D050;
     K3D_VideoMode_* self = (K3D_VideoMode_*)k3d;
@@ -365,8 +368,8 @@ extern "C" void fn_80297510(void* k3d) {
     self->progressive = pm & dtv;
     switch (fmt) {
     case 0:
-        self->ntsc = 1;
         self->refreshRate = lbl_8054F288;
+        self->ntsc = 1;
         if (self->progressive != 0) {
             memcpy(&self->rm, GXNtsc480ProgSoft, 0x3C);
             fn_800073FC(tbl + 0x90);
@@ -389,8 +392,8 @@ extern "C" void fn_80297510(void* k3d) {
         self->rm.viYOrigin = (0x1E0 - self->rm.viHeight) / 2;
         break;
     case 1:
-        self->ntsc = 0;
         self->refreshRate = lbl_8054F950;
+        self->ntsc = 0;
         if (self->progressive != 0) {
             memcpy(&self->rm, GXEurgb60Hz480ProgSoft, 0x3C);
             fn_800073FC(tbl + 0xF8);
@@ -428,8 +431,8 @@ extern "C" void fn_80297510(void* k3d) {
         }
         break;
     case 5:
-        self->ntsc = 0;
         self->refreshRate = lbl_8054F288;
+        self->ntsc = 0;
         if (self->progressive != 0) {
             memcpy(&self->rm, GXEurgb60Hz480ProgSoft, 0x3C);
             fn_800073FC(tbl + 0x19C);
@@ -480,7 +483,6 @@ void K3D_S::Request_SwitchBufferMode(unsigned long mode, unsigned long flag) {
 }
 
 // Swaps the front/back frame buffers for the given mode. Mode 3 is recorded in lbl_8054E1D0.
-// NONMATCHING: 97.4% block layout of the mode-3 recursion path; logic verified
 void K3D_S::SwitchBufferMode(unsigned long mode, unsigned long flag) {
     if (flag != 0) lbl_8054D278 = (unsigned short)mode;
     lbl_8054E1D0 = (mode == 3);
@@ -488,6 +490,8 @@ void K3D_S::SwitchBufferMode(unsigned long mode, unsigned long flag) {
         if (lbl_8054E1D8 != 0 && lbl_8054E1DC == 0) return;
     } else {
         if (lbl_8054E1D8 != 0 && lbl_8054E1DC != 0) return;
+    }
+    if (mode > 1) {
         if (lbl_8054E1DC != 0) return;
         lbl_8054E1DC = fn_800401B0(lbl_804A807C, 0xB3620, 0x20, 2);
         if (lbl_8054E1DC != 0) {
@@ -511,15 +515,18 @@ void K3D_S::SwitchBufferMode(unsigned long mode, unsigned long flag) {
     lbl_8054E1DC = 0;
 }
 
-// NONMATCHING: 93.6% float conversion order and register allocation; logic verified
 void K3D_S::InitGXWithRenderMode(_GXRenderModeObj* rm, int keep) {
     WGL_HW_States_Init__Fv();
     if (rm->fieldRendering != 0) {
         long field = (fn_802D7790() == 1);
         if (keep != 0) field = (field == 0);
-        GXSetViewportJitter(0.0f, 0.0f, (float)rm->fbWidth, (float)rm->efbHeight, 0.0f, 1.0f, field);
+        float h = rm->efbHeight;
+        float w = rm->fbWidth;
+        GXSetViewportJitter(0.0f, 0.0f, w, h, 0.0f, 1.0f, field);
     } else {
-        GXSetViewport(0.0f, 0.0f, (float)rm->fbWidth, (float)rm->efbHeight, 0.0f, 1.0f);
+        float h = rm->efbHeight;
+        float w = rm->fbWidth;
+        GXSetViewport(0.0f, 0.0f, w, h, 0.0f, 1.0f);
     }
     GXSetScissor(0, 0, rm->fbWidth, rm->efbHeight);
     GXSetScissorBoxOffset(0, 0);
@@ -566,7 +573,8 @@ void K3D_S::UpdateWorldMatrixInternal() {
 
 // View-projection matrix: concatenates view and projection, transposes both and rebuilds the projection
 // parameters of +0x1AF50..+0x1AF44 (a perspective or orthographic case depending on the value at +0x1AF50).
-// NONMATCHING: 96.4% projection-flag branch (compiler uses mfcr for the ternary); logic verified
+// NONMATCHING: 96.4% projection type select: the target keeps a branch diamond (beq; li 0; b; li 1), CW turns
+// every if/else / ?: of 0/1 on a float == into mfcr+extrwi (many source shapes tried); logic verified
 void K3D_S::UpdateViewProjMatrixInternal() {
     char* s = (char*)this;
     MTH_Matrix44RealMul__FP15MTH_tt_Matrix44PC15MTH_tt_Matrix44PC15MTH_tt_Matrix44(
@@ -603,29 +611,33 @@ void K3D_S::UpdateViewProjMatrixInternal() {
 // View matrix: copies the input to +0x210, stores its rigid inverse at +0x250 (inlined MTH_Matrix44InvertOrtho:
 // 3x3 transpose, column 3 = (0,0,0,1), translation row = -(t * R^T) via the inlined MTH_Matrix44Vec3Transform)
 // and the transpose of that inverse at +0x290. Paired-single asm of register variables: CW schedules it and
-// forwards the stores of the first part into the loads of the second (ps_mr). Declaration order found by search.
-// NONMATCHING: 97.3% float register allocation; logic verified block by block
+// forwards the stores of the first part into the loads of the second (ps_mr). The variables are shared the way
+// the original shares them (a5/X, b5 reused for the sum, ...) and declared in the order that gives its f-registers
+// (greedy lowest-free colouring in declaration order, found by simulation).
 void K3D_S::SetViewMatrix(MTH_tt_Matrix44* m) {
     char* s = (char*)this;
     fn_80282494(s + 0x210, m);
     register const float* i = (const float*)(s + 0x210);
     register float* o = (float*)(s + 0x250);
-    register float b1;
-    register float a6;
     register float a0;
-    register float a1;
-    register float a3;
-    register float a7;
-    register float b4;
-    register float b3;
-    register float b0;
-    register float b5;
-    register float b2;
-    register float a8;
-    register float z = 0.0f;
+    register float z = lbl_8054F060;
     register float one = 1.0f;
-    register float a4;
+    register float b5;
+    register float a1;
     register float a5;
+    register float b2y;
+    register float a7;
+    register float X;
+    register float b3;
+    register float b1;
+    register float b2;
+    register float a3;
+    register float a8;
+    register float c0;
+    register float a6;
+    register float a4;
+    register float b0;
+    register float b2z;
     asm {
         psq_l a5, 0x30(i), 0, 0
         psq_l a7, 0x0(i), 0, 0
@@ -639,9 +651,9 @@ void K3D_S::SetViewMatrix(MTH_tt_Matrix44* m) {
         fneg a0, a0
         psq_st a3, 0x10(o), 0, 0
         ps_merge11 a3, a7, a7
-        psq_l a5, 0x18(i), 0, 0
+        psq_l X, 0x18(i), 0, 0
         psq_st a4, 0x0(o), 0, 0
-        ps_merge00 a4, a6, a5
+        ps_merge00 a4, a6, X
         psq_l a6, 0x28(i), 0, 0
         stfs one, 0x3c(o)
         stfs z, 0xc(o)
@@ -659,18 +671,18 @@ void K3D_S::SetViewMatrix(MTH_tt_Matrix44* m) {
         ps_muls0 b3, b2, b0
         psq_l b2, 0x10(o), 0, 0
         psq_l b5, 0x18(o), 1, 0
-        ps_madds1 b4, b2, b0, b3
-        psq_l b2, 0x20(o), 0, 0
-        ps_madds0 b3, b2, b1, b4
-        psq_l b4, 0x8(o), 1, 0
-        ps_merge00 b2, b4, b5
+        ps_madds1 X, b2, b0, b3
+        psq_l b2z, 0x20(o), 0, 0
+        ps_madds0 b3, b2z, b1, X
+        psq_l X, 0x8(o), 1, 0
+        ps_merge00 b2y, X, b5
         psq_l b5, 0x28(o), 1, 0
         psq_st b3, 0x30(o), 0, 0
-        ps_mul b4, b0, b2
-        ps_mul b2, b1, b5
-        ps_sum0 b0, b4, b5, b4
-        ps_add b0, b2, b0
-        psq_st b0, 0x38(o), 1, 0
+        ps_mul X, b0, b2y
+        ps_mul b2y, b1, b5
+        ps_sum0 b5, X, b5, X
+        ps_add c0, b2y, b5
+        psq_st c0, 0x38(o), 1, 0
     }
     MTH_Matrix44Transpose__FP15MTH_tt_Matrix44PC15MTH_tt_Matrix44((MTH_tt_Matrix44*)(s + 0x290), (const MTH_tt_Matrix44*)(s + 0x250));
 }
@@ -738,7 +750,8 @@ void K3D_S::SetWorldMatrix(const MTH_tt_TrMatrix* m) {
 
 // Copies a 4x4 matrix into the world block at +0x2D0 (first 16 bytes with indexed paired-single loads/stores,
 // the other three rows with fn_801A6374, the paired-single 16-byte copy) and rebuilds the GX world matrices.
-// NONMATCHING: 91.0% scheduling of the mr r30/r31 copies around the second psq_lx; logic verified
+// NONMATCHING: 91.0% scheduling of the li r0,0x2d8 / mr r30 / mr r31 around the second psq_lx; logic verified
+// (declaration order of the register variables has no effect on it)
 extern "C" void fn_80298524(K3D_S* self, const MTH_tt_Matrix44* m) {
     register char* _d = (char*)self;
     register const char* _s = (const char*)m;
@@ -780,21 +793,18 @@ void BPCallback() {
 }
 
 // Moves the finished render item to DoneQ, wakes the render thread and arms the next GX break point.
-// NONMATCHING: 91.7% copy of the dequeued item (target copies it without the extra temp); logic verified
+// One QItem_ local is reused for the dequeued item and for the next queue head.
 void SetNextBreakPt() {
     QItem_ item;
     item = dequeue((Queue_*)RenderQ);
-    QItem_ done;
-    done.operator=(item);
-    enqueue((Queue_*)DoneQ, &done);
+    enqueue((Queue_*)DoneQ, &item);
     OSWakeupThread(&lbl_8054E1F8);
     if (((Queue_*)RenderQ)->tail == 5) {
         GXDisableBreakPt();
         lbl_8054E1E8 = 0;
     } else {
-        QItem_ next;
-        next = queue_front((Queue_*)RenderQ);
-        GXEnableBreakPt((void*)next.w[0]);
+        item = queue_front((Queue_*)RenderQ);
+        GXEnableBreakPt((void*)item.w[0]);
     }
 }
 
@@ -818,33 +828,30 @@ extern "C" void fn_802986F0(unsigned long retraceCount) {
 }
 
 // VI post-retrace callback: wakes the waiting threads, counts retraces and advances the break state.
-// NONMATCHING: 99.2% register allocation; logic verified
 extern "C" void fn_80298778(unsigned long retraceCount) {
     char* a = (char*)lbl_8054EB00;
     if (a != 0 && *(unsigned long*)(a + 0x10c) != 0) OSWakeupThread(a + 0x110);
     char* b = (char*)lbl_8054EB08;
     if (b != 0 && *(unsigned long*)(b + 0xe8) != 0) OSWakeupThread(b + 0xec);
-    unsigned long count = lbl_8054E208 + 1;
-    lbl_8054E208 = count;
+    lbl_8054E208 += 1;
     if (lbl_8054E1E9 != 0 && lbl_8054E1EA != 0) {
         lbl_8054E1E9 = 0;
         lbl_8054E1EA = 0;
         SetNextBreakPt();
-    } else if (lbl_8054E1E8 != 0 && count >= 0x12C) {
+    } else if (lbl_8054E1E8 != 0 && (unsigned long)lbl_8054E208 >= 0x12C) {
         lbl_8054E204 = 1;
         OSWakeupThread(&lbl_8054E1F8);
     }
 }
 
 // Token from the GPU: tokens up to 0xBFFF go to lbl_8054E1EC; higher ones are stored in lbl_8054E210.
-// NONMATCHING: 98.8% register allocation; logic verified
 void TokenReceivedCallback(unsigned short tok) {
-    if (tok <= 0xBFFF) {
+    unsigned long t = tok;
+    if (t <= 0xBFFF) {
         lbl_8054D284 = 1;
         lbl_8054E1EC = tok;
         return;
     }
-    unsigned short idx = (unsigned short)(tok + 0x3000);
-    if (idx > 0xFFF) return;
-    lbl_8054E210 = tok;
+    if ((unsigned short)(tok + 0x3000) > 0xFFF) return;
+    lbl_8054E210 = t;
 }

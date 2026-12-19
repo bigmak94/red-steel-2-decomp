@@ -52,8 +52,6 @@ extern char lbl_8044B0F0[0x20];                // vtable of the object built in 
 extern char lbl_804A807C[0x400];               // object pool global
 extern MTH_tt_Vector3 lbl_80424200;            // axis vector
 extern void* lbl_8054DD80;                     // loader global
-extern float lbl_8054F078;                     // float init value
-extern float lbl_8054F060;                     // 0.0f
 extern float lbl_8054F07C;                     // 2.0f (IK divisor)
 extern float lbl_8054F1F4;                     // link-length tolerance
 extern float lbl_8054F238;                     // tolerance
@@ -84,44 +82,47 @@ extern "C" float fn_8001B77C(const MTH_tt_Vector3* v);
 extern "C" float fn_80032FAC(float x);
 extern "C" double fn_802B8440(double x);
 extern "C" void fn_8003A818(float (*out)[4], char* m);
-extern "C" void fn_8010FF28(OBJ* o, const MTH_tt_Vector3* v, long a, long b);
+extern "C" void fn_8010FF28(OBJ* o, const MTH_tt_Matrix44* m, long a, long b);   // OBJ set rotation
 extern "C" float PSVECMag(const MTH_tt_Vector3* v);
 void MTH_Vec3Add(MTH_tt_Vector3* o, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
 void MTH_Vec3CrossProduct(MTH_tt_Vector3* o, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
 void MTH_Vec3Rotate(MTH_tt_Vector3* o, const MTH_tt_Vector3* a, float ang, const MTH_tt_Vector3* axis);
 float MTH_f32_Vec3DotProduct(const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
 
-// NONMATCHING: 87% lbl_8044B0F0 address and the 0 constant scheduled differently (register order only)
-// Object init: base ctor, vtable, flags word, two links cleared, float at +0x28.
+// Vector copy through a compiler-allocated f-register (MTH_M_VecCopy hard-codes f0, which keeps the compiler's
+// own floats out of f0 in the whole function).
+#define VCOPY_R(d, s) { register MTH_tt_Vector3* _d = (d); register const MTH_tt_Vector3* _s = (s); register float _t; \
+    asm { psq_l _t, 0(_s), 0, 0; psq_st _t, 0(_d), 0, 0; psq_l _t, 8(_s), 1, 0; psq_st _t, 8(_d), 1, 0 } }
+
+// Object init: base ctor, vtable, flags word, two links cleared, float at +0x28 = 1.0f.
 extern "C" char* fn_800B5B70(char* self) {
     fn_80120F20(self);
-    unsigned long z = 0;
-    unsigned long w = *(unsigned long*)(self + 0x4);
-    float f = lbl_8054F078;
     *(void**)self = lbl_8044B0F0;
     *(short*)(self + 0xa) = 12;
-    *(unsigned long*)(self + 0x20) = z;
-    *(unsigned long*)(self + 0x24) = z;
-    *(float*)(self + 0x28) = f;
-    *(unsigned long*)(self + 0x4) = w | 0x240000;
+    *(unsigned long*)(self + 0x20) = 0;
+    *(unsigned long*)(self + 0x24) = 0;
+    *(float*)(self + 0x28) = 1.0f;
+    *(unsigned long*)(self + 0x4) |= 0x240000;
     return self;
 }
 
-// NONMATCHING: 97% target lays the allocation block out behind a `beq` plus a `b` to the tail (goto-like layout)
 // Owner-linked allocation: reuses obj, or takes a fresh record from the pool (type index at pool+0x388).
 extern "C" char* fn_800B5BD4(char* owner, char* obj) {
-    if (obj == 0) {
-        char* tbl = fn_802CC540(0);
+    char* o;
+    if (obj != 0) {
+        o = obj;
+    } else {
+        unsigned long* tbl = (unsigned long*)fn_802CC540(0);
         char* pool = lbl_804A807C;
-        unsigned long ent = tbl ? ((unsigned long*)tbl)[*(unsigned long*)(pool + 0x388)] : 0;
-        char* rec = pool + ent * 0x2c;
-        obj = fn_800400DC(pool, 0x2c, *(void**)(rec + 0x3c));
-        if (obj != 0) {
-            obj = fn_800B5B70(obj);
+        unsigned long ent = tbl ? tbl[*(unsigned long*)(pool + 0x388)] : 0;
+        void* user = *(void**)(pool + ent * 0x2c + 0x3c);
+        o = fn_800400DC(pool, 0x2c, user);
+        if (o != 0) {
+            o = fn_800B5B70(o);
         }
     }
-    *(char**)(obj + 0x18) = owner;
-    return obj;
+    *(char**)(o + 0x18) = owner;
+    return o;
 }
 
 extern "C" char* fn_800B5C68(char* unused, char* owner, char* obj) {
@@ -176,35 +177,42 @@ extern "C" void fn_800B5DC8(char* self) {
     }
 }
 
-// NONMATCHING: 98.8% stack slot order and fsubs operand order around the tolerance tests
 // Two-bone link test between objects a, b, c: returns 0 when the target is out of reach (or degenerate),
-// otherwise solves the chain with IK3 and returns 1.
+// otherwise solves the chain with IK3 and returns 1. (IK3::b_ComputeIK3 in Raving Rabbids 4; symbol still fn_ here.)
+// The 0.001 test on the matrix from fn_8003A818 detects a uniform scale: the bone lengths are then scaled by it.
+struct TrMatrix_ { char pad[0x90]; };   // MTH_tt_TrMatrix (0x90 bytes, translation at +0x80)
 extern "C" long fn_800B5E30(OBJ* a, OBJ* b, OBJ* c, unsigned long flags) {
+    TrMatrix_ buf;
+    MTH_tt_Matrix44 M;
+    MTH_tt_Vector3 vA, vB, vC, d38, d2c, d20, d14, d8;
     fn_801109FC((char*)c, 1, 1);
     fn_801109FC((char*)b, 1, 1);
-    char buf[0x40];
-    MTH_tt_Vector3 vA, vB, vC;
     MTH_tt_TrMatrix* m;
-    m = a->pt_GetGlobalMatrixInit((MTH_tt_TrMatrix*)buf);
-    MTH_M_VecCopy(&vA, (MTH_tt_Vector3*)((char*)m + 0x80));
-    m = b->pt_GetGlobalMatrixInit((MTH_tt_TrMatrix*)buf);
-    MTH_M_VecCopy(&vB, (MTH_tt_Vector3*)((char*)m + 0x80));
-    m = c->pt_GetGlobalMatrixInit((MTH_tt_TrMatrix*)buf);
-    MTH_M_VecCopy(&vC, (MTH_tt_Vector3*)((char*)m + 0x80));
+    m = a->pt_GetGlobalMatrixInit((MTH_tt_TrMatrix*)&buf);
+    VCOPY_R(&vA, (MTH_tt_Vector3*)((char*)m + 0x80));
+    m = b->pt_GetGlobalMatrixInit((MTH_tt_TrMatrix*)&buf);
+    VCOPY_R(&vB, (MTH_tt_Vector3*)((char*)m + 0x80));
+    m = c->pt_GetGlobalMatrixInit((MTH_tt_TrMatrix*)&buf);
+    VCOPY_R(&vC, (MTH_tt_Vector3*)((char*)m + 0x80));
 
-    MTH_tt_Vector3 d14, d8, d2c, d20, d38;
     fn_80010CE0(&d14, &vB, &vA);
     fn_80010CE0(&d8, &vC, &vB);
 
-    MTH_tt_Vector3* aW = (MTH_tt_Vector3*)(fn_8006D108(a, 1, 1) + 0x80);
-    MTH_tt_Vector3* bW = (MTH_tt_Vector3*)(fn_8006D108(b, 1, 1) + 0x80);
-    fn_80010CE0(&d2c, bW, aW);
-    bW = (MTH_tt_Vector3*)(fn_8006D108(b, 1, 1) + 0x80);
-    MTH_tt_Vector3* cW = (MTH_tt_Vector3*)(fn_8006D108(c, 1, 1) + 0x80);
-    fn_80010CE0(&d20, cW, bW);
-    aW = (MTH_tt_Vector3*)(fn_8006D108(a, 1, 1) + 0x80);
-    cW = (MTH_tt_Vector3*)(fn_8006D108(c, 1, 1) + 0x80);
-    fn_80010CE0(&d38, cW, aW);
+    {
+        MTH_tt_Vector3* x = (MTH_tt_Vector3*)(fn_8006D108(a, 1, 1) + 0x80);
+        MTH_tt_Vector3* y = (MTH_tt_Vector3*)(fn_8006D108(b, 1, 1) + 0x80);
+        fn_80010CE0(&d2c, y, x);
+    }
+    {
+        MTH_tt_Vector3* x = (MTH_tt_Vector3*)(fn_8006D108(b, 1, 1) + 0x80);
+        MTH_tt_Vector3* y = (MTH_tt_Vector3*)(fn_8006D108(c, 1, 1) + 0x80);
+        fn_80010CE0(&d20, y, x);
+    }
+    {
+        MTH_tt_Vector3* x = (MTH_tt_Vector3*)(fn_8006D108(a, 1, 1) + 0x80);
+        MTH_tt_Vector3* y = (MTH_tt_Vector3*)(fn_8006D108(c, 1, 1) + 0x80);
+        fn_80010CE0(&d38, y, x);
+    }
 
     float f30 = PSVECMag(&d14);
     float f29 = PSVECMag(&d8);
@@ -212,13 +220,12 @@ extern "C" long fn_800B5E30(OBJ* a, OBJ* b, OBJ* c, unsigned long flags) {
     PSVECMag(&d20);
     float f31 = PSVECMag(&d38);
 
-    float M[3][4];
-    fn_8003A818(M, fn_8006D108(a, 1, 1));
-    if (fn_80016250(M[0][1]) < lbl_8054F270 && fn_80016250(M[0][2]) < lbl_8054F270 && fn_80016250(M[1][0]) < lbl_8054F270 &&
-        fn_80016250(M[1][2]) < lbl_8054F270 && fn_80016250(M[2][0]) < lbl_8054F270 && fn_80016250(M[2][1]) < lbl_8054F270 &&
-        fn_80016250(M[0][0] - M[1][1]) < lbl_8054F270 && fn_80016250(M[0][0] - M[2][2]) < lbl_8054F270) {
-        f30 *= M[0][0];
-        f29 *= M[0][0];
+    fn_8003A818(M.m, fn_8006D108(a, 1, 1));
+    if (fn_80016250(M.m[0][1]) < lbl_8054F270 && fn_80016250(M.m[0][2]) < lbl_8054F270 && fn_80016250(M.m[1][0]) < lbl_8054F270 &&
+        fn_80016250(M.m[1][2]) < lbl_8054F270 && fn_80016250(M.m[2][0]) < lbl_8054F270 && fn_80016250(M.m[2][1]) < lbl_8054F270 &&
+        fn_80016250(M.m[0][0] - M.m[1][1]) < lbl_8054F270 && fn_80016250(M.m[0][0] - M.m[2][2]) < lbl_8054F270) {
+        f30 *= M.m[0][0];
+        f29 *= M.m[0][0];
     }
 
     float t2 = lbl_8054F238;
@@ -245,93 +252,111 @@ extern "C" long fn_800B5E30(OBJ* a, OBJ* b, OBJ* c, unsigned long flags) {
     return 1;
 }
 
-// NONMATCHING: 82% logic verified block by block; paired-single R transform and matrix copy in asm, stack frame layout and psq scheduling differ
-// Pose step for one link (a, b): rotates the axis of b's frame toward the lbl_80424200 axis and rewrites a's
-// orientation with fn_8010FF28. flag enables the rotation.
+// IK3::OrientBoneChild in Raving Rabbids 4 (symbol still fn_ here). Re-orients bone a so that its Z axis
+// points at bone b: R.z = normalize(b.pos - a.pos), optionally rotated by the angle between the world Z axis
+// (lbl_80424200 = {0,0,1}) and b's initial local offset (flag != 0), around that rotation axis taken into a's frame.
+// R.y = a's current Y axis when |R.z . a.X| > 0.9999 (nearly parallel), else R.z x a.X; R.x = R.y x R.z; both
+// normalised; then fn_8010FF28 (OBJ set-rotation from a Matrix44) applies R (row 3 of R is left unset).
+// The psq blocks are the original's inline paired-single helpers (not compiler output). C equivalents:
+//   v8 = v14 * M3x3(a's world matrix)   (row vector: v8 = v14.x*M[0] + v14.y*M[1] + v14.z*M[2])
+//   Mx = rows 0..3 of a's matrix (ab + 0x40 .. 0x80);  R.m[1] = Mx.m[1] (vector copy).
 extern "C" void fn_800B61A4(OBJ* ao, OBJ* bo, unsigned long flag) {
-    char* ab = *(char**)ao;
-    char* bb = *(char**)bo;
-    float ang = lbl_8054F060;
-    MTH_tt_Vector3* bP = (MTH_tt_Vector3*)(bb + 0x80);
-    MTH_tt_Vector3* aP = (MTH_tt_Vector3*)(ab + 0x80);
-    MTH_tt_Vector3 v90, v80, v70;
+    register MTH_tt_Vector3* pV;
+    register MTH_tt_Matrix44* pD;
+    char* ab;
+    MTH_tt_Vector3* bP;
+    MTH_tt_Vector3* aP;
+    MTH_tt_Vector3* dir;
+    ab = *(char**)ao;
+    float ang = 0.0f;                          // rotation angle (acos of the dot)
+    aP = (MTH_tt_Vector3*)(ab + 0x80);
+    bP = (MTH_tt_Vector3*)(*(char**)bo + 0x80);
+    MTH_tt_Matrix44 R;
     MTH_tt_Matrix44 Mx;
     MTH_tt_Vector3 v20, v14, v8;
     if (flag) {
-        char* mi = (char*)bo->pt_GetMatrixInit();
-        fn_80033584(&v20, (MTH_tt_Vector3*)(mi + 0x80));
+        char* mi = (char*)bo->pt_GetMatrixInit() + 0x80;
+        fn_80033584(&v20, (MTH_tt_Vector3*)mi);
         float dt = MTH_f32_Vec3DotProduct(&lbl_80424200, &v20);
         if (dt < lbl_8054F338) {
             ang = (float)fn_802B8440(dt);
             MTH_Vec3CrossProduct(&v14, &lbl_80424200, &v20);
-            char* R = fn_8006D108(ao, 1, 1);
-            register char* pR = R;
-            register char* pV = (char*)&v14;
-            register char* pO = (char*)&v8;
+            pV = &v14;
+            register char* pR = fn_8006D108(ao, 1, 1);
+            register MTH_tt_Vector3* pO = &v8;
+            register float vxy, vz, row, acc, mrg;
             asm {
-                psq_l f0, 0(pV), 0, 0
-                psq_l f2, 0(pR), 0, 0
-                psq_l f1, 8(pV), 1, 0
-                ps_muls0 f3, f2, f0
-                psq_l f2, 0x10(pR), 0, 0
-                ps_madds1 f3, f2, f0, f3
-                psq_l f2, 0x20(pR), 0, 0
-                ps_madds0 f3, f2, f1, f3
-                psq_st f3, 0(pO), 0, 0
-                psq_l f3, 8(pR), 1, 0
-                psq_l f2, 0x18(pR), 1, 0
-                ps_merge00 f4, f3, f2
-                psq_l f2, 0x28(pR), 1, 0
-                ps_mul f3, f0, f4
-                ps_mul f4, f1, f2
-                ps_sum0 f0, f3, f2, f3
-                ps_add f0, f4, f0
-                psq_st f0, 8(pO), 1, 0
+                psq_l vxy, 0(pV), 0, 0
+                psq_l row, 0(pR), 0, 0
+                psq_l vz, 8(pV), 1, 0
+                ps_muls0 acc, row, vxy
+                psq_l row, 0x10(pR), 0, 0
+                ps_madds1 acc, row, vxy, acc
+                psq_l row, 0x20(pR), 0, 0
+                ps_madds0 acc, row, vz, acc
+                psq_st acc, 0(pO), 0, 0
+                psq_l acc, 8(pR), 1, 0
+                psq_l row, 0x18(pR), 1, 0
+                ps_merge00 mrg, acc, row
+                psq_l row, 0x28(pR), 1, 0
+                ps_mul acc, vxy, mrg
+                ps_mul mrg, vz, row
+                ps_sum0 vxy, acc, row, acc
+                ps_add vxy, mrg, vxy
+                psq_st vxy, 8(pO), 1, 0
             }
+        } else {
+            ang = 0.0f;
         }
     }
-    fn_80010CE0(&v90, bP, aP);
-    if (ang != lbl_8054F060 && flag) {
-        MTH_Vec3Rotate(&v90, &v90, ang, &v8);
+    dir = (MTH_tt_Vector3*)R.m[2];
+    fn_80010CE0(dir, bP, aP);
+    if (0.0f != ang && flag) {
+        MTH_Vec3Rotate(dir, dir, ang, &v8);
     }
-    fn_80033584(&v90, &v90);
+    fn_80033584(dir, dir);
+    register char* pS = ab + 0x40;
+    pD = &Mx;
     {
-        register char* pS = ab + 0x40;
-        register char* pD = (char*)&Mx;
-        register float qB;
-        register float qA;
+        register float qB, qA;
         asm {
             psq_l qA, 0(pS), 0, 0
             psq_l qB, 8(pS), 0, 0
-            psq_st qA, 0(pD), 0, 0
             psq_st qB, 8(pD), 0, 0
+            psq_st qA, 0(pD), 0, 0
             psq_l qA, 0x10(pS), 0, 0
             psq_l qB, 0x18(pS), 0, 0
-            psq_st qA, 0x10(pD), 0, 0
             psq_st qB, 0x18(pD), 0, 0
+            psq_st qA, 0x10(pD), 0, 0
             psq_l qA, 0x20(pS), 0, 0
             psq_l qB, 0x28(pS), 0, 0
-            psq_st qA, 0x20(pD), 0, 0
             psq_st qB, 0x28(pD), 0, 0
+            psq_st qA, 0x20(pD), 0, 0
             psq_l qA, 0x30(pS), 0, 0
             psq_l qB, 0x38(pS), 0, 0
-            psq_st qA, 0x30(pD), 0, 0
             psq_st qB, 0x38(pD), 0, 0
+            psq_st qA, 0x30(pD), 0, 0
         }
     }
-    float dt2 = MTH_f32_Vec3DotProduct(&v90, (const MTH_tt_Vector3*)Mx.m[0]);
-    if (fn_80016250(dt2) > lbl_8054F338) {
-        MTH_M_VecCopy(&v80, (MTH_tt_Vector3*)Mx.m[1]);
+    if (fn_80016250(MTH_f32_Vec3DotProduct(dir, (const MTH_tt_Vector3*)pD->m[0])) > lbl_8054F338) {
+        register MTH_tt_Vector3* cd = (MTH_tt_Vector3*)R.m[1];
+        register MTH_tt_Vector3* cs = (MTH_tt_Vector3*)Mx.m[1];
+        register float cB, cA;
+        asm {
+            psq_l cA, 0(cs), 0, 0
+            psq_l cB, 8(cs), 1, 0
+            psq_st cA, 0(cd), 0, 0
+            psq_st cB, 8(cd), 1, 0
+        }
     } else {
-        MTH_Vec3CrossProduct(&v80, &v90, (const MTH_tt_Vector3*)Mx.m[0]);
+        MTH_Vec3CrossProduct((MTH_tt_Vector3*)R.m[1], dir, (const MTH_tt_Vector3*)pD->m[0]);
     }
-    fn_80033584(&v80, &v80);
-    MTH_Vec3CrossProduct(&v70, &v80, &v90);
-    fn_80033584(&v70, &v70);
-    fn_8010FF28(ao, &v70, 0, 0);
+    fn_80033584((MTH_tt_Vector3*)R.m[1], (MTH_tt_Vector3*)R.m[1]);
+    MTH_Vec3CrossProduct((MTH_tt_Vector3*)R.m[0], (MTH_tt_Vector3*)R.m[1], dir);
+    fn_80033584((MTH_tt_Vector3*)R.m[0], (MTH_tt_Vector3*)R.m[0]);
+    fn_8010FF28(ao, &R, 0, 0);
 }
 
-// NONMATCHING: 99.0% one redundant ble of the target's double test and stack slot order
 // Two-bone IK: solves the middle joint of the chain A (root) -> out -> C (end), lengths a (A-out) and b (out-C).
 // flag bit 0x80000 selects the bend side.
 void IK3::ComputeIK3(MTH_tt_Vector3* out, float a, float b, unsigned long flag,
@@ -343,9 +368,10 @@ void IK3::ComputeIK3(MTH_tt_Vector3* out, float a, float b, unsigned long flag,
     if (f31 > a) {
         f31 = a;
     }
-    float h = lbl_8054F060;
+    // h = sqrt(a^2 - f31^2) (x * invsqrt(x), the guarded sqrt helper inlined: hence the double test)
+    float h = 0.0f;
     if (a * a - f31 * f31 > h) {
-        h = (a * a - f31 * f31) * fn_80032FAC(a * a - f31 * f31);
+        h = (a * a - f31 * f31 > 0.0f) ? (a * a - f31 * f31) * fn_80032FAC(a * a - f31 * f31) : 0.0f;
     }
     fn_80010CE0(&v20, B, A);
     fn_80033584(&v20, &v20);
@@ -362,13 +388,12 @@ void IK3::ComputeIK3(MTH_tt_Vector3* out, float a, float b, unsigned long flag,
     MTH_Vec3Add(out, out, &v2c);
 }
 
-// NONMATCHING: 99.6% stack slot order only
 // Solves IK3 for the three objects; returns 0 when both bone lengths already match, else 1.
 long IK3::b_Compute(float a1, float a2, unsigned long flags, OBJ* x, OBJ* y, OBJ* z, unsigned long flag2) {
     MTH_tt_Vector3 d44, vA, vB, vC, d14, d8;
-    MTH_M_VecCopy(&vA, (MTH_tt_Vector3*)(*(char**)x + 0x80));
-    MTH_M_VecCopy(&vB, (MTH_tt_Vector3*)(*(char**)y + 0x80));
-    MTH_M_VecCopy(&vC, (MTH_tt_Vector3*)(*(char**)z + 0x80));
+    VCOPY_R(&vA, (MTH_tt_Vector3*)(*(char**)x + 0x80));
+    VCOPY_R(&vB, (MTH_tt_Vector3*)(*(char**)y + 0x80));
+    VCOPY_R(&vC, (MTH_tt_Vector3*)(*(char**)z + 0x80));
     fn_80010CE0(&d14, &vA, &vB);
     if (fn_80016250(fn_8001B77C(&d14) - a1 * a1) < lbl_8054F1F4) {
         fn_80010CE0(&d8, &vB, &vC);

@@ -72,6 +72,7 @@ public:
     void LIG_InitColors(unsigned long c);
     K3D_LightInstance* LIG_EnumBy_(const K3D_RenderList& rl, unsigned long* idx, unsigned long a6, unsigned long a7,
                                    unsigned long a8, unsigned short a9) const;
+    // NOTE: EnumBy's a9 and FindMostInfluentLights' d are unsigned char in RS2 (see FindMostInfluentLights).
     unsigned long LIG_u32_Select(K3D_LightInstance** pp, unsigned long a2, unsigned long a3, unsigned long a4,
                                  unsigned long a5, unsigned long a6);
     unsigned long LIG_u32_Select(unsigned long* n1, K3D_LightInstance** p1, unsigned long* n2, K3D_LightInstance** p2,
@@ -287,7 +288,7 @@ void K3D::LIG_InitLights() {
 }
 
 // Light attenuation block filled by the LIG_Compute*_Wii helpers (0x18 bytes on the stack): coefficients at +0xC/+0x10/+0x14.
-struct WII_tt_LightAttn_ { char p0[0xC]; float a0; float a1; float a2; char p1[4]; };
+struct WII_tt_LightAttn_ { char p0[0xC]; float a0; float a1; float a2; };   // 0x18 bytes (math_80267F00.cpp)
 struct LIG_TypeData_ { char p0[0x6C]; unsigned char b6C; unsigned char b6D; };
 extern unsigned long lbl_8054E108;        // accumulated ABGR colour of the current light (4 bytes)
 extern "C" unsigned long fn_80026B40(unsigned long c);
@@ -299,21 +300,19 @@ void LIG_ComputeDirectAttenuate_Wii(K3D_LightInstance* light, WII_tt_LightAttn_*
 void LIG_ComputeDirect_Wii(K3D_LightInstance* light, WII_tt_LightAttn_* out);
 void LIG_ComputeSpot_Wii(K3D_LightInstance* light, WII_tt_LightAttn_* out);
 
-// NONMATCHING: 90.2% register allocation of the locals and the zero-initialised channel stores (logic verified)
+// NONMATCHING: 97.8% callee-saved register order of k, sf and the &lbl_8054E108 temp (logic verified)
 // 0x8026A560: accumulates the lights of one object (per light: the emissive/colour objects in objs, then the
 // attenuation of the light at dist[k]) into four float channels and stores the packed ABGR result at self+0xA4.
 extern "C" void fn_8026A560(void* self, K3D_LightInstance** lights, float* dist, unsigned long nLights,
                             unsigned long nObj, K3D_LightInstance** objs, float* t) {
     unsigned long outw = 0;
-    float sf[4];
-    sf[0] = 0.0f;
-    sf[1] = 0.0f;
-    sf[2] = 0.0f;
-    sf[3] = 0.0f;
+    float sf[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+    unsigned long j;
+    unsigned long k = 0;
     if (nLights != 0) {
-        for (unsigned long k = 0; k < nLights; k++) {
+        for (; k < nLights; k++) {
             lbl_8054E108 = 0xFFFFFFFF;
-            for (unsigned long j = 0; j < nObj; j++) {
+            for (j = 0; j < nObj; j++) {
                 K3D_LightInstance* o = objs[j];
                 if (o->b8 == 0xB) {
                     LIG_TypeData_* d = (LIG_TypeData_*)o->d0;
@@ -353,8 +352,7 @@ extern "C" void fn_8026A560(void* self, K3D_LightInstance** lights, float* dist,
                 if (0.0f == a.a0 && 0.0f == a.a1 && 0.0f == a.a2) {
                     att = 1.0f;
                 } else {
-                    float x = dist[k];
-                    att = 1.0f / ((a.a2 * x) * x + (a.a1 * x + a.a0));
+                    att = 1.0f / (a.a2 * dist[k] * dist[k] + (a.a1 * dist[k] + a.a0));
                 }
             }
             lbl_8054E108 = K3D_u32MulColor(fn_80026B40(*(unsigned long*)((char*)lights[k] + 0xC0)), lbl_8054E108);
@@ -365,11 +363,13 @@ extern "C" void fn_8026A560(void* self, K3D_LightInstance** lights, float* dist,
     }
     for (int i = 0; i < 4; i++) {
         float v = sf[i];
+        unsigned char c;
         if (v > 255.0f) {
-            ((unsigned char*)&outw)[i] = 0xFF;
+            c = 0xFF;
         } else {
-            ((unsigned char*)&outw)[i] = (unsigned char)(int)v;
+            c = (int)v;
         }
+        ((unsigned char*)&outw)[i] = c;
     }
     *(unsigned long*)((char*)self + 0xA4) = outw;
 }
@@ -568,7 +568,9 @@ void LIG_InsertLight(K3D_LightInstance* L, float a, float b, unsigned long* cnt,
     }
 }
 
-// NONMATCHING: 89.8% the (unsigned char) argument casts are hoisted differently, prologue scheduling (logic verified)
+// NONMATCHING: 99.8% clrlwi 16 instead of 24 on d at each EnumBy call: the real type of d (and of EnumBy's last
+// parameter) is unsigned char; the R4 symbol names say Us. With both declared unsigned char (symbols ...Uc) this
+// function, the other overload and both LIG_u32_Select (passing src->ce) match (logic verified).
 // 0x8026AF00 (box query; the scored branch is taken when a3 != 0, otherwise lights are collected as they come)
 unsigned long K3D::LIG_u32_FindMostInfluentLights(const K3D_RenderList& rl, unsigned long a, unsigned long b,
                                                   unsigned long c, unsigned short d, MTH_tt_Box box,
@@ -576,8 +578,7 @@ unsigned long K3D::LIG_u32_FindMostInfluentLights(const K3D_RenderList& rl, unsi
     unsigned long idx = 0;
     unsigned long cnt = 0;
     float sc;
-    K3D_LightInstance* L = LIG_EnumBy_(rl, &idx, a, b, c, (unsigned char)d);
-    b = (unsigned char)b;
+    K3D_LightInstance* L = LIG_EnumBy_(rl, &idx, a, (unsigned char)b, c, d);
     if (f != 0) {
         float* A = (float*)__alloca(e * 4);
         float* B = g;
@@ -594,7 +595,7 @@ unsigned long K3D::LIG_u32_FindMostInfluentLights(const K3D_RenderList& rl, unsi
                 LIG_InsertLight(top, 0.0f, 0.0f, &cnt, pp, A, B, e);
             }
         }
-        for (; L != 0; L = LIG_EnumBy_(rl, &idx, a, b, c, (unsigned char)d)) {
+        for (; L != 0; L = LIG_EnumBy_(rl, &idx, a, (unsigned char)b, c, d)) {
             if (L->obj != 0) {
                 if (!LIG_ShapeTest(L->obj, L->pos, &box)) continue;
             }
@@ -605,7 +606,7 @@ unsigned long K3D::LIG_u32_FindMostInfluentLights(const K3D_RenderList& rl, unsi
             LIG_InsertLight(L, ret, sc, &cnt, pp, A, B, e);
         }
     } else {
-        for (; L != 0; L = LIG_EnumBy_(rl, &idx, a, b, c, (unsigned char)d)) {
+        for (; L != 0; L = LIG_EnumBy_(rl, &idx, a, (unsigned char)b, c, d)) {
             if (L->obj != 0) {
                 if (!LIG_ShapeTest(L->obj, L->pos, &box)) continue;
             }
@@ -616,7 +617,9 @@ unsigned long K3D::LIG_u32_FindMostInfluentLights(const K3D_RenderList& rl, unsi
     return cnt;
 }
 
-// NONMATCHING: 89.8% the (unsigned char) argument casts are hoisted differently, prologue scheduling (logic verified)
+// NONMATCHING: 99.8% clrlwi 16 instead of 24 on d at each EnumBy call: the real type of d (and of EnumBy's last
+// parameter) is unsigned char; the R4 symbol names say Us. With both declared unsigned char (symbols ...Uc) this
+// function, the other overload and both LIG_u32_Select (passing src->ce) match (logic verified).
 // 0x8026B160 (sphere query; same shape as the box variant without the axis flips and the type-11 skip)
 unsigned long K3D::LIG_u32_FindMostInfluentLights(const K3D_RenderList& rl, unsigned long a, unsigned long b,
                                                   unsigned long c, unsigned short d, MTH_tt_Sphere sph,
@@ -624,8 +627,7 @@ unsigned long K3D::LIG_u32_FindMostInfluentLights(const K3D_RenderList& rl, unsi
     unsigned long idx = 0;
     unsigned long cnt = 0;
     float sc;
-    K3D_LightInstance* L = LIG_EnumBy_(rl, &idx, a, (unsigned char)b, c, (unsigned char)d);
-    b = (unsigned char)b;
+    K3D_LightInstance* L = LIG_EnumBy_(rl, &idx, a, (unsigned char)b, c, d);
     if (f != 0) {
         float* A = (float*)__alloca(e * 4);
         float* B = g;
@@ -636,7 +638,7 @@ unsigned long K3D::LIG_u32_FindMostInfluentLights(const K3D_RenderList& rl, unsi
             A[i] = 3.402823466e+38f;
             B[i] = 3.402823466e+38f;
         }
-        for (; L != 0; L = LIG_EnumBy_(rl, &idx, a, b, c, (unsigned char)d)) {
+        for (; L != 0; L = LIG_EnumBy_(rl, &idx, a, (unsigned char)b, c, d)) {
             if (L->obj != 0) {
                 if (!LIG_SphereTest(L->obj, L->pos, &sph)) continue;
             }
@@ -644,7 +646,7 @@ unsigned long K3D::LIG_u32_FindMostInfluentLights(const K3D_RenderList& rl, unsi
             LIG_InsertLight(L, ret, sc, &cnt, pp, A, B, e);
         }
     } else {
-        for (; L != 0; L = LIG_EnumBy_(rl, &idx, a, b, c, (unsigned char)d)) {
+        for (; L != 0; L = LIG_EnumBy_(rl, &idx, a, (unsigned char)b, c, d)) {
             if (L->obj != 0) {
                 if (!LIG_SphereTest(L->obj, L->pos, &sph)) continue;
             }
@@ -740,73 +742,69 @@ void K3D_light::DestroyParams() {
     }
 }
 
-// NONMATCHING: 93.6% kind dispatch register allocation (logic verified)
-// 0x8026B4FC (unnamed; R4: Reinit)
+// 0x8026B4FC (unnamed; R4: Reinit). Without a saved secondary record only kinds 6/7 clear one block word; with one,
+// the header and the per-kind block are restored from it.
 extern "C" void fn_8026B4FC(K3D_light* self) {
-    if (!(self->flags & 0x10000) || self->sub == 0) {
+    K3D_light_Rec* s;
+    if (!(self->flags & 0x10000) || (s = self->sub) == 0) {
         switch (self->kind) {
         case 6:
             *(unsigned long*)((char*)self->data + 0x40) = 0;
-            return;
+            break;
         case 7:
             *(unsigned long*)((char*)self->data + 0x48) = 0;
-            return;
+            break;
         }
-    }
-    K3D_light_Rec* s = self->sub;
-    self->flags = s->flags;
-    self->f08 = s->f04;
-    self->b0C = s->b08;
-    self->f10 = s->f0C;
-    self->f14 = s->f10;
-    if (self->kind > 0xD) return;
-    switch (self->kind) {
-    case 0:  memcpy(self->data, s->data, 0x20); return;
-    case 3:  memcpy(self->data, s->data, 0x20); return;
-    case 12: memcpy(self->data, s->data, 0x38); return;
-    case 13: memcpy(self->data, s->data, 0x18); return;
-    case 4:  memcpy(self->data, s->data, 0x28); return;
-    case 5:  memcpy(self->data, s->data, 0x18); return;
-    case 6:  memcpy(self->data, s->data, 0x48); return;
-    case 7:  memcpy(self->data, s->data, 0x50); return;
-    case 9:  memcpy(self->data, s->data, 0xA0); return;
-    case 10: memcpy(self->data, s->data, 0x40); return;
-    case 11: memcpy(self->data, s->data, 0x70); return;
-    default: return;
+    } else {
+        self->flags = s->flags;
+        self->f08 = s->f04;
+        self->b0C = s->b08;
+        self->f10 = s->f0C;
+        self->f14 = s->f10;
+        switch (self->kind) {
+        case 0:  memcpy(self->data, s->data, 0x20); return;
+        case 3:  memcpy(self->data, s->data, 0x20); return;
+        case 12: memcpy(self->data, s->data, 0x38); return;
+        case 13: memcpy(self->data, s->data, 0x18); return;
+        case 4:  memcpy(self->data, s->data, 0x28); return;
+        case 5:  memcpy(self->data, s->data, 0x18); return;
+        case 6:  memcpy(self->data, s->data, 0x48); return;
+        case 7:  memcpy(self->data, s->data, 0x50); return;
+        case 9:  memcpy(self->data, s->data, 0xA0); return;
+        case 10: memcpy(self->data, s->data, 0x40); return;
+        case 11: memcpy(self->data, s->data, 0x70); return;
+        default: return;
+        }
     }
 }
 
-// NONMATCHING: 98.0% sub-record null-check layout (logic verified)
 // 0x8026B650 (unnamed; R4: Uninit): saves this record and the block into the secondary record.
 extern "C" void fn_8026B650(K3D_light* self) {
-    if (!(self->flags & 0x10000)) return;
-    if (self->sub != 0) {
-        self->sub->flags = self->flags;
-        self->sub->f04 = self->f08;
-        self->sub->b08 = self->b0C;
-        self->sub->f0C = self->f10;
-        self->sub->f10 = self->f14;
-        if (self->kind > 0xD) return;
-        switch (self->kind) {
-        case 0:  memcpy(self->sub->data, self->data, 0x20); break;
-        case 3:  memcpy(self->sub->data, self->data, 0x20); break;
-        case 12: memcpy(self->sub->data, self->data, 0x38); break;
-        case 13: memcpy(self->sub->data, self->data, 0x18); break;
-        case 4:  memcpy(self->sub->data, self->data, 0x28); break;
-        case 5:  memcpy(self->sub->data, self->data, 0x18); break;
-        case 6:
-            memcpy(self->sub->data, self->data, 0x48);
-            *(unsigned long*)((char*)self->sub->data + 0x40) = 0;
-            break;
-        case 7:
-            memcpy(self->sub->data, self->data, 0x50);
-            *(unsigned long*)((char*)self->sub->data + 0x48) = 0;
-            break;
-        case 9:  memcpy(self->sub->data, self->data, 0xA0); break;
-        case 10: memcpy(self->sub->data, self->data, 0x40); break;
-        case 11: memcpy(self->sub->data, self->data, 0x70); break;
-        default: break;
-        }
+    if (!(self->flags & 0x10000) || self->sub == 0) return;
+    self->sub->flags = self->flags;
+    self->sub->f04 = self->f08;
+    self->sub->b08 = self->b0C;
+    self->sub->f0C = self->f10;
+    self->sub->f10 = self->f14;
+    switch (self->kind) {
+    case 0:  memcpy(self->sub->data, self->data, 0x20); break;
+    case 13: memcpy(self->sub->data, self->data, 0x18); break;
+    case 3:  memcpy(self->sub->data, self->data, 0x20); break;
+    case 12: memcpy(self->sub->data, self->data, 0x38); break;
+    case 4:  memcpy(self->sub->data, self->data, 0x28); break;
+    case 5:  memcpy(self->sub->data, self->data, 0x18); break;
+    case 6:
+        memcpy(self->sub->data, self->data, 0x48);
+        *(unsigned long*)((char*)self->sub->data + 0x40) = 0;
+        break;
+    case 7:
+        memcpy(self->sub->data, self->data, 0x50);
+        *(unsigned long*)((char*)self->sub->data + 0x48) = 0;
+        break;
+    case 9:  memcpy(self->sub->data, self->data, 0xA0); break;
+    case 10: memcpy(self->sub->data, self->data, 0x40); break;
+    case 11: memcpy(self->sub->data, self->data, 0x70); break;
+    default: break;
     }
 }
 
