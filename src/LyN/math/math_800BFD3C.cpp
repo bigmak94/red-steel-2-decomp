@@ -280,72 +280,72 @@ void NET::AddBoxLeaf(unsigned long box) {
 }
 
 // ---- 0x800C0230: splits box idx into four XY quadrants until the box is thinner than lbl_8054D150
-// NONMATCHING: 83.8% float temporaries and child box copies scheduled differently (logic verified)
+// paired-single vector copy through a compiler-chosen register (MTH_M_VecCopy pins f0)
+#define NET_M_VecCopyR(d, s) { register MTH_tt_Vector3* _d = (d); register const MTH_tt_Vector3* _s = (s); register float _t; asm { psq_l _t, 0(_s), 0, 0; psq_st _t, 0(_d), 0, 0; psq_l _t, 8(_s), 1, 0; psq_st _t, 8(_d), 1, 0 } }
+// NONMATCHING: 99.6% last child copy: r5/r6 swapped between &cb.hi and the box pointer (logic verified)
 extern "C" void fn_800C0230(NET* self, unsigned long idx) {
     NET_Box_* b = &self->boxes[idx];
-    if (fn_80016250(b->lo.x - b->hi.x) < lbl_8054D150) {
-        goto leaf;
-    }
-    if (fn_80016250(b->lo.y - b->hi.y) < lbl_8054D150) {
-        goto leaf;
-    }
-    if (fn_80016250(b->lo.z - b->hi.z) >= lbl_8054D150) {
+    if (fn_80016250(b->lo.x - b->hi.x) < lbl_8054D150 || fn_80016250(b->lo.y - b->hi.y) < lbl_8054D150 ||
+        fn_80016250(b->lo.z - b->hi.z) < lbl_8054D150) {
+        self->AddBoxLeaf(idx);
+    } else {
         MTH_tt_Box cb;
-        MTH_M_VecCopy(&cb.lo, &b->lo);                  // child 0: low x, low y
-        cb.hi.x = lbl_8054F0DC * (b->lo.x + b->hi.x);
-        cb.hi.y = lbl_8054F0DC * (b->lo.y + b->hi.y);
+        NET_M_VecCopyR(&cb.lo, &b->lo);                  // child 0: low x, low y
+        cb.hi.x = 0.5f * (b->lo.x + b->hi.x);
+        cb.hi.y = 0.5f * (b->lo.y + b->hi.y);
         cb.hi.z = b->hi.z;
         self->AddBox(&cb);
         self->boxes[idx].child[0] = (long)self->nBoxes - 1;
         fn_800C0230(self, self->nBoxes - 1);
 
-        cb.lo.x = lbl_8054F0DC * (self->boxes[idx].lo.x + self->boxes[idx].hi.x);   // child 1: high x, low y
-        cb.lo.y = self->boxes[idx].lo.y;
-        cb.hi.x = self->boxes[idx].hi.x;
-        cb.hi.y = lbl_8054F0DC * (self->boxes[idx].lo.y + self->boxes[idx].hi.y);
+        b = &self->boxes[idx];
+        cb.lo.x = 0.5f * (self->boxes[idx].lo.x + self->boxes[idx].hi.x);   // child 1: high x, low y
+        cb.lo.y = b->lo.y;
+        cb.hi.x = b->hi.x;
+        cb.hi.y = 0.5f * (b->lo.y + b->hi.y);
         self->AddBox(&cb);
         self->boxes[idx].child[1] = (long)self->nBoxes - 1;
         fn_800C0230(self, self->nBoxes - 1);
 
-        cb.lo.x = self->boxes[idx].lo.x;                // child 2: low x, high y
-        cb.lo.y = lbl_8054F0DC * (self->boxes[idx].lo.y + self->boxes[idx].hi.y);
-        cb.hi.x = lbl_8054F0DC * (self->boxes[idx].lo.x + self->boxes[idx].hi.x);
-        cb.hi.y = self->boxes[idx].hi.y;
+        b = &self->boxes[idx];
+        cb.lo.x = b->lo.x;                // child 2: low x, high y
+        cb.lo.y = 0.5f * (b->lo.y + b->hi.y);
+        cb.hi.x = 0.5f * (b->lo.x + b->hi.x);
+        cb.hi.y = b->hi.y;
         self->AddBox(&cb);
         self->boxes[idx].child[2] = (long)self->nBoxes - 1;
         fn_800C0230(self, self->nBoxes - 1);
 
-        cb.lo.x = lbl_8054F0DC * (self->boxes[idx].lo.x + self->boxes[idx].hi.x);   // child 3: high x, high y
-        cb.lo.y = lbl_8054F0DC * (self->boxes[idx].lo.y + self->boxes[idx].hi.y);
-        cb.hi.x = self->boxes[idx].hi.x;
-        cb.hi.y = self->boxes[idx].hi.y;
+        b = &self->boxes[idx];
+        cb.lo.x = 0.5f * (b->lo.x + b->hi.x);   // child 3: high x, high y
+        cb.lo.y = 0.5f * (b->lo.y + b->hi.y);
+        NET_M_VecCopyR(&cb.hi, &b->hi);
         self->AddBox(&cb);
         self->boxes[idx].child[3] = (long)self->nBoxes - 1;
         fn_800C0230(self, self->nBoxes - 1);
-        return;
     }
-leaf:
-    self->AddBoxLeaf(idx);
 }
 
 // ---- 0x800C04AC: rebuilds the box tree over all nodes and derives the leaf size from the volume
-// NONMATCHING: 96.1% block order of the volume/pow tail differs (logic verified)
 extern "C" void fn_800C04AC(NET* self) {
+    MTH_tt_Box ob;
+    MTH_tt_Box acc;
+    unsigned long i;
+    OBJ* obj;
+    unsigned long found;
     self->DestroyBox();
     if (self->nodes.count == 0) {
         return;
     }
-    MTH_tt_Box acc;
+    found = 0;
     fn_80017540(&acc.lo, lbl_8054F158, lbl_8054F158, lbl_8054F158);
     fn_80017540(&acc.hi, lbl_8054F200, lbl_8054F200, lbl_8054F200);
-    unsigned long found = 0;
-    for (unsigned long i = 0; i < self->nodes.count; i++) {
-        OBJ* obj = self->Elem(i)->obj;
+    for (i = 0; i < self->nodes.count; i++) {
+        obj = self->Elem(i)->obj;
         if (obj == 0) {
             continue;
         }
         found = 1;
-        MTH_tt_Box ob;
         GetAABox__3OBJFP10MTH_tt_BoxUl(obj, &ob, 0);
         MTH_Vec3AddEqual__FP14MTH_tt_Vector3PC14MTH_tt_Vector3(&ob.lo, pt_GetTranslation__3OBJFUl(obj, 1));
         MTH_Vec3AddEqual__FP14MTH_tt_Vector3PC14MTH_tt_Vector3(&ob.hi, pt_GetTranslation__3OBJFUl(obj, 1));
@@ -355,9 +355,9 @@ extern "C" void fn_800C04AC(NET* self) {
         return;
     }
     float vol = fn_80016250(acc.lo.x - acc.hi.x);
-    vol = vol * fn_80016250(acc.lo.y - acc.hi.y);
-    vol = vol * fn_80016250(acc.lo.z - acc.hi.z);
-    vol = vol / lbl_8054F8F8;
+    vol *= fn_80016250(acc.lo.y - acc.hi.y);
+    vol *= fn_80016250(acc.lo.z - acc.hi.z);
+    vol /= lbl_8054F8F8;
     float t = (float)fn_802B845C((double)vol, lbl_8054F1D0);
     lbl_8054D150 = t;
     if (t < lbl_8054F29C) {
@@ -444,31 +444,36 @@ int NET::IsLinkOk(NET_tt_Link_* link) {
 }
 
 // ---- 0x800C0904: loader callback: reads one NET record from the resource and returns the new instance
-// NONMATCHING: 94.2% link-read loop registers differ (logic verified)
+// NONMATCHING: 99.1% callee-saved register assignment of inst/i/node (logic verified)
 extern "C" NET* fn_800C0904(void* ref) {
+    long cur;
     unsigned long size;
-    long cur = fn_8003101C(lbl_8054DD80, ref, &size, 0, 0, -1);
+    NET* inst;
+    unsigned long j;
+    unsigned long n;
+    unsigned long nl;
+    unsigned long i;
+    NET_tt_Node_* node;
+    cur = fn_8003101C(lbl_8054DD80, ref, &size, 0, 0, -1);
     if (cur == 0) {
         return 0;
     }
-    NET* inst = NET::spo_GetNewNETInstance((OBJ*)*(void**)((char*)ref + 8), 0);
+    inst = NET::spo_GetNewNETInstance((OBJ*)*(void**)((char*)ref + 8), 0);
     cur = fn_801216E8(inst, cur, *(unsigned long*)((char*)ref + 4));
     if (cur == 0) {
-        if (inst != 0) {
-            delete inst;
-        }
+        delete inst;
         return 0;
     }
-    unsigned long n = fn_8002CCDC(&cur, 2, 0, 0);
+    n = fn_8002CCDC(&cur, 2, 0, 0);
     fn_80025094(&inst->nodes, 0x34, n, 1);
     inst->nodes.count = n;
-    for (unsigned long i = 0; i < n; i++) {
-        NET_tt_Node_* node = inst->Elem(i);
+    for (i = 0; i < n; i++) {
+        node = inst->Elem(i);
         node->obj = (OBJ*)fn_8002CCDC(&cur, 2, 0, 0);
-        unsigned long nl = fn_8002CCDC(&cur, 2, 0, 0);
+        nl = fn_8002CCDC(&cur, 2, 0, 0);
         fn_80025094(&node->links, 0x34, nl, 1);
         node->links.count = nl;
-        for (unsigned long j = 0; j < nl; j++) {
+        for (j = 0; j < nl; j++) {
             NET_tt_Link_* l = (NET_tt_Link_*)((char*)node->links.data + j * node->links.stride);
             l->rank = fn_8002CCDC(&cur, 2, 0, 0);
             unsigned long a = fn_8002CCDC(&cur, 2, 0, 0);
@@ -477,6 +482,7 @@ extern "C" NET* fn_800C0904(void* ref) {
         }
     }
     inst->m48 = fn_8002CCDC(&cur, 2, 0, 0);
+    fn_8002CCDC(&cur, 2, 0, 0);                       // a u32 of the record that is skipped
     if (inst->u08 != 0) {
         inst->m7c = fn_8002CCDC(&cur, 2, 0, 0);
     }
@@ -508,21 +514,27 @@ void NET::AfterLoading() {
 }
 
 // ---- 0x800C0BF8: links the NETs of the same group in the universe whose nodes lie within 0.1 of each other
-// NONMATCHING: 85.1% phase A reloads Elem(rank) instead of keeping it across the calls; block layout differs (logic verified)
+// Note: the original reuses one index for the zone loop and both phase loops (the zone index is clobbered by
+// the phase loops: after a matching NET the zone scan resumes from the other NET's node count).
+// NONMATCHING: 96.1% zone index / iterator / &d register permutation (logic and block layout verified)
 void NET::ComputingPass() {
-    float tol = lbl_8054F320;
     unsigned long i;
     unsigned long j;
     unsigned long k;
+    MTH_tt_Vector3 d;
+    NET* other;
+    float tol;
     if (m48 != 0) {
         if ((w04 & 0x40) == 0) {
+            tol = 0.1f;
             for (i = 0; i < *(unsigned long*)((char*)lbl_8054DD84 + 0x10); i++) {
                 void* zone = ((void**)((char*)lbl_8054DD84 + 0x18))[i];
                 if (zone == 0) {
                     continue;
                 }
-                for (k = 0;;) {
-                    NET* other = (NET*)fn_80076DE4(lbl_8054DD84, (char*)zone + 0x18, 5, k++);
+                k = 0;
+                for (;;) {
+                    other = (NET*)fn_80076DE4(lbl_8054DD84, (char*)zone + 0x18, 5, k++);
                     if (other == 0) {
                         break;
                     }
@@ -530,12 +542,13 @@ void NET::ComputingPass() {
                         continue;
                     }
                     // Phase A: copy every link of this NET into the other one (flags and a4 kept).
-                    for (j = 0; j < nodes.count; j++) {
-                        NET_tt_Node_* ni = Elem(j);
-                        for (unsigned long l2 = 0; l2 < ni->links.count; l2++) {
-                            NET_tt_Link_* l = (NET_tt_Link_*)((char*)ni->links.data + l2 * ni->links.stride);
-                            other->AddLinkedObjObj(ni->obj, Elem(l->rank)->obj, 0);
-                            NET_tt_Link_* nl = other->pt_SearchLinkObjObj(ni->obj, Elem(l->rank)->obj);
+                    for (i = 0; i < nodes.count; i++) {
+                        NET_tt_Node_* ni = Elem(i);
+                        for (unsigned long m = 0; m < ni->links.count; m++) {
+                            NET_tt_Link_* l = (NET_tt_Link_*)((char*)ni->links.data + m * ni->links.stride);
+                            NET_tt_Node_* tn = Elem(l->rank);
+                            other->AddLinkedObjObj(ni->obj, tn->obj, 0);
+                            NET_tt_Link_* nl = other->pt_SearchLinkObjObj(ni->obj, tn->obj);
                             nl->a4 = l->a4;
                             nl->flags = l->flags;
                         }
@@ -547,13 +560,12 @@ void NET::ComputingPass() {
                             continue;
                         }
                         for (j = i + 1; j < other->nodes.count; j++) {
-                            NET_tt_Node_* oj = other->Elem(j);
-                            if (oj->obj == 0) {
+                            OBJ* oj = other->Elem(j)->obj;
+                            if (oj == 0) {
                                 continue;
                             }
-                            MTH_tt_Vector3* pj = pt_GetTranslation__3OBJFUl(oj->obj, 1);
+                            MTH_tt_Vector3* pj = pt_GetTranslation__3OBJFUl(oj, 1);
                             MTH_tt_Vector3* pi = pt_GetTranslation__3OBJFUl(oi->obj, 1);
-                            MTH_tt_Vector3 d;
                             NET_M_VecSub(&d, pi, pj);
                             if (PSVECMag(&d) < tol) {
                                 if (other->pt_SearchLinkNodeNode(i, j) == 0) {
@@ -576,46 +588,51 @@ void NET::ComputingPass() {
 }
 
 // ---- 0x800C0E78: adds a path node for obj with its box, linking it to every node whose box touches it
-// NONMATCHING: 90.4% box temporaries and the neighbour test layout differ (logic verified)
+// (boxes overlap within 0.01 and fewer than 2 or more than 3 faces coincide)
+// NONMATCHING: 98.9% load of the 0.01 constant scheduled one instruction earlier (logic verified)
 void NET::AddPathNode(OBJ* obj, MTH_tt_Box* box) {
-    unsigned long idx = u32_SearchObj(obj);
+    NET_tt_Node_* nj;
+    long cnt;
+    long ok;
+    NET_tt_Node_* node;
+    unsigned long j;
+    unsigned long idx;
+    MTH_tt_Vector3 t2;
+    MTH_tt_Vector3 t1;
+    MTH_tt_Vector3 t4;
+    MTH_tt_Vector3 t3;
+    float tol;
+    idx = u32_SearchObj(obj);
     if (idx == 0xFFFFFFFF) {
         idx = u32_AddObj(obj);
     }
-    NET_tt_Node_* node = Elem(idx);
-    node->lo = box->lo;
-    node->hi = box->hi;
-    MTH_tt_Vector3 t1;
-    MTH_tt_Vector3 t2;
+    node = Elem(idx);
+    NET_M_VecCopyR(&node->lo, &box->lo);
+    NET_M_VecCopyR(&node->hi, &box->hi);
     MTH_Vec3Add__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(&t1, &box->lo, pt_GetTranslation__3OBJFUl(obj, 1));
     MTH_Vec3Add__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(&t2, &box->hi, pt_GetTranslation__3OBJFUl(obj, 1));
-    float tol = lbl_8054F260;
-    for (unsigned long j = 0; j < nodes.count; j++) {
+    tol = 0.01f;
+    for (j = 0; j < nodes.count; j++) {
         if (j == idx) {
             continue;
         }
-        NET_tt_Node_* nj = Elem(j);
-        MTH_tt_Vector3 t3;
-        MTH_tt_Vector3 t4;
+        nj = Elem(j);
         MTH_Vec3Add__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(&t3, &nj->lo, pt_GetTranslation__3OBJFUl(nj->obj, 1));
         MTH_Vec3Add__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(&t4, &nj->hi, pt_GetTranslation__3OBJFUl(nj->obj, 1));
-        if (t3.x > t2.x + tol || t4.x < t1.x - tol) {
-            continue;
+        if (t3.x > tol + t2.x || t4.x < t1.x - tol || t3.y > tol + t2.y || t4.y < t1.y - tol ||
+            t3.z > tol + t2.z || t4.z < t1.z - tol) {
+            ok = 0;
+        } else {
+            cnt = 0;
+            if (fn_80016250(t3.x - t2.x) < tol) cnt++;
+            if (fn_80016250(t3.y - t2.y) < tol) cnt++;
+            if (fn_80016250(t3.z - t2.z) < tol) cnt++;
+            if (fn_80016250(t4.x - t1.x) < tol) cnt++;
+            if (fn_80016250(t4.y - t1.y) < tol) cnt++;
+            if (fn_80016250(t4.z - t1.z) < tol) cnt++;
+            ok = (unsigned long)(cnt - 2) > 1;
         }
-        if (t3.y > t2.y + tol || t4.y < t1.y - tol) {
-            continue;
-        }
-        if (t3.z > t2.z + tol || t4.z < t1.z - tol) {
-            continue;
-        }
-        int cnt = 0;
-        if (fn_80016250(t3.x - t2.x) < tol) cnt++;
-        if (fn_80016250(t3.y - t2.y) < tol) cnt++;
-        if (fn_80016250(t3.z - t2.z) < tol) cnt++;
-        if (fn_80016250(t4.x - t1.x) < tol) cnt++;
-        if (fn_80016250(t4.y - t1.y) < tol) cnt++;
-        if (fn_80016250(t4.z - t1.z) < tol) cnt++;
-        if (cnt < 2 || cnt > 3) {
+        if (ok) {
             NET_tt_Link_* l = pt_AddLink(idx, j);
             l->flags |= 1;
             l = pt_AddLink(j, idx);
@@ -625,21 +642,21 @@ void NET::AddPathNode(OBJ* obj, MTH_tt_Box* box) {
 }
 
 // ---- 0x800C1134: index of the node nearest to pos (squared distance), among the nodes the filter accepts
-// NONMATCHING: 91.0% loop register allocation differs (logic verified, squared distance matches PSVECSquareMag order)
+// NONMATCHING: 95.8% idx and &d registers swapped (logic verified)
 unsigned long NET::u32_NearestNodeOfPos(MTH_tt_Vector3* pos) {
-    float best = lbl_8054F158;
+    float best = 3.40282205e38f;
     unsigned long idx = 0xFFFFFFFF;
     for (unsigned long i = 0; i < nodes.count; i++) {
-        OBJ* obj = Elem(i)->obj;
-        if (obj == 0) {
+        NET_tt_Node_* n = Elem(i);
+        if (n->obj == 0) {
             continue;
         }
-        if (b_TestFilterObject__3ViDFPv(lbl_8054DD84, obj) == 0) {
+        if (b_TestFilterObject__3ViDFPv(lbl_8054DD84, n->obj) == 0) {
             continue;
         }
         float dist;
         MTH_tt_Vector3 d;
-        fn_80010CE0(&d, pt_GetTranslation__3OBJFUl(obj, 1), pos);
+        fn_80010CE0(&d, pt_GetTranslation__3OBJFUl(n->obj, 1), pos);
         NET_M_SqMag(dist, &d);
         if (dist < best) {
             best = dist;
@@ -664,8 +681,7 @@ extern "C" float fn_800C1234(NET* self) {
 }
 
 // ---- 0x800C1244: sets one search parameter (0 = a0, 1 = a4, 3 = a8, 2 = ac, 4 = a14)
-// NONMATCHING: 92.0% switch lowered to a compare chain with the bodies in another order
-extern "C" void fn_800C1244(NET* self, long which, long value) {
+extern "C" void fn_800C1244(NET* self, unsigned long which, long value) {
     switch (which) {
     case 0:
         lbl_804AED98.a0 = value;
@@ -713,161 +729,172 @@ extern "C" long fn_800C12BC(NET* self, unsigned long elem, long flag) {
 }
 
 // ---- 0x800C1378: A* search from seed to target over the node graph, writes the path (node indices) into out
-// NONMATCHING: 74.7% A* search rebuilt from the asm: most blocks match, register allocation differs, ~5 instructions missing; neighbour loop not fully block-verified
-extern "C" long fn_800C1378(NET* self, unsigned long* out, long maxCount, long seed, long target, bool flag) {
+// Records are (f, g, h) triples: f = g + h, g = cost from the seed, h = Manhattan distance to the target (0 when flag).
+#define NET_M_Manhattan(a, b) (fn_80016250((a)->x - (b)->x) + fn_80016250((a)->y - (b)->y) + fn_80016250((a)->z - (b)->z))
+// NONMATCHING: 94.6% register allocation (nodeLog spilled in the target, bi here); logic verified block by block
+extern "C" long fn_800C1378(NET* self, unsigned long* out, unsigned long maxCount, unsigned long seed, unsigned long target, bool flag) {
+    MTH_tt_Vector3 d;
     NET_IdSet_ closed;
     NET_IdSet_ seen;
+    OBJ* tobj;
+    long idx;
+    unsigned long cnt;
+    unsigned long hit;
+    unsigned long s;
+    MTH_tt_Vector3* pn;
+    NET_tt_Node_* nn;
+    NET_tt_Link_* l;
+    unsigned long j;
+    unsigned long node;
+    NET_tt_Node_* cur;
+    MTH_tt_Vector3* sp;
+    unsigned long openCount;
+    long k;
+    unsigned long bi;
+    unsigned long found;
+    unsigned long* openNode;
+    unsigned long* nodeLog;
+    long* openParent;
+    unsigned long* parentLog;
+    MTH_tt_Vector3* open;
+    MTH_tt_Vector3* recs;
+    unsigned long n;
+    MTH_tt_Vector3* goal;
+    float h;
+    float hn;
+    float step;
+    float bestF;
     fn_8002570C(&closed);
     fn_8002570C(&seen);
-    if (self->Elem(target)->obj == 0) {
+    tobj = self->Elem(target)->obj;
+    if (tobj == 0) {
         return 0;
     }
-    MTH_tt_Vector3* goal = pt_GetTranslation__3OBJFUl(self->Elem(target)->obj, 1);
-    unsigned long n = self->nodes.count;
+    goal = pt_GetTranslation__3OBJFUl(tobj, 1);
+    n = self->nodes.count;
     fn_8002571C(&closed, n);
     fn_8002571C(&seen, n);
 
-    MTH_tt_Vector3* recs = (MTH_tt_Vector3*)fn_8001CBD8(lbl_804A807C, n * 12);   // closed log (f, g, h)
-    float* open = (float*)fn_8001CBD8(lbl_804A807C, n * 12);                     // open records (f, g, h)
-    unsigned long* parentLog = (unsigned long*)fn_8001CBD8(lbl_804A807C, n * 4);
-    long* openParent = (long*)fn_8001CBD8(lbl_804A807C, n * 4);
-    unsigned long* nodeLog = (unsigned long*)fn_8001CBD8(lbl_804A807C, n * 4);
-    unsigned long* openNode = (unsigned long*)fn_8001CBD8(lbl_804A807C, n * 4);
-
-    MTH_tt_Vector3* sp = pt_GetTranslation__3OBJFUl(self->Elem(seed)->obj, 1);
-    open[1] = lbl_8054F060;                                   // g of the seed
-    float h;
-    if (flag != 0) {
-        h = lbl_8054F060;
+    recs = (MTH_tt_Vector3*)fn_8001CBD8(lbl_804A807C, n * 12);   // closed log (f, g, h)
+    open = (MTH_tt_Vector3*)fn_8001CBD8(lbl_804A807C, n * 12);   // open records (f, g, h)
+    parentLog = (unsigned long*)fn_8001CBD8(lbl_804A807C, n * 4);
+    openParent = (long*)fn_8001CBD8(lbl_804A807C, n * 4);
+    nodeLog = (unsigned long*)fn_8001CBD8(lbl_804A807C, n * 4);
+    openNode = (unsigned long*)fn_8001CBD8(lbl_804A807C, n * 4);
+    openNode[0] = seed;
+    open[0].y = 0.0f;                                         // g of the seed
+    found = 0;
+    bi = 0;
+    k = 0;
+    openCount = 1;
+    sp = pt_GetTranslation__3OBJFUl(self->Elem(seed)->obj, 1);
+    if (flag) {
+        h = 0.0f;
     } else {
-        float dy = fn_80016250(sp->y - goal->y);
-        float dx = fn_80016250(sp->x - goal->x);
-        float dz = fn_80016250(sp->z - goal->z);
-        h = dz + (dx + dy);
+        h = NET_M_Manhattan(sp, goal);
     }
-    open[2] = h;
-    open[0] = h;
+    open[0].z = h;
+    open[0].x = h;
     openParent[0] = -1;
     fn_80025170(&self->objs);
 
-    unsigned long openCount = 1;
-    unsigned long k = 0;
-    unsigned long found = 0;
-    unsigned long bi = 0;
-    openNode[0] = (unsigned long)seed;
-
     while (openCount != 0 && found == 0) {
-        float bestF = lbl_8054F158;
-        for (unsigned long s = 0; s < openCount; s++) {
-            if (open[3 * s] < bestF) {
-                bestF = open[3 * s];
+        bestF = 3.40282205e38f;
+        for (s = 0; s < openCount; s++) {
+            if (open[s].x < bestF) {
+                bestF = open[s].x;
                 bi = s;
             }
         }
-        unsigned long node = openNode[bi];
+        node = openNode[bi];
         nodeLog[k] = node;
         parentLog[k] = (unsigned long)openParent[bi];
-        fn_800C19DC(&recs[k], (MTH_tt_Vector3*)&open[3 * bi]);
+        fn_800C19DC(&recs[k], &open[bi]);
+        cur = self->Elem(node);
         k++;
-
-        NET_tt_Node_* cur = self->Elem(node);
         fn_800257D8(&closed, node);
         if (fn_80025844(&seen, node) == 0) {
             fn_800C12BC(self, node, 1);
             fn_800257D8(&seen, node);
         }
-
         openCount--;
         openNode[bi] = openNode[openCount];
+        fn_800C19DC(&open[bi], &open[openCount]);
         openParent[bi] = openParent[openCount];
-        fn_800C19DC((MTH_tt_Vector3*)&open[3 * bi], (MTH_tt_Vector3*)&open[3 * openCount]);
 
-        if (lbl_804AED98.a14 == 0) {
-            if (node == (unsigned long)target) {
-                found = 1;
-            }
-        } else {
-            if (fn_800C12BC(self, node, 0) != 0) {
-                found = 1;
-            }
+        if (lbl_804AED98.a14 == 0 && node == target) {
+            found = 1;
+        }
+        if (lbl_804AED98.a14 != 0 && fn_800C12BC(self, node, 0) != 0) {
+            found = 1;
         }
 
-        for (unsigned long j = 0; j < cur->links.count; j++) {
-            NET_tt_Link_* l = (NET_tt_Link_*)((char*)cur->links.data + j * cur->links.stride);
-            unsigned long rank = l->rank;
-            OBJ* nobj = self->Elem(rank)->obj;
-            if (nobj == 0) {
+        for (j = 0; j < cur->links.count; j++) {
+            l = (NET_tt_Link_*)((char*)cur->links.data + j * cur->links.stride);
+            nn = self->Elem(l->rank);
+            if (nn->obj == 0) {
                 continue;
             }
-            if (fn_80025844(&closed, rank) != 0) {
+            if (fn_80025844(&closed, l->rank) != 0) {
                 continue;
             }
-            if (fn_80025844(&seen, rank) == 0) {
-                fn_800C12BC(self, rank, 1);
-                fn_800257D8(&seen, rank);
+            if (fn_80025844(&seen, l->rank) == 0) {
+                fn_800C12BC(self, l->rank, 1);
+                fn_800257D8(&seen, l->rank);
             }
-            MTH_tt_Vector3* pn = pt_GetTranslation__3OBJFUl(nobj, 1);
-            float hn;
-            if (flag != 0) {
-                hn = lbl_8054F060;
+            pn = pt_GetTranslation__3OBJFUl(nn->obj, 1);
+            if (flag) {
+                hn = 0.0f;
             } else {
-                float dy = fn_80016250(pn->y - goal->y);
-                float dx = fn_80016250(pn->x - goal->x);
-                float dz = fn_80016250(pn->z - goal->z);
-                hn = dz + (dx + dy);
+                hn = NET_M_Manhattan(pn, goal);
             }
-            MTH_tt_Vector3* pc = pt_GetTranslation__3OBJFUl(cur->obj, 1);
-            MTH_tt_Vector3 d;
-            fn_80010CE0(&d, pn, pc);
-            float stepCost = PSVECMag(&d) + cur->f30;
+            fn_80010CE0(&d, pn, pt_GetTranslation__3OBJFUl(cur->obj, 1));
+            step = PSVECMag(&d);
+            step += cur->f30;
             if ((l->a4 & lbl_804AED98.a4) != 0) {
                 continue;
             }
             if (l->a4 != 0 && lbl_804AED98.a0 != 0xFFFFFFFF && (l->a4 & lbl_804AED98.a0) == 0) {
                 continue;
             }
-            if (b_TestFilterObject__3ViDFPv(lbl_8054DD84, nobj) == 0) {
+            if (b_TestFilterObject__3ViDFPv(lbl_8054DD84, nn->obj) == 0) {
                 continue;
             }
-            float newG = stepCost + recs[k - 1].y;
-            unsigned long s;
-            unsigned long hit = 0;
-            for (s = 0; s < openCount; s++) {
-                if (openNode[s] == rank) {
-                    hit = 1;
-                    if (open[3 * s + 1] > newG) {
-                        open[3 * s + 1] = newG;
-                        open[3 * s] = open[3 * s + 1] + open[3 * s + 2];
-                        openParent[s] = (long)k - 1;
+            hit = 0;
+            for (s = 0; hit == 0 && s < openCount; s++) {
+                if (l->rank == openNode[s]) {
+                    if (open[s].y > step + recs[k - 1].y) {
+                        open[s].y = step + recs[k - 1].y;
+                        open[s].x = open[s].y + open[s].z;
+                        openParent[s] = k - 1;
                     }
-                    break;
+                    hit = 1;
                 }
             }
             if (hit == 0) {
-                openNode[openCount] = rank;
-                open[3 * openCount + 1] = newG;
-                open[3 * openCount + 2] = hn;
-                open[3 * openCount] = hn + newG;
-                openParent[openCount] = (long)k - 1;
+                openNode[openCount] = l->rank;
+                open[openCount].y = step + recs[k - 1].y;
+                open[openCount].z = hn;
+                open[openCount].x = hn + open[openCount].y;
+                openParent[openCount] = k - 1;
                 openCount++;
             }
         }
     }
 
-    unsigned long cnt = 0;
     if (found != 0) {
-        lbl_804AED98.f10 = open[3 * openCount - 2];
-        long idx = (long)k - 1;
+        lbl_804AED98.f10 = open[openCount - 1].y;       // g of the last open record (as in the original)
+        cnt = 0;
+        idx = k - 1;
         while (idx >= 0) {
             out[cnt] = nodeLog[idx];
-            cnt++;
             idx = (long)parentLog[idx];
-            if ((long)cnt == maxCount) {
+            if (++cnt == maxCount) {
                 break;
             }
         }
     } else {
-        lbl_804AED98.f10 = lbl_8054F060;
+        lbl_804AED98.f10 = 0.0f;
         cnt = 0;
     }
 

@@ -104,6 +104,9 @@ struct K3D_Layer {
     K3D_Layer() : bits54(0), p5C(0) {}
 };
 
+// Identity helper: its parameter copy raises the allocation weight of the value (register order of fn_8021F714).
+inline unsigned long K3D_Pass(unsigned long v) { return v; }
+
 // Sub-object at this+0x20: its texture is at +0x48.
 struct K3D_BrushSub {
     char p00[0x48];
@@ -113,10 +116,12 @@ struct K3D_BrushSub {
 // Base class K3D_material_WiiMultiTex: its ctor (fn_80226F68) and dtor (fn_80226FE4) are not renamed yet, so this
 // stand-in base calls them from inline ctor/dtor. It has no data and no virtuals: the vptr of the derived class sits
 // at +0x00 and is stored after the base ctor call, as in the target.
+#pragma always_inline on
 struct K3D_WiiMultiTexBase {
     K3D_WiiMultiTexBase(unsigned long n) { fn_80226F68(this, n); }
     ~K3D_WiiMultiTexBase() { fn_80226FE4(this, 0); }
 };
+#pragma always_inline reset
 
 class K3D_material_WiiBrush : public K3D_WiiMultiTexBase {
 public:
@@ -236,7 +241,7 @@ K3D_material_WiiBrush::DrawerR2L::~DrawerR2L() {
 }
 
 // Loads a sub-block: version (2 bytes), optional second word; returns bytes consumed.
-// NONMATCHING: 99% register allocation (this and data swapped)
+// NONMATCHING: 99.2% register allocation (data and version swapped: r30/r31; logic verified)
 long K3D_material_WiiBrush::u32_Load(char* data) {
     char* p = data;
     unsigned long version = fn_8002CCDC(&p, 2, 0, 0);
@@ -282,17 +287,13 @@ K3D_material_WiiBrush* K3D_material_WiiBrush::po_Duplicate(unsigned long flags) 
     return p;
 }
 
-// NONMATCHING: 99% register allocation of tex and p (logic verified)
 extern "C" void fn_8021F354(K3D_material_WiiBrush* self) {
     K3D_texture* tex = self->sub20->tex48;
-    void* p;
-    if (tex != 0) {
-        p = K3D_Call6C(lbl_8054E178, tex, 0, 0);
-        if (p != 0) {
-            memset(p, 0, tex->u32_GetMemNeeded(tex->h24, 1));
-            K3D_Call70(lbl_8054E178, tex);
-        }
-    }
+    if (tex == 0) return;
+    void* p = ((K3D_Root*)lbl_8054E178)->vf6c(tex, 0, 0);
+    if (p == 0) return;
+    memset(p, 0, tex->u32_GetMemNeeded(tex->h24, 1));
+    ((K3D_Root*)lbl_8054E178)->vf70(tex);
 }
 
 extern "C" void fn_8021F3EC(K3D_material_WiiBrush* self) {
@@ -375,7 +376,7 @@ extern "C" void fn_8021F6BC(K3D_View* v, void* root) {
 // Samples the RGBA8 texture of the view at the wrapped UV (pf[0], pf[1]) (fractional part, negative wrapped to [0, 1)).
 // RGBA8 tiles are 4x4 texels of 64 bytes: AR words at +0x00, GB words at +0x20, two texels per word (even x = high half).
 // Returns the texel packed as R | G << 8 | B << 16 | A << 24.
-// NONMATCHING: 96.3% register allocation of the two (even ? 16 : 0) shifts and the final or (logic verified);
+// NONMATCHING: 96.5% only the destination register of the first final or differs (logic verified);
 // fn_802A61DC = __cvt_fp2unsigned (runtime helper not yet named)
 extern "C" unsigned long fn_8021F714(K3D_material_WiiBrush* self, float* pf) {
     K3D_View v;
@@ -394,7 +395,7 @@ extern "C" unsigned long fn_8021F714(K3D_material_WiiBrush* self, float* pf) {
         unsigned long xt = (unsigned long)(fracx * (float)v.w1);
         bool even = (xt & 1) == 0;
         unsigned long* p = (unsigned long*)v.data + (((xt >> 2) + (yt >> 2) * v.blocks) << 4) + ((xt & 3) >> 1) + ((yt & 3) << 1);
-        unsigned long sb = even ? 16 : 0;
+        unsigned long sb = K3D_Pass(even ? 16 : 0);
         unsigned long sa = even ? 24 : 8;
         unsigned long sg = even ? 24 : 8;
         unsigned long sr = even ? 16 : 0;
@@ -411,7 +412,7 @@ extern "C" unsigned long fn_8021F714(K3D_material_WiiBrush* self, float* pf) {
 }
 
 
-// NONMATCHING: 99% register allocation of the width and height loads (logic verified)
+// NONMATCHING: 99.5% the target loads the height (+0x10) before the width (+0xe); logic verified
 extern "C" long fn_8021F91C(K3D_Layer* x) {
     if (x->p5C != 0) {
         return fn_8021FA40(&x->v28, lbl_8054E178, 0) != false;
@@ -428,8 +429,7 @@ extern "C" long fn_8021F91C(K3D_Layer* x) {
         fn_8021F6BC(&x->v00, lbl_8054E178);
         return 0;
     }
-    unsigned long hh = x->v00.h1 + 1;
-    unsigned long n = (x->v00.w1 + 1) * hh;
+    unsigned long n = (x->v00.w1 + 1) * (x->v00.h1 + 1);
     x->bits54 = fn_800401B0(lbl_804A807C, (n >> 3) + ((n & 7) != 0), 0x20, 1);
     memset(x->bits54, 0, n >> 3);
     return 1;

@@ -15,7 +15,7 @@ extern char RenderQ[];                         // render queue
 extern char DoneQ[];                           // done queue
 extern char __vt__25K3D_VertexFormatManager_S[];
 extern unsigned char lbl_8054E1F8[8];          // thread queue (OSSleepThread)
-extern float lbl_8054F950;                     // 50.0f (used through memory so the cast is not folded)
+extern const float lbl_8054F950;                     // 50.0f (an extern const: not folded, but its load may move above stores)
 extern void* lbl_8054E1D8;
 extern void* lbl_8054E1DC;
 extern void* lbl_8054E1F0;
@@ -47,6 +47,25 @@ inline void* K3D_AllocAligned(unsigned long size, unsigned long align) {
 }
 inline void K3D_Free(void* p) { fn_800403C4(lbl_804A807C, p); }
 
+// First virtual (vtable offset 8) = deleting destructor with flag 1.
+struct K3D_Del { virtual void Dtor(long flag); };
+// Virtual view of the K3D_S object itself (vptr at +0, slot N at vtable offset 8 + 4*N): slots 48 (+0xC8), 49 (+0xCC)
+// and 50 (+0xD0) are the end-of-frame hooks used by AfterFrame.
+#define K3D_V4(a) virtual void a##0(); virtual void a##1(); virtual void a##2(); virtual void a##3();
+struct K3D_VView {
+    K3D_V4(fa) K3D_V4(fb) K3D_V4(fc) K3D_V4(fd) K3D_V4(fe) K3D_V4(ff) K3D_V4(fg) K3D_V4(fh) K3D_V4(fi) K3D_V4(fj) K3D_V4(fk) K3D_V4(fl)
+    virtual void FlushFrame();        // slot 48 (+0xC8)
+    virtual void EndFrameMode0();     // slot 49 (+0xCC)
+    virtual long NeedsEndFrame();     // slot 50 (+0xD0)
+};
+
+// Geometry buffer object: slot 0 (+0x8) virtual deleting destructor (`delete` keeps its own null test), slot 3 (+0x14) allocates
+// the index/vertex storage.
+struct K3D_GeomBuf { virtual ~K3D_GeomBuf(); virtual void f1(); virtual void f2(); virtual void Init(long a, long b, long c, long d, long e); };
+
+// Render-target manager: slot 1 (+0xC) attaches the renderer, slot 2 (+0x10) releases, slot 3 (+0x14) cleans.
+struct K3D_RTMgr { virtual void f0(); virtual void Attach(void* r); virtual void Release(); virtual void Clean(); };
+
 // Virtual slot at byte offset off of obj (the function pointer, as read by lwz r12,off(r12)).
 #define VSLOT(obj, off) (*(void**)((char*)*(void**)(obj) + (off)))
 
@@ -63,7 +82,7 @@ extern "C" void fn_80024D20(void* p);
 extern "C" void fn_80024D24(void* p);
 extern "C" long fn_80024D34();
 extern "C" void fn_80024C10(void* p, long a);
-extern "C" void* fn_80024A9C(void* t, void* fn, void* stk, void* cleanup, void* data, long a, long b, long size);
+extern "C" void* fn_80024A9C(void* t, void* fn, void* stk, void* cleanup, void* data, long a, long b, long size, long c);
 extern "C" void fn_8033B2B0();
 extern "C" void fn_802974AC(void* self, long a);
 extern "C" void fn_802D65B0();
@@ -162,6 +181,9 @@ extern "C" void fn_80296C2C();
 void GetNbTexelsPerTile(int fmt, int& w, int& h);
 float f32_ComputeRatio(K3D_Ratio_ r);
 void WGL_SetCurrentMtx(unsigned long m);
+
+// Word at +0x14 of the geometry buffer object: top byte = mode.
+struct GeomFlags { unsigned long type : 8; unsigned long rest : 24; };
 
 struct K3D_S {
     void* vptr;  // +0x0
@@ -271,7 +293,7 @@ struct K3D_S {
     void AFX_Destroy();
 };
 
-// NONMATCHING: 97% stack/store order of the constant loads (lfs placement) only
+// EQUIVALENT: runtime helper not yet named (bl fn_802A61DC = __cvt_fp2unsigned for the float -> unsigned cast)
 extern "C" K3D_S* fn_80295754(K3D_S* self) {
     __ct__3K3DFv(self);
     self->vptr = (void*)lbl_80471450;
@@ -323,7 +345,7 @@ extern "C" K3D_S* fn_80295754(K3D_S* self) {
 }
 
 // 0x802958DC: the three static vertex buffers of the global geometry (quad index buffers), and the 1000-quad index array.
-// NONMATCHING: 93% register allocation of the index loop and the flag-word insert (rlwimi source reg); logic verified
+// NONMATCHING: 98% index loop: the original clips the quad base to u16 once more (clrlwi) and copies the running value
 extern "C" void fn_802958DC(K3D_S* self) {
     void* ptr;
     self->vbGeomA = CreateStatic__27K3D_VertexBufferManager_WIIFUlUl(self->vbMgr, 4, 0);
@@ -349,45 +371,40 @@ extern "C" void fn_802958DC(K3D_S* self) {
         g = fn_80275D18(g, 0x14, 1, 0);
     }
     self->geomBuf = g;
-    unsigned long mode = 2;
-    *(unsigned long*)((char*)self->geomBuf + 0x14) = __rlwimi(*(unsigned long*)((char*)self->geomBuf + 0x14), mode, 24, 0, 7);
-    ((void (*)(void*, long, long, long, long, long))VSLOT(self->geomBuf, 0x14))(self->geomBuf, 0, 0x1770, mode, -1, 0);
+    ((GeomFlags*)((char*)self->geomBuf + 0x14))->type = 0;
+    ((K3D_GeomBuf*)self->geomBuf)->Init(0, 0x1770, 2, -1, 0);
 
-    // quad index array: per record (i, i+1, i+2, i, i+2, i+3) with i = 4*record, as u16
+    // quad index array: per record two triangles (i, i+1, i+2) and (i, i+2, i+3), i = 4*record, as u16
     unsigned short* idx = *(unsigned short**)(*(char**)(*(char**)((char*)self->geomBuf + 0xC)) + 0x14);
     unsigned long base = 0;
     for (int k = 0; k < 1000; k++) {
-        unsigned short i = (unsigned short)base;
+        unsigned long i = base;
         base += 4;
-        idx[3] = i;
-        idx[0] = i;
-        idx[1] = (unsigned short)(i + 1);
-        idx[4] = (unsigned short)(i + 2);
-        idx[2] = (unsigned short)(i + 2);
-        idx[5] = (unsigned short)(i + 3);
+        idx[0] = idx[3] = i;
+        idx[1] = ++i;
+        idx[2] = idx[4] = ++i;
+        idx[5] = ++i;
         idx += 6;
     }
 }
 
-// NONMATCHING: 96% original repeats a null test (redundant beq) that the compiler drops
 void K3D_S::DestroyGlobalGeomBuffer() {
     if (this->vbGeomA != 0) {
         DestroyStatic__27K3D_VertexBufferManager_WIIFP16K3D_VertexBuffer(this->vbMgr, this->vbGeomA);
         this->vbGeomA = 0;
     }
     if (this->geomBuf != 0) {
-        ((void (*)(void*, long))VSLOT(this->geomBuf, 0x8))(this->geomBuf, 1);
+        delete (K3D_GeomBuf*)this->geomBuf;
         this->geomBuf = 0;
     }
 }
 
-// NONMATCHING: 95% one saved register fewer in the original; thread-local layout
 long K3D_S::b_Create(unsigned long a, unsigned long) {
     if (fn_80281188() == 0) {
         return 0;
     }
-    fn_80024D18((char*)this + 0x1ADD4);
-    fn_80024D20((char*)this + 0x1ADD4);
+    fn_80024D18(this->lock1ADD4);
+    fn_80024D20(this->lock1ADD4);
     fn_8033B2B0();
     this->f1AE34 = 1;
     this->f1AE2C = 1;
@@ -410,7 +427,7 @@ long K3D_S::b_Create(unsigned long a, unsigned long) {
         }
         this->rtMgr = p;
     }
-    ((void (*)(void*, void*))VSLOT(this->rtMgr, 0xC))(this->rtMgr, this);
+    ((K3D_RTMgr*)this->rtMgr)->Attach(this);
 
     lbl_8054E1D8 = fn_800401B0(lbl_804A807C, 0xB3620, 0x20, 2);
     memset_generic(lbl_8054E1D8, 0x10801080, 0xB3620);
@@ -426,9 +443,7 @@ long K3D_S::b_Create(unsigned long a, unsigned long) {
     {
         void* p = K3D_Alloc(0x64);
         if (p != 0) {
-            p = fn_80024A9C(p, CUThread, lbl_8054E1F0, (void*)CleanupThread__FPv, lbl_8042D098, 0, 0, 0x2000);
-        } else {
-            p = 0;
+            p = fn_80024A9C(p, CUThread, lbl_8054E1F0, (void*)CleanupThread__FPv, lbl_8042D098, 0, 0, 0x2000, 0);
         }
         lbl_8054E200 = p;
     }
@@ -466,13 +481,12 @@ long K3D_S::b_Create(unsigned long a, unsigned long) {
     fn_802D7700(0);
     Renderer_b_Create__3K3DFv(this);
     MEM_M_PopExt__Fv();
-    fn_80024D24((char*)this + 0x1ADD4);
+    fn_80024D24(this->lock1ADD4);
     lbl_8054DCF8 = (void*)AFXAlloc__5K3D_SFUl;
     lbl_8054DCFC = (void*)AFXFree__5K3D_SFPv;
     return 1;
 }
 
-// NONMATCHING: 99% register allocation only
 void K3D_S::Destroy() {
     this->DestroyRessources();
     this->AFX_Destroy();
@@ -495,19 +509,19 @@ void K3D_S::Destroy() {
     if (lbl_8054E1F0 != 0) {
         K3D_Free(lbl_8054E1F0);
     }
+    // NOTE (as in the binary): the test is inverted, Release runs with a null renderer2D and the delete below never fires.
     if (this->renderer2D == 0) {
         Release__14K3D_2DRendererFv(this->renderer2D);
         if (this->renderer2D != 0) {
-            ((void (*)(void*, long))VSLOT(this->renderer2D, 0x8))(this->renderer2D, 1);
+            ((K3D_Del*)this->renderer2D)->Dtor(1);
         }
     }
-    fn_80024D1C((char*)this + 0x1ADD4);
+    fn_80024D1C(this->lock1ADD4);
     Destroy__3K3DFv(this);
 }
 
-// NONMATCHING: 99% register allocation only
 void K3D_S::DestroyRessources() {
-    ((void (*)(void*))VSLOT(this->rtMgr, 0x10))(this->rtMgr);
+    ((K3D_RTMgr*)this->rtMgr)->Release();
     if (lbl_8054E1D8 != 0) {
         K3D_Free(lbl_8054E1D8);
     }
@@ -566,37 +580,42 @@ extern "C" void fn_802961C4() {
 
 // Cartoon ramp: a 0x20 x 0x20 RGBA8 texture (4x4 texel blocks of 0x40 bytes: AR plane then GB plane). Each texel column
 // takes the colour of colors[count-1], blended with colors[j] for every threshold levels[j] the column is below.
-// NONMATCHING: 94% loop shape (bottom-tested loops) and bound reloads; logic verified
+// NONMATCHING: 98.8% the original has no entry test before the innermost (texel column) loop; fn_8020A71C is the _GXColor copy
 void K3D_S::CreateCartoonTexture(unsigned short us, float* floats, unsigned long* colors, unsigned long count,
                                  unsigned long, unsigned char) {
     unsigned long size = GXGetTexBufferSize(0x20, 0x20, 6, 1, 0xFF);
     if (this->texData2 == 0) {
         this->texData2 = K3D_AllocAligned(size, 0x20);
     }
-    unsigned long n1 = count - 1;
-    unsigned long* levels = (unsigned long*)K3D_Alloc(n1 * 4);
-    for (unsigned long i = 0; i < n1; i++) {
+    unsigned long* levels = (unsigned long*)K3D_Alloc((count - 1) * 4);
+    for (unsigned long i = 0; i < count - 1; i++) {
         levels[i] = (unsigned long)((float)us * floats[i] + 0.5f);
     }
     int bw;
     int bh;
     GetNbTexelsPerTile(0x20, bw, bh);
     int nx = 0x20 / bw;
-    if (0x20 - nx * bw != 0) {
+    int ny = 0x20 / bh;
+    if (0x20 % bw != 0) {
         nx++;
     }
-    int ny = 0x20 / bh;
-    if (0x20 - ny * bh != 0) {
+    if (0x20 % bh != 0) {
         ny++;
     }
     unsigned char* ar = (unsigned char*)this->texData2;
     unsigned char* gb = ar + 0x20;
-    for (int by = 0; by < ny; by++) {
-        for (int bx = 0; bx < nx; bx++) {
-            for (int ty = 0; ty < bh; ty++) {
-                for (int tx = 0; tx < bw; tx++) {
-                    unsigned long x = tx + bx * bw;
-                    unsigned long c = fn_80026B40(colors[count - 1]);
+    unsigned long x;
+    int by;
+    int bx;
+    int tx;
+    int ty;
+    for (by = 0; by < ny; by++) {
+        for (bx = 0; bx < nx; bx++) {
+            for (ty = 0; ty < bh; ty++) {
+                for (tx = 0; tx < bw; tx++) {
+                    x = tx + bx * bw;
+                    unsigned long tmp = fn_80026B40(colors[count - 1]);
+                    unsigned long c = tmp;
                     unsigned char* cb = (unsigned char*)&c;
                     ar[0] = 0xFF;
                     ar[1] = cb[0];
@@ -604,8 +623,8 @@ void K3D_S::CreateCartoonTexture(unsigned short us, float* floats, unsigned long
                     gb[1] = cb[2];
                     for (long j = (long)count - 2; j >= 0; j--) {
                         if (x < levels[j]) {
-                            unsigned long cj = fn_80026B40(colors[j]);
-                            fn_8020A71C(&c, &cj);
+                            tmp = fn_80026B40(colors[j]);
+                            fn_8020A71C(&c, &tmp);
                             ar[0] = 0xFF;
                             ar[1] = cb[0];
                             gb[0] = cb[1];
@@ -630,7 +649,6 @@ void K3D_S::CreateCartoonTexture(unsigned short us, float* floats, unsigned long
     K3D_Free(levels);
 }
 
-// NONMATCHING: 99% constant reload order only
 void K3D_S::CreateEngineTexture() {
     if (this->texObj0 == 0) {
         unsigned long size = GXGetTexBufferSize(1, 1, 6, 0, 0xFF);
@@ -642,17 +660,13 @@ void K3D_S::CreateEngineTexture() {
     if (this->texObj1 == 0) {
         unsigned long size = GXGetTexBufferSize(4, 0x100, 3, 0, 0);
         this->texData1 = K3D_AllocAligned(size, 0x20);
-        unsigned long i4 = 0;
-        unsigned long i = 0;
         unsigned short* p = (unsigned short*)this->texData1;
-        for (int k = 0; k < 0x100; k++) {
-            unsigned short v = (unsigned short)(i | i4);
+        for (unsigned long i = 0; i < 0x100; i++) {
+            unsigned short v = (unsigned short)(i | (i << 8));
             p[0] = v;
             p[1] = v;
             p[2] = v;
             p[3] = v;
-            i4 += 0x100;
-            i++;
             p += 4;
         }
         this->texObj1 = K3D_Alloc(0x20);
@@ -693,17 +707,16 @@ void K3D_S::BeforeFrame() {
     fn_802821F0(this);
 }
 
-// NONMATCHING: 94% vtable pointer kept in r12 in the original
 void K3D_S::AfterFrame() {
     if (this->renderMode == 1) {
         if (this->u740 == 5) {
-            ((void (*)(void*))VSLOT(this, 0xC8))(this);
+            ((K3D_VView*)this)->FlushFrame();
         } else {
             fn_80283304(this);
         }
     } else {
-        if (((long (*)(void*))VSLOT(this, 0xD0))(this) != 0) {
-            ((void (*)(void*))VSLOT(this, 0xCC))(this);
+        if (((K3D_VView*)this)->NeedsEndFrame() != 0) {
+            ((K3D_VView*)this)->EndFrameMode0();
         }
     }
     fn_802824D8(this);
@@ -711,7 +724,7 @@ void K3D_S::AfterFrame() {
 }
 
 void K3D_S::Render_BeginNonEngineScene() {
-    fn_80024D20((char*)this + 0x1ADD4);
+    fn_80024D20(this->lock1ADD4);
     fn_8033B2B0();
     unsigned long level = OSDisableInterrupts();
     if (fn_80024D34() == 0) {
@@ -772,7 +785,7 @@ void K3D_S::BeforeNonEngineFrame() {
             this->u878 = 0;
         }
     }
-    if (this->u87C != old87C || this->u878 != old878) {
+    if (old87C != this->u87C || old878 != this->u878) {
         lbl_8054D27C[0] = 1;
         lbl_8054D27C[1] = 1;
     }
@@ -784,11 +797,11 @@ void K3D_S::BeforeNonEngineFrame() {
 }
 
 
-// NONMATCHING: 98% jump table case layout; logic verified
+// Aspect ratio of a K3D_Ratio_ mode (case blocks in the original's code order: 6, 1..5, 7, 0, default).
 float f32_ComputeRatio(K3D_Ratio_ r) {
     switch (r) {
-    case K3D_Ratio_0:
-        return 0.0f;
+    case K3D_Ratio_6:
+        return 1.0f;
     case K3D_Ratio_1:
         return 1.3333334f;
     case K3D_Ratio_2:
@@ -799,10 +812,10 @@ float f32_ComputeRatio(K3D_Ratio_ r) {
         return 1.6f;
     case K3D_Ratio_5:
         return 1.25f;
-    case K3D_Ratio_6:
-        return 1.0f;
     case K3D_Ratio_7:
         return 1.5f;
+    case K3D_Ratio_0:
+        return 0.0f;
     default:
         return 0.0f;
     }
@@ -811,7 +824,6 @@ float f32_ComputeRatio(K3D_Ratio_ r) {
 extern "C" void fn_80296C2C() {
 }
 
-// NONMATCHING: 99% vtable pointer register only
 void K3D_S::CleanBeforeLoading(unsigned long a) {
     if (a == 0 && this->u19E50 == 0) {
         return;
@@ -819,17 +831,16 @@ void K3D_S::CleanBeforeLoading(unsigned long a) {
     Clean__24K3D_renderer_ApplyShadowFv(this->shadowApply);
     Clean__14K3D_2DRendererFv(this->renderer2D);
     ReleaseShadowStack__24K3D_renderer_BasicShadowFP5K3D_S(this);
-    ((void (*)(void*))VSLOT(this->rtMgr, 0x14))(this->rtMgr);
+    ((K3D_RTMgr*)this->rtMgr)->Clean();
     Clean__21K3D_VisibilityManagerFv(lbl_8054E090);
     CleanAllInactiveRef__11SnP_ManagerFv(po_GetManager__11SnP_ManagerFv());
     fn_802940BC(this);
     fn_8003C6B4();
 }
 
-// NONMATCHING: 97% two instructions short (stack/constant reload order)
+// NONMATCHING: 99.5% the two evaluations of the colour-write flag swap result registers (arguments 1 and 3)
 void K3D_S::Clear(unsigned long flags, unsigned long color) {
-    unsigned char c20 = (flags & 0x20) != 0;
-    fn_8020A740(c20, 7, c20);
+    fn_8020A740((flags & 0x20) != 0, 7, (flags & 0x20) != 0);
     if (flags & 0x10) {
         lbl_8054E20C = color;
         lbl_8054D28C = (unsigned long)&lbl_8054E20C;
@@ -837,7 +848,7 @@ void K3D_S::Clear(unsigned long flags, unsigned long color) {
     ((unsigned char*)lbl_8054D28C)[3] = 0;
     lbl_8054D270 = *(unsigned long*)lbl_8054D28C;
     unsigned long tmp = *(unsigned long*)lbl_8054D28C;
-    fn_802182C8(&tmp, 0xFFFF);
+    fn_802182C8(&tmp, 0xFFFFFF);
     if (flags & 0x80) {
         return;
     }

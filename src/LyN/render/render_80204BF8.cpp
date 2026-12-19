@@ -6,6 +6,12 @@
 // lbl_8054E07C = shadow serial counter.
 #include "LyN/lyn.h"
 
+struct K3D_ApplyShadowIO_;
+struct K3D_SdwNode_;
+struct K3D_SdwLimits_;
+struct K3D_SdwBox_;
+struct MTH_tt_TrMatrix_;
+
 extern char __vt__24K3D_renderer_ApplyShadow[];
 extern char __vt__24K3D_renderer_BasicShadow[];
 extern char __vt__18K3D_renderer_Basic[];
@@ -53,9 +59,9 @@ extern "C" float fn_80016250(float f);
 extern "C" void fn_80025170(void* o);
 extern "C" void* po_GetGOM__13K3D_geometricF8GOM_TypeUl(void* self, long type, unsigned long flags);
 extern "C" void fn_8029B41C(void* k3d, void* id);
-extern "C" void DisplayShadowsOnInstance__24K3D_renderer_ApplyShadowFP18K3D_VisualInstance(void* self, void* inst);
-extern "C" long e_ShadowMode__24K3D_renderer_ApplyShadowFP18K3D_VisualInstancePQ224K3D_renderer_BasicShadow24DD_tdst_ShadowStackNode_RQ224K3D_renderer_ApplyShadow9SdwLimitsP10MTH_tt_BoxRUl(void* self, void* inst, void* ent, void* lim, void* box, unsigned long* out);
-extern "C" void fn_802054B8(void* self, void* inst, void* ent, unsigned long mode, void* trm, void* Aptr, void* Bptr, unsigned long* out);
+extern "C" void DisplayShadowsOnInstance__24K3D_renderer_ApplyShadowFP18K3D_VisualInstance(K3D_ApplyShadowIO_* self, void* inst);
+extern "C" long e_ShadowMode__24K3D_renderer_ApplyShadowFP18K3D_VisualInstancePQ224K3D_renderer_BasicShadow24DD_tdst_ShadowStackNode_RQ224K3D_renderer_ApplyShadow9SdwLimitsP10MTH_tt_BoxRUl(K3D_ApplyShadowIO_* self, void* inst, K3D_SdwNode_* ent, K3D_SdwLimits_* lim, K3D_SdwBox_* box, unsigned long* out);
+extern "C" void fn_802054B8(void* self, void* inst, K3D_SdwNode_* ent, unsigned long mode, MTH_tt_TrMatrix_* trm, float* Aptr, float* Bptr, unsigned long* out);
 extern "C" long ShadowBefore__24K3D_renderer_BasicShadowFPQ224K3D_renderer_BasicShadow24DD_tdst_ShadowStackNode_PQ224K3D_renderer_BasicShadow24DD_tdst_ShadowStackNode_(void* a, void* b);
 extern "C" void CheckShadowStack__24K3D_renderer_BasicShadowFv();
 extern "C" void* __ct__18K3D_renderer_BasicFv(void* self);
@@ -101,6 +107,14 @@ struct K3D_rendObj_ {
     unsigned char b47;          // 0x47
 };
 
+// ApplyShadow data members used by e_ShadowMode / DisplayShadowsOnInstance: the record IO buffer (data +0x48, stride +0x4c, count +0x54).
+struct K3D_ApplyShadowIO_ : K3D_rendObj_ {
+    char* data48;               // 0x48
+    unsigned long stride4c;     // 0x4C
+    unsigned long cap50;        // 0x50
+    unsigned long count54;      // 0x54
+};
+
 // ApplyShadow: BasicShadow + an IO buffer at 0x48 (0x14 bytes) and two words at 0x64 / 0x68.
 struct K3D_ApplyShadow_ : K3D_rendObj_ {
     char buf48[0x1c];           // 0x48 (IO buffer, then 0x64)
@@ -140,16 +154,14 @@ struct K3D_SdwNode_ {
     unsigned long w74;          // 0x74 serial
 };
 
-// NONMATCHING: 99.3% vptr/IO-buffer register allocation (f in r0 vs r3 after the 0x64 store)
 extern "C" void* __ct__24K3D_renderer_ApplyShadowFv(void* self) {
     __ct__24K3D_renderer_BasicShadowFUl(self, 0x23);
     K3D_ApplyShadow_* s = (K3D_ApplyShadow_*)self;
     s->vptr = (void**)__vt__24K3D_renderer_ApplyShadow;
     fn_80025028(&s->buf48);
-    unsigned long f = s->w10;
     *(long*)((char*)self + 0x64) = 0;
     *(long*)((char*)self + 0x68) = 1;
-    s->w10 = f | 0x40000;
+    s->w10 |= 0x40000;
     fn_80025094(&s->buf48, 0x3c, 4, 0);
     return self;
 }
@@ -198,7 +210,7 @@ extern "C" void RenderPass__24K3D_renderer_ApplyShadowFP14K3D_RenderList(void* s
     for (; i < n; ) {
         el = *(void**)((char*)OFF(void*, list, 4) + off);
         if (((K3D_VDummy_*)self)->f1(el) != 0) {
-            DisplayShadowsOnInstance__24K3D_renderer_ApplyShadowFP18K3D_VisualInstance(self, el);
+            DisplayShadowsOnInstance__24K3D_renderer_ApplyShadowFP18K3D_VisualInstance((K3D_ApplyShadowIO_*)self, el);
         }
         i++;
         off += 4;
@@ -206,31 +218,38 @@ extern "C" void RenderPass__24K3D_renderer_ApplyShadowFP14K3D_RenderList(void* s
     ((K3D_VDummy_*)self)->f7();
 }
 
+struct K3D_DrawInfo_ {
+    unsigned long flags;        // 0x00 bit 0 = transparent
+    float f;                    // 0x04 opacity
+    long w8;
+    long wc;
+};
+
 // DrawElement: walks the material's pass items (+0xC array, +2 count); the first item that passes the
 // transparency test draws its shadows through virtual slot 14 and returns.
-// NONMATCHING: 99.5% flag/lbl_8054E178 register allocation (r4/r5 swapped), float constant label
 extern "C" void DrawElement__24K3D_renderer_ApplyShadowFUlP19K3D_material_atomic(void* self, unsigned long id, void* mat) {
     unsigned long count = OFF(unsigned short, mat, 2);
     for (unsigned long i = 0; i < count; i++) {
         void* item = ((void**)OFF(void*, mat, 0xc))[i];
         if (OFF(unsigned long, item, 4) & 1) continue;
         if ((OFF(unsigned long, self, 0x14) & OFF(unsigned long, item, 0x14)) == 0) continue;
-        char local[0x10];
-        memset(local, 0, 0x10);
-        ((K3D_VDummy_*)item)->f9(local);
+        K3D_DrawInfo_ info;
+        memset(&info, 0, 0x10);
+        ((K3D_VDummy_*)item)->f9(&info);
         long trans;
         long flag;
-        flag = *(unsigned long*)local & 1;
+        flag = info.flags & 1;
         OFF(unsigned long, self, 0x64) = flag;
-        trans = (OFF(unsigned long, lbl_8054E178, 0x41c) & 0x40) == 0x40;
+        char* ks = (char*)lbl_8054E178;
+        trans = (OFF(unsigned long, ks, 0x41c) & 0x40) == 0x40;
         if (trans == flag) {
             // fall through: the draw path
         } else {
             if (flag == 0) return;
-            if (0.0f == *(float*)(local + 4)) return;
+            if (0.0f == info.f) return;
         }
         unsigned long m = 0;
-        if (OFF(unsigned long, lbl_8054E178, 0x418) & 4) {
+        if (OFF(unsigned long, ks, 0x418) & 4) {
             if ((OFF(unsigned short, mat, 0) & 0x80) == 0) m = 1;
         }
         OFF(unsigned long, self, 0x68) = m;
@@ -241,16 +260,38 @@ extern "C" void DrawElement__24K3D_renderer_ApplyShadowFUlP19K3D_material_atomic
     }
 }
 
+// Limits of the shadow batch being built (K3D_renderer_ApplyShadow::SdwLimits, 0x28 bytes).
+struct K3D_SdwLimits_ {
+    unsigned char b0;           // 0x00 object byte 0x14C
+    unsigned char b1;           // 0x01 entry priority
+    char pad02[2];
+    unsigned long w4;           // 0x04 object flags & 0x48000000
+    long w8;                    // 0x08 count
+    unsigned long wc;           // 0x0C
+    unsigned long w10;          // 0x10 colour
+    long w14;                   // 0x14 valid
+    unsigned long w18;          // 0x18
+    MTH_tt_Vector3 v1c;         // 0x1C direction
+};
+struct K3D_SdwMatrix_ { float m[16]; };
+struct K3D_SdwBox_ { float f00, f04, f08, f0c, f10, f14, f18, f1c, f20, f24; };       // MTH_tt_Box (0x28 bytes)
+
 // DisplayShadowsOnInstance: one shadow per entry of the shadow stack (count +4, array +8, stride 0x78).
-// NONMATCHING: 96.8% scratch frame 0x130 vs 0x100 and saved-register set (_savegpr_23 vs _savegpr_24)
-extern "C" void DisplayShadowsOnInstance__24K3D_renderer_ApplyShadowFP18K3D_VisualInstance(void* self, void* inst) {
+// NONMATCHING: 98.6% register order: the target colours the hoisted &lim.v1c pointer first (r31, then count, ent, p28);
+// ours colours it after p28 (r28). Frame, call shape and every offset match.
+extern "C" void DisplayShadowsOnInstance__24K3D_renderer_ApplyShadowFP18K3D_VisualInstance(K3D_ApplyShadowIO_* self, void* inst) {
     char* stk = (char*)lbl_8054E078;
     unsigned long count = OFF(unsigned long, stk, 4);
-    char* ent = (char*)OFF(char*, stk, 8);
+    K3D_SdwNode_* ent = (K3D_SdwNode_*)OFF(char*, stk, 8);
     char* p28 = 0;
-    char sp[0x100];
-    OFF(unsigned long, sp, 0xc) = 0;
-    OFF(unsigned long, sp, 0x8) = 0;
+    unsigned long boxDone;
+    unsigned long built;
+    K3D_SdwBox_ box;
+    K3D_SdwMatrix_ A;
+    K3D_SdwMatrix_ B;
+    K3D_SdwLimits_ lim;
+    boxDone = 0;
+    built = 0;
     if (OFF(void*, inst, 0xf0) != 0) {
         void* o = OFF(void*, inst, 0xbc);
         void* g = ((K3D_VDummy_*)o)->f3();
@@ -261,44 +302,43 @@ extern "C" void DisplayShadowsOnInstance__24K3D_renderer_ApplyShadowFP18K3D_Visu
         }
     }
     if (p28 == 0) p28 = (char*)inst + 0x28;
-    while (count != 0) {
-        long mode = e_ShadowMode__24K3D_renderer_ApplyShadowFP18K3D_VisualInstancePQ224K3D_renderer_BasicShadow24DD_tdst_ShadowStackNode_RQ224K3D_renderer_ApplyShadow9SdwLimitsP10MTH_tt_BoxRUl(self, inst, ent, sp + 0x10, sp + 0xb8, (unsigned long*)(sp + 0xc));
+    while (count-- != 0) {
+        long mode = e_ShadowMode__24K3D_renderer_ApplyShadowFP18K3D_VisualInstancePQ224K3D_renderer_BasicShadow24DD_tdst_ShadowStackNode_RQ224K3D_renderer_ApplyShadow9SdwLimitsP10MTH_tt_BoxRUl(self, inst, ent, &lim, &box, &boxDone);
         switch (mode) {
         case 2: {
-            if (OFF(unsigned long, self, 0x54) != 0) {
+            if (self->count54 != 0) {
                 void* o = OFF(void*, inst, 0xbc);
                 ((K3D_VDummy_*)o)->f16(inst);
-                fn_80025170((char*)self + 0x48);
+                fn_80025170(&self->data48);
             }
-            OFF(unsigned long, sp, 0x1c) = 0;
-            OFF(unsigned long, sp, 0x28) = 0;
-            OFF(unsigned long, sp, 0x24) = 1;
+            lim.wc = 0;
+            lim.w18 = 0;
+            lim.w14 = 1;
         }
         /* fall through */
         case 1: {
-            fn_802054B8(self, inst, ent, OFF(unsigned long, sp, 0x20), p28, sp + 0x78, sp + 0x38, (unsigned long*)(sp + 0x8));
-            char* obj = OFF(char*, ent, 0);
-            unsigned long w3 = OFF(unsigned long, obj, 0xd0);
-            unsigned char b4 = OFF(unsigned char, obj, 0x14c);
-            unsigned char b5 = OFF(unsigned char, ent, 0x70);
-            OFF(unsigned char, sp, 0x10) = b4;
-            OFF(unsigned char, sp, 0x11) = b5;
-            OFF(unsigned long, sp, 0x14) = w3 & 0x48000000;
-            OFF(unsigned long, sp, 0x1c) = OFF(unsigned long, sp, 0x1c) + OFF(unsigned long, sp, 0x18);
-            if (OFF(unsigned long, sp, 0x24) != 0) {
-                OFF(unsigned long, sp, 0x28) = OFF(unsigned long, sp, 0x28) + 1;
+            fn_802054B8(self, inst, ent, lim.w10, (MTH_tt_TrMatrix_*)p28, A.m, B.m, &built);
+            K3D_SdwObj_* obj = ent->obj;
+            unsigned long w3 = obj->flags;
+            unsigned char b5 = ent->b70;
+            unsigned char b4 = obj->b14c;
+            lim.b0 = b4;
+            lim.b1 = b5;
+            lim.w4 = w3 & 0x48000000;
+            lim.wc = lim.wc + lim.w8;
+            if (lim.w14 != 0) {
+                lim.w18 = lim.w18 + 1;
             }
-            MTH_M_VecCopy((MTH_tt_Vector3*)(sp + 0x2c), (MTH_tt_Vector3*)(ent + 0x34));
+            MTH_M_VecCopy(&lim.v1c, (MTH_tt_Vector3*)&ent->v34);
         }
         break;
         }
-        ent += 0x78;
-        count--;
+        ent++;
     }
-    if (OFF(unsigned long, self, 0x54) != 0) {
+    if (self->count54 != 0) {
         void* o = OFF(void*, inst, 0xbc);
         ((K3D_VDummy_*)o)->f16(inst);
-        fn_80025170((char*)self + 0x48);
+        fn_80025170(&self->data48);
     }
 }
 
@@ -312,67 +352,78 @@ extern "C" void ABGR_U32_MulComp__FPUlfUc(unsigned long* p, float f, unsigned ch
     *p = (v & ~mask) | ((r & 0xff) << shift);
 }
 
+// Object with a non-virtual leading word: the vptr sits at +4 (slot k at 8 + 4*k).
+struct K3D_PadBase_ { long pad; };
+struct K3D_V4Dummy_ : K3D_PadBase_ {
+    virtual void f0();
+    virtual void f1();
+    virtual void f2();
+    virtual void f3();
+    virtual void f4();
+    virtual void f5();
+    virtual void f6();
+    virtual void f7();
+    virtual void f8();
+    virtual void f9();
+    virtual void f10();
+    virtual void f11();
+    virtual void f12();
+    virtual void f13();
+    virtual void f14(void* a, void* b);   // slot 0x40 (box of the instance)
+};
+
 // ShadowMode: classifies one entry against the instance box (0 = skip, 1 = draw now, 2 = pending).
 // lim = SdwLimits (+0 byte, +1 byte, +4 word, +8 count, +0xc, +0x10 value, +0x14 valid, +0x18), box = MTH_tt_Box.
-// NONMATCHING: 93.1% obj re-read through ent (target reloads ent->obj) and register allocation; vcall on vptr at +4 not expressed
-extern "C" long e_ShadowMode__24K3D_renderer_ApplyShadowFP18K3D_VisualInstancePQ224K3D_renderer_BasicShadow24DD_tdst_ShadowStackNode_RQ224K3D_renderer_ApplyShadow9SdwLimitsP10MTH_tt_BoxRUl(void* self, void* inst, void* ent, void* lim, void* box, unsigned long* out) {
-    void* obj = OFF(void*, ent, 0);
-    if ((OFF(unsigned long, obj, 0xd0) & 0x1000) != 0) {
-        if (b_Contains__18K3D_ShadowInstanceFP18K3D_VisualInstance(obj, inst) != 0) return 0;
+extern "C" long e_ShadowMode__24K3D_renderer_ApplyShadowFP18K3D_VisualInstancePQ224K3D_renderer_BasicShadow24DD_tdst_ShadowStackNode_RQ224K3D_renderer_ApplyShadow9SdwLimitsP10MTH_tt_BoxRUl(K3D_ApplyShadowIO_* self, void* inst, K3D_SdwNode_* ent, K3D_SdwLimits_* lim, K3D_SdwBox_* box, unsigned long* out) {
+    if ((ent->obj->flags & 0x1000) != 0) {
+        if (b_Contains__18K3D_ShadowInstanceFP18K3D_VisualInstance(ent->obj, inst) != 0) return 0;
     }
     if (*out == 0) {
-        void* y = OFF(void*, OFF(void*, inst, 0xbc), 0x14);
-        void** vt = *(void***)((char*)y + 4);
-        ((void (*)(void*, void*, void*))vt[16])(y, (char*)inst + 0x28, box);
+        K3D_V4Dummy_* y = (K3D_V4Dummy_*)OFF(void*, OFF(void*, inst, 0xbc), 0x14);
+        y->f14((char*)inst + 0x28, box);
         *out = 1;
     }
-    if (OFF(float, ent, 0x10) > OFF(float, box, 0x18)) return 0;
-    if (OFF(float, ent, 0x14) > OFF(float, box, 0x1c)) return 0;
-    if (OFF(float, ent, 0x1c) < OFF(float, box, 0xc)) return 0;
-    if (OFF(float, ent, 0x20) < OFF(float, box, 0x10)) return 0;
-    if (OFF(float, ent, 0x24) < OFF(float, box, 0x14)) return 0;
-    if (OFF(float, ent, 0x18) > OFF(float, box, 0x20)) return 0;
+    if (ent->b04.f[3] > box->f18) return 0;
+    if (ent->b04.f[4] > box->f1c) return 0;
+    if (ent->b04.f[6] < box->f0c) return 0;
+    if (ent->b04.f[7] < box->f10) return 0;
+    if (ent->b04.f[8] < box->f14) return 0;
+    if (ent->b04.f[5] > box->f20) return 0;
     lbl_8054DBD8 = ABGR_gau32_LinearTable;
-    if (OFF(unsigned long, obj, 0xd0) & 0x04000000) {
-        OFF(long, lim, 8) = 4;
-        OFF(unsigned long, lim, 0x10) = OFF(unsigned long, ent, 0x6c);
+    if (ent->obj->flags & 0x04000000) {
+        lim->w8 = 4;
+        lim->w10 = ent->w6c;
     } else {
-        OFF(long, lim, 8) = 3;
-        OFF(unsigned long, lim, 0x10) = OFF(unsigned long, ent, 0x6c);
-        ABGR_U32_MulComp__FPUlfUc((unsigned long*)((char*)lim + 0x10), OFF(float, ent, 0x64), 24);
-        ABGR_U32_MulComp__FPUlfUc((unsigned long*)((char*)lim + 0x10), OFF(float, ent, 0x64), 16);
-        ABGR_U32_MulComp__FPUlfUc((unsigned long*)((char*)lim + 0x10), OFF(float, ent, 0x64), 8);
+        lim->w8 = 3;
+        lim->w10 = ent->w6c;
+        ABGR_U32_MulComp__FPUlfUc(&lim->w10, ent->f64, 24);
+        ABGR_U32_MulComp__FPUlfUc(&lim->w10, ent->f64, 16);
+        ABGR_U32_MulComp__FPUlfUc(&lim->w10, ent->f64, 8);
     }
-    OFF(long, lim, 0x14) = 1;
-    unsigned long cnt = OFF(unsigned long, self, 0x54);
+    lim->w14 = 1;
+    unsigned long cnt = self->count54;
     for (unsigned long i = 0; i < cnt; i++) {
-        char* el = (char*)OFF(void*, self, 0x48) + i * OFF(unsigned long, self, 0x4c);
-        if (OFF(unsigned long, lim, 0x10) == OFF(unsigned long, el, 0x38)) {
-            OFF(unsigned long, lim, 0x14) = 0;
+        char* el = self->data48 + i * self->stride4c;
+        if (lim->w10 == OFF(unsigned long, el, 0x38)) {
+            lim->w14 = 0;
             break;
         }
     }
-    if (OFF(unsigned long, self, 0x54) != 0) {
-        unsigned long gate = 0;
-        if (OFF(signed char, ent, 0x70) == OFF(signed char, lim, 1)) {
-            if ((OFF(unsigned long, obj, 0xd0) & 0x48000000) == OFF(unsigned long, lim, 4)) {
-                if (OFF(unsigned char, obj, 0x14c) == OFF(unsigned char, lim, 0)) {
-                    if (OFF(unsigned long, lim, 0xc) + OFF(unsigned long, lim, 8) <= 0xd) {
-                        if (OFF(unsigned long, lim, 0x18) + (OFF(unsigned long, lim, 0x14) != 0) <= 4) gate = 1;
-                    }
-                }
+    if (self->count54 != 0) {
+        if ((signed char)ent->b70 == (signed char)lim->b1 && (ent->obj->flags & 0x48000000) == lim->w4 && ent->obj->b14c == lim->b0) {
+            unsigned long gate = 0;
+            if (lim->wc + lim->w8 <= 0xd && lim->w18 + (lim->w14 != 0) <= 4) gate = 1;
+            if (gate) {
+                float t[3];
+                fn_80010CE0(t, &ent->v34, &lim->v1c);
+                unsigned long z = fn_80016250(t[0]) <= lbl_8054F238;
+                if (z) z = fn_80016250(t[1]) <= lbl_8054F238;
+                if (z) z = fn_80016250(t[2]) <= lbl_8054F238;
+                if (z) goto RET1;
             }
         }
-        if (gate) {
-            float t[3];
-            fn_80010CE0(t, (char*)ent + 0x34, (char*)lim + 0x1c);
-            unsigned long z = fn_80016250(t[0]) <= lbl_8054F238;
-            if (z) z = fn_80016250(t[1]) <= lbl_8054F238;
-            if (z) z = fn_80016250(t[2]) <= lbl_8054F238;
-            if (z) goto RET1;
-        }
     }
-    OFF(unsigned long, lim, 8) -= 2;
+    lim->w8 -= 2;
     return 2;
 RET1:
     return 1;
@@ -404,13 +455,9 @@ struct MTH_tt_TrMatrix_ {
     MTH_tt_Vector3 t;           // 0x80
     unsigned long flags;        // 0x8C
 };
-// NONMATCHING: 95.2% logic verified; only the scheduling/FPR choice of the asm matrix copy (A = TrMatrix) and the
-// src select (mr r6,r7 hoisted) differ
-extern "C" void fn_802054B8(void* pself, void* inst, void* pent, unsigned long mode, void* ptrm, void* pA, void* pB, unsigned long* built) {
-    K3D_SdwNode_* ent = (K3D_SdwNode_*)pent;
-    MTH_tt_TrMatrix_* trm = (MTH_tt_TrMatrix_*)ptrm;
-    float* A = (float*)pA;
-    float* B = (float*)pB;
+// NONMATCHING: 96.8% logic verified; only the scheduling / FPR choice of the asm matrix copy (A = TrMatrix) differs:
+// the target keeps the 0.0f / 1.0f constants out of the asm block (f1/f0 are the asm temporaries there).
+extern "C" void fn_802054B8(void* pself, void* inst, K3D_SdwNode_* ent, unsigned long mode, MTH_tt_TrMatrix_* trm, float* A, float* B, unsigned long* built) {
     MTH_tt_Vector3 d;
     K3D_SdwRec_ rec;
     rec.ent = ent;
