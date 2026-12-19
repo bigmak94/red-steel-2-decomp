@@ -178,17 +178,16 @@ extern "C" char* fn_801A9220(char* pc) {
 }
 
 // reads a float from buffer at *off, pushes it on the VM data stack, advances *off by 4
-// NONMATCHING: 92% register choice for the VM pointer-stack push tail (target loads count into r4, base into r6)
 extern "C" char* fn_801A9270(char* pc) {
     unsigned long* off = (unsigned long*)fn_8007E2EC();
     RND_Buf_* a = (RND_Buf_*)fn_801A8848();
-    char* p = a->data;
-    unsigned long idx = *off;
+    unsigned long idx;
+    char* p;
+    p = a->data;
+    idx = *off;
     *off = idx + 4;
     *(float*)(lbl_8054DE18 + lbl_8054DE20) = *(float*)(p + idx);
-    unsigned long n = lbl_8054DE24;
-    ((void**)lbl_8054DE1C)[n] = lbl_8054DE18 + lbl_8054DE20;
-    lbl_8054DE24 = n + 1;
+    ((char**)lbl_8054DE1C)[lbl_8054DE24++] = lbl_8054DE18 + lbl_8054DE20;
     lbl_8054DE20 += 4;
     return pc + 4;
 }
@@ -205,7 +204,6 @@ extern "C" char* fn_801A9300(char* pc) {
 }
 
 // reads a 12-byte vector from buffer at *off, pushes it on the VM data stack, advances *off by 12
-// NONMATCHING: 99% register choice for the VM pointer-stack push tail
 extern "C" char* fn_801A9364(char* pc) {
     unsigned long* off = (unsigned long*)fn_8007E2EC();
     RND_Buf_* a = (RND_Buf_*)fn_801A8848();
@@ -214,25 +212,22 @@ extern "C" char* fn_801A9364(char* pc) {
     *off += 12;
     char* dst = lbl_8054DE18 + lbl_8054DE20;
     MTH_M_VecCopy((MTH_tt_Vector3*)dst, &v);
-    unsigned long n = lbl_8054DE24;
-    ((void**)lbl_8054DE1C)[n] = dst;
-    lbl_8054DE24 = n + 1;
+    ((char**)lbl_8054DE1C)[lbl_8054DE24++] = dst;
     lbl_8054DE20 += 12;
     return pc + 4;
 }
 
 // reads a 4-byte word from buffer at *off, pushes it on the VM data stack, advances *off by 4
-// NONMATCHING: 91% register choice for the VM pointer-stack push tail (same as fn_801A9270)
 extern "C" char* fn_801A940C(char* pc) {
     unsigned long* off = (unsigned long*)fn_8007E2EC();
     RND_Buf_* a = (RND_Buf_*)fn_801A8848();
-    char* p = a->data;
-    unsigned long idx = *off;
+    unsigned long idx;
+    char* p;
+    p = a->data;
+    idx = *off;
     *off = idx + 4;
     *(unsigned long*)(lbl_8054DE18 + lbl_8054DE20) = *(unsigned long*)(p + idx);
-    unsigned long n = lbl_8054DE24;
-    ((void**)lbl_8054DE1C)[n] = lbl_8054DE18 + lbl_8054DE20;
-    lbl_8054DE24 = n + 1;
+    ((char**)lbl_8054DE1C)[lbl_8054DE24++] = lbl_8054DE18 + lbl_8054DE20;
     lbl_8054DE20 += 4;
     return pc + 4;
 }
@@ -252,14 +247,15 @@ extern "C" unsigned short* fn_801A9494(RND_Buf_* a, unsigned long* off) {
 }
 
 // reads a 64-byte matrix from buffer at *off, pushes it on the VM data stack, advances *off by 64
-// NONMATCHING: 98% register choice for the VM dst pointer and push tail (asm psq copy matches)
+// NONMATCHING: 99.8% dst = DE18 + DE20 is computed in place (add r7,r7,r0) where the target loads DE18 into r4 first (add r7,r4,r0); logic verified
 extern "C" char* fn_801A952C(char* pc) {
     unsigned long* off = (unsigned long*)fn_8007E2EC();
     RND_Buf_* a = (RND_Buf_*)fn_801A8848();
     char tmp[0x40];
     memcpy(tmp, a->data + *off, 0x40);
     *off += 0x40;
-    char* dst = lbl_8054DE18 + lbl_8054DE20;
+    char* dst = lbl_8054DE18;
+    dst += lbl_8054DE20;
     {
         register char* _d = dst;
         register char* _s = tmp;
@@ -282,9 +278,7 @@ extern "C" char* fn_801A952C(char* pc) {
             psq_st f1, 0x38(_d), 0, 0
         }
     }
-    unsigned long n = lbl_8054DE24;
-    ((void**)lbl_8054DE1C)[n] = dst;
-    lbl_8054DE24 = n + 1;
+    ((char**)lbl_8054DE1C)[lbl_8054DE24++] = dst;
     lbl_8054DE20 += 0x40;
     return pc + 4;
 }

@@ -257,81 +257,134 @@ float MTH_f32_TrMatrixGetMaxScaleDiag(const MTH_tt_TrMatrix* t) {
     return 1.0f;
 }
 
-// cos(sqrt(x)) series: 1 - x/2 + x^2/24 - x^3/720 + ... (as the engine evaluates it)
-#define MTH_SLIDE_COS(x) ((((((-0.0000002605f * (x) + 0.0000247609f) * (x) - 0.0013888397f) * (x) + 0.04166664f) * (x) - 0.5f) * (x)) + 1.0f)
+// The engine's polynomial cosine (fn_80038438, inlined into fn_8003AE74): |a| folded by quadrant onto the series
+// 1 - x/2 + x^2/24 - x^3/720 + ... in x = (folded angle)^2. The original keeps the accumulator r in one register
+// (no live-range splitting): opt_lifetimes off around the helper and its caller.
+#pragma push
+#pragma opt_lifetimes off
+inline __attribute__((always_inline)) float SlideCos(float a) {
+    float x, r, c5, c4, c3, c2, c1;
+    if (a < 0.0f) a = -a;
+    r = -0.0000002605f;
+    c1 = 0.0000247609f;
+    c2 = 0.0013888397f;
+    c3 = 0.04166664f;
+    c4 = 0.5f;
+    c5 = 1.0f;
+    if (a <= 3.1415927f) {
+        if (a <= 1.5707964f) {
+            x = a * a;
+            r = r * x + c1; r = r * x - c2; r = r * x + c3; r = r * x - c4; r = r * x + c5;
+        } else {
+            x = 1.5707964f - (a - 1.5707964f);
+            x = x * x;
+            r = r * x + c1; r = r * x - c2; r = r * x + c3; r = r * x - c4; r = r * x + c5;
+            r = -r;
+        }
+    } else if (a < 4.712389f) {
+        x = a - 3.1415927f;
+        x = x * x;
+        r = r * x + c1; r = r * x - c2; r = r * x + c3; r = r * x - c4; r = r * x + c5;
+        r = -r;
+    } else {
+        x = 1.5707964f - (a - 4.712389f);
+        x = x * x;
+        r = r * x + c1; r = r * x - c2; r = r * x + c3; r = r * x - c4; r = r * x + c5;
+    }
+    return r;
+}
 
-// 2D slide test: rotates R - Q by the angle h (cos from the series, sin from fn_8003834C) and compares the two
-// cross products with P - Q, the sign s of the angle range deciding the result.
-// NONMATCHING: 36.8% scalar C for the pair math (target uses ps_sub/ps_mul/ps_sum0 and the ps_sel clamps, with a different branch layout); the logic follows the asm branch by branch
+// 2D pie-slice test: is p inside the circular sector of centre q, radius w, starting at direction r - q and
+// spanning the signed angle h? Returns 0 when w <= 1e-7 or |p - q| > w. The edge directions are t = r - q and
+// u = t rotated by h (cos inline, sin from fn_8003834C), swapped for a negative h; p is inside when it is on the
+// inner side of both edges (perpendicular dot products >= -1e-7). For |h| > pi the slice is reflex: the sides are
+// negated (s = -1) and the answer inverted.
+// NONMATCHING: 98.7% FPR numbering of the sqrt temporaries and of the last ps_sub block (logic verified block by block)
 extern "C" unsigned long fn_8003AE74(const MTH_tt_Vector2* p, const MTH_tt_Vector2* q, const MTH_tt_Vector2* r,
                                      float w, float h) {
-    if (w <= 0.0000001f) return 0;
-    float dx = p->x - q->x;
-    float dy = p->y - q->y;
-    float d2 = dx * dx + dy * dy;
-    float dist = 0.0f;
-    if (d2 > 0.0f) {
-        register float rs;
-        register float rr;
-        register float half = 0.5f;
-        register float three = 3.0f;
-        register float len2 = d2;
-        register float out;
-        asm {
-            frsqrte rs, len2
-            fmuls rr, rs, rs
-            fmuls rs, rs, half
-            fnmsubs rr, rr, len2, three
-            fmuls rs, rr, rs
-            fmuls out, len2, rs
-        }
-        dist = out;
-    }
-    if (dist > w) return 0;
+    MTH_tt_Vector2 t, v, u;
     float s;
     unsigned long in;
+    float dist;
+    if (w <= 0.0000001f) return 0;
+    {
+        register const MTH_tt_Vector2* pp = p;
+        register const MTH_tt_Vector2* pq = q;
+        register float a, b, e, d2;
+        dist = 0.0f;
+        asm {
+            psq_l a, 0(pp), 0, 0
+            psq_l b, 0(pq), 0, 0
+            ps_sub a, a, b
+            ps_mul a, a, a
+            ps_sum0 d2, a, b, a
+        }
+        if (d2 > 0.0f) {
+            asm { frsqrte e, d2 }
+            dist = d2 * ((3.0f - e * e * d2) * (e * 0.5f));
+        }
+        if (dist > w) return 0;
+    }
     if (h > 3.1415927f) {
         s = -1.0f;
         in = 0;
-    } else if (h >= -3.1415927f) {
-        s = 1.0f;
-        in = 1;
-    } else {
+    } else if (h < -3.1415927f) {
         s = -1.0f;
         in = 0;
-    }
-    float ah = (h >= 0.0f) ? h : -h;
-    float g = (h >= 0.0f) ? fn_8003834C(h) : -fn_8003834C(-h);
-    float c;
-    if (ah <= 1.5707964f) {
-        c = MTH_SLIDE_COS(ah * ah);
-    } else if (ah <= 3.1415927f) {
-        float t = 1.5707964f - (ah - 1.5707964f);
-        c = -MTH_SLIDE_COS(t * t);
-    } else if (ah < 4.712389f) {
-        float t = ah - 3.1415927f;
-        c = -MTH_SLIDE_COS(t * t);
     } else {
-        float t = 1.5707964f - (ah - 4.712389f);
-        c = MTH_SLIDE_COS(t * t);
+        in = 1;
+        s = 1.0f;
     }
-    float tx = r->x - q->x;
-    float ty = r->y - q->y;
-    float ux = tx * c - ty * g;
-    float uy = tx * g + ty * c;
-    float ax, ay, bx, by, carrier;
-    if (h >= 0.0f) {
-        ax = ux; ay = uy; bx = tx; by = ty; carrier = ty;
+    float g;
+    if (h < 0.0f) {
+        g = -fn_8003834C(-h);
     } else {
-        ax = tx; ay = ty; bx = ux; by = uy; carrier = uy;
+        g = fn_8003834C(h);
     }
-    float vx = p->x - q->x;
-    float vy = p->y - q->y;
-    float cross1 = ((-carrier) * s) * vx + (bx * s) * vy;
-    float cross2 = (ay * s) * vx + ((-ax) * s) * vy;
-    if (cross1 < -0.0000001f || cross2 < -0.0000001f) return 1 - in;
-    return in;
+    float c = SlideCos(h);
+    {
+        register const MTH_tt_Vector2* pr = r;
+        register const MTH_tt_Vector2* pq = q;
+        register MTH_tt_Vector2* pt = &t;
+        register float b, a;
+        asm {
+            psq_l a, 0(pr), 0, 0
+            psq_l b, 0(pq), 0, 0
+            ps_sub a, a, b
+            psq_st a, 0(pt), 0, 0
+        }
+    }
+    u.x = t.x * c - t.y * g;
+    u.y = t.x * g + t.y * c;
+    if (h < 0.0f) {
+        float tmp;
+        tmp = t.x; t.x = u.x; u.x = tmp;
+        tmp = t.y; t.y = u.y; u.y = tmp;
+    }
+    {
+        register const MTH_tt_Vector2* pp = p;
+        register const MTH_tt_Vector2* pq = q;
+        register MTH_tt_Vector2* pv = &v;
+        register float b, a;
+        asm {
+            psq_l a, 0(pp), 0, 0
+            psq_l b, 0(pq), 0, 0
+            ps_sub a, a, b
+            psq_st a, 0(pv), 0, 0
+        }
+    }
+    float tmpy = u.y;
+    u.y = -u.x * s;
+    u.x = tmpy * s;
+    float nx = -t.y * s;
+    float ny = t.x * s;
+    float d1 = nx * v.x + ny * v.y;
+    float d2 = u.x * v.x + u.y * v.y;
+    if (d1 >= -0.0000001f && d2 >= -0.0000001f) return in;
+    return 1 - in;
 }
+
+#pragma pop
 
 // True when the point a lies on one side of the four edges of the quad (b, c, d, e): all four cross products share a sign.
 // NONMATCHING: 97.3% the final result tests are laid out as a single block (branch order)
@@ -466,43 +519,46 @@ void MTH_Vec3Rotate(MTH_tt_Vector3* out, const MTH_tt_Vector3* v, float angle, c
 extern "C" double fn_80037CE0(double pair);                                      // trig pair of the angle (ps0/ps1)
 extern double lbl_8054F370;                                                      // the pair (-1, -1)
 
-// Rotates v about axis by the angle s (the clamped trig pair gives the cos and sin parts), out = v-part + cross-part.
-// The two sign branches of s each run the pair math in asm (ps_sub/ps_abs/ps_sel/ps_merge), as the engine does.
-// NONMATCHING: 93.2% register allocation of the pair temporaries differs and the ps_mr copies are coalesced (logic verified against the asm)
+// Rotates v about axis by the angle s (Rodrigues): out = v*cos + axis*(axis.v/|axis|^2)*(1 - cos) + (v x axis)*sin*|axis|^-1.
+// fn_80037CE0 gives the trig pair of |s| (ps0 = sin, ps1 = cos), clamped to [-1, 1] by the ps_sub/ps_abs/ps_sel
+// sequence against the pair (-1, -1); for s < 0 the sine is negated (h31 = -pair) and the cosine is kept
+// (h30 = swapped pair, not negated). One register variable x carries the argument, the result and the swapped pair,
+// as in the original (that keeps the two ps_mr copies).
+// NONMATCHING: 99.7% operand registers of the (1 - cos) subtraction (logic verified block by block)
 extern "C" void fn_8003B650(MTH_tt_Vector3* out, const MTH_tt_Vector3* v, float s, const MTH_tt_Vector3* axis) {
     register float sf = s;
     register const double* kp = &lbl_8054F370;
     register double h31, h30;
+    register double x, a, k, d;
     if (s >= 0.0f) {
-        register double x, c, k, d, a, e, g, hs;
         asm { ps_merge00 x, sf, sf }
-        c = fn_80037CE0(x);
+        x = fn_80037CE0(x);
         asm {
             psq_l k, 0(kp), 0, 0
-            ps_sub d, c, k
+            ps_sub d, x, k
             ps_abs a, k
-            ps_sel e, d, c, k
-            ps_sub g, e, a
-            ps_sel g, g, a, e
-            ps_mr h31, g
-            ps_merge10 hs, g, g
-            ps_mr h30, hs
+            ps_sel k, d, x, k
+            ps_sub x, k, a
+            ps_sel k, x, a, k
+            ps_merge10 x, k, k
+            ps_mr h31, k
+            ps_mr h30, x
         }
     } else {
-        register double x, c, k, d, a, e, g, hs;
         asm { ps_merge00 x, sf, sf; ps_neg x, x }
-        c = fn_80037CE0(x);
+        x = fn_80037CE0(x);
         asm {
             psq_l k, 0(kp), 0, 0
-            ps_sub d, c, k
+            ps_sub d, x, k
             ps_abs a, k
-            ps_sel e, d, c, k
-            ps_sub g, e, a
-            ps_sel g, g, a, e
-            ps_neg h31, g
-            ps_neg g, g
-            ps_merge10 hs, g, g
-            ps_mr h30, hs
+            ps_sel k, d, x, k
+            ps_sub x, k, a
+            ps_sel k, x, a, k
+            ps_neg k, k
+            ps_mr h31, k
+            ps_neg k, k
+            ps_merge10 x, k, k
+            ps_mr h30, x
         }
     }
     MTH_tt_Vector3 t14, t8;
@@ -514,7 +570,6 @@ extern "C" void fn_8003B650(MTH_tt_Vector3* out, const MTH_tt_Vector3* v, float 
     float len = fn_80032FAC(len2);
     MTH_Vec3AddScale(out, &t14, &t8, (float)h31 * len);
 }
-
 // Angle cosine: dot of the normalised vectors
 float MTH_f32_Vec3Cos(const MTH_tt_Vector3* a, const MTH_tt_Vector3* b) {
     MTH_tt_Vector3 na, nb;
@@ -559,16 +614,16 @@ float MTH_f32_Vec3Angle(const MTH_tt_Vector3* a, const MTH_tt_Vector3* b, const 
 }
 
 // Clamps v into the cone of half-angle angle around axis (axis is normalised in place); inside the cone v is copied.
-// NONMATCHING: 92.2% register allocation of the quotient and the length (logic verified)
+// Outside, out = |v| * (cos(angle) * axis + sin(angle) * normalize((axis x v) x axis)).
+// NONMATCHING: 97.4% the target divides d / len before the cos call (same result; logic verified)
 void MTH_Vec3InCone(MTH_tt_Vector3* out, const MTH_tt_Vector3* v, MTH_tt_Vector3* axis, float angle) {
     MTH_tt_Vector3 t2, t1;
     fn_80033584(axis, axis);
     float d = MTH_f32_Vec3DotProduct(axis, v);
     float len = PSVECMag(v);
-    float dl = d / len;
-    float cs = fn_80038438(angle);
-    if (dl > cs) {
-        MTH_M_VecCopy(out, v);
+    float cs;
+    if (d / len > (cs = fn_80038438(angle))) {
+        BR_VEC_COPY(out, v);
         return;
     }
     MTH_Vec3CrossProduct(&t1, axis, v);

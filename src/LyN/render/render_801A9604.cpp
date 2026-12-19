@@ -91,7 +91,7 @@ extern "C" void fn_80040488(void* heap, void* p);
 extern "C" void* memcpy(void* dst, const void* src, unsigned long n);
 extern "C" void* memset(void* dst, int v, unsigned long n);
 extern "C" void fn_800D1B40(void* self, void* buf, long n);
-extern "C" long fn_800D1DD4(void* self, void* buf, long n);
+extern "C" long fn_800D1DD4(void* self, void* buf, long n, unsigned long add);
 extern "C" void* fn_800F00CC();
 extern "C" void* fn_80271490(void* table, long key);
 extern "C" void fn_8028797C(void* mgr, long idx);
@@ -128,13 +128,12 @@ extern "C" char* fn_801A9604(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 96.6% the target loads *dst once more before the call (dead value); logic matches
 extern "C" char* fn_801A9660(char* pc) {
     long* dst = (long*)fn_8007E2EC();
     long v = fn_8007E2C0();
     void* buf = fn_801A8848();
     if (*(unsigned long*)(lbl_804B2768 + 0x24)) {
-        *dst = *dst + fn_800D1DD4(lbl_804B2768, buf, v);
+        *dst = *dst + fn_800D1DD4(lbl_804B2768, buf, v, *dst);
     }
     return pc + 4;
 }
@@ -175,10 +174,10 @@ extern "C" char* fn_801A9834(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 99.0% register allocation of the copy
-extern "C" void fn_801A9870(RND_Buf_* p, const RND_Buf_* q) {
-    p->size = q->size;
-    p->data = (char*)fn_800404E8(lbl_804A807C, p->data, q->size);
+extern "C" void fn_801A9870(RND_Buf_* p, RND_Buf_* q) {
+    unsigned long n = q->size;
+    p->size = n;
+    p->data = (char*)fn_800404E8(lbl_804A807C, p->data, n);
     memcpy(p->data, q->data, p->size);
 }
 
@@ -253,7 +252,11 @@ extern "C" char* fn_801A9B30(char* pc) {
 }
 
 // Decode helpers of fn_801A9B70 (inlined; their parameters reproduce the target's temporaries).
-inline void RND_DecodeCmp(void* tex, unsigned long mode, unsigned long w, unsigned long h, char* a, char* b) {
+inline void RND_DecodeCmp(void* tex, unsigned long mode, unsigned long w, unsigned long h, char* b, char* a) {
+    fn_8001D1B8(tex, mode, w, h, a);
+    fn_8001D0DC(b, a, w, h);
+}
+inline void RND_DecodeCmpA(void* tex, unsigned long mode, unsigned long w, unsigned long h, char* a, char* b) {
     fn_8001D1B8(tex, mode, w, h, a);
     fn_8001D0DC(b, a, w, h);
 }
@@ -264,7 +267,7 @@ inline void RND_Decode24(char* a, void* tex, unsigned long w, unsigned long h) {
 
 // Texture upload core: encodes the texture for key as JPEG into *a (size *b), returns 0 or an error code
 // (7 no work buffers, 1 unknown key / not loaded, 2 lock failed, 3 too large or size mismatch).
-// NONMATCHING: 99.9% register choice of two inline temporaries in cases 0xA/0xB; logic verified block by block
+// NONMATCHING: 99.95% only the 2nd temporary of case 0xA lands in r23 (target r22); logic verified block by block
 extern "C" long fn_801A9B70(unsigned long key, char** a, unsigned long* b, unsigned long flag, char** c) {
     unsigned short w;
     unsigned short h;
@@ -298,11 +301,11 @@ extern "C" long fn_801A9B70(unsigned long key, char** a, unsigned long* b, unsig
         src = lbl_8054DFC4->pA;
         break;
     case 0xa:
-        RND_DecodeCmp(tex, 1, w, h, g->pA, g->pB);
+        RND_DecodeCmpA(tex, 1, w, h, g->pA, g->pB);
         src = lbl_8054DFC4->pB;
         break;
     case 0xb:
-        RND_DecodeCmp(tex, 2, w, h, g->pA, g->pB);
+        RND_DecodeCmp(tex, 2, w, h, g->pB, g->pA);
         src = lbl_8054DFC4->pB;
         break;
     case 0x12:

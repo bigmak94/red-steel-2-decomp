@@ -4,7 +4,7 @@
 #include "LyN/lyn.h"
 
 struct MTH_tt_Box { MTH_tt_Vector3 center; MTH_tt_Vector3 lo; MTH_tt_Vector3 hi; };   // 0x24
-struct MTH_tt_TrMatrix;                                                             // opaque: matrices at +0 / +0x40, translation +0x80
+struct MTH_tt_TrMatrix { MTH_tt_Matrix44 m0; MTH_tt_Matrix44 m1; MTH_tt_Vector3 trans; };   // matrices at +0 / +0x40, translation +0x80 (tail unknown)
 struct TOOvec_ul { unsigned long* data; unsigned long count; unsigned long max; };  // TOOvector<unsigned long,Ul,0>
 
 extern char lbl_804A807C[0x480];                 // engine heap
@@ -60,11 +60,10 @@ unsigned char* MTH_pu8_LoadBoxFromBuffer(MTH_tt_Box* b, unsigned char* buf) {
     return cur;
 }
 
-// NONMATCHING: 93.1% corner temp kept in f1 (target f0); logic matches
 // 800325D8: AABB of the 8 corners of 'in' transformed by m (m+0x40 when flags == 0), bounds into out
 void MTH_ComputeAABoxBox(const MTH_tt_Box* in, MTH_tt_Box* out, const MTH_tt_TrMatrix* m, unsigned long flags) {
-    fn_80017540(&out->lo, 3.402823466e+38f, 3.402823466e+38f, 3.402823466e+38f);
-    fn_80017540(&out->hi, -3.402823466e+38f, -3.402823466e+38f, -3.402823466e+38f);
+    fn_80017540(&out->lo, 3.402822e+38f, 3.402822e+38f, 3.402822e+38f);
+    fn_80017540(&out->hi, -3.402822e+38f, -3.402822e+38f, -3.402822e+38f);
     for (unsigned long i = 0; i < 8; i++) {
         MTH_tt_Vector3 c;
         c.x = (i & 1) ? in->lo.x : in->hi.x;
@@ -98,7 +97,6 @@ void MTH_ComputeAABoxBox(const MTH_tt_Box* in, MTH_tt_Box* out, const MTH_tt_TrM
     MTH_Vec3AddEqual(&out->hi, &t);
 }
 
-// NONMATCHING: 90.8% negated axis vector built per component (target uses ps_neg pair), register allocation differs; logic matches
 // 800327B0: box-capsule bound: axis end t = M * (0, 0, h/2), box = [min(t,-t) - r, max(t,-t) + r] per axis, centre = M * c
 void MTH_ComputeAABoxCapsule(MTH_tt_Box* out, float r, float h, const MTH_tt_Vector3* c, const MTH_tt_TrMatrix* m, unsigned long flags) {
     MTH_tt_Vector3 t;
@@ -129,11 +127,10 @@ void MTH_ComputeAABoxCapsule(MTH_tt_Box* out, float r, float h, const MTH_tt_Vec
     MTH_Vec3AddEqual(&out->hi, (const MTH_tt_Vector3*)out);
 }
 
-// NONMATCHING: 97.7% corner-register allocation (fcmp branch layout of the min/max updates)
 // 80032958: transform a box by a Matrix44 (corner AABB, then + translation at +0x30)
 void MTH_TransformBox(const MTH_tt_Box* in, MTH_tt_Box* out, const MTH_tt_Matrix44* m) {
-    fn_80017540(&out->lo, 3.402823466e+38f, 3.402823466e+38f, 3.402823466e+38f);
-    fn_80017540(&out->hi, -3.402823466e+38f, -3.402823466e+38f, -3.402823466e+38f);
+    fn_80017540(&out->lo, 3.402822e+38f, 3.402822e+38f, 3.402822e+38f);
+    fn_80017540(&out->hi, -3.402822e+38f, -3.402822e+38f, -3.402822e+38f);
     for (unsigned long i = 0; i < 8; i++) {
         MTH_tt_Vector3 c;
         c.x = (i & 1) ? in->lo.x : in->hi.x;
@@ -147,15 +144,14 @@ void MTH_TransformBox(const MTH_tt_Box* in, MTH_tt_Box* out, const MTH_tt_Matrix
         if (c.y > out->hi.y) out->hi.y = c.y;
         if (c.z > out->hi.z) out->hi.z = c.z;
     }
-    MTH_Vec3AddEqual(&out->lo, (const MTH_tt_Vector3*)((const char*)m + 0x30));
-    MTH_Vec3AddEqual(&out->hi, (const MTH_tt_Vector3*)((const char*)m + 0x30));
+    MTH_Vec3AddEqual(&out->lo, (const MTH_tt_Vector3*)m->m[3]);
+    MTH_Vec3AddEqual(&out->hi, (const MTH_tt_Vector3*)m->m[3]);
 }
 
-// NONMATCHING: 97.7% corner-register allocation (fcmp branch layout of the min/max updates)
 // 80032ABC: transform a box by a TrMatrix (matrix at +0, translation at +0x80)
 void MTH_TransformBox(const MTH_tt_Box* in, MTH_tt_Box* out, const MTH_tt_TrMatrix* m) {
-    fn_80017540(&out->lo, 3.402823466e+38f, 3.402823466e+38f, 3.402823466e+38f);
-    fn_80017540(&out->hi, -3.402823466e+38f, -3.402823466e+38f, -3.402823466e+38f);
+    fn_80017540(&out->lo, 3.402822e+38f, 3.402822e+38f, 3.402822e+38f);
+    fn_80017540(&out->hi, -3.402822e+38f, -3.402822e+38f, -3.402822e+38f);
     for (unsigned long i = 0; i < 8; i++) {
         MTH_tt_Vector3 c;
         c.x = (i & 1) ? in->lo.x : in->hi.x;
@@ -169,8 +165,8 @@ void MTH_TransformBox(const MTH_tt_Box* in, MTH_tt_Box* out, const MTH_tt_TrMatr
         if (c.y > out->hi.y) out->hi.y = c.y;
         if (c.z > out->hi.z) out->hi.z = c.z;
     }
-    MTH_Vec3AddEqual(&out->lo, (const MTH_tt_Vector3*)((const char*)m + 0x80));
-    MTH_Vec3AddEqual(&out->hi, (const MTH_tt_Vector3*)((const char*)m + 0x80));
+    MTH_Vec3AddEqual(&out->lo, &m->trans);
+    MTH_Vec3AddEqual(&out->hi, &m->trans);
 }
 
 // 80032C20: out = union of a and b, centre cleared
@@ -184,34 +180,15 @@ void MTH_MergeBox(MTH_tt_Box* out, const MTH_tt_Box* a, const MTH_tt_Box* b) {
     fn_80017540(&out->center, 0.0f, 0.0f, 0.0f);
 }
 
-// NONMATCHING: 95.8% exit-branch layout of the final test (compiler keeps the r = 1/0 select as a shared exit)
 // 80032CC0: point inside box (inclusive); NaN on the hi.z test still counts as inside, as in the asm
 bool MTH_b_PointInBox(const MTH_tt_Box* b, const MTH_tt_Vector3* p) {
-    bool r = false;
-    if (b->lo.x > p->x) goto out;
-    if (b->hi.x < p->x) goto out;
-    if (b->lo.y > p->y) goto out;
-    if (b->hi.y < p->y) goto out;
-    if (b->lo.z > p->z) goto out;
-    r = true;
-    if (b->hi.z < p->z) r = false;
-out:
-    return r;
+    return !(b->lo.x > p->x || b->hi.x < p->x || b->lo.y > p->y || b->hi.y < p->y || b->lo.z > p->z || b->hi.z < p->z);
 }
 
-// NONMATCHING: 88.6% exit-branch layout of the final test (compiler keeps the r = 1/0 select as a shared exit)
 // 80032D24: boxes overlap (inclusive)
 bool MTH_b_BoxInBox(const MTH_tt_Box* a, const MTH_tt_Box* b) {
-    bool r = false;
-    if (a->lo.x > b->hi.x) goto out;
-    if (a->hi.x < b->lo.x) goto out;
-    if (a->lo.y > b->hi.y) goto out;
-    if (a->hi.y < b->lo.y) goto out;
-    if (a->lo.z > b->hi.z) goto out;
-    r = true;
-    if (a->hi.z < b->lo.z) r = false;
-out:
-    return r;
+    return !(a->lo.x > b->hi.x || a->hi.x < b->lo.x || a->lo.y > b->hi.y || a->hi.y < b->lo.y || a->lo.z > b->hi.z ||
+             a->hi.z < b->lo.z);
 }
 
 // 80032D94: squared distance from an outside point to the box (sum of the per-axis excess)
@@ -226,7 +203,6 @@ float MTH_f32_BoxSqDistToOutPoint(const MTH_tt_Box* b, const MTH_tt_Vector3* p) 
     return s;
 }
 
-// NONMATCHING: 88.5% register allocation of the six squared terms; logic matches
 // NONMATCHING: 95.8% register allocation of the squared terms (x min first, then y/z); logic matches
 // 80032E2C: squared distance from an inside point to the nearest box face (minimum of the six)
 float MTH_f32_BoxSqDistToInPoint(const MTH_tt_Box* b, const MTH_tt_Vector3* p) {
@@ -520,6 +496,8 @@ struct MTH_PolyEdgeRaw { unsigned long w[8]; };      // 32-byte edge copied as w
 // [-2, 2] in the edge frame n1/n2); faces of more than 3 points are sorted around their centroid and cleaned of
 // collinear points; every new face edge closes its reverse edge or opens a new one. Output: unique vertices,
 // per-face vertex counts and the flattened index list (counts written to *outNbPts / *outNbIdx / *outNbFaces).
+// NONMATCHING: 98.6% two field reloads (pts.count in the inline add, faces.count in the inline remove) are CSE'd
+// in this build, which shifts the register allocation; logic verified instruction by instruction
 #pragma push
 #pragma always_inline on
 void MTH_ConvertPointListToPolyhedron(MTH_tt_Vector3* outPts, unsigned short* outNbPts, unsigned short* outIdx,
@@ -833,9 +811,9 @@ void MTH_ConvertPointListToPolyhedron(MTH_tt_Vector3* outPts, unsigned short* ou
         unsigned long m = 0;
         for (i = 0; i < fc->ids.count; i++) idx[m++] = (unsigned short)fc->ids.data[i];
         delete fc;
-        outFaceSize[nf++] = (unsigned short)m;
         idx += m;
         total += m;
+        outFaceSize[nf++] = (unsigned short)m;
     }
 
     // 7. unique output vertices, indices remapped to them
