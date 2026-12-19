@@ -298,7 +298,7 @@ extern "C" long fn_8021779C(K3D_Flag4_* self) {
     return 1;
 }
 
-// NONMATCHING: 97.6% register reuse of lbl_8054E178 around the 5BC/1AE0C block differs (one reload)
+// NONMATCHING: 99.2% register reuse of lbl_8054E178 around the 5BC/1AE0C block differs (one reload)
 // Render-state setup for a pass: alpha-blend path (f5C set) or the opaque/subtract path.
 extern float lbl_8054F060;                  // 0.0f
 extern "C" void fn_802177AC(K3D_Pass_* arg0) {
@@ -341,7 +341,7 @@ extern "C" void fn_802177AC(K3D_Pass_* arg0) {
         K3D_S* k = lbl_8054E178;
         k->u1AE30 = 0;
         k->u1AE28 = 1;
-        k->u1AE2C = 1;
+        lbl_8054E178->u1AE2C = 1;
         k->u1AE28 = 1;
         k = lbl_8054E178;
         k->RSDepthFunc(4);

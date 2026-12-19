@@ -2,7 +2,7 @@
 // RND_Tab = open-addressing hash table of 8-byte entries { val, key } (RND_Tab::empty is the empty-key marker),
 // capacity = power of two (mask = size - 1), grown by rehashing (fn_801AB900).
 // RND_Holder = { f0, RND_Tab tab } (fn_801AB7D4 reads a stream into it).
-// The render object (0x684 bytes, vtable lbl_8054EB58) is built by fn_801ABD50 and fn_801ABE1C.
+// The render object (0x684 bytes, vtable lbl_8044EB58) is built by fn_801ABD50 and fn_801ABE1C.
 #include "LyN/lyn.h"
 
 struct RND_Ent { unsigned long val; unsigned long key; };
@@ -12,11 +12,9 @@ struct RND_Holder { unsigned long f0; RND_Tab tab; };
 struct RND_Pair { long a; long b; };
 
 extern char lbl_804A807C[0x480];      // heap manager of the tables
-extern char lbl_8054EB58[];           // render object vtable
+extern char lbl_8044EB58[];           // render object vtable
 extern void* lbl_8054DD80;            // resource loader global
 extern float lbl_8054FA40;            // 1.2f
-
-typedef void (*RND_VFn)(void*, long);
 
 extern "C" void* fn_8001CBD8(void* heap, unsigned long size);
 extern "C" void fn_800403C4(void* heap, void* p);
@@ -42,7 +40,7 @@ extern "C" void fn_80038654(MTH_tt_Vector3* out, MTH_tt_Vector3* a, MTH_tt_Vecto
 extern "C" void fn_8010FF28(OBJ* obj, MTH_tt_Vector3* v, long a, long b);
 extern "C" void fn_8003A818(void* out, char* m);
 extern "C" RND_Pair fn_8002B628(void* r, unsigned long key);
-extern "C" long fn_8002ACD8(void* r, void* pair, long* out, long a, long b);
+extern "C" long fn_8002ACD8(void* r, RND_Pair pos, long* out, long a, long b);
 extern "C" unsigned long fn_8002CCDC(void* cur, long mode, long a, long b);
 
 extern "C" void fn_801AB670(RND_Tab* t, unsigned long bits, unsigned long val);
@@ -59,13 +57,14 @@ extern "C" RND_Holder* fn_801ABCF0(RND_Holder* h, short n);
 extern "C" char* fn_801ABD50(char* x);
 extern "C" char* fn_801ABE1C(void* v, char* x);
 
-// NONMATCHING: 91.5% vptr load is scheduled before the argument setup (target loads it from r3 after li r4,1)
+// Virtual slot at vtable offset 8 (first virtual) = deleting destructor with flag 1.
+struct RND_Del { virtual void Dtor(long flag); };
+
 extern "C" void fn_801AB39C(void* a, void* b, long flag) {
     if (flag == 0) {
         fn_80120F5C();
         if (b && a) {
-            RND_VFn fn = (*(RND_VFn**)a)[2];
-            fn(a, 1);
+            ((RND_Del*)a)->Dtor(1);
         }
     }
 }
@@ -115,33 +114,36 @@ extern "C" RND_Cam* fn_801AB3FC(RND_Cam* self, void* obj, void* flags, void* mdf
     return x;
 }
 
-// NONMATCHING: 91.6% frame is 0x60 instead of 0x70 (local layout) and the 1.2f constant is scheduled differently
+// NONMATCHING: 99.9% one float register: the 1.2f product's second operand is loaded into f2 instead of f0
+// (logic verified: local 0x40-byte matrix at +0x20 holds both the vector results and fn_8003A818's output)
 extern "C" void fn_801AB48C(void* rp) {
     char* r = (char*)rp;
-    char v20[0x30];
+    MTH_tt_Matrix44 m;
     MTH_tt_Vector3 v14;
     MTH_tt_Vector3 v8;
     if ((*(unsigned long*)(r + 0xac) & 0x10) && *(void**)(r + 0xb0)) {
         char* a = fn_8006D108(*(OBJ**)(r + 0x18), 1, 1) + 0x80;
         char* b = fn_8006D108(*(OBJ**)(r + 0xb0), 1, 1) + 0x80;
         fn_80010CE0(&v14, (MTH_tt_Vector3*)b, (MTH_tt_Vector3*)a);
-        MTH_M_VecCopy(&v8, (MTH_tt_Vector3*)(fn_8006D108(*(OBJ**)(r + 0x18), 1, 1) + 0x60));
-        fn_80038654((MTH_tt_Vector3*)v20, &v14, &v8);
-        fn_8010FF28(*(OBJ**)(r + 0x18), (MTH_tt_Vector3*)v20, 1, 1);
+        MTH_tt_Vector3* s = (MTH_tt_Vector3*)(fn_8006D108(*(OBJ**)(r + 0x18), 1, 1) + 0x60);
+        MTH_M_VecCopy(&v8, s);
+        fn_80038654((MTH_tt_Vector3*)&m, &v14, &v8);
+        fn_8010FF28(*(OBJ**)(r + 0x18), (MTH_tt_Vector3*)&m, 1, 1);
     }
     if ((*(unsigned long*)(r + 0xac) & 0x20) && *(void**)(r + 0xb4)) {
-        MTH_M_VecCopy(&v14, (MTH_tt_Vector3*)(fn_8006D108(*(OBJ**)(r + 0x18), 1, 1) + 0x50));
+        MTH_tt_Vector3* s = (MTH_tt_Vector3*)(fn_8006D108(*(OBJ**)(r + 0x18), 1, 1) + 0x50);
+        MTH_M_VecCopy(&v14, s);
         char* c = fn_8006D108(*(OBJ**)(r + 0x18), 1, 1) + 0x80;
         char* d = fn_8006D108(*(OBJ**)(r + 0xb4), 1, 1) + 0x80;
         fn_80010CE0(&v8, (MTH_tt_Vector3*)d, (MTH_tt_Vector3*)c);
-        fn_80038654((MTH_tt_Vector3*)v20, &v14, &v8);
-        fn_8010FF28(*(OBJ**)(r + 0x18), (MTH_tt_Vector3*)v20, 1, 1);
+        fn_80038654((MTH_tt_Vector3*)&m, &v14, &v8);
+        fn_8010FF28(*(OBJ**)(r + 0x18), (MTH_tt_Vector3*)&m, 1, 1);
     }
     if (*(unsigned long*)(r + 0xac) & 0x100) {
-        fn_8003A818(v20, fn_8006D108(*(OBJ**)(r + 0x18), 1, 1));
+        fn_8003A818(&m, fn_8006D108(*(OBJ**)(r + 0x18), 1, 1));
         float k = lbl_8054FA40;
-        float s = k * *(float*)(v20 + 0x28);
-        fn_802A2B44(r + 0x20, s);
+        k *= m.m[2][2];
+        fn_802A2B44(r + 0x20, k);
     }
     fn_802A2920(r + 0x20, fn_8006D108(*(OBJ**)(r + 0x18), 1, 1));
 }
@@ -187,26 +189,29 @@ extern "C" void fn_801AB78C(RND_Tab* x) {
     x->used = 0;
 }
 
-// NONMATCHING: 96.9% locals ordering (frame 0x30 vs 0x40) and bit-count expression scheduling
+// By-value RND_Pair arguments are passed by reference to a stack copy (fn_8002ACD8). Locals are declared
+// up front (n, i, a, ret, b, p) in the register order of the original; `p = f()` assigned, not initialised.
 extern "C" long fn_801AB7D4(RND_Holder* o, void* r) {
-    long ret = 0;
+    unsigned long n;
+    unsigned long i;
+    unsigned long a;
+    long ret;
+    unsigned long b;
+    RND_Pair p;
+    ret = 0;
     if (o->f0) {
-        RND_Pair p = fn_8002B628(r, o->f0);
+        p = fn_8002B628(r, o->f0);
         if ((unsigned long)(p.a + 0x10000) != 0xFFFF) {
-            RND_Pair p2 = p;
             long c;
-            long h = fn_8002ACD8(r, &p2, &c, 0, 0);
+            long h = fn_8002ACD8(r, p, &c, 0, 0);
             if (fn_8002CCDC(&h, 2, 0, 0) == 1) {
-                unsigned long n = fn_8002CCDC(&h, 2, 0, 0);
-                register unsigned long clz;
-                register unsigned long nn = n;
-                asm { cntlzw clz, nn }
-                unsigned long bits = 0x1f - clz;
+                n = fn_8002CCDC(&h, 2, 0, 0);
+                unsigned long bits = 0x1f - __cntlzw(n);
                 bits += 1;
                 fn_801AB670(&o->tab, bits, 0);
-                for (unsigned long i = 0; i < n; i++) {
-                    unsigned long a = fn_8002CCDC(&h, 2, 0, 0);
-                    unsigned long b = fn_8002CCDC(&h, 2, 0, 0);
+                for (i = 0; i < n; i++) {
+                    a = fn_8002CCDC(&h, 2, 0, 0);
+                    b = fn_8002CCDC(&h, 2, 0, 0);
                     fn_801AB900(&o->tab, a, b);
                 }
             }
@@ -216,19 +221,19 @@ extern "C" long fn_801AB7D4(RND_Holder* o, void* r) {
     return ret;
 }
 
-// NONMATCHING: 99.6% loop index register swap
 extern "C" long fn_801AB900(RND_Tab* t, unsigned long key, unsigned long val) {
+    unsigned long idx;
     if (t->dat.lim * 3 < t->used * 4) {
         RND_Tab tmp;
         fn_801ABB28(&tmp);
         fn_801AB670(&tmp, t->shift + 1, t->empty);
-        unsigned long n = t->dat.lim;
         unsigned long i;
+        unsigned long n = t->dat.lim;
         for (i = 0; i < n; i++) {
             RND_Ent* e = t->dat.data + i;
             if (e->key != t->empty) {
-                unsigned long idx;
-                fn_801ABA44(&tmp, e->key, e->val, &idx);
+                unsigned long idx2;
+                fn_801ABA44(&tmp, e->key, e->val, &idx2);
                 tmp.used++;
             }
         }
@@ -242,7 +247,6 @@ extern "C" long fn_801AB900(RND_Tab* t, unsigned long key, unsigned long val) {
         fn_80031C30(&t->mask, &tmp.mask);
         fn_801ABBAC(&tmp, -1);
     }
-    unsigned long idx;
     if (fn_801ABA44(t, key, val, &idx)) {
         t->used++;
         return 1;
@@ -272,17 +276,13 @@ extern "C" long fn_801ABA44(RND_Tab* t, unsigned long key, unsigned long val, un
     }
 }
 
-// NONMATCHING: 99.4% the two shifts are scheduled in the opposite order
 extern "C" unsigned long fn_801ABAE0(RND_Tab* t, unsigned long key) {
     unsigned long h = ~key;
     h += key << 15;
     h ^= h >> 12;
     h += h << 2;
     h ^= h >> 4;
-    unsigned long q = h << 3;
-    unsigned long p = h << 11;
-    unsigned long x = p + h;
-    h = q + x;
+    h = h + (h << 3) + (h << 11);
     h ^= h >> 16;
     return t->mask & h;
 }
@@ -313,19 +313,20 @@ extern "C" RND_Tab* fn_801ABBAC(RND_Tab* t, short n) {
     return t;
 }
 
-// NONMATCHING: 91.2% target re-reads the key after the probe loop (extra compare)
+// Probe loop of RND_Tab (find key -> *out). The volatile reads reproduce the original's reloads of the data
+// pointer inside the loop and of the entry key after it (no CSE across the loop).
 extern "C" long fn_801ABC0C(RND_Holder* x, unsigned long key, unsigned long* out) {
     unsigned long idx = fn_801ABAE0(&x->tab, key);
     unsigned long empty = x->tab.empty;
-    RND_Ent* base = x->tab.dat.data;
-    RND_Ent* e = base + idx;
+    RND_Ent* e = x->tab.dat.data + idx;
     while (e->key != empty && e->key != key) {
         idx = (idx + 1) & x->tab.mask;
-        e = base + idx;
+        e = *(RND_Ent* volatile*)&x->tab.dat.data + idx;
     }
-    if (e->key == empty) e = 0;
-    if (e) {
-        *out = e->val;
+    RND_Ent* res;
+    if (*(volatile unsigned long*)&e->key != empty) res = e; else res = 0;
+    if (res) {
+        *out = res->val;
         return 1;
     }
     return 0;
@@ -346,10 +347,9 @@ extern "C" RND_Holder* fn_801ABCF0(RND_Holder* h, short n) {
     return h;
 }
 
-// NONMATCHING: 99.2% float constant scheduling in the stores
 extern "C" char* fn_801ABD50(char* x) {
     fn_80120F20(x);
-    *(void**)x = lbl_8054EB58;
+    *(void**)x = lbl_8044EB58;
     fn_802A4E98(x + 0x20);
     fn_801AD868(x + 0x22c, x);
     *(long*)(x + 0x638) = 10;

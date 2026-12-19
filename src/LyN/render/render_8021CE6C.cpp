@@ -321,28 +321,39 @@ struct K3D_SectorMesh {
     K3D_geometric* geo;           // +0x90
 };
 
-// NONMATCHING: 90.8% logic matches; register allocation differs and the float argument is reloaded
+// NONMATCHING: 98.0% logic exact; the ctx pointer and the shared zero swap r30/r31
+// Ray straight down (0, 0, -1) from pos; the hit triangle's material id is the sector index. The last (float)
+// argument of b_RayCast is an uninitialised local in the original (no load of f1 before the call).
 void K3D_Scene::RayCastSectorMesh(K3D_BSPTraverseContext& ctx, K3D_geometric* geo, MTH_tt_TrMatrix& mat,
                                   const MTH_tt_Vector3& pos) {
     MTH_tt_Vector3 dir;
-    dir.x = 0.0f;
-    dir.y = 0.0f;
-    dir.z = -1.0f;
+    register float* d = (float*)&dir;
+    register float z = 0.0f;
+    register float m1 = -1.0f;
+    float t;                      // never initialised: the target passes whatever f1 holds
+    dir.z = m1;
+    asm {
+        ps_merge00 z, z, z
+        psq_st z, 0(d), 0, 0
+    }
     INT_tt_RayCast rc;
     memset(&rc, 0, 0x30);
     rc.tmax24 = 10000.0f;
     unsigned long o1;
     unsigned long o2;
-    unsigned long o3 = 0xFFFFFFFF;
-    unsigned long o4 = 0xFFFFFFFF;
-    if (geo->b_RayCast(&mat, (MTH_tt_Vector3*)&pos, &dir, &rc, &o1, &o2, &o3, &o4, 0, 0, 0, -1.0f) == 0) {
+    unsigned long o3;
+    unsigned long o4;
+    o4 = 0xFFFFFFFF;
+    o3 = 0xFFFFFFFF;
+    if (geo->b_RayCast(&mat, (MTH_tt_Vector3*)&pos, (MTH_tt_Vector3*)d, &rc, &o1, &o2, &o3, &o4, 0, 0, 0, t) == 0) {
         return;
     }
     unsigned long matId = geo->GMatID(0, o1, o2) & 0xFFFF;
     K3D_Sector* sector = sectors.data[matId];
-    if (matId != 0 && sector != 0 && sector->stamp04 != ctx.stamp1C && (ctx.mask00 & sector->mask0A) != 0) {
+    unsigned long stamp;
+    if (matId != 0 && sector != 0 && sector->stamp04 != (stamp = ctx.stamp1C) && (sector->mask0A & ctx.mask00) != 0) {
         if (ctx.count18 < ctx.cap10) {
-            sector->stamp04 = ctx.stamp1C;
+            sector->stamp04 = stamp;
             ctx.list14[ctx.count18].sector = sector;
             ctx.list14[ctx.count18].extra = 0;
             ctx.count18++;
@@ -360,33 +371,49 @@ void K3D_Scene::TestSectorMeshHash_Point(K3D_BSPTraverseContext& ctx) {
 
 // ---- K3D_Scene::TestSectorMeshHash_BV (8021D42C) ------------------------------------------------------
 // The query object (ctx +4) keeps its vtable pointer at +4 (slot 15 fills a box: centre, then half extents).
-struct K3D_BSPQueryObj {
-    char pad00[4];
-    void** vt04;
+struct K3D_QBase {
+    long x00;
 };
-typedef void (*K3D_BoxFn)(void* self, void* a, float* out);
-typedef void (*K3D_SplitFn)(void* self, void* a, MTH_tt_Plane* p, float* o1, float* o2);
+// Query bounding volume: vptr at +4 (behind one word of base data); slot 5 = split by plane, slot 15 = box.
+struct K3D_BSPQuery : K3D_QBase {
+    virtual void q00();
+    virtual void q01();
+    virtual void q02();
+    virtual void q03();
+    virtual void q04();
+    virtual void SplitByPlane(void* m, MTH_tt_Plane* p, float* front, float* back);   // +0x1C
+    virtual void q06();
+    virtual void q07();
+    virtual void q08();
+    virtual void q09();
+    virtual void q10();
+    virtual void q11();
+    virtual void q12();
+    virtual void q13();
+    virtual void q14();
+    virtual void GetBox(void* m, float* out);                                         // +0x44
+};
 
-// NONMATCHING: 91.0% box sampling order matches; register allocation and frame size differ
 void K3D_Scene::TestSectorMeshHash_BV(K3D_BSPTraverseContext& ctx) {
     float box[6];
-    K3D_BSPQueryObj* q = (K3D_BSPQueryObj*)ctx.p04;
-    ((K3D_BoxFn)q->vt04[17])(q, ctx.p08, box);
+    ((K3D_BSPQuery*)ctx.p04)->GetBox(ctx.p08, box);
     for (unsigned long i = 0; i < meshes.count; i++) {
+        K3D_geometric* geo;
         K3D_SectorMesh* m = (K3D_SectorMesh*)meshes.data[i];
-        K3D_geometric* geo = m->geo;
+        geo = m->geo;
         RayCastSectorMesh(ctx, geo, *(MTH_tt_TrMatrix*)m, *(const MTH_tt_Vector3*)box);
         float pt[3];
         if (box[3] > 2.0f) {
-            pt[0] = box[0] + box[3];
             pt[1] = box[1];
             pt[2] = box[2];
+            pt[0] = box[0] + box[3];
             RayCastSectorMesh(ctx, geo, *(MTH_tt_TrMatrix*)m, *(const MTH_tt_Vector3*)pt);
             pt[0] = box[0] - box[3];
             RayCastSectorMesh(ctx, geo, *(MTH_tt_TrMatrix*)m, *(const MTH_tt_Vector3*)pt);
         }
         if (box[4] > 2.0f) {
             pt[0] = box[0];
+            pt[2] = box[2];
             pt[1] = box[1] + box[4];
             RayCastSectorMesh(ctx, geo, *(MTH_tt_TrMatrix*)m, *(const MTH_tt_Vector3*)pt);
             pt[1] = box[1] - box[4];
@@ -427,32 +454,32 @@ void TraverseBSP_Point(const K3D_SectorBSP_Node* node, K3D_BSPTraverseContext& c
 }
 
 // ---- TraverseBSP_BV (8021D6E8) ------------------------------------------------------------------------
-// NONMATCHING: 90.1% leaf-first layout matches; the virtual split call shapes differ in registers
+// NONMATCHING: 97.9% logic exact; lbl_8054F060 is loaded into f31 one slot earlier than in the target
+// GetDistFromBV fills (o1, o2): the sector is listed when o2 < 0 and flagged fully inside when o1 <= 0.
 void TraverseBSP_BV(const K3D_SectorBSP_Node* node, K3D_BSPTraverseContext& ctx) {
+    float o1;
+    float o2;
     if (node->leaf00 != 0) {
+        unsigned long i;
         unsigned long n = node->u04.count;
-        for (unsigned long i = 0; i < n; i++) {
+        float thr = lbl_8054F060;
+        for (i = 0; i < n; i++) {
             K3D_Sector* s = node->u08.sectors[i];
             if (s->stamp04 != ctx.stamp1C && (s->mask0A & ctx.mask00) != 0) {
                 s->stamp04 = ctx.stamp1C;
-                float d1;
-                float d2;
-                s->bv->GetDistFromBV((const BV_BoundingVolume*)ctx.p04, *(const MTH_tt_TrMatrix*)ctx.p08, d1, d2);
-                if (d1 < lbl_8054F060) {
+                s->bv->GetDistFromBV((const BV_BoundingVolume*)ctx.p04, *(const MTH_tt_TrMatrix*)ctx.p08, o1, o2);
+                if (o2 < thr) {
                     if (ctx.count18 >= ctx.cap10) {
                         return;
                     }
                     ctx.list14[ctx.count18].sector = s;
-                    ctx.list14[ctx.count18].extra = (d2 <= lbl_8054F060) ? 1 : 0;
+                    ctx.list14[ctx.count18].extra = (o1 <= thr) ? 1 : 0;
                     ctx.count18++;
                 }
             }
         }
     } else {
-        K3D_BSPQueryObj* q = (K3D_BSPQueryObj*)ctx.p04;
-        float o1;
-        float o2;
-        ((K3D_SplitFn)q->vt04[7])(q, ctx.p08, (MTH_tt_Plane*)&node->plane, &o1, &o2);
+        ((K3D_BSPQuery*)ctx.p04)->SplitByPlane(ctx.p08, (MTH_tt_Plane*)&node->plane, &o1, &o2);
         if (o1 > lbl_8054F060) {
             TraverseBSP_BV(node->u04.front, ctx);
         }
@@ -463,56 +490,48 @@ void TraverseBSP_BV(const K3D_SectorBSP_Node* node, K3D_BSPTraverseContext& ctx)
 }
 
 // ---- K3D_Scene::ComputeSectorListEnd (8021D864) -------------------------------------------------------
-// NONMATCHING: 91.4% compaction logic exact; the target keeps the count in fewer registers (frame 0x10, we use 0x20)
+// The level starts at 1 and is raised to the mask of each sector whose link has extra != 0; the list is then
+// filtered to the sectors at or above that level.
 void K3D_Scene::ComputeSectorListEnd(K3D_BSPTraverseContext& ctx) {
     unsigned long i = 0;
     unsigned long n = ctx.count18;
+    unsigned char level = 1;
     ctx.count18 = 0;
     for (i = 0; i < n; i++) {
-        K3D_SectorLink* e = &ctx.list14[i];
-        K3D_Sector* s = e->sector;
-        if (s->mask0A > 1) {
-            if (e->extra != 0) {
+        K3D_Sector* s = ctx.list14[i].sector;
+        if (s->mask0A > level) {
+            if (ctx.list14[i].extra != 0) {
                 unsigned long cnt2 = ctx.count18;
                 ctx.count18 = 0;
-                unsigned char m = s->mask0A;
+                level = s->mask0A;
                 for (unsigned long k = 0; k < cnt2; k++) {
-                    unsigned short idx = ctx.list20[k];
-                    K3D_Sector* s2 = sectors.data[idx];
-                    if (s2->mask0A >= m) {
-                        unsigned long c = ctx.count18;
-                        ctx.list20[c] = idx;
-                        ctx.count18 = c + 1;
+                    if (sectors.data[ctx.list20[k]]->mask0A >= level) {
+                        ctx.list20[ctx.count18++] = ctx.list20[k];
                     }
                 }
             }
-            unsigned long c = ctx.count18;
-            if (c < ctx.cap0C) {
-                ctx.list20[c] = s->index;
-                ctx.count18 = c + 1;
+            if (ctx.count18 < ctx.cap0C) {
+                ctx.list20[ctx.count18++] = s->index;
             }
-        } else if (s->mask0A == 1) {
-            unsigned long c = ctx.count18;
-            if (c < ctx.cap0C) {
-                ctx.list20[c] = s->index;
-                ctx.count18 = c + 1;
+        } else if (s->mask0A == level) {
+            if (ctx.count18 < ctx.cap0C) {
+                ctx.list20[ctx.count18++] = s->index;
             }
         }
     }
 }
 
 // ---- ComputeSectorListFromBV (8021D978) ---------------------------------------------------------------
-// NONMATCHING: 96.5% logic exact; the stamp is read in a different order by the register allocator
 void K3D_Scene::ComputeSectorListFromBV(unsigned char flag, const MTH_tt_TrMatrix* tm, const BV_BoundingVolume* bv,
                                         unsigned long cap, unsigned short* out, unsigned long& count) {
     K3D_BSPTraverseContext ctx;
     lbl_8054E090->stampA++;
+    ctx.count18 = 0;
     ctx.mask00 = flag;
     ctx.p04 = (void*)bv;
     ctx.p08 = (void*)tm;
     ctx.cap0C = cap;
     ctx.cap10 = cap * 2;
-    ctx.count18 = 0;
     if (cap > 10) {
         ctx.list14 = (K3D_SectorLink*)fn_80040290(lbl_804A807C, ctx.cap10 * 8);
     } else {
@@ -534,16 +553,15 @@ void K3D_Scene::ComputeSectorListFromBV(unsigned char flag, const MTH_tt_TrMatri
 }
 
 // ---- ComputeSectorListFromPoint (8021DA70) ------------------------------------------------------------
-// NONMATCHING: 96.4% logic exact; register allocation differs
 void K3D_Scene::ComputeSectorListFromPoint(unsigned char flag, const MTH_tt_Vector3& pt, unsigned long cap,
                                            unsigned short* out, unsigned long& count) {
     K3D_BSPTraverseContext ctx;
     lbl_8054E090->stampA++;
+    ctx.count18 = 0;
     ctx.mask00 = flag;
     ctx.p04 = (void*)&pt;
     ctx.cap0C = cap;
     ctx.cap10 = cap * 2;
-    ctx.count18 = 0;
     if (cap > 10) {
         ctx.list14 = (K3D_SectorLink*)fn_80040290(lbl_804A807C, ctx.cap10 * 8);
     } else {
@@ -610,14 +628,12 @@ void K3D_Scene::DelSectorHashMesh(K3D_geometric* g) {
 }
 
 // ---- fn_8021DCF0 (8021DCF0): queue an instance in the scene's 2D list (flag 0x4000) -------------------
-// NONMATCHING: 95.6% logic exact; register allocation differs
 extern "C" void fn_8021DCF0(K3D_Scene* self, K3D_GraphicInstance* gi) {
     if ((gi->flags8 & 0x4000) == 0) {
         K3D_RenderList* list = self->list;
-        TOOvector<K3D_GraphicInstance*, unsigned long, 0>* v = &list->pending04;
         bool ok;
-        if (v->data == 0 || v->count == v->maxSize) {
-            unsigned long m = v->maxSize;
+        if (list->pending04.data == 0 || list->pending04.count == list->pending04.maxSize) {
+            unsigned long m = list->pending04.maxSize;
             unsigned long a = ((m * 3) >> 1) + 4;
             unsigned long b = m << 1;
             if (a > b) {
@@ -626,17 +642,17 @@ extern "C" void fn_8021DCF0(K3D_Scene* self, K3D_GraphicInstance* gi) {
             if (a < 4) {
                 a = 4;
             }
-            ok = v->SetMaxSize(a);
+            ok = list->pending04.SetMaxSize(a);
         } else {
             ok = true;
         }
         if (ok) {
-            v->data[v->count] = gi;
-            unsigned long n = v->count + 1;
-            if (n > v->maxSize) {
-                v->SetMaxSize(n);
+            list->pending04.data[list->pending04.count] = gi;
+            unsigned long n = list->pending04.count + 1;
+            if (n > list->pending04.maxSize) {
+                list->pending04.SetMaxSize(n);
             }
-            v->count = n;
+            list->pending04.count = n;
         }
         gi->flags8 |= 0x4000;
     }
@@ -672,24 +688,22 @@ extern "C" void GXInvalidateTexAll();
 extern "C" void* fn_8033E750(void* p);
 void WGL_SetDither(unsigned char on);
 
-// NONMATCHING: 91.2% logic exact; the target branches the size test with the opposite polarity
 extern "C" int fn_8021DE18(K3D_Scene* self) {
     K3D_DispCfg* cfg = *(K3D_DispCfg**)((char*)self + 0x5C);
     short a = cfg->w08;
     lbl_8054E098 = a;
     short b = cfg->w0A;
     lbl_8054E09A = b;
-    int ok = 0;
-    if (a == 0x200 && b == 0x200) {
-        float fa = (float)a;
-        lbl_8054E09C = fa;
-        float fb = (float)b;
-        lbl_8054E0A0 = fb;
-        lbl_8054E0A4 = fn_800D65D8(fa);
-        lbl_8054E0A8 = fn_800D65D8(lbl_8054E0A0);
-        ok = 1;
+    if (a != 0x200 || b != 0x200) {
+        return 0;
     }
-    return ok;
+    float fa = (float)a;
+    lbl_8054E09C = fa;
+    float fb = (float)b;
+    lbl_8054E0A0 = fb;
+    lbl_8054E0A4 = fn_800D65D8(fa);
+    lbl_8054E0A8 = fn_800D65D8(lbl_8054E0A0);
+    return 1;
 }
 
 // ---- fn_8021DEB0 (8021DEB0): full-screen textured quad pass (GX state setup + one quad) ----------------------
@@ -1043,6 +1057,7 @@ struct R4_E97Obj {
     void* p34;                    // +0x34 (-> u16 vertex indices at +6, +8, +0xA)
     float m38[6];                 // +0x38 2x3 transform used by fn_8021EFB0
 };
+struct R4_E97Pt { float x; float y; };
 struct R4_E97Idx {
     char pad00[6];
     unsigned short v6;            // +0x06
@@ -1058,84 +1073,65 @@ extern "C" void fn_8021EFB0(float* out, const float* px, const float* py, const 
 extern "C" void fn_8021F008(float x, float y);
 void WGL_Position3f32(float x, float y, float z);
 
-// One edge quad between vertices a and b (macro: the target expands it inline three times).
-#define R4_E97EDGE(X, Y, T, a, b) { \
-    float xa = (X)[a]; \
-    float ya = (Y)[a]; \
-    float xb = (X)[b]; \
-    float yb = (Y)[b]; \
-    float k4 = lbl_8054E0A4; \
-    float k8 = lbl_8054E0A8; \
-    float c0x = xa - k4; \
-    float c0y = ya - k8; \
-    float c1x = xb - k4; \
-    float c1y = yb - k8; \
-    float c2x = k4 + xb; \
-    float c2y = k8 + yb; \
-    float c3x = k4 + xa; \
-    float c3y = k8 + ya; \
+// One edge quad between vertices a and b (macro: the target expands it inline three times). The corners are
+// declared in reverse order (c3y first) and the offsets re-read from the globals: that gives the target's f24-f31.
+#define R4_E97EDGE(X, Y, T, ia, ib) { \
+    unsigned char a = (ia); \
+    unsigned char b = (ib); \
+    float c3y, c3x, c2y, c2x, c1y, c1x, c0y, c0x; \
+    c0x = (X)[a] - lbl_8054E0A4; \
+    c0y = (Y)[a] - lbl_8054E0A8; \
+    c1x = (X)[b] - lbl_8054E0A4; \
+    c1y = (Y)[b] - lbl_8054E0A8; \
+    c2x = lbl_8054E0A4 + (X)[b]; \
+    c2y = lbl_8054E0A8 + (Y)[b]; \
+    c3x = lbl_8054E0A4 + (X)[a]; \
+    c3y = lbl_8054E0A8 + (Y)[a]; \
     GXBegin(0x80, 0, 4); \
     *(volatile float*)0xCC008000 = c0x; \
     *(volatile float*)0xCC008000 = c0y; \
     *(volatile float*)0xCC008000 = lbl_8054F080; \
     fn_8021F008((T)[a][0], (T)[a][1]); \
-    fn_8021F008(xa, ya); \
+    fn_8021F008((X)[a], (Y)[a]); \
     *(volatile float*)0xCC008000 = c1x; \
     *(volatile float*)0xCC008000 = c1y; \
     *(volatile float*)0xCC008000 = lbl_8054F080; \
     fn_8021F008((T)[b][0], (T)[b][1]); \
-    fn_8021F008(xb, yb); \
+    fn_8021F008((X)[b], (Y)[b]); \
     *(volatile float*)0xCC008000 = c2x; \
     *(volatile float*)0xCC008000 = c2y; \
     *(volatile float*)0xCC008000 = lbl_8054F080; \
     fn_8021F008((T)[b][0], (T)[b][1]); \
-    fn_8021F008(xb, yb); \
+    fn_8021F008((X)[b], (Y)[b]); \
     *(volatile float*)0xCC008000 = c3x; \
     *(volatile float*)0xCC008000 = c3y; \
     *(volatile float*)0xCC008000 = lbl_8054F080; \
     fn_8021F008((T)[a][0], (T)[a][1]); \
-    fn_8021F008(xa, ya); \
+    fn_8021F008((X)[a], (Y)[a]); \
 }
 
-// NONMATCHING: 76.7% logic verified against the asm; the target keeps the 8 edge corners in f24-f31 (we spill to the arrays) and is 128 bytes shorter
+// Vertex v: read the raw point, scale it into the transform's space and scale the result by the texture size.
+#define R4_E97VTX(n, fld) { \
+    X[n] = (*(R4_E97Pt**)((char*)self->p178 + 4))[((R4_E97Idx*)obj->p34)->fld].x; \
+    Y[n] = (*(R4_E97Pt**)((char*)self->p178 + 4))[((R4_E97Idx*)obj->p34)->fld].y; \
+    float px; \
+    float py; \
+    py = Y[n] * lbl_8054E0A0; \
+    px = X[n] * lbl_8054E09C; \
+    fn_8021EFB0(T[n], &px, &py, obj->m38); \
+    T[n][0] *= self->f3C; \
+    T[n][1] *= self->f40; \
+}
+
 extern "C" void fn_8021E970(void* selfp, void* objp) {
     R4_E97Self* self = (R4_E97Self*)selfp;
     R4_E97Obj* obj = (R4_E97Obj*)objp;
     float X[3];
     float Y[3];
     float T[3][2];
-    float* base = *(float**)((char*)self->p178 + 4);
-    R4_E97Idx* idx = (R4_E97Idx*)obj->p34;
-    unsigned long o;
-    float px;
-    float py;
-    // vertex 0
-    o = (unsigned long)idx->v6 * 8;
-    X[0] = *(float*)((char*)base + o);
-    Y[0] = *(float*)((char*)base + o + 4);
-    px = X[0] * lbl_8054E09C;
-    py = Y[0] * lbl_8054E0A0;
-    fn_8021EFB0(T[0], &px, &py, obj->m38);
-    T[0][0] *= self->f3C;
-    T[0][1] *= self->f40;
-    // vertex 1
-    o = (unsigned long)idx->v8 * 8;
-    X[1] = *(float*)((char*)base + o);
-    Y[1] = *(float*)((char*)base + o + 4);
-    px = X[1] * lbl_8054E09C;
-    py = Y[1] * lbl_8054E0A0;
-    fn_8021EFB0(T[1], &px, &py, obj->m38);
-    T[1][0] *= self->f3C;
-    T[1][1] *= self->f40;
-    // vertex 2
-    o = (unsigned long)idx->vA * 8;
-    X[2] = *(float*)((char*)base + o);
-    Y[2] = *(float*)((char*)base + o + 4);
-    px = X[2] * lbl_8054E09C;
-    py = Y[2] * lbl_8054E0A0;
-    fn_8021EFB0(T[2], &px, &py, obj->m38);
-    T[2][0] *= self->f3C;
-    T[2][1] *= self->f40;
+    R4_E97VTX(0, v6);
+    R4_E97VTX(1, v8);
+    R4_E97VTX(2, vA);
     // triangle
     GXBegin(0x90, 0, 3);
     *(volatile float*)0xCC008000 = X[0];

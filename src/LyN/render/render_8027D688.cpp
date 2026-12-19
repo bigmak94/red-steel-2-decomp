@@ -64,6 +64,7 @@ struct K3D_texture {
 
 // Texture list (K3D_texturelist, 0x38 bytes).
 struct TexEntry { K3D_texture* tex; unsigned long extra; };
+extern "C" void fn_802A5A10(void* p);
 struct K3D_texturelist {
     unsigned short cap;         // 0x00 (200 at construction, grows by 50)
     unsigned short count;       // 0x02 used slots
@@ -78,6 +79,7 @@ struct K3D_texturelist {
     float t20, t24, t28, t2C, t30;   // 0x20..0x30 timers
     unsigned long u34;          // 0x34
 
+    static void operator delete(void* p) { fn_802A5A10(p); }
     K3D_texturelist();
     ~K3D_texturelist();
     void Init();
@@ -145,10 +147,9 @@ extern "C" void fn_8027E180(K3D_texturelist* self);
 void LOA_Resolve(BIG* b, unsigned long flags);
 
 // ---- fn_8027D688: splash texture init (palette -> GX texture object) ----
-// NONMATCHING: 96.9%, 4-byte gap: owned14 is tested twice in the target and the second load is scheduled differently
 extern "C" void fn_8027D688(K3D_SplashTex_* self) {
     if (self->flags8 != 0) {
-        if (self->owned14 != 0) {
+        if (*(void* volatile*)&self->owned14 != 0) {
             fn_8003D370(self->owned14);
             self->owned14 = 0;
         }
@@ -162,9 +163,8 @@ extern "C" void fn_8027D688(K3D_SplashTex_* self) {
 }
 
 // ---- fn_8027D718: release the splash texture ----
-// NONMATCHING: 97.9%, pointer reload for fn_8003D370 uses a temp register in ours
 extern "C" void fn_8027D718(K3D_SplashTex_* self) {
-    if (self->owned14 != 0) {
+    if (*(void* volatile*)&self->owned14 != 0) {
         fn_8003D370(self->owned14);
         self->owned14 = 0;
     }
@@ -216,7 +216,6 @@ K3D_texturelist::K3D_texturelist() {
 }
 
 // __dt__15K3D_texturelistFv
-// NONMATCHING: 99.7%, the target calls fn_802A5A10 (unnamed operator delete), ours calls __dl__FPv
 K3D_texturelist::~K3D_texturelist() {
 }
 
@@ -235,7 +234,6 @@ void K3D_texturelist::Close() {
 }
 
 // fn_8027D944: AddTex(BIG_S*, K3D_texture*) - inserts into a free slot or appends
-// NONMATCHING: 96.6%, register scheduling around the grow path and the item stores
 extern "C" void fn_8027D944(K3D_texturelist* self, void* big, K3D_texture* tex) {
     if (tex == 0) return;
     unsigned short i;
@@ -246,9 +244,9 @@ extern "C" void fn_8027D944(K3D_texturelist* self, void* big, K3D_texture* tex) 
     }
     if (freeIdx == 0xFFFF) {
         if (self->count == self->cap) {
-            TexEntry* old = self->items;
-            self->cap += 0x32;
-            self->items = (TexEntry*)fn_800404E8(lbl_804A807C, old, (unsigned long)self->cap * 8);
+            unsigned short ncap = self->cap + 0x32;
+            self->cap = ncap;
+            self->items = (TexEntry*)fn_800404E8(lbl_804A807C, self->items, (unsigned long)ncap * 8);
         }
         freeIdx = self->count;
         self->count++;
@@ -344,7 +342,6 @@ extern "C" long fn_8027DB04(K3D_texturelist* self, unsigned long big, unsigned l
 }
 
 // fn_8027DD38: unload pass over resident textures
-// NONMATCHING: 94.3%, the target tests the u4 field with a subic/subfe sequence (r0 = u4 != 0); ours uses cmpwi
 extern "C" long fn_8027DD38(K3D_texturelist* self, unsigned long big) {
     if (big != 0) {
         lbl_8054E170 = (BIG*)big;
@@ -354,7 +351,8 @@ extern "C" long fn_8027DD38(K3D_texturelist* self, unsigned long big) {
         t = self->items[i].tex;
         if (t == 0) continue;
         if (t->flags & 0x80000) continue;
-        if (t->u4 != 0) continue;
+        unsigned long busy = t->u4 != 0;
+        if (busy == 1) continue;
         if (t->u38 != 0) continue;
         lbl_8054E178->vf29(t);
         t->DestroyTexData();
@@ -410,10 +408,9 @@ extern "C" long fn_8027DDF4(K3D_texturelist* self, unsigned long big) {
 }
 
 // FindTexFromHTexData__15K3D_texturelistFUlRUs
-// NONMATCHING: 98.8%, branch layout of the wrap-around search
 K3D_texture* K3D_texturelist::FindTexFromHTexData(unsigned long h, unsigned short& cursor) {
-    unsigned short start = cursor;
     K3D_texture* t = 0;
+    unsigned short start = cursor;
     while (cursor < count) {
         t = items[cursor].tex;
         if (t != 0 && (t->flags & 1) && t->u38 == h) {

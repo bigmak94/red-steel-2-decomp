@@ -29,7 +29,24 @@ extern "C" int fn_80083024(const char* fmt, const char* name, unsigned long ver,
 struct K3D_Root_ { char pad[0x104]; unsigned long a104; char pad2[0xc]; unsigned long a114; };
 struct K3D_Obj_ { void** vtbl; char pad[0x1c]; unsigned char* p20; };     // +0x20 = sub-struct pointer
 
-// NONMATCHING: 99% vtable pointer loaded into r4 instead of r12 (logic verified)
+// Vtable views (vptr at +0, slot at 8 + 4*index): index 13 = byte +0x3c (init), index 33 = byte +0x8c.
+struct K3D_VF13 {
+    virtual void f0(); virtual void f1(); virtual void f2(); virtual void f3(); virtual void f4();
+    virtual void f5(); virtual void f6(); virtual void f7(); virtual void f8(); virtual void f9();
+    virtual void f10(); virtual void f11(); virtual void f12();
+    virtual void Init(void* a, void* b);
+};
+struct K3D_VF33 {
+    virtual void f0(); virtual void f1(); virtual void f2(); virtual void f3(); virtual void f4();
+    virtual void f5(); virtual void f6(); virtual void f7(); virtual void f8(); virtual void f9();
+    virtual void f10(); virtual void f11(); virtual void f12(); virtual void f13(); virtual void f14();
+    virtual void f15(); virtual void f16(); virtual void f17(); virtual void f18(); virtual void f19();
+    virtual void f20(); virtual void f21(); virtual void f22(); virtual void f23(); virtual void f24();
+    virtual void f25(); virtual void f26(); virtual void f27(); virtual void f28(); virtual void f29();
+    virtual void f30(); virtual void f31(); virtual void f32();
+    virtual void Slot33();
+};
+
 extern "C" void fn_802260A0(void* self)
 {
     K3D_Root_* root = (K3D_Root_*)lbl_8054E178;
@@ -37,13 +54,12 @@ extern "C" void fn_802260A0(void* self)
         fn_80233A58(self);
         return;
     }
-    ((void (*)(void*))(*(void***)self)[35])(self);
+    ((K3D_VF33*)self)->Slot33();
 }
 
 extern "C" void fn_802260C8() { }
 
 // fn_802260CC is defined after its caller fn_80226118 (kept as bl; inlined otherwise).
-// NONMATCHING: 95% vtable load scheduled before the argument moves (r6 instead of r12)
 extern "C" void* fn_80226118(void* a, void* b)
 {
     unsigned long* tab = fn_802CC540(0);
@@ -54,7 +70,7 @@ extern "C" void* fn_80226118(void* a, void* b)
     if (p) {
         p = fn_802260CC(p);
     }
-    ((void* (*)(void*, void*, void*))((K3D_Obj_*)p)->vtbl[15])(p, a, b);
+    ((K3D_VF13*)p)->Init(a, b);
     return p;
 }
 
@@ -71,7 +87,6 @@ extern "C" const char* fn_802261BC() { return lbl_8042B900; }
 
 extern "C" long fn_802261C8() { return 0x50; }
 
-// NONMATCHING: 99% vtable pointer loaded into r4 instead of r12 (logic verified)
 extern "C" void fn_802261D0(void* self)
 {
     K3D_Root_* root = (K3D_Root_*)lbl_8054E178;
@@ -79,7 +94,7 @@ extern "C" void fn_802261D0(void* self)
         fn_80233A58(self);
         return;
     }
-    ((void (*)(void*))(*(void***)self)[35])(self);
+    ((K3D_VF33*)self)->Slot33();
 }
 
 extern "C" void* fn_802261F8(void* self) { return self; }
@@ -126,7 +141,6 @@ extern "C" const char* fn_802263D4() { return lbl_8042B9A4; }
 extern "C" long fn_802263E0() { return 0x2c; }
 
 // fn_80226258 and fn_802262FC are defined after their caller fn_802263E8 (kept as bl; inlined otherwise).
-// NONMATCHING: 95% vtable load scheduled before the argument moves (r6 instead of r12)
 extern "C" void* fn_802263E8(void* a, void* b)
 {
     unsigned long* tab = fn_802CC540(0);
@@ -137,8 +151,7 @@ extern "C" void* fn_802263E8(void* a, void* b)
     if (p) {
         p = fn_80226258(p);
     }
-    K3D_Obj_* o = (K3D_Obj_*)p;
-    ((void* (*)(void*, void*, void*))o->vtbl[15])(p, a, b);
+    ((K3D_VF13*)p)->Init(a, b);
     return p;
 }
 

@@ -32,7 +32,7 @@ extern "C" void* fn_802764D0(void* self);
 extern "C" void* fn_80276538(void* self);
 extern "C" void* fn_802765A0(void* self);
 extern "C" void* fn_80277390(void* mgr, unsigned long a, unsigned long b, unsigned long c);
-extern "C" void fn_80277294(void* mgr, void* p);
+extern "C" void fn_80277294(void* mgr, void* vb, unsigned long size);
 extern "C" void fn_802C38E0(void* a, void* b);
 extern "C" void* fn_802774B4(void* p, unsigned long a, unsigned long b, unsigned long c, long d);
 extern "C" void fn_802966F8(void* root, unsigned long pos);   // draw-sync wait; pos unused
@@ -116,41 +116,37 @@ extern "C" void fn_8027692C(void* self, unsigned long idx, const void* src, unsi
     FLD(unsigned long, h, 0x00) = c;
 }
 
-// NONMATCHING: 92% register allocation (target keeps self in r24 and saves r24-r31); logic and calls follow the asm
 extern "C" void fn_80276978(void* self) {
+    char* e;
+    void* mgr;
+    unsigned long i;
+    char* item;
+    unsigned long j;
     if ((FLD(unsigned long, self, 0x14) >> 24) == 0) return;
-    void* mgr = RND_Mgr();
-    unsigned long i = 0;
-    unsigned long ioff = 0;
-    for (; i < FLD(unsigned long, self, 0x04); i++) {
-        char* item = (char*)FLD(void*, self, 0x18) + ioff;
-        unsigned long eoff = 0;
-        for (unsigned long j = 0; j < FLD(unsigned long, item, 0x00); j++) {
-            char* e = item + eoff;
-            void* hA = FLD(void*, e, 0x10);
-            if (hA != 0) {
-                fn_80277294(mgr, FLD(void*, hA, 0x14));
-                fn_802C38E0(FLD(void*, hA, 0x28), FLD(void*, hA, 0x14));
+    mgr = RND_Mgr();
+    for (i = 0; i < FLD(unsigned long, self, 0x04); i++) {
+        item = (char*)FLD(void*, self, 0x18) + i * 0x68;
+        for (j = 0; j < FLD(unsigned long, item, 0x00); j++) {
+            e = item + j * 0x10;
+            if (FLD(void*, e, 0x10) != 0) {
+                fn_80277294(mgr, FLD(void*, e, 0x10), FLD(unsigned long, FLD(void*, e, 0x10), 0x14));
+                fn_802C38E0(FLD(void*, FLD(void*, e, 0x10), 0x28), FLD(void*, FLD(void*, e, 0x10), 0x14));
             }
-            void* hB = FLD(void*, e, 0x14);
-            if (hB != 0) {
-                fn_80277294(mgr, FLD(void*, hB, 0x14));
-                fn_802C38E0(FLD(void*, hB, 0x28), FLD(void*, hB, 0x14));
+            if (FLD(void*, e, 0x14) != 0) {
+                fn_80277294(mgr, FLD(void*, e, 0x14), FLD(unsigned long, FLD(void*, e, 0x14), 0x14));
+                fn_802C38E0(FLD(void*, FLD(void*, e, 0x14), 0x28), FLD(void*, FLD(void*, e, 0x14), 0x14));
             }
-            eoff += 0x10;
         }
-        ioff += 0x68;
     }
 }
 
-// NONMATCHING: 99% register choice in the loop; logic follows the asm
 // Finds the entry of item i with key0 == a and key1 == b; returns it or 0.
 extern "C" void* fn_80276A54(void* self, unsigned long key0, unsigned long key1, unsigned long i) {
     char* item = (char*)FLD(void*, self, 0x18) + i * 0x68;
     if (FLD(unsigned long, item, 0x04) == 0) return 0;
     for (unsigned long j = 0; j < FLD(unsigned long, item, 0x00); j++) {
         char* e = item + 8 + j * 0x10;
-        if (FLD(unsigned long, e, 0x00) == key0 && FLD(unsigned long, e, 0x04) == key1) return e;
+        if (key0 == FLD(unsigned long, e, 0x00) && key1 == FLD(unsigned long, e, 0x04)) return e;
     }
     return 0;
 }
@@ -189,36 +185,32 @@ extern "C" long fn_80276B70(void* self, unsigned long i) {
     return r;
 }
 
-// NONMATCHING: 90% register allocation (target holds three zero constants in r28-r30); logic follows the asm
 extern "C" void fn_80276BB0(void* self, unsigned long i) {
-    char* item = (char*)FLD(void*, self, 0x18) + i * 0x68;
-    RND_Ent16* ent = ((RND_Ent16*)FLD(void*, self, 0x08)) + i;
-    unsigned long eoff = 0;
-    unsigned long z0 = 0;
-    void* z1 = 0;
-    void* z2 = 0;
-    for (unsigned long j = 0; j < FLD(unsigned long, item, 0x00); j++) {
-        char* e = item + eoff;
-        FLD(unsigned long, e, 0x0c) = z0;
+    char* e;
+    char* item;
+    RND_Ent16* ent;
+    unsigned long j;
+    item = (char*)FLD(void*, self, 0x18) + i * 0x68;
+    ent = ((RND_Ent16*)FLD(void*, self, 0x08)) + i;
+    for (j = 0; j < FLD(unsigned long, item, 0x00); j++) {
+        e = item + j * 0x10;
+        FLD(unsigned long, e, 0x0c) = 0;
         fn_80275464(RND_Mgr(), FLD(void*, e, 0x10));
-        FLD(void*, e, 0x10) = z1;
+        FLD(void*, e, 0x10) = 0;
         fn_80275464(RND_Mgr(), FLD(void*, e, 0x14));
-        FLD(void*, e, 0x14) = z2;
-        eoff += 0x10;
+        FLD(void*, e, 0x14) = 0;
     }
     FLD(unsigned long, item, 0x00) = 0;
     FLD(unsigned long, item, 0x04) = 0;
     ent->a10 = 0;
 }
 
-// NONMATCHING: 98% register choice in the compaction loop; logic follows the asm
 // Removes the entries of item i whose key1 has bit 0x200 set (swap-with-last compaction).
 extern "C" void fn_80276C58(void* self, unsigned long i) {
     char* item = (char*)FLD(void*, self, 0x18) + i * 0x68;
-    long j = (long)FLD(unsigned long, item, 0x00) - 1;
-    long off = j << 4;
-    for (; j >= 0; j--, off -= 0x10) {
-        char* e = item + off + 8;
+    long j;
+    for (j = (long)FLD(unsigned long, item, 0x00) - 1; j >= 0; j--) {
+        char* e = item + 8 + j * 0x10;
         if (FLD(unsigned long, e, 0x04) & 0x200) {
             FLD(unsigned long, e, 0x04) = 0;
             fn_80275464(RND_Mgr(), FLD(void*, e, 0x08));

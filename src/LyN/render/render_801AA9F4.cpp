@@ -29,10 +29,11 @@ struct TexState_ {
     char pad10[4];
     void* pA;                     // 0x14
     void* pB;                     // 0x18
-    long idxA;                    // 0x1C
-    long idxB;                    // 0x20
+    unsigned long idxA;           // 0x1C
+    unsigned long idxB;           // 0x20
 };
-typedef void (*RND_VFn)(void*, long);
+// First virtual (vtable offset 8) = deleting destructor with flag 1.
+struct RND_Del { virtual void Dtor(long flag); };
 
 extern void* lbl_8054DD80;            // resource loader global
 extern void* lbl_8054DD84;            // universe
@@ -142,7 +143,6 @@ extern "C" char* fn_801AAC74(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 98% two extra instructions in the K3D index compare (logic verified)
 extern "C" long fn_801AACB8(long w, long h) {
     unsigned long bytes = (unsigned long)(w * h) << 2;
     if (bytes > 0x168000) return 3;
@@ -150,7 +150,7 @@ extern "C" long fn_801AACB8(long w, long h) {
     lbl_8054DFC4->h = h;
     if (lbl_8054DFC4->pA == 0) {
         lbl_8054DFC4->idxA = fn_80287638(*(void**)((char*)lbl_8054E178 + 0x1AFA8), 0, (unsigned short)w, (unsigned short)h, 6);
-        if (lbl_8054DFC4->idxA + 0x10000 != 0xffff) {
+        if (lbl_8054DFC4->idxA != 0xffffffffUL) {
             lbl_8054DFC4->pA = *(void**)((char*)*(void**)((char*)lbl_8054E178 + 0x1AFA8) + lbl_8054DFC4->idxA * 0x28 + 0x34);
             DCInvalidateRange(lbl_8054DFC4->pA, bytes);
         } else {
@@ -160,7 +160,7 @@ extern "C" long fn_801AACB8(long w, long h) {
     }
     if (lbl_8054DFC4->pB == 0) {
         lbl_8054DFC4->idxB = fn_80287638(*(void**)((char*)lbl_8054E178 + 0x1AFA8), 0, (unsigned short)w, (unsigned short)h, 6);
-        if (lbl_8054DFC4->idxB + 0x10000 != 0xffff) {
+        if (lbl_8054DFC4->idxB != 0xffffffffUL) {
             lbl_8054DFC4->pB = *(void**)((char*)*(void**)((char*)lbl_8054E178 + 0x1AFA8) + lbl_8054DFC4->idxB * 0x28 + 0x34);
             DCInvalidateRange(lbl_8054DFC4->pB, bytes);
         } else {
@@ -179,10 +179,9 @@ extern "C" char* fn_801AAE64(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 97% register choice of the index compare (logic verified)
 extern "C" void fn_801AAEA8() {
     if (lbl_8054DFC4->pA != 0) {
-        if (lbl_8054DFC4->idxA + 0x10000 != 0xffff) {
+        if (lbl_8054DFC4->idxA != 0xffffffffUL) {
             DCInvalidateRange(lbl_8054DFC4->pA, (lbl_8054DFC4->w * lbl_8054DFC4->h) << 2);
             fn_8028797C(*(void**)((char*)lbl_8054E178 + 0x1AFA8), lbl_8054DFC4->idxA);
             lbl_8054DFC4->idxA = -1;
@@ -192,7 +191,7 @@ extern "C" void fn_801AAEA8() {
         lbl_8054DFC4->pA = 0;
     }
     if (lbl_8054DFC4->pB != 0) {
-        if (lbl_8054DFC4->idxB + 0x10000 != 0xffff) {
+        if (lbl_8054DFC4->idxB != 0xffffffffUL) {
             DCInvalidateRange(lbl_8054DFC4->pB, (lbl_8054DFC4->w * lbl_8054DFC4->h) << 2);
             fn_8028797C(*(void**)((char*)lbl_8054E178 + 0x1AFA8), lbl_8054DFC4->idxB);
             lbl_8054DFC4->idxB = -1;
@@ -225,7 +224,6 @@ extern "C" char* fn_801AB020(char* pc) {
 extern "C" void* fn_801AB2FC(unsigned long size, void* existing);
 extern "C" void* fn_801AB2A0(RND_Obj_* o);
 
-// NONMATCHING: 98% stack-slot order of the handle/tmp locals and vtable register (logic verified)
 extern "C" void* fn_801AB054(RND_Stream* self) {
     long h;
     long tmp;
@@ -235,8 +233,7 @@ extern "C" void* fn_801AB054(RND_Stream* self) {
     h = fn_801216E8(o, h, self->cur);
     if (h == 0) {
         if (o != 0) {
-            RND_VFn* vt = (RND_VFn*)*(void**)o;
-            vt[2](o, 1);
+            ((RND_Del*)o)->Dtor(1);
         }
         return 0;
     }
@@ -281,10 +278,12 @@ extern "C" void* fn_801AB2A0(RND_Obj_* o) {
     return o;
 }
 
-// NONMATCHING: 97% register and branch layout of the table lookup (logic verified); alloc failure stores to a null pointer, as the asm does
+// An allocation failure stores size to null+0x18, as the asm does.
 extern "C" void* fn_801AB2FC(unsigned long size, void* existing) {
-    RND_Obj_* obj = (RND_Obj_*)existing;
-    if (existing == 0) {
+    RND_Obj_* obj;
+    if (existing != 0) {
+        obj = (RND_Obj_*)existing;
+    } else {
         unsigned long* tab = fn_802CC540(0);
         char* heap = lbl_804A807C;
         unsigned long k = tab != 0 ? *(unsigned long*)((char*)tab + (*(unsigned long*)(heap + 0x388) << 2)) : 0;

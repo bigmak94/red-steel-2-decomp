@@ -125,8 +125,31 @@ extern "C" void* fn_80271C84(long unused, void* g, long v) {
     return p;
 }
 
+// vtable of the global shutdown object: slot 0x54 = vf19 (vptr at +0, first virtual at +8)
+struct BinkVirtDummy_ {
+    virtual void vf0();
+    virtual void vf1();
+    virtual void vf2();
+    virtual void vf3();
+    virtual void vf4();
+    virtual void vf5();
+    virtual void vf6();
+    virtual void vf7();
+    virtual void vf8();
+    virtual void vf9();
+    virtual void vf10();
+    virtual void vf11();
+    virtual void vf12();
+    virtual void vf13();
+    virtual void vf14();
+    virtual void vf15();
+    virtual void vf16();
+    virtual void vf17();
+    virtual void vf18();
+    virtual void vf19(void* a);
+};
+
 // ---- global shutdown -------------------------------------------------------------------------------
-// NONMATCHING: 99.8% vtable load register (r5 instead of r12)
 extern "C" void fn_80271D90() {
     if (lbl_8054E130) {
         fn_800403C4(lbl_804A807C, lbl_8054E130);
@@ -138,8 +161,7 @@ extern "C" void fn_80271D90() {
     }
     if (lbl_8054E140) {
         if (lbl_8054E14C) {
-            void** vt = *(void***)lbl_8054E120;
-            ((void (*)(void*, void*))vt[0x54 / 4])(lbl_8054E120, lbl_804C1968);
+            ((BinkVirtDummy_*)lbl_8054E120)->vf19(lbl_804C1968);
             lbl_8054E140 = 0;
         }
     }
@@ -388,7 +410,6 @@ extern "C" void* fn_802726BC(TexproBink_* self) {
 }
 
 // ---- open the Bink handle and read its frame rate ----------------------------------------------------------
-// NONMATCHING: 99.4% register choice for the flag store
 extern "C" void fn_80272730(TexproBink_* self) {
     lbl_8054E128 = self;
     if (self->f0c == 0) return;
@@ -404,9 +425,7 @@ extern "C" void fn_80272730(TexproBink_* self) {
     }
     BinkHandle_* bink = self->f38;
     if (bink) {
-        float f1 = (float)bink->f2f0;
-        float f0 = (float)bink->f2f4;
-        self->f18 = f1 / f0;
+        self->f18 = (float)bink->f2f0 / (float)bink->f2f4;
         self->f44 = bink->f2f4;
         self->f48 = bink->f2f0;
     }

@@ -308,7 +308,7 @@ extern "C" void fn_801B10D4(AFX_Mgr* m, const char* name) {
 }
 
 // save a track list file: name copied from the argument, spaces in the path replaced by '_'
-// NONMATCHING: 99% register choice around the path loop (logic verified)
+// the second p == 0 test after the store reproduces the target back-edge (bne on the same flags)
 extern "C" void fn_801B12B8(AFX_Mgr* m, const char* name) {
     char path[0x400];
     void* h;
@@ -325,6 +325,7 @@ extern "C" void fn_801B12B8(AFX_Mgr* m, const char* name) {
             p = fn_8003C0BC(m->f04->path, 0x20);
             if (p == 0) break;
             *p = '_';
+            if (p == 0) break;
         }
     }
     fn_8003C590(path, "%s\\%s%s", lbl_804BEB88, m->f04->path, lbl_8054D1B0);

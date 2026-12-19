@@ -24,7 +24,7 @@ extern "C" void fn_8022C5A0(void* sub);
 extern "C" void fn_8022C5DC(void* sub, long arg);
 extern "C" void fn_80226EE0(void* sub);
 extern "C" long fn_80226EA4(long n);
-extern "C" void fn_8027DA78(void* p);
+extern "C" void fn_8027DA78(void* mgr, void* handle);   // release handle
 extern "C" void fn_800268F4(void* out, void* p);
 extern "C" unsigned long* fn_802CC540(long);
 extern "C" void* fn_800400DC(void* heap, unsigned long size, void* user);
@@ -32,6 +32,18 @@ extern "C" void fn_800403C4(void* heap, void* p);
 extern "C" void* memset(void* p, int c, unsigned long n);
 
 struct K3D_Obj3_ { void** vtbl; char pad[0x1c]; unsigned char* p20; };
+
+// Vtable views (vptr at +0, slot at 8 + 4*index): index 1 = byte +0xc (init), index 13 = byte +0x3c (create).
+struct K3D_VF1 {
+    virtual void f0();
+    virtual void Init();
+};
+struct K3D_VF13 {
+    virtual void f0(); virtual void f1(); virtual void f2(); virtual void f3(); virtual void f4();
+    virtual void f5(); virtual void f6(); virtual void f7(); virtual void f8(); virtual void f9();
+    virtual void f10(); virtual void f11(); virtual void f12();
+    virtual void Create(void* a, void* b);
+};
 
 // Material object: sub-objects at 0x1c / 0x58 / 0x9c / 0xa4, pointer fields 0x94 0x98 0xe4 0xe8.
 struct K3D_Mat2_ {
@@ -89,7 +101,6 @@ extern "C" long fn_80229ED8(void* self, unsigned long which)
     }
 }
 
-// NONMATCHING: 95% vtable load scheduled before the argument moves (logic verified)
 // Object factory: heap lookup of a per-type user pointer, 0x30-byte alloc, ctor, virtual slot 15.
 extern "C" void* fn_80229F40(void* a, void* b)
 {
@@ -101,16 +112,15 @@ extern "C" void* fn_80229F40(void* a, void* b)
     if (p) {
         p = fn_80229D64(p);
     }
-    ((void (*)(void*, void*, void*))((K3D_Obj3_*)p)->vtbl[15])(p, a, b);
+    ((K3D_VF13*)p)->Create(a, b);
     return p;
 }
 
-// NONMATCHING: 91% vtable pointer reloaded from memory after the store (compiler forwards it); logic verified
 extern "C" void* fn_80229FE4(void* self)
 {
     fn_8022BA00(self);
     ((K3D_Obj3_*)self)->vtbl = lbl_8045F758;
-    ((void (*)(void*))((K3D_Obj3_*)self)->vtbl[3])(self);
+    ((K3D_VF1*)self)->Init();
     return self;
 }
 
@@ -127,42 +137,37 @@ extern "C" void* fn_8022A034(void* self, short flag)
 }
 
 // Init: slot 3 of lbl_8045F758.
-// NONMATCHING: 95% constant loads and float stores scheduled differently (logic verified)
 extern "C" void fn_8022A090(void* selfv)
 {
     K3D_Mat2_* self = (K3D_Mat2_*)selfv;
     fn_8022C5A0(self->subA);
     self->p94 = 0;
     fn_8022C5A0(self->subB);
-    float c1 = lbl_8054F078;
-    float c0 = lbl_8054F060;
-    float c02 = lbl_8054F1F8;
     self->p98 = 0;
-    self->f0 = c02;
-    self->f4 = c02;
-    self->f8 = c0;
-    self->fc = c0;
-    self->f100 = c1;
+    self->f0 = 0.2f;
+    self->f4 = 0.2f;
+    self->f8 = 0.0f;
+    self->fc = 0.0f;
+    self->f100 = 1.0f;
     self->v104 = 0;
     memset(self->mem108, 0, 0x10);
-    self->f110 = lbl_8054F078;
+    self->f110 = 1.0f;
     fn_80226EE0(self->subC);
     self->flagE0 = 1;
     self->vEC = fn_80226EA4(0xf);
     fn_8022BA7C(self);
 }
 
-// NONMATCHING: 99% arg null-check loads use r0 instead of r4 (logic verified)
 // Release/detach: when the root and arg are set, releases the four optional pointers, then
 // detaches the sub-objects.
 extern "C" void fn_8022A13C(void* selfv, long arg)
 {
     K3D_Mat2_* self = (K3D_Mat2_*)selfv;
     if (lbl_8054E178 && arg) {
-        if (self->p94) fn_8027DA78((char*)lbl_8054E178 + 0x498);
-        if (self->p98) fn_8027DA78((char*)lbl_8054E178 + 0x498);
-        if (self->pE4) fn_8027DA78((char*)lbl_8054E178 + 0x498);
-        if (self->pE8) fn_8027DA78((char*)lbl_8054E178 + 0x498);
+        if (self->p94) fn_8027DA78((char*)lbl_8054E178 + 0x498, self->p94);
+        if (self->p98) fn_8027DA78((char*)lbl_8054E178 + 0x498, self->p98);
+        if (self->pE4) fn_8027DA78((char*)lbl_8054E178 + 0x498, self->pE4);
+        if (self->pE8) fn_8027DA78((char*)lbl_8054E178 + 0x498, self->pE8);
         self->p94 = 0;
         self->p98 = 0;
         self->pE4 = 0;

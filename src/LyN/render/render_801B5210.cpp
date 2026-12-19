@@ -36,10 +36,9 @@ SUB::SUB() {
     Init();
 }
 
-// NONMATCHING: 98.7% the constant 2 is loaded into r4 instead of r5 (register choice only, logic verified)
 void SUB::Init() {
-    f00 = 2;
     f04 = 0;
+    f00 = 2;
     f24 = 1000.0f;
     f08 = 0.0f;
     f28 = 0;

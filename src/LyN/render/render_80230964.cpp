@@ -154,7 +154,7 @@ enum _GXLogicOp { _GX_LO_CLEAR_ = 0 };
 void WGL_SetBlendMode(enum _GXBlendMode m, enum _GXBlendFactor s, enum _GXBlendFactor d, enum _GXLogicOp op);
 extern "C" float fn_8027FF90(long a);
 extern "C" float fn_8027FF98(long a);
-extern "C" void fn_8033FE20();
+extern "C" void fn_8033FE20(unsigned char n);   // GXSetNumTevStages
 extern "C" void* memset(void* p, int c, unsigned long n);
 extern "C" void fn_80231C6C(long idx, long a, long b);
 extern long lbl_8054E194;
@@ -230,7 +230,7 @@ extern float lbl_8054F080;
 
 extern "C" void GXSetIndTexOrder(long, long, long);
 extern "C" void GXSetIndTexMtx(long, float*, long);
-extern "C" void GXSetTevIndirect(long, long, long, long, long, long, long, unsigned char);
+extern "C" void GXSetTevIndirect(long stage, long ind, long fmt, long bias, long mtx, long wrapS, long wrapT, unsigned char addPrev, unsigned char utcLod, long alphaSel);
 extern "C" void GXSetTexCoordScaleManually(unsigned long coord, unsigned char enable, unsigned short us, unsigned short vs);
 extern "C" long u32_Log2__FUl(unsigned long v);
 extern float lbl_8054FE4C;
@@ -266,14 +266,14 @@ extern "C" void GXSetIndTexCoordScale(unsigned long coord, unsigned long sx, uns
 extern "C" void GXSetTexCoordScaleManually(unsigned long coord, unsigned char enable, unsigned short us, unsigned short vs);
 
 struct K3D_material_WiiRefraction {
-    char p000[0x100];
+    char p000[0xc4];
+    char uv0c4[0x3c];                         // +0xC4 UVParams (WGL_StartLevel_SetUV argument)
     K3D_texture* f100;                        // +0x100
     unsigned long f104;                       // +0x104
     char p108[0x4];
     unsigned long f10c;                       // +0x10C
     float f110;                               // +0x110
     char p114[0xc];
-    char uv0c4[0x40];                         // +0xC4 UVParams (WGL_StartLevel_SetUV argument)
     unsigned long f120;                       // +0x120
     unsigned long f124;                       // +0x124
     char p128[0x8];
@@ -432,7 +432,6 @@ DA8:
     }
 }
 
-// NONMATCHING: 94% instruction scheduling of the colour/UV setup (values and calls match)
 void WGL_material_StartLevelSetTextures(const K3D_material_template_WiiBasicLevelDesc_& d, WGL_material_MultiLevelNfo& nfo) {
     unsigned long f04 = d.f04;
     long r29 = (f04 >> 30) & 1;
@@ -441,7 +440,7 @@ void WGL_material_StartLevelSetTextures(const K3D_material_template_WiiBasicLeve
             ((K3D_S*)lbl_8054E178)->SetSampler(d.f48, 0);
             nfo.f08 = nfo.f08 + 1;
         }
-        float z = lbl_8054F060;
+        float z = 0.0f;
         unsigned long u = WGL_StartLevel_SetUV((const K3D_material_tt_UVParams*)((const char*)&d + 8), (enum _GXTexCoordID)0, z, z);
         nfo.f10 |= u;
         nfo.f38 = 0;
@@ -454,7 +453,7 @@ void WGL_material_StartLevelSetTextures(const K3D_material_template_WiiBasicLeve
         nfo.f08 = nfo.f08 + 1;
         if (r29 == 0 || (d.f48 != 0 && (d.f48->s8 != d.f4c->s8 || d.f48->sA != d.f4c->sA))) {
             nfo.f38 = nfo.f04;
-            float z = lbl_8054F060;
+            float z = 0.0f;
             nfo.f10 |= WGL_StartLevel_SetUV((const K3D_material_tt_UVParams*)((const char*)&d + 8), (enum _GXTexCoordID)nfo.f04, z, z);
             nfo.f04 = nfo.f04 + 1;
         }
@@ -818,44 +817,36 @@ long WGL_material_MultiLevelNfo::GetSwapModeTable(enum _GXTevColorChan chan, uns
     return ret;
 }
 
-// NONMATCHING: 75% float conversion scheduling and register allocation of the indirect matrix buffer (calls and branches match)
+// NONMATCHING: 99% scratch-register choice for the d.f34 index products (logic, stack layout and saved registers match)
 void WGL_material_ApplyIndirectTexture(const K3D_material_template_WiiBasicLevelDesc_& d, WGL_material_MultiLevelNfo& nfo, const K3D_material_template_WiiBasicLevelDesc_* base) {
+    unsigned long ord;
+    unsigned long unit;
+    unsigned long sel;
+    K3D_texture* sub = 0;
+    long ly;
+    long lx;
+    float s[2];
     K3D_texture* tex = d.f48;
-    float w = (float)tex->s8;
-    float sp10 = d.f3c * (w * lbl_8054FE4C);
-    float h = (float)tex->sA;
-    float buf[7];                             // buf[0] = sp14, buf[1..6] = indirect matrix
-    buf[0] = d.f40 * (h * lbl_8054FE4C);
-    float* q = &buf[0];
-    for (int k = 0; k < 3; k++) {
-        *(unsigned long*)&q[1] = 0;
-        *(unsigned long*)&q[2] = 0;
-        q += 2;
-    }
-    buf[3] = sp10;
-    buf[5] = buf[0];
-    float* mt = &buf[1];
-    long unit = nfo.f08;
+    s[0] = d.f3c * ((float)tex->s8 * lbl_8054FE4C);
+    s[1] = d.f40 * ((float)tex->sA * lbl_8054FE4C);
+    float mt[2][3] = { { 0.0f, 0.0f, s[0] }, { 0.0f, s[1], 0.0f } };
+    unit = nfo.f08;
     ((K3D_S*)lbl_8054E178)->SetSampler(d.f30, unit);
     nfo.f08 = nfo.f08 + 1;
-    long t = d.f34;
-    unsigned long sel = *(unsigned long*)((char*)&nfo + 0x70 + t * 4);
-    unsigned long ord = nfo.f0c;
-    const K3D_material_template_WiiBasicLevelDesc_* b = (const K3D_material_template_WiiBasicLevelDesc_*)((const char*)base + t * 0x50);
-    K3D_texture* sub = 0;
+    ord = nfo.f0c;
+    sel = *(unsigned long*)((char*)&nfo + 0x70 + d.f34 * 4);
+    const K3D_material_template_WiiBasicLevelDesc_* b = &base[d.f34];
     if (((b->f04 >> 18) & 1) == 0) {
         sub = b->f48;
         if (sub == 0) {
             sub = b->f4c;
         }
     }
-    long lx;
-    long ly;
     if (sub == 0) {
-        GXSetTexCoordScaleManually(sel, 1, d.f30->s8, d.f30->sA);
-        *(unsigned long*)((char*)&nfo + 0x80 + t * 4) = 1;
         lx = 0;
         ly = 0;
+        GXSetTexCoordScaleManually(sel, 1, d.f30->s8, d.f30->sA);
+        *(unsigned long*)((char*)&nfo + 0x80 + d.f34 * 4) = 1;
     } else {
         long dw = sub->s8 / d.f30->s8;
         long dh = sub->sA / d.f30->sA;
@@ -864,14 +855,12 @@ void WGL_material_ApplyIndirectTexture(const K3D_material_template_WiiBasicLevel
     }
     GXSetIndTexOrder(ord, sel, unit);
     GXSetIndTexCoordScale(ord, lx, ly);
-    GXSetIndTexMtx(1, mt, 1);
-    volatile unsigned long sp8 = 0;
-    volatile unsigned long spC = 0;
-    GXSetTevIndirect(nfo.f00, ord, 0, 7, 1, 0, 0, (unsigned char)(d.f38 != 0));
+    GXSetIndTexMtx(1, &mt[0][0], 1);
+    GXSetTevIndirect(nfo.f00, ord, 0, 7, 1, 0, 0, (unsigned char)(d.f38 != 0), 0, 0);
     nfo.f0c = nfo.f0c + 1;
 }
 
-// NONMATCHING: 94% register allocation and block layout of the per-blend-mode stage calls (logic checked against the asm: same 148 calls in order, same arguments)
+// NONMATCHING: 95% register allocation and block layout of the per-blend-mode stage calls (logic checked against the asm: same 148 calls in order, same arguments)
 void WGL_material_StartLevelTEVBlendDesc(const K3D_material_template_WiiBasicLevelDesc_& d, WGL_material_MultiLevelNfo& nfo, const K3D_material_template_WiiBasicLevelDesc_* base, unsigned long stage) {
     unsigned long f04 = d.f04;
     if ((f04 & 0x80000000) == 0) {
@@ -904,7 +893,7 @@ void WGL_material_StartLevelTEVBlendDesc(const K3D_material_template_WiiBasicLev
         nfo.f00 = s;
     }
     if ((d.f04 & 0x40000000) || (d.f04 & 0x40000)) {
-        float z = lbl_8054F060;
+        float z = 0.0f;
         unsigned long u = WGL_StartLevel_SetUV((const K3D_material_tt_UVParams*)((const char*)&d + 8), (enum _GXTexCoordID)r29, z, z);
         nfo.f10 |= u;
         *(unsigned long*)((char*)&nfo + 0x70 + stage * 4) = r29;
@@ -953,13 +942,13 @@ void WGL_material_StartLevelTEVBlendDesc(const K3D_material_template_WiiBasicLev
         if (p1) {
             if (!(d.f04 & 0x40000000) || d.f48 == 0) {
                 nfo.f38 = r29;
-                float z = lbl_8054F060;
+                float z = 0.0f;
                 unsigned long u = WGL_StartLevel_SetUV((const K3D_material_tt_UVParams*)((const char*)&d + 8), (enum _GXTexCoordID)r29, z, z);
                 nfo.f10 |= u;
                 nfo.f04 = nfo.f04 + 1;
             } else if (!(d.f48->s8 == d.f4c->s8 && d.f48->sA == d.f4c->sA)) {
                 nfo.f38 = r29 + 1;
-                float z = lbl_8054F060;
+                float z = 0.0f;
                 unsigned long u = WGL_StartLevel_SetUV((const K3D_material_tt_UVParams*)((const char*)&d + 8), (enum _GXTexCoordID)(r29 + 1), z, z);
                 nfo.f10 |= u;
                 nfo.f04 = nfo.f04 + 1;
@@ -1436,7 +1425,41 @@ void WGL_SetNumIndStages(unsigned char n) {
     GXSetNumIndStages(n);
 }
 
-// NONMATCHING: 91% register allocation and reloads of the root and state pointers
+// NONMATCHING: 99% register allocation (r30/r31 swapped for c5D and the level offset; level index kept in a separate register by the target)
+struct DescBits_ {                            // K3D_material_template_WiiBasicLevelDesc_::f04, one field per bit (b0 = MSB)
+    unsigned long b0 : 1;
+    unsigned long b1 : 1;
+    unsigned long b2 : 1;
+    unsigned long b3 : 1;
+    unsigned long b4 : 1;
+    unsigned long b5 : 1;
+    unsigned long b6 : 1;
+    unsigned long b7 : 1;
+    unsigned long b8 : 1;
+    unsigned long b9 : 1;
+    unsigned long b10 : 1;
+    unsigned long b11 : 1;
+    unsigned long b12 : 1;
+    unsigned long b13 : 1;
+    unsigned long b14 : 1;
+    unsigned long b15 : 1;
+    unsigned long b16 : 1;
+    unsigned long b17 : 1;
+    unsigned long b18 : 1;
+    unsigned long b19 : 1;
+    unsigned long b20 : 1;
+    unsigned long b21 : 1;
+    unsigned long b22 : 1;
+    unsigned long b23 : 1;
+    unsigned long b24 : 1;
+    unsigned long b25 : 1;
+    unsigned long b26 : 1;
+    unsigned long b27 : 1;
+    unsigned long b28 : 1;
+    unsigned long b29 : 1;
+    unsigned long b30 : 1;
+    unsigned long b31 : 1;
+};
 extern "C" void fn_80233A58(K3D_material_WiiMultiTex* self) {
     unsigned char c5D;
     long off;
@@ -1446,62 +1469,65 @@ extern "C" void fn_80233A58(K3D_material_WiiMultiTex* self) {
     c5D = st->b5D;
     ((K3D_S*)lbl_8054E178)->RSDepthFunc(((self->f04 & 4) != 0) + 2);
     long v3;
-    if ((((K3D_material_template_WiiBasicLevelDesc_*)self->f20)->f04 & 0x100000) != 0) {
+    if (((DescBits_*)&((K3D_material_template_WiiBasicLevelDesc_*)self->f20)->f04)->b11) {
         v3 = 1;
-    } else if ((((K3D_material_template_WiiBasicLevelDesc_*)self->f20)->f04 & 0x80000) != 0) {
+    } else if (((DescBits_*)&((K3D_material_template_WiiBasicLevelDesc_*)self->f20)->f04)->b12) {
         v3 = 0;
     } else {
         v3 = K3D_material_template::BlendModeUsesZWriteByDefault((K3D_RS_AlphaBlend)((K3D_material_template_WiiBasicLevelDesc_*)self->f20)->b44);
     }
-    ROOT_U32(0x1AE30) = v3;
-    ROOT_U32(0x1AE28) = 1;
+    {
+        char* r = (char*)lbl_8054E178;
+        *(unsigned long*)(r + 0x1AE30) = v3;
+        *(unsigned long*)(r + 0x1AE28) = 1;
+    }
     unsigned long f2c = 0;
-    if ((((K3D_material_template_WiiBasicLevelDesc_*)self->f20)->f04 & 0x4000) != 0 && (ROOT_U32(0x418) & 0x4000) != 0) {
+    if (((DescBits_*)&((K3D_material_template_WiiBasicLevelDesc_*)self->f20)->f04)->b17 && (ROOT_U32(0x418) & 0x4000) != 0) {
         f2c = 1;
     }
-    ROOT_U32(0x1AE2C) = f2c;
-    ROOT_U32(0x1AE28) = 1;
+    {
+        char* r = (char*)lbl_8054E178;
+        *(unsigned long*)(r + 0x1AE2C) = f2c;
+        *(unsigned long*)(r + 0x1AE28) = 1;
+    }
     ((K3D_S*)lbl_8054E178)->RSDepthApplyAlways();
     ROOT_U32(0x424) = ROOT_U32(0x424) & 0xF0000FFF;
     unsigned long n = self->nLevels;
-    unsigned char r27_2;
     if (n != 0 && st->f64 != 0) {
         unsigned long r26 = c5C;
         long r25 = 0;
         long r24 = 0;
         long cnt = 0;
-        if (n > 0) {
-            for (unsigned long k = 0; k < n; k++) {
-                if ((((K3D_material_template_WiiBasicLevelDesc_*)self->f20)[k].f04 >> 31) != 0) {
-                    break;
-                }
-                cnt++;
+        for (unsigned long k = 0; k < n; k++) {
+            if ((((K3D_material_template_WiiBasicLevelDesc_*)self->f20)[k].f04 >> 31) != 0) {
+                break;
             }
+            cnt++;
         }
-        K3D_material_template_WiiBasicLevelDesc_* L = (K3D_material_template_WiiBasicLevelDesc_*)((char*)self->f20 + cnt * 0x50);
-        if (L->b45 == 2) {
-            fn_8020B190(1, L->b46, 0, 4, 0);
+#define LV (((K3D_material_template_WiiBasicLevelDesc_*)self->f20)[cnt])
+#define LVB ((DescBits_*)&LV.f04)
+        if (LV.b45 == 2) {
+            fn_8020B190(1, LV.b46, 0, 4, 0);
             fn_8020B248(0);
-        } else if (L->b45 != 0) {
-            ((K3D_S*)lbl_8054E178)->RSAlphaFuncSet(L->b45, L->b46);
+        } else if (LV.b45 != 0) {
+            ((K3D_S*)lbl_8054E178)->RSAlphaFuncSet(LV.b45, LV.b46);
         } else {
             fn_8020B190(4, 0, 0, 7, 0);
             fn_8020B248(0);
         }
-        K3D_material_template_WiiBasicLevelDesc_* M = (K3D_material_template_WiiBasicLevelDesc_*)((char*)self->f20 + cnt * 0x50);
-        if (((M->f04 >> 21) & 1) != 0 && ((M->f04 >> 23) & 1) != 0 && M->f4c != 0) {
-            ((K3D_S*)lbl_8054E178)->SetSampler(M->f4c, c5D);
+        if (LVB->b10 && LVB->b8 && LV.f4c != 0) {
+            ((K3D_S*)lbl_8054E178)->SetSampler(LV.f4c, c5D);
             r25 = 1;
-            r24 = (M->f04 >> 26) & 1;
-        } else if (((M->f04 >> 30) & 1) != 0 && M->f48 != 0) {
-            ((K3D_S*)lbl_8054E178)->SetSampler(M->f48, c5D);
+            r24 = LVB->b5;
+        } else if (LVB->b1 && LV.f48 != 0) {
+            ((K3D_S*)lbl_8054E178)->SetSampler(LV.f48, c5D);
             r25 = 1;
-            r24 = (M->f04 >> 27) & 1;
+            r24 = LVB->b4;
         }
-        WGL_StartLevel_SetUV((const K3D_material_tt_UVParams*)((char*)M + 8), (enum _GXTexCoordID)r26, lbl_8054F060, lbl_8054F060);
+        WGL_StartLevel_SetUV((const K3D_material_tt_UVParams*)((char*)&LV + 8), (enum _GXTexCoordID)r26, lbl_8054F060, lbl_8054F060);
         c5C = c5C + 1;
         unsigned long spC = lbl_8054FE50;
-        ((unsigned char*)&spC)[3] = L->b03;
+        ((unsigned char*)&spC)[3] = LV.b03;
         unsigned long sp8 = spC;
         GXSetTevColor(3, &sp8);
         if (r25 != 0) {
@@ -1516,11 +1542,11 @@ extern "C" void fn_80233A58(K3D_material_WiiMultiTex* self) {
             fn_8033F900(c5E, 0, 0, 0, 1, 0);
             if (st->f60 != 0) {
                 c5E = c5E + 1;
-                fn_8033FCC0(c5E, 0xFF, 0xFF, 0xFF);
-                fn_8033F820(c5E, 0xF, 0, 1, 0xF);
-                fn_8033F8A0(c5E, 0, 0, 0, 1, 0);
-                fn_8033F860(c5E, 7, 7, 7, 0);
-                fn_8033F900(c5E, 0, 0, 0, 1, 0);
+                fn_8033FCC0((unsigned char)c5E, 0xFF, 0xFF, 0xFF);
+                fn_8033F820((unsigned char)c5E, 0xF, 0, 1, 0xF);
+                fn_8033F8A0((unsigned char)c5E, 0, 0, 0, 1, 0);
+                fn_8033F860((unsigned char)c5E, 7, 7, 7, 0);
+                fn_8033F900((unsigned char)c5E, 0, 0, 0, 1, 0);
             }
         } else {
             fn_8033FCC0(c5E, r26, 0xFF, 0xFF);
@@ -1533,7 +1559,7 @@ extern "C" void fn_80233A58(K3D_material_WiiMultiTex* self) {
             fn_8033F860(c5E, 7, 7, 7, 3);
             fn_8033F900(c5E, 0, 0, 0, 1, 0);
         }
-        r27_2 = c5E + 1;
+        c5E = c5E + 1;
     } else {
         fn_8020B190(4, 0, 0, 7, 0);
         fn_8020B248(0);
@@ -1543,12 +1569,13 @@ extern "C" void fn_80233A58(K3D_material_WiiMultiTex* self) {
         fn_8033F8A0(c5E, 0, 0, 0, 1, 0);
         fn_8033F860(c5E, 7, 7, 6, 7);
         fn_8033F900(c5E, 0xC, 0, 0, 1, 0);
-        r27_2 = c5E + 1;
+        c5E = c5E + 1;
     }
     ((K3D*)lbl_8054E178)->CameraLinearDepthBias(self->f24);
-    *(unsigned char*)((char*)lbl_8054E1C8 + 0xA9) = c5C;
-    fn_8033C280(c5C, lbl_8054E1C8);
-    fn_8021814C(r27_2);
+    void* w = lbl_8054E1C8;
+    *((unsigned char*)w + 0xA9) = c5C;
+    fn_8033C280(c5C, w);
+    fn_8021814C((unsigned char)c5E);
 }
 
 // NONMATCHING: 98% register allocation
@@ -1573,13 +1600,28 @@ void K3D_material_WiiMultiTex::EndLevel() {
     }
 }
 
-// NONMATCHING: 90% register allocation (logic verified against asm)
+// NONMATCHING: 98% register allocation (target keeps the constants 4/1 in r31 and the fog colour in r28) and fog argument load order
+// Inline helper (no symbol of its own): GX TEV stage count cache at WGL state +0xAA.
+inline __attribute__((always_inline)) void WGL_SetNumTevStages_(unsigned char n) {
+    char* R = (char*)lbl_8054E1C8;
+    if (*(unsigned char*)(R + 0xaa) == n && *(long*)R == 0) {
+        return;
+    }
+    *(unsigned char*)(R + 0xaa) = n;
+    fn_8033FE20(n);
+}
 extern "C" void fn_802340A4(K3D_material_WiiRefraction* self) {
+    unsigned long colour = lbl_8054FE58;
     WGL_material_MultiLevelNfo* N = (WGL_material_MultiLevelNfo*)((char*)lbl_8054E178 + 0x1B000);
     long sp30 = 4;
     long sp2C = 0xA;
     long sp28 = 5;
-    unsigned long colour = lbl_8054FE58;
+    unsigned long t24;
+    unsigned long t20;
+    unsigned long t1c;
+    unsigned long t14;
+    unsigned long t18;
+    unsigned long col;
     memset(N, 0, 0xC0);
     N->f2c = 4;
     N->f30 = 0xA;
@@ -1619,14 +1661,14 @@ extern "C" void fn_802340A4(K3D_material_WiiRefraction* self) {
     }
     if (N->f14 == 0 && (ROOT_U32(0x1B2C0) != 0 || ROOT_U32(0x1B2C4) != 0)) {
         ROOT_U32(0x1B2C8) = 1;
-        unsigned long t18 = lbl_8054FE64;
+        t18 = lbl_8054FE64;
         fn_8033DF50(4, &t18);
-        unsigned long col = 0;
+        col = 0;
         N->f24 = (N->f10 & 0x18) != 0;
         ((_GXColor*)&col)->r = N->c28.r;
         ((_GXColor*)&col)->g = N->c28.g;
         ((_GXColor*)&col)->b = N->c28.b;
-        unsigned long t14 = col;
+        t14 = col;
         fn_8033DE70(4, &t14);
         long r26 = (N->f10 & 0x18) != 0;
         fn_8033E060(2, 0, 0, r26, 0, 0, 2);
@@ -1637,9 +1679,9 @@ extern "C" void fn_802340A4(K3D_material_WiiRefraction* self) {
         fn_8033E060(0, 1, r26, 0, ROOT_U32(0x1B2C0), N->f48, r9);
         if (ROOT_U32(0x1B2C4) != 0) {
             WGL_SetNumChans(2);
-            unsigned long t1c = lbl_8054FE68;
+            t1c = lbl_8054FE68;
             fn_8033DF50(5, &t1c);
-            unsigned long t20 = 0;
+            t20 = 0;
             fn_8033DE70(5, &t20);
             fn_8033E060(3, 0, 0, 0, 0, 2, 1);
             fn_8033E060(1, 1, 0, 0, ROOT_U32(0x1B2C4), 2, 1);
@@ -1651,27 +1693,27 @@ extern "C" void fn_802340A4(K3D_material_WiiRefraction* self) {
         long var26 = 1;
         ROOT_U32(0x1B2C8) = 0;
         N->f24 = 1;
-        long t3 = N->fb0;
-        if ((unsigned long)(t3 - 1) > 1) {
-            if (t3 == 3) {
-                fn_8033E060(5, 0, 0, 1, 0, 0, 2);
-                var26 = 2;
-                goto block_34;
-            }
+        switch (N->fb0) {
+        case 3:
+            fn_8033E060(5, 0, 0, 1, 0, 0, 2);
+            var26 = 2;
+        case 1:
+        case 2:
+            fn_8033E060(4, 0, 0, 1, 0, 0, 2);
+            WGL_SetNumChans((unsigned char)var26);
+            break;
+        default:
             if ((N->f10 & 0x18) != 0) {
                 fn_8033E060(4, 0, 0, 1, 0, 0, 2);
                 WGL_SetNumChans(1);
             } else {
                 N->f24 = 0;
-                unsigned long t24 = *(unsigned long*)&N->c28;
+                t24 = *(unsigned long*)&N->c28;
                 fn_8033DF50(4, &t24);
                 fn_8033E060(4, 0, 0, 0, 0, 0, 2);
                 WGL_SetNumChans(1);
             }
-        } else {
-block_34:
-            fn_8033E060(4, 0, 0, 1, 0, 0, 2);
-            WGL_SetNumChans((unsigned char)var26);
+            break;
         }
     }
     if (self->f104 != 0 && self->f100 != 0) {
@@ -1696,53 +1738,47 @@ block_34:
         sp2C = 0xC;
         break;
     }
-    long st = N->f00;
     if (self->f120 != 0) {
-        fn_8033FCC0(st, 0, 0, 0xFF);
+        fn_8033FCC0(N->f00, 0, 0, 0xFF);
         if (self->f124 != 0) {
-            fn_8033F860(st, 7, 7, 7, 4);
+            fn_8033F860(N->f00, 7, 7, 7, 4);
         } else {
-            fn_8033F860(st, 7, 7, 7, 6);
+            fn_8033F860(N->f00, 7, 7, 7, 6);
         }
     } else {
-        fn_8033FCC0(st, 0, 0, sp30);
+        fn_8033FCC0(N->f00, 0, 0, sp30);
         if (self->f124 != 0) {
-            fn_8033F860(st, 7, 4, sp28, 7);
+            fn_8033F860(N->f00, 7, 4, sp28, 7);
         } else {
-            fn_8033F860(st, 7, 7, 7, sp28);
+            fn_8033F860(N->f00, 7, 7, 7, sp28);
         }
     }
-    fn_8033F900(st, 0, 0, 0, 1, 0);
-    GXSetTevKColorSel(st, 0xC);
+    fn_8033F900(N->f00, 0, 0, 0, 1, 0);
+    GXSetTevKColorSel(N->f00, 0xC);
     lbl_8054D218 = N->f00;
     if (self->f10c != 0) {
         float* tgt = (float*)((char*)ROOT_U32(0x124) + 0x54);
         *tgt = self->f110;
         unsigned long spC = lbl_8054FE5C;
         GXSetTevKColor(0, &spC);
-        fn_8033F820(st, 0xF, 8, 0xE, 0xF);
-        fn_8033F8A0(st, 0, 0, 0, 1, 0);
+        fn_8033F820(N->f00, 0xF, 8, 0xE, 0xF);
+        fn_8033F8A0(N->f00, 0, 0, 0, 1, 0);
     } else {
         unsigned long sp8 = lbl_8054FE60;
         GXSetTevKColor(0, &sp8);
-        fn_8033F820(st, 0xF, 8, 0xE, 0xF);
-        fn_8033F8A0(st, 0, 0, 0, 1, 0);
+        fn_8033F820(N->f00, 0xF, 8, 0xE, 0xF);
+        fn_8033F8A0(N->f00, 0, 0, 0, 1, 0);
     }
     GXSetTevSwapModeTable(3, 0, 1, 3, 2);
     fn_80231C6C(lbl_8054D218, 0, 3);
     N->f00 = N->f00 + 1;
-    long st2 = N->f00;
-    WGL_HW_States* hw = (WGL_HW_States*)lbl_8054E1C8;
-    if (*(unsigned char*)((char*)lbl_8054E1C8 + 0xAA) != (unsigned char)st2 || hw->f00 != 0) {
-        *(unsigned char*)((char*)lbl_8054E1C8 + 0xAA) = (unsigned char)st2;
-        fn_8033FE20();
-    }
+    WGL_SetNumTevStages_(N->f00);
     if (self->f130 != 0 && self->f138 > self->f134) {
         float f31 = fn_8027FF98(lbl_8054E194);
-        hw->SetFog((enum _GXFogType)2, self->f134, self->f138, fn_8027FF90(lbl_8054E194), f31, colour);
+        ((WGL_HW_States*)lbl_8054E1C8)->SetFog((enum _GXFogType)2, self->f134, self->f138, fn_8027FF90(lbl_8054E194), f31, colour);
         return;
     }
-    hw->SetFog((enum _GXFogType)0, lbl_8054F060, lbl_8054F078, lbl_8054F060, lbl_8054F078, *(unsigned long*)&hw->b1d4);
+    ((WGL_HW_States*)lbl_8054E1C8)->SetFog((enum _GXFogType)0, lbl_8054F060, lbl_8054F078, lbl_8054F060, lbl_8054F078, *(unsigned long*)&((WGL_HW_States*)lbl_8054E1C8)->b1d4);
 }
 
 void WGL_HW_States::SetFog(enum _GXFogType type, float a, float b, float c, float d, unsigned long color) {
@@ -1833,88 +1869,81 @@ void K3D_material_SimpleSprite::ComputeUserUVMatrix() {
     GXSetTexCoordGen2(0, 1, 4, 0x1E, 0, 0x7D);
 }
 
-// NONMATCHING: 88% register allocation and stack frame layout (logic verified against asm)
+struct DescFlags_ {                           // K3D_material_template_WiiBasicLevelDesc_::f04 as bitfields (MSB first)
+    unsigned long b0 : 1;                     // 0x80000000
+    unsigned long b1 : 1;                     // 0x40000000
+    unsigned long b2 : 1;                     // 0x20000000
+    unsigned long b3 : 1;                     // 0x10000000
+    unsigned long p4 : 4;
+    unsigned long b8 : 1;                     // 0x00800000
+    unsigned long p9 : 1;
+    unsigned long b10 : 1;                    // 0x00200000
+    unsigned long p11 : 3;
+    unsigned long m14 : 2;                    // 0x00030000
+    unsigned long p16 : 2;
+    unsigned long m18 : 2;                    // 0x00003000
+    unsigned long p20 : 12;
+};
+struct SpriteTexSource_ {                     // object behind K3D_texture+0x30 (Bink movie source when named lbl_8042C1C0)
+    virtual void v0();
+    virtual void v1();
+    virtual void v2();
+    virtual const char* GetClassName();      // vtable +0x14
+};
+inline __attribute__((always_inline)) unsigned char SpriteClampU8(float f) {
+    return (f < 0.0f) ? (unsigned char)0 : ((f > 1.0f) ? (unsigned char)0xFF : (unsigned char)(long)(255.0f * f));
+}
+
 void K3D_material_SimpleSprite::StartLevel() {
+    float col[4];
     K3D_material_template_WiiBasicLevelDesc_ d;
-    float sp10;
-    float sp14;
-    float sp18;
-    float sp1C;
     unsigned char v31;
     unsigned char v30;
     unsigned char v29;
     unsigned char v28;
-    f1a4 = 0;
     WGL_material_MultiLevelNfo* N = (WGL_material_MultiLevelNfo*)((char*)lbl_8054E178 + 0x1B000);
+    f1a4 = 0;
     if (f16c != 0 && f16c->bTestTextureFlags(8) != 0) {
-        void* q = *(void**)((char*)f16c + 0x30);
-        void* obj = *(void**)q;
-        void** vt = *(void***)obj;
-        const char* nm = ((const char* (*)(void*))vt[5])(obj);
-        if (STD_strcmp(nm, lbl_8042C1C0) == 0) {
+        if (STD_strcmp((**(SpriteTexSource_***)((char*)f16c + 0x30))->GetClassName(), lbl_8042C1C0) == 0) {
             f1a4 = 1;
             SetRenderStatesForBinkTexture((char*)(*(void**)(*(void**)((char*)f16c + 0x30))) + 0x64);
             return;
         }
     }
     fn_80226EE0(&d);
-    unsigned char c0 = 0;
     ROOT_U32(0x418) = ROOT_U32(0x418) & 0xFFFFFF7F;
     ROOT_U32(0x4D8) = 1;
     ROOT_U32(0x1B2C0) = 0;
-    float f5 = f18c;
-    float f4 = f17c * f5;
-    sp10 = f4;
-    sp14 = f180 * f5;
-    sp18 = f184 * f5;
-    sp1C = f188 * f5;
+    col[0] = f17c * f18c;
+    col[1] = f180 * f18c;
+    col[2] = f184 * f18c;
+    col[3] = f188 * f18c;
     d.f48 = f16c;
-    if (f4 < lbl_8054F060) {
-    } else if (f4 > lbl_8054F078) {
-        c0 = 0xFF;
-    } else {
-        c0 = (unsigned char)(long)(lbl_8054F1B0 * f4);
-    }
-    ((unsigned char*)&d)[0] = c0;
-    if (sp14 < lbl_8054F060) {
-        ((unsigned char*)&d)[1] = 0;
-    } else if (sp14 > lbl_8054F078) {
-        ((unsigned char*)&d)[1] = 0xFF;
-    } else {
-        ((unsigned char*)&d)[1] = (unsigned char)(long)(lbl_8054F1B0 * sp14);
-    }
-    if (sp18 < lbl_8054F060) {
-        ((unsigned char*)&d)[2] = 0;
-    } else if (sp18 > lbl_8054F078) {
-        ((unsigned char*)&d)[2] = 0xFF;
-    } else {
-        ((unsigned char*)&d)[2] = (unsigned char)(long)(lbl_8054F1B0 * sp18);
-    }
-    if (sp1C < lbl_8054F060) {
-        d.b03 = 0;
-    } else if (sp1C > lbl_8054F078) {
-        d.b03 = 0xFF;
-    } else {
-        d.b03 = (unsigned char)(long)(lbl_8054F1B0 * sp1C);
-    }
+    ((unsigned char*)&d)[0] = SpriteClampU8(col[0]);
+    ((unsigned char*)&d)[1] = SpriteClampU8(col[1]);
+    ((unsigned char*)&d)[2] = SpriteClampU8(col[2]);
+    d.b03 = SpriteClampU8(col[3]);
+    DescFlags_* fl = (DescFlags_*)&d.f04;
     if (f16c != 0 && f16c->bTestTextureFlags(0x2000) != 0) {
-        unsigned long t = (d.f04 & ~0x30000UL) | 0x20000UL;
-        t = (t & ~0x3000UL) | 0x1000UL;
-        d.f04 = t | 0x800000UL | 0x200000UL;
+        fl->m14 = 2;
+        fl->m18 = 1;
         d.f4c = f16c;
+        fl->b8 = 1;
+        fl->b10 = 1;
     } else {
         d.f4c = (K3D_texture*)f170;
-        unsigned long t = (d.f04 & ~0x800000UL) | ((f178 << 0x17) & 0x800000UL);
-        d.f04 = (t & ~0x200000UL) | ((((t >> 0x17) & 1)) << 0x15 & 0x200000UL);
+        fl->b8 = f178;
+        fl->b10 = fl->b8;
     }
-    d.f04 = d.f04 & ~0x20000000UL & ~0x10000000UL;
+    fl->b2 = 0;
+    fl->b3 = 0;
     fn_8023522C((char*)&d + 8, arr130, 0x3C);
-    unsigned long t3 = d.f04 | 0x80000000UL;
     d.b44 = (unsigned char)f190;
     d.b45 = 0;
     d.b46 = 0;
-    d.f04 = (t3 & ~0x40000000UL) | ((f174 << 0x1E) & 0x40000000UL);
-    if (((d.f04 >> 30) & 1) != 0 && d.f48 != 0) {
+    fl->b0 = 1;
+    fl->b1 = f174;
+    if (fl->b1 != 0 && d.f48 != 0) {
         v31 = d.f48->b11;
         v30 = d.f48->b12;
         d.f48->b11 = b194;
@@ -1923,7 +1952,7 @@ void K3D_material_SimpleSprite::StartLevel() {
             ((K3D_S*)lbl_8054E178)->SetSamplerBindAddressing(d.f48->f04, d.f48->b11, d.f48->b12);
         }
     }
-    if (((d.f04 >> 21) & 1) != 0 && d.f4c != 0) {
+    if (fl->b10 != 0 && d.f4c != 0) {
         v29 = d.f4c->b11;
         v28 = d.f4c->b12;
         d.f4c->b11 = b194;
@@ -1941,14 +1970,14 @@ void K3D_material_SimpleSprite::StartLevel() {
     fn_8023101C(&d, N, &d, 1);
     WGL_material_StartLevelDepthDark(*N);
     WGL_material_StartLevelEndDesc(*N);
-    if (((d.f04 >> 30) & 1) != 0 && d.f48 != 0) {
+    if (fl->b1 != 0 && d.f48 != 0) {
         d.f48->b11 = v31;
         d.f48->b12 = v30;
         if (d.f48->b_IsBound() != 0) {
             ((K3D_S*)lbl_8054E178)->SetSamplerBindAddressing(d.f48->f04, d.f48->b11, d.f48->b12);
         }
     }
-    if (((d.f04 >> 21) & 1) != 0 && d.f4c != 0) {
+    if (fl->b10 != 0 && d.f4c != 0) {
         d.f4c->b11 = v29;
         d.f4c->b12 = v28;
         if (d.f4c->b_IsBound() != 0) {

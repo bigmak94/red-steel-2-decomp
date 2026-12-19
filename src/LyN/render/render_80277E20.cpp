@@ -18,10 +18,10 @@ static inline void* VFPool() { return fn_80007368(lbl_804A807C); }
 
 class K3D_VertexFormatManager_S {
 public:
-    static K3D_VertexFormat_S* CreateVertexFormat(unsigned long n);
+    K3D_VertexFormat_S* CreateVertexFormat(unsigned long n);
 };
 
-// NONMATCHING: 99.4% pool-push operands take the other registers (r4/r5 swapped)
+// NONMATCHING: 99.5% pool-push operands take the other registers (r4/r5 swapped)
 K3D_VertexFormat_S* K3D_VertexFormatManager_S::CreateVertexFormat(unsigned long n) {
     void* p;
     long c, one = 1;
@@ -669,7 +669,7 @@ extern "C" void fn_8006D598(const char* msg, ...);                              
 extern char lbl_8042CAB8[];                                                     // error message
 
 // Reserve n more letters in the STR2 letter buffer: grow capacity (+0x400 steps, max 0x10000) and realloc.
-// NONMATCHING: 92.3% block layout only: the target has the rotated while loop (b test; ...), but `while (c < need)`
+// NONMATCHING: 97.8% the target enters the loop test with an extra `b` (rotated while); a counted while becomes bdnz
 // becomes a ctr loop in our build; this check-at-top form keeps the logic and registers exact
 long STR2_BeforeAddLetters(int n) {
     unsigned long need = STR2_D(unsigned short, 0x06) + n;
@@ -680,12 +680,12 @@ long STR2_BeforeAddLetters(int n) {
     }
     if (need <= c) return 1;
     for (;;) {
-        if (c >= need) break;
         c += 0x400;
         if (c >= 0x10000) {
             fn_8006D598(lbl_8042CAB8);
             return 0;
         }
+        if (c >= need) break;
     }
     STR2_D(unsigned short, 0x04) = (unsigned short)c;
     STR2_D(void*, 0x08) = fn_800404E8(lbl_804A807C, STR2_D(void*, 0x08), STR2_D(unsigned short, 0x04) * 2);
@@ -694,7 +694,7 @@ long STR2_BeforeAddLetters(int n) {
 
 extern "C" void fn_802AB9F8(void* d, void* s, unsigned long n);                // move bytes (memmove)
 
-// NONMATCHING: 97.5% the two int arguments take the other registers (r30/r31 swapped)
+// NONMATCHING: 97.7% the two int arguments take the other registers (r30/r31 swapped)
 // Open a gap of arg1 letters at arg0 in the letter buffer and shift the table1 entries at or after arg0.
 void STR2_ShiftLetters(int arg0, int arg1) {
     STR2_E1* e;
@@ -704,7 +704,7 @@ void STR2_ShiftLetters(int arg0, int arg1) {
     unsigned long bytes;
     src = (char*)STR2_D(void*, 0x08) + arg0 * 2;
     dst = src + arg1 * 2;
-    bytes = (STR2_D(unsigned short, 0x04) - (arg0 + arg1)) * 2;
+    bytes = (STR2_D(unsigned short, 0x04) - (arg1 + arg0)) * 2;
     fn_802AB9F8(dst, src, bytes);
     STR2_D(unsigned short, 0x06) = (unsigned short)(STR2_D(unsigned short, 0x06) + (unsigned short)arg1);
     e = STR2_D(STR2_E1*, 0x10);

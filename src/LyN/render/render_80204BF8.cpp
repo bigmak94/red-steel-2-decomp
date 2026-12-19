@@ -66,6 +66,27 @@ extern "C" void fn_80015FD4(float* out, const float* in, float s);
 extern "C" float fn_800D65D8(float x);
 extern "C" void fn_80025230(void* o, void* rec);
 
+// Dummy class with virtual slots only: a virtual call through it loads the vptr and slot into r12.
+struct K3D_VDummy_ {
+    virtual void f0();
+    virtual long f1(void* a);   // slot 0x0C (RenderPass)
+    virtual void f2();
+    virtual void* f3();         // slot 0x14 (DisplayShadowsOnInstance)
+    virtual void f4();
+    virtual void f5();
+    virtual void f6();
+    virtual void f7();
+    virtual void f8();
+    virtual void f9(void* a);   // slot 0x2c (DrawElement)
+    virtual void f10();
+    virtual void f11();
+    virtual void f12(void* a, void* b);   // slot 0x38 (DrawElement)
+    virtual void f13();
+    virtual void f14();
+    virtual void f15();
+    virtual void f16(void* a);            // slot 0x48 (DisplayShadowsOnInstance)
+};
+
 // Common header of every shadow renderer object.
 struct K3D_rendObj_ {
     void** vptr;                // 0x00
@@ -119,7 +140,7 @@ struct K3D_SdwNode_ {
     unsigned long w74;          // 0x74 serial
 };
 
-// NONMATCHING: 99.3% vptr/IO-buffer register allocation
+// NONMATCHING: 99.3% vptr/IO-buffer register allocation (f in r0 vs r3 after the 0x64 store)
 extern "C" void* __ct__24K3D_renderer_ApplyShadowFv(void* self) {
     __ct__24K3D_renderer_BasicShadowFUl(self, 0x23);
     K3D_ApplyShadow_* s = (K3D_ApplyShadow_*)self;
@@ -133,12 +154,10 @@ extern "C" void* __ct__24K3D_renderer_ApplyShadowFv(void* self) {
     return self;
 }
 
-// NONMATCHING: 99.7% vptr reload uses r4 where target uses r12
 extern "C" void* __dt__24K3D_renderer_BasicShadowFv(void* self, short del) {
     if (self != 0) {
         *(void***)self = (void**)__vt__24K3D_renderer_BasicShadow;
-        void** vt = (void**)(*(void* volatile*)self);   // volatile reload of the vptr
-        ((void (*)(void*))vt[6])(self);
+        ((K3D_VDummy_*)self)->f4();   // target slot at 0x18 (dummy class: f_k at (k+2)*4)
         fn_8020F354(self, 0);
         if (del > 0) {
             fn_800403C4(lbl_804A807C, self);
@@ -163,29 +182,33 @@ extern "C" void StartTransparencyPass__24K3D_renderer_ApplyShadowFv() {
     *f |= 0x40;
 }
 
-// NONMATCHING: 90.3% saved-register set and loop register allocation
 extern "C" void RenderPass__24K3D_renderer_ApplyShadowFP14K3D_RenderList(void* self, void* list) {
     if (OFF(unsigned long, list, 8) == 0) return;
     void* node = lbl_8054E078;
     if (node == 0) return;
     if (OFF(unsigned long, node, 4) == 0) return;
     OFF(void*, lbl_8054E178, 0x104) = self;
-    ((void (*)(void*))VSLOT(self, 8))(self);
+    ((K3D_VDummy_*)self)->f6();
+    unsigned long off;
     unsigned long n = OFF(unsigned long, list, 8);
-    unsigned long off = 0;
-    for (unsigned long i = 0; i < n; i++) {
-        void* el = *(void**)((char*)OFF(void*, list, 4) + off);
-        if (((long (*)(void*, void*))VSLOT(self, 3))(self, el) != 0) {
+    void* el;
+    unsigned long i;
+    i = 0;
+    off = 0;
+    for (; i < n; ) {
+        el = *(void**)((char*)OFF(void*, list, 4) + off);
+        if (((K3D_VDummy_*)self)->f1(el) != 0) {
             DisplayShadowsOnInstance__24K3D_renderer_ApplyShadowFP18K3D_VisualInstance(self, el);
         }
+        i++;
         off += 4;
     }
-    ((void (*)(void*))VSLOT(self, 9))(self);
+    ((K3D_VDummy_*)self)->f7();
 }
 
 // DrawElement: walks the material's pass items (+0xC array, +2 count); the first item that passes the
 // transparency test draws its shadows through virtual slot 14 and returns.
-// NONMATCHING: 96.2% register allocation of the vtable loads and float constant
+// NONMATCHING: 99.5% flag/lbl_8054E178 register allocation (r4/r5 swapped), float constant label
 extern "C" void DrawElement__24K3D_renderer_ApplyShadowFUlP19K3D_material_atomic(void* self, unsigned long id, void* mat) {
     unsigned long count = OFF(unsigned short, mat, 2);
     for (unsigned long i = 0; i < count; i++) {
@@ -194,10 +217,12 @@ extern "C" void DrawElement__24K3D_renderer_ApplyShadowFUlP19K3D_material_atomic
         if ((OFF(unsigned long, self, 0x14) & OFF(unsigned long, item, 0x14)) == 0) continue;
         char local[0x10];
         memset(local, 0, 0x10);
-        ((void (*)(void*, void*))VSLOT(item, 11))(item, local);
-        unsigned long flag = *(unsigned long*)local & 1;
+        ((K3D_VDummy_*)item)->f9(local);
+        long trans;
+        long flag;
+        flag = *(unsigned long*)local & 1;
         OFF(unsigned long, self, 0x64) = flag;
-        unsigned long trans = (OFF(unsigned long, lbl_8054E178, 0x41c) & 0x40) == 0x40;
+        trans = (OFF(unsigned long, lbl_8054E178, 0x41c) & 0x40) == 0x40;
         if (trans == flag) {
             // fall through: the draw path
         } else {
@@ -210,14 +235,14 @@ extern "C" void DrawElement__24K3D_renderer_ApplyShadowFUlP19K3D_material_atomic
         }
         OFF(unsigned long, self, 0x68) = m;
         OFF(void*, lbl_8054E178, 0x458) = item;
-        ((void (*)(void*, void*, void*))VSLOT(self, 14))(self, mat, item);
+        ((K3D_VDummy_*)self)->f12(mat, item);
         fn_8029B41C(lbl_8054E178, (void*)id);
         return;
     }
 }
 
 // DisplayShadowsOnInstance: one shadow per entry of the shadow stack (count +4, array +8, stride 0x78).
-// NONMATCHING: 90.3% scratch frame layout (0x100 vs 0x130) and constant register allocation
+// NONMATCHING: 96.8% scratch frame 0x130 vs 0x100 and saved-register set (_savegpr_23 vs _savegpr_24)
 extern "C" void DisplayShadowsOnInstance__24K3D_renderer_ApplyShadowFP18K3D_VisualInstance(void* self, void* inst) {
     char* stk = (char*)lbl_8054E078;
     unsigned long count = OFF(unsigned long, stk, 4);
@@ -228,7 +253,7 @@ extern "C" void DisplayShadowsOnInstance__24K3D_renderer_ApplyShadowFP18K3D_Visu
     OFF(unsigned long, sp, 0x8) = 0;
     if (OFF(void*, inst, 0xf0) != 0) {
         void* o = OFF(void*, inst, 0xbc);
-        void* g = ((void* (*)(void*))VSLOT(o, 5))(o);
+        void* g = ((K3D_VDummy_*)o)->f3();
         if (g != 0) {
             if (po_GetGOM__13K3D_geometricF8GOM_TypeUl(g, 2, 0) != 0) {
                 p28 = (char*)OFF(void*, inst, 0xf0) + 8;
@@ -238,17 +263,19 @@ extern "C" void DisplayShadowsOnInstance__24K3D_renderer_ApplyShadowFP18K3D_Visu
     if (p28 == 0) p28 = (char*)inst + 0x28;
     while (count != 0) {
         long mode = e_ShadowMode__24K3D_renderer_ApplyShadowFP18K3D_VisualInstancePQ224K3D_renderer_BasicShadow24DD_tdst_ShadowStackNode_RQ224K3D_renderer_ApplyShadow9SdwLimitsP10MTH_tt_BoxRUl(self, inst, ent, sp + 0x10, sp + 0xb8, (unsigned long*)(sp + 0xc));
-        if (mode == 2) {
+        switch (mode) {
+        case 2: {
             if (OFF(unsigned long, self, 0x54) != 0) {
                 void* o = OFF(void*, inst, 0xbc);
-                ((void (*)(void*, void*))VSLOT(o, 18))(o, inst);
+                ((K3D_VDummy_*)o)->f16(inst);
                 fn_80025170((char*)self + 0x48);
             }
             OFF(unsigned long, sp, 0x1c) = 0;
             OFF(unsigned long, sp, 0x28) = 0;
             OFF(unsigned long, sp, 0x24) = 1;
         }
-        if (mode == 1 || mode == 2) {
+        /* fall through */
+        case 1: {
             fn_802054B8(self, inst, ent, OFF(unsigned long, sp, 0x20), p28, sp + 0x78, sp + 0x38, (unsigned long*)(sp + 0x8));
             char* obj = OFF(char*, ent, 0);
             unsigned long w3 = OFF(unsigned long, obj, 0xd0);
@@ -263,20 +290,22 @@ extern "C" void DisplayShadowsOnInstance__24K3D_renderer_ApplyShadowFP18K3D_Visu
             }
             MTH_M_VecCopy((MTH_tt_Vector3*)(sp + 0x2c), (MTH_tt_Vector3*)(ent + 0x34));
         }
+        break;
+        }
         ent += 0x78;
         count--;
     }
     if (OFF(unsigned long, self, 0x54) != 0) {
         void* o = OFF(void*, inst, 0xbc);
-        ((void (*)(void*, void*))VSLOT(o, 18))(o, inst);
+        ((K3D_VDummy_*)o)->f16(inst);
         fn_80025170((char*)self + 0x48);
     }
 }
 
-// NONMATCHING: 98.7% float constant pool label and register allocation
 extern "C" void ABGR_U32_MulComp__FPUlfUc(unsigned long* p, float f, unsigned char shift) {
+    unsigned long v;
     unsigned long mask = 0xff << shift;
-    unsigned long v = *p;
+    v = *p;
     unsigned long c = (v & mask) >> shift;
     c &= 0xff;
     unsigned long r = (long)(f * (float)c + lbl_8054F0DC);
@@ -285,7 +314,7 @@ extern "C" void ABGR_U32_MulComp__FPUlfUc(unsigned long* p, float f, unsigned ch
 
 // ShadowMode: classifies one entry against the instance box (0 = skip, 1 = draw now, 2 = pending).
 // lim = SdwLimits (+0 byte, +1 byte, +4 word, +8 count, +0xc, +0x10 value, +0x14 valid, +0x18), box = MTH_tt_Box.
-// NONMATCHING: 91.1% register allocation and one extra instruction in the gate
+// NONMATCHING: 93.1% obj re-read through ent (target reloads ent->obj) and register allocation; vcall on vptr at +4 not expressed
 extern "C" long e_ShadowMode__24K3D_renderer_ApplyShadowFP18K3D_VisualInstancePQ224K3D_renderer_BasicShadow24DD_tdst_ShadowStackNode_RQ224K3D_renderer_ApplyShadow9SdwLimitsP10MTH_tt_BoxRUl(void* self, void* inst, void* ent, void* lim, void* box, unsigned long* out) {
     void* obj = OFF(void*, ent, 0);
     if ((OFF(unsigned long, obj, 0xd0) & 0x1000) != 0) {
@@ -340,11 +369,13 @@ extern "C" long e_ShadowMode__24K3D_renderer_ApplyShadowFP18K3D_VisualInstancePQ
             unsigned long z = fn_80016250(t[0]) <= lbl_8054F238;
             if (z) z = fn_80016250(t[1]) <= lbl_8054F238;
             if (z) z = fn_80016250(t[2]) <= lbl_8054F238;
-            if (z) return 1;
+            if (z) goto RET1;
         }
     }
     OFF(unsigned long, lim, 8) -= 2;
     return 2;
+RET1:
+    return 1;
 }
 
 // AddShadowToDisplay (R4 name, position-inferred): builds the projection record of one shadow for this
@@ -547,12 +578,10 @@ extern "C" long fn_802058C4(void*) {
 extern "C" void fn_802058CC(void*) {
 }
 
-// NONMATCHING: 99.7% vptr reload uses r4 where target uses r12
 extern "C" void* __dt__18K3D_renderer_BasicFv(void* self, short del) {
     if (self != 0) {
         *(void***)self = (void**)__vt__18K3D_renderer_Basic;
-        void** vt = (void**)(*(void* volatile*)self);   // volatile reload of the vptr
-        ((void (*)(void*))vt[6])(self);
+        ((K3D_VDummy_*)self)->f4();   // virtual slot 0x18 (see __dt__24K3D_renderer_BasicShadowFv)
         fn_8020F354(self, 0);
         if (del > 0) {
             fn_800403C4(lbl_804A807C, self);
@@ -629,18 +658,20 @@ extern "C" long ShadowBefore__24K3D_renderer_BasicShadowFPQ224K3D_renderer_Basic
 }
 
 // Index of the first entry that ShadowBefore says sorts after ent (count if none).
-// NONMATCHING: 90.2% loop layout
 extern "C" unsigned long SortShadowNode__24K3D_renderer_BasicShadowFPQ224K3D_renderer_BasicShadow24DD_tdst_ShadowStackNode_(void* ent) {
-    unsigned long i = 0;
-    unsigned long off = 0;
+    unsigned long off;
+    unsigned long i;
+    i = 0;
+    off = 0;
     while (i < ((K3D_SdwStack_*)lbl_8054E078)->count) {
         K3D_SdwStack_* st = (K3D_SdwStack_*)lbl_8054E078;
         if (ShadowBefore__24K3D_renderer_BasicShadowFPQ224K3D_renderer_BasicShadow24DD_tdst_ShadowStackNode_PQ224K3D_renderer_BasicShadow24DD_tdst_ShadowStackNode_(ent, (char*)st->entries + off) != 0) {
-            return i;
+            goto DONE;
         }
         i++;
         off += 0x78;
     }
+DONE:
     return i;
 }
 
