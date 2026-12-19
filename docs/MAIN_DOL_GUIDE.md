@@ -253,3 +253,52 @@ Raw notes: `build/tmp/lead/w2_notes.md`.
 - Virtual calls need a real class with virtual methods (a cast function pointer schedules the vtable load
   differently). `&self->sub` passed to several calls is recomputed (`addi`) each time, not kept in a register.
 Raw notes: `build/tmp/lead/f2_notes.md`, `build/tmp/lead/f4_notes.md`.
+
+## Patterns learned in the near-miss sweep (2026-12-19)
+
+Try these first on a function whose diff is "same instructions, other registers or order":
+
+- **Float constants: literals, not `extern float lbl_...`.** An extern is aliasable memory: its load cannot move
+  above a store and is reloaded in every loop iteration. A literal (`0.0f`, `1.0f`, `255.0f`) is hoisted like in
+  the target. Replace per function and compare (a few functions score higher with the extern).
+- **Virtual calls: a real class.** `lwz r12,0(r3); lwz r12,off(r12); bctrl` needs a dummy class with filler
+  virtuals (slot N at `8 + 4*N`); a cast function pointer loads the vptr into r4/r5. A vptr at +4 or +0xC is a
+  class with a non-virtual base holding the leading data words, followed by the virtuals.
+- **High or repeated member addresses: real members.** A field above 0x7FFF, or `&self->member` passed to
+  several calls, is recomputed (`addis` / `addi`) at every use when it is a real data member of a struct with
+  `char pad[...]` in front. `(char*)self + off`, offset macros and inline accessors get CSE'd into a saved
+  register (one more GPR, larger frame).
+- **Inlining.** An `inline` helper that contains an `if` is not inlined (weak copy + `bl`), early return or not.
+  When the target shows it inlined (each copy has its own `fctiwz` stack slot), use
+  `inline __attribute__((always_inline))`, one level only (a forced-inline helper called from another one is
+  not inlined). A constructor of a class whose BASE has a destructor is never auto-inlined: put
+  `#pragma push` / `#pragma always_inline on` / `#pragma pop` around the caller.
+- **Registers follow declarations.** Callee-saved GPRs and FPRs are handed out in declaration order: declare all
+  locals at the top in the target's order, then assign. Mirrored FPRs (f24..f31 reversed): declare the floats in
+  reverse order and assign in source order. Loop with two inductions: `unsigned long off, i;` declared before,
+  then `for (i = 0, off = 0; ...)`; declaration order and initialisation order each decide one thing.
+- **Stack slots.** Scalars in memory go downward in declaration order (first declared = highest address);
+  structs and arrays sit above all scalars. Two out-params that share a slot between the branches of an `if` are
+  declared at function scope. `const long v = f;` for a value passed by `const long&` and used after the call
+  keeps it in a saved register with the store at the assignment.
+- **Reloads.** If the target reloads a global or a pointer after a call, write the access again instead of
+  caching it; `x = f(..., p->q, ...); p->q = x;` as two statements reloads `p`. If the target shares one load
+  between a store and a call, copy the global into a local first.
+- **Clamps and selects.** `a <= b ? a : b` gives `bgt` (the `a > b ? b : a` form gives `ble`);
+  `x >= 0 ? x : 0` on a signed long is the branchless `srwi 31; subi 1; and`; `(a - b) / 2.0f` puts the
+  difference first in the `fmuls`, `(a - b) * 0.5f` the constant; swapped `fcmpu` operands: try `if (f)`,
+  `f != 0.0f` and `0.0f != f`.
+- **Bitfields.** `rlwimi` / `extrwi` on a flags word = bitfield members (first member = MSB); `& mask` gives
+  `rlwinm` and does not match.
+- **Paired-single asm blocks.** Use `register float` locals (f-registers follow declaration order) and never name
+  fixed f0-f2 in a block: that keeps the compiler's own floats out of f0-f2 in the whole function. A `psq_l`
+  through a `const` pointer is hoisted above earlier stores: drop the `const` when the target keeps the order.
+  `MTH_M_VecCopy` hard-codes f0: write your own block when the target copies through f1.
+- **Aggregates.** `float m[2][3] = {{0,0,sx},{0,sy,0}};` compiles to a zeroing loop plus the non-zero stores (a
+  hand-written loop never matches). A struct with an array member is copied inline (`lwz/lwzu` loop).
+- **Runtime helpers.** `bl fn_802A61DC | bl __cvt_fp2unsigned` as the only difference: the helpers are not named
+  in the symbol file yet; mark the function `// EQUIVALENT` and move on.
+- **Static initialisers** (`__sinit_\\File_cpp`) are scored through `tools/sinit_map.json`. They come from real
+  global definitions (objects with constructors, non-constant initialisers), not from a hand-written function.
+
+Per-packet notes of this sweep: `build/tmp/lead/notes/`.
