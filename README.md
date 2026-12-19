@@ -1,66 +1,120 @@
-decomp-toolkit Project Template
-===============================
+# Red Steel 2 decompilation and VR port
 
-If starting a new GameCube / Wii decompilation project, this repository can be used as a scaffold.
+A work-in-progress decompilation of **Red Steel 2** (Wii, 2010, USA version `RD2E41`), with the aim of a native
+PC and VR port.
 
-See [decomp-toolkit](https://github.com/encounter/decomp-toolkit) for background on the concept and more information on the tooling used.
+Red Steel 2 was designed around one-to-one sword tracking with Wii MotionPlus, which makes it a natural fit for
+tracked VR controllers. To get there, the game's code is first turned back into C++ that compiles to the same
+machine code as the original, which proves the source is right. It can then be rebuilt for other platforms.
 
-Documentation
--------------
+**[Project site: progress, remaining work and the work list](https://bigmak94.github.io/red-steel-2-decomp/)**
 
-- [Dependencies](docs/dependencies.md)
-- [Getting Started](docs/getting_started.md)
-- [`symbols.txt`](docs/symbols.md)
-- [`splits.txt`](docs/splits.md)
-- [GitHub Actions](docs/github_actions.md)
+This repository contains **no game assets and no original binaries**. You need your own copy of the game to build
+or verify anything.
 
-General:
+## Status
 
-- [Common BSS](docs/common_bss.md)
-- [`.comment` section](docs/comment_section.md)
+<!-- progress:start -->
+<!-- progress:end -->
 
-References
---------
+A function is *exact* when the code compiled from this repository is identical to the original, instruction for
+instruction. *Written* means source exists and compiles. Full breakdown, including every work packet that still has
+open functions: [docs/PROGRESS.md](docs/PROGRESS.md).
 
-- [Discord: GC/Wii Decompilation](https://discord.gg/hKx3FJJgrV) (Come to `#dtk` for help!)
-- [objdiff](https://github.com/encounter/objdiff) (Local diffing tool)
-- [decomp.me](https://decomp.me) (Collaborate on matches)
-- [decomp.dev](https://decomp.dev) (Decompilation progress hub and API)
-- [wibo](https://github.com/decompals/wibo) (Minimal Win32 wrapper for Linux)
-- [sjiswrap](https://github.com/encounter/sjiswrap) (UTF-8 to Shift JIS wrapper)
+What that means in practice:
 
-Nearly all active GC/Wii decompilation projects use this structure, and will be useful
-for reference. A list of active GC/Wii projects can be found on [decomp.dev](https://decomp.dev).
+- **Game scripts** (player, enemies, weapons, missions): nearly all matching. The module already links entirely
+  from source, and 154 of its 717 units are byte-identical including their data.
+- **Engine** (LyN) and **UI middleware** (Magma): every function has had a first pass. Many are close but not
+  exact, and most engine functions do not have real names yet.
+- **Libraries** (Nintendo SDK, C runtime, libjpeg): imported from public decompilations for names and behaviour.
+  They get replaced on PC and do not need to match.
+- **The port itself**: not started. See the roadmap.
 
-Features
---------
+## Roadmap
 
-- Few external dependencies: Just `python` for the generator and `ninja` for the build system. See [Dependencies](docs/dependencies.md).
-- Simple configuration: Everything lives in `config.yml`, `symbols.txt`, and `splits.txt`.
-- Multi-version support: Separate configurations for each game version, and a `configure.py --version` flag to switch between them.
-- Feature-rich analyzer: Many time-consuming tasks are automated, allowing you to focus on the decompilation itself. See [Analyzer features](https://github.com/encounter/decomp-toolkit#analyzer-features).
-- REL support: RELs each have their own `symbols.txt` and `splits.txt`, and will automatically be built and linked against the main binary.
-- No manual assembly: decomp-toolkit handles splitting the DOL into relocatable objects based on the configuration. No game assets are committed to the repository.
-- Progress calculation and integration with [decomp.dev](https://decomp.dev).
-- Integration with [objdiff](https://github.com/encounter/objdiff) for a diffing workflow.
-- CI workflow template for GitHub Actions.
+| Stage | State |
+|---|---|
+| 1. Decompile the game scripts | in progress |
+| 2. Decompile the engine, the UI middleware and the libraries | in progress |
+| 3. Link everything from source, with all data defined in source | in progress (scripts link; main.dol not yet) |
+| 4. PC platform layer: graphics, audio, input, files, video | not started |
+| 5. Native build for x86-64 and ARM64 | not started |
+| 6. VR: OpenXR rendering, head tracking, tracked sword and gun | not started |
 
-Project structure
------------------
+[docs/ROADMAP.md](docs/ROADMAP.md) describes what is left in each stage and where to start.
+[docs/VR_PORT_PLAN.md](docs/VR_PORT_PLAN.md) has the engine facts that matter for VR.
 
-- `configure.py` - Project configuration and generator script.
-- `config/[GAMEID]` - Configuration files for each game version.
-- `config/[GAMEID]/build.sha1` - SHA-1 hashes for each built artifact, for final verification.
-- `build/` - Build artifacts generated by the the build process. Ignored by `.gitignore`.
-- `orig/[GAMEID]` - Original game files, extracted from the disc. Ignored by `.gitignore`.
-- `orig/[GAMEID]/.gitkeep` - Empty checked-in file to ensure the directory is created on clone.
-- `src/` - C/C++ source files.
-- `include/` - C/C++ header files.
-- `tools/` - Scripts shared between projects.
+## Contributing
 
-Temporary, delete when done:
+Help is welcome on both halves: matching decompilation, and the port (graphics, audio, OpenXR, build systems).
+You do not need decompilation experience for the port tasks, the naming tasks or the logic review.
 
-- `config/GAMEID/config.example.yml` - Example configuration file and documentation.
-- `docs/` - Documentation for decomp-toolkit configuration.
-- `README.md` - This file, replace with your own. For a template, see [`README.example.md`](README.example.md).
-- `LICENSE` - This repository is licensed under the CC0 license. Replace with your own if desired.
+1. [docs/SETUP.md](docs/SETUP.md): build the project and run the per-function checker.
+2. [CONTRIBUTING.md](CONTRIBUTING.md): rules, how work is divided into packets, how to claim one.
+3. The [issue tracker](https://github.com/bigmak94/red-steel-2-decomp/issues): one tracking issue per area and
+   one issue per port task.
+
+Quick look at the workflow:
+
+```sh
+python configure.py --dtk tools_bin/dtk.exe && ninja      # rebuilds the original files byte for byte
+python tools/packets_dol.py --show D0131                  # a unit of work: files and functions
+python tools/fmatch.py asm fn_8003B650                    # original assembly of a function
+python tools/fmatch.py check src/LyN/MTH/MTH_8003A620.cpp -q   # compile and score every function in a file
+```
+
+## Layout
+
+| Path | Contents |
+|---|---|
+| `src/Ai2CppWiiFinal/` | game scripts, one file per class (`Ai2CppWiiFinal.rso`) |
+| `src/LyN/` | LyN engine and game core, by subsystem (`main.dol`) |
+| `src/Magma/` | Magma UI middleware, Ubisoft's Wii system layer, edgeAnim (`main.dol`) |
+| `src/sdk/`, `include/sdk/` | Nintendo SDK, MSL, runtime, MetroTRK, libjpeg, imported from public decompilations |
+| `include/` | project headers |
+| `config/RD2E41/` | symbols, splits and hashes for decomp-toolkit |
+| `tools/` | checker (`fmatch.py`), packet tables, progress tally, relink tools |
+| `docs/` | guides, maps of the binary, roadmap, and the project site |
+
+## Documentation
+
+| | |
+|---|---|
+| [PROGRESS](docs/PROGRESS.md) | current numbers and open work packets |
+| [ROADMAP](docs/ROADMAP.md) | what is left, stage by stage |
+| [VR_PORT_PLAN](docs/VR_PORT_PLAN.md) | port strategy per part of the binary, engine facts for VR |
+| [AGENT_GUIDE](docs/AGENT_GUIDE.md), [FIXER_GUIDE](docs/FIXER_GUIDE.md) | how to match game-script functions |
+| [MAIN_DOL_GUIDE](docs/MAIN_DOL_GUIDE.md), [MAIN_DOL_ENGINE_MAP](docs/MAIN_DOL_ENGINE_MAP.md) | how to work on the engine, and what lives where |
+| [MAGMA_SETUP](docs/MAGMA_SETUP.md) | the UI middleware |
+| [MAIN_DOL_LIBS_MAP](docs/MAIN_DOL_LIBS_MAP.md), [MAIN_DOL_SDK_IMPORT](docs/MAIN_DOL_SDK_IMPORT.md) | libraries in the binary, the SDK porting surface, PC replacements |
+| [DISCOVERIES](docs/DISCOVERIES.md) | compiler behaviour and matching recipes learned so far |
+| [RELINK](docs/RELINK.md) | linking the script module from source |
+| [LYN_SYMBOLS_FROM_R4](docs/LYN_SYMBOLS_FROM_R4.md) | engine names carried over from another game on the same engine |
+| [FOLLOWUPS](docs/FOLLOWUPS.txt) | known gaps, logic to review, port notes |
+
+## How this was made
+
+Most of the first pass was written by AI coding agents (Claude) working packet by packet against the
+per-function checker, with every result verified by compiling it and comparing it with the original. The guides in
+`docs/` are the instructions those agents followed, which is why they are written as instructions. They work for
+people too.
+
+## Credits and references
+
+- Built on [decomp-toolkit](https://github.com/encounter/decomp-toolkit) and its project template, with
+  [objdiff](https://github.com/encounter/objdiff) for diffing.
+- SDK and runtime sources and headers come from public decompilation projects:
+  [xbret/xenoblade](https://github.com/xbret/xenoblade), SMGCommunity's Super Mario Galaxy 2 decompilation, and
+  the December 2009 RVL SDK decompilation by robojumper. `src/sdk/MANIFEST.tsv` lists the origin of every file.
+- libjpeg 7 is from the Independent JPEG Group. The Bluetooth stack headers are under the Apache 2.0 licence
+  (see `include/sdk/rvl/revolution/bte/NOTICE`).
+- Engine function names were carried over from the symbol map published by the
+  [Raving Rabbids: Travel in Time decompilation](https://github.com/Sblorgotech/rabbids4).
+- [aurora](https://github.com/encounter/aurora) is the planned starting point for graphics on PC.
+
+## Legal
+
+This is a fan project for preservation and interoperability. It is not affiliated with or endorsed by Ubisoft or
+Nintendo. Red Steel is a trademark of Ubisoft. The project's own work is released under CC0 (see `LICENSE`);
+imported library code keeps the licence of its source.

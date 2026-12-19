@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Question or idea
+    url: https://github.com/bigmak94/red-steel-2-decomp/discussions
+    about: Ask how something works, or discuss an approach, in Discussions.

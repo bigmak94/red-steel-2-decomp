@@ -1,4 +1,4 @@
-# file under src/sdk	reference source it was copied from (C:/Users/vbess/rs2_refs/)	fmatch profile (tools/fmatch_flags.json)	compiler	functions OK (masked-byte match, see docs/MAIN_DOL_SDK_IMPORT.md)	functions known in main.dol	functions in the object
+# file under src/sdk	reference source it was copied from (relative to a folder of reference clones outside the repo)	fmatch profile (tools/fmatch_flags.json)	compiler	functions OK (masked-byte match, see docs/MAIN_DOL_SDK_IMPORT.md)	functions known in main.dol	functions in the object
 ai/ai.c	xenoblade libs/RVL_SDK/src/revolution/ai/ai.c	sdk	Wii/1.1	12	12	17
 arc/arc.c	xenoblade libs/RVL_SDK/src/revolution/arc/arc.c	sdk	Wii/1.1	12	12	15
 ax/AX.c	xenoblade libs/RVL_SDK/src/revolution/ax/AX.c	sdk	Wii/1.1	3	3	6

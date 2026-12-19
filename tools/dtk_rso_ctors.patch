@@ -1,0 +1,35 @@
+diff --git a/src/analysis/pass.rs b/src/analysis/pass.rs
+index c2dd4ff..ba964bd 100644
+--- a/src/analysis/pass.rs
++++ b/src/analysis/pass.rs
+@@ -189,24 +189,26 @@ impl AnalysisPass for FindRelCtorsDtors {
+         let ctors_section_index = possible_sections[0].0;
+         let ctors_address = SectionAddress::new(ctors_section_index, 0);
+         state.known_sections.insert(ctors_section_index, ".ctors".to_string());
+-        state.known_symbols.entry(ctors_address).or_default().push(ObjSymbol {
++        let has_ctors = obj.symbols.for_name("_ctors").next().is_some();
++        let has_dtors = obj.symbols.for_name("_dtors").next().is_some();
++        if !has_ctors { state.known_symbols.entry(ctors_address).or_default().push(ObjSymbol {
+             name: "_ctors".to_string(),
+             section: Some(ctors_section_index),
+             size_known: true,
+             flags: ObjSymbolFlagSet(ObjSymbolFlags::Global.into()),
+             ..Default::default()
+-        });
++        }); }
+ 
+         let dtors_section_index = possible_sections[1].0;
+         let dtors_address = SectionAddress::new(dtors_section_index, 0);
+         state.known_sections.insert(dtors_section_index, ".dtors".to_string());
+-        state.known_symbols.entry(dtors_address).or_default().push(ObjSymbol {
++        if !has_dtors { state.known_symbols.entry(dtors_address).or_default().push(ObjSymbol {
+             name: "_dtors".to_string(),
+             section: Some(dtors_section_index),
+             size_known: true,
+             flags: ObjSymbolFlagSet(ObjSymbolFlags::Global.into()),
+             ..Default::default()
+-        });
++        }); }
+ 
+         // Check for duplicate entries in .dtors, indicating __destroy_global_chain_reference
+         // let mut dtors_entries = vec![];

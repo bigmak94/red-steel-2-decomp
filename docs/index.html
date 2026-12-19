@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Red Steel 2 decompilation and VR port</title>
+<meta name="description" content="Progress, remaining work and contributor guide for the Red Steel 2 (Wii) decompilation and its planned native VR port.">
+<link rel="stylesheet" href="site/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="#top">Red Steel 2 decomp</a>
+    <nav aria-label="Sections">
+      <a href="#progress">Progress</a>
+      <a href="#left">What is left</a>
+      <a href="#vr">VR port</a>
+      <a href="#contribute">Contribute</a>
+      <a href="#packets">Work list</a>
+      <a class="repo-link" data-repo href="#">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+<section class="wrap intro">
+  <h1>Red Steel 2 decompilation and native VR port</h1>
+  <p class="lede">Red Steel 2 (Wii, 2010) was built around one-to-one sword tracking with Wii MotionPlus. This project
+  turns the game's code back into C++ that compiles to the same machine code as the original, so that it can then be
+  rebuilt for PC and standalone headsets with tracked controllers driving the sword and the gun.</p>
+  <p class="note">The repository holds source code only. It contains no game data, and you need your own copy of the
+  game (USA disc, <code>RD2E41</code>) to build or verify anything.</p>
+</section>
+
+<section class="wrap" id="progress" aria-labelledby="h-progress">
+  <h2 id="h-progress">Progress</h2>
+  <p class="sub" id="stamp">Loading the latest tally.</p>
+
+  <div class="hero-row">
+    <div class="card hero">
+      <div class="tile-label">Functions matching the original exactly</div>
+      <div class="hero-figure" id="hero-pct">-</div>
+      <div class="tile-sub" id="hero-sub"></div>
+    </div>
+    <div class="tiles" id="tiles"></div>
+  </div>
+
+  <div class="card">
+    <h3>By part of the game</h3>
+    <p class="sub">Each bar is one part of the game's code, split by how close its functions are to the original.
+    Hover or focus a bar for the counts.</p>
+    <div class="legend" id="legend" aria-hidden="true"></div>
+    <div id="areas" class="meter-list"></div>
+    <details class="table-view">
+      <summary>Show as a table</summary>
+      <div class="table-scroll"><table id="areas-table"></table></div>
+    </details>
+  </div>
+
+  <div class="card">
+    <h3>Engine subsystems</h3>
+    <p class="sub">Share of each engine subsystem's functions that match exactly, largest subsystems first.</p>
+    <div id="subsystems" class="meter-list two-col"></div>
+    <details class="table-view">
+      <summary>Show as a table</summary>
+      <div class="table-scroll"><table id="subsystems-table"></table></div>
+    </details>
+  </div>
+</section>
+
+<section class="wrap" id="left" aria-labelledby="h-left">
+  <h2 id="h-left">What is left to do</h2>
+  <p class="sub">Six stages lead from the Wii binary to a VR build. The first two are well under way; the last four
+  have not started and are where new contributors with PC, graphics or VR experience can help most.</p>
+  <ol class="stages" id="stages"></ol>
+</section>
+
+<section class="wrap" id="vr" aria-labelledby="h-vr">
+  <h2 id="h-vr">What a VR port needs</h2>
+  <p class="sub">The decompiled code is PowerPC-shaped and talks to Wii hardware through Nintendo's SDK. A port
+  replaces everything under the game and engine code, then changes how the camera and the controllers feed it.</p>
+  <div class="grid-2">
+    <div class="card">
+      <h3>Replace the platform under the engine</h3>
+      <p>The engine and scripts call 521 SDK functions. These have to exist on PC.</p>
+      <div class="table-scroll"><table class="plain">
+        <thead><tr><th>Wii side</th><th class="num">Functions</th><th>PC replacement</th></tr></thead>
+        <tbody>
+          <tr><td>GX graphics, VI video</td><td class="num">137</td><td>aurora (GX over WebGPU), with stereo output added</td></tr>
+          <tr><td>OS threads, time, heaps</td><td class="num">72</td><td>aurora for 17, host threads and timers for the rest</td></tr>
+          <tr><td>AX, MIX, AXFX audio</td><td class="num">83</td><td>A new mixer on SDL3 audio or miniaudio</td></tr>
+          <tr><td>KPAD, WPAD input</td><td class="num">62</td><td>OpenXR controller poses and actions</td></tr>
+          <tr><td>DVD files, NAND saves</td><td class="num">28</td><td>Host files, read from the player's own disc image</td></tr>
+          <tr><td>Bink 1 video</td><td class="num">21</td><td>FFmpeg's Bink decoder</td></tr>
+          <tr><td>libjpeg 7</td><td class="num">3</td><td>libjpeg-turbo behind the 3 Ubisoft wrappers</td></tr>
+          <tr><td>Home menu, disc errors, debugger</td><td class="num">-</td><td>Dropped</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+    <div class="card">
+      <h3>Make the code build natively</h3>
+      <ul class="tight">
+        <li>Game data is big-endian and must be byte-swapped as it loads.</li>
+        <li>Structures that store 32-bit pointers need fixing for 64-bit targets.</li>
+        <li>Paired-single float code (the Wii CPU's two-float registers) needs scalar or SIMD equivalents.</li>
+        <li>Some functions only match through tricks that are wrong on another compiler. They are marked
+        <code>PORT NOTE</code> and need their natural form restored.</li>
+        <li>Every string, table and vtable must be defined in source, with nothing pointing into the original binary.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Turn it into VR</h3>
+      <ul class="tight">
+        <li>An OpenXR session and stereo rendering, with per-eye view and projection injected at
+        <code>K3D_RenderContext::SetProj</code> and <code>SetView</code>.</li>
+        <li>Frames driven by the headset at 72 to 120 Hz. The game's own frame gate steps on a 66.8 ms timer.</li>
+        <li>Head pose separated from aim in the camera scripts.</li>
+        <li>Controller poses fed into the Wiimote and MotionPlus script layer, or replacing its slash recognition
+        with direct sword tracking.</li>
+        <li>The HUD and menus (Magma UI) drawn in world space.</li>
+        <li>Comfort options for locomotion and turning.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Already known about the engine</h3>
+      <ul class="tight">
+        <li>The main loop, frame timing, render context and disc read layer are decompiled and documented.</li>
+        <li>There are 22 callers of <code>GXSetProjection</code>, all in the renderer.</li>
+        <li>Disc reads spin-wait on the drive, so the port needs a non-blocking host equivalent.</li>
+        <li>Rabbids Go Home shipped on PC with the same engine, which shows how Ubisoft ported the platform layer.</li>
+      </ul>
+      <p><a data-doc="docs/VR_PORT_PLAN.md" href="#">Read the full VR port plan</a></p>
+    </div>
+  </div>
+</section>
+
+<section class="wrap" id="contribute" aria-labelledby="h-contribute">
+  <h2 id="h-contribute">How to contribute</h2>
+  <div class="grid-3">
+    <div class="card">
+      <h3>1. Set up</h3>
+      <p>Clone the repository, add your own copy of the game, and build. The build reproduces the original files
+      byte for byte, which tells you the setup works.</p>
+      <p><a data-doc="docs/SETUP.md" href="#">Setup guide</a></p>
+    </div>
+    <div class="card">
+      <h3>2. Pick something</h3>
+      <p>Work is split into packets of neighbouring functions, small enough for one sitting. Choose one from the work
+      list below, or take a port task from the issue tracker, and say so on its tracking issue so nobody duplicates it.</p>
+      <p><a data-issues href="#">Open issues</a></p>
+    </div>
+    <div class="card">
+      <h3>3. Check and send</h3>
+      <p>One command compiles a file and scores every function in it against the original. A pull request is welcome
+      when nothing that matched before has stopped matching.</p>
+      <p><a data-doc="CONTRIBUTING.md" href="#">Contributor guide</a></p>
+    </div>
+  </div>
+  <div class="card">
+    <h3>Where help is most useful</h3>
+    <div class="table-scroll"><table class="plain">
+      <thead><tr><th>If you know</th><th>You could take</th></tr></thead>
+      <tbody>
+        <tr><td>Nothing about decompilation yet</td><td>Functions at 95 to 99%: the logic is right and only register or stack order differs. The guides list the usual fixes.</td></tr>
+        <tr><td>PowerPC and CodeWarrior matching</td><td>The large unmatched functions in the scripts and the engine, and paired-single math.</td></tr>
+        <tr><td>Build systems and linkers</td><td>Linking the game scripts and then main.dol entirely from source.</td></tr>
+        <tr><td>Graphics programming</td><td>Running the engine's GX calls on aurora, then stereo rendering.</td></tr>
+        <tr><td>Audio programming</td><td>A replacement for the AX mixer and its effects.</td></tr>
+        <tr><td>OpenXR and VR design</td><td>The input mapping from tracked controllers to sword and gun, the world-space HUD, and comfort settings.</td></tr>
+        <tr><td>The game itself</td><td>Reviewing decompiled gameplay code against how the game behaves, and naming things.</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+</section>
+
+<section class="wrap" id="packets" aria-labelledby="h-packets">
+  <h2 id="h-packets">Work list</h2>
+  <p class="sub">Every packet that still has functions to finish. Select a row to see the open functions.</p>
+  <div class="filters" role="group" aria-label="Filter the work list">
+    <label>Part
+      <select id="f-area">
+        <option value="">All parts</option>
+        <option value="P">Game scripts</option>
+        <option value="D">Engine, Magma UI and Wii layer</option>
+      </select>
+    </label>
+    <label>Kind of work
+      <select id="f-kind">
+        <option value="">Any</option>
+        <option value="near">Only near misses (nothing below 90%)</option>
+        <option value="weak">Has functions below 90%</option>
+        <option value="missing">Has functions with no source</option>
+      </select>
+    </label>
+    <label>Search
+      <input id="f-q" type="search" placeholder="Packet, subsystem or file">
+    </label>
+    <span class="count" id="p-count" aria-live="polite"></span>
+  </div>
+  <div class="card flush">
+    <div class="table-scroll tall"><table id="packets-table" class="rows">
+      <thead><tr><th>Packet</th><th>Subsystem</th><th class="num">Functions</th><th class="num">Exact</th>
+      <th class="num">Below 90%</th><th class="num">No source</th><th>Files</th></tr></thead>
+      <tbody></tbody>
+    </table></div>
+    <button class="more" id="p-more" hidden>Show more</button>
+  </div>
+</section>
+</main>
+
+<footer class="wrap foot">
+  <p>This is a fan project for preservation and interoperability. It is not affiliated with or endorsed by Ubisoft or
+  Nintendo. Red Steel is a trademark of Ubisoft.</p>
+</footer>
+
+<div id="tip" class="tip" role="status" hidden></div>
+<script src="site/app.js"></script>
+</body>
+</html>

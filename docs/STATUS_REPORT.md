@@ -1,3 +1,6 @@
+> **Historical.** This is the report written on 2026-12-03, when only the game scripts had been worked on.
+> Current numbers are in [PROGRESS.md](PROGRESS.md) and the plan is in [ROADMAP.md](ROADMAP.md).
+
 # Red Steel 2 (RD2E41) decompilation - status report (2026-12-03)
 
 Last commit: `7800165`. All work agents are stopped; the tree builds with 0 compile errors.

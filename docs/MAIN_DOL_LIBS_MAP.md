@@ -189,7 +189,7 @@ EXI, EUART, SI, DSP, ARC, MEM, NdevExi2A, PAD, and most of HBM.
 
 ## 6. Reference sources and reuse
 
-All clones are in `C:\Users\vbess\rs2_refs\` (read-only use; nothing of theirs was executed).
+All clones sit in a folder `rs2_refs/` outside the repo (read-only use; nothing of theirs was executed).
 
 | Library | Best reference | Match quality for RS2 |
 |---|---|---|

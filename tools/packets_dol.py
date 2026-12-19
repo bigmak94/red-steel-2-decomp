@@ -30,6 +30,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 MAP = ROOT / "build" / "dol_map.json"
 OUT = ROOT / "build" / "packets_dol.json"
+SNAPSHOT = ROOT / "tools" / "packets_dol.json"  # tracked copy, read by --show when build/ has none
 SRC = ROOT / "src" / "LyN"
 
 MIN_FNS, MAX_FNS = 10, 25
@@ -468,7 +469,7 @@ def main():
             len(out), len(out), len(out) - 549, sum(p["nfn"] for p in out[549:]), dict(d), OUT.relative_to(ROOT)))
         return 0
     if args.show:
-        for p in json.load(open(OUT, encoding="utf-8")):
+        for p in json.load(open(OUT if OUT.exists() else SNAPSHOT, encoding="utf-8")):
             if p["id"] == args.show:
                 print("%s  %s  tier %d  %s  %d fns  %d bytes (max %d)  ready %.2f  %s-%s" % (
                     p["id"], p["sub"], p["tier"], p["difficulty"], p["nfn"], p["total_size"], p["max_size"],

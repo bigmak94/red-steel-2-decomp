@@ -3,7 +3,7 @@
 
 usage: python tools/m2c_draft.py SYMBOL [SYMBOL ...] [--m2c-args "..."]
 
-m2c lives outside the repo (default C:/Users/vbess/rs2_refs/m2c, override with env M2C_DIR).
+m2c lives outside the repo (default ../rs2_refs/m2c beside the repo, override with env M2C_DIR).
 The output is a DRAFT: types are guesses (s32/u8/?), struct fields appear as raw offsets, and
 register-level temporaries are explicit. Rewrite it in the engine's style (docs/MAIN_DOL_GUIDE.md)
 and verify with `python tools/fmatch.py check`. Useful mainly for control flow (loops, switches,
@@ -16,7 +16,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-M2C = Path(os.environ.get("M2C_DIR", "C:/Users/vbess/rs2_refs/m2c")) / "m2c.py"
+M2C = Path(os.environ.get("M2C_DIR", str(Path(__file__).resolve().parent.parent.parent / "rs2_refs" / "m2c"))) / "m2c.py"
 
 
 def main():

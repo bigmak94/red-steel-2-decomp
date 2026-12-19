@@ -100,7 +100,7 @@ makes them 8% / 72%. Functions use `_savegpr` from 6 registers. The 8x unrolled 
 - `-use_lmw_stmw on` is required in the size modes (3 of 14 probes fail with `off`), `-fp_contract on` for the `fmadds`
   matrix multiply (`fn_80391E8C`).
 - `-sdata` default (8): `@sda21` for data <= 8 bytes.
-- Rabbids 4's symbol map (`C:\Users\vbess\rs2_refs\rabbids4_syms\`) has NO Magma/MGM symbol (0 hits) and no Magma
+- Rabbids 4's symbol map (`rs2_refs/rabbids4_syms/`, a copy kept outside the repo) has NO Magma/MGM symbol (0 hits) and no Magma
   TU: Magma exists only in Red Steel 2. It does contain the RVL_ layer (119 symbols: RVL_Tpl, RVL_Reset, RVL_Screen,
   RVL_Home, RVL_Messages, RVL_GameName, RVL_DvdError, RVL_SplashScreen ...). `build/tmp/r4names/renames.txt` gives
   58 usable hints for our Wii-layer functions (33 exact, 14 near, 11 inferred); they are in the packets as

@@ -5,7 +5,7 @@ You are writing C++ that, when compiled with the original compiler and flags, pr
 The code in this module is game-script logic that Ubisoft's "SCR2CPP" tool generated as C++,
 so it is very regular. Every function already has its real mangled C++ name.
 
-Project root: `C:\Users\vbess\red_steel2_decomp` (run all commands from there, using the Bash tool).
+Project root: the repository root (run all commands from there).
 
 Also read `docs/DISCOVERIES.md` (layouts and tricks found by other agents).
 

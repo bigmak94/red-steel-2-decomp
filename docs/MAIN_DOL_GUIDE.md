@@ -4,7 +4,7 @@ You turn PowerPC functions of the game engine back into C++ that the original co
 machine code. The engine will later be compiled for PC / VR headsets, so **correct logic comes first**:
 a function whose logic follows the asm exactly at a high score is useful; a 100% match is the proof.
 
-Project root: `C:\Users\vbess\red_steel2_decomp` (use the Bash tool, run everything from there).
+Project root: the repository root (run everything from there).
 Also useful: `docs/MAIN_DOL_ENGINE_MAP.md` (what lives where), `docs/DISCOVERIES.md` (CodeWarrior tricks
 learned on the script module; most apply here too).
 

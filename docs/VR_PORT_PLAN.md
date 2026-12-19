@@ -7,7 +7,7 @@ tracking and tracked controllers driving the sword and gun, running from the pla
 
 | Part | Range / file | Size | Port strategy |
 |---|---|---|---|
-| Game scripts (SCR2CPP) | `files/Ai2CppWiiFinal.rso` | 16,173 fns, 2.67 MB | decompiled (97% byte-matching); recompile for PC; VR input/camera changes go here |
+| Game scripts (SCR2CPP) | `files/Ai2CppWiiFinal.rso` | 16,173 fns, 2.67 MB | decompiled (see PROGRESS.md); recompile for PC; VR input/camera changes go here |
 | LyN engine + game core | main.dol 0x80004000-0x802A57E4 (minus libjpeg) | ~2.5 MB | decompile (behaviour-verified against asm; byte-match where cheap) |
 | libjpeg 7 | 0x80041C2C-0x8006558C | | use real libjpeg / libjpeg-turbo (engine calls 3 Ubisoft wrappers) |
 | Runtime, MSL C, MetroTRK | 0x802A57E4-0x802BE094 | | host C/C++ runtime; drop TRK |
@@ -21,14 +21,17 @@ Details: `docs/MAIN_DOL_ENGINE_MAP.md`, `docs/MAIN_DOL_LIBS_MAP.md` (written by 
 
 ## Stages
 
-1. **Infrastructure** (in progress, 2026-12-04)
+The stage list below is the original working plan. The public version, with current status and the remaining
+work per stage, is [ROADMAP.md](ROADMAP.md).
+
+1. **Infrastructure** (done)
    - engine compiler/flags, `src/LyN/` layout, fmatch for DOL functions, Haiku guide `docs/MAIN_DOL_GUIDE.md`,
      work packets `build/packets_dol.json`
    - SDK / library identification against public Wii decomps (Super Mario Galaxy, Wii Sports, Mario Kart Wii),
      porting surface = SDK functions called by the engine
    - RSO relink from source with TU splits (`relink` branch, `docs/RELINK.md`)
    - script module round 7: logic fixes on the weakest (< 80%) and missing functions
-2. **Engine decompilation**: Haiku agents on easy packets, Opus on hard ones; VR-relevant subsystems first
+2. **Engine decompilation** (first pass done, follow-ups in progress): Haiku agents on easy packets, Opus on hard ones; VR-relevant subsystems first
    (main loop/timing, renderer, camera, input, 2D/HUD), then the rest. Periodic symbol-renaming passes into config/.
 3. **Source owns its data**: strings, tables, vtables and statics defined in source (relink proves it),
    for both the RSO and the engine.
