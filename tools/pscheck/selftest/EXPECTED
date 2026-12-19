@@ -1,0 +1,34 @@
+# Expected results of `python tools/pscheck/pscheck.py --selftest`.
+# file  unit  status  [text that must appear in the FAIL detail or the NOT CHECKED reason]
+# A unit that fails, or is refused, for another reason than the one written here fails the selftest.
+
+negate.cpp          fn_8003A7FC                       PASS
+identity.cpp        MTH_Matrix44SetIdentity           PASS
+transp33.cpp        MTH_Matrix44Transp33              PASS
+realmul.cpp         MTH_Matrix44RealMul               PASS
+mul33.cpp           MTH_Matrix44Mul33                 PASS
+vec2cross.cpp       MTH_Vec2CrossProductPts           PASS
+addscale.cpp        MTH_Vec3AddScale                  PASS
+sel_minmax.cpp      BV_BoxAccumulate                  PASS
+sin.cpp             fn_8003834C                       PASS
+cossin.cpp          fn_80037CE0                       PASS
+cossin.cpp          CosSin                            PASS
+blendrotate.cpp     MTH_Vec3BlendRotate               PASS
+blendrotate.cpp     BR_VEC_COPY                       PASS
+veccopy_macro.cpp   MTH_M_VecCopy                     PASS
+rsqrt.cpp           fn_80032FAC                       PASS
+
+# Deliberately wrong plain C versions: the harness must catch them, and for this reason.
+wrong_transp33.cpp  MTH_Matrix44Transp33_WrongIndex   FAIL          out, float at offset 0x18
+wrong_transp33.cpp  MTH_Matrix44Transp33_InPlaceBug   FAIL          aliased pointers
+wrong_realmul.cpp   MTH_Matrix44RealMul_Swapped       FAIL          rotation matrices
+
+# Code the harness must refuse to judge.
+notchecked.cpp      NC_QuantisedLoad                  NOT_CHECKED   GQR2 is not modelled
+notchecked.cpp      NC_UndefinedHalf                  NOT_CHECKED   register half the asm never defined (ps1 stored by psq_st)
+notchecked.cpp      NC_NoOutput                       NOT_CHECKED   nothing to compare
+notchecked.cpp      NC_NoElseSide                     NOT_CHECKED   has no `#else`
+notchecked.cpp      NC_ForeignRegister                NOT_CHECKED   register half the asm never defined
+notchecked.cpp      NC_ReciprocalEstimate             NOT_CHECKED   reciprocal estimate
+notchecked.cpp      NC_DoesNotCompile                 NOT_CHECKED   does not compile on the host
+notchecked.cpp      NC_NeverReached                   NOT_CHECKED   the asm was not executed on any input case

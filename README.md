@@ -102,6 +102,9 @@ python tools/fmatch.py check src/LyN/MTH/MTH_8003A620.cpp -q   # compile and sco
 | [RELINK](docs/RELINK.md) | linking the script module from source |
 | [LYN_SYMBOLS_FROM_R4](docs/LYN_SYMBOLS_FROM_R4.md) | engine names carried over from another game on the same engine |
 | [FOLLOWUPS](docs/FOLLOWUPS.txt) | known gaps, logic to review, port notes |
+| [FILE_FORMATS](docs/FILE_FORMATS.md) | the game's archives and the engine's file layer (`tools/bigfile.py`) |
+| [PORT_ASSUMPTIONS](docs/PORT_ASSUMPTIONS.md) | what breaks on a 64-bit little-endian target (`tools/port_scan.py`) |
+| [INPUT_SLASH_RECOGNITION](docs/INPUT_SLASH_RECOGNITION.md) | how a Wii Remote swing becomes a slash, stab or parry today |
 
 ## How this was made
 

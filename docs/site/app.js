@@ -167,7 +167,7 @@ function drawStages(d) {
         "Threads, timers and heaps on the host."]],
     ["Compile natively for x86-64 and ARM64", "todo",
       "Build the engine and scripts with a modern compiler and run the game flat on PC first.",
-      ["Byte-swap big-endian game data at load.", "Fix 32-bit pointer assumptions in data structures.",
+      ["Drop the load-time byte swaps; convert the raw console-format blocks.", "Fix 32-bit pointer assumptions in data structures.",
         "Replace paired-single math and undo the matching-only tricks marked PORT NOTE."]],
     ["Add VR", "todo",
       "OpenXR stereo rendering, six-degree head tracking and tracked controllers for sword and gun.",

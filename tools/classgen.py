@@ -19,10 +19,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(Path(__file__).parent))
 import fmatch  # noqa: E402
+import hosttools  # noqa: E402
 
-DTK = ROOT / "tools_bin" / "dtk.exe"
-if not DTK.exists():
-    DTK = ROOT / "build" / "tools" / "dtk.exe"
+DTK = hosttools.dtk()
 CACHE = ROOT / "build" / "classgen_cache.json"
 IFACES = ["Damage_LIB", "CheckPoint_LIB", "Message_LIB", "Ingredient_LIB", "Quest_LIB"]
 
