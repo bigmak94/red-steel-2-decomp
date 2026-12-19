@@ -382,8 +382,11 @@ template<> float Wml::Math<float>::IncompleteGammaCF(float a, float x) {
 }
 
 // __sinit_\WmlMath_cpp (800109BC): the seven constants, each built once behind its own guard byte
-// (lbl_8054DB1C..DB22). Compiled as __sinit_\__8000FE10_cpp here; it is scored as __sinit_\WmlMath_cpp on a copy
-// named WmlMath.cpp (see tools/sinit_map.json).
+// (lbl_8054DB1C..DB22). Compiled as __sinit_\__8000FE10_cpp here; `check` scores it as __sinit_\WmlMath_cpp through
+// tools/sinit_map.json: 97.8%, instruction-identical. Only symbol NAMES differ: the seven constants
+// (PI/TWO_PI/HALF_PI/INV_PI/INV_TWO_PI/DEG_TO_RAD/RAD_TO_DEG__Q23Wml7Math<f> here, lbl_8054DB00..DB18 in the target) and
+// their guard bytes (@GUARD@NAME__Q23Wml7Math<f> here, lbl_8054DB1C..DB22 in the target). With those 14 names applied
+// to the target object the sinit is 100% exact (checked on a patched copy).
 namespace std {
 float atan(float);
 }

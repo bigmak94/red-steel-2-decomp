@@ -5,9 +5,11 @@
 // bits +0x14, mask +0x18). Open addressing, linear probing, grow when count * 4 > slots * 3.
 // The static initializer (__sinit_\LOAding_cpp, 0x8003241C) is generated from the three global definitions
 // below (original unit LOAding.cpp, pooled .bss lbl_804A65D0: dtor chain, table, chain, table, chain, sarray).
-// The compiler names it after this file (__sinit_\CFG_800317FC_cpp), so it is scored with a copy of this file
-// named LOAding.cpp: 97.8%, identical code; the only difference is the names of the three constructors it calls,
-// which are the out-of-line constructors fn_80031B4C, fn_80031D28 and fn_80025884 (see the ctor note below).
+// The compiler names it after this file (__sinit_\CFG_800317FC_cpp); `check` scores it against __sinit_\LOAding_cpp
+// through tools/sinit_map.json: 97.8%, identical code; only symbol NAMES differ: the three constructors it calls
+// (the out-of-line fn_80031B4C, fn_80031D28 and fn_80025884, see the ctor note below) and the pooled .bss base
+// (the compiler's section symbol ...bss.0 here, lbl_804A65D0 in the target). With the three ctor names renamed in the
+// target, fmatch's own relocation tolerance accepts the rest.
 #pragma pool_data on
 #include "LyN/lyn.h"
 

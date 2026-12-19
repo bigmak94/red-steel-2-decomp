@@ -743,8 +743,8 @@ unsigned long SCR::u32_GetAbleFlags() {
 // __sinit_\SCR_init_cpp (0x800D2108): SCR::SCR() on the script manager, TOOsarray::TOOsarray() (still unnamed
 // fn_80025884 in the target) on the sarray and the TOOvector<SCR_tt_Model_*> ctor, each registered with its
 // destructor. The original pools the unit's .bss (one base: 3 destructor chains + the 3 objects, lbl_804B2758).
-// NOTE: the compiler names the initializer after the source file (__sinit_\SCR_800D0BF0_cpp here), so it is scored
-// on a copy of this file named SCR_init.cpp (build/tmp/D0420/SCR_init.cpp).
+// NOTE: the compiler names the initializer after the source file (__sinit_\SCR_800D0BF0_cpp here); `check` scores it
+// against __sinit_\SCR_init_cpp through tools/sinit_map.json.
 struct SCR_tt_Model_;
 
 // TOOsarray (0x1C bytes): data +0, stride +4, count +0xC, fastMode +0x14, isFloat +0x18
@@ -771,8 +771,9 @@ public:
     U max;                      // +0x08
 };
 
-// NONMATCHING: 98.1% (__sinit_\SCR_init_cpp, scored via copy) code identical; only the TOOsarray ctor symbol differs
-// (__ct__9TOOsarrayFv here, the not-yet-renamed fn_80025884 in the target)
+// NONMATCHING: 98.1% (__sinit_\SCR_init_cpp) code identical; only symbol NAMES differ: the TOOsarray ctor
+// (__ct__9TOOsarrayFv here, the not-yet-renamed fn_80025884 in the target) and the pooled .bss base (the compiler's
+// section symbol ...bss.0 here, lbl_804B2758 in the target).
 #pragma pool_data on
 SCR lbl_804B2768;                                        // the script manager
 TOOsarray lbl_804B2904;                                  // native table (keys registered by the *_init functions)

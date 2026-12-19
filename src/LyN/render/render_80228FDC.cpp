@@ -143,15 +143,13 @@ extern "C" long fn_80228FDC(void* self, unsigned long key, float f, long a, long
 }
 
 // Updates entry a of the record at key (release its handle, re-init it); returns 0 when a is out of range.
-// NONMATCHING: 99.2% register allocation of the a/b/c/d arguments differs
 extern "C" long fn_80229148(void* self, unsigned long key, float f, long a, long b, long c, long d) {
     RFR_Obj_* o = (RFR_Obj_*)self;
     RFR_Rec_* p = (RFR_Rec_*)fn_80025A9C(o->set, key, 0);
     if (p != 0) {
         if ((unsigned long)a >= p->count) return 0;
-        RFR_Ent_* e = &p->e[a];
-        fn_8027DA78((char*)lbl_8054E178 + 0x498, e->handle);
-        fn_80228C40(e, f, b, c, d, -1, -1);
+        fn_8027DA78((char*)lbl_8054E178 + 0x498, p->e[a].handle);
+        fn_80228C40(&p->e[a], f, b, c, d, -1, -1);
         fn_80025B18(o->set, key, p);
         fn_80228B58(self);
     }
@@ -159,15 +157,13 @@ extern "C" long fn_80229148(void* self, unsigned long key, float f, long a, long
 }
 
 // Sets the two flags of entry a from b and c.
-// NONMATCHING: 99.0% register allocation of the flag computation differs
 extern "C" long fn_80229214(void* self, unsigned long key, long a, long b, long c) {
     RFR_Obj_* o = (RFR_Obj_*)self;
     RFR_Rec_* p = (RFR_Rec_*)fn_80025A9C(o->set, key, 0);
     if (p != 0) {
         if ((unsigned long)a >= p->count) return 0;
-        RFR_Ent_* e = &p->e[a];
-        e->b4 = (b == 0);
-        e->b5 = (c == 0);
+        p->e[a].b4 = (b == 0);
+        p->e[a].b5 = (c == 0);
         fn_80228B58(self);
     }
     return 1;
@@ -254,23 +250,41 @@ extern "C" void fn_80229588(void* unused, void* dst, const RFR_Src_ s) {
     for (unsigned char i = 0; i < s.n28; i++) d->a10[i] = s.a2c[i];
 }
 
-// Allocates a 0x4c-byte refraction object, constructs it and calls its virtual slot 15 with (x, y).
-// NONMATCHING: 92.7% original loads the vtable after the argument registers are set
+// Allocates a 0x4c-byte refraction object, constructs it and calls its virtual slot 13 with (x, y).
+struct RFR_VSlots_ {                  // vtable of the refraction object: two header words, then slots 0..12 unused
+    virtual void s0();
+    virtual void s1();
+    virtual void s2();
+    virtual void s3();
+    virtual void s4();
+    virtual void s5();
+    virtual void s6();
+    virtual void s7();
+    virtual void s8();
+    virtual void s9();
+    virtual void s10();
+    virtual void s11();
+    virtual void s12();
+    virtual void s13(void* x, unsigned long y);   // vtable offset 0x3c
+};
+
 extern "C" void* fn_80229640(void* x, unsigned long y) {
     void* o = fn_8001CBD8(lbl_804A807C, 0x4c);
     if (o != 0) o = fn_80228618(o);
-    void* volatile* vt = (void* volatile*)(*(void* volatile*)o);
-    ((void (*)(void*, void*, unsigned long))vt[15])(o, x, y);
+    ((RFR_VSlots_*)o)->s13(x, y);
     return o;
 }
 
-// Base construction: sets the vtable and calls the virtual slot 3.
-// NONMATCHING: 91.5% original reloads the vtable from the object (C++ virtual call); 4 bytes short
+struct RFR_VBase_ {                   // base vtable view: slot 1 at offset 0x0c
+    virtual void s0();
+    virtual void s1();
+};
+
+// Base construction: sets the vtable and calls the virtual slot 1 (offset 0x0c).
 extern "C" void* fn_802296B0(void* self) {
     fn_8022BA00(self);
     *(void* volatile*)self = (void*)lbl_8045F630;
-    void* vt = *(void* volatile*)self;
-    ((void (*)(void*))((void**)vt)[3])(self);
+    ((RFR_VBase_*)self)->s1();
     return self;
 }
 
@@ -331,17 +345,19 @@ extern "C" unsigned long fn_80229868(void* self) {
 }
 
 // Reads the refraction parameters from the stream arg; returns the number of bytes consumed.
-// NONMATCHING: 98.6% one instruction differs in the float tail (scheduling)
+// NONMATCHING: 99.8% register allocation of the arg/kind/d locals differs
 extern "C" long fn_802298D8(void* self, long arg) {
     RFR_Obj_* o = (RFR_Obj_*)self;
+    unsigned long d;
+    unsigned long kind;
     char* cur = (char*)arg;
-    unsigned long kind = fn_8002CCDC(&cur, 2, 0, 0);
+    kind = fn_8002CCDC(&cur, 2, 0, 0);
     if (kind < 2) return 0;
     if (kind > 7) {
         fn_80083024(lbl_8042BC50, lbl_8042BCC0, (long)kind, 7L);
         return 0;
     }
-    unsigned long d = fn_8002CCDC(&cur, 2, 0, 0);
+    d = fn_8002CCDC(&cur, 2, 0, 0);
     o->u104 = fn_8002CCDC(&cur, 2, 0, 0);
     if (kind >= 3) o->u108 = fn_8002CCDC(&cur, 2, 0, 0);
     if (kind >= 6) o->u10c = fn_8002CCDC(&cur, 2, 0, 0);
@@ -367,7 +383,8 @@ extern "C" long fn_802298D8(void* self, long arg) {
             o->f134 = 10.0f;
             o->f138 = 50.0f;
         }
-    } else {
+    }
+    if (kind >= 7) {
         o->u130 = fn_8002CCDC(&cur, 2, 0, 0);
         o->f134 = fn_8002CE54(&cur, 2, 0);
         o->f138 = fn_8002CE54(&cur, 2, 0);

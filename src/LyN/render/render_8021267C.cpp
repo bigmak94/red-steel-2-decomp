@@ -383,7 +383,6 @@ void K3D_Portal::GoToSectorThroughPortal(const BV_GraphicRegion* region, K3D_Sec
 }
 
 
-// NONMATCHING: 98.9% register allocation only (byte count / vertex cursor in r30/r31 swapped)
 BV_GraphicRegion* K3D_VisibilityManager::pt_ComputePolygonGraphRegion(const MTH_tt_Vector3* poly, unsigned long n,
                                                                      unsigned long flag) {
     unsigned long bytes;
@@ -399,11 +398,11 @@ BV_GraphicRegion* K3D_VisibilityManager::pt_ComputePolygonGraphRegion(const MTH_
     region->n2 = (unsigned char)n;
     region->verts = (MTH_tt_Vector3*)p_PushVisiStack(bytes);
     if (flag != 0) {
-        cur = region->verts;
         const MTH_tt_Vector3* src = (const MTH_tt_Vector3*)((char*)poly + bytes - 12);
+        MTH_tt_Vector3* dst = region->verts;
         unsigned long k = n;
         while (k-- != 0) {
-            __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(cur++, src--);
+            __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(dst++, src--);
         }
     } else {
         memcpy(region->verts, poly, bytes);
@@ -484,7 +483,9 @@ void K3D_SectorBV::GetDistFromBV(const BV_BoundingVolume* bv, const MTH_tt_TrMat
 
 // NONMATCHING: 80.5% logic and every asm instruction match; the target interleaves the vptr/type stores, the
 // saved-register moves and the ext.x load into the asm sequence (asm kept in order, C scheduled around it), which
-// neither optimizewithasm on (asm reordered) nor off (C not interleaved) reproduces.
+// neither optimizewithasm on (asm reordered) nor off (C not interleaved) reproduces. Also tried (D0074 follow-up):
+// register-float operands, one asm block per instruction, GCC-style __asm__ (volatile or not), #pragma volatileasm,
+// always_inline wrappers, scheduling pragmas, stores moved after the transform: none keeps the asm order AND interleaves C.
 #pragma optimizewithasm off
 // Oriented box from a placement matrix, a local center and half extents: world center, scaled axes, matrix copy.
 K3D_SectorBV_OOBox::K3D_SectorBV_OOBox(const MTH_tt_Matrix44& m, const MTH_tt_Vector3& center,

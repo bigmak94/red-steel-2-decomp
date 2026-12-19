@@ -181,13 +181,16 @@ template<class Real> Wml::Vector3<Real>::Vector3(Real fX, Real fY, Real fZ) {
     this->m_afTuple[2] = fZ;
 }
 
-// NONMATCHING: 98.1% (only scorable on a copy named WmlVector3.cpp; instruction-identical, the only difference is
-// the pooled .bss base symbol name vs lbl_804A0E68)
+// NONMATCHING: 98.1% (sinit, scored against __sinit_\WmlVector3_cpp via tools/sinit_map.json) instruction-identical;
+// only symbol NAMES differ: the four constants (ZERO/UNIT_X/UNIT_Y/UNIT_Z__Q23Wml10Vector3<f> here, one pooled
+// lbl_804A0E68 block in the target), their guard bytes (@GUARD@NAME__Q23Wml10Vector3<f> here, lbl_8054DB28..2B in the
+// target) and the pooled .bss base (the compiler's section symbol ...bss.0 here). With the target's guard and base
+// names applied, fmatch's own relocation tolerance accepts the rest (99.6% raw).
 // 800115A4 __sinit_\WmlVector3_cpp: constructs the four constants (lbl_804A0E68 +0/+0xC/+0x18/+0x24) once each,
 // one guard byte per specialized static member (lbl_8054DB28..2B). Explicit specializations (not a templated
 // definition, which is weak and not pooled) + pool_data on give the single base register r31 of the target.
-// The compiler names the initializer after the source file (__sinit_\MTH_800110E4_cpp here) until
-// tools/sinit_map.json maps this file to it.
+// The compiler names the initializer after the source file (__sinit_\MTH_800110E4_cpp here); tools/sinit_map.json
+// maps this file to the target name.
 #pragma pool_data on  // the original unit pools its .bss: the initializer uses one base register
 template<> const Wml::Vector3<float> Wml::Vector3<float>::ZERO(0.0f, 0.0f, 0.0f);
 template<> const Wml::Vector3<float> Wml::Vector3<float>::UNIT_X(1.0f, 0.0f, 0.0f);

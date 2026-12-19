@@ -746,9 +746,10 @@ extern "C" void fn_800711F0() {
 // the weak instance right after this unit's initializer, not in this packet) are only declared here. Defining
 // the object makes the compiler emit the unit's static initializer __sinit_\ViD_init_cpp (0x800711F4):
 // ctor call + __register_global_object(obj, dtor, chain lbl_804AB9D8).
-// NOTE: the initializer is named after the source file (here __sinit_\ViD_8006FAE4_cpp), so `check` cannot
-// score it under this file name; a copy of this file named ViD_init.cpp gives the target code with only the
-// ctor's callee name differing (__ct__6SLib_SFv vs fn_801E4338) and the compiler's chain label.
+// NOTE: `check` scores the compiler's initializer (named __sinit_\ViD_8006FAE4_cpp here) against the target
+// __sinit_\ViD_init_cpp through tools/sinit_map.json: 99.2%, identical code; only two symbol NAMES differ: the ctor
+// callee (__ct__6SLib_SFv here, fn_801E4338 in config/symbols.txt until it is renamed) and the compiler's chain
+// record (@952 here, lbl_804AB9D8 in the target). With both names applied to the target the sinit is 100% exact.
 class SLib_S {
 public:
     SLib_S();

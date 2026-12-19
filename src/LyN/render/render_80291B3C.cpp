@@ -65,12 +65,11 @@ extern "C" void fn_80291B40(void* o, long a, long b, long c, long d) {
     return fn_80290D20(o, (unsigned short)a, (unsigned short)b, (unsigned short)c, (unsigned short)d);
 }
 
-// NONMATCHING: 98.6% scheduling of the two clamps (logic verified)
 extern "C" void fn_80291B54(R18_Obj_* o, float v) {
     float x = 2.0f * v;
-    o->f40 = x;
-    if (x > 0.0125f) o->f40 = 0.0125f;
-    else if (x < 0.0f) o->f40 = 0.0f;
+    o->f44 = x;
+    if (x > 0.0125f) o->f44 = 0.0125f;
+    else if (x < 0.0f) o->f44 = 0.0f;
 }
 
 // NONMATCHING: 97.9% register allocation of the clamp (logic verified)
@@ -241,10 +240,9 @@ extern "C" void fn_802920F8(R18_Obj_* o) {
     o->x30 = 1;
 }
 
-// NONMATCHING: 98.6% scheduling of the constant stores (logic verified)
 extern "C" void fn_80292104(R18_Obj_* o) {
-    o->vt = lbl_804711D4;
     o->x08 = 0;
+    o->vt = lbl_804711D4;
     o->w18 = 4;
     FL(o, 0x2c) = 0.7f;
     FL(o, 0x30) = 0.005f;

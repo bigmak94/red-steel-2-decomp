@@ -375,10 +375,11 @@ void Priv_Readref(BIG_tt_Ref_* dst, void** cur, unsigned char mode, const char* 
 // Global table of words (lbl_804A57B4) owned by this unit: TOOvector<T,U,N> = data, count, max (12 bytes),
 // storage from the K3D heap. Its construction plus __register_global_object(dtor) is the unit's static
 // initializer __sinit_\BIG_read_buffer_cpp (0x8002E088); the ctor/dtor instances follow it at 0x8002E0D0/E4.
-// NOTE: the compiler names the initializer after the source file (here __sinit_\IO_8002CC1C_cpp), so the
-// checker cannot score it under this file name; a copy of this file named BIG_read_buffer.cpp gives
-// 99.4% __sinit_\BIG_read_buffer_cpp (only the relocation name of lbl_804A57A8, the dso handle, differs:
-// the compiler emits @895 for it), [OK] __ct__18TOOvector<Ul,Ul,0>Fv, [OK] __dt__18TOOvector<Ul,Ul,0>Fv.
+// NOTE: `check` scores the compiler's initializer (named __sinit_\IO_8002CC1C_cpp here) against the target
+// __sinit_\BIG_read_buffer_cpp through tools/sinit_map.json: 99.4%, instruction-for-instruction identical; the only
+// difference is the NAME of the compiler-made destructor-chain record (the dso handle: @895 here, lbl_804A57A8 in
+// the target). With that one name applied to the target object the sinit is 100% exact (checked on a patched copy).
+// [OK] __ct__18TOOvector<Ul,Ul,0>Fv, [OK] __dt__18TOOvector<Ul,Ul,0>Fv.
 extern char lbl_804A807C[0x480];                      // K3D heap manager
 extern "C" void* fn_800404E8(void* heap, void* p, unsigned long size);   // heap realloc
 extern "C" void fn_800403C4(void* heap, void* p);                        // heap free

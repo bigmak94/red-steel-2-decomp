@@ -81,7 +81,7 @@ struct K3D_template_kind {
 };
 
 inline void* operator new(unsigned long, void* p) { return p; }
-inline void K3D_template_kind_Construct(void* k) { new (k) K3D_template_kind; }
+extern "C" void __ct__17K3D_template_kindFv(void* self);   // constructor by symbol: no null test of placement new
 
 extern char __vt__25K3D_material_SimpleSprite[];
 
@@ -268,13 +268,14 @@ K3D_material* K3D_material::p_Callback_LoadMaterial(LOA_tt_Ref* ref) {
 
 // ---- K3D_visual / sub-material finalisation ----
 
-// NONMATCHING: 97.7% item and loop index register order (logic verified)
+// NONMATCHING: 99.9% loop index register order (logic verified)
 extern "C" void fn_8022B144(K3D_material* self, void* arg, K3D_visual* vis) {
+    K3D_Item_* item;
     unsigned long done = 0;
     unsigned long i = 0;
     if (vis) done = vis->s11(self);
     for (i = 0; i < self->count; i++) {
-        K3D_Item_* item = (K3D_Item_*)self->items[i];
+        item = (K3D_Item_*)self->items[i];
         if (!item) continue;
         if (lbl_804C15B4.enable) {
             K3D_Ent_* p = (K3D_Ent_*)(lbl_804C15B4.base + item->idx * lbl_804C15B4.stride);
@@ -282,7 +283,7 @@ extern "C" void fn_8022B144(K3D_material* self, void* arg, K3D_visual* vis) {
         }
         if (done && !(item->h0 & 0x1000)) continue;
         item->h0 = (unsigned short)(item->h0 & ~0x1000);
-        unsigned short j;
+        unsigned long j;
         unsigned long off = 0;
         for (j = 0; j < item->count; j++) {
             ((K3D_visual*)*(void**)((char*)item->subs + off))->s8(arg);
@@ -301,25 +302,29 @@ extern "C" long fn_8022B294(K3D_visual* self, K3D_material* m) {
 
 // ---- K3D_material_SimpleSprite ----
 
-// NONMATCHING: 91.1% vptr call goes through r4 instead of r12 after the vptr store (logic verified)
+// Dummy vtable view for the constructor's virtual call (slot 1, offset 0x0c).
+struct K3D_VBase_ {
+    virtual void s0();
+    virtual void s1();
+};
+
 K3D_material_SimpleSprite::K3D_material_SimpleSprite() {
     fn_8022BA00(this);
     *(void**)this = __vt__25K3D_material_SimpleSprite;
     b_c4 = 0;
     b_c5 = 0;
-    ((void (*)(void*))((void**)(*(void* volatile*)this))[3])(this);
+    ((K3D_VBase_*)this)->s1();
 }
 
 K3D_material_SimpleSprite::~K3D_material_SimpleSprite() {
     fn_8022BA2C(this, 0);
 }
 
-// NONMATCHING: 98.3% placement-new helper adds a second null test on the new block (logic verified)
 void K3D_material_SimpleSprite::b_Init() {
     if (!lbl_8054E0B0) {
         void* k = fn_80076B78(0x28);
         if (k) {
-            K3D_template_kind_Construct(k);
+            __ct__17K3D_template_kindFv(k);
             *(void**)k = __vt__21K3D_SimpleSprite_kind;
             ((unsigned char*)k)[0x1c] = 0;
             ((unsigned char*)k)[0x1d] = 0;

@@ -617,8 +617,8 @@ extern "C" long fn_8003F4D8(BIG* self) {
 }
 
 // ---- MEM_opt_init: the global heap manager (static initializer 0x8003FCA4) ----
-// The compiler names the initializer after the source file (__sinit_\time_8003EF90_cpp here), so check
-// cannot score it under this file name; a copy of this file named MEM_opt_init.cpp gives 99.4% for
-// __sinit_\MEM_opt_init_cpp with identical code: only the compiler-generated destructor-chain label
-// differs (@NNN vs lbl_804A8070).
+// `check` scores the compiler's initializer (named __sinit_\time_8003EF90_cpp here) against the target
+// __sinit_\MEM_opt_init_cpp through tools/sinit_map.json: 99.4%, identical code; only the NAME of the compiler-made
+// destructor-chain record differs (@576 here, lbl_804A8070 in the target). With that name applied to the target
+// object the sinit is 100% exact (checked on a patched copy).
 MEM_Manager lbl_804A807C;

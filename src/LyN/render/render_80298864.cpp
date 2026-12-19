@@ -71,7 +71,7 @@ public:
     void EnableFrameBufferAlpha();
     void Render_BeginNonEngineScene();
     void BeforeNonEngineFrame();
-    void OSFontPrintMsgWrap(float& x, float& y, const char* msg, bool a, bool b, short c);
+    float OSFontPrintMsgWrap(float& x, float& y, const char* msg, bool centerX, bool centerY, short maxLen);
     void OSFontPrintErrorMsg(const char* msg);
     void OSFontPrintPrepare(float x, float y, struct _GXColor color);
     unsigned long u32_PickColor(unsigned long a, unsigned long b);
@@ -92,7 +92,24 @@ public:
     unsigned long fontC4;                   // +0x1ADC4
     unsigned long fontC8;                   // +0x1ADC8
     unsigned long fontCC, fontD0;           // +0x1ADCC, +0x1ADD0
-    char pad1[0x1AFA8 - 0x1ADD4];
+    char pad1[0x1ADEC - 0x1ADD4];           // +0x1ADD4 (passed to fn_80024D24 at the end of Flip)
+    unsigned long pendingClears;            // +0x1ADEC
+    char pad1b[0x1AE38 - 0x1ADF0];
+    unsigned long frameCount;               // +0x1AE38
+    char pad1c[0x1AE40 - 0x1AE3C];
+    // +0x1AE40 GXRenderModeObj
+    unsigned long viTVmode;                 // +0x1AE40
+    unsigned short fbWidth;                 // +0x1AE44
+    unsigned short efbHeight;               // +0x1AE46
+    unsigned short xfbHeight;               // +0x1AE48
+    char pad1d[0x1AE58 - 0x1AE4A];
+    unsigned char fieldRendering;           // +0x1AE58
+    unsigned char aa;                       // +0x1AE59
+    unsigned char samplePattern[12][2];     // +0x1AE5A
+    unsigned char vfilter[7];               // +0x1AE72
+    char pad1e[0x1AE7C - 0x1AE79];
+    unsigned long vfilterOn;                // +0x1AE7C
+    char pad1f[0x1AFA8 - 0x1AE80];
     AFX_S_Buffers* afx;                     // +0x1AFA8
 };
 
@@ -208,20 +225,20 @@ extern "C" void fn_80067F50(void* params, K3D_DriverPaths_ paths);
 void STD_GetConsolePath(const char* name, char* out);
 extern void* lbl_8054DD18;
 
-// NONMATCHING: 90% stack slot order and the flag-word read differ (logic identical)
+// NONMATCHING: 99.5% register allocation (0x280 / 0x1C0 constants swap r0 and r5); logic identical
 bool K3D_S::b_CreateDriver(unsigned long) {
     char path1[256];
     char path2[256];
     K3D_DriverParams_ p;
     K3D_DriverPaths_ paths;
-    p.w = 0x280;
-    p.h = 0x1C0;
-    p.n10 = 0x10;
-    p.n8 = 8;
     p.one = 1;
     p.zero = 0;
     p.flags.top = 0;
     p.flags.second = 1;
+    p.n10 = 0x10;
+    p.n8 = 8;
+    p.h = 0x1C0;
+    p.w = 0x280;
     p.z = 0;
     m880 = p.w;
     m884 = p.h;
@@ -257,7 +274,7 @@ extern "C" void GXLoadTexMtxImm(const void* mtx, unsigned long id, unsigned long
 extern "C" void GXSetTexCoordGen2(unsigned long coord, unsigned long fn, unsigned long src, unsigned long mtx,
                                   unsigned long normalize, unsigned long postMtx);
 extern "C" void PSMTXScale(void* m, float x, float y, float z);
-extern "C" void OSGetFontTexture(unsigned short* a, void** tex, unsigned long* b, unsigned long* c, unsigned long* d);
+extern "C" char* OSGetFontTexture(const char* s, void** tex, long* x, long* y, long* width);
 extern "C" void GXInitTexObj(void* obj, void* img, unsigned short w, unsigned short h, unsigned long fmt,
                              unsigned long wrapS, unsigned long wrapT, unsigned long mips);
 extern "C" void GXInitTexObjLOD(void* obj, unsigned long minF, unsigned long magF, float minLod, float maxLod,
@@ -288,7 +305,7 @@ void K3D_S::OSFontInit() {
     unsigned long c0C;
     unsigned long c10;
     void* img;
-    OSGetFontTexture(&sz, &img, &c10, &c0C, &fontC8);
+    OSGetFontTexture((const char*)&sz, &img, (long*)&c10, (long*)&c0C, (long*)&fontC8);
     GXInitTexObj(fontTexObj, img, font->u1E, font->u20, font->u18, 0, 0, 0);
     GXInitTexObjLOD(fontTexObj, 1, 1, 0.0f, 0.0f, 0.0f, 0, 0, 0);
     fontD0 = 0;
@@ -346,6 +363,7 @@ void K3D_S::OSFontPrintErrorMsg(const char* msg) {
     fn_80296C2C(this);
 }
 
+// NONMATCHING: 99.8% register allocation
 void K3D_S::OSFontPrintPrepare(float farg0, float farg1, _GXColor color) {
     float m34s[12];
     float m34[12];
@@ -428,6 +446,160 @@ void K3D_S::OSFontPrintPrepare(float farg0, float farg1, _GXColor color) {
     WGL_SetVtxDesc((_GXAttr)0xD, (_GXAttrType)1);
 }
 
+// Word-wrapped OS-font text (debug / error screen). x, y are in/out positions in units of the 1/scale screen;
+// the message is split into at most 64 lines at spaces, tabs and after punctuation, each line is trimmed,
+// optionally centred, tabs are stretched to justify centred lines. Returns the height of the text block as a
+// fraction of the frame-buffer height.
+struct WGL_HW_States { unsigned long w[0x7F]; void Apply(unsigned long mode); };
+struct OSFontLine_ {
+    const char* start;                      // +0x00
+    const char* end;                        // +0x04
+    short width;                            // +0x08 pixels
+    short tabs;                             // +0x0A tab count
+};
+extern "C" void GXBegin(unsigned long prim, unsigned long vtxfmt, unsigned short nverts);
+
+// NONMATCHING: 99.1% register allocation only (line cursor / break pointer / y get r29-r31 in another order); logic checked block by block
+float K3D_S::OSFontPrintMsgWrap(float& x, float& y, const char* msg, bool centerX, bool centerY, short maxLen) {
+    OSFontLine_* cur;
+    int px;
+    const char* brk;
+    int brkW;
+    const char* p;
+    char ch[2] = " ";
+    _GXColor color;
+    void* img;
+    long tx;
+    long ty;
+    long w;
+    long spaceW;
+    long tabW;
+    WGL_HW_States saved;
+    OSFontLine_ lines[64];
+    cur = lines;
+    memset(lines, 0, sizeof(lines));
+    float sx = fontScaleX;
+    float sy = fontScaleY;
+    cur->start = msg;
+    brk = 0;
+    brkW = 0;
+    cur->width = x;
+    OSGetFontTexture(ch, &img, &tx, &ty, &spaceW);
+    ch[0] = '\t';
+    OSGetFontTexture(ch, &img, &tx, &ty, &tabW);
+    saved = *(WGL_HW_States*)lbl_8054E1C8;
+    float scrW = (float)m870 / sx;
+    float scrH = (float)m874 / sy;
+    OSFontPrintPrepare(scrW, scrH, *(_GXColor*)&fontColor);
+    p = msg;
+    while (*p != 0 && p - msg < (unsigned short)maxLen) {
+        switch (*p) {
+        case '\n':
+        case '\r':
+            cur->end = p;
+            cur++;
+            cur->start = p + 1;
+            brk = 0;
+            brkW = 0;
+            cur->width = x;
+            break;
+        case '\t':
+            cur->tabs++;
+        case ' ':
+        case '(':
+        case ',':
+        case '.':
+        case ':':
+        case '[':
+            brk = p;
+            brkW = cur->width;
+        default:
+            OSGetFontTexture(p, &img, &tx, &ty, &w);
+            cur->width = cur->width + w;
+            if (brk != 0 && cur->width > scrW) {
+                const char* next;
+                switch (*brk) {
+                case ' ':
+                    cur->end = brk;
+                    next = brk;
+                    break;
+                case '\t':
+                    cur->tabs--;
+                case '(':
+                case '[':
+                    cur->end = brk;
+                    next = brk - 1;
+                    break;
+                default:
+                    next = OSGetFontTexture(brk, &img, &tx, &ty, &w);
+                    brk = next;
+                    cur->end = next;
+                    brkW += w;
+                    break;
+                }
+                cur->width = brkW;
+                cur++;
+                p = brk;
+                cur->start = next;
+                brk = 0;
+                brkW = 0;
+                cur->width = x;
+            }
+            break;
+        }
+        p = OSGetFontTexture(p, &img, &tx, &ty, &w);
+    }
+    cur->end = p;
+    int py = y * scrH;
+    if (centerY) {
+        py = (scrH - (float)(font->cellH * (cur - lines + 1))) / 2.0f;
+    }
+    cur = lines;
+    unsigned short lineH = font->cellH;
+    while (cur->width != 0) {
+        while (cur->end > cur->start && cur->end[-1] == ' ') {
+            cur->width = cur->width - spaceW;
+            cur->end--;
+        }
+        while (cur->start < cur->end && *cur->start == ' ') {
+            cur->width = cur->width - spaceW;
+            cur->start++;
+        }
+        if (centerX) {
+            px = (scrW - cur->width) / 2.0f;
+        } else {
+            px = x;
+        }
+        long tw;
+        if (cur->tabs != 0) {
+            tw = tabW + (px * 2) / cur->tabs;
+            px = x;
+        } else {
+            tw = tabW;
+        }
+        p = cur->start;
+        while (p != cur->end) {
+            if (*p == '\t') {
+                w = tw;
+                p = OSGetFontTexture(p, &img, &tx, &ty, &w);
+            } else {
+                p = OSGetFontTexture(p, &img, &tx, &ty, &w);
+                SetOSFontTexture(img, (_GXTexMapID)0);
+                GXBegin(0x80, 5, 4);
+                OSFontDrawCell(px, py, tx, ty);
+            }
+            px += w;
+        }
+        py += lineH;
+        cur++;
+    }
+    x = (float)px / scrW;
+    y = (float)py / scrH;
+    saved.Apply(1);
+    GXSetTexCoordGen2(0, 1, 4, 0x3C, 0, 0x7D);
+    return (float)(cur - lines) * ((float)font->cellH * sy) / (float)m874;
+}
+
 // ---- K3D_S::Flip (fn_802988C8): end-of-frame: runs the pending callbacks, copies the EFB to the XFB
 // (GXCopyDisp into the next XFB slot), queues the frame for the render thread (RenderQ) and swaps the buffers.
 // Defined after queue_length because it uses Queue_ / QItem_ by value.
@@ -481,12 +653,12 @@ extern unsigned long lbl_8054E1D4;
 #define U16AT(p, o) (*(unsigned short*)((char*)(p) + (o)))
 #define U8AT(p, o) (*(unsigned char*)((char*)(p) + (o)))
 
-// NONMATCHING: 96.8% register allocation and stack slots (one extra base reload, branch layout of the ternaries); logic checked block by block
+// NONMATCHING: 99.0% branch layout of the two XFB-swap ternaries (target keeps an empty then-branch + b) and one saved register; logic checked block by block
 extern "C" void fn_802988C8(K3D_S* self) {
-    if (U32AT(self, 0x1ADEC) != 0) {
+    if (self->pendingClears != 0) {
         self->vslot7(0x10, 0);
-        U32AT(self, 0x1ADEC) = U32AT(self, 0x1ADEC) - 1;
-        if (U32AT(self, 0x1ADEC) == 0) {
+        self->pendingClears = self->pendingClears - 1;
+        if (self->pendingClears == 0) {
             if (lbl_8054EA98 == 0) {
                 fn_80073E84(0);
             }
@@ -508,10 +680,10 @@ extern "C" void fn_802988C8(K3D_S* self) {
     fn_80027CF8();
     fn_8038B740();
     WGL_SetColorUpdate(1);
-    GXSetDispCopySrc(0, 0, U16AT(self, 0x1AE44), (unsigned short)self->m874);
-    GXSetDispCopyDst(U16AT(self, 0x1AE44), U16AT(self, 0x1AE48));
-    GXSetDispCopyYScale(GXGetYScaleFactor(U16AT(self, 0x1AE46), U16AT(self, 0x1AE48)));
-    GXSetCopyFilter(U8AT(self, 0x1AE59), (char*)self + 0x1AE5A, U32AT(self, 0x1AE7C) != 0, (char*)self + 0x1AE72);
+    GXSetDispCopySrc(0, 0, self->fbWidth, (unsigned short)self->m874);
+    GXSetDispCopyDst(self->fbWidth, self->xfbHeight);
+    GXSetDispCopyYScale(GXGetYScaleFactor(self->efbHeight, self->xfbHeight));
+    GXSetCopyFilter(self->aa, self->samplePattern, self->vfilterOn != 0, self->vfilter);
     fn_8020B248(0);
     fn_8020A740(1, 3, 1);
     WGL_SetAlphaUpdate(1);
@@ -531,7 +703,7 @@ extern "C" void fn_802988C8(K3D_S* self) {
         fn_802C38E0(lbl_8054E1E0, 0xB3620);
         lbl_8054D27C[(lbl_8054E1D8 - lbl_8054E1E0) != 0] = 0;
     }
-    char fifo[0x10];
+    char fifo[0x80];                        // GXFifoObj (128 bytes)
     unsigned long rd;
     unsigned long wr;
     GXGetCPUFifo(fifo);
@@ -560,9 +732,7 @@ extern "C" void fn_802988C8(K3D_S* self) {
     if (lbl_8054D284 != 0) {
         lbl_8054D284 = 0;
         GXSetDrawSync(lbl_8054D280);
-        unsigned short nv = (unsigned short)(lbl_8054D280 + 1);
-        lbl_8054D280 = nv;
-        if (nv > 0xBFFF) {
+        if (++lbl_8054D280 > 0xBFFF) {
             lbl_8054D280 = 0;
         }
     }
@@ -571,7 +741,7 @@ extern "C" void fn_802988C8(K3D_S* self) {
     if (lbl_8054E1DC != 0) {
         lbl_8054E1E0 = (lbl_8054E1E0 == lbl_8054E1D8) ? lbl_8054E1DC : lbl_8054E1D8;
     }
-    U32AT(self, 0x1AE38) = U32AT(self, 0x1AE38) + 1;
+    self->frameCount = self->frameCount + 1;
     unsigned short m = lbl_8054D27A;
     lbl_8054D274 = lbl_8054D270;
     if (m != 0xFFFF) {
@@ -599,39 +769,41 @@ bool K3D_S::AFXFree(void* p) {
     return root->afx->FB_bFree(p);
 }
 
-// Draws one font cell as a quad: four vertices of (x, y, 0, u, v) written to the GX FIFO (0xCC008000).
-// NONMATCHING: 83% register allocation (same 20 FIFO stores in the same order; other registers and a 0x20 frame)
+// Draws one font cell as a quad: four vertices of (x, y, 0, u, v) written to the GX FIFO (0xCC008000)
+// (SDK GXPosition3s16 / GXTexCoord2s16 inlines; the corner sums are computed up front).
+typedef union { unsigned char u8; short s16; unsigned short u16; unsigned long u32; float f32; } OSF_WGPipe_;
+#define OSF_WGFifo_ (*(volatile OSF_WGPipe_*)0xCC008000)
+static inline void OSF_Position3s16(short x, short y, short z) {
+    OSF_WGFifo_.s16 = x;
+    OSF_WGFifo_.s16 = y;
+    OSF_WGFifo_.s16 = z;
+}
+static inline void OSF_TexCoord2s16(short s, short t) {
+    OSF_WGFifo_.s16 = s;
+    OSF_WGFifo_.s16 = t;
+}
 void K3D_S::OSFontDrawCell(int x, int y, int u, int v) {
-    short sx = (short)x;
-    short sy = (short)y;
-    short su = (short)u;
-    short sv = (short)v;
-    unsigned short ph = font->cellH;
-    unsigned short pw = font->cellW;
-    volatile short* fifo = (volatile short*)0xCC008000;
-    *fifo = sx;
-    *fifo = sy;
-    *fifo = 0;
-    *fifo = su;
-    *fifo = sv;
-    *fifo = (short)(x + pw);
-    *fifo = sy;
-    *fifo = 0;
-    *fifo = (short)(u + pw);
-    *fifo = sv;
-    *fifo = (short)(x + pw);
-    *fifo = (short)(y + ph);
-    *fifo = 0;
-    *fifo = (short)(u + pw);
-    *fifo = (short)(v + ph);
-    *fifo = sx;
-    *fifo = (short)(y + ph);
-    *fifo = 0;
-    *fifo = su;
-    *fifo = (short)(v + ph);
+    OSFont_* f = font;
+    unsigned short w = f->cellW;
+    unsigned short h = f->cellH;
+    short x0 = (short)x;
+    short y0 = (short)y;
+    short u0 = (short)u;
+    short v0 = (short)v;
+    short x1 = (short)(x + w);
+    short u1 = (short)(u + w);
+    short y1 = (short)(y + h);
+    short v1 = (short)(v + h);
+    OSF_Position3s16(x0, y0, 0);
+    OSF_TexCoord2s16(u0, v0);
+    OSF_Position3s16(x1, y0, 0);
+    OSF_TexCoord2s16(u1, v0);
+    OSF_Position3s16(x1, y1, 0);
+    OSF_TexCoord2s16(u1, v1);
+    OSF_Position3s16(x0, y1, 0);
+    OSF_TexCoord2s16(u0, v1);
 }
 
-// NONMATCHING: 96% register allocation (target addresses the field through a temp in r5 and loads into r3)
 extern "C" unsigned long fn_80299E8C(char* self, unsigned long v) {
     unsigned long* p = (unsigned long*)(self + 0x1ADC4);
     unsigned long old = *p;
@@ -770,11 +942,22 @@ inline void* K3D_HeapAllocAlign_(unsigned long size, unsigned long align) {
     return fn_800401B0(lbl_804A807C, size, align, *(void**)((char*)fn_80007368(lbl_804A807C) + 0x24));
 }
 
-// NONMATCHING: 95.9% two no-op bitfield re-stores (clrrwi + reload) are not reproduced; GX format kept in r25 instead of r26
+// NONMATCHING: 99.2% register allocation only (GX format / texture object / buffer get r24-r26 in another order)
 // Creates a render target texture: 0x54-byte texture object, GX format from fmt, a 32-byte aligned pixel buffer
 // (cleared), and the GX texture object with linear filtering. Counts it in m_count.
+inline void K3D_TexSetFlags_(K3D_texture* t, unsigned long set, unsigned long clr) {
+    t->u00 |= set;
+    t->u00 &= ~clr;
+}
+inline unsigned long K3D_FlagsMod_(unsigned long v, unsigned long set, unsigned long clr) {
+    return (v | set) & ~clr;
+}
 extern "C" K3D_texture* fn_8029A1CC(K3D_RenderTargetManager_S* self, unsigned short w, unsigned short h,
                          unsigned char fmt, unsigned long flags) {
+    void* obj;
+    unsigned long size;
+    void* data;
+    unsigned long gx;
     K3D_texture* tex = (K3D_texture*)K3D_HeapAlloc_(0x54);
     if (tex) {
         tex = (K3D_texture*)__ct__11K3D_textureFv(tex);
@@ -783,19 +966,14 @@ extern "C" K3D_texture* fn_8029A1CC(K3D_RenderTargetManager_S* self, unsigned sh
     tex->u0A = h;
     tex->fmt = fmt;
     tex->u00 = 0;
-    tex->u00 |= (flags & ~0x0E000000UL) | 0x00060000UL;
-    tex->u00 &= ~0UL;
+    K3D_TexSetFlags_(tex, (flags & ~0x0E000000UL) | 0x00060000UL, 0);
     unsigned long old = tex->u00;
-    unsigned long nw = (old | (flags & 0x0E000000UL)) & ~0UL;
+    unsigned long nw = K3D_FlagsMod_(old, flags & 0x0E000000UL, 0);
     if (nw != old) {
         tex->u00 = nw;
         tex->CreateSamplerState();
     }
-    unsigned long gx;
     switch (fmt) {
-    case 0:
-        gx = 6;
-        break;
     case 1:
     case 17:
     case 18:
@@ -811,14 +989,17 @@ extern "C" K3D_texture* fn_8029A1CC(K3D_RenderTargetManager_S* self, unsigned sh
     case 21:
         gx = 2;
         break;
+    case 0:
+        gx = 6;
+        break;
     default:
         fn_8006D598("Unimplimented texture format type %d for Wii.", fmt);
         gx = 6;
         break;
     }
-    void* obj = K3D_HeapAlloc_(0x20);
-    unsigned long size = GXGetTexBufferSize(w, h, gx, 0, 0);
-    void* data = K3D_HeapAllocAlign_(size, 0x20);
+    obj = K3D_HeapAlloc_(0x20);
+    size = GXGetTexBufferSize(w, h, gx, 0, 0);
+    data = K3D_HeapAllocAlign_(size, 0x20);
     memset(data, 0, size);
     GXInitTexObj(obj, data, w, h, gx, 0, 0, 0);
     GXInitTexObjLOD(obj, 1, 1, 0.0f, 0.0f, 0.0f, 0, 0, 0);
@@ -854,4 +1035,4 @@ void K3D_RenderTargetManager_S::GiveBackRenderTarget(K3D_texture** tex) {
     *tex = 0;
 }
 
-// Not written yet (packet D0137): OSFontPrintMsgWrap (1712 bytes, word-wrap with a 0x300-byte line table).
+

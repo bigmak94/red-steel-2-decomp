@@ -7,6 +7,7 @@ struct RND_Stream { char* base; char* cur; unsigned long size; };
 struct RND_Desc { char pad0[8]; unsigned short f08; char pad1[0x16]; short f20; float f24; float f28; float f2c; void* f30; };
 struct RND_Blob { void* data; unsigned long len; };
 typedef void (*RND_VFn)(void*, long);
+struct RND_DescVT { virtual void Vf(long); };
 
 extern void* lbl_8054DD80;            // resource loader global
 extern char lbl_804A807C[0x480];      // heap manager of the stream buffers
@@ -34,7 +35,6 @@ extern "C" RND_Stream* fn_800F00CC();                                   // pop o
 
 extern "C" long fn_801B24F4() { return 0x80; }
 
-// NONMATCHING: 97% register/stack slot order of the locals and the loader calls (logic verified)
 extern "C" void* fn_801B24FC(RND_Stream* a) {
     long h;
     long tmp;
@@ -44,8 +44,7 @@ extern "C" void* fn_801B24FC(RND_Stream* a) {
     h = fn_801216E8(o, h, a->cur);
     if (h == 0) {
         if (o != 0) {
-            RND_VFn* vt = *(RND_VFn**)o;
-            vt[2](o, 1);
+            ((RND_DescVT*)o)->Vf(1);
         }
         return 0;
     }
@@ -127,14 +126,11 @@ extern "C" long fn_801B2848(RND_Stream* a, float f) {
 }
 
 // native: pop float (inline VM pop), pop object, put float, push result
-// NONMATCHING: 98% register order of the inline VM stack pop (logic verified)
 extern "C" char* fn_801B28C0(char* pc) {
-    long cnt = lbl_8054DE24;
-    long top = lbl_8054DE20;
-    lbl_8054DE20 = top - 4;
-    cnt -= 1;
-    char** slots = lbl_8054DE1C;
+    lbl_8054DE20 = lbl_8054DE20 - 4;
+    long cnt = lbl_8054DE24 - 1;
     lbl_8054DE24 = cnt;
+    char** slots = lbl_8054DE1C;
     float f = *(float*)slots[cnt];
     RND_Stream* o = fn_800F00CC();
     fn_8007E434(fn_801B2848(o, f));
@@ -167,14 +163,11 @@ extern "C" long fn_801B29F8(RND_Stream* a, MTH_tt_Vector3* v) {
 }
 
 // native: pop vector (inline VM pop), pop object, put vector, push result
-// NONMATCHING: 98% register order of the inline VM stack pop (logic verified)
 extern "C" char* fn_801B2A64(char* pc) {
-    long cnt = lbl_8054DE24;
-    long top = lbl_8054DE20;
-    lbl_8054DE20 = top - 12;
-    cnt -= 1;
-    char** slots = lbl_8054DE1C;
+    lbl_8054DE20 = lbl_8054DE20 - 12;
+    long cnt = lbl_8054DE24 - 1;
     lbl_8054DE24 = cnt;
+    char** slots = lbl_8054DE1C;
     MTH_tt_Vector3* v = (MTH_tt_Vector3*)slots[cnt];
     RND_Stream* o = fn_800F00CC();
     fn_8007E434(fn_801B29F8(o, v));
@@ -222,14 +215,11 @@ extern "C" long fn_801B2C3C(RND_Stream* a, MTH_tt_Matrix44* m) {
 }
 
 // native: pop matrix (inline VM pop), pop object, put matrix, push result
-// NONMATCHING: 98% register order of the inline VM stack pop (logic verified)
 extern "C" char* fn_801B2CA8(char* pc) {
-    long cnt = lbl_8054DE24;
-    long top = lbl_8054DE20;
-    lbl_8054DE20 = top - 0x40;
-    cnt -= 1;
-    char** slots = lbl_8054DE1C;
+    lbl_8054DE20 = lbl_8054DE20 - 0x40;
+    long cnt = lbl_8054DE24 - 1;
     lbl_8054DE24 = cnt;
+    char** slots = lbl_8054DE1C;
     MTH_tt_Matrix44* m = (MTH_tt_Matrix44*)slots[cnt];
     RND_Stream* o = fn_800F00CC();
     fn_8007E434(fn_801B2C3C(o, m));

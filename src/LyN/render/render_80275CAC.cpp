@@ -83,15 +83,18 @@ extern "C" void* fn_80275D18(void* self, long n, long m, long c) {
     return self;
 }
 
-// NONMATCHING: 99% one extra instruction in the this==0 path (register choice only)
 extern "C" void* fn_80275DD8(void* self, long flag) {
+    char* e;
+    unsigned long i;
+    char* elem;
+    unsigned long j;
     if (self) {
         FLD(void*, self, 0x00) = lbl_80470C20;
         if (FLD(void*, self, 0x18) != 0) {
-            for (unsigned long i = 0; i < FLD(unsigned long, self, 0x04); i++) {
-                char* elem = (char*)FLD(void*, self, 0x18) + i * 0x68;
-                for (unsigned long j = 0; j < *(unsigned long*)elem; j++) {
-                    char* e = elem + j * 0x10;
+            for (i = 0; i < FLD(unsigned long, self, 0x04); i++) {
+                elem = (char*)FLD(void*, self, 0x18) + i * 0x68;
+                for (j = 0; j < *(unsigned long*)elem; j++) {
+                    e = elem + j * 0x10;
                     if (FLD(void*, e, 0x14) != 0) {
                         fn_80275464(RND_Mgr(), FLD(void*, e, 0x14));
                         FLD(unsigned long, e, 0x14) = 0;
@@ -140,6 +143,11 @@ extern "C" void fn_80275FC8(void* self, unsigned long n) {
     }
 }
 
+class RNDVObj {
+public:
+    virtual void v0(); virtual void v1(unsigned long);
+};
+
 // NONMATCHING: 98.9% register choice in the copy loops; logic follows the asm
 extern "C" void* fn_80276030(void* src) {
     void* p = fn_8001CBD8(lbl_804A807C, 0x2c);
@@ -168,7 +176,7 @@ extern "C" void* fn_80276030(void* src) {
     FLD(unsigned long, p, 0x18) = 0;
     FLD(unsigned long, p, 0x08) = 0;
     FLD(unsigned long, p, 0x04) = 0;
-    ((RNDInitFn*)(*(void**)p))[3](p, FLD(unsigned long, src, 0x04));
+    ((RNDVObj*)p)->v1(FLD(unsigned long, src, 0x04));
     fn_80276278(p, FLD(unsigned short, src, 0x10));
     FLD(unsigned long, p, 0x1c) = FLD(unsigned long, src, 0x1c);
     for (unsigned long i = 0; i < FLD(unsigned long, src, 0x04); i++) {
@@ -214,8 +222,9 @@ extern "C" void fn_80276278(void* self, long n) {
 }
 
 extern "C" void fn_802762D4(void* self) {
-    unsigned long i = 0;
+    unsigned long i;
     unsigned long off = 0;
+    i = 0;
     for (; i < FLD(unsigned short, self, 0x10); i++) {
         void* h = *(void**)((char*)FLD(void*, self, 0x0c) + off);
         if (h != 0) fn_8027743C(RND_Mgr(), h);

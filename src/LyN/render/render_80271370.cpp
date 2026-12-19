@@ -90,7 +90,6 @@ extern "C" void fn_802714CC(RND_Buf* b, RND_Ent* e) {
 }
 
 // Append a record (key, f8, fA, size, src, fC) to the buffer in h; grows the buffer.
-// NONMATCHING: 96% register order of the parameters (logic verified)
 extern "C" long fn_80271534(RND_Holder* h, long key, short a5, short a6, long size, void* src, long c9) {
     RND_Holder* ph;
     long pk;
@@ -100,9 +99,8 @@ extern "C" long fn_80271534(RND_Holder* h, long key, short a5, short a6, long si
     void* psrc;
     long pc9;
     ph = h; pk = key; p5 = a5; p6 = a6; psz = size; psrc = src; pc9 = c9;
-    if (ph == 0) return 0;
-    RND_Buf* b = ph->buf;
-    if (b == 0) return 0;
+    RND_Buf* b;
+    if (ph == 0 || (b = ph->buf) == 0) return 0;
     if ((unsigned long)pk >= b->w4) return 0;
     if (fn_80271490(b, pk) != 0) return 0;
     unsigned long total = psz + b->used + 0x10;
@@ -120,11 +118,9 @@ extern "C" long fn_80271534(RND_Holder* h, long key, short a5, short a6, long si
 }
 
 // Update record `key` in h to (f8, fA, size); moves the tail and copies src when non-null.
-// NONMATCHING: 95% register/branch layout of the early-exit tests; logic verified
 extern "C" void fn_8027161C(RND_Holder* h, long key, unsigned short a5, unsigned short a6, long size, void* src) {
-    if (h == 0) return;
-    RND_Buf* b = h->buf;
-    if (b == 0) return;
+    RND_Buf* b;
+    if (h == 0 || (b = h->buf) == 0) return;
     RND_Ent* e = fn_80271490(b, key);
     if (e == 0) return;
     long delta = (size + 0x10) - (long)e->size;
@@ -140,21 +136,21 @@ extern "C" void fn_8027161C(RND_Holder* h, long key, unsigned short a5, unsigned
         b->used += delta;
     }
     e->size = size + 0x10;
-    e->f8 = a5;
-    e->fA = a6;
+    *(unsigned short*)&e->f8 = a5;
+    *(unsigned short*)&e->fA = a6;
     if (src != 0) memcpy((char*)e + 0x10, src, size);
 }
 
 // Copy the f8/fA of record key5 and the size of record key4 into key5 (two updates).
-// NONMATCHING: 97% lha order / unsigned arg casts; second update passes payload (char*)e3 + 1 (as in asm)
 extern "C" void fn_8027176C(RND_Holder* h, long key4, long key5) {
-    if (h == 0) return;
-    RND_Buf* b = h->buf;
-    if (b == 0) return;
+    RND_Buf* b;
+    if (h == 0 || (b = h->buf) == 0) return;
     RND_Ent* e1 = fn_80271490(b, key5);
     if (e1 == 0) return;
-    short fA = e1->fA;
-    short f8 = e1->f8;
+    short fA;
+    short f8;
+    f8 = e1->f8;
+    fA = e1->fA;
     RND_Ent* e2 = fn_80271490(h->buf, key4);
     if (e2 == 0) return;
     fn_8027161C(h, key5, (unsigned short)f8, (unsigned short)fA, (long)e2->size - 0x10, 0);
@@ -249,8 +245,7 @@ extern "C" void* fn_80271A08(void* o) {
 }
 
 // Read the value at a local through fn_8002CCDC (second call only when the first returns 0).
-// NONMATCHING: 99.8% stack local placement (logic verified)
-extern "C" long fn_80271ADC(long v) {
+extern "C" long fn_80271ADC(long, long v) {
     if (fn_8002CCDC(&v, 2, 0, 0) == 0) fn_8002CCDC(&v, 2, 0, 0);
     return v;
 }

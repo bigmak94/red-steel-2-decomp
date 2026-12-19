@@ -120,6 +120,7 @@ done:
 // __sinit_\SCR_specflag_cpp (0x800F5258: li r3,lbl_8054DE08; b fn_8002570C, no destructor registered).
 // The constructor is inline here, so the initializer calls a generated __ct__7SAV_DstFv (a tail call to it)
 // instead of fn_8002570C directly. The compiler also names the initializer after this file
-// (__sinit_\TIME_800F4EAC_cpp), so check cannot score it under this name. A copy named SCR_specflag.cpp scores 97.5%.
-// NONMATCHING: 97.5% (sinit) ctor call goes to __ct__7SAV_DstFv instead of fn_8002570C
+// (__sinit_\TIME_800F4EAC_cpp); `check` scores it against __sinit_\SCR_specflag_cpp through tools/sinit_map.json.
+// NONMATCHING: 97.5% (sinit) the two instructions are identical; only the callee NAME differs (__ct__7SAV_DstFv here,
+// fn_8002570C in config/symbols.txt until it is renamed). With that name applied to the target it is 100% exact.
 SAV_Dst lbl_8054DE08;

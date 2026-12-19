@@ -59,10 +59,10 @@ public:
     virtual void v4(); virtual void v5(); virtual void v6();
 };
 
-// NONMATCHING: 95.5% original computes self + (4*i + 0x1ABCC) then lwz 0; ours folds 0x1ABCC into the displacement
+// NONMATCHING: 95.7% original computes idx = 4*i + 0x20000, subi 0x5434 as a separate op, then add self; ours folds the subi into the displacement (same logic)
 extern "C" void fn_8020AC94(char* self) {
     for (long i = 0; i < 16; i++) {
-        if (*(long*)(self + (0x1ABCC + 4 * i)) != 0) {
+        if (*(long*)((char*)(self + 4 * i + 0x20000) - 0x5434) != 0) {
             FLD(K3D_VObj*, self, 0x19E54)->v5();
         }
     }
@@ -308,16 +308,24 @@ extern "C" void fn_8020B510() {
 extern "C" void fn_8020B514() {
 }
 
-// NONMATCHING: 99.3% zero store uses r4 in original, r0 here
+// Stores the zero before reading the field (different offsets, no aliasing): matches the original register use.
 extern "C" void fn_8020B518(char* self, char* arg) {
     if (FLD(long, arg, 8) != 0) {
-        long v = FLD(long, self, 0xb0);
         FLD(long, self, 0xb4) = 0;
+        long v = FLD(long, self, 0xb0);
         if (v != 0) fn_8020B588(self);
         fn_8020F3C8(self, arg);
         if (FLD(long, self, 0xb0) != 0) fn_8020B7C8(self);
     }
 }
+
+class K3D_VObj18 {
+public:
+    virtual void v0(); virtual void v1(); virtual void v2(); virtual void v3();
+    virtual void v4(); virtual void v5(); virtual void v6(); virtual void v7();
+    virtual void v8(); virtual void v9(); virtual void v10(); virtual void v11();
+    virtual void v12(); virtual void v13(); virtual void v14(); virtual void* v15();
+};
 
 // NONMATCHING: 99.4% scheduling of the two float loads
 extern "C" void fn_8020B588(char* self) {
@@ -338,5 +346,5 @@ extern "C" void fn_8020B588(char* self) {
         f0 = FLD(float, P, 0xec);
     }
     FLD(float, self, 0x58) = f0;
-    FLD(void*, self, 0x5c) = VCP(self, 17);
+    FLD(void*, self, 0x5c) = ((K3D_VObj18*)self)->v15();
 }

@@ -506,11 +506,12 @@ extern "C" void fn_800073C0(const char* msg) {
 // and its destructor (0x80007510, fn_80007510 = R4 __dt__8INIT_MEMFv) destroys it; both are weak inline
 // instances in packet D0357 and are only declared here. Defining the object makes the compiler emit the
 // unit's static initializer __sinit_\LyNmainWii_cpp (0x8000744C): ctor call + __register_global_object(dtor).
-// NOTE: the initializer is named after the source file (here __sinit_\main_800068C0_cpp) and the ctor/dtor
-// carry their R4 names, so `check` cannot score it under this file; a copy named LyNmainWii.cpp gives the
-// target code with only the two callee names differing (fn_80007488/fn_80007510 until they are renamed).
-// NONMATCHING: 98.3% (sinit, scored via a copy named LyNmainWii.cpp) ctor/dtor callee symbol names and the
-// dso handle reloc only; logic verified: ctor(&obj), register dtor, handle.
+// NOTE: `check` scores the compiler's initializer (named __sinit_\main_800068C0_cpp here) against the target
+// __sinit_\LyNmainWii_cpp through tools/sinit_map.json.
+// NONMATCHING: 98.3% (sinit) instruction-for-instruction identical; only three symbol NAMES differ: the ctor/dtor
+// callees (fn_80007488 / fn_80007510 in config/RD2E41/symbols.txt, not yet renamed to __ct__8INIT_MEMFv /
+// __dt__8INIT_MEMFv) and the compiler-made destructor-chain record (@319 here, lbl_804A0E58 in the target).
+// With those three names applied to the target object the sinit is 100% exact (checked on a patched copy).
 struct INIT_MEM {
     INIT_MEM();
     ~INIT_MEM();
