@@ -21,15 +21,14 @@ public:
     K3D_VertexFormat_S* CreateVertexFormat(unsigned long n);
 };
 
-// NONMATCHING: 99.5% pool-push operands take the other registers (r4/r5 swapped)
 K3D_VertexFormat_S* K3D_VertexFormatManager_S::CreateVertexFormat(unsigned long n) {
     void* p;
-    long c, one = 1;
+    long one = 1;
     void* pool = VFPool();
     POOL_FLD(long, pool, 0x24) = one;
-    c = POOL_FLD(long, pool, 0x20);
-    POOL_FLD(long, pool, 0x20) = c + 1;
-    POOL_FLD(long, pool, (c + 1) * 4) = one;
+    long c = POOL_FLD(long, pool, 0x20) + 1;
+    POOL_FLD(long, pool, 0x20) = c;
+    POOL_FLD(long, pool, c * 4) = one;
     p = fn_800400DC(lbl_804A807C, 0x24, POOL_FLD(long, VFPool(), 0x24));
     if (p) p = __ct__18K3D_VertexFormat_SFUl(p, n);
     pool = VFPool();
@@ -439,9 +438,8 @@ extern "C" long fn_80278730(void) {
     return n - 0x20;
 }
 
-extern "C" void* fn_80026B40(void* a, unsigned long b);                 // handle/ptr from arg
+extern "C" unsigned long fn_80026B40(unsigned long v);                 // 32-bit byte swap (one argument)
 // Fill a table2 entry (idx -1 = first free entry), flags = 2 (in use).
-// NONMATCHING: 98.7% register of the zero stores and the second zero argument (r5 vs r4)
 extern "C" long fn_8027880C(long idx, MTH_tt_Vector3* a, MTH_tt_Vector3* b, void* c, unsigned long d, unsigned long e,
                             long f, long g, float h, float i, long j) {
     unsigned long zero = 0;
@@ -458,7 +456,7 @@ extern "C" long fn_8027880C(long idx, MTH_tt_Vector3* a, MTH_tt_Vector3* b, void
     MTH_M_VecCopy(&ent->v0, a);
     MTH_M_VecCopy(&ent->v1, b);
     ent->f18 = h;
-    ent->p24 = fn_80026B40(c, zero);
+    ent->p24 = (void*)fn_80026B40((unsigned long)c);
     ent->b31 = (unsigned char)d;
     ent->h32 = (unsigned short)e;
     ent->fl &= ~0xEul;
@@ -520,8 +518,6 @@ extern "C" void* fn_8001CBD8(void* pool, unsigned long size);                // 
 extern "C" void* memset_generic(void* p, int c, unsigned long n);
 extern "C" void fn_800403C4(void* heap, void* p);                              // free
 extern char lbl_804A807C[0x480];                                               // heap manager
-extern float lbl_8054FFA8;                                                     // 640.0f (screen width)
-extern float lbl_8054FFB0;                                                     // 480.0f (screen height)
 
 struct STR2_tdst_Data_ {
     unsigned long w00;             // bit 0: initialised
@@ -547,9 +543,8 @@ struct STR2_tdst_Data_ {
     char p50[8];
 };
 
-// NONMATCHING: 99.8% the dead-branch and the float load order
+// d->f48/f4c = 640.0f x 480.0f (screen size). Float literals, not extern labels: an extern float load cannot be hoisted.
 void STR2_Init(STR2_tdst_Data_* d) {
-    float fw, fh;
     if (d && !(d->w00 & 1)) {
         memset_generic(d, 0, 0x58);
         d->w00 |= 1;
@@ -567,17 +562,13 @@ void STR2_Init(STR2_tdst_Data_* d) {
         } else {
             d->p18 = 0;
         }
-        fw = lbl_8054FFA8;
-        fh = lbl_8054FFB0;
-        d->f48 = fw;
-        d->f4c = fh;
+        d->f48 = 640.0f;
+        d->f4c = 480.0f;
         lbl_8054E168 = d;
     }
 }
 
-// NONMATCHING: 95.8% float constant register order
 void STR2_Reinit(STR2_tdst_Data_* d) {
-    float fh, fw;
     if (d && (d->w00 & 1)) {
         memset_generic(d->p10, 0, d->h0c * 0x48);
         if (d->p18 != 0) memset_generic(d->p18, 0, d->h14 * 0x34);
@@ -586,31 +577,34 @@ void STR2_Reinit(STR2_tdst_Data_* d) {
         fn_800403C4(lbl_804A807C, d->p20);
         d->p20 = 0;
         fn_800403C4(lbl_804A807C, d->p24);
-        fw = lbl_8054FFA8;
-        fh = lbl_8054FFB0;
         d->p24 = 0;
         d->l40 = -1;
         d->l44 = 0;
-        d->f48 = fw;
-        d->f4c = fh;
+        d->f48 = 640.0f;
+        d->f4c = 480.0f;
     }
 }
 
 // Font lookup of a K3D_material: entry idx (clamped to the last one) -> font holder -> font descriptor.
-// The temporary below is the 0x10-byte handle the holder fills in (value pointer at +0, flag word at +0xc).
-struct STR2_FontTmp { void** v0; char p4[8]; long flag; };
+// The temporary below is the 0x14-byte handle the holder fills in (value pointer at +0, flag word at +0xc); the
+// holder object is a K3D font object whose virtual Fill (vtable slot 0x44) fills it. fn_80025120 takes only the handle.
+struct STR2_FontTmp { void** v0; long size; long count; long flag; long flag2; };
+struct STR2_FontObj {
+    virtual void s0(); virtual void s1(); virtual void s2(); virtual void s3(); virtual void s4(); virtual void s5();
+    virtual void s6(); virtual void s7(); virtual void s8(); virtual void s9(); virtual void s10(); virtual void s11();
+    virtual void s12(); virtual void s13(); virtual void s14(); virtual void Fill(STR2_FontTmp* t);
+};
 extern "C" void fn_80025028(STR2_FontTmp* t);                                       // init temp
 extern "C" void fn_80025094(STR2_FontTmp* t, long a, long b, long c);               // init temp (args)
-extern "C" void fn_80025120(STR2_FontTmp* t, void** v);                             // release value
+extern "C" void fn_80025120(STR2_FontTmp* t);                                      // release value
 extern "C" void fn_80025044(STR2_FontTmp* t, short del);                            // dispose temp
 
-// NONMATCHING: 95% frame layout (temp handle is 0x20 bytes larger in the original)
+// The entry-count check after the clamp re-reads the count (the original does not reuse the first load): volatile read.
 void* STR2_pt_GetFontDesc(K3D_material* mat, unsigned long idx) {
     STR2_FontTmp sp8;
-    unsigned short count = FLD(unsigned short, mat, 0x2);
-    if (idx >= count) idx = count - 1;
+    if (idx >= FLD(unsigned short, mat, 0x2)) idx = FLD(unsigned short, mat, 0x2) - 1;
     void* entry;
-    if ((unsigned short)idx >= FLD(unsigned short, mat, 0x2)) {
+    if ((unsigned short)idx >= *(volatile unsigned short*)((char*)mat + 0x2)) {
         entry = 0;
     } else {
         entry = ((void**)FLD(void*, mat, 0x4))[(unsigned short)idx];
@@ -621,15 +615,14 @@ void* STR2_pt_GetFontDesc(K3D_material* mat, unsigned long idx) {
     if (obj == 0) return 0;
     fn_80025028(&sp8);
     fn_80025094(&sp8, 0x20, 0xa, 0);
-    void** vt = *(void***)obj;
-    ((void (*)(void*, STR2_FontTmp*))vt[0x11])(obj, &sp8);
+    ((STR2_FontObj*)obj)->Fill(&sp8);
     if (sp8.flag == 0) {
-        fn_80025120(&sp8, sp8.v0);
+        fn_80025120(&sp8);
         fn_80025044(&sp8, -1);
         return 0;
     }
     void* desc = *sp8.v0;
-    fn_80025120(&sp8, sp8.v0);
+    fn_80025120(&sp8);
     if (desc == 0) {
         fn_80025044(&sp8, -1);
         return 0;
@@ -669,8 +662,8 @@ extern "C" void fn_8006D598(const char* msg, ...);                              
 extern char lbl_8042CAB8[];                                                     // error message
 
 // Reserve n more letters in the STR2 letter buffer: grow capacity (+0x400 steps, max 0x10000) and realloc.
-// NONMATCHING: 97.8% the target enters the loop test with an extra `b` (rotated while); a counted while becomes bdnz
-// becomes a ctr loop in our build; this check-at-top form keeps the logic and registers exact
+// The step goes through a temporary (t = c + 0x400; check t; c = t): the plain `c += 0x400` makes the compiler turn the
+// while loop into a counted (bdnz) loop, which the original is not.
 long STR2_BeforeAddLetters(int n) {
     unsigned long need = STR2_D(unsigned short, 0x06) + n;
     unsigned long c = STR2_D(unsigned short, 0x04);
@@ -679,13 +672,13 @@ long STR2_BeforeAddLetters(int n) {
         return 0;
     }
     if (need <= c) return 1;
-    for (;;) {
-        c += 0x400;
-        if (c >= 0x10000) {
+    while (c < need) {
+        unsigned long t = c + 0x400;
+        if (t >= 0x10000) {
             fn_8006D598(lbl_8042CAB8);
             return 0;
         }
-        if (c >= need) break;
+        c = t;
     }
     STR2_D(unsigned short, 0x04) = (unsigned short)c;
     STR2_D(void*, 0x08) = fn_800404E8(lbl_804A807C, STR2_D(void*, 0x08), STR2_D(unsigned short, 0x04) * 2);
@@ -694,7 +687,6 @@ long STR2_BeforeAddLetters(int n) {
 
 extern "C" void fn_802AB9F8(void* d, void* s, unsigned long n);                // move bytes (memmove)
 
-// NONMATCHING: 97.7% the two int arguments take the other registers (r30/r31 swapped)
 // Open a gap of arg1 letters at arg0 in the letter buffer and shift the table1 entries at or after arg0.
 void STR2_ShiftLetters(int arg0, int arg1) {
     STR2_E1* e;
@@ -704,22 +696,23 @@ void STR2_ShiftLetters(int arg0, int arg1) {
     unsigned long bytes;
     src = (char*)STR2_D(void*, 0x08) + arg0 * 2;
     dst = src + arg1 * 2;
-    bytes = (STR2_D(unsigned short, 0x04) - (arg1 + arg0)) * 2;
+    bytes = (STR2_D(unsigned short, 0x04) - (arg0 + arg1)) * 2;
     fn_802AB9F8(dst, src, bytes);
-    STR2_D(unsigned short, 0x06) = (unsigned short)(STR2_D(unsigned short, 0x06) + (unsigned short)arg1);
+    unsigned long n16 = (unsigned short)arg1;
+    STR2_D(unsigned short, 0x06) = (unsigned short)(STR2_D(unsigned short, 0x06) + n16);
     e = STR2_D(STR2_E1*, 0x10);
     end = (STR2_E1*)((char*)e + STR2_D(unsigned short, 0x0c) * 0x48);
     for (; e < end; e++) {
         if (e->fl & 1) {
             unsigned short* h = (unsigned short*)((char*)e + 0x10);
-            if ((long)*h >= arg0) *h = (unsigned short)(*h + arg1);
+            if ((long)*h >= arg0) *h = (unsigned short)(*h + n16);
         }
     }
 }
 
 // Give table1 entry arg0 a string of arg1 letters (grows the entry in place when it already exists).
-// NONMATCHING: 98.7% register order of the grow-in-place path
 int STR2_AllocStringLetter(int arg0, int arg1) {
+    unsigned short off;
     if (arg0 < 0 || arg0 >= (long)STR2_D(unsigned short, 0x0c)) return -1;
     if (arg1 <= 0) return -1;
     STR2_E1* e = (STR2_E1*)(STR2_D(char*, 0x10) + arg0 * 0x48);
@@ -727,7 +720,7 @@ int STR2_AllocStringLetter(int arg0, int arg1) {
         if ((long)e->h12 >= arg1) return e->h12;
         int extra = arg1 - e->h12;
         if (STR2_BeforeAddLetters(extra) == 0) return -1;
-        unsigned short off = e->h10;
+        off = e->h10;
         STR2_ShiftLetters(off + e->h12, extra);
         e->h10 = off;
         e->h12 = (unsigned short)arg1;
@@ -746,7 +739,9 @@ extern "C" long fn_8003C100(const unsigned short* s);                           
 unsigned short* STD_wcscpy(unsigned short* d, const unsigned short* s);
 extern float lbl_8054F1F4;                                                          // default timer (1e-7)
 
-// NONMATCHING: 98.7% one compare operand order
+// Vector copy through a compiler-chosen float register (the hand-coded MTH_M_VecCopy reserves f0 for the whole function).
+#define STR2_M_VecCopyR(d, s) { register MTH_tt_Vector3* _d = (d); register const MTH_tt_Vector3* _s = (s); register float _t;     asm { psq_l _t, 0(_s), 0, 0; psq_st _t, 0(_d), 0, 0; psq_l _t, 8(_s), 1, 0; psq_st _t, 8(_d), 1, 0 } }
+
 long STR2_i_Create(long slot, unsigned short* text, MTH_tt_Vector3* pos, long len, float t, long a, long b, long c) {
     if (text == 0) return -1;
     if (slot == -1) {
@@ -763,10 +758,10 @@ long STR2_i_Create(long slot, unsigned short* text, MTH_tt_Vector3* pos, long le
     FLD(unsigned char, e, 0x16) = (unsigned char)(signed char)b;
     FLD(unsigned char, e, 0x14) = (unsigned char)(signed char)a;
     FLD(unsigned char, e, 0x15) = (unsigned char)(signed char)c;
-    if (t == 0.0f) t = lbl_8054F1F4;
+    t = t ? t : lbl_8054F1F4;
     FLD(float, e, 0x18) = t;
     FLD(unsigned long, e, 0x40) = 0;
-    MTH_M_VecCopy((MTH_tt_Vector3*)e, pos);
+    STR2_M_VecCopyR((MTH_tt_Vector3*)e, pos);
     FLD(unsigned long, e, 0x0c) &= ~0xEul;
     FLD(unsigned long, e, 0x0c) |= 2;
     return slot;
@@ -965,20 +960,19 @@ void STR_i32_ReadFrameParam_Analyse(unsigned short* unused, unsigned short* name
 }
 
 // Parse one "name=value" (or "name value") parameter up to '/', NUL or end, then hand it to the Analyse step.
-// NONMATCHING: 98.4% register order of the parameter copies
-int STR_i32_ReadFrameParam(unsigned short* p0, unsigned short* end0, STR2_tt_String_* s0) {
+int STR_i32_ReadFrameParam(unsigned short* p, unsigned short* end, STR2_tt_String_* s) {
     unsigned short name[0x80];
     unsigned short value[0x80];
-    unsigned short* p = p0;
-    unsigned short* end = end0;
-    STR2_tt_String_* s = s0;
-    unsigned short* start = p;
-    signed char nameLen = 0;
-    signed char valLen = 0;
-    int inValue = 0;
     int c;
-    while (*p != 0x2f && *p != 0 && p < end) {
-        c = *p;
+    signed char nameLen;
+    signed char valLen;
+    int inValue;
+    unsigned short* start;
+    start = p;
+    inValue = 0;
+    valLen = 0;
+    nameLen = 0;
+    while ((c = *p) != 0x2f && c != 0 && p < end) {
         if (c == 0x20) {
             if (nameLen != 0) {
                 value[valLen] = 0;

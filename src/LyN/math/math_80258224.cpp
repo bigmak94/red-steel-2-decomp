@@ -90,6 +90,15 @@ public:
     unsigned long f04;                                      // +0x04 flags
 };
 
+// Object at K3D root +0x42C -> +0x14: one data word, then the vptr (+0x04); slot 11 (+0x34) writes a position.
+struct K3D_ViewSrcBase_ { unsigned long w0; };
+class K3D_ViewSrc_ : public K3D_ViewSrcBase_ {
+public:
+    virtual void f0(); virtual void f1(); virtual void f2(); virtual void f3(); virtual void f4(); virtual void f5();
+    virtual void f6(); virtual void f7(); virtual void f8(); virtual void f9(); virtual void f10();
+    virtual void GetPos(MTH_tt_Vector3* out);
+};
+
 extern char lbl_804A807C[0x480];                            // K3D heap
 extern void* lbl_8054E178;                                  // K3D state root (K3D_S_)
 extern "C" void* fn_8001CBD8(void* heap, unsigned long size);
@@ -263,7 +272,6 @@ void GOM_skin::Destroy() {
     delete this;
 }
 
-// NONMATCHING: 96% register allocation in the vertex-loop pointers (logic verified)
 // ---- 0x802583E4: GOM_skin::ComputeVerticesPonderation(maxInfl) ----
 // Per vertex: gathers the (bone, weight) influences of every bone list (at most 8 each), keeps the maxInfl
 // strongest by removing the weakest (swap with the last slot), then normalizes the weights to sum 1.
@@ -288,26 +296,36 @@ K3D_geometric_tt_OneVertexPonderation<8>* GOM_skin::ComputeVerticesPonderation(u
     memset(cnt, 0, n20);
     memset(recs, 0, n20 * 0x28);
 
-    for (unsigned short b = 0; b < n24; b++) {
+    {
+    unsigned short v;
+    unsigned short b;
+    SKIN_item* it;
+    for (b = 0; b < n24; b++) {
         SKIN_tt_VertexPonderationList* l = pdrt[b];
-        SKIN_item* it = (SKIN_item*)l->items;
+        it = (SKIN_item*)l->items;
         SKIN_item* end = it + l->count;
         for (; it < end; it++) {
-            unsigned short v = it->v;
+            v = it->v;
+            K3D_geometric_tt_OneVertexPonderation<8>* r = &recs[v];
             if (cnt[v] < 8) {
-                recs[v].w[cnt[v]] = it->w;
-                recs[v].b[cnt[v]] = (unsigned char)b;
+                r->w[cnt[v]] = it->w;
+                r->b[cnt[v]] = (unsigned char)b;
                 cnt[v]++;
             }
         }
     }
+    }
 
-    for (unsigned long v = 0; v < n20; v++) {
-        K3D_geometric_tt_OneVertexPonderation<8>* r = &recs[v];
+    K3D_geometric_tt_OneVertexPonderation<8>* r;
+    unsigned long v;
+    for (v = 0; v < n20; v++) {
+        r = &recs[v];
         while (cnt[v] > maxInfl) {
+            unsigned long k;
+            unsigned long am;
             float mn = r->w[0];
-            unsigned long am = 0;
-            for (unsigned long k = 1; k < cnt[v]; k++) {
+            am = 0;
+            for (k = 1; k < cnt[v]; k++) {
                 if (mn > r->w[k]) {
                     am = k;
                     mn = r->w[k];
@@ -354,20 +372,18 @@ void GOM_skin::SelectLOD(unsigned char i) {
     idx30 = s->idx1c;
 }
 
-// NONMATCHING: 97% this/sel register assignment (logic verified)
 // ---- 0x80258760: GOM_skin::ApplyLOD: picks the LOD from the camera distance (lod[i].dist thresholds), adds the
 // render-state bias b64, clamps to 0..3, drops LODs with no threshold and selects it ----
 unsigned char GOM_skin::ApplyLOD() {
     MTH_tt_Vector3 sp20, sp14, sp8;
-    void** vt = *(void***)(*(char**)(*(char**)((char*)lbl_8054E178 + 0x42c) + 0x14) + 4);
-    ((void (*)(void*, MTH_tt_Vector3*, void*))vt[0x34 / 4])(*(char**)(*(char**)((char*)lbl_8054E178 + 0x42c) + 0x14), &sp8, lbl_8054E178);
+    (*(K3D_ViewSrc_**)(*(char**)((char*)lbl_8054E178 + 0x42c) + 0x14))->GetPos(&sp8);
     float d = lbl_8054E194->f32_ComputeVisibilityDistance(&sp14, &sp20, (const MTH_tt_TrMatrix*)(*(char**)((char*)lbl_8054E178 + 0x430) + 0x28));
 
     long sel = 0;
-    if (lod[0].dist != 0.0f && d > lod[0].dist) {
+    if (lod[0].dist && d > lod[0].dist) {
         sel = 1;
         for (long i = 1; i < 4; i++) {
-            if (lod[i].dist == 0.0f) {
+            if (!lod[i].dist) {
                 sel--;
                 break;
             }
@@ -375,14 +391,14 @@ unsigned char GOM_skin::ApplyLOD() {
             sel++;
         }
     }
-    unsigned long w104 = *(unsigned long*)((char*)lbl_8054E178 + 0x104);
-    if (w104 == *(unsigned long*)((char*)lbl_8054E178 + 0x110) || w104 == *(unsigned long*)((char*)lbl_8054E178 + 0x12c)) {
+    if (*(unsigned long*)((char*)lbl_8054E178 + 0x104) == *(unsigned long*)((char*)lbl_8054E178 + 0x110) ||
+        *(unsigned long*)((char*)lbl_8054E178 + 0x104) == *(unsigned long*)((char*)lbl_8054E178 + 0x12c)) {
         sel += (signed char)b64;
     }
     if (sel >= 4) sel = 3;
     if (sel <= 0) sel = 0;
     for (long c = sel; c > 0; c--) {
-        if (lod[sel].dist != 0.0f) break;
+        if (lod[sel].dist) break;
         sel--;
     }
     SelectLOD((unsigned char)sel);
@@ -394,14 +410,24 @@ extern "C" long fn_8003BD54(const void* a, const void* b, unsigned char n);
 bool f32_IsEqualEpsilon(float a, float b, float eps);
 float f32_MyInv(float x);
 
-// NONMATCHING: 92% register allocation and loop shapes (logic verified against every call and branch)
+// Stitch compare (inlined in the original: its arguments, f10 included, are read before fn_8003BD54).
+inline __attribute__((always_inline)) bool SKIN_StitchEqual(K3D_geometric_tt_OneVertexPonderation<8>* a, SKIN_stitch_* b,
+                                                         unsigned char n, float eps) {
+    if (fn_8003BD54(a->b, b->b, n) != 0) return false;
+    for (unsigned long k = 0; k < n; k++) {
+        if (!f32_IsEqualEpsilon(a->w[k], b->w[k], eps)) return false;
+    }
+    return true;
+}
+
+// NONMATCHING: 95.5% register allocation (saved-GPR order) and one CSE'd ponds+i in the append branch (logic verified)
 // ---- 0x802588AC: GOM_skin::GenerateStitchList(flags, ponderations): builds the stitch table (4 weights + 4 bones per
 // entry) of the vertices. Phases: unique stitches per vertex (weights within epsilon), optional merge of weights
 // per stitch (0x80000), optional normalization by the stitch use count (0x80000 path), and for 0x100000: thresholding
 // (f18), bone sort, compaction, merge of close stitches (f10/f14), averaging (0x200000), and the final trim ----
 void GOM_skin::GenerateStitchList(unsigned long flags, K3D_geometric_tt_OneVertexPonderation<8>* ponds) {
     bool given = (ponds != 0);
-    if (!given) {
+    if (ponds == 0) {
         ponds = ComputeVerticesPonderation(n26);
     }
     if (ponds == 0) {
@@ -412,28 +438,15 @@ void GOM_skin::GenerateStitchList(unsigned long flags, K3D_geometric_tt_OneVerte
     idx30 = (unsigned short*)fn_8001CBD8(lbl_804A807C, n20 * 2);
     memcpy(stitch28, ponds, 0x10);
     memcpy((char*)stitch28 + 0x10, (char*)ponds + 0x20, 4);
-    idx30[0] = 0;
-    n2c = 1;
+    idx30[0] = n2c++;
 
     for (unsigned long i = 1; i < n20; i++) {
-        K3D_geometric_tt_OneVertexPonderation<8>* rec = ponds + i;
-        long s = (long)n2c - 1;
-        long off = s * 0x14;
+        long off;
+        long s;
+        s = (long)n2c - 1;
+        off = s * 0x14;
         while (s >= 0) {
-            SKIN_stitch_* cand = (SKIN_stitch_*)((char*)stitch28 + off);
-            bool ok;
-            if (fn_8003BD54(rec->b, cand->b, n26) != 0) {
-                ok = false;
-            } else {
-                ok = true;
-                for (unsigned long k = 0; k < n26; k++) {
-                    if (!f32_IsEqualEpsilon(rec->w[k], cand->w[k], f10)) {
-                        ok = false;
-                        break;
-                    }
-                }
-            }
-            if (ok) {
+            if (SKIN_StitchEqual(ponds + i, (SKIN_stitch_*)((char*)stitch28 + off), n26, f10)) {
                 break;
             }
             s--;
@@ -442,10 +455,9 @@ void GOM_skin::GenerateStitchList(unsigned long flags, K3D_geometric_tt_OneVerte
         if (s != -1) {
             idx30[i] = (unsigned short)s;
         } else {
-            memcpy((char*)stitch28 + n2c * 0x14, rec, 0x10);
-            memcpy((char*)stitch28 + n2c * 0x14 + 0x10, (char*)rec + 0x20, 4);
-            idx30[i] = n2c;
-            n2c++;
+            memcpy((char*)stitch28 + n2c * 0x14, ponds + i, 0x10);
+            memcpy((char*)stitch28 + n2c * 0x14 + 0x10, (char*)(ponds + i) + 0x20, 4);
+            idx30[i] = n2c++;
         }
     }
 
@@ -488,9 +500,9 @@ void GOM_skin::GenerateStitchList(unsigned long flags, K3D_geometric_tt_OneVerte
         return;
     }
 
-    unsigned short oldN = n2c;
     SKIN_stitch_* old = stitch28;
     unsigned short* map = (unsigned short*)fn_80040290(lbl_804A807C, n2c * 2);
+    unsigned short oldN = n2c;
     if (f18 != 0.0f) {
         for (unsigned long i = 0; i < oldN; i++) {
             SKIN_stitch_* c = (SKIN_stitch_*)((char*)old + i * 0x14);
@@ -634,7 +646,7 @@ void Priv_ReadDOEu8(unsigned char* dst, void** cur, unsigned char mode, const ch
 unsigned char Priv_Readi8(void** cur, unsigned char mode, const char* name);
 extern "C" void fn_80040488(void* heap, void* p);
 
-// NONMATCHING: 99.9% register allocation of the cursor and the loop pointers (logic verified)
+// NONMATCHING: 99.9% register allocation of the second count (n2c) only (logic verified)
 // ---- 0x8025918C: GOM_skin::po_CreateFromBuffer(cur): reads the skin header (version in the first word), the
 // bone lists (0x48 each: bone, count, matrix, items with 4 zero padding entries), the LOD table and the stitches ----
 GOM_skin* GOM_skin::po_CreateFromBuffer(unsigned long** cur) const {
@@ -726,7 +738,7 @@ GOM_skin* GOM_skin::po_CreateFromBuffer(unsigned long** cur) const {
     K3D_geometric_tt_OneVertexPonderation<8>* pon = 0;
     for (long i = 3; i >= 0; i--) {
         p->SelectLOD((unsigned char)i);
-        if (i != 0 && p->lod[i].dist == 0.0f) {
+        if (i != 0 && !p->lod[i].dist) {
             p->f04 &= 0xFFFFFFFD;
         }
         if ((p->f04 & 2) != 0) {
@@ -848,29 +860,31 @@ void GOM_spring::Destroy() {
 // ---- 0x80259A58: GOM_spring::~GOM_spring (deleting variant generated by the compiler) ----
 GOM_spring::~GOM_spring() {
 }
-// NONMATCHING: 95% register allocation and the paired-single matrix build order (logic verified)
 // ---- 0x80259AB4: GOM_spring::ComputeForces(inst, dt): per particle, clears the force (v3c) and adds the terms of the
 // flags: 0x10000 inverse-mass scaled sp34, 0x200000 scaled sp28, 0x40000 transformed (prev, pos) offsets, 0x80000 zone
 // forces, 0x20000 |dot| damping (fn_8018D758), then 0x100000 Verlet (pos - prev) or velocity damping; without 0x100000
 // the spring links push their two particles apart / together. (dt is not read by the target) ----
 void GOM_spring::ComputeForces(GOM_tt_SpringInstance* inst, float dt) {
-    MTH_tt_Vector3 sp70, sp7C, sp88;
+    MTH_tt_Vector3 sp88, sp7C, sp70;
     float sp98[16];
     K3D_tt_GZone spD8[32];
-    MTH_tt_Vector3 sp10, sp1C, sp28, sp34, sp40, sp4C, sp58, sp64;
+    MTH_tt_Vector3 sp64, sp58, sp4C, sp40, sp34, sp28, sp1C, sp10;
+    unsigned long i;
+    GOM_tt_SpringParticle* q;
+    GOM_tt_SpringParticle* parts;
     unsigned long nz = 0;
 
-    sp34.x = 0.0f;
-    sp34.y = 0.0f;
-    sp34.z = 0.0f;
+    // sp34 = (0,0,0): the original zeroes it with integer stores
+    *(long*)&sp34.x = 0;
+    *(long*)&sp34.y = 0;
+    *(long*)&sp34.z = 0;
     if ((f04 & 0x80000) != 0) {
-        char* o = *(char**)(*(char**)((char*)lbl_8054E178 + 0x42c) + 0x14);
-        void** vt = *(void***)(o + 4);
-        ((void (*)(void*, MTH_tt_Vector3*))vt[0x34 / 4])(o, &sp70);
+        (*(K3D_ViewSrc_**)(*(char**)((char*)lbl_8054E178 + 0x42c) + 0x14))->GetPos(&sp70);
         nz = ((K3D*)lbl_8054E178)->GZone_GetForMatrixTransform(spD8, zoneA, zoneB, zoneC,
                                                               *(MTH_tt_TrMatrix**)((char*)lbl_8054E178 + 0x440), &sp7C, &sp88, 1);
     }
 
+    parts = inst->parts;
     {
         register const float* s6 = (const float*)((const char*)*(MTH_tt_TrMatrix**)((char*)lbl_8054E178 + 0x440) + 0x40);
         register float* d23 = sp98;
@@ -914,15 +928,14 @@ void GOM_spring::ComputeForces(GOM_tt_SpringInstance* inst, float dt) {
         fn_80033584(&sp40, &sp40);
     }
 
-    GOM_tt_SpringParticle* q = inst->parts;
-    for (unsigned long i = 0; i < geo->nVerts; i++) {
+    q = parts;
+    for (i = 0; i < geo->nVerts; i++, q++) {
         fn_8001594C(&q->v3c);
         if ((f04 & 0x10000) != 0) {
-            float im = invmass[i];
-            if (0.0f != im) {
-                q->v3c.x = sp34.x / im;
-                q->v3c.y = sp34.y / im;
-                q->v3c.z = sp34.z / im;
+            if (0.0f != invmass[i]) {
+                q->v3c.x = sp34.x / invmass[i];
+                q->v3c.y = sp34.y / invmass[i];
+                q->v3c.z = sp34.z / invmass[i];
             }
         }
         MTH_tt_Vector3* vtx = ((MTH_tt_Vector3*)*(char**)((char*)lbl_8054E178 + 0x444)) + i;
@@ -963,14 +976,17 @@ void GOM_spring::ComputeForces(GOM_tt_SpringInstance* inst, float dt) {
             q->v3c.y = -((inst->f20[0] * q->vel.y) - q->v3c.y);
             q->v3c.z = -((inst->f20[0] * q->vel.z) - q->v3c.z);
         }
-        q++;
     }
 
     if ((f04 & 0x100000) == 0) {
-        GOM_tt_SpringLink* lk = links;
-        for (unsigned long li = 0; li < nLinks; li++) {
-            GOM_tt_SpringParticle* pa = inst->parts + lk->a;
-            GOM_tt_SpringParticle* pb = inst->parts + lk->b;
+        GOM_tt_SpringParticle* pa;
+        unsigned long li;
+        GOM_tt_SpringParticle* pb;
+        GOM_tt_SpringLink* lk;
+        lk = links;
+        for (li = 0; li < nLinks; li++, lk++) {
+            pa = parts + lk->a;
+            pb = parts + lk->b;
             fn_80010CE0(&sp64, &pa->pos, &pb->pos);
             float len = PSVECMag(&sp64);
             if (len > 0.0001f) {
@@ -983,78 +999,91 @@ void GOM_spring::ComputeForces(GOM_tt_SpringInstance* inst, float dt) {
                 MTH_Vec3Add(&pa->v3c, &pa->v3c, &sp4C);
                 fn_80010CE0(&pb->v3c, &pb->v3c, &sp4C);
             }
-            lk++;
         }
     }
 }
 
-// NONMATCHING: 90% position update and psq copies scheduled differently
+// Vector copy through compiler-allocated paired-single registers (MTH_M_VecCopy hard-codes f0).
+#define SPR_VecCopy(d, s) { register MTH_tt_Vector3* _d = (d); register const MTH_tt_Vector3* _s = (s); register float _b, _a; \
+    asm { psq_l _a, 0(_s), 0, 0; psq_st _a, 0(_d), 0, 0; psq_l _b, 8(_s), 1, 0; psq_st _b, 8(_d), 1, 0 } }
+
 // ---- 0x8025A070: GOM_spring::VerletIntegrate: position-Verlet step (pos += pos - prev + dt^2 * force) for particles
 // with a nonzero inverse mass and a nonzero dt; then prev = old pos and the deformed vertex is written ----
 void GOM_spring::VerletIntegrate(GOM_tt_SpringInstance* inst, float dt) {
+    MTH_tt_Vector3* po;
+    MTH_tt_Vector3* cur;
+    GOM_tt_SpringParticle* q;
+    unsigned long i;
+    MTH_tt_Vector3* vtx;
+    MTH_tt_Vector3 old;
     if (invmass != 0) {
         UseCBVertex();
-        MTH_tt_Vector3* vtx = *(MTH_tt_Vector3**)((char*)lbl_8054E178 + 0x444);
-        GOM_tt_SpringParticle* q = inst->parts;
-        MTH_tt_Vector3 old;
-        for (unsigned long i = 0; i < geo->nVerts; i++) {
-            MTH_M_VecCopy(&old, &q->pos);
-            if (invmass[i] != 0.0f && dt != 0.0f) {
+        vtx = *(MTH_tt_Vector3**)((char*)lbl_8054E178 + 0x444);
+        q = inst->parts;
+        for (i = 0; i < geo->nVerts; i++) {
+            po = &old;
+            SPR_VecCopy(po, &q->pos);
+            if (invmass[i] && dt) {
                 q->pos.x = q->pos.x + ((q->pos.x - q->prev.x) + dt * (q->v3c.x * dt));
                 q->pos.y = q->pos.y + ((q->pos.y - q->prev.y) + dt * (q->v3c.y * dt));
                 q->pos.z = q->pos.z + ((q->pos.z - q->prev.z) + dt * (q->v3c.z * dt));
             }
-            MTH_M_VecCopy(&q->prev, &old);
-            MTH_M_VecCopy(&q->v30, vtx);
-            MTH_M_VecCopy(vtx, &q->pos);
-            vtx++;
+            SPR_VecCopy(&q->prev, po);
+            SPR_VecCopy(&q->v30, vtx);
+            cur = vtx++;
+            SPR_VecCopy(cur, &q->pos);
             q++;
         }
     }
 }
 
-// NONMATCHING: 79% prev/vertex copies are scheduled inline in the target (psq interleaved with the math)
 // ---- 0x8025A1D8: GOM_spring::EulerIntegrate: explicit Euler step of every particle, then writes the new positions
 // to the deformed vertex array (root +0x444) ----
 void GOM_spring::EulerIntegrate(GOM_tt_SpringInstance* inst, float dt) {
+    MTH_tt_Vector3* cur;
+    GOM_tt_SpringParticle* q;
+    unsigned long i;
+    MTH_tt_Vector3* vtx;
     if (invmass != 0) {
         UseCBVertex();
-        MTH_tt_Vector3* vtx = *(MTH_tt_Vector3**)((char*)lbl_8054E178 + 0x444);
-        GOM_tt_SpringParticle* q = inst->parts;
-        for (unsigned long i = 0; i < geo->nVerts; i++) {
+        vtx = *(MTH_tt_Vector3**)((char*)lbl_8054E178 + 0x444);
+        q = inst->parts;
+        for (i = 0; i < geo->nVerts; i++) {
             float f2 = dt * invmass[i];
+            SPR_VecCopy(&q->prev, &q->pos);
             q->vel.x += q->v3c.x * f2;
             q->vel.y += q->v3c.y * f2;
             q->vel.z += q->v3c.z * f2;
-            MTH_M_VecCopy(&q->prev, &q->pos);
             q->pos.x += q->vel.x * dt;
             q->pos.y += q->vel.y * dt;
             q->pos.z += q->vel.z * dt;
-            MTH_M_VecCopy(&q->v30, vtx);
-            MTH_M_VecCopy(vtx, &q->pos);
-            vtx++;
+            SPR_VecCopy(&q->v30, vtx);
+            cur = vtx++;
+            SPR_VecCopy(cur, &q->pos);
             q++;
         }
     }
 }
 
-// NONMATCHING: 88% stack frame and register allocation of the sp locals (logic verified)
 // ---- 0x8025A30C: GOM_spring::GZoneCollide: pushes the particles and their deformed vertices out of a zone
-// (type 0 sphere, type 1 capsule along the axis) and removes the velocity component into the zone ----
+// (type 0 sphere, type 1 capsule along the axis) and removes the velocity component into the zone. sp38 is a dead
+// copy of the axis kept by the original ----
 void GOM_spring::GZoneCollide(K3D_tt_GZone* z, GOM_tt_SpringInstance* inst) {
-    MTH_tt_Vector3 sp2C, sp20, sp14, sp8, sp44;
+    MTH_tt_Vector3 sp44, sp38, sp2C, sp20, sp14, sp8;
     if (z->type == 0) {
-        MTH_M_VecCopy(&sp44, &z->center);
-        MTH_tt_Vector3* vtx = *(MTH_tt_Vector3**)((char*)lbl_8054E178 + 0x444);
-        GOM_tt_SpringParticle* q = inst->parts;
-        for (unsigned long i = 0; i < geo->nVerts; i++) {
-            if (!(invmass[i] < lbl_8054F270)) {
+        unsigned long i;
+        MTH_tt_Vector3* vtx;
+        GOM_tt_SpringParticle* q;
+        SPR_VecCopy(&sp44, &z->center);
+        q = inst->parts;
+        vtx = *(MTH_tt_Vector3**)((char*)lbl_8054E178 + 0x444);
+        for (i = 0; i < geo->nVerts; i++, q++, vtx++) {
+            if (!(invmass[i] < 0.001f)) {
                 fn_80010CE0(&sp2C, vtx, &sp44);
                 float pen = PSVECMag(&sp2C) - z->radius;
                 if (pen < 0.0f) {
                     fn_80033584(&sp20, &sp2C);
-                    float dt = MTH_f32_Vec3DotProduct(&sp20, &q->vel);
-                    fn_80015FD4(&sp20, &sp20, dt);
+                    fn_80015FD4(&sp20, &sp20, MTH_f32_Vec3DotProduct(&sp20, &q->vel));
                     fn_80010CE0(&q->vel, &q->vel, &sp20);
                     fn_80033584(&sp2C, &sp2C);
                     fn_80015FD4(&sp2C, &sp2C, -pen);
@@ -1062,23 +1091,25 @@ void GOM_spring::GZoneCollide(K3D_tt_GZone* z, GOM_tt_SpringInstance* inst) {
                     MTH_Vec3Add(&q->pos, &q->pos, &sp2C);
                 }
             }
-            q++;
-            vtx++;
         }
     } else if (z->type == 1) {
-        MTH_M_VecCopy(&sp44, &z->center);
-        MTH_M_VecCopy(&sp14, &z->center);
-        MTH_M_VecCopy(&sp8, &z->axis);
-        float halfLen = z->halfLen;
-        float radius = z->radius;
-        MTH_tt_Vector3* vtx = *(MTH_tt_Vector3**)((char*)lbl_8054E178 + 0x444);
-        GOM_tt_SpringParticle* q = inst->parts;
-        for (unsigned long i = 0; i < geo->nVerts; i++) {
-            if (!(invmass[i] < lbl_8054F270)) {
+        unsigned long i;
+        MTH_tt_Vector3* vtx;
+        GOM_tt_SpringParticle* q;
+        float proj, halfLen, radius;
+        SPR_VecCopy(&sp44, &z->center);
+        SPR_VecCopy(&sp14, &sp44);
+        SPR_VecCopy(&sp38, &z->axis);
+        SPR_VecCopy(&sp8, &sp38);
+        halfLen = z->halfLen;
+        radius = z->radius;
+        q = inst->parts;
+        vtx = *(MTH_tt_Vector3**)((char*)lbl_8054E178 + 0x444);
+        for (i = 0; i < geo->nVerts; i++, q++, vtx++) {
+            if (!(invmass[i] < 0.001f)) {
                 fn_80010CE0(&sp2C, vtx, &sp14);
-                float proj = MTH_f32_Vec3DotProduct(&sp2C, &sp8);
+                proj = MTH_f32_Vec3DotProduct(&sp2C, &sp8);
                 if (!(proj > halfLen + radius)) {
-                    bool hit = false;
                     if (fn_80016250(proj) > halfLen) {
                         if (proj > 0.0f) {
                             MTH_Vec3AddScale(&sp2C, &sp14, &sp8, halfLen);
@@ -1087,33 +1118,25 @@ void GOM_spring::GZoneCollide(K3D_tt_GZone* z, GOM_tt_SpringInstance* inst) {
                         }
                         fn_80010CE0(&sp44, &q->pos, &sp2C);
                         float d = PSVECMag(&sp44);
-                        if (!(d > radius)) {
-                            fn_80015FD4(&sp44, &sp44, radius / d);
-                            MTH_Vec3Add(&q->pos, &sp2C, &sp44);
-                            fn_80033584(&sp20, &sp44);
-                            hit = true;
-                        }
+                        if (d > radius) goto next;
+                        fn_80015FD4(&sp44, &sp44, radius / d);
+                        MTH_Vec3Add(&q->pos, &sp2C, &sp44);
+                        fn_80033584(&sp20, &sp44);
                     } else {
                         fn_80015FD4(&sp2C, &sp8, proj);
                         MTH_Vec3Add(&sp2C, &sp2C, &sp14);
                         fn_80010CE0(&sp44, &q->pos, &sp2C);
                         float d = PSVECMag(&sp44);
-                        if (!(d > radius)) {
-                            fn_80015FD4(&sp44, &sp44, radius / d);
-                            MTH_Vec3Add(&q->pos, &sp2C, &sp44);
-                            fn_80033584(&sp20, &sp44);
-                            hit = true;
-                        }
+                        if (d > radius) goto next;
+                        fn_80015FD4(&sp44, &sp44, radius / d);
+                        MTH_Vec3Add(&q->pos, &sp2C, &sp44);
+                        fn_80033584(&sp20, &sp44);
                     }
-                    if (hit) {
-                        float dt = MTH_f32_Vec3DotProduct(&sp20, &q->vel);
-                        fn_80015FD4(&sp20, &sp20, dt);
-                        fn_80010CE0(&q->vel, &q->vel, &sp20);
-                    }
+                    fn_80015FD4(&sp20, &sp20, MTH_f32_Vec3DotProduct(&sp20, &q->vel));
+                    fn_80010CE0(&q->vel, &q->vel, &sp20);
                 }
             }
-            q++;
-            vtx++;
+        next:;
         }
     }
 }

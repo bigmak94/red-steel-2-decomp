@@ -265,6 +265,19 @@ void GXSetProjection(void*, unsigned long);
 void GXLoadPosMtxImm(void*, unsigned long);
 }
 
+// Cached GXSetZTexture setter (state +0x1E8 op, +0x1EC fmt, +0x1F0 bias): the original inlines it with the arguments
+// read back from the cache through a const reference (keeps the self-compares, gives the register order).
+struct WGL_ZTexState_ { long op; long fmt; unsigned long bias; };
+inline __attribute__((always_inline)) void WGL_SetZTextureCached_(const WGL_ZTexState_& z) {
+    WGL_HW_States* R = (WGL_HW_States*)lbl_8054E1C8;
+    if (R->m1e8 != z.op || R->m1f0 != z.bias || R->m1ec != z.fmt || R->m00 != 0) {
+        fn_8033FC30(z.op, z.fmt, z.bias);
+        R->m1e8 = z.op;
+        R->m1ec = z.fmt;
+        R->m1f0 = z.bias;
+    }
+}
+
 void WGL_ComputeViewportFrom2DBV(WGL_tt_2DBV_* bv, WGL_tt_Viewport_* vp, float f);
 void AFX_SaveRS(WGL_HW_States* s);
 void AFX_RestoreRS(WGL_HW_States* s);
@@ -296,20 +309,17 @@ extern "C" long fn_8020B850() {
 }
 
 // ---- K3D_renderer_WiiGlow ----
-// NONMATCHING: 98.8% register numbering of the z-mode locals (logic verified, incl. the dead self-compares)
 void K3D_renderer_WiiGlow::StartObject() {
     unsigned long on = 0;
     if ((FLD(unsigned long, lbl_8054E178, 0x418) & 0x10) != 0 && FLD(long, lbl_8054E178, 0x5bc) != 0) on = 1;
     lbl_8054E178->RSFogged(on);
-    long en = 0;
-    long func = ((WGL_HW_States*)lbl_8054E1C8)->m1ec;
-    unsigned long upd = ((WGL_HW_States*)lbl_8054E1C8)->m1f0;
-    WGL_HW_States* st = (WGL_HW_States*)lbl_8054E1C8;
-    if (st->m1e8 != en || st->m1f0 != upd || st->m1ec != func || st->m00 != 0) {
-        fn_8033FC30(en, func, upd);
-        st->m1e8 = en;
-        st->m1ec = func;
-        st->m1f0 = upd;
+    {
+        WGL_HW_States* R = (WGL_HW_States*)lbl_8054E1C8;
+        WGL_ZTexState_ z;
+        z.bias = R->m1f0;
+        z.fmt = R->m1ec;
+        z.op = 0;
+        WGL_SetZTextureCached_(z);
     }
     FLD(long, lbl_8054E178, 0x4d8) = 0;
     if (FLD(long, lbl_8054E178, 0x430) != 0) fn_80267E68();
@@ -478,20 +488,17 @@ extern "C" long fn_8020C178() {
 extern "C" void fn_8020C180() {
 }
 
-// NONMATCHING: 98.5% register numbering of the z-mode locals (logic verified, incl. the dead self-compares)
 void K3D_renderer_WiiRefraction::StartObject() {
     unsigned long on = 0;
     if ((FLD(unsigned long, lbl_8054E178, 0x418) & 0x10) != 0 && FLD(long, lbl_8054E178, 0x5bc) != 0) on = 1;
     lbl_8054E178->RSFogged(on);
-    long en = 0;
-    long func = ((WGL_HW_States*)lbl_8054E1C8)->m1ec;
-    unsigned long upd = ((WGL_HW_States*)lbl_8054E1C8)->m1f0;
-    WGL_HW_States* st = (WGL_HW_States*)lbl_8054E1C8;
-    if (st->m1e8 != en || st->m1f0 != upd || st->m1ec != func || st->m00 != 0) {
-        fn_8033FC30(en, func, upd);
-        st->m1e8 = en;
-        st->m1ec = func;
-        st->m1f0 = upd;
+    {
+        WGL_HW_States* R = (WGL_HW_States*)lbl_8054E1C8;
+        WGL_ZTexState_ z;
+        z.bias = R->m1f0;
+        z.fmt = R->m1ec;
+        z.op = 0;
+        WGL_SetZTextureCached_(z);
     }
     FLD(long, lbl_8054E178, 0x4d8) = 0;
     if (FLD(long, lbl_8054E178, 0x430) != 0) fn_80267E68();
