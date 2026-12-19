@@ -29,6 +29,20 @@ struct BV_BoundingVolume {
     unsigned long u32_Load(char* p);
 };
 
+// Virtual-call view of a bounding volume: the non-virtual base holds the kind word at 0x00, so the vptr is at
+// 0x04 (slot N at vptr + 8 + 4*N). Slot 1 = deleting destructor, slot 23 = the "built" query of AfterBuild.
+struct BV_VCallBase { unsigned long kind; };
+struct BV_VCall : BV_VCallBase {
+    virtual void Slot0();
+    virtual void DeletingDtor(short flag);
+    virtual void Slot2(); virtual void Slot3(); virtual void Slot4(); virtual void Slot5(); virtual void Slot6();
+    virtual void Slot7(); virtual void Slot8(); virtual void Slot9(); virtual void Slot10(); virtual void Slot11();
+    virtual void Slot12(); virtual void Slot13(); virtual void Slot14(); virtual void Slot15(); virtual void Slot16();
+    virtual void Slot17(); virtual void Slot18(); virtual void Slot19(); virtual void Slot20(); virtual void Slot21();
+    virtual void Slot22();
+    virtual long Slot23();
+};
+
 struct BV_AABox : BV_BoundingVolume {
     MTH_tt_Vector3 center;   // 0x10
     MTH_tt_Vector3 size;     // 0x1C
@@ -74,17 +88,20 @@ struct BV_Infinite : BV_BoundingVolume {
         BVI_Root* root = (BVI_Root*)lbl_8054DB40;
         unsigned long i = 0;
         while (i < root->count) {
-            BVI_Page* page = root->pages[i];
-            unsigned long off = (unsigned long)((char*)pv - page->items) >> 4;
+            unsigned long off;
             int ok;
+            unsigned long prev;
+            unsigned long cur;
+            BVI_Page* page;
+            page = root->pages[i];
+            off = (unsigned long)((char*)pv - page->items) >> 4;
             if (off < page->capacity) {
-                ok = 1;
                 if (page->freeHead == 0xFFFFFFFF || off < page->freeHead) {
                     *(unsigned long*)(page->items + off * 16) = page->freeHead;
                     page->freeHead = off;
                 } else {
-                    unsigned long prev = page->freeHead;
-                    unsigned long cur = *(unsigned long*)(page->items + prev * 16);
+                    prev = page->freeHead;
+                    cur = *(unsigned long*)(page->items + prev * 16);
                     while (cur != 0xFFFFFFFF && cur < off) {
                         prev = cur;
                         cur = *(unsigned long*)(page->items + cur * 16);
@@ -93,6 +110,7 @@ struct BV_Infinite : BV_BoundingVolume {
                     *(unsigned long*)(page->items + off * 16) = cur;
                 }
                 page->used = page->used - 1;
+                ok = 1;
             } else {
                 ok = 0;
             }
@@ -105,9 +123,7 @@ struct BV_Infinite : BV_BoundingVolume {
                     unsigned long bo = 0;
                     while (j < pg->capacity) {
                         if (fh == 0xFFFFFFFF || j < fh) {
-                            char* item = pg->items + bo;
-                            void* vp = *(void**)(item + 4);
-                            ((void (*)(void*, short))((void**)vp)[3])(item, -1);
+                            ((BV_VCall*)(pg->items + bo))->DeletingDtor(-1);
                         } else {
                             fh = *(unsigned long*)(pg->items + fh * 16);
                         }
@@ -163,20 +179,11 @@ void BV_AABox::GetDistFromAABox(const MTH_tt_TrMatrix&, const MTH_tt_Vector3& v1
     fn_80010CE0(&tmp, &tmp, &v2);
     fn_80010CE0(&t14, &tmp, &size);
     MTH_Vec3Add(&t8, &tmp, &size);
-    // max(x, y) as fsub + fsel (the engine's max pattern); each step stores through the reference.
-    register float dd, x1, x2, x0;
-    x0 = t14.x; x1 = t14.y;
-    asm { fsubs dd, x0, x1; fsel dd, dd, x0, x1; frsp x0, dd }
-    b = x0;
-    x2 = t14.z;
-    asm { fsubs dd, x0, x2; fsel dd, dd, x0, x2; frsp dd, dd }
-    b = dd;
-    x0 = t8.x; x1 = t8.y;
-    asm { fsubs dd, x0, x1; fsel dd, dd, x0, x1; frsp x0, dd }
-    a = x0;
-    x2 = t8.z;
-    asm { fsubs dd, x0, x2; fsel dd, dd, x0, x2; frsp dd, dd }
-    a = dd;
+    // b = max(t14.x, t14.y, t14.z), a = max(t8.x, t8.y, t8.z) (fsub + fsel; each step stores through the reference)
+    b = (float)__fsel(t14.x - t14.y, t14.x, t14.y);
+    b = (float)__fsel(b - t14.z, b, t14.z);
+    a = (float)__fsel(t8.x - t8.y, t8.x, t8.y);
+    a = (float)__fsel(a - t8.z, a, t8.z);
 }
 
 void MTH_Vec3AbsEqual(MTH_tt_Vector3* v) {
@@ -190,9 +197,9 @@ void MTH_Vec3AbsEqual(MTH_tt_Vector3* v) {
 // dont_inline: the target calls MTH_Vec3AbsEqual (defined just above) out of line.
 #pragma push
 #pragma dont_inline on
-// NONMATCHING: 88% scheduling of the inlined paired-single code (logic verified; register declaration order found by
-// search). The target fuses the row-3 translation transform (-t * R^T) and the box-center transform into one scheduled
-// block (the center is loaded from this+0x10 in that block); this source keeps them as separate asm blocks.
+// NONMATCHING: 98.3% FPR allocation of the inlined paired-single code (same instructions; logic verified). The
+// register-variable declaration order was found by search (it also steers the scheduling of the two asm blocks,
+// which the compiler interleaves); a few FPRs are still swapped (x7/vJ, x4/q2, vE/one/x3) and no single swap fixes it.
 // T = orthonormal inverse of the OOBox frame m (rows = transposed 3x3, translation row = -t * R^T, column 3 =
 // 0,0,0,1), then out = |center * T| (box center in the OOBox frame), minus the OOBox half size v; dots = |R*size|
 // (this box's half extents projected on the OOBox axes). b = max(out - dots), a = max(out + dots).
@@ -207,32 +214,32 @@ void BV_AABox::GetDistFromOOBox(const MTH_tt_TrMatrix&, const MTH_tt_Matrix44& m
         register const float* i = (const float*)&m;
         register float* o = (float*)&T;
         register float* t = (float*)&T + 12;
-        register float w0;
-        register float z = 0.0f;
         register float x3;
+        register float z = 0.0f;
         register float p2;
-        register float p4;
         register float vB;
+        register float p4;
         register float x4;
+        register float vC;
         register float p5;
+        register float x1;
         register float p3;
         register float p0;
-        register float vC;
-        register float x1;
+        register float x2;
         register float vA;
+        register float w0;
         register float vK;
         register float vH;
-        register float x2;
-        register float x7;
-        register float x5;
         register float x0;
+        register float x7;
         register float vD;
         register float vF;
         register float one = 1.0f;
         register float q2;
+        register float vE;
         register float x6;
         register float vJ;
-        register float vE;
+        register float x5;
         register float p1;
         asm {
             psq_l vA, 0x0(i), 0, 0
@@ -318,44 +325,33 @@ void BV_AABox::GetDistFromOOBox(const MTH_tt_TrMatrix&, const MTH_tt_Matrix44& m
     fn_80010CE0(&out, &out, &v);
     fn_80010CE0(&t14, &out, &dots);
     MTH_Vec3Add(&t8, &out, &dots);
-    // b = max(t14.x, t14.y, t14.z), a = max(t8.x, t8.y, t8.z) as fsub + fsel
-    register float dd, x2, x0, x1;
-    x0 = t14.x; x1 = t14.y;
-    asm { fsubs dd, x0, x1; fsel dd, dd, x0, x1; frsp x0, dd }
-    b = x0;
-    x2 = t14.z;
-    asm { fsubs dd, x0, x2; fsel dd, dd, x0, x2; frsp dd, dd }
-    b = dd;
-    x0 = t8.x; x1 = t8.y;
-    asm { fsubs dd, x0, x1; fsel dd, dd, x0, x1; frsp x0, dd }
-    a = x0;
-    x2 = t8.z;
-    asm { fsubs dd, x0, x2; fsel dd, dd, x0, x2; frsp dd, dd }
-    a = dd;
+    // b = max(t14.x, t14.y, t14.z), a = max(t8.x, t8.y, t8.z) (fsub + fsel)
+    b = (float)__fsel(t14.x - t14.y, t14.x, t14.y);
+    b = (float)__fsel(b - t14.z, b, t14.z);
+    a = (float)__fsel(t8.x - t8.y, t8.x, t8.y);
+    a = (float)__fsel(a - t8.z, a, t8.z);
 }
 #pragma pop
 
 
-// NONMATCHING: 98.8% register allocation of the plane pointer and the two output references (logic verified)
 void BV_AABox::GetDistFromConvex(const MTH_tt_TrMatrix&, unsigned long count, const MTH_tt_Plane* planes,
                                  unsigned long, const MTH_tt_Vector3*, float& a, float& b) const {
-    const MTH_tt_Plane* p = planes;
-    float dot = MTH_f32_Vec3DotProduct((const MTH_tt_Vector3*)p, &center);
-    float base = p->d + dot;
-    float sz = MTH_f32_PlaneDistFromBoxSize(p, &size);
+    float dot = MTH_f32_Vec3DotProduct((const MTH_tt_Vector3*)planes, &center);
+    float base = planes->d + dot;
+    float sz = MTH_f32_PlaneDistFromBoxSize(planes, &size);
     float minD = base - sz;
-    p++;
+    planes++;
     float maxD = base + sz;
     unsigned long k = count;
     while (--k != 0) {
-        dot = MTH_f32_Vec3DotProduct((const MTH_tt_Vector3*)p, &center);
-        base = p->d + dot;
-        sz = MTH_f32_PlaneDistFromBoxSize(p, &size);
+        dot = MTH_f32_Vec3DotProduct((const MTH_tt_Vector3*)planes, &center);
+        base = planes->d + dot;
+        sz = MTH_f32_PlaneDistFromBoxSize(planes, &size);
         float lo = base - sz;
         if (lo > minD) minD = lo;
         float hi = base + sz;
         if (hi > maxD) maxD = hi;
-        p++;
+        planes++;
     }
     a = maxD;
     b = minD;
@@ -410,8 +406,7 @@ BV_Infinite::BV_Infinite() : BV_BoundingVolume(4) {
     vptr = __vt__11BV_Infinite;
 }
 
-// NONMATCHING: 97.6% register allocation in the pool free (logic verified); the pool free is inlined into
-// the deleting destructor by the always_inline pragma.
+// The pool free (operator delete above) is inlined into the deleting destructor by the always_inline pragma.
 BV_Infinite::~BV_Infinite() {
 }
 #pragma always_inline off
@@ -426,12 +421,10 @@ BV_BoundingVolume::BV_BoundingVolume(unsigned long k) {
 BV_BoundingVolume::~BV_BoundingVolume() {
 }
 
-// NONMATCHING: 99.2% vtable pointer loaded into r5 instead of r12 (logic verified)
 void BV_BoundingVolume::Release() {
     if (--refs != 0) return;
     if (this == 0) return;
-    typedef void (*DelFn)(BV_BoundingVolume*, short);
-    ((DelFn)((void**)vptr)[3])(this, 1);
+    ((BV_VCall*)this)->DeletingDtor(1);    // delete this
 }
 
 unsigned long BV_BoundingVolume::u32_Load(char* p) {
@@ -441,10 +434,8 @@ unsigned long BV_BoundingVolume::u32_Load(char* p) {
     return cur - (unsigned long)p;
 }
 
-// NONMATCHING: 99.6% vtable pointer loaded into r4 instead of r12 (logic verified)
 void BV_BoundingVolume::AfterBuild() {
-    typedef long (*VFn)(BV_BoundingVolume*);
-    if (((VFn)((void**)vptr)[25])(this)) {
+    if (((BV_VCall*)this)->Slot23()) {
         flags = flags | 1;
     } else {
         flags = flags & 0xFFFFFFFE;

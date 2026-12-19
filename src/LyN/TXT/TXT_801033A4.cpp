@@ -40,14 +40,14 @@ extern "C" unsigned long* fn_801216E8(void* node, unsigned long* cur, long n);
 extern "C" unsigned long* fn_8003101C(void* loader, void* ref, unsigned long* out, long a, long b, long c);
 extern "C" void fn_800312A4(unsigned long id, void* slot, void (*cb)(), void* a, long b);
 extern "C" void fn_8027DA78(void* mgr, unsigned long handle);
-extern "C" void fn_8027D944(void* mgr, void* loader);
+extern "C" void fn_8027D944(void* mgr, void* loader, void* tex);
 extern "C" void fn_80137B4C(void* universe, void* loader, void* node, long a, long b);
 extern "C" unsigned long fn_80282F08(void* k3d);
 extern "C" unsigned long fn_80282F18(void* k3d);
 extern "C" void* fn_8006D108(void* obj, long a, long b);
 extern "C" unsigned long fn_8002CCDC(void* h, long n, long a, long b);
 extern "C" float fn_8002CE54(void* h, long n, long a);
-extern "C" unsigned long fn_80026B40();
+extern "C" unsigned long fn_80026B40(unsigned long rgba);   // byte swap (RGBA <-> ABGR)
 extern "C" void fn_8026EA58();
 extern "C" void fn_80015FD4(MTH_tt_Vector3* out, const MTH_tt_Vector3* in, float s);
 extern "C" void __ct__18K3D_VisualInstanceFv(void* self);
@@ -71,15 +71,37 @@ public:
     void AfterLoading();
 };
 
-// A vtable-only view of a K3D node: slot 17 (offset 0x4C) is the instance-field setter.
+// A vtable-only view of a K3D node: slot 16 (0x48) sets a float instance field, slot 17 (0x4C) a vector one.
 class VIS_Node {
 public:
     virtual void s0(); virtual void s1(); virtual void s2(); virtual void s3(); virtual void s4();
     virtual void s5(); virtual void s6(); virtual void s7(); virtual void s8(); virtual void s9();
     virtual void s10(); virtual void s11(); virtual void s12(); virtual void s13(); virtual void s14();
-    virtual void s15(); virtual void s16();
-    virtual void Set(void* self_, unsigned long id, MTH_tt_Vector3* v);
+    virtual void s15();
+    virtual void SetF(void* self_, unsigned short id, float v);
+    virtual void Set(void* self_, unsigned short id, MTH_tt_Vector3* v);
 };
+
+// The VP vtable: slot 0 (0x8) the deleting destructor, slot 25 (0x6C) po_GetNewInstance.
+class VP_Virtual {
+public:
+    virtual void Delete(long flags);
+    virtual void s1(); virtual void s2(); virtual void s3(); virtual void s4(); virtual void s5(); virtual void s6();
+    virtual void s7(); virtual void s8(); virtual void s9(); virtual void s10(); virtual void s11(); virtual void s12();
+    virtual void s13(); virtual void s14(); virtual void s15(); virtual void s16(); virtual void s17(); virtual void s18();
+    virtual void s19(); virtual void s20(); virtual void s21(); virtual void s22(); virtual void s23(); virtual void s24();
+    virtual VP* GetNewInstance(OBJ* o, MDF* m);
+};
+
+// Render-target manager (K3D root +0x19E54): slot 4 (0x18) creates a target, slot 5 (0x1C) releases one.
+class RT_Manager {
+public:
+    virtual void s0(); virtual void s1(); virtual void s2(); virtual void s3();
+    virtual void* Create(const char* name, unsigned long id, unsigned long w, unsigned long h, unsigned long a,
+                         unsigned long flags, void* slot);
+    virtual void Release(void* slot);
+};
+struct RT_Desc { unsigned long flags; char pad4[4]; unsigned short w; unsigned short h; char pad0c[4]; unsigned char b10; };
 
 class VIS {
 public:
@@ -115,10 +137,11 @@ extern "C" void* __ct__2VPFv(void* self) {
 }
 
 // spawn: a new VP (m == 0) or the given one, owner OBJ at +0x18
-// NONMATCHING: 95% branch layout of the alloc-or-reuse test differs
 VP* VP::spo_GetNewVPInstance(OBJ* o, MDF* m) {
-    VP* p = (VP*)m;
-    if (m == 0) {
+    VP* p;
+    if (m != 0) {
+        p = (VP*)m;
+    } else {
         p = (VP*)fn_8001CBD8(lbl_804A807C, 0x158);
         if (p != 0) p = (VP*)__ct__2VPFv(p);
     }
@@ -130,7 +153,6 @@ VP* VP::po_GetNewInstance(OBJ* o, MDF* m) {
     return spo_GetNewVPInstance(o, m);
 }
 
-// NONMATCHING: 96% scheduling of the texture and manager calls differs
 void VP::Destroy(unsigned long a, unsigned long b) {
     char* self = (char*)this;
     if (b != 0) return;
@@ -141,16 +163,14 @@ void VP::Destroy(unsigned long a, unsigned long b) {
         VP_U32(self, 0x13C) = 0;
     }
     if (VP_PTR(self, 0x140) != 0) {
-        void* mgr = *(void**)(lbl_8054E178 + 0x19E54);
-        void (*fp)(void*, void*) = *(void (**)(void*, void*))((char*)*(void**)mgr + 0x1C);
-        fp(mgr, self + 0x140);
+        RT_Manager* mgr = *(RT_Manager**)(lbl_8054E178 + 0x19E54);
+        mgr->Release(self + 0x140);
     }
     VP_U32(self, 0x10C) = 0;
     fn_800403C4(lbl_804A807C, VP_PTR(self, 0x148));
     fn_800403C4(lbl_804A807C, VP_PTR(self, 0x14C));
     if (a != 0 && self != 0) {
-        void* (*dt)(void*, long) = *(void* (**)(void*, long))((char*)*(void**)self + 0x8);
-        dt(self, 1);
+        ((VP_Virtual*)self)->Delete(1);
     }
 }
 
@@ -159,11 +179,9 @@ extern "C" void* __dt__2VPFv(void* self, short flag) {
     return self;
 }
 
-// NONMATCHING: 99.9% last-branch layout of the copy differs
 VP* VP::po_Duplicate(OBJ* o, unsigned long flags, MDF* m) {
     char* self = (char*)this;
-    VP* (*gn)(void*, void*, void*) = *(VP* (**)(void*, void*, void*))((char*)*(void**)self + 0x6C);
-    char* n = (char*)gn(self, o, m);
+    char* n = (char*)((VP_Virtual*)self)->GetNewInstance(o, m);
     memcpy(n + 0x20, self + 0x20, 0x118);
     if (VP_PTR(self, 0x13C) != 0) LOA_AddRefToAddress(VP_PTR(self, 0x13C), 1);
     VP_U32(n, 0x150) = VP_U32(self, 0x150);
@@ -183,7 +201,6 @@ VP* VP::po_Duplicate(OBJ* o, unsigned long flags, MDF* m) {
 }
 
 // ---- per-frame render (viewpoint into the ViD, render-target texture binding) ----
-// NONMATCHING: 91% texture-manager load/store order and register choice differ
 void VP::RenderVP() {
     char* self = (char*)this;
     unsigned long k = VP_U32(self, 0x28);
@@ -212,34 +229,33 @@ void VP::RenderVP() {
     if (t30 == 0) return;
     if (VP_U32(t30, 4) != 2) return;
     ((K3D_texture*)tex)->LinkToRenderTarget(0);
-    unsigned long mode = VP_U32(self, 0x24);
-    if (mode != 4 && mode != 0) return;
-    tex = VP_PTR(self, 0x13C);
-    unsigned long w = VP_U16(tex, 8);
-    unsigned long h = VP_U16(tex, 0xA);
-    VP_U32(self, 0xFC) = w;
-    VP_U32(self, 0x100) = h;
-    void* r5 = VP_PTR(self, 0x140);
+    unsigned long w, h;
+    switch (VP_U32(self, 0x24)) {
+    case 4:
+    case 0:
+        tex = VP_PTR(self, 0x13C);
+        VP_U32(self, 0xFC) = w = VP_U16(tex, 8);
+        VP_U32(self, 0x100) = h = VP_U16(tex, 0xA);
+        break;
+    default:
+        return;
+    }
+    RT_Desc* r5 = (RT_Desc*)VP_PTR(self, 0x140);
     if (r5 != 0) {
-        unsigned long flags = VP_U32(r5, 0);
-        if (VP_U8(r5, 0x10) != 0 || VP_U16(r5, 8) != w || VP_U16(r5, 0xA) != h ||
-            ((flags & 0x800) | (flags & 0x200000)) != 0x800) {
-            void* mgr = *(void**)(lbl_8054E178 + 0x19E54);
-            void (*fp)(void*, void*) = *(void (**)(void*, void*))((char*)*(void**)mgr + 0x1C);
-            fp(mgr, self + 0x140);
+        if (r5->b10 != 0 || r5->w != w || r5->h != h || (r5->flags & 0x200800) != 0x800) {
+            RT_Manager* mgr = *(RT_Manager**)(lbl_8054E178 + 0x19E54);
+            mgr->Release(self + 0x140);
         }
     }
-    if (VP_PTR(self, 0x140) == 0) {
-        void* mgr = *(void**)(lbl_8054E178 + 0x19E54);
-        void* (*cr)(void*, void*, unsigned long, unsigned long, unsigned long, unsigned long, unsigned long, void*) =
-            *(void* (**)(void*, void*, unsigned long, unsigned long, unsigned long, unsigned long, unsigned long, void*))
-                ((char*)*(void**)mgr + 0x18);
-        void* res = cr(mgr, lbl_80427110, VP_U32(self, 0x20), (unsigned short)VP_U32(self, 0xFC),
-                       (unsigned short)VP_U32(self, 0x100), 0, 0x800, self + 0x140);
-        VP_PTR(self, 0x140) = res;
-        if (res == 0) return;
+    void* rt = VP_PTR(self, 0x140);
+    if (rt == 0) {
+        RT_Manager* mgr = *(RT_Manager**)(lbl_8054E178 + 0x19E54);
+        rt = mgr->Create(lbl_80427110, VP_U32(self, 0x20), (unsigned short)VP_U32(self, 0xFC),
+                         (unsigned short)VP_U32(self, 0x100), 0, 0x800, self + 0x140);
+        VP_PTR(self, 0x140) = rt;
+        if (rt == 0) return;
     }
-    ((K3D_texture*)VP_PTR(self, 0x13C))->LinkToRenderTarget((K3D_texture*)VP_PTR(self, 0x140));
+    ((K3D_texture*)VP_PTR(self, 0x13C))->LinkToRenderTarget((K3D_texture*)rt);
     VP_U32(self, 0x10C) = VP_U32(self, 0x13C);
     if (VP_PTR(self, 0x13C) == 0) return;
     if (VP_U32(self, 0x24) != 4) {
@@ -251,8 +267,15 @@ void VP::RenderVP() {
 }
 
 // Projects a world point (in) through the inverse of the object matrix; out = screen x, z (y = 1 after the divide).
-// The inverse view matrix (rigid inverse of the object matrix, built in the v buffer) is written in paired-single asm.
-// NONMATCHING: 89% the inverse-matrix block is paired-single asm; scheduling and the fres branch layout differ
+// The inverse view matrix is hand-written paired-single asm in the original: an inlined MTH_Matrix44InvertOrtho
+// (3x3 transposed, column 3 = (0,0,0,1)) followed by an inlined MTH_Matrix44Vec3Transform of the negated
+// translation (v.T = -(m.T) * R^T). C equivalent for the PC port:
+//   for (i < 3) for (j < 3) v[i*4+j] = m[j*4+i];  v[3] = v[7] = v[11] = 0; v[15] = 1;
+//   v.T = -(m.T.x * v.row0 + m.T.y * v.row1 + m.T.z * v.row2)
+// The asm loads 1.0f itself (lfs into the same register as the negated z), so the scheduler keeps that load late;
+// a C-side 1.0f is hoisted to the top of the block and takes another register.
+static const float sVP_One = 1.0f;
+
 extern "C" void fn_80103978(char* self, MTH_tt_Vector3* out, const MTH_tt_Vector3* in) {
     MTH_tt_Vector3 p;
     float v[16];
@@ -261,32 +284,35 @@ extern "C" void fn_80103978(char* self, MTH_tt_Vector3* out, const MTH_tt_Vector
     fn_80103B94(m, (const char*)obj);
     register const float* a = m;
     register float* b = v;
-    register float q0, q1, q2, q3, q4, q5, q6, q7, q8, q9;
-    register float one = 1.0f;
-    q1 = 0.0f;
+    register const float* at = m + 12;
+    register float* bt = v + 12;
+    register float nz;
+    register float zero = 0.0f;
+    register float q2, q3, q4, q5, q6, q7, q8, q9;
+    register float sz;
     asm {
         psq_l q3, 0x0(a), 0, 0
         psq_l q4, 0x10(a), 0, 0
-        psq_l q2, 0x30(a), 0, 0
+        psq_l q2, 0x0(at), 0, 0
         ps_merge00 q9, q3, q4
-        lfs q0, 0x38(a)
+        lfs nz, 0x8(at)
         ps_merge11 q6, q3, q4
         psq_l q3, 0x20(a), 0, 0
         ps_neg q7, q2
         psq_l q8, 0x8(a), 0, 0
         ps_mr q2, q9
         psq_st q6, 0x10(b), 0, 0
-        fneg q0, q0
+        fneg nz, nz
         psq_l q4, 0x18(a), 0, 0
         ps_merge11 q6, q3, q3
         psq_st q9, 0x0(b), 0, 0
         ps_merge00 q9, q8, q4
-        stfs q0, 0x38(b)
+        stfs nz, 0x8(bt)
         ps_muls0 q5, q2, q7
         psq_l q2, 0x10(b), 0, 0
         stfs q6, 0x18(b)
         ps_madds1 q4, q2, q7, q5
-        psq_l q6, 0x38(b), 1, 0
+        psq_l q6, 0x8(bt), 1, 0
         stfs q3, 0x8(b)
         psq_l q8, 0x28(a), 0, 0
         ps_madds0 q5, q9, q6, q4
@@ -294,23 +320,24 @@ extern "C" void fn_80103978(char* self, MTH_tt_Vector3* out, const MTH_tt_Vector
         psq_l q4, 0x8(b), 1, 0
         stfs q8, 0x28(b)
         ps_merge00 q3, q4, q2
+        lfs nz, sVP_One
         psq_l q2, 0x28(b), 1, 0
-        stfs one, 0x3c(b)
+        stfs nz, 0x3c(b)
         ps_mul q4, q7, q3
         ps_mul q3, q6, q2
-        stfs q1, 0xc(b)
+        stfs zero, 0xc(b)
         ps_sum0 q2, q4, q2, q4
-        stfs q1, 0x1c(b)
-        stfs q1, 0x2c(b)
-        ps_add q0, q3, q2
+        stfs zero, 0x1c(b)
+        stfs zero, 0x2c(b)
+        ps_add sz, q3, q2
         psq_st q9, 0x20(b), 0, 0
-        psq_st q5, 0x30(b), 0, 0
-        psq_st q0, 0x38(b), 1, 0
+        psq_st q5, 0x0(bt), 0, 0
+        psq_st sz, 0x8(bt), 1, 0
     }
     MTH_Matrix44Vertex3Transform(&p, (const MTH_tt_Matrix44*)v, in);
     if (p.y <= 0.0f) {
-        out->x = 2147483600.0f;
         out->y = 2147483600.0f;
+        out->x = 2147483600.0f;
         return;
     }
     float inv = 0.0f;
@@ -323,9 +350,10 @@ extern "C" void fn_80103978(char* self, MTH_tt_Vector3* out, const MTH_tt_Vector
         inv = rr;
     }
     fn_80015FD4(&p, &p, inv);
-    unsigned long w = VP_U32(self, 0xFC);
+    unsigned long h, w;
+    w = VP_U32(self, 0xFC);
     if (w != 0) {
-        unsigned long h = VP_U32(self, 0x100);
+        h = VP_U32(self, 0x100);
         if (h != 0) {
             if (VP_U32(lbl_8054E178, 0x860) != 0) {
                 p.x = p.x / (float)(w / h);
@@ -334,31 +362,33 @@ extern "C" void fn_80103978(char* self, MTH_tt_Vector3* out, const MTH_tt_Vector
             }
         }
     }
-    float t = (float)tan((double)(VP_F32(self, 0x104) * 0.5f));
+    float t = (float)tan((double)(VP_F32(self, 0x104) / 2.0f));
     float neg = -t;
-    p.z = p.z / neg;
-    p.x = p.x / neg;
+    p.x /= neg;
+    p.z /= neg;
     out->x = p.x;
     out->y = p.z;
     out->z = 1.0f;
 }
 
 // Unprojects a screen point (in.x, in.y) at depth in.z through the object matrix into out.
-// NONMATCHING: 95% the screen-to-world scale is applied in a different order
 extern "C" void fn_80103C44(char* self, MTH_tt_Vector3* out, const MTH_tt_Vector3* in) {
-    float t = (float)tan((double)(VP_F32(self, 0x104) * 0.5f));
+    float t = (float)tan((double)(VP_F32(self, 0x104) / 2.0f));
     float neg = -t;
     MTH_tt_Vector3 d;
     d.x = neg * in->x;
-    d.y = 1.0f;
     d.z = neg * in->y;
-    unsigned long w = VP_U32(self, 0xFC);
-    unsigned long h = VP_U32(self, 0x100);
-    if (w != 0 && h != 0) {
-        if (VP_U32(lbl_8054E178, 0x860) != 0) {
-            d.x = neg * in->x * (float)(w / h);
-        } else {
-            d.z = neg * in->y * (float)(h / w);
+    d.y = 1.0f;
+    unsigned long h, w;
+    w = VP_U32(self, 0xFC);
+    if (w != 0) {
+        h = VP_U32(self, 0x100);
+        if (h != 0) {
+            if (VP_U32(lbl_8054E178, 0x860) != 0) {
+                d.x *= (float)(w / h);
+            } else {
+                d.z *= (float)(h / w);
+            }
         }
     }
     fn_80015FD4(&d, &d, in->z);
@@ -431,13 +461,16 @@ void MTH_Matrix44Vertex3Transform(MTH_tt_Vector3* out, const MTH_tt_Matrix44* mm
 extern "C" unsigned long fn_80103D64() { return 0x400; }
 
 // ---- load ----
-// NONMATCHING: 95% register and stack allocation around the read sequence differ
+// Reads the 0x118-byte view record from a stream; the version (u16 at +8, or the first stream word when 0)
+// selects which fields exist: v4-v6 carry two unused words after the size, v1/v5 one after the texture id,
+// v3+ read the 0x28 mode, v7/v8 have no size words and end with two skipped u16. The texture id is resolved
+// through the loader (fn_800312A4 -> 0x13C) after the read.
 unsigned long* VP::p_LoadViewpoint(unsigned long* stream) {
     char* self = (char*)this;
     void* sp8 = stream;
     unsigned long var_r31 = 0;
-    unsigned long t = VP_U16(self, 0x8);
     memset(self + 0x20, 0, 0x118);
+    unsigned long t = VP_U16(self, 0x8);
     if (t == 0) t = fn_8002CCDC(&sp8, 2, 0, 0);
     if (t == 0) {
         VP_U32(self, 0xFC) = fn_8002CCDC(&sp8, 2, 0, 0);
@@ -452,117 +485,105 @@ unsigned long* VP::p_LoadViewpoint(unsigned long* stream) {
         VP_U32(self, 0x118) = fn_8002CCDC(&sp8, 2, 0, 0);
         VP_U32(self, 0x11C) = fn_8002CCDC(&sp8, 2, 0, 0);
         VP_U32(self, 0x120) = fn_8002CCDC(&sp8, 2, 0, 0);
-    } else {
-        switch (t) {
-        case 1:
-            VP_U32(self, 0xFC) = fn_8002CCDC(&sp8, 2, 0, 0);
-            VP_U32(self, 0x100) = fn_8002CCDC(&sp8, 2, 0, 0);
-            VP_F32(self, 0x104) = fn_8002CE54(&sp8, 2, 0);
-            VP_U32(self, 0x20) = fn_8002CCDC(&sp8, 2, 0, 0);
-            VP_U32(self, 0x108) = fn_8002CCDC(&sp8, 2, 0, 0);
-            var_r31 = fn_8002CCDC(&sp8, 2, 0, 0);
-            fn_8002CCDC(&sp8, 2, 0, 0);
-            VP_U32(self, 0x24) = fn_8002CCDC(&sp8, 2, 0, 0);
-            VP_U32(self, 0x28) = 0;
-            VP_U32(self, 0x114) = fn_8002CCDC(&sp8, 2, 0, 0);
-            VP_U32(self, 0x118) = fn_8002CCDC(&sp8, 2, 0, 0);
-            VP_U32(self, 0x11C) = fn_8002CCDC(&sp8, 2, 0, 0);
-            VP_U32(self, 0x120) = fn_8002CCDC(&sp8, 2, 0, 0);
-            break;
-        case 2:
-            VP_U32(self, 0xFC) = fn_8002CCDC(&sp8, 2, 0, 0);
-            VP_U32(self, 0x100) = fn_8002CCDC(&sp8, 2, 0, 0);
-            VP_F32(self, 0x104) = fn_8002CE54(&sp8, 2, 0);
-            VP_U32(self, 0x20) = fn_8002CCDC(&sp8, 2, 0, 0);
-            VP_U32(self, 0x108) = fn_8002CCDC(&sp8, 2, 0, 0);
-            var_r31 = fn_8002CCDC(&sp8, 2, 0, 0);
-            VP_U32(self, 0x24) = fn_8002CCDC(&sp8, 2, 0, 0);
-            VP_U32(self, 0x28) = 0;
-            VP_U32(self, 0x114) = fn_8002CCDC(&sp8, 2, 0, 0);
-            VP_U32(self, 0x118) = fn_8002CCDC(&sp8, 2, 0, 0);
-            VP_U32(self, 0x11C) = fn_8002CCDC(&sp8, 2, 0, 0);
-            VP_U32(self, 0x120) = fn_8002CCDC(&sp8, 2, 0, 0);
-            break;
-        case 3:
-            VP_U32(self, 0xFC) = fn_8002CCDC(&sp8, 2, 0, 0);
-            VP_U32(self, 0x100) = fn_8002CCDC(&sp8, 2, 0, 0);
-            VP_F32(self, 0x104) = fn_8002CE54(&sp8, 2, 0);
-            VP_U32(self, 0x20) = fn_8002CCDC(&sp8, 2, 0, 0);
-            VP_U32(self, 0x108) = fn_8002CCDC(&sp8, 2, 0, 0);
-            var_r31 = fn_8002CCDC(&sp8, 2, 0, 0);
-            VP_U32(self, 0x24) = fn_8002CCDC(&sp8, 2, 0, 0);
-            VP_U32(self, 0x28) = fn_8002CCDC(&sp8, 2, 0, 0);
-            VP_U32(self, 0x114) = fn_8002CCDC(&sp8, 2, 0, 0);
-            VP_U32(self, 0x118) = fn_8002CCDC(&sp8, 2, 0, 0);
-            VP_U32(self, 0x11C) = fn_8002CCDC(&sp8, 2, 0, 0);
-            VP_U32(self, 0x120) = fn_8002CCDC(&sp8, 2, 0, 0);
-            break;
-        case 4:
-            VP_U32(self, 0xFC) = fn_8002CCDC(&sp8, 2, 0, 0);
-            VP_U32(self, 0x100) = fn_8002CCDC(&sp8, 2, 0, 0);
-            fn_8002CCDC(&sp8, 2, 0, 0);
-            fn_8002CCDC(&sp8, 2, 0, 0);
-            VP_F32(self, 0x104) = fn_8002CE54(&sp8, 2, 0);
-            VP_U32(self, 0x20) = fn_8002CCDC(&sp8, 2, 0, 0);
-            VP_U32(self, 0x108) = fn_8002CCDC(&sp8, 2, 0, 0);
-            var_r31 = fn_8002CCDC(&sp8, 2, 0, 0);
-            VP_U32(self, 0x24) = fn_8002CCDC(&sp8, 2, 0, 0);
-            VP_U32(self, 0x28) = fn_8002CCDC(&sp8, 2, 0, 0);
-            VP_U32(self, 0x114) = fn_8002CCDC(&sp8, 2, 0, 0);
-            VP_U32(self, 0x118) = fn_8002CCDC(&sp8, 2, 0, 0);
-            VP_U32(self, 0x11C) = fn_8002CCDC(&sp8, 2, 0, 0);
-            VP_U32(self, 0x120) = fn_8002CCDC(&sp8, 2, 0, 0);
-            break;
-        case 5:
-            VP_U32(self, 0xFC) = fn_8002CCDC(&sp8, 2, 0, 0);
-            VP_U32(self, 0x100) = fn_8002CCDC(&sp8, 2, 0, 0);
-            fn_8002CCDC(&sp8, 2, 0, 0);
-            fn_8002CCDC(&sp8, 2, 0, 0);
-            VP_F32(self, 0x104) = fn_8002CE54(&sp8, 2, 0);
-            VP_U32(self, 0x20) = fn_8002CCDC(&sp8, 2, 0, 0);
-            VP_U32(self, 0x108) = fn_8002CCDC(&sp8, 2, 0, 0);
-            var_r31 = fn_8002CCDC(&sp8, 2, 0, 0);
-            fn_8002CCDC(&sp8, 2, 0, 0);
-            VP_U32(self, 0x24) = fn_8002CCDC(&sp8, 2, 0, 0);
-            VP_U32(self, 0x28) = fn_8002CCDC(&sp8, 2, 0, 0);
-            VP_U32(self, 0x114) = fn_8002CCDC(&sp8, 2, 0, 0);
-            VP_U32(self, 0x118) = fn_8002CCDC(&sp8, 2, 0, 0);
-            VP_U32(self, 0x11C) = fn_8002CCDC(&sp8, 2, 0, 0);
-            VP_U32(self, 0x120) = fn_8002CCDC(&sp8, 2, 0, 0);
-            break;
-        case 6:
-            VP_U32(self, 0xFC) = fn_8002CCDC(&sp8, 2, 0, 0);
-            VP_U32(self, 0x100) = fn_8002CCDC(&sp8, 2, 0, 0);
-            fn_8002CCDC(&sp8, 2, 0, 0);
-            fn_8002CCDC(&sp8, 2, 0, 0);
-            VP_F32(self, 0x104) = fn_8002CE54(&sp8, 2, 0);
-            VP_U32(self, 0x20) = fn_8002CCDC(&sp8, 2, 0, 0);
-            VP_U32(self, 0x108) = fn_8002CCDC(&sp8, 2, 0, 0);
-            var_r31 = fn_8002CCDC(&sp8, 2, 0, 0);
-            VP_U32(self, 0x24) = fn_8002CCDC(&sp8, 2, 0, 0);
-            VP_U32(self, 0x28) = fn_8002CCDC(&sp8, 2, 0, 0);
-            VP_U32(self, 0x114) = fn_8002CCDC(&sp8, 2, 0, 0);
-            VP_U32(self, 0x118) = fn_8002CCDC(&sp8, 2, 0, 0);
-            VP_U32(self, 0x11C) = fn_8002CCDC(&sp8, 2, 0, 0);
-            VP_U32(self, 0x120) = fn_8002CCDC(&sp8, 2, 0, 0);
-            break;
-        default:
-            if ((t - 7) <= 1) {
-                VP_F32(self, 0x104) = fn_8002CE54(&sp8, 2, 0);
-                VP_U32(self, 0x20) = fn_8002CCDC(&sp8, 2, 0, 0);
-                VP_U32(self, 0x108) = fn_8002CCDC(&sp8, 2, 0, 0);
-                var_r31 = fn_8002CCDC(&sp8, 2, 0, 0);
-                VP_U32(self, 0x24) = fn_8002CCDC(&sp8, 2, 0, 0);
-                VP_U32(self, 0x28) = fn_8002CCDC(&sp8, 2, 0, 0);
-                VP_U32(self, 0x114) = fn_8002CCDC(&sp8, 2, 0, 0);
-                VP_U32(self, 0x118) = fn_8002CCDC(&sp8, 2, 0, 0);
-                VP_U32(self, 0x11C) = fn_8002CCDC(&sp8, 2, 0, 0);
-                VP_U32(self, 0x120) = fn_8002CCDC(&sp8, 2, 0, 0);
-                Priv_ReadDOEu16(0, (void**)&sp8, 1, 0);
-                Priv_ReadDOEu16(0, (void**)&sp8, 1, 0);
-            }
-            break;
-        }
+    } else if (t == 1) {
+        VP_U32(self, 0xFC) = fn_8002CCDC(&sp8, 2, 0, 0);
+        VP_U32(self, 0x100) = fn_8002CCDC(&sp8, 2, 0, 0);
+        VP_F32(self, 0x104) = fn_8002CE54(&sp8, 2, 0);
+        VP_U32(self, 0x20) = fn_8002CCDC(&sp8, 2, 0, 0);
+        VP_U32(self, 0x108) = fn_8002CCDC(&sp8, 2, 0, 0);
+        var_r31 = fn_8002CCDC(&sp8, 2, 0, 0);
+        fn_8002CCDC(&sp8, 2, 0, 0);
+        VP_U32(self, 0x24) = fn_8002CCDC(&sp8, 2, 0, 0);
+        VP_U32(self, 0x28) = 0;
+        VP_U32(self, 0x114) = fn_8002CCDC(&sp8, 2, 0, 0);
+        VP_U32(self, 0x118) = fn_8002CCDC(&sp8, 2, 0, 0);
+        VP_U32(self, 0x11C) = fn_8002CCDC(&sp8, 2, 0, 0);
+        VP_U32(self, 0x120) = fn_8002CCDC(&sp8, 2, 0, 0);
+    } else if (t == 2) {
+        VP_U32(self, 0xFC) = fn_8002CCDC(&sp8, 2, 0, 0);
+        VP_U32(self, 0x100) = fn_8002CCDC(&sp8, 2, 0, 0);
+        VP_F32(self, 0x104) = fn_8002CE54(&sp8, 2, 0);
+        VP_U32(self, 0x20) = fn_8002CCDC(&sp8, 2, 0, 0);
+        VP_U32(self, 0x108) = fn_8002CCDC(&sp8, 2, 0, 0);
+        var_r31 = fn_8002CCDC(&sp8, 2, 0, 0);
+        VP_U32(self, 0x24) = fn_8002CCDC(&sp8, 2, 0, 0);
+        VP_U32(self, 0x28) = 0;
+        VP_U32(self, 0x114) = fn_8002CCDC(&sp8, 2, 0, 0);
+        VP_U32(self, 0x118) = fn_8002CCDC(&sp8, 2, 0, 0);
+        VP_U32(self, 0x11C) = fn_8002CCDC(&sp8, 2, 0, 0);
+        VP_U32(self, 0x120) = fn_8002CCDC(&sp8, 2, 0, 0);
+    } else if (t == 3) {
+        VP_U32(self, 0xFC) = fn_8002CCDC(&sp8, 2, 0, 0);
+        VP_U32(self, 0x100) = fn_8002CCDC(&sp8, 2, 0, 0);
+        VP_F32(self, 0x104) = fn_8002CE54(&sp8, 2, 0);
+        VP_U32(self, 0x20) = fn_8002CCDC(&sp8, 2, 0, 0);
+        VP_U32(self, 0x108) = fn_8002CCDC(&sp8, 2, 0, 0);
+        var_r31 = fn_8002CCDC(&sp8, 2, 0, 0);
+        VP_U32(self, 0x24) = fn_8002CCDC(&sp8, 2, 0, 0);
+        VP_U32(self, 0x28) = fn_8002CCDC(&sp8, 2, 0, 0);
+        VP_U32(self, 0x114) = fn_8002CCDC(&sp8, 2, 0, 0);
+        VP_U32(self, 0x118) = fn_8002CCDC(&sp8, 2, 0, 0);
+        VP_U32(self, 0x11C) = fn_8002CCDC(&sp8, 2, 0, 0);
+        VP_U32(self, 0x120) = fn_8002CCDC(&sp8, 2, 0, 0);
+    } else if (t == 4) {
+        VP_U32(self, 0xFC) = fn_8002CCDC(&sp8, 2, 0, 0);
+        VP_U32(self, 0x100) = fn_8002CCDC(&sp8, 2, 0, 0);
+        fn_8002CCDC(&sp8, 2, 0, 0);
+        fn_8002CCDC(&sp8, 2, 0, 0);
+        VP_F32(self, 0x104) = fn_8002CE54(&sp8, 2, 0);
+        VP_U32(self, 0x20) = fn_8002CCDC(&sp8, 2, 0, 0);
+        VP_U32(self, 0x108) = fn_8002CCDC(&sp8, 2, 0, 0);
+        var_r31 = fn_8002CCDC(&sp8, 2, 0, 0);
+        VP_U32(self, 0x24) = fn_8002CCDC(&sp8, 2, 0, 0);
+        VP_U32(self, 0x28) = fn_8002CCDC(&sp8, 2, 0, 0);
+        VP_U32(self, 0x114) = fn_8002CCDC(&sp8, 2, 0, 0);
+        VP_U32(self, 0x118) = fn_8002CCDC(&sp8, 2, 0, 0);
+        VP_U32(self, 0x11C) = fn_8002CCDC(&sp8, 2, 0, 0);
+        VP_U32(self, 0x120) = fn_8002CCDC(&sp8, 2, 0, 0);
+    } else if (t == 5) {
+        VP_U32(self, 0xFC) = fn_8002CCDC(&sp8, 2, 0, 0);
+        VP_U32(self, 0x100) = fn_8002CCDC(&sp8, 2, 0, 0);
+        fn_8002CCDC(&sp8, 2, 0, 0);
+        fn_8002CCDC(&sp8, 2, 0, 0);
+        VP_F32(self, 0x104) = fn_8002CE54(&sp8, 2, 0);
+        VP_U32(self, 0x20) = fn_8002CCDC(&sp8, 2, 0, 0);
+        VP_U32(self, 0x108) = fn_8002CCDC(&sp8, 2, 0, 0);
+        var_r31 = fn_8002CCDC(&sp8, 2, 0, 0);
+        fn_8002CCDC(&sp8, 2, 0, 0);
+        VP_U32(self, 0x24) = fn_8002CCDC(&sp8, 2, 0, 0);
+        VP_U32(self, 0x28) = fn_8002CCDC(&sp8, 2, 0, 0);
+        VP_U32(self, 0x114) = fn_8002CCDC(&sp8, 2, 0, 0);
+        VP_U32(self, 0x118) = fn_8002CCDC(&sp8, 2, 0, 0);
+        VP_U32(self, 0x11C) = fn_8002CCDC(&sp8, 2, 0, 0);
+        VP_U32(self, 0x120) = fn_8002CCDC(&sp8, 2, 0, 0);
+    } else if (t == 6) {
+        VP_U32(self, 0xFC) = fn_8002CCDC(&sp8, 2, 0, 0);
+        VP_U32(self, 0x100) = fn_8002CCDC(&sp8, 2, 0, 0);
+        fn_8002CCDC(&sp8, 2, 0, 0);
+        fn_8002CCDC(&sp8, 2, 0, 0);
+        VP_F32(self, 0x104) = fn_8002CE54(&sp8, 2, 0);
+        VP_U32(self, 0x20) = fn_8002CCDC(&sp8, 2, 0, 0);
+        VP_U32(self, 0x108) = fn_8002CCDC(&sp8, 2, 0, 0);
+        var_r31 = fn_8002CCDC(&sp8, 2, 0, 0);
+        VP_U32(self, 0x24) = fn_8002CCDC(&sp8, 2, 0, 0);
+        VP_U32(self, 0x28) = fn_8002CCDC(&sp8, 2, 0, 0);
+        VP_U32(self, 0x114) = fn_8002CCDC(&sp8, 2, 0, 0);
+        VP_U32(self, 0x118) = fn_8002CCDC(&sp8, 2, 0, 0);
+        VP_U32(self, 0x11C) = fn_8002CCDC(&sp8, 2, 0, 0);
+        VP_U32(self, 0x120) = fn_8002CCDC(&sp8, 2, 0, 0);
+    } else if (t - 7 <= 1) {
+        VP_F32(self, 0x104) = fn_8002CE54(&sp8, 2, 0);
+        VP_U32(self, 0x20) = fn_8002CCDC(&sp8, 2, 0, 0);
+        VP_U32(self, 0x108) = fn_8002CCDC(&sp8, 2, 0, 0);
+        var_r31 = fn_8002CCDC(&sp8, 2, 0, 0);
+        VP_U32(self, 0x24) = fn_8002CCDC(&sp8, 2, 0, 0);
+        VP_U32(self, 0x28) = fn_8002CCDC(&sp8, 2, 0, 0);
+        VP_U32(self, 0x114) = fn_8002CCDC(&sp8, 2, 0, 0);
+        VP_U32(self, 0x118) = fn_8002CCDC(&sp8, 2, 0, 0);
+        VP_U32(self, 0x11C) = fn_8002CCDC(&sp8, 2, 0, 0);
+        VP_U32(self, 0x120) = fn_8002CCDC(&sp8, 2, 0, 0);
+        Priv_ReadDOEu16(0, (void**)&sp8, 1, 0);
+        Priv_ReadDOEu16(0, (void**)&sp8, 1, 0);
     }
     if (var_r31 != 0) {
         fn_800312A4(var_r31, self + 0x13C, (void (*)())fn_8026EA58, 0, 0);
@@ -570,37 +591,31 @@ unsigned long* VP::p_LoadViewpoint(unsigned long* stream) {
     return (unsigned long*)sp8;
 }
 
-// Loader callback: builds one VP from a LOA record (ref+8 = OBJ, ref+4 = key).
-// NONMATCHING: 92% register choice for the VP and loop counters, and the stream-cursor reads, differ from the asm
+// Loader callback: builds one VP from a LOA record (ref+8 = OBJ, ref+4 = key). Stream after the viewpoint:
+// u32 id count, the ids (0x148), then a packed colour word stored byte-swapped at 0x150.
 VP* VP::p_Callback_LoadVP(LOA_tt_Ref* ref) {
     char* r = (char*)ref;
+    unsigned long off; VP* vp; unsigned long i;
     unsigned long* cur;
     unsigned long sz8;
-    cur = fn_8003101C(lbl_8054DD80, r, &sz8, 0, 0, -1);
+    cur = fn_8003101C(lbl_8054DD80, ref, &sz8, 0, 0, -1);
     if (cur == 0) return 0;
-    VP* vp = spo_GetNewVPInstance((OBJ*)VP_PTR(r, 8), (MDF*)0);
+    vp = spo_GetNewVPInstance((OBJ*)VP_PTR(r, 8), (MDF*)0);
     cur = fn_801216E8(vp, cur, VP_U32(r, 4));
     if (cur == 0) {
-        if (vp != 0) {
-            void* (*dt)(void*, long) = *(void* (**)(void*, long))((char*)*(void**)vp + 0x8);
-            dt(vp, 1);
-        }
+        if (vp != 0) ((VP_Virtual*)vp)->Delete(1);
         return 0;
     }
     cur = vp->p_LoadViewpoint(cur);
-    unsigned long n = fn_8002CCDC(&cur, 2, 0, 0);
-    VP_U32(vp, 0x144) = n;
+    VP_U32(vp, 0x144) = fn_8002CCDC(&cur, 2, 0, 0);
     if (VP_U32(vp, 0x144) != 0) {
         VP_PTR(vp, 0x148) = fn_8001CBD8(lbl_804A807C, VP_U32(vp, 0x144) << 2);
-        unsigned long off = 0;
-        for (unsigned long i = 0; i < VP_U32(vp, 0x144); i++, off += 4) {
-            unsigned long e = fn_8002CCDC(&cur, 2, 0, 0);
-            VP_U32(VP_PTR(vp, 0x148), off) = e;
+        for (i = 0, off = 0; i < VP_U32(vp, 0x144); i++, off += 4) {
+            VP_U32(VP_PTR(vp, 0x148), off) = fn_8002CCDC(&cur, 2, 0, 0);
         }
         VP_PTR(vp, 0x14C) = fn_8001CBD8(lbl_804A807C, VP_U32(vp, 0x144) << 2);
     }
-    VP_U32(vp, 0x150) = fn_8002CCDC(&cur, 2, 0, 0);
-    fn_80026B40();
+    VP_U32(vp, 0x150) = fn_80026B40(fn_8002CCDC(&cur, 2, 0, 0));
     fn_801217E8(vp, VP_U32(r, 4));
     return vp;
 }
@@ -610,20 +625,20 @@ long VP::Load(OBJ* o, unsigned long id, void** slot) {
     return 1;
 }
 
-// NONMATCHING: 98% loop structure differs (count reloaded each iteration in the asm)
+// Relinks the render-target texture (if any) through the K3D texture manager, then resolves the 0x148 id table.
 void VP::AfterLoading() {
     char* self = (char*)this;
     if (VP_PTR(self, 0x13C) != 0) {
-        fn_8027D944(lbl_8054E178 + 0x498, lbl_8054DD80);
+        fn_8027D944(lbl_8054E178 + 0x498, lbl_8054DD80, VP_PTR(self, 0x13C));
     }
-    for (unsigned long i = 0, off = 0; i < VP_U32(self, 0x144); i++, off += 4) {
+    unsigned long off, i;
+    for (i = 0, off = 0; i < VP_U32(self, 0x144); i++, off += 4) {
         fn_80137B4C(lbl_8054DD84, lbl_8054DD80, (char*)VP_PTR(self, 0x148) + off, 0, 0);
     }
 }
 
 // ---- VIS instance-field setters ----
 // Type-tagged ids walk the object's list (type 1 = head only); the 0x4C slot takes the value.
-// NONMATCHING: 95% the vtable load register (r4 instead of r12) differs
 void VIS::IFVSetv(long id, MTH_tt_Vector3* v) {
     char* self = (char*)this;
     if (((unsigned long)id & 0xFFFF0000) == 0) return;
@@ -632,12 +647,10 @@ void VIS::IFVSetv(long id, MTH_tt_Vector3* v) {
     int first = (id >> 24) == 1;
     while (!first && node != 0) node = (char*)VP_PTR(node, 8);
     if (node == 0) return;
-    ((VIS_Node*)node)->Set(self + 0x20, (unsigned short)id, v);
+    ((VIS_Node*)node)->Set(self + 0x20, id, v);
 }
 
-// NONMATCHING: 97% switch case layout and the shadow-flag test differ slightly
 void VIS::IFVSetf(long id, float v) {
-    char* self = (char*)this;
     unsigned long r0 = 0;
     if (((unsigned long)id & 0xFF000000) != 0) {
         K3D_geometric* g = ((MDF*)this)->po_GetGeometric(-1);
@@ -645,23 +658,21 @@ void VIS::IFVSetf(long id, float v) {
         int first = (id >> 24) == 1;
         while (!first && node != 0) node = (char*)VP_PTR(node, 8);
         if (node == 0) return;
-        void (*fp)(void*, void*, unsigned long, float) =
-            *(void (**)(void*, void*, unsigned long, float))((char*)*(void**)node + 0x48);
-        fp(node, self, (unsigned short)id, v);
+        ((VIS_Node*)node)->SetF(this, id, v);
         return;
     }
     switch (id) {
     case 1:
-        VP_F32(self, 0x12C) = v;
+        VP_F32(this, 0x12C) = v;
         break;
     case 2:
-        VP_F32(self, 0x130) = v;
+        VP_F32(this, 0x130) = v;
         break;
     case 3:
-        VP_F32(self, 0x138) = v;
+        VP_F32(this, 0x138) = v;
         break;
     case 4: {
-        char* p = (char*)VP_PTR(self, 0x1A8);
+        char* p = (char*)VP_PTR(this, 0x1A8);
         if (p != 0 && VP_F32(p, 0x120) != v) {
             VP_F32(p, 0x120) = v;
             r0 = 1;
@@ -669,7 +680,7 @@ void VIS::IFVSetf(long id, float v) {
         break;
     }
     case 5: {
-        char* p = (char*)VP_PTR(self, 0x1A8);
+        char* p = (char*)VP_PTR(this, 0x1A8);
         if (p != 0 && VP_F32(p, 0x124) != v) {
             VP_F32(p, 0x124) = v;
             r0 = 1;
@@ -677,7 +688,7 @@ void VIS::IFVSetf(long id, float v) {
         break;
     }
     case 6: {
-        char* p = (char*)VP_PTR(self, 0x1A8);
+        char* p = (char*)VP_PTR(this, 0x1A8);
         if (p != 0 && VP_F32(p, 0x130) != v) {
             VP_F32(p, 0x130) = v;
             r0 = 1;
@@ -685,7 +696,7 @@ void VIS::IFVSetf(long id, float v) {
         break;
     }
     case 7: {
-        char* p = (char*)VP_PTR(self, 0x1A8);
+        char* p = (char*)VP_PTR(this, 0x1A8);
         if (p != 0 && VP_F32(p, 0x12C) != v) {
             VP_F32(p, 0x12C) = v;
             r0 = 1;
@@ -696,7 +707,7 @@ void VIS::IFVSetf(long id, float v) {
         break;
     }
     if (r0 != 0) {
-        unsigned long flags = VP_U32(VP_PTR(self, 0x1A8), 0xD0);
+        unsigned long flags = VP_U32(VP_PTR(this, 0x1A8), 0xD0);
         if ((flags & 0x40000) != 0 && (flags & 0x2000000) == 0) {
             ComputeShadowInstance(1, 0, 0);
         }

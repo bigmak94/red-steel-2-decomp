@@ -536,7 +536,10 @@ extern "C" void fn_80128B0C(void* self) {
 }
 
 // NONMATCHING: 84.5% logic verified; the target moves dst to r31 right after the call and stores through it,
-// ours stores through r3 first (register allocation only)
+// ours stores through r3 first (register allocation only). This exact source matches byte for byte under
+// `#pragma optimization_level 1` (99.3% at level 2), so the -O3/-O4 optimizer is what folds dst into r3 here;
+// no source form tried at -O4 (casts, inline helpers, MDF::Duplicate as a member call, reference/address-taken
+// dst, bitfield flag, statement orders, multiple assignments) blocks it.
 CON* CON::po_Duplicate(OBJ* o, unsigned long flags, MDF* m) {
     CON* dst = spo_GetNewCONInstance(o, 1, m);
     dst->flags4 |= 0x40000000;
