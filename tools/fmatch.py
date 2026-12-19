@@ -50,6 +50,27 @@ def rename_sinit(obj, src_name):
     e = d.index(b"\0", i)
     new = target.encode("latin-1")
     if len(new) > e - i:
+        # Longer name (main.dol: the target keeps the ORIGINAL file's `__sinit_\\Name_cpp`): append a copy of
+        # the string table with the new name at the end of the object and point the symbol at it.
+        import struct
+        shoff, = struct.unpack_from(">I", d, 0x20)
+        shentsize, shnum = struct.unpack_from(">HH", d, 0x2E)
+        secs = [struct.unpack_from(">10I", d, shoff + k * shentsize) for k in range(shnum)]
+        for s in secs:
+            if s[1] != 2:
+                continue
+            stoff, stsize = secs[s[6]][4], secs[s[6]][5]
+            for off in range(s[4], s[4] + s[5], 16):
+                name, = struct.unpack_from(">I", d, off)
+                if d[stoff + name:stoff + name + 8] != b"__sinit_":
+                    continue
+                tab = bytes(d[stoff:stoff + stsize]) + new + b"\0"
+                d += bytes((-len(d)) % 4)
+                struct.pack_into(">II", d, shoff + s[6] * shentsize + 16, len(d), len(tab))
+                struct.pack_into(">I", d, off, stsize)
+                d += tab
+                Path(obj).write_bytes(bytes(d))
+                return
         return
     d[i:e] = new + bytes(e - i - len(new))
     Path(obj).write_bytes(bytes(d))

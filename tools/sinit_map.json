@@ -141,5 +141,21 @@
 "P0034_RS2_Enemy_libs.cpp": "fn_1_355D8",
 "P0227_RS2_CrossDoor_libs.cpp": "fn_1_159FB0",
 "P0012_RS2_Weapon_libs.cpp": "fn_1_10A10",
-"P0370_GEEA_Mover_libs.cpp": "fn_1_23952C"
+"P0370_GEEA_Mover_libs.cpp": "fn_1_23952C",
+"main_800068C0.cpp": "__sinit_\\LyNmainWii_cpp",
+"IO_8002CC1C.cpp": "__sinit_\\BIG_read_buffer_cpp",
+"time_8003EF90.cpp": "__sinit_\\MEM_opt_init_cpp",
+"ViD_8006FAE4.cpp": "__sinit_\\ViD_init_cpp",
+"render_8022BC48.cpp": "__sinit_\\K3D_material_template_instantiate_cpp",
+"MTH_800110E4.cpp": "__sinit_\\WmlVector3_cpp",
+"CFG_800317FC.cpp": "__sinit_\\LOAding_cpp",
+"SND_801D2F3C.cpp": "__sinit_\\SLib_tools_cpp",
+"WOR_80076CDC.cpp": "__sinit_\\ViD_mdf_reg_cpp",
+"TIME_800F4EAC.cpp": "__sinit_\\SCR_specflag_cpp",
+"__8000FE10.cpp": "__sinit_\\WmlMath_cpp",
+"SCR_800D0BF0.cpp": "__sinit_\\SCR_init_cpp",
+"LIG_80123DFC.cpp": "__sinit_\\SNF_init_cpp",
+"PAR_800CC730.cpp": "__sinit_\\SCR_com_cpp",
+"__801D11C0.cpp": "__sinit_\\SLib_wave_load_cpp",
+"SKL_800FC3E8.cpp": "__sinit_\\TXT_dialog_cpp"
 }
