@@ -25,10 +25,14 @@ public:
 };
 K3D_UVModifier* K3D_UVParams_Find(const K3D_material_tt_UVParams* self, unsigned long key, unsigned long reset);
 
-// Virtual dispatch through the object's vptr at +0x0C (modifier objects): slot offset off.
-inline void K3D_VCall(void* self, unsigned long off) {
-    (*(void (**)(void*))(*(char**)((char*)self + 0xC) + off))(self);
-}
+// Modifier objects keep their vptr at +0x0C behind 0x0C bytes of non-virtual data: a real class view makes the
+// compiler load the vptr straight into r12. Slot 5 = offset 0x1c (8 + 4*5).
+struct K3D_VLead_ { char pad[0xC]; };
+struct K3D_VObj_ : K3D_VLead_ {
+    virtual void s0(); virtual void s1(); virtual void s2(); virtual void s3();
+    virtual void s4(); virtual void s5();
+};
+inline void K3D_VCall1C(void* self) { ((K3D_VObj_*)self)->s5(); }
 
 // Base material template (same layout as render_8022B7DC.cpp).
 class K3D_material_template {
@@ -214,7 +218,6 @@ extern "C" void fn_80227CE4(K3D_material_WiiMultiTex* self) {
     }
 }
 
-// NONMATCHING: 96% register order around the record loop
 // 0x80227D50 (ReinitSubTex)
 void K3D_material_WiiMultiTex::ReinitSubTex(unsigned long sub, unsigned long key) {
     K3D_UVModifier* m = 0;
@@ -224,15 +227,14 @@ void K3D_material_WiiMultiTex::ReinitSubTex(unsigned long sub, unsigned long key
     }
     if (sub >= this->count) return;
     if (key == 0xffffffff) {
-        unsigned long off = sub * 0x50;
-        for (unsigned long j = 0; j < ((K3D_SubTex_*)((char*)this->records + off))->count; j++) {
-            K3D_SubTex_* rec = (K3D_SubTex_*)((char*)this->records + off);
-            K3D_VCall(rec->items[j], 0x1c);
+        unsigned long j;
+        for (j = 0; j < this->records[sub].count; j++) {
+            K3D_VCall1C(this->records[sub].items[j]);
         }
         return;
     }
     if (key - 1 <= 7) m = K3D_UVParams_Find((const K3D_material_tt_UVParams*)((char*)this->records + sub * 0x50 + 8), key, 1);
-    if (m != 0) K3D_VCall(m, 0x1c);
+    if (m != 0) K3D_VCall1C(m);
 }
 
 // 0x80227E50 (GetSubTexFloat) const
@@ -267,7 +269,6 @@ extern "C" float fn_80227E50(const K3D_material_WiiMultiTex* self, unsigned long
     }
 }
 
-// NONMATCHING: 99% block order of the cases
 // 0x80227FCC (SetSubTexFloat): sub -1 = every sub-texture; key selects a modifier field or speed.
 extern "C" void fn_80227FCC(K3D_material_WiiMultiTex* self, unsigned long sub, unsigned long key, float value,
                             unsigned long flag) {
@@ -284,7 +285,7 @@ extern "C" void fn_80227FCC(K3D_material_WiiMultiTex* self, unsigned long sub, u
         m = K3D_SubFind((char*)self->records + sub * 0x50, 3);
         if (m != 0) {
             *(float*)((char*)m + 0x10) = value;
-            if (flag != 0) K3D_VCall(m, 0x1c);
+            if (flag != 0) K3D_VCall1C(m);
         }
         break;
     case 4:
@@ -295,14 +296,14 @@ extern "C" void fn_80227FCC(K3D_material_WiiMultiTex* self, unsigned long sub, u
         m = K3D_SubFind((char*)self->records + sub * 0x50, 2);
         if (m != 0) {
             *(float*)((char*)m + 0x10) = value;
-            if (flag != 0) K3D_VCall(m, 0x1c);
+            if (flag != 0) K3D_VCall1C(m);
         }
         break;
     case 8:
         m = K3D_SubFind((char*)self->records + sub * 0x50, 2);
         if (m != 0) {
             *(float*)((char*)m + 0x14) = value;
-            if (flag != 0) K3D_VCall(m, 0x1c);
+            if (flag != 0) K3D_VCall1C(m);
         }
         break;
     case 16:
@@ -310,7 +311,7 @@ extern "C" void fn_80227FCC(K3D_material_WiiMultiTex* self, unsigned long sub, u
         m = K3D_SubFind((char*)self->records + sub * 0x50, 1);
         if (m != 0) {
             *(float*)((char*)m + 0x10) = value;
-            if (flag != 0) K3D_VCall(m, 0x1c);
+            if (flag != 0) K3D_VCall1C(m);
         }
         break;
     case 17:
@@ -318,7 +319,7 @@ extern "C" void fn_80227FCC(K3D_material_WiiMultiTex* self, unsigned long sub, u
         m = K3D_SubFind((char*)self->records + sub * 0x50, 1);
         if (m != 0) {
             *(float*)((char*)m + 0x14) = value;
-            if (flag != 0) K3D_VCall(m, 0x1c);
+            if (flag != 0) K3D_VCall1C(m);
         }
         break;
     case 5: case 6: case 9: case 10: case 11: case 12: case 13: case 14: case 15:

@@ -77,18 +77,16 @@ extern "C" void fn_801B10D4(AFX_Mgr* m, const char* name);
 extern "C" EVE_tt_ListTracks* fn_801B0E74(EVE_tt_ListTracks* lt, long flag);
 
 // AFX event: record idx of the track tr gets its shader and mode; the global event counter advances
-// NONMATCHING: 97% register/stack slot of the spilled arguments (logic verified; the target also keeps a dead spill of the 4th argument)
 char* EVE::AFXEvent_pu32_Load(EVE_tt_ListTracks* lt, EVE_tt_Track* tr, unsigned short idx, unsigned long* a,
                               unsigned short* b) {
-    char* h;
     EVE_tt_Rec* rec;
-    h = fn_8018A2FC(tr, idx, a, b);
+    a = (unsigned long*)fn_8018A2FC(tr, idx, a, b);      // `a` doubles as the read cursor (its address is taken)
     rec = (EVE_tt_Rec*)(*(char**)&tr->f00 + (unsigned long)(unsigned short)idx * 12);
-    *(short*)&rec->mode = fn_8002CC1C(&h, 2, 0);
-    rec->vp = fn_8002C964(&h, 2, 0);
-    rec->hlsl = K3D_HLSL_Instance::p_CreateFromBuffer(&h);
+    *(short*)&rec->mode = fn_8002CC1C((char**)&a, 2, 0);
+    rec->vp = fn_8002C964((char**)&a, 2, 0);
+    rec->hlsl = K3D_HLSL_Instance::p_CreateFromBuffer((char**)&a);
     *(long*)((char*)lbl_8054E178 + 0x19E44) += 1;
-    return h;
+    return (char*)a;
 }
 
 extern "C" void fn_801B0A74() {}
@@ -198,29 +196,32 @@ extern "C" EVE_tt_ListTracks* fn_801B0E74(EVE_tt_ListTracks* lt, long flag) {
     return lt;
 }
 
-// AFX manager release (virtual dtor)
-// NONMATCHING: 99% register choice in the virtual release (logic verified)
+// AFX manager release (virtual dtor). Real class view for the vcall: the vptr sits at +0x10 behind the
+// non-virtual data words, so the slot (offset 0x14 = 8 + 4*3) is read straight from the object.
+struct AFX_Lead_ { long f00; EVE_tt_ListTracks* f04; float f08; char p0c[4]; };   // data before the vptr (+0x10)
+struct AFX_VMgr : AFX_Lead_ {
+    virtual void s0(); virtual void s1(); virtual void s2(); virtual void s3();
+};
+
 extern "C" AFX_Mgr* fn_801B0F2C(AFX_Mgr* o, long flag) {
     if (o != 0) {
         o->vptr = lbl_8044EDA8;
-        AFX_VFn* vt = (AFX_VFn*)(*(void* volatile*)&o->vptr);
-        vt[5](o);
+        ((AFX_VMgr*)o)->s3();
         if ((short)flag > 0) fn_800403C4(lbl_804A807C, o);
     }
     return o;
 }
 
-// singleton
+// AFX manager singleton: returns the manager, creating it on first use (callers use the result as the object).
 extern "C" AFX_Mgr* fn_801B0F08(AFX_Mgr* o);
 
-// NONMATCHING: 94% the target keeps the loaded pointer across an extra branch (logic verified)
-extern "C" void fn_801B0F9C() {
+extern "C" AFX_Mgr* fn_801B0F9C() {
     AFX_Mgr* o = lbl_8054DFC8;
-    if (o == 0) {
-        o = (AFX_Mgr*)fn_8001CBD8(lbl_804A807C, 0x14);
-        if (o != 0) o = fn_801B0F08(o);
-        lbl_8054DFC8 = o;
-    }
+    if (o != 0) return o;
+    o = (AFX_Mgr*)fn_8001CBD8(lbl_804A807C, 0x14);
+    if (o != 0) o = fn_801B0F08(o);
+    lbl_8054DFC8 = o;
+    return o;
 }
 
 // AFX manager init, defined after its caller: the target calls it out of line, so it must not be

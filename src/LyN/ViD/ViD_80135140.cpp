@@ -267,11 +267,17 @@ extern "C" unsigned long GetVertexFormat__23K3D_VertexFormatManagerFUl(void* mgr
 extern void* lbl_8054E178;                          // K3D render root
 extern float lbl_8054DBB8;                          // frame time
 // 24-byte vertex record of the render index buffer (stride 0x18 at r31+0x60 -> +0x8)
+// K3D geometric object behind the dum object (+0x10): vtable slot 6 (+0x20) returns its vertex flags
+class TRG_Geom_ {
+public:
+    virtual void v0(); virtual void v1(); virtual void v2(); virtual void v3(); virtual void v4(); virtual void v5();
+    virtual unsigned long GetVertexFlags();
+};
 struct TRG_Vtx_ {
     unsigned short h00, h02, h04, h06, h08, h0A, h0C, h0E, h10, h12, h14, h16;
 };
 
-// NONMATCHING: 90% zero-count guards after mtctr (for-loop form) and register allocation in the vertex loops
+// NONMATCHING: 98.2% register allocation only (copy loop lim/out r23/r24, *p88 temp in the index loop); logic verified
 void TRG::Profiler_Render() {
     char* self = (char*)this;
     switch (skid->u00) {
@@ -294,19 +300,19 @@ void TRG::Profiler_Render() {
                 *(unsigned short*)(*(char**)(r31 + 0x60) + 4) = 0;
                 *(unsigned long*)(*(char**)(r31 + 0x60)) = skid->u90;
                 *(unsigned long*)(r31 + 0x44) = 1;
+                char* r30 = skid->p8c;
                 *(unsigned long*)(r31 + 0x24) = skid->u94;
                 *(unsigned long*)(r31 + 0x4C) = skid->u98;
                 *(unsigned long*)(r31 + 0x5C) = 1;
                 *(unsigned long*)(r31 + 0x44) = 1;
-                char* r30 = skid->p8c;
-                unsigned long* r26 = skid->p88;
                 char* r28 = *(char**)(r31 + 0x28);
                 char* r27 = *(char**)(r31 + 0x34);
+                unsigned long* r26 = skid->p88;
                 unsigned long* r25 = skid->p88 + skid->n80;
                 long* r23 = *(long**)(*(char**)(r31 + 0x48) + 0xC);
                 while (r26 < r25) {
                     if (*r26 != 0) {
-                        char* lim = skid->p8c + skid->n70 * 0x3C;
+                        char* lim = r30 + skid->n70 * 0x3C;
                         while (r30 < lim) {
                             __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3((MTH_tt_Vector3*)r28, (MTH_tt_Vector3*)r30);
                             r28 += 0xC;
@@ -321,75 +327,75 @@ void TRG::Profiler_Render() {
                     }
                     r26 += 1;
                 }
+                float step;
+                float f;
+                float* out;
+                TRG_RRec_* recEnd;
                 unsigned short s = skid->s48;
                 unsigned long k = (unsigned long)s + 1;
-                char* rec = (char*)skid->p7c;
-                float f = 1.0f;
-                char* out = *(char**)(r31 + 0x50);
-                char* recEnd = (char*)skid->p7c + skid->n78 * 0x10;
-                float step = 1.0f / (float)s;
+                TRG_RRec_* rec = skid->p7c;
+                f = 1.0f;
+                out = *(float**)(r31 + 0x50);
+                recEnd = skid->p7c + skid->n78;
+                step = 1.0f / (float)s;
                 while (k-- != 0) {
-                    unsigned long ctr = ((unsigned long)(recEnd + 0xF) - (unsigned long)rec) >> 4;
-                    if (rec < recEnd) {
-                        for (unsigned long i = 0; i < ctr; i++) {
-                            ((float*)out)[0] = f;
-                            ((float*)out)[2] = f;
-                            ((float*)out)[1] = ((TRG_RRec_*)rec)->f8;
-                            float t0 = ((TRG_RRec_*)rec)->fC;
-                            rec += 0x10;
-                            ((float*)out)[3] = t0;
-                            out += 0x10;
-                        }
+                    for (; rec < recEnd; rec++) {
+                        out[0] = f;
+                        out[2] = f;
+                        out[1] = rec->f8;
+                        out[3] = rec->fC;
+                        out += 4;
                     }
                     f -= step;
-                    rec = (char*)skid->p7c;
+                    rec = skid->p7c;
                 }
+                char* r8;
                 char* r4 = *(char**)(r31 + 0x60);
                 *(unsigned long*)r4 = 0;
-                char* r8 = *(char**)(r4 + 8);
+                r8 = *(char**)(r4 + 8);
                 unsigned long* p88 = skid->p88;
                 unsigned long* p88e = skid->p88 + skid->n80;
                 unsigned long mask = *(p88e - 1);
+                TRG_RRec_* r7;
+                char* recsEnd;
                 unsigned long var9 = 0;
                 unsigned long n78 = skid->n78;
                 char* recs = (char*)skid->p7c;
-                char* recsEnd = (char*)skid->p7c + n78 * 0x10;
+                recsEnd = (char*)skid->p7c + n78 * 0x10;
                 unsigned long prev = mask;
                 while (p88 < p88e) {
                     if ((*p88 & prev) != 0) {
-                        char* r7 = (char*)skid->p7c;
-                        if (r7 < recsEnd) {
-                            unsigned long r11h = prev >> 1;
-                            unsigned long ctr2 = ((unsigned long)(recsEnd + 0xF) - (unsigned long)r7) >> 4;
-                            for (unsigned long j = 0; j < ctr2; j++) {
-                                unsigned long idx = var9 + 1;
-                                TRG_Vtx_* d = (TRG_Vtx_*)r8;
-                                d->h0A = 0;
-                                unsigned long half = (*p88) >> 1;
-                                d->h08 = 0;
-                                d->h06 = 0;
-                                d->h00 = (unsigned short)(half + ((TRG_RRec_*)r7)->u0);
-                                d->h02 = (unsigned short)(half + ((TRG_RRec_*)r7)->u4);
-                                d->h04 = (unsigned short)(r11h + ((TRG_RRec_*)r7)->u4);
-                                d->h06 = (unsigned short)(var9 + (skid->n78 * 2));
-                                d->h08 = (unsigned short)(var9 + (skid->n78 * 2) + 1);
-                                d->h0A = (unsigned short)idx;
-                                d->h16 = 0;
-                                d->h14 = 0;
-                                d->h12 = 0;
-                                d->h0C = (unsigned short)(r11h + ((TRG_RRec_*)r7)->u4);
-                                d->h0E = (unsigned short)(r11h + ((TRG_RRec_*)r7)->u0);
-                                unsigned long t30 = ((TRG_RRec_*)r7)->u0;
-                                r7 += 0x10;
-                                d->h10 = (unsigned short)(half + t30);
-                                d->h12 = (unsigned short)idx;
-                                d->h14 = (unsigned short)var9;
-                                unsigned long t10 = var9 + (skid->n78 * 2);
-                                var9 += 2;
-                                d->h16 = (unsigned short)t10;
-                                r8 += 0x18;
-                                *(unsigned long*)r4 = *(unsigned long*)r4 + 2;
-                            }
+                        r7 = skid->p7c;
+                        if (r7 < (TRG_RRec_*)recsEnd) {
+                        unsigned long half;
+                        unsigned long r11h = prev >> 1;
+                        for (; r7 < (TRG_RRec_*)recsEnd; r7++) {
+                            half = (*p88) >> 1;
+                            unsigned long idx = var9 + 1;
+                            TRG_Vtx_* d = (TRG_Vtx_*)r8;
+                            d->h0A = 0;
+                            d->h08 = 0;
+                            d->h06 = 0;
+                            d->h00 = (unsigned short)(half + r7->u0);
+                            d->h02 = (unsigned short)(half + r7->u4);
+                            d->h04 = (unsigned short)(r11h + r7->u4);
+                            d->h06 = (unsigned short)(var9 + (skid->n78 * 2));
+                            d->h08 = (unsigned short)(var9 + (skid->n78 * 2) + 1);
+                            d->h0A = (unsigned short)idx;
+                            d->h16 = 0;
+                            d->h14 = 0;
+                            d->h12 = 0;
+                            d->h0C = (unsigned short)(r11h + r7->u4);
+                            d->h0E = (unsigned short)(r11h + r7->u0);
+                            d->h10 = (unsigned short)(half + r7->u0);
+                            d->h12 = (unsigned short)idx;
+                            d->h14 = (unsigned short)var9;
+                            unsigned long t10 = var9 + (skid->n78 * 2);
+                            var9 += 2;
+                            d->h16 = (unsigned short)t10;
+                            r8 += 0x18;
+                            *(unsigned long*)r4 = *(unsigned long*)r4 + 2;
+                        }
                         }
                     } else {
                         var9 += skid->n78 * 2;
@@ -404,8 +410,7 @@ void TRG::Profiler_Render() {
                 DrawInitForSprites__3K3DFP18K3D_VisualInstance(lbl_8054E178, self + 0x6C);
                 fn_8028006C(lbl_8054E178, *(void**)(self + 0x12C));
                 if (*(long*)(self + 0x1B4) == 0) {
-                    void** vt = *(void***)r31;
-                    unsigned long fl = ((unsigned long (*)(void*))vt[8])(r31) | 0x1000;
+                    unsigned long fl = ((TRG_Geom_*)r31)->GetVertexFlags() | 0x1000;
                     *(unsigned long*)(self + 0x1B4) = GetVertexFormat__23K3D_VertexFormatManagerFUl(*(void**)((char*)lbl_8054E178 + 0x19E58), fl, lbl_8054E178);
                 }
                 char* r3c = *(char**)(self + 0x12C);
@@ -554,7 +559,7 @@ unsigned long* TRG::Profiler_LoadFromBuffer(unsigned long* buf, unsigned long co
 
 // ---- ViD render-params loaders (non-static members: r3 = this, r4 = params, next = cursor) ----
 
-extern "C" void fn_8006D598(const char* msg);                                  // WAR debug message
+extern "C" void fn_8006D598(const char* fmt, ...);                             // WAR debug message (varargs)
 extern "C" void fn_80083024(const char* fmt, ...);                             // FAT/WAR debug message
 extern "C" long BIG_b_IsBinaryData__Fv();
 extern "C" void fn_80079810(void* self, void* p);                              // render-params defaults
@@ -851,7 +856,7 @@ unsigned long* ViD::pu32_LoadRenderParams_PostProprocessRenderer_Dummy(unsigned 
     unsigned long* sp8 = cur;
     unsigned long v = fn_8002CCDC(&sp8, 2, 0, 0);
     if (v > 6) {
-        fn_80083024(RP_WAR_FMT, "PostProprocessRenderer", v, 6);
+        fn_80083024(RP_WAR_FMT, "PostProcess", v, 6);
         return 0;
     }
     fn_8002CCDC(&sp8, 2, 0, 0);
@@ -915,7 +920,6 @@ void ViD::ResetRenderParams_All(K3D_tt_RenderParams* p) {
 }
 
 // 8013737C: skip a pre-current render-params record, reads its version into *ver
-// NONMATCHING: 99% comparison against 0x3F220000 folded differently (addis)
 unsigned long* ViD::pu32_SkipOldRenderParams(K3D_tt_RenderParams* p, unsigned long* cur, unsigned long& ver) {
     unsigned long* sp8 = cur;
     for (unsigned long i = 0; i < 8; i++) {
@@ -960,7 +964,7 @@ unsigned long* ViD::pu32_SkipOldRenderParams(K3D_tt_RenderParams* p, unsigned lo
     if (ver >= 4) {
         unsigned long v5;
         unsigned long t5 = fn_8002CCDC(&sp8, 2, 0, 0);
-        if (t5 + 0x3F220000UL == 0xFFFFC0DEUL) {
+        if (t5 == 0xC0DEC0DEUL) {                         // block magic
             v5 = fn_8002CCDC(&sp8, 2, 0, 0);
             fn_8002CCDC(&sp8, 2, 0, 0);
         } else {
@@ -1006,7 +1010,9 @@ unsigned long* ViD::pu32_SkipOldRenderParams(K3D_tt_RenderParams* p, unsigned lo
 }
 
 // 80137728: load one render-params record of version *ver (the current loader)
-// NONMATCHING: 93% message block base address CSE (one lis for all strings) and register allocation
+// NONMATCHING: 98.6% register coalescing of the cursor (r4 vs r5) in the sub-loader chain; logic verified
+#pragma push
+#pragma pool_data on
 extern "C" unsigned long* fn_80137728(ViD* self, K3D_tt_RenderParams* p, unsigned long* cur, unsigned long* ver) {
     unsigned long* sp8 = cur;
     unsigned long t = fn_8002CCDC(&sp8, 2, 0, 0);
@@ -1019,11 +1025,10 @@ extern "C" unsigned long* fn_80137728(ViD* self, K3D_tt_RenderParams* p, unsigne
         fn_80083024(RP_WAR_FMT, "Main version", t, 9);
     }
     if (*ver < 1) {
-        unsigned long* r = self->pu32_SkipOldRenderParams(p, sp8, *ver);
-        sp8 = r;
+        sp8 = self->pu32_SkipOldRenderParams(p, sp8, *ver);
         self->ResetRenderParams_All(p);
         fn_8006D598("[ViD]WAR4020: RenderParams in old format has been reseted");
-        return r;
+        return sp8;
     }
     p->b0 = fn_8002C964(&sp8, 2, 0);
     p->b1 = fn_8002C964(&sp8, 2, 0);
@@ -1035,7 +1040,7 @@ extern "C" unsigned long* fn_80137728(ViD* self, K3D_tt_RenderParams* p, unsigne
     p->ambient = fn_80026B40();
     fn_8002CCDC(&sp8, 2, 0, 0);
     p->ambient2 = fn_80026B40();
-    if (*ver != 7 && (*ver != 6 || (*(unsigned long*)(lbl_8054DD80 + 0x404) & 1) == 0)) {
+    if (*ver > 5 && *ver != 7 && (*ver != 6 || (*(unsigned long*)(lbl_8054DD80 + 0x404) & 1) == 0)) {
         fn_8002CCDC(&sp8, 2, 0, 0);
         p->color10 = fn_80026B40();
     }
@@ -1063,66 +1068,59 @@ extern "C" unsigned long* fn_80137728(ViD* self, K3D_tt_RenderParams* p, unsigne
     if (sp8 == 0) {
         return 0;
     }
-    unsigned long* cur2 = self->pu32_LoadRenderParams_Fog(&p->fog, sp8);
-    sp8 = cur2;
-    if (cur2 == 0) {
+    sp8 = self->pu32_LoadRenderParams_Fog(&p->fog, sp8);
+    if (sp8 == 0) {
         return 0;
     }
     if (*ver < 5) {
-        cur2 = self->pu32_LoadRenderParams_Hdr_Dummy(sp8);
-        sp8 = cur2;
-        if (cur2 == 0) {
+        sp8 = self->pu32_LoadRenderParams_Hdr_Dummy(sp8);
+        if (sp8 == 0) {
             return 0;
         }
     }
     if (*ver < 5) {
-        cur2 = self->pu32_LoadRenderParams_AA_Dummy(sp8);
-        sp8 = cur2;
-        if (cur2 == 0) {
+        sp8 = self->pu32_LoadRenderParams_AA_Dummy(sp8);
+        if (sp8 == 0) {
             return 0;
         }
     }
     if (*ver < 5) {
-        cur2 = self->pu32_LoadRenderParams_Deferred_Dummy(sp8);
-        sp8 = cur2;
-        if (cur2 == 0) {
+        sp8 = self->pu32_LoadRenderParams_Deferred_Dummy(sp8);
+        if (sp8 == 0) {
             return 0;
         }
     }
-    cur2 = self->pu32_LoadRenderParams_WiiGlow(&p->glow, cur2);
-    sp8 = cur2;
-    if (cur2 == 0) {
+    sp8 = self->pu32_LoadRenderParams_WiiGlow(&p->glow, sp8);
+    if (sp8 == 0) {
         return 0;
     }
     if (*ver > 1) {
-        cur2 = self->pu32_LoadRenderParams_Cartoon(&p->cartoon, cur2);
-        sp8 = cur2;
-        if (cur2 == 0) {
+        sp8 = self->pu32_LoadRenderParams_Cartoon(&p->cartoon, sp8);
+        if (sp8 == 0) {
             return 0;
         }
     }
     if (*ver > 2) {
-        cur2 = self->pu32_LoadRenderParams_Wii(&p->wii, cur2);
-        sp8 = cur2;
-        if (cur2 == 0) {
+        sp8 = self->pu32_LoadRenderParams_Wii(&p->wii, sp8);
+        if (sp8 == 0) {
             return 0;
         }
     }
     if (*ver == 4) {
-        cur2 = self->pu32_LoadRenderParams_PostProprocessRenderer_Dummy(cur2);
-        if (cur2 == 0) {
+        sp8 = self->pu32_LoadRenderParams_PostProprocessRenderer_Dummy(sp8);
+        if (sp8 == 0) {
             return 0;
         }
     }
-    return cur2;
+    return sp8;
 }
+#pragma pop
 
 // 80137B4C: find or create the object for a LOA key, then resolve the key (LOA_ResolveKey tail call)
 extern "C" char* fn_80007368(void* heap);                                          // heap entry (+0x20 count, +0x24 user word)
 extern "C" void* fn_800401B0(void* heap, unsigned long size, unsigned long align, void* user);
 extern "C" long fn_8006F374(void* tab, unsigned long n);                           // grow table
-extern "C" void* fn_8011326C(void* elem, void* tab);
-extern "C" void* __ct__3OBJFv(void* p);                                            // OBJ::OBJ()
+extern "C" void* fn_8011326C(void* block);                                  // take a free record of a pool block
 extern "C" void fn_80025230(void* cont, void* elem);                               // container push
 extern "C" long LOA_pt_KeySearchAddress__FUlUl(unsigned long key, unsigned long flag);
 extern "C" void LOA_AddAddress__FUlPv(unsigned long key, void* obj);
@@ -1136,75 +1134,84 @@ struct LOA_Tab_ {
     unsigned long align;              // 0x10
 };
 extern LOA_Tab_* lbl_8054DD94;
+struct LOA_Blk_ {                     // pool block header, records follow (free list through word 0)
+    unsigned long head;               // 0x00 first free record
+    unsigned long count;              // 0x04
+    unsigned long used;               // 0x08
+    char* recs;                       // 0x0C
+};
 
-// NONMATCHING: 89% zero-count guard on the table-fill loop and register allocation in the search loop
+// OBJ records (0x9C bytes) come from a pool: OBJ::operator new (fn_801130B0 out of line) inlined here.
+struct OBJ {
+    OBJ();
+    static inline __attribute__((always_inline)) void* operator new(unsigned long size);
+    char pad[0x9C];
+};
+
+inline __attribute__((always_inline)) void* OBJ::operator new(unsigned long) {
+    LOA_Tab_* tab = lbl_8054DD94;
+    for (unsigned long i = 0; i < tab->count; i++) {
+        void* r = fn_8011326C(tab->data[i]);
+        if (r != 0) {
+            return r;
+        }
+    }
+    unsigned long al = tab->align;
+    unsigned long rem = 0x10 % al;
+    unsigned long pad = (rem != 0) ? (al - rem) : 0;
+    unsigned long hdr = pad + 0x10;                     // block header, padded to the alignment
+    unsigned long size = hdr + tab->nRec * 0x9C;
+    LOA_Blk_* blk = (LOA_Blk_*)fn_800401B0(lbl_804A807C, size, al, *(void**)(fn_80007368(lbl_804A807C) + 0x24));
+    if (blk != 0) {
+        unsigned long n = tab->nRec;
+        char* recs = (char*)blk + hdr;
+        blk->head = 0;
+        blk->count = n;
+        blk->used = 0;
+        if (recs != 0) {
+            blk->recs = recs;
+        } else {
+            blk->recs = (char*)blk + 0x10;
+        }
+        unsigned long k;
+        char* w = blk->recs;
+        for (k = 0; k < n - 1; k++) {
+            *(long*)w = k + 1;
+            w += 0x9C;
+        }
+        *(long*)w = -1;
+    }
+    long grow;
+    if (tab->data == 0 || tab->count == tab->cap) {
+        unsigned long nc = ((tab->cap * 3) >> 1) + 4;
+        if (nc > tab->cap * 2) nc = tab->cap * 2;
+        if (nc < 4) nc = 4;
+        grow = fn_8006F374(tab, nc);
+    } else {
+        grow = 1;
+    }
+    if (grow != 0) {
+        tab->data[tab->count] = (char*)blk;
+        unsigned long c3 = tab->count + 1;
+        if (c3 > tab->cap) {
+            fn_8006F374(tab, c3);
+        }
+        tab->count = c3;
+    }
+    unsigned long last = tab->count - 1;
+    return fn_8011326C(tab->data[last]);
+}
+
+// NONMATCHING: 99.0% register numbering only (pool table / loop offset swap r30<->r31, index r22 vs r24); logic verified
 extern "C" void fn_80137B4C(char* self, void* big, unsigned long* key, unsigned long x, char* name) {
     unsigned long t8 = *key;
     if ((t8 >> 24) == 2 && LOA_pt_KeySearchAddress__FUlUl(t8, 0) == 0) {
         char* e = fn_80007368(lbl_804A807C);
         *(long*)(e + 0x24) = 1;
-        unsigned long r24 = 0;
-        long r30 = 0;
         long idx = *(long*)(e + 0x20) + 1;
         *(long*)(e + 0x20) = idx;
         *(long*)(e + idx * 4) = 1;
-        LOA_Tab_* tab = lbl_8054DD94;
-        void* found = 0;
-        while (r24 < tab->count) {
-            found = fn_8011326C(*(char**)((char*)tab->data + r30), tab->data);
-            if (found != 0) {
-                break;
-            }
-            r24 += 1;
-            r30 += 4;
-        }
-        if (found == 0) {
-            unsigned long al = tab->align;
-            unsigned long r6 = 0x10 - ((0x10 / al) * al);
-            unsigned long pad = (r6 != 0) ? (al - r6) : 0;
-            unsigned long r22 = pad + 0x10;
-            unsigned long size = r22 + tab->nRec * 0x9C;
-            char* blk = (char*)fn_800401B0(lbl_804A807C, size, al, *(void**)(fn_80007368(lbl_804A807C) + 0x24));
-            if (blk != 0) {
-                unsigned long n = tab->nRec;
-                char* recs = blk + r22;
-                ((unsigned long*)blk)[0] = 0;
-                ((unsigned long*)blk)[1] = n;
-                ((unsigned long*)blk)[2] = 0;
-                ((char**)blk)[3] = (recs != 0) ? recs : blk + 0x10;
-                char* w = ((char**)blk)[3];
-                unsigned long ctr = n - 1;
-                for (unsigned long k = 0; k < ctr; k++) {
-                    *(long*)w = k + 1;
-                    w += 0x9C;
-                }
-                *(long*)w = -1;
-            }
-            long grow;
-            if (tab->data == 0 || tab->count == tab->cap) {
-                unsigned long c = tab->cap;
-                unsigned long c2 = c * 2;
-                unsigned long nc = ((c * 3) >> 1) + 4;
-                if (nc > c2) nc = c2;
-                if (nc < 4) nc = 4;
-                grow = fn_8006F374(tab, nc);
-            } else {
-                grow = 1;
-            }
-            if (grow != 0) {
-                tab->data[tab->count] = blk;
-                unsigned long c3 = tab->count + 1;
-                if (c3 > tab->cap) {
-                    fn_8006F374(tab, c3);
-                }
-                tab->count = c3;
-            }
-            found = fn_8011326C(tab->data[tab->count - 1], tab->data);
-        }
-        if (found != 0) {
-            found = __ct__3OBJFv(found);
-        }
-        void* sp8 = found;
+        OBJ* sp8 = new OBJ;
         char* e2 = fn_80007368(lbl_804A807C);
         long c = *(long*)(e2 + 0x20);
         if (c == 0) {

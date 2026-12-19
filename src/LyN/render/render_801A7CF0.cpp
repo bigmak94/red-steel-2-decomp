@@ -46,14 +46,14 @@ extern "C" void fn_801A7D28(REN_Obj_* o) {
     }
 }
 
-// NONMATCHING: 93.7% target keeps the global pointer in r3 and branches with beq/b; ours tests via r0 and bne
-extern "C" void fn_801A7D8C() {
+// Returns the render singleton, creating it on first use (callers pass the result on as the object).
+extern "C" REN_Obj_* fn_801A7D8C() {
     REN_Obj_* p = lbl_8054DFB8;
-    if (p == 0) {
-        p = (REN_Obj_*)fn_8001CBD8(lbl_804A807C, 0x40);
-        if (p != 0) p = fn_801A7CF0(p);
-        lbl_8054DFB8 = p;
-    }
+    if (p != 0) return p;
+    p = (REN_Obj_*)fn_8001CBD8(lbl_804A807C, 0x40);
+    if (p != 0) p = fn_801A7CF0(p);
+    lbl_8054DFB8 = p;
+    return p;
 }
 
 // Address-order exception: fn_801A7D8C calls this with bl, so it must come after the caller.

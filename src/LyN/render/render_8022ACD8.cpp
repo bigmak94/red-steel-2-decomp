@@ -163,7 +163,7 @@ extern "C" unsigned long fn_8002CCDC(long* cur, long n, long f, long g);
 extern "C" float fn_8002CE54(long* cur, long n, long f);
 extern "C" unsigned long fn_8002CD98(long* cur, long n, long f);
 extern "C" void fn_8027D944(void* obj, void* arg, void* handle);
-extern "C" void fn_8027DA78(void* obj);
+extern "C" void fn_8027DA78(void* mgr, void* handle);   // release handle
 extern "C" void fn_80083024(const char* fmt, const char* who, ...);
 
 // ---- batch key ----
@@ -200,16 +200,20 @@ void K3D_BatchKey::SetAt(unsigned long i) {
 
 // ---- material pool loading ----
 
-// NONMATCHING: 93.9% version/count/loop variables take r29/r30 differently (logic verified)
-char* K3D_material::pc_LoadFromBuffer(char* pc, BIG_S* big) {
+// NONMATCHING: 94% fn_8022AA10 / fn_8022A908 are K3D_material member functions in the original (this is evaluated
+// before the count: the count lives in r0 and is converted at the call); as extern "C" calls the count stays in r3.
+// Registers (ver/i/j) are verified against the target; rename the two callees to members in symbols.txt to finish.
+char* K3D_material::pc_LoadFromBuffer(char* cur, BIG_S* big) {
+    unsigned short j;
+    unsigned short i;
     unsigned long ver;
-    long cur = (long)pc;
-    a0 = (unsigned short)((unsigned short)fn_8002CC1C(&cur, 2, 0) & ~1);
-    unsigned long r0 = fn_8002CC1C(&cur, 2, 0);
+    unsigned long r0;
+    a0 = (unsigned short)((unsigned short)fn_8002CC1C((long*)&cur, 2, 0) & ~1);
+    r0 = fn_8002CC1C((long*)&cur, 2, 0);
     ver = 0;
     if ((unsigned short)r0 == 0xFFFF) {
-        ver = fn_8002CC1C(&cur, 2, 0);
-        r0 = fn_8002CC1C(&cur, 2, 0);
+        ver = fn_8002CC1C((long*)&cur, 2, 0);
+        r0 = fn_8002CC1C((long*)&cur, 2, 0);
     }
     unsigned short v = (unsigned short)ver;
     if (v > 4) {
@@ -220,22 +224,22 @@ char* K3D_material::pc_LoadFromBuffer(char* pc, BIG_S* big) {
     if (v < 3) return 0;
     if (v >= 4) {
         fn_8022AA10(this, (unsigned short)r0);
-        for (unsigned short i = 0; i < count; i++) {
-            unsigned long id = fn_8002CCDC(&cur, 2, 0, 0);
+        for (i = 0; i < count; i++) {
+            unsigned long id = fn_8002CCDC((long*)&cur, 2, 0, 0);
             if (id) fn_800312A4(id, &items[i], (void*)K3D_material_atomic::p_Callback_LoadMaterialAtomic, 0, 0);
         }
-        return (char*)cur;
+        return cur;
     }
     fn_8022A908(this, (unsigned short)r0);
-    for (unsigned short i = 0; i < count; i++) {
-        unsigned long used = ((K3D_material_atomic*)items[i])->u32_LoadFromBufferBeforeInst((char*)cur);
+    for (j = 0; j < count; j++) {
+        unsigned long used = ((K3D_material_atomic*)items[j])->u32_LoadFromBufferBeforeInst(cur);
         if (used == 0) {
-            count = i + 1;
+            count = j + 1;
             break;
         }
         cur += used;
     }
-    return (char*)cur;
+    return cur;
 }
 
 K3D_material* K3D_material::p_Callback_LoadMaterial(LOA_tt_Ref* ref) {
@@ -268,7 +272,6 @@ K3D_material* K3D_material::p_Callback_LoadMaterial(LOA_tt_Ref* ref) {
 
 // ---- K3D_visual / sub-material finalisation ----
 
-// NONMATCHING: 99.9% loop index register order (logic verified)
 extern "C" void fn_8022B144(K3D_material* self, void* arg, K3D_visual* vis) {
     K3D_Item_* item;
     unsigned long done = 0;
@@ -283,11 +286,9 @@ extern "C" void fn_8022B144(K3D_material* self, void* arg, K3D_visual* vis) {
         }
         if (done && !(item->h0 & 0x1000)) continue;
         item->h0 = (unsigned short)(item->h0 & ~0x1000);
-        unsigned long j;
-        unsigned long off = 0;
-        for (j = 0; j < item->count; j++) {
+        unsigned long off, j;
+        for (j = 0, off = 0; j < item->count; j++, off += 4) {
             ((K3D_visual*)*(void**)((char*)item->subs + off))->s8(arg);
-            off += 4;
         }
     }
     if (!(self->a0 & 1)) {
@@ -355,12 +356,11 @@ void K3D_material_SimpleSprite::b_Init() {
     fn_8022BA7C(this);
 }
 
-// NONMATCHING: 99.4% handle test uses r0 instead of r4 (logic verified)
 void K3D_material_SimpleSprite::Destroy(unsigned long arg) {
     char* video = (char*)lbl_8054E178;
     if (video && arg) {
-        if (h16c) fn_8027DA78(video + 0x498);
-        if (h170) fn_8027DA78((char*)lbl_8054E178 + 0x498);
+        if (h16c) fn_8027DA78(video + 0x498, h16c);
+        if (h170) fn_8027DA78((char*)lbl_8054E178 + 0x498, h170);
     }
     fn_8022C5DC(&w130, arg);
     fn_8022BB34(this, arg);
@@ -375,29 +375,30 @@ unsigned long K3D_material_SimpleSprite::u32_GetUnwantedRenderMask() {
     return 0x00080003UL;
 }
 
-// NONMATCHING: 99.6% this and pc swapped between r29/r30 (logic verified)
-unsigned long K3D_material_SimpleSprite::u32_Load(char* pc) {
-    long cur = (long)pc;
-    unsigned long n = fn_8002CCDC(&cur, 2, 0, 0);
+unsigned long K3D_material_SimpleSprite::u32_Load(char* cur) {
+    unsigned long n;
+    char* start = cur;
+    unsigned long v;
+    n = fn_8002CCDC((long*)&cur, 2, 0, 0);
     if (n < 6) return 0;
-    unsigned long v = fn_8002CCDC(&cur, 2, 0, 0);
-    w174 = fn_8002CCDC(&cur, 2, 0, 0);
-    f188 = fn_8002CE54(&cur, 2, 0);
-    f184 = fn_8002CE54(&cur, 2, 0);
-    f180 = fn_8002CE54(&cur, 2, 0);
-    f17c = fn_8002CE54(&cur, 2, 0);
-    f18c = fn_8002CE54(&cur, 2, 0);
+    v = fn_8002CCDC((long*)&cur, 2, 0, 0);
+    w174 = fn_8002CCDC((long*)&cur, 2, 0, 0);
+    f188 = fn_8002CE54((long*)&cur, 2, 0);
+    f184 = fn_8002CE54((long*)&cur, 2, 0);
+    f180 = fn_8002CE54((long*)&cur, 2, 0);
+    f17c = fn_8002CE54((long*)&cur, 2, 0);
+    f18c = fn_8002CE54((long*)&cur, 2, 0);
     if (v) fn_800312A4(v, &h16c, (void*)fn_8026EA58, 0, 0);
     long used = fn_8022C824((void*)cur, &w130);
     if (used == 0) return 0;
     cur += used;
-    w190 = fn_8002CD98(&cur, 2, 0);
+    w190 = fn_8002CD98((long*)&cur, 2, 0);
     if (n > 6) {
-        unsigned long a = fn_8002CCDC(&cur, 2, 0, 0);
-        w178 = fn_8002CCDC(&cur, 2, 0, 0);
-        if (a) fn_800312A4(a, &h170, (void*)fn_8026EA58, 0, 0);
+        n = fn_8002CCDC((long*)&cur, 2, 0, 0);
+        w178 = fn_8002CCDC((long*)&cur, 2, 0, 0);
+        if (n) fn_800312A4(n, &h170, (void*)fn_8026EA58, 0, 0);
     }
-    return cur - (long)pc;
+    return cur - start;
 }
 
 void K3D_material_SimpleSprite::AfterLoading(BIG_S* arg) {
@@ -415,11 +416,15 @@ void K3D_material_SimpleSprite::EmptyCache() {
     w130 |= 1;
 }
 
-// NONMATCHING: 99.6% vtable pointer kept in r4 instead of r12 (logic verified)
+struct K3D_Sub_Lead_ { char pad[0xc]; };      // leading data: the vptr sits at +0x0c
+struct K3D_Sub_ : K3D_Sub_Lead_ {
+    virtual void s0(); virtual void s1(); virtual void s2(); virtual void s3();
+    virtual void s4(); virtual void s5();
+};
+
 void K3D_material_SimpleSprite::Reinit() {
     for (unsigned char i = 0; i < b137; i++) {
-        void* o = items138[i];
-        ((void (*)(void*))(*(void***)((char*)o + 0xc))[7])(o);
+        ((K3D_Sub_*)items138[i])->s5();
     }
 }
 

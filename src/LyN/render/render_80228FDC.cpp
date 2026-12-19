@@ -330,27 +330,24 @@ extern "C" void fn_802297FC(void* self, long arg) {
 }
 
 // Computes the render flag word from the refraction parameters.
-// NONMATCHING: 93.6% original keeps the zero constant in a register (oris r0,r4,...) instead of folding it
 extern "C" unsigned long fn_80229868(void* self) {
     RFR_Obj_* o = (RFR_Obj_*)self;
-    unsigned long zero = 0;
-    o->u14 = zero;
+    o->u14 = 0;
     if (o->u104 != 0) {
-        if (o->u108 != 0) o->u14 = zero | 0x04000000;
-        else o->u14 = (zero | 0x40000) | 0x10;
-        if (o->u10c != 0) o->u14 = o->u14 | 0x40;
+        if (o->u108 != 0) o->u14 |= 0x04000000;
+        else o->u14 |= 0x40010;
+        if (o->u10c != 0) o->u14 |= 0x40;
     }
-    if (o->u120 == 0) o->u14 = o->u14 | 0x40000000;
+    if (o->u120 == 0) o->u14 |= 0x40000000;
     return o->u14;
 }
 
 // Reads the refraction parameters from the stream arg; returns the number of bytes consumed.
-// NONMATCHING: 99.8% register allocation of the arg/kind/d locals differs
-extern "C" long fn_802298D8(void* self, long arg) {
+extern "C" long fn_802298D8(void* self, char* cur) {
     RFR_Obj_* o = (RFR_Obj_*)self;
-    unsigned long d;
+    char* start = cur;
     unsigned long kind;
-    char* cur = (char*)arg;
+    unsigned long d;
     kind = fn_8002CCDC(&cur, 2, 0, 0);
     if (kind < 2) return 0;
     if (kind > 7) {
@@ -389,5 +386,5 @@ extern "C" long fn_802298D8(void* self, long arg) {
         o->f134 = fn_8002CE54(&cur, 2, 0);
         o->f138 = fn_8002CE54(&cur, 2, 0);
     }
-    return (long)(cur - (char*)arg);
+    return (long)(cur - start);
 }
