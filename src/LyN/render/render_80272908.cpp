@@ -92,10 +92,8 @@ extern "C" void fn_80272CA0(TexproBink_* self, unsigned long n, unsigned long fl
 extern "C" void fn_80272D0C(void* o, unsigned long id);
 extern "C" void fn_8027295C(TexproBink_* self);
 extern "C" void* fn_8027368C(long a, unsigned long b, unsigned long c, unsigned long d);
-// NONMATCHING: 99% register allocation (record pointer in r6 instead of r5)
 extern "C" void fn_80273530(unsigned long key);
 extern "C" long fn_80273430(void** out, unsigned long key);
-// NONMATCHING: 99% register allocation
 extern "C" void fn_80273490();
 extern "C" void fn_80273528(void* a, unsigned long key);
 extern "C" void fn_80273738();
@@ -125,10 +123,12 @@ struct TexproIO_ {
     virtual void v00(); virtual void v01(); virtual void v02(); virtual void v03(); virtual void v04();
     virtual void v05(); virtual void v06(); virtual void v07(); virtual void v08(); virtual void v09();
     virtual void v10(); virtual void v11(); virtual void v12(); virtual void v13(); virtual void v14();
-    virtual void v15(); virtual void v16(); virtual void v17(); virtual void v18(); virtual void v19();
+    virtual void v15(); virtual void v16(); virtual void v17(); virtual void v18();
+    virtual void Reset(void* payload);            // +0x54
     virtual void v20(); virtual void v21(); virtual void v22();
     virtual long Preload(void* req, void* buf, unsigned long z, void* user, void* cb, unsigned long id,
                          unsigned long z2);   // +0x64
+    virtual void Cancel(void* req);               // +0x68
 };
 
 // ---- frame ratio ------------------------------------------------------------------------------------
@@ -234,13 +234,11 @@ extern "C" void fn_80272D2C(void* o, long id) {
 }
 
 // Releases the current player (or the stream owned by `self`) and the pending request.
-// NONMATCHING: 99% register allocation
 extern "C" void fn_80272D6C(void* self, long flag) {
     TexproBink_* cur = lbl_8054E128;
     if (self && lbl_8054E14C) {
         if (!cur || cur->f0c != lbl_8054E140) {
-            void** vt = *(void***)lbl_8054E120;
-            ((TexproVCall1_)vt[0x68 / 4])(lbl_8054E120, lbl_804C1968);
+            ((TexproIO_*)lbl_8054E120)->Cancel(lbl_804C1968);
             fn_80273530(lbl_8054E140);
         }
     }
@@ -251,12 +249,12 @@ extern "C" void fn_80272D6C(void* self, long flag) {
 }
 
 // Per-frame update of the player: start/stop the Bink handle and recompute the frame rate.
-// NONMATCHING: 96% float scheduling around the Bink start path; the u32->float ratio uses a different register order
+// EQUIVALENT: runtime helper not yet named (the original calls fn_802A61DC = __cvt_fp2unsigned; everything else matches)
 extern "C" long fn_80272E18(TexproBink_* self) {
     float f31 = 1.0f;
     if (fn_8026FCB8()) return 1;
     if (*(unsigned long*)((char*)lbl_8054E178 + 0x490)) return 0;
-    if (lbl_8054DBB8 == 0.0f && self->f08 == 0) return 0;
+    if (!lbl_8054DBB8 && self->f08 == 0) return 0;
     if (lbl_8054E128 != 0 && lbl_8054E128 != self) return 1;
     lbl_8054E128 = self;
     if (self->f1d & 0x4) {
@@ -266,42 +264,43 @@ extern "C" long fn_80272E18(TexproBink_* self) {
         }
         if (self->f1c & 0x8) {
             fn_802720B0(self);
-            self->f1d &= ~0x4;
+            self->f1d = (unsigned char)(self->f1d & ~0x4);
         } else {
             ((K3D_S*)lbl_8054E178)->UnlockDisplay();
             fn_8027226C(self);
             ((K3D_S*)lbl_8054E178)->LockDisplay();
         }
     }
-    if (!(self->f1d & 0x1)) return 1;
-    if (lbl_8054D0D4 != 0.0f) f31 = f31 * lbl_8054D0D4;
-    if (self->f1c & 0x4) {
-        float v = 100.0f * ((float)self->f48 * f31) + 0.5f;
-        fn_802724B8(self, (unsigned long)v, self->f44 * 100);
-    }
-    if (self->f1d & 0x2) {
-        if (self->f40) return 1;
-        fn_803764A0(self->f38);
-        fn_8026FAF8(self);
-        self->f40 = (self->f1c & 0x4) ? 0 : 1;
-        return 1;
-    }
-    if (fn_80376BF0(self->f38)) {
+    if (self->f1d & 0x1) {
+        if (lbl_8054D0D4) f31 = f31 * lbl_8054D0D4;
         if (self->f1c & 0x4) {
-            fn_803764A0(self->f38);
-            fn_8026FAF8(self);
+            float v = 100.0f * ((float)self->f48 * f31) + 0.5f;
+            fn_802724B8(self, (unsigned long)v, self->f44 * 100);
         }
-        if (self->f38->f10 == self->f38->f08) self->f1d |= 0x4;
-        return 1;
+        if (self->f1d & 0x2) {
+            if (!self->f40) {
+                fn_803764A0(self->f38);
+                fn_8026FAF8(self);
+                self->f40 = (self->f1c & 0x4) ? 0 : 1;
+            }
+        } else if (fn_80376BF0(self->f38)) {
+            if (self->f1c & 0x4) {
+                fn_803764A0(self->f38);
+                fn_8026FAF8(self);
+            }
+            if (self->f38->f10 == self->f38->f08) self->f1d |= 0x4;
+            return 1;
+        } else {
+            ((K3D_S*)lbl_8054E178)->UnlockDisplay();
+            BinkH_* h = self->f38;
+            if (h->f10 == h->f0c && h->f10 < h->f08) fn_803764B0(h);
+            fn_803764A0(self->f38);
+            fn_8027295C(self);
+            ((K3D_S*)lbl_8054E178)->LockDisplay();
+            fn_8026FAF8(self);
+            if (self->f38->f10 == self->f38->f08) self->f1d |= 0x4;
+        }
     }
-    ((K3D_S*)lbl_8054E178)->UnlockDisplay();
-    BinkH_* h = self->f38;
-    if (h->f10 == h->f0c && h->f10 < h->f08) fn_803764B0(h);
-    fn_803764A0(self->f38);
-    fn_8027295C(self);
-    ((K3D_S*)lbl_8054E178)->LockDisplay();
-    fn_8026FAF8(self);
-    if (self->f38->f10 == self->f38->f08) self->f1d |= 0x4;
     return 1;
 }
 
@@ -431,8 +430,7 @@ extern "C" void fn_80273490() {
     for (unsigned long i = 0; i < lbl_8054E12C->count; i++) {
         TexproRec_* r = (TexproRec_*)(lbl_8054E12C->base + i * lbl_8054E12C->stride);
         if (lbl_8054E120) {
-            void** vt = *(void***)lbl_8054E120;
-            ((TexproVCall1_)vt[0x54 / 4])(lbl_8054E120, r->data);
+            ((TexproIO_*)lbl_8054E120)->Reset(r->data);
         } else {
             memset(r->data, 0, 0x18);
         }
@@ -452,8 +450,7 @@ extern "C" void fn_80273530(unsigned long key) {
         if (r->key == key) {
             if (--r->refs == 0) {
                 if (lbl_8054E120) {
-                    void** vt = *(void***)lbl_8054E120;
-                    ((TexproVCall1_)vt[0x54 / 4])(lbl_8054E120, r->data);
+                    ((TexproIO_*)lbl_8054E120)->Reset(r->data);
                 } else {
                     memset(r->data, 0, 0x18);
                 }
@@ -465,16 +462,15 @@ extern "C" void fn_80273530(unsigned long key) {
 }
 
 // Looks up the record for a key and copies its six payload words into out.
-// NONMATCHING: 93% copy schedule of the six payload words
 extern "C" long fn_802735F4(void* out, unsigned long key) {
     void* tmp = 0;
     long r31 = fn_8026FCC8(key, 0);
     if (r31 != 0) {
         if (fn_80273430(&tmp, key)) {
+            struct P2 { unsigned long w[2]; };
             unsigned long* rec = (unsigned long*)tmp;
             unsigned long* o = (unsigned long*)out;
-            o[1] = rec[2];
-            o[0] = rec[1];
+            *(P2*)o = *(P2*)(rec + 1);
             o[2] = rec[3];
             o[3] = rec[4];
             o[4] = rec[5];

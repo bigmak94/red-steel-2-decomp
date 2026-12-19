@@ -59,7 +59,7 @@ struct IRenderSink_ {
     virtual void vf0();  virtual void vf1();  virtual void vf2();  virtual void vf3();
     virtual void vf4();  virtual void vf5();  virtual void vf6();  virtual void vf7();
     virtual void vf8();  virtual void vf9();  virtual void vf10();
-    virtual void Visit(unsigned long index);                                // slot 11 (0x34)
+    virtual void Visit(unsigned long index, char* item);                    // slot 11 (0x34)
 };
 
 // ---- modifier owner: slot 0x20 = index 6 ----------------------------------------------------------
@@ -248,11 +248,15 @@ extern "C" void fn_802A3DA8(K3D_material_modifier_coloradjust* self) {
 }
 
 // ---- 14. Apply: take the colours of the table entry for the current instance ------------------------
-// NONMATCHING: 97.5% target reloads vec.data inside the probe loop and e->key after it (logic verified)
+// opt_common_subs off reproduces the target's reload of vec.data inside the probe loop and of e->key after it;
+// `ok` declared first gives its register order
+#pragma push
+#pragma opt_common_subs off
 void K3D_material_modifier_coloradjust::Apply() {
     applied = 1;
     K3D_VisualInstance* key = *(K3D_VisualInstance**)((char*)lbl_8054E178 + 0x430);
     unsigned long i = hash.KeyToIndex(key);
+    int ok;
     ColorHash::Element* found;
     ColorHash::Element* e = &hash.vec.data[i];
     K3D_VisualInstance* empty = hash.emptyKey;
@@ -262,7 +266,6 @@ void K3D_material_modifier_coloradjust::Apply() {
     }
     if (e->key != empty) found = e; else found = 0;
     tt_OneTemplateColors tmp;
-    int ok;
     if (found) {
         tmp = found->value;
         ok = 1;
@@ -281,20 +284,18 @@ void K3D_material_modifier_coloradjust::Apply() {
         }
     }
 }
+#pragma pop
 
 // ---- 15. TOOhash::KeyToIndex (pointer-key hash, masked) -----------------------------------------------
 template <class K, class V, int N>
 template <class KK>
-// NONMATCHING: 99% order of the two shifts in the final mix
 unsigned long TOOhash<K, V, N>::KeyToIndex(KK key) const {
     unsigned long h = (unsigned long)key;
     h = ~h + (h << 15);
     h ^= h >> 12;
     h += h << 2;
     h ^= h >> 4;
-    unsigned long b = h << 3;
-    unsigned long a = h << 11;
-    h = b + (a + h);
+    h = h + (h << 3) + (h << 11);   // = h * 2057
     h ^= h >> 16;
     return mask & h;
 }
@@ -437,7 +438,7 @@ extern "C" void* fn_802A3A94(void* p, short del) {
 }
 
 // ---- 24. fn_802A43F8: bind an instance to the K3D state and run the render callbacks ---------------
-// NONMATCHING: 99.7% register choice for the current-instance read at 0x430
+// (the volatile read of the root pointer reproduces the target's second load of lbl_8054E178)
 extern "C" void fn_802A43F8(char* self, char* obj) {
     if (*(unsigned long*)(self + 0x1d8) == 0) return;
     if (*(unsigned long*)(self + 0x1dc) == 0) return;
@@ -451,8 +452,10 @@ extern "C" void fn_802A43F8(char* self, char* obj) {
         ((IModifier_*)self)->Reinit();
     }
     *(char**)((char*)lbl_8054E178 + 0x430) = obj;
-    char* cur = *(char**)((char*)lbl_8054E178 + 0x430);
-    *(unsigned long*)((char*)lbl_8054E178 + 0x428) = cur ? *(unsigned char*)(cur + 0xcc) : 0;
+    char* cur;
+    char* root2 = *(char* volatile*)&lbl_8054E178;
+    cur = *(char**)(root2 + 0x430);
+    *(unsigned long*)(root2 + 0x428) = cur ? *(unsigned char*)(cur + 0xcc) : 0;
     *(unsigned long*)((char*)lbl_8054E178 + 0x41c) &= 0xF3F9F7E3;
     unsigned long r29 = obj ? *(unsigned long*)(obj + 0x148) : *(unsigned long*)(self + 0x48);
     if (fn_802A4DC4(self, obj, *(unsigned long*)(self + 0x48)) == 0) return;
@@ -465,20 +468,22 @@ extern "C" void fn_802A43F8(char* self, char* obj) {
 }
 
 // ---- 25. fn_802A4570: visit the sector-owned entries of a list and notify the sink ------------------
-// NONMATCHING: 94.9% loop register allocation (target has two extra li)
+// Visit takes the item as second argument (r5 survives to the vcall); the || return shape gives the target's bne/b END.
 extern "C" void fn_802A4570(char* self, char* obj, char* list, IRenderSink_* sink) {
-    unsigned long i = 0;
-    unsigned long off = 0;
-    if (list != 0 && *(unsigned short*)(list + 2) != 0) {
-        char* end = *(char**)(self + 0x1d0) + *(unsigned long*)(self + 0x1f0) * 4;
-        for (char* p = *(char**)(self + 0x1d0); p < end; p += 4, i++, off += 0x10) {
-            unsigned long kind = *(unsigned short*)(p + 2);
-            char* item = (char*)fn_8022AAD8(list, i, kind, obj);
-            if (item && (*(unsigned long*)(item + 0x18) & *(unsigned long*)((char*)sink + 0x14))) {
-                char* tab = *(char**)(*(char**)((char*)lbl_8054E178 + 0x410) + 8);
-                if (*(unsigned short*)(tab + off + 6)) {
-                    sink->Visit(i);
-                }
+    unsigned long off;
+    unsigned long i;
+    i = 0;
+    off = 0;
+    if (list == 0 || *(unsigned short*)(list + 2) == 0) return;
+    char* p = *(char**)(self + 0x1d0);
+    char* end = *(char**)(self + 0x1d0) + *(unsigned long*)(self + 0x1f0) * 4;
+    for (; p < end; i++, off += 0x10, p += 4) {
+        unsigned long kind = *(unsigned short*)(p + 2);
+        char* item = (char*)fn_8022AAD8(list, i, kind, obj);
+        if (item && (*(unsigned long*)(item + 0x18) & *(unsigned long*)((char*)sink + 0x14))) {
+            char* tab = *(char**)(*(char**)((char*)lbl_8054E178 + 0x410) + 8);
+            if (*(unsigned short*)(tab + off + 6)) {
+                sink->Visit(i, item);
             }
         }
     }

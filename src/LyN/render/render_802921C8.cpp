@@ -79,44 +79,89 @@ struct AFX_S_OldMovie {
     void SetParamsFromVars(K3D_HLSL_tt_StoreVar* arr, unsigned long count, unsigned long flag);
 };
 
-// NONMATCHING: 95% the parameter-name pool is laid out by this TU (target addresses the table at 0x104..0x160 of one block)
+// The original TU's string pool (.rodata lbl_8042CEE0): the AFX parameter names of the neighbouring functions
+// come first, the OldMovie names start at +0x104. Kept as one block so the pool offsets match.
+static const char strpool_8042CEE0[0x170] = {
+    0x42, 0x69, 0x67, 0x42, 0x6c, 0x75, 0x72, 0x46, 0x61, 0x63, 0x74, 0x6f, 0x72, 0x00, 0x00, 0x00,
+    0x73, 0x68, 0x65, 0x6c, 0x6c, 0x6e, 0x75, 0x6d, 0x62, 0x65, 0x72, 0x00, 0x76, 0x63, 0x6f, 0x6c,
+    0x6f, 0x72, 0x61, 0x64, 0x64, 0x00, 0x00, 0x00, 0x63, 0x6f, 0x6c, 0x6f, 0x72, 0x62, 0x72, 0x69,
+    0x67, 0x68, 0x74, 0x6e, 0x65, 0x73, 0x73, 0x00, 0x66, 0x61, 0x63, 0x74, 0x6f, 0x72, 0x62, 0x72,
+    0x69, 0x67, 0x68, 0x74, 0x6e, 0x65, 0x73, 0x73, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x63, 0x6f, 0x6c, 0x6f, 0x72, 0x73, 0x61, 0x74, 0x75, 0x72, 0x61, 0x74, 0x69, 0x6f, 0x6e, 0x00,
+    0x66, 0x61, 0x63, 0x74, 0x6f, 0x72, 0x73, 0x61, 0x74, 0x75, 0x72, 0x61, 0x74, 0x69, 0x6f, 0x6e,
+    0x00, 0x00, 0x00, 0x00, 0x63, 0x6f, 0x6c, 0x6f, 0x72, 0x63, 0x6f, 0x6e, 0x74, 0x72, 0x61, 0x73,
+    0x74, 0x00, 0x00, 0x00, 0x66, 0x61, 0x63, 0x74, 0x6f, 0x72, 0x63, 0x6f, 0x6e, 0x74, 0x72, 0x61,
+    0x73, 0x74, 0x00, 0x00, 0x63, 0x6f, 0x6c, 0x6f, 0x72, 0x61, 0x64, 0x64, 0x63, 0x6f, 0x65, 0x66,
+    0x00, 0x00, 0x00, 0x00, 0x67, 0x6c, 0x6f, 0x77, 0x66, 0x61, 0x63, 0x74, 0x6f, 0x72, 0x00, 0x00,
+    0x62, 0x69, 0x67, 0x62, 0x6c, 0x75, 0x72, 0x66, 0x61, 0x63, 0x74, 0x6f, 0x72, 0x00, 0x00, 0x00,
+    0x6c, 0x69, 0x67, 0x68, 0x74, 0x64, 0x69, 0x72, 0x00, 0x00, 0x00, 0x00, 0x72, 0x65, 0x73, 0x69,
+    0x7a, 0x65, 0x66, 0x61, 0x63, 0x74, 0x6f, 0x72, 0x00, 0x00, 0x00, 0x00, 0x62, 0x6c, 0x65, 0x6e,
+    0x64, 0x66, 0x61, 0x63, 0x74, 0x6f, 0x72, 0x00, 0x6d, 0x75, 0x6c, 0x74, 0x69, 0x70, 0x6c, 0x69,
+    0x63, 0x61, 0x74, 0x6f, 0x72, 0x00, 0x00, 0x00, 0x64, 0x69, 0x61, 0x6d, 0x65, 0x74, 0x65, 0x72,
+    0x00, 0x00, 0x00, 0x00, 0x43, 0x69, 0x72, 0x63, 0x6c, 0x65, 0x52, 0x61, 0x74, 0x69, 0x6f, 0x00,
+    0x42, 0x6c, 0x75, 0x72, 0x46, 0x61, 0x63, 0x74, 0x6f, 0x72, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x52, 0x65, 0x6d, 0x61, 0x6e, 0x65, 0x6e, 0x63, 0x65, 0x46, 0x61, 0x63, 0x74, 0x6f, 0x72, 0x00,
+    0x43, 0x65, 0x6e, 0x74, 0x65, 0x72, 0x57, 0x69, 0x64, 0x74, 0x68, 0x00, 0x53, 0x61, 0x74, 0x75,
+    0x72, 0x61, 0x74, 0x69, 0x6f, 0x6e, 0x00, 0x00, 0x43, 0x6f, 0x6e, 0x74, 0x72, 0x61, 0x73, 0x74,
+    0x00, 0x00, 0x00, 0x00, 0x42, 0x72, 0x69, 0x67, 0x68, 0x74, 0x6e, 0x65, 0x73, 0x73, 0x00, 0x00,
+    0x76, 0x42, 0x6f, 0x72, 0x64, 0x65, 0x72, 0x43, 0x6f, 0x6c, 0x6f, 0x72, 0x00, 0x00, 0x00, 0x00,
+};
+#define STRP(off) (sp + (off))
+
+// Effect block fields written by SetParamsFromVars (offsets verified from the asm).
+struct AFX_OldMovie_ {
+    char pad00[0x2C];
+    float circleRatio;                // +0x2C
+    float blurFactor;                 // +0x30
+    float remanenceFactor;            // +0x34
+    float centerWidth;                // +0x38
+    MTH_tt_Vector3 color;             // +0x3C
+    float saturation;                 // +0x48
+    float contrast;                   // +0x4C
+    float brightness;                 // +0x50
+    MTH_tt_Vector3 borderColor;       // +0x54
+};
+
 void AFX_S_OldMovie::SetParamsFromVars(K3D_HLSL_tt_StoreVar* arr, unsigned long count, unsigned long flag) {
+    const char* sp = strpool_8042CEE0;
     if (arr == 0) return;
-    char* self = (char*)this;
-    float clampMax = lbl_805500B4;
-    for (unsigned long i = 0; i < count; i++) {
-        K3D_HLSL_tt_StoreVar* e = &arr[i];
+    AFX_OldMovie_* self = (AFX_OldMovie_*)this;
+    K3D_HLSL_tt_StoreVar* e;
+    unsigned long i;
+    for (i = 0; i < count; i++) {
+        e = &arr[i];
         if (e->type == 4) {
-            if (fn_8003C4D4(e->name, "CircleRatio")) {
-                FLD(float, self, 0x2C) = *(float*)e->value;
-                if (flag) e->out = self + 0x2C;
-            } else if (fn_8003C4D4(e->name, "BlurFactor")) {
-                FLD(float, self, 0x30) = *(float*)e->value;
-                if (flag) e->out = self + 0x30;
-                if (FLD(float, self, 0x30) > clampMax) FLD(float, self, 0x30) = clampMax;
-            } else if (fn_8003C4D4(e->name, "RemanenceFactor")) {
-                FLD(float, self, 0x34) = *(float*)e->value;
-                if (flag) e->out = self + 0x34;
-            } else if (fn_8003C4D4(e->name, "CenterWidth")) {
-                FLD(float, self, 0x38) = *(float*)e->value;
-                if (flag) e->out = self + 0x38;
-            } else if (fn_8003C4D4(e->name, "Saturation")) {
-                FLD(float, self, 0x48) = *(float*)e->value;
-                if (flag) e->out = self + 0x48;
-            } else if (fn_8003C4D4(e->name, "Contrast")) {
-                FLD(float, self, 0x4C) = *(float*)e->value;
-                if (flag) e->out = self + 0x4C;
-            } else if (fn_8003C4D4(e->name, "Brightness")) {
-                FLD(float, self, 0x50) = *(float*)e->value;
-                if (flag) e->out = self + 0x50;
+            if (fn_8003C4D4(e->name, STRP(0x104))) {
+                self->circleRatio = *(float*)e->value;
+                if (flag) e->out = &self->circleRatio;
+            } else if (fn_8003C4D4(e->name, STRP(0x110))) {
+                self->blurFactor = *(float*)e->value;
+                if (flag) e->out = &self->blurFactor;
+                if (self->blurFactor > 0.003125f) self->blurFactor = 0.003125f;
+            } else if (fn_8003C4D4(e->name, STRP(0x120))) {
+                self->remanenceFactor = *(float*)e->value;
+                if (flag) e->out = &self->remanenceFactor;
+            } else if (fn_8003C4D4(e->name, STRP(0x130))) {
+                self->centerWidth = *(float*)e->value;
+                if (flag) e->out = &self->centerWidth;
+            } else if (fn_8003C4D4(e->name, STRP(0x13c))) {
+                self->saturation = *(float*)e->value;
+                if (flag) e->out = &self->saturation;
+            } else if (fn_8003C4D4(e->name, STRP(0x148))) {
+                self->contrast = *(float*)e->value;
+                if (flag) e->out = &self->contrast;
+            } else if (fn_8003C4D4(e->name, STRP(0x154))) {
+                self->brightness = *(float*)e->value;
+                if (flag) e->out = &self->brightness;
             }
-        } else if (e->type == 6) {
-            if (fn_8003C4D4(e->name, "vBorderColor")) {
-                __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3((MTH_tt_Vector3*)(self + 0x54), (const MTH_tt_Vector3*)e->value);
-                if (flag) e->out = self + 0x54;
+        }
+        if (e->type == 6) {
+            if (fn_8003C4D4(e->name, STRP(0x160))) {
+                __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&self->borderColor, (const MTH_tt_Vector3*)e->value);
+                if (flag) e->out = &self->borderColor;
             } else if (fn_8003C4D4(e->name, "Color")) {
-                __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3((MTH_tt_Vector3*)(self + 0x3C), (const MTH_tt_Vector3*)e->value);
-                if (flag) e->out = self + 0x3C;
+                __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&self->color, (const MTH_tt_Vector3*)e->value);
+                if (flag) e->out = &self->color;
             }
         }
     }
@@ -161,29 +206,24 @@ extern "C" void fn_8029254C() {}                 // AFX_S_External::Apply()
 
 // GOM_skin::b_StitchSoft() const: false when the render root has no current block, the block is not
 // flagged, or the range test (+0x98 > +0x9C) holds; true only when the object's virtual 0x2C says "no".
-// NONMATCHING: 92% register choice for the vtable call and the boolean return
 extern "C" long fn_80292550(void* self) {
     void* blk;
-    K3D_S* root = lbl_8054E178;
+    char* root = (char*)lbl_8054E178;
     blk = FLD(void*, root, 0x430);
     if (blk != 0) {
         if (FLD(unsigned long, blk, 0x10) & 0x400000) return 1;
         if (FLD(float, root, 0x98) > FLD(float, root, 0x9C)) return 1;
-        long r = ((long (*)(void*))((*(void***)self)[11]))(self);
-        if (r == 0) return 1;
-        return 0;
+        if (!((GOM_skin*)self)->b_Applyable()) return 1;
     }
     return 0;
 }
 
 // Per-object K3D_S update for a GOM_skin: copy the world matrix into the render root and, when the
 // object's flags allow it, rebuild its bone set (fn_802927A0).
-// NONMATCHING: 99% one register choice in the final call sequence
 extern "C" void fn_802925D0(void* self) {
     void* blk = FLD(void*, lbl_8054E178, 0x430);
-    void* tr = FLD(void*, blk, 0xF0);
-    if (tr == 0) return;
-    FLD(void*, lbl_8054E178, 0x440) = (char*)tr + 8;
+    if (FLD(void*, blk, 0xF0) == 0) return;
+    FLD(void*, lbl_8054E178, 0x440) = (char*)FLD(void*, blk, 0xF0) + 8;
     lbl_8054E178->SetWorldMatrix((const MTH_tt_TrMatrix*)((char*)FLD(void*, blk, 0xF0) + 8));
     unsigned long flags = FLD(unsigned long, self, 0x04);
     if (!(flags & 0x2)) return;
@@ -336,8 +376,10 @@ struct GX_Mtx33 { float m[9]; };
         psq_st f3, 0x18(_d), 1, 0; psq_st f4, 0x20(_d), 0, 0; psq_st f5, 0x28(_d), 1, 0          \
     } }
 
-// NONMATCHING: 97.5% logic verified block by block (every call, offset, loop bound and paired-single op); the
-// remaining diffs are GPR coloring of the loop variables/hoisted stack addresses and the fcmpu operand order.
+// NONMATCHING: 97.7% logic verified block by block (every call, offset, loop bound and paired-single op); the
+// remaining diffs are GPR coloring of the loop variables/hoisted stack addresses (blk/mats/k get high registers
+// here, low ones in the original) and f31 instead of f0 as the temp of the 3x3 normal copy. `if (*w)` (not
+// `0.0f != *w`) reproduces the original fcmpu operand order.
 extern "C" void fn_802927A0(void* self, long) {
     GOM_skin* skin = (GOM_skin*)self;
     char* blk = FLD(char*, lbl_8054E178, 0x430);
@@ -381,12 +423,12 @@ extern "C" void fn_802927A0(void* self, long) {
     if (FLD(unsigned long, self, 0x04) & 0x10000) {
         unsigned char nInf = FLD(unsigned char, self, 0x26);
         unsigned short n = FLD(unsigned short, self, 0x2C);
-        SKIN_stitch_* e = FLD(SKIN_stitch_*, self, 0x28);
         GX_Mtx34* mOut = (GX_Mtx34*)mats;
-        char* mBatch = mats;
         GX_Mtx33* nOut = (GX_Mtx33*)nrmBuf;
-        char* nBatch = (char*)nrmBuf;
+        SKIN_stitch_* e = FLD(SKIN_stitch_*, self, 0x28);
         unsigned long i = 0;
+        char* nBatch = (char*)nrmBuf;
+        char* mBatch = mats;
         FLD(unsigned long, lbl_8054E178, 0x41C) |= 0x08000000;
         while (i < n) {
             unsigned long k = 0x10;
@@ -399,7 +441,7 @@ extern "C" void fn_802927A0(void* self, long) {
                 float* w = &e->w[1];
                 MTH_Matrix43Scale(&tmpA, LC_BONES + e->b[0], e->w[0]);
                 for (j = 1; j < nInf; j++, b++, w++) {
-                    if (0.0f != *w) MTH_Matrix43AddScaleEqual(&tmpA, LC_BONES + *b, *w);
+                    if (*w) MTH_Matrix43AddScaleEqual(&tmpA, LC_BONES + *b, *w);
                 }
                 SKIN_M_PosNrm((float*)mOut++, (float*)nOut++, tmpA.f, view.f, nrmM.f);
             }
@@ -420,12 +462,12 @@ extern "C" void fn_802927A0(void* self, long) {
         nm[5] = -nrmM.f[7];
         nm[8] = -nrmM.f[8];
         DCStoreRangeNoSync(nrmBuf, 0x24);
+        GX_Mtx34* mOut = (GX_Mtx34*)mats;
+        unsigned long i = 0;
         unsigned char nInf = FLD(unsigned char, self, 0x26);
         unsigned short n = FLD(unsigned short, self, 0x2C);
         SKIN_stitch_* e = FLD(SKIN_stitch_*, self, 0x28);
-        GX_Mtx34* mOut = (GX_Mtx34*)mats;
         char* mBatch = mats;
-        unsigned long i = 0;
         while (i < n) {
             unsigned long k;
             MEM_M_clearmemDC(mBatch, MTH_M_Min(n - i, 0x20) * 0x30);
@@ -435,7 +477,7 @@ extern "C" void fn_802927A0(void* self, long) {
                 float* w = &e->w[1];
                 MTH_Matrix43Scale(&tmpB, LC_BONES + e->b[0], e->w[0]);
                 for (j = 1; j < nInf; j++, b++, w++) {
-                    if (0.0f != *w) MTH_Matrix43AddScaleEqual(&tmpB, LC_BONES + *b, *w);
+                    if (*w) MTH_Matrix43AddScaleEqual(&tmpB, LC_BONES + *b, *w);
                 }
                 SKIN_M_Pos((float*)mOut++, tmpB.f, view.f);
             }
@@ -453,8 +495,8 @@ extern "C" void fn_802927A0(void* self, long) {
             FLD(unsigned short, self, 0x2C) * 0x30, FLD(unsigned long, lbl_8054E178, 0x428),
             FLD(K3D_VertexBuffer*, blk, 0x164), &buf08, 0);
         unsigned short n = FLD(unsigned short, self, 0x2C);
-        unsigned long i = 0;
         char* dst = (char*)buf08;
+        unsigned long i = 0;
         while (i < n) {
             MEM_M_clearmemDC(dst, MTH_M_Min(n - i, 0x20) * 0x30);
             GX_Mtx34* d = (GX_Mtx34*)dst;

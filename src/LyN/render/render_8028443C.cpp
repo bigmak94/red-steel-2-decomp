@@ -12,6 +12,7 @@ struct K3D_texpro_video;
 struct K3D_RenderList;
 struct K3D_tt_ViewPoint { unsigned long f00; unsigned long mode; char p08[0x110]; };   // 0x118 bytes, mode at +4
 struct MTH_tt_TrMatrix;
+struct K3D_RL_VIface;
 
 // Bounding box handed out by the GraphicInstance virtual at slot 5: lo (+0), hi (+0xC), flag byte (+0x18).
 struct K3D_RefBox { MTH_tt_Vector3 lo; MTH_tt_Vector3 hi; unsigned char flag; };
@@ -68,7 +69,33 @@ public:
     void BVO_SetViewports(unsigned char v);
     void BVO_SetPlayOnBackground(unsigned long v);
     unsigned long* SDW_pu32_LoadFromBuffer(struct K3D_ShadowInstance* inst, unsigned long* buf);
+    // Fields used through members (high offsets are recomputed with addis at each use, as in the target).
+    char pad004[0xE8 - 0x4];
+    unsigned long m_E8;                // +0xE8
+    unsigned long m_EC;                // +0xEC: copy of +0xE8 taken at viewpoint start
+    char padF0[0xFC - 0xF0];
+    unsigned long m_FC;                // +0xFC
+    char pad100[0x108 - 0x100];
+    void* m_108;                       // +0x108: opaque-list renderer (slot 5)
+    void* m_10C;                       // +0x10C: renderer interface (slot 5 renders a 2D element list)
+    void* m_110;                       // +0x110: shadow-list renderer (slot 5)
+    char pad114[0x118 - 0x114];
+    void* m_118;                       // +0x118: list renderer (slot 5, list +0x3E0)
+    char pad11C[0x12C - 0x11C];
+    void* m_12C;                       // +0x12C: fn_80217D04 / fn_80217BD4 target
+    char pad130[0x5DC - 0x130];
+    char m_2dCamera[0x8E8 - 0x5DC];    // +0x5DC: 2D camera (focal get/set fn_802A2B3C / fn_802A2B44); size unknown
+    void* m_pool;                      // +0x8E8: current render-list pool (K3D_RL_PoolOldGen)
+    char m_poolStore[0x19E48 - 0x8EC]; // +0x8EC: the pool object itself
+    unsigned char m_bvoViewports;      // +0x19E48: BVO viewport mask (bit per viewport index)
+    unsigned long m_bvoPlayOnBackground; // +0x19E4C
+    K3D_RL_VIface* m_bvoVideo;         // +0x19E50: background video (K3D_texpro_video)
+    char pad19E54[0x19E74 - 0x19E54];
+    void* m_19E74;                     // +0x19E74: render-state object (mode word at +0x128)
+    char pad19E78[0x1AAB8 - 0x19E78];
+    unsigned long m_vpDepth;           // +0x1AAB8: viewpoint nesting counter
 };
+
 
 
 extern K3D* lbl_8054E178;                  // K3D render root
@@ -408,9 +435,11 @@ public:
     void operator delete(void* p) { fn_802A5A10(p); }
 };
 
-// NONMATCHING: 88% the K3D_RenderList_Shadow constructor (base ctor + vptr store) is inlined in the target; this
-// compiler never inlines the constructor of a class whose base has a destructor (probed: inline/out-of-line/implicit
-// ctors, virtual or not, pragmas), so ours calls it. Everything else matches (logic verified).
+// The K3D_RenderList_Shadow constructor (base ctor + vptr store) is inlined in the target. At -O4,s with -inline auto
+// this compiler never inlines the constructor of a class whose base has a destructor; `always_inline`, scoped to this
+// one function (it would inline other helpers such as MTH_tt_Vector3::operator= file-wide), restores the inlining.
+#pragma push
+#pragma always_inline on
 K3D_RL_PoolOldGen::K3D_RL_PoolOldGen() {
     m_04 = 0x04A92178;
     m_count = 0;
@@ -430,6 +459,7 @@ K3D_RL_PoolOldGen::K3D_RL_PoolOldGen() {
     m_list40C.b_Create(0x10);
     m_list420.b_Create(2);
 }
+#pragma pop
 
 K3D_RenderList_Shadow::~K3D_RenderList_Shadow() {}
 
@@ -536,13 +566,12 @@ public:
     unsigned long active;                  // +0x00
 };
 
-// NONMATCHING: 90% the temporary is stored to the stack before the null test in the target
 void K3D_SymmetryData::Process(K3D_RenderList* list, K3D_VisualInstance* vi) {
     if (active != 0) {
         K3D_GraphicInstance* gi = fn_80264B04(this, vi);
         if (gi != 0) {
-            TOOvector<K3D_GraphicInstance*, unsigned long, 0>* items = (TOOvector<K3D_GraphicInstance*, unsigned long, 0>*)((char*)list + 4);
-            items->x_Add(gi);
+            K3D_GraphicInstance* t = gi;
+            list->inst.x_Add(t);   // copy: the reference temporary is stored after the null test
         }
     }
 }
@@ -738,37 +767,37 @@ extern "C" void fn_8028595C(K3D* self) {
     unsigned long offA = 0;
     unsigned long offS = 0;
     while (i < (long)FLD(unsigned char, self, 0xD24)) {
-        ((K3D_RL_VIface*)FLD(void*, self, 0x108))->f5(FLD(char*, FLD(void*, self, 0x8E8), 0x8) + offA);
-        ((K3D_RL_VIface*)FLD(void*, self, 0x108))->f5(FLD(char*, FLD(void*, self, 0x8E8), 0x3A0) + offA);
-        fn_80217BD4(FLD(void*, self, 0x12C), FLD(char*, FLD(void*, self, 0x8E8), 0x8) + offA, 0);
+        ((K3D_RL_VIface*)self->m_108)->f5(FLD(char*, self->m_pool, 0x8) + offA);
+        ((K3D_RL_VIface*)self->m_108)->f5(FLD(char*, self->m_pool, 0x3A0) + offA);
+        fn_80217BD4(self->m_12C, FLD(char*, self->m_pool, 0x8) + offA, 0);
         ((K3D_renderer_ApplyShadow*)FLD(void*, self, 0x114))->StartOpaquePass();
-        ((K3D_renderer_ApplyShadow*)FLD(void*, self, 0x114))->f5(FLD(char*, FLD(void*, self, 0x8E8), 0x8) + offA);
+        ((K3D_renderer_ApplyShadow*)FLD(void*, self, 0x114))->f5(FLD(char*, self->m_pool, 0x8) + offA);
         if (i == 0) {
-            ((K3D_RL_VIface*)FLD(void*, self, 0x128))->f5((char*)FLD(void*, self, 0x8E8) + 0x420);
+            ((K3D_RL_VIface*)FLD(void*, self, 0x128))->f5((char*)self->m_pool + 0x420);
             STR2_Render((K3D_S*)self, 0, 0);
-            fn_8027C67C(FLD(void*, self, 0x19E74), 0, 0);
+            fn_8027C67C(self->m_19E74, 0, 0);
         }
-        if (FLD(unsigned long, self, 0xFC) != 0) self->vf23();
-        char* slot = FLD(char*, FLD(void*, self, 0x8E8), 0x3C0) + offS;
+        if (self->m_FC != 0) self->vf23();
+        char* slot = FLD(char*, self->m_pool, 0x3C0) + offS;
         if (FLD(unsigned long, slot, 0x8) != 0) ((K3D_RL_VIface*)FLD(void*, self, 0x124))->f5(slot);
-        slot = FLD(char*, FLD(void*, self, 0x8E8), 0x3B8) + offS;
+        slot = FLD(char*, self->m_pool, 0x3B8) + offS;
         if (FLD(unsigned long, slot, 0x8) != 0) ((K3D_RL_VIface*)FLD(void*, self, 0x120))->f5(slot);
-        char* el = FLD(char*, FLD(void*, self, 0x8E8), 0x3F4) + offA;
+        char* el = FLD(char*, self->m_pool, 0x3F4) + offA;
         if (FLD(unsigned long, el, 0x8) != 0) ((K3D_RL_VIface*)FLD(void*, self, 0x11C))->f5(el);
-        ((K3D_RL_VIface*)FLD(void*, self, 0x10C))->f5(FLD(char*, FLD(void*, self, 0x8E8), 0x3DC) + offA);
-        fn_80217BD4(FLD(void*, self, 0x12C), FLD(char*, FLD(void*, self, 0x8E8), 0x8) + offA, 1);
+        ((K3D_RL_VIface*)self->m_10C)->f5(FLD(char*, self->m_pool, 0x3DC) + offA);
+        fn_80217BD4(self->m_12C, FLD(char*, self->m_pool, 0x8) + offA, 1);
         ((K3D_renderer_ApplyShadow*)FLD(void*, self, 0x114))->StartTransparencyPass();
-        ((K3D_renderer_ApplyShadow*)FLD(void*, self, 0x114))->f5(FLD(char*, FLD(void*, self, 0x8E8), 0x3DC) + offA);
-        if (FLD(unsigned long, self, 0xFC) != 0) {
-            FLD(unsigned long, self, 0xFC) = 0;
+        ((K3D_renderer_ApplyShadow*)FLD(void*, self, 0x114))->f5(FLD(char*, self->m_pool, 0x3DC) + offA);
+        if (self->m_FC != 0) {
+            self->m_FC = 0;
             self->vf24();
         }
-        unsigned long c26 = FLD(unsigned long, FLD(char*, FLD(void*, self, 0x8E8), 0x3BC) + offS, 0x8);
-        unsigned long c25 = FLD(unsigned long, FLD(char*, FLD(void*, self, 0x8E8), 0x3C4) + offS, 0x8);
+        unsigned long c26 = FLD(unsigned long, FLD(char*, self->m_pool, 0x3BC) + offS, 0x8);
+        unsigned long c25 = FLD(unsigned long, FLD(char*, self->m_pool, 0x3C4) + offS, 0x8);
         if (c26 != 0 || c25 != 0) {
             self->vf23();
-            if (c25 != 0) ((K3D_RL_VIface*)FLD(void*, self, 0x124))->f5(FLD(char*, FLD(void*, self, 0x8E8), 0x3C4) + offS);
-            if (c26 != 0) ((K3D_RL_VIface*)FLD(void*, self, 0x120))->f5(FLD(char*, FLD(void*, self, 0x8E8), 0x3BC) + offS);
+            if (c25 != 0) ((K3D_RL_VIface*)FLD(void*, self, 0x124))->f5(FLD(char*, self->m_pool, 0x3C4) + offS);
+            if (c26 != 0) ((K3D_RL_VIface*)FLD(void*, self, 0x120))->f5(FLD(char*, self->m_pool, 0x3BC) + offS);
             self->vf24();
         }
         i++;
@@ -778,66 +807,61 @@ extern "C" void fn_8028595C(K3D* self) {
 }
 
 // Viewpoint body (fn_80285C44): nesting counter, visibility pass, then the sub-object updates.
-// NONMATCHING: 94% 4 bytes short; frame and register allocation differ (logic verified)
 extern "C" void fn_80285C44(K3D* self, bool b) {
-    unsigned long e8 = FLD(unsigned long, self, 0xE8);
-    unsigned long depth = FLD(unsigned long, self, 0x1AAB8);
-    FLD(unsigned long, self, 0x1AAB8) = depth + 1;
-    FLD(unsigned long, self, 0xFC) = 0;
-    FLD(void*, self, 0x8E8) = (char*)self + 0x8EC;
-    FLD(unsigned long, self, 0xEC) = e8;
-    lbl_8054E090->ComputeVisibility((K3D_RenderListPool*)((char*)self + 0x8EC));
-    ((K3D_RL_VIface*)FLD(void*, self, 0x8E8))->f3();
-    ((K3D_RL_VIface*)FLD(void*, self, 0x110))->f5((char*)FLD(void*, self, 0x8E8) + 0x3A4);
+    self->m_vpDepth++;
+    self->m_FC = 0;
+    self->m_pool = self->m_poolStore;
+    self->m_EC = self->m_E8;
+    lbl_8054E090->ComputeVisibility((K3D_RenderListPool*)self->m_poolStore);
+    ((K3D_RL_VIface*)self->m_pool)->f3();
+    ((K3D_RL_VIface*)self->m_110)->f5((char*)self->m_pool + 0x3A4);
     self->vf22(b);
-    if (FLD(void*, self, 0x19E50) != 0 && FLD(unsigned long, self, 0x19E4C) != 0) {
-        unsigned long bit = fn_802825D4(self);
-        if (FLD(unsigned char, self, 0x19E48) & (1 << bit)) {
-            ((K3D_RL_VIface*)FLD(void*, self, 0x19E50))->f7();
+    if (self->m_bvoVideo != 0 && self->m_bvoPlayOnBackground != 0) {
+        if (self->m_bvoViewports & (1 << fn_802825D4(self))) {
+            self->m_bvoVideo->f7();
         }
     }
-    ((K3D_RL_VIface*)FLD(void*, self, 0x108))->f5((char*)FLD(void*, self, 0x8E8) + 0xC);
-    fn_80217D04(FLD(void*, self, 0x12C), (char*)FLD(void*, self, 0x8E8) + 0x40C, 0);
+    ((K3D_RL_VIface*)self->m_108)->f5((char*)self->m_pool + 0xC);
+    fn_80217D04(self->m_12C, (char*)self->m_pool + 0x40C, 0);
     fn_8028595C(self);
     fn_80207A84(FLD(void*, lbl_8054E178, 0x118), 1);
-    ((K3D_RL_VIface*)FLD(void*, self, 0x118))->f5((char*)FLD(void*, self, 0x8E8) + 0x3E0);
-    if (FLD(void*, self, 0x19E50) != 0 && FLD(unsigned long, self, 0x19E4C) == 0) {
-        unsigned long bit = fn_802825D4(self);
-        if (FLD(unsigned char, self, 0x19E48) & (1 << bit)) {
-            ((K3D_RL_VIface*)FLD(void*, self, 0x19E50))->f7();
+    ((K3D_RL_VIface*)self->m_118)->f5((char*)self->m_pool + 0x3E0);
+    if (self->m_bvoVideo != 0 && self->m_bvoPlayOnBackground == 0) {
+        if (self->m_bvoViewports & (1 << fn_802825D4(self))) {
+            self->m_bvoVideo->f7();
         }
     }
-    FLD(unsigned long, self, 0x1AAB8) = FLD(unsigned long, self, 0x1AAB8) - 1;
+    self->m_vpDepth--;
 }
 
 // K3D::Render2D: viewpoint hooks around the 2D pass: the element list at +0x3C of the pool's visibility block is
 // bound with no light, the projection/view of the 2D camera are set when it has entries, then the closing passes run.
-// NONMATCHING: 92% matrix locals and register allocation, 8 bytes short (logic verified)
 void K3D::Render2D() {
     vf22(false);
     fn_802941E4(this, 0);
     STR2_Render((K3D_S*)lbl_8054E178, 0, 1);
-    fn_8027C67C(FLD(void*, this, 0x19E74), 0, 1);
+    fn_8027C67C(m_19E74, 0, 1);
     vf7(0x20, 0);
     K3D_RL_VIface* v = (K3D_RL_VIface*)FLD(void*, FLD(void*, lbl_8054E090, 0x10), 0x3C);
     ((K3D_S*)lbl_8054E178)->LIG_SetNoLight();
     if (FLD(unsigned long, v, 0x8) != 0) {
         K3D_RenderContext* ctx = (K3D_RenderContext*)fn_802831A8(lbl_8054E178);
-        float focal = fn_802A2B3C((char*)this + 0x5DC);
-        fn_802A2B44((char*)this + 0x5DC, lbl_8054FA40);
+        float focal = fn_802A2B3C(m_2dCamera);
+        fn_802A2B44(m_2dCamera, lbl_8054FA40);
         MTH_tt_Matrix44 a, b;
         fn_80282BE8(lbl_8054E178, &a, &b, 0);
-        fn_802A2B44((char*)this + 0x5DC, focal);
+        fn_802A2B44(m_2dCamera, focal);
         ctx->SetProj(a, b);
         ctx->SetView(lbl_80471070);
         fn_8028329C(lbl_8054E178);
         v->f2();
-        ((K3D_RL_VIface*)FLD(void*, this, 0x10C))->f5(v);
-        fn_80283304(lbl_8054E178);
-        fn_80283260(lbl_8054E178);
+        ((K3D_RL_VIface*)m_10C)->f5(v);
+        K3D* k = lbl_8054E178;
+        fn_80283304(k);
+        fn_80283260(k);
     }
-    if (FLD(long, FLD(void*, this, 0x19E74), 0x128) != 3) fn_8027C67C(FLD(void*, this, 0x19E74), 1, 0);
-    fn_8027CFD4(FLD(void*, this, 0x19E74));
+    if (FLD(long, m_19E74, 0x128) != 3) fn_8027C67C(m_19E74, 1, 0);
+    fn_8027CFD4(m_19E74);
     fn_802941E4(this, 1);
 }
 

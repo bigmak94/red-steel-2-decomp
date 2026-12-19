@@ -380,31 +380,34 @@ K3D_HLSL_Instance* K3D_HLSL_Instance::p_CreateFromBuffer(char** pp) {
 
 // Chunk loader. Tags 0xC0DE00nn: 06 = end (resolve callback, return the cursor), 07/10 = header words and flags,
 // 09 = raw block, 0B/12 = entry tables (entries end at 0C / 13, entry tags 0D / 14), 16 = version id.
-// NONMATCHING: 98% chunk loader logic and reads follow the asm; the word-swap loop counter lives in a reused register (4 insns short)
+// NONMATCHING: 99.4% chunk loader logic and reads follow the asm; only the register allocation differs (target: this r27, entry
+// index r28, entry offset r26, e r21 / size r22; ours has this r26 and the offset above it).
+// The `unsigned short` word-swap counter keeps the target's dead counter (li r3 / addi r3); the cursor + 0x100 scratch buffer are one
+// struct so the buffer sits at 0x14(r1) like the target; `switch (e->type)` (not type - 3) gives the target's jump-table register order.
 char* K3D_HLSL_Instance::pc_LoadFromBuffer(char* pc) {
-    void* cur = pc;
-    unsigned long tag = fn_8002CCDC(&cur, 2, 0, 0);
+    struct { void* cur; unsigned char scratch[0x100]; } S;
+    S.cur = pc;
+    unsigned long tag = fn_8002CCDC(&S.cur, 2, 0, 0);
     while (tag != 0xC0DE0006) {
         if (tag == 0xC0DE0007) {
-            fn_8002CCDC(&cur, 2, 0, 0);
-            fn_8002CCDC(&cur, 2, 0, 0);
-            flags04 = (unsigned char)fn_8002CCDC(&cur, 2, 0, 0);
-            fn_8002CCDC(&cur, 2, 0, 0);
+            fn_8002CCDC(&S.cur, 2, 0, 0);
+            fn_8002CCDC(&S.cur, 2, 0, 0);
+            flags04 = (unsigned char)fn_8002CCDC(&S.cur, 2, 0, 0);
+            fn_8002CCDC(&S.cur, 2, 0, 0);
         } else if (tag == 0xC0DE0010) {
-            unsigned char scratch[0x100];
-            fn_8002CCDC(&cur, 2, 0, 0);
-            unsigned long n = fn_8002CCDC(&cur, 2, 0, 0);
-            fn_8002D720(scratch, &cur, n, 2, 0);
-            flags04 = (unsigned char)fn_8002CCDC(&cur, 2, 0, 0);
-            fn_8002CCDC(&cur, 2, 0, 0);
+            fn_8002CCDC(&S.cur, 2, 0, 0);
+            unsigned long n = fn_8002CCDC(&S.cur, 2, 0, 0);
+            fn_8002D720(S.scratch, &S.cur, n, 2, 0);
+            flags04 = (unsigned char)fn_8002CCDC(&S.cur, 2, 0, 0);
+            fn_8002CCDC(&S.cur, 2, 0, 0);
         } else if (tag == 0xC0DE0009) {
-            unsigned long n = fn_8002CCDC(&cur, 2, 0, 0);
+            unsigned long n = fn_8002CCDC(&S.cur, 2, 0, 0);
             varBlock = (char*)fn_8001CBD8(lbl_804A807C, n);
-            fn_8002D720(varBlock, &cur, n, 2, 0);
-            fn_8002CCDC(&cur, 2, 0, 0);
+            fn_8002D720(varBlock, &S.cur, n, 2, 0);
+            fn_8002CCDC(&S.cur, 2, 0, 0);
         } else if (tag == 0xC0DE000B) {
-            fn_8002CCDC(&cur, 2, 0, 0);
-            unsigned long n = fn_8002CCDC(&cur, 2, 0, 0);
+            fn_8002CCDC(&S.cur, 2, 0, 0);
+            unsigned long n = fn_8002CCDC(&S.cur, 2, 0, 0);
             n20 = n;
             unsigned long idx = 0;
             unsigned long off = 0;
@@ -412,16 +415,16 @@ char* K3D_HLSL_Instance::pc_LoadFromBuffer(char* pc) {
                 saves1C = (K3D_HLSL_Save*)fn_8001CBD8(lbl_804A807C, n * 0x1C);
                 memset(saves1C, 0, n * 0x1C);
             }
-            tag = fn_8002CCDC(&cur, 2, 0, 0);
+            tag = fn_8002CCDC(&S.cur, 2, 0, 0);
             while (tag != 0xC0DE000C) {
                 if (tag == 0xC0DE000D) {
-                    unsigned long skip = fn_8002CCDC(&cur, 2, 0, 0);
+                    unsigned long skip = fn_8002CCDC(&S.cur, 2, 0, 0);
                     if (idx < n20) {
                         K3D_HLSL_Save* e = (K3D_HLSL_Save*)((char*)saves1C + off);
-                        e->type = fn_8002C964(&cur, 2, 0);
-                        e->b04 = fn_8002C964(&cur, 2, 0);
-                        e->n08 = fn_8002CC1C(&cur, 2, 0);
-                        unsigned long sz = fn_8002CCDC(&cur, 2, 0, 0);
+                        e->type = fn_8002C964(&S.cur, 2, 0);
+                        e->b04 = fn_8002C964(&S.cur, 2, 0);
+                        e->n08 = fn_8002CC1C(&S.cur, 2, 0);
+                        unsigned long sz = fn_8002CCDC(&S.cur, 2, 0, 0);
                         idx++;
                         off += 0x1C;
                         if (e->n08 != 0) {
@@ -430,34 +433,34 @@ char* K3D_HLSL_Instance::pc_LoadFromBuffer(char* pc) {
                         if (sz != 0) {
                             e->data0 = fn_8001CBD8(lbl_804A807C, sz);
                         }
-                        fn_8002D720(e->data_c, &cur, e->n08, 2, 0);
-                        fn_8002D720(e->data0, &cur, sz, 2, 0);
+                        fn_8002D720(e->data_c, &S.cur, e->n08, 2, 0);
+                        fn_8002D720(e->data0, &S.cur, sz, 2, 0);
                         unsigned long* w = (unsigned long*)e->data_c;
                         unsigned long words;
-                        switch ((unsigned long)e->type - 3) {
-                            case 0: case 1: words = 1; break;
-                            case 2: words = 2; break;
-                            case 3: case 12: words = 3; break;
-                            case 4: case 5: case 13: words = 4; break;
-                            case 6: words = 9; break;
-                            case 7: words = 0x10; break;
+                        switch (e->type) {
+                            case 3: case 4: words = 1; break;
+                            case 5: words = 2; break;
+                            case 6: case 15: words = 3; break;
+                            case 7: case 8: case 16: words = 4; break;
+                            case 9: words = 9; break;
+                            case 10: words = 0x10; break;
                             default: words = 0; break;
                         }
-                        for (unsigned long k = 0; k < words; k++) {
+                        for (unsigned short k = 0; k < words; k++) {
                             unsigned long t = *w;
                             *w = __lwbrx(&t, 0);
                             w++;
                         }
                     } else {
-                        cur = (char*)cur + skip;
+                        S.cur = (char*)S.cur + skip;
                     }
-                    fn_8002CCDC(&cur, 2, 0, 0);
+                    fn_8002CCDC(&S.cur, 2, 0, 0);
                 }
-                tag = fn_8002CCDC(&cur, 2, 0, 0);
+                tag = fn_8002CCDC(&S.cur, 2, 0, 0);
             }
         } else if (tag == 0xC0DE0012) {
-            fn_8002CCDC(&cur, 2, 0, 0);
-            unsigned long n = fn_8002CCDC(&cur, 2, 0, 0);
+            fn_8002CCDC(&S.cur, 2, 0, 0);
+            unsigned long n = fn_8002CCDC(&S.cur, 2, 0, 0);
             n18 = n;
             unsigned long idx = 0;
             unsigned long off = 0;
@@ -465,56 +468,56 @@ char* K3D_HLSL_Instance::pc_LoadFromBuffer(char* pc) {
                 saves14 = (K3D_HLSL_Save*)fn_8001CBD8(lbl_804A807C, n * 0x1C);
                 memset(saves14, 0, n * 0x1C);
             }
-            tag = fn_8002CCDC(&cur, 2, 0, 0);
+            tag = fn_8002CCDC(&S.cur, 2, 0, 0);
             while (tag != 0xC0DE0013) {
                 if (tag == 0xC0DE0014) {
-                    unsigned long skip = fn_8002CCDC(&cur, 2, 0, 0);
+                    unsigned long skip = fn_8002CCDC(&S.cur, 2, 0, 0);
                     if (idx < n18) {
                         K3D_HLSL_Save* e = (K3D_HLSL_Save*)((char*)saves14 + off);
-                        e->type = fn_8002C964(&cur, 2, 0);
-                        e->b04 = fn_8002C964(&cur, 2, 0);
-                        e->n08 = fn_8002CC1C(&cur, 2, 0);
-                        unsigned long sz = fn_8002CCDC(&cur, 2, 0, 0);
+                        e->type = fn_8002C964(&S.cur, 2, 0);
+                        e->b04 = fn_8002C964(&S.cur, 2, 0);
+                        e->n08 = fn_8002CC1C(&S.cur, 2, 0);
+                        unsigned long sz = fn_8002CCDC(&S.cur, 2, 0, 0);
                         idx++;
                         off += 0x1C;
                         e->data_c = fn_8001CBD8(lbl_804A807C, e->n08);
                         e->data0 = fn_8001CBD8(lbl_804A807C, sz);
-                        fn_8002D720(e->data_c, &cur, e->n08, 2, 0);
-                        fn_8002D720(e->data0, &cur, sz, 2, 0);
+                        fn_8002D720(e->data_c, &S.cur, e->n08, 2, 0);
+                        fn_8002D720(e->data0, &S.cur, sz, 2, 0);
                         unsigned long* w = (unsigned long*)e->data_c;
                         unsigned long words;
-                        switch ((unsigned long)e->type - 3) {
-                            case 0: case 1: words = 1; break;
-                            case 2: words = 2; break;
-                            case 3: case 12: words = 3; break;
-                            case 4: case 5: case 13: words = 4; break;
-                            case 6: words = 9; break;
-                            case 7: words = 0x10; break;
+                        switch (e->type) {
+                            case 3: case 4: words = 1; break;
+                            case 5: words = 2; break;
+                            case 6: case 15: words = 3; break;
+                            case 7: case 8: case 16: words = 4; break;
+                            case 9: words = 9; break;
+                            case 10: words = 0x10; break;
                             default: words = 0; break;
                         }
-                        for (unsigned long k = 0; k < words; k++) {
+                        for (unsigned short k = 0; k < words; k++) {
                             unsigned long t = *w;
                             *w = __lwbrx(&t, 0);
                             w++;
                         }
                     } else {
-                        cur = (char*)cur + skip;
+                        S.cur = (char*)S.cur + skip;
                     }
-                    fn_8002CCDC(&cur, 2, 0, 0);
+                    fn_8002CCDC(&S.cur, 2, 0, 0);
                 }
-                tag = fn_8002CCDC(&cur, 2, 0, 0);
+                tag = fn_8002CCDC(&S.cur, 2, 0, 0);
             }
         } else if (tag == 0xC0DE0016) {
-            unsigned long c = fn_8002CCDC(&cur, 2, 0, 0);
+            unsigned long c = fn_8002CCDC(&S.cur, 2, 0, 0);
             a08 = (long)c;
             if (c == 0) {
                 a08 = 10;
             }
         }
-        tag = fn_8002CCDC(&cur, 2, 0, 0);
+        tag = fn_8002CCDC(&S.cur, 2, 0, 0);
     }
     fn_800312A4(0, 0, (void*)p_Callback_ResolveInstance, this, 1);
-    return (char*)cur;
+    return (char*)S.cur;
 }
 
 // Resource callback: resolves every parameter slot of the instance (type 0x0B, not skipped) through fn_800312A4.
@@ -631,8 +634,10 @@ void AFX_S_Buffers::FB_FreeAll() {
 }
 
 // Finds a free texture slot (4-bit masks per half-pool) and initialises its texture; returns the slot or -1.
-// NONMATCHING: 92% slot allocator; logic matches the asm, register allocation of the mask and index variables differs
+// (the volatile flags read reproduces the target's reload of the slot mask word; ww is a ternary computed before data)
 extern "C" long fn_80287638(AFX_S_Buffers* self, long halve, unsigned short w, unsigned short h, long fmt) {
+    unsigned long idx;
+    unsigned long g;
     if (FLD(unsigned long, self, 0x154)) {
         fn_8006D598("AFX buffer is fully locked by an external component.\n");
         return -1;
@@ -647,18 +652,18 @@ extern "C" long fn_80287638(AFX_S_Buffers* self, long halve, unsigned short w, u
         r12 = (r12 > 3) ? (r12 >> 2) : 1;
     }
     if (r12 == 4) {
-        for (unsigned long g = 0; g < 2; g++) {
+        for (g = 0; g < 2; g++) {
             unsigned short* fl = (unsigned short*)((char*)self + 8 * g + 4);
             if ((*fl & 0xF) == 0) {
-                unsigned long idx = g * 4;
+                idx = g * 4;
                 *fl = (unsigned short)(*fl | 0xF);
-                FLD(unsigned short, self, 0x28 * idx + 0x30) = 0xF;
+                *(unsigned short*)((char*)self + idx * 0x28 + 0x30) = 0xF;
                 self->InitTexDesc(idx, (unsigned char*)FLD(void*, self, 8 * g), w, h, (enum _GXTexFmt)fmt);
                 return (long)idx;
             }
         }
     } else {
-        for (unsigned long g = 0; g < 2; g++) {
+        for (g = 0; g < 2; g++) {
             unsigned short* fl = (unsigned short*)((char*)self + 8 * g + 4);
             if ((unsigned long)(*fl & 0xF) != 0xF) {
                 unsigned short mask = 1;
@@ -670,18 +675,15 @@ extern "C" long fn_80287638(AFX_S_Buffers* self, long halve, unsigned short w, u
                     mask = (unsigned short)(mask << 1);
                     off++;
                 }
-                unsigned long idx = off + g * 4;
+                idx = off + g * 4;
                 long hh = h;
-                *fl = (unsigned short)(*fl | mask);
-                FLD(unsigned short, self, 0x28 * idx + 0x30) = mask;
+                *(volatile unsigned short*)fl |= mask;
+                *(unsigned short*)((char*)self + idx * 0x28 + 0x30) = mask;
                 if (halve) {
                     hh >>= 1;
                 }
+                long ww = halve ? (long)w >> 1 : (long)w;
                 unsigned char* data = (unsigned char*)FLD(void*, self, 8 * g) + off * 0x5A000;
-                long ww = w;
-                if (halve) {
-                    ww >>= 1;
-                }
                 self->InitTexDesc(idx, data, ww, hh, (enum _GXTexFmt)fmt);
                 return (long)idx;
             }

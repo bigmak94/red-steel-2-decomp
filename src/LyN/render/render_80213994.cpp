@@ -366,13 +366,14 @@ void K3D_Sector::AddDirectSectorLink(K3D_Sector* s) {
     }
 }
 
-// NONMATCHING: 97.0% the target re-reads links.count in the hit branch; this build reuses the loop-test load
+// the volatile read of links.count in the hit branch reproduces the target's reload (stops CSE with the loop test)
 void K3D_Sector::RemoveDirectSectorLink(K3D_Sector* s) {
     unsigned long i = 0;
     while (i < links.count) {
         if (links.data[i].sector == s) {
             // swap-with-last removal (order not preserved), then shrink by one
-            if (i != links.count - 1) memcpy(&links.data[i], &links.data[links.count - 1], 8);
+            unsigned long last = *(volatile unsigned long*)&links.count - 1;
+            if (i != last) memcpy(&links.data[i], &links.data[last], 8);
             fn_80214148(&links, links.count - 1);
         } else {
             i++;
