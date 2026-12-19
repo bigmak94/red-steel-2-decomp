@@ -70,7 +70,7 @@ extern "C" void fn_801AE370(void* self);
 extern "C" void fn_801AF818(LRPList* v, unsigned long n);
 extern "C" void fn_801AF78C(void* self);
 
-extern MTH_tt_Vector3 lbl_80428570;   // zero vector
+extern const MTH_tt_Vector3 lbl_80428570;   // zero vector
 
 class LRP {
 public:
@@ -115,6 +115,8 @@ struct LRPConstraint {
     float* wa;                  // +0x18 weight of A
     float* wb;                  // +0x1C weight of B
     LRPConstraint* next;        // +0x20 next constraint of the chain (0 = last)
+    void SolveA(float* k, float* h);   // = fn_801AED94 (see the forwarders at the end of the file)
+    void SolveB(float* k, float* h);   // = fn_801AEEB0
 };
 
 // Rope body (the LRP render object seen by fn_801AE498..fn_801AF5A8).
@@ -144,17 +146,14 @@ struct LRPRope {
     long nConstraints;          // +0x3F0
     float dt;                   // +0x3F4
     LRPRopeStep step;           // +0x3F8 per-iteration solver (12-byte member pointer)
+    void StepFn();              // = fn_801AEF6C
 };
 
 extern float lbl_8054DBB8;     // frame time
 
-// Solver member pointers: step = fn_801AEF6C, then fn_801AED94, fn_801AEEB0, fn_801AEEB0, fn_801AED94,
-// fn_801AEEB0, ... (lbl_8044EC50, 8 entries of 12 bytes).
-struct LRPSolveTable {
-    LRPRopeStep step;
-    LRPConstraintSolve solve[7];
-};
-extern LRPSolveTable lbl_8044EC50;
+// Solver member pointers are real ptmf literals (&LRPConstraint::SolveA ...): the compiler pools them in one
+// table (the original lbl_8044EC50: step = fn_801AEF6C, then A, B, A, B, B, A, B in order of use, 12 bytes each)
+// and hoists the entry addresses. Needs #pragma pool_data on around fn_801AE498.
 extern "C" void* fn_80040290(void* heap, unsigned long size);   // alloc
 extern "C" void fn_80040488(void* heap, void* p);               // free
 extern "C" void fn_801AD950(void* self, unsigned long nPoints);  // (re)allocate the point arrays
@@ -217,21 +216,21 @@ extern "C" long fn_801ADF38(void* self, void* p, long flag) {
     return (long)idx;
 }
 
-// Remove every item with key == key (set flag 2 on its +0x58 object), then rebuild and call fn_801AE498.
-// NONMATCHING: 95.0% removal loop register allocation
+// Remove the item with key == key (set flag 2 on its +0x58 object), then rebuild and call fn_801AE498.
+// After the shift loop i has advanced to the new count, so the scan ends after the first removal (keys are unique).
+// NONMATCHING: 97.3% saved-register numbering (target: s r29, key r30, i r31, offset r28)
 extern "C" void fn_801AE174(void* self, unsigned long key) {
     char* s = (char*)self;
     fn_801AE370(self);
     unsigned long i = 0;
     while (i < FLD(unsigned long, s, 0x3D4)) {
-        if (FLD(unsigned long, s, i * 0x38 + 0x60) == key) {
-            char* obj = (char*)FLD(void*, s, i * 0x38 + 0x58);
+        if (*(unsigned long*)(s + i * 0x38 + 0x60) == key) {
+            char* obj = *(char**)(s + i * 0x38 + 0x58);
             if (obj != 0) FLD(unsigned long, obj, 0x04) |= 0x2;
             FLD(unsigned long, s, 0x3D4) -= 1;
-            unsigned long j = i;
-            while (j < FLD(unsigned long, s, 0x3D4)) {
-                fn_801AE240(s + j * 0x38 + 0x54, s + (j + 1) * 0x38 + 0x54);
-                j++;
+            while (i < FLD(unsigned long, s, 0x3D4)) {
+                fn_801AE240(s + i * 0x38 + 0x54, s + (i + 1) * 0x38 + 0x54);
+                i++;
             }
             if (i != 0) i--;
         }
@@ -240,18 +239,27 @@ extern "C" void fn_801AE174(void* self, unsigned long key) {
     fn_801AE498(self);
 }
 
-// NONMATCHING: 95.6% 14-word copy; the target allocates r27..r0 in address order
+// Copy of one 0x38-byte item record (14 words).
 extern "C" void fn_801AE240(void* dst, const void* src) {
     const unsigned long* s = (const unsigned long*)src;
     unsigned long* d = (unsigned long*)dst;
-    unsigned long w13 = s[13], w12 = s[12], w11 = s[11], w10 = s[10], w9 = s[9], w8 = s[8], w7 = s[7];
-    unsigned long w6 = s[6], w5 = s[5], w4 = s[4], w3 = s[3], w2 = s[2], w1 = s[1], w0 = s[0];
-    d[0] = w0; d[1] = w1; d[2] = w2; d[3] = w3; d[4] = w4; d[5] = w5; d[6] = w6;
-    d[7] = w7; d[8] = w8; d[9] = w9; d[10] = w10; d[11] = w11; d[12] = w12; d[13] = w13;
+    d[0] = s[0];
+    d[1] = s[1];
+    d[2] = s[2];
+    d[3] = s[3];
+    d[4] = s[4];
+    d[5] = s[5];
+    d[6] = s[6];
+    d[7] = s[7];
+    d[8] = s[8];
+    d[9] = s[9];
+    d[10] = s[10];
+    d[11] = s[11];
+    d[12] = s[12];
+    d[13] = s[13];
 }
 
 // Clear the count, rebuild the item from the universe table (fn_80076DE4 with type 0x15).
-// NONMATCHING: 95.0% register allocation around the 0x3E0 store
 extern "C" void fn_801AE2C4(void* self) {
     char* s = (char*)self;
     fn_801AE370(self);
@@ -265,35 +273,32 @@ extern "C" void fn_801AE2C4(void* self) {
             FLD(unsigned long, s, 0x30) = 0;
         } else {
             __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3((MTH_tt_Vector3*)(o + 0x2F8), &lbl_80428570);
-            char* obj = (char*)FLD(unsigned long, s, 0x3E0);
-            if (FLD(unsigned long, obj, 0x2B4) == 0) ShapeAdd__3DYNFUlUl(obj, 0, 0);
-            FLD(unsigned char, FLD(char*, obj, 0x2B4), 0x01) = 1;
+            if (FLD(unsigned long, FLD(char*, s, 0x3E0), 0x2B4) == 0) ShapeAdd__3DYNFUlUl(FLD(char*, s, 0x3E0), 0, 0);
+            FLD(unsigned char, FLD(char*, FLD(char*, s, 0x3E0), 0x2B4), 0x01) = 1;
         }
     }
 }
 
-// Remove every item with key 0x60 == 2 at the end, then compact duplicate keys.
-// NONMATCHING: 90.3% compaction loop register allocation (24 bytes short); logic per asm
+// Free the trailing item when its +0x24 is 2, then compact items with duplicate keys (the inner shift loop
+// advances j to the new count, which ends the scan for that key).
 extern "C" void fn_801AE370(void* self) {
     char* s = (char*)self;
     if (FLD(unsigned long, s, 0x3D4) != 0) {
         char* p = s + FLD(unsigned long, s, 0x3D4) * 0x38;
         if (FLD(long, p, 0x24) == 2) {
             fn_800403C4(lbl_804A807C, FLD(void*, p, 0x28));
-            p = s + FLD(unsigned long, s, 0x3D4) * 0x38;
-            FLD(void*, p, 0x28) = 0;
-            FLD(void*, p, 0x1C) = 0;
-            FLD(void*, p, 0x24) = 0;
+            *(void**)(s + FLD(unsigned long, s, 0x3D4) * 0x38 + 0x28) = 0;
+            *(void**)(s + FLD(unsigned long, s, 0x3D4) * 0x38 + 0x1C) = 0;
+            *(void**)(s + FLD(unsigned long, s, 0x3D4) * 0x38 + 0x24) = 0;
             FLD(unsigned long, s, 0x3D4) -= 1;
         }
     }
     unsigned long i = 0;
-    unsigned long off = 0;
     while (i < FLD(unsigned long, s, 0x3D4)) {
-        unsigned long key = FLD(unsigned long, s, off + 0x60);
+        unsigned long key = *(unsigned long*)(s + i * 0x38 + 0x60);
         unsigned long j = i + 1;
         while (j < FLD(unsigned long, s, 0x3D4)) {
-            if (FLD(unsigned long, s, j * 0x38 + 0x60) == key) {
+            if (*(unsigned long*)(s + j * 0x38 + 0x60) == key) {
                 FLD(unsigned long, s, 0x3D4) -= 1;
                 while (j < FLD(unsigned long, s, 0x3D4)) {
                     fn_801AE240(s + j * 0x38 + 0x54, s + (j + 1) * 0x38 + 0x54);
@@ -303,7 +308,6 @@ extern "C" void fn_801AE370(void* self) {
             j++;
         }
         i++;
-        off += 0x38;
     }
 }
 
@@ -312,11 +316,14 @@ extern "C" void fn_801AE370(void* self) {
 // member pointers, item -> point/weight/constraint links, initial point positions (each point takes the
 // position of the item that drives it, else the previous one), then 5 warm-up steps with the item flags
 // 2 and 4 cleared, and fn_801AC174 on the owner.
-// NONMATCHING: 93.6% logic per asm; the target copies the solver member pointers from compiler-generated ptmf
-// literals (&Class::Solve...) whose addresses are hoisted into r21-r25/r9/r11; the extern table cannot reproduce
-// that, so every saved register shifts.
+// NONMATCHING: 99.4% logic per asm; only volatile-register numbering of the item-linking loop (target: items
+// pointer/k/j in r6-r8, temporaries r3-r5) and the in-place accumulation of `prev` differ.
+#pragma push
+#pragma pool_data on
 extern "C" void fn_801AE498(void* self) {
-    LRPSolveTable* tbl = &lbl_8044EC50;
+    // Entry 0 of the pooled ptmf table is the step literal first used in render_801AD198.cpp (same TU in the
+    // original); naming it here keeps the table offsets of the entries used below.
+    LRPRopeStep stepLit = &LRPRope::StepFn;
     LRPRope* s = (LRPRope*)self;
     fn_801AE370(self);
     if (s->count == 0) return;
@@ -342,16 +349,14 @@ extern "C" void fn_801AE498(void* self) {
     switch (s->mode) {
     case 0:
     case 1: {
-        const LRPConstraintSolve* sB = &tbl->solve[1];
-        const LRPConstraintSolve* sA = &tbl->solve[0];
         for (unsigned long i = 0; i < (unsigned long)s->nConstraints; i++) {
             s->constraints[i].a = &s->pos[i];
             s->constraints[i].b = &s->pos[i + 1];
             s->constraints[i].k14 = s->k10;
             s->constraints[i].wa = &s->weights[i];
             s->constraints[i].wb = &s->weights[i + 1];
-            if (s->alt != 0) s->constraints[i].solve = *sA;
-            else s->constraints[i].solve = *sB;
+            if (s->alt != 0) s->constraints[i].solve = &LRPConstraint::SolveA;
+            else s->constraints[i].solve = &LRPConstraint::SolveB;
             if (i < (unsigned long)s->nConstraints - 1) s->constraints[i].next = &s->constraints[i] + 1;
             else s->constraints[i].next = 0;
         }
@@ -378,8 +383,7 @@ extern "C" void fn_801AE498(void* self) {
         s->items[s->count - 1].c14 = 0;
         unsigned long n1 = s->ptsPerSeg - 1;
         for (unsigned long j = 0; j < s->count - 1; j++) {
-            LRPItem* item = &s->items[j];
-            item->c14 = &s->constraints[k];
+            s->items[j].c14 = &s->constraints[k];
             long toggle = 0;
             for (unsigned long m = 0; m < n1; m++) {
                 s->constraints[k + m].a = &s->pos[m + k];
@@ -388,14 +392,15 @@ extern "C" void fn_801AE498(void* self) {
                 s->constraints[k + m].wa = &s->weights[m + k];
                 s->constraints[k + m].wb = &s->weights[m + k + 1];
                 s->constraints[k + m].next = 0;
-                if (prev != 0) prev->next = &s->constraints[k + m];
-                prev = s->constraints + m + k;
+                if (prev != 0) prev->next = s->constraints + m + k;
+                prev = s->constraints + m;
+                prev += k;
                 if (s->alt != 0) {
-                    if (toggle != 0) prev->solve = tbl->solve[2];
-                    else prev->solve = tbl->solve[3];
+                    if (toggle != 0) prev->solve = &LRPConstraint::SolveA;
+                    else prev->solve = &LRPConstraint::SolveB;
                     toggle = (toggle == 0);
                 } else {
-                    prev->solve = tbl->solve[4];
+                    prev->solve = &LRPConstraint::SolveB;
                 }
             }
             unsigned long cnt = s->count;
@@ -408,19 +413,19 @@ extern "C" void fn_801AE498(void* self) {
                 s->constraints[k + n1].wb = &s->weights[e];
                 s->constraints[k + n1].next = 0;
                 prev = s->constraints + k + n1;
-                if (j != 0) item->c14--;
-                if (s->alt != 0) s->constraints[k + n1].solve = tbl->solve[5];
-                else s->constraints[k + n1].solve = tbl->solve[6];
+                if (j != 0) s->items[j].c14--;
+                if (s->alt != 0) s->constraints[k + n1].solve = &LRPConstraint::SolveA;
+                else s->constraints[k + n1].solve = &LRPConstraint::SolveB;
                 k += s->ptsPerSeg;
-                item->w30 = &s->weights[k - 1];
-                item->p10 = &s->pos[k - 1];
-                __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(item->p10, (MTH_tt_Vector3*)((char*)item->data + 0x80));
+                s->items[j].w30 = &s->weights[k - 1];
+                s->items[j].p10 = &s->pos[k - 1];
+                __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(s->items[j].p10, (MTH_tt_Vector3*)((char*)s->items[j].data + 0x80));
             } else if (j < cnt - 1) {
-                if (j != 0) item->c14--;
+                if (j != 0) s->items[j].c14--;
                 k += s->ptsPerSeg;
-                item->w30 = &s->weights[k - 1];
-                item->p10 = &s->pos[k - 1];
-                __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(item->p10, (MTH_tt_Vector3*)((char*)item->data + 0x80));
+                s->items[j].w30 = &s->weights[k - 1];
+                s->items[j].p10 = &s->pos[k - 1];
+                __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(s->items[j].p10, (MTH_tt_Vector3*)((char*)s->items[j].data + 0x80));
             }
         }
         break;
@@ -451,13 +456,18 @@ extern "C" void fn_801AE498(void* self) {
     fn_801AC174(*(void**)self);
 }
 
+#pragma pop
+
 // Clamp the step to 1/60 s, update the derived arrays, render the ROPe system when its flag is set.
-// NONMATCHING: 92.6% float clamp scheduling
+// (A named zero compared as `f1 == z` keeps the operand order of the target's fcmpu; `||` gives its branch layout.)
 extern "C" void fn_801AEC3C(void* self, float* dt) {
-    float f1 = *dt;
-    if (f1 == 0.0f) return;
-    if (FLD(long, self, 0x3D4) == 0) return;
-    float f0 = (f1 <= 0.016666668f) ? f1 : 0.016666668f;
+    float z, f1;
+    f1 = *dt;
+    z = 0.0f;
+    if (f1 == z || FLD(long, self, 0x3D4) == 0) return;
+    float f0;
+    if (f1 > 0.016666668f) f0 = 0.016666668f;
+    else f0 = f1;
     FLD(float, self, 0x3F4) = f0;
     fn_801AECC4(self);
     fn_801AEFDC(self);
@@ -486,18 +496,20 @@ extern "C" void fn_801AECC4(void* self) {
 }
 
 // Verlet-style step on two vectors (+0x0C, +0x10) with factors from +0x18, +0x1C, +0x14.
-// NONMATCHING: 99.2% scheduling of the vector sums
 extern "C" void fn_801AED94(void* self, float* p1, float* p2) {
     char* s = (char*)self;
     float f31 = *FLD(float*, s, 0x18);
     float f30 = *FLD(float*, s, 0x1C);
-    MTH_tt_Vector3* r30 = FLD(MTH_tt_Vector3*, s, 0x10);
-    MTH_tt_Vector3* r31 = FLD(MTH_tt_Vector3*, s, 0x0C);
+    MTH_tt_Vector3* r31;
+    MTH_tt_Vector3* r30;
+    r30 = FLD(MTH_tt_Vector3*, s, 0x10);
+    r31 = FLD(MTH_tt_Vector3*, s, 0x0C);
     MTH_tt_Vector3 t20, t14, t8;
     fn_80010CE0(&t20, r30, r31);
     float dot = MTH_f32_Vec3DotProduct__FPC14MTH_tt_Vector3PC14MTH_tt_Vector3(&t20, &t20);
     float f3 = FLD(float, s, 0x14);
-    float k = (f3 * *p1) / ((dot + f3) * (f31 + f30));
+    float t = dot + f3;
+    float k = (f3 * *p1) / (t * (f31 + f30));
     fn_80015FD4(&t14, &t20, k);
     fn_80015FD4(&t8, &t20, *p2);
     MTH_Vec3Add__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(&t20, &t14, &t8);
@@ -508,7 +520,6 @@ extern "C" void fn_801AED94(void* self, float* p1, float* p2) {
 }
 
 // Same shape as fn_801AED94 with the other factor order.
-// NONMATCHING: 99.0% scheduling of the vector sums
 extern "C" void fn_801AEEB0(void* self, float* p1, float* p2) {
     char* s = (char*)self;
     MTH_tt_Vector3* r31 = FLD(MTH_tt_Vector3*, s, 0x0C);
@@ -517,7 +528,8 @@ extern "C" void fn_801AEEB0(void* self, float* p1, float* p2) {
     fn_80010CE0(&t20, r30, r31);
     float dot = MTH_f32_Vec3DotProduct__FPC14MTH_tt_Vector3PC14MTH_tt_Vector3(&t20, &t20);
     float f2 = FLD(float, s, 0x14);
-    float k = (f2 * *p1) / (dot + f2);
+    float den = dot + f2;
+    float k = (f2 * *p1) / den;
     fn_80015FD4(&t14, &t20, k);
     fn_80015FD4(&t8, &t20, *p2);
     MTH_Vec3Add__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(&t20, &t14, &t8);
@@ -544,11 +556,11 @@ extern "C" void fn_801AEF6C(void* self) {
 // iterations (pins anchored items, runs the +0x3F8 step), then writes the result back to the items
 // (modifier objects get a velocity, flag 2 while ModifierApply runs) and, for a rigid segment, places
 // the segment object between the two ends of every constraint.
-// NONMATCHING: 96.3% logic per asm; register coloring (self r27 vs r23, min height f31 vs f30) and the stack
-// order of the zero-vector copy (sp8/sp14) differ.
+// NONMATCHING: 96.9% logic per asm; register coloring only (self r27 vs r23, min height f31 vs f30; the lfs f31
+// constants sit one instruction earlier). lbl_80428570 must be const so that the zero-vector words are hoisted
+// into registers like the original; the unused `vzero` keeps the original's stack slot order.
 extern "C" void fn_801AEFDC(void* self) {
     LRPRope* s = (LRPRope*)self;
-    float zero;
     float m;
     LRPItem* it = s->items;
     if (s->mode == 2) {
@@ -602,7 +614,6 @@ extern "C" void fn_801AEFDC(void* self) {
         (s->*(s->step))();
     }
     LRPItem* q = s->items;
-    zero = 0.0f;
     for (unsigned long i = 0; i < s->count; i++) {
         if (!(q->flags & 2)) {
             if (q->flags & 4) {
@@ -619,7 +630,7 @@ extern "C" void fn_801AEFDC(void* self) {
                 MTH_tt_Vector3* speed = (MTH_tt_Vector3*)(mdf + 0x310);
                 MTH_tt_Vector3 v;
                 fn_80010CE0(&v, &d, (MTH_tt_Vector3*)((char*)q->data + 0x80));
-                fn_80015FD4(&v, &v, (zero == lbl_8054DBB8) ? zero : __fres(lbl_8054DBB8));
+                fn_80015FD4(&v, &v, (0.0f == lbl_8054DBB8) ? 0.0f : (float)__fres(lbl_8054DBB8));
                 MTH_Vec3Add__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(speed, speed, &v);
                 FLD(unsigned long, mdf, 0x04) |= 2;
                 ModifierApply__3ViDFP3MDFP3OBJ(lbl_8054DD84, mdf, q->src);
@@ -667,7 +678,7 @@ extern "C" void fn_801AEFDC(void* self) {
             FLD(float, FLD(char*, s->body, 0x2B4), 0x10) = h;
             MTH_Vec3Add__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(&dir, &d, a);
             __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(pt_GetTranslation__3OBJFUl(FLD(void*, s->body, 0x18), 1), &dir);
-            MTH_tt_Vector3 t = vzero;
+            MTH_tt_Vector3 t = lbl_80428570;
             MTH_M_VecCopy((MTH_tt_Vector3*)(s->body + 0x310), &t);
             fn_800A0D10(s->body);
             __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&dir, pt_GetTranslation__3OBJFUl(FLD(void*, s->body, 0x18), 1));
@@ -721,15 +732,13 @@ extern "C" float fn_801AF5A8(MTH_tt_Vector3* out, const MTH_tt_Vector3* v) {
 // Append an item to the self item array (count +0x3D4, items at self + i*0x38): p is the source record (its first word
 // is the key), or 0 for a freshly allocated 0x90-byte object. Returns the index of the new item.
 
-// Two flag words at +0x664/+0x668 become (x == 0); then fn_801AC364 (if +0x668 == 0) or fn_801AC174.
-// NONMATCHING: 92.1% flag write codegen
+// Two flag words at +0x664/+0x668 become (x == 0); then fn_801AC174 (if +0x668 != 0) or fn_801AC364.
+// (*h is re-read for each access: the stores may alias it.)
 extern "C" void fn_801AF634(char** h) {
-    char* y = *h;
-    FLD(unsigned long, y, 0x668) = FLD(unsigned long, y, 0x668) == 0;
-    FLD(unsigned long, y, 0x664) = FLD(unsigned long, y, 0x664) == 0;
-    y = *h;
-    if (FLD(unsigned long, y, 0x668) == 0) fn_801AC364(y);
-    else fn_801AC174(y);
+    FLD(unsigned long, *h, 0x668) = FLD(unsigned long, *h, 0x668) == 0;
+    FLD(unsigned long, *h, 0x664) = FLD(unsigned long, *h, 0x664) == 0;
+    if (FLD(unsigned long, *h, 0x668) != 0) fn_801AC174(*h);
+    else fn_801AC364(*h);
 }
 
 // Base ctor, vptr store, 0xE4-byte sub-object at +0x24, short type 0x41 at +0x0A, flag +0x3C, zeroed +0x2C..0x3B.
@@ -764,21 +773,18 @@ extern "C" void* __dt__3LRPFv(void* self, short flag) {
     return self;
 }
 
-// NONMATCHING: 91.3% loop shape (count from data/last pointers; compare placement)
-// Remove this from the universe list (fn_801AF78C).
+// Remove this from the universe list: swap-remove with the last entry (TOOvector::bFindRemove shape).
 extern "C" void fn_801AF78C(void* self) {
     unsigned long flags = FLD(unsigned long, self, 0x04);
     if ((flags & 0x10000) == 0) return;
     FLD(unsigned long, self, 0x04) = flags & ~0x10000ul;
     LRPList* L = (LRPList*)((char*)lbl_8054DD84 + 0x4BE4);
     if (L->count == 0) return;
-    LRP** data = L->data;
-    LRP** last = data + (L->count - 1);
-    if (data > last) return;
-    unsigned long n = L->count;
-    for (unsigned long i = 0; i < n; i++, data++) {
-        if (*(void**)data == self) {
-            if (data < last) *data = *last;
+    LRP** last = L->data + (L->count - 1);
+    LRP** p = L->data;
+    for (; p <= last; p++) {
+        if (*(void**)p == self) {
+            if (p < last) *p = *last;
             fn_801AF818(L, L->count - 1);
             return;
         }
@@ -792,7 +798,6 @@ extern "C" void fn_801AF818(LRPList* v, unsigned long n) {
 }
 
 // Put this into the universe list (flags |= 0x10000).
-// NONMATCHING: 94.3% capacity-growth codegen
 void LRP::Register(unsigned long arg) {
     if (FLD(unsigned long, this, 0x04) & 0x10000) {
         if (arg == 0) return;
@@ -800,7 +805,7 @@ void LRP::Register(unsigned long arg) {
     }
     FLD(unsigned long, this, 0x04) |= 0x10000;
     LRPList* L = (LRPList*)((char*)lbl_8054DD84 + 0x4BE4);
-    int ok = 1;
+    int ok;
     if (L->data == 0 || L->count == L->max) {
         unsigned long m = L->max;
         unsigned long c = ((m * 3) >> 1) + 4;
@@ -808,6 +813,8 @@ void LRP::Register(unsigned long arg) {
         if (c > c2) c = c2;
         if (c < 4) c = 4;
         ok = L->SetMaxSize(c);
+    } else {
+        ok = 1;
     }
     if (ok) {
         L->data[L->count] = this;
@@ -817,10 +824,11 @@ void LRP::Register(unsigned long arg) {
 }
 
 // Static: use mdf if given, else allocate and construct a new LRP; owner goes to +0x18.
-// NONMATCHING: 95.0% owner store and allocation path codegen
 LRP* LRP::spo_GetNewLRPInstance(OBJ* owner, MDF* mdf) {
-    LRP* r = (LRP*)mdf;
-    if (mdf == 0) {
+    LRP* r;
+    if (mdf != 0) {
+        r = (LRP*)mdf;
+    } else {
         r = (LRP*)fn_80076B78(0x40);
         if (r != 0) r = __ct__3LRPFv(r);
     }
@@ -832,16 +840,19 @@ LRP* LRP::po_GetNewInstance(OBJ* owner, MDF* mdf) {
     return spo_GetNewLRPInstance(owner, mdf);
 }
 
-// NONMATCHING: 92.9% vtable load scheduling
+struct LRPVirt { virtual void fdtor(long flag); };
 void LRP::Destroy(unsigned long a, unsigned long b) {
     if (b == 0) {
         fn_801AF78C(this);
         fn_80120F5C(this, a, b);
         if (a != 0 && this != 0) {
-            ((void (*)(void*, unsigned long))(*(void***)this)[2])(this, 1);
+            ((LRPVirt*)this)->fdtor(1);
         }
     }
 }
 
-
-
+// Member-function targets of the ptmf literals in fn_801AE498 (forwarders to the extern "C" bodies above; they exist
+// so that the literals have real targets in a native build).
+void LRPConstraint::SolveA(float* k, float* h) { fn_801AED94(this, k, h); }
+void LRPConstraint::SolveB(float* k, float* h) { fn_801AEEB0(this, k, h); }
+void LRPRope::StepFn() { fn_801AEF6C(this); }

@@ -140,10 +140,13 @@ struct Src28_ {                              // source record of fn_80223EBC / f
     unsigned long w2C[0x20];
 };
 
-struct SB_ {                                 // local record: count at +7, words from +8
-    char p00[7];
-    unsigned char cnt;
-    unsigned long arr[16];
+struct SB_ {                                 // local record (0x3C bytes, built by fn_8022C5A0): count at +7, words from +8
+    unsigned long w00;                       // +0x00 (1)
+    unsigned char b4, b5, b6;
+    unsigned char cnt;                       // +0x07
+    unsigned long arr[8];                    // +0x08
+    unsigned long w28, w2C, w30;
+    float f34, f38;
 };
 
 struct Prim_ {                               // span primitive: vertex index triples at +0x34, 2D out at +0x38
@@ -153,7 +156,7 @@ struct Prim_ {                               // span primitive: vertex index tri
 };
 
 // 0x80223EBC: copy the primitive's word list into a record, derive the tint from the three bytes at +6..+8.
-// NONMATCHING: 98% tint/stack scheduling (logic verified)
+// NONMATCHING: 98% register allocation of the tint conversions (logic verified)
 extern "C" void fn_80223EBC(WB_* self, Src28_* src) {
     SB_ s;
     fn_8022C5A0(&s);
@@ -195,48 +198,28 @@ extern "C" void fn_80223FB8(WB_* self, Prim_* p, void* unused, MTH_tt_Matrix44* 
 }
 
 // 0x8022406C: out = transpose-style product of the inverse 3x3 of src with b (row/column order as in the target).
-// NONMATCHING: 87% register allocation and store scheduling (logic verified)
 extern "C" void fn_8022406C(void* self, const MTH_tt_Matrix44* src, const MTH_tt_Matrix44* b, MTH_tt_Matrix44* out) {
     MTH_tt_Matrix44 T;
     MTH_Matrix44Invert33(&T, src);
-    { float t = T.m[1][0] * b->m[0][1];
-      t = T.m[0][0] * b->m[0][0] + t;
-      out->m[0][0] = T.m[2][0] * b->m[0][2] + t; }
-    { float t = T.m[1][1] * b->m[0][1];
-      t = T.m[0][1] * b->m[0][0] + t;
-      out->m[1][0] = T.m[2][1] * b->m[0][2] + t; }
-    { float t = T.m[1][2] * b->m[0][1];
-      t = T.m[0][2] * b->m[0][0] + t;
-      out->m[2][0] = T.m[2][2] * b->m[0][2] + t; }
-    { float t = T.m[1][0] * b->m[1][1];
-      t = T.m[0][0] * b->m[1][0] + t;
-      out->m[0][1] = T.m[2][0] * b->m[1][2] + t; }
-    { float t = T.m[1][1] * b->m[1][1];
-      t = T.m[0][1] * b->m[1][0] + t;
-      out->m[1][1] = T.m[2][1] * b->m[1][2] + t; }
-    { float t = T.m[1][2] * b->m[1][1];
-      t = T.m[0][2] * b->m[1][0] + t;
-      out->m[2][1] = T.m[2][2] * b->m[1][2] + t; }
-    { float t = T.m[1][0] * b->m[2][1];
-      t = T.m[0][0] * b->m[2][0] + t;
-      out->m[0][2] = T.m[2][0] * b->m[2][2] + t; }
-    { float t = T.m[1][1] * b->m[2][1];
-      t = T.m[0][1] * b->m[2][0] + t;
-      out->m[1][2] = T.m[2][1] * b->m[2][2] + t; }
-    { float t = T.m[1][2] * b->m[2][1];
-      t = T.m[0][2] * b->m[2][0] + t;
-      out->m[2][2] = T.m[2][2] * b->m[2][2] + t; }
+    out->m[0][0] = T.m[0][0] * b->m[0][0] + T.m[1][0] * b->m[0][1] + T.m[2][0] * b->m[0][2];
+    out->m[1][0] = T.m[0][1] * b->m[0][0] + T.m[1][1] * b->m[0][1] + T.m[2][1] * b->m[0][2];
+    out->m[2][0] = T.m[0][2] * b->m[0][0] + T.m[1][2] * b->m[0][1] + T.m[2][2] * b->m[0][2];
     out->m[0][3] = 0.0f;
-    out->m[1][3] = 0.0f;
-    out->m[2][3] = 0.0f;
     out->m[3][0] = 0.0f;
+    out->m[0][1] = T.m[0][0] * b->m[1][0] + T.m[1][0] * b->m[1][1] + T.m[2][0] * b->m[1][2];
+    out->m[1][1] = T.m[0][1] * b->m[1][0] + T.m[1][1] * b->m[1][1] + T.m[2][1] * b->m[1][2];
+    out->m[2][1] = T.m[0][2] * b->m[1][0] + T.m[1][2] * b->m[1][1] + T.m[2][2] * b->m[1][2];
+    out->m[1][3] = 0.0f;
     out->m[3][1] = 0.0f;
+    out->m[0][2] = T.m[0][0] * b->m[2][0] + T.m[1][0] * b->m[2][1] + T.m[2][0] * b->m[2][2];
+    out->m[1][2] = T.m[0][1] * b->m[2][0] + T.m[1][1] * b->m[2][1] + T.m[2][1] * b->m[2][2];
+    out->m[2][2] = T.m[0][2] * b->m[2][0] + T.m[1][2] * b->m[2][1] + T.m[2][2] * b->m[2][2];
+    out->m[2][3] = 0.0f;
     out->m[3][2] = 0.0f;
     out->m[3][3] = 1.0f;
 }
 
 // 0x802241EC: a = transposed 3x3 m (4x4 with a unit corner), b = the three vertices as rows (x, y, 1).
-// NONMATCHING: 99% store scheduling (logic verified)
 extern "C" void fn_802241EC(void* self, MTH_tt_Matrix44* a, MTH_tt_Matrix44* b, float* m, MTH_tt_Vector3** pts) {
     a->m[0][0] = m[0];
     a->m[1][0] = m[1];
@@ -255,10 +238,10 @@ extern "C" void fn_802241EC(void* self, MTH_tt_Matrix44* a, MTH_tt_Matrix44* b, 
     a->m[3][2] = 0.0f;
     a->m[3][3] = 1.0f;
     b->m[0][0] = pts[0]->x;
-    b->m[1][0] = pts[0]->y;
     b->m[0][1] = pts[1]->x;
-    b->m[1][1] = pts[1]->y;
     b->m[0][2] = pts[2]->x;
+    b->m[1][0] = pts[0]->y;
+    b->m[1][1] = pts[1]->y;
     b->m[1][2] = pts[2]->y;
     b->m[2][0] = 1.0f;
     b->m[2][1] = 1.0f;
@@ -274,7 +257,6 @@ extern "C" void fn_802241EC(void* self, MTH_tt_Matrix44* a, MTH_tt_Matrix44* b, 
 
 // 0x802242CC: fetch the three vertices (index triple at +0x34) and their uv pairs, build the 2D transform and
 // write the six resulting floats to out.
-// NONMATCHING: 99% register allocation of the vertex/matrix temporaries (logic verified)
 extern "C" void fn_802242CC(void* selfp, float* out, void* srcp) {
     WB_* self = (WB_*)selfp;
     Prim_* src = (Prim_*)srcp;
@@ -296,9 +278,9 @@ extern "C" void fn_802242CC(void* selfp, float* out, void* srcp) {
     fn_8022406C(self, &b, &a, &t138);
     MTH_Matrix44Mul33(&tb8, &self->m12C, &t138);
     MTH_Matrix44Mul33(&tf8, &tb8, &self->mEC);
-    tf8.m[2][0] = tf8.m[2][0] + self->mEC.m[3][0];
-    tf8.m[2][1] = tf8.m[2][1] + self->mEC.m[3][1];
-    tf8.m[2][2] = self->mEC.m[3][2] + tf8.m[2][2];
+    tf8.m[2][0] += self->mEC.m[3][0];
+    tf8.m[2][1] += self->mEC.m[3][1];
+    tf8.m[2][2] += self->mEC.m[3][2];
     out[0] = tf8.m[0][0];
     out[1] = tf8.m[1][0];
     out[2] = tf8.m[2][0];
@@ -380,17 +362,14 @@ extern "C" void fn_80224644(WB_* self, unsigned long idx) {
 }
 
 // 0x8022477C: copy buffer a over buffer b (both texel buffers of the brush texture).
-// NONMATCHING: 98% register allocation (logic verified)
 extern "C" void fn_8022477C(WB_* self, unsigned long a, unsigned long b) {
     fn_802966F8(lbl_8054E178);
-    K3D_texture* tex = self->sub20->tex48;
-    unsigned long n = (unsigned long)(tex->w08 * tex->h0A) * 4;
-    memcpy(self->bufs[b], self->bufs[a], n);
+    memcpy(self->bufs[b], self->bufs[a], (unsigned long)(self->sub20->tex48->w08 * self->sub20->tex48->h0A) * 4);
 }
 
 // 0x802247E4: blend the layer's 4x4 texel pairs toward the colour col (4 bytes) by the mask byte of the
 // destination view; both views are set up and released around the loop. Written in place into the layer data.
-// NONMATCHING: 67% constant/register scheduling of the texel blend loop (logic verified from asm)
+// NONMATCHING: 83% uchar->float conversion temp slots and scheduling in the blend loop (logic verified from asm)
 extern "C" void fn_802247E4(WB_* self, unsigned char* col) {
     K3D_texture* tex = self->sub20->tex48;
     fn_8021F5F0(&self->layer.v00, tex);
@@ -402,24 +381,23 @@ extern "C" void fn_802247E4(WB_* self, unsigned char* col) {
     unsigned long n = h * w;
     unsigned char* src = (unsigned char*)self->layer.v00.data;
     unsigned char* dst = (unsigned char*)self->layer.v28.v.data;
-    float scale = lbl_8054F1B0;
-    float one = lbl_8054F078;
-    for (unsigned long r7 = 0; r7 < n; r7 += 0x20) {
-        for (unsigned long r9 = 0; r9 < 2; r9++) {
-            unsigned char* d = dst + 4 * r9;
+    for (unsigned long k = 0; k < n; k += 0x20, dst += 0x20) {
+        unsigned long o = 0;
+        for (unsigned long j = 0; j < 2; src += 0x40, o += 4, j++) {
             for (unsigned long i = 0; i < 16; i++) {
-                unsigned char* p = src + 2 * i;
-                unsigned char dv = d[(i >> 2) * 8 + (i & 3)];
-                float dn = (float)dv / scale;
-                float omd = one - dn;
-                p[0] = (int)(omd * (float)p[0] + (float)col[0] * dn);
-                p[1] = (int)(omd * (float)p[1] + (float)col[3] * dn);
-                p[0x20] = (int)(omd * (float)p[0x20] + (float)col[2] * dn);
-                p[0x21] = (int)(omd * (float)p[0x21] + (float)col[1] * dn);
+                unsigned char dv = (dst + o + (i >> 2) * 8)[i & 3];
+                float dn = (float)dv / 255.0f;
+                float omd = 1.0f - dn;
+                float c0 = (float)col[0] * dn;
+                float c3 = (float)col[3] * dn;
+                float c2 = (float)col[2] * dn;
+                float c1 = (float)col[1] * dn;
+                src[2 * i] = omd * (float)src[2 * i] + c0;
+                src[2 * i + 1] = omd * (float)src[2 * i + 1] + c3;
+                src[2 * i + 0x20] = omd * (float)src[2 * i + 0x20] + c2;
+                src[2 * i + 0x21] = omd * (float)src[2 * i + 0x21] + c1;
             }
-            src += 0x40;
         }
-        dst += 0x20;
     }
     fn_8021FB6C(&self->layer.v28, lbl_8054E178);
     fn_8021F6BC(&self->layer.v00, lbl_8054E178);
@@ -431,6 +409,21 @@ extern "C" long fn_80224A08(void* self) {
 }
 
 // K3D_material_WiiMultiTex (records of 0x50 bytes at +0x20, count at +0x1C).
+struct MTObjBase_ {                          // 0x0C bytes of data before the vtable pointer
+    char p00[0x0c];
+};
+
+class MTObj_ : public MTObjBase_ {           // record object: vptr at +0x0C, Reinit in the slot at +0x1C
+public:
+    virtual void v00(); virtual void v01(); virtual void v02(); virtual void v03(); virtual void v04();
+    virtual void Reinit();
+};
+
+struct MTRec_ {                              // record (at +0x08 of each 0x50-byte entry)
+    char p00[7];
+    unsigned char n;                         // +0x07 object count
+    MTObj_* objs[1];                         // +0x08
+};
 class K3D_material_WiiMultiTex {
 public:
     void Reinit();
@@ -440,15 +433,15 @@ public:
     char* records;                           // +0x20
 };
 
-// 0x80224A10: every record's object (vtable slot 0x1c) is reinitialised.
-// NONMATCHING: 98% register allocation (logic verified)
+// 0x80224A10: every record's object is reinitialised (virtual call through the vtable at object +0x0C, slot 0x1C).
 void K3D_material_WiiMultiTex::Reinit() {
-    for (unsigned long i = 0; i < count; i++) {
-        char* base = records + i * 0x50 + 0x08;
-        for (unsigned char k = 0; k < (unsigned char)base[7]; k++) {
-            char* obj = *(char**)(base + 8 + 4 * k);
-            void (*f)(char*) = *(void (**)(char*))(*(char**)(obj + 0x0c) + 0x1c);
-            f(obj);
+    MTRec_* r;
+    unsigned char k;
+    unsigned long i;
+    for (i = 0; i < count; i++) {
+        r = (MTRec_*)(records + i * 0x50 + 0x08);
+        for (k = 0; k < r->n; k++) {
+            r->objs[k]->Reinit();
         }
     }
 }
@@ -461,7 +454,6 @@ void K3D_material_WiiMultiTex::EmptyCache() {
     }
 }
 
-extern const unsigned long TXL_SHIFT__Q221K3D_material_WiiBrush6Drawer[4];   // {0, 8, 0x10, 0x18}: byte shifts
 extern unsigned long lbl_8054FE88[2];                                              // channel keep masks [odd, even]
 
 struct ABGRf_ {
@@ -471,6 +463,11 @@ struct ABGRf_ {
     float c3;
 };
 
+struct UV_ {                                 // texture coordinate pair of the span walk (kept in memory)
+    float u;
+    float v;
+};
+
 class K3D_material_WiiBrush {
 public:
     class Drawer {
@@ -478,6 +475,7 @@ public:
         virtual ~Drawer();
         K3D_Layer* owner;                    // +0x04
         short mode;                          // +0x08
+        static const unsigned long TXL_SHIFT[2][2];   // [odd, even x] -> byte shifts {0, 8} / {0x10, 0x18}
         void ItemTexelsForInterpo(ABGRf_* out, const long& x, const long& y) const;
         void MulColor(ABGRf_& dst, const ABGRf_& src, const float& s) const;
         void AddMulColor(ABGRf_& dst, const ABGRf_& src, const float& s) const;
@@ -509,198 +507,193 @@ void K3D_material_WiiBrush::DrawerR2L::DrawTriangleFlat(const unsigned short* a,
 // every texel is drawn once (bit in layer.bits54). Two variants by the layer's data58 texel buffer:
 // with data58 the four bilinear texels are blended into the v00 texel words; without it the (tinted) colour is
 // blended into the v00 words and the blend ratio goes to the alpha channel.
-// NONMATCHING: 60% logic reconstructed from the asm (both variants), scheduling and block layout differ
+// NONMATCHING: 91% logic verified block by block (both variants); register allocation of the span bounds and
+// scheduling of the texel address computation differ
 void K3D_material_WiiBrush::Drawer::DoDrawTriangleFlat(const unsigned short* a, unsigned short& b, unsigned long c,
                                                        const unsigned short* d, unsigned short& e, unsigned long f,
                                                        const unsigned short& g, const unsigned short& h,
                                                        const float (&m)[6]) const {
-    unsigned char* bits = (unsigned char*)owner->bits54;
-    unsigned long W = owner->v00.w1 + 1;
-    unsigned short yy = g;
     if (owner->data58 != 0) {
-        while (yy <= h) {
+        unsigned short x;
+        unsigned short y;
+        for (y = g; y <= h; y++, b++, e++) {
             unsigned short xl;
             unsigned short xr;
-            bool span = true;
             if (c != 0) {
                 xl = a[b];
             } else {
                 unsigned short t = a[b];
                 if (owner->v00.w1 == t) {
-                    span = false;
+                    continue;
                 }
-                xl = (unsigned short)(t + 1);
+                xl = t + 1;
             }
-            if (span) {
-                if (f != 0) {
-                    xr = d[e];
-                } else {
-                    unsigned short t = d[e];
-                    if (t == 0) {
-                        span = false;
-                    }
-                    xr = (unsigned short)(t - 1);
+            if (f != 0) {
+                xr = d[e];
+            } else {
+                unsigned short t = d[e];
+                if (t == 0) {
+                    continue;
                 }
+                xr = t - 1;
             }
-            if (span && xl > xr) {
-                span = false;
+            if (xl > xr) {
+                continue;
             }
-            if (span) {
-                float u = m[2] + (m[0] * (float)xl + m[1] * (float)yy);
-                float v = m[5] + (m[3] * (float)xl + m[4] * (float)yy);
-                unsigned long idx = xl + yy * W;
-                unsigned char* bp = bits + (idx >> 3);
-                unsigned char mask = (unsigned char)(1 << (idx & 7));
-                for (unsigned short x = xl; x <= xr; x++) {
-                    if ((*bp & mask) == 0) {
-                        *bp = (unsigned char)(*bp | mask);
-                        long ui = (long)u;
-                        if (ui >= -1 && ui <= (long)owner->v14.w1) {
-                            long vi = (long)v;
-                            if (vi >= -1 && vi <= (long)owner->v14.h1) {
-                                ABGRf_ t[4];
-                                ItemTexelsForInterpo(t, ui, vi);
-                                float fu = u - (float)ui;
-                                float fv = v - (float)vi;
-                                float ofu = 1.0f - fu;
-                                float ofv = 1.0f - fv;
-                                ABGRf_ dst;
-                                MulColor(dst, t[0], ofu * ofv);
-                                AddMulColor(dst, t[1], fu * ofv);
-                                AddMulColor(dst, t[2], ofu * fv);
-                                AddMulColor(dst, t[3], fu * fv);
-                                if (owner->v28.flag14 != 0) {
-                                    dst.c3 = dst.c3 * ((float)u8_GetTexMaskAlpha(x, yy) / lbl_8054F1B0);
-                                }
-                                unsigned long even = ((x & 1) == 0) ? 1 : 0;
-                                unsigned long blk = (x >> 2) + (yy >> 2) * owner->v00.blocks;
-                                unsigned long off = blk * 0x40 + ((x & 3) >> 1) * 4 + (yy & 3) * 8;
-                                unsigned long sh0 = TXL_SHIFT__Q221K3D_material_WiiBrush6Drawer[even * 2];
-                                unsigned long sh1 = TXL_SHIFT__Q221K3D_material_WiiBrush6Drawer[even * 2 + 1];
-                                unsigned long keep = lbl_8054FE88[even];
-                                unsigned long* p58 = (unsigned long*)((char*)owner->data58 + off);
-                                unsigned long* p4 = (unsigned long*)((char*)owner->v00.data + off);
-                                float s78 = (float)(unsigned char)(p58[0] >> sh0);
-                                float s84 = (float)(unsigned char)(p58[0] >> sh1);
-                                float s80 = (float)(unsigned char)(p58[8] >> sh0);
-                                float s7C = (float)(unsigned char)(p58[8] >> sh1);
-                                float s34 = lbl_8054F368 * (float)(unsigned char)(p4[0] >> sh1);
-                                float s38 = dst.c3 * lbl_8054F368;
-                                unsigned long r = BlendA(s34, s38);
-                                float s3C = (r == 0) ? lbl_8054F060 : lbl_8054F1B0 / (float)r;
-                                unsigned long v0 = BlendC(p4[0], s34, s78, s38, s3C, sh0);
-                                unsigned long v1 = BlendC(p4[0], s34, s84, s38, s3C, sh1);
-                                p4[0] = (p4[0] & keep) | v1 | v0;
-                                unsigned long w0 = BlendC(p4[8], s34, s80, s38, s3C, sh0);
-                                unsigned long w1 = BlendC(p4[8], s34, s7C, s38, s3C, sh1);
-                                p4[8] = (p4[8] & keep) | w1 | w0;
+            UV_ uv;
+            uv.u = m[2] + (m[0] * (float)xl + m[1] * (float)y);
+            uv.v = m[5] + (m[3] * (float)xl + m[4] * (float)y);
+            unsigned long idx = xl + y * (owner->v00.w1 + 1);
+            unsigned char* bp = (unsigned char*)owner->bits54 + (idx >> 3);
+            unsigned char mask = 1 << (idx & 7);
+            for (x = xl; x <= xr; x++) {
+                if ((*bp & mask) == 0) {
+                    *bp |= mask;
+                    const long ui = uv.u;
+                    if (ui >= -1 && ui <= owner->v14.w1) {
+                        const long vi = uv.v;
+                        if (vi >= -1 && vi <= owner->v14.h1) {
+                            ABGRf_ t[4];
+                            ItemTexelsForInterpo(t, ui, vi);
+                            float fu = uv.u - (float)ui;
+                            float ofu = 1.0f - fu;
+                            float fv = uv.v - (float)vi;
+                            float ofv = 1.0f - fv;
+                            ABGRf_ col;
+                            float w0 = ofu * ofv;
+                            MulColor(col, t[0], w0);
+                            float w1 = fu * ofv;
+                            AddMulColor(col, t[1], w1);
+                            float w2 = ofu * fv;
+                            AddMulColor(col, t[2], w2);
+                            float w3 = fu * fv;
+                            AddMulColor(col, t[3], w3);
+                            if (owner->v28.flag14 != 0) {
+                                col.c3 *= (float)u8_GetTexMaskAlpha(x, y) / 255.0f;
                             }
+                            long even = (x % 2) == 0;
+                            long blk = ((x >> 2) + (y >> 2) * owner->v00.blocks) * 16;
+                            long cx = (x % 4) >> 1;
+                            long ry = (y % 4) * 2;
+                            unsigned long* src = (unsigned long*)owner->data58 + blk + cx + ry;
+                            ABGRf_ s;
+                            s.c3 = (unsigned char)(src[0] >> TXL_SHIFT[even][1]);
+                            s.c0 = (unsigned char)(src[0] >> TXL_SHIFT[even][0]);
+                            s.c1 = (unsigned char)(src[8] >> TXL_SHIFT[even][1]);
+                            s.c2 = (unsigned char)(src[8] >> TXL_SHIFT[even][0]);
+                            unsigned long* dst = (unsigned long*)owner->v00.data + (((x >> 2) + (y >> 2) * owner->v00.blocks) << 4) + ((y % 4) << 1) + ((x % 4) >> 1);
+                            float inv;
+                            float sa;
+                            float da;
+                            da = 0.003921569f * (float)(unsigned char)(dst[0] >> TXL_SHIFT[even][1]);
+                            sa = col.c3 * 0.003921569f;
+                            unsigned long ra = BlendA(da, sa);
+                            inv = (ra == 0) ? 0.0f : 255.0f / (float)ra;
+                            unsigned long keep = lbl_8054FE88[even];
+                            dst[0] = (dst[0] & keep) | BlendC(dst[0], da, s.c3, sa, inv, TXL_SHIFT[even][1]) |
+                                     BlendC(dst[0], da, s.c0, sa, inv, TXL_SHIFT[even][0]);
+                            dst[8] = (dst[8] & keep) | BlendC(dst[8], da, s.c1, sa, inv, TXL_SHIFT[even][1]) |
+                                     BlendC(dst[8], da, s.c2, sa, inv, TXL_SHIFT[even][0]);
                         }
                     }
-                    if (mask == 0x80) {
-                        bp++;
-                        mask = 1;
-                    } else {
-                        mask = (unsigned char)(mask << 1);
-                    }
-                    u += m[0];
-                    v += m[3];
                 }
+                if (mask == 0x80) {
+                    bp++;
+                    mask = 1;
+                } else {
+                    mask <<= 1;
+                }
+                uv.u += m[0];
+                uv.v += m[3];
             }
-            yy++;
-            b++;
-            e++;
         }
     } else {
-        while (yy <= h) {
+        unsigned short x;
+        unsigned short y;
+        for (y = g; y <= h; y++, b++, e++) {
             unsigned short xl;
             unsigned short xr;
-            bool span = true;
             if (c != 0) {
                 xl = a[b];
             } else {
                 unsigned short t = a[b];
                 if (owner->v00.w1 == t) {
-                    span = false;
+                    continue;
                 }
-                xl = (unsigned short)(t + 1);
+                xl = t + 1;
             }
-            if (span) {
-                if (f != 0) {
-                    xr = d[e];
-                } else {
-                    unsigned short t = d[e];
-                    if (t == 0) {
-                        span = false;
-                    }
-                    xr = (unsigned short)(t - 1);
+            if (f != 0) {
+                xr = d[e];
+            } else {
+                unsigned short t = d[e];
+                if (t == 0) {
+                    continue;
                 }
+                xr = t - 1;
             }
-            if (span && xl > xr) {
-                span = false;
+            if (xl > xr) {
+                continue;
             }
-            if (span) {
-                float u = m[2] + (m[0] * (float)xl + m[1] * (float)yy);
-                float v = m[5] + (m[3] * (float)xl + m[4] * (float)yy);
-                unsigned long idx = xl + yy * W;
-                unsigned char* bp = bits + (idx >> 3);
-                unsigned char mask = (unsigned char)(1 << (idx & 7));
-                for (unsigned short x = xl; x <= xr; x++) {
-                    if ((*bp & mask) == 0) {
-                        *bp = (unsigned char)(*bp | mask);
-                        long ui = (long)u;
-                        if (ui >= -1 && ui <= (long)owner->v14.w1) {
-                            long vi = (long)v;
-                            if (vi >= -1 && vi <= (long)owner->v14.h1) {
-                                ABGRf_ t[4];
-                                ItemTexelsForInterpo(t, ui, vi);
-                                float fu = u - (float)ui;
-                                float fv = v - (float)vi;
-                                float ofu = 1.0f - fu;
-                                float ofv = 1.0f - fv;
-                                ABGRf_ dst;
-                                MulColor(dst, t[0], ofu * ofv);
-                                AddMulColor(dst, t[1], fu * ofv);
-                                AddMulColor(dst, t[2], ofu * fv);
-                                AddMulColor(dst, t[3], fu * fv);
-                                dst.c0 = dst.c0 * owner->tint[0];
-                                dst.c1 = dst.c1 * owner->tint[1];
-                                dst.c2 = dst.c2 * owner->tint[2];
-                                if (owner->v28.flag14 != 0) {
-                                    dst.c3 = dst.c3 * ((float)u8_GetTexMaskAlpha(x, yy) / lbl_8054F1B0);
-                                }
-                                unsigned long even = ((x & 1) == 0) ? 1 : 0;
-                                unsigned long blk = (x >> 2) + (yy >> 2) * owner->v00.blocks;
-                                unsigned long off = blk * 0x40 + ((x & 3) >> 1) * 4 + (yy & 3) * 8;
-                                unsigned long sh0 = TXL_SHIFT__Q221K3D_material_WiiBrush6Drawer[even * 2];
-                                unsigned long sh1 = TXL_SHIFT__Q221K3D_material_WiiBrush6Drawer[even * 2 + 1];
-                                unsigned long keep = lbl_8054FE88[even];
-                                unsigned long* p4 = (unsigned long*)((char*)owner->v00.data + off);
-                                float s10 = lbl_8054F368 * (float)(unsigned char)(p4[0] >> sh1);
-                                float s14 = dst.c3 * lbl_8054F368;
-                                unsigned long r = BlendA(s10, s14);
-                                float s18 = (r == 0) ? lbl_8054F060 : lbl_8054F1B0 / (float)r;
-                                unsigned long q0 = BlendC(p4[0], s10, dst.c0, s14, s18, sh0);
-                                p4[0] = (p4[0] & keep) | (r << sh1) | q0;
-                                unsigned long q2 = BlendC(p4[8], s10, dst.c2, s14, s18, sh0);
-                                unsigned long q1 = BlendC(p4[8], s10, dst.c1, s14, s18, sh1);
-                                p4[8] = (p4[8] & keep) | q1 | q2;
+            UV_ uv;
+            uv.u = m[2] + (m[0] * (float)xl + m[1] * (float)y);
+            uv.v = m[5] + (m[3] * (float)xl + m[4] * (float)y);
+            unsigned long idx = xl + y * (owner->v00.w1 + 1);
+            unsigned char* bp = (unsigned char*)owner->bits54 + (idx >> 3);
+            unsigned char mask = 1 << (idx & 7);
+            for (x = xl; x <= xr; x++) {
+                if ((*bp & mask) == 0) {
+                    *bp |= mask;
+                    const long ui = uv.u;
+                    if (ui >= -1 && ui <= owner->v14.w1) {
+                        const long vi = uv.v;
+                        if (vi >= -1 && vi <= owner->v14.h1) {
+                            ABGRf_ t[4];
+                            ItemTexelsForInterpo(t, ui, vi);
+                            float fu = uv.u - (float)ui;
+                            float ofu = 1.0f - fu;
+                            float fv = uv.v - (float)vi;
+                            float ofv = 1.0f - fv;
+                            ABGRf_ col;
+                            float w0 = ofu * ofv;
+                            MulColor(col, t[0], w0);
+                            float w1 = fu * ofv;
+                            AddMulColor(col, t[1], w1);
+                            float w2 = ofu * fv;
+                            AddMulColor(col, t[2], w2);
+                            float w3 = fu * fv;
+                            AddMulColor(col, t[3], w3);
+                            col.c2 *= owner->tint[2];
+                            col.c1 *= owner->tint[1];
+                            col.c0 *= owner->tint[0];
+                            if (owner->v28.flag14 != 0) {
+                                col.c3 *= (float)u8_GetTexMaskAlpha(x, y) / 255.0f;
                             }
+                            unsigned long even = (x % 2) == 0;
+                            unsigned long* dst = (unsigned long*)owner->v00.data + (((x >> 2) + (y >> 2) * owner->v00.blocks) << 4) + ((y % 4) << 1) + ((x % 4) >> 1);
+                            float inv;
+                            float sa;
+                            float da;
+                            sa = col.c3 * 0.003921569f;
+                            da = 0.003921569f * (float)(unsigned char)(dst[0] >> TXL_SHIFT[even][1]);
+                            unsigned long ra = BlendA(da, sa);
+                            inv = (ra == 0) ? 0.0f : 255.0f / (float)ra;
+                            unsigned long keep = lbl_8054FE88[even];
+                            dst[0] = (dst[0] & keep) | (ra << TXL_SHIFT[even][1]) |
+                                     BlendC(dst[0], da, col.c0, sa, inv, TXL_SHIFT[even][0]);
+                            dst[8] = (dst[8] & keep) | BlendC(dst[8], da, col.c1, sa, inv, TXL_SHIFT[even][1]) |
+                                     BlendC(dst[8], da, col.c2, sa, inv, TXL_SHIFT[even][0]);
                         }
                     }
-                    if (mask == 0x80) {
-                        bp++;
-                        mask = 1;
-                    } else {
-                        mask = (unsigned char)(mask << 1);
-                    }
-                    u += m[0];
-                    v += m[3];
                 }
+                if (mask == 0x80) {
+                    bp++;
+                    mask = 1;
+                } else {
+                    mask <<= 1;
+                }
+                uv.u += m[0];
+                uv.v += m[3];
             }
-            yy++;
-            b++;
-            e++;
         }
     }
 }

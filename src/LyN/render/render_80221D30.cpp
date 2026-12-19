@@ -21,13 +21,13 @@ struct Face_;
 struct Edge_;
 
 extern char lbl_804A807C[0x480];                 // K3D heap manager
-extern unsigned char lbl_8054FE24[3];            // edge index table
+extern const unsigned char lbl_8054FE24[3];            // edge index table
 extern unsigned long lbl_8054FE88;               // bit masks for Copy (32 entries)
 extern const unsigned short lbl_8054D210;         // 0xFFFF
 extern const unsigned short lbl_8054D212;
 
 extern "C" void* fn_800400DC(void* heap, unsigned long size, unsigned long zero);
-extern "C" float fn_80032FAC(float f);           // sqrt
+extern "C" float fn_80032FAC(float f);           // 1/sqrt (frsqrte + one Newton step): x * fn(x) = sqrt(x)
 extern "C" float fn_80016250(float f);           // fabs
 extern "C" int fn_802AAD6C(int x);               // abs
 extern "C" void fn_8003BBF0(MTH_tt_Vector3* out, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b, const MTH_tt_Vector3* c);
@@ -125,7 +125,7 @@ extern "C" void fn_80223568(Drawer_* d, Edge_* e);
 
 
 // Closest point on segment B..C to P: out = that point; returns the squared distance from out to P.
-// NONMATCHING: 94.1% logic verified; paired-single scheduling/register order differs
+// Paired-single temporaries as register variables (no fixed f0/f1 in the asm): f-registers follow declaration order.
 extern "C" float fn_80221D30(const MTH_tt_Vector2* P, const MTH_tt_Vector2* B, const MTH_tt_Vector2* C, MTH_tt_Vector2* out) {
     MTH_tt_Vector2 v1, v2;
     register MTH_tt_Vector2* p1 = &v1;
@@ -133,35 +133,40 @@ extern "C" float fn_80221D30(const MTH_tt_Vector2* P, const MTH_tt_Vector2* B, c
     register const MTH_tt_Vector2* pP = P;
     register const MTH_tt_Vector2* pB = B;
     register const MTH_tt_Vector2* pC = C;
+    register float b, c, p;
     asm {
-        psq_l f1, 0(pC), 0, 0
-        psq_l f0, 0(pB), 0, 0
-        psq_l f2, 0(pP), 0, 0
-        ps_sub f1, f1, f0
-        ps_sub f2, f2, f0
-        psq_st f1, 0(p1), 0, 0
-        psq_st f2, 0(p2), 0, 0
+        psq_l c, 0(pC), 0, 0
+        psq_l b, 0(pB), 0, 0
+        psq_l p, 0(pP), 0, 0
+        ps_sub c, c, b
+        ps_sub p, p, b
+        psq_st c, 0(p1), 0, 0
+        psq_st p, 0(p2), 0, 0
     }
     float len = fn_80221908(&v1);
-    float t = MTH_f32_Vec2DotProduct(&v1, &v2) / len;
+    register float t = MTH_f32_Vec2DotProduct(&v1, &v2) / len;
     if (t < 0.0f) {
         t = 0.0f;
     } else if (t > 1.0f) {
         t = 1.0f;
     }
-    register float tt = t;
-    asm {
-        psq_l f0, 0(p1), 0, 0
-        ps_muls0 f0, f0, tt
-        psq_st f0, 0(p1), 0, 0
+    {
+        register MTH_tt_Vector2* pv = &v1;
+        register float s;
+        asm {
+            psq_l s, 0(pv), 0, 0
+            ps_muls0 s, s, t
+            psq_st s, 0(pv), 0, 0
+        }
     }
     MTH_Vec2Add(out, &v1, B);
     register MTH_tt_Vector2* po = out;
+    register float o0, o1;
     asm {
-        psq_l f1, 0(po), 0, 0
-        psq_l f0, 0(pP), 0, 0
-        ps_sub f1, f1, f0
-        psq_st f1, 0(po), 0, 0
+        psq_l o1, 0(po), 0, 0
+        psq_l o0, 0(pP), 0, 0
+        ps_sub o1, o1, o0
+        psq_st o1, 0(po), 0, 0
     }
     return fn_80221908(out);
 }
@@ -191,14 +196,16 @@ extern "C" float fn_80221E14(const MTH_tt_Vector2* P, const MTH_tt_Vector2* Q, c
 }
 
 // Face vertices first (flag + squared distance term), then the three edges of the face.
-// NONMATCHING: 85.7% logic verified block by block; register allocation (tri index, j vs i*2 CSE) differs
-extern "C" void fn_80221E84(void* ctx, void* list, Face_* tri, const MTH_tt_Vector2* P) {
+// P is non-const on purpose: a load through a const pointer in an asm block is hoisted above earlier stores.
+// The edge table is const and re-read as lbl_8054FE24[i] (a j local gives a different CSE of j*2).
+// NONMATCHING: 99.7% logic verified; only the registers of the first loop differ (constant 1 r27 vs r31, pv r29 vs r30)
+extern "C" void fn_80221E84(void* ctx, void* list, Face_* tri, MTH_tt_Vector2* P) {
     for (unsigned char k = 0; k < 3; k++) {
         unsigned short* pv = &tri->vid[k];
         FLD(long, (char*)FLD(void*, ctx, 0x174) + *pv * 0x24, 0x20) = 1;
         register float d2;
         {
-            register const MTH_tt_Vector2* pp = P;
+            register MTH_tt_Vector2* pp = P;
             register MTH_tt_Vector2* uv = (MTH_tt_Vector2*)FLD(void*, ctx, 0x170);
             register unsigned long off = *pv * 8;
             register float a, b;
@@ -220,8 +227,7 @@ extern "C" void fn_80221E84(void* ctx, void* list, Face_* tri, const MTH_tt_Vect
         fn_80220EC4(ctx, *pv);
     }
     for (unsigned char i = 0; i < 3; i++) {
-        unsigned char j = lbl_8054FE24[i];
-        Face_* rec = (Face_*)fn_80220DD8(ctx, tri, i, j);
+                Face_* rec = (Face_*)fn_80220DD8(ctx, tri, i, lbl_8054FE24[i]);
         if (rec != 0) {
             void* h = rec;
             rec->flags = (unsigned char)(rec->flags & ~8);
@@ -229,11 +235,11 @@ extern "C" void fn_80221E84(void* ctx, void* list, Face_* tri, const MTH_tt_Vect
             fn_80220A10(ctx, rec, tri);
             fn_80220C4C(ctx, list, rec);
             fn_80220940(ctx, rec->ids + 3);
-            unsigned char k = fn_80221580(ctx, rec, tri->ids[i], tri->ids[j]);
+            unsigned char k = fn_80221580(ctx, rec, tri->ids[i], tri->ids[lbl_8054FE24[i]]);
             if (FLD(long, (char*)FLD(void*, ctx, 0x174) + rec->vid[k] * 0x24, 0x20) == 0) {
                 MTH_tt_Vector2 q;
-                float d1 = fn_80221D30(P, (MTH_tt_Vector2*)FLD(void*, ctx, 0x170) + tri->vid[i], (MTH_tt_Vector2*)FLD(void*, ctx, 0x170) + tri->vid[j], &q);
-                float d2 = fn_80221E14(P, &q, (MTH_tt_Vector2*)FLD(void*, ctx, 0x170) + tri->vid[i], (MTH_tt_Vector2*)FLD(void*, ctx, 0x170) + tri->vid[j]);
+                float d1 = fn_80221D30(P, (MTH_tt_Vector2*)FLD(void*, ctx, 0x170) + tri->vid[i], (MTH_tt_Vector2*)FLD(void*, ctx, 0x170) + tri->vid[lbl_8054FE24[i]], &q);
+                float d2 = fn_80221E14(P, &q, (MTH_tt_Vector2*)FLD(void*, ctx, 0x170) + tri->vid[i], (MTH_tt_Vector2*)FLD(void*, ctx, 0x170) + tri->vid[lbl_8054FE24[i]]);
                 fn_80220FB8(ctx, list, rec->vid[k]);
                 fn_802220E8(list, rec->vid[k], d1, d2);
             }
@@ -255,11 +261,9 @@ extern "C" void fn_802220E8(void* s, unsigned short idx, float d, float e) {
 }
 
 // Same as fn_80221E84 for the edges flagged 0x8 (no vertex pass).
-// NONMATCHING: 94.7% logic verified; j*2 is CSEd in ours (target recomputes it): register allocation only
 extern "C" void fn_80222180(void* ctx, void* list, Face_* tri, const MTH_tt_Vector2* P) {
     for (unsigned char i = 0; i < 3; i++) {
-        unsigned char j = lbl_8054FE24[i];
-        Face_* rec = (Face_*)fn_80220DD8(ctx, tri, i, j);
+        Face_* rec = (Face_*)fn_80220DD8(ctx, tri, i, lbl_8054FE24[i]);
         if (rec != 0 && (rec->flags & 8) != 0) {
             void* h = rec;
             rec->flags = (unsigned char)(rec->flags & ~8);
@@ -267,11 +271,11 @@ extern "C" void fn_80222180(void* ctx, void* list, Face_* tri, const MTH_tt_Vect
             fn_80220A10(ctx, rec, tri);
             fn_80220C4C(ctx, list, rec);
             fn_80220940(ctx, rec->ids + 3);
-            unsigned char k = fn_80221580(ctx, rec, tri->ids[i], tri->ids[j]);
+            unsigned char k = fn_80221580(ctx, rec, tri->ids[i], tri->ids[lbl_8054FE24[i]]);
             if (FLD(long, (char*)FLD(void*, ctx, 0x174) + rec->vid[k] * 0x24, 0x20) == 0) {
                 MTH_tt_Vector2 q;
-                float d1 = fn_80221D30(P, (MTH_tt_Vector2*)FLD(void*, ctx, 0x170) + tri->vid[i], (MTH_tt_Vector2*)FLD(void*, ctx, 0x170) + tri->vid[j], &q);
-                float d2 = fn_80221E14(P, &q, (MTH_tt_Vector2*)FLD(void*, ctx, 0x170) + tri->vid[i], (MTH_tt_Vector2*)FLD(void*, ctx, 0x170) + tri->vid[j]);
+                float d1 = fn_80221D30(P, (MTH_tt_Vector2*)FLD(void*, ctx, 0x170) + tri->vid[i], (MTH_tt_Vector2*)FLD(void*, ctx, 0x170) + tri->vid[lbl_8054FE24[i]], &q);
+                float d2 = fn_80221E14(P, &q, (MTH_tt_Vector2*)FLD(void*, ctx, 0x170) + tri->vid[i], (MTH_tt_Vector2*)FLD(void*, ctx, 0x170) + tri->vid[lbl_8054FE24[i]]);
                 fn_80220FB8(ctx, list, rec->vid[k]);
                 fn_802220E8(list, rec->vid[k], d1, d2);
             }
@@ -434,7 +438,7 @@ extern "C" void fn_8022271C(void* ctx, Face_* rec) {
 }
 
 // Builds the per-column ushort span list of an edge (count = end - start + 1 entries at edge+4).
-// NONMATCHING: 98.7% logic verified; loop counter register (r19 vs r22) only
+// NONMATCHING: 99.8% logic verified; first loop counter register only (r19 vs r22)
 extern "C" void fn_80222AA0(void* ctx, Edge_* e, const float* a, const float* b, long flag) {
     if (e->start != e->end) {
         unsigned short n = e->end - e->start;
@@ -470,7 +474,7 @@ extern "C" void fn_80222AA0(void* ctx, Edge_* e, const float* a, const float* b,
             if (sl != fdx) {
                 sl = fn_80016250((b[1] - a[1]) / fdx);
             }
-            for (unsigned short k = 0; k < cnt && written <= n; k++) {
+            for (unsigned short k = 0; k < cnt && written <= n; k++, x = x + step) {
                 unsigned short row = fn_80222DCC(ctx, &y);
                 if (written == 0 || row != prev) {
                     prev = row;
@@ -480,7 +484,6 @@ extern "C" void fn_80222AA0(void* ctx, Edge_* e, const float* a, const float* b,
                     e->span[written - 1] = x;
                 }
                 y = y + sl;
-                x = x + step;
             }
             if (flag != 0) {
                 e->span[n] = x1;
@@ -494,11 +497,11 @@ extern "C" void fn_80222AA0(void* ctx, Edge_* e, const float* a, const float* b,
 }
 
 // Clamps *p (signed short, negatives to 0) to the limit at ctx+0x6A.
-// NONMATCHING: 92.7% logic verified; target branch layout "bgt; b" around the min not reproduced
+// min written as (mx <= c ? mx : c): gives the target's "bgt; b" layout.
 extern "C" unsigned short fn_80222D90(void* ctx, const short* p) {
     short v = *p;
     unsigned short mx = FLD(unsigned short, ctx, 0x6A);
-    return (unsigned short)(mx > (unsigned short)(v <= 0 ? 0 : v) ? (unsigned short)(v <= 0 ? 0 : v) : mx);
+    return (unsigned short)(mx <= (unsigned short)(v <= 0 ? 0 : v) ? mx : (unsigned short)(v <= 0 ? 0 : v));
 }
 
 // (int)(1.0 bias + *p) as an unsigned short (the stack round trip of the asm is the store/load pair).
@@ -515,22 +518,27 @@ extern "C" unsigned short fn_80222DCC(void* ctx, const float* p) {
 
 // Sub-edge set-up for the edge pair (a, b) of rec: counts the vertices that lie within the tolerance of the
 // pair, sets the flag 0x4 on the edge when the count is not 2, and fills start/end/slope when flag 0x2 is set.
-// NONMATCHING: 98.7% logic verified; register allocation only
+// Locals declared up front in this order give the target registers.
 extern "C" void fn_80222DF0(void* ctx, Face_* rec, Edge_* edge, unsigned char a, unsigned char b, const float* va, const float* vb) {
     Face_* R = (Face_*)fn_80220DD8(ctx, rec, a, b);
     int ok = 1;
     if (R != 0) {
+        unsigned short* pb;
+        unsigned short* pa;
+        unsigned char n;
+        unsigned char k;
+        unsigned char cnt;
+        MTH_tt_Vector2* A;
+        MTH_tt_Vector2* B;
         unsigned short* idsR = R->ids;
         int deg = idsR[3] == idsR[4] || idsR[3] == idsR[5] || idsR[4] == idsR[5];
         if (deg == 0) {
-            unsigned short* pa = &rec->ids[a];
-            unsigned short* pb = &rec->ids[b];
-            MTH_tt_Vector2* A = (MTH_tt_Vector2*)FLD(void*, FLD(void*, ctx, 0x178), 4) + pa[3];
-            MTH_tt_Vector2* B = (MTH_tt_Vector2*)FLD(void*, FLD(void*, ctx, 0x178), 4) + pb[3];
-            unsigned char cnt = 0;
-            unsigned char k;
-            unsigned char n = 0;
-            for (k = 0; k < 3; k++) {
+            pa = &rec->ids[a];
+            pb = &rec->ids[b];
+            A = (MTH_tt_Vector2*)FLD(void*, FLD(void*, ctx, 0x178), 4) + pa[3];
+            B = (MTH_tt_Vector2*)FLD(void*, FLD(void*, ctx, 0x178), 4) + pb[3];
+            cnt = 0;
+            for (k = 0, n = 0; k < 3; k++) {
                 unsigned short id = idsR[k + 3];
                 MTH_tt_Vector2* V = (MTH_tt_Vector2*)FLD(void*, FLD(void*, ctx, 0x178), 4) + id;
                 if (id == pa[3] || id == pb[3] || fn_8022300C(V, A, 0.00001f) != 0 || fn_8022300C(V, B, 0.00001f) != 0) {
@@ -768,7 +776,6 @@ void K3D_material_WiiBrush::Drawer::Copy(unsigned long& dst, unsigned long a, co
 }
 
 // Bit-plane new-texel test: returns 1 (and sets the bit) when the texel was clear, else 0.
-// NONMATCHING: 90.6% logic verified; byte index / mask computation order differs
 long K3D_material_WiiBrush::Drawer::b_IsNewTexel(DrawUtils* du, const unsigned short& x, const unsigned short& y) {
     char* layer = (char*)du;
     if (FLD(void*, layer, 0x5C) != 0) {
@@ -776,12 +783,12 @@ long K3D_material_WiiBrush::Drawer::b_IsNewTexel(DrawUtils* du, const unsigned s
     }
     unsigned long bit = (unsigned long)x + (unsigned long)y * ((unsigned long)FLD(unsigned short, layer, 0x0E) + 1UL);
     unsigned char* bits = (unsigned char*)FLD(void*, layer, 0x54);
-    unsigned long byte = bit >> 3;
-    unsigned char mask = (unsigned char)(1u << (bit & 7));
-    if ((bits[byte] & mask) != 0) {
+    unsigned char* pb = &bits[bit >> 3];
+    unsigned char mask = (unsigned char)(1 << (bit & 7));
+    if ((*pb & mask) != 0) {
         return 0;
     }
-    bits[byte] |= mask;
+    *pb |= mask;
     return 1;
 }
 

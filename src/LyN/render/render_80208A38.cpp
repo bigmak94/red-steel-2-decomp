@@ -145,7 +145,8 @@ unsigned long GetMtxIdxFromDL(const unsigned char* dl, unsigned int i, const K3D
 unsigned long GetMtxIdx(unsigned int i, unsigned int j, const WGL_IndexData& d, const K3D_IndexBufferElementParam* p);
 unsigned long DrawLevel_CalcVertexStride(unsigned long flags, const K3D_IndexBufferSet* set);
 
-// NONMATCHING: 92% logic follows the asm block by block; the table-base addis is CSE'd and the spill slots differ
+// NONMATCHING: 96.9% logic follows the asm block by block; the root+0x1AFA4 table base is CSE'd into one spill
+// (the target recomputes it in the flush paths), spill slots and callee-saved registers differ
 void WGL_DrawLevel_Stitch(unsigned long arg0) {
     char* root = (char*)lbl_8054E178;
     char* dl = (char*)OFF(void*, root, 0x410);
@@ -154,11 +155,11 @@ void WGL_DrawLevel_Stitch(unsigned long arg0) {
     unsigned long flags = OFF(unsigned long, root, 0x424);
     if (OFF(unsigned short, ent, 6) == 0) return;
     unsigned long mode = OFF(unsigned short, dl, 0x12);
-    unsigned long hasIdx = OFF(unsigned short, dl, 0x10) != 0;
     unsigned long saved = *(unsigned long*)lbl_8054E1C8;
     unsigned long prim = (mode == 1) ? 0x98 : ((mode == 3) ? 0x80 : 0x90);
     WGL_IndexData d;
     memset(&d, 0, 0x34);
+    unsigned long hasIdx = OFF(unsigned short, dl, 0x10) != 0;
     FlushCache__27K3D_VertexBufferManager_WIIFv(OFF(void*, root, 0x8e0));
 
     void* cache = 0;
@@ -234,7 +235,7 @@ void WGL_DrawLevel_Stitch(unsigned long arg0) {
         }
         if (built != 0 && cache != 0) {
             *(unsigned long*)lbl_8054E1C8 = 1;
-            unsigned long listAddr = 0;
+            unsigned long listAddr;
             fn_80208A24(OFF(void*, root, 0x8e0), OFF(char*, cache, 0xc), &listAddr);
             GXBeginDisplayList((void*)listAddr, OFF(unsigned long, OFF(void*, cache, 0xc), 0x14));
         }
@@ -445,7 +446,6 @@ extern float lbl_8054F0DC;
 extern float lbl_8054F1B0;
 extern double lbl_8054FA78;
 
-// NONMATCHING: 89% float ramp math: fsel selects the constant or the float term; byte store keeps a clrlwi, register choice differs
 extern "C" void SetRampTexture__24K3D_renderer_ApplyShadowFUlUcUc(void* self, unsigned long idx, unsigned char a,
                                                                   unsigned char b) {
     if (lbl_8054E084 == 0) {
@@ -453,10 +453,12 @@ extern "C" void SetRampTexture__24K3D_renderer_ApplyShadowFUlUcUc(void* self, un
         unsigned char* tex = (unsigned char*)fn_800401B0(&lbl_804A807C, size, 0x20,
                                                          *(void**)((char*)fn_80007368(&lbl_804A807C) + 0x24));
         unsigned char* p = tex;
-        for (unsigned long x = 0; x < 8; x++) {
-            float t = (lbl_8054FDC0 * (float)x + lbl_8054F0DC) - lbl_8054F1B0;
-            int v = (int)(float)__fsel(t, lbl_8054FA78, (double)(lbl_8054FDC0 * (float)x + lbl_8054F0DC));
-            for (int j = 0; j < 8; j++) *p++ = (unsigned char)v;
+        float k = 255.0f / 7.0f;
+        unsigned char v;
+        unsigned long x;
+        for (x = 0; x < 8; x++) {
+            v = (float)__fsel((k * (float)x + 0.5f) - 255.0f, 255.0, k * (float)x + 0.5f);
+            for (int j = 0; j < 8; j++) *p++ = v;
         }
         lbl_8054E084 = (long)fn_800400DC(&lbl_804A807C, 0x20, *(void**)((char*)fn_80007368(&lbl_804A807C) + 0x24));
         GXInitTexObj((void*)lbl_8054E084, tex, 8, 8, 1, 0, 0, 0);
@@ -488,7 +490,7 @@ extern "C" void fn_8033F900(unsigned char, long, long, long, long, long);
 extern "C" void SetSamplerBind__5K3D_SFUlUlUcUc(void* self, unsigned long tex, unsigned long idx,
                                                 unsigned char a, unsigned char b);
 extern "C" void* memcpy(void* d, const void* s, unsigned long n);
-extern "C" void GXSetTevKColor(unsigned long id, void* c);
+extern "C" void GXSetTevKColor(unsigned long id, _GXColor c);
 extern "C" void GXSetTevKColorSel(unsigned long stage, unsigned long sel);
 extern "C" void GXLoadTexMtxImm(void* m, unsigned long id, unsigned long type);
 extern "C" void GXSetTexCoordGen2(unsigned long coord, unsigned long func, unsigned long src, unsigned long mtx,
@@ -516,31 +518,66 @@ extern unsigned long lbl_8054FDC8;
 #define SO_BM(a, b, c) WGL_SetBlendMode((enum _GXBlendMode)(a), (enum _GXBlendFactor)(b), (enum _GXBlendFactor)(c), \
                                         (enum _GXLogicOp)0)
 
-// NONMATCHING: 85% logic transcribed from the asm; remaining diff is block layout, stack-slot and register choice
+// Shadow element (stride self+0x4c): +0x00 object, +0x04 texture, +0x08 2x4 texture matrix, +0x28 ramp row,
+// +0x38 konst colour. Object: +0x00 shader (+0xd0 flags, +0x14c byte), +0x70 blend type.
+struct ShSh_ { char p0[0xd0]; unsigned long flags; char p1[0x14c - 0xd4]; unsigned char b14c; };
+struct ShObj_ { ShSh_* sh; char p0[0x6c]; signed char type; };
+struct ShTex_ { char p0[4]; unsigned long handle; };
+struct ShElem_ { ShObj_* o; ShTex_* tex; float mtx[2][4]; float row[4]; unsigned long kcolor; };
+struct ASlot_ { ShElem_* e; unsigned long ksel; unsigned long tmap; };   // per element: konst sel, tex map
+struct _GXLightObj_ { char p[0x40]; };
+// Render-state cache, TEV swap modes (0xb0/0xf0) and z-texture (0x1e8..0x1f0).
+struct WGL_RSZ_ {
+    long flag0;                  // 0x000
+    char p0[0xac];
+    unsigned long swapRas[16];   // 0x0b0
+    unsigned long swapTex[16];   // 0x0f0
+    char p1[0x1e8 - 0x130];
+    long ztOp;                   // 0x1e8
+    long ztFmt;                  // 0x1ec
+    unsigned long ztBias;        // 0x1f0
+};
+
+// K3D root z-mode request (+0x1AE28 dirty, +0x1AE2C enable, +0x1AE30 update, +0x1AE34 compare func).
+struct K3DZ_ { char p[0x1AE28]; unsigned long zDirty; unsigned long zEnable; unsigned long zUpdate; long zFunc; };
+// The GX state caches (TEV swap mode, z-texture, fog colour) and the root fog test are written in place:
+// inline helpers containing an if are not inlined at -O4,s.
+
+// NONMATCHING: 98.4% logic verified block by block; callee-saved register numbering differs, the case-5/case-11
+// fog-colour stack slots are swapped, and the swap-mode loop shares one address/zero register differently
 extern "C" void fn_80209B60(void* selfp) {
     char* self = (char*)selfp;
-    char fr[0x160];
+    ASlot_ slots[5];
+    _GXLightObj_ lt;
+    _GXColor lc;
+    float m[3][4];
+    float tm[2][4];
+    float d[3];
+    float v[3];
     if (lbl_8054E080 != 0) {
         for (unsigned long i = 0; i < 16; i++) {
-            char* rs = (char*)lbl_8054E1C8;
-            if (OFF(unsigned long, rs, 4 * i + 0xb0) != 0 || OFF(unsigned long, rs, 4 * i + 0xf0) != 0 ||
-                *(unsigned long*)rs != 0) {
-                OFF(unsigned long, rs, 4 * i + 0xb0) = 0;
-                OFF(unsigned long, rs, 4 * i + 0xf0) = 0;
-                fn_8033FB30((long)i, (long)OFF(unsigned long, rs, 4 * i + 0xb0), (long)OFF(unsigned long, rs, 4 * i + 0xf0));
+            WGL_RSZ_* rs = (WGL_RSZ_*)lbl_8054E1C8;
+            if (rs->swapRas[i] != 0 || rs->swapTex[i] != 0 || rs->flag0 != 0) {
+                rs->swapRas[i] = 0;
+                rs->swapTex[i] = rs->swapRas[i];
+                fn_8033FB30((long)i, (long)rs->swapRas[i], (long)rs->swapTex[i]);
             }
         }
         lbl_8054E080 = 0;
     }
+    long ramp = 0xff;
+    unsigned long nK = 0;
 
-    char* root = (char*)lbl_8054E178;
-    unsigned long on = 0;
-    if ((OFF(unsigned long, root, 0x418) & 0x10) != 0 && OFF(unsigned long, root, 0x5bc) != 0) on = 1;
-    if (on != 0) {
+    unsigned long on;
+    {
+        char* root = (char*)lbl_8054E178;
+        on = 0;
+        if ((OFF(unsigned long, root, 0x418) & 0x10) != 0 && OFF(unsigned long, root, 0x5bc) != 0) on = 1;
+    }
+    if (on) {
         unsigned long mode = 2;
         float* t = lbl_8054E218;
-        float d = t[2] - t[1];
-        if (d <= 0.0f) mode = 0;
+        if (t[2] - t[1] <= 0.0f) mode = 0;
         float a = fn_8027FF98(lbl_8054E194);
         float b = fn_8027FF90(lbl_8054E194);
         fn_80006778((long)mode, t[1], t[2], b, a);
@@ -548,25 +585,28 @@ extern "C" void fn_80209B60(void* selfp) {
         fn_80006778(0, 0.0f, 0.0f, 0.0f, 0.0f);
     }
 
-    unsigned long v1f0 = OFF(unsigned long, lbl_8054E1C8, 0x1f0);
-    unsigned long v1ec = OFF(unsigned long, lbl_8054E1C8, 0x1ec);
-    if (OFF(unsigned long, lbl_8054E1C8, 0x1e8) != 0 || OFF(unsigned long, lbl_8054E1C8, 0x1f0) != v1f0 ||
-        OFF(unsigned long, lbl_8054E1C8, 0x1ec) != v1ec || *(unsigned long*)lbl_8054E1C8 != 0) {
-        fn_8033FC30(0, (long)v1ec, v1f0);
-        OFF(unsigned long, lbl_8054E1C8, 0x1e8) = 0;
-        OFF(unsigned long, lbl_8054E1C8, 0x1ec) = v1ec;
-        OFF(unsigned long, lbl_8054E1C8, 0x1f0) = v1f0;
+    {
+        unsigned long bias = ((WGL_RSZ_*)lbl_8054E1C8)->ztBias;
+        long fmt = ((WGL_RSZ_*)lbl_8054E1C8)->ztFmt;
+        WGL_RSZ_* rs = (WGL_RSZ_*)lbl_8054E1C8;
+        if (rs->ztOp != 0 || rs->ztBias != bias || rs->ztFmt != fmt || rs->flag0 != 0) {
+            fn_8033FC30(0, fmt, bias);
+            rs->ztOp = 0;
+            rs->ztFmt = fmt;
+            rs->ztBias = bias;
+        }
     }
 
-    root = (char*)lbl_8054E178;
-    if (OFF(unsigned long, root, 0x1AE28) != 0) {
-        unsigned long r6 = OFF(unsigned long, root, 0x1AE2C);
-        if (r6 == 0 && OFF(unsigned long, root, 0x1AE30) != 0) {
-            fn_8020A740(1, 7, 1);
-        } else {
-            fn_8020A740((unsigned char)(r6 != 0), OFF(long, root, 0x1AE34), (unsigned char)(OFF(unsigned long, root, 0x1AE30) != 0));
+    {
+        K3DZ_* root = (K3DZ_*)lbl_8054E178;
+        if (root->zDirty != 0) {
+            if (root->zEnable == 0 && root->zUpdate != 0) {
+                fn_8020A740(1, 7, 1);
+            } else {
+                fn_8020A740(root->zEnable ? 1 : 0, root->zFunc, root->zUpdate ? 1 : 0);
+            }
+            root->zDirty = 0;
         }
-        OFF(unsigned long, root, 0x1AE28) = 0;
     }
 
     OFF(unsigned char, self, 0x5c) = 0;
@@ -575,234 +615,206 @@ extern "C" void fn_80209B60(void* selfp) {
     OFF(unsigned long, self, 0x60) = 1;
 
     float* p = fn_802A2B8C(lbl_8054E194);
-    OFF(float, fr, 0x58) = p[0];
-    OFF(float, fr, 0x68) = p[1];
-    OFF(float, fr, 0x78) = -p[2];
-    OFF(float, fr, 0x64) = p[12];
-    OFF(float, fr, 0x5c) = p[4];
-    OFF(float, fr, 0x6c) = p[5];
-    OFF(float, fr, 0x7c) = -p[6];
-    OFF(float, fr, 0x74) = p[13];
-    OFF(float, fr, 0x60) = p[8];
-    OFF(float, fr, 0x70) = p[9];
-    OFF(float, fr, 0x80) = -p[10];
-    OFF(float, fr, 0x84) = -p[14];
-    OFF(float, fr, 0x2c) = -OFF(float, self, 0x6c);
-    OFF(float, fr, 0x30) = -OFF(float, self, 0x70);
-    OFF(float, fr, 0x34) = -OFF(float, self, 0x74);
-    PSMTXMultVecSR((const float*)(fr + 0x58), (const float*)(fr + 0x2c), (float*)(fr + 0x20));
-    GXInitLightDir(fr + 0x88, OFF(float, fr, 0x20), OFF(float, fr, 0x24), OFF(float, fr, 0x28));
-    PSVECScale((const float*)(fr + 0x2c), (float*)(fr + 0x2c), lbl_8054FDCC);
-    float* pos = fn_802A2B20(lbl_8054E194);
-    PSVECAdd(pos, (const float*)(fr + 0x2c), (float*)(fr + 0x2c));
-    PSMTXMultVec((const float*)(fr + 0x58), (const float*)(fr + 0x2c), (float*)(fr + 0x20));
-    GXInitLightPos(fr + 0x88, OFF(float, fr, 0x20), OFF(float, fr, 0x24), OFF(float, fr, 0x28));
-    OFF(unsigned long, fr, 0x1c) = lbl_8054FDC4;
-    GXInitLightColor(fr + 0x88, fr + 0x1c);
-    GXLoadLightObjImm(fr + 0x88, 1);
+    m[0][0] = p[0];
+    m[1][0] = p[1];
+    m[2][0] = -p[2];
+    m[0][3] = p[12];
+    m[0][1] = p[4];
+    m[1][1] = p[5];
+    m[2][1] = -p[6];
+    m[1][3] = p[13];
+    m[0][2] = p[8];
+    m[1][2] = p[9];
+    m[2][2] = -p[10];
+    m[2][3] = -p[14];
+    d[0] = -OFF(float, self, 0x6c);
+    d[1] = -OFF(float, self, 0x70);
+    d[2] = -OFF(float, self, 0x74);
+    PSMTXMultVecSR(m[0], d, v);
+    GXInitLightDir(&lt, v[0], v[1], v[2]);
+    PSVECScale(d, d, lbl_8054FDCC);
+    PSVECAdd(fn_802A2B20(lbl_8054E194), d, d);
+    PSMTXMultVec(m[0], d, v);
+    GXInitLightPos(&lt, v[0], v[1], v[2]);
+    *(unsigned long*)&lc = lbl_8054FDC4;
+    GXInitLightColor(&lt, &lc);
+    GXLoadLightObjImm(&lt, 1);
 
-    OFF(float, fr, 0x38) = lbl_8054F060;
-    OFF(float, fr, 0x3c) = lbl_8054F060;
-    OFF(float, fr, 0x40) = lbl_8054F060;
-    OFF(float, fr, 0x44) = lbl_8054F060;
-    unsigned long r28 = 0;
-    unsigned long n31 = 0;
-    unsigned long r17 = 0xff;
-    for (unsigned long r30 = 0; r30 < OFF(unsigned long, self, 0x54); r30++, r28 += 12) {
-        unsigned long* sl = (unsigned long*)(fr + 0xc8 + r28);
-        sl[0] = OFF(unsigned long, self, 0x48) + r30 * OFF(unsigned long, self, 0x4c);
-        if (r30 == 0) {
-            char* E = (char*)sl[0];
-            char* O = *(char**)E;
-            switch ((int)(signed char)OFF(unsigned char, O, 0x70)) {
-            case 0: case 4: case 9: case 10: case 15: case 16:
-            case 18: case 19: case 20: case 21: case 22: case 23: case 24: case 25: case 26:
-            default: SO_BM(0, 4, 5); break;
+    tm[0][0] = 0.0f;
+    tm[0][1] = 0.0f;
+    tm[0][2] = 0.0f;
+    tm[0][3] = 0.0f;
+    unsigned long i;
+    unsigned long off;
+    for (i = 0, off = 0; i < OFF(unsigned long, self, 0x54); i++, off += 12) {
+        ASlot_* sl = (ASlot_*)((char*)slots + off);
+        sl->e = (ShElem_*)(OFF(unsigned long, self, 0x48) + i * OFF(unsigned long, self, 0x4c));
+        if (i == 0) {
+            switch (sl->e->o->type) {
             case 1: SO_BM(1, 4, 5); break;
             case 2: SO_BM(1, 1, 5); break;
-            case 3: SO_BM(1, 6, 7); break;
             case 5: case 27: SO_BM(1, 1, 1); break;
+            case 14: SO_BM(1, 4, 1); break;
             case 6: SO_BM(1, 0, 3); break;
-            case 7: SO_BM(1, 5, 4); break;
-            case 8: SO_BM(1, 1, 4); break;
             case 11: SO_BM(1, 0, 2); break;
             case 12: SO_BM(1, 0, 4); break;
             case 13: SO_BM(1, 0, 5); break;
-            case 14: SO_BM(1, 4, 1); break;
+            case 7: SO_BM(1, 5, 4); break;
+            case 8: SO_BM(1, 1, 4); break;
             case 17: SO_BM(1, 1, 3); break;
+            case 3: SO_BM(1, 6, 7); break;
+            case 0: case 4: case 9: case 10: case 15: case 16:
+            case 18: case 19: case 20: case 21: case 22: case 23: case 24: case 25: case 26:
+            default: SO_BM(0, 4, 5); break;
             }
 
-            root = (char*)lbl_8054E178;
-            O = *(char**)E;
-            signed char type2 = (signed char)OFF(unsigned char, O, 0x70);
-            unsigned long r4v = OFF(unsigned long, root, 0x5bc);
-            if ((r4v & 1) != 0 && (unsigned long)(int)type2 <= 0x11) {
-                switch ((int)type2) {
-                case 5: case 6: case 16: case 17:
-                    if (r4v != 3) {
-                        OFF(unsigned long, root, 0x5bc) = 3;
-                        _GXColor c0 = {0, 0, 0, 0};
-                        WGL_SetFogColor(c0);
-                    }
-                    break;
-                case 11:
-                    if (r4v != 5) {
-                        OFF(unsigned long, root, 0x5bc) = 5;
-                        _GXColor c1 = *(_GXColor*)&lbl_8054FDC8;
-                        WGL_SetFogColor(c1);
-                    }
-                    break;
-                case 12: case 13: case 15:
-                    break;
+            char* root = (char*)lbl_8054E178;
+            long type = sl->e->o->type;
+            unsigned long mode = OFF(unsigned long, root, 0x5bc);
+            if (mode & 1) {
+                switch (type) {
                 case 0: case 1: case 2: case 3: case 4: case 7: case 8: case 9: case 10: case 14:
-                    if (r4v != 1) {
+                    if (mode != 1) {
                         OFF(unsigned long, root, 0x5bc) = 1;
-                        unsigned long fv = OFF(unsigned long, root, 0x1AE0C);
-                        OFF(unsigned long, fr, 0x18) = fv;
-                        char* st = (char*)lbl_8054E1C8;
-                        if (OFF(unsigned long, st, 0x1d4) != fv || *(unsigned long*)st != 0) {
-                            OFF(unsigned long, fr, 0x14) = fv;
-                            fn_80340080((unsigned long*)(fr + 0x14));
-                            fn_8020A71C((_GXColor*)(st + 0x1d4), (const _GXColor*)(fr + 0x18));
+                        _GXColor c = OFF(_GXColor, root, 0x1AE0C);
+                        WGL_RS_* rs = (WGL_RS_*)lbl_8054E1C8;
+                        if (*(unsigned long*)&rs->fogColor != *(unsigned long*)&c || rs->flag0 != 0) {
+                            unsigned long w = *(unsigned long*)&c;
+                            fn_80340080(&w);
+                            fn_8020A71C(&rs->fogColor, &c);
                         }
                     }
                     break;
+                case 5: case 6: case 16: case 17:
+                    if (mode != 3) {
+                        OFF(unsigned long, root, 0x5bc) = 3;
+                        _GXColor c = {0, 0, 0, 0};
+                        WGL_SetFogColor(c);
+                    }
+                    break;
+                case 11:
+                    if (mode != 5) {
+                        OFF(unsigned long, root, 0x5bc) = 5;
+                        _GXColor c = *(_GXColor*)&lbl_8054FDC8;
+                        WGL_SetFogColor(c);
+                    }
+                    break;
                 }
             }
-
-            char* O2 = *(char**)E;
-            char* S = *(char**)O2;
-            OFF(unsigned long, self, 0x60) = OFF(unsigned long, S, 0xd0) & 0x40000000;
-            lbl_8054E088 = (long)(OFF(unsigned long, S, 0xd0) & 0x08000000);
+            OFF(unsigned long, self, 0x60) = sl->e->o->sh->flags & 0x40000000;
+            lbl_8054E088 = (long)(sl->e->o->sh->flags & 0x08000000);
         }
 
-        unsigned long cnt = OFF(unsigned long, self, 0x54);
-        unsigned long r21 = (cnt - 1 - r30) != 0;
-        unsigned long r20 = (r30 == 0) ? r21 : 2;
-        unsigned long r19 = r20;
-        {
-            char* E = (char*)sl[0];
-            char* S = *(char**)*(char**)E;
-            if ((OFF(unsigned long, S, 0xd0) & 0x04000000) != 0) r19 = 0;
-        }
+        unsigned long last = (OFF(unsigned long, self, 0x54) - 1 - i) != 0;
+        unsigned long aop = last;
+        if (i != 0) aop = 2;
+        unsigned long cop = aop;
+        if (sl->e->o->sh->flags & 0x04000000) cop = 0;
 
-        unsigned long r16 = 3;
+        unsigned long todo = 3;
         unsigned long j = 0;
-        unsigned long off = 0;
-        while (j < r30 && r16 != 0) {
-            unsigned long* sj = (unsigned long*)(fr + 0xc8 + off);
-            if ((r16 & 1) != 0) {
-                if (OFF(unsigned long, (char*)sl[0], 0x38) == OFF(unsigned long, (char*)sj[0], 0x38)) {
-                    r16 &= ~1UL;
-                    sl[1] = sj[1];
+        while (j < i && todo != 0) {
+            if (todo & 1) {
+                if (sl->e->kcolor == slots[j].e->kcolor) {
+                    todo &= ~1;
+                    sl->ksel = slots[j].ksel;
                 }
             }
-            if ((r16 & 2) != 0) {
-                char* Ec = (char*)sl[0];
-                char* Ej = (char*)sj[0];
-                if (OFF(unsigned long, OFF(char*, Ec, 4), 4) == OFF(unsigned long, OFF(char*, Ej, 4), 4)) {
-                    r16 &= ~2UL;
-                    sl[2] = sj[2];
+            if (todo & 2) {
+                if (sl->e->tex->handle == slots[j].e->tex->handle) {
+                    todo &= ~2;
+                    sl->tmap = slots[j].tmap;
                 }
             }
             j++;
-            off += 12;
         }
 
-        if ((r16 & 1) != 0) {
-            OFF(unsigned long, fr, 8) = OFF(unsigned long, (char*)sl[0], 0x38);
-            GXSetTevKColor(n31, fr + 8);
-            sl[1] = n31 + 0xc;
-            n31++;
+        if (todo & 1) {
+            GXSetTevKColor(nK, *(_GXColor*)&sl->e->kcolor);
+            sl->ksel = nK + 0xc;
+            nK++;
         }
-        GXSetTevKColorSel(OFF(unsigned char, self, 0x5e), sl[1]);
-        if ((r16 & 2) != 0) {
-            unsigned char c5d = OFF(unsigned char, self, 0x5d);
-            sl[2] = c5d;
-            unsigned long tex = OFF(unsigned long, OFF(char*, (char*)sl[0], 4), 4);
-            OFF(unsigned char, self, 0x5d) = c5d + 1;
-            SetSamplerBind__5K3D_SFUlUlUcUc((char*)lbl_8054E178, tex, c5d, 0, 0);
+        GXSetTevKColorSel(OFF(unsigned char, self, 0x5e), sl->ksel);
+        if (todo & 2) {
+            sl->tmap = OFF(unsigned char, self, 0x5d);
+            SetSamplerBind__5K3D_SFUlUlUcUc(lbl_8054E178, sl->e->tex->handle, OFF(unsigned char, self, 0x5d)++, 0, 0);
         }
 
-        unsigned char c5c = OFF(unsigned char, self, 0x5c);
-        unsigned long r15 = c5c * 3 + 0x1e;
-        GXLoadTexMtxImm((char*)sl[0] + 8, r15, 1);
-        GXSetTexCoordGen2(c5c, 1, 0, r15, 0, 0x7d);
-        OFF(unsigned char, self, 0x5c) = c5c + 1;
-        fn_8033FCC0(OFF(unsigned char, self, 0x5e), (long)c5c, (long)sl[2], 0xff);
+        unsigned char coord = OFF(unsigned char, self, 0x5c);
+        unsigned long mtx = coord * 3 + 0x1e;
+        GXLoadTexMtxImm(sl->e->mtx, mtx, 1);
+        GXSetTexCoordGen2(coord, 1, 0, mtx, 0, 0x7d);
+        OFF(unsigned char, self, 0x5c)++;
+        fn_8033FCC0(OFF(unsigned char, self, 0x5e), coord, sl->tmap, 0xff);
         fn_8033F820(OFF(unsigned char, self, 0x5e), 0xf, 0xe, 8, 0xf);
-        fn_8033F8A0(OFF(unsigned char, self, 0x5e), 0, 0, 0, 1, (long)r19);
+        fn_8033F8A0(OFF(unsigned char, self, 0x5e), 0, 0, 0, 1, cop);
         fn_8033F860(OFF(unsigned char, self, 0x5e), 7, 7, 7, 7);
-        fn_8033F900(OFF(unsigned char, self, 0x5e), 0, 0, 0, 0, (long)r19);
-        OFF(unsigned char, self, 0x5e) += 1;
+        fn_8033F900(OFF(unsigned char, self, 0x5e), 0, 0, 0, 0, cop);
+        OFF(unsigned char, self, 0x5e)++;
 
-        {
-            char* S = *(char**)*(char**)sl[0];
-            if ((OFF(unsigned long, S, 0xd0) & 0x04000000) != 0) {
-                if (r17 == 0xff) {
-                    r17 = OFF(unsigned char, self, 0x5d);
-                    OFF(unsigned char, self, 0x5d) = r17 + 1;
-                    SetRampTexture__24K3D_renderer_ApplyShadowFUlUcUc(self, r17, 0, 0);
-                }
-                unsigned char r19b = OFF(unsigned char, self, 0x5c);
-                memcpy(fr + 0x48, (char*)sl[0] + 0x28, 0x10);
-                unsigned long r16c = r19b * 3 + 0x1e;
-                GXLoadTexMtxImm(fr + 0x38, r16c, 1);
-                GXSetTexCoordGen2(r19b, 1, 0, r16c, 0, 0x7d);
-                OFF(unsigned char, self, 0x5c) = r19b + 1;
-                fn_8033FCC0(OFF(unsigned char, self, 0x5e), (long)r19b, (long)r17, 0xff);
-                fn_8033F820(OFF(unsigned char, self, 0x5e), 0xf, 0, 8, 0xf);
-                fn_8033F8A0(OFF(unsigned char, self, 0x5e), 0, 0, 0, 1, (long)r20);
-                fn_8033F860(OFF(unsigned char, self, 0x5e), 7, 7, 7, 7);
-                fn_8033F900(OFF(unsigned char, self, 0x5e), 0, 0, 0, 0, (long)r20);
-                OFF(unsigned char, self, 0x5e) += 1;
+        if (sl->e->o->sh->flags & 0x04000000) {
+            if (ramp == 0xff) {
+                ramp = OFF(unsigned char, self, 0x5d)++;
+                SetRampTexture__24K3D_renderer_ApplyShadowFUlUcUc(self, ramp, 0, 0);
             }
+            unsigned char coord2 = OFF(unsigned char, self, 0x5c);
+            unsigned long mtx2 = coord2 * 3 + 0x1e;
+            memcpy(tm[1], sl->e->row, 0x10);
+            GXLoadTexMtxImm(tm, mtx2, 1);
+            GXSetTexCoordGen2(coord2, 1, 0, mtx2, 0, 0x7d);
+            OFF(unsigned char, self, 0x5c)++;
+            fn_8033FCC0(OFF(unsigned char, self, 0x5e), coord2, ramp, 0xff);
+            fn_8033F820(OFF(unsigned char, self, 0x5e), 0xf, 0, 8, 0xf);
+            fn_8033F8A0(OFF(unsigned char, self, 0x5e), 0, 0, 0, 1, aop);
+            fn_8033F860(OFF(unsigned char, self, 0x5e), 7, 7, 7, 7);
+            fn_8033F900(OFF(unsigned char, self, 0x5e), 0, 0, 0, 0, aop);
+            OFF(unsigned char, self, 0x5e)++;
         }
 
-        if (r30 != 0) {
-            char* E0 = *(char**)(fr + 0xc8);
-            char* S0 = *(char**)*(char**)E0;
-            if (OFF(unsigned char, S0, 0x14c) == 0) {
+        if (i != 0) {
+            if (slots[0].e->o->sh->b14c == 0) {
                 fn_8033FCC0(OFF(unsigned char, self, 0x5e), 0xff, 0xff, 0xff);
                 fn_8033F820(OFF(unsigned char, self, 0x5e), 0xf, 2, 4, 4);
                 fn_8033F8A0(OFF(unsigned char, self, 0x5e), 1, 0, 0, 1, 2);
                 fn_8033F860(OFF(unsigned char, self, 0x5e), 7, 7, 7, 7);
                 fn_8033F900(OFF(unsigned char, self, 0x5e), 0, 0, 0, 0, 2);
-                OFF(unsigned char, self, 0x5e) += 1;
+                OFF(unsigned char, self, 0x5e)++;
                 fn_8033FCC0(OFF(unsigned char, self, 0x5e), 0xff, 0xff, 0xff);
                 fn_8033F820(OFF(unsigned char, self, 0x5e), 0xf, 2, 0xc, 4);
-                fn_8033F8A0(OFF(unsigned char, self, 0x5e), 0, 0, 0, 1, (long)r21);
+                fn_8033F8A0(OFF(unsigned char, self, 0x5e), 0, 0, 0, 1, last);
                 fn_8033F860(OFF(unsigned char, self, 0x5e), 7, 7, 7, 7);
-                fn_8033F900(OFF(unsigned char, self, 0x5e), 0, 0, 0, 0, (long)r21);
+                fn_8033F900(OFF(unsigned char, self, 0x5e), 0, 0, 0, 0, last);
+                OFF(unsigned char, self, 0x5e)++;
             } else {
                 fn_8033FCC0(OFF(unsigned char, self, 0x5e), 0xff, 0xff, 0xff);
                 fn_8033F820(OFF(unsigned char, self, 0x5e), 4, 2, 4, 0xf);
                 fn_8033F8A0(OFF(unsigned char, self, 0x5e), 0xe, 0, 0, 1, 2);
                 fn_8033F860(OFF(unsigned char, self, 0x5e), 7, 7, 7, 7);
                 fn_8033F900(OFF(unsigned char, self, 0x5e), 0, 0, 0, 0, 2);
-                OFF(unsigned char, self, 0x5e) += 1;
+                OFF(unsigned char, self, 0x5e)++;
                 fn_8033FCC0(OFF(unsigned char, self, 0x5e), 0xff, 0xff, 0xff);
                 fn_8033F820(OFF(unsigned char, self, 0x5e), 4, 0xf, 2, 4);
-                fn_8033F8A0(OFF(unsigned char, self, 0x5e), 0xf, 0, 0, 1, (long)r21);
+                fn_8033F8A0(OFF(unsigned char, self, 0x5e), 0xf, 0, 0, 1, last);
                 fn_8033F860(OFF(unsigned char, self, 0x5e), 7, 7, 7, 7);
-                fn_8033F900(OFF(unsigned char, self, 0x5e), 0, 0, 0, 0, (long)r21);
+                fn_8033F900(OFF(unsigned char, self, 0x5e), 0, 0, 0, 0, last);
+                OFF(unsigned char, self, 0x5e)++;
             }
-            OFF(unsigned char, self, 0x5e) += 1;
         }
     }
 }
 
 // Copy one 4-byte colour, byte by byte.
-// NONMATCHING: 97% byte-copy register allocation differs (loads take r5/r6/r7 in another order)
+// This is the compiler-generated _GXColor::operator= (struct assignment calls it out of line).
+// NONMATCHING: 98.7% the r and a bytes take r0/r7 swapped (register choice only)
 extern "C" void fn_8020A71C(_GXColor* dst, const _GXColor* src) {
-    unsigned char c = ((unsigned char*)src)[2];
-    unsigned char b = ((unsigned char*)src)[1];
-    unsigned char a = ((unsigned char*)src)[0];
-    unsigned char d = ((unsigned char*)src)[3];
-    ((unsigned char*)dst)[0] = a;
-    ((unsigned char*)dst)[1] = b;
-    ((unsigned char*)dst)[2] = c;
-    ((unsigned char*)dst)[3] = d;
+    unsigned char d = src->a;
+    unsigned char a = src->r;
+    unsigned char b = src->g;
+    unsigned char c = src->b;
+    dst->r = a;
+    dst->g = b;
+    dst->b = c;
+    dst->a = d;
 }
 
 // Cached GXSetZMode (enable, compare func, update): only call the GX setter when something changed or a flag is pending.
@@ -935,33 +947,37 @@ extern "C" void fn_80006778(long, float, float, float, float);
 extern "C" void fn_8033FC30(long, long, unsigned long);
 extern "C" void fn_80267E68();
 
-// NONMATCHING: 91% compare-and-branch layout of the (d <= 0) test and folded self-compares
+// NONMATCHING: 99.1% logic verified; z-texture cache pointer/bias take r31/r29 swapped (register choice only)
 extern "C" void StartObject__18K3D_renderer_BasicFv(void* self) {
-    long on = 0;
-    char* root = (char*)lbl_8054E178;
-    if ((*(unsigned long*)(root + 0x418) & 0x10) && *(long*)(root + 0x5bc) != 0) on = 1;
-    if (on != 0) {
+    unsigned long on;
+    {
+        char* root = (char*)lbl_8054E178;
+        on = 0;
+        if ((*(unsigned long*)(root + 0x418) & 0x10) != 0 && *(long*)(root + 0x5bc) != 0) on = 1;
+    }
+    if (on) {
         long mode = 2;
         float* tbl = lbl_8054E218;
-        float d = tbl[2] - tbl[1];
-        if (d <= 0.0f) {
-        } else {
-            mode = 0;
-        }
+        if (tbl[2] - tbl[1] <= 0.0f) mode = 0;
         float a = fn_8027FF98(lbl_8054E194);
         float b = fn_8027FF90(lbl_8054E194);
         fn_80006778(mode, tbl[1], tbl[2], b, a);
     } else {
         fn_80006778(0, 0.0f, 0.0f, 0.0f, 0.0f);
     }
-    SO_State_* st = (SO_State_*)lbl_8054E1C8;
-    unsigned long c1f0 = st->f1f0;
-    unsigned long c1ec = st->f1ec;
-    if (st->f1e8 != 0 || c1f0 != st->f1f0 || c1ec != st->f1ec || *(long*)st != 0) {
-        fn_8033FC30(0, c1ec, c1f0);
-        st->f1e8 = 0;
-        st->f1ec = c1ec;
-        st->f1f0 = c1f0;
+    {
+        SO_State_* st;
+        long fmt;
+        unsigned long bias;
+        bias = ((SO_State_*)lbl_8054E1C8)->f1f0;
+        fmt = (long)((SO_State_*)lbl_8054E1C8)->f1ec;
+        st = (SO_State_*)lbl_8054E1C8;
+        if (st->f1e8 != 0 || st->f1f0 != bias || (long)st->f1ec != fmt || *(long*)st != 0) {
+            fn_8033FC30(0, fmt, bias);
+            st->f1e8 = 0;
+            st->f1ec = fmt;
+            st->f1f0 = bias;
+        }
     }
     *(unsigned long*)((char*)lbl_8054E178 + 0x4d8) = 0;
     if (*(unsigned long*)((char*)lbl_8054E178 + 0x430) != 0) fn_80267E68();
@@ -977,12 +993,18 @@ struct K3D_S;
 extern void* lbl_8054E178;
 extern char lbl_8054FDD8;
 extern unsigned short lbl_8054D1E0;
-typedef void* (*K3D_ShadowMakeFn)(void*, void*, long, unsigned long, unsigned long, long, long, long);
+// Texture factory at root+0x19E54: vtable slot 0x18 creates a render target.
+class K3D_ShadowFactory_ {
+public:
+    virtual void f0();
+    virtual void f1();
+    virtual void f2();
+    virtual void f3();
+    virtual void* Make(void* key, long a, unsigned long w, unsigned long h, long fmt, long b, long c);
+};
 
-// NONMATCHING: 93% vtable pointer kept in r10 instead of r12 (register choice only)
 extern "C" void GetShadowTarget__24K3D_renderer_BasicShadowFUlP5K3D_S(unsigned long idx, K3D_S* s) {
-    void* obj = *(void**)((char*)lbl_8054E178 + 0x19E54);
     unsigned long v = lbl_8054D1E0;
-    void* t = ((K3D_ShadowMakeFn)((*(void***)obj)[6]))(obj, &lbl_8054FDD8, 0, v, v, 0x12, 0, 0);
+    void* t = (*(K3D_ShadowFactory_**)((char*)lbl_8054E178 + 0x19E54))->Make(&lbl_8054FDD8, 0, v, v, 0x12, 0, 0);
     *(void**)((char*)s + 0x1ABCC + idx * 4) = t;
 }

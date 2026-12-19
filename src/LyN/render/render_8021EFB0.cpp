@@ -173,14 +173,10 @@ public:
 };
 
 // 2D affine transform of (px, py) by the 2x3 float matrix m: out = (m0*x + m1*y + m2, m3*x + m4*y + m5).
-// NONMATCHING: 93% register allocation and load order of the matrix terms (logic verified)
 extern "C" void fn_8021EFB0(float* out, const float* px, const float* py, const float* m) {
     float a3 = m[1] * *py;
-    float a1 = m[4] * *py;
-    float x = m[0] * *px + a3;
-    float y = m[3] * *px + a1;
-    out[0] = m[2] + x;
-    out[1] = m[5] + y;
+    out[0] = m[2] + (m[0] * *px + a3);
+    out[1] = m[5] + (m[3] * *px + (m[4] * *py));
 }
 
 void WGL_Position3f32(float x, float y, float z) {

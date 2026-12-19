@@ -34,13 +34,9 @@ extern "C" void* fn_800401B0(void* heap, unsigned long size, unsigned long align
 extern "C" void fn_80036CC0(void* dst, const void* src);
 extern "C" void* memset(void* p, int c, unsigned long n);
 extern "C" void* memset_generic(void* p, int c, unsigned long n);
-extern "C" void __ct__13K3D_geometricFv(void* self);
-extern "C" void __ct__15K3D_texturelistFv(void* self);
-extern "C" void __ct__12K3D_HLSLlistFv(void* self);
-extern "C" void __ct__10K3D_CameraFv(void* self);
-extern "C" void __ct__17K3D_RL_PoolOldGenFv(void* self);
-extern "C" void __ct__21K3D_VisibilityManagerFv(void* self);
-extern "C" void __ct__23K3D_RenderParamsManagerFv(void* self);
+extern "C" void* __ct__13K3D_geometricFv(void* self);
+extern "C" void* __ct__21K3D_VisibilityManagerFv(void* self);
+extern "C" void* __ct__23K3D_RenderParamsManagerFv(void* self);
 extern "C" void __dt__17K3D_RL_PoolOldGenFv(void* self, int flag);
 extern "C" void __dt__15K3D_texturelistFv(void* self, int flag);
 extern "C" void Init__15K3D_texturelistFv(void* self);
@@ -81,7 +77,7 @@ class K3D_geometric {
 public:
     virtual void vdel(unsigned long del);        // slot 0 (deleting destructor, del = 1)
     virtual void vf1();                          // slot 1
-    void DestroyContent(K3D_geometric* arg);
+    static void DestroyContent(K3D_geometric* g);
 };
 
 class K3D_S {
@@ -94,8 +90,47 @@ public:
     static void RegisterAll();
 };
 
-class K3D {
+// K3D member sub-objects (only what the constructor initialises; the rest is padding).
+struct K3D_DynArray {                            // 0x14 bytes, ctor fn_80025028, Init fn_80025094
+    K3D_DynArray() { fn_80025028(this); }
+    char pad[0x14];
+};
+class K3D_texturelist { public: K3D_texturelist(); char pad[0x38]; };
+class K3D_HLSLlist { public: K3D_HLSLlist(); char pad[0x10]; };
+class K3D_Camera { public: K3D_Camera(); char pad[0x310]; };
+class K3D_RL_PoolOldGen { public: K3D_RL_PoolOldGen(); char pad[0x10]; };
+struct K3D_ShadowSlot {                          // 0x138 bytes, 10 of them at +0x19E80
+    K3D_ShadowSlot() { memset_generic(m10, 0, 0x20); }
+    char pad0[0x10]; char m10[0x20]; char pad30[0x108];
+};
+struct K3D_Sub1AAC8 { K3D_Sub1AAC8() { fn_80285840(this); } char pad[0xE8]; };
+struct K3D_VBase {                               // stores the vtable before the members are built
+    K3D_VBase() { vt = (void*)lbl_80470F00; }
+    void* vt;
+};
+
+class K3D : public K3D_VBase {
 public:
+    K3D_DynArray m4;                             // +0x004
+    K3D_DynArray m18;                            // +0x018
+    char pad2C[0x70 - 0x2C];
+    float m70[8];                                // +0x070
+    char pad90[0x498 - 0x90];
+    K3D_texturelist texlist;                     // +0x498
+    K3D_HLSLlist hlsl;                           // +0x4D0
+    char pad4E0[0x580 - 0x4E0];
+    unsigned long f580; float f584; float f588; long f58C; float f590; float f594; float f598; float f59C;
+    float f5A0; long f5A4; long f5A8; long f5AC; unsigned long f5B0; float f5B4; float f5B8;   // +0x580..
+    char pad5BC[0x5DC - 0x5BC];
+    K3D_Camera camera;                           // +0x5DC
+    K3D_RL_PoolOldGen pool;                      // +0x8EC
+    char pad8FC[0x19E80 - 0x8FC];
+    K3D_ShadowSlot slots[10];                    // +0x19E80
+    char pad1AAB0[0x1AAC8 - 0x1AAB0];
+    K3D_Sub1AAC8 sub1AAC8;                       // +0x1AAC8
+    void* visData; unsigned long visCount; unsigned long visCap;   // +0x1ABB0 TOOvector<K3D_VisualInstance*,Ul,0>
+    char pad1ABBC[0x1ABCC - 0x1ABBC];
+
     K3D();
     ~K3D();
     void SetCullingDistance(float f);
@@ -129,11 +164,10 @@ extern "C" void fn_8028026C(void* self, float f) {
 }
 
 // ---- 0x80280274 ----
-// NONMATCHING: 96% register allocation (r26/r27 temporaries); logic verified
 void K3D::DO_NeedGeom(K3D_tt_DumObj_* d, unsigned long a, unsigned long b, unsigned long c) {
     if (d->geo == 0) {
         void* p = fn_8001CBD8(lbl_804A807C, 0xBC);
-        if (p) __ct__13K3D_geometricFv(p);
+        if (p) p = __ct__13K3D_geometricFv(p);
         d->geo = (K3D_geometric*)p;
     }
     K3D_geometric* g = d->geo;
@@ -156,7 +190,8 @@ void K3D::DO_NeedGeom(K3D_tt_DumObj_* d, unsigned long a, unsigned long b, unsig
         F<void*>(g, 0x28) = fn_800404E8(lbl_804A807C, F<void*>(g, 0x28), b * 12);
         F<void*>(g, 0x34) = fn_800404E8(lbl_804A807C, F<void*>(g, 0x34), b * 12);
         F<void*>(g, 0x40) = fn_800404E8(lbl_804A807C, F<void*>(g, 0x40), b * 4);
-        F<void*>(F<void*>(g, 0x48), 0xC) = fn_800404E8(lbl_804A807C, F<void*>(F<void*>(g, 0x48), 0xC), b * 4);
+        void* t = fn_800404E8(lbl_804A807C, F<void*>(F<void*>(g, 0x48), 0xC), b * 4);
+        F<void*>(F<void*>(g, 0x48), 0xC) = t;
         d->n4 = b;
     }
     if (d->n8 < c) {
@@ -178,7 +213,6 @@ void K3D::DO_NeedElem(K3D_tt_DumObj_* d, unsigned long idx, unsigned long n) {
 }
 
 // ---- 0x802804C4 ----
-// NONMATCHING: 98% r4 argument of DestroyContent is not reproduced (target passes a leftover register)
 void K3D::DO_Destroy(K3D_tt_DumObj_* d, unsigned long del) {
     if (d->geo == 0) return;
     F<unsigned long>(d->geo, 0x24) = d->n4;
@@ -192,7 +226,7 @@ void K3D::DO_Destroy(K3D_tt_DumObj_* d, unsigned long del) {
     if (F<void*>(d->geo, 0x28)) fn_800403C4(lbl_804A807C, F<void*>(d->geo, 0x28));
     if (F<void*>(d->geo, 0x34)) fn_800403C4(lbl_804A807C, F<void*>(d->geo, 0x34));
     if (F<void*>(d->geo, 0x50)) fn_800403C4(lbl_804A807C, F<void*>(d->geo, 0x50));
-    d->geo->DestroyContent((K3D_geometric*)0);
+    K3D_geometric::DestroyContent(d->geo);
     if (del != 0) {
         if (d->geo) d->geo->vdel(1);
         d->geo = 0;
@@ -229,7 +263,6 @@ K3D_GizmosArray::~K3D_GizmosArray() {
 }
 
 // ---- 0x8028076C ----
-// NONMATCHING: 95% register allocation of the scan loop; logic verified
 void K3D_GizmosArray::LinkClientInstance(K3D_VisualInstance* vi) {
     if (F<void*>(vi, 0xF0) == (void*)this) return;
     F<void*>(vi, 0xF0) = (void*)this;
@@ -239,14 +272,13 @@ void K3D_GizmosArray::LinkClientInstance(K3D_VisualInstance* vi) {
         void** arr = (void**)F<void*>(this, 0x230);
         if (arr[k] == 0) {
             arr[k] = vi;
-            break;
+            return;
         }
         used++;
     }
     if (used < n) return;
-    unsigned char c = F<unsigned char>(this, 0x234);
-    F<unsigned char>(this, 0x234) = (unsigned char)(c + 1);
-    void** arr = (void**)fn_800404E8(lbl_804A807C, F<void*>(this, 0x230), (unsigned char)(c + 1) * 4);
+    F<unsigned char>(this, 0x234)++;
+    void** arr = (void**)fn_800404E8(lbl_804A807C, F<void*>(this, 0x230), F<unsigned char>(this, 0x234) * 4);
     F<void*>(this, 0x230) = arr;
     arr[used] = vi;
 }
@@ -274,93 +306,56 @@ void K3D_GizmosArray::ResetIndex() {
 }
 
 // ---- 0x802808C4 ----
-// NONMATCHING: 98% zero-store scheduling (f0 vs f1); logic verified
 bool K3D_GizmosArray::b_CopyGizmos2Matrix44(unsigned char idx, MTH_tt_Matrix44* dst) {
-    unsigned char slot = F<unsigned char>(this, 0x128 + idx);
+    unsigned char slot = ((unsigned char*)this + 0x128)[idx];
     if (slot == 0xFF) return false;
     unsigned long off = (unsigned long)slot << 6;
     fn_80036CC0(dst, (char*)F<void*>(this, 0x22C) + off);
-    char* m = (char*)F<void*>(this, 0x22C) + off;
-    float zero = lbl_8054F060;
-    MTH_M_VecCopy((MTH_tt_Vector3*)((char*)dst + 0x30), (const MTH_tt_Vector3*)(m + 0x30));
-    F<float>(dst, 0x3C) = zero;
+    register char* m = (char*)F<void*>(this, 0x22C) + off;
+    register MTH_tt_Matrix44* d = dst;
+    register float t;
+    asm {
+        psq_l t, 0x30(m), 0, 0
+        psq_st t, 0x30(d), 0, 0
+        psq_l t, 0x38(m), 1, 0
+        psq_st t, 0x38(d), 1, 0
+    }
+    F<float>(dst, 0x3C) = 0.0f;
     return true;
 }
 
 // ---- 0x8028094C ----
-// NONMATCHING: 88% register allocation and scheduling of the 4x4 product and zero stores; logic verified
 void K3D_GizmosArray::Compute(unsigned short flags) {
     unsigned short cur = F<unsigned short>(this, 2);
-    long f = (unsigned short)flags;
-    if (f == (f & cur)) return;
-    unsigned short r = flags;
-    if (f & 1) r = (unsigned short)(flags | 2);
-    if ((r & 2) && !(cur & 2)) {
+    if ((flags & cur) == flags) return;
+    if (flags & 1) flags |= 2;
+    if ((flags & 2) && !(cur & 2)) {
         MTH_TrMatrixInvert__FP15MTH_tt_TrMatrixPC15MTH_tt_TrMatrix((MTH_tt_TrMatrix*)((char*)this + 0x98),
                                                                    (const MTH_tt_TrMatrix*)((char*)this + 8));
         F<unsigned short>(this, 2) = (unsigned short)(F<unsigned short>(this, 2) | 2);
     }
-    if ((r & 1) && !(F<unsigned short>(this, 2) & 1)) {
-        float one = lbl_8054F078;
-        float zero = lbl_8054F060;
-        for (unsigned long off = 0, i = 0; i < F<unsigned long>(this, 4); i++, off += 0x40) {
+    if ((flags & 1) && !(F<unsigned short>(this, 2) & 1)) {
+        float* T = (float*)((char*)this + 0x98);
+        unsigned long off, i;
+        for (i = 0, off = 0; i < F<unsigned long>(this, 4); i++, off += 0x40) {
             float* M = (float*)((char*)F<void*>(this, 0x22C) + off);
             float s[4][4];
-            // translation row: out[j] = tv[j] + sum_k T[k][j] * M[3][k]
-            float t;
-            t = F<float>(this, 0xA8) * M[13];
-            t = F<float>(this, 0x98) * M[12] + t;
-            t = F<float>(this, 0xB8) * M[14] + t;
-            s[3][0] = F<float>(this, 0x118) + t;
-            t = F<float>(this, 0xAC) * M[13];
-            t = F<float>(this, 0x9C) * M[12] + t;
-            t = F<float>(this, 0xBC) * M[14] + t;
-            s[3][1] = F<float>(this, 0x11C) + t;
-            t = F<float>(this, 0xB0) * M[13];
-            t = F<float>(this, 0xA0) * M[12] + t;
-            t = F<float>(this, 0xC0) * M[14] + t;
-            s[3][2] = F<float>(this, 0x120) + t;
-            s[3][3] = one;
-            // rows 0..2: M[row][0..2] * this 3x3, last column 0
-            float a00 = M[1] * F<float>(this, 0xA8);
-            a00 = M[0] * F<float>(this, 0x98) + a00;
-            a00 = M[2] * F<float>(this, 0xB8) + a00;
-            s[0][0] = a00;
-            float a01 = M[1] * F<float>(this, 0xAC);
-            a01 = M[0] * F<float>(this, 0x9C) + a01;
-            a01 = M[2] * F<float>(this, 0xBC) + a01;
-            s[0][1] = a01;
-            float a02 = M[1] * F<float>(this, 0xB0);
-            a02 = M[0] * F<float>(this, 0xA0) + a02;
-            a02 = M[2] * F<float>(this, 0xC0) + a02;
-            s[0][2] = a02;
-            s[0][3] = zero;
-            float a10 = M[5] * F<float>(this, 0xA8);
-            a10 = M[4] * F<float>(this, 0x98) + a10;
-            a10 = M[6] * F<float>(this, 0xB8) + a10;
-            s[1][0] = a10;
-            float a11 = M[5] * F<float>(this, 0xAC);
-            a11 = M[4] * F<float>(this, 0x9C) + a11;
-            a11 = M[6] * F<float>(this, 0xBC) + a11;
-            s[1][1] = a11;
-            float a12 = M[5] * F<float>(this, 0xB0);
-            a12 = M[4] * F<float>(this, 0xA0) + a12;
-            a12 = M[6] * F<float>(this, 0xC0) + a12;
-            s[1][2] = a12;
-            s[1][3] = zero;
-            float a20 = M[9] * F<float>(this, 0xA8);
-            a20 = M[8] * F<float>(this, 0x98) + a20;
-            a20 = M[10] * F<float>(this, 0xB8) + a20;
-            s[2][0] = a20;
-            float a21 = M[9] * F<float>(this, 0xAC);
-            a21 = M[8] * F<float>(this, 0x9C) + a21;
-            a21 = M[10] * F<float>(this, 0xBC) + a21;
-            s[2][1] = a21;
-            float a22 = M[9] * F<float>(this, 0xB0);
-            a22 = M[8] * F<float>(this, 0xA0) + a22;
-            a22 = M[10] * F<float>(this, 0xC0) + a22;
-            s[2][2] = a22;
-            s[2][3] = zero;
+            s[3][0] = T[32] + (T[0] * M[12] + T[4] * M[13] + T[8] * M[14]);
+            s[3][1] = T[33] + (T[1] * M[12] + T[5] * M[13] + T[9] * M[14]);
+            s[3][2] = T[34] + (T[2] * M[12] + T[6] * M[13] + T[10] * M[14]);
+            s[0][0] = M[0] * T[0] + M[1] * T[4] + M[2] * T[8];
+            s[0][1] = M[0] * T[1] + M[1] * T[5] + M[2] * T[9];
+            s[0][2] = M[0] * T[2] + M[1] * T[6] + M[2] * T[10];
+            s[1][0] = M[4] * T[0] + M[5] * T[4] + M[6] * T[8];
+            s[1][1] = M[4] * T[1] + M[5] * T[5] + M[6] * T[9];
+            s[1][2] = M[4] * T[2] + M[5] * T[6] + M[6] * T[10];
+            s[2][0] = M[8] * T[0] + M[9] * T[4] + M[10] * T[8];
+            s[2][1] = M[8] * T[1] + M[9] * T[5] + M[10] * T[9];
+            s[2][2] = M[8] * T[2] + M[9] * T[6] + M[10] * T[10];
+            s[0][3] = 0.0f;
+            s[1][3] = 0.0f;
+            s[2][3] = 0.0f;
+            s[3][3] = 1.0f;
             fn_80036CC0(M, s);
         }
     }
@@ -368,48 +363,17 @@ void K3D_GizmosArray::Compute(unsigned short flags) {
 
 
 // ---- 0x80280BF8 ----
-// NONMATCHING: 76% store scheduling and register allocation (this in r30 not r31, 0xFF00 constant rebuilt per store); store offsets verified against asm
-K3D::K3D() {
-    *(void**)this = (void*)lbl_80470F00;
-    fn_80025028((char*)this + 4);
-    fn_80025028((char*)this + 0x18);
-    __ct__15K3D_texturelistFv((char*)this + 0x498);
-    __ct__12K3D_HLSLlistFv((char*)this + 0x4D0);
-    float zero = lbl_8054F060;
-    float half = lbl_8054F0DC;
-    float hundred = lbl_8054F258;
-    float one = lbl_8054F078;
-    float three = lbl_8054F1D8;
-    F<unsigned long>(this, 0x580) = 0;
-    F<float>(this, 0x584) = zero;
-    F<float>(this, 0x588) = hundred;
-    F<long>(this, 0x58C) = -1;
-    F<float>(this, 0x590) = zero;
-    F<float>(this, 0x594) = zero;
-    F<float>(this, 0x598) = one;
-    F<float>(this, 0x59C) = zero;
-    F<float>(this, 0x5A0) = half;
-    F<long>(this, 0x5A4) = -0x1F30;
-    F<long>(this, 0x5A8) = -0x4F70;
-    F<long>(this, 0x5AC) = -0x2F50;
-    F<unsigned long>(this, 0x5B0) = 0xFFB0FFFF;
-    F<float>(this, 0x5B4) = three;
-    F<float>(this, 0x5B8) = half;
-    __ct__10K3D_CameraFv((char*)this + 0x5DC);
-    __ct__17K3D_RL_PoolOldGenFv((char*)this + 0x8EC);
-    char* p = (char*)this + 0x19E80;
-    do {
-        memset_generic(p + 0x10, 0, 0x20);
-        p += 0x138;
-    } while (p < (char*)this + 0x1AAB0);
-    fn_80285840((char*)this + 0x1AAC8);
-    F<void*>(this, 0x1ABB0) = 0;
-    F<unsigned long>(this, 0x1ABB4) = 0;
-    F<unsigned long>(this, 0x1ABB8) = 0;
+// NONMATCHING: 96% the +0x19E7C zero store is an indexed stwx in the target (offset built from the zero register) and the
+// 8-float loop counter gets its own register; every store, call and order verified against the asm.
+// Members with constructors are real sub-objects so their addresses are not CSE'd with the body's uses.
+K3D::K3D()
+    : f580(0), f584(0.0f), f588(100.0f), f58C(-1), f590(0.0f), f594(0.0f), f598(1.0f), f59C(0.0f), f5A0(0.5f),
+      f5A4(-0x1F30), f5A8(-0x4F70), f5AC(-0x2F50), f5B0(0xFFB0FFFF), f5B4(3.0f), f5B8(0.5f),
+      visData(0), visCount(0), visCap(0) {
+    lbl_8054E178 = (K3D_S*)this;
     F<unsigned long>(this, 0x450) = 0;
     F<unsigned long>(this, 0xD28) = 1;
     F<unsigned long>(this, 0xD2C) = 1;
-    lbl_8054E178 = (K3D_S*)this;
     lbl_8054E188 = (void*)1;
     fn_80025094((char*)this + 4, 4, 0x14, 0);
     fn_80025094((char*)this + 0x18, 4, 0x14, 0);
@@ -420,7 +384,7 @@ K3D::K3D() {
     F<unsigned long>(this, 0x19E58) = 0;
     void* rec = fn_80007368(lbl_804A807C);
     void* vm = fn_800400DC(lbl_804A807C, 0x2C4, F<unsigned long>(rec, 0x24));
-    if (vm) __ct__21K3D_VisibilityManagerFv(vm);
+    if (vm) vm = __ct__21K3D_VisibilityManagerFv(vm);
     lbl_8054E090 = vm;
     F<unsigned long>(this, 0x19E74) = 0;
     F<unsigned long>(this, 0x19E64) = 1;
@@ -445,12 +409,12 @@ K3D::K3D() {
     F<unsigned long>(this, 0xF8) = 7;
     memset((char*)this + 0xD40, 0, 0x14);
     F<unsigned long>(this, 0x5BC) = 0;
-    memset((char*)this + 0x19D54, 0, 0x80);
     lbl_8054E0C8 = 0;
+    memset((char*)this + 0x19D54, 0, 0x80);
     F<unsigned char>(this, 0x19E48) = 0xFF;
     F<unsigned long>(this, 0x490) = 0;
-    F<float>(this, 0x19DD4) = lbl_8054F574;
-    F<float>(this, 0xD30) = lbl_8054F258;
+    F<float>(this, 0x19DD4) = 100000.0f;
+    F<float>(this, 0xD30) = 100.0f;
     F<unsigned long>(this, 0x19DDC) = 8;
     F<unsigned long>(this, 0x19DD8) = 0;
     F<unsigned long>(this, 0x440) = 0;
@@ -489,12 +453,11 @@ K3D::K3D() {
     F<unsigned long>(this, 0x19E5C) = 0;
     rec = fn_80007368(lbl_804A807C);
     void* pm = fn_800400DC(lbl_804A807C, 0xF0, F<unsigned long>(rec, 0x24));
-    if (pm) __ct__23K3D_RenderParamsManagerFv(pm);
+    if (pm) pm = __ct__23K3D_RenderParamsManagerFv(pm);
     F<void*>(this, 0x1AAC4) = pm;
     F<unsigned long>(this, 0x19E78) = 0;
     F<unsigned long>(this, 0x19E7C) = 0;
     F<unsigned long>(this, 0x1AAB0) = 0;
-    lbl_8054E194 = (char*)this + 0x5DC;
     F<unsigned long>(this, 0x1AAB4) = 0;
     F<unsigned long>(this, 0x8B0) = 0;
     F<unsigned long>(this, 0x8AC) = 0;
@@ -505,6 +468,7 @@ K3D::K3D() {
     F<unsigned long>(this, 0x898) = 0;
     F<unsigned long>(this, 0x8E0) = 0;
     F<unsigned long>(this, 0x8E4) = 0;
+    lbl_8054E194 = (char*)this + 0x5DC;
     memset((char*)this + 0x73C, 0, 0x118);
     F<unsigned long>(this, 0x1ABC0) = 1;
     F<unsigned long>(this, 0x1ABC4) = 0;
@@ -519,9 +483,9 @@ K3D::K3D() {
     F<unsigned char>(this, 0xC2) = 0;
     F<unsigned char>(this, 0xBC) = 0;
     for (unsigned long i = 0; i < 8; i++) {
-        F<float>(this, 0x70 + i * 4) = lbl_8054F078;
+        m70[i] = 1.0f;
     }
-    F<float>(this, 0x1ABC8) = lbl_8054F078;
+    F<float>(this, 0x1ABC8) = 1.0f;
     F<unsigned char>(this, 0xD24) = 0;
     F<unsigned long>(this, 0x130) = 0;
 }
