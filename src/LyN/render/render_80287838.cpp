@@ -830,7 +830,7 @@ struct AFX_S_GodRay : AFX_S {
 
 // NONMATCHING: 96.9% float register allocation and scheduling of the inlined matrix transform (logic verified)
 void AFX_S_GodRay::Apply() {
-    float sx, inten, len, half, alpha, sy;
+    float sy, half, len, inten, alpha, sx;
     _GXColor col = {0, 0, 0, 0xFF};
     half = 0.5f;
     len = f28 / (half * (float)f0C);
@@ -842,14 +842,16 @@ void AFX_S_GodRay::Apply() {
     else if (inten > 1.0f) f2C = 1.0f;
     unsigned long idx = fn_80287638(f08, 0, lbl_8054E178->f5C0, lbl_8054E178->f5C4, 6);
     if (idx == 0xFFFFFFFF) return;
-    sx = 1.0f / (float)tan(0.5f * fn_802A2B3C(lbl_8054E194));
+    float fov = fn_802A2B3C(lbl_8054E194);
+    fov *= 0.5f;
+    sx = 1.0f / (float)tan(fov);
     float* m = fn_802A2B8C(lbl_8054E194);
     MTH_tt_Vector3 v;
     {
         register MTH_tt_Vector3* _o = &v;
         register float* _m = m;
         register MTH_tt_Vector3* _v = &f18;
-        register float vxy, vz, a, b, c, d, e, g;
+        register float b, a, g, c, d, e, vz, vxy;
         asm {
             psq_l vxy, 0(_v), 0, 0
             psq_l a, 0(_m), 0, 0
@@ -871,8 +873,9 @@ void AFX_S_GodRay::Apply() {
             psq_st g, 8(_o), 1, 0
         }
     }
-    sy = sx * v.y / v.z;
-    sx = sx * v.x / v.z;
+    float s0 = sx;
+    sx = s0 * v.x / v.z;
+    sy = s0 * v.y / v.z;
     v.x = -v.x;
     v.y = -v.y;
     v.z = -v.z;
@@ -1181,7 +1184,9 @@ struct AFX_S_Aspi : AFX_S {
 
 // NONMATCHING: 97.7% register allocation only (pure A-diffs; logic verified)
 void AFX_S_Aspi::UpdateIndirectTex(float, float, float, float, unsigned char strength) {
-    unsigned long c; unsigned long n; long cin; unsigned long inner; unsigned char* p; unsigned long by, bx, j, i, y, x;
+    unsigned long c; unsigned long n; long cin; unsigned long inner; unsigned long bx, by, i, j, x, y; unsigned char* p;
+    register float c05, c3;
+    float a;
     c = (unsigned short)(f20 >> 1);
     n = (unsigned long)f20 >> 2;
     cin = c - 0x40;
@@ -1204,8 +1209,8 @@ void AFX_S_Aspi::UpdateIndirectTex(float, float, float, float, unsigned char str
                     if (d2 > 0.0f) {
                         register float x2 = d2;
                         register float r, t, d;
-                        register float c05 = 0.5f;
-                        register float c3 = 3.0f;
+                        c05 = 0.5f;
+                        c3 = 3.0f;
                         asm {
                             frsqrte r, x2
                             fmuls t, r, r
@@ -1235,14 +1240,14 @@ void AFX_S_Aspi::UpdateIndirectTex(float, float, float, float, unsigned char str
                         k = fn_80038438(3.1415927f * (4.0f * dist) / (float)c);
                         break;
                     case 2: {
-                        float a = (float)fn_802B8454(0.1f * (float)c + 1.0f) / (10.0f + (float)c);
+                        a = (float)fn_802B8454(0.1f * (float)c + 1.0f) / (10.0f + (float)c);
                         k = -10.0f * ((float)fn_802B8454(0.1f * dist + 1.0f) / (10.0f + dist) - a);
                         if (k > 0.0f) k = -k;
                         break;
                     }
                     case 3:
                         if (dist > (float)inner) {
-                            float a = (float)fn_802B8454(0.1f * (float)cin + 1.0f) /
+                            a = (float)fn_802B8454(0.1f * (float)cin + 1.0f) /
                                       (10.0f + (float)cin);
                             k = -10.0f * ((float)fn_802B8454(0.1f * (dist - (float)inner) + 1.0f) /
                                               (10.0f + (dist - (float)inner)) - a);
@@ -1251,7 +1256,7 @@ void AFX_S_Aspi::UpdateIndirectTex(float, float, float, float, unsigned char str
                         }
                         break;
                     default: {
-                        float a = (float)fn_802B8454(0.1f * (float)c + 1.0f) / (10.0f + (float)c);
+                        a = (float)fn_802B8454(0.1f * (float)c + 1.0f) / (10.0f + (float)c);
                         k = -10.0f * ((float)fn_802B8454(0.1f * dist + 1.0f) / (10.0f + dist) - a);
                         break;
                     }
@@ -1427,15 +1432,17 @@ extern "C" void WGL_SetNumIndStages__FUc(unsigned char n);
 extern "C" void* memset_generic(void* p, int c, unsigned long n);
 extern "C" void AFX_DrawQuad_VP_Z__Ffffff8_GXColorff(float, float, float, float, float, _GXColor, float, float);
 
-// NONMATCHING: 99.9% float register of the scale product (logic verified). `float m[2][3] = {0}` declared after the
-// two products gives the target stw/stwu zeroing loop.
+// `float m[2][3] = {0}` declared after the two products gives the target stw/stwu zeroing loop; the scale product is
+// accumulated in place (`k *= ...`) with the constant read from the shared float pool (a literal gives `fmuls` operands
+// in the other order).
+extern float lbl_8054F1B4;       // 0.00390625f
 void AFX_S_Refraction::Apply() {
     GXInvalidateTexAll();
     float k = f44;
     float ratio = k * ((float)f10 / (float)f14);
-    float scale = k * (0.00390625f * (float)f10);
+    k *= ((float)f10 * lbl_8054F1B4);
     float m[2][3] = {0};
-    m[0][1] = scale;
+    m[0][1] = k;
     m[1][0] = ratio;
     RetreiveIndTexture();
     GXSetProjection(lbl_8054E178->f1AD24, 1);

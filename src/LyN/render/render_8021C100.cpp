@@ -170,12 +170,17 @@ K3D_Scene::~K3D_Scene() {
 
 // ---- K3D_RenderList_BackToFront::~K3D_RenderList_BackToFront (8021C1CC) -------------------------------
 struct K3D_RenderList {
-    virtual ~K3D_RenderList();
+    virtual void vf04();                                      // slot 0x08 (destructor)
+    ~K3D_RenderList();
+    void operator delete(void* p) { fn_800403C4(lbl_804A807C, p); }
 };
-struct K3D_RenderList_BackToFront : K3D_RenderList {
-    virtual ~K3D_RenderList_BackToFront();
+// The real chain is BackToFront : Sorted : RenderList; Sorted's destructor is inlined (calls ~K3D_RenderList directly).
+struct K3D_RenderList_Sorted : K3D_RenderList {
 };
-// NONMATCHING: 95.8% CodeWarrior emits one extra branch-to-next after the this-test (4 bytes), not reproduced
+struct K3D_RenderList_BackToFront : K3D_RenderList_Sorted {
+    ~K3D_RenderList_BackToFront();
+    void operator delete(void* p) { fn_800403C4(lbl_804A807C, p); }
+};
 K3D_RenderList_BackToFront::~K3D_RenderList_BackToFront() {
 }
 
@@ -386,7 +391,6 @@ void K3D_Scene::UpdateInstanceSorting(K3D_GraphicInstance* gi) {
 }
 
 // ---- K3D_Scene::RegisterInstanceVisibility (8021C90C) ------------------------------------------------
-// NONMATCHING: 96.2% logic exact; register allocation differs (one extra long-lived local, frame 0x40 vs 0x30)
 void K3D_Scene::RegisterInstanceVisibility(K3D_GraphicInstance* gi, const unsigned short* ids, unsigned short n) {
     K3D_LinkNode** pp = &gi->head;
     bool changed = false;
@@ -414,8 +418,7 @@ void K3D_Scene::RegisterInstanceVisibility(K3D_GraphicInstance* gi, const unsign
         node = next;
     }
     *pp = 0;
-    unsigned short cnt = n;
-    for (unsigned long i = 0; i < cnt; i++) {
+        for (unsigned long i = 0; i < n; i++) {
         unsigned short idx = ids[i];
         if (idx < sectors.count) {
             K3D_Sector* t = sectors.data[idx];
@@ -428,7 +431,7 @@ void K3D_Scene::RegisterInstanceVisibility(K3D_GraphicInstance* gi, const unsign
             }
         }
     }
-    if (cnt != 0 && gi->head == 0) {
+    if (n != 0 && gi->head == 0) {
         K3D_LinkNode* link = lbl_8054E090->po_GetFreeObjLink();
         link->data = ((K3D_VObj*)root)->s02(gi);
         link->obj = root;

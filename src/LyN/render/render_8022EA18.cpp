@@ -174,7 +174,6 @@ void K3D_UVModifier_SinusRotation::Reinit() {
     OptCosSin_0_2pi(fn_800ECD38(0.017453292f * f24, 6.2831855f), &f2C, &f28);
 }
 
-// NONMATCHING: 99.6% the target loads f1C before f18 for the matrix terms (same arithmetic, register order only)
 void K3D_UVModifier_SinusRotation::Apply(float dt, unsigned long ul, float* out) {
     Update(dt, ul);
     float b[8];
@@ -189,10 +188,10 @@ void K3D_UVModifier_SinusRotation::Apply(float dt, unsigned long ul, float* out)
     float m[8] = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
     m[0] = f2C;
     m[1] = -f28;
-    m[3] = (-f28) * (-f1C) + f2C * (-f18);
+    m[3] = f2C * (-f18) + (-f28) * (-f1C);
     m[4] = f28;
     m[5] = f2C;
-    m[7] = f2C * (-f1C) + f28 * (-f18);
+    m[7] = f28 * (-f18) + f2C * (-f1C);
     MUL_MTX_42(out, m, b);
 }
 

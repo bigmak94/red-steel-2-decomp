@@ -176,7 +176,7 @@ public:
 // ---- AFX_S_External (buffer wrapper, 8 lock flags at 0x18) ----
 class AFX_S_External {
 public:
-    void u32_LockBuffer(unsigned long, unsigned short, unsigned short, _GXTexFmt);
+    unsigned long u32_LockBuffer(unsigned long, unsigned short, unsigned short, _GXTexFmt);
     void* vt;                               // 0x00
     char p04[4];
     AFX_S_Buffers* buffers;                 // 0x08
@@ -470,15 +470,18 @@ inline __attribute__((always_inline)) void GXColor4u8(unsigned char r, unsigned 
     GX_WG_U8 = b;
     GX_WG_U8 = a;
 }
+inline __attribute__((always_inline)) void GXTexCoord2f32(float s, float t) {
+    GX_WG_F32 = s;
+    GX_WG_F32 = t;
+}
 
-// NONMATCHING: 99.1% f-register choice of the aspect-scaled y term
 extern "C" void fn_8028D1D0(AFX_VP_* s, float a, float b, float c, float d, float e) {
     float u = a / (float)s->w10;
     float v = b / (float)s->h14;
     float x = 2.0f * u - 1.0f;
     float y = 2.0f * v - 1.0f;
-    float t = y * (e * ((float)s->h14 / (float)s->w10));
-    float var = d + -((c * (x * x + t * t)) - 1.0f);
+    y *= e * ((float)s->h14 / (float)s->w10);
+    float var = d + -((c * (x * x + y * y)) - 1.0f);
     if (var < 0.0f) {
         var = 0.0f;
     } else if (var > 1.0f) {
@@ -489,7 +492,7 @@ extern "C" void fn_8028D1D0(AFX_VP_* s, float a, float b, float c, float d, floa
     GXColor4u8(col, col, col, col);
 }
 
-// NONMATCHING: 92% grid loop register allocation and branch layout
+// NONMATCHING: 96.1% grid loop matches; the prologue schedule differs (h14 load / clrlwi / zero load order)
 extern "C" void fn_8028D2CC(AFX_VP_* s, float a, float b, float c) {
     if (!(a <= lbl_8054F060)) {
         AFX_PrepareBlending((_GXColorSrc)1, 0, 0, (_GXTevMode)4, (_GXBlendFactor)4, (_GXBlendFactor)5);
@@ -505,9 +508,11 @@ extern "C" void fn_8028D2CC(AFX_VP_* s, float a, float b, float c) {
         float sy = (float)s->h14 / (float)n;
         GXBegin(0x80, 3, (4 * n * n) & 0xFFFF);
         float x = lbl_8054F060;
-        for (unsigned long i = n; i != 0; i--) {
+        unsigned long i = n;
+        while (i-- != 0) {
+            unsigned long k = lbl_8054D264;
             float y = lbl_8054F060;
-            for (unsigned long k = lbl_8054D264; k != 0; k--) {
+            while (k-- != 0) {
                 fn_8028D1D0(s, x, y, a, b, c);
                 fn_8028D1D0(s, x + sx, y, a, b, c);
                 fn_8028D1D0(s, x + sx, y + sy, a, b, c);
@@ -935,65 +940,41 @@ void AFX_PrepareBlending_Minimal(_GXColorSrc arg0, unsigned long arg1) {
     fn_8033E060(4, 0, arg0, arg0, 0, 0, 2);
 }
 
-// NONMATCHING: 94.8% vertex math register allocation (f-register order)
 void AFX_DrawQuad_Screen(float x, float y, _GXColor c, float d, float e, float a5, float a6) {
     _GXColor cc = c;
     fn_8033DF50(4, (unsigned long*)&cc);
     float X = lbl_8054F07C * (x * d);
     float Y = lbl_8054F07C * (y * e);
     GXBegin(0x80, 3, 4);
-    float xm = X - x, xp = X + x, ym = Y - y, yp = Y + y;
-    float px0 = a5 * xm, py0 = a6 * ym;
-    float px1 = a5 * xp, py1 = a6 * yp;
-    *(volatile float*)0xCC008000 = px0;
-    *(volatile float*)0xCC008000 = py0;
-    *(volatile float*)0xCC008000 = lbl_8054F1C8;
-    *(volatile float*)0xCC008000 = lbl_8054F060;
-    *(volatile float*)0xCC008000 = lbl_8054F060;
-    *(volatile float*)0xCC008000 = px1;
-    *(volatile float*)0xCC008000 = py0;
-    *(volatile float*)0xCC008000 = lbl_8054F1C8;
-    *(volatile float*)0xCC008000 = x;
-    *(volatile float*)0xCC008000 = lbl_8054F060;
-    *(volatile float*)0xCC008000 = px1;
-    *(volatile float*)0xCC008000 = py1;
-    *(volatile float*)0xCC008000 = lbl_8054F1C8;
-    *(volatile float*)0xCC008000 = x;
-    *(volatile float*)0xCC008000 = y;
-    *(volatile float*)0xCC008000 = px0;
-    *(volatile float*)0xCC008000 = py1;
-    *(volatile float*)0xCC008000 = lbl_8054F1C8;
-    *(volatile float*)0xCC008000 = lbl_8054F060;
-    *(volatile float*)0xCC008000 = y;
+    GXPosition3f32(a5 * (X - x), a6 * (Y - y), -0.5f); GXTexCoord2f32(0.0f, 0.0f);
+    GXPosition3f32(a5 * (X + x), a6 * (Y - y), -0.5f); GXTexCoord2f32(x, 0.0f);
+    GXPosition3f32(a5 * (X + x), a6 * (Y + y), -0.5f); GXTexCoord2f32(x, y);
+    GXPosition3f32(a5 * (X - x), a6 * (Y + y), -0.5f); GXTexCoord2f32(0.0f, y);
 }
 
-// NONMATCHING: 96.8% vertex math register allocation
 void AFX_DrawQuad_Screen_Z(float z, float x, float y, _GXColor c, float d, float e, float a5, float a6) {
     _GXColor cc = c;
     fn_8033DF50(4, (unsigned long*)&cc);
     float X = lbl_8054F07C * (x * d);
     float Y = lbl_8054F07C * (y * e);
     GXBegin(0x80, 3, 4);
-    float xm = X - x, xp = X + x, ym = Y - y, yp = Y + y;
-    float px0 = a5 * xm, py0 = a6 * ym;
-    float px1 = a5 * xp, py1 = a6 * yp;
-    *(volatile float*)0xCC008000 = px0;
-    *(volatile float*)0xCC008000 = py0;
+    *(volatile float*)0xCC008000 = a5 * (X - x);
+    *(volatile float*)0xCC008000 = a6 * (Y - y);
     *(volatile float*)0xCC008000 = z;
     *(volatile float*)0xCC008000 = lbl_8054F060;
     *(volatile float*)0xCC008000 = lbl_8054F060;
-    *(volatile float*)0xCC008000 = px1;
-    *(volatile float*)0xCC008000 = py0;
+    *(volatile float*)0xCC008000 = a5 * (X + x);
+    *(volatile float*)0xCC008000 = a6 * (Y - y);
     *(volatile float*)0xCC008000 = z;
     *(volatile float*)0xCC008000 = x;
     *(volatile float*)0xCC008000 = lbl_8054F060;
-    *(volatile float*)0xCC008000 = px1;
-    *(volatile float*)0xCC008000 = py1;
+    *(volatile float*)0xCC008000 = a5 * (X + x);
+    *(volatile float*)0xCC008000 = a6 * (Y + y);
     *(volatile float*)0xCC008000 = z;
     *(volatile float*)0xCC008000 = x;
     *(volatile float*)0xCC008000 = y;
-    *(volatile float*)0xCC008000 = px0;
-    *(volatile float*)0xCC008000 = py1;
+    *(volatile float*)0xCC008000 = a5 * (X - x);
+    *(volatile float*)0xCC008000 = a6 * (Y + y);
     *(volatile float*)0xCC008000 = z;
     *(volatile float*)0xCC008000 = lbl_8054F060;
     *(volatile float*)0xCC008000 = y;
@@ -1027,14 +1008,13 @@ void AFX_DrawQuad_VP_Z(float x, float y, float z, float w, float h, _GXColor c, 
     *(volatile float*)0xCC008000 = h;
 }
 
-// NONMATCHING: 99.6% register allocation of the vertex math
 void AFX_DrawQuad_Screen_Z_NoTex(float z, float x, float y, _GXColor c, float d, float e) {
     _GXColor cc = c;
     fn_8033DF50(4, (unsigned long*)&cc);
     float X = lbl_8054F07C * (x * d);
     float Y = lbl_8054F07C * (y * e);
     GXBegin(0x80, 3, 4);
-    float xm = X - x, xp = X + x, ym = Y - y, yp = Y + y;
+    float yp = Y + y, xp = X + x, ym = Y - y, xm = X - x;
     *(volatile float*)0xCC008000 = xm;
     *(volatile float*)0xCC008000 = ym;
     *(volatile float*)0xCC008000 = z;
@@ -1049,10 +1029,9 @@ void AFX_DrawQuad_Screen_Z_NoTex(float z, float x, float y, _GXColor c, float d,
     *(volatile float*)0xCC008000 = z;
 }
 
-// NONMATCHING: 92.5% blur loop: trim/extra setup and register allocation of the step values
 void AFX_BigBlur(float f, unsigned long idx, unsigned long) {
-    unsigned long cur = idx;
     unsigned long first = 1;
+    _GXColor col = lbl_80550070;
     if (!(f <= lbl_8054F060)) {
         unsigned long tmp = fn_80287638(RB(), 1, (unsigned short)*(unsigned long*)(lbl_8054E178 + 0x5C0), (unsigned short)*(unsigned long*)(lbl_8054E178 + 0x5C4), (_GXTexFmt)6);
         if (tmp != 0xFFFFFFFF) {
@@ -1070,8 +1049,9 @@ void AFX_BigBlur(float f, unsigned long idx, unsigned long) {
             fn_8033E060(4, 0, 0, 0, 0, 0, 2);
             fn_8020A740(0, 7, 0);
             fn_8021814C(4);
-            *(unsigned char*)(lbl_8054E1C8 + 0xA9) = 4;
-            fn_8033C280(4, lbl_8054E1C8);
+            char* rs = lbl_8054E1C8;
+            *(unsigned char*)(rs + 0xA9) = 4;
+            fn_8033C280(4, rs);
             WGL_SetNumIndStages(0);
             WGL_SetNumChans(0);
             GXSetTexCoordGen2(0, 1, 4, 0x1E, 0, 0x7D);
@@ -1105,54 +1085,42 @@ void AFX_BigBlur(float f, unsigned long idx, unsigned long) {
             fn_8033F8A0(3, 0, 0, 0, 1, 0);
             fn_8033F860(3, 7, 7, 7, 6);
             fn_8033F900(3, 0, 0, 0, 1, 0);
-            float step = f * lbl_8054F07C;
-            if (step > lbl_80550054) {
-                step = lbl_80550054;
+            f *= lbl_8054F07C;
+            if (f > lbl_80550054) {
+                f = lbl_80550054;
             }
-            float mul = lbl_8054F0DC;
-            float lim = lbl_8054FDF0;
-            for (;;) {
-                if (!(step > lim)) {
-                    break;
-                }
-                if (cur == 0xFFFFFFFF) {
+            while (f > 0.0015625f) {
+                if (idx == 0xFFFFFFFF) {
                     RB()->FB_CopyEFB(tmp, 2, first == 0, (_GXTexFmt)6, 0, 1);
                 }
                 float m1[12], m2[12], m3[12], m4[12];
-                PSMTXTrans(m1, step, lbl_8054F060, lbl_8054F060);
-                PSMTXTrans(m2, lbl_8054F060, -step, lbl_8054F060);
-                PSMTXTrans(m3, -step, lbl_8054F060, lbl_8054F060);
-                PSMTXTrans(m4, lbl_8054F060, step, lbl_8054F060);
+                PSMTXTrans(m1, f, lbl_8054F060, lbl_8054F060);
+                PSMTXTrans(m2, lbl_8054F060, -f, lbl_8054F060);
+                PSMTXTrans(m3, -f, lbl_8054F060, lbl_8054F060);
+                PSMTXTrans(m4, lbl_8054F060, f, lbl_8054F060);
                 GXLoadTexMtxImm(m1, 0x1E, 1);
                 GXLoadTexMtxImm(m2, 0x21, 1);
                 GXLoadTexMtxImm(m3, 0x24, 1);
                 GXLoadTexMtxImm(m4, 0x27, 1);
-                unsigned long sel = tmp;
-                if (cur != 0xFFFFFFFF) {
-                    sel = cur;
+                GXLoadTexObj((char*)RB() + (idx != 0xFFFFFFFF ? idx : tmp) * 0x28 + 0x10, 0);
+                f *= 0.5f;
+                if (f <= 0.0015625f) {
+                    break;
                 }
-                GXLoadTexObj((char*)RB() + sel * 0x28 + 0x10, 0);
-                step *= mul;
-                if (!(step == lim)) {
-                    if (cur != 0xFFFFFFFF) {
-                        _GXColor c = lbl_80550070;
-                        AFX_DrawQuad_Screen(lbl_8054F078, lbl_8054F078, c, lbl_8054F060, lbl_8054F060, lbl_8054F078, lbl_8054F078);
-                    } else {
-                        _GXColor c = lbl_80550070;
-                        AFX_DrawQuad_Screen(lbl_8054F078, lbl_8054F078, c, lbl_8054F1C8, lbl_8054F1C8, mul, mul);
-                    }
-                    first = 0;
-                    cur = 0xFFFFFFFF;
-                    continue;
+                if (idx != 0xFFFFFFFF) {
+                    AFX_DrawQuad_Screen(lbl_8054F078, lbl_8054F078, col, lbl_8054F060, lbl_8054F060, lbl_8054F078, lbl_8054F078);
+                } else {
+                    AFX_DrawQuad_Screen(lbl_8054F078, lbl_8054F078, col, lbl_8054F1C8, lbl_8054F1C8, 0.5f, 0.5f);
                 }
-                break;
+                first = 0;
+                idx = 0xFFFFFFFF;
             }
             fn_8021814C(1);
-            *(unsigned char*)(lbl_8054E1C8 + 0xA9) = 1;
-            fn_8033C280(1, lbl_8054E1C8);
+            rs = lbl_8054E1C8;
+            *(unsigned char*)(rs + 0xA9) = 1;
+            fn_8033C280(1, rs);
             GXSetTexCoordGen2(0, 1, 4, 0x3C, 0, 0x7D);
-            _GXColor c2 = lbl_80550070;
-            AFX_DrawQuad_Screen(lbl_8054F078, lbl_8054F078, c2, lbl_8054F060, lbl_8054F060, lbl_8054F078, lbl_8054F078);
+            AFX_DrawQuad_Screen(lbl_8054F078, lbl_8054F078, col, lbl_8054F060, lbl_8054F060, lbl_8054F078, lbl_8054F078);
             fn_8028797C(RB(), tmp);
         }
     }
@@ -1176,7 +1144,7 @@ inline __attribute__((always_inline)) void AFX_DrawQuadUV(float x0, float y0, fl
     GX_WG_F32 = x0; GX_WG_F32 = y1; GX_WG_F32 = -0.5f; GX_WG_F32 = 0.0f; GX_WG_F32 = 1.0f;
 }
 #define AFX_MAX(a, b) ((float)__fsel((a) - (b), (a), (b)))
-// NONMATCHING: 98.5% callee-saved f-register assignment and stack slot order of the loop color copies
+// NONMATCHING: 99.1% callee-saved f-register assignment of the pre-loop values and stack slot order of the loop color copies
 void AFX_RadialBlur(float amount, float b, float cx, float cy) {
     if (lbl_8054D268 != 0) {
         long n = 11;
@@ -1199,6 +1167,7 @@ void AFX_RadialBlur(float amount, float b, float cx, float cy) {
         float e3 = fn_80016250((cy - 1.0f) * (z - 1.0f));
         float ey = AFX_MAX(e2, e3);
         float ex = AFX_MAX(e0, e1);
+        float x0, x1, y0, y1;
         float m = AFX_MAX(ey, ex);
         AFX_PrepareBlending((_GXColorSrc)0, 1, 0, (_GXTevMode)0, (_GXBlendFactor)4, (_GXBlendFactor)5);
         RB()->FB_CopyEFB(tmp, 2, 0, (_GXTexFmt)6, 0, 0);
@@ -1218,10 +1187,10 @@ void AFX_RadialBlur(float amount, float b, float cx, float cy) {
             z = f32_Sqrt(z);
             w = f32_Sqrt(w);
             col.a = (unsigned char)(255.0f * (1.0f / (1.0f + w)));
-            float x0 = (-1.0f - cx) * z + cx;
-            float x1 = (1.0f - cx) * z + cx;
-            float y0 = (-1.0f - cy) * z + cy;
-            float y1 = (1.0f - cy) * z + cy;
+            x0 = (-1.0f - cx) * z + cx;
+            x1 = (1.0f - cx) * z + cx;
+            y0 = (-1.0f - cy) * z + cy;
+            y1 = (1.0f - cy) * z + cy;
             x0 *= 0.5f;
             x1 *= 0.5f;
             y0 *= 0.5f;
@@ -1242,6 +1211,7 @@ void AFX_RadialBlur(float amount, float b, float cx, float cy) {
     } else {
         long n = 11;
         _GXColor col = {0xFF, 0xFF, 0xFF, 0xFF};
+        float x0, x1, y0, y1;
         if (amount <= -1.0f || b <= 0.0f) {
             return;
         }
@@ -1267,10 +1237,10 @@ void AFX_RadialBlur(float amount, float b, float cx, float cy) {
             z = f32_Sqrt(z);
             w = f32_Sqrt(w);
             col.a = (unsigned char)(255.0f * (1.0f / (1.0f + w)));
-            float x0 = (-1.0f - cx) * z + cx;
-            float x1 = (1.0f - cx) * z + cx;
-            float y0 = (-1.0f - cy) * z + cy;
-            float y1 = (1.0f - cy) * z + cy;
+            x0 = (-1.0f - cx) * z + cx;
+            x1 = (1.0f - cx) * z + cx;
+            y0 = (-1.0f - cy) * z + cy;
+            y1 = (1.0f - cy) * z + cy;
             GXLoadTexObj((char*)RB() + tmp * 0x28 + 0x10, 0);
             AFX_DrawQuadUV(x0, y0, x1, y1, col);
         }
@@ -1401,7 +1371,6 @@ void AFX_Refract_End(AfxRefracParams* p) {
     p->s8 = 0xFFFFFFFF;
 }
 
-// NONMATCHING: 99.5% register choice (r0/r4) for the rectangle width/height reloads
 extern "C" void fn_80290D20(AFX_VP_* self, unsigned short a1, unsigned short a2, unsigned short a3, unsigned short a4) {
     if (a1 >= self->w10 || a2 >= self->h14 || a3 == 0 || a4 == 0) {
         self->x30 = 0;
@@ -1422,20 +1391,17 @@ extern "C" void fn_80290D20(AFX_VP_* self, unsigned short a1, unsigned short a2,
         self->x30 = 0;
         return;
     }
-    float sw = 2.0f * (float)self->q1c / (float)self->w10;
-    float sh = 2.0f * (float)self->q1e / (float)self->h14;
-    float ox = 2.0f * ((float)self->q18 / (float)self->w10 - 0.5f);
-    float oy = 2.0f * ((float)self->q1a / (float)self->h14 - 0.5f);
-    self->f28 = sw;
-    self->f2c = sh;
-    self->f20 = ox;
-    self->f24 = oy;
+    self->f28 = 2.0f * (float)self->q1c / (float)self->w10;
+    self->f2c = 2.0f * (float)self->q1e / (float)self->h14;
+    self->f20 = 2.0f * ((float)self->q18 / (float)self->w10 - 0.5f);
+    self->f24 = 2.0f * ((float)self->q1a / (float)self->h14 - 0.5f);
 }
 
-// NONMATCHING: 99.0% register choice for the lock store (li/add registers swapped)
-void AFX_S_External::u32_LockBuffer(unsigned long a, unsigned short b, unsigned short c, _GXTexFmt fmt) {
+// Locks a buffer slot and returns its index (0xFFFFFFFF when none is free).
+unsigned long AFX_S_External::u32_LockBuffer(unsigned long a, unsigned short b, unsigned short c, _GXTexFmt fmt) {
     unsigned long i = fn_80287638(buffers, a, b, c, fmt);
     if (i != 0xFFFFFFFF) {
         slot[i] = 1;
     }
+    return i;
 }

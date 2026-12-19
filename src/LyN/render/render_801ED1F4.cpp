@@ -32,7 +32,7 @@ extern "C" void fn_801ED1F4(oggpack_buffer* b) {
 }
 
 // oggpack_write(b, value, bits)
-// NONMATCHING: 99.6% mask base / ptr / endbit registers rotated in the first block; logic verified
+// NONMATCHING: 99.7% mask base / ptr registers swapped (r4/r5) in the first block; logic verified
 extern "C" void fn_801ED248(oggpack_buffer* b, unsigned long value, int bits) {
     if (b->endbyte + 4 >= b->storage) {
         b->buffer = (unsigned char*)fn_801E8C54(b->buffer, b->storage + 0x100);
@@ -40,10 +40,10 @@ extern "C" void fn_801ED248(oggpack_buffer* b, unsigned long value, int bits) {
         b->ptr = b->buffer + b->endbyte;
     }
 
+    int e = b->endbit;
     value &= lbl_8042B5D0[bits];
-    bits += b->endbit;
-
-    b->ptr[0] = b->ptr[0] | value << b->endbit;
+    bits += e;
+    b->ptr[0] = b->ptr[0] | value << e;
 
     if (bits >= 8) {
         b->ptr[1] = value >> (8 - b->endbit);
@@ -679,8 +679,9 @@ extern "C" void fn_801EF30C(vorbis_look_psy* p, float* seed, float* flr) {
 }
 
 // bark_noise_hybridmp
-// NONMATCHING: 91.5% the four for(;;)/break loops place the exit-edge pointer setup inline after the test in
-// the target (blt body; exit; b next) and the 0.f chain init uses fewer fmr; logic verified block by block
+// A, B, D (R) are deliberately uninitialised: the target has no initialisation code for them, so the
+// original relies on the first or second loop running at least once. The no-op `x = x;` in the break
+// blocks reproduces the target's block layout (exit edge placed before the loop body).
 extern "C" void fn_801EF48C(int n, const long* b, const float* f, float* noise,
                             const float offset, const int fixed) {
     float* N = (float*)__alloca(n * sizeof(*N));
@@ -693,10 +694,7 @@ extern "C" void fn_801EF48C(int n, const long* b, const float* f, float* noise,
     int i;
 
     int lo, hi;
-    float R = 0.f;
-    float A = 0.f;
-    float B = 0.f;
-    float D = 1.f;
+    float R, A, B, D;
     float w, x, y;
 
     tN = tX = tXX = tY = tXY = 0.f;
@@ -737,7 +735,7 @@ extern "C" void fn_801EF48C(int n, const long* b, const float* f, float* noise,
 
     for (i = 0, x = 0.f;; i++, x += 1.f) {
         lo = b[i] >> 16;
-        if (lo >= 0) break;
+        if (lo >= 0) { x = x; break; }
         hi = b[i] & 0xffff;
 
         tN = N[hi] + N[-lo];
@@ -759,7 +757,7 @@ extern "C" void fn_801EF48C(int n, const long* b, const float* f, float* noise,
     for (;; i++, x += 1.f) {
         lo = b[i] >> 16;
         hi = b[i] & 0xffff;
-        if (hi >= n) break;
+        if (hi >= n) { x = x; break; }
 
         tN = N[hi] - N[lo];
         tX = X[hi] - X[lo];
@@ -787,7 +785,7 @@ extern "C" void fn_801EF48C(int n, const long* b, const float* f, float* noise,
     for (i = 0, x = 0.f;; i++, x += 1.f) {
         hi = i + fixed / 2;
         lo = hi - fixed;
-        if (lo >= 0) break;
+        if (lo >= 0) { x = x; break; }
 
         tN = N[hi] + N[-lo];
         tX = X[hi] - X[-lo];
@@ -805,7 +803,7 @@ extern "C" void fn_801EF48C(int n, const long* b, const float* f, float* noise,
     for (;; i++, x += 1.f) {
         hi = i + fixed / 2;
         lo = hi - fixed;
-        if (hi >= n) break;
+        if (hi >= n) { x = x; break; }
 
         tN = N[hi] - N[lo];
         tX = X[hi] - X[lo];
