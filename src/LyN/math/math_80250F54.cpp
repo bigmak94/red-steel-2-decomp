@@ -121,6 +121,29 @@ struct K3D_skinGOM_ { char p0[0x68]; K3D_skinRec_ recs[4]; };
 // Template lookup result (fn_8022AAD8): u16 count at +2, pointer array at +0x0C.
 struct K3D_tplList_ { char p0[2]; unsigned short n2; char p4[8]; void** arr; };
 
+// Template object (virtual slot 16 = +0x48 returns its name; flag word at +4, bit 0: skipped).
+class K3D_tplObj_ {
+public:
+    virtual void vf0();
+    virtual void vf1();
+    virtual void vf2();
+    virtual void vf3();
+    virtual void vf4();
+    virtual void vf5();
+    virtual void vf6();
+    virtual void vf7();
+    virtual void vf8();
+    virtual void vf9();
+    virtual void vf10();
+    virtual void vf11();
+    virtual void vf12();
+    virtual void vf13();
+    virtual void vf14();
+    virtual void vf15();
+    virtual const char* Name();                             // slot 16 (+0x48)
+    unsigned long f04;
+};
+
 // GOM object as seen from the geometry list. Virtual slots: 4 = type, 10 = Apply, 11 = UnApply.
 class GOM_geo_ {
 public:
@@ -155,11 +178,18 @@ extern "C" void fn_80276D9C(void* aux);
 extern "C" void fn_80276D50(void* aux);
 extern "C" void fn_80276978(void* aux);
 extern "C" K3D_tplList_* fn_8022AAD8(void* t454, unsigned long i, unsigned long id, K3D_VisualInstance* vi);
-extern "C" void __ct__20K3D_geometric_OctreeFv(void* p);
+struct K3D_geometric_tt_ElementIT_;
+// Octree of a geometry (0x20 bytes, built by Build over the vertices and the elements).
+class K3D_geometric_Octree {
+public:
+    char p00[0x18];
+    unsigned short n18;                                     // +0x18 node count (0: nothing was built)
+    char p1a[0x20 - 0x1a];
+    void Build(unsigned long mode, unsigned long nVerts, MTH_tt_Vector3* verts, unsigned long nElems,
+               K3D_geometric_tt_ElementIT_* elems);
+};
+extern "C" K3D_geometric_Octree* __ct__20K3D_geometric_OctreeFv(void* p);   // returns this
 extern "C" void __dt__20K3D_geometric_OctreeFv(void* p, int flag);
-// Build__20K3D_geometric_OctreeFUlUl... (member template; alias until its declaration is written)
-extern "C" void fn_802A0FAC(void* oct, unsigned long mode, unsigned long nVerts, MTH_tt_Vector3* verts,
-                            unsigned long nElems, K3D_geoElem_* elems);
 
 // Template vector (data, count, max): the element type and the dtor/SetMaxSize follow the asm.
 template <class T, class U, int N>
@@ -180,7 +210,6 @@ TOOvector<T, U, N>::~TOOvector() {
 }
 
 template <class T, class U, int N>
-// NONMATCHING: 94% TriMandatoryNormals instance (its element size is assumed to be 8 bytes)
 bool TOOvector<T, U, N>::SetMaxSize(U n) {
     if (n != max) {
         if (count > n) {
@@ -199,12 +228,14 @@ bool TOOvector<T, U, N>::SetMaxSize(U n) {
 // Basic-normal info (0x24 bytes), allocated per geometry (K3D_geometric +0x38).
 class K3D_computeBasicNormalInfo {
 public:
-    struct TriMandatoryNormals { char p[8]; };
+    struct TriMandatoryNormals { char p[6]; };
     struct TriAdditionalNormals { char p[8]; };
     struct TriPos { char p[8]; };
     TOOvector<TriMandatoryNormals, unsigned long, 0> triMan;     // +0x00
     TOOvector<TriAdditionalNormals, unsigned long, 0> triAdd;    // +0x0C
     TOOvector<TriPos, unsigned long, 0> triPos;                  // +0x18
+    ~K3D_computeBasicNormalInfo() {}
+    static void operator delete(void* p) { fn_800403C4(lbl_804A807C, p); }
 };
 
 class K3D_geometric {
@@ -233,7 +264,7 @@ public:
     unsigned long count5C;                                  // +0x5C element count
     K3D_geoElem_* elems60;                                  // +0x60 elements (0x18 each)
     GOM_geo_* gomHead;                                      // +0x64 GOM list
-    void* octree68;                                         // +0x68 octree
+    K3D_geometric_Octree* octree68;                         // +0x68 octree
     char p6c[0x80 - 0x6c];
     K3D_geoGMat_* gmat80;                                   // +0x80 GMat table (count5C entries)
     char p84[0x94 - 0x84];
@@ -393,31 +424,27 @@ bool K3D_geometric::b_AreGlobalNormalsAllowed4Skin() {
 }
 
 // 0x80251308: find the template object of this element list whose name equals name.
-// NONMATCHING: 92% register allocation of the element and list loops (logic verified)
 void* K3D_geometric::FindTemplate(const char* name) {
-    if (lbl_8054E178->t454 == 0 || ((unsigned short*)lbl_8054E178->t454)[1] == 0) {
-        return 0;
-    }
-    unsigned long i = 0;
-    unsigned long j;
-    void* obj;
-    K3D_geoElem_* e = elems60;
-    K3D_geoElem_* end = elems60 + count5C;
-    K3D_tplList_* list;
-    for (; e < end; e++, i++) {
-        list = fn_8022AAD8(lbl_8054E178->t454, i, e->id, lbl_8054E178->vi430);
-        if (list == 0) {
-            continue;
-        }
-        for (j = 0; j < list->n2; j++) {
-            obj = list->arr[j];
-            if (obj == 0 || (*(unsigned long*)((char*)obj + 4) & 1)) {
+    if (lbl_8054E178->t454 != 0 && ((unsigned short*)lbl_8054E178->t454)[1] != 0) {
+        K3D_tplList_* list;
+        K3D_geoElem_* e = elems60;
+        K3D_geoElem_* end = elems60 + count5C;
+        K3D_tplObj_* obj;
+        unsigned long j;
+        unsigned long i = 0;
+        for (; e < end; e++, i++) {
+            list = fn_8022AAD8(lbl_8054E178->t454, i, e->id, lbl_8054E178->vi430);
+            if (list == 0) {
                 continue;
             }
-            void** vt = *(void***)obj;
-            const char* nm = ((const char* (*)(void*))vt[0x48 / 4])(obj);
-            if (name == nm) {
-                return obj;
+            for (j = 0; j < list->n2; j++) {
+                obj = (K3D_tplObj_*)list->arr[j];
+                if (obj == 0 || (obj->f04 & 1)) {
+                    continue;
+                }
+                if (name == obj->Name()) {
+                    return obj;
+                }
             }
         }
     }
@@ -425,11 +452,10 @@ void* K3D_geometric::FindTemplate(const char* name) {
 }
 
 // 0x80251400: total triangle count over the elements.
-// NONMATCHING: 96% loop shape (counted loop)
 unsigned long K3D_geometric::u32_GetNumberOfTriangles() {
-    unsigned long sum = 0;
     K3D_geoElem_* e = elems60;
     K3D_geoElem_* end = elems60 + count5C;
+    unsigned long sum = 0;
     for (; e < end; e++) {
         sum += e->count;
     }
@@ -530,7 +556,6 @@ void K3D_geometric::ComputeBV(MTH_tt_Vector3* a, MTH_tt_TrMatrix* b) {
 }
 
 // 0x8025169C: normals, bounding box and (optionally) the octree of the geometry.
-// NONMATCHING: 96% register allocation around the octree calls
 void K3D_geometric::ComputeThings(unsigned long build, unsigned long unused) {
     (void)unused;
     ComputeFaceNormals();
@@ -541,13 +566,15 @@ void K3D_geometric::ComputeThings(unsigned long build, unsigned long unused) {
     if (build != 0 && (flags20 & 0x8000) == 0) {
         if (octree68 == 0) {
             void* heap = fn_80007368(lbl_804A807C);
-            octree68 = fn_800400DC(lbl_804A807C, 0x20, *(void**)((char*)heap + 0x24));
-            if (octree68 != 0) {
-                __ct__20K3D_geometric_OctreeFv(octree68);
+            K3D_geometric_Octree* p =
+                (K3D_geometric_Octree*)fn_800400DC(lbl_804A807C, 0x20, *(void**)((char*)heap + 0x24));
+            if (p != 0) {
+                p = __ct__20K3D_geometric_OctreeFv(p);
             }
+            octree68 = p;
         }
-        fn_802A0FAC(octree68, 1, nVerts, verts, count5C, elems60);
-        if (*(unsigned short*)((char*)octree68 + 0x18) == 0) {
+        octree68->Build(1, nVerts, verts, count5C, (K3D_geometric_tt_ElementIT_*)elems60);
+        if (octree68->n18 == 0) {
             __dt__20K3D_geometric_OctreeFv(octree68, 1);
             octree68 = 0;
         }
@@ -555,28 +582,26 @@ void K3D_geometric::ComputeThings(unsigned long build, unsigned long unused) {
 }
 
 // 0x80251784: apply every GOM of the list (no-op when force is set).
-// NONMATCHING: 92% loop register allocation
 void K3D_geometric::ApplyGeometryModifiers(unsigned long force) {
-    if (force != 0) {
-        return;
-    }
-    for (GOM_geo_* g = gomHead; g != 0; g = g->next) {
-        g->geo = this;
-        if ((g->f04 & 1) == 0) {
-            g->Apply();
+    GOM_geo_* g = gomHead;
+    if (force == 0) {
+        for (; g != 0; g = g->next) {
+            g->geo = this;
+            if ((g->f04 & 1) == 0) {
+                g->Apply();
+            }
         }
     }
 }
 
 // 0x802517F0: unapply every GOM of the list (no-op when force is set).
-// NONMATCHING: 92% loop register allocation
 void K3D_geometric::UnApplyGeometryModifiers(unsigned long force) {
-    if (force != 0) {
-        return;
-    }
-    for (GOM_geo_* g = gomHead; g != 0; g = g->next) {
-        if ((g->f04 & 1) == 0) {
-            g->UnApply();
+    GOM_geo_* g = gomHead;
+    if (force == 0) {
+        for (; g != 0; g = g->next) {
+            if ((g->f04 & 1) == 0) {
+                g->UnApply();
+            }
         }
     }
 }
@@ -620,26 +645,29 @@ unsigned short K3D_geometric::GMatID(unsigned long mode, unsigned long elem, uns
 }
 
 // 0x80251964: per-vertex normals from the triangle faces (zeroed, accumulated, normalised).
-// NONMATCHING: 96% register allocation in the triangle loop
+// NONMATCHING: 98.2% register numbering only (face pointer / k / this and parameters swap with the loop locals; instructions and stack layout match)
 void K3D_geometric::ComputeVertexNormals(MTH_tt_Vector3* normals, MTH_tt_Vector3* v) {
     if (normals == 0) {
         return;
     }
     MTH_tt_Vector3* end = normals + nVerts;
+    unsigned long k;
+    K3D_geoElem_* e;
+    K3D_geoElem_* eend;
+    K3D_geoTri_* t;
     for (MTH_tt_Vector3* p = normals; p < end; p++) {
         fn_8001594C(p);
     }
-    if (v == 0) {
-        v = verts;
-    }
-    K3D_geoElem_* e = elems60;
-    K3D_geoElem_* eend = elems60 + count5C;
+    v = (v != 0) ? v : verts;
+    e = elems60;
+    eend = elems60 + count5C;
     for (; e < eend; e++) {
-        K3D_geoTri_* t = e->tris;
-        K3D_geoTri_* tend = t + e->count;
-        unsigned long k = 0;
+        K3D_geoTri_* tend;
+        t = e->tris;
+        tend = t + e->count;
+        k = 0;
         for (; t < tend; t++) {
-            MTH_tt_Vector3 t1, t2, face;
+            MTH_tt_Vector3 face, t1, t2;
             MTH_tt_Vector3* v0 = &v[t->a];
             MTH_tt_Vector3* v2 = &v[t->c];
             fn_80010CE0(&t1, v0, &v[t->b]);
@@ -670,36 +698,38 @@ MTH_tt_Vector3* K3D_geometric::pt_GetVertexNormals() {
 }
 
 // 0x80251B5C: allocate the face normal array of every element that has none (sets flag 0x4000).
-// NONMATCHING: 90% register allocation and frame size
 bool K3D_geometric::AllocFaceNormals() {
     bool any = false;
-    unsigned long i = 0;
-    unsigned long off = 0;
-    for (; i < count5C; i++, off += 0x18) {
-        char* base = (char*)elems60;
-        if (*(void**)(base + off + 0xc) == 0) {
+    unsigned long i;
+    for (i = 0; i < count5C; i++) {
+        if (elems60[i].nrm == 0) {
             any = true;
             flags20 |= 0x4000;
-            *(void**)(base + off + 0xc) = fn_8001CBD8(lbl_804A807C, *(unsigned long*)(base + off) * 12);
+            elems60[i].nrm = (MTH_tt_Vector3*)fn_8001CBD8(lbl_804A807C, elems60[i].count * 12);
         }
     }
     return any;
 }
 
 // 0x80251BF0: face normals of every triangle (only when flag 0x4000 is set).
-// NONMATCHING: 97% stack frame size (one less saved register)
+// NONMATCHING: 98.9% register numbering only (this / faceptr / e / eend swap with the loop locals; instructions and stack layout match)
 void K3D_geometric::ComputeFaceNormals() {
     if ((flags20 & 0x4000) == 0) {
         return;
     }
-    K3D_geoElem_* e = elems60;
-    K3D_geoElem_* eend = elems60 + count5C;
+    K3D_geoTri_* t;
+    K3D_geoTri_* tend;
+    K3D_geoElem_* e;
+    unsigned long k;
+    K3D_geoElem_* eend;
+    e = elems60;
+    eend = elems60 + count5C;
     for (; e < eend; e++) {
-        K3D_geoTri_* t = e->tris;
-        K3D_geoTri_* tend = t + e->count;
-        unsigned long k = 0;
+        t = e->tris;
+        tend = t + e->count;
+        k = 0;
         for (; t < tend; t++) {
-            MTH_tt_Vector3 t1, t2, face;
+            MTH_tt_Vector3 face, t1, t2;
             MTH_tt_Vector3* v0 = &verts[t->a];
             MTH_tt_Vector3* v2 = &verts[t->c];
             fn_80010CE0(&t1, v0, &verts[t->b]);
@@ -713,14 +743,13 @@ void K3D_geometric::ComputeFaceNormals() {
 }
 
 // 0x80251CF8: release the basic-normal info buffer.
-// NONMATCHING: 96% missing dead compare-and-branch after the null test
+// (delete expression: the destructor of the info class is force-inlined, hence the second null test.)
+#pragma push
+#pragma always_inline on
 void K3D_geometric::BasicNormalInfoDestroy() {
-    K3D_computeBasicNormalInfo* p = bni;
-    if (p != 0) {
-        p->triPos.~TOOvector();
-        p->triAdd.~TOOvector();
-        p->triMan.~TOOvector();
-        fn_800403C4(lbl_804A807C, p);
+    if (bni != 0) {
+        delete bni;
         bni = 0;
     }
 }
+#pragma pop
