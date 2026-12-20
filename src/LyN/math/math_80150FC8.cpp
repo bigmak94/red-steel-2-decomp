@@ -203,7 +203,7 @@ void COB_Vec3Add(COB_tt_Vector3* out, const COB_tt_Vector3* a, const COB_tt_Vect
 float MTH_f32_Vec3DotProduct(const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
 extern "C" void fn_80010CE0(MTH_tt_Vector3* out, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);   // out = a - b
 
-// NONMATCHING: 96.9% register/spill choices (list-grow count/capacity registers, dynFlag reload, one merged store); logic verified
+// NONMATCHING: 97.0% register/spill choices (list-grow count/capacity registers, dynFlag reload, one merged store); logic verified
 // 80150FC8: walks the navigation triangles from p1 to p2 (packed start triangle tri1, or found with NavTriGet)
 // and tests the walls of each triangle. Returns 1 when a wall blocks the segment (or the walk leaves the mesh),
 // 0 when p2's triangle tri2 is reached. w1/i1 and w2/i2 are the wall points the ends sit on (their two edges are
@@ -393,11 +393,11 @@ done:
     return ret;
 }
 
-// NONMATCHING: 99.8% register swap of the second-pass loop counters; logic verified
 // 801517D8: nearest wall hit on the segment from node `from` to node `to` (to = 0: a point along the wall the
 // node sits on, flags 1 = next point, 2 = mirrored direction). The hit (wall, point, distance, position) goes to
 // lbl_8054DEC8[0] / lbl_8054D190 / lbl_8054DECC / lbl_8054DEE0. Returns 1 when a wall is hit from the front.
 long COB::NavWallRayCast2(COB_tt_Layer* layer, COB_tt_NavNode_* from, COB_tt_NavNode_* to, unsigned long flags) {
+    unsigned short i;
     COB_tt_Vector3 p0;
     COB_tt_Vector3 p1;
     COB_tt_Vector3 d;
@@ -415,7 +415,6 @@ long COB::NavWallRayCast2(COB_tt_Layer* layer, COB_tt_NavNode_* from, COB_tt_Nav
     unsigned long ppb;
     long hit;
     long side;
-    unsigned short i;
     unsigned short j;
     unsigned short wi;
     unsigned short pi;
@@ -546,7 +545,7 @@ void COB_Vec3Copy(COB_tt_Vector3* d, const MTH_tt_Vector3* s);
 extern "C" void fn_801430D8(COB* self, unsigned long* a, unsigned long* b, float f, COB_tt_Vector3* d,
                             COB_tt_Vector3* e, float* g, COB_tt_Vector3* h);
 
-// NONMATCHING: 99.0% register coloring (dynFlag gets r31 instead of r24) and one fcmpu operand order; logic verified
+// NONMATCHING: 99.5% register coloring of the walk variables (startA/startB, pa/pb/ppa/ppb, wall index) only; logic verified
 // 80151CC4: world-space ray cast from `from` to `to` against the navigation walls of a layer. *tri is the start
 // triangle (packed, -1 = look it up; set to -1 when `from` is off the mesh, which counts as a hit). The nearest
 // hit goes to lbl_8054DEE0 (layer coordinates); then the triangles are walked again from the start towards the
@@ -571,9 +570,8 @@ extern "C" long fn_80151CC4(COB* self, COB_tt_Layer* layer, MTH_tt_Vector3* from
     unsigned long pb;
     unsigned long ppa;
     unsigned long ppb;
-    unsigned long dynFlag;
-    long hit;
     unsigned long mask;
+    long hit;
     float best;
     unsigned short i;
     unsigned short j;
@@ -602,13 +600,12 @@ extern "C" long fn_80151CC4(COB* self, COB_tt_Layer* layer, MTH_tt_Vector3* from
     } else {
         *tri = (unsigned char)ta | (tb << 8);
     }
-    dynFlag = flags & 8;
     best = 1.0f;
     startA = ta;
     startB = tb;
     hit = 0;
     mask = lbl_804B2AF0.u8;
-    if (dynFlag) {
+    if (flags & 8) {
         mask |= lbl_804B2AF0.u4BC;
     }
     lbl_8054DED0 = 0;
@@ -684,7 +681,7 @@ extern "C" long fn_80151CC4(COB* self, COB_tt_Layer* layer, MTH_tt_Vector3* from
             } else {
                 float c = lbl_804B2AF0.f1C[w->u6];
                 if (!c) goto record;
-                if (dynFlag == 0 || c <= 1.0f) continue;
+                if ((flags & 8) == 0 || c <= 1.0f) continue;
             }
         record:
             best = t;

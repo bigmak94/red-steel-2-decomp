@@ -69,6 +69,11 @@ public:
     void* handle;
 };
 
+// A class whose slot 0 is the deleting destructor (called by `delete p`).
+struct BVODel {
+    virtual ~BVODel();
+};
+
 // Virtual slots used by the WOL list and iterator code: v0 is vtable +0x8, slot k is at +0x8 + 4k.
 struct BVOV {
     virtual void v0(long flag);
@@ -120,7 +125,6 @@ WOL::RefIterator::~RefIterator() {
 // WOL child list: loader callback (kind table lbl_8044E1F0) and the list methods
 
 // Loads a WOL child list: header, handle, one child per entry (kinds 2 and 3 load; others report ERR4025).
-// NONMATCHING: 95% loop register allocation and the ERR branch layout differ (logic verified)
 extern "C" BVOList* fn_8017CB14(void* ref) {
     unsigned long tmp;
     BVOList* obj = (BVOList*)fn_8001CBD8(lbl_804A807C, 0x14);
@@ -136,10 +140,10 @@ extern "C" BVOList* fn_8017CB14(void* ref) {
     unsigned long i;
     for (i = 0; i < obj->count; i++) {
         e = (BVOEntry*)((char*)obj->handle + i * 12);
-        cb = 0;
-        if (e->kind >= 1 && e->kind <= 3) {
+        if (1 <= e->kind && e->kind <= 3) {
             cb = *(void**)(lbl_8044E1F0 + e->kind * 4);
         } else {
+            cb = 0;
             fn_800068C0("[ViD]ERR4025: Key $k%x in world list %x is a reference of an unkown kind.\n", e->key, obj->x4);
         }
         if (cb != 0) {
@@ -167,7 +171,6 @@ extern "C" long fn_8017C9EC(void* self) {
 }
 
 // Destroy: destroys the children (their slot 2), frees the child array and the handle, then deletes self.
-// NONMATCHING: 96% register allocation of the child loop differs (logic verified)
 extern "C" void fn_8017C9FC(void* self) {
     BVOList* l = (BVOList*)self;
     if (fn_80031E0C(self)) {
@@ -175,7 +178,7 @@ extern "C" void fn_8017C9FC(void* self) {
             for (unsigned long i = 0; i < l->count; i++) {
                 void* item = l->arr[i];
                 if (item != 0) {
-                    ((void (*)(void*))(*(void***)item)[4])(item);
+                    ((BVOV*)item)->v2();
                 }
             }
             fn_800403C4(lbl_804A807C, l->arr);
@@ -183,9 +186,7 @@ extern "C" void fn_8017C9FC(void* self) {
         if (l->handle != 0) {
             fn_800403C4(lbl_804A807C, l->handle);
         }
-        if (self != 0) {
-            ((void (*)(void*, long))(*(void***)self)[2])(self, 1);
-        }
+        delete (BVODel*)self;
     }
 }
 
@@ -221,14 +222,13 @@ extern "C" void* fn_8017CCB0(void* self, void* arg) {
 }
 
 // Deleting destructor of the iterator (slot 0).
-// NONMATCHING: 95% register use in the sub-iterator delete differs (logic verified)
 extern "C" void* fn_8017CD08(void* self, short flag) {
     BVOIter* it = (BVOIter*)self;
     if (it != 0) {
         BVOIter* sub = it->sub;
         it->vt = (void*)lbl_8044E218;
         if (sub != 0) {
-            ((void (*)(void*, long))(*(void***)sub)[2])(sub, 1);
+            delete (BVODel*)sub;
         }
         it->keys.~TOOvector();
         if (flag > 0) {
@@ -250,7 +250,7 @@ extern "C" void* fn_8017CD9C(void* self) {
 }
 
 // Update (slot 2): advances until a child key not yet visited is found, or the list ends.
-// NONMATCHING: 97% the found index is kept in a different register and the sub-iterator reload order differs (logic verified)
+// NONMATCHING: 99.4% only the scratch registers of the key search differ (count/data/p are r5/r4/r6, the target has r6/r5/r4) (logic verified)
 extern "C" void* fn_8017CDD4(void* self) {
     BVOIter* it = (BVOIter*)self;
     long r30;
@@ -282,13 +282,15 @@ extern "C" void* fn_8017CDD4(void* self) {
             unsigned long count = it->keys.count;
             unsigned long* data = it->keys.data;
             unsigned long* end = data + count;
-            long idx = -1;
+            long idx;
             for (unsigned long* p = data; p < end; p++) {
                 if (*p == key) {
                     idx = p - data;
-                    break;
+                    goto FOUND_IDX;
                 }
             }
+            idx = -1;
+        FOUND_IDX:
             found = (idx != -1);
             if (found == 0) {
                 long ok;
@@ -322,8 +324,8 @@ extern "C" void* fn_8017CDD4(void* self) {
 // HasMore (slot 3): a sub-iterator is active, or idx is inside the list.
 extern "C" long fn_8017CFB8(void* self) {
     BVOIter* it = (BVOIter*)self;
-    BVOList* w = it->w;
     long r4 = 0;
+    BVOList* w = it->w;
     if (it->sub != 0 || it->idx < w->count) {
         r4 = 1;
     }
@@ -432,7 +434,6 @@ void XMen_Smooth3Coords(TRG_tt_XMen_Trail_Memory_* p1, TRG_tt_XMen_Trail_Memory_
     fn_800EC5CC(&p1->v1, &p1->v1, &tmp, 0.5f);
 }
 
-// NONMATCHING: 99.8% register allocation of the store sequence (logic verified)
 void TRG::XMen_SetDefault() {
     p220 = xm;
     xm->flags04 = 0;
@@ -441,7 +442,7 @@ void TRG::XMen_SetDefault() {
     xm->thr1c = 0.0005f;
     xm->neg34 = -1;
     xm->mode = 0;
-    xm->last28 = 0;
+    xm->frame2c = 0;
     xm->hdr3c = 0;
     xm->mem40 = 0;
     xm->u18 = 0;
@@ -501,18 +502,18 @@ void TRG::XMen_Clear() {
     }
 }
 
-// NONMATCHING: 98% register allocation (one extra saved register) differs (logic verified)
 void TRG::XMen_Duplicate(TRG* other) {
+    unsigned long off;
+    unsigned long i;
     TRG_tt_XMen_Trail_* oldHdr = xm->hdr3c;
     memcpy(xm, other->xm, 0xc44);
     xm->hdr3c = oldHdr;
-    xm->mem40 = 0;
-    xm->u18 = 0;
+    // the ring and slot arrays are not shared: both pointers cleared; the zero is also the loop's byte offset
+    xm->u18 = (unsigned long*)(xm->mem40 = (TRG_tt_XMen_Trail_Memory_*)(off = 0));
     if (other->xm->hdr3c != 0) {
         xm->hdr3c = (TRG_tt_XMen_Trail_*)fn_800404E8(lbl_804A807C, xm->hdr3c, xm->count << 6);
         memset(xm->hdr3c, 0, xm->count << 6);
-        unsigned long i = 0;
-        unsigned long off = 0;
+        i = 0;
         while (i < xm->count) {
             ((TRG_tt_XMen_Trail_*)((char*)xm->hdr3c + off))->a00 = ((TRG_tt_XMen_Trail_*)((char*)other->xm->hdr3c + off))->a00;
             ((TRG_tt_XMen_Trail_*)((char*)xm->hdr3c + off))->w04 = ((TRG_tt_XMen_Trail_*)((char*)other->xm->hdr3c + off))->w04;
@@ -524,44 +525,39 @@ void TRG::XMen_Duplicate(TRG* other) {
     }
 }
 
-// NONMATCHING: 95% register allocation and loop shape differ (logic verified)
+// NONMATCHING: 99.5% only the saved registers of the loop offset and the hoisted constants are swapped (logic verified)
 void TRG::XMen_Reinit() {
+    unsigned long off;
+    char* m;
+    unsigned long k;
+    unsigned long slots;
+    TRG_tt_XMen_Trail_Memory_* mem;
+    unsigned long i;
+    TRG_tt_XMen_Trail_* h;
     p220 = xm;
-    unsigned long c = 1;
-    if (xm->count > 1) {
-        c = xm->count;
-    }
-    xm->count = c;
-    unsigned long sh = 1;
-    if (xm->shift30 > 1) {
-        sh = xm->shift30;
-    }
-    xm->shift30 = sh;
-    unsigned long sh4 = 4;
-    if (xm->shift30 <= 4) {
-        sh4 = xm->shift30;
-    }
-    xm->shift30 = sh4;
-    unsigned long slots = xm->count << xm->shift30;
+    xm->count = (xm->count > 1) ? xm->count : 1;
+    xm->shift30 = (xm->shift30 > 1) ? xm->shift30 : 1;
+    xm->shift30 = (xm->shift30 <= 4) ? xm->shift30 : 4;
+    slots = xm->count << xm->shift30;
     if (xm->mem40 == 0) {
         xm->mem40 = (TRG_tt_XMen_Trail_Memory_*)fn_8001CBD8(lbl_804A807C, slots * 0x18);
         xm->u18 = (unsigned long*)fn_8001CBD8(lbl_804A807C, slots << 2);
     }
-    TRG_tt_XMen_Trail_Memory_* mem = xm->mem40;
-    unsigned long i = 0;
-    unsigned long off = 0;
+    mem = xm->mem40;
+    i = 0;
+    off = 0;
     while (i < xm->count) {
-        TRG_tt_XMen_Trail_* h = (TRG_tt_XMen_Trail_*)((char*)xm->hdr3c + off);
-        char* m = fn_8006D108(obj, 1, 1);
+        h = (TRG_tt_XMen_Trail_*)((char*)xm->hdr3c + off);
+        m = fn_8006D108(obj, 1, 1);
         MTH_tt_Vector3 tmp;
         MTH_Matrix44Vec3Transform(&tmp, (const MTH_tt_Matrix44*)m, &h->p08);
         MTH_Vec3AddEqual(&tmp, (const MTH_tt_Vector3*)(m + 0x80));
-        for (unsigned long k = 0; k < (1UL << xm->shift30); k++) {
+        for (k = 0; k < (1UL << xm->shift30); k++) {
             VEC_AS(&mem->v0, &tmp);
             VEC_AS(&mem->v1, &tmp);
             mem++;
         }
-        ((TRG_tt_XMen_Trail_*)((char*)xm->hdr3c + off))->state20 = 1;
+        h->state20 = 1;
         i++;
         off += 0x40;
     }
@@ -569,22 +565,21 @@ void TRG::XMen_Reinit() {
 }
 
 // Bone position for trail header h: an axis chosen by xm->mode, offset by the header p08 and the object matrix.
-// NONMATCHING: 99% register allocation differs (logic verified)
 void TRG::XMen_GetBonePosFromNum(TRG_tt_XMen_Trail_* h, MTH_tt_Vector3* out0, MTH_tt_Vector3* out1, MTH_tt_Vector3* out2) {
     char* ident = (char*)MTH_gt_Matrix44Identity;
     VEC_AS(out0, ident + 0x30);
     switch (xm->mode) {
-    case 0:
-    case 6:
-        VEC_AS(out1, ident + 0x20);
+    case 2:
+    case 4:
+        VEC_AS(out1, ident + 0x00);
         break;
     case 1:
     case 5:
         VEC_AS(out1, ident + 0x10);
         break;
-    case 2:
-    case 4:
-        VEC_AS(out1, ident + 0x00);
+    case 0:
+    case 6:
+        VEC_AS(out1, ident + 0x20);
         break;
     case 3: {
         char* cam = (char*)fn_802A2B1C(lbl_8054E194);
@@ -627,8 +622,8 @@ struct XMenVecCopy { float f[3]; };
 // point, 3 freezes until the ring wraps back to it), resets the rings after a skipped frame, then in camera-facing
 // mode (mode 3) rebuilds each ring as a ribbon: average the two points, side vector = normalised
 // cross(camera axis, tangent), offset by +-width/2.
-// NONMATCHING: 98.6% register allocation only (the ring pointer is r25 everywhere in the target; locals declared
-// in the best order found); every instruction otherwise matches (logic verified)
+// NONMATCHING: 98.6% register allocation only (the ring pointer is r25 in all five loops of the target, `this` r22; a single
+// merged ring-pointer local and about 150 declaration orders did not reproduce it); every instruction otherwise matches (logic verified)
 void TRG::XMen_Render() {
     MTH_tt_Vector3 st_Dir;
     MTH_tt_Vector3 st_Pos;

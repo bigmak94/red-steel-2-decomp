@@ -201,70 +201,62 @@ void LIG::CheckParamsModifierLight(K3D_tt_LightModifier_* p) {
 }
 
 // ---- 0x800B7884: void LIG::CheckParams(): clamps the parameter block by light kind (jump table on +0xD8).
-// The other light (+0xF4), when set, gets the same clamp on its block (+0x14); kinds 10 and 11 copy one word
-// from this block into the other light's block afterwards.
-// NONMATCHING: 94.5% logic verified, jump table and block order follow the asm, scheduling differs
+// The light header sits at +0xDC (its parameter block pointer at +0x14); the other light (+0xF4), when set, gets
+// the same clamp on its block (+0x14); kinds 10 and 11 copy one word from this block into the other light's block
+// afterwards (the block pointer is read again after the second check, as in the original).
+// NONMATCHING: 96.5% logic verified, jump table and block order follow the asm; the original keeps the header
+// address (self + 0xDC) in a saved register (one `addi r31`), we fold it into every load
+struct LSub_ { char pad[0x14]; void* p14; void* p18; };
 extern "C" void fn_800B7884(void* self_) {
-    void* sub;
-    void* other;
     LIG* self = (LIG*)self_;
     unsigned char kind = LB(self, 0xD8);
-    other = LP(self, 0xF4);
+    void* other = LP(self, 0xF4);
+    LSub_* l = (LSub_*)((char*)self + 0xDC);
     switch (kind) {
     case 0:
-        sub = LP(self, 0xF0);
-        self->CheckParamsOmniRT((K3D_tt_LightOmni_*)sub);
+        self->CheckParamsOmniRT((K3D_tt_LightOmni_*)l->p14);
         if (other != 0) self->CheckParamsOmniRT((K3D_tt_LightOmni_*)LP(other, 0x14));
         break;
     case 3:
-        sub = LP(self, 0xF0);
-        self->CheckParamsDirectAttenuate((K3D_tt_LightDirectAttenuate_*)sub);
+        self->CheckParamsDirectAttenuate((K3D_tt_LightDirectAttenuate_*)l->p14);
         if (other != 0) self->CheckParamsDirectAttenuate((K3D_tt_LightDirectAttenuate_*)LP(other, 0x14));
         break;
     case 12:
-        sub = LP(self, 0xF0);
-        self->CheckParamsMultiDirectAttenuate((K3D_tt_LightMultiDirectAttenuate*)sub);
+        self->CheckParamsMultiDirectAttenuate((K3D_tt_LightMultiDirectAttenuate*)l->p14);
         if (other != 0) self->CheckParamsMultiDirectAttenuate((K3D_tt_LightMultiDirectAttenuate*)LP(other, 0x14));
         break;
     case 4:
-        sub = LP(self, 0xF0);
-        self->CheckParamsSpot((K3D_tt_LightSpot_*)sub);
+        self->CheckParamsSpot((K3D_tt_LightSpot_*)l->p14);
         if (other != 0) self->CheckParamsSpot((K3D_tt_LightSpot_*)LP(other, 0x14));
         break;
     case 5:
-        sub = LP(self, 0xF0);
-        self->CheckParamsBoxDir((K3D_tt_LightBoxDir_*)sub);
+        self->CheckParamsBoxDir((K3D_tt_LightBoxDir_*)l->p14);
         if (other != 0) self->CheckParamsBoxDir((K3D_tt_LightBoxDir_*)LP(other, 0x14));
         break;
     case 6:
-        sub = LP(self, 0xF0);
-        self->CheckParamsBoxEnv((K3D_tt_LightBoxEnv_*)sub);
+        self->CheckParamsBoxEnv((K3D_tt_LightBoxEnv_*)l->p14);
         if (other != 0) self->CheckParamsBoxEnv((K3D_tt_LightBoxEnv_*)LP(other, 0x14));
         break;
     case 7:
-        sub = LP(self, 0xF0);
-        self->CheckParamsSphereEnv((K3D_tt_LightSphereEnv_*)sub);
+        self->CheckParamsSphereEnv((K3D_tt_LightSphereEnv_*)l->p14);
         if (other != 0) self->CheckParamsSphereEnv((K3D_tt_LightSphereEnv_*)LP(other, 0x14));
         break;
     case 9:
-        sub = LP(self, 0xF0);
-        self->CheckParamsSunLight((K3D_tt_LightSun_*)sub);
+        self->CheckParamsSunLight((K3D_tt_LightSun_*)l->p14);
         if (other != 0) self->CheckParamsSunLight((K3D_tt_LightSun_*)LP(other, 0x14));
         break;
     case 10:
-        sub = LP(self, 0xF0);
-        self->CheckParamsDepthDarkLight((K3D_tt_LightDepthDark_*)sub);
+        self->CheckParamsDepthDarkLight((K3D_tt_LightDepthDark_*)l->p14);
         if (other != 0) {
             self->CheckParamsDepthDarkLight((K3D_tt_LightDepthDark_*)LP(other, 0x14));
-            *(unsigned long*)LP(other, 0x14) = *(unsigned long*)sub;
+            *(unsigned long*)LP(other, 0x14) = *(unsigned long*)l->p14;
         }
         break;
     case 11:
-        sub = LP(self, 0xF0);
-        self->CheckParamsModifierLight((K3D_tt_LightModifier_*)sub);
+        self->CheckParamsModifierLight((K3D_tt_LightModifier_*)l->p14);
         if (other != 0) {
             self->CheckParamsModifierLight((K3D_tt_LightModifier_*)LP(other, 0x14));
-            *(unsigned long*)LP(other, 0x14) = *(unsigned long*)sub;
+            *(unsigned long*)LP(other, 0x14) = *(unsigned long*)l->p14;
         }
         break;
     default:
