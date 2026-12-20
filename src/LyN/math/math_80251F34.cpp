@@ -387,8 +387,10 @@ void MTH_Vec3CrossProduct(MTH_tt_Vector3* out, const MTH_tt_Vector3* a, const MT
 void MTH_Vec3AddEqual(MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
 void MTH_Vec3NormalizeEqual(MTH_tt_Vector3* v);
 
-// NONMATCHING: 98.3% saved-register assignment only (the target colours outEnd/e/eEnd/tri/triEnd before the
-// parameters out/in/this); instruction sequence and stack slots match
+// NONMATCHING: 98.4% saved-register assignment only (the target colours outEnd/e/eEnd/tri/triEnd before the
+// parameters out/in/this); instruction sequence and stack slots match. Tried without effect: uninitialised or
+// function-scope declarations of the pointer locals, local copies of in/out, a separate final-loop pointer, an
+// inline helper for the triangle body (autoperm, 110 compiles, found nothing).
 void K3D_geometric::ComputeBasicNormals(const MTH_tt_Vector3* in, MTH_tt_Vector3* out) {
     MTH_tt_Vector3 nrm;
     MTH_tt_Vector3 t1;
@@ -464,10 +466,10 @@ void K3D_geometric::ComputeBasicNormals(const MTH_tt_Vector3* in, MTH_tt_Vector3
             unsigned short* triEnd = (unsigned short*)((char*)tri + e->count * 12);
             for (; tri < triEnd; tri = (unsigned short*)((char*)tri + 12)) {
                 K3D_computeBasicNormalInfo* inf = (K3D_computeBasicNormalInfo*)p38;
-                unsigned short cnt16 = 0;
                 unsigned short ea = tri[0];
                 unsigned short eb = tri[1];
                 unsigned short ec = tri[2];
+                unsigned short cnt16 = 0;
                 for (int k = 0; k < 3; k++) {
                     VIN* vin = &tmp.data[tri[k]];
                     for (long q = 0; q < (long)vin->count; q++) {
@@ -807,8 +809,10 @@ K3D_geometric* K3D_geometric::po_Duplicate(const K3D_geometric* orig) {
 }
 
 // ---- K3D_geometric::FreeMesh (0x80253260, 320 bytes) ----
-// NONMATCHING: 99.9% only the register of the element-loop end pointer (r28, the target keeps it in r30)
 void K3D_geometric::FreeMesh() {
+    K3D_geometric_tt_Element<char>* e;
+    K3D_geometric_tt_Element<char>* end;
+    unsigned long i;
     InvalidateAllColorVertexBuffer();
     RemoveVertexBuffers();
     if (p2C != 0) {
@@ -829,15 +833,14 @@ void K3D_geometric::FreeMesh() {
     p58 = 0;
     n54 = 0;
     if (recs48 != 0) {
-        for (unsigned long i = 0; i < n44; i++) {
+        for (i = 0; i < n44; i++) {
             K3D_Free(recs48[i].a0C);
         }
         K3D_Free(recs48);
     }
     recs48 = 0;
     n44 = 0;
-    K3D_geometric_tt_Element<char>* end;
-    K3D_geometric_tt_Element<char>* e = p60;
+    e = p60;
     if (e != 0) {
         end = e + n5C;
         for (; e < end; e++) {
@@ -851,7 +854,6 @@ void K3D_geometric::FreeMesh() {
 }
 
 // ---- K3D_geometric::DestroyContent (0x802533A0, 200 bytes): static, releases everything but the sub-object ----
-// NONMATCHING: 91.6% the target keeps the 0 stored to +0x64/+0x68 in a saved register across the octree calls
 void K3D_geometric::DestroyContent(K3D_geometric* g) {
     g->ProximityDestroy();
     g->GMatDestroy();
@@ -867,8 +869,8 @@ void K3D_geometric::DestroyContent(K3D_geometric* g) {
     if (g->octree68 != 0) {
         fn_802A14F4(g->octree68);
         __dt__20K3D_geometric_OctreeFv(g->octree68, 1);
+        g->octree68 = 0;
     }
-    g->octree68 = 0;
     if (g->bv14 != 0) {
         g->bv14->Release();
         g->bv14 = 0;

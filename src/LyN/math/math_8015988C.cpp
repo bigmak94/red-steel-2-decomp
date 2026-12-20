@@ -370,13 +370,15 @@ extern "C" void fn_8015A480(COB* self, long layer, long tri, unsigned long k, MT
     }
 }
 
-// NONMATCHING: 99.1% register numbering only (the pool pointer lands in r5 instead of r6)
+// Address of vertex i of the geometry's position pool. Written as an inline accessor (the pool pointer then keeps its
+// own register, like the target); straight-line, so CodeWarrior inlines it.
+static inline MTH_tt_Vector3* COB_PoolAt(COB* c, unsigned long i) { return &c->geo->pool[i]; }
+
 extern "C" void fn_8015A630(COB* self, long layer, long tri, long k, MTH_tt_Vector3* out) {
     unsigned long i7, i8, i9;
     fn_8015A3E0(self, layer, tri, k, &i7, &i8, &i9);
-    MTH_tt_Vector3* pool = self->geo->pool;
-    MTH_M_VecCopy(out, &pool[i8]);
-    fn_80010CE0(out, out, &pool[i7]);
+    MTH_M_VecCopy(out, COB_PoolAt(self, i8));
+    fn_80010CE0(out, out, COB_PoolAt(self, i7));
 }
 
 // Closest point of the triangle (vertices P0,P1,P2 from the vertex record) to point out, computed from the
@@ -384,7 +386,8 @@ extern "C" void fn_8015A630(COB* self, long layer, long tri, long k, MTH_tt_Vect
 extern "C" long fn_8001DA6C(MTH_tt_Vector3* o, MTH_tt_Vector3* a, MTH_tt_Vector3* b, MTH_tt_Vector3* c,
                             MTH_tt_Vector3* n, unsigned long flag);
 
-// NONMATCHING: 99.2% register numbering only (nrm/vi swap r30/r31, len/best swap f30/f31)
+// NONMATCHING: 99.2% register numbering only (nrm/vi swap r30/r31, len/best swap f30/f31). Insensitive to declaration
+// order, init-expression forms, block-scoped len/s, pool accessor, extra uses, optimizer pragmas.
 extern "C" void fn_8015A6B0(COB* self, long layer, long tri, MTH_tt_Vector3* p, MTH_tt_Vector3* out) {
     unsigned short* vi = (unsigned short*)(self->geo->grp[layer].verts + tri * 0xC);
     MTH_tt_Vector3* nrm = (MTH_tt_Vector3*)self->geo->grp[layer].nrm + tri;
