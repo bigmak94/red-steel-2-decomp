@@ -1534,7 +1534,7 @@ extern "C" long fn_800A313C(DYN* self, long a, MTH_tt_Vector3* p0, MTH_tt_Vector
     vel = (MTH_tt_Vector3*)(s + 0x7c);
     vel *= *(float*)(s + 0x88);
     if (Wml::FindIntersection(tri, Wml::Vector3<float>(0.0f, 0.0f, 0.0f), *(Wml::Sphere3<float>*)(s + 0x264), vel,
-                              tfirst, 3.4028235e38f, quantity, pts) &&
+                              tfirst, 3.402822e38f, quantity, pts) &&
         tfirst <= 1.0f) {
         if (quantity == 666) {
             fl |= 1;
@@ -1647,7 +1647,7 @@ extern "C" long fn_800A360C(DYN* self, long a, MTH_tt_Vector3* p0, MTH_tt_Vector
     vel = (MTH_tt_Vector3*)(s + 0x7c);
     vel *= *(float*)(s + 0x88);
     if (Wml::FindIntersection(tri, Wml::Vector3<float>(0.0f, 0.0f, 0.0f), *(Wml::Box3<float>*)(s + 0x274), vel,
-                              tfirst, 3.4028235e38f, quantity, pts) &&
+                              tfirst, 3.402822e38f, quantity, pts) &&
         tfirst <= 1.0f) {
         if (tfirst > 0.0f && tfirst < 0.001f) {
             tfirst = 0.0f;
