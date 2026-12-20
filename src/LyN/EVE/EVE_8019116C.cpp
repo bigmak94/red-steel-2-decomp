@@ -295,7 +295,6 @@ extern "C" void fn_80191294(void* a, EVE_tt_Item* it, void* b, EVE_tt_Param* p) 
     }
 }
 
-// NONMATCHING: 95.7% scheduling of the quaternion blend factor loads (k0/k1 times vs kindC); logic verified
 // 0x80191534: evaluate the track channels at time t and build the object's transform: translation (vec, out+0x80)
 // from channel 2, rotation (quaternion, out+0x0..) from channel 3.
 extern "C" void fn_80191534(MTH_tt_TrMatrix* out, unsigned short ch, EVE_tt_ListTracks* lt, float t) {
@@ -375,8 +374,9 @@ extern "C" void fn_80191534(MTH_tt_TrMatrix* out, unsigned short ch, EVE_tt_List
         k0 = (EVE_tt_Key*)fn_80196688(trk, r28);
         if (f31 > lbl_8054F238) {
             k1 = (EVE_tt_Key*)fn_80196688(trk, (unsigned short)(r28 + 1));
-            MTH_QuaternionBlend(&m, (const MTH_tt_Quaternion*)k0->q, (const MTH_tt_Quaternion*)k1->q,
-                                f31 / ((float)lt->kindC * (float)(k1->time - k0->time)));
+            float kc = (float)lt->kindC;
+            float dt = (float)(k1->time - k0->time);
+            MTH_QuaternionBlend(&m, (const MTH_tt_Quaternion*)k0->q, (const MTH_tt_Quaternion*)k1->q, f31 / (kc * dt));
         } else {
             MTH_QuaternionToMatrix44(&m, (const MTH_tt_Quaternion*)k0->q);
         }
@@ -681,8 +681,8 @@ struct ViD {                           // lbl_8054DD84
 };
 #define EVE_M_Objs(lp) (*(EVE_tt_ObjArray**)((char*)(lp) + 0x1c))
 
-// NONMATCHING: 98.4% the original re-extends the key index (clrlwi) after the first item lookup, and the last test
-// branches to the PlayAnimation call; logic verified
+// NONMATCHING: 98.9% the original re-extends the key index (clrlwi r27) at the join before the second item lookup and at the
+// two (int)idx < count8 - 1 tests (3 extra clrlwi); every other instruction matches; logic verified
 // 0x80192248: AnimationEvent_Play: mark the object's modifiers, bring the player to the track's current item (time test on
 // the item's curve), re-bind the parameters and play the item's animation when it changed.
 void EVE::AnimationEvent_Play(EVE_tt_ListTracks* lt, EVE_tt_Track* tr, EVE_tt_BaseEvent* ev, EVE_tt_ListParams* lp, EVE_tt_Param* p,
@@ -703,6 +703,7 @@ void EVE::AnimationEvent_Play(EVE_tt_ListTracks* lt, EVE_tt_Track* tr, EVE_tt_Ba
     float f3;
     float len;
     float sum;
+    EVE_tt_ListTracks* nl;
     if (EVE_M_Objs(lp)->po_GetObjById(tr->u1e) == 0) {
         return;
     }
@@ -759,13 +760,14 @@ void EVE::AnimationEvent_Play(EVE_tt_ListTracks* lt, EVE_tt_Track* tr, EVE_tt_Ba
     }
     EVE::AnimationEvent_SetPlayerEvent(p, p->u4);
     if (newLt == 0) {
-        EVE::AnimationEvent_UpdateParameters((OBJ*)EVE_M_Objs(lp)->po_GetObjById(tr->u1e), oldLt,
-                                             (EVE_tt_ListTracks*)EVE::AnimationEvent_pt_GetAnimation(lt, tr, p->u4),
+        nl = (EVE_tt_ListTracks*)EVE::AnimationEvent_pt_GetAnimation(lt, tr, p->u4);
+        EVE::AnimationEvent_UpdateParameters((OBJ*)EVE_M_Objs(lp)->po_GetObjById(tr->u1e), oldLt, nl,
                                              *(EVE_tt_ListParams**)&pl->c);
     }
-    if ((int)idx < (int)tr->count8 - 1 && item != 0 && (((EVE_tt_TrkItem*)item)->u2 & 0x2) == 0) {
-        EVE::AnimationEvent_PlayAnimation(o, tr, p, 0, 0, playFlag, lt);
+    if ((int)idx >= (int)tr->count8 - 1 || item == 0 || (((EVE_tt_TrkItem*)item)->u2 & 0x2) != 0) {
+        return;
     }
+    EVE::AnimationEvent_PlayAnimation(o, tr, p, 0, 0, playFlag, lt);
 }
 
 // 0x80192628: object lookup by id, 0 when out of range.
@@ -906,7 +908,8 @@ extern "C" void fn_8019277C(EVE_tt_ListTracks* lt, EVE_tt_Track* tr, EVE_tt_Slot
     fn_80086DD0(md, lbl_8054F060);
 }
 
-// NONMATCHING: 98.6% register order of the point pointer a vs the parameters; logic verified
+// NONMATCHING: 98.8% GPR numbering only: the target colours the point pointer a (r29) before the parameters (r24-r28), ours after them (a = r24);
+// every other instruction matches (float registers of the lerp block fixed by the declaration order); logic verified
 // 0x80192A80: interpolated event update: the event's time (or a flagged test on it) picks a point or lerps two points
 // (track points a / b), optionally through the control points of the event; then the object's translation is set.
 struct EVE_tt_INTevent { unsigned short kind0; unsigned short flags2; void* p4; };   // interpolated event, p4 = EVE_tt_INText2 when extended
@@ -981,7 +984,7 @@ extern "C" void fn_80192A80(EVE_tt_Track* tr, EVE_tt_INTevent* ev, void* ctx, EV
                     register MTH_tt_Vector3* pb = b;
                     register float rt = t;
                     register float rk = lbl_8054F078 - t;
-                    register float az, axy, bxy, bz, dz;
+                    register float bz, dz, az, axy, bxy;
                     asm {
                         psq_l az, 8(a), 1, 0
                         psq_l axy, 0(a), 0, 0

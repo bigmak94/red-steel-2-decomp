@@ -290,11 +290,12 @@ extern "C" char* fn_8009D664(char* self) {
     return self + 4;
 }
 
-// NONMATCHING: 94.2% second TBO::b_GetAABox argument: target reuses the pool base in r3 and leaves r4 stale (logic verified)
 // ---- 0x8009D73C: pops an object, stores TBO::b_GetAABox(vm) at +0x5c; returns self + 4
+// b_GetAABox pops its handle from the VM pointer stack and ignores its (box, id) parameters; the original passes none
+// (r3/r4 just hold leftovers), so it is called through a no-argument function pointer here. A PC port can pass dummies.
 extern "C" char* fn_8009D73C(char* self) {
     char* obj;
     TBL_TAKE_POP(obj);
-    *(void**)(obj + 0x5c) = TBO::b_GetAABox((MTH_tt_Box*)((char*)lbl_8054DDF0 + 0x20000), (unsigned long)((char*)lbl_8054DDF0 + 0x20000));
+    *(void**)(obj + 0x5c) = ((MTH_tt_Box* (*)())TBO::b_GetAABox)();   // callee ignores its (box, id) arguments: the target sets none
     return self + 4;
 }

@@ -558,20 +558,8 @@ template<> bool Wml::TestIntersection<float>(const Wml::Segment3<float>& rkSeg, 
     return Wml::TestIntersection<float>(rkSeg, kCapsule);
 }
 
-// 8000AF8C: segment against moving sphere. Static test first (the sphere already touches the segment: rfTFirst = -1,
-// riQuantity = 0x29B as a "static contact" marker); else the sphere center path (center, sphere velocity - segment
-// velocity) is intersected with the capsule (segment, sphere radius); the first contact time gives the sphere and
-// segment positions and the contact point on the moved segment. fTMax is unused. When the normalized rkNormal points
-// down (z < -0.9) riQuantity is set to 0x29B again (the two end-to-center vectors kA / kB computed there are unused).
-// NONMATCHING: 99.8% stack slot order (the static part was an inlined helper in the original; written in place)
-template<> bool Wml::FindIntersection<float>(const Wml::Segment3<float>& rkSeg, const Wml::Vector3<float>& rkSegVel,
-                                             const Wml::Sphere3<float>& rkSphere, const Wml::Vector3<float>& rkSphereVel,
-                                             float& rfTFirst, float fTMax, int& riQuantity, Wml::Vector3<float>* akPoint,
-                                             const Wml::Vector3<float>& rkNormal) {
-    Wml::Vector3<float> kOrigin, kEnd, kSphC, kA, kB, kN;
-
-    // static test: the sphere already touches the segment; akPoint = midpoint of the two crossings, the crossing,
-    // or the projected sphere center
+// static part of the moving segment / sphere test, an inlined helper in the original (its locals sit below the caller's)
+static inline __attribute__((always_inline)) bool SegSphereStatic(const Wml::Segment3<float>& rkSeg, const Wml::Sphere3<float>& rkSphere, Wml::Vector3<float>* akPoint) {
     bool bResult;
     {
         Wml::Vector3<float> kDiff = SegOrigin(rkSeg) - SphCenter(rkSphere);
@@ -614,6 +602,22 @@ template<> bool Wml::FindIntersection<float>(const Wml::Segment3<float>& rkSeg, 
             }
         }
     }
+    return bResult;
+}
+
+// 8000AF8C: segment against moving sphere. Static test first (the sphere already touches the segment: rfTFirst = -1,
+// riQuantity = 0x29B as a "static contact" marker); else the sphere center path (center, sphere velocity - segment
+// velocity) is intersected with the capsule (segment, sphere radius); the first contact time gives the sphere and
+// segment positions and the contact point on the moved segment. fTMax is unused. When the normalized rkNormal points
+// down (z < -0.9) riQuantity is set to 0x29B again (the two end-to-center vectors kA / kB computed there are unused).
+// (the static part is an always_inline helper, SegSphereStatic above: its locals sit below the caller's, as in the original)
+template<> bool Wml::FindIntersection<float>(const Wml::Segment3<float>& rkSeg, const Wml::Vector3<float>& rkSegVel,
+                                             const Wml::Sphere3<float>& rkSphere, const Wml::Vector3<float>& rkSphereVel,
+                                             float& rfTFirst, float fTMax, int& riQuantity, Wml::Vector3<float>* akPoint,
+                                             const Wml::Vector3<float>& rkNormal) {
+    Wml::Vector3<float> kOrigin, kEnd, kSphC, kA, kB, kN;
+
+    bool bResult = SegSphereStatic(rkSeg, rkSphere, akPoint);
     if (bResult) {
         rfTFirst = -1.0f;
         riQuantity = 0x29b;
@@ -905,113 +909,11 @@ template<> bool NoIntersect<float>(float fTMax, float fSpeed, float fMin0, float
     return false;
 }
 
-// 8000C210: moving triangle against moving box, first contact time and contact set. Separating axes: the triangle
-// normal, the 3 box axes (remembering a box axis parallel to the normal), then either the 9 edge x axis products or,
-// for a coplanar box axis, the 3 edge x normal products, and the 3 velocity x axis products; AxisFind keeps the
-// configurations of the last axis that pushed rfTFirst. Then both shapes are moved to rfTFirst and the contact set
-// is built from the projection maps (FindContactSet, inlined): a vertex, a box corner, edge-edge, edge-face,
-// face-edge or face-face. Note: the moved triangle akNewV only has two vertices computed (index 2 reads past it),
-// and the RIGHT edge-face case fills 3 of the 4 box face corners.
-// NONMATCHING: 99.0% stack slot order (FindContactSet was an inlined function in the original; written in place)
-template<> bool Wml::FindIntersection<float>(const Wml::Triangle3<float>& rkTri, const Wml::Vector3<float>& rkTriVelocity,
-                                             const Wml::Box3<float>& rkBox, const Wml::Vector3<float>& rkBoxVelocity,
-                                             float& rfTFirst, float fTMax, int& riQuantity, Wml::Vector3<float>* akP) {
-    // triangle vertices
-    Wml::Vector3<float> akV[3] = {
-        TriOrigin(rkTri),
-        TriOrigin(rkTri) + TriEdge0(rkTri),
-        TriOrigin(rkTri) + TriEdge1(rkTri)
-    };
-
-    // velocity relative to the triangle
-    Wml::Vector3<float> kVel = rkBoxVelocity - rkTriVelocity;
-
-    rfTFirst = 0.0f;
-    float fTLast = 3.40282205e38f;
-    Wml::ContactSide eSide = Wml::NONE;
-    Wml::ContactConfig<float> kTriContact, kBoxContact;
-
-    // edges and normal
-    Wml::Vector3<float> akE[3] = { akV[1] - akV[0], akV[2] - akV[1], akV[0] - akV[2] };
-    Wml::Vector3<float> kN = akE[0].Cross(akE[1]);
-    {
-        Wml::ContactConfig<float> kTriCfg, kBoxCfg;
-        Wml::GetTriConfiguration<float>(kN, akV, kTriCfg);
-        Wml::GetBoxConfiguration<float>(kN, rkBox, kBoxCfg);
-        if (!Wml::AxisFind<float>(kVel, kN, kTriCfg, kBoxCfg, eSide, kTriContact, kBoxContact, rfTFirst, fTLast, fTMax)) {
-            return false;
-        }
-    }
-
-    Wml::Vector3<float> kAxis;
-    int iCoplanar = -1;  // box axis parallel to the triangle normal
-    int i0, i1;
-    for (i0 = 0; i0 < 3; i0++) {
-        kAxis = rkBox.Axis(i0);
-        Wml::ContactConfig<float> kTriCfg, kBoxCfg;
-        Wml::GetTriConfiguration<float>(kAxis, akV, kTriCfg);
-        Wml::GetBoxConfiguration<float>(kAxis, rkBox, kBoxCfg);
-        if (!Wml::AxisFind<float>(kVel, kAxis, kTriCfg, kBoxCfg, eSide, kTriContact, kBoxContact, rfTFirst, fTLast, fTMax)) {
-            return false;
-        }
-        // sin(angle(normal, axis)) < epsilon
-        float fNdA = kN.Dot(kAxis);
-        float fNdN = kN.SquaredLength();
-        float fAdA = kAxis.SquaredLength();
-        float fSin = Wml::Math<float>::Sqrt(Wml::Math<float>::FAbs(1.0f - fNdA * fNdA / (fNdN * fAdA)));
-        if (fSin < 0.0000001f) {
-            iCoplanar = i0;
-        }
-    }
-
-    if (iCoplanar == -1) {
-        // triangle edges x box axes
-        for (i0 = 0; i0 < 3; i0++) {
-            for (i1 = 0; i1 < 3; i1++) {
-                kAxis = akE[i0].Cross(rkBox.Axis(i1));
-                Wml::ContactConfig<float> kTriCfg, kBoxCfg;
-                Wml::GetTriConfiguration<float>(kAxis, akV, kTriCfg);
-                Wml::GetBoxConfiguration<float>(kAxis, rkBox, kBoxCfg);
-                if (!Wml::AxisFind<float>(kVel, kAxis, kTriCfg, kBoxCfg, eSide, kTriContact, kBoxContact, rfTFirst, fTLast, fTMax)) {
-                    return false;
-                }
-            }
-        }
-    } else {
-        // triangle edges x the coplanar box axis (the normal)
-        for (i0 = 0; i0 < 3; i0++) {
-            kAxis = akE[i0].Cross(kN);
-            Wml::ContactConfig<float> kTriCfg, kBoxCfg;
-            Wml::GetTriConfiguration<float>(kAxis, akV, kTriCfg);
-            Wml::GetBoxConfiguration<float>(kAxis, rkBox, kBoxCfg);
-            if (!Wml::AxisFind<float>(kVel, kAxis, kTriCfg, kBoxCfg, eSide, kTriContact, kBoxContact, rfTFirst, fTLast, fTMax)) {
-                return false;
-            }
-        }
-    }
-
-    // velocity x box axes
-    for (i0 = 0; i0 < 3; i0++) {
-        kAxis = kVel.Cross(rkBox.Axis(i0));
-        Wml::ContactConfig<float> kTriCfg, kBoxCfg;
-        Wml::GetTriConfiguration<float>(kAxis, akV, kTriCfg);
-        Wml::GetBoxConfiguration<float>(kAxis, rkBox, kBoxCfg);
-        if (!Wml::AxisFind<float>(kVel, kAxis, kTriCfg, kBoxCfg, eSide, kTriContact, kBoxContact, rfTFirst, fTLast, fTMax)) {
-            return false;
-        }
-    }
-
-    if (rfTFirst < 0.0f || eSide == Wml::NONE) {
-        return false;
-    }
-
-    // contact set (FindContactSet, inlined)
-    {
-        float fTFirst = rfTFirst;
-        Wml::ContactSide eSideF = eSide;
-        const Wml::ContactConfig<float>& rkTriContact = kTriContact;
-        const Wml::ContactConfig<float>& rkBoxContact = kBoxContact;
-
+// FindContactSet of the original (inlined into the moving triangle / box test): the contact set from the projection maps
+static inline __attribute__((always_inline)) void FindContactSetTriBox(const Wml::Vector3<float>* akV, const Wml::Box3<float>& rkBox,
+    Wml::ContactSide eSide, const Wml::ContactConfig<float>& rkTriContact, const Wml::ContactConfig<float>& rkBoxContact,
+    const Wml::Vector3<float>& rkTriVelocity, const Wml::Vector3<float>& rkBoxVelocity, float fTFirst, int& riQuantity,
+    Wml::Vector3<float>* akP) {
         // triangle moved to its new position
         Wml::Vector3<float> akNewV[2] = {
             akV[0] + fTFirst * rkTriVelocity,
@@ -1026,7 +928,7 @@ template<> bool Wml::FindIntersection<float>(const Wml::Triangle3<float>& rkTri,
             kNewBox.Extent(i) = rkBox.Extent(i);
         }
 
-        if (eSideF == Wml::LEFT) {
+        if (eSide == Wml::LEFT) {
             // box on the left of the triangle
             if (rkTriContact.m_kMap == Wml::m12 || rkTriContact.m_kMap == Wml::m111) {
                 riQuantity = 1;
@@ -1116,9 +1018,117 @@ template<> bool Wml::FindIntersection<float>(const Wml::Triangle3<float>& rkTri,
                 }
             }
         }
+}
+
+// 8000C210: moving triangle against moving box, first contact time and contact set. Separating axes: the triangle
+// normal, the 3 box axes (remembering a box axis parallel to the normal), then either the 9 edge x axis products or,
+// for a coplanar box axis, the 3 edge x normal products, and the 3 velocity x axis products; AxisFind keeps the
+// configurations of the last axis that pushed rfTFirst. Then both shapes are moved to rfTFirst and the contact set
+// is built from the projection maps (FindContactSet, inlined): a vertex, a box corner, edge-edge, edge-face,
+// face-edge or face-face. Note: the moved triangle akNewV only has two vertices computed (index 2 reads past it),
+// and the RIGHT edge-face case fills 3 of the 4 box face corners.
+// FindContactSet is the always_inline helper FindContactSetTriBox above (its locals sit below the caller's). The pragma
+// pair below only keeps the compiler from running out of inline budget: without it the Vector3 default constructors
+// are called out of line (__ct__Q23Wml10Vector3<f>Fv) instead of fn_800111D0 directly.
+#pragma push
+#pragma always_inline on
+template<> bool Wml::FindIntersection<float>(const Wml::Triangle3<float>& rkTri, const Wml::Vector3<float>& rkTriVelocity,
+                                             const Wml::Box3<float>& rkBox, const Wml::Vector3<float>& rkBoxVelocity,
+                                             float& rfTFirst, float fTMax, int& riQuantity, Wml::Vector3<float>* akP) {
+    // triangle vertices
+    Wml::Vector3<float> akV[3] = {
+        TriOrigin(rkTri),
+        TriOrigin(rkTri) + TriEdge0(rkTri),
+        TriOrigin(rkTri) + TriEdge1(rkTri)
+    };
+
+    // velocity relative to the triangle
+    Wml::Vector3<float> kVel = rkBoxVelocity - rkTriVelocity;
+
+    rfTFirst = 0.0f;
+    float fTLast = 3.40282205e38f;
+    Wml::ContactSide eSide = Wml::NONE;
+    Wml::ContactConfig<float> kTriContact, kBoxContact;
+
+    // edges and normal
+    Wml::Vector3<float> akE[3] = { akV[1] - akV[0], akV[2] - akV[1], akV[0] - akV[2] };
+    Wml::Vector3<float> kN = akE[0].Cross(akE[1]);
+    {
+        Wml::ContactConfig<float> kBoxCfg, kTriCfg;
+        Wml::GetTriConfiguration<float>(kN, akV, kTriCfg);
+        Wml::GetBoxConfiguration<float>(kN, rkBox, kBoxCfg);
+        if (!Wml::AxisFind<float>(kVel, kN, kTriCfg, kBoxCfg, eSide, kTriContact, kBoxContact, rfTFirst, fTLast, fTMax)) {
+            return false;
+        }
     }
+
+    Wml::Vector3<float> kAxis;
+    int iCoplanar = -1;  // box axis parallel to the triangle normal
+    int i0, i1;
+    for (i0 = 0; i0 < 3; i0++) {
+        kAxis = rkBox.Axis(i0);
+        Wml::ContactConfig<float> kBoxCfg, kTriCfg;
+        Wml::GetTriConfiguration<float>(kAxis, akV, kTriCfg);
+        Wml::GetBoxConfiguration<float>(kAxis, rkBox, kBoxCfg);
+        if (!Wml::AxisFind<float>(kVel, kAxis, kTriCfg, kBoxCfg, eSide, kTriContact, kBoxContact, rfTFirst, fTLast, fTMax)) {
+            return false;
+        }
+        // sin(angle(normal, axis)) < epsilon
+        float fNdA = kN.Dot(kAxis);
+        float fNdN = kN.SquaredLength();
+        float fAdA = kAxis.SquaredLength();
+        float fSin = Wml::Math<float>::Sqrt(Wml::Math<float>::FAbs(1.0f - fNdA * fNdA / (fNdN * fAdA)));
+        if (fSin < 0.0000001f) {
+            iCoplanar = i0;
+        }
+    }
+
+    if (iCoplanar == -1) {
+        // triangle edges x box axes
+        for (i0 = 0; i0 < 3; i0++) {
+            for (i1 = 0; i1 < 3; i1++) {
+                kAxis = akE[i0].Cross(rkBox.Axis(i1));
+                Wml::ContactConfig<float> kBoxCfg, kTriCfg;
+                Wml::GetTriConfiguration<float>(kAxis, akV, kTriCfg);
+                Wml::GetBoxConfiguration<float>(kAxis, rkBox, kBoxCfg);
+                if (!Wml::AxisFind<float>(kVel, kAxis, kTriCfg, kBoxCfg, eSide, kTriContact, kBoxContact, rfTFirst, fTLast, fTMax)) {
+                    return false;
+                }
+            }
+        }
+    } else {
+        // triangle edges x the coplanar box axis (the normal)
+        for (i0 = 0; i0 < 3; i0++) {
+            kAxis = akE[i0].Cross(kN);
+            Wml::ContactConfig<float> kBoxCfg, kTriCfg;
+            Wml::GetTriConfiguration<float>(kAxis, akV, kTriCfg);
+            Wml::GetBoxConfiguration<float>(kAxis, rkBox, kBoxCfg);
+            if (!Wml::AxisFind<float>(kVel, kAxis, kTriCfg, kBoxCfg, eSide, kTriContact, kBoxContact, rfTFirst, fTLast, fTMax)) {
+                return false;
+            }
+        }
+    }
+
+    // velocity x box axes
+    for (i0 = 0; i0 < 3; i0++) {
+        kAxis = kVel.Cross(rkBox.Axis(i0));
+        Wml::ContactConfig<float> kBoxCfg, kTriCfg;
+        Wml::GetTriConfiguration<float>(kAxis, akV, kTriCfg);
+        Wml::GetBoxConfiguration<float>(kAxis, rkBox, kBoxCfg);
+        if (!Wml::AxisFind<float>(kVel, kAxis, kTriCfg, kBoxCfg, eSide, kTriContact, kBoxContact, rfTFirst, fTLast, fTMax)) {
+            return false;
+        }
+    }
+
+    if (rfTFirst < 0.0f || eSide == Wml::NONE) {
+        return false;
+    }
+
+    // contact set (FindContactSet, inlined)
+    FindContactSetTriBox(akV, rkBox, eSide, kTriContact, kBoxContact, rkTriVelocity, rkBoxVelocity, rfTFirst, riQuantity, akP);
     return true;
 }
+#pragma pop
 
 // 8000CE2C: coplanar triangle against rectangle contact set (the triangle is clipped by the four rectangle edge planes)
 template<> void FindContactSetCoplanarTriRect<float>(const Wml::Vector3<float>* akTri, const Wml::Vector3<float>* akRect,
