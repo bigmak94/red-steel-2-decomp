@@ -357,8 +357,8 @@ inline float TRG_SegLen(void* a, void* b) {
     fn_80010CE0(&d, a, b);
     return PSVECMag((float*)&d);
 }
-// NONMATCHING: 98.1% logic and stack layout verified; the strip/arc-length induction registers (step, pr, pa, q) are
-// handed out in a different order, and the scratch registers of the struct-copy loop differ
+// NONMATCHING: 98.9% logic and stack layout verified; only scratch-register numbering differs (the m->n30 / p40 /
+// cnt temporaries of the arc-length and strip set-up blocks, and the float-constant label names)
 extern "C" int fn_80262214(K3D_TRG* self) {
     void* ip;
     MTH_tt_Vector3 nrm;
@@ -399,8 +399,8 @@ extern "C" int fn_80262214(K3D_TRG* self) {
     if (m->n04 & 1) {
         unsigned long p = 1UL << m->n30;
         nTri = (p - 1) * 8;
-        nVtx = p * 2;
-        nVtx *= 4;
+        unsigned long p2 = p * 2;
+        nVtx = p2 * 4;
     } else {
         unsigned long p = 1UL << m->n30;
         nTri = (p - 1) * 2;
@@ -427,23 +427,25 @@ extern "C" int fn_80262214(K3D_TRG* self) {
         m = self->p200;
         if (m->n04 & 1) {
             // copy the item's points to every 4th slot of the scratch buffer, then subdivide twice
+            unsigned long n = 1UL << m->n30;
             TRG_Mem6* src = (TRG_Mem6*)(m->p40 + (item << m->n30) * 0x18);
             TRG_Mem6* dst = (TRG_Mem6*)((char*)m + 0x44);
-            for (unsigned long n = 1UL << m->n30; n != 0; n--) {
+            for (; n != 0; n--) {
                 *dst = *src;
                 src++;
                 dst += 4;
             }
-            m = self->p200;
-            unsigned long cnt = m->n0C;
+            unsigned long cnt;
+            TRG_ModeData* m2 = self->p200;
+            cnt = m2->n0C;
             j = 2;
-            hd = (TRG_Mem6*)((char*)m + 0x44) + (cnt << 2);
-            hs = (TRG_Mem6*)m->p40 + cnt + (item << m->n30);
+            hd = (TRG_Mem6*)((char*)m2 + 0x44) + (cnt << 2);
+            hs = (TRG_Mem6*)m2->p40 + cnt + (item << m2->n30);
             pd = hd - 4;
             ps = hs - 1;
             if (cnt == 0) {
-                pd += 1UL << (m->n30 + 2);
-                ps += 1UL << m->n30;
+                pd += 1UL << (m2->n30 + 2);
+                ps += 1UL << m2->n30;
             }
             do {
                 XMen_Smooth_BufferVB((TRG_tt_XMen_Trail_Memory_*)((char*)self->p200 + 0x44), 1UL << j--, self->p200->n30);
@@ -486,8 +488,8 @@ extern "C" int fn_80262214(K3D_TRG* self) {
         float acc;
         float scale = 0.0f;
         unsigned char* pv = 0;
-        unsigned char* pa = (unsigned char*)m + 0x44 + ((cnt * 2) << rv) * 0xC;
         unsigned long q = ((1UL << m->n30) - cnt) << rv;
+        unsigned char* pa = (unsigned char*)m + 0x44 + ((cnt * 2) << rv) * 0xC;
         while (q-- != 0) {
             if (pv) scale += TRG_SegLen(pv, pa);
             pv = pa;
@@ -574,10 +576,10 @@ extern "C" int fn_80262214(K3D_TRG* self) {
         // subdivided trail: the vertices of this item from the scratch buffer
         if (self->p200->n04 & 1) {
             unsigned long n = nVtx;
-            MTH_tt_Vector3* pz = (MTH_tt_Vector3*)((char*)self->p200 + 0x44);
+            src0 = (MTH_tt_Vector3*)((char*)self->p200 + 0x44);
             while (n-- != 0) {
                 fn_80017540((float*)&nrm, 0.0f, 0.0f, 1.0f);
-                TRG_VecCopy((MTH_tt_Vector3*)lk.d00, pz++);
+                TRG_VecCopy((MTH_tt_Vector3*)lk.d00, src0++);
                 *(unsigned long*)lk.d08 = self->p200->n34;
                 TRG_VecCopy((MTH_tt_Vector3*)lk.d0C, &nrm);
                 lk.d00 += 0xC;
@@ -763,8 +765,8 @@ int K3D_TRG::Rectangles_FillVB() {
 // 16-byte rows at +0x7C, the last one from the previous row's +0xC), else two vertices per row entry (indices at
 // +0x0/+0x4, v at +0x8/+0xC). u starts at 1 and steps down by 1/(+0x48) per mask entry, wrapping to 1 below -0.0001.
 // Indices: a quad strip between consecutive mask entries that share a bit (16-bit indices).
-// NONMATCHING: 98.2% logic, blocks and stack layout match; the loop-index register of the row loop, the u/step/limit
-// float registers and the index-phase temporaries are ranked differently
+// NONMATCHING: 98.8% logic, blocks and stack layout match; the u/step/limit float registers, the k/row-pointer pair of
+// the row loop and the cur/hc/hp/nr*2 scratch registers of the index phase are ranked differently
 struct TRG_ProfRow { unsigned long i0, i1; float v0, v1; };   // one profile row (16 bytes)
 int K3D_TRG::Profiler_FillVB() {
     void* ip;
@@ -853,16 +855,19 @@ int K3D_TRG::Profiler_FillVB() {
     this->SetIndexInfo((unsigned long)u_LockIndexBufferShared__27K3D_VertexBufferManager_WIIFUlUlP15K3D_IndexBufferPPv(
         *(void**)(lbl_8054E178 + 0x8E0), this->m1E8, (this->m1E8 < 0x100) ? 1 : 2, rec, &ip), 0);
     m = this->p200;
+    unsigned char* e;
+    unsigned char* rowsEnd;
+    unsigned long k;
     unsigned long idx = 0;
     mk = (unsigned long*)m->n88;
     mkEnd = mk + m->n80;
     unsigned long nr = m->n78;
-    unsigned char* rowsEnd = (unsigned char*)m->n7C + nr * 0x10;
+    rowsEnd = (unsigned char*)m->n7C + nr * 0x10;
     unsigned long prev = mkEnd[-1];
     for (; mk < mkEnd; mk++) {
         unsigned long cur = *mk;
         if (cur & prev) {
-            unsigned char* e = (unsigned char*)this->p200->n7C;
+            e = (unsigned char*)this->p200->n7C;
             if (this->p200->n6C == 0) {
                 unsigned long hc = cur >> 1;
                 unsigned long hp = prev >> 1;
@@ -879,7 +884,7 @@ int K3D_TRG::Profiler_FillVB() {
                 unsigned long n70 = this->p200->n70;
                 unsigned long curBase = (nr * 2) * ((cur >> 1) / n70);
                 unsigned long prevBase = (nr * 2) * ((prev >> 1) / n70);
-                unsigned long k = 0;
+                k = 0;
                 for (; e < rowsEnd; e += 0x10) {
                     unsigned short a = (unsigned short)(k + prevBase);
                     unsigned short b = (unsigned short)(k + prevBase + 1);

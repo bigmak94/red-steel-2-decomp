@@ -12,7 +12,7 @@ extern "C" void* fn_800400DC(void* heap, unsigned long size, void* user);
 extern "C" unsigned long fn_8002CCDC(unsigned char** cur, long kind, long a, long b);
 extern "C" void fn_8002DD9C(void* dst, unsigned char** cur, long n, long k);
 extern "C" void fn_8002D720(void* dst, unsigned char** cur, long n, long k, long f);
-extern "C" unsigned long fn_8002C964(unsigned char** cur, long kind, long a);
+extern "C" unsigned char fn_8002C964(unsigned char** cur, long kind, long a);
 extern "C" void fn_8002DB78(void* dst, unsigned char** cur, long a, long b, long c);
 extern "C" float fn_8002CE54(unsigned char** cur, long kind, long a);
 extern "C" void fn_800312A4(unsigned long v, void* dst, void* cb, unsigned long ctx, long z);
@@ -272,9 +272,12 @@ void ZON_Zon::Delete(ZON_tt_Area* a) {
 }
 
 // Reads one zone area from a stream (cursor at buf). Returns the cursor after the area, or 0 on a bad item.
-// NONMATCHING: 97% register allocation and instruction scheduling differ
+// NONMATCHING: 99.9% only the register of the last loop counter differs (r27 instead of r29); logic verified
 unsigned char* ZON_Zon::p_LoadFromBuffer(ZON_tt_Area* a, unsigned char* buf) {
     unsigned char* cur = buf;
+    unsigned long j;
+    unsigned long version;
+    unsigned long k;
     memset(a, 0, 0x18);
     *(unsigned short*)((char*)a + 4) = 2;
     a->key = fn_8002CCDC(&cur, 2, 0, 0);
@@ -282,9 +285,9 @@ unsigned char* ZON_Zon::p_LoadFromBuffer(ZON_tt_Area* a, unsigned char* buf) {
     fn_8002D720(0, &cur, 0x40, 3, 0);
     unsigned long hdr = fn_8002CCDC(&cur, 2, 0, 0);
     a->cnt6 = (unsigned short)hdr;
-    unsigned long version = hdr >> 16;
+    version = hdr >> 16;
     a->objs8 = (void**)fn_8001CBD8(lbl_804A807C, (unsigned long)(unsigned short)hdr << 2);
-    unsigned long j = 0;
+    j = 0;
     while (j < a->cnt6) {
         unsigned long type = fn_8002CCDC(&cur, 2, 0, 0);
         a->objs8[j] = ZON_ASlot::po_Create(type);
@@ -295,11 +298,11 @@ unsigned char* ZON_Zon::p_LoadFromBuffer(ZON_tt_Area* a, unsigned char* buf) {
         j++;
     }
     if (cur == 0) {
-        for (unsigned long k = 0; k < a->cnt6; k++) {
-            if (a->objs8[k] != 0) {
-                fn_800403C4(lbl_804A807C, a->objs8[k]);
+        for (j = 0; j < a->cnt6; j++) {
+            if (a->objs8[j] != 0) {
+                fn_800403C4(lbl_804A807C, a->objs8[j]);
+                a->objs8[j] = 0;
             }
-            a->objs8[k] = 0;
         }
         fn_800403C4(lbl_804A807C, a->objs8);
         a->objs8 = 0;
@@ -307,13 +310,14 @@ unsigned char* ZON_Zon::p_LoadFromBuffer(ZON_tt_Area* a, unsigned char* buf) {
     }
     a->n = fn_8002CCDC(&cur, 2, 0, 0);
     a->arr = (unsigned long*)fn_8001CBD8(lbl_804A807C, a->n << 2);
-    for (unsigned long k = 0; k < a->n; k++) {
+    for (k = 0; k < a->n; k++) {
         a->arr[k] = fn_8002CCDC(&cur, 2, 0, 0);
     }
     *(unsigned long*)((char*)a + 0x14) = 0;
-    if (version >= 1) {
-        *(unsigned long*)((char*)a + 0x14) = fn_8002CCDC(&cur, 2, 0, 0);
+    if (version < 1) {
+        return cur;
     }
+    *(unsigned long*)((char*)a + 0x14) = fn_8002CCDC(&cur, 2, 0, 0);
     return cur;
 }
 
@@ -383,7 +387,6 @@ struct ZON_ASlot_SNDFxBind : public ZON_ASlot {   // 0x64 bytes
 };
 
 // Clears the curve/record/buffer members and deletes the object through its vtable (flag 1).
-// NONMATCHING: 98% register allocation and scheduling differ
 extern "C" void fn_80126F48(ZON_ASlot_SNDFxBind* self) {
     if (self->p14 != 0) {
         fn_800403C4(lbl_804A807C, self->p14);
@@ -407,9 +410,7 @@ extern "C" void fn_80126F48(ZON_ASlot_SNDFxBind* self) {
         __dt__Q219ZON_ASlot_SNDFxBind3OK3Fv(self->p60, 1);
     }
     self->p60 = 0;
-    if (self != 0) {
-        delete self;
-    }
+    delete self;
 }
 
 // NONMATCHING: 95% the tag dispatch, the frame layout and the register allocation differ
@@ -423,19 +424,19 @@ extern "C" unsigned char* fn_8012708C(ZON_ASlot_SNDFxBind* self, unsigned char* 
     if (hdr < 6) {
         return fn_801273B8(self, hdr, cur);
     }
-    unsigned long tag;
+    unsigned char tag;
+    unsigned char cnt;
+    unsigned long i;
     do {
         tag = fn_8002C964(&cur, 2, 0);
-        switch (tag & 0xff) {
+        switch (tag) {
         case 2: {
             unsigned long cnt = fn_8002CCDC(&cur, 2, 0, 0);
             unsigned long c2 = cnt * 2;
             self->n10 = cnt;
             self->p14 = (char*)fn_8001CBD8(lbl_804A807C, c2 * 0xc);
-            unsigned long off = 0;
-            for (unsigned long i = 0; i < self->n10 * 2; i++) {
-                fn_8002DB78(self->p14 + off, &cur, 1, 2, 0);
-                off += 0xc;
+            for (i = 0; i < self->n10 * 2; i++) {
+                fn_8002DB78(self->p14 + i * 0xc, &cur, 1, 2, 0);
             }
             break;
         }
@@ -446,26 +447,24 @@ extern "C" unsigned char* fn_8012708C(ZON_ASlot_SNDFxBind* self, unsigned char* 
             self->m08 = fn_8002CCDC(&cur, 2, 0, 0);
             break;
         case 4: {
-            unsigned long cnt = fn_8002C964(&cur, 2, 0);
-            self->p34 = fn_8001CBD8(lbl_804A807C, (cnt & 0xff) * 4);
-            cnt &= 0xff;
-            for (unsigned long i = 0; i < cnt; i++) {
+            cnt = fn_8002C964(&cur, 2, 0);
+            self->p34 = fn_8001CBD8(lbl_804A807C, cnt * 4);
+            for (i = 0; i < cnt; i++) {
                 ((float*)self->p34)[i] = fn_8002CE54(&cur, 2, 0);
             }
             break;
         }
         case 5: {
-            unsigned long cnt = fn_8002C964(&cur, 2, 0);
-            self->p38 = fn_8001CBD8(lbl_804A807C, (cnt & 0xff) * 4);
-            cnt &= 0xff;
-            for (unsigned long i = 0; i < cnt; i++) {
+            cnt = fn_8002C964(&cur, 2, 0);
+            self->p38 = fn_8001CBD8(lbl_804A807C, cnt * 4);
+            for (i = 0; i < cnt; i++) {
                 ((float*)self->p38)[i] = fn_8002CE54(&cur, 2, 0);
             }
             break;
         }
         case 6: {
-            unsigned long cnt = fn_8002C964(&cur, 2, 0) & 0xff;
-            for (unsigned long i = 0; i < cnt; i++) {
+            cnt = fn_8002C964(&cur, 2, 0);
+            for (i = 0; i < cnt; i++) {
                 unsigned long v = fn_8002CCDC(&cur, 2, 0, 0);
                 if (v != 0) {
                     fn_800312A4(v, (char*)self + 0x18 + i * 4, (void*)MTH_p_Callback_CurveLoad__FP10LOA_tt_Ref, lbl_8054DD80, 0);
@@ -488,29 +487,30 @@ extern "C" unsigned char* fn_8012708C(ZON_ASlot_SNDFxBind* self, unsigned char* 
         default:
             break;
         }
-    } while ((tag & 0xff) != 0xff);
+    } while (tag != 0xff);
     if (hdr < 7 && self->m08 == 4) {
         self->p34 = fn_800404E8(lbl_804A807C, self->p34, 0x10);
-        float* f = (float*)self->p34;
-        f[2] = f[0];
-        f[3] = f[1];
+        ((float*)self->p34)[2] = ((float*)self->p34)[0];
+        ((float*)self->p34)[3] = ((float*)self->p34)[1];
     }
     return cur;
 }
 
 
-// NONMATCHING: 99% loop counter, tag and heap-base register allocation differ
+// NONMATCHING: 99.99% only register numbers differ in the tag loop (the hoisted heap lis and the tag swap r28/r31); logic verified
 // ZON bind loader for the legacy versions (hdr < 6): the ZON_ASlot_SNDFxBind record layout
 // with the old per-curve, float and box blocks.
 extern "C" void fn_8006D598(const char* fmt, ...);
 
 extern "C" unsigned char* fn_801273B8(void* self, unsigned long hdr, unsigned char* cur) {
+    unsigned long v;
     unsigned long off;
     unsigned long i;
     ZON_ASlot_SNDFxBind* s = (ZON_ASlot_SNDFxBind*)self;
     unsigned char* sp8 = cur;
     unsigned long t;
     char* strs = lbl_80427558;
+    unsigned char tg;
 
     s->m0c = 0;
     if (hdr < 1) {
@@ -519,10 +519,8 @@ extern "C" unsigned char* fn_801273B8(void* self, unsigned long hdr, unsigned ch
         s->n10 = fn_8002CCDC(&sp8, 2, 0, 0);
     }
     s->p14 = (char*)fn_8001CBD8(lbl_804A807C, (s->n10 << 1) * 0xc);
-    off = 0;
-    for (i = 0; i < s->n10 * 2; i++) {
+    for (i = 0, off = 0; i < s->n10 * 2; i++, off += 0xc) {
         fn_8002DB78(s->p14 + off, &sp8, 1, 2, 0);
-        off += 0xc;
     }
     if (hdr < 2) {
         return sp8;
@@ -540,7 +538,6 @@ extern "C" unsigned char* fn_801273B8(void* self, unsigned long hdr, unsigned ch
         fn_8002CCDC(&sp8, 2, 0, 0);
         s->m08 = 0;
     } else if (t == 2) {
-        unsigned long v;
         if (s->n10 != 2) {
             s->n10 = 2;
             s->p14 = (char*)fn_800404E8(lbl_804A807C, s->p14, s->n10 * 0x18);
@@ -566,7 +563,6 @@ extern "C" unsigned char* fn_801273B8(void* self, unsigned long hdr, unsigned ch
         ((float*)s->p38)[2] = fn_8002CE54(&sp8, 2, 0);
         ((float*)s->p38)[3] = fn_8002CE54(&sp8, 2, 0);
     } else if (t == 3) {
-        unsigned long v;
         v = fn_8002CCDC(&sp8, 2, 0, 0);
         if (v != 0) {
             fn_800312A4(v, (char*)s + 0x18, (void*)MTH_p_Callback_CurveLoad__FP10LOA_tt_Ref, lbl_8054DD80, 0);
@@ -586,7 +582,6 @@ extern "C" unsigned char* fn_801273B8(void* self, unsigned long hdr, unsigned ch
         ((float*)s->p38)[2] = fn_8002CE54(&sp8, 2, 0);
         ((float*)s->p38)[3] = fn_8002CE54(&sp8, 2, 0);
     } else if (t == 4) {
-        unsigned long v;
         v = fn_8002CCDC(&sp8, 2, 0, 0);
         if (v != 0) {
             fn_8006D598(strs + 0x144);
@@ -601,7 +596,6 @@ extern "C" unsigned char* fn_801273B8(void* self, unsigned long hdr, unsigned ch
         ((float*)s->p34)[0] = fn_8002CE54(&sp8, 2, 0);
         ((float*)s->p34)[1] = fn_8002CE54(&sp8, 2, 0);
     } else if (t == 5) {
-        unsigned long v;
         v = fn_8002CCDC(&sp8, 2, 0, 0);
         if (v != 0) {
             fn_800312A4(v, (char*)s + 0x18, (void*)MTH_p_Callback_CurveLoad__FP10LOA_tt_Ref, lbl_8054DD80, 0);
@@ -620,16 +614,19 @@ extern "C" unsigned char* fn_801273B8(void* self, unsigned long hdr, unsigned ch
         return sp8;
     }
     do {
-        t = fn_8002C964(&sp8, 2, 0);
-        if ((t & 0xff) == 1) {
+        tg = fn_8002C964(&sp8, 2, 0);
+        switch (tg) {
+        case 1: {
             void* obj = fn_8001CBD8(lbl_804A807C, 0x30);
             if (obj != 0) {
                 obj = __ct__Q219ZON_ASlot_SNDFxBind3OK3Fv(obj);
             }
             s->p60 = obj;
             sp8 = pu8_LoadFromBuffer__Q219ZON_ASlot_SNDFxBind3OK3FPUc(obj, sp8);
+            break;
         }
-    } while ((t & 0xff) != 0xff);
+        }
+    } while (tg != 0xff);
     if (hdr < 5) {
         return sp8;
     }
@@ -642,7 +639,6 @@ extern "C" unsigned char* fn_801273B8(void* self, unsigned long hdr, unsigned ch
     return sp8;
 }
 
-// NONMATCHING: 95% scheduling differs (4 bytes longer)
 void ZON_ASlot_SNDFxBind::Copy(ZON_ASlot_SNDFxBind* src) {
     m08 = src->m08;
     m0c = src->m0c;
@@ -652,8 +648,8 @@ void ZON_ASlot_SNDFxBind::Copy(ZON_ASlot_SNDFxBind* src) {
         p14 = 0;
     }
     if (src->n10 != 0) {
-        p14 = (char*)fn_8001CBD8(lbl_804A807C, n10 * 0x18);
-        memcpy(p14, src->p14, n10 * 0x18);
+        p14 = (char*)fn_8001CBD8(lbl_804A807C, src->n10 * 0x18);
+        memcpy(p14, src->p14, src->n10 * 0x18);
     } else if (p14 != 0) {
         fn_800403C4(lbl_804A807C, p14);
         p14 = 0;

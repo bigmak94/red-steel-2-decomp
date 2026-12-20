@@ -81,7 +81,7 @@ extern "C" unsigned long fn_80076DE4(void* u, char* list, unsigned short hi, uns
 static inline __attribute__((always_inline)) void* SNF_HeapAlloc(unsigned long size) {
     unsigned long* t = fn_802CC540(0);
     unsigned long k = (t != 0) ? t[*(unsigned long*)(lbl_804A807C + 0x388)] : 0;
-    return fn_800400DC(lbl_804A807C, size, *(void**)(lbl_804A807C + k * 0x2C + 0x3C));
+    return fn_800400DC(lbl_804A807C, size, *(void**)((char*)lbl_804A807C + 0x3C + k * 0x2C));
 }
 
 // Packet natives (defined below).
@@ -115,7 +115,6 @@ extern "C" char* fn_80126A38(char* pc);
 extern "C" char* fn_80126084(char* pc);
 
 // ---------------------------------------------------------------- SNF loader
-// NONMATCHING: 96.8% same instructions; the engine-heap address is hoisted into saved registers (the target keeps only its lis), which shifts the register numbers (logic verified)
 SNF* SNF::p_Callback_LoadSNF(LOA_tt_Ref* ref) {
     unsigned char* cur;
     unsigned long sz8;
@@ -153,7 +152,7 @@ SNF* SNF::p_Callback_LoadSNF(LOA_tt_Ref* ref) {
     for (i = 0; i < 2; i++) {
         SNF_MEM(self)->slots[i].handle = fn_8002CCDC(&cur, 2, 0, 0);
         if (SNF_MEM(self)->slots[i].handle != 0) {
-            fn_800312A4((void*)SNF_MEM(self)->slots[i].handle, SNF_MEM(self)->slots[i].out, (void*)fn_801D0A18, 0, 0);
+            fn_800312A4((void*)SNF_MEM(self)->slots[i].handle, (char*)SNF_MEM(self)->slots + i * 0x90 + 0x34, (void*)fn_801D0A18, 0, 0);
         }
         if (n < 2) {
             break;
@@ -165,8 +164,7 @@ SNF* SNF::p_Callback_LoadSNF(LOA_tt_Ref* ref) {
     if (n >= 3) {
         for (j = 0; j < 2; j++) {
             if (SNF_ZON(self)->recs[j].nB != 0) {
-                unsigned long size = SNF_ZON(self)->recs[j].nB * 4;
-                SNF_MEM(self)->slots[j].tbl = (unsigned long*)SNF_HeapAlloc(size);
+                SNF_MEM(self)->slots[j].tbl = (unsigned long*)SNF_HeapAlloc(SNF_ZON(self)->recs[j].nB * 4);
                 for (k = 0; k < SNF_ZON(self)->recs[j].nB; k++) {
                     SNF_MEM(self)->slots[j].tbl[k] = fn_8002CCDC(&cur, 2, 0, 0);
                 }
