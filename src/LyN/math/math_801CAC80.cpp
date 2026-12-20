@@ -13,12 +13,6 @@
 
 #define RD(T, p, o) (*(T*)((char*)(p) + (o)))
 
-// Virtual slot read through the object's vptr at byte offset vo; so is the byte offset in the vtable.
-inline void* VSLOT(void* obj, unsigned long vo, unsigned long so) {
-    void** vt = *(void** volatile*)((char*)obj + vo);
-    return vt[so / 4];
-}
-
 extern char lbl_804A807C[0x480];                 // engine heap (K3D heap manager)
 extern char lbl_8044F768[0x38];                  // vtable of the 0x144-byte SLib object (vptr +0x0C)
 extern char __vt__17SLib_set_instance[0x90];     // vtable of SLib_set_instance
@@ -86,6 +80,42 @@ public:
     SLib_routing_desc* desc;                     // +0x2648
 };
 
+// Object with its vptr at +0x0C (vtable slot 3 = +0x14 resets it, slot 6 = +0x20 returns a long).
+struct SLib_ObjVt0C {
+    char hdr[0x6];
+    unsigned short type;            // +0x06
+    void* owned;                    // +0x08
+    virtual void v0(); virtual void v1(); virtual void v2(); virtual void v3();
+    virtual void v4(void* src); virtual void v5(); virtual long v6();
+};
+
+// Object with its vptr at +0x00 and a virtual destructor in slot 0 (+0x08).
+struct SLib_Releasable {
+    virtual ~SLib_Releasable();
+};
+
+// Insert object (vptr +0x00, slot 1 = +0x0C duplicates it).
+struct SLib_InsertVt {
+    virtual void* v0(); virtual SLib_InsertVt* Duplicate();
+};
+// The 0x144-byte SLib object (vptr at +0x0C).
+struct SLib_Obj144 : SLib_ObjVt0C {
+    unsigned long kind;             // +0x10
+    unsigned long count;            // +0x14
+    void** ids;                     // +0x18
+    char* recs;                     // +0x1C (stride 0x18, float at +4)
+    unsigned long w20, w24, w28, w2C, w30, w34;
+    float sum;                      // +0x38
+    float* weights;                 // +0x3C
+    unsigned long w40, w44, w48;
+    SLib_InsertVt* inserts[0x20];   // +0x4C
+    void* aux[4];                   // +0xCC
+    float fDC;                      // +0xDC
+    short sE0, sE2, sE4, sE6;       // +0xE0
+    unsigned long wE8, wEC, wF0;    // +0xE8
+    void* ref;                      // +0xF4
+};
+
 // SLib_tt_Micro: id at +0x08 (volume index).
 struct SLib_tt_Micro {
     char p0[8];
@@ -112,45 +142,49 @@ void* SLib_routing::po_GetGroup(long id) const {
     return groups + i * 0x2C;
 }
 
-// NONMATCHING: 97.8% float scheduling in the record update, logic verified
+// NONMATCHING: 98.5% register numbers only (clamped value in r6 / record pointer in r8 here, r8 / r6 in the target)
 // 0x801CAD44: accumulates one contribution record (id, count, 4 gains) into the routing record of group p[0].
 extern "C" void fn_801CAD44(SLib_routing* self, const long* p, unsigned long stamp, float scale) {
     const float* fp = (const float*)p;
     long n = (long)(scale * (float)p[1] + lbl_8054F0DC);
-    long c = n > 0x258 ? 0x258 : n;
-    long d = c < -10000 ? -10000 : c;
+    long id;
+    long c;
+    long d;
     char* base = (char*)self;
-    char* rec = base + p[0] * 0xEC;
+    char* rec;
+    c = n > 0x258 ? 0x258 : n;
+    d = c < -10000 ? -10000 : c;
+    id = p[0];
+    rec = base + id * 0xEC;
     RD(long, rec, 0x170C) += d;
     if (RD(unsigned long, rec, 0x1704) < stamp) {
         RD(unsigned long, rec, 0x1704) = stamp;
         RD(float, rec, 0x1710) = scale * fp[2];
-        RD(float, rec, 0x1714) = scale * fp[3];
         RD(float, rec, 0x1718) = scale * fp[4];
+        RD(float, rec, 0x1714) = scale * fp[3];
         RD(float, rec, 0x171C) = scale * fp[5];
-        RD(unsigned long, rec, 0x1720) = (unsigned long)p[6];
         RD(unsigned long, rec, 0x1724) = (unsigned long)p[7];
-        RD(float, base, 0x25C4 + p[0] * 4) = scale;
+        RD(unsigned long, rec, 0x1720) = (unsigned long)p[6];
+        *(float*)(base + id * 4 + 0x25C4) = scale;
     } else if (stamp == RD(unsigned long, rec, 0x1704)) {
         RD(float, rec, 0x1710) += scale * fp[2];
-        RD(float, rec, 0x1714) += scale * fp[3];
         RD(float, rec, 0x1718) += scale * fp[4];
+        RD(float, rec, 0x1714) += scale * fp[3];
         RD(float, rec, 0x171C) += scale * fp[5];
-        RD(float, base, 0x25C4 + p[0] * 4) += scale;
+        *(float*)(base + id * 4 + 0x25C4) += scale;
     }
 }
 
-// NONMATCHING: 91.6% float register choice for the balance clamp
 // 0x801CAE78: scales a micro's balance weight by its volume (clamped to [1e-7, 1e6]).
 void SLib_ApplyMicroBalance(SLib_tt_Micro* m, float& w) {
     float r = fGetfVolFromiVol__4SLibFl(m->ivol);
     float v = w * r;
     w = v;
-    if (w < lbl_8054F1F4) {
-        w = lbl_8054F060;
+    if (w < 0.0000001f) {
+        w = 0.0f;
     }
-    if (w > lbl_8054F8E0) {
-        w = lbl_8054F8E0;
+    if (w > 1000000.0f) {
+        w = 1000000.0f;
     }
 }
 
@@ -178,7 +212,6 @@ unsigned long SLib_routing::u_GetCurrGroupUsage(long id) const {
     return 0;
 }
 
-// NONMATCHING: 96.0% store/memset scheduling in the constructor
 // 0x801CAF9C: constructor body of the 0x144-byte SLib object (base ctor fn_801BCF10, type 3).
 extern "C" void* fn_801CAF9C(char* self) {
     fn_801BCF10(self, 3);
@@ -205,7 +238,7 @@ extern "C" void* fn_801CAF9C(char* self) {
     RD(long, self, 0x48) = 0;
     memset(self + 0x4C, 0, 0x80);
     memset(self + 0xCC, 0, 0x10);
-    RD(float, self, 0xDC) = lbl_8054F060;
+    RD(float, self, 0xDC) = 0.0f;
     RD(unsigned short, self, 0xE0) = 0x80;
     RD(unsigned short, self, 0xE2) = 0;
     RD(long, self, 0xE8) = 0;
@@ -213,12 +246,11 @@ extern "C" void* fn_801CAF9C(char* self) {
     RD(unsigned short, self, 0xE6) = 0;
     RD(long, self, 0xEC) = 0;
     RD(long, self, 0xF0) = 0;
-    RD(float, self, 0x38) = lbl_8054F078;
+    RD(float, self, 0x38) = 1.0f;
     RD(long, self, 0x140) = 0;
     return self;
 }
 
-// NONMATCHING: 94.7% vptr and register scheduling in the destructor
 // 0x801CB0A8: destructor body of the 0x144-byte SLib object (flag > 0 frees the storage).
 extern "C" void* fn_801CB0A8(char* self, short flags) {
     if (self) {
@@ -228,7 +260,7 @@ extern "C" void* fn_801CB0A8(char* self, short flags) {
             fn_801E9C3C(lbl_8054E004, old);
         }
         RD(void*, self, 0xF4) = 0;
-        ((void (*)(void*))VSLOT(self, 0x0C, 0x14))(self);
+        ((SLib_ObjVt0C*)self)->v3();
         fn_801BCF34(self, 0);
         if (flags > 0) {
             fn_800403C4(lbl_804A807C, self);
@@ -237,14 +269,13 @@ extern "C" void* fn_801CB0A8(char* self, short flags) {
     return self;
 }
 
-// NONMATCHING: 92.1% vptr reload register before the virtual call
 // 0x801CB144: allocates and constructs a new 0x144-byte SLib object, then copies from src (virtual slot 0x18).
 extern "C" void* fn_801CB144(void* src) {
     void* o = fn_8001CBD8(lbl_804A807C, 0x144);
     if (o) {
         o = fn_801CAF9C((char*)o);
     }
-    ((void (*)(void*, void*))VSLOT(o, 0x0C, 0x18))(o, src);
+    ((SLib_ObjVt0C*)o)->v4(src);
     return o;
 }
 
@@ -268,25 +299,24 @@ extern "C" void fn_801CB1AC(char* self) {
     }
 }
 
-// NONMATCHING: 95.5% register allocation of the release loops
 // 0x801CB29C: releases every owned reference and array of the 0x144-byte SLib object.
 extern "C" void fn_801CB29C(char* self) {
-    for (unsigned long i = 0; i < 0x20; i++) {
-        void* o = RD(void*, self, 0x4C + i * 4);
+    unsigned long i;
+    for (i = 0; i < 0x20; i++) {
+        void* o = *(void**)(self + i * 4 + 0x4C);
         if (o) {
-            ((void (*)(void*, long))VSLOT(o, 0x00, 0x08))(o, 1);
+            delete (SLib_Releasable*)o;
         }
-        RD(void*, self, 0x4C + i * 4) = 0;
+        *(void**)(self + i * 4 + 0x4C) = 0;
     }
-    for (unsigned long i = 0; i < 4; i++) {
-        void* a = RD(void*, self, 0xCC + i * 4);
+    for (i = 0; i < 4; i++) {
+        void* a = *(void**)(self + i * 4 + 0xCC);
         if (a) {
             __dt__13SLib_aux_sendFv(a, 1);
         }
-        RD(void*, self, 0xCC + i * 4) = 0;
+        *(void**)(self + i * 4 + 0xCC) = 0;
     }
-    unsigned long count = RD(unsigned long, self, 0x14);
-    for (unsigned long i = 0; i < count; i++) {
+    for (i = 0; i < RD(unsigned long, self, 0x14); i++) {
         void* c = ((void**)RD(void*, self, 0x18))[i];
         if (c) {
             fn_801E9C3C(lbl_8054E004, c);
@@ -305,37 +335,6 @@ extern "C" void fn_801CB29C(char* self) {
     }
     RD(void*, self, 0x1C) = 0;
 }
-
-// Object with its vptr at +0x0C (vtable slot 3 = +0x14 resets it, slot 6 = +0x20 returns a long).
-struct SLib_ObjVt0C {
-    char hdr[0x6];
-    unsigned short type;            // +0x06
-    void* owned;                    // +0x08
-    virtual void v0(); virtual void v1(); virtual void v2(); virtual void v3();
-    virtual void v4(); virtual void v5(); virtual long v6();
-};
-
-// Insert object (vptr +0x00, slot 1 = +0x0C duplicates it).
-struct SLib_InsertVt {
-    virtual void* v0(); virtual SLib_InsertVt* Duplicate();
-};
-// The 0x144-byte SLib object (vptr at +0x0C).
-struct SLib_Obj144 : SLib_ObjVt0C {
-    unsigned long kind;             // +0x10
-    unsigned long count;            // +0x14
-    void** ids;                     // +0x18
-    char* recs;                     // +0x1C (stride 0x18, float at +4)
-    unsigned long w20, w24, w28, w2C, w30, w34;
-    float sum;                      // +0x38
-    float* weights;                 // +0x3C
-    unsigned long w40, w44, w48;
-    SLib_InsertVt* inserts[0x20];   // +0x4C
-    void* aux[4];                   // +0xCC
-    float fDC;                      // +0xDC
-    short sE0, sE2, sE4, sE6;       // +0xE0
-    unsigned long wE8, wEC, wF0;    // +0xE8
-    void* ref;                      // +0xF4
-};
 
 // 0x801CB3DC: copies the 0x144-byte SLib object src into dst (dst is first reset by its virtual slot 0x14).
 // src is a const reference: CodeWarrior then schedules every block of field copies as all loads before all stores
@@ -410,12 +409,12 @@ extern "C" void fn_801CB3DC(SLib_Obj144* dst, const SLib_Obj144& src) {
     fn_801DC434(dst);
 }
 
-// NONMATCHING: 99.1% loop register layout
 // 0x801CB6C4: finds the insert object with type key in the 32-slot insert table.
 extern "C" void* fn_801CB6C4(char* self, long key) {
     for (unsigned long i = 0; i < 0x20; i++) {
-        void* o = RD(void*, self, 0x4C + i * 4);
-        if (o && key == (long)RD(unsigned short, o, 0x6)) {
+        void* o = *(void**)(self + i * 4 + 0x4C);
+        if (!o) break;
+        if (key == (long)RD(unsigned short, o, 0x6)) {
             return o;
         }
     }
@@ -445,6 +444,7 @@ struct SLib_InstVt {
     virtual void v4(); virtual void v5(); virtual void v6(); virtual void v7();
     virtual void v8(); virtual void v9(); virtual void v10(); virtual void v11();
     virtual void v12(void* p);
+    virtual void v13(); virtual void v14();
 };
 struct SLib_set_instance_ {
     char pad0[0x4];
@@ -478,9 +478,8 @@ extern "C" void fn_801CB754(SLib_set_instance_* self) {
     }
 }
 
-// NONMATCHING: 97.9% extra register copy of this, store order
 // 0x801CB844: constructor body of SLib_set_instance (after the base constructor fn_801C4968).
-extern "C" void fn_801CB844(char* self) {
+extern "C" void* fn_801CB844(char* self) {
     fn_801C4968(self);
     RD(void*, self, 0x00) = (void*)__vt__17SLib_set_instance;
     RD(long, self, 0x2B8) = 0;
@@ -505,11 +504,12 @@ extern "C" void fn_801CB844(char* self) {
     RD(long, self, 0x2EC) = k;
     RD(long, self, 0x2F0) = 0;
     RD(long, self, 0x2F4) = 0;
-    RD(long, self, 0x2F8) = 0;
     RD(long, self, 0x2FC) = 0;
     RD(long, self, 0x300) = 0;
     RD(long, self, 0x304) = 0;
+    RD(long, self, 0x2F8) = 0;
     RD(long, self, 0x30C) = 0;
+    return self;
 }
 
 extern "C" void fn_801CB97C(char* self);
@@ -539,10 +539,9 @@ public:
     void DeleteTimeStamp(tt_TimeStamp* ts);
 };
 
-// NONMATCHING: 97.6% store/free ordering around the timeline
 // 0x801CB97C: releases the timeline, the chance arrays and the users of SLib_set_instance.
 extern "C" void fn_801CB97C(char* self) {
-    ((void (*)(void*))VSLOT(self, 0x00, 0x40))(self);
+    ((SLib_InstVt*)self)->v14();
     ((SLib_set_instance*)self)->ClearTimeLine();
     if (RD(void*, self, 0x2F0)) {
         fn_800403C4(lbl_804A807C, RD(void*, self, 0x2F0));
@@ -565,12 +564,13 @@ extern "C" void fn_801CB97C(char* self) {
         fn_800403C4(lbl_804A807C, p);
     }
     RD(void*, self, 0x2C4) = 0;
-    for (unsigned long i = 0; i < 0x20; i++) {
-        void* u = RD(void*, self, 0x238 + i * 4);
+    unsigned long i;
+    for (i = 0; i < 0x20; i++) {
+        void* u = *(void**)(self + i * 4 + 0x238);
         if (u) {
-            ((void (*)(void*, long))VSLOT(u, 0x00, 0x08))(u, 1);
+            delete (SLib_Releasable*)u;
         }
-        RD(void*, self, 0x238 + i * 4) = 0;
+        *(void**)(self + i * 4 + 0x238) = 0;
     }
     RD(void*, self, 0x2E0) = 0;
     RD(void*, self, 0x2E4) = 0;
@@ -596,7 +596,6 @@ void SLib_set_instance::DestroyAllTimeStamps() {
     }
 }
 
-// NONMATCHING: 96.1% register allocation in the detach loop
 // 0x801CBB30: detaches child c from this set (the single child at +0x230 or the matching slot of the array).
 void SLib_set_instance::DetachOneChild(SLib_instance* c) {
     char* self = (char*)this;
@@ -607,20 +606,19 @@ void SLib_set_instance::DetachOneChild(SLib_instance* c) {
         return;
     }
     if (RD(void*, self, 0x234)) {
-        unsigned long k = 0;
-        for (unsigned long i = 0; i < fn_801CF12C(self); i++) {
-            void* x = ((void**)RD(void*, self, 0x234))[k / 4];
+        unsigned long off, i;
+        for (i = 0, off = 0; i < fn_801CF12C(self); i++, off += 4) {
+            void* x = *(void**)((char*)RD(void*, self, 0x234) + off);
             if (x && x == (void*)c) {
                 DetachOneChild__13SLib_instanceFP13SLib_instance(self, x);
-                ((void**)RD(void*, self, 0x234))[k / 4] = 0;
+                *(void**)((char*)RD(void*, self, 0x234) + off) = 0;
                 return;
             }
-            k += 4;
         }
     }
 }
 
-// NONMATCHING: 94.3% register allocation in the detach-all loop
+// NONMATCHING: 98.0% register numbers only (the zero stored by the loop is a copy of the byte offset in r30, offset in r31)
 // 0x801CBBE4: detaches every child and frees the children array.
 void SLib_set_instance::DetachAllChildren() {
     char* self = (char*)this;
@@ -628,51 +626,49 @@ void SLib_set_instance::DetachAllChildren() {
         DetachOneChild__13SLib_instanceFP13SLib_instance(self, RD(void*, self, 0x230));
         RD(void*, self, 0x230) = 0;
     } else if (RD(void*, self, 0x234)) {
-        unsigned long k = 0;
-        for (unsigned long i = 0; i < fn_801CF12C(self); i++) {
-            void* x = ((void**)RD(void*, self, 0x234))[k / 4];
+        unsigned long off, i;
+        for (i = 0, off = 0; i < fn_801CF12C(self); i++, off += 4) {
+            void* x = *(void**)((char*)RD(void*, self, 0x234) + off);
             if (x) {
                 DetachOneChild__13SLib_instanceFP13SLib_instance(self, x);
-                ((void**)RD(void*, self, 0x234))[k / 4] = 0;
+                *(void**)((char*)RD(void*, self, 0x234) + off) = 0;
             }
-            k += 4;
         }
         fn_800403C4(lbl_804A807C, RD(void*, self, 0x234));
         RD(void*, self, 0x234) = 0;
     }
 }
 
-// NONMATCHING: 96.6% load scheduling in the create path
+// NONMATCHING: 99.9% register numbers only (insert pointer in r3 here, r4 in the target)
 // 0x801CBC94: private create of the set from the SLib file data (data type 3 is required).
 bool SLib_set_instance::b_PrivCreate(SLib* s, const SLib_file* f) {
     char* self = (char*)this;
     char* d = (char*)RD(void*, self, 0x0C);
-    if (RD(unsigned short, d, 0x4) != 3) {
-        d = 0;
-    }
+    d = RD(unsigned short, d, 0x4) == 3 ? d : 0;
     if (RD(void*, d, 0x18) == 0) {
         return false;
     }
     RD(short, self, 0x198) = RD(short, d, 0xE0);
     SLib_Clamp<short>(*(short*)(self + 0x198), (short)0, (short)0x100);
     RD(short, self, 0x19A) = -1;
+    unsigned long v;
     unsigned long m = 0;
-    unsigned long count = RD(unsigned long, d, 0x14);
-    for (unsigned long i = 0; i < count; i++) {
+    for (unsigned long i = 0; i < RD(unsigned long, d, 0x14); i++) {
         char* c = (char*)((void**)RD(void*, d, 0x18))[i];
         if (c) {
             char* q = (char*)RD(void*, c, 0x8);
             if (q) {
-                RD(unsigned long, self, 0xD4) = RD(unsigned long, q, 0x44);
+                v = RD(unsigned long, q, 0x44);
+                RD(unsigned long, self, 0xD4) = v;
                 char* c2 = (char*)((void**)RD(void*, d, 0x18))[i];
                 RD(unsigned short, self, 0x1E0) = RD(unsigned short, RD(void*, c2, 0x8), 0x42);
-                RD(unsigned long, self, 0x1E8) = RD(unsigned long, q, 0x44);
+                RD(unsigned long, self, 0x1E8) = v;
                 break;
             }
         }
         m++;
     }
-    if (m == count) {
+    if (m == RD(unsigned long, d, 0x14)) {
         return false;
     }
     unsigned long flags = RD(unsigned long, d, 0x2C);
@@ -681,12 +677,12 @@ bool SLib_set_instance::b_PrivCreate(SLib* s, const SLib_file* f) {
         if (RD(unsigned long, d, 0x10) == 1) {
             RD(long, d, 0x34) = fn_801CD610(self, RD(void*, d, 0x3C), 0, RD(unsigned long, d, 0x14));
         }
-    }
-    if (RD(void*, self, 0x2C0)) {
-        memcpy(RD(void*, self, 0x2C0), RD(void*, d, 0x3C), RD(unsigned long, d, 0x14) * 4);
-    }
-    if (RD(void*, self, 0x2C4)) {
-        memcpy(RD(void*, self, 0x2C4), RD(void*, d, 0x3C), RD(unsigned long, d, 0x14) * 4);
+        if (RD(void*, self, 0x2C0)) {
+            memcpy(RD(void*, self, 0x2C0), RD(void*, d, 0x3C), RD(unsigned long, d, 0x14) * 4);
+        }
+        if (RD(void*, self, 0x2C4)) {
+            memcpy(RD(void*, self, 0x2C4), RD(void*, d, 0x3C), RD(unsigned long, d, 0x14) * 4);
+        }
     }
     if (RD(unsigned long, d, 0x2C) & 0x80) {
         RD(unsigned long, self, 0x8) &= ~0x10000000UL;
@@ -694,9 +690,9 @@ bool SLib_set_instance::b_PrivCreate(SLib* s, const SLib_file* f) {
         RD(unsigned long, self, 0x8) |= 0x10000000UL;
     }
     for (unsigned long i = 0; i < 0x20; i++) {
-        void* ins = RD(void*, d, 0x4C + i * 4);
+        void* ins = *(void**)(d + i * 4 + 0x4C);
         if (!ins) break;
-        RD(void*, self, 0x238 + i * 4) = fn_801BE098(RD(unsigned short, ins, 0x6));
+        *(void**)(self + i * 4 + 0x238) = fn_801BE098(RD(unsigned short, ins, 0x6));
     }
     if (RD(unsigned short, self, 0x1E0) > 1) {
         AllocateChannelTable__13SLib_instanceFUl(self, RD(unsigned short, self, 0x1E0));

@@ -89,9 +89,16 @@ public:
     MTH_tt_Curve* c1C;                            // +0x1C
 };
 
+// Base of the instance classes: only _fadein derives from it here (its inline ctor zeroes flags before the derived vptr store).
 class SLib_insert_instance {
 public:
     enum te_Notification { te_Notification_0, te_Notification_1 };
+    SLib_insert_instance(SLib_insert* src) {
+        flags = 0;
+    }
+    virtual void Notify(te_Notification n, void* data, unsigned long ul);
+    unsigned long flags;                          // +0x04
+    SLib_insert* ins;                             // +0x08
 };
 
 class SLib_insert_instance_doppler {
@@ -122,14 +129,12 @@ public:
     float f10;                                    // +0x10
 };
 
-class SLib_insert_instance_fadein {
+class SLib_insert_instance_fadein : public SLib_insert_instance {
 public:
     SLib_insert_instance_fadein(SLib_insert* src);
     virtual ~SLib_insert_instance_fadein();
     virtual void Notify(SLib_insert_instance::te_Notification n, void* data, unsigned long ul);
     void operator delete(void* p) { fn_800403C4(lbl_804A807C, p); }
-    unsigned long flags;                          // +0x04
-    SLib_insert* ins;                             // +0x08
     long state;                                   // +0x0C
     long value;                                   // +0x10
     float f14;                                    // +0x14
@@ -423,13 +428,12 @@ struct SLib_ins_8044F48C_ {
     float f10;                                    // +0x10
 };
 
-// NONMATCHING: 99% instruction scheduling differs; logic follows the asm
 extern "C" void* fn_801C01D0(void* self) {
     fn_801BDF08(self);
     SLib_ins_8044F48C_* s = (SLib_ins_8044F48C_*)self;
     s->vptr = lbl_8044F48C;
-    s->type = 1;
     s->param = 3;
+    s->type = 1;
     s->curve = 0;
     s->f10 = 0.0f;
     return self;
@@ -485,9 +489,7 @@ void SLib_insert_fadein::Load(unsigned char** pp, unsigned long ul) {
     if (ul >= 1) f10 = fn_8002CE54(pp, 2, 0);
 }
 
-// NONMATCHING: 98.6% zero-constant register (r6 vs r0) around the vptr store; logic follows the asm
-SLib_insert_instance_fadein::SLib_insert_instance_fadein(SLib_insert* src) {
-    flags = 0;
+SLib_insert_instance_fadein::SLib_insert_instance_fadein(SLib_insert* src) : SLib_insert_instance(src) {
     ins = src;
     state = 0;
     f14 = 0.0f;
@@ -561,10 +563,9 @@ void SLib_insert_instance_fadein::Notify(SLib_insert_instance::te_Notification n
 
 SLib_insert_instance_fadein::~SLib_insert_instance_fadein() {}
 
-// NONMATCHING: 99% instruction scheduling differs; logic follows the asm
 SLib_insert_fadein::SLib_insert_fadein() {
-    type = 1;
     param = 4;
+    type = 1;
     curve = 0;
     f10 = 0.0f;
 }

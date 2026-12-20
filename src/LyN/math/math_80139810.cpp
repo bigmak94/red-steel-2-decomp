@@ -3,7 +3,7 @@
 // COB layout (from the asm): +0x00 vptr, +0x0A u16 (init 0x14), +0x18 OBJ*, +0x20 SnP_Reference*, +0x24 K3D_geometric*,
 // +0x28 vtable object (released at +0x24), +0x34/+0x38 GMAT lists, +0x3C u16 type, +0x40/+0x44/+0x48 long,
 // +0x4C/+0x50 float radii, +0x54 vector (12 bytes), +0x60/+0x64/+0x68 long (+0x68 = -1), +0x7C sub-table (0x8C stride).
-// Virtual calls use the raw vtable byte offset: slot = *(vptr + off); e.g. offset 0x08 is the deleting dtor.
+// Virtual calls go through small dummy classes with filler virtuals (slot at vtable byte offset 8 + 4*N).
 #include "LyN/lyn.h"
 
 struct MTH_tt_Box { float v[9]; };             // 0x24 bytes: three vectors
@@ -38,9 +38,30 @@ struct SnP_Manager {
     static SnP_Manager* po_GetManager();
     SnP* po_GetSnP(unsigned long i) const;
 };
+// Virtual calls through the geometric's vtable: slot at 8 + 4*N (N filler virtuals before the called one).
 struct K3D_geometric {
+    virtual void s0(); virtual void Reinit(unsigned long a);              // +0x0C
+    virtual void s2(); virtual void s3(); virtual void s4(); virtual void s5(); virtual void s6();
+    virtual void Release();                                               // +0x24
+    virtual void s8(); virtual void s9(); virtual void s10(); virtual void s11();
+    virtual void CleanData();                                             // +0x38
+    virtual void CleanOld(unsigned long a);                               // +0x3C
     void AllocFaceNormals();
     void ComputeFaceNormals();
+};
+// Object released at COB+0x28 (same vtable slot +0x24).
+struct COB_Obj28 {
+    virtual void s0(); virtual void s1(); virtual void s2(); virtual void s3(); virtual void s4();
+    virtual void s5(); virtual void s6();
+    virtual void Release();                                               // +0x24
+};
+// Bounding-box provider at shape+0x14: its vptr is at +4 (non-virtual base word first).
+struct K3D_BoxProviderBase { long w0; };
+struct K3D_BoxProvider : K3D_BoxProviderBase {
+    virtual void s0(); virtual void s1(); virtual void s2(); virtual void s3(); virtual void s4();
+    virtual void s5(); virtual void s6(); virtual void s7(); virtual void s8(); virtual void s9();
+    virtual void s10();
+    virtual void GetBox(void* out);                                       // +0x34
 };
 struct K3D_Scene {
     void DelSectorHashMesh(K3D_geometric* g);
@@ -56,7 +77,7 @@ struct COB {
     char p1c[0x4];
     SnP_Reference* ref;                                               // +0x20
     K3D_geometric* shape;                                             // +0x24
-    void* l28;                                                        // +0x28
+    COB_Obj28* l28;                                                   // +0x28
     unsigned long l2c, l30;
     void* l34;                                                        // +0x34
     void* l38;                                                        // +0x38
@@ -92,12 +113,20 @@ struct COB {
     void NavDynDataDel(unsigned long a);
     void NavDataDestroy(unsigned long a, unsigned long b);
     void NavDataInit();
-    void NavPathDataInit();
+    static void NavPathDataInit();
     void NavDynWallUpdate();
 };
 
-// Raw vtable slot: the function pointer at byte offset off of the object's vtable.
-inline void* VSlot(void* o, unsigned long off) { return ((void**)(*(void**)o))[off / 4]; }
+// COB's own vtable (vptr at +0): slot 0x08 is the deleting destructor, slot 0x6C the duplicate-instance method.
+struct COB_VT {
+    virtual void Dtor(long flag);                                          // +0x08
+    virtual void s1(); virtual void s2(); virtual void s3(); virtual void s4(); virtual void s5();
+    virtual void s6(); virtual void s7(); virtual void s8(); virtual void s9(); virtual void s10();
+    virtual void s11(); virtual void s12(); virtual void s13(); virtual void s14(); virtual void s15();
+    virtual void s16(); virtual void s17(); virtual void s18(); virtual void s19(); virtual void s20();
+    virtual void s21(); virtual void s22(); virtual void s23(); virtual void s24();
+    virtual COB* Clone(OBJ* o, MDF* m);                                    // +0x6C
+};
 
 extern "C" void fn_80120F20(COB* self);
 extern "C" void fn_80120F5C(COB* self, unsigned long a, unsigned long b);
@@ -173,7 +202,6 @@ void COB::DestroyGMATLib(COB_tt_GameMaterialList_* list) {
     }
 }
 
-// NONMATCHING: 90% store scheduling of the 0x3C/0x4C stores; flag OR constant-folded
 extern "C" COB* __ct__3COBFv(COB* self) {
     fn_80120F20(self);
     *(void**)self = lbl_8044D958;
@@ -186,26 +214,23 @@ extern "C" COB* __ct__3COBFv(COB* self) {
     self->l2c = 0;
     self->l30 = 0;
     fn_800258C0(&self->sub7c, 0x8c, 0xa, 0);
-    float z = lbl_8054F060;
     self->u3c = 0;
     self->l68 = (unsigned long)-1;
     self->l64 = 0;
     self->l60 = 0;
-    self->f4c = z;
-    self->f50 = z;
-    MTH_tt_Vector3* v = fn_80017540(&self->pos54, z, z, z);
-    unsigned long fl = self->flags04;
+    self->f4c = 0.0f;
+    self->f50 = 0.0f;
+    MTH_tt_Vector3* v = fn_80017540(&self->pos54, 0.0f, 0.0f, 0.0f);
     self->l44 = 0;
-    fl |= 0x00100000;
-    fl |= 0x00200000;
+    self->flags04 |= 0x00100000;
+    self->flags04 |= 0x00200000;
     self->l48 = 0;
-    fl |= 0x00400000;
-    self->flags04 = fl;
+    self->flags04 |= 0x00400000;
     self->l40 = 0;
     self->ref = 0;
     fn_8015A200(v);
     self->NavDataInit();
-    self->NavPathDataInit();
+    COB::NavPathDataInit();
     return self;
 }
 
@@ -230,19 +255,17 @@ COB* COB::po_GetNewInstance(OBJ* o, MDF* m) {
     return spo_GetNewCOBInstance(o, m);
 }
 
-// NONMATCHING: 99.6% register allocation
 void COB::DestroyShape() {
     if (shape) {
         if (u3c == 1) {
             K3D_Scene* scene = *(K3D_Scene**)(lbl_8054E090 + 0x10);
             scene->DelSectorHashMesh(shape);
         }
-        ((void (*)(void*))VSlot(shape, 0x24))(shape);
+        shape->Release();
         shape = 0;
     }
 }
 
-// NONMATCHING: 97% register allocation in the b==0 path
 void COB::Destroy(unsigned long a, unsigned long b) {
     if (b != 0) {
         if (ref) {
@@ -263,22 +286,22 @@ void COB::Destroy(unsigned long a, unsigned long b) {
         ref = 0;
     }
     fn_80120F5C(this, a, b);
-    if (a && this) ((void (*)(void*, long))VSlot(this, 0x8))(this, 1);
+    if (a && this) ((COB_VT*)this)->Dtor(1);
 }
 
-// NONMATCHING: 96% flag test and block layout (short flag)
-extern "C" void __dt__3COBFv(COB* self, short flag) {
+// Destructor: returns this (hand-written symbol with the compiler's destructor signature).
+extern "C" COB* __dt__3COBFv(COB* self, short flag) {
     if (self) {
         if ((char*)&self->sub7c) fn_80025044(&self->sub7c, 0);
         if (flag > 0) fn_800403C4(lbl_804A807C, self);
     }
+    return self;
 }
 
-// NONMATCHING: 99.7% scheduling of the release sequence
 void COB::DestroyReferences() {
     DestroyShape();
     if (l28) {
-        ((void (*)(void*))VSlot(l28, 0x24))(l28);
+        l28->Release();
         l28 = 0;
     }
     if (l34) {
@@ -308,9 +331,8 @@ extern "C" long fn_80139D8C(COB* self, unsigned long a, void* out) {
     return 1;
 }
 
-// NONMATCHING: 99.6% vtable pointer load scheduled earlier than the target
 COB* COB::po_Duplicate(OBJ* o, unsigned long a, MDF* m) {
-    COB* n = (COB*)((COB* (*)(void*, void*, void*))VSlot(this, 0x6c))(this, o, m);
+    COB* n = ((COB_VT*)this)->Clone(o, m);
     if (n->RegisterToSnPIfApplyable()) n->ABBoxCoords();
     n->u3c = u3c;
     n->l40 = l40;
@@ -325,7 +347,17 @@ COB* COB::po_Duplicate(OBJ* o, unsigned long a, MDF* m) {
     n->l48 = l48;
     n->f4c = f4c;
     n->f50 = f50;
-    MTH_M_VecCopy(&n->pos54, &pos54);
+    {
+        register MTH_tt_Vector3* _d = &n->pos54;
+        register const MTH_tt_Vector3* _s = &pos54;
+        register float t;
+        asm {
+            psq_l t, 0(_s), 0, 0
+            psq_st t, 0(_d), 0, 0
+            psq_l t, 8(_s), 1, 0
+            psq_st t, 8(_d), 1, 0
+        }
+    }
     n->l60 = l60;
     fn_8012107C(this, o, n, a);
     char* s = (char*)obj;
@@ -346,10 +378,9 @@ void MTH_Vec3Copy(MTH_tt_Vector3* dst, const MTH_tt_Vector3* src) {
         psq_st b, 8(_d), 1, 0
     }
 }
-// NONMATCHING: 99.7% scheduling of the call sequence
 void COB::Reinit() {
     fn_801210A4(this);
-    if (shape) ((void (*)(void*, unsigned long))VSlot(shape, 0xc))(shape, 0);
+    if (shape) shape->Reinit(0);
     ABBoxCoords();
     fn_80025170(&sub7c);
     if (u3c == 2) NavDynDataDel(1);
@@ -372,11 +403,9 @@ extern "C" void fn_8013A034(COB* self) {
     self->NavDynWallUpdate();
 }
 
-// NONMATCHING: 98.4% block layout of the create path
 void COB::ChangeControlApply(unsigned long a, unsigned long b) {
     bool r30 = false;
-    if (b != 0 && !(obj->flags14 & 0x400)) return;
-    if (b == 0 && (obj->flags18 & 0x10000)) return;
+    if ((b != 0 && !(obj->flags14 & 0x400)) || (b == 0 && (obj->flags18 & 0x10000))) return;
     if (a != 0) {
         if (ref == 0) {
             ref = SnP_Manager::po_GetManager()->po_GetSnP(0)->po_GetFreeReference();
@@ -397,7 +426,6 @@ void COB::ChangeControlApply(unsigned long a, unsigned long b) {
     if (r30) ABBoxCoords();
 }
 
-// NONMATCHING: 99.8% register allocation of the box temporaries
 void COB::ABBoxCoords() {
     if (shape == 0 && l60 == 0) return;
     MTH_tt_Box boxA, boxB, boxC, boxD;
@@ -405,8 +433,8 @@ void COB::ABBoxCoords() {
     fn_8006D108(obj, 1, 1);
     unsigned long r29 = fn_80036ED0();
     if (shape) {
-        char* sub = *(char**)((char*)shape + 0x14);
-        ((void (*)(void*, void*))VSlot(sub, 0x34))(sub, &boxA);
+        K3D_BoxProvider* sub = *(K3D_BoxProvider**)((char*)shape + 0x14);
+        sub->GetBox(&boxA);
         fn_80017540(&boxA, 0, 0, 0);
         MTH_ComputeAABoxBox(&boxA, &boxB, (const MTH_tt_TrMatrix*)fn_8006D108(obj, 1, 1), r29);
         r30 = &boxB;
@@ -438,10 +466,10 @@ void COB::ABBoxCoords() {
             r30->v[8] = -a;
             r30->v[5] = -c;
         }
-        if (ref) {
-            ref->SetAABBox(r30);
-            SnP_Manager::po_GetManager()->po_GetSnP(0)->RefIsDirty(ref, 1);
-        }
+    }
+    if (ref) {
+        ref->SetAABBox(r30);
+        SnP_Manager::po_GetManager()->po_GetSnP(0)->RefIsDirty(ref, 1);
     }
 }
 
@@ -452,14 +480,12 @@ void COB::ProcessGeom() {
     }
 }
 
-// NONMATCHING: 98.8% tail-call register allocation
 void COB::CleanGeometricData() {
-    if (shape) ((void (*)(void*))VSlot(shape, 0x38))(shape);
+    if (shape) shape->CleanData();
 }
 
-// NONMATCHING: 98.8% tail-call register allocation
 void COB::CleanIfOld(unsigned long a) {
-    if (shape) ((void (*)(void*, unsigned long))VSlot(shape, 0x3c))(shape, a);
+    if (shape) shape->CleanOld(a);
 }
 
 // Mode 0 / 1 / other select the axis pair (x,y / y,z / x,z): x-or-y, and y-or-z.
@@ -467,37 +493,39 @@ inline float CAB_SelXY(const MTH_tt_Vector3* v, unsigned long m) { return m == 0
 inline float CAB_SelYZ(const MTH_tt_Vector3* v, unsigned long m) { return m == 0 ? v->y : v->z; }
 
 // Barycentric alpha (out) and beta (out) of point d-offset along a/b/c; returns 0 when outside.
-// NONMATCHING: 94% axis-select branch layout and register allocation
 long COB_ComputeAlphaBeta(
         MTH_tt_Vector3* a, MTH_tt_Vector3* b, MTH_tt_Vector3* c, MTH_tt_Vector3* d,
         float* alpha, float* beta, unsigned long mode) {
     MTH_tt_Vector3 n;
-    MTH_tt_Vector3* np = &n;
     if (d) {
-        MTH_M_VecCopy(np, d);
+        // Paired-single vector copy with a compiler-allocated register (plain C: n = *d).
+        register MTH_tt_Vector3* _d = &n;
+        register const MTH_tt_Vector3* _s = d;
+        register float t;
+        asm {
+            psq_l t, 0(_s), 0, 0
+            psq_st t, 0(_d), 0, 0
+            psq_l t, 8(_s), 1, 0
+            psq_st t, 8(_d), 1, 0
+        }
     } else {
-        fn_80017540(np, 0.0f, 0.0f, 0.0f);
+        fn_80017540(&n, 0.0f, 0.0f, 0.0f);
     }
     *beta = -100000.0f;
+    MTH_tt_Vector3* np = &n;
     float a_sel = CAB_SelXY(a, mode);
     float c_yz = CAB_SelYZ(c, mode);
     float a_yz = CAB_SelYZ(a, mode);
     float c_sel = CAB_SelXY(c, mode);
-    float t30 = c_sel * a_yz - c_yz * a_sel;
-    float b_sel = CAB_SelXY(b, mode);
-    float n_sel = CAB_SelXY(np, mode);
-    float c_yz2 = CAB_SelYZ(c, mode);
-    float b_yz = CAB_SelYZ(b, mode);
-    float n_yz = CAB_SelYZ(np, mode);
-    float c_sel2 = CAB_SelXY(c, mode);
-    float t2 = n_yz - b_yz;
-    float diff = n_sel - b_sel;
-    float num = c_sel2 * t2 - c_yz2 * diff;
+    float num;
+    float t30;
+    t30 = c_sel * a_yz - c_yz * a_sel;
+    num = CAB_SelXY(c, mode) * (CAB_SelYZ(np, mode) - CAB_SelYZ(b, mode))
+          - CAB_SelYZ(c, mode) * (CAB_SelXY(np, mode) - CAB_SelXY(b, mode));
     if (fn_80016250(t30) < 0.00001f) return 0;
     float al = num / t30;
     *alpha = al;
-    if (al < -0.00001f) return 0;
-    if (al > 1.00001f) return 0;
+    if (al < -0.00001f || al > 1.00001f) return 0;
     MTH_tt_Vector3 p14;
     fn_80015FD4(&p14, a, al);
     MTH_Vec3AddEqual(&p14, b);
