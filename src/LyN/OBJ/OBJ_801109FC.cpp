@@ -109,7 +109,7 @@ struct OBJ {
     char pad2B;
     TOOarray mods;                                                // 0x2C modifier array
     char pad3C[4];
-    struct { unsigned short a, b; } sp40[4];                      // 0x40 (all 0xFFFF)
+    struct { unsigned short a; short b; } sp40[4];                // 0x40 (all 0xFFFF; b is stored as -1)
     unsigned long f50;                                            // 0x50
     unsigned long f54;                                            // 0x54
     unsigned long f58;                                            // 0x58
@@ -163,17 +163,12 @@ struct OBJ {
 };
 
 // 0x801109FC: recursive validation of the father chain (flag 0x08000000 = hierarchy must be recomputed).
-// NONMATCHING: 92% extra 8 bytes: the h==0 and father==0 exits are two blocks, the target shares one fresh-reload exit
 extern "C" void fn_801109FC(OBJ* o, unsigned long a, unsigned long b) {
     unsigned long f18 = o->f18;
     if (!(f18 & 0x08000000)) return;
     OBJ_tt_Hierarchy* h = o->hie;
-    if (h == 0) {
-        o->f18 &= ~0x08000000;
-        return;
-    }
-    OBJ* father = h->f4;
-    if (father == 0) {
+    OBJ* father;
+    if (h == 0 || (father = h->f4) == 0) {
         o->f18 &= ~0x08000000;
         return;
     }
@@ -190,7 +185,6 @@ extern "C" void fn_801109FC(OBJ* o, unsigned long a, unsigned long b) {
     if (b == 0 || a != 0) o->HieComputeGlobalWithLocal();
 }
 
-// NONMATCHING: 96% child-loop register assignment (data pointer r30 / count r31) and loop-test placement
 void OBJ::HieUnvalidateChildren(unsigned long a, unsigned long b) {
     if (a == 0) {
         if (f18 & 0x08000000) return;
@@ -201,11 +195,10 @@ void OBJ::HieUnvalidateChildren(unsigned long a, unsigned long b) {
     if (ch == 0) return;
     unsigned long n = ch->count;
     OBJ** p = ch->data;
-    while (n != 0) {
+    while (n-- != 0) {
         if ((*p)->f14 & 0x02000000) (*p)->DirtyPos();
         if (lbl_8054DE78 != 0 || !((*p)->hie->f8 & 0x10000)) (*p)->HieUnvalidateChildren(0, b);
         p++;
-        n--;
     }
 }
 
@@ -353,7 +346,6 @@ unsigned long* OBJ::pu32_HieLoad(unsigned long* p) {
     return p;
 }
 
-// NONMATCHING: 97% ViD flag branch layout (oris from a zero register) and the 0xFFFF pair constants
 OBJ::OBJ() {
     fn_80025028(&mods);
     f1C = 0;
@@ -361,8 +353,8 @@ OBJ::OBJ() {
     f18 = 0;
     f10 = 0;
     f88 = 0;
-    if (*(unsigned long*)((char*)lbl_8054DD84 + 0x7140) != 0) f18 = 0;
-    else f18 = 0x01000000;
+    if (*(unsigned long*)((char*)lbl_8054DD84 + 0x7140) != 0) f18 &= ~0x01000000;
+    else f18 |= 0x01000000;
     if (*(unsigned long*)((char*)lbl_8054DD84 + 0x7144) != 0) f18 &= ~0x02000000;
     else f18 |= 0x02000000;
     f80 = 0;
@@ -384,7 +376,7 @@ OBJ::OBJ() {
     b74 = 0;
     for (int i = 0; i < 4; i++) {
         sp40[i].a = 0xFFFF;
-        sp40[i].b = (unsigned short)-1;
+        sp40[i].b = -1;
     }
     f50 = 0;
     bv90 = 0;
@@ -452,16 +444,17 @@ void OBJ::ResetContent() {
     f94 = 0;
 }
 
-// NONMATCHING: 99% loop index lives in r31 instead of r30 (register allocation)
 void OBJ::SetDying() {
+    MDF* m;
+    unsigned long i;
     if (f18 & 0x2) return;
     memset(lbl_804B2998, 0, 0x8C);
     lbl_804B2998[10] = (unsigned long)this;
     CallCallback(0xDFFFF, lbl_804B2998);
     ((ViD*)lbl_8054DD84)->RegVariableTest(1, (unsigned long)this);
     ((ViD*)lbl_8054DD84)->RegRefDel(this);
-    for (unsigned long i = 0; i < mods.count; i++) {
-        MDF* m = *(MDF**)((char*)mods.data + i * mods.stride);
+    for (i = 0; i < mods.count; i++) {
+        m = *(MDF**)((char*)mods.data + i * mods.stride);
         if (m != 0) {
             ((ViD*)lbl_8054DD84)->RegRefDel(m);
             m->v3(0, 1);
