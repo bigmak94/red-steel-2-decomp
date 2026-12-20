@@ -68,7 +68,8 @@ extern "C" void* fn_8012CE68(STR_Arr* a, unsigned short i) {
 // ---------------------------------------------------------------- barycentric triangle point
 struct STR_Obj { char pad0[0xC]; long c; long i10; float f14; float f18; };
 
-// NONMATCHING: 97.9% GPR rotation only: target keeps j in r31 and the params in r27-r30 (logic verified)
+// NONMATCHING: 97.9% GPR rotation only: target keeps j in r31 and the params in r27-r30 (logic verified); tried j declaration
+// position / initialiser / type / register keyword, do-while and while forms, mp/v/d outside the loop, autoperm depth 2
 extern "C" void fn_8012CEA0(MDF* self, MTH_tt_Vector3* out, STR_Obj* o, MTH_tt_Vector3* arr, char* m) {
     MTH_tt_Vector3 tmp[3];
     unsigned long j;

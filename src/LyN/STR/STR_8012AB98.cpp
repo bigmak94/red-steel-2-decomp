@@ -30,9 +30,11 @@ struct STR_Rec {                                 // STR record (K3D object at +0
     unsigned long* k14C;
 };
 struct BD_S { MTH_tt_Vector3 v; long a5; long a6; float f1; float f2; };
+struct MTH_tt_TrMatrix;
+struct K3D_VisualInstance;
 class GOM_vgizmo {
 public:
-    void GetCurrentBuffer(void* vi, void* mtx, MTH_tt_Vector3** a, MTH_tt_Vector3** b, MTH_tt_Vector3** c);
+    void GetCurrentBuffer(K3D_VisualInstance* vi, MTH_tt_TrMatrix* mtx, MTH_tt_Vector3** a, MTH_tt_Vector3** b, MTH_tt_Vector3** c);
 };
 
 extern void* lbl_8054DD84;                                     // universe
@@ -144,16 +146,18 @@ extern "C" long fn_8012AE18(void* rec, long a) {
     return 1;
 }
 
-// NONMATCHING: 97% register allocation (best_idx in r29 vs r28, dist^2 in f2 vs f0); the ps_* distance is asm
+// The ps_* squared distance is hand-written asm in the original (register floats, no fixed f-registers). pv is declared
+// first so that it takes the highest of the loop registers.
 extern "C" long fn_8012AE70(void* rec, MTH_tt_Vector3* vp, float f) {
+    register MTH_tt_Vector3* pv;
     char sp30[0x90];
     long arr[4];
     MTH_tt_Vector3 sp14;
     long sp10;
     long spC;
     unsigned long count;
-    long best_idx = -1;
     void* t = fn_8012CD10(rec, K3D_material_WiiPaint::spstr_GetClassName());
+    long best_idx = -1;
     if (t != 0) {
         K3D_geometric* geo = ((MDF*)rec)->po_GetGeometric(-1);
         if (geo == 0) {
@@ -167,24 +171,25 @@ extern "C" long fn_8012AE70(void* rec, MTH_tt_Vector3* vp, float f) {
         }
         GOM_vgizmo* gom = (GOM_vgizmo*)geo->po_GetGOM(GOM_Type_9, 0);
         if (gom != 0) {
-            gom->GetCurrentBuffer((char*)rec + 0x20, sp30, (MTH_tt_Vector3**)&sp10, (MTH_tt_Vector3**)&spC, 0);
+            gom->GetCurrentBuffer((K3D_VisualInstance*)((char*)rec + 0x20), (MTH_tt_TrMatrix*)sp30, (MTH_tt_Vector3**)&sp10, (MTH_tt_Vector3**)&spC, 0);
             if (sp10 == 0) {
                 sp10 = geo->u28;
             }
         }
         fn_802294A8(t, (char*)rec + 0x20, &count, arr);
-        for (unsigned long i = 0; i < count; i++) {
+        unsigned long i;
+        for (i = 0; i < count; i++) {
             fn_8012CEA0(rec, &sp14, arr[i], sp10, sp30);
             fn_80010CE0(&sp14, &sp14, vp);
             // dist^2 as the target computes it: ps_mul/ps_madd/ps_sum0 on (x,y) and z
-            register MTH_tt_Vector3* pv = &sp14;
-            register float d;
+            pv = &sp14;
+            register float b, a, d;
             asm {
-                psq_l f1, 0(pv), 0, 0
-                lfs f0, 8(pv)
-                ps_mul f1, f1, f1
-                ps_madd f0, f0, f0, f1
-                ps_sum0 d, f0, f1, f1
+                psq_l a, 0(pv), 0, 0
+                lfs b, 8(pv)
+                ps_mul a, a, a
+                ps_madd b, b, b, a
+                ps_sum0 d, b, a, a
             }
             if (d <= best) {
                 best = d;
@@ -319,7 +324,6 @@ extern "C" char* fn_8012B6D4(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 99% cmplw operand order in the key compare
 extern "C" long fn_8012B7A4(STR_Rec* r, unsigned long key) {
     unsigned long m = r->mode;
     if (m != 2 && m != 3) {
@@ -327,7 +331,8 @@ extern "C" long fn_8012B7A4(STR_Rec* r, unsigned long key) {
     }
     unsigned long n = r->count144;
     for (unsigned long i = 0; i < n; i++) {
-        if (r->k148[i] == key) {
+        unsigned long e = r->k148[i];
+        if (e == key) {
             return i;
         }
     }
@@ -347,14 +352,14 @@ extern "C" char* fn_8012B840(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 99% cmplw operand order in the key compare
 extern "C" void fn_8012B91C(STR_Rec* r, unsigned long key) {
     unsigned long m = r->mode;
     if (m != 2 && m != 3) {
         return;
     }
     for (unsigned long i = 0; i < r->count144; i++) {
-        if (key == r->k148[i]) {
+        unsigned long e = r->k148[i];
+        if (e == key) {
             r->k148[i] = 0;
         }
     }
@@ -367,9 +372,9 @@ extern "C" char* fn_8012B96C(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 97% register allocation of the nand/and mask expression
 extern "C" void fn_8012BA44(STR_Rec* r, long val, long mask) {
-    r->flags108 = (r->flags108 & ~(mask & 0x20000)) | (val & 0x20000);
+    r->flags108 &= ~(mask & 0x20000);
+    r->flags108 |= val & 0x20000;
 }
 
 extern "C" char* fn_8012BA64(char* pc) {
@@ -409,18 +414,25 @@ extern "C" char* fn_8012BC58(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 99% float result register (f1 vs f0)
+// The vector copy is the MTH_M_VecCopy block with its own register float: the macro hard-codes f0 and pushes the
+// compiler floats of the function to f1.
 extern "C" void fn_8012BD54(void* rec, MTH_tt_Vector3* a4, long a5, long a6, MTH_tt_Vector3* a7, float* a8, float* a9) {
     BD_S s;
     s.a5 = a5;
     s.a6 = a6;
     fn_8012A788(rec, a4, &s);
-    MTH_M_VecCopy(a7, &s.v);
+    {
+        register MTH_tt_Vector3* d_ = a7;
+        register const MTH_tt_Vector3* s_ = &s.v;
+        register float t;
+        asm { psq_l t, 0(s_), 0, 0; psq_st t, 0(d_), 0, 0; psq_l t, 8(s_), 1, 0; psq_st t, 8(d_), 1, 0 }
+    }
     *a8 = s.f1;
     *a9 = s.f2;
 }
 
-// NONMATCHING: 97% STR context pointer kept in r10 instead of r9 (scheduling)
+// The STR_TAKE_REC macro written out: the context pointer is read from the global at each use (no cached ctx local),
+// which keeps it in r9 before the seventh argument is moved.
 extern "C" char* fn_8012BDC0(char* pc) {
     float* a9;
     float* a8;
@@ -434,8 +446,17 @@ extern "C" char* fn_8012BDC0(char* pc) {
     a6 = fn_8007E2C0();
     a5 = fn_8007E2C0();
     a4 = fn_8007E678();
-    void* rec;
-    STR_TAKE_REC(rec, ctx);
+    unsigned long v_ = ((CTX_*)lbl_8054DDF0)->cur;
+    if (v_ & 1) {
+        if (v_ & 0x10000) {
+            UNI_* u_ = (UNI_*)lbl_8054DD84;
+            ((CTX_*)lbl_8054DDF0)->cur = fn_80076DE4(u_, u_->p0c + 0x18, (v_ & 0xFFFF0000) >> 17, (unsigned short)((v_ & 0xFFFF) >> 1));
+        } else {
+            ((CTX_*)lbl_8054DDF0)->cur = fn_80076DE4(lbl_8054DD84, ((CTX_*)lbl_8054DDF0)->p23804 + 0x2c, (v_ & 0xFFFF0000) >> 17, (unsigned short)((v_ & 0xFFFF) >> 1));
+        }
+    }
+    void* rec = (void*)((CTX_*)lbl_8054DDF0)->cur;
+    ((CTX_*)lbl_8054DDF0)->cur = ((CTX_*)lbl_8054DDF0)->next;
     fn_8012BD54(rec, a4, a5, a6, a7, a8, a9);
     return pc + 4;
 }
