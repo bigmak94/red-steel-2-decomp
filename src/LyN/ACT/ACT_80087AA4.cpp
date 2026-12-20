@@ -16,6 +16,9 @@
 #define PTR(p, o) (*(char**)((char*)(p) + (o)))
 #define FLT(p, o) (*(float*)((char*)(p) + (o)))
 #define ACT_ENDE(slot) ((char*)U32(slot, 0x34) + (U32(slot, 0x38) << 3))
+// Paired-single vector copy like MTH_M_VecCopy, but the temporary is a compiler-allocated register (f0 here).
+#define VEC_COPY(d, s) { register float* _vd = (float*)(d); register float* _vs = (float*)(s); register float _vt; \
+    asm { psq_l _vt, 0(_vs), 0, 0; psq_st _vt, 0(_vd), 0, 0; psq_l _vt, 8(_vs), 1, 0; psq_st _vt, 8(_vd), 1, 0 } }
 
 extern char lbl_804A807C[0x480];            // engine heap
 extern unsigned long lbl_8054DDB0;          // ACT nesting counter
@@ -57,7 +60,7 @@ extern "C" void MTH_QuaternionToMatrix44__FP15MTH_tt_Matrix44PC17MTH_tt_Quaterni
 extern "C" void SetCurTimeTrl__3EVEFPC17EVE_tt_ListTracksP17EVE_tt_ListParamsfUlUlUlUlUl(
     char*, char*, char*, float, unsigned long, unsigned long, unsigned long, unsigned long);
 extern "C" void SetBlend__12MorphContextFUlUl(char*, unsigned long, unsigned long);
-extern "C" void __ct__12MorphContextFv(char*);
+extern "C" char* __ct__12MorphContextFv(char*);
 extern "C" void __dt__12ACT_MorphKitFv(char*, long);
 extern "C" void DestroyAck__3ACTFP10ACT_tt_KitP3ACT(char*, char*);
 extern "C" void MergeKill__3ACTFP10ACT_tt_KitP3ACT(char*, char*);
@@ -80,33 +83,33 @@ struct ACT_VT {
 };
 
 // ---- 0x80087AA4: remove key from the slot pointers, the 512-entry owner table and the morph contexts
-// NONMATCHING: 91% register allocation in the slot and table loops
-extern "C" void fn_80087AA4(char* self, unsigned long key) {
+// NONMATCHING: 99.0% register numbering of the table-loop variables (instructions identical)
+extern "C" void fn_80087AA4(char* self, char* key) {
     unsigned long i;
-    unsigned long j;
     unsigned long off;
+    unsigned long j;
+    unsigned long e;
     char* S;
-    char* X;
     if (self + 0x30 != 0) {
         for (i = 0; i < 6; i++) {
-            S = PTR(self, 0x30 + 4 * i);
+            S = ((char**)(self + 0x30))[i];
             if (S != 0) {
-                if (U32(S, 0) == key) {
+                if (U32(S, 0) == (unsigned long)key) {
                     fn_80193D5C(S + 4, U32(S, 0), 1);
-                    S = PTR(self, 0x30 + 4 * i);
+                    S = ((char**)(self + 0x30))[i];
                     U32(S, 0) = 0;
                 }
-                S = PTR(self, 0x30 + 4 * i);
-                if (U32(S, 0x1AC) == key) U32(S, 0x1AC) = 0;
+                S = ((char**)(self + 0x30))[i];
+                if (U32(S, 0x1AC) == (unsigned long)key) U32(S, 0x1AC) = 0;
             }
         }
         for (i = 0; i < 0x200; i++) {
-            X = ((char**)PTR(self, 0x20))[i];
-            if (X != 0) {
+            if (((char**)PTR(self, 0x20))[i] != 0) {
                 j = 0;
                 off = 0;
-                while (j < U8(X, 0x140)) {
-                    if (U32(X, off) == key) U32(X, off) = 0;
+                while (j < U8(((char**)PTR(self, 0x20))[i], 0x140)) {
+                    e = U32(((char**)PTR(self, 0x20))[i], off);
+                    if (e == (unsigned long)key) U32(((char**)PTR(self, 0x20))[i], off) = 0;
                     j++;
                     off += 0x14;
                 }
@@ -116,25 +119,23 @@ extern "C" void fn_80087AA4(char* self, unsigned long key) {
 }
 
 // ---- 0x80087BA0: destroy the ACT (slot entries, owner table, morph kit, contexts)
-// NONMATCHING: 93% size +4 bytes (extra guard), register allocation
 extern "C" void fn_80087BA0(char* self, unsigned long freeSelf, unsigned long skip) {
+    char* E;
+    char* kit;
+    char* S;
     unsigned long i;
     unsigned long k;
-    char* S;
-    char* E;
     if (skip == 0) {
         fn_80120F5C();
         for (i = 0; i < 5; i++) {
-            S = PTR(self, 0x30 + 4 * i);
+            S = ((char**)(self + 0x30))[i];
             if (U32(S, 0x34) != 0) {
-                k = 0;
-                while (k < U32(S, 0x38)) {
+                for (k = 0; k < U32(S, 0x38); k++) {
                     E = (char*)U32(S, 0x34) + 8 * k;
                     if (U16(E, 0) == 0) {
                         fn_800886E0(PTR(E, 4), U16(E, 2));
                         lbl_8054DDB0++;
-                    } else {
-                        k++;
+                        k--;
                     }
                 }
                 fn_800403C4(lbl_804A807C, (void*)U32(S, 0x34));
@@ -142,7 +143,7 @@ extern "C" void fn_80087BA0(char* self, unsigned long freeSelf, unsigned long sk
             }
         }
         for (i = 0; i < 5; i++) {
-            S = PTR(self, 0x30 + 4 * i);
+            S = ((char**)(self + 0x30))[i];
             if (U32(S, 0x30) & 4) {
                 if (U16(S, 0x28) == 0) fn_80088604(PTR(S, 0x2C), self, U16(S, 0x2A));
                 U32(S, 0x30) &= ~4UL;
@@ -151,7 +152,7 @@ extern "C" void fn_80087BA0(char* self, unsigned long freeSelf, unsigned long sk
             }
         }
         for (i = 0; i < 6; i++) {
-            S = PTR(self, 0x30 + 4 * i);
+            S = ((char**)(self + 0x30))[i];
             fn_80193D5C(S + 4, U32(S, 0), 1);
             fn_80193734((char*)U32(S, 0), self);
             fn_80087830(S);
@@ -159,7 +160,7 @@ extern "C" void fn_80087BA0(char* self, unsigned long freeSelf, unsigned long sk
         fn_80087DB8(self);
         if (PTR(self, 0x20) != 0) DestroyAck__3ACTFP10ACT_tt_KitP3ACT(PTR(self, 0x20), self);
         {
-            char* kit = PTR(self, 0x24);
+            kit = PTR(self, 0x24);
             if (kit != 0) {
                 if (fn_80031E0C(kit)) __dt__12ACT_MorphKitFv(kit, 1);
             }
@@ -176,12 +177,11 @@ extern "C" void fn_80087BA0(char* self, unsigned long freeSelf, unsigned long sk
 }
 
 // ---- 0x80087DB8: free the entries of the list at self+0xE8
-// NONMATCHING: 95% register allocation
 extern "C" void fn_80087DB8(char* self) {
-    long idx;
     char* P;
+    unsigned long idx;
     idx = fn_80087E78(self + 0xE8, (unsigned long)-1);
-    while (idx != -1) {
+    while (idx != 0xFFFFFFFFUL) {
         P = (char*)U32(PTR(self, 0xEC), 8 * idx);
         if (P != 0) {
             if (U32(P, 8) != 0) {
@@ -209,33 +209,28 @@ extern "C" long fn_80087E78(char* T, unsigned long idx) {
 }
 
 // ---- 0x80087EC8: clear bits 0x8 and 0x4 of the u16 flags of every curve / record of the owners
-// NONMATCHING: 91% loop shape of the flag clears, register allocation
 extern "C" void fn_80087EC8(char* self) {
+    char* S;
+    char* E;
     unsigned long i;
     unsigned long j;
     unsigned long c;
-    char* S;
-    char* O;
-    char* X;
-    char* E;
     for (i = 0; i < 5; i++) {
-        S = PTR(self, 0x30 + 4 * i);
+        S = ((char**)(self + 0x30))[i];
         if (S != 0) {
-            O = PTR(S, 0);
-            if (O != 0) {
-                if (U32(O, 8) & 2) {
+            if (PTR(S, 0) != 0) {
+                if (U32(PTR(S, 0), 8) & 2) {
                     j = 0;
-                    while (j < U32(PTR(O, 0x10), 4)) {
-                        X = PTR(O, 0x10);
-                        E = (char*)U32(X, 8) + 0x20 * j;
+                    while (j < U32(PTR(PTR(S, 0), 0x10), 4)) {
+                        E = (char*)U32(PTR(PTR(S, 0), 0x10), 8) + 0x20 * j;
                         c = 0;
                         while (c < U32(E, 0x0C)) {
-                            U16(PTR(E, 0x10) + 0xE8 * c, 0xE4) &= ~0xCUL;
+                            U16(PTR(E, 0x10) + 0xE8 * c, 0xE4) = (unsigned short)(U16(PTR(E, 0x10) + 0xE8 * c, 0xE4) & ~0xC);
                             c++;
                         }
                         c = 0;
                         while (c < U32(E, 0x14)) {
-                            U16(PTR(E, 0x18) + 0x98 * c, 0x94) &= ~0xCUL;
+                            U16(PTR(E, 0x18) + 0x98 * c, 0x94) = (unsigned short)(U16(PTR(E, 0x18) + 0x98 * c, 0x94) & ~0xC);
                             c++;
                         }
                         j++;
@@ -247,14 +242,14 @@ extern "C" void fn_80087EC8(char* self) {
 }
 
 // ---- 0x80087FAC: resolve the two pointers of slot idx from the owner table
-// NONMATCHING: 99% register allocation
+// NONMATCHING: 98.9% register numbering of arr/flag (instructions identical)
 extern "C" void fn_80087FAC(char* self, unsigned long idx) {
-    char* S;
     unsigned long* arr;
-    unsigned long v;
+    char* S;
     unsigned long flag;
-    S = PTR(self, 0x30 + 4 * idx);
+    unsigned long v;
     arr = (unsigned long*)U32(self, 0x20);
+    S = ((char**)self + idx)[12];
     flag = 0;
     if (arr != 0) {
         if (U16(S, 0x48) != 0xFFFF) flag = 1;
@@ -278,34 +273,34 @@ extern "C" void fn_80087FAC(char* self, unsigned long idx) {
 }
 
 // ---- 0x80088040: the ACT teardown variant (merge kill, entry removal, morph contexts)
-// NONMATCHING: 93% size +4 bytes, register allocation
+// NONMATCHING: 99.0% register numbering of the loop counters, S and ctx (instructions identical)
 extern "C" void fn_80088040(char* self) {
-    unsigned long i;
-    unsigned long k;
-    char* S;
     char* E;
+    unsigned long i;
+    char* S;
+    unsigned long k;
+    char* ctx;
+    unsigned long j;
     fn_801210A4(self);
     fn_80088398(self);
     MergeKill__3ACTFP10ACT_tt_KitP3ACT(PTR(self, 0x20), self);
     for (i = 0; i < 5; i++) {
-        S = PTR(self, 0x30 + 4 * i);
+        S = ((char**)(self + 0x30))[i];
         if (U32(S, 0x34) != 0) {
-            k = 0;
-            while (k < U32(S, 0x38)) {
+            for (k = 0; k < U32(S, 0x38); k++) {
                 E = (char*)U32(S, 0x34) + 8 * k;
                 if (U16(E, 0) == 0) {
                     fn_800886E0(PTR(E, 4), U16(E, 2));
                     lbl_8054DDB0++;
-                } else {
-                    k++;
+                    k--;
                 }
             }
             fn_800403C4(lbl_804A807C, (void*)U32(S, 0x34));
             U32(S, 0x34) = 0;
         }
     }
-    for (i = 0; i < 5; i++) {
-        S = PTR(self, 0x30 + 4 * i);
+    for (j = 0; j < 5; j++) {
+        S = ((char**)(self + 0x30))[j];
         if (U32(S, 0x30) & 4) {
             if (U16(S, 0x28) == 0) {
                 fn_80088604(PTR(S, 0x2C), self, U16(S, 0x2A));
@@ -314,8 +309,8 @@ extern "C" void fn_80088040(char* self) {
             U32(S, 0x30) &= ~4UL;
         }
     }
-    for (i = 0; i < 6; i++) {
-        S = PTR(self, 0x30 + 4 * i);
+    for (j = 0; j < 6; j++) {
+        S = ((char**)(self + 0x30))[j];
         if (U32(S, 0) != 0) {
             fn_80193734((char*)U32(S, 0), self);
             fn_80193D5C(S + 4, U32(S, 0), 1);
@@ -329,12 +324,12 @@ extern "C" void fn_80088040(char* self) {
         }
     }
     {
-        char* ctx = PTR(self, 0xE4);
+        ctx = PTR(self, 0xE4);
         if (ctx != 0) {
-            for (k = 0; k < 2; k++) {
-                U32(ctx + 0x40C * k, 0x10) = 0;
+            for (j = 0; j < 2; j++) {
+                U32(ctx + 0x40C * j, 0x10) = 0;
                 U32(ctx, 4) = 1;
-                SetBlend__12MorphContextFUlUl(ctx, k, 0);
+                SetBlend__12MorphContextFUlUl(ctx, j, 0);
             }
             U32(ctx, 0xC24) = 0;
         }
@@ -344,7 +339,6 @@ extern "C" void fn_80088040(char* self) {
 }
 
 // ---- 0x80088270: duplicate the ACT (virtual 0x6C), copy slots, add references
-// NONMATCHING: 90% register allocation of the copy loop
 extern "C" char* fn_80088270(char* self, char* obj, unsigned long a3, unsigned long a4) {
     char* result;
     unsigned long k;
@@ -356,7 +350,7 @@ extern "C" char* fn_80088270(char* self, char* obj, unsigned long a3, unsigned l
     if (U32(self, 0x24) != 0) {
         if (U32(result, 0xE4) == 0) {
             m = (char*)fn_8001CBD8(lbl_804A807C, 0x1028);
-            if (m != 0) __ct__12MorphContextFv(m);
+            if (m != 0) m = __ct__12MorphContextFv(m);
             U32(result, 0xE4) = (unsigned long)m;
         }
         U32(U32(result, 0xE4), 0) = (unsigned long)result;
@@ -364,9 +358,9 @@ extern "C" char* fn_80088270(char* self, char* obj, unsigned long a3, unsigned l
     U32(result, 0x28) = 0;
     U32(result, 0x2C) = U32(self, 0x2C);
     for (k = 0; k < 5; k++) {
-        if (U32(PTR(self, 0x30 + 4 * k), 0x3C) != 0) {
-            LOA_AddRefToAddress__FPvl((char*)U32(PTR(self, 0x30 + 4 * k), 0x3C), 1);
-            U32(PTR(result, 0x30 + 4 * k), 0x3C) = U32(PTR(self, 0x30 + 4 * k), 0x3C);
+        if (U32(((char**)(self + 0x30))[k], 0x3C) != 0) {
+            LOA_AddRefToAddress__FPvl((char*)U32(((char**)(self + 0x30))[k], 0x3C), 1);
+            U32(((char**)(result + 0x30))[k], 0x3C) = U32(((char**)(self + 0x30))[k], 0x3C);
         }
     }
     LOA_AddRefToAddress__FPvl((char*)U32(self, 0x20), 1);
@@ -423,13 +417,13 @@ extern "C" void fn_8008851C(char* a, char* b, unsigned long c, unsigned short d)
 }
 
 // ---- 0x80088604: remove the first entry of slot idx of owner whose pointer is key (swap-with-last)
-// NONMATCHING: 93% register allocation in the swap copy
+// NONMATCHING: 99.3% register numbering of the entry pointers (instructions identical)
 extern "C" void fn_80088604(char* owner, char* key, unsigned long idx) {
     char* slot;
     unsigned long count;
     unsigned long k;
     char* e;
-    slot = PTR(owner, 0x30 + 4 * idx);
+    slot = ((char**)(owner + 0x30))[idx];
     count = U32(slot, 0x38);
     if (count == 0) return;
     for (k = 0; k < count; k++) {
@@ -437,8 +431,8 @@ extern "C" void fn_80088604(char* owner, char* key, unsigned long idx) {
         if (U32(e, 4) == (unsigned long)key) {
             if (k != count - 1) {
                 U32(e, 4) = U32(ACT_ENDE(slot), -4);
-                U16(e, 0) = U16(ACT_ENDE(slot), -8);
-                U16(e, 2) = U16(ACT_ENDE(slot), -6);
+                U16((char*)U32(slot, 0x34) + 8 * k, 0) = U16(ACT_ENDE(slot), -8);
+                U16((char*)U32(slot, 0x34) + 8 * k, 2) = U16(ACT_ENDE(slot), -6);
             }
             U32(slot, 0x38) = U32(slot, 0x38) - 1;
             return;
@@ -447,31 +441,31 @@ extern "C" void fn_80088604(char* owner, char* key, unsigned long idx) {
 }
 
 // ---- 0x800886B4: flag slot idx and append it to the owner's list
-// NONMATCHING: 99% register allocation
 extern "C" void fn_800886B4(char* a, unsigned long idx) {
     char* S;
-    S = PTR(a, 0x30 + 4 * idx);
+    S = ((char**)(a + 0x30))[idx];
     U32(S, 0x30) |= 4;
     fn_8008851C(PTR(S, 0x2C), a, idx, 0);
 }
 
 // ---- 0x800886E0: resolve a pending slot (evaluate the event on the owner and clear the flag)
-// NONMATCHING: 94% register allocation of the saved registers
 extern "C" void fn_800886E0(char* a, unsigned long idx) {
     char* sl;
     char* S;
-    char* T;
+    char* kk;
     char* T2;
+    char* T;
     char* ev;
     float f;
     sl = a + 4 * idx;
     S = PTR(sl, 0x30);
     if (U32(S, 0x30) & 4) {
         if (U16(S, 0x28) == 0) {
-            T = PTR(PTR(S, 0x2C), 0x30 + 4 * U16(S, 0x2A));
-            f = fn_80196C68((char*)U32(T, 0), T + 4, 0);
-            T2 = PTR(a, 0x30 + 4 * U16(S, 0x2A));
-            fn_8009B704(PTR(a, 0x18), (char*)U32(T, 0), T2, T2 + 4, U32(a, 0x28));
+            T = ((char**)(PTR(S, 0x2C) + 0x30))[U16(S, 0x2A)];
+            kk = (char*)U32(T, 0);
+            f = fn_80196C68(kk, T + 4, 0);
+            T2 = ((char**)(a + 0x30))[U16(S, 0x2A)];
+            fn_8009B704(PTR(a, 0x18), kk, T2, T2 + 4, U32(a, 0x28));
             ev = (char*)U32(T2, 0);
             SetCurTimeTrl__3EVEFPC17EVE_tt_ListTracksP17EVE_tt_ListParamsfUlUlUlUlUl(ev, T2 + 4, 0, f, 0, 0, 1, 1);
             fn_80088604(PTR(S, 0x2C), a, U16(S, 0x2A));
@@ -481,7 +475,6 @@ extern "C" void fn_800886E0(char* a, unsigned long idx) {
 }
 
 // ---- 0x800887D0: replay the pending entries of slot idx
-// NONMATCHING: 98% register allocation
 extern "C" void fn_800887D0(char* self, unsigned long idx) {
     struct {
         unsigned short a;
@@ -489,10 +482,10 @@ extern "C" void fn_800887D0(char* self, unsigned long idx) {
         char* p;
     } loc;
     char* sl;
-    char* e;
     char* P;
-    unsigned long k;
+    char* e;
     long flag;
+    unsigned long k;
     memset(&loc, 0, 8);
     flag = 0;
     sl = self + 4 * idx;
@@ -516,9 +509,9 @@ extern "C" void fn_800887D0(char* self, unsigned long idx) {
             lbl_8054DDB0++;
             if (flag != 0) {
                 if (P != loc.p) {
-                    U32(PTR(P, 0x30 + 4 * U16(e, 2)), 0x2C) = (unsigned long)loc.p;
-                    U16(PTR(P, 0x30 + 4 * U16(e, 2)), 0x2A) = loc.b;
-                    U16(PTR(P, 0x30 + 4 * U16(e, 2)), 0x28) = loc.a;
+                    U32(((char**)(P + 0x30))[U16(e, 2)], 0x2C) = (unsigned long)loc.p;
+                    U16(((char**)(P + 0x30))[U16(e, 2)], 0x2A) = loc.b;
+                    U16(((char**)(P + 0x30))[U16(e, 2)], 0x28) = loc.a;
                     fn_800886B4(P, U16(e, 2));
                     lbl_8054DDB0--;
                 }
@@ -529,80 +522,80 @@ extern "C" void fn_800887D0(char* self, unsigned long idx) {
 }
 
 // ---- 0x80088928: find the closest matching entry of owner for slot idx (returns index or -1)
-// NONMATCHING: 91% single-precision fabs and register allocation
 extern "C" long fn_80088928(char* self, unsigned long idx, char* owner, float t) {
-    long best;
+    char* sl;
+    unsigned long best;
     unsigned long k;
     char* E;
     char* P;
     char* T;
     float d;
     float thr;
-    float dd;
+    double dd;
     int c;
-    best = -1;
+    sl = self + 4 * idx;
+    best = (unsigned long)-1;
     for (k = 0; k < U32(owner, 0x20); k++) {
         E = (char*)U32(owner, 0x1C) + 8 * k;
-        if (U16(E, 0) != 0) continue;
-        P = PTR(E, 4);
-        if (P == self) continue;
-        T = PTR(P, 0x30 + 4 * U16(E, 2));
-        if (U32(T, 0x30) & 4) continue;
-        if (!(U32(T, 0x30) & 1)) continue;
-        if (!(U32(P, 4) & 2)) continue;
-        if (PTR(P, 0x18) != 0) {
-            if (!(U32(PTR(P, 0x18), 0x14) & 0x400)) continue;
-        }
-        if (FLT(T, 0x4C) != FLT(PTR(self, 0x30 + 4 * idx), 0x4C)) continue;
-        d = fn_80196C68(owner, T + 4, 0);
-        if (PTR(PTR(self, 0x30 + 4 * idx), 0x3C) != 0) {
-            thr = MTH_f32_CurveInterpolate__FPC12MTH_tt_Curvef(PTR(PTR(self, 0x30 + 4 * idx), 0x3C), (float)U8(PTR(self, 0x28), 0x90));
-        } else {
-            thr = lbl_8054F8D8;
-        }
-        dd = __fabs(d - t);
-        c = dd < thr;
-        if (!c) {
-            if (lbl_8054DDB0 > lbl_8054D138) {
-                if (lbl_8054DBAC - FLT(PTR(PTR(self, 0x28), 0x94), 0x24) < lbl_8054F078) {
-                    c = 1;
-                } else if (U8(PTR(self, 0x28), 0x90) < U8(PTR(self, 0x28), 0x75)) {
-                    c = 1;
+        if (U16(E, 0) == 0) {
+            P = PTR(E, 4);
+            if (P == self) continue;
+            T = ((char**)(P + 0x30))[U16(E, 2)];
+            if (U32(T, 0x30) & 4) continue;
+            if (!(U32(T, 0x30) & 1)) continue;
+            if (!(U32(P, 4) & 2)) continue;
+            if (PTR(P, 0x18) != 0) {
+                if (!(U32(PTR(P, 0x18), 0x14) & 0x400)) continue;
+            }
+            if (FLT(T, 0x4C) != FLT(PTR(sl, 0x30), 0x4C)) continue;
+            d = fn_80196C68(owner, T + 4, 0);
+            if (PTR(PTR(sl, 0x30), 0x3C) != 0) {
+                thr = MTH_f32_CurveInterpolate__FPC12MTH_tt_Curvef(PTR(PTR(sl, 0x30), 0x3C), (float)U8(PTR(self, 0x28), 0x90));
+            } else {
+                thr = lbl_8054F8D8;
+            }
+            dd = __fabs(d - t);
+            c = dd < thr;
+            if (!c) {
+                if (lbl_8054DDB0 > lbl_8054D138) {
+                    if (lbl_8054DBAC - FLT(PTR(PTR(self, 0x28), 0x94), 0x24) < 1.0f) {
+                        c = 1;
+                    } else if (U8(PTR(self, 0x28), 0x90) < U8(PTR(self, 0x28), 0x75)) {
+                        c = 1;
+                    }
                 }
             }
+            if (c) best = k;
         }
-        if (c) best = (long)k;
-        if (best != -1) return best;
+        if (best != (unsigned long)-1) return best;
     }
     return best;
 }
 
 // ---- 0x80088B44: write the transform of record idx of obj into out (12-byte vector copy)
-// NONMATCHING: 95% size +8 bytes on the copy paths, register allocation
-extern "C" void fn_80088B44(char* out, char* obj, unsigned long idx) {
+extern "C" void fn_80088B44(char* out, char* obj, unsigned short idx) {
     char* r31;
     unsigned long m18;
-    FLT(out, 8) = lbl_8054F060;
-    FLT(out, 4) = lbl_8054F060;
-    FLT(out, 0) = lbl_8054F060;
-    r31 = fn_80196688(obj, (unsigned short)idx);
+    FLT(out, 8) = 0.0f;
+    FLT(out, 4) = 0.0f;
+    FLT(out, 0) = 0.0f;
+    r31 = fn_80196688(obj, idx);
     if (r31 != 0) {
         if (!(fn_80088C34(obj, r31) & 2)) {
             m18 = U32(obj, 0x18);
             if (m18 & 0x04000000) {
-                MTH_M_VecCopy((MTH_tt_Vector3*)out, (MTH_tt_Vector3*)(U32(obj, 4) + 6 * (unsigned short)idx));
+                VEC_COPY(out, (U32(obj, 4) + 6 * idx));
             } else if (m18 & 0x20000) {
-                MTH_M_VecCopy((MTH_tt_Vector3*)out, (MTH_tt_Vector3*)(U32(obj, 4) + 12 * (unsigned short)idx));
+                VEC_COPY(out, (U32(obj, 4) + 12 * idx));
             } else {
-                MTH_M_VecCopy((MTH_tt_Vector3*)out, (MTH_tt_Vector3*)(r31 + 8));
+                VEC_COPY(out, (r31 + 8));
             }
         }
     }
 }
 
 // ---- 0x80088C54: write the matrix of record idx of obj into out (identity, then a quaternion conversion)
-// NONMATCHING: 98% the clrlwi of idx is scheduled before the identity block in the target
-extern "C" void fn_80088C54(char* out, char* obj, unsigned long idx) {
+extern "C" void fn_80088C54(char* out, char* obj, unsigned short idx) {
     char* r31;
     unsigned long m18;
     register float* _m = (float*)out;
@@ -623,14 +616,14 @@ extern "C" void fn_80088C54(char* out, char* obj, unsigned long idx) {
         psq_st _z, 0x30(_m), 0, 0
         psq_st _t, 0x38(_m), 0, 0
     }
-    r31 = fn_80196688(obj, (unsigned short)idx);
+    r31 = fn_80196688(obj, idx);
     if (r31 != 0) {
         if (!(fn_80088C34(obj, r31) & 2)) {
             m18 = U32(obj, 0x18);
             if (m18 & 0x04000000) {
-                MTH_QuaternionToMatrix44__FP15MTH_tt_Matrix44PC17MTH_tt_Quaternion(out, (char*)(U32(obj, 4) + 6 * (unsigned short)idx));
+                MTH_QuaternionToMatrix44__FP15MTH_tt_Matrix44PC17MTH_tt_Quaternion(out, (char*)(U32(obj, 4) + 6 * idx));
             } else if (m18 & 0x20000) {
-                MTH_QuaternionToMatrix44__FP15MTH_tt_Matrix44PC17MTH_tt_Quaternion(out, (char*)(U32(obj, 4) + 16 * (unsigned short)idx));
+                MTH_QuaternionToMatrix44__FP15MTH_tt_Matrix44PC17MTH_tt_Quaternion(out, (char*)(U32(obj, 4) + 16 * idx));
             } else {
                 MTH_QuaternionToMatrix44__FP15MTH_tt_Matrix44PC17MTH_tt_Quaternion(out, r31 + 8);
             }
