@@ -193,49 +193,39 @@ extern "C" void* __ct__19SLib_aux_distortionFv(char* self) {
     return self;
 }
 
-// NONMATCHING: 99.9% the 0xEA51 float stores match, only the frame slot layout of the handle block differs
 // Load loop over the distortion chunk ids (0xEA51..0xEA56, 0xFFFFFFFF ends the list).
-// The 0xEA51 branch reads four floats into the frame; they are kept as stores (fields of blk, base = the handle slot).
-struct SLib_aux_distortion_load_blk {
-    void* h;
-    char p0[0x14 - 4];
-    float f14;
-    char p1[0x30 - 0x18];
-    float f30;
-    char p2[0x4C - 0x34];
-    float f4C;
-    char p3[4];
-    float f54;
-};
+// The 0xEA51 chunk is the agccompressor record (same layout as fn_801D5358 resets and fn_801D5294 loads). The compiler
+// drops every dead record store except the four float stores, so the frame holds four 0x18-byte records.
+struct SLib_aux_agc_data { long w0; float f4; long w8; float fC; float f10; float f14; };
 
 extern "C" void* fn_801D55B0(SLib_aux_base* self, void* h0) {
-    SLib_aux_distortion_load_blk blk;
-    blk.h = h0;
+    void* h = h0;
     unsigned long id;
+    SLib_aux_agc_data a, b, c, d;
     do {
-        id = fn_8002CCDC(&blk.h, 2, 0, 0);
+        id = fn_8002CCDC(&h, 2, 0, 0);
         if (id == 0xea51) {
-            fn_8002CD98(&blk.h, 2, 0);
-            blk.f54 = fn_8002CE54(&blk.h, 2, 0);
-            fn_8002CD98(&blk.h, 2, 0);
-            blk.f14 = fn_8002CE54(&blk.h, 2, 0);
-            blk.f30 = fn_8002CE54(&blk.h, 2, 0);
-            blk.f4C = fn_8002CE54(&blk.h, 2, 0);
+            fn_8002CD98(&h, 2, 0);
+            a.f4 = fn_8002CE54(&h, 2, 0);
+            fn_8002CD98(&h, 2, 0);
+            d.fC = fn_8002CE54(&h, 2, 0);
+            c.f10 = fn_8002CE54(&h, 2, 0);
+            b.f14 = fn_8002CE54(&h, 2, 0);
         } else if (id == 0xea52) {
-            blk.h = fn_801B7DE4(self, blk.h);
+            h = fn_801B7DE4(self, h);
         } else if (id == 0xea53) {
-            blk.h = fn_801D5294(reinterpret_cast<char*>(self) + 0x10, blk.h);
+            h = fn_801D5294(reinterpret_cast<char*>(self) + 0x10, h);
         } else if (id == 0xea54) {
-            long v = fn_8002CD98(&blk.h, 2, 0);
+            long v = fn_8002CD98(&h, 2, 0);
             self->v7(v);
         } else if (id == 0xea55) {
-            blk.h = reinterpret_cast<SLib_aux_type_supported<SLib_aux_distortion_eax>*>(reinterpret_cast<char*>(self) + 0x28)
-                        ->b_Load(*static_cast<SLib_bridge::LOA::tt_File*>(blk.h));
+            h = reinterpret_cast<SLib_aux_type_supported<SLib_aux_distortion_eax>*>(reinterpret_cast<char*>(self) + 0x28)
+                        ->b_Load(*static_cast<SLib_bridge::LOA::tt_File*>(h));
         } else if (id == 0xea56) {
-            blk.h = fn_801D5468(reinterpret_cast<char*>(self) + 0x44, blk.h);
+            h = fn_801D5468(reinterpret_cast<char*>(self) + 0x44, h);
         }
     } while (id != 0xFFFFFFFF);
-    return blk.h;
+    return h;
 }
 
 extern "C" void fn_801D5720(char* self) {}

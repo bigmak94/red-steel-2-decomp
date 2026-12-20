@@ -7,6 +7,10 @@
 
 struct SLib_bridge { struct LOA { struct tt_File; }; };
 
+// 0xEA51 chunk records (the compiler drops every dead record store except the float stores, but keeps their stack slots).
+struct SLib_flanger_eax_data { long w0, w4, w8; float f0, f1, f2, f3; };
+struct SLib_freqshifter_eax_data { long w0; float f4; long w8, wC; };
+
 struct SLib_aux { char p0[4]; long f4; char p8[0x20]; };
 struct SLib_aux_flanger_eax;
 struct SLib_aux_flanger_xaudio2;
@@ -100,25 +104,21 @@ template <> void SLib_aux_type_supported<SLib_aux_flanger_xaudio2>::Zero() {
     *(long*)p = 0;
 }
 
-// NONMATCHING: 99.7% stack frame (target 0x90, locals at 0x6c/0x1c/0x3c/0x5c; ours differs); logic identical
 // Chunk-load loop of SLib_aux_flanger (vtable-driven): codes 0xEA51..0xEA55, -1 ends the stream.
 extern "C" void* fn_801D5A04(char* self, void* hv) {
     void* h = hv;
     unsigned long code;
-    volatile float f6c;
-    volatile float f1c;
-    volatile float f3c;
-    volatile float f5c;
+    SLib_flanger_eax_data a, b, c, d;     // four records: the four floats of the 0xEA51 chunk land in different ones
     do {
         code = fn_8002CCDC(&h, 2, 0, 0);
         if (code == 0xEA51) {
             fn_8002CD98(&h, 2, 0);
             fn_8002CCDC(&h, 2, 0, 0);
             fn_8002CD98(&h, 2, 0);
-            f6c = fn_8002CE54(&h, 2, 0);
-            f1c = fn_8002CE54(&h, 2, 0);
-            f3c = fn_8002CE54(&h, 2, 0);
-            f5c = fn_8002CE54(&h, 2, 0);
+            a.f0 = fn_8002CE54(&h, 2, 0);
+            d.f1 = fn_8002CE54(&h, 2, 0);
+            c.f2 = fn_8002CE54(&h, 2, 0);
+            b.f3 = fn_8002CE54(&h, 2, 0);
         } else if (code == 0xEA52) {
             h = fn_801B7DE4(self, h);
         } else if (code == 0xEA53) {
@@ -197,17 +197,16 @@ template <> void SLib_aux_type_supported<SLib_aux_freqshifter_eax>::Zero() {
     *(long*)p = 0;
 }
 
-// NONMATCHING: 99.7% stack frame (target 0x30 with the float at 0x14 and h at 0x8; ours 0x20); logic identical
 // Chunk-load loop of SLib_aux_freqshifter (vtable-driven): codes 0xEA51..0xEA54, -1 ends the stream.
 extern "C" void* fn_801D5D14(char* self, void* hv) {
     void* h = hv;
     unsigned long code;
-    volatile float f14;
+    SLib_freqshifter_eax_data blk;
     do {
         code = fn_8002CCDC(&h, 2, 0, 0);
         if (code == 0xEA51) {
             fn_8002CD98(&h, 2, 0);
-            f14 = fn_8002CE54(&h, 2, 0);
+            blk.f4 = fn_8002CE54(&h, 2, 0);
             fn_8002CCDC(&h, 2, 0, 0);
             fn_8002CCDC(&h, 2, 0, 0);
         } else if (code == 0xEA52) {

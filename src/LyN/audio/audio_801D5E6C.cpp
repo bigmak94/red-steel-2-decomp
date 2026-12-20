@@ -6,6 +6,9 @@
 
 struct SLib_bridge { struct LOA { struct tt_File; }; };
 
+// 0xEA51 chunk record of the ringmodulator (the compiler drops every dead record store except the float stores).
+struct SLib_ringmod_eax_data { long w0; float f4, f8; long wC; };
+
 struct SLib_aux { char p0[4]; long f4; char p8[0x20]; };
 struct SLib_aux_pitchshifter_eax;
 struct SLib_aux_ringmodulator_eax;
@@ -195,19 +198,17 @@ extern "C" char* __ct__22SLib_aux_ringmodulatorFv(char* self) {
     return self;
 }
 
-// NONMATCHING: 99.7% stack frame layout differs (target frame 0x40, locals at 0x8/0x18/0x24; ours 0x20). Logic matches.
 // Chunk-load loop of SLib_aux_ringmodulator (vtable-driven): same codes as the pitchshifter loop, other order of tests.
 extern "C" void* fn_801D6350(char* self, void* hv) {
     void* h = hv;
     unsigned long code;
-    volatile float f24;
-    volatile float f18;
+    SLib_ringmod_eax_data p, q;
     do {
         code = fn_8002CCDC(&h, 2, 0, 0);
         if (code == 0xEA51) {
             fn_8002CD98(&h, 2, 0);
-            f24 = fn_8002CE54(&h, 2, 0);
-            f18 = fn_8002CE54(&h, 2, 0);
+            p.f4 = fn_8002CE54(&h, 2, 0);
+            q.f8 = fn_8002CE54(&h, 2, 0);
             fn_8002CCDC(&h, 2, 0, 0);
         } else if (code == 0xEA52) {
             h = fn_801B7DE4(self, h);

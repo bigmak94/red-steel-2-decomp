@@ -39,6 +39,8 @@ public:
     virtual void f5(); virtual void f6(); virtual void f7(unsigned long rd);
 };
 
+// Record of the 0xEA51 chunk of SLib_file_S: three (long, ulong) pairs and a float. The compiler keeps only the float store.
+struct SLib_file_chunk_ { long w0, w4, w8, wC, w10, w14; float f18; };
 struct SLib_x4_ { char p0[4]; unsigned long x4; };
 struct SLib_obj2_ { void* vt; long x4; char pad8[0xc]; long x14; };
 
@@ -60,9 +62,9 @@ extern "C" void* fn_801D4360(void* self) {
     return self;
 }
 
-// NONMATCHING: 99.9% target frame is 0x30 (the dead float store sits at 0x24), ours 0x20; logic identical
 extern "C" void* fn_801D43BC(void* self, void* cur) {
     unsigned long tag;
+    SLib_file_chunk_ rec;
     do {
         tag = fn_8002CCDC(&cur, 2, 0, 0);
         if (tag == 0xEA51) {
@@ -72,7 +74,7 @@ extern "C" void* fn_801D43BC(void* self, void* cur) {
             fn_8002CCDC(&cur, 2, 0, 0);
             fn_8002CD98(&cur, 2, 0);
             fn_8002CCDC(&cur, 2, 0, 0);
-            volatile float f = fn_8002CE54(&cur, 2, 0);
+            rec.f18 = fn_8002CE54(&cur, 2, 0);
         } else if (tag == 0xEA52) {
             cur = fn_801B7DE4(self, cur);
         } else if (tag == 0xEA53) {
