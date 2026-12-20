@@ -29,7 +29,7 @@ extern "C" int fn_80025094(void* list, unsigned long stride, unsigned long max, 
 extern "C" void fn_80025230(void* list, const void* elem);
 extern "C" void fn_80025548(void* list, unsigned long idx);
 extern "C" void* fn_80025A9C(void* map, unsigned long key, unsigned long zero);
-extern "C" void fn_80025B18(void* table, void* entry);
+extern "C" void fn_80025B18(void* table, unsigned long key, void* entry);
 extern "C" void* fn_800400DC(void* heap, unsigned long size, void* user);
 extern "C" void fn_800403C4(void* heap, void* p);
 extern "C" void* fn_80285840(void* p);
@@ -54,7 +54,7 @@ struct ViD_tt_View;
 
 unsigned long LOA_u32_GetRefCount(void* p);
 extern "C" void fn_801117E4(void* o, unsigned long a, unsigned long b);
-extern "C" void fn_80079810(void* universe);
+extern "C" void fn_80079810(void* universe, void* p);
 extern "C" void fn_800068C0(const char* fmt, ...);
 extern "C" void fn_8007E434(long v);
 extern "C" void fn_8002CE84(void* dst, void* stream, long a, long b);
@@ -292,7 +292,6 @@ struct WOR {
 };
 
 // ---- WOR::WOR ----
-// NONMATCHING: 95.8% heap result copy (mr r4,r3) not reproduced
 WOR::WOR() {
     fn_80025028(&list04);
     fn_80025028(&list18);
@@ -304,7 +303,7 @@ WOR::WOR() {
     void* q = fn_800400DC(h, 0xE4, pool);
     if (q) q = fn_80285840(q);
     p40 = q;
-    fn_80079810(lbl_8054DD84);
+    fn_80079810(lbl_8054DD84, p40);
     f44 = 0;
     p48 = 0;
     p4C = 0;
@@ -325,7 +324,7 @@ WOR::~WOR() {
 }
 
 // ---- WOR::Destroy ----
-// NONMATCHING: 96.0% register allocation of p2/loop index, clear-slot store scheduling
+// NONMATCHING: 99.9% only the second loop's count register (target reuses n's register for it; reusing n flips c/n)
 void WOR::Destroy(unsigned long p1, unsigned long p2) {
     if (!p1 || !p2) {
         if (!fn_80031E0C(this)) return;
@@ -333,28 +332,36 @@ void WOR::Destroy(unsigned long p1, unsigned long p2) {
         if (LOA_u32_GetRefCount(this)) return;
     }
     if (p1) f58 |= 2;
-    bool a = !p1 || p2;
-    bool b = p1 ? (p2 == 0) : false;
-    bool c = !p1 || !p2;
-    unsigned long n = list18.count;
-    for (unsigned long i = 0; i < n; i++) {
-        OBJ* o = (OBJ*)((char*)list18.data + i * list18.stride);
+    bool a;
+    bool c;
+    unsigned long n;
+    unsigned long i;
+    bool b;
+    bool np1 = !p1;
+    a = true;
+    if (!np1 && !p2) a = false;
+    b = p1 ? (p2 == 0) : false;
+    c = false;
+    if (np1 || !p2) c = true;
+    n = list18.count;
+    for (i = 0; i < n; i++) {
+        OBJ* o = *(OBJ**)((char*)list18.data + i * list18.stride);
         if (o) o->v3(a, b);
     }
     if (a) fn_80025120(&list18);
     unsigned long m = list04.count;
     for (unsigned long i = 0; i < m; i++) {
-        OBJ* o = (OBJ*)((char*)list04.data + i * list04.stride);
+        OBJ* o = *(OBJ**)((char*)list04.data + i * list04.stride);
         if (o) fn_801117E4(o, p1, 0);
     }
     fn_80025120(&list04);
     fn_80025120(&list2c);
     if (c) {
-        if ((unsigned long)p40 == lbl_8054DD84->f40B4) lbl_8054DD84->f40B4 = 0;
+        if (lbl_8054DD84->f40B4 == (unsigned long)p40) lbl_8054DD84->f40B4 = 0;
         if (p48) {
             for (unsigned long i = 0; i < 0x100; i++) {
                 char* e = p48 + i * 0x2c8;
-                if (*(unsigned long*)(e + 0x40) & 1) *(unsigned long*)((char*)lbl_8054DD84 + 0x8600 + i * 4) = 0;
+                if (*(unsigned long*)(e + 0x40) & 1) ((unsigned long*)lbl_8054DD84)[i + 0x2180] = 0;
             }
             fn_800403C4(lbl_804A807C, p48);
             p48 = 0;
@@ -368,12 +375,11 @@ void WOR::Destroy(unsigned long p1, unsigned long p2) {
 }
 
 // ---- WOR::Reinit ----
-// NONMATCHING: 97.8% loop register allocation
 void WOR::Reinit() {
     unsigned long i = 0;
     unsigned long n = list18.count;
     for (; i < n; i++) {
-        OBJ* o = (OBJ*)((char*)list18.data + i * list18.stride);
+        OBJ* o = *(OBJ**)((char*)list18.data + i * list18.stride);
         if (o) {
             o->owner18 = this;
             o->v4();
@@ -382,12 +388,11 @@ void WOR::Reinit() {
 }
 
 // ---- WOR::Detach ----
-// NONMATCHING: 97.4% loop register allocation
 void WOR::Detach() {
     unsigned long i = 0;
     unsigned long n = list04.count;
     for (; i < n; i++) {
-        OBJ* o = (OBJ*)((char*)list04.data + i * list04.stride);
+        OBJ* o = *(OBJ**)((char*)list04.data + i * list04.stride);
         if (o) o->Detach();
     }
 }
@@ -397,14 +402,14 @@ void WOR::Apply() { lbl_8054DD84->ModifierApply(&list18, this); }
 void WOR::ApplyAlways() { lbl_8054DD84->ModifierApplyAlways(&list18, this); }
 
 // ---- fn_8011C870: world loader (LOA callback): reads the world file, builds the WOR and its object lists ----
-// NONMATCHING: 97.4% stack frame layout (0x80 vs 0x100) and pooled string literals
+// NONMATCHING: 99.2% register numbering only (target: ver r29 above ctx r28, loop counters r24-r26); a declaration-order search of the locals reached 99.4%
 extern "C" WOR* fn_8011C870(unsigned long* ctx) {
-    char buf[0x30];
-    unsigned long cur, csz, loc8, loc18[2];
-    unsigned long ver = 0;
+    char buf[0xA8];
+    unsigned long cur, csz, loc8, loc18[6];
+    unsigned long ver;
     unsigned long n2, nsec, kk, i, j;
     WOR* w;
-    WOR* arr1;
+    WOR* arr1 = 0;
     WOR* arr2;
     fn_802A26F0(buf);
     cur = fn_8003101C(lbl_8054DD80, ctx, &csz, 0, 0, -1);
@@ -412,6 +417,7 @@ extern "C" WOR* fn_8011C870(unsigned long* ctx) {
         fn_802A2720(buf, -1);
         return 0;
     }
+    ver = 0;
     if (fn_8002CCDC(&cur, 2, 0, 0) == 0xC0DEC0DE) {
         ver = fn_8002CCDC(&cur, 2, 0, 0);
         fn_8002CCDC(&cur, 2, 0, 0);
@@ -443,7 +449,6 @@ extern "C" WOR* fn_8011C870(unsigned long* ctx) {
             fn_802A2B44(fn_800829C0(lbl_8054DD84, 0), f);
         }
     }
-    loc8 = 0;
     cur = fn_80137728(lbl_8054DD84, w->p40, cur, &loc8);
     if (!cur) {
         BAS_SetLastError("[WORld]ERR0010: World loading failed because of a data version problem. Please update your engine.");
@@ -468,8 +473,8 @@ extern "C" WOR* fn_8011C870(unsigned long* ctx) {
         }
     }
     n2 = fn_8002CCDC(&cur, 2, 0, 0);
+    loc18[1] = n2;
     csz = 0;
-    arr1 = 0;
     if (n2) {
         arr1 = (WOR*)fn_8003101C(lbl_8054DD80, loc18, &csz, 1, 0, -1);
     }
@@ -482,7 +487,7 @@ extern "C" WOR* fn_8011C870(unsigned long* ctx) {
     for (i = 0; i < csz; i++) {
         char* rec = (char*)arr1 + i * 0xc;
         void* e = fn_80025A9C(ViD_go_Modifiers, *(unsigned long*)(rec + 8) & 0xffff, 0);
-        if (!e) e = fn_80025A9C(ViD_go_Modifiers, 0x11, 0);
+        e = e ? e : fn_80025A9C(ViD_go_Modifiers, 0x11, 0);
         ViD_Factory* fac = (ViD_Factory*)*(void**)((char*)e + 0x18);
         if (fac->create51(0, *(unsigned long*)rec, (char*)w->list18.data + kk * w->list18.stride)) kk++;
     }
@@ -513,11 +518,10 @@ extern "C" WOR* fn_8011C870(unsigned long* ctx) {
 }
 
 // ---- WOR::AfterLoadingPass2 ----
-// NONMATCHING: 97.2% second loop register allocation
 void WOR::AfterLoadingPass2() {
     unsigned long n = list18.count;
     for (unsigned long i = 0; i < n; i++) {
-        OBJ* o = (OBJ*)((char*)list18.data + i * list18.stride);
+        OBJ* o = *(OBJ**)((char*)list18.data + i * list18.stride);
         if (o) {
             o->f4 |= 0x40;
             o->owner18 = this;
@@ -527,17 +531,16 @@ void WOR::AfterLoadingPass2() {
     unsigned long j = 0;
     unsigned long m = list04.count;
     for (; j < m; j++) {
-        OBJ* o = (OBJ*)((char*)list04.data + j * list04.stride);
+        OBJ* o = *(OBJ**)((char*)list04.data + j * list04.stride);
         if (o) o->AfterLoadingPass2();
     }
 }
 
 // ---- WOR::ComputingPass ----
-// NONMATCHING: 97.2% second loop register allocation
 void WOR::ComputingPass() {
     unsigned long n = list18.count;
     for (unsigned long i = 0; i < n; i++) {
-        OBJ* o = (OBJ*)((char*)list18.data + i * list18.stride);
+        OBJ* o = *(OBJ**)((char*)list18.data + i * list18.stride);
         if (o) {
             o->f4 |= 0x40;
             o->owner18 = this;
@@ -547,17 +550,16 @@ void WOR::ComputingPass() {
     unsigned long j = 0;
     unsigned long m = list04.count;
     for (; j < m; j++) {
-        OBJ* o = (OBJ*)((char*)list04.data + j * list04.stride);
+        OBJ* o = *(OBJ**)((char*)list04.data + j * list04.stride);
         if (o) o->ComputingPass();
     }
 }
 
 // ---- WOR::AfterReinitPass ----
-// NONMATCHING: 97.2% second loop register allocation
 void WOR::AfterReinitPass() {
     unsigned long n = list18.count;
     for (unsigned long i = 0; i < n; i++) {
-        OBJ* o = (OBJ*)((char*)list18.data + i * list18.stride);
+        OBJ* o = *(OBJ**)((char*)list18.data + i * list18.stride);
         if (o) {
             o->f4 |= 0x40;
             o->owner18 = this;
@@ -567,33 +569,35 @@ void WOR::AfterReinitPass() {
     unsigned long j = 0;
     unsigned long m = list04.count;
     for (; j < m; j++) {
-        OBJ* o = (OBJ*)((char*)list04.data + j * list04.stride);
+        OBJ* o = *(OBJ**)((char*)list04.data + j * list04.stride);
         if (o) o->AfterReinitPass();
     }
 }
 
 // ---- WOR::ReinitObjMatrix ----
-// NONMATCHING: 98.2% register allocation in the parent-chain loop, pooled literal
 void WOR::ReinitObjMatrix() {
     for (unsigned long i = 0; i < list04.count; i++) {
-        OBJ* o = (OBJ*)((char*)list04.data + i * list04.stride);
+        OBJ* o = *(OBJ**)((char*)list04.data + i * list04.stride);
         if (o) {
             if (lbl_8054DD84->f7140) o->f18 &= ~0x01000000u;
             else o->f18 |= 0x01000000u;
         }
     }
     unsigned long r29 = 0;
+    OBJ* r28;
+    OBJ* r27;
+    unsigned long r26;
     while (r29 < list04.count) {
-        OBJ* r28 = (OBJ*)((char*)list04.data + r29 * list04.stride);
+        r28 = *(OBJ**)((char*)list04.data + r29 * list04.stride);
         if (r28) {
             if (r28->f18 & 0x20000000) {
                 r28->SetTickApply();
             } else if (!r28->b_SameTickApply()) {
-                unsigned long r26 = 0;
+                r26 = 0;
                 for (;;) {
                     OBJHie* h = r28->hie8;
                     if (!h) break;
-                    OBJ* r27 = h->owner;
+                    r27 = h->owner;
                     if (!r27) break;
                     if (!(r27->f18 & 0x40000000)) {
                         fn_800068C0("[ViD]ERR4014: The father of the object $k%x isn't resolved yet.\n", r28->f60);
@@ -614,14 +618,13 @@ void WOR::ReinitObjMatrix() {
 }
 
 // ---- WOR::AfterLoading ----
-// NONMATCHING: 93.9% register allocation in the remove loop
 void WOR::AfterLoading() {
     if (f44) return;
     f44 = 1;
     SectoAfterLoading();
     unsigned long n = list18.count;
     for (unsigned long i = 0; i < n; i++) {
-        OBJ* o = (OBJ*)((char*)list18.data + i * list18.stride);
+        OBJ* o = *(OBJ**)((char*)list18.data + i * list18.stride);
         if (o) {
             o->f4 |= 0x40;
             o->owner18 = this;
@@ -632,16 +635,15 @@ void WOR::AfterLoading() {
     unsigned long j = 0;
     unsigned long m = list04.count;
     for (; j < m; j++) {
-        OBJ* o = (OBJ*)((char*)list04.data + j * list04.stride);
+        OBJ* o = *(OBJ**)((char*)list04.data + j * list04.stride);
         if (o) o->CleanGeometricData();
     }
     OBJ* o;
     unsigned long k = 0;
     for (; k < list04.count; k++) {
-        o = (OBJ*)((char*)list04.data + k * list04.stride);
+        o = *(OBJ**)((char*)list04.data + k * list04.stride);
         if (o && o->f8c) {
-            fn_80025548(&list04, k);
-            k--;
+            fn_80025548(&list04, k--);
             fn_801117E4(o, 0, 0);
         }
     }
@@ -649,12 +651,11 @@ void WOR::AfterLoading() {
 }
 
 // ---- WOR::AfterLoadingObjects ----
-// NONMATCHING: 97.4% loop register allocation
 void WOR::AfterLoadingObjects() {
     unsigned long i = 0;
     unsigned long n = list04.count;
     for (; i < n; i++) {
-        OBJ* o = (OBJ*)((char*)list04.data + i * list04.stride);
+        OBJ* o = *(OBJ**)((char*)list04.data + i * list04.stride);
         if (o) o->AfterLoading();
     }
 }
@@ -679,442 +680,441 @@ long WOR::i_OBJListSearch(OBJ* o) {
 // ---- fn_8011D398: script-native registration table (62 entries: function, key = (hi << 16) - 1, extra) ----
 struct CB_Entry { void* fn; unsigned long key; unsigned long extra; };
 extern "C" void* memset(void* p, int c, unsigned long n);
-// NONMATCHING: 97.6% register and store ordering across the 62 table entries
 extern "C" void fn_8011D398() {
     {
         CB_Entry e;
         memset(&e, 0, sizeof(e));
-        e.key = 0x2AF8FFFF;
         e.fn = (void*)&TYPE_Fog;
+        e.key = 0x2AF8FFFF;
         e.extra = 0x10;
-        fn_80025B18(lbl_804B2904, &e);
+        fn_80025B18(lbl_804B2904, e.key, &e);
     }
     {
         CB_Entry e;
         memset(&e, 0, sizeof(e));
-        e.key = 0x2710FFFF;
         e.fn = (void*)&fn_8011E070;
-        fn_80025B18(lbl_804B2904, &e);
+        e.key = 0x2710FFFF;
+        fn_80025B18(lbl_804B2904, e.key, &e);
     }
     {
         CB_Entry e;
         memset(&e, 0, sizeof(e));
-        e.key = 0x2711FFFF;
         e.fn = (void*)&fn_8011E718;
-        fn_80025B18(lbl_804B2904, &e);
+        e.key = 0x2711FFFF;
+        fn_80025B18(lbl_804B2904, e.key, &e);
     }
     {
         CB_Entry e;
         memset(&e, 0, sizeof(e));
-        e.key = 0x2712FFFF;
         e.fn = (void*)&fn_8011E72C;
-        fn_80025B18(lbl_804B2904, &e);
+        e.key = 0x2712FFFF;
+        fn_80025B18(lbl_804B2904, e.key, &e);
     }
     {
         CB_Entry e;
         memset(&e, 0, sizeof(e));
-        e.key = 0x2713FFFF;
         e.fn = (void*)&fn_8011ED6C;
-        fn_80025B18(lbl_804B2904, &e);
+        e.key = 0x2713FFFF;
+        fn_80025B18(lbl_804B2904, e.key, &e);
     }
     {
         CB_Entry e;
         memset(&e, 0, sizeof(e));
-        e.key = 0x2715FFFF;
         e.fn = (void*)&fn_8011E820;
-        fn_80025B18(lbl_804B2904, &e);
+        e.key = 0x2715FFFF;
+        fn_80025B18(lbl_804B2904, e.key, &e);
     }
     {
         CB_Entry e;
         memset(&e, 0, sizeof(e));
-        e.key = 0x2716FFFF;
         e.fn = (void*)&fn_8011E868;
-        fn_80025B18(lbl_804B2904, &e);
+        e.key = 0x2716FFFF;
+        fn_80025B18(lbl_804B2904, e.key, &e);
     }
     {
         CB_Entry e;
         memset(&e, 0, sizeof(e));
-        e.key = 0x2717FFFF;
         e.fn = (void*)&fn_8011E8AC;
-        fn_80025B18(lbl_804B2904, &e);
+        e.key = 0x2717FFFF;
+        fn_80025B18(lbl_804B2904, e.key, &e);
     }
     {
         CB_Entry e;
         memset(&e, 0, sizeof(e));
-        e.key = 0x2718FFFF;
         e.fn = (void*)&fn_8011E8F4;
-        fn_80025B18(lbl_804B2904, &e);
+        e.key = 0x2718FFFF;
+        fn_80025B18(lbl_804B2904, e.key, &e);
     }
     {
         CB_Entry e;
         memset(&e, 0, sizeof(e));
-        e.key = 0x2719FFFF;
         e.fn = (void*)&fn_8011E974;
-        fn_80025B18(lbl_804B2904, &e);
+        e.key = 0x2719FFFF;
+        fn_80025B18(lbl_804B2904, e.key, &e);
     }
     {
         CB_Entry e;
         memset(&e, 0, sizeof(e));
-        e.key = 0x271AFFFF;
         e.fn = (void*)&fn_8011E9BC;
-        fn_80025B18(lbl_804B2904, &e);
+        e.key = 0x271AFFFF;
+        fn_80025B18(lbl_804B2904, e.key, &e);
     }
     {
         CB_Entry e;
         memset(&e, 0, sizeof(e));
-        e.key = 0x271BFFFF;
         e.fn = (void*)&fn_8011EA00;
-        fn_80025B18(lbl_804B2904, &e);
+        e.key = 0x271BFFFF;
+        fn_80025B18(lbl_804B2904, e.key, &e);
     }
     {
         CB_Entry e;
         memset(&e, 0, sizeof(e));
-        e.key = 0x271CFFFF;
         e.fn = (void*)&fn_8011EA6C;
-        fn_80025B18(lbl_804B2904, &e);
+        e.key = 0x271CFFFF;
+        fn_80025B18(lbl_804B2904, e.key, &e);
     }
     {
         CB_Entry e;
         memset(&e, 0, sizeof(e));
-        e.key = 0x271DFFFF;
         e.fn = (void*)&fn_8011ECA4;
-        fn_80025B18(lbl_804B2904, &e);
+        e.key = 0x271DFFFF;
+        fn_80025B18(lbl_804B2904, e.key, &e);
     }
     {
         CB_Entry e;
         memset(&e, 0, sizeof(e));
-        e.key = 0x271EFFFF;
         e.fn = (void*)&fn_8011ED14;
-        fn_80025B18(lbl_804B2904, &e);
+        e.key = 0x271EFFFF;
+        fn_80025B18(lbl_804B2904, e.key, &e);
     }
     {
         CB_Entry e;
         memset(&e, 0, sizeof(e));
-        e.key = 0x271FFFFF;
         e.fn = (void*)&fn_8011E2A4;
-        fn_80025B18(lbl_804B2904, &e);
+        e.key = 0x271FFFFF;
+        fn_80025B18(lbl_804B2904, e.key, &e);
     }
     {
         CB_Entry e;
         memset(&e, 0, sizeof(e));
-        e.key = 0x2720FFFF;
         e.fn = (void*)&fn_8011E010;
-        fn_80025B18(lbl_804B2904, &e);
+        e.key = 0x2720FFFF;
+        fn_80025B18(lbl_804B2904, e.key, &e);
     }
     {
         CB_Entry e;
         memset(&e, 0, sizeof(e));
-        e.key = 0x2721FFFF;
         e.fn = (void*)&fn_8011E138;
-        fn_80025B18(lbl_804B2904, &e);
+        e.key = 0x2721FFFF;
+        fn_80025B18(lbl_804B2904, e.key, &e);
     }
     {
         CB_Entry e;
         memset(&e, 0, sizeof(e));
-        e.key = 0x2722FFFF;
         e.fn = (void*)&fn_8011EE84;
-        fn_80025B18(lbl_804B2904, &e);
+        e.key = 0x2722FFFF;
+        fn_80025B18(lbl_804B2904, e.key, &e);
     }
     {
         CB_Entry e;
         memset(&e, 0, sizeof(e));
-        e.key = 0x2723FFFF;
         e.fn = (void*)&fn_8011EFC4;
-        fn_80025B18(lbl_804B2904, &e);
+        e.key = 0x2723FFFF;
+        fn_80025B18(lbl_804B2904, e.key, &e);
     }
     {
         CB_Entry e;
         memset(&e, 0, sizeof(e));
-        e.key = 0x2724FFFF;
         e.fn = (void*)&fn_8011E7EC;
-        fn_80025B18(lbl_804B2904, &e);
+        e.key = 0x2724FFFF;
+        fn_80025B18(lbl_804B2904, e.key, &e);
     }
     {
         CB_Entry e;
         memset(&e, 0, sizeof(e));
-        e.key = 0x2725FFFF;
         e.fn = (void*)&fn_8011F17C;
-        fn_80025B18(lbl_804B2904, &e);
+        e.key = 0x2725FFFF;
+        fn_80025B18(lbl_804B2904, e.key, &e);
     }
     {
         CB_Entry e;
         memset(&e, 0, sizeof(e));
-        e.key = 0x2726FFFF;
         e.fn = (void*)&fn_8011EEBC;
-        fn_80025B18(lbl_804B2904, &e);
+        e.key = 0x2726FFFF;
+        fn_80025B18(lbl_804B2904, e.key, &e);
     }
     {
         CB_Entry e;
         memset(&e, 0, sizeof(e));
-        e.key = 0x2727FFFF;
         e.fn = (void*)&fn_8011EFFC;
-        fn_80025B18(lbl_804B2904, &e);
+        e.key = 0x2727FFFF;
+        fn_80025B18(lbl_804B2904, e.key, &e);
     }
     {
         CB_Entry e;
         memset(&e, 0, sizeof(e));
-        e.key = 0x2728FFFF;
         e.fn = (void*)&fn_8011E2DC;
-        fn_80025B18(lbl_804B2904, &e);
+        e.key = 0x2728FFFF;
+        fn_80025B18(lbl_804B2904, e.key, &e);
     }
     {
         CB_Entry e;
         memset(&e, 0, sizeof(e));
-        e.key = 0x2729FFFF;
         e.fn = (void*)&fn_8011E680;
-        fn_80025B18(lbl_804B2904, &e);
+        e.key = 0x2729FFFF;
+        fn_80025B18(lbl_804B2904, e.key, &e);
     }
     {
         CB_Entry e;
         memset(&e, 0, sizeof(e));
-        e.key = 0x272AFFFF;
         e.fn = (void*)&fn_8011F144;
-        fn_80025B18(lbl_804B2904, &e);
+        e.key = 0x272AFFFF;
+        fn_80025B18(lbl_804B2904, e.key, &e);
     }
     {
         CB_Entry e;
         memset(&e, 0, sizeof(e));
-        e.key = 0x272BFFFF;
         e.fn = (void*)&fn_8011F10C;
-        fn_80025B18(lbl_804B2904, &e);
+        e.key = 0x272BFFFF;
+        fn_80025B18(lbl_804B2904, e.key, &e);
     }
     {
         CB_Entry e;
         memset(&e, 0, sizeof(e));
-        e.key = 0x272CFFFF;
         e.fn = (void*)&fn_8011E0D4;
-        fn_80025B18(lbl_804B2904, &e);
+        e.key = 0x272CFFFF;
+        fn_80025B18(lbl_804B2904, e.key, &e);
     }
     {
         CB_Entry e;
         memset(&e, 0, sizeof(e));
-        e.key = 0x272DFFFF;
         e.fn = (void*)&fn_8011E340;
-        fn_80025B18(lbl_804B2904, &e);
+        e.key = 0x272DFFFF;
+        fn_80025B18(lbl_804B2904, e.key, &e);
     }
     {
         CB_Entry e;
         memset(&e, 0, sizeof(e));
-        e.key = 0x272EFFFF;
         e.fn = (void*)&fn_8011E6CC;
-        fn_80025B18(lbl_804B2904, &e);
+        e.key = 0x272EFFFF;
+        fn_80025B18(lbl_804B2904, e.key, &e);
     }
     {
         CB_Entry e;
         memset(&e, 0, sizeof(e));
-        e.key = 0x272FFFFF;
         e.fn = (void*)&fn_8011E234;
-        fn_80025B18(lbl_804B2904, &e);
+        e.key = 0x272FFFFF;
+        fn_80025B18(lbl_804B2904, e.key, &e);
     }
     {
         CB_Entry e;
         memset(&e, 0, sizeof(e));
-        e.key = 0x2730FFFF;
         e.fn = (void*)&fn_8011E3A4;
-        fn_80025B18(lbl_804B2904, &e);
+        e.key = 0x2730FFFF;
+        fn_80025B18(lbl_804B2904, e.key, &e);
     }
     {
         CB_Entry e;
         memset(&e, 0, sizeof(e));
-        e.key = 0x2731FFFF;
         e.fn = (void*)&fn_8011E440;
-        fn_80025B18(lbl_804B2904, &e);
+        e.key = 0x2731FFFF;
+        fn_80025B18(lbl_804B2904, e.key, &e);
     }
     {
         CB_Entry e;
         memset(&e, 0, sizeof(e));
-        e.key = 0x2732FFFF;
         e.fn = (void*)&fn_8011F214;
-        fn_80025B18(lbl_804B2904, &e);
+        e.key = 0x2732FFFF;
+        fn_80025B18(lbl_804B2904, e.key, &e);
     }
     {
         CB_Entry e;
         memset(&e, 0, sizeof(e));
-        e.key = 0x2733FFFF;
         e.fn = (void*)&fn_8011F274;
-        fn_80025B18(lbl_804B2904, &e);
+        e.key = 0x2733FFFF;
+        fn_80025B18(lbl_804B2904, e.key, &e);
     }
     {
         CB_Entry e;
         memset(&e, 0, sizeof(e));
-        e.key = 0x2734FFFF;
         e.fn = (void*)&fn_8011F318;
-        fn_80025B18(lbl_804B2904, &e);
+        e.key = 0x2734FFFF;
+        fn_80025B18(lbl_804B2904, e.key, &e);
     }
     {
         CB_Entry e;
         memset(&e, 0, sizeof(e));
-        e.key = 0x2738FFFF;
         e.fn = (void*)&fn_8011E4B4;
-        fn_80025B18(lbl_804B2904, &e);
+        e.key = 0x2738FFFF;
+        fn_80025B18(lbl_804B2904, e.key, &e);
     }
     {
         CB_Entry e;
         memset(&e, 0, sizeof(e));
-        e.key = 0x2739FFFF;
         e.fn = (void*)&fn_8011E510;
-        fn_80025B18(lbl_804B2904, &e);
+        e.key = 0x2739FFFF;
+        fn_80025B18(lbl_804B2904, e.key, &e);
     }
     {
         CB_Entry e;
         memset(&e, 0, sizeof(e));
-        e.key = 0x273AFFFF;
         e.fn = (void*)&fn_8011E550;
-        fn_80025B18(lbl_804B2904, &e);
+        e.key = 0x273AFFFF;
+        fn_80025B18(lbl_804B2904, e.key, &e);
     }
     {
         CB_Entry e;
         memset(&e, 0, sizeof(e));
-        e.key = 0x273BFFFF;
         e.fn = (void*)&fn_8011E584;
-        fn_80025B18(lbl_804B2904, &e);
+        e.key = 0x273BFFFF;
+        fn_80025B18(lbl_804B2904, e.key, &e);
     }
     {
         CB_Entry e;
         memset(&e, 0, sizeof(e));
-        e.key = 0x273CFFFF;
         e.fn = (void*)&fn_8011E5C4;
-        fn_80025B18(lbl_804B2904, &e);
+        e.key = 0x273CFFFF;
+        fn_80025B18(lbl_804B2904, e.key, &e);
     }
     {
         CB_Entry e;
         memset(&e, 0, sizeof(e));
-        e.key = 0x273DFFFF;
         e.fn = (void*)&fn_8011E634;
-        fn_80025B18(lbl_804B2904, &e);
+        e.key = 0x273DFFFF;
+        fn_80025B18(lbl_804B2904, e.key, &e);
     }
     {
         CB_Entry e;
         memset(&e, 0, sizeof(e));
-        e.key = 0x277EFFFF;
         e.fn = (void*)&fn_8011EB8C;
-        fn_80025B18(lbl_804B2904, &e);
+        e.key = 0x277EFFFF;
+        fn_80025B18(lbl_804B2904, e.key, &e);
     }
     {
         CB_Entry e;
         memset(&e, 0, sizeof(e));
-        e.key = 0x277FFFFF;
         e.fn = (void*)&fn_8011EBFC;
-        fn_80025B18(lbl_804B2904, &e);
+        e.key = 0x277FFFFF;
+        fn_80025B18(lbl_804B2904, e.key, &e);
     }
     {
         CB_Entry e;
         memset(&e, 0, sizeof(e));
+        e.fn = (void*)&SCR_eval_KEYWORD_field;
         e.key = 0x2EE0FFFF;
-        e.fn = (void*)&SCR_eval_KEYWORD_field;
-        fn_80025B18(lbl_804B2904, &e);
+        fn_80025B18(lbl_804B2904, e.key, &e);
     }
     {
         CB_Entry e;
         memset(&e, 0, sizeof(e));
+        e.fn = (void*)&SCR_eval_KEYWORD_field;
         e.key = 0x2EE1FFFF;
-        e.fn = (void*)&SCR_eval_KEYWORD_field;
-        fn_80025B18(lbl_804B2904, &e);
+        fn_80025B18(lbl_804B2904, e.key, &e);
     }
     {
         CB_Entry e;
         memset(&e, 0, sizeof(e));
+        e.fn = (void*)&SCR_eval_KEYWORD_field;
         e.key = 0x2EE2FFFF;
-        e.fn = (void*)&SCR_eval_KEYWORD_field;
-        fn_80025B18(lbl_804B2904, &e);
+        fn_80025B18(lbl_804B2904, e.key, &e);
     }
     {
         CB_Entry e;
         memset(&e, 0, sizeof(e));
+        e.fn = (void*)&SCR_eval_KEYWORD_field;
         e.key = 0x2EE3FFFF;
-        e.fn = (void*)&SCR_eval_KEYWORD_field;
-        fn_80025B18(lbl_804B2904, &e);
+        fn_80025B18(lbl_804B2904, e.key, &e);
     }
     {
         CB_Entry e;
         memset(&e, 0, sizeof(e));
+        e.fn = (void*)&SCR_eval_KEYWORD_field;
         e.key = 0x2EE4FFFF;
-        e.fn = (void*)&SCR_eval_KEYWORD_field;
-        fn_80025B18(lbl_804B2904, &e);
+        fn_80025B18(lbl_804B2904, e.key, &e);
     }
     {
         CB_Entry e;
         memset(&e, 0, sizeof(e));
+        e.fn = (void*)&SCR_eval_KEYWORD_field;
         e.key = 0x2EE5FFFF;
-        e.fn = (void*)&SCR_eval_KEYWORD_field;
-        fn_80025B18(lbl_804B2904, &e);
+        fn_80025B18(lbl_804B2904, e.key, &e);
     }
     {
         CB_Entry e;
         memset(&e, 0, sizeof(e));
+        e.fn = (void*)&SCR_eval_KEYWORD_field;
         e.key = 0x2EE6FFFF;
-        e.fn = (void*)&SCR_eval_KEYWORD_field;
-        fn_80025B18(lbl_804B2904, &e);
+        fn_80025B18(lbl_804B2904, e.key, &e);
     }
     {
         CB_Entry e;
         memset(&e, 0, sizeof(e));
+        e.fn = (void*)&SCR_eval_KEYWORD_field;
         e.key = 0x2EE7FFFF;
-        e.fn = (void*)&SCR_eval_KEYWORD_field;
-        fn_80025B18(lbl_804B2904, &e);
+        fn_80025B18(lbl_804B2904, e.key, &e);
     }
     {
         CB_Entry e;
         memset(&e, 0, sizeof(e));
+        e.fn = (void*)&SCR_eval_KEYWORD_field;
         e.key = 0x2EE8FFFF;
-        e.fn = (void*)&SCR_eval_KEYWORD_field;
-        fn_80025B18(lbl_804B2904, &e);
+        fn_80025B18(lbl_804B2904, e.key, &e);
     }
     {
         CB_Entry e;
         memset(&e, 0, sizeof(e));
+        e.fn = (void*)&SCR_eval_KEYWORD_field;
         e.key = 0x2EE9FFFF;
-        e.fn = (void*)&SCR_eval_KEYWORD_field;
-        fn_80025B18(lbl_804B2904, &e);
+        fn_80025B18(lbl_804B2904, e.key, &e);
     }
     {
         CB_Entry e;
         memset(&e, 0, sizeof(e));
+        e.fn = (void*)&SCR_eval_KEYWORD_field;
         e.key = 0x2EEAFFFF;
-        e.fn = (void*)&SCR_eval_KEYWORD_field;
-        fn_80025B18(lbl_804B2904, &e);
+        fn_80025B18(lbl_804B2904, e.key, &e);
     }
     {
         CB_Entry e;
         memset(&e, 0, sizeof(e));
+        e.fn = (void*)&SCR_eval_KEYWORD_field;
         e.key = 0x2EEBFFFF;
-        e.fn = (void*)&SCR_eval_KEYWORD_field;
-        fn_80025B18(lbl_804B2904, &e);
+        fn_80025B18(lbl_804B2904, e.key, &e);
     }
     {
         CB_Entry e;
         memset(&e, 0, sizeof(e));
+        e.fn = (void*)&SCR_eval_KEYWORD_field;
         e.key = 0x2EECFFFF;
-        e.fn = (void*)&SCR_eval_KEYWORD_field;
-        fn_80025B18(lbl_804B2904, &e);
+        fn_80025B18(lbl_804B2904, e.key, &e);
     }
     {
         CB_Entry e;
         memset(&e, 0, sizeof(e));
+        e.fn = (void*)&SCR_eval_KEYWORD_field;
         e.key = 0x2EEDFFFF;
-        e.fn = (void*)&SCR_eval_KEYWORD_field;
-        fn_80025B18(lbl_804B2904, &e);
+        fn_80025B18(lbl_804B2904, e.key, &e);
     }
     {
         CB_Entry e;
         memset(&e, 0, sizeof(e));
+        e.fn = (void*)&SCR_eval_KEYWORD_field;
         e.key = 0x2EEEFFFF;
-        e.fn = (void*)&SCR_eval_KEYWORD_field;
-        fn_80025B18(lbl_804B2904, &e);
+        fn_80025B18(lbl_804B2904, e.key, &e);
     }
     {
         CB_Entry e;
         memset(&e, 0, sizeof(e));
+        e.fn = (void*)&SCR_eval_KEYWORD_field;
         e.key = 0x2F08FFFF;
-        e.fn = (void*)&SCR_eval_KEYWORD_field;
-        fn_80025B18(lbl_804B2904, &e);
+        fn_80025B18(lbl_804B2904, e.key, &e);
     }
     {
         CB_Entry e;
         memset(&e, 0, sizeof(e));
-        e.key = 0x2F09FFFF;
         e.fn = (void*)&SCR_eval_KEYWORD_field;
-        fn_80025B18(lbl_804B2904, &e);
+        e.key = 0x2F09FFFF;
+        fn_80025B18(lbl_804B2904, e.key, &e);
     }
 }
 
