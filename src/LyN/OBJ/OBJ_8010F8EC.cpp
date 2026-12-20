@@ -321,7 +321,6 @@ void OBJ::SetMatrixOld(const MTH_tt_TrMatrix* m) {
     if (o != m) memcpy(o, m, 0x90);
 }
 
-// NONMATCHING: 99.4% register allocation differs (logic verified)
 void OBJ::ChildAdd(OBJ* child) {
     if (!children) {
         children = (OBJChildList*)fn_800400DC(lbl_804A807C, 8, 1);
@@ -335,9 +334,7 @@ void OBJ::ChildAdd(OBJ* child) {
         children->items = (OBJ**)fn_800404E8(lbl_804A807C, children->items, (children->count + 4) * 4);
     }
     OBJChildList* l = children;
-    unsigned long n = l->count;
-    l->items[n] = child;
-    l->count = n + 1;
+    l->items[l->count++] = child;
 }
 
 // NONMATCHING: 99.1% register allocation differs (logic verified)
@@ -382,17 +379,13 @@ void OBJ::ChildDestroy(unsigned long flag) {
     children = 0;
 }
 
-// NONMATCHING: 97.2% register allocation of local/parent matrices differs (logic verified)
+// The parent link is re-read through a raw offset (not h->f4): the target does not share the load of the test.
 void OBJ::HieComputeGlobalWithLocal() {
     OBJHie* h = hie;
     f10 &= ~0xAAAul;
     if (h && h->f4 && (!(h->f8 & 0x10000) || lbl_8054DE78)) {
-        MTH_tt_TrMatrix* local;
-        MTH_tt_TrMatrix* parent;
-        local = h ? h->local : 0;
-        parent = fn_8006D108(h->f4, 1, 1);
-        MTH_tt_TrMatrix* self = fn_8006D108(this, 0, 1);
-        MTH_TrMatrixMul(self, local, parent);
+        MTH_tt_TrMatrix* local = h ? h->local : 0;
+        MTH_TrMatrixMul(fn_8006D108(this, 0, 1), local, fn_8006D108(*(OBJ**)((char*)h + 4), 1, 1));
         HieUnvalidateChildren(1, 0);
     }
 }

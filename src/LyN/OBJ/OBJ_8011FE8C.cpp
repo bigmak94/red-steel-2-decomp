@@ -74,11 +74,15 @@ struct OBJHieAux {
     char a6c[0x14];
 };
 
+// Record of the object-reference table in the resource stream (12 bytes: object handle, unknown, bone id).
+struct OBJHieStreamRec { unsigned long obj; unsigned long x4; unsigned long id; };
+
 // MDF base object (vtable, flags, owner, record list, children).
 struct MDF {
     void* vt;                                      // 0x00
     unsigned long f4;                              // 0x04
     unsigned short u8, ua, uc;                     // 0x08, 0x0A, 0x0C
+    char p0e[2];
     unsigned short u10, u12;                       // 0x10, 0x12
     unsigned long f14;                             // 0x14
     OBJ* owner;                                    // 0x18
@@ -95,7 +99,8 @@ struct MDF {
 };
 
 struct ViD {
-    unsigned long f4;
+    char p0[4];
+    unsigned long f4;                              // 0x04
     void RegRefDel(MDF* m);
     void RegVariableTest(unsigned long a, unsigned long b);
     void OBJListInsert(OBJ* o);
@@ -171,14 +176,15 @@ extern "C" void fn_8011FE8C(OBJHieList* l) {
 }
 
 // ---- 0x8011FED4: holder->list operation (c != 0: fn_80121004 path, else fn_80031E0C path).
-// NONMATCHING: 94.4% loop register allocation and reload order of the element walk (logic verified)
+// (the loop body re-reads holder->list through a raw cast: the target does not share that load with the loop test)
 extern "C" void fn_8011FED4(OBJHieHolder* h, unsigned long b, long c) {
     long r = (c != 0) ? fn_80121004(c, h->list, b) : fn_80031E0C(h->list);
     if (r == 0) {
+        unsigned long k;
         OBJ* found = 0;
         long cleared = 0;
-        for (unsigned long k = 0; k < h->list->count; k++) {
-            OBJHieRec* e = OBJ_RecAt(h->list, k);
+        for (k = 0; k < h->list->count; k++) {
+            OBJHieRec* e = OBJ_RecAt(*(OBJHieList**)h, k);
             OBJ* o = e->obj;
             if (o == 0) continue;
             OBJ* p = o->f80;
@@ -187,7 +193,7 @@ extern "C" void fn_8011FED4(OBJHieHolder* h, unsigned long b, long c) {
                 found = p;
                 cleared = (LOA_u32_GetRefCount(found) == 0);
             }
-            if (cleared) o->f80 = 0;
+            if (cleared) e->obj->f80 = 0;
         }
         h->list = 0;
     } else {
@@ -219,10 +225,10 @@ extern "C" void fn_8011FFDC(OBJHieList* l, unsigned long b) {
 }
 
 // ---- 0x80120084: index of the record whose object pointer equals key, or -1.
-// NONMATCHING: 99.4% loop register allocation (logic verified)
 extern "C" long fn_80120084(OBJHieList* l, unsigned long key) {
     for (unsigned long i = 0; i < l->count; i++) {
-        if ((unsigned long)OBJ_RecAt(l, i)->obj == key) return (long)i;
+        unsigned long o = (unsigned long)OBJ_RecAt(l, i)->obj;
+        if (o == key) return (long)i;
     }
     return -1;
 }
@@ -261,10 +267,11 @@ extern "C" void* fn_801201AC(OBJHieList* l) {
 }
 
 // ---- 0x801201B4: load a record list (object references, group table, data blob) from the resource stream.
-// NONMATCHING: 95.7% stack slot and register allocation of the loader locals (logic verified)
+// NONMATCHING: 98.8% saved-register numbering of the first loop (index / record / stream pointer) (logic verified)
 extern "C" OBJHieList* fn_801201B4(OBJ* self) {
-    unsigned long dummy;
+    void* cur;
     unsigned long count;
+    unsigned long dummy;
     void* h = fn_8003101C(lbl_8054DD80, self, &count, 1, 0, -1);
     if (h == 0) return 0;
 
@@ -273,19 +280,18 @@ extern "C" OBJHieList* fn_801201B4(OBJ* self) {
     fn_80025094(list, 0xc, count, 1);
     list->count = count;
 
-    char* rec = (char*)h;
-    for (unsigned long i = 0; i < count; i++, rec += 0xc) {
+    OBJHieStreamRec* rs = (OBJHieStreamRec*)h;
+    for (unsigned long i = 0; i < count; i++) {
         OBJHieRec* e = OBJ_RecAt(list, i);
-        fn_800312A4(*(unsigned long*)rec, e, (void*)fn_80113E74, self->hie8, 0);
-        e->id8 = (unsigned short)*(unsigned long*)(rec + 8);
+        fn_800312A4(rs[i].obj, e, (void*)fn_80113E74, self->hie8, 0);
+        e->id8 = (unsigned short)rs[i].id;
         e->a10 = 0xff;
         e->a4 = 1;
         e->a6 = 0;
     }
-    if (count == 0) return list;
-
-    void* cur = fn_8003101C(lbl_8054DD80, self, &dummy, 0, 0, -1);
-    if (cur == 0) return list;
+    if (count != 0) {
+    cur = fn_8003101C(lbl_8054DD80, self, &dummy, 0, 0, -1);
+    if (cur != 0) {
     unsigned long n27 = fn_8002CCDC(&cur, 2, 0, 0);
     unsigned long n28 = fn_8002CCDC(&cur, 2, 0, 0);
 
@@ -345,6 +351,8 @@ extern "C" OBJHieList* fn_801201B4(OBJ* self) {
             fn_8002D720(list->x1c, &cur, size, 2, 0);
         }
     }
+    }
+    }
     return list;
 }
 
@@ -360,7 +368,6 @@ extern "C" void* fn_80120624(OBJHieAux* self, short del) {
 }
 
 // ---- 0x80120694: read the group table of a record list (count, then per group: count, elements of 0x50 bytes).
-// NONMATCHING: 98.5% register allocation of the record loop temporaries (logic verified)
 extern "C" void* fn_80120694(OBJHieList* self, void* stream) {
     void* cur = stream;
     unsigned long n = fn_8002CCDC(&cur, 2, 0, 0);
@@ -372,29 +379,32 @@ extern "C" void* fn_80120694(OBJHieList* self, void* stream) {
     grp[1] = (unsigned long)OBJ_Alloc(grp[0] * 8);
 
     float zero = lbl_8054F060;
-    for (unsigned long i = 0; i < grp[0]; i++) {
-        unsigned long* ent = (unsigned long*)((char*)grp[1] + i * 8);
+    unsigned long* ent;
+    OBJHieElem* e;
+    unsigned long i, j;
+    for (i = 0; i < grp[0]; i++) {
+        ent = (unsigned long*)((char*)grp[1] + i * 8);
         ent[0] = fn_8002CCDC(&cur, 2, 0, 0);
         ent[1] = (unsigned long)OBJ_Alloc(ent[0] * 0x50);
-        for (unsigned long j = 0; j < ent[0]; j++) {
-            OBJHieElem* e = (OBJHieElem*)((char*)ent[1] + j * 0x50);
+        for (j = 0; j < ent[0]; j++) {
+            e = (OBJHieElem*)((char*)ent[1] + j * 0x50);
             e->a0 = fn_8002CC1C(&cur, 2, 0);
             e->flags = fn_8002CC1C(&cur, 2, 0);
             if (e->flags & 1) {
                 fn_8002CE84(e->vec, &cur, 2, 0);
             } else {
-                e->vec[0] = zero;
-                e->vec[1] = zero;
                 e->vec[2] = zero;
+                e->vec[1] = zero;
+                e->vec[0] = zero;
             }
             if (e->flags & 2) {
                 fn_8002D2B8(e->m, &cur, 2, 0);
             } else {
                 // identity matrix as paired-single merges and stores (as in the target)
                 register float* _m = e->m;
+                register float _t;
                 register float _one = lbl_8054F078;
                 register float _zero = zero;
-                register float _t;
                 asm {
                     ps_merge00 _t, _zero, _one
                     ps_merge00 _one, _one, _zero
@@ -415,12 +425,14 @@ extern "C" void* fn_80120694(OBJHieList* self, void* stream) {
 }
 
 // ---- 0x801208C0: finish a record list after loading (mark objects, drop empty records, AfterLoading).
-// NONMATCHING: 96.5% loop and branch layout of the mark/remove passes (logic verified)
+// NONMATCHING: 99.3% saved-register order of the loop index / record pointer in the second pass (logic verified)
 extern "C" void fn_801208C0(OBJHieList* self) {
+    unsigned long k, count;
+    OBJHieRec* e;
     if (self->x18 != 0) return;
     self->x18 = 1;
-    for (unsigned long k = 0; k < self->count; k++) {
-        OBJHieRec* e = OBJ_RecAt(self, k);
+    for (k = 0; k < self->count; k++) {
+        e = OBJ_RecAt(self, k);
         if (e == 0 || e->obj == 0) {
             fn_80025548(self, k);
             k--;
@@ -428,14 +440,14 @@ extern "C" void fn_801208C0(OBJHieList* self) {
             e->obj->f18 |= 0x04000000;
         }
     }
-    long idx = fn_801200C8(self, 0);
-    if (idx != 0 && idx != -1) {
-        fn_800255A8(self, (unsigned long)idx, 0);
+    unsigned long idx = fn_801200C8(self, 0);
+    if (idx != 0 && idx != 0xFFFFFFFFul) {
+        fn_800255A8(self, idx, 0);
         fn_8006D598("[SKL]WAR1003: MagicBox is not the first bone.\n");
     }
-    unsigned long count = self->count;
-    for (unsigned long k = 0; k < count; k++) {
-        OBJHieRec* e = OBJ_RecAt(self, k);
+    count = self->count;
+    for (k = 0; k < count; k++) {
+        e = OBJ_RecAt(self, k);
         if (e != 0 && e->obj != 0) {
             e->obj->AfterLoading();
             e->obj->b75 = 3;
@@ -504,20 +516,23 @@ extern "C" void fn_80120B88(OBJHieList* self) {
 }
 
 // ---- 0x80120BF0: MDF/GRP children setup; duplicates the owner's children when the flag is clear.
-// NONMATCHING: 96.5% register allocation and bit-clear order in the duplicate loop (logic verified)
 extern "C" void fn_80120BF0(MDF* self) {
+    unsigned long k;
     unsigned long count = self->list->count;
+    OBJ* dup;
     if (self->f4 & 0x100000) {
-        unsigned long zero = 0;
-        for (unsigned long k = 0; k < count; k++) {
-            fn_80025230(&self->children, &zero);
+        dup = 0;
+        for (k = 0; k < count; k++) {
+            fn_80025230(&self->children, &dup);
         }
     } else {
         self->f4 |= 0x100000;
-        for (unsigned long k = 0; k < count; k++) {
+        count = self->list->count;
+        for (k = 0; k < count; k++) {
             OBJHieRec* rec = OBJ_RecAt(self->list, k);
-            OBJ* dup = 0;
-            if (rec != 0 && rec->obj != 0) {
+            if (rec == 0 || rec->obj == 0) {
+                dup = 0;
+            } else {
                 dup = rec->obj->po_Duplicate(1, 0, 0, 0);
                 dup->f80 = self->owner->f80;
                 dup->f14 &= ~0x1ul;
@@ -562,9 +577,10 @@ extern "C" void fn_80120E50(MDF* self) {
 }
 
 // ---- 0x80120EA8: create the hierarchy links of the children that have none.
-// NONMATCHING: 91.8% loop register allocation (logic verified)
+// NONMATCHING: 98.8% saved-register swap of the cached count and the loop index (logic verified)
 extern "C" void fn_80120EA8(MDF* self, OBJ* owner) {
-    for (unsigned long k = 0; k < self->children.count; k++) {
+    unsigned long count = self->children.count;
+    for (unsigned long k = 0; k < count; k++) {
         OBJ* c = *(OBJ**)((char*)self->children.data + k * self->children.stride);
         if (c != 0 && c->hie8 == 0) {
             c->HieCreate(owner, owner, 1);
@@ -573,7 +589,6 @@ extern "C" void fn_80120EA8(MDF* self, OBJ* owner) {
 }
 
 // ---- 0x80120F20: MDF base constructor (vtable, flags 0xF, cleared fields).
-// NONMATCHING: 99.9% one store out of order in the constructor (logic verified)
 extern "C" void fn_80120F20(MDF* self) {
     self->vt = lbl_8044D260;
     self->f4 = 0xf;
