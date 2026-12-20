@@ -161,13 +161,14 @@ extern "C" long fn_801F961C(void* vf, long b, long c, long d, long* t);   // _fe
 extern "C" long fn_801F976C(long b);                                       // next link step
 
 // vorbisfile.c: copies a 4-word record and runs fn_801F961C on it; a zero result falls through to fn_801F976C
-// NONMATCHING: 98.6% argument copy and tail-call register order
+// NONMATCHING: 99.0% by-value struct copy: target loads the 4 words in offset order (r10,r9,r8,r0), ours loads word 0 last
 extern "C" long fn_801F9934(void* a, long b, long c, long d, long* s) {
     long t[4];
-    long w0 = s[0];
-    long w1 = s[1];
-    long w2 = s[2];
-    long w3 = s[3];
+    long w3, w2, w1, w0;
+    w0 = s[0];
+    w1 = s[1];
+    w2 = s[2];
+    w3 = s[3];
     t[0] = w0;
     t[1] = w1;
     t[2] = w2;
@@ -506,12 +507,15 @@ extern "C" int fn_801FABE8() {
 }
 
 // ov_read(vf, buffer, length, bigendianp, word, sgned, bitstream): decode and convert to 8/16-bit PCM
-// NONMATCHING: 99.1% register allocation only (host_endian/samples/channels get r28-r31 rotated)
+// NONMATCHING: 99.5% register allocation only (host_endian and bytespersample swap r31/r28)
 extern "C" long fn_801FAC10(OggVF_* vf, char* buffer, int length, int bigendianp, int word, int sgned, int* bitstream) {
     int i, j;
-    int host_endian = fn_801FABE8();
     float** pcm;
+    int host_endian;
+    long bytespersample;
     long samples;
+    long channels;
+    host_endian = fn_801FABE8();
     if (vf->ready_state < 2) return -131;
     while (1) {
         if (vf->ready_state == 4) {
@@ -525,8 +529,8 @@ extern "C" long fn_801FAC10(OggVF_* vf, char* buffer, int length, int bigendianp
         }
     }
     if (samples > 0) {
-        long channels = fn_801FAB80(vf, -1)->channels;
-        long bytespersample = word * channels;
+        channels = fn_801FAB80(vf, -1)->channels;
+        bytespersample = word * channels;
         if (samples > length / bytespersample) samples = length / bytespersample;
         if (samples <= 0) return -131;
         {
@@ -605,35 +609,25 @@ extern "C" long fn_801FAC10(OggVF_* vf, char* buffer, int length, int bigendianp
 extern "C" void* fn_801FB044(long i) { return lbl_8045E1E0[i]; }
 
 // _vorbis_apply_window(d, winno, blocksizes, lW, W, nW): window the block into d (left/right overlap halves)
-// NONMATCHING: 90.6% _vorbis_apply_window unrolled loop register allocation
 extern "C" void fn_801FB058(float* d, long* winno, long* blocksizes, long lW, long W, long nW) {
-    long n;
-    long ln;
-    long rn;
-    long leftbegin;
-    long leftend;
-    long rightbegin;
-    long rightend;
-    long i;
-    long p;
-    float* wl;
-    float* wr;
-    lW = lW & ((-W | W) >> 31);
-    nW = nW & ((-W | W) >> 31);
-    n = blocksizes[W];
-    ln = blocksizes[lW];
-    rn = blocksizes[nW];
-    leftbegin = n / 4 - ln / 4;
-    leftend = leftbegin + ln / 2;
-    rightbegin = n / 2 + n / 4 - rn / 4;
-    rightend = rightbegin + rn / 2;
-    wl = (float*)lbl_8045E1E0[winno[lW]];
-    wr = (float*)lbl_8045E1E0[winno[nW]];
-    for (i = 0; i < leftbegin; i++) d[i] = 0.0f;
-    for (p = 0; i < leftend; i++, p++) d[i] *= wl[p];
-    i = rightbegin;
-    for (p = rn / 2 - 1; i < rightend; i++, p--) d[i] *= wr[p];
-    for (; i < n; i++) d[i] = 0.0f;
+    lW = W ? lW : 0;
+    nW = W ? nW : 0;
+    {
+        const float* windowLW = (const float*)lbl_8045E1E0[winno[lW]];
+        const float* windowNW = (const float*)lbl_8045E1E0[winno[nW]];
+        long n = blocksizes[W];
+        long ln = blocksizes[lW];
+        long rn = blocksizes[nW];
+        long leftbegin = n / 4 - ln / 4;
+        long leftend = leftbegin + ln / 2;
+        long rightbegin = n / 2 + n / 4 - rn / 4;
+        long rightend = rightbegin + rn / 2;
+        long i, p;
+        for (i = 0; i < leftbegin; i++) d[i] = 0.0f;
+        for (p = 0; i < leftend; i++, p++) d[i] *= windowLW[p];
+        for (i = rightbegin, p = rn / 2 - 1; i < rightend; i++, p--) d[i] *= windowNW[p];
+        for (; i < n; i++) d[i] = 0.0f;
+    }
 }
 
 // ---- 0x801FB500 onward: block/dsp helpers ----
@@ -659,34 +653,34 @@ extern "C" long fn_801FB53C(unsigned long v) {
 }
 
 // vorbis_block_init(vd, vb)
-// NONMATCHING: 94.5% vorbis_block_init register assignment and loop layout
+// NONMATCHING: 99.2% vorbis_block_init: the loop counter and the packetblob walk pointer swap registers (r29/r30)
 extern "C" long fn_801FB568(vorbis_dsp_state_* vd, vorbis_block_* vb) {
     memset(vb, 0, 0x6C);
     vb->vd = vd;
-    vb->reap = 0;
+    vb->localalloc = 0;
     vb->localstore = 0;
     if (vd->analysisp != 0) {
         vorbis_block_internal_* vbi = (vorbis_block_internal_*)fn_801E8BAC(1, 0x48);
+        long i = 0;
         vb->internal = vbi;
         vbi->ampmax = -9999.0f;
-        for (long i = 0; i < 15; i++) {
+        do {
             if (i == 7) {
-                vbi->packetblob[i] = (char*)vb + 4;
+                vbi->packetblob[i] = (void*)vb->opb;
             } else {
                 vbi->packetblob[i] = fn_801E8BAC(1, 0x14);
             }
             fn_801ED1F4(vbi->packetblob[i]);
-        }
+            i++;
+        } while (i < 15);
     }
     return 0;
 }
 
 // _vorbis_block_alloc(vb, bytes): bump-allocate from the block's local store, 8-byte aligned
-// NONMATCHING: 99.0% _vorbis_block_alloc register assignment
 extern "C" void* fn_801FB630(vorbis_block_* vb, unsigned long bytes) {
     long size = (bytes + 7) & ~7;
-    long pos;
-    if (vb->localtop + size > vb->localalloc) {
+    if (size + vb->localtop > vb->localalloc) {
         if (vb->localstore != 0) {
             reap_* r = (reap_*)fn_801E8C00(8);
             vb->totaluse += vb->localtop;
@@ -698,9 +692,11 @@ extern "C" void* fn_801FB630(vorbis_block_* vb, unsigned long bytes) {
         vb->localstore = fn_801E8C00(size);
         vb->localtop = 0;
     }
-    pos = vb->localtop;
-    vb->localtop = pos + size;
-    return (char*)vb->localstore + pos;
+    {
+        void* ret = (char*)vb->localstore + vb->localtop;
+        vb->localtop += size;
+        return ret;
+    }
 }
 
 // block arena reset: free the reap chain, shrink the store to the total use, clear the pointers
@@ -798,7 +794,6 @@ extern "C" void fn_801FDB64(void* ve);                      // _ve_envelope_clea
 extern "C" void fn_80203DA8(void* mdct);                    // mdct_clear
 
 // _vds_shared_init(vd, vi, encp): backend state, MDCT/window tables, codebooks, pcm buffers
-// NONMATCHING: 96.5% _vds_shared_init register allocation across the codebook loops
 extern "C" long fn_801FB840(vorbis_dsp_state_* v, vorbis_info_* vi, long encp) {
     codec_setup_* ci = (codec_setup_*)vi->codec_setup;
     private_state_* b;
@@ -846,19 +841,22 @@ extern "C" long fn_801FB840(vorbis_dsp_state_* v, vorbis_info_* vi, long encp) {
     v->pcm_storage = ci->blocksizes[1];
     v->pcm = (float**)fn_801E8C00(vi->channels * 4);
     v->pcmret = (float**)fn_801E8C00(vi->channels * 4);
-    for (i = 0; i < vi->channels; i++) {
-        v->pcm[i] = (float*)fn_801E8BAC(v->pcm_storage, 4);
+    {
+        long j;
+        for (j = 0; j < vi->channels; j++) {
+            v->pcm[j] = (float*)fn_801E8BAC(v->pcm_storage, 4);
+        }
     }
     v->lW = 0;
     v->W = 0;
     v->centerW = ci->blocksizes[1] / 2;
     v->pcm_current = v->centerW;
     b->flr = (void**)fn_801E8BAC(ci->floors, 4);
+    b->residue = (void**)fn_801E8BAC(ci->residues, 4);
     for (i = 0; i < ci->floors; i++) {
         vorbis_func_* f = (vorbis_func_*)lbl_8054D1C0[ci->floor_type[i]];
         b->flr[i] = f->look(v, ci->floor_param[i], f);
     }
-    b->residue = (void**)fn_801E8BAC(ci->residues, 4);
     for (i = 0; i < ci->residues; i++) {
         vorbis_func_* f = (vorbis_func_*)lbl_804561E0[ci->residue_type[i]];
         b->residue[i] = f->look(v, ci->residue_param[i], f);
@@ -868,13 +866,13 @@ extern "C" long fn_801FB840(vorbis_dsp_state_* v, vorbis_info_* vi, long encp) {
 
 
 // vorbis_dsp_clear(v): free the backend state (envelope, transforms, floors, residues, psy, fft), the pcm buffers
-// NONMATCHING: 99.4% vorbis_dsp_clear register allocation
+// NONMATCHING: 99.8% vorbis_dsp_clear: the pointer/offset registers of the floor and residue free_look loops swap (r25/r26)
 extern "C" void fn_801FBBE8(vorbis_dsp_state_* v) {
+    int i;
     if (v != 0) {
         vorbis_info_* vi = v->vi;
-        codec_setup_* ci = vi ? (codec_setup_*)vi->codec_setup : 0;
+        codec_setup_* ci = (codec_setup_*)(vi ? vi->codec_setup : 0);
         private_state_* b = (private_state_*)v->backend_state;
-        long i;
         if (b != 0) {
             if (b->ve != 0) {
                 fn_801FDB64(b->ve);

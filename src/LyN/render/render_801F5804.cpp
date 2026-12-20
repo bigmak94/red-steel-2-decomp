@@ -1134,8 +1134,9 @@ struct ov_callbacks_ {
     long (*tell_func)(void*);
 };
 
-// NONMATCHING: 99.6% logic verified; original is "vf->callbacks = callbacks" (by-value struct, 4 loads then 4 stores);
-// a struct copy here gives an out-of-line __as__ (dont_inline) or paired copies, the locals only miss the load order
+// NONMATCHING: 99.8% logic verified; original is "vf->callbacks = callbacks" (by-value struct, 4 loads then 4 stores);
+// a struct copy here gives an out-of-line __as__ (dont_inline) or paired copies; the locals match the loads and
+// registers, only the order of the 4 callback stores differs (the scheduler hoists the tell_func store)
 extern "C" long fn_801F961C(void* f, OggVF_* vf, char* initial, long ibytes, ov_callbacks_* cb) {
     long offsettest;
     long ret;
@@ -1146,14 +1147,15 @@ extern "C" long fn_801F961C(void* f, OggVF_* vf, char* initial, long ibytes, ov_
     }
     memset(vf, 0, 0x2BE);
     {
-        void* tl = (void*)cb->tell_func;
-        void* cl = (void*)cb->close_func;
-        void* sk = (void*)cb->seek_func;
-        void* rd = (void*)cb->read_func;
+        void *tl, *cl, *sk, *rd;
+        rd = (void*)cb->read_func;
+        sk = (void*)cb->seek_func;
+        cl = (void*)cb->close_func;
+        tl = (void*)cb->tell_func;
         vf->datasource = f;
-        vf->read_func = (long (*)(void*, unsigned long, unsigned long, void*))rd;
         vf->seek_func = (long (*)(void*, long long, long))sk;
         vf->close_func = (long (*)(void*))cl;
+        vf->read_func = (long (*)(void*, unsigned long, unsigned long, void*))rd;
         vf->tell_func = (long (*)(void*))tl;
     }
     fn_801EC90C(vf->oy);

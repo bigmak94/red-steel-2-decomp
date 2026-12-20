@@ -322,7 +322,6 @@ void EVE::MorphingEvent_PlayBone(EVE_tt_ListParams* lp, EVE_tt_Track* tr, EVE_tt
 }
 
 // ---- 8018F2DC ----
-// NONMATCHING: 99% constant-load order of the threshold compares; logic verified
 void EVE::RotationEvent_Play(EVE_tt_Track* tr, EVE_tt_BaseEvent* ev, EVE_tt_ListParams* lp, EVE_tt_Param* p,
                              MTH_tt_TrMatrix* out) {
     MTH_tt_TrMatrix tm;
@@ -358,7 +357,7 @@ void EVE::RotationEvent_Play(EVE_tt_Track* tr, EVE_tt_BaseEvent* ev, EVE_tt_List
     } else {
         float d = p->f18;
         float t = 0.0f;
-        if (d != 0.0f) {
+        if (d) {
             if (flags & 0x100) t = EVE::InterpEvent_f32_EvaluateTime((EVE_tt_INTevent*)ev, p);
             else t = p->f00 / d;
         }
@@ -619,7 +618,7 @@ extern "C" void fn_8018FEAC(MTH_tt_Quaternion* q, float a, float b, float c, flo
 }
 
 // ---- 8018FEC0 ----
-// NONMATCHING: 98% register allocation; the 3x3 to 4x4 expansion is paired-single asm, the 3x3 lerp is unrolled
+// The 3x3 to 4x4 expansion is paired-single asm (hand-written in the original), the 3x3 lerp is unrolled
 void EVE::ScaleEvent_Play(EVE_tt_Track* tr, EVE_tt_BaseEvent* ev, EVE_tt_ListParams* lp, EVE_tt_Param* p,
                           MTH_tt_TrMatrix* out) {
     unsigned short flags = fn_80088C34(tr, ev);
@@ -632,13 +631,13 @@ void EVE::ScaleEvent_Play(EVE_tt_Track* tr, EVE_tt_BaseEvent* ev, EVE_tt_ListPar
         lp->u10 = 1;
         obj->u18 |= 8;
     }
-    MTH_tt_Matrix33 c8;
-    MTH_tt_Matrix44 m48;
-    MTH_tt_Matrix44 m88;
-    MTH_tt_Matrix44 m8;
     MTH_tt_TrMatrix tm;
-    MTH_tt_Matrix33 spEC;
     MTH_tt_Matrix33 sp110;
+    MTH_tt_Matrix33 spEC;
+    MTH_tt_Matrix33 c8;
+    MTH_tt_Matrix44 m88;
+    MTH_tt_Matrix44 m48;
+    MTH_tt_Matrix44 m8;
     MTH_tt_Matrix33* a;
     MTH_tt_Matrix33* b;
     if (tr->u18 & 0x0E000000) {
@@ -653,12 +652,12 @@ void EVE::ScaleEvent_Play(EVE_tt_Track* tr, EVE_tt_BaseEvent* ev, EVE_tt_ListPar
     if (b == 0) {
         MTH_Matrix33Copy(&c8, a);
     } else {
+        float t;
         float d = p->f18;
-        float t = 0.0f;
-        if (d != 0.0f) {
+        if (d) {
             if (flags & 0x100) t = EVE::InterpEvent_f32_EvaluateTime((EVE_tt_INTevent*)ev, p);
             else t = p->f00 / d;
-        }
+        } else t = 0.0f;
         if (t < 0.0001f) {
             MTH_Matrix33Copy(&c8, a);
         } else if (t > 0.9999f) {
@@ -682,26 +681,27 @@ void EVE::ScaleEvent_Play(EVE_tt_Track* tr, EVE_tt_BaseEvent* ev, EVE_tt_ListPar
     {
         register float* src = &c8.m[0][0];
         register float* dst = &m48.m[0][0];
+        register float w0, w1, w2, w3, w4, w5, w6, w7;
         asm {
-            psq_l f6, 0(src), 0, 0;
-            psq_l f4, 12(src), 0, 0;
-            ps_sub f7, f6, f6;
-            psq_l f2, 8(src), 1, 0;
-            psq_l f1, 20(src), 1, 0;
-            psq_l f0, 32(src), 1, 0;
-            ps_merge00 f5, f2, f7;
-            psq_l f2, 24(src), 0, 0;
-            ps_merge00 f3, f1, f7;
-            ps_merge00 f1, f0, f7;
-            ps_merge01 f0, f7, f0;
-            psq_st f6, 0(dst), 0, 0;
-            psq_st f5, 8(dst), 0, 0;
-            psq_st f4, 16(dst), 0, 0;
-            psq_st f3, 24(dst), 0, 0;
-            psq_st f2, 32(dst), 0, 0;
-            psq_st f1, 40(dst), 0, 0;
-            psq_st f7, 48(dst), 0, 0;
-            psq_st f0, 56(dst), 0, 0;
+            psq_l w6, 0(src), 0, 0;
+            psq_l w4, 12(src), 0, 0;
+            ps_sub w7, w6, w6;
+            psq_l w2, 8(src), 1, 0;
+            psq_l w1, 20(src), 1, 0;
+            psq_l w0, 32(src), 1, 0;
+            ps_merge00 w5, w2, w7;
+            psq_l w2, 24(src), 0, 0;
+            ps_merge00 w3, w1, w7;
+            ps_merge00 w1, w0, w7;
+            ps_merge01 w0, w7, w0;
+            psq_st w6, 0(dst), 0, 0;
+            psq_st w5, 8(dst), 0, 0;
+            psq_st w4, 16(dst), 0, 0;
+            psq_st w3, 24(dst), 0, 0;
+            psq_st w2, 32(dst), 0, 0;
+            psq_st w1, 40(dst), 0, 0;
+            psq_st w7, 48(dst), 0, 0;
+            psq_st w0, 56(dst), 0, 0;
         }
     }
     if ((tr->flagsA & 0x800) != 0 && out == 0) {
@@ -755,7 +755,7 @@ extern "C" MTH_tt_Matrix33* fn_8019029C(EVE_tt_Track* tr, unsigned short idx) {
 }
 
 // ---- 80190380 ----
-// NONMATCHING: 96% stack/register layout of the tmp block; logic verified
+// paired-single load of the packed scale (qr6) into a 3-float temp
 extern "C" void fn_801904D0(MTH_tt_Matrix33* m);
 extern "C" void fn_801904F4(MTH_tt_Matrix33* d, const void* s);
 extern "C" void fn_80190380(EVE_tt_Track* tr, unsigned short idx, MTH_tt_Matrix33* out) {
@@ -767,11 +767,12 @@ extern "C" void fn_80190380(EVE_tt_Track* tr, unsigned short idx, MTH_tt_Matrix3
         float tmp[3];
         register const void* qsrc = src;
         register float* tp = tmp;
+        register float q;
         asm {
-            psq_l f0, 0(qsrc), 0, 6;
-            psq_st f0, 0(tp), 0, 0;
-            psq_l f0, 4(qsrc), 1, 6;
-            psq_st f0, 8(tp), 1, 0;
+            psq_l q, 0(qsrc), 0, 6;
+            psq_st q, 0(tp), 0, 0;
+            psq_l q, 4(qsrc), 1, 6;
+            psq_st q, 8(tp), 1, 0;
         }
         fn_801904D0(out);
         out->m[0][0] = tmp[0] + 1.0f;
@@ -792,9 +793,9 @@ extern "C" void fn_80190380(EVE_tt_Track* tr, unsigned short idx, MTH_tt_Matrix3
         const void* src = fn_8019029C(tr, idx);
         if (src == 0) goto identity;
         fn_801904F4(out, src);
-        out->m[0][0] = out->m[0][0] + 1.0f;
-        out->m[1][1] = out->m[1][1] + 1.0f;
-        out->m[2][2] = out->m[2][2] + 1.0f;
+        out->m[0][0] += 1.0f;
+        out->m[1][1] += 1.0f;
+        out->m[2][2] += 1.0f;
         return;
     }
     if (fn_8019029C(tr, idx) != 0) return;
@@ -866,7 +867,7 @@ extern "C" MTH_tt_Matrix33* fn_80190520(EVE_tt_Track* tr, EVE_tt_BaseEvent* ev, 
 }
 
 // ---- 801906BC ----
-// NONMATCHING: 96% stack/register layout of the tmp block; logic verified
+// paired-single load of the packed scale (qr6) into a 3-float temp
 extern "C" void fn_801906BC(EVE_tt_Track* tr, EVE_tt_BaseEvent* ev, unsigned short idx, MTH_tt_Matrix33* out) {
     if (out == 0) return;
     unsigned long u = tr->u18;
@@ -876,11 +877,12 @@ extern "C" void fn_801906BC(EVE_tt_Track* tr, EVE_tt_BaseEvent* ev, unsigned sho
         float tmp[3];
         register const void* qsrc = src;
         register float* tp = tmp;
+        register float q;
         asm {
-            psq_l f0, 0(qsrc), 0, 6;
-            psq_st f0, 0(tp), 0, 0;
-            psq_l f0, 4(qsrc), 1, 6;
-            psq_st f0, 8(tp), 1, 0;
+            psq_l q, 0(qsrc), 0, 6;
+            psq_st q, 0(tp), 0, 0;
+            psq_l q, 4(qsrc), 1, 6;
+            psq_st q, 8(tp), 1, 0;
         }
         fn_801904D0(out);
         out->m[0][0] = tmp[0] + 1.0f;
@@ -901,9 +903,9 @@ extern "C" void fn_801906BC(EVE_tt_Track* tr, EVE_tt_BaseEvent* ev, unsigned sho
         const void* src = fn_80190520(tr, ev, idx);
         if (src == 0) goto identity;
         fn_801904F4(out, src);
-        out->m[0][0] = out->m[0][0] + 1.0f;
-        out->m[1][1] = out->m[1][1] + 1.0f;
-        out->m[2][2] = out->m[2][2] + 1.0f;
+        out->m[0][0] += 1.0f;
+        out->m[1][1] += 1.0f;
+        out->m[2][2] += 1.0f;
         return;
     }
     if (fn_80190520(tr, ev, idx) != 0) return;
@@ -1026,7 +1028,8 @@ void EVE::ScriptEvent_Destroy(EVE_tt_Track* tr, unsigned short idx) {
 }
 
 // ---- 80190D94 ----
-// NONMATCHING: 89% register allocation (count/var31 swapped) and the lbl_804A807C address materialization around the pool lookup; logic verified
+// Script item load: resolves the item's header, reads the opcode count and copies the opcodes into a
+// heap block (word 0 = count, then count - 1 words) owned by the current thread's heap owner.
 extern "C" unsigned long* fn_80190D94(void* lt, EVE_tt_Track* tr, unsigned short idx, unsigned long* cur,
                                       unsigned short* ps) {
     unsigned long* sp8 = cur;
@@ -1034,14 +1037,12 @@ extern "C" unsigned long* fn_80190D94(void* lt, EVE_tt_Track* tr, unsigned short
     EVE_tt_SItem* it = (EVE_tt_SItem*)(tr->items + (unsigned long)idx * 8);
     unsigned long count = fn_8002CCDC(&sp8, 2, 0, 0);
     it->p4 = 0;
-    unsigned long var31 = 0;
     if (count != 0) {
-        unsigned long* pool = (unsigned long*)fn_802CC540(0);
+        // owner id of the current thread (OSGetThreadSpecific(0) table, index at heap+0x388), 0 without one
+        unsigned long* t = (unsigned long*)fn_802CC540(0);
         char* heap = lbl_804A807C;
-        if (pool != 0) {
-            var31 = pool[*(unsigned long*)(heap + 0x388)];
-        }
-        it->p4 = (unsigned long*)fn_800400DC(heap, count * 4, *(void**)(heap + var31 * 0x2c + 0x3c));
+        unsigned long k = (t != 0) ? t[*(unsigned long*)(heap + 0x388)] : 0;
+        it->p4 = (unsigned long*)fn_800400DC(heap, count * 4, *(void**)(heap + k * 0x2C + 0x3C));
         it->p4[0] = count;
         fn_8002D9B8(it->p4 + 1, &sp8, count - 1, 2, 0);
     }
