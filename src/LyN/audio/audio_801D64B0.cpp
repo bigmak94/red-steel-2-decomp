@@ -294,7 +294,6 @@ public:
     virtual void v25(); virtual void v26();
     virtual void StopRq(long a, long b);                  // +0x74
     void CalcOffset(MTH_tt_Vector3* out, long a, unsigned long b);
-    void UpdateChainSection();
     void SetInstChance(unsigned long idx, float f) const;
     SLib_instance* po_PlayFileRq(unsigned long idx);
     void ClearTimeLine();
@@ -324,6 +323,8 @@ public:
     char p2e0[0x2c];
     unsigned long f30c;       // +0x30C
 };
+// 0x801CDF2C (math_801CDF2C.cpp): takes the set and the set's child handle (self->h230, kept in r4 by the callers).
+extern "C" void UpdateChainSection__17SLib_set_instanceFv(SLib_set_instance* self, SLib_instance* h);
 struct CRange_ { float lo; float hi; };                 // curve: first two floats = x range
 float MTH_f32_CurveInterpolate(const MTH_tt_Curve* c, float t);
 template <class T> void SLib_Clamp(T& v, T lo, T hi);
@@ -684,7 +685,6 @@ extern "C" void fn_801D70CC(SLib_set_instance* self) {
 
 // ---- 801D7810: SLib_set_instance sorted-sequence update: when the handle finished the current queue,
 // refill the other one with the endless loop section [loop0, end) and submit it (queue index toggles 0/1) ----
-// NONMATCHING: 99.9% the first h230 test loads into r4 instead of r0 (logic identical)
 extern "C" void fn_801D7810(SLib_set_instance* self) {
     SLib_smp_* s;
     void* arr;
@@ -696,7 +696,7 @@ extern "C" void fn_801D7810(SLib_set_instance* self) {
     if (!self->h230) return;
     s = self->smp;
     s = (s->type == 3) ? s : 0;
-    self->UpdateChainSection();
+    UpdateChainSection__17SLib_set_instanceFv(self, self->h230);
     SLib_instance* h = self->h230;
     if (h->f20c == self->f20c) return;
     wave = 0;
@@ -749,11 +749,11 @@ extern "C" void fn_801D7810(SLib_set_instance* self) {
 // (state 1/2, flag 0x20) and the tail [loop1 + 1, count) (flag 0x40; 0x50 in state 3), then either
 // submit to the running handle (flag 0x8: restart) or reset both queues and release the handle ----
 extern "C" void fn_801C6FE8(void*, long);
-// NONMATCHING: 99.2% register allocation (arr/k/prev/len) and the cached handle register
 extern "C" void fn_801D7B1C(SLib_set_instance* self) {
     SLib_smp_* s;
-    void* arr;
+    unsigned long k1, k2;
     void* wave;
+    void* arr;
     unsigned long cnt;
     s = self->smp;
     s = (s->type == 3) ? s : 0;
@@ -772,7 +772,7 @@ extern "C" void fn_801D7B1C(SLib_set_instance* self) {
         if (h) h->Stop();
         return;
     }
-    self->UpdateChainSection();
+    UpdateChainSection__17SLib_set_instanceFv(self, self->h230);
     if (s->flags & 8) {
         self->h230->Stop();
         self->h230->QueueReset(0);
@@ -788,12 +788,12 @@ extern "C" void fn_801D7B1C(SLib_set_instance* self) {
         if (s->flags & 0x20) {
             unsigned long prev = 0xFFFFFFFF;
             unsigned long len = s->loop1 - s->loop0 + 1;
-            for (unsigned long k = 0; k < s->loops; k++) {
+            for (k1 = 0; k1 < s->loops; k1++) {
                 if ((self->cur2b8 = fn_801CD610(self, self->buf2c0, s->loop0, s->loop1 + 1)) == 0xFFFFFFFF) break;
                 fn_801CDBCC(self, arr, self->cur2b8, &cnt, wave);
                 if (s->flags & 6) self->SetInstChance(self->cur2b8, 0.0f);
                 if (prev != 0xFFFFFFFF && (s->flags & 2)) self->SetInstChance(prev, s->chance[prev].f4);
-                if ((k + 1) % len == 0) {
+                if ((k1 + 1) % len == 0) {
                     for (unsigned long j = 0; j < len; j++)
                         self->SetInstChance(j + s->loop0, s->chance[j + s->loop0].f4);
                     if (s->flags & 2) self->SetInstChance(self->cur2b8, 0.0f);
@@ -813,12 +813,12 @@ extern "C" void fn_801D7B1C(SLib_set_instance* self) {
             for (unsigned long i = 0; i < s->count; i++) self->SetInstChance(i, s->chance[i].f4);
             unsigned long prev = 0xFFFFFFFF;
             unsigned long len = s->loop1 - s->loop0 + 1;
-            for (unsigned long k = 0; k < s->loops; k++) {
+            for (k2 = 0; k2 < s->loops; k2++) {
                 if ((self->cur2b8 = fn_801CD610(self, self->buf2c0, s->loop0, s->loop1 + 1)) == 0xFFFFFFFF) break;
                 fn_801CDBCC(self, arr, self->cur2b8, &cnt, wave);
                 if (s->flags & 6) self->SetInstChance(self->cur2b8, 0.0f);
                 if (prev != 0xFFFFFFFF && (s->flags & 2)) self->SetInstChance(prev, s->chance[prev].f4);
-                if ((k + 1) % len == 0) {
+                if ((k2 + 1) % len == 0) {
                     for (unsigned long j = 0; j < len; j++)
                         self->SetInstChance(j + s->loop0, s->chance[j + s->loop0].f4);
                     if (s->flags & 2) self->SetInstChance(self->cur2b8, 0.0f);
@@ -864,11 +864,11 @@ extern "C" void fn_801D7B1C(SLib_set_instance* self) {
 // remaining section; none left: terminate the handle's current queue; else rebuild the rest of the
 // sequence (remaining loop passes, tail) and QueueReplace it, then reset the sequence state ----
 extern "C" void* fn_800404E8(void* heap, void* p, unsigned long size);
-// NONMATCHING: 99.3% register allocation of the loop variables per case and the cached handle register
 extern "C" void fn_801D8178(SLib_set_instance* self) {
     SLib_smp_* s;
-    void* arr;
+    unsigned long k1, k2;
     void* wave;
+    void* arr;
     unsigned long cnt;
     s = self->smp;
     s = (s->type == 3) ? s : 0;
@@ -887,7 +887,7 @@ extern "C" void fn_801D8178(SLib_set_instance* self) {
         if (h) h->Stop();
         return;
     }
-    self->UpdateChainSection();
+    UpdateChainSection__17SLib_set_instanceFv(self, self->h230);
     switch (self->st2d4) {
     case 1:
         self->cur2b8 = 0xFFFFFFFF;
@@ -945,15 +945,15 @@ extern "C" void fn_801D8178(SLib_set_instance* self) {
     switch (self->st2d4) {
     case 1:
         if (s->flags & 0x20) {
-            unsigned long k = 0;
+            k1 = 0;
             unsigned long prev = self->cur2b8;
             unsigned long len = s->loop1 - s->loop0 + 1;
-            for (; k < s->loops - 1; k++) {
+            for (; k1 < s->loops - 1; k1++) {
                 if ((self->cur2b8 = fn_801CD610(self, self->buf2c0, s->loop0, s->loop1 + 1)) == 0xFFFFFFFF) break;
                 fn_801CDBCC(self, arr, self->cur2b8, &cnt, wave);
                 if (s->flags & 6) self->SetInstChance(self->cur2b8, 0.0f);
                 if (prev != 0xFFFFFFFF && (s->flags & 2)) self->SetInstChance(prev, s->chance[prev].f4);
-                if ((k + 2) % len == 0) {
+                if ((k1 + 2) % len == 0) {
                     for (unsigned long j = 0; j < len; j++)
                         self->SetInstChance(j + s->loop0, s->chance[j + s->loop0].f4);
                     if (s->flags & 2) self->SetInstChance(self->cur2b8, 0.0f);
@@ -970,15 +970,15 @@ extern "C" void fn_801D8178(SLib_set_instance* self) {
         break;
     case 2:
         if (s->flags & 0x20) {
-            unsigned long k = 0;
+            k2 = 0;
             unsigned long prev = self->cur2b8;
             unsigned long len = s->loop1 - s->loop0 + 1;
-            for (; k < s->loops - 1; k++) {
+            for (; k2 < s->loops - 1; k2++) {
                 if ((self->cur2b8 = fn_801CD610(self, self->buf2c0, s->loop0, s->loop1 + 1)) == 0xFFFFFFFF) break;
                 fn_801CDBCC(self, arr, self->cur2b8, &cnt, wave);
                 if (s->flags & 6) self->SetInstChance(self->cur2b8, 0.0f);
                 if (prev != 0xFFFFFFFF && (s->flags & 2)) self->SetInstChance(prev, s->chance[prev].f4);
-                if ((k + 2) % len == 0) {
+                if ((k2 + 2) % len == 0) {
                     for (unsigned long j = 0; j < len; j++)
                         self->SetInstChance(j + s->loop0, s->chance[j + s->loop0].f4);
                     if (s->flags & 2) self->SetInstChance(self->cur2b8, 0.0f);
@@ -1015,7 +1015,6 @@ extern "C" void fn_801D8178(SLib_set_instance* self) {
 // handle, then queue the rest of the current section (state 1: intro / loop / tail, 2: loop / tail, 3: tail)
 // and start queue 0 ----
 extern "C" void* fn_801D8D84(unsigned long size);
-// NONMATCHING: 99.4% the handle is cached in r4 in the target (extra mr r3,r4 before the Stop call)
 extern "C" void fn_801D8A30(SLib_set_instance* self) {
     SLib_smp_* s;
     void* arr;
@@ -1039,7 +1038,7 @@ extern "C" void fn_801D8A30(SLib_set_instance* self) {
         if (h) h->Stop();
         return;
     }
-    self->UpdateChainSection();
+    UpdateChainSection__17SLib_set_instanceFv(self, self->h230);
     self->h230->Stop();
     self->h230->QueueReset(0);
     self->h230->QueueReset(1);
@@ -1086,7 +1085,6 @@ extern "C" void* fn_801D8D84(unsigned long size) {
 
 // ---- 801D8DF0: SLib_set_instance sorted-sequence stop (play the release part): like 801D8A30, but flag 0x8
 // restarts the handle and flag 0x200 defers to the virtual stop request (slot 0x74, f30c = 1) ----
-// NONMATCHING: 99.5% the handle is cached in r4 in the target (extra mr r3,r4 before the Stop call)
 extern "C" void fn_801D8DF0(SLib_set_instance* self) {
     SLib_smp_* s;
     void* arr;
@@ -1109,7 +1107,7 @@ extern "C" void fn_801D8DF0(SLib_set_instance* self) {
         if (h) h->Stop();
         return;
     }
-    self->UpdateChainSection();
+    UpdateChainSection__17SLib_set_instanceFv(self, self->h230);
     unsigned long fl = s->flags;
     if (fl & 8) {
         self->h230->Stop();
@@ -1164,7 +1162,6 @@ extern "C" void fn_801D8DF0(SLib_set_instance* self) {
 
 // ---- 801D920C: SLib_set_instance sorted-sequence replace: rebuild the rest of the sequence after the
 // last played entry (st2d6) and QueueReplace it into the running handle, then reset the sequence state ----
-// NONMATCHING: 99.3% the handle is cached in r4 in the target (extra mr r3,r4 before the Stop call)
 extern "C" void fn_801D920C(SLib_set_instance* self) {
     SLib_smp_* s;
     void* arr;
@@ -1187,7 +1184,7 @@ extern "C" void fn_801D920C(SLib_set_instance* self) {
         if (h) h->Stop();
         return;
     }
-    self->UpdateChainSection();
+    UpdateChainSection__17SLib_set_instanceFv(self, self->h230);
     long n = (s->count - self->st2d6 + 1) * 2 + 1;
     arr = __construct_new_array(fn_801D8D84(n * 8 + 0x10), 0, 0, 8, n);
     cnt = 0;
@@ -1225,7 +1222,6 @@ extern "C" void fn_801D920C(SLib_set_instance* self) {
 // 801D8A30 once the chain allows it; endless loop (loops == -1): when the handle moved to the other queue,
 // refill the idle one with the loop section [loop0, loop1] and toggle the queue index ----
 extern "C" long fn_801C67A8(void*, void**, long*);
-// NONMATCHING: 99.9% the first h230 test loads into r4 instead of r0 (logic identical)
 extern "C" void fn_801D9534(SLib_set_instance* self) {
     SLib_smp_* s;
     unsigned long cnt;
@@ -1249,7 +1245,7 @@ extern "C" void fn_801D9534(SLib_set_instance* self) {
         if (flag) fn_801D8A30(self);
         return;
     }
-    self->UpdateChainSection();
+    UpdateChainSection__17SLib_set_instanceFv(self, self->h230);
     if (s->loops != 0xFFFFFFFF) return;
     SLib_instance* h = self->h230;
     if (h->f20c == self->f20c) return;
