@@ -5,7 +5,7 @@
 
 struct CAM_View { char pad[0x9c]; unsigned long flags; };
 struct OBJ_ { char x0[4]; char pad[0x18 - 4]; unsigned long flags; };
-struct CAM_Basis { MTH_tt_Vector3 a; char pad0[4]; MTH_tt_Vector3 b; char pad1[4]; MTH_tt_Vector3 c; };
+struct CAM_Basis { MTH_tt_Vector3 a; char pad0[4]; MTH_tt_Vector3 b; char pad1[4]; MTH_tt_Vector3 c; char pad2[0x14]; };   // 0x40 bytes: the original local is a full 4x4 matrix (row 3 unused)
 
 extern void* lbl_8054DD84;                                   // universe
 extern "C" CAM_View* fn_800829C0(void* universe, long id);   // view by index
@@ -79,7 +79,7 @@ extern "C" char* fn_800E89D0(char* pc) {
 }
 
 // view-space transform: out = in.x*A + in.y*B + in.z*C, where A = view position, B = view sight, C = banking basis
-// NONMATCHING: 98.8% stack frame 0x50 vs 0x60 and view/basis register swap (r30/r31); logic and all asm ops match
+// NONMATCHING: 98.9% view/basis register swap (r30/r31) only; frame, logic and all asm ops match
 extern "C" void fn_800E8A24(long id, MTH_tt_Vector3* in, MTH_tt_Vector3* out) {
     register const MTH_tt_Vector3* _in = in;
     register MTH_tt_Vector3* _out = out;

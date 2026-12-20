@@ -267,9 +267,7 @@ void EFF::Lightning_Apply() {
     Lightning_SampleFractal();
 }
 
-// NONMATCHING: 99.6% logic verified; only segs and the M*12 temp swap r27/r28
 void EFF::Lightning_SampleFractal() {
-    long segs;
     long L;
     long j;
     long M;
@@ -300,14 +298,13 @@ void EFF::Lightning_SampleFractal() {
     }
     for (L = 0; L < levels; L++) {
         step = 1 << (levels - 1 - L);
-        segs = 1 << L;
         ax = 0.0f;
         ay = ax;
         az = ax;
         s = 1.0f / (float)step;
         a = 1.0f - s;
         M = -1;
-        for (j = 0; j < segs; j++) {
+        for (j = 0; j < (1 << L); j++) {
             M += step;
             if ((long)((EFF_LightImpl*)impl234)->cap == M + step) {
                 bx = 0.0f;
@@ -321,8 +318,8 @@ void EFF::Lightning_SampleFractal() {
             xm = (ax + bx) / 2.0f;
             ym = (ay + by) / 2.0f;
             ((LightPt*)((EFF_LightImpl*)impl234)->items)[M].z = (az + bz) / 2.0f;
-            xm += f32_RandInter__Fff(-6.2831855f * (1.0f / (float)segs), 6.2831855f * (1.0f / (float)segs));
-            ym += f32_RandInter__Fff(0.0f, ((EFF_LightImpl*)impl234)->f18 * (1.0f / (float)segs));
+            xm += f32_RandInter__Fff(-6.2831855f * (1.0f / (float)(1 << L)), 6.2831855f * (1.0f / (float)(1 << L)));
+            ym += f32_RandInter__Fff(0.0f, ((EFF_LightImpl*)impl234)->f18 * (1.0f / (float)(1 << L)));
             ((LightPt*)((EFF_LightImpl*)impl234)->items)[M].x = a * ((LightPt*)((EFF_LightImpl*)impl234)->items)[M].x + s * xm;
             ((LightPt*)((EFF_LightImpl*)impl234)->items)[M].y = a * ((LightPt*)((EFF_LightImpl*)impl234)->items)[M].y + s * ym;
             ax = bx;

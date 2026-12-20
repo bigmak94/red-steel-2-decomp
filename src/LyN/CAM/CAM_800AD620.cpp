@@ -186,30 +186,35 @@ void EFF::Line_Destroy() {
     impl234 = 0;
 }
 
-// NONMATCHING: 94% ps_madds0 tail: f31 (5.0) load position and 0.1f constant register differ
+// Same paired-single copy as MTH_M_VecCopy, with a compiler-allocated register instead of a named f0.
+#define EFF_M_VecCopyR(d, s) { register MTH_tt_Vector3* _d = (d); register const MTH_tt_Vector3* _s = (s); register float _t;     asm { psq_l _t, 0(_s), 0, 0; psq_st _t, 0(_d), 0, 0; psq_l _t, 8(_s), 1, 0; psq_st _t, 8(_d), 1, 0 } }
+
 void EFF::Line_FirstInit() {
     if (f22c & 1) {
         fn_80017540((MTH_tt_Vector3*)impl234, 0.0f, 0.0f, 0.0f);
         fn_80017540((MTH_tt_Vector3*)((char*)impl234 + 0xc), 5.0f, 0.0f, 0.0f);
     } else {
-        register float s = 5.0f;
+        // Start at the owner's position, end 5 units along its X axis (matrix row at +0x40).
+        register float s;
         char* d = fn_8006D108(desc, 1, 1);
-        MTH_M_VecCopy((MTH_tt_Vector3*)impl234, (MTH_tt_Vector3*)(d + 0x80));
+        EFF_M_VecCopyR((MTH_tt_Vector3*)impl234, (MTH_tt_Vector3*)(d + 0x80));
         d = fn_8006D108(desc, 1, 1);
-        MTH_M_VecCopy((MTH_tt_Vector3*)((char*)impl234 + 0xc), (MTH_tt_Vector3*)(d + 0x80));
+        EFF_M_VecCopyR((MTH_tt_Vector3*)((char*)impl234 + 0xc), (MTH_tt_Vector3*)(d + 0x80));
+        s = 5.0f;
         d = fn_8006D108(desc, 1, 1);
         {
             register MTH_tt_Vector3* src = (MTH_tt_Vector3*)(d + 0x40);
             register MTH_tt_Vector3* dst = (MTH_tt_Vector3*)((char*)impl234 + 0xc);
+            register float sz, dz, sxy, dxy;
             asm {
-                psq_l f2, 0(src), 0, 0
-                psq_l f3, 0(dst), 0, 0
-                lfs f1, 8(dst)
-                lfs f0, 8(src)
-                ps_madds0 f3, f2, s, f3
-                psq_st f3, 0(dst), 0, 0
-                fmadds f1, f0, s, f1
-                stfs f1, 8(dst)
+                psq_l sxy, 0(src), 0, 0
+                psq_l dxy, 0(dst), 0, 0
+                lfs dz, 8(dst)
+                lfs sz, 8(src)
+                ps_madds0 dxy, sxy, s, dxy
+                psq_st dxy, 0(dst), 0, 0
+                fmadds dz, sz, s, dz
+                stfs dz, 8(dst)
             }
         }
     }
@@ -255,13 +260,14 @@ MTH_tt_Vector3* EFF::Line_IFVGetv(long id) {
     return 0;
 }
 
-// NONMATCHING: 99% spo_GetNewEFFInstance call gets an extra "li r5,0" (the target passes no mdf argument)
 EFF* EFF::p_Callback_LoadEFF(LOA_tt_Ref* ref) {
     unsigned long* cur;
     unsigned long size;
     cur = (unsigned long*)fn_8003101C(lbl_8054DD80, ref, &size, 0, 0, -1);
     if (cur == 0) return 0;
-    EFF* self = ref->f8->spo_GetNewEFFInstance(0, 0);
+    // The original leaves the (unused) mdf argument unset: no `li r5,0` before the call. A PC build can pass 0.
+    MDF* mdf;
+    EFF* self = ref->f8->spo_GetNewEFFInstance(0, mdf);
     cur = fn_801216E8(self, cur, ref->f4);
     if (cur == 0) {
         if (self != 0) self->fv0(1);

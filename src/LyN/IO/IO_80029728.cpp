@@ -65,8 +65,9 @@ extern "C" void fn_80029838(char* s) {
 }
 
 // Handles a device state change event (0xFD / 0 are special, 1, 5, 6 map to states 2, 4, 5).
-// NONMATCHING: 93% event mapping and pad-slot register allocation (logic verified)
 extern "C" void fn_80029884(long pad, long event) {
+    long off;
+    char* s;
     long mode;
     switch (event) {
     case 1: mode = 2; break;
@@ -75,7 +76,8 @@ extern "C" void fn_80029884(long pad, long event) {
     case 0: mode = 0; break;
     default: mode = 1; break;
     }
-    char* s = lbl_8054DBF0 + pad * 0x1580;
+    off = pad * 0x1580;
+    s = lbl_8054DBF0 + off;
     long st = IO_SlotL(s, 0x19c);
     if (st == 4 || st == 5) {
         if (mode != 4 && mode != 5) {
@@ -85,7 +87,7 @@ extern "C" void fn_80029884(long pad, long event) {
         }
     }
     IO_SlotL(s, 0x19c) = mode;
-    if (event != 0xfd && event != 0 && IO_SlotL(s, 0x10ac) == 2) fn_80029838(s);
+    if (event != 0xfd && event != 0 && IO_SlotL(lbl_8054DBF0 + off, 0x10ac) == 2) fn_80029838(lbl_8054DBF0 + off);
     if (lbl_8054DBFC != 0) lbl_8054DBFC(pad, event);
 }
 
@@ -108,18 +110,17 @@ extern "C" void fn_80029A3C(long pad, unsigned long value) {
     if (fn_80028A94(&p) && value <= 5) IO_SlotL(IO_Slot(p), 0x198) = value;
 }
 
-// NONMATCHING: 98% register allocation of the flag store
+// NONMATCHING: 97.7% register numbering of the slot index / base / flag temporaries (logic verified)
 extern "C" void fn_80029A94(long pad, long value) {
     long p = pad;
     if (fn_80028A94(&p)) IO_SlotL(IO_Slot(p), 0x18c) = (value != 0);
 }
 
 // Takes the lock, adjusts the nesting count (on == 0 increments, otherwise decrements down to 0), releases.
-// NONMATCHING: 96% lock call scheduling around the count update (logic verified)
 extern "C" void fn_80029AEC(long on) {
     fn_80024D20(lbl_8052F9E8);
     if (on == 0) lbl_8054EAA8 = lbl_8054EAA8 + 1;
-    else if (lbl_8054EAA8 != 0) lbl_8054EAA8 = lbl_8054EAA8 - 1;
+    else if (*(volatile long*)&lbl_8054EAA8 != 0) lbl_8054EAA8 = lbl_8054EAA8 - 1;
     fn_80024D24(lbl_8052F9E8);
 }
 
@@ -147,12 +148,12 @@ extern "C" long fn_80029BA0(long* out) {
 }
 
 // Shifts the flag of every slot: +0x190 = old +0x18C, +0x18C = (flag != 0), then refreshes the slot.
-// NONMATCHING: 93% loop body instruction scheduling (logic verified)
+// NONMATCHING: 98.4% register numbering of the slot pointer / flag temporaries in the loop body (logic verified)
 extern "C" void fn_80029BE4(long flag) {
     for (long i = 0; i < 4; i++) {
         char* s = IO_Slot(i);
         IO_SlotL(s, 0x190) = IO_SlotL(s, 0x18c);
-        IO_SlotL(s, 0x18c) = (flag != 0);
+        IO_SlotL(IO_Slot(i), 0x18c) = (flag != 0);
         fn_80027DAC(IO_Slot(i));
     }
 }
@@ -200,30 +201,36 @@ extern "C" long fn_80029D98(long pad) {
 }
 
 // Active slots (state 4 or 5) write their vector through fn_80027F60, others get the default vector.
-// NONMATCHING: 91% fallback block placed after the active block; active test uses a range check
+// (goto form: the original places the default-vector block before the active block, tested with two compares.)
 extern "C" void fn_80029DE8(long pad, MTH_tt_Vector3* out) {
     long p = pad;
-    if (fn_80028A94(&p)) {
-        char* s = IO_Slot(p);
-        long st = IO_SlotL(s, 0x19c);
-        if (st == 4 || st == 5) {
-            fn_80027F60(s, out);
-            return;
-        }
-    }
+    char* s;
+    long st;
+    if (!fn_80028A94(&p)) goto FB;
+    s = IO_Slot(p);
+    st = IO_SlotL(s, 0x19c);
+    if (st == 4) goto ACT;
+    if (st == 5) goto ACT;
+FB:
     fn_8001594C(out);
+    return;
+ACT:
+    fn_80027F60(s, out);
 }
 
-// NONMATCHING: 91% fallback block placed after the active block; active test uses a range check
+// Same as fn_80029DE8 with the other vector accessor (fn_80027FC0).
 extern "C" void fn_80029E5C(long pad, MTH_tt_Vector3* out) {
     long p = pad;
-    if (fn_80028A94(&p)) {
-        char* s = IO_Slot(p);
-        long st = IO_SlotL(s, 0x19c);
-        if (st == 4 || st == 5) {
-            fn_80027FC0(s, out);
-            return;
-        }
-    }
+    char* s;
+    long st;
+    if (!fn_80028A94(&p)) goto FB;
+    s = IO_Slot(p);
+    st = IO_SlotL(s, 0x19c);
+    if (st == 4) goto ACT;
+    if (st == 5) goto ACT;
+FB:
     fn_8001594C(out);
+    return;
+ACT:
+    fn_80027FC0(s, out);
 }
