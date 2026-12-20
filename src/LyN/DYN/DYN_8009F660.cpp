@@ -34,6 +34,8 @@ extern "C" void* memcpy(void* d, const void* s, unsigned long n);
 #define DYN_M_VecCopy(d, s) { register MTH_tt_Vector3* _d = (d); register const MTH_tt_Vector3* _s = (s); register float _f;     asm { psq_l _f, 0(_s), 0, 0; psq_st _f, 0(_d), 0, 0; psq_l _f, 8(_s), 1, 0; psq_st _f, 8(_d), 1, 0 } }
 // Same copy with the temporaries declared the other way round (first half through f1, second through f0).
 #define DYN_M_VecCopy2r(d, s) { register MTH_tt_Vector3* _d2 = (d); register const MTH_tt_Vector3* _s2 = (s); register float _b2, _a2;     asm { psq_l _a2, 0(_s2), 0, 0; psq_l _b2, 8(_s2), 1, 0; psq_st _a2, 0(_d2), 0, 0; psq_st _b2, 8(_d2), 1, 0 } }
+// Copy whose source expression is evaluated first (a call result: the destination address is set up after it).
+#define DYN_M_VecCopySF(d, s) { register MTH_tt_Vector3* _d; register const MTH_tt_Vector3* _s; register float _f;     _s = (s); _d = (d); asm { psq_l _f, 0(_s), 0, 0; psq_st _f, 0(_d), 0, 0; psq_l _f, 8(_s), 1, 0; psq_st _f, 8(_d), 1, 0 } }
 // Reads a const parameter through a non-const view. CodeWarrior assumes that the object behind a const pointer
 // PARAMETER is never written in the function, so its loads float above stores to locals and asm copies; the
 // original keeps them in source order (as for non-const pointers). Reading the pointer back through its address
@@ -296,7 +298,8 @@ void DYN::ComputeInitialSpeedToReachAPointInTime(const MTH_tt_Vector3* a, const 
 }
 #undef DYN_INITSPEED_AXIS
 
-// NONMATCHING: 89.7% fp register allocation of the two Newton loops (one empty-branch layout), logic verified
+// NONMATCHING: 95.4% fp register allocation of the two Newton loops (10 saved FPRs, ours 9) and one branch layout
+// (`ble body; b skip` for the a.z/b.z test), logic verified
 // ---- 0x800A009C: solves the gain that reaches b with the z component constrained (Newton on exp), then the
 // initial speed for it. d.z == 0 -> out = 0 and returns 1/2. Returns 0 on the solved path.
 extern "C" float fn_80016250(float x);            // fabs
@@ -304,19 +307,20 @@ float f32_Sqrt(float x);                          // f32_Sqrt__Ff
 long DYN::MinimumImpulseWithZ(const MTH_tt_Vector3* a, const MTH_tt_Vector3* b, float T, const MTH_tt_Vector3* c,
                               const MTH_tt_Vector3* d, float g, float* outScalar, MTH_tt_Vector3* outVec,
                               const MTH_tt_TrMatrix* m, unsigned long flags) {
-    if (d->z == 0.0f) {
+    if (!d->z) {
         if (outScalar != 0) {
             *outScalar = 0.0f;
         }
         if (outVec != 0) {
             fn_80017540(outVec, 0.0f, 0.0f, 0.0f);
         }
-        return (T != 0.0f) ? 2 : 1;
+        return T ? 2 : 1;
     }
     char inv[0x90];
     MTH_tt_Vector3 dv, pa, pb, tmp, solved, dd;
     fn_80010CE0(&tmp, b, a);
-    if (a->z <= b->z) {
+    if (a->z > b->z) {
+    } else {
         g += b->z - a->z;
     }
     bool useM = ((flags & 2) != 0) && (m != 0);
@@ -329,48 +333,48 @@ long DYN::MinimumImpulseWithZ(const MTH_tt_Vector3* a, const MTH_tt_Vector3* b, 
         MTH_Matrix44Vec3Transform(&pb, (const MTH_tt_Matrix44*)(inv + 0x40), b);
         MTH_Vec3Add(&pb, &pb, (const MTH_tt_Vector3*)(inv + 0x80));
     } else {
-        DYN_M_VecCopy(&dd, d);
-        DYN_M_VecCopy(&dv, &tmp);
-        DYN_M_VecCopy(&pa, a);
-        DYN_M_VecCopy(&pb, b);
+        DYN_M_VecCopy(&dd, DYN_NC(d));
+        DYN_M_VecCopy2r(&dv, &tmp);
+        DYN_M_VecCopy(&pa, DYN_NC(a));
+        DYN_M_VecCopy(&pb, DYN_NC(b));
     }
-    float cz = c->z;
-    float v;
-    if (cz != 0.0f) {
-        float f28 = dd.z / cz;
-        float f23 = (-T * dd.z) / (cz * cz);
-        float f24 = (-dd.z) / cz;
-        float f22 = ((T * dd.z) / (cz * cz)) - g;
-        float r = 1000.0f;
+    float r, v, cz, A, E, C, B, D;
+    cz = c->z;
+    if (cz) {
+        A = dd.z / cz;
+        B = (-T * dd.z) / (cz * cz);
+        C = (-dd.z) / cz;
+        D = ((T * dd.z) / (cz * cz)) - g;
+        r = 1000.0f;
         v = 0.5f;
         while (fn_80016250(r) > 0.1f) {
             float e = (float)fn_802B844C((cz * v) / T);
-            r = f23 * e + (f28 * v + f22);
+            r = B * e + (A * v + D);
             if (fn_80016250(r) < 0.1f) {
                 break;
             }
             float e2 = (float)fn_802B844C((cz * v) / T);
-            v -= r / (f24 * e2 + f28);
+            v -= r / (C * e2 + A);
         }
         float e1 = (float)fn_802B844C((cz * v) / T);
-        float q25 = dd.z / cz;
-        float P = q25 - f28 * (1.0f - e1);
+        E = dd.z / cz;
+        float t = A * (1.0f - e1);
+        float P = E - t;
         float Q = pa.z - pb.z;
         float tz = T / cz;
-        float f23b = tz * P;
-        float f24b = Q - tz * P;
-        float f22b = -P;
-        float f28b = -cz;
+        B = tz * P;
+        C = Q - tz * P;
+        D = -P;
         r = 1000.0f;
         v = 10.0f;
         while (fn_80016250(r) > 0.1f) {
-            float e = (float)fn_802B844C((f28b * v) / T);
-            r = f23b * e + (q25 * v + f24b);
+            float e = (float)fn_802B844C((-cz * v) / T);
+            r = B * e + (E * v + C);
             if (fn_80016250(r) < 0.1f) {
                 break;
             }
-            float e2 = (float)fn_802B844C((f28b * v) / T);
-            v -= r / (f22b * e2 + q25);
+            float e2 = (float)fn_802B844C((-cz * v) / T);
+            v -= r / (D * e2 + E);
         }
     } else {
         float s0 = f32_Sqrt((-2.0f * T * g) / dd.z);
@@ -389,7 +393,8 @@ long DYN::MinimumImpulseWithZ(const MTH_tt_Vector3* a, const MTH_tt_Vector3* b, 
     return 0;
 }
 
-// NONMATCHING: 89.2% fp register allocation of the Newton coefficients, logic verified
+// NONMATCHING: 93.7% fp register allocation and scheduling of the Newton coefficients (all 18 saved FPRs + 4
+// spills in both), logic verified
 // ---- 0x800A0524: 3D variant of MinimumImpulseWithZ: solves the gain v (Newton on a polynomial in exp(-cz/T * v),
 // threshold 0.01) or, with cz == 0, v = sqrt(|-2 T |dv| / |dd||); then the initial speed for it. The z terms of
 // the initial-speed formula are computed into unused temporaries at the end of the Newton branch (as in the
@@ -398,14 +403,14 @@ extern "C" float PSVECMag(const MTH_tt_Vector3* v);
 long DYN::MinimumImpulse(const MTH_tt_Vector3* a, const MTH_tt_Vector3* b, float T, const MTH_tt_Vector3* c,
                          const MTH_tt_Vector3* d, float* outScalar, MTH_tt_Vector3* outVec,
                          const MTH_tt_TrMatrix* m, unsigned long flags) {
-    if (d->z == 0.0f) {
+    if (!d->z) {
         if (outScalar != 0) {
             *outScalar = 0.0f;
         }
         if (outVec != 0) {
             fn_80017540(outVec, 0.0f, 0.0f, 0.0f);
         }
-        return (T != 0.0f) ? 2 : 1;
+        return T ? 2 : 1;
     }
     char inv[0x90];
     MTH_tt_Vector3 dd, va, vb, vc, tmp, dv, pa, pb, res;
@@ -420,10 +425,10 @@ long DYN::MinimumImpulse(const MTH_tt_Vector3* a, const MTH_tt_Vector3* b, float
         MTH_Matrix44Vec3Transform(&pb, (const MTH_tt_Matrix44*)(inv + 0x40), b);
         MTH_Vec3Add(&pb, &pb, (const MTH_tt_Vector3*)(inv + 0x80));
     } else {
-        DYN_M_VecCopy(&dd, d);
-        DYN_M_VecCopy2(&dv, &tmp);
-        DYN_M_VecCopy(&pa, a);
-        DYN_M_VecCopy(&pb, b);
+        DYN_M_VecCopy(&dd, DYN_NC(d));
+        DYN_M_VecCopy2r(&dv, &tmp);
+        DYN_M_VecCopy(&pa, DYN_NC(a));
+        DYN_M_VecCopy(&pb, DYN_NC(b));
     }
     float cz = c->z;
     float zero = 0.0f;
@@ -1363,8 +1368,8 @@ void DYN::ScaleVectorInTheEllipseWorld(MTH_tt_Vector3* out, MTH_tt_Vector3* scal
     MTH_Matrix44Vec3Transform(out, (const MTH_tt_Matrix44*)(self + 0x144), &t1);
 }
 
-// NONMATCHING: 98.7% compiled without optimization in the original (see fn_800A3834); the float locals are volatile
-// here to keep them on the stack as the original does. Two argument-register orders differ.
+// NONMATCHING: 99.8% compiled without optimization in the original (see fn_800A3834); one argument-register order
+// differs (tri.Set: &q1 is set up before &q0 around the geo load).
 // Logic verified block by block.
 // ---- 0x800A2970: swept ellipsoid (shape type 2) against triangle p0 p1 p2: the triangle is already in the ellipse's
 // unit-sphere space, the Wml sphere at +0x264 sweeps along +0x7C * +0x88. Quantity 666 = touching at the start,
@@ -1385,9 +1390,9 @@ long DYN::b_EllipseTriangle(long a, MTH_tt_Vector3* p0, MTH_tt_Vector3* p1, MTH_
     char* geo;
     float tfirst;
     int quantity;
-    volatile long i;
+    long i;
     unsigned long fl;
-    volatile float k, f48, f44, f40, f3c, f38, f34, f30;
+    float k, f48, f44, f40, f3c, f38, f34, f30;
     fn_800111D0(&vel);
     fn_800111D0(&pts[0]);
     fn_800111D0(&pts[1]);
@@ -1439,7 +1444,7 @@ long DYN::b_EllipseTriangle(long a, MTH_tt_Vector3* p0, MTH_tt_Vector3* p1, MTH_
             DYN_M_VecCopy(&v7c, &c);
             if (-1.0f == tfirst) {
                 fl |= 1;
-                DYN_M_VecCopy(&ve8, (const MTH_tt_Vector3*)fn_80010BF0((char*)this + 0x264));
+                DYN_M_VecCopySF(&ve8, (const MTH_tt_Vector3*)fn_80010BF0((char*)this + 0x264));
                 fn_80010CE0(&v7c, &v7c, &ve8);
             } else {
                 DYN_M_VecCopy(&ve8, (const MTH_tt_Vector3*)((char*)this + 0x4c));
@@ -1455,7 +1460,8 @@ long DYN::b_EllipseTriangle(long a, MTH_tt_Vector3* p0, MTH_tt_Vector3* p1, MTH_
             f44 = f44 * f44;
             fn_80033584(&v70, &nn);
             f40 = MTH_f32_Vec3DotProduct(&v7c, &v70);
-            f38 = f40 + f32_Sqrt((f3c = f40 * f40) + f44 - f48);
+            f3c = f40 * f40;
+            f38 = f40 + f32_Sqrt(f3c + f44 - f48);
             DYN_M_VecCopy(&nn, &v70);
             fn_80015FD4(&nn, &nn, f38);
             MTH_Vec3Add(&v88, &ve8, &nn);
@@ -1667,9 +1673,18 @@ extern "C" long fn_800A360C(DYN* self, long a, MTH_tt_Vector3* p0, MTH_tt_Vector
     return 0;
 }
 
-// NONMATCHING: 87.6% compiled without optimization in the original (every local and argument lives on the stack,
-// self stays in r17). `optimization_level 0` here keeps scalars in registers (made volatile to match) and adds a
-// frame pointer (r31) that the original does not have. Logic verified block by block.
+// Compiled without optimization in the original (`optimization_level 0`: locals and arguments live on the stack,
+// only `register` variables get registers; self is a register parameter -> r17). Two CodeWarrior quirks at this
+// level, verified by experiment:
+// - Nested-block register variables (the copy macro) give the function a frame pointer in r31, unless another
+//   function body is compiled while this one is (here: the first instantiation of the empty inline constructor of
+//   DYN_O0Tag_; the object emits no code). b_EllipseTriangle gets the same from its Wml objects.
+// - Register variables beyond the available saved registers switch on register colouring: with two float
+//   temporaries per copy (14 here) the copies share f0 with the compiler's own floats, as in the original.
+// PC port: drop the tag and use plain struct copies.
+template<int N> struct DYN_O0Tag_ { DYN_O0Tag_() {} };
+#define DYN_M_VecCopyO0(d, s) { register MTH_tt_Vector3* _d = (d); register const MTH_tt_Vector3* _s = (s);         \
+    register float _a, _b; asm { psq_l _a, 0(_s), 0, 0; psq_st _a, 0(_d), 0, 0; psq_l _b, 8(_s), 1, 0; psq_st _b, 8(_d), 1, 0 } }
 // ---- 0x800A3834: tests one octree triangle (vertex indices t0 t1 t2, face normal) against DYN shape a: drops
 // near-zero normal components, mirrors by the object's scale flags (bits 28-30, odd count swaps the winding),
 // rejects back faces / too steep faces (+0x2C4 = cos of the max slope; out bit 0x10 forces), degenerate and
@@ -1680,19 +1695,20 @@ long MTH_b_Vec3NullEpsilon(const MTH_tt_Vector3* v, float eps);
 #define DYN_M_Min(a, b) ((float)__fsel((b) - (a), (a), (b)))
 #pragma push
 #pragma optimization_level 0
-extern "C" void fn_800A3834(DYN* self, long a, unsigned short mat, unsigned short shape, unsigned short t0,
+extern "C" void fn_800A3834(register DYN* self, long a, unsigned short mat, unsigned short shape, unsigned short t0,
                             unsigned short t1, unsigned short t2, const MTH_tt_Vector3* normal, MTH_tt_Vector3* lo,
                             MTH_tt_Vector3* hi, unsigned long* out, unsigned long flags) {
+    DYN_O0Tag_<0> tag;                      // see above: emits no code
     MTH_tt_Vector3 p0, p1, p2, n, up, tmp, e1, e2, e3;
-    char* volatile geo;
-    volatile float mn, mx, d;
-    volatile long flips;
-    volatile float z1, z2, z3;
-    volatile long b1, b2, b3;
+    char* geo;
+    float mn, mx, d;
+    long flips;
+    float z1, z2, z3;
+    long b1, b2, b3;
     if (normal == 0) {
         return;
     }
-    MTH_M_VecCopy(&n, normal);
+    DYN_M_VecCopyO0(&n, normal);
     if (fn_80016250(n.x) < 0.00001f) {
         z1 = 0.0f;
     } else {
@@ -1739,9 +1755,9 @@ extern "C" void fn_800A3834(DYN* self, long a, unsigned short mat, unsigned shor
         return;
     }
     geo = *(char**)(*(char**)((char*)self + 0xb0) + 0x24);
-    MTH_M_VecCopy(&p0, (MTH_tt_Vector3*)(*(char**)(geo + 0x28) + t0 * 12));
-    MTH_M_VecCopy(&p1, (MTH_tt_Vector3*)(*(char**)(geo + 0x28) + t1 * 12));
-    MTH_M_VecCopy(&p2, (MTH_tt_Vector3*)(*(char**)(geo + 0x28) + t2 * 12));
+    DYN_M_VecCopyO0(&p0, (MTH_tt_Vector3*)(*(char**)(geo + 0x28) + t0 * 12));
+    DYN_M_VecCopyO0(&p1, (MTH_tt_Vector3*)(*(char**)(geo + 0x28) + t1 * 12));
+    DYN_M_VecCopyO0(&p2, (MTH_tt_Vector3*)(*(char**)(geo + 0x28) + t2 * 12));
     flips = 0;
     if (flags & 0x10000000) {
         p0.x = -p0.x;
@@ -1762,9 +1778,9 @@ extern "C" void fn_800A3834(DYN* self, long a, unsigned short mat, unsigned shor
         flips++;
     }
     if (flips & 1) {
-        MTH_M_VecCopy(&tmp, &p0);
-        MTH_M_VecCopy(&p0, &p1);
-        MTH_M_VecCopy(&p1, &tmp);
+        DYN_M_VecCopyO0(&tmp, &p0);
+        DYN_M_VecCopyO0(&p0, &p1);
+        DYN_M_VecCopyO0(&p1, &tmp);
     }
     if (*(unsigned char*)(*(char**)((char*)self + 0x2b4) + a * 0x28) == 2) {
         self->ScaleVertexInTheEllipseWorld(&p0, (MTH_tt_Vector3*)((char*)self + 0x98));
