@@ -42,7 +42,7 @@ public:
     void SetDefault();
     void Copy(const T* o);
     void MixCopy(float a, const T* x, float b, const T* y);
-    bool b_IsEqual(const T* o) const;
+    long b_IsEqual(const T* o) const;
     void* b_Load(SLib_bridge::LOA::tt_File& f);
 };
 
@@ -195,8 +195,7 @@ extern "C" void* fn_801B7DE4(SLib_aux_base* self, void* h) {
     return h;
 }
 
-// Copies the child list of o (each child duplicated through po_Duplicate).
-// NONMATCHING: 94% loop register allocation in the child copy
+// Copies the child list of o (each non-null child duplicated through po_Duplicate; a null child leaves its slot untouched).
 extern "C" void fn_801B7E9C(SLib_aux_base* self, const SLib_aux_base* o) {
     if (o == 0) return;
     fn_801B7F80(self);
@@ -205,8 +204,7 @@ extern "C" void fn_801B7E9C(SLib_aux_base* self, const SLib_aux_base* o) {
         self->arr = (void**)fn_8001CBD8(lbl_804A807C, self->count * 4);
         for (unsigned long i = 0; i < self->count; i++) {
             void* p = o->arr[i];
-            if (p) p = ((const SLib_aux_user*)p)->po_Duplicate();
-            self->arr[i] = p;
+            if (p) self->arr[i] = ((const SLib_aux_user*)p)->po_Duplicate();
         }
     }
 }
@@ -295,16 +293,19 @@ extern "C" void* fn_801B81F0(SLib_aux_echo_wii* self, void* h) {
 }
 
 // Mixes two echo_wii blocks: each float is a*x + b*y; w0 is the rounded mix of the two w0 values.
-// NONMATCHING: 95% scheduling of the four mixes around the b_Load call
+// NONMATCHING: 95.7% the target passes a and b to the last call in f1/f2 (fmr f1,f30; fmr f2,f31). That callee is really
+// long Mix(float a, float b, const long* x, const long* y) (its symbol name is a misnomer, see b_Load below); the member
+// declaration cannot take the floats and an asm block that sets f1/f2 is deleted by the optimiser as dead.
 template <> void SLib_aux_type_supported<SLib_aux_echo_wii>::MixCopy(float a, const SLib_aux_echo_wii* x, float b, const SLib_aux_echo_wii* y) {
     SLib_aux_echo_wii* self = (SLib_aux_echo_wii*)this;
-    register float ra = a;
-    register float rb = b;
+    float rb;
+    float ra;
+    ra = a;
+    rb = b;
     self->f4 = fn_801B80F4(ra, rb, &x->f4, &y->f4);
     self->f8 = fn_801B80F4(ra, rb, &x->f8, &y->f8);
     self->fC = fn_801B80F4(ra, rb, &x->fC, &y->fC);
     self->f10 = fn_801B80F4(ra, rb, &x->f10, &y->f10);
-    asm { fmr f1, ra; fmr f2, rb }
     self->w0 = ((SLib_aux_type_supported<SLib_aux_echo_xaudio2>*)x)->b_Load(*(SLib_bridge::LOA::tt_File*)y);
 }
 
@@ -318,16 +319,12 @@ template <> void SLib_aux_type_supported<SLib_aux_echo_wii>::Zero() {
     self->w0 = 0;
 }
 
-// NONMATCHING: 99% constant load scheduling
 template <> void SLib_aux_type_supported<SLib_aux_echo_wii>::SetDefault() {
     SLib_aux_echo_wii* self = (SLib_aux_echo_wii*)this;
-    float half = lbl_8054F0DC;
-    float a = lbl_8054FC40;
-    float b = lbl_8054F258;
-    self->f4 = a;
-    self->f8 = b;
-    self->fC = half;
-    self->f10 = half;
+    self->f4 = 207.0f;
+    self->f8 = 100.0f;
+    self->fC = 0.5f;
+    self->f10 = 0.5f;
     self->w0 = 0;
 }
 
@@ -341,8 +338,8 @@ template <> void SLib_aux_type_supported<SLib_aux_echo_wii>::Copy(const SLib_aux
 }
 
 // True when every field matches (within the 1e-7 tolerance of fn_801B81AC) and the w0 values are equal.
-// NONMATCHING: 95% final bool compiled as cntlzw/shift instead of neg/or/srawi/nor
-template <> bool SLib_aux_type_supported<SLib_aux_echo_wii>::b_IsEqual(const SLib_aux_echo_wii* o) const {
+// Returns long (0/1): a bool return would add a subic/subfe normalisation the target lacks.
+template <> long SLib_aux_type_supported<SLib_aux_echo_wii>::b_IsEqual(const SLib_aux_echo_wii* o) const {
     const SLib_aux_echo_wii* s = (const SLib_aux_echo_wii*)this;
     long r = fn_801B81AC(s->f4, o->f4);
     r |= fn_801B81AC(s->f8, o->f8);
@@ -417,36 +414,36 @@ SLib_aux_echo::SLib_aux_echo() {
 }
 
 // Chunk loader for the echo effect: reads tagged records until the tag is -1, dispatching on the tag.
-// NONMATCHING: 99% 4-byte size difference, chunk switch block layout
 extern "C" void* fn_801B86E4(SLib_aux_echo* self, void* h) {
-    SLib_aux_echo_eax ea;
-    long tag;
+    SLib_aux_echo_eax ea0;
+    SLib_aux_echo_eax ea1;
+    unsigned long tag;
     do {
         tag = fn_8002CCDC(&h, 2, 0, 0);
         switch (tag) {
         case 0xEA50:
-            ea.w0 = fn_8002CD98(&h, 2, 0);
+            ea0.w0 = fn_8002CD98(&h, 2, 0);
             fn_8002CCDC(&h, 2, 0, 0);
             fn_8002CE54(&h, 2, 0);
-            ea.w0 = fn_8002CD98(&h, 2, 0);
+            ea0.w0 = fn_8002CD98(&h, 2, 0);
             fn_8002CCDC(&h, 2, 0, 0);
             fn_8002CCDC(&h, 2, 0, 0);
             fn_8002CE54(&h, 2, 0);
-            ea.f4 = fn_8002CE54(&h, 2, 0);
-            ea.f8 = fn_8002CE54(&h, 2, 0);
-            ea.fC = fn_8002CE54(&h, 2, 0);
-            ea.f10 = fn_8002CE54(&h, 2, 0);
-            ea.f14 = fn_8002CE54(&h, 2, 0);
-            SLib_aux_echo::Convert((SLib_aux_echo_wii*)((char*)self + 0x28), &ea);
+            ea0.f4 = fn_8002CE54(&h, 2, 0);
+            ea0.f8 = fn_8002CE54(&h, 2, 0);
+            ea0.fC = fn_8002CE54(&h, 2, 0);
+            ea0.f10 = fn_8002CE54(&h, 2, 0);
+            ea0.f14 = fn_8002CE54(&h, 2, 0);
+            SLib_aux_echo::Convert((SLib_aux_echo_wii*)((char*)self + 0x28), &ea0);
             break;
         case 0xEA51:
-            ea.w0 = fn_8002CD98(&h, 2, 0);
-            ea.f4 = fn_8002CE54(&h, 2, 0);
-            ea.f8 = fn_8002CE54(&h, 2, 0);
-            ea.fC = fn_8002CE54(&h, 2, 0);
-            ea.f10 = fn_8002CE54(&h, 2, 0);
-            ea.f14 = fn_8002CE54(&h, 2, 0);
-            SLib_aux_echo::Convert((SLib_aux_echo_wii*)((char*)self + 0x28), &ea);
+            ea1.w0 = fn_8002CD98(&h, 2, 0);
+            ea1.f4 = fn_8002CE54(&h, 2, 0);
+            ea1.f8 = fn_8002CE54(&h, 2, 0);
+            ea1.fC = fn_8002CE54(&h, 2, 0);
+            ea1.f10 = fn_8002CE54(&h, 2, 0);
+            ea1.f14 = fn_8002CE54(&h, 2, 0);
+            SLib_aux_echo::Convert((SLib_aux_echo_wii*)((char*)self + 0x28), &ea1);
             break;
         case 0xEA52:
             h = fn_801B7DE4((SLib_aux_base*)self, h);
@@ -469,7 +466,7 @@ extern "C" void* fn_801B86E4(SLib_aux_echo* self, void* h) {
         default:
             break;
         }
-    } while (tag != -1);
+    } while (tag != 0xFFFFFFFF);
     return h;
 }
 

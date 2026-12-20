@@ -88,9 +88,40 @@ struct LG {
     static LG* p_Callback_LoadLG(LOA_tt_Ref* ref);
 };
 
-// Virtual slot 0 (vtable word at +8) of an LG, called with a long argument.
+// Virtual dispatch view of an LG: slot N sits at vtable +8 + 4*N (two header words before the first virtual).
+// Slot 0 (+8) is called with a long argument; slot 25 (+0x6C) is po_GetNewInstance.
+class LG_Virt {
+public:
+    virtual void v0(long arg);
+    virtual void v1();
+    virtual void v2();
+    virtual void v3();
+    virtual void v4();
+    virtual void v5();
+    virtual void v6();
+    virtual void v7();
+    virtual void v8();
+    virtual void v9();
+    virtual void v10();
+    virtual void v11();
+    virtual void v12();
+    virtual void v13();
+    virtual void v14();
+    virtual void v15();
+    virtual void v16();
+    virtual void v17();
+    virtual void v18();
+    virtual void v19();
+    virtual void v20();
+    virtual void v21();
+    virtual void v22();
+    virtual void v23();
+    virtual void v24();
+    virtual LG* v25(OBJ* o, MDF* m);
+};
+
 static inline void LG_VCall0(LG* self, long arg) {
-    ((void (*)(LG*, long))(*(void***)self)[2])(self, arg);
+    ((LG_Virt*)self)->v0(arg);
 }
 
 // ---- LG_model ----
@@ -172,7 +203,6 @@ LG* LG::po_GetNewInstance(OBJ* o, MDF* m) {
     return spo_GetNewLGInstance(o, m);
 }
 
-// NONMATCHING: 96.1% the vtable slot is loaded through r5 (the target loads it from r3 directly)
 void LG::Destroy(unsigned long a, unsigned long b) {
     if (b == 0) {
         fn_80120F5C(this, a, b);
@@ -193,9 +223,8 @@ extern "C" LG* __dt__2LGFv(LG* self, short del) {
     return self;
 }
 
-// NONMATCHING: 99.8% one register copy of the owner pointer differs
 LG* LG::po_Duplicate(OBJ* o, unsigned long a, MDF* m) {
-    LG* node = (LG*)((void* (*)(LG*, OBJ*, MDF*))(*(void***)this)[27])(this, o, m);
+    LG* node = ((LG_Virt*)this)->v25(o, m);
     fn_8012107C(this, o, node, a);
     node->f20 = f20;
     if (f20 != 0) {
@@ -329,12 +358,12 @@ char* LG_model::pc_LoadDataFromBuffer(char* buf) {
 }
 
 // Resource callback for one LG_model slot: loads the model from the slot's loader.
-// NONMATCHING: 98.9% instruction order around the model allocation
 extern "C" LG_model* fn_800BA1F0(void** slot) {
+    LG_model* m;
     long h;
     long cur = fn_8003101C(*slot, slot, &h, 0, 0, -1);
     if (cur == 0) return 0;
-    LG_model* m = (LG_model*)fn_8001CBD8(lbl_804A807C, 0x10);
+    m = (LG_model*)fn_8001CBD8(lbl_804A807C, 0x10);
     if (m != 0) m = __ct__8LG_modelFv(m);
     m->pc_LoadDataFromBuffer((char*)cur);
     m->u0C = 1;
@@ -368,8 +397,10 @@ LG* LG::p_Callback_LoadLG(LOA_tt_Ref* ref) {
         if (node != 0) LG_VCall0(node, 1);
         return 0;
     }
-    unsigned long last = fn_8002CCDC(&cur, 2, 0, 0);
-    unsigned long kind = node->h08;
+    unsigned long kind;
+    unsigned long last;
+    last = fn_8002CCDC(&cur, 2, 0, 0);
+    kind = node->h08;
     if (kind == 0) {
         if (last + 0x3F220000UL == 0x6660UL) {
             kind = fn_8002CCDC(&cur, 2, 0, 0);

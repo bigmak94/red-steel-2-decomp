@@ -66,7 +66,7 @@ extern "C" void fn_8002D9B8(unsigned long* dst, void** cur, long count, unsigned
 extern "C" void fn_8002DA90(float* dst, void** cur, long count, unsigned char mode, const char* name);
 extern "C" void fn_8002DB78(MTH_tt_Vector3* dst, void** cur, long count, unsigned char mode, const char* name);
 extern "C" void fn_8002DD9C(unsigned long* dst, void** cur, unsigned char mode, const char* name);
-extern "C" void Priv_ReadDOEf32(float* dst, void** cur, unsigned char mode, const char* name);
+void Priv_ReadDOEf32(float* dst, void** cur, unsigned char mode, const char* name);
 
 inline unsigned long RdU32(unsigned long** b) { return fn_8002CCDC((void**)b, 2, 0, 0); }
 inline float RdF32(unsigned long** b) { return fn_8002CE54((void**)b, 2, 0); }
@@ -203,6 +203,7 @@ GOM_morph* GOM_morph::po_CreateFromBuffer(unsigned long** buf) const {
             float b[4][12];
             float c[4];
             float x;
+            float d[4];
         } s;
         s.x = RdF32(buf);
         fn_8002D720(0, (void**)buf, 0x40, 3, 0);
@@ -218,12 +219,13 @@ GOM_morph* GOM_morph::po_CreateFromBuffer(unsigned long** buf) const {
 
 // Recomputes the morph target list after loading: entries that point past the geometric's vertex count
 // (geo+0x24) are removed (swap with the last index), and f18 takes the new vertex count.
-// NONMATCHING: 91% loop register allocation (target keeps a pointer index) and the branch layout of the f18 test
+// NONMATCHING: 96% loop register numbering (entry pointer r9 vs r8) and the f18 == v test (target: bne + blr, ours beqlr)
 void GOM_morph::AfterLoading() {
     if (geo != 0) {
+        unsigned long old = f18;
         unsigned long v = ((K3D_geo_*)geo)->f24;
-        if (v != f18) {
-            if (v > f18) {
+        if (v != old) {
+            if (v > old) {
                 f18 = v;
             } else {
                 f18 = v;
@@ -233,9 +235,9 @@ void GOM_morph::AfterLoading() {
                         unsigned long k = 0;
                         while (k < e->d.count) {
                             if (e->d.idx[k] >= f18) {
-                                e->d.count--;
-                                MTH_M_VecCopy(&e->d.vec[k], &e->d.vec[e->d.count]);
-                                e->d.idx[k] = e->d.idx[e->d.count];
+                                unsigned long n = --e->d.count;
+                                MTH_M_VecCopy(&e->d.vec[k], &e->d.vec[n]);
+                                e->d.idx[k] = e->d.idx[n];
                             } else {
                                 k++;
                             }
@@ -247,18 +249,15 @@ void GOM_morph::AfterLoading() {
     }
 }
 
-// NONMATCHING: 98% loop register allocation (index and offset swapped between r6 and r8)
 // Finds the instance of vi in the instance list; stores its index in *out (-1 when absent) if out is set.
 MORPH_tt_Instance* GOM_morph::pt_SearchInstance(K3D_VisualInstance* vi, unsigned long* out) {
-    unsigned long off = 0;
     for (unsigned long i = 0; i < insts.count; i++) {
-        if (((MORPH_tt_Instance*)((char*)insts.data + off))->owner == vi) {
+        if (insts.data[i].owner == vi) {
             if (out != 0) {
                 *out = i;
             }
-            return (MORPH_tt_Instance*)((char*)insts.data + off);
+            return &insts.data[i];
         }
-        off += 0x40c;
     }
     if (out != 0) {
         *out = -1;
@@ -267,14 +266,13 @@ MORPH_tt_Instance* GOM_morph::pt_SearchInstance(K3D_VisualInstance* vi, unsigned
 }
 
 // Adds (n != 0) or removes (n == 0) the morph instance of vi.
-// NONMATCHING: 91% register allocation (this/vi/instance kept in r30/r29 instead of r31/r30) and the stack frame
 void GOM_morph::UseIt(K3D_VisualInstance* vi, unsigned long n) {
     if (n != 0) {
         MORPH_tt_Instance* m = pt_SearchInstance(vi, 0);
         if (m != 0) {
             return;
         }
-        bool ok = true;
+        bool ok;
         if (insts.data == 0 || insts.count == insts.max) {
             unsigned long nm = (insts.max * 3) / 2 + 4;
             if (nm > insts.max * 2) {
@@ -284,9 +282,12 @@ void GOM_morph::UseIt(K3D_VisualInstance* vi, unsigned long n) {
                 nm = 4;
             }
             ok = insts.SetMaxSize(nm);
+        } else {
+            ok = true;
         }
-        m = 0;
-        if (ok) {
+        if (!ok) {
+            m = 0;
+        } else {
             insts.SetSize(insts.count + 1);
             m = (MORPH_tt_Instance*)((char*)insts.data + (insts.count - 1) * 0x40c);
         }
@@ -438,13 +439,14 @@ GOM_sinus* GOM_sinus::po_Duplicate() const {
 }
 
 // One coordinate K (0 x, 1 y, 2 z) of a sinus-deformed vertex c: when its flag is set it takes the curve value
-// p70[K] at the phase f7C (times FW), or without a curve two sine terms of the coordinates O1 and O2 (amplitude A[K]*FW).
-#define SINUS_AXIS(K, O1, O2, FW)                                                                           if (f04 & (0x10000u << (K))) {                                                                            if (p70[K] != 0) {                                                                                        c[K] = c[K] + MTH_f32_CurveInterpolate__FPC12MTH_tt_Curvef(p70[K], f7C) * (FW);                   } else {                                                                                                  float amp = A[K] * (FW);                                                                              c[K] = c[K] + amp * fn_8018D758(fn_800ECD38(c[O1] * B[K] + b1C[K], 6.2831855f));                      c[K] = c[K] + amp * fn_8018D758(fn_800ECD38(c[O2] * B[K] + b1C[K], 6.2831855f));                  }                                                                                                 }
+// p70[K] at the phase f7C (times FW), or without a curve two sine terms of the coordinates O1 and O2 (amplitude AMP = A[K] * the weight; the
+// exact multiplication order differs between the inverted and the direct weight).
+#define SINUS_AXIS(K, O1, O2, FW, AMP) if (f04 & (0x10000u << (K))) { if (p70[K] != 0) { float cv = MTH_f32_CurveInterpolate__FPC12MTH_tt_Curvef(p70[K], f7C); float t = cv * (FW); c[K] = c[K] + t; } else { amp = AMP; c[K] = c[K] + amp * fn_8018D758(fn_800ECD38(c[O1] * B[K] + b1C[K], 6.2831855f)); c[K] = c[K] + amp * fn_8018D758(fn_800ECD38(c[O2] * B[K] + b1C[K], 6.2831855f)); } }
 // Unweighted variant (no multiply by a weight).
-#define SINUS_AXIS_NW(K, O1, O2)                                                                            if (f04 & (0x10000u << (K))) {                                                                            if (p70[K] != 0) {                                                                                        c[K] = c[K] + MTH_f32_CurveInterpolate__FPC12MTH_tt_Curvef(p70[K], f7C);                          } else {                                                                                                  float amp = A[K];                                                                                     c[K] = c[K] + amp * fn_8018D758(fn_800ECD38(c[O1] * B[K] + b1C[K], 6.2831855f));                      c[K] = c[K] + amp * fn_8018D758(fn_800ECD38(c[O2] * B[K] + b1C[K], 6.2831855f));                  }                                                                                                 }
+#define SINUS_AXIS_NW(K, O1, O2) if (f04 & (0x10000u << (K))) { if (p70[K] != 0) { c[K] = c[K] + MTH_f32_CurveInterpolate__FPC12MTH_tt_Curvef(p70[K], f7C); } else { c[K] = c[K] + A[K] * fn_8018D758(fn_800ECD38(c[O1] * B[K] + b1C[K], 6.2831855f)); c[K] = c[K] + A[K] * fn_8018D758(fn_800ECD38(c[O2] * B[K] + b1C[K], 6.2831855f)); } }
 
-// NONMATCHING: 95% fused multiply-add choice on the curve path (target keeps fmuls + fadds) and the register order of the sin terms
 void GOM_sinus::Apply() {
+    float amp;
     float dt;
     if (lbl_8054E178->f1aac0 == 0 && lbl_8054E178->fd28 != f80) {
         f80 = lbl_8054E178->fd28;
@@ -454,6 +456,7 @@ void GOM_sinus::Apply() {
     }
     f7C = f7C + dt;
     UseCBVertex();
+    MTH_tt_Vector3* pv;
     MTH_tt_Vector3* V = lbl_8054E178->vtx444;
     MTH_tt_Vector3* end = V + lbl_8054E178->n434;
     float A[3];
@@ -504,23 +507,22 @@ void GOM_sinus::Apply() {
         }
         }
     }
-    MTH_tt_Vector3* pv;
     float* c;
     if ((f04 & 0x100000) && wp != 0) {
         unsigned long* w = wp;
         if (f04 & 0x200000) {
             for (pv = V; pv < end; pv++, w++) {
                 c = (float*)pv;
-                SINUS_AXIS(0, 1, 2, 1.0f - (float)(unsigned char)*w * 0.003921569f);
-                SINUS_AXIS(1, 0, 2, 1.0f - (float)(unsigned char)*w * 0.003921569f);
-                SINUS_AXIS(2, 0, 1, 1.0f - (float)(unsigned char)*w * 0.003921569f);
+                SINUS_AXIS(0, 1, 2, 1.0f - (float)(unsigned char)*w * 0.003921569f, A[0] * (1.0f - (float)(unsigned char)*w * 0.003921569f));
+                SINUS_AXIS(1, 0, 2, 1.0f - (float)(unsigned char)*w * 0.003921569f, A[1] * (1.0f - (float)(unsigned char)*w * 0.003921569f));
+                SINUS_AXIS(2, 0, 1, 1.0f - (float)(unsigned char)*w * 0.003921569f, A[2] * (1.0f - (float)(unsigned char)*w * 0.003921569f));
             }
         } else {
             for (pv = V; pv < end; pv++, w++) {
                 c = (float*)pv;
-                SINUS_AXIS(0, 1, 2, (float)(unsigned char)*w * 0.003921569f);
-                SINUS_AXIS(1, 0, 2, (float)(unsigned char)*w * 0.003921569f);
-                SINUS_AXIS(2, 0, 1, (float)(unsigned char)*w * 0.003921569f);
+                SINUS_AXIS(0, 1, 2, (float)(unsigned char)*w * 0.003921569f, A[0] * (float)(unsigned char)*w * 0.003921569f);
+                SINUS_AXIS(1, 0, 2, (float)(unsigned char)*w * 0.003921569f, A[1] * (float)(unsigned char)*w * 0.003921569f);
+                SINUS_AXIS(2, 0, 1, (float)(unsigned char)*w * 0.003921569f, A[2] * (float)(unsigned char)*w * 0.003921569f);
             }
         }
     } else {

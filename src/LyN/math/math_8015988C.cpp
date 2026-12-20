@@ -13,12 +13,15 @@ struct COB_tt_Layer { char p0[0x84]; char* p84; char p88[0x98 - 0x88]; char* p98
 struct COB_tt_Tbl_ { unsigned short n; char p2[2]; char* ents; };
 // Entry of COB+0x78 table (stride 0xE4): u16 id, layer-bit flags word, one float per layer bit.
 struct COB_Ent_ { unsigned short id; char p2[2]; unsigned long flags; float f[55]; };
-struct MTH_tt_TrMatrix { char p[0x30]; };
+struct MTH_tt_TrMatrix { char m[0x80]; MTH_tt_Vector3 t; char pad[4]; };   // 0x90 bytes, translation at +0x80
 struct INT_tt_RayCast;
 struct ViD_tt_RayCast;
 struct ViD;
 struct K3D_Lay_ { char p0[4]; char* tris; };
 struct K3D_Grp_ { char p0[8]; char* verts; char* nrm; char p16[8]; };
+// Ray record kept on the stack of fn_8015ABC8: the engine's ray cast state (0x4C) followed by the two unused hit words
+// that b_RayCast writes (the target keeps them inside the same 0x5C-byte object).
+struct COB_Ray_ { char p[0x4C]; unsigned long o3; unsigned long o4; char p54[8]; };
 struct K3D_Tri_ { unsigned long e[3]; unsigned short v[3]; char p12[6]; char* extra; };
 
 class K3D_geometric {
@@ -60,7 +63,7 @@ extern "C" void fn_8007E434(long v);           // push long
 extern "C" void fn_8007F298(float f);          // push float
 extern "C" COB* fn_8010EA98(long id);          // engine object by id (0x14 = COB)
 extern "C" char* fn_8006D108(void* desc, long a, long b);
-extern "C" unsigned long fn_80076DE4(void* universe, char* table, unsigned short type, unsigned long index);
+extern "C" unsigned long fn_80076DE4(void* universe, void* table, unsigned short type, unsigned long index);
 extern "C" unsigned long fn_8013ED3C(COB* self, COB_tt_Layer* layer, unsigned short a5, unsigned short a6,
                                      unsigned long a7, unsigned long old, float f);
 extern "C" void fn_801586EC(COB* self, long layer, unsigned short idx);
@@ -71,7 +74,7 @@ extern "C" float fn_8001B77C(MTH_tt_Vector3* v);
 extern "C" float PSVECMag(const MTH_tt_Vector3* v);
 extern "C" long fn_8001DA6C(MTH_tt_Vector3* o, MTH_tt_Vector3* a, MTH_tt_Vector3* b, MTH_tt_Vector3* c, MTH_tt_Vector3* n, unsigned long flag);
 extern "C" void* memset_generic(void* p, int c, unsigned long n);
-extern "C" long fn_801526DC(COB* self, unsigned long v);
+extern "C" long fn_801526DC(COB* self, unsigned long layer, unsigned long tri);
 extern "C" void fn_800BAEF0(MTH_tt_Vector3* v, const MTH_tt_Matrix44* m);
 
 void MTH_TrMatrixInvert(MTH_tt_TrMatrix* out, const MTH_tt_TrMatrix* in);
@@ -86,27 +89,37 @@ public:
     float InitRayCast(ViD_tt_RayCast* r, unsigned long a, MTH_tt_Vector3* v, unsigned long b);
 };
 
-extern char* lbl_8054DDF0;
-extern char* lbl_8054DD84;
+extern void* lbl_8054DDF0;
+extern void* lbl_8054DD84;
 extern unsigned long lbl_8054DF18;
 extern unsigned long lbl_8054DF1C;
 extern unsigned short lbl_8054DE98;
 extern char lbl_804B2AF0[0x4E4];
 
+// Paired-single vector copy like MTH_M_VecCopy, but the temporary is a compiler-allocated register (f0 when free).
+#define COB_VEC_COPY(d, s) { register float* _vd = (float*)(d); register float* _vs = (float*)(s); register float _vt; \
+    asm { psq_l _vt, 0(_vs), 0, 0; psq_st _vt, 0(_vd), 0, 0; psq_l _vt, 8(_vs), 1, 0; psq_st _vt, 8(_vd), 1, 0 } }
+
+// Paired-single vector copy through two compiler-allocated registers (loads first, then stores), as the target copies
+// the running best point.
+#define COB_VEC_COPY2(d, s) { register float* _vd = (float*)(d); register float* _vs = (float*)(s); register float _vb; register float _va; \
+    asm { psq_l _va, 0(_vs), 0, 0; psq_l _vb, 8(_vs), 1, 0; psq_st _va, 0(_vd), 0, 0; psq_st _vb, 8(_vd), 1, 0 } }
+
 // Resolves the handle context's current entry (lbl_8054DDF0+0x2380C) when its bit 0 is set. Written in place
-// in each function: it has branches, so it is never inlined by CodeWarrior.
+// in each function: it has branches, so it is never inlined by CodeWarrior. Same form as render_801ABEE8.cpp.
 #define COB_HANDLE_RESOLVE()                                                                          \
     {                                                                                                 \
-        unsigned long s_ = *(unsigned long*)(lbl_8054DDF0 + 0x2380C);                                 \
-        if (s_ & 1) {                                                                                 \
-            if (s_ & 0x10000) {                                                                       \
-                char* u_ = lbl_8054DD84;                                                              \
-                *(unsigned long*)(lbl_8054DDF0 + 0x2380C) = fn_80076DE4(u_, *(char**)(u_ + 0xC) + 0x18, \
-                    (s_ & 0xFFFF0000UL) >> 17, (unsigned short)((unsigned short)s_ >> 1));            \
+        char* s_ = (char*)lbl_8054DDF0 + 0x20000;                                                     \
+        unsigned long v_ = *(unsigned long*)(s_ + 0x380C);                                            \
+        if (v_ & 1) {                                                                                 \
+            if (v_ & 0x10000) {                                                                       \
+                *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380C) =                                    \
+                    fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DD84 + 0xC) + 0x18,            \
+                                (v_ & 0xFFFF0000UL) >> 17, (unsigned short)((v_ & 0xFFFF) >> 1));     \
             } else {                                                                                  \
-                char* list_ = (char*)*(unsigned long*)(lbl_8054DDF0 + 0x23804) + 0x2C;                \
-                *(unsigned long*)(lbl_8054DDF0 + 0x2380C) = fn_80076DE4(lbl_8054DD84, list_,         \
-                    (s_ & 0xFFFF0000UL) >> 17, (unsigned short)((unsigned short)s_ >> 1));            \
+                *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380C) =                                    \
+                    fn_80076DE4(lbl_8054DD84, *(char**)(s_ + 0x3804) + 0x2C,                          \
+                                (v_ & 0xFFFF0000UL) >> 17, (unsigned short)((v_ & 0xFFFF) >> 1));     \
             }                                                                                         \
         }                                                                                             \
     }
@@ -195,48 +208,46 @@ extern "C" char* fn_80159B8C(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 98% register allocation of the handle swap
 extern "C" long fn_80159BE4(COB* self, long layer, long a5, long a6, long a7, float f) {
     COB_HANDLE_RESOLVE();
-    unsigned long old = *(unsigned long*)(lbl_8054DDF0 + 0x2380C);
-    *(unsigned long*)(lbl_8054DDF0 + 0x2380C) = *(unsigned long*)(lbl_8054DDF0 + 0x23810);
+    unsigned long old = *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380C);
+    *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380C) = *(unsigned long*)((char*)lbl_8054DDF0 + 0x23810);
     return (unsigned short)fn_8013ED3C(self, self->layers[layer], (unsigned short)a5, (unsigned short)a6,
                                        a7, old, f);
 }
 
-// NONMATCHING: 98% register allocation of the four pops
 extern "C" char* fn_80159CEC(char* pc) {
     float f = fn_8007F238();
+    COB* o;
     long a4, a3, a2, a1;
     a1 = fn_8007E2C0();
     a2 = fn_8007E2C0();
     a3 = fn_8007E2C0();
     a4 = fn_8007E2C0();
-    COB* o = fn_8010EA98(0x14);
+    o = fn_8010EA98(0x14);
     fn_801586EC(o, a4, (unsigned short)a3);
     fn_801586EC(o, a4, (unsigned short)a2);
     fn_8007E434(fn_80159BE4(o, a4, a3, a2, a1, f));
     return pc + 4;
 }
 
-// NONMATCHING: 98% register allocation of the handle swap (same body as fn_80159BE4)
 extern "C" long fn_80159D90(COB* self, long layer, long a5, long a6, long a7, float f) {
     COB_HANDLE_RESOLVE();
-    unsigned long old = *(unsigned long*)(lbl_8054DDF0 + 0x2380C);
-    *(unsigned long*)(lbl_8054DDF0 + 0x2380C) = *(unsigned long*)(lbl_8054DDF0 + 0x23810);
+    unsigned long old = *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380C);
+    *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380C) = *(unsigned long*)((char*)lbl_8054DDF0 + 0x23810);
     return (unsigned short)fn_8013ED3C(self, self->layers[layer], (unsigned short)a5, (unsigned short)a6,
                                        a7, old, f);
 }
 
-// NONMATCHING: 98% register allocation of the four pops
 extern "C" char* fn_80159E98(char* pc) {
     float f = fn_8007F238();
+    COB* o;
     long a4, a3, a2, a1;
     a1 = fn_8007E2C0();
     a2 = fn_8007E2C0();
     a3 = fn_8007E2C0();
     a4 = fn_8007E2C0();
-    COB* o = fn_8010EA98(0x14);
+    o = fn_8010EA98(0x14);
     fn_801586EC(o, a4, (unsigned short)a3);
     fn_801586EC(o, a4, (unsigned short)a2);
     fn_8007E434(fn_80159D90(o, a4, a3, a2, a1, f));
@@ -248,25 +259,23 @@ extern "C" char* fn_80159F3C(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 98% register allocation of the handle swap
 extern "C" char* fn_80159F74(char* pc) {
     COB_HANDLE_RESOLVE();
-    COB* old = (COB*)*(unsigned long*)(lbl_8054DDF0 + 0x2380C);
-    *(unsigned long*)(lbl_8054DDF0 + 0x2380C) = *(unsigned long*)(lbl_8054DDF0 + 0x23810);
+    COB* old = (COB*)*(unsigned long*)((char*)lbl_8054DDF0 + 0x2380C);
+    *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380C) = *(unsigned long*)((char*)lbl_8054DDF0 + 0x23810);
     fn_8007E434((long)old->crossable);
     return pc + 4;
 }
 
-// NONMATCHING: 96% register allocation of the flags update
 void COB_CrossableSet_C(COB* o, long a, long b) {
-    o->crossable = (o->crossable | a) & ~b;
+    o->crossable = o->crossable | a;
+    o->crossable = o->crossable & ~b;
 }
 
-// NONMATCHING: 98% register allocation of the handle swap and the flags update
 extern "C" char* fn_8015A05C(char* pc) {
     COB_HANDLE_RESOLVE();
-    COB* old = (COB*)*(unsigned long*)(lbl_8054DDF0 + 0x2380C);
-    *(unsigned long*)(lbl_8054DDF0 + 0x2380C) = *(unsigned long*)(lbl_8054DDF0 + 0x23810);
+    COB* old = (COB*)*(unsigned long*)((char*)lbl_8054DDF0 + 0x2380C);
+    *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380C) = *(unsigned long*)((char*)lbl_8054DDF0 + 0x23810);
     long a = fn_8007E2C0();
     long b = fn_8007E2C0();
     old->crossable = old->crossable | b;
@@ -274,19 +283,21 @@ extern "C" char* fn_8015A05C(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 99% register allocation; reads an uninitialised local (r1+0x98) exactly as the asm does
 extern "C" char* fn_8015A14C(char* pc) {
-    MTH_tt_Vector3* a = fn_8007E678();
-    void* b = fn_8007E2EC();
+    COB* o;
+    void* b;
+    MTH_tt_Vector3* c;
+    MTH_tt_Vector3* a;
+    a = fn_8007E678();
+    b = fn_8007E2EC();
     float f = fn_8007F238();
-    MTH_tt_Vector3* c = fn_8007E678();
-    COB* o = fn_8010EA98(0x14);
-    MTH_tt_TrMatrix inv;
+    c = fn_8007E678();
+    o = fn_8010EA98(0x14);
+    MTH_tt_TrMatrix inv;               // the inverse transform: matrix part + translation at +0x80
     MTH_tt_Vector3 p;
-    MTH_tt_Vector3 off;                // r1+0x98: read by the asm, never written in this function
     MTH_TrMatrixInvert(&inv, (const MTH_tt_TrMatrix*)fn_8006D108(o->desc18, 1, 1));
     MTH_Matrix44Vec3Transform(&p, (const MTH_tt_Matrix44*)&inv, c);
-    MTH_Vec3AddEqual(&p, &off);
+    MTH_Vec3AddEqual(&p, &inv.t);
     fn_8007E434(fn_80145844(o, &p, f, b, a));
     return pc + 4;
 }
@@ -297,12 +308,10 @@ extern "C" void fn_8015A200() {
     *(long*)(lbl_804B2AF0 + 0xC) = -1;
 }
 
-// NONMATCHING: 98% register allocation of the triangle record compares
 extern "C" void fn_8015A248(COB* self, long layer, long tri, unsigned long p6, unsigned long p7,
                             unsigned long* o8, unsigned long* o9, unsigned long* o10) {
-    K3D_geometric* g = self->geo;
-    K3D_Tri_* t = (K3D_Tri_*)(g->lays[layer].tris + tri * 0x1C);
-    unsigned short* vv = (unsigned short*)(g->grp[layer].verts + tri * 0xC);
+    unsigned short* vv = (unsigned short*)(self->geo->grp[layer].verts + tri * 0xC);
+    K3D_Tri_* t = (K3D_Tri_*)(self->geo->lays[layer].tris + tri * 0x1C);
     if (t->v[0] == p6 && t->e[0] == p7) {
         *o8 = vv[0]; *o9 = vv[1]; *o10 = vv[2];
     } else if (t->v[1] == p6 && t->e[1] == p7) {
@@ -337,32 +346,31 @@ extern "C" void fn_8015A3E0(COB* self, long layer, long tri, unsigned long k, un
     }
 }
 
-// NONMATCHING: 99% register allocation of the closest-point blend
 extern "C" void fn_8015A480(COB* self, long layer, long tri, unsigned long k, MTH_tt_Vector3* a, MTH_tt_Vector3* b,
                             MTH_tt_Vector3* out) {
     unsigned long i7, i8, i9;
     fn_8015A3E0(self, layer, tri, k, &i7, &i8, &i9);
-    MTH_tt_Vector3 d1, d2, n, t0;
+    MTH_tt_Vector3 d2, d1, n, t0;
     fn_80010CE0(&d1, &self->geo->pool[i8], &self->geo->pool[i7]);
     fn_80010CE0(&d2, b, a);
     MTH_Vec3CrossProduct(&n, &d2, (MTH_tt_Vector3*)self->geo->grp[layer].nrm + tri);
     float dot = MTH_f32_Vec3DotProduct(&d1, &n);
     fn_80010CE0(&t0, a, &self->geo->pool[i7]);
     float t = 0.0f;
-    if (dot != 0.0f) {
+    if (dot) {
         t = MTH_f32_Vec3DotProduct(&t0, &n) / dot;
     }
     if (t <= 0.0f) {
-        MTH_M_VecCopy(out, &self->geo->pool[i7]);
+        COB_VEC_COPY(out, &self->geo->pool[i7]);
     } else if (t >= 1.0f) {
-        MTH_M_VecCopy(out, &self->geo->pool[i8]);
+        COB_VEC_COPY(out, &self->geo->pool[i8]);
     } else {
         fn_80015FD4(&d1, &d1, t);
         MTH_Vec3Add(out, &self->geo->pool[i7], &d1);
     }
 }
 
-// NONMATCHING: 99% register allocation of the edge vector
+// NONMATCHING: 99.1% register numbering only (the pool pointer lands in r5 instead of r6)
 extern "C" void fn_8015A630(COB* self, long layer, long tri, long k, MTH_tt_Vector3* out) {
     unsigned long i7, i8, i9;
     fn_8015A3E0(self, layer, tri, k, &i7, &i8, &i9);
@@ -376,12 +384,12 @@ extern "C" void fn_8015A630(COB* self, long layer, long tri, long k, MTH_tt_Vect
 extern "C" long fn_8001DA6C(MTH_tt_Vector3* o, MTH_tt_Vector3* a, MTH_tt_Vector3* b, MTH_tt_Vector3* c,
                             MTH_tt_Vector3* n, unsigned long flag);
 
-// NONMATCHING: 94% register allocation of the three edge blocks and a frame layout difference
+// NONMATCHING: 99.2% register numbering only (nrm/vi swap r30/r31, len/best swap f30/f31)
 extern "C" void fn_8015A6B0(COB* self, long layer, long tri, MTH_tt_Vector3* p, MTH_tt_Vector3* out) {
-    MTH_tt_Vector3* nrm = (MTH_tt_Vector3*)self->geo->grp[layer].nrm + tri;
     unsigned short* vi = (unsigned short*)(self->geo->grp[layer].verts + tri * 0xC);
-    MTH_tt_Vector3 e, cl, d, bestpt;
-    float best, len;
+    MTH_tt_Vector3* nrm = (MTH_tt_Vector3*)self->geo->grp[layer].nrm + tri;
+    MTH_tt_Vector3 cl, e, bestpt;
+    float len, best;
     fn_80010CE0(out, p, &self->geo->pool[vi[0]]);
     float dot = MTH_f32_Vec3DotProduct(out, nrm);
     fn_80015FD4(&cl, nrm, dot);
@@ -397,16 +405,16 @@ extern "C" void fn_8015A6B0(COB* self, long layer, long tri, MTH_tt_Vector3* p, 
     fn_80010CE0(&cl, out, &self->geo->pool[vi[0]]);
     float s = MTH_f32_Vec3DotProduct(&cl, &e);
     if (s <= 0.0f) {
-        MTH_M_VecCopy(&cl, &self->geo->pool[vi[0]]);
+        COB_VEC_COPY(&cl, &self->geo->pool[vi[0]]);
     } else if (s >= len) {
-        MTH_M_VecCopy(&cl, &self->geo->pool[vi[1]]);
+        COB_VEC_COPY(&cl, &self->geo->pool[vi[1]]);
     } else {
         fn_80015FD4(&e, &e, s);
         MTH_Vec3Add(&cl, &self->geo->pool[vi[0]], &e);
     }
-    fn_80010CE0(&d, out, &cl);
-    best = fn_8001B77C(&d);
-    MTH_M_VecCopy(&bestpt, &cl);
+    fn_80010CE0(&e, out, &cl);
+    best = fn_8001B77C(&e);
+    COB_VEC_COPY2(&bestpt, &cl);
     // edge 1 -> 2
     fn_80010CE0(&e, &self->geo->pool[vi[2]], &self->geo->pool[vi[1]]);
     len = PSVECMag(&e);
@@ -414,18 +422,18 @@ extern "C" void fn_8015A6B0(COB* self, long layer, long tri, MTH_tt_Vector3* p, 
     fn_80010CE0(&cl, out, &self->geo->pool[vi[1]]);
     s = MTH_f32_Vec3DotProduct(&cl, &e);
     if (s <= 0.0f) {
-        MTH_M_VecCopy(&cl, &self->geo->pool[vi[1]]);
+        COB_VEC_COPY(&cl, &self->geo->pool[vi[1]]);
     } else if (s >= len) {
-        MTH_M_VecCopy(&cl, &self->geo->pool[vi[2]]);
+        COB_VEC_COPY(&cl, &self->geo->pool[vi[2]]);
     } else {
         fn_80015FD4(&e, &e, s);
         MTH_Vec3Add(&cl, &self->geo->pool[vi[1]], &e);
     }
-    fn_80010CE0(&d, out, &cl);
-    float dd = fn_8001B77C(&d);
+    fn_80010CE0(&e, out, &cl);
+    float dd = fn_8001B77C(&e);
     if (dd < best) {
         best = dd;
-        MTH_M_VecCopy(&bestpt, &cl);
+        COB_VEC_COPY2(&bestpt, &cl);
     }
     // edge 2 -> 0
     fn_80010CE0(&e, &self->geo->pool[vi[0]], &self->geo->pool[vi[2]]);
@@ -434,20 +442,20 @@ extern "C" void fn_8015A6B0(COB* self, long layer, long tri, MTH_tt_Vector3* p, 
     fn_80010CE0(&cl, out, &self->geo->pool[vi[2]]);
     s = MTH_f32_Vec3DotProduct(&cl, &e);
     if (s <= 0.0f) {
-        MTH_M_VecCopy(&cl, &self->geo->pool[vi[2]]);
+        COB_VEC_COPY(&cl, &self->geo->pool[vi[2]]);
     } else if (s >= len) {
-        MTH_M_VecCopy(&cl, &self->geo->pool[vi[0]]);
+        COB_VEC_COPY(&cl, &self->geo->pool[vi[0]]);
     } else {
         fn_80015FD4(&e, &e, s);
         MTH_Vec3Add(&cl, &self->geo->pool[vi[2]], &e);
     }
-    fn_80010CE0(&d, out, &cl);
-    dd = fn_8001B77C(&d);
+    fn_80010CE0(&e, out, &cl);
+    dd = fn_8001B77C(&e);
     if (dd < best) {
         best = dd;
-        MTH_M_VecCopy(&bestpt, &cl);
+        COB_VEC_COPY2(&bestpt, &cl);
     }
-    MTH_M_VecCopy(out, &bestpt);
+    COB_VEC_COPY2(out, &bestpt);
 }
 
 extern "C" void* memset(void* p, int c, unsigned long n);
@@ -458,37 +466,35 @@ extern unsigned long lbl_8054DF28;
 
 // Ray-casts down onto the COB triangles from pos and steps through the navigation triangles (NavNextTriGet)
 // until it finds one or cycles. *io packs (layer | tri << 8) of the previous hit; *outid receives the new pack.
-// NONMATCHING: 93% register allocation and frame layout; the found-block layout and the float rounding of the height
-// correction differ slightly from the target
 extern "C" long fn_8015ABC8(COB* self, MTH_tt_Vector3* pos, unsigned long* io, MTH_tt_Vector3* out,
                             unsigned long* outid) {
     *outid = -1;
     if (self->geo->lays == 0) self->geo->ProximityComputeFast();
     MTH_tt_TrMatrix inv;
+    float m98[36];
+    COB_Ray_ ray;
+    MTH_tt_Vector3 v30;
+    MTH_tt_Vector3 v24;
     MTH_TrMatrixInvert(&inv, (const MTH_tt_TrMatrix*)fn_8006D108(self->desc18, 1, 1));
     fn_800BAEF0(out, (const MTH_tt_Matrix44*)&inv);
-    MTH_tt_Vector3 v1a8;                       // r1+0x1A8: read by the asm, never written in this function
-    MTH_Vec3Add(out, out, &v1a8);
+    MTH_Vec3Add(out, out, &inv.t);
     lbl_8054DEC4 = 0;
     lbl_8054DED0 = 0;
     lbl_8054DEBC = 0;
     unsigned long ul1, ul2;
-    if (*io == 0xFFFFFFFFUL) {
+    if ((long)*io == -1) {
         fn_800BAEF0(pos, (const MTH_tt_Matrix44*)&inv);
-        MTH_Vec3Add(pos, pos, &v1a8);
-        float m98[36];
+        MTH_Vec3Add(pos, pos, &inv.t);
         memset(m98, 0, 0x90);
-        m98[0] = 1.0f; m98[5] = 1.0f; m98[10] = 1.0f; m98[15] = 1.0f;
-        m98[16] = 1.0f; m98[21] = 1.0f; m98[26] = 1.0f; m98[31] = 1.0f;
-        MTH_tt_Vector3 vdir;
+        m98[31] = 1.0f; m98[26] = 1.0f; m98[21] = 1.0f; m98[16] = 1.0f;
+        m98[15] = 1.0f; m98[10] = 1.0f; m98[5] = 1.0f; m98[0] = 1.0f;
+        MTH_tt_Vector3& vdir = v24;
         vdir.x = 0.0f;
         vdir.y = 0.0f;
         vdir.z = -1000.0f;
-        char ray[0x4C];
-        unsigned long ul3, ul4;
-        float fr = ((ViD*)lbl_8054DD84)->InitRayCast((ViD_tt_RayCast*)ray, 0, &vdir, 1);
+        float fr = ((ViD*)lbl_8054DD84)->InitRayCast((ViD_tt_RayCast*)&ray, 0, &vdir, 1);
         vdir.z = -1.0f;
-        long hit = self->geo->b_RayCast((MTH_tt_TrMatrix*)m98, pos, &vdir, (INT_tt_RayCast*)ray, &ul1, &ul2, &ul3, &ul4,
+        long hit = self->geo->b_RayCast((MTH_tt_TrMatrix*)m98, pos, &vdir, (INT_tt_RayCast*)&ray, &ul1, &ul2, &ray.o3, &ray.o4,
                                         0, 0, *(unsigned long*)(self->desc18 + 0x14), fr);
         if (hit == 0) {
             lbl_8054DF28 = 0;
@@ -500,23 +506,17 @@ extern "C" long fn_8015ABC8(COB* self, MTH_tt_Vector3* pos, unsigned long* io, M
         ul2 = (long)*io >> 8;
     }
     float t18;
-    MTH_tt_Vector3 v30;
-    unsigned long c1 = 0xFFFFFFFFUL, c2 = 0xFFFFFFFFUL, d1, d2;
     long found = 0;
+    unsigned long c1 = 0xFFFFFFFFUL, c2 = 0xFFFFFFFFUL, d1, d2;
     for (;;) {
         d1 = c1;
         d2 = c2;
         c1 = ul1;
         c2 = ul2;
         self->NavNextTriGet(ul1, ul2, 1.0001f, pos, out, t18, &v30);
-        if (ul1 == 0xFFFFFFFFUL) {
+        if (ul1 == 0xFFFFFFFFUL || ((lbl_8054DF28 & 1) && fn_801526DC(self, ul1, ul2))) {
             found = 1;
-            MTH_M_VecCopy(out, &v30);
-            break;
-        }
-        if ((lbl_8054DF28 & 1) && fn_801526DC(self, ul2)) {
-            found = 1;
-            MTH_M_VecCopy(out, &v30);
+            COB_VEC_COPY(out, &v30);
             break;
         }
         if (ul1 == c1 && ul2 == c2) break;
@@ -524,19 +524,16 @@ extern "C" long fn_8015ABC8(COB* self, MTH_tt_Vector3* pos, unsigned long* io, M
     }
     *outid = (c1 & 0xFF) | (c2 << 8);
     if (found == 0 && ul1 != 0xFFFFFFFFUL) {
-        MTH_tt_Vector3 tmp;
-        K3D_geometric* g = self->geo;
-        unsigned short* vi = (unsigned short*)(g->grp[ul1].verts + ul2 * 0xC);
-        fn_80010CE0(&tmp, &g->pool[vi[0]], out);
-        float dot = MTH_f32_Vec3DotProduct(&tmp, (MTH_tt_Vector3*)g->grp[ul1].nrm + ul2);
-        t18 = dot;
-        float tt = t18 / ((MTH_tt_Vector3*)g->grp[ul1].nrm + ul2)->z;
-        t18 = tt;
+        MTH_tt_Vector3& tmp = v24;
+        unsigned short* vi = (unsigned short*)(self->geo->grp[ul1].verts + ul2 * 0xC);
+        fn_80010CE0(&tmp, &self->geo->pool[vi[0]], out);
+        t18 = MTH_f32_Vec3DotProduct(&tmp, (MTH_tt_Vector3*)self->geo->grp[ul1].nrm + ul2);
+        t18 = t18 / ((MTH_tt_Vector3*)self->geo->grp[ul1].nrm + ul2)->z;
         out->z += t18;
     }
-    char* matrix = fn_8006D108(self->desc18, 1, 1);
-    fn_800BAEF0(out, (const MTH_tt_Matrix44*)matrix);
-    MTH_Vec3Add(out, out, (MTH_tt_Vector3*)(matrix + 0x80));
+    self = (COB*)fn_8006D108(self->desc18, 1, 1);   // the object transform; reuses the parameter like the original
+    fn_800BAEF0(out, (const MTH_tt_Matrix44*)self);
+    MTH_Vec3Add(out, out, (MTH_tt_Vector3*)((char*)self + 0x80));
     lbl_8054DF28 = 0;
     return found;
 }

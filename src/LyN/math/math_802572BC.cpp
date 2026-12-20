@@ -329,9 +329,7 @@ extern "C" unsigned long fn_8025770C() { return 0x100000; }
 extern "C" long fn_80257714() { return 11; }
 
 // ---- 0x8025771C: GOM_skin::GOM_skin ----
-// NONMATCHING: 98% register choice for the zero and flags values (logic verified)
 GOM_skin::GOM_skin() {
-    unsigned long fl = f04 | 0x10002;
     n26 = 3;
     n24 = 0;
     pdrt = 0;
@@ -341,7 +339,7 @@ GOM_skin::GOM_skin() {
     stitch28 = 0;
     n2c = 0;
     idx30 = 0;
-    f04 = fl;
+    f04 |= 0x10002;
     f0f8 = 0;
     b64 = 1;
     memset(lod, 0, 0x90);
@@ -361,18 +359,19 @@ GOM_skin* GOM_skin::po_GetNewInstance(K3D_geometric* g) const {
 }
 
 // ---- 0x80257880: GOM_skin::DuplicatePdrtList (static) ----
-// NONMATCHING: 90% branch layout of the outer if and loop rotation (logic verified)
+// NONMATCHING: 98.3% the target tests n with `bne body; b end` (4 bytes longer), ours is a single `beq end` (logic verified)
 void GOM_skin::DuplicatePdrtList(SKIN_tt_VertexPonderationList**& dst, SKIN_tt_VertexPonderationList** src, unsigned short n) {
+    unsigned long sz;
+    unsigned long i;
     if (src != 0 && n != 0) {
-        unsigned long i;
         dst = (SKIN_tt_VertexPonderationList**)fn_8001CBD8(lbl_804A807C, n * 4);
         memcpy(dst, src, n * 4);
-        for (i = n; i > 0; ) {
-            i--;
+        i = n;
+        while (i-- != 0) {
             dst[i] = (SKIN_tt_VertexPonderationList*)fn_8001CBD8(lbl_804A807C, 0x48);
             memcpy(dst[i], src[i], 0x48);
             if (dst[i]->count != 0) {
-                unsigned long sz = dst[i]->count * 8;
+                sz = dst[i]->count * 8;
                 dst[i]->items = fn_8001CBD8(lbl_804A807C, sz);
                 memcpy(dst[i]->items, src[i]->items, sz);
             }
@@ -429,13 +428,15 @@ bool GOM_skin::b_Applyable() const {
 }
 
 // ---- 0x80257B20: GOM_skin::ComputeBonesMatrices ----
-// NONMATCHING: 95% register allocation of the loop pointers
 void GOM_skin::ComputeBonesMatrices(MTH_tt_Matrix43* out) const {
-    K3D_VisualInstance* blk = lbl_8054E178->blk430;
-    unsigned long i;
     unsigned long off;
+    K3D_VisualInstance* blk;
+    MTH_tt_Matrix44* mp;
+    unsigned long j;
+    unsigned long i;
+    blk = lbl_8054E178->blk430;
     if (blk->bones == 0) {
-        for (i = 0; i < n24; i++) {
+        for (j = 0; j < n24; j++) {
             MTH_Matrix43SetIdentity(out++);
         }
         return;
@@ -444,7 +445,6 @@ void GOM_skin::ComputeBonesMatrices(MTH_tt_Matrix43* out) const {
         SKIN_tt_VertexPonderationList* e = *(SKIN_tt_VertexPonderationList**)((char*)pdrt + off);
         unsigned char bone = (unsigned char)e->bone;
         unsigned char mi = blk->bones->map128[bone];
-        MTH_tt_Matrix44* mp = 0;
         unsigned long flag;
         if (mi == 0xff) {
             flag = 0;
@@ -459,7 +459,6 @@ void GOM_skin::ComputeBonesMatrices(MTH_tt_Matrix43* out) const {
         }
     }
 }
-
 // ---- 0x80257C10: MTH_Matrix43SetIdentity ----
 void MTH_Matrix43SetIdentity(MTH_tt_Matrix43* m) {
     register MTH_tt_Matrix43* _m = m;
@@ -626,10 +625,10 @@ void GOM_skin::ApplyStitchSoftware() {
 }
 
 // ---- 0x80258138: MTH_Matrix43Vec3Transform ----
-// NONMATCHING: 98% fmadds operand order and register choice
+// NONMATCHING: 98.7% register numbering of the x-row fmadds (m6/vz swapped)
 void MTH_Matrix43Vec3Transform(MTH_tt_Vector3* out, const MTH_tt_Matrix43* mm, const MTH_tt_Vector3* v) {
     const float* m = mm->f;
-    float x = m[0] * v->x + m[3] * v->y + m[6] * v->z;
+    float x = m[0] * v->x + m[3] * v->y + v->z * m[6];
     float y = m[1] * v->x + m[4] * v->y + m[7] * v->z;
     float z = m[2] * v->x + m[5] * v->y + m[8] * v->z;
     out->x = x;
@@ -654,11 +653,11 @@ void MTH_Vec4Scale(MTH_tt_Vector4* d, const MTH_tt_Vector4* s, float k) {
 }
 
 // ---- 0x8025819C: K3D_UncompressNormalWii ----
-// NONMATCHING: 99% register choice in the float conversions
+// (x / 64.0f, not x * 0.015625f: puts the value first in the fmuls)
 void K3D_UncompressNormalWii(MTH_tt_Vector3& out, const MTH_tt_Vector3i8& in) {
-    out.x = (float)in.x * 0.015625f;
-    out.y = (float)in.y * 0.015625f;
-    out.z = (float)in.z * 0.015625f;
+    out.x = (float)in.x / 64.0f;
+    out.y = (float)in.y / 64.0f;
+    out.z = (float)in.z / 64.0f;
 }
 
 // ---- 0x80258220: GOM_skin::Reinit (empty) ----

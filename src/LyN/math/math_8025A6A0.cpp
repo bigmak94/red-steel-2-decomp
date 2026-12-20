@@ -198,6 +198,10 @@ public:
 
 // ---- GOM_spring methods ----
 
+// Vector copy through a compiler-allocated float register (the engine code copies through f0 here and
+// still uses f0 for its own floats; MTH_M_VecCopy names f0 and would push those floats to f1).
+#define GOM_M_VecCopyR(d, s) { register MTH_tt_Vector3* _d = (d); register const MTH_tt_Vector3* _s = (s); register float _t; asm { psq_l _t, 0(_s), 0, 0; psq_st _t, 0(_d), 0, 0; psq_l _t, 8(_s), 1, 0; psq_st _t, 8(_d), 1, 0 } }
+
 // Object at K3D_S+0x42C -> +0x14: vptr at +0x04 (after one base word), slot 11 (0x34) fills a vector.
 struct GOM_VObjBase_ { unsigned long w0; };
 class GOM_VObj_ : public GOM_VObjBase_ {
@@ -258,8 +262,8 @@ void GOM_spring::CheckCollision(GOM_tt_SpringInstance* inst) {
     }
 }
 
-// NONMATCHING: 98.4% register allocation only (this/inst kept in other registers)
 void GOM_spring::Apply() {
+    unsigned long i;
     GOM_Root_* R = (GOM_Root_*)lbl_8054E178;
     float dt;
     if (R->flagA == 0 && R->frame != this->stamp) {
@@ -278,11 +282,11 @@ void GOM_spring::Apply() {
         if (this->f04 & 0x100000) {
             ComputeForces(inst, dt);
             VerletIntegrate(inst, dt);
-            for (unsigned long i = 0; i < this->nSub; i++) {
+            for (i = 0; i < this->nSub; i++) {
                 CheckCollision(inst);
             }
         } else {
-            for (unsigned long i = 0; i < this->nSub; i++) {
+            for (i = 0; i < this->nSub; i++) {
                 ComputeForces(inst, dt / (float)this->nSub);
                 EulerIntegrate(inst, dt / (float)this->nSub);
                 CheckCollision(inst);
@@ -293,7 +297,7 @@ void GOM_spring::Apply() {
         if (this->f04 & 0x20000) {
             unsigned long count = geo->nVerts;
             for (unsigned long j = 0; j < count; j++) {
-                MTH_M_VecCopy(&inst->parts[j].nrm, &normals[j]);
+                GOM_M_VecCopyR(&inst->parts[j].nrm, &normals[j]);
             }
         }
         if (&inst->tm != ((GOM_Root_*)lbl_8054E178)->mtx) {
@@ -302,10 +306,10 @@ void GOM_spring::Apply() {
     }
 }
 
-// NONMATCHING: 99.9% register of the new instance pointer (p in r31, target r29)
 GOM_spring* GOM_spring::po_CreateFromBuffer(unsigned long** cur) const {
     GOM_spring* p = new GOM_spring();
-    unsigned long a = fn_8002CCDC(cur, 2, 0, 0);
+    unsigned long i, n, a;
+    a = fn_8002CCDC(cur, 2, 0, 0);
     p->f04 = fn_8002CCDC(cur, 2, 0, 0);
     p->nSub = fn_8002CCDC(cur, 2, 0, 0);
     if (a > 2) {
@@ -326,7 +330,7 @@ GOM_spring* GOM_spring::po_CreateFromBuffer(unsigned long** cur) const {
     if (a > 1) {
         fn_8002CCDC(cur, 2, 0, 0);
     }
-    unsigned long n = fn_8002CCDC(cur, 2, 0, 0);
+    n = fn_8002CCDC(cur, 2, 0, 0);
     if (n != 0) {
         p->invmass = (float*)fn_8001CBD8(lbl_804A807C, n * 4);
         fn_8002DA90(p->invmass, cur, n, 2, 0);
@@ -334,7 +338,7 @@ GOM_spring* GOM_spring::po_CreateFromBuffer(unsigned long** cur) const {
     p->nLinks = fn_8002CCDC(cur, 2, 0, 0);
     if (p->nLinks != 0) {
         p->links = (GOM_tt_SpringLink*)fn_8001CBD8(lbl_804A807C, p->nLinks * 12);
-        for (unsigned long i = 0; i < p->nLinks; i++) {
+        for (i = 0; i < p->nLinks; i++) {
             p->links[i].a = fn_8002CCDC(cur, 2, 0, 0);
             p->links[i].b = fn_8002CCDC(cur, 2, 0, 0);
             p->links[i].rest = fn_8002CE54(cur, 2, 0);
@@ -359,17 +363,17 @@ GOM_tt_SpringInstance* GOM_spring::pt_SearchInstance(K3D_VisualInstance* vi, GOM
     return 0;
 }
 
-// NONMATCHING: 96.3% f-register choice and lfs placement for the one constant
+// NONMATCHING: 99.3% the source/destination vertex pointers take r5/r4 where the target has r4/r5
 void GOM_spring::ReinitInstance(GOM_tt_SpringInstance* inst) {
     for (unsigned long i = 0; i < geo->nVerts; i++) {
-        float one = lbl_8054F078;
+        float one = 1.0f;
         MTH_tt_Vector3* src = &geo->verts[i];
-        MTH_M_VecCopy(&inst->parts[i].pos, src);
-        MTH_M_VecCopy(&inst->parts[i].prev, src);
+        GOM_M_VecCopyR(&inst->parts[i].pos, src);
+        GOM_M_VecCopyR(&inst->parts[i].prev, src);
         fn_8001594C(&inst->parts[i].vel);
         fn_8001594C(&inst->parts[i].v3c);
-        MTH_M_VecCopy(&inst->v08, &v28);
-        MTH_M_VecCopy(&inst->v14, &v34);
+        GOM_M_VecCopyR(&inst->v08, &v28);
+        GOM_M_VecCopyR(&inst->v14, &v34);
         memset(&inst->tm, 0, 0x90);
         inst->tm.m2[3][3] = one;
         inst->tm.m2[2][2] = one;
@@ -389,20 +393,19 @@ void GOM_spring::ReinitInstance(GOM_tt_SpringInstance* inst) {
     }
 }
 
-// NONMATCHING: 99.6% register allocation of the new/found instance
 void GOM_spring::UseIt(K3D_VisualInstance* vi, unsigned long on) {
+    GOM_tt_SpringInstance* s;
+    GOM_tt_SpringInstance* prev;
     if (on != 0) {
         if (pt_SearchInstance(vi, 0) == 0) {
-            GOM_tt_SpringInstance* s = (GOM_tt_SpringInstance*)fn_8001CBD8(lbl_804A807C, 0xd0);
-            s->owner = vi;
-            s->parts = (GOM_tt_SpringParticle*)fn_8001CBD8(lbl_804A807C, geo->nVerts * 0x48);
-            s->next = head;
-            head = s;
-            ReinitInstance(s);
+            GOM_tt_SpringInstance* ns = (GOM_tt_SpringInstance*)fn_8001CBD8(lbl_804A807C, 0xd0);
+            ns->owner = vi;
+            ns->parts = (GOM_tt_SpringParticle*)fn_8001CBD8(lbl_804A807C, geo->nVerts * 0x48);
+            ns->next = head;
+            head = ns;
+            ReinitInstance(ns);
         }
     } else {
-        GOM_tt_SpringInstance* s;
-        GOM_tt_SpringInstance* prev;
         s = pt_SearchInstance(vi, &prev);
         if (s != 0) {
             fn_800403C4(lbl_804A807C, s->parts);

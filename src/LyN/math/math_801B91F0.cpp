@@ -13,8 +13,14 @@ public:
     void Zero();
     void SetDefault();
     void Copy(const T* o);
-    bool b_IsEqual(const T* o) const;
+    long b_IsEqual(const T* o) const;
     void* b_Load(SLib_bridge::LOA::tt_File& f);
+};
+
+// xaudio2 variant: only the mis-named mixing routine is used from this file (defined with the echo effect).
+template <> class SLib_aux_type_supported<SLib_aux_echo_xaudio2> {
+public:
+    static long b_Load(SLib_bridge::LOA::tt_File& f);
 };
 
 // Priv_ReadDOE*: a null output pointer skips the value.
@@ -105,8 +111,9 @@ extern "C" void* fn_801B9330(char* self, void* hv) {
     return h;
 }
 
-// NONMATCHING: 98% logic exact; target sets f1/f2 before the final call (callee symbol is b_Load(tt_File&), which takes no float args)
-// Mixes two echo_xaudio2 sub-objects with weights a and b (x and y are the sources; the last member is loaded from them).
+// Mixes two echo_xaudio2 sub-objects with weights a and b (x and y are the sources); w0 is mixed by the routine
+// that carries the (mis-transferred) symbol b_Load<echo_xaudio2>: it really takes (float a, float b, const long* x,
+// const long* y) and returns the rounded mix. Static here so its address casts to a plain function pointer.
 extern "C" void fn_801B9464(SLib_aux_echo_xaudio2* self, float a, float b, const SLib_aux_echo_xaudio2* x, const SLib_aux_echo_xaudio2* y) {
     self->w4 = fn_801B95D8(a, b, (const unsigned long*)&x->w4, (const unsigned long*)&y->w4);
     self->f8 = fn_801B80F4(a, b, &x->f8, &y->f8);
@@ -122,7 +129,8 @@ extern "C" void fn_801B9464(SLib_aux_echo_xaudio2* self, float a, float b, const
     self->f20 = fn_801B80F4(a, b, &x->f20, &y->f20);
     self->f24 = fn_801B80F4(a, b, &x->f24, &y->f24);
     self->f28 = fn_801B80F4(a, b, &x->f28, &y->f28);
-    self->w0 = (long)((SLib_aux_type_supported<SLib_aux_echo_xaudio2>*)x)->b_Load(*(SLib_bridge::LOA::tt_File*)y);
+    self->w0 = ((long (*)(float, float, const long*, const long*))
+        &SLib_aux_type_supported<SLib_aux_echo_xaudio2>::b_Load)(a, b, &x->w0, &y->w0);
 }
 
 // Weighted mix of two unsigned longs: (long)(0.5 + a * x + b * y), truncated toward zero.
@@ -178,8 +186,8 @@ template <> void SLib_aux_type_supported<SLib_aux_reverb_wii>::Copy(const SLib_a
     p->w0 = o->w0;
 }
 
-// NONMATCHING: 94% logic exact; the final ==0 compiles to cntlzw, the target uses neg/or/srawi/nor
-template <> bool SLib_aux_type_supported<SLib_aux_reverb_wii>::b_IsEqual(const SLib_aux_reverb_wii* o) const {
+// Returns long (0/1) through the sign-mask form: a bool return adds the subic/subfe normalisation the target lacks.
+template <> long SLib_aux_type_supported<SLib_aux_reverb_wii>::b_IsEqual(const SLib_aux_reverb_wii* o) const {
     const SLib_aux_reverb_wii* p = (const SLib_aux_reverb_wii*)this;
     long r = p->w4 - o->w4;
     r |= fn_801B81AC(p->f8, o->f8);
@@ -192,7 +200,7 @@ template <> bool SLib_aux_type_supported<SLib_aux_reverb_wii>::b_IsEqual(const S
     r |= fn_801B81AC(p->f24, o->f24);
     r |= fn_801B81AC(p->f28, o->f28);
     r |= p->w0 - o->w0;
-    return r == 0;
+    return ~((r | -r) >> 31) & 1;
 }
 
 extern "C" void* fn_801B9828(void* self, void* hv) {
@@ -267,13 +275,13 @@ extern "C" void fn_801B9AB8(char* p) {
 template <class T> void SLib_Clamp(T& v, T lo, T hi);
 extern "C" double fn_802B845C(double base, double exponent);
 
-// NONMATCHING: 98% logic exact; register allocation of the leading loads differs (sel and the r5-r7 order)
+// NONMATCHING: 98.4% logic exact; two independent leading float loads (in+0x18 and the 100.0f constant) are scheduled in the other order
 // Converts the eax-style reverb record to the wii layout (0x7C-byte output); dB-like curves use base 10 with 0.25 steps.
 extern "C" void fn_801B9B38(char* out, const char* in) {
     *(long*)out = *(const long*)in;
     *(float*)(out + 0x10) = 100.0f * *(const float*)(in + 0x18);
     *(float*)(out + 0x14) = 100.0f * *(const float*)(in + 0x1C);
-    unsigned char sel = *(const unsigned char*)(in + 0x10);
+    unsigned long sel = *(const unsigned char*)(in + 0x10);
     if (sel < 8) {
         float k = 0.25f * (float)(-(long)sel);
         *(float*)(out + 0x1C) = (float)fn_802B845C(10.0, k);

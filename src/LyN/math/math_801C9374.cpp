@@ -107,7 +107,8 @@ struct SLib_prefetch_ {
         unsigned long count;      // +0x20
     } recs;
 };
-// NONMATCHING: 97.3% the record walk uses a pointer induction instead of base + offset; logic verified
+// NONMATCHING: 97.3% the record walk uses a pointer induction instead of base + offset (the target adds arr + off each
+// iteration into r5 and reloads *slot through it); about 20 spellings tried; logic verified
 extern "C" void Reinit__13SLib_prefetchFv(SLib_prefetch_* self) {
     self->Flush(self->current);
     unsigned long n = self->recs.count;
@@ -193,7 +194,8 @@ struct SLib_group_ {                                                      // SLi
     SLib_child_** children;      // +0x24
     char pad28[4];
 };
-// NONMATCHING: 98.4% register allocation only (self in r26 instead of r31, the other five rotated)
+// NONMATCHING: 98.4% register allocation only (self in r26 instead of r31, the other five rotated; declaration order of
+// g/k, a local copy of the parameter and the autoperm search did not move it)
 extern "C" void* fn_801C9768(char* s) {
     RD(long, s, 0x2650) = 0;
     RD(long, s, 0x2654) = 0;
@@ -363,7 +365,8 @@ extern "C" void fn_801C9B34(char* self, char* slib) {
 }
 
 // ---- 0x801C9D64: group chain membership test (recursive)
-// NONMATCHING: 94.7% one extra blr after the tail call (logic verified)
+// NONMATCHING: 94.7% symbol split only: the code is the target's; the dead trailing blr after the self tail call is
+// listed as the separate function fn_801C9DB0 in the symbol table (target size 76, ours 80); logic verified
 extern "C" long fn_801C9D64(void* self, long id, long target) {
     if (target & 0x80000000) return 0;
     if (target == RD(SLib_group_*, self, 0x1100)[id].parent) return 1;
@@ -472,19 +475,17 @@ extern "C" void fn_801C9E50(char* self, SLib_group_* info, float f, unsigned lon
 }
 
 // ---- 0x801CA230: refresh the per-channel vectors / matrix of the active group list
-// NONMATCHING: 99.7% register swap of the loop counter and the record offset
 extern "C" void fn_801CA230(void* self) {
     if (RD(void*, self, 0x264C)) {
+        unsigned long off;
         long k;
-        unsigned long off = 0;
-        for (k = 0; k < RD(long, RD(void*, self, 0x264C), 0x10); k++) {
+        for (k = 0, off = 0; k < RD(long, RD(void*, self, 0x264C), 0x10); k++, off += 0x20) {
             char* list = RD(char*, RD(void*, self, 0x264C), 0x14);
             unsigned long id = RD(unsigned long, list, off);
             char* p = (char*)self + id * 0xEC;
             MTH_M_VecCopy((MTH_tt_Vector3*)(p + 0x1728), (MTH_tt_Vector3*)(p + 0x1780));
             MTH_M_VecCopy((MTH_tt_Vector3*)(p + 0x1774), (MTH_tt_Vector3*)(p + 0x17CC));
             fn_80036CC0(p + 0x1734, p + 0x178C);
-            off += 0x20;
         }
     }
 }
@@ -556,13 +557,20 @@ struct SLib_routing_x_ {
 // d = s (paired singles, two register temporaries)
 #define SLIB_M_VecCopy2(d, s) { register float* _d = (float*)(d); register float* _s = (float*)(s); register float c0, c1; \
     asm { psq_l c0, 0(_s), 0, 0; psq_l c1, 8(_s), 1, 0; psq_st c0, 0(_d), 0, 0; psq_st c1, 8(_d), 1, 0 } }
+#define SLIB_M_VecCopyR(d, s) { register float* _d = (float*)(d); register float* _s = (float*)(s); register float t; \
+    asm { psq_l t, 0(_s), 0, 0; psq_st t, 0(_d), 0, 0; psq_l t, 8(_s), 1, 0; psq_st t, 8(_d), 1, 0 } }
+#define SLIB_M_VecCopyR(d, s) { register float* _d = (float*)(d); register float* _s = (float*)(s); register float t; \
+    asm { psq_l t, 0(_s), 0, 0; psq_st t, 0(_d), 0, 0; psq_l t, 8(_s), 1, 0; psq_st t, 8(_d), 1, 0 } }
 // v *= k (paired singles)
 #define SLIB_M_VecScale(v, k) { register float* _v = (float*)(v); register float _k = (k); register float s0, s1, t0, t1; \
     asm { psq_l s0, 0(_v), 0, 0; ps_muls0 t0, s0, _k; psq_st t0, 0(_v), 0, 0; \
           psq_l s1, 8(_v), 1, 0; ps_muls0 t1, s1, _k; psq_st t1, 8(_v), 1, 0 } }
 struct SLib_aux_slot_ { virtual void f0(); virtual void f1(); virtual void f2(); virtual void Update(char* slib); };  // vtable +0x14
-// NONMATCHING: 97.1% the first loop gets a zero-trip guard (the asm vector copy into the stack temp hoists its
-// address) and the paired-single temporaries are colored differently; every block, call and offset verified
+// NONMATCHING: 98.3% saved GPR numbering of the first loop only (the target keeps the &prev pointer and the pos pointer
+// in r21/r22 below the id/self+id*0xEC temporaries; ours colors the named pp pointer higher). Every block, call and
+// offset verified. Fixes found here: the asm psq blocks use register-float temporaries (the f0-hardcoded MTH_M_VecCopy
+// keeps the compiler's own floats out of f0), and &prev is bound to a register pointer declared BEFORE the loop (an
+// in-loop `register float* _d = &prev` makes the optimizer emit a zero-trip guard: +12 bytes).
 extern "C" void fn_801CA2DC(SLib_routing_x_* self, char* slib) {
     if (lbl_8054E018 == 0) {
         __construct_array(lbl_804BF160, (void*)__ct__13SLib_aux_sendFv, (void*)__dt__13SLib_aux_sendFv, 0xC, 0x100);
@@ -573,21 +581,22 @@ extern "C" void fn_801CA2DC(SLib_routing_x_* self, char* slib) {
     //     previous vel by slib->9D0 * slib->9EC; oldPos = pos; a pending gain scale is inverted and applied once
     if (self->desc1) {
         long k;
-        unsigned long off = 0;
+        MTH_tt_Vector3 prev;
+        register float* pp = (float*)&prev;
         for (k = 0; k < RD(long, self->desc1, 0x10); k++) {
-            unsigned long id = RD(unsigned long, RD(char*, self->desc1, 0x14), off);
+            unsigned long id = RD(unsigned long*, self->desc1, 0x14)[k * 8];
             if (self->chan[id].srcMtx) fn_80036CC0(self->chan[id].srcMtxCopy, self->chan[id].srcMtx);
-            if (self->chan[id].srcPos) MTH_M_VecCopy(&self->chan[id].pos, self->chan[id].srcPos);
-            MTH_tt_Vector3 prev;
+            if (self->chan[id].srcPos) SLIB_M_VecCopyR(&self->chan[id].pos, self->chan[id].srcPos);
             MTH_tt_Vector3* pos = &self->chan[id].pos;
-            SLIB_M_VecCopy2(&prev, &self->chan[id].vel);
+            { register float* _s = (float*)&self->chan[id].vel; register float c0, c1;
+              asm { psq_l c0, 0(_s), 0, 0; psq_l c1, 8(_s), 1, 0; psq_st c0, 0(pp), 0, 0; psq_st c1, 8(pp), 1, 0 } }
             SLIB_M_VecSub(&self->chan[id].vel, pos, &self->chan[id].oldPos);
             SLIB_M_VecScale(&self->chan[id].vel, 1.0f / RD(float, slib, 0x9D0));
             float span = RD(float, slib, 0x9D0) * RD(float, slib, 0x9EC);
             SLib_Clamp<float>(self->chan[id].vel.x, prev.x - span, prev.x + span);
             SLib_Clamp<float>(self->chan[id].vel.y, prev.y - span, prev.y + span);
             SLib_Clamp<float>(self->chan[id].vel.z, prev.z - span, prev.z + span);
-            MTH_M_VecCopy((MTH_tt_Vector3*)((char*)self + id * 0xEC + 0x17E4), pos);   // &chan[id].oldPos, recomputed
+            SLIB_M_VecCopyR((MTH_tt_Vector3*)((char*)self + id * 0xEC + 0x17E4), pos);   // &chan[id].oldPos, recomputed
             if (self->gainScale[id] != 0.0f) {
                 self->gainScale[id] = 1.0f / self->gainScale[id];
                 self->chan[id].gain[0] = self->chan[id].gain[0] * self->gainScale[id];
@@ -595,7 +604,6 @@ extern "C" void fn_801CA2DC(SLib_routing_x_* self, char* slib) {
                 self->chan[id].gain[1] = self->chan[id].gain[1] * self->gainScale[id];
                 self->chan[id].gain[3] = self->chan[id].gain[3] * self->gainScale[id];
             }
-            off += 0x20;
         }
     }
     if (self->desc0) {

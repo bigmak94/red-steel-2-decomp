@@ -320,7 +320,6 @@ extern "C" bool b_CreateElement__13K3D_geometricFP27K3D_geometric_tt_ElementIT_U
 extern "C" void DestroyElement__13K3D_geometricFP27K3D_geometric_tt_ElementIT_(K3D_geometric_tt_Element<char>* e);
 
 // ---- K3D_geometric::b_Create (0x80252994, 0x210): allocates the arrays for the given counts ----
-// NONMATCHING: 97% loop register assignment in the record zeroing (logic and calls match)
 bool K3D_geometric::b_Create(unsigned long a24, unsigned long a30, unsigned long a3C, unsigned long a4C,
                              unsigned long a5C, unsigned long a44, unsigned long a54, unsigned long flags,
                              unsigned long noAlloc) {
@@ -356,15 +355,10 @@ bool K3D_geometric::b_Create(unsigned long a24, unsigned long a30, unsigned long
     if (n44 != 0) {
         recs48 = (GeoRec*)fn_8001CBD8(lbl_804A807C, n44 * 0x14);
         memset(recs48, 0, n44 * 0x14);
-        unsigned long z = 0;
-        unsigned long off = 0;
-        unsigned long i = 0;
-        while (i < n44) {
-            i++;
-            *(unsigned long*)((char*)recs48 + off) = z;
-            *(unsigned long*)((char*)recs48 + off + 4) = z;
-            *(unsigned long*)((char*)recs48 + off + 0xC) = z;
-            off += 0x14;
+        for (unsigned long i = 0; i < n44; i++) {
+            recs48[i].a00 = 0;
+            recs48[i].a04 = 0;
+            recs48[i].a0C = 0;
         }
     }
     return true;
@@ -614,20 +608,20 @@ void K3D_geometric::ComputeBasicNormals(const MTH_tt_Vector3* in, MTH_tt_Vector3
 
 // ---- fn_80252870 (0x80252870, 292 bytes): copies the vertex normals into out; packed (flag 0x800) normals are
 // three signed bytes each, scaled by 1/64.
-// NONMATCHING: 93% register order of the packed-normal loop (cursor and output pointers)
 extern "C" void fn_80252870(K3D_geometric* g, MTH_tt_Vector3* out) {
     MEM_M_clearmemDC(out, g->n30 * 12);
     if (g->f20 & 0x800) {
+        unsigned char* end;
         unsigned char* src = g->p34;
-        unsigned char* end = src + g->n30 * 3;
+        end = src + g->n30 * 3;
         while (src < end) {
-            unsigned char* cur = src;
             MTH_tt_Vector3* d = out;
+            unsigned char* cur = src;
             src += 3;
-            d->x = 0.015625f * (float)(signed char)cur[0];
-            d->y = 0.015625f * (float)(signed char)cur[1];
-            d->z = 0.015625f * (float)(signed char)cur[2];
             out++;
+            d->x = (float)(signed char)cur[0] / 64.0f;
+            d->y = (float)(signed char)cur[1] / 64.0f;
+            d->z = (float)(signed char)cur[2] / 64.0f;
         }
     } else {
         memcpy(out, g->p34, g->n30 * 12);
@@ -813,7 +807,7 @@ K3D_geometric* K3D_geometric::po_Duplicate(const K3D_geometric* orig) {
 }
 
 // ---- K3D_geometric::FreeMesh (0x80253260, 320 bytes) ----
-// NONMATCHING: 95% register order of the zeroing stores
+// NONMATCHING: 99.9% only the register of the element-loop end pointer (r28, the target keeps it in r30)
 void K3D_geometric::FreeMesh() {
     InvalidateAllColorVertexBuffer();
     RemoveVertexBuffers();
@@ -823,7 +817,6 @@ void K3D_geometric::FreeMesh() {
     if (p40 != 0) {
         K3D_Free(p40);
     }
-    GeoRec* recs = recs48;
     vtx28 = 0;
     p2C = 0;
     p34 = 0;
@@ -835,21 +828,22 @@ void K3D_geometric::FreeMesh() {
     n4C = 0;
     p58 = 0;
     n54 = 0;
-    if (recs != 0) {
+    if (recs48 != 0) {
         for (unsigned long i = 0; i < n44; i++) {
-            K3D_Free(recs[i].a0C);
+            K3D_Free(recs48[i].a0C);
         }
         K3D_Free(recs48);
     }
     recs48 = 0;
     n44 = 0;
-    void* els = p60;
-    if (els != 0) {
-        char* end = (char*)els + n5C * 0x18;
-        for (char* e = (char*)els; e < end; e += 0x18) {
-            DestroyElement__13K3D_geometricFP27K3D_geometric_tt_ElementIT_((K3D_geometric_tt_Element<char>*)e);
+    K3D_geometric_tt_Element<char>* end;
+    K3D_geometric_tt_Element<char>* e = p60;
+    if (e != 0) {
+        end = e + n5C;
+        for (; e < end; e++) {
+            DestroyElement__13K3D_geometricFP27K3D_geometric_tt_ElementIT_(e);
         }
-        K3D_Free(els);
+        K3D_Free(p60);
     }
     p60 = 0;
     n5C = 0;
@@ -917,22 +911,22 @@ extern "C" void fn_80253584() {}
 
 // ---- K3D_geometric::b_CreateElement (0x80253588, 360 bytes): member template in the source; the engine symbol is
 // the unscoped name below, so it is written as an extern "C" function with the same register arguments (this, e, flag) ----
-// NONMATCHING: 92% register allocation in the allocation chain
 extern "C" bool b_CreateElement__13K3D_geometricFP27K3D_geometric_tt_ElementIT_Ul(K3D_geometric* self,
                                                                                  K3D_geometric_tt_Element<char>* e,
                                                                                  unsigned long flag) {
     unsigned long n = e->count;
     e->p0C = 0;
     e->p10 = 0;
-    if (n == 0) {
+    if (n != 0) {
+        e->p08 = K3D_AllocEx(n * 12);
+        if (e->p08 == 0) {
+            return false;
+        }
+        memset(e->p08, 0, e->count * 12);
+    } else {
         e->p08 = 0;
         return true;
     }
-    e->p08 = K3D_AllocEx(n * 12);
-    if (e->p08 == 0) {
-        return false;
-    }
-    memset(e->p08, 0, e->count * 12);
     if ((flag != 0 && (e->u06 & 0x8) != 0) || (self->f20 & 0x4000) != 0) {
         e->p0C = K3D_AllocEx(e->count * 12);
         if (e->p0C == 0) {
