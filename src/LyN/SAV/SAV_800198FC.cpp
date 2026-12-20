@@ -111,14 +111,13 @@ void BV_Pyramid::ToOOBox(BV_OOBox& out) const {
 }
 
 // 0x80019B04: box min/max = centre -/+ extents
-// NONMATCHING: 98.8% register choice in the paired-single centre copy
 void BV_Pyramid::ToOOBox(MTH_tt_Box& out) const {
     float r = 0.5f * s0;
     fn_80017540(&out.c, 0.0f, r, 0.0f);
     MTH_tt_Vector3 e;
     e.x = s1; e.y = r; e.z = s2;
-    { register MTH_tt_Vector3* _d = &out.c; register const MTH_tt_Vector3* _s = &out.c;
-      asm { psq_l f0, 0(_s), 0, 0; psq_l f1, 8(_s), 1, 0; psq_st f0, 0(_d), 0, 0; psq_st f1, 8(_d), 1, 0 } }
+    { register MTH_tt_Vector3* _d = &out.c; register const MTH_tt_Vector3* _s = &out.c; register float _a, _b;
+      asm { psq_l _a, 0(_s), 0, 0; psq_l _b, 8(_s), 1, 0; psq_st _a, 0(_d), 0, 0; psq_st _b, 8(_d), 1, 0 } }
     fn_80010CE0(&out.mn, &out.c, &e);
     MTH_Vec3Add(&out.mx, &out.c, &e);
 }
@@ -131,16 +130,15 @@ void BV_Pyramid::ToOOBox(MTH_tt_HVecBox& out) const {
 }
 
 // 0x80019C2C: AABox from the transformed cone bounds (axis-abs extents, clipped against the translation)
-// NONMATCHING: 99.7% register allocation
 void BV_Pyramid::ToAABox(const MTH_tt_TrMatrix& m, BV_AABox& out) const {
-    MTH_tt_Vector3 v44, v38, v50, v8, v2c, v14, v20;
+    MTH_tt_Vector3 v50, v44, v38, v2c, v20, v14, v8;
     fn_80015FD4(&v44, TR_AXIS(m, 0), s1);
     fn_80015FD4(&v38, TR_AXIS(m, 2), s2);
     fn_80015FD4(&v50, TR_AXIS(m, 1), s0);
     MTH_Vec3Add(&v8, &m.t, &v50);
-    v2c.x = fn_80016250(v38.x) + fn_80016250(v44.x);
-    v2c.y = fn_80016250(v38.y) + fn_80016250(v44.y);
-    v2c.z = fn_80016250(v38.z) + fn_80016250(v44.z);
+    v2c.x = fn_80016250(v44.x) + fn_80016250(v38.x);
+    v2c.y = fn_80016250(v44.y) + fn_80016250(v38.y);
+    v2c.z = fn_80016250(v44.z) + fn_80016250(v38.z);
     fn_80010CE0(&v20, &v8, &v2c);
     MTH_Vec3Add(&v14, &v8, &v2c);
     MTH_Vec3Min(&v20, &v20, &m.t);
@@ -175,16 +173,15 @@ void MTH_Vec3Max(MTH_tt_Vector3* d, const MTH_tt_Vector3* a, const MTH_tt_Vector
 }
 
 // 0x80019DD0: box = cone AABB (centre, min, max), clipped against the translation
-// NONMATCHING: 99.7% register allocation
 void BV_Pyramid::ToAABox(const MTH_tt_TrMatrix& m, MTH_tt_Box& out) const {
-    MTH_tt_Vector3 v2c, v20, v38, v8, v14;
+    MTH_tt_Vector3 v38, v2c, v20, v14, v8;
     fn_80015FD4(&v2c, TR_AXIS(m, 0), s1);
     fn_80015FD4(&v20, TR_AXIS(m, 2), s2);
     fn_80015FD4(&v38, TR_AXIS(m, 1), s0);
     MTH_Vec3Add(&v8, &m.t, &v38);
-    v14.x = fn_80016250(v20.x) + fn_80016250(v2c.x);
-    v14.y = fn_80016250(v20.y) + fn_80016250(v2c.y);
-    v14.z = fn_80016250(v20.z) + fn_80016250(v2c.z);
+    v14.x = fn_80016250(v2c.x) + fn_80016250(v20.x);
+    v14.y = fn_80016250(v2c.y) + fn_80016250(v20.y);
+    v14.z = fn_80016250(v2c.z) + fn_80016250(v20.z);
     fn_80010CE0(&out.mn, &v8, &v14);
     MTH_Vec3Add(&out.mx, &v8, &v14);
     MTH_Vec3Min(&out.mn, &out.mn, &m.t);
@@ -194,16 +191,15 @@ void BV_Pyramid::ToAABox(const MTH_tt_TrMatrix& m, MTH_tt_Box& out) const {
 }
 
 // 0x80019F0C: HVecBox = cone AABB (centre, half extents)
-// NONMATCHING: 99.7% register allocation
 void BV_Pyramid::ToAABox(const MTH_tt_TrMatrix& m, MTH_tt_HVecBox& out) const {
-    MTH_tt_Vector3 v44, v38, v50, v8, v2c, v14, v20;
+    MTH_tt_Vector3 v50, v44, v38, v2c, v20, v14, v8;
     fn_80015FD4(&v44, TR_AXIS(m, 0), s1);
     fn_80015FD4(&v38, TR_AXIS(m, 2), s2);
     fn_80015FD4(&v50, TR_AXIS(m, 1), s0);
     MTH_Vec3Add(&v8, &m.t, &v50);
-    v2c.x = fn_80016250(v38.x) + fn_80016250(v44.x);
-    v2c.y = fn_80016250(v38.y) + fn_80016250(v44.y);
-    v2c.z = fn_80016250(v38.z) + fn_80016250(v44.z);
+    v2c.x = fn_80016250(v44.x) + fn_80016250(v38.x);
+    v2c.y = fn_80016250(v44.y) + fn_80016250(v38.y);
+    v2c.z = fn_80016250(v44.z) + fn_80016250(v38.z);
     fn_80010CE0(&v20, &v8, &v2c);
     MTH_Vec3Add(&v14, &v8, &v2c);
     MTH_Vec3Min(&v20, &v20, &m.t);
@@ -255,12 +251,16 @@ unsigned long BV_Pyramid::u32_Load(char* p) {
 }
 
 // 0x8001A1D0: box overlap against the cone's AABB (slot 14 conversion)
-// NONMATCHING: 90.7% block layout of the false exits (target shares one li/b and inlines others)
 bool BV_Pyramid::b_Intersect(const MTH_tt_TrMatrix& m, const MTH_tt_Box& box) const {
     MTH_tt_Box tb;
     this->ToAABox(m, tb);
-    if (tb.mx.x < box.mn.x || tb.mn.x > box.mx.x || tb.mx.y < box.mn.y || tb.mn.y > box.mx.y ||
-        tb.mx.z < box.mn.z || tb.mn.z > box.mx.z) {
+    if (tb.mx.x < box.mn.x || tb.mn.x > box.mx.x) {
+        return false;
+    }
+    if (tb.mx.y < box.mn.y || tb.mn.y > box.mx.y) {
+        return false;
+    }
+    if (tb.mx.z < box.mn.z || tb.mn.z > box.mx.z) {
         return false;
     }
     return true;
@@ -287,26 +287,25 @@ bool BV_Pyramid::b_Intersect(const MTH_tt_TrMatrix& m, const MTH_tt_Sphere& s) c
 }
 
 // 0x8001A388: distances of the cone's extent along a plane (a = max, b = min)
-// NONMATCHING: 95.7% compare-branch encoding for the sign test, one extra instruction
 void BV_Pyramid::GetDistFromPlane(const MTH_tt_TrMatrix& m, const MTH_tt_Plane& pl, float& a, float& b) const {
     MTH_tt_Vector3 t, v20, v14, v8;
     __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&t, &m.t);
     fn_80015FD4(&v14, TR_AXIS(m, 0), s1);
     fn_80015FD4(&v8, TR_AXIS(m, 2), s2);
     fn_80015FD4(&v20, TR_AXIS(m, 1), s0);
-    float f30;
-    float f29 = pl.d + MTH_f32_Vec3DotProduct__FPC14MTH_tt_Vector3PC14MTH_tt_Vector3(&pl.n, &t);
-    f30 = f29;
+    float lo, hi;
+    hi = pl.d + MTH_f32_Vec3DotProduct__FPC14MTH_tt_Vector3PC14MTH_tt_Vector3(&pl.n, &t);
+    lo = hi;
     float p20 = MTH_f32_Vec3DotProduct__FPC14MTH_tt_Vector3PC14MTH_tt_Vector3(&v20, &pl.n);
-    if (p20 > 0.0f || p20 == 0.0f) {
-        f29 = f29 + p20;
+    if (p20 >= 0.0f) {
+        hi += p20;
     } else {
-        f30 = f29 + p20;
+        lo += p20;
     }
-    float f31 = fn_80016250(MTH_f32_Vec3DotProduct__FPC14MTH_tt_Vector3PC14MTH_tt_Vector3(&v8, &pl.n));
-    float e = fn_80016250(MTH_f32_Vec3DotProduct__FPC14MTH_tt_Vector3PC14MTH_tt_Vector3(&v14, &pl.n)) + f31;
-    a = f29 + e;
-    b = f30 - e;
+    float e = fn_80016250(MTH_f32_Vec3DotProduct__FPC14MTH_tt_Vector3PC14MTH_tt_Vector3(&v14, &pl.n)) +
+              fn_80016250(MTH_f32_Vec3DotProduct__FPC14MTH_tt_Vector3PC14MTH_tt_Vector3(&v8, &pl.n));
+    a = hi + e;
+    b = lo - e;
 }
 
 // 0x8001A4B8: distances of the cone's extent along an AABox (c, h): a = max of the upper, b = max of the lower

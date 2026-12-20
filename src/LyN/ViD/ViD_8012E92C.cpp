@@ -160,9 +160,11 @@ struct TRG {
 
 // ---- link setup / per-frame update ----
 
-// NONMATCHING: 99.7% only the register of `o` (r30, the target keeps it in r29). The add at SP+0xB0 reads a temp the original never fills
-// (fr.tr is uninitialised there too; the 0x50 scratch bytes only reproduce the original frame: two more unused locals)
+// The add at SP+0xB0 reads a temp the original never fills (fr.tr is uninitialised there too; the 0x50 scratch bytes only reproduce
+// the original frame: two more unused locals). &b/&c as pointer locals declared at the top give `o` the target's register.
 void TRG::Rectangles_SetParams(TRG_tt_Rectangle_Link_* L) {
+    MTH_tt_Vector3* pb;
+    MTH_tt_Vector3* pc;
     L->f24 = SK(this)->f04;
     L->f28 = SK(this)->f08;
     L->a38 = SK(this)->a24;
@@ -182,13 +184,15 @@ void TRG::Rectangles_SetParams(TRG_tt_Rectangle_Link_* L) {
         TRG_SPFrame fr;   // frame layout of the original
         MTH_TrMatrixInvert__FP15MTH_tt_TrMatrixPC15MTH_tt_TrMatrix(&fr.inv, L->m44);
         MTH_tt_Vector3 a, b, c;
+        pb = &b;
+        pc = &c;
         TRG_VecCopy(&a, &L->p00);
-        TRG_VecCopy(&b, &L->p18);
-        TRG_VecCopy(&c, &L->p0c);
+        TRG_VecCopy(pb, &L->p18);
+        TRG_VecCopy(pc, &L->p0c);
         MTH_TrMatrixVec3Transform__FP14MTH_tt_Vector3PC15MTH_tt_TrMatrixPC14MTH_tt_Vector3(&L->p00, &fr.inv, &a);
         MTH_Vec3Add__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(&L->p00, &L->p00, &fr.tr);
-        MTH_TrMatrixVec3Transform__FP14MTH_tt_Vector3PC15MTH_tt_TrMatrixPC14MTH_tt_Vector3(&L->p18, &fr.inv, &b);
-        MTH_TrMatrixVec3Transform__FP14MTH_tt_Vector3PC15MTH_tt_TrMatrixPC14MTH_tt_Vector3(&L->p0c, &fr.inv, &c);
+        MTH_TrMatrixVec3Transform__FP14MTH_tt_Vector3PC15MTH_tt_TrMatrixPC14MTH_tt_Vector3(&L->p18, &fr.inv, pb);
+        MTH_TrMatrixVec3Transform__FP14MTH_tt_Vector3PC15MTH_tt_TrMatrixPC14MTH_tt_Vector3(&L->p0c, &fr.inv, pc);
     } else {
         L->m44 = 0;
     }
@@ -308,10 +312,17 @@ void ComputeRectanglesOrientation(TRG_tt_Rectangle_Link_* L, MTH_tt_Matrix44* ou
 }
 #undef RECT_ROW
 
-// NONMATCHING: 96.0% GPR numbering of the loop-invariant local addresses (the target keeps &vA/&vC/&M rows in r26-r30, above the
-// mesh pointers) and one psq_st scheduled before the lfs of L->f24
+// The loop-invariant addresses of the stack locals (&vA, &vC, &M row 2, &vB, &M row 1) get r30..r26, above the mesh pointers, only when
+// they are pointer locals declared uninitialised at function scope (in that order) and assigned inside the loop (hoisted by the compiler).
 K3D_geometric* TRG::Rectangles_CreateMesh() {
     if (SK(this)->a14 == 0) return 0;
+    MTH_tt_Vector3 vN, vC, vB, vA;
+    MTH_tt_Matrix44 M;
+    MTH_tt_Vector3* pA;
+    MTH_tt_Vector3* pC;
+    const MTH_tt_Vector3* pM2;
+    MTH_tt_Vector3* pB;
+    const MTH_tt_Vector3* pM1;
     char* dum = (char*)this + 0x228;
     DO_NeedGeom__3K3DFP14K3D_tt_DumObj_UlUlUl(lbl_8054E178, dum, 1, SK(this)->a14 * 4, SK(this)->a14 * 4);
     DO_NeedElem__3K3DFP14K3D_tt_DumObj_UlUl(lbl_8054E178, dum, 0, SK(this)->a14 * 2);
@@ -326,30 +337,35 @@ K3D_geometric* TRG::Rectangles_CreateMesh() {
     MTH_tt_Vector3* nrm = AT(MTH_tt_Vector3*, g, 0x34);
     unsigned long* col = AT(unsigned long*, AT(void*, g, 0x48), 0x0C);
     float* uv = AT(float*, g, 0x50);
+    unsigned short* tris;
     K3D_Elem_* el = AT(K3D_Elem_*, g, 0x60);
-    unsigned short* tris = (unsigned short*)((char*)el->tris + el->count * 12);
+    tris = (unsigned short*)((char*)el->tris + el->count * 12);
     unsigned short v = 0;
     for (unsigned long i = 0; i < SK(this)->a10; i++) {
         TRG_tt_Rectangle_Link_* L = (TRG_tt_Rectangle_Link_*)((char*)SK(this)->p5c + i * 0x48);
         if (!(L->a2c & 1)) continue;
-        unsigned short v1 = v + 1, v2 = v + 2, v3 = v + 3;
+        pA = &vA;
+        pM2 = (const MTH_tt_Vector3*)&M.m[2][0];
+        pC = &vC;
+        pM1 = (const MTH_tt_Vector3*)&M.m[1][0];
+        pB = &vB;
+        unsigned short v3, v2, v1;
+        v1 = v + 1; v2 = v + 2; v3 = v + 3;
         tris[0] = v;  tris[1] = v1; tris[2] = v2; tris[3] = v;  tris[4] = v1; tris[5] = v2;
         tris[6] = v2; tris[7] = v3; tris[8] = v;  tris[9] = v2; tris[10] = v3; tris[11] = v;
         tris += 12;
         v = v + 4;
-        MTH_tt_Vector3 vN, vC, vB, vA;
-        TRG_VecCopy(&vA, &L->p00);
-        MTH_tt_Matrix44 M;
+        TRG_VecCopy(pA, &L->p00);
         ComputeRectanglesOrientation(L, &M);
         fn_8003A7FC(&vN, (MTH_tt_Vector3*)&M.m[0][0]);
         {
-            register const MTH_tt_Vector3* c_ = (const MTH_tt_Vector3*)&M.m[2][0];
-            register MTH_tt_Vector3* d_ = &vC;
+            register const MTH_tt_Vector3* c_ = pM2;
+            register MTH_tt_Vector3* d_ = pC;
             register float c1_, c0_;
             asm { psq_l c0_, 0(c_), 0, 0; psq_l c1_, 8(c_), 1, 0; psq_st c0_, 0(d_), 0, 0; psq_st c1_, 8(d_), 1, 0 }
         }
         {   // vB and the four normals are copies of the same row: load it once, store five times
-            register const MTH_tt_Vector3* row1_ = (const MTH_tt_Vector3*)&M.m[1][0];
+            register const MTH_tt_Vector3* row1_ = pM1;
             register float r1_, r0_;
             asm { psq_l r0_, 0(row1_), 0, 0; psq_l r1_, 8(row1_), 1, 0 }
 #define RECT_NRM_STORE(d) { register MTH_tt_Vector3* _d = (d); asm { psq_st r0_, 0(_d), 0, 0; psq_st r1_, 8(_d), 1, 0 } }
@@ -357,10 +373,11 @@ K3D_geometric* TRG::Rectangles_CreateMesh() {
             RECT_NRM_STORE(nrm++);
             RECT_NRM_STORE(nrm++);
             RECT_NRM_STORE(nrm++);
-            RECT_NRM_STORE(&vB);
+            RECT_NRM_STORE(pB);
 #undef RECT_NRM_STORE
         }
-        fn_80015FD4(&vN, &vN, L->f24);
+        float s24 = L->f24;
+        fn_80015FD4(&vN, &vN, s24);
         fn_80015FD4(&vC, &vC, L->f28);
         fn_80010CE0(&pos[0], &vA, &vN);
         fn_80010CE0(&pos[0], &pos[0], &vC);

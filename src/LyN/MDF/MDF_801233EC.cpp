@@ -25,6 +25,21 @@ public:
     long b_LoadList_HasAsync();
 };
 
+// Object behind lbl_8054DD80: slots 26 (+0x70), 27 (+0x74) and 28 (+0x78, returns an object with a pointer at +4).
+struct LoadMgrObj { long pad0; void* p4; };
+class LoadMgr {
+public:
+    virtual void f0(); virtual void f1(); virtual void f2(); virtual void f3(); virtual void f4();
+    virtual void f5(); virtual void f6(); virtual void f7(); virtual void f8(); virtual void f9();
+    virtual void f10(); virtual void f11(); virtual void f12(); virtual void f13(); virtual void f14();
+    virtual void f15(); virtual void f16(); virtual void f17(); virtual void f18(); virtual void f19();
+    virtual void f20(); virtual void f21(); virtual void f22(); virtual void f23(); virtual void f24();
+    virtual void f25();
+    virtual void Begin();                // +0x70
+    virtual void End();                  // +0x74
+    virtual LoadMgrObj* GetObj();        // +0x78
+};
+
 typedef void (*ThrottleFn)();
 typedef void (ViD::*VidPtmf)();
 
@@ -38,9 +53,9 @@ public:
     static void operator delete(void* p) { fn_800403C4(lbl_804A807C, p); }
 };
 
-extern ViD* lbl_8054DD84;
-extern char* lbl_8054DD80;
-extern char* lbl_8054DDF0;
+extern void* lbl_8054DD84;                  // ViD singleton (universe)
+extern LoadMgr* lbl_8054DD80;
+extern void* lbl_8054DDF0;                  // script-VM globals (pointer)
 extern char* lbl_8054DE18;
 extern char** lbl_8054DE1C;
 extern unsigned long lbl_8054DE20;
@@ -57,7 +72,7 @@ struct ACT { float f32_FindBlendTime(unsigned long idx, float t); };
 
 extern "C" void* fn_800400DC(void* heap, unsigned long size, void* user);
 extern "C" unsigned long* fn_802CC540(long);
-extern "C" unsigned long fn_80076DE4(void* universe, void* base, unsigned long hi, unsigned long lo);
+extern "C" unsigned long fn_80076DE4(void* universe, void* table, unsigned short type, unsigned long index);
 extern "C" void fn_8007E434(long);
 extern "C" void* fn_800249D0(void* o, void* a2, void* a3, void* a4, long mode, long a6, long a7);
 extern "C" void* fn_8003DDE0(void* v);
@@ -72,30 +87,55 @@ extern "C" void* pt_FindSignalTrack__3EVEFRC23EVE_tt_ListSignalTracksUl(void* li
 extern "C" long b_GetSignalsAroundFrame__3EVEFRC18EVE_tt_SignalTrackUsR21EVE_tt_SignalInterval(void* track, unsigned short frame, void* out);
 extern "C" float fn_8019647C(void* a, void* b, void* c, float t);
 
-// virtual call helpers on lbl_8054DD80 (vtable slots 0x70 / 0x74 / 0x78)
-#define VSLOT(obj, off) (*(void***)(obj))[(off) / 4]
+// Resolve the pending request packed in the state word (common prologue of every native), as in VIS/render.
+#define MDF_RESOLVE_PENDING()                                                                                  \
+    {                                                                                                          \
+        char* s_ = (char*)lbl_8054DDF0 + 0x20000;                                                              \
+        unsigned long v_ = *(unsigned long*)(s_ + 0x380c);                                                     \
+        if (v_ & 1) {                                                                                          \
+            if (v_ & 0x10000) {                                                                                \
+                *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(                                \
+                    lbl_8054DD84, *(char**)((char*)lbl_8054DD84 + 0xc) + 0x18, (v_ & 0xffff0000) >> 17,        \
+                    (unsigned short)((v_ & 0xffff) >> 1));                                                     \
+            } else {                                                                                           \
+                *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(                                \
+                    lbl_8054DD84, *(char**)(s_ + 0x3804) + 0x2c, (v_ & 0xffff0000) >> 17,                      \
+                    (unsigned short)((v_ & 0xffff) >> 1));                                                     \
+            }                                                                                                  \
+        }                                                                                                      \
+    }
+
+// Dequeue the current target (the next one moves into its place).
+#define MDF_DEQUEUE(dst)                                                                                       \
+    {                                                                                                          \
+        (dst) = (char*)*(void**)((char*)lbl_8054DDF0 + 0x2380c);                                               \
+        *(void**)((char*)lbl_8054DDF0 + 0x2380c) = *(void**)((char*)lbl_8054DDF0 + 0x23810);                   \
+    }
+
 
 // ---- 0x801233EC  MDF_MdfRefGet_C
 unsigned long MDF_MdfRefGet_C(MDF* m) {
     if (m->ref14 == 0) {
-        lbl_8054DD84->RegRefAdd((OBJ*)m);
+        ((ViD*)lbl_8054DD84)->RegRefAdd((OBJ*)m);
     }
     return m->ref14;
 }
 
 // ---- 0x80123430  (VM native: register an MDF reference in the ref tables, returns pc + 4)
-// NONMATCHING: 92.0% addis into r3 instead of r4 and operand scheduling of the index/type shifts (logic verified)
 extern "C" char* fn_80123430(char* pc) {
-    unsigned long x = *(unsigned long*)(lbl_8054DDF0 + 0x2380C);
-    if (x & 1) {
-        if (x & 0x10000) {
-            x = fn_80076DE4(lbl_8054DD84, lbl_8054DD84->sub0C + 0x18, (x & 0xFFFF0000) >> 17, (unsigned short)((x & 0xFFFF) >> 1));
+    char* s_ = (char*)lbl_8054DDF0 + 0x20000;
+    unsigned long v_ = *(unsigned long*)(s_ + 0x380c);
+    if (v_ & 1) {
+        if (v_ & 0x10000) {
+            v_ = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DD84 + 0xc) + 0x18, (v_ & 0xffff0000) >> 17,
+                             (unsigned short)((v_ & 0xffff) >> 1));
         } else {
-            x = fn_80076DE4(lbl_8054DD84, *(char**)(lbl_8054DDF0 + 0x23804) + 0x2C, (x & 0xFFFF0000) >> 17, (unsigned short)((x & 0xFFFF) >> 1));
+            v_ = fn_80076DE4(lbl_8054DD84, *(char**)(s_ + 0x3804) + 0x2c, (v_ & 0xffff0000) >> 17,
+                             (unsigned short)((v_ & 0xffff) >> 1));
         }
     }
-    *(unsigned long*)(lbl_8054DDF0 + 0x2380C) = *(unsigned long*)(lbl_8054DDF0 + 0x23810);
-    unsigned long ref = MDF_MdfRefGet_C((MDF*)x);
+    *(void**)((char*)lbl_8054DDF0 + 0x2380c) = *(void**)((char*)lbl_8054DDF0 + 0x23810);
+    unsigned long ref = MDF_MdfRefGet_C((MDF*)v_);
     *(unsigned long*)(lbl_8054DE18 + lbl_8054DE20) = ref;
     lbl_8054DE1C[lbl_8054DE24++] = lbl_8054DE18 + lbl_8054DE20;
     lbl_8054DE20 = lbl_8054DE20 + 4;
@@ -119,31 +159,33 @@ extern "C" void fn_80123568(ViD* self, unsigned long x) {
 
 // ---- 0x8012356C  LoadListAsync_IOIdle: ViD::LoadList_RunYield()
 extern "C" void fn_8012356C() {
-    lbl_8054DD84->LoadList_RunYield();
+    ((ViD*)lbl_8054DD84)->LoadList_RunYield();
 }
 
 // ---- 0x80123580  LoadListAsync_Throttle()
 void LoadListAsync_Throttle() {
-    lbl_8054DD84->b_LoadList_Throttle(0);
+    ((ViD*)lbl_8054DD84)->b_LoadList_Throttle(0);
 }
 
 // ---- 0x80123598  thread body: runs the LoadList worker with the throttle hooks installed
-// NONMATCHING: 98.1% register allocation in the throttle-hook setup (logic verified)
 extern "C" void* fn_80123598(void* arg) {
     ((MEM_Manager_Concrete_WII*)lbl_804A807C)->RegisterThread();
+    // Quantisation-register setup (hand-written asm, same as the SDK's OSInitFastCast): GQR2..GQR5 = types 4..7, GQR6 = 0x0F070F07.
+    asm {
+        li r3, 4
+        oris r3, r3, 4
+        mtspr GQR2, r3
+        li r3, 5
+        oris r3, r3, 5
+        mtspr GQR3, r3
+        li r3, 6
+        oris r3, r3, 6
+        mtspr GQR4, r3
+        li r3, 7
+        oris r3, r3, 7
+        mtspr GQR5, r3
+    }
     {
-        register unsigned long q2 = 4;
-        q2 |= 0x00040000;
-        asm { mtspr GQR2, q2 }
-        register unsigned long q3 = 5;
-        q3 |= 0x00050000;
-        asm { mtspr GQR3, q3 }
-        register unsigned long q4 = 6;
-        q4 |= 0x00060000;
-        asm { mtspr GQR4, q4 }
-        register unsigned long q5 = 7;
-        q5 |= 0x00070000;
-        asm { mtspr GQR5, q5 }
         register unsigned long q6 = 0x0F070F07;
         asm { mtspr GQR6, q6 }
     }
@@ -151,12 +193,12 @@ extern "C" void* fn_80123598(void* arg) {
     void* savedGlobal = fn_8003DDE0((void*)fn_8012356C);
     ThrottleFn savedBig = (ThrottleFn)BIG_SetThrottleCallback__FPFv_v((ThrottleFn)LoadListAsync_Throttle);
     ThrottleFn savedK3D = SetThrottleCallback__3K3DFPFv_v(lbl_8054E178, (ThrottleFn)LoadListAsync_Throttle);
-    lbl_8054DD84->b_LoadList_Throttle(1);
-    ((void (*)(void*))VSLOT(lbl_8054DD80, 0x70))(lbl_8054DD80);
-    void* o = ((void* (*)(void*))VSLOT(lbl_8054DD80, 0x78))(lbl_8054DD80);
-    fn_8003CFAC(*(void**)((char*)o + 4), lbl_8054D178);
-    (lbl_8054DD84->*pm)();
-    ((void (*)(void*))VSLOT(lbl_8054DD80, 0x74))(lbl_8054DD80);
+    ((ViD*)lbl_8054DD84)->b_LoadList_Throttle(1);
+    lbl_8054DD80->Begin();
+    LoadMgrObj* o = lbl_8054DD80->GetObj();
+    fn_8003CFAC(o->p4, lbl_8054D178);
+    (((ViD*)lbl_8054DD84)->*pm)();
+    lbl_8054DD80->End();
     fn_8003DDE0(savedGlobal);
     BIG_SetThrottleCallback__FPFv_v(savedBig);
     SetThrottleCallback__3K3DFPFv_v(lbl_8054E178, savedK3D);
@@ -198,7 +240,7 @@ extern "C" void fn_8012379C(ViD* self) {
 // ---- 0x801237E0  b_LoadList_Throttle(flag): time-gated yield while a LoadList is async  (ViD_S slot 7)
 extern "C" unsigned long fn_801237E0(char* self, unsigned long flag) {
     unsigned long r = 0;
-    if (lbl_8054DD84->b_LoadList_HasAsync()) {
+    if (((ViD*)lbl_8054DD84)->b_LoadList_HasAsync()) {
         if (flag != 0) {
             lbl_8054DE84 = fn_800279B0();
         } else {
@@ -206,7 +248,7 @@ extern "C" unsigned long fn_801237E0(char* self, unsigned long flag) {
             r = (now - lbl_8054DE84) > *(float*)(self + 0x2058);
             if (r) {
                 if (*(unsigned long*)(self + 0x2048) == 2) {
-                    lbl_8054DD84->LoadList_RunYield();
+                    ((ViD*)lbl_8054DD84)->LoadList_RunYield();
                 }
             }
         }
@@ -236,7 +278,8 @@ ViD_S::~ViD_S() {
 inline char* FBT_Payload(char* o) { return *(char**)o; }
 inline char* FBT_Q(char* o) { return *(char**)(o + 0x1AC); }
 inline char* FBT_Tracks(char* o) { return *(char**)(FBT_Q(o) + 0x10); }
-// NONMATCHING: 91.4% stack frame and saved FPR set differ (target keeps f26-f31 and double-convert temporaries); logic verified
+// NONMATCHING: 99.7% the frame number (fctiwz result) is loaded into r0 and copied; the target keeps it in r4 through the merge
+// (10 variants tried: int/long/unsigned short temp, ternary, inline cast, autoperm)
 float ACT::f32_FindBlendTime(unsigned long idx, float t) {
     char* o = *(char**)((char*)this + 0x30 + idx * 4);
     if ((*(unsigned long*)(FBT_Payload(o) + 8) & 2) == 0) {
@@ -249,26 +292,30 @@ float ACT::f32_FindBlendTime(unsigned long idx, float t) {
     if ((*(unsigned long*)(FBT_Q(o) + 8) & 2) == 0) {
         return f27;
     }
-    unsigned long n = 0;
-    unsigned long off = 0;
-    unsigned long found = 0;
+    unsigned long off;
+    char* elem;
+    void* trk;
+    unsigned long n, found;
+    found = 0;
+    n = 0;
+    off = 0;
     while (n < *(unsigned long*)(FBT_Tracks(o) + 4) && found == 0) {
-        char* elem = *(char**)(FBT_Tracks(o) + 8) + off;
+        elem = *(char**)(FBT_Tracks(o) + 8) + off;
         unsigned long key = *(unsigned long*)elem;
         if (key > 0xFE) {
             break;
         }
-        void* trk = pt_FindSignalTrack__3EVEFRC23EVE_tt_ListSignalTracksUl(*(char**)(FBT_Payload(o) + 0x10), key);
+        trk = pt_FindSignalTrack__3EVEFRC23EVE_tt_ListSignalTracksUl(*(char**)(FBT_Payload(o) + 0x10), key);
         if (trk) {
-            float v;
+            int iv;
+            unsigned char fps = *(unsigned char*)(FBT_Payload(o) + 0xc);
             if (t > 0.0f) {
-                v = t * (float)*(unsigned char*)(FBT_Payload(o) + 0xc) + 0.5f - 0.0001f;
+                iv = (int)(t * (float)fps + 0.5f - 0.0001f);
             } else {
-                v = 0.0001f + (t * (float)*(unsigned char*)(FBT_Payload(o) + 0xc) - 0.5f);
+                iv = (int)(0.0001f + (t * (float)fps - 0.5f));
             }
-            unsigned short frame = (unsigned short)(int)v;
-            unsigned long buf[2];
-            if (b_GetSignalsAroundFrame__3EVEFRC18EVE_tt_SignalTrackUsR21EVE_tt_SignalInterval(elem, frame, buf)) {
+            unsigned long buf[6];
+            if (b_GetSignalsAroundFrame__3EVEFRC18EVE_tt_SignalTrackUsR21EVE_tt_SignalInterval(elem, (unsigned short)iv, buf)) {
                 f27 = fn_8019647C(FBT_Payload(o), trk, buf, t);
                 found = 1;
             }
@@ -366,18 +413,10 @@ extern "C" void fn_80123B60(MDF_Self* self) {
 }
 
 // ---- 0x80123D2C  (VM native: push the value at cur+0xE0, returns pc + 4)
-// NONMATCHING: 90.5% operand scheduling of the index/type shifts and addis base register (logic verified)
 extern "C" char* fn_80123D2C(char* pc) {
-    unsigned long x = *(unsigned long*)(lbl_8054DDF0 + 0x2380C);
-    if (x & 1) {
-        if (x & 0x10000) {
-            *(unsigned long*)(lbl_8054DDF0 + 0x2380C) = fn_80076DE4(lbl_8054DD84, lbl_8054DD84->sub0C + 0x18, (x & 0xFFFF0000) >> 17, (unsigned short)((x & 0xFFFF) >> 1));
-        } else {
-            *(unsigned long*)(lbl_8054DDF0 + 0x2380C) = fn_80076DE4(lbl_8054DD84, *(char**)(lbl_8054DDF0 + 0x23804) + 0x2C, (x & 0xFFFF0000) >> 17, (unsigned short)((x & 0xFFFF) >> 1));
-        }
-    }
-    unsigned long cur = *(unsigned long*)(lbl_8054DDF0 + 0x2380C);
-    *(unsigned long*)(lbl_8054DDF0 + 0x2380C) = *(unsigned long*)(lbl_8054DDF0 + 0x23810);
-    fn_8007E434(*(long*)(cur + 0xE0));
+    MDF_RESOLVE_PENDING();
+    char* v;
+    MDF_DEQUEUE(v);
+    fn_8007E434(*(long*)(v + 0xE0));
     return pc + 4;
 }

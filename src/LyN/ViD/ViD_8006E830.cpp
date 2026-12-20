@@ -109,8 +109,7 @@ struct TOOkdNode { unsigned long w0; };          // leaf pointer | 3, or an inne
 template <> TOOvector<TOOkdTreeCell, unsigned long, 32>::~TOOvector();
 template <> int TOOvector<TOOkdTreeCell, unsigned long, 32>::SetMaxSize(unsigned long n);
 template <> TOOvector<LRP*, unsigned long, 0>::~TOOvector();
-// 8006E768 __dt__21TOOvector<P3OBJ,Ul,0> lives in another packet: declared here only, so calls link to it
-template <> TOOvector<OBJ*, unsigned long, 0>::~TOOvector();
+// (__dt__21TOOvector<P3OBJ,Ul,0> at 8006E768: specialization defined below, see the note there)
 
 // ---- kd-tree over OBJ leaves: a cell vector (base at +0) ----
 template <class T, class V, int N>
@@ -174,6 +173,11 @@ template <class T> void ViD_DtorThunk(void* p, long flag) { ((T*)p)->~T(); }
 
 // explicit specialization: LRP* vectors call Destroy() out of line
 template <> TOOvector<LRP*, unsigned long, 0>::~TOOvector() { Destroy(); }
+
+// 8006E768 __dt__21TOOvector<P3OBJ,Ul,0>: the strong copy is in packet D0104 (ViD_8006D3F0.cpp); this TU emits its own weak copy (the dtor is
+// defined in the class). Destroy() stays an out-of-line call to the D0104 definition.
+template <> void TOOvector<OBJ*, unsigned long, 0>::Destroy();
+template <> TOOvector<OBJ*, unsigned long, 0>::~TOOvector() { Destroy(); }
 
 // ---- 8006E830 __dt__32TOOvector<13TOOkdTreeCell,Ul,32>: cell vector dtor = SetMaxSize(0), data = 0 ----
 template <> TOOvector<TOOkdTreeCell, unsigned long, 32>::~TOOvector() {
