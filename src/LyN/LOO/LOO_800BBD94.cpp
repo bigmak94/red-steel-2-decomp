@@ -351,17 +351,11 @@ void MSSG_Push_C(MSSG* self, MSSG_tt_Struct_* rec, long flag) {
     }
 }
 
-// NONMATCHING: 80% counter-update scheduling (logic verified)
 // Message TYPE push: pointer to the record at pc+4, reserves 0x9C bytes of the pointer stack, next op at pc+0xA0.
 extern "C" char* fn_800BC79C(char* pc) {
-    unsigned long n = lbl_8054DE24;
-    unsigned long d = lbl_8054DE20;
-    char* p = pc + 4;
-    char* r = pc + 0xa0;
-    lbl_8054DE20 = d + 0x9c;
-    ((char**)lbl_8054DE1C)[n] = p;
-    lbl_8054DE24 = n + 1;
-    return r;
+    lbl_8054DE20 += 0x9c;
+    ((char**)lbl_8054DE1C)[lbl_8054DE24++] = pc + 4;
+    return pc + 0xa0;
 }
 
 // Pushes the count of the current object's list.
