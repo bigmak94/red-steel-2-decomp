@@ -6,8 +6,8 @@ struct VIF;
 struct MTH_tt_TrMatrix { char pad[0x90]; };      // 4x4 transform block (TrMatrix at obj+4 in VIF objects)
 
 // Engine globals used by the VM natives (sda21 unless noted).
-extern char* lbl_8054DDF0;                        // handle table: +0x2380C current VIF, +0x23810 saved VIF
-extern char* lbl_8054DD84;                        // VIF manager object
+extern void* lbl_8054DDF0;                        // handle table: +0x2380C current VIF, +0x23810 saved VIF
+extern void* lbl_8054DD84;                        // VIF manager object
 extern char* lbl_8054DE18;                        // float stack base
 extern unsigned long lbl_8054DE20;                // float stack byte offset
 extern unsigned long* lbl_8054DE1C;               // pointer stack
@@ -22,7 +22,7 @@ extern "C" long fn_8007E434(long);                // push long
 extern "C" void fn_8007F080(MTH_tt_Vector3*);     // push vector copy
 
 // Matrix helpers.
-extern "C" char* fn_80076DE4(char*, char*, unsigned long, unsigned long);
+extern "C" unsigned long fn_80076DE4(void* universe, void* table, unsigned short type, unsigned long index);  // ViD::po_ModifierGetByType
 extern "C" void fn_80085184(MTH_tt_TrMatrix*);
 extern "C" void fn_80085FBC(MTH_tt_TrMatrix*, MTH_tt_Vector3*);
 extern "C" void fn_80085FF8(MTH_tt_TrMatrix*, MTH_tt_Matrix44*);
@@ -37,7 +37,20 @@ extern "C" void fn_8016A990(VIF*, long, char*);
 
 // Takes the current VIF from the handle table (decoding a handle first when bit 0 is set), then swaps the
 // saved slot into the current one. Declares `VIF* cur`.
-#define VIF_TAKE_CURRENT()                                                                                      unsigned long vfl = *(unsigned long*)(lbl_8054DDF0 + 0x2380C);                                              if (vfl & 1) {                                                                                                  if (vfl & 0x10000) {                                                                                            char* vmgr = lbl_8054DD84;                                                                                  *(char**)(lbl_8054DDF0 + 0x2380C) = fn_80076DE4(vmgr, *(char**)(vmgr + 0xc) + 0x18,                            (vfl & 0xFFFF0000) >> 17, (unsigned short)((vfl & 0xFFFF) >> 1));                                   } else {                                                                                                        char* vmgr = lbl_8054DD84;                                                                                  *(char**)(lbl_8054DDF0 + 0x2380C) = fn_80076DE4(vmgr, *(char**)(lbl_8054DDF0 + 0x23804) + 0x2c,                 (vfl & 0xFFFF0000) >> 17, (unsigned short)((vfl & 0xFFFF) >> 1));                                   }                                                                                                       }                                                                                                           VIF* cur = (VIF*)*(char**)(lbl_8054DDF0 + 0x2380C);                                                         *(char**)(lbl_8054DDF0 + 0x2380C) = *(char**)(lbl_8054DDF0 + 0x23810)
+#define VIF_TAKE_CURRENT() \
+    char* s_ = (char*)lbl_8054DDF0 + 0x20000; \
+    unsigned long vfl = *(unsigned long*)(s_ + 0x380C); \
+    if (vfl & 1) { \
+        if (vfl & 0x10000) { \
+            *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380C) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DD84 + 0xc) + 0x18, \
+                                                                           (vfl & 0xFFFF0000) >> 17, (unsigned short)((vfl & 0xFFFF) >> 1)); \
+        } else { \
+            *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380C) = fn_80076DE4(lbl_8054DD84, *(char**)(s_ + 0x3804) + 0x2c, \
+                                                                           (vfl & 0xFFFF0000) >> 17, (unsigned short)((vfl & 0xFFFF) >> 1)); \
+        } \
+    } \
+    VIF* cur = *(VIF**)((char*)lbl_8054DDF0 + 0x2380C); \
+    *(char**)((char*)lbl_8054DDF0 + 0x2380C) = *(char**)((char*)lbl_8054DDF0 + 0x23810)
 
 // Matrix from a scale vector: identity with the diagonal set to s (x, y, z).
 long VIF_AddMatrixScale_C(VIF* self, long id, MTH_tt_Vector3* a, MTH_tt_Vector3* b, MTH_tt_Vector3* c,
@@ -55,7 +68,6 @@ long VIF_AddMatrixScale_C(VIF* self, long id, MTH_tt_Vector3* a, MTH_tt_Vector3*
     return fn_801692E8(self, id, -1, &m, 1);
 }
 
-// NONMATCHING: 92.6% register allocation and block layout of the shared VIF prelude
 extern "C" char* fn_80165EE4(char* pc) {
     VIF_TAKE_CURRENT();
     MTH_tt_Vector3* a;
@@ -80,7 +92,6 @@ long VIF_AddMatrix_C(VIF* self, long id, MTH_tt_Vector3* a, MTH_tt_Vector3* b, M
     return fn_801692E8(self, id, -1, &m, 1);
 }
 
-// NONMATCHING: 93.3% register allocation and block layout of the shared VIF prelude
 extern "C" char* fn_80166064(char* pc) {
     VIF_TAKE_CURRENT();
     long id;
@@ -99,7 +110,6 @@ extern "C" char* fn_80166064(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 92.5% register allocation and block layout of the shared VIF prelude
 extern "C" char* fn_8016618C(char* pc) {
     VIF_TAKE_CURRENT();
     long id;
@@ -113,7 +123,6 @@ extern "C" char* fn_8016618C(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 91.6% register allocation and block layout of the shared VIF prelude
 extern "C" char* fn_80166294(char* pc) {
     VIF_TAKE_CURRENT();
     long id;
@@ -124,7 +133,6 @@ extern "C" char* fn_80166294(char* pc) {
 
 void VIF_Del_C(VIF* self, long a, long b) { fn_801694B8(self, a, b); }
 
-// NONMATCHING: 91.3% register allocation and block layout of the shared VIF prelude
 extern "C" char* fn_80166384(char* pc) {
     VIF_TAKE_CURRENT();
     long p2;
@@ -135,16 +143,16 @@ extern "C" char* fn_80166384(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 92.1% register allocation and block layout of the shared VIF prelude
 extern "C" char* fn_80166468(char* pc) {
-    VIF_TAKE_CURRENT();
-    long p3;
     long p2;
+    VIF_TAKE_CURRENT();
     MTH_tt_Vector3* v;
+    long p3;
+    char* obj;
     v = fn_8007E678();
     p2 = fn_8007E2C0();
     p3 = fn_8007E2C0();
-    char* obj = fn_80169760(cur, p3, p2);
+    obj = fn_80169760(cur, p3, p2);
     if (obj) {
         fn_80085FBC((MTH_tt_TrMatrix*)(obj + 4), v);
         fn_8016A990(cur, p3, obj);
@@ -153,20 +161,15 @@ extern "C" char* fn_80166468(char* pc) {
 }
 
 // Float query on a VIF item: 0.0 when the item is missing, otherwise lbl_8054E0E8 - item->+0x94->+0x24.
-// NONMATCHING: 94.6% extra register copy of the item pointer (li r4,0 for the zeroed local)
 extern "C" float fn_80166580(VIF* self, long a, long b) {
     if (*(unsigned long*)((char*)self + 4) & 0x10000)
         return 0.0f;
     char* obj = fn_80169760(self, a, b);
-    char* p = 0;
-    if (obj != 0)
-        p = *(char**)(obj + 0x94);
-    if (p == 0)
+    if (obj == 0 || *(char**)(obj + 0x94) == 0)
         return 0.0f;
-    return lbl_8054E0E8 - *(float*)(p + 0x24);
+    return lbl_8054E0E8 - *(float*)(*(char**)(obj + 0x94) + 0x24);
 }
 
-// NONMATCHING: 93.1% operand scheduling of the shared VIF prelude (clrrwi/srwi interleave)
 extern "C" char* fn_801665E0(char* pc) {
     VIF_TAKE_CURRENT();
     long p2;
@@ -190,7 +193,6 @@ extern "C" void fn_80166700(VIF* self, long a, long b, MTH_tt_Vector3* c, MTH_tt
     }
 }
 
-// NONMATCHING: 92.5% register allocation and block layout of the shared VIF prelude
 extern "C" char* fn_8016677C(char* pc) {
     VIF_TAKE_CURRENT();
     long p5;
@@ -224,7 +226,6 @@ extern "C" void fn_80166884(VIF* self, long a, long b, MTH_tt_Vector3* c, MTH_tt
     }
 }
 
-// NONMATCHING: 92.8% register allocation and block layout of the shared VIF prelude
 extern "C" char* fn_80166938(char* pc) {
     VIF_TAKE_CURRENT();
     long p6;
@@ -256,7 +257,6 @@ extern "C" void fn_80166A4C(VIF* self, long a, long b, MTH_tt_Vector3* sc) {
     }
 }
 
-// NONMATCHING: 91.8% register allocation and block layout of the shared VIF prelude
 extern "C" char* fn_80166AD0(char* pc) {
     VIF_TAKE_CURRENT();
     long p3;
@@ -276,7 +276,6 @@ extern "C" void fn_80166BC0(VIF* self, long a, long b, MTH_tt_Vector3* out) {
         MTH_M_VecCopy(out, (MTH_tt_Vector3*)(obj + 0x54));
 }
 
-// NONMATCHING: 91.8% register allocation and block layout of the shared VIF prelude
 extern "C" char* fn_80166C04(char* pc) {
     VIF_TAKE_CURRENT();
     long p2;
@@ -296,7 +295,6 @@ extern "C" void fn_80166CF4(VIF* self, long a, long b, MTH_tt_Vector3* out) {
         MTH_M_VecCopy(out, (MTH_tt_Vector3*)(obj + 0x44));
 }
 
-// NONMATCHING: 91.8% register allocation and block layout of the shared VIF prelude
 extern "C" char* fn_80166D38(char* pc) {
     VIF_TAKE_CURRENT();
     long p2;
@@ -316,7 +314,6 @@ extern "C" void fn_80166E28(VIF* self, long a, long b, MTH_tt_Vector3* out) {
         MTH_M_VecCopy(out, (MTH_tt_Vector3*)(obj + 0x64));
 }
 
-// NONMATCHING: 91.8% register allocation and block layout of the shared VIF prelude
 extern "C" char* fn_80166E6C(char* pc) {
     VIF_TAKE_CURRENT();
     long p2;
@@ -336,7 +333,6 @@ extern "C" void fn_80166F5C(VIF* self, long a, long b, MTH_tt_Vector3* out) {
         MTH_M_VecCopy(out, (MTH_tt_Vector3*)(obj + 0x84));
 }
 
-// NONMATCHING: 91.8% register allocation and block layout of the shared VIF prelude
 extern "C" char* fn_80166FA0(char* pc) {
     VIF_TAKE_CURRENT();
     long p2;
