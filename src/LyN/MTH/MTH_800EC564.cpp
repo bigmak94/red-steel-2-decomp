@@ -32,14 +32,13 @@ void MTH_VecBlend_C(MTH_tt_Vector3* a, MTH_tt_Vector3* b, float t, MTH_tt_Vector
     fn_800EC5CC(out, a, b, t);
 }
 
-// NONMATCHING: 96.8% paired-single temporaries of the copy paths are assigned to other registers
 extern "C" void fn_800EC5CC(MTH_tt_Vector3* dst, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b, float t) {
     register float* d = (float*)dst;
     register const float* pa = (const float*)a;
     register const float* pb = (const float*)b;
     register float tr = t;
-    register float p, q, x, y, s1, one;
     if (t < 0.0f) {
+        register float q, p;
         asm {
             psq_l p, 0(pa), 0, 0
             psq_l q, 8(pa), 1, 0
@@ -49,6 +48,7 @@ extern "C" void fn_800EC5CC(MTH_tt_Vector3* dst, const MTH_tt_Vector3* a, const 
         return;
     }
     if (t > 1.0f) {
+        register float q, p;
         asm {
             psq_l p, 0(pb), 0, 0
             psq_l q, 8(pb), 1, 0
@@ -57,7 +57,8 @@ extern "C" void fn_800EC5CC(MTH_tt_Vector3* dst, const MTH_tt_Vector3* a, const 
         }
         return;
     }
-    one = 1.0f;
+    register float one = 1.0f;
+    register float p, x, q, y, s1, r;
     asm {
         fsubs s1, one, tr
         psq_l p, 0(pa), 0, 0
@@ -67,9 +68,9 @@ extern "C" void fn_800EC5CC(MTH_tt_Vector3* dst, const MTH_tt_Vector3* a, const 
         lfs y, 8(pb)
         fmuls x, x, s1
         ps_madds0 p, q, tr, p
-        fmadds y, y, tr, x
+        fmadds r, y, tr, x
         psq_st p, 0(d), 0, 0
-        stfs y, 8(d)
+        stfs r, 8(d)
     }
 }
 
@@ -105,11 +106,19 @@ extern "C" char* fn_800EC728(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 99.5% frame-step constant is loaded into f2 instead of f0
 extern "C" void fn_800EC78C(MTH_tt_Vector3* dst, const MTH_tt_Vector3* src, float t) {
     MTH_tt_Vector3 tmp;
     MTH_Vec3BlendRotate(&tmp, dst, src, t * lbl_8054DBB8);
-    MTH_M_VecCopy(dst, &tmp);
+    // own copy block with a register float (MTH_M_VecCopy hard-codes f0 and keeps compiler floats out of it)
+    register float* d = (float*)dst;
+    register float* s = (float*)&tmp;
+    register float v;
+    asm {
+        psq_l v, 0(s), 0, 0
+        psq_st v, 0(d), 0, 0
+        psq_l v, 8(s), 1, 0
+        psq_st v, 8(d), 1, 0
+    }
 }
 
 extern "C" char* fn_800EC7E0(char* pc) {
@@ -172,14 +181,14 @@ void MTH_VecGlobalToLocal_C(OBJ* o, MTH_tt_Vector3* a, MTH_tt_Vector3* b) {
     MTH_Matrix44Vec3Transform(b, &inv, a);
 }
 
-// NONMATCHING: 98.4% scalar float registers of the asm block differ
 void MTH_Matrix44InvertOrtho(MTH_tt_Matrix44* out, const MTH_tt_Matrix44* in) {
     register float* o = (float*)out;
     register const float* i = (const float*)in;
     register float* t;
-    register float z = 0.0f;
+    register float a0;
     register float one = 1.0f;
-    register float a0, a1, a3, a4, a5, a6, a7, a8;
+    register float z = 0.0f;
+    register float a1, a3, a4, a5, a6, a7, a8;
     asm {
         psq_l a5, 0x30(i), 0, 0
         addi t, o, 0x30

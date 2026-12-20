@@ -35,13 +35,12 @@ extern unsigned long lbl_80449B08[4];            // Jacobi pair table {1, 2, 0, 
 #define MTH_M_f32_Max(a, b) ((float)__fsel((a) - (b), (a), (b)))
 
 // 0x8003578C: default cylinder: centre 0, radius 1, height 2
-// NONMATCHING: 98.1% stores of the three constants are scheduled in a different order
 void MTH_SetDefaultCylinder(MTH_tt_Cylinder* c) {
     c->radius = 1.0f;
     c->height = 2.0f;
-    c->center.x = 0.0f;
-    c->center.y = 0.0f;
     c->center.z = 0.0f;
+    c->center.y = 0.0f;
+    c->center.x = 0.0f;
 }
 
 // 0x800357B0: stream load: radius, height, centre, then align; returns the advanced stream pointer
@@ -64,12 +63,8 @@ unsigned char* MTH_pu8_LoadEllipseFromBuffer(MTH_tt_Ellipse* e, unsigned char* p
 }
 
 // 0x8003589C: axis-aligned box of an ellipse under a transform (flag != 0: scaled by the matrix diagonal)
-// NONMATCHING: 92.2% lo = -hi is paired-single (ps_neg) in the target; radius max operands land in other registers
 void MTH_ComputeAABoxEllipse(MTH_tt_Ellipse* e, MTH_tt_Box* b, MTH_tt_TrMatrix* tr, unsigned long flag) {
-    float x = e->radii.x;
-    float y = e->radii.y;
-    float z = e->radii.z;
-    float r = MTH_M_f32_Max(MTH_M_f32_Max(x, y), z);
+    float r = MTH_M_f32_Max(MTH_M_f32_Max(e->radii.x, e->radii.y), e->radii.z);
     MTH_tt_Vector3 v;
     if (flag != 0) {
         MTH_tt_Matrix44 mt;
@@ -80,42 +75,44 @@ void MTH_ComputeAABoxEllipse(MTH_tt_Ellipse* e, MTH_tt_Box* b, MTH_tt_TrMatrix* 
         MTH_Matrix44Vec3Transform(&v, (const MTH_tt_Matrix44*)((char*)tr + 0x40), &e->center);
     }
     fn_80017540(&b->hi, r, r, r);
-    b->lo.x = -b->hi.x;
-    b->lo.y = -b->hi.y;
-    b->lo.z = -b->hi.z;
+    {                                       // paired-single in the original; plain C: lo.x = -hi.x; lo.y = -hi.y;
+        register float* h = &b->hi.x;
+        register float* l = &b->lo.x;
+        register float xy;
+        asm {
+            psq_l xy, 0(h), 0, 0
+            ps_neg xy, xy
+            psq_st xy, 0(l), 0, 0
+        }
+        b->lo.z = -b->hi.z;
+    }
     MTH_Vec3AddEqual(&b->lo, &v);
     MTH_Vec3AddEqual(&b->hi, &v);
 }
 
+// reverses the low n bits of v (n = 8: table index, n = 32: final value); forced inline like the target
+static inline __attribute__((always_inline)) unsigned long CRC_Reflect(unsigned long v, int n) {
+    unsigned long c = 0;
+    unsigned long bit = 1UL << (n - 1);
+    for (int j = 0; j < n; j++) {
+        if (v & 1) c |= bit;
+        bit >>= 1;
+        v >>= 1;
+    }
+    return c;
+}
+
 // 0x800359B0: reflected CRC-32 table (au32_CRCTable[i] = reverse32(msb_crc(reverse8(i) << 24)))
-// NONMATCHING: 93.7% table fill: the polynomial constant stays in a register in the target
 void MTH_InitCRC() {
     unsigned long i;
     for (i = 0; i <= 0xFF; i++) {
-        unsigned long c = 0;
-        unsigned long bit = 0x80;
-        unsigned long x = i;
-        for (int j = 0; j < 8; j++) {
-            if (x & 1) c |= bit;
-            bit >>= 1;
-            x >>= 1;
-        }
-        au32_CRCTable[i] = c << 24;
+        au32_CRCTable[i] = CRC_Reflect(i, 8) << 24;
         unsigned long t = au32_CRCTable[i];
         for (int j = 0; j < 8; j++) {
-            unsigned long mask = -((t & 0x80000000) != 0);
-            t <<= 1;
-            t ^= 0x04C11DB7 & mask;
+            t = (t << 1) ^ ((t & 0x80000000) ? 0x04C11DB7 : 0);
         }
         au32_CRCTable[i] = t;
-        unsigned long r = 0;
-        bit = 0x80000000;
-        for (int j = 0; j < 32; j++) {
-            if (t & 1) r |= bit;
-            bit >>= 1;
-            t >>= 1;
-        }
-        au32_CRCTable[i] = r;
+        au32_CRCTable[i] = CRC_Reflect(au32_CRCTable[i], 32);
     }
 }
 
@@ -178,20 +175,18 @@ void MTH_FirstInit() {
 }
 
 // 0x80035BF0
-// NONMATCHING: 99.1% branch layout of the sign test
 long i32_Sign(long x) {
     if (x > 0) return 1;
-    if (x >= 0) return 1;
-    return -1;
+    if (x < 0) return -1;
+    return 1;     // the target returns +1 for 0 as well
 }
 
 // 0x80035C10: random value in [a, b) (a + rand % |b - a|), a when a == b
-// NONMATCHING: 99.5% register choice for the rand() result
 extern "C" long fn_80035C10(long a, long b) {
     if (a == b) return a;
     long range = b - a;
     long m = range >> 31;
-    range = (range ^ m) - m;
+    range = (m ^ range) - m;
     return a + fn_802AE468() % range;
 }
 
@@ -291,16 +286,20 @@ extern "C" void fn_80035E94(unsigned long* bits, long a, long b) {
     }
 }
 
+// bit test as in fn_80035DAC, forced inline into the two scans below (the original TU inlined it)
+static inline __attribute__((always_inline)) long BitTest(unsigned long* bits, long idx) {
+    unsigned long* p = &bits[(idx & ~31L) >> 5];
+    return (*p & (1L << (idx & 31))) != 0;
+}
+
 // 0x80035F40: every id other than key has bit set exactly when want != 0 (and at least one such id)
-// NONMATCHING: 97.9% branch layout of the consistency loop
 extern "C" long fn_80035F40(unsigned long* bits, const long* ids, const long* want, long n, long key) {
     long seen = 0;
     for (long i = 0; i < n; i++) {
         long id = ids[i];
         if (key == id) continue;
         seen = 1;
-        unsigned long set = bits[(id & ~31L) >> 5] & (1UL << (id & 31));
-        if (set != 0) {
+        if (BitTest(bits, id)) {
             if (want[i] == 0) return 0;
         } else {
             if (want[i] != 0) return 0;
@@ -310,13 +309,11 @@ extern "C" long fn_80035F40(unsigned long* bits, const long* ids, const long* wa
 }
 
 // 0x80035FC8: some id other than key has bit set equal to (want != 0)
-// NONMATCHING: 97.7% branch layout of the any-mismatch loop
 extern "C" long fn_80035FC8(unsigned long* bits, const long* ids, const long* want, long n, long key) {
     for (long i = 0; i < n; i++) {
         long id = ids[i];
         if (key == id) continue;
-        unsigned long set = bits[(id & ~31L) >> 5] & (1UL << (id & 31));
-        if (set != 0) {
+        if (BitTest(bits, id)) {
             if (want[i] != 0) return 1;
         } else {
             if (want[i] == 0) return 1;
@@ -401,7 +398,6 @@ void MTH_Matrix44SetExtra(MTH_tt_Matrix44* m) {
 }
 
 // 0x800363D0: out = M^T * diag(1/s) * M for the upper 3x3, translation row zeroed
-// NONMATCHING: 91.9% register allocation of the scaled products (target keeps 8 FPRs live and schedules the sums differently)
 void MTH_Matrix44ComposeScaleInverse(MTH_tt_Matrix44* out, const MTH_tt_Matrix44* m, const MTH_tt_Vector3* s) {
     float inv[3];
     inv[0] = 1.0f / s->x;
@@ -410,11 +406,11 @@ void MTH_Matrix44ComposeScaleInverse(MTH_tt_Matrix44* out, const MTH_tt_Matrix44
     float* M = (float*)m;
     float* O = (float*)out;
     float T[4][4];
-    T[0][1] = M[4] * inv[1];
-    T[1][1] = M[5] * inv[1];
     T[0][0] = M[0] * inv[0];
-    T[1][0] = M[1] * inv[0];
+    T[0][1] = M[4] * inv[1];
     T[0][2] = M[8] * inv[2];
+    T[1][0] = M[1] * inv[0];
+    T[1][1] = M[5] * inv[1];
     T[1][2] = M[9] * inv[2];
     T[2][0] = M[2] * inv[0];
     T[2][1] = M[6] * inv[1];

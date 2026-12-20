@@ -102,36 +102,36 @@ extern "C" char* fn_800EEF74(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 91% paired-single dataflow verified, register allocation and scheduling differ
-void MTH_M44TransformVertex_C(MTH_tt_Matrix44* m, MTH_tt_Vector3* v, MTH_tt_Vector3* out) {
-    register MTH_tt_Matrix44* _m = m;
-    register const MTH_tt_Vector3* _v = v;
-    register MTH_tt_Vector3* _o = out;
-    register float a6, a2, a4, a1, b2, a5, a0, a3, c1, d3, e3, e1, e0, w2, g1, h3, h2, i1, j1, k0;
-    asm {
-        psq_l a6, 0(_v), 0, 0
-        psq_l a2, 0(_m), 0, 0
-        psq_l a4, 0x20(_m), 0, 0
-        ps_muls0 a1, a2, a6
-        psq_l b2, 0x10(_m), 0, 0
-        psq_l a5, 8(_v), 1, 0
-        psq_l a0, 0x30(_m), 0, 0
-        ps_madds1 a3, b2, a6, a1
-        ps_madds0 c1, a4, a5, a3
-        ps_add d3, c1, a0
-        psq_st d3, 0(_o), 0, 0
-        psq_l e3, 8(_m), 1, 0
-        psq_l e1, 0x18(_m), 1, 0
-        psq_l e0, 0x38(_m), 1, 0
-        ps_merge00 w2, e3, e1
-        psq_l g1, 0x28(_m), 1, 0
-        ps_mul h3, a6, w2
-        ps_mul h2, a5, g1
-        ps_sum0 i1, h3, g1, h3
-        ps_add j1, h2, i1
-        ps_add k0, j1, e0
-        psq_st k0, 8(_o), 1, 0
-    }
+/// Hand-written paired-single routine (whole-function asm, nofralloc, no compiler prologue).
+// Plain C equivalent for the PC port (row-vector convention, rows of 0x10 bytes, translation in row 3):
+//   out->x = v->x * m->m[0][0] + v->y * m->m[1][0] + v->z * m->m[2][0] + m->m[3][0];
+//   out->y = v->x * m->m[0][1] + v->y * m->m[1][1] + v->z * m->m[2][1] + m->m[3][1];
+//   out->z = v->x * m->m[0][2] + v->y * m->m[1][2] + v->z * m->m[2][2] + m->m[3][2];
+asm void MTH_M44TransformVertex_C(MTH_tt_Matrix44* m, MTH_tt_Vector3* v, MTH_tt_Vector3* out) {
+    nofralloc
+    psq_l f6, 0x0(r4), 0, 0
+    psq_l f2, 0x0(r3), 0, 0
+    psq_l f4, 0x20(r3), 0, 0
+    ps_muls0 f1, f2, f6
+    psq_l f2, 0x10(r3), 0, 0
+    psq_l f5, 0x8(r4), 1, 0
+    psq_l f0, 0x30(r3), 0, 0
+    ps_madds1 f3, f2, f6, f1
+    ps_madds0 f1, f4, f5, f3
+    ps_add f3, f1, f0
+    psq_st f3, 0x0(r5), 0, 0
+    psq_l f3, 0x8(r3), 1, 0
+    psq_l f1, 0x18(r3), 1, 0
+    psq_l f0, 0x38(r3), 1, 0
+    ps_merge00 f2, f3, f1
+    psq_l f1, 0x28(r3), 1, 0
+    ps_mul f3, f6, f2
+    ps_mul f2, f5, f1
+    ps_sum0 f1, f3, f1, f3
+    ps_add f1, f2, f1
+    ps_add f0, f1, f0
+    psq_st f0, 0x8(r5), 1, 0
+    blr
 }
 
 extern "C" char* fn_800EF020(char* pc) {
@@ -143,13 +143,17 @@ extern "C" char* fn_800EF020(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 98% register allocation of the five pops differs
 extern "C" char* fn_800EF06C(char* pc) {
-    MTH_tt_Vector3* p1 = fn_8007E678();
-    MTH_tt_Vector3* p2 = fn_8007E678();
-    MTH_tt_Vector3* p3 = fn_8007E678();
-    MTH_tt_Vector3* p4 = fn_8007E678();
-    MTH_tt_Vector3* p5 = fn_8007E678();
+    MTH_tt_Vector3* p5;
+    MTH_tt_Vector3* p4;
+    MTH_tt_Vector3* p3;
+    MTH_tt_Vector3* p2;
+    MTH_tt_Vector3* p1;
+    p1 = fn_8007E678();
+    p2 = fn_8007E678();
+    p3 = fn_8007E678();
+    p4 = fn_8007E678();
+    p5 = fn_8007E678();
     fn_8007E434(INT_b_TriangleAABBox(p5, p4, p3, p2, p1));
     return pc + 4;
 }
@@ -183,30 +187,24 @@ extern "C" char* fn_800EF154(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 94% logic verified block by block (fsel select, stores, blend); register allocation of the loads and temporaries differs
 // MTH_AvgUpdate_C returns the new average (f1 at return); the caller pushes it.
 float MTH_AvgUpdate_C(MTH_tt_Vector3* v, float a, float b, float c) {
     float y0 = v->y;
-    float z0 = v->z;
-    float d = c - a;
-    float yb = y0 + b;
     float x0 = v->x;
-    float m = (float)__fsel(d, c, a);         // m = (c - a >= 0) ? c : a
+    float m = (float)__fsel(c - a, c, a);     // m = (c - a >= 0) ? c : a
     v->y = b;
-    float ab = a * yb;
+    v->x = (x0 * (m - a) + 0.5f * (v->z * (y0 - x0) + a * (y0 + b))) / m;
     v->z = a;
-    float t = z0 * (y0 - x0) + ab;
-    float h = t * 0.5f;
-    float r = x0 * (m - a) + h;
-    v->x = r / m;
     return v->x;
 }
 
-// NONMATCHING: 99% register allocation of the three float pops differs
 extern "C" char* fn_800EF1E8(char* pc) {
-    float p1 = fn_8007F238();
-    float p2 = fn_8007F238();
-    float p3 = fn_8007F238();
+    float p3;
+    float p2;
+    float p1;
+    p1 = fn_8007F238();
+    p2 = fn_8007F238();
+    p3 = fn_8007F238();
     MTH_tt_Vector3* v = fn_8007E678();
     fn_8007F298(MTH_AvgUpdate_C(v, p3, p2, p1));
     return pc + 4;

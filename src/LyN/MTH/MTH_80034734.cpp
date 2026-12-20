@@ -318,26 +318,30 @@ void MTH_CurveDestroy(MTH_tt_Curve* c) {
 }
 
 // 0x80035268: value of the curve at x (time remapped to the key-table parameter, then scaled to v0..v1)
-// NONMATCHING: 94.6% the final multiply-add is contracted to fmadds (target keeps fmuls + fadds); logic verified
 float MTH_f32_CurveInterpolate(const MTH_tt_Curve* c, float x) {
-    float t = (x - c->t0) / (c->t1 - c->t0);
+    float t = x - c->t0;
+    t /= (c->t1 - c->t0);
     if (t > 1.0f && (c->flags & 1)) {
         t -= (float)floor(t);
     }
     float r = MTH_f32_CurveInterpolateTime(c->count, c->table, t);
-    float span = c->v1 - c->v0;
-    return r * span + c->v0;
+    float v1 = c->v1;
+    float v0 = c->v0;
+    float span = v1 - v0;
+    r *= span;
+    r += v0;
+    return r;
 }
 
 // 0x80035308: colour of the curve at x (blend of the two colours around the key)
 extern "C" unsigned long ABGR_u32_Interpol2Colors__FUlUlf(unsigned long c1, unsigned long c2, float t);
 
-// NONMATCHING: 98.8% register allocation of the key-search loop differs (logic verified)
 extern "C" unsigned long fn_80035308(MTH_tt_Curve* c, float x) {
     if ((c->flags & 2) == 0) {
         return 0;
     }
-    float t = (x - c->t0) / (c->t1 - c->t0);
+    float t = x - c->t0;
+    t /= (c->t1 - c->t0);
     if (t > 1.0f && (c->flags & 1)) {
         t -= (float)floor(t);
     }
@@ -359,7 +363,8 @@ extern "C" unsigned long fn_80035308(MTH_tt_Curve* c, float x) {
     MTH_CurveKey* cur = first + i;
     float v0 = cur->v;
     float frac = (tt - v0) / (cur[1].v - v0);
-    return ABGR_u32_Interpol2Colors__FUlUlf(c->colors[i], c->colors[i + 1], frac);
+    unsigned long* cols = c->colors;
+    return ABGR_u32_Interpol2Colors__FUlUlf(cols[i], cols[i + 1], frac);
 }
 
 // 0x8003541C: cubic Hermite segment, p = {t0, v0, a0, b0, ?, t1, v1} (x is the local parameter 0..1)
@@ -369,9 +374,12 @@ float MTH_f32_CurveP3Get(float x, float* p);
 // 0x80035474: value (0..1) of the key table at time x (0..1): find the first key after x, interpolate from the key before
 // it by its type: 1 linear, 2 quadratic ease-in, 3 sine ease (polynomial sine of a 2pi-wrapped phase, a = frequency),
 // 4 square wave (a = frequency), 5 cubic Hermite (MTH_f32_CurveP3Get); the result is clamped to 0..1 with fsel.
-// NONMATCHING: 98.1% register allocation only (sine-polynomial accumulator and the case-1 load order); logic verified block by block
+// NONMATCHING: 99.1% case-1 load order only (the target loads k[-1].v before k->v); logic verified block by block
+// opt_lifetimes off keeps the sine polynomial accumulator in one register like the original.
 #define MTH_M_Clamp01(x) ((float)__fsel(1.0f - (x), (float)__fsel((x), (x), 0.0), 1.0))
 #define MTH_M_SinArg(u, a) ((u) * (6.2831855f * (a) + 3.1415927f) + 4.712389f)
+#pragma push
+#pragma opt_lifetimes off
 float MTH_f32_CurveInterpolateTime(unsigned long count, float* table, float x) {
     if (table == 0) {
         return 0.0f;
@@ -428,23 +436,26 @@ float MTH_f32_CurveInterpolateTime(unsigned long count, float* table, float x) {
                 s = s * vv + c2;
                 s *= r;
             } else {
+                float vv;
                 float v = 1.5707964f - (r - 1.5707964f);
-                float vv = v * v;
+                vv = v * v;
                 s = s * vv - c1;
                 s = s * vv + c2;
                 s *= v;
             }
         } else {
             if (r < 4.712389f) {
+                float vv;
                 float v = r - 3.1415927f;
-                float vv = v * v;
+                vv = v * v;
                 s = s * vv - c1;
                 s = s * vv + c2;
                 s *= v;
                 s = -s;
             } else {
+                float vv;
                 float v = 1.5707964f - (r - 4.712389f);
-                float vv = v * v;
+                vv = v * v;
                 s = s * vv - c1;
                 s = s * vv + c2;
                 s *= v;
@@ -467,14 +478,17 @@ float MTH_f32_CurveInterpolateTime(unsigned long count, float* table, float x) {
     float v = res + k[-1].v;
     return MTH_M_Clamp01(v);
 }
+#pragma pop
 
 // 0x8003541C: cubic Hermite evaluation (x in 0..1) from the key pair stored at p (time at p[5], value at p[6])
-// NONMATCHING: 95% register allocation of the loads/products differs (logic verified)
+// NONMATCHING: 97.5% register numbering of the first loads (p[5] / p[2]) differs (logic verified)
 float MTH_f32_CurveP3Get(float x, float* p) {
     float d = p[5] - p[0];
     float m0 = p[2] * d;
     float m1 = p[3] * d;
-    float c3 = 2.0f * (p[1] - p[6]) + (m0 + m1);
-    float c2 = (3.0f * (p[6] - p[1]) - 2.0f * m0) - m1;
-    return p[1] + x * (m0 + x * (c2 + x * c3));
+    float y0 = p[1];
+    float y1 = p[6];
+    float c3 = 2.0f * (y0 - y1) + (m0 + m1);
+    float c2 = (3.0f * (y1 - y0) - 2.0f * m0) - m1;
+    return y0 + x * (m0 + x * (c2 + x * c3));
 }

@@ -172,11 +172,10 @@ extern "C" char* fn_800ED35C(char* pc) {
 
 // Engine fast cosine: angle wrapped to [0, 2pi), folded by quadrant onto a Taylor-style polynomial in x^2 on
 // [0, pi/2]. The original keeps the accumulator r in one register (no live-range splitting): opt_lifetimes off.
-// NONMATCHING: 98.0% FPR numbering of the k constants and x (logic verified block by block)
 #pragma push
 #pragma opt_lifetimes off
 float MTH_FloatCos_C(float a) {
-    float r, t, x, k1, k2, k5, k3, k4, u;
+    float r, t, x, k1, k2, k3, k4, k5, u;
     t = fn_800ECD38(a, 6.2831855f);
     x = t; if (x < 0.0f) x = -x;
     r = -0.0000002605f; k1 = 0.0000247609f; k2 = 0.0013888397f; k3 = 0.04166664f; k4 = 0.5f; k5 = 1.0f;
