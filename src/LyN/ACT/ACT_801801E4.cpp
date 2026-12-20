@@ -6,18 +6,16 @@
 //     +0x28 = resolved source instance, +0x2C zeroed), +0x30 u32, +0x34 u32 (-1 initially),
 //     +0x38 u32 count B, +0x3C / +0x40 / +0x44 u32 arrays of count B (+0x3C instance, +0x40 key, +0x44 value).
 //   K3D_GraphicInstance: +0x8 flags, +0x14 / +0xC4 u32 (render key), +0x12C, +0x134 (ptr), +0x138 (ptr).
-//   ACT_Pool (lbl_8054DD94): +0x0 block table, +0x4 count, +0x8 cap, +0xC entries per block, +0x10 align.
+//   ACT_Pool (*lbl_8054DD94, a pointer): +0x0 block table, +0x4 count, +0x8 cap, +0xC entries per block, +0x10 align.
 //     Pool block: +0x0 0, +0x4 entries, +0x8 0, +0xC data (entries of 0x9C bytes, first word = next free).
 // Virtual slots: a vtable slot at offset 8 + 4*N is virtual function N (see ACT_VCall below).
 #include "LyN/lyn.h"
 
 extern char lbl_804A807C[0x480];          // engine heap
 extern char lbl_8044E280[];               // vtable of ACT_Holder
-extern char lbl_8054DD94[];               // ACT_Pool (node pool)
 extern char* lbl_8054DD84;                // ViD singleton
 extern char* lbl_8054DD80;                // BIG (resource) singleton
 extern char* lbl_8054E178;                // K3D render root
-extern char lbl_80428130[];               // shadow diagnostics: NUL-terminated strings at +0x00/+0x24/+0x54/+0x80
 
 extern "C" void* fn_80007368(void* heap);                                  // heap header (+0x24 = pool id)
 extern "C" void* fn_800400DC(void* heap, unsigned long size, unsigned long pool);   // alloc
@@ -45,11 +43,11 @@ extern "C" void fn_8006D598(const char* fmt, ...);
 extern "C" void fn_800073FC(const char* fmt, ...);
 extern "C" void* memcpy(void* d, const void* s, unsigned long n);
 extern "C" void memset_generic(void* d, long c, unsigned long n);
-extern "C" void* __ct__3OBJFv(void* self);
 extern "C" void* __ct__18K3D_VisualInstanceFv(void* self);
 extern "C" void Duplicate__18K3D_VisualInstanceFRC18K3D_VisualInstance(void* self, const void* src);
 extern "C" void SetVertexFormat__23K3D_VertexFormatManagerFPP16K3D_VertexFormatP16K3D_VertexFormat(void* mgr, void* a, void* b);
 extern "C" void OBJListInsert__3ViDFP3OBJ(void* vid, void* obj);
+extern "C" unsigned long p_Callback_LoadVisual__10K3D_visualFP10LOA_tt_Ref(void* ref);   // K3D_visual::p_Callback_LoadVisual
 extern "C" void fn_80180630(void* self, unsigned long key);
 extern "C" long fn_80180A98(void);
 extern "C" long fn_80180EF0(void* p1, unsigned long p2, void* p3, void* p4);
@@ -60,10 +58,14 @@ extern "C" void* fn_80180378(void* value, void* obj);
 struct MTH_tt_TrMatrix { char pad[0x90]; };
 
 struct OBJ {
+    OBJ();
+    static inline __attribute__((always_inline)) void* operator new(unsigned long size);
     unsigned long u32_ModifierFindByType(unsigned short type, unsigned long idx);
     void* pt_GetMatrixInit();
     void* pt_GetMatrixOld();
     void AllocMatrix(MTH_tt_TrMatrix* m);
+    char p00[0x2C];
+    char sub2C[0x70];                 // +0x2C registered sub-object (fn_80025094 / fn_80076C38)
 };
 
 struct K3D_GraphicInstance {
@@ -128,6 +130,15 @@ struct ACT_Pool {
     unsigned long align;              // +0x10
 };
 
+extern ACT_Pool* lbl_8054DD94;            // OBJ node pool (records of 0x9C bytes)
+
+struct ACT_PoolBlock {                    // pool block header, records follow (free list through word 0)
+    unsigned long head;               // +0x00 first free record
+    unsigned long count;              // +0x04
+    unsigned long used;               // +0x08
+    char* recs;                       // +0x0C
+};
+
 #define U32AT(p, o) (*(unsigned long*)((char*)(p) + (o)))
 #define PTRAT(p, o) (*(char**)((char*)(p) + (o)))
 
@@ -168,26 +179,34 @@ extern "C" ACT_Holder* fn_80180258(ACT_Holder* self, long flags) {
     return self;
 }
 
+// Holder allocation: 0x48 bytes from the engine heap (current pool id), then the constructor.
+inline __attribute__((always_inline)) void* ACT_HolderNew() {
+    void* p = fn_800400DC(lbl_804A807C, 0x48, U32AT(fn_80007368(lbl_804A807C), 0x24));
+    if (p) p = fn_801801E4((ACT_Holder*)p);
+    return p;
+}
+
 // Holder allocation (when obj == 0) and owner store.
-// NONMATCHING: 96.1% branch layout of the holder allocation (one extra b)
 extern "C" void* fn_80180378(void* value, void* obj) {
-    if (!obj) {
-        obj = fn_800400DC(lbl_804A807C, 0x48, U32AT(fn_80007368(lbl_804A807C), 0x24));
-        if (obj) obj = fn_801801E4((ACT_Holder*)obj);
-    }
+    obj = obj ? obj : ACT_HolderNew();
     ((ACT_Holder*)obj)->owner = (char*)value;
     return obj;
 }
 
+// fn_80180378 is small enough to be auto-inlined here, but the target calls it: no inlining in its callers.
+#pragma push
+#pragma dont_inline on
 extern "C" void* fn_801803E8(void* a, void* value, void* obj) {
     return fn_80180378(value, obj);
 }
+#pragma pop
 
-// Virtual deleting-dtor helper: base dtor unless flagged, then the vtable dtor of self.
-// NONMATCHING: 99.8% instruction scheduling only
+// Virtual deleting-dtor helper: unless flagged, runs the base dtor, then (with an owner) the vtable dtor of self.
 extern "C" void fn_801803F4(void* self, void* owner, long flag) {
-    if (flag == 0) fn_80120F5C(self);
-    if (owner && self) ((ACT_VCall*)self)->s0(1);
+    if (flag == 0) {
+        fn_80120F5C(self);
+        if (owner && self) ((ACT_VCall*)self)->s0(1);
+    }
 }
 
 // Calls the virtual slot 0x6C of self, then the post-process helper.
@@ -198,13 +217,12 @@ extern "C" void* fn_80180454(void* self, unsigned long a4, unsigned long a5, uns
 }
 
 // Adds (key1, key2) -> value to the holder's three parallel arrays, or updates an existing entry.
-// NONMATCHING: 99.8% register allocation of the array updates
 extern "C" void fn_801804B4(void* selfp, unsigned long key1, unsigned long key2, void* value) {
     ACT_Holder* self = (ACT_Holder*)selfp;
     unsigned long n = self->n38;
     unsigned long i;
     for (i = 0; i < n; i++) {
-        if (self->a3C[i] == key1 && self->a40[i] == key2) {
+        if ((void*)self->a3C[i] == (void*)key1 && (void*)self->a40[i] == (void*)key2) {
             self->a44[i] = (unsigned long)value;
             return;
         }
@@ -224,119 +242,136 @@ extern "C" void fn_801804B4(void* selfp, unsigned long key1, unsigned long key2,
     self->n38++;
 }
 
-// Visits the owner's OBJ list and creates the shadow nodes for each entry (pool allocation inline).
-// NONMATCHING: 79.1% pool block init (8 bytes long: data pointer test) and register allocation
+// OBJ nodes come from a block pool: OBJ::operator new (out of line elsewhere) is inlined here.
+inline __attribute__((always_inline)) void* OBJ::operator new(unsigned long) {
+    ACT_Pool* pool = lbl_8054DD94;
+    for (unsigned long k = 0; k < pool->count; k++) {
+        void* r = fn_8011326C(pool->blocks[k]);
+        if (r != 0) {
+            return r;
+        }
+    }
+    unsigned long al = pool->align;
+    unsigned long rem = 0x10 % al;
+    unsigned long pad = (rem != 0) ? (al - rem) : 0;
+    unsigned long hdr = pad + 0x10;                     // block header, padded to the alignment
+    unsigned long size = hdr + pool->perBlock * 0x9C;
+    ACT_PoolBlock* blk = (ACT_PoolBlock*)fn_800401B0(lbl_804A807C, size, al, U32AT(fn_80007368(lbl_804A807C), 0x24));
+    if (blk != 0) {
+        unsigned long n = pool->perBlock;
+        char* recs = (char*)blk + hdr;
+        blk->head = 0;
+        blk->count = n;
+        blk->used = 0;
+        if (recs != 0) {
+            blk->recs = recs;
+        } else {
+            blk->recs = (char*)blk + 0x10;
+        }
+        unsigned long m;
+        char* w = blk->recs;
+        for (m = 0; m < n - 1; m++) {
+            *(long*)w = m + 1;
+            w += 0x9C;
+        }
+        *(long*)w = -1;
+    }
+    long grow;
+    if (pool->blocks == 0 || pool->count == pool->cap) {
+        unsigned long nc = ((pool->cap * 3) >> 1) + 4;
+        if (nc > pool->cap * 2) nc = pool->cap * 2;
+        if (nc < 4) nc = 4;
+        grow = fn_8006F374(pool, nc);
+    } else {
+        grow = 1;
+    }
+    if (grow != 0) {
+        pool->blocks[pool->count] = (unsigned long*)blk;
+        unsigned long c3 = pool->count + 1;
+        if (c3 > pool->cap) {
+            fn_8006F374(pool, c3);
+        }
+        pool->count = c3;
+    }
+    return fn_8011326C(pool->blocks[pool->count - 1]);
+}
+
+// The holder's owner list, or the ViD's default list.
+inline __attribute__((always_inline)) char* ACT_HolderOwner(ACT_Holder* h) {
+    char* o = h->owner;
+    if (o) return o;
+    return PTRAT(lbl_8054DD84, 0xC);
+}
+
+// NONMATCHING: 98.5% saved-register numbering only (owner/pool/object pointers); logic verified block by block
+// Visits the owner's OBJ list and, for each type-3 modifier whose visual has shadow geometry (+0x138) and that the
+// holder does not track yet, clones the object from the pool and registers the copy (shadow node).
 extern "C" void fn_80180630(void* selfp, unsigned long key) {
     ACT_Holder* self = (ACT_Holder*)selfp;
-    char* owner = self->owner;
-    if (!owner) owner = PTRAT(lbl_8054DD84, 0xC);
+    char* owner;
+    unsigned long geo;
     unsigned long i;
+    long idx;
+    ACT_VCall* child;
+    char* vis;
+    OBJ* o;
+    unsigned long found;
+    unsigned long j;
+    OBJ* obj;
+    char* src;
+    void* dst;
+    char* vi;
+
+    owner = ACT_HolderOwner(self);
     for (i = 0; i < U32AT(owner, 0x10); i++) {
-        OBJ* o = (OBJ*)*(char**)(PTRAT(owner, 4) + i * U32AT(owner, 8));
-        if (!o) continue;
-        unsigned long idx = o->u32_ModifierFindByType(3, 0xFFFFFFFF);
-        while (idx != 0xFFFFFFFF) {
-            char* child = *(char**)(PTRAT(o, 0x2C) + idx * U32AT(o, 0x30));
-            ACT_VCall* c = (ACT_VCall*)child;
-            void* r26 = c->s24();
-            do {
-                if (!r26) break;
-                unsigned long r30 = U32AT(r26, 0x138);
-                if (!r30) break;
-                if (key && key != (unsigned long)r26) break;
-
-                // Skip if the holder already has this (instance, key) pair.
-                unsigned long found = 0;
-                unsigned long j;
-                for (j = 0; j < self->n38; j++) {
-                    if (self->a3C[j] != r30) continue;
-                    if (key == 0) {
-                        if (self->a44[j] != 0) { found = 1; break; }
-                    } else {
-                        if (self->a40[j] == key) { found = 1; break; }
-                    }
-                }
-                if (found) break;
-
-                // Take a node from the pool: existing blocks first, then a new block.
-                ACT_Pool* pool = (ACT_Pool*)lbl_8054DD94;
-                char* elem = 0;
-                unsigned long k;
-                for (k = 0; k < pool->count; k++) {
-                    elem = (char*)fn_8011326C(pool->blocks[k]);
-                    if (elem) break;
-                }
-                if (!elem) {
-                    unsigned long align = pool->align;
-                    unsigned long rem = 0x10 % align;
-                    unsigned long pad = rem ? align - rem : 0;
-                    unsigned long hdr = pad + 0x10;
-                    char* block = (char*)fn_800401B0(lbl_804A807C, hdr + pool->perBlock * 0x9C, align,
-                                                     U32AT(fn_80007368(lbl_804A807C), 0x24));
-                    if (block) {
-                        U32AT(block, 0x0) = 0;
-                        U32AT(block, 0x4) = pool->perBlock;
-                        U32AT(block, 0x8) = 0;
-                        char* d = block + hdr;
-                        if (!d) d = block + 0x10;
-                        PTRAT(block, 0xC) = d;
-                        if (pool->perBlock > 1) {
-                            unsigned long m;
-                            for (m = 0; m < pool->perBlock - 1; m++) {
-                                U32AT(d, 0) = m + 1;
-                                d += 0x9C;
-                            }
+        o = *(OBJ**)(PTRAT(owner, 4) + i * U32AT(owner, 8));
+        if (o) {
+            idx = o->u32_ModifierFindByType(3, 0xFFFFFFFF);
+            while (idx != -1) {
+                child = *(ACT_VCall**)(PTRAT(o, 0x2C) + idx * U32AT(o, 0x30));
+                vis = (char*)child->s24();
+                if (vis && (geo = U32AT(vis, 0x138)) != 0 && (key == 0 || ((void*)key != 0 && (void*)key == vis))) {
+                    // Skip if the holder already has this (geometry, key) pair.
+                    found = 0;
+                    for (j = 0; j < self->n38; j++) {
+                        if ((void*)self->a3C[j] == (void*)geo &&
+                            ((key != 0 && (void*)self->a40[j] == (void*)key) || (key == 0 && self->a44[j] != 0))) {
+                            found = 1;
+                            break;
                         }
-                        U32AT(d, 0) = (unsigned long)-1;
                     }
-                    int ok;
-                    if (pool->blocks != 0 && pool->count != pool->cap) {
-                        ok = 1;
-                    } else {
-                        unsigned long newcap = ((pool->cap * 3) >> 1) + 4;
-                        if (newcap > pool->cap * 2) newcap = pool->cap * 2;
-                        if (newcap < 4) newcap = 4;
-                        ok = fn_8006F374(pool, newcap);
+                    if (!found) {
+                        obj = new OBJ;
+                        // Copy the source node's state into the new one.
+                        U32AT(obj, 0x14) = U32AT(o, 0x14) & ~0x70000000u;
+                        U32AT(obj, 0x10) = U32AT(o, 0x10);
+                        *(unsigned char*)((char*)obj + 0x75) = *(unsigned char*)((char*)o + 0x75);
+                        obj->AllocMatrix((MTH_tt_TrMatrix*)o->pt_GetMatrixInit());
+                        U32AT(obj, 0x8) = 0;
+                        fn_8010FB3C(obj, o->pt_GetMatrixInit());
+                        if (self->kind < 2) {
+                            if (U32AT(o, 0x18) & 0x08000000) fn_801109FC(o, 1, 1);
+                            src = PTRAT(o, 0);
+                            dst = obj->pt_GetMatrixOld();
+                            if (dst != src) memcpy(dst, src, 0x90);
+                        } else {
+                            src = PTRAT(vis, 0x138) + 0x28;
+                            dst = obj->pt_GetMatrixOld();
+                            if (dst != src) memcpy(dst, src, 0x90);
+                        }
+                        U32AT(obj, 0x80) = (unsigned long)owner;
+                        vi = (char*)child->s25((unsigned long)obj, 0);
+                        Duplicate__18K3D_VisualInstanceFRC18K3D_VisualInstance(vi + 0x20, (void*)geo);
+                        fn_80025094(obj->sub2C, 4, 1, 1);
+                        fn_80076C38(lbl_8054DD84, obj->sub2C, vi);
+                        PTRAT(vi, 0x18) = (char*)obj;
+                        U32AT(obj, 0x14) |= 0x10000;
+                        OBJListInsert__3ViDFP3OBJ(lbl_8054DD84, obj);
+                        fn_801804B4(self, geo, (unsigned long)vis, obj);
                     }
-                    if (ok) {
-                        pool->blocks[pool->count] = (unsigned long*)block;
-                        unsigned long nc = pool->count + 1;
-                        if (nc > pool->cap) fn_8006F374(pool, nc);
-                        pool->count = nc;
-                    }
-                    elem = (char*)fn_8011326C(pool->blocks[pool->count - 1]);
                 }
-                OBJ* obj = (OBJ*)elem;
-                if (elem) obj = (OBJ*)__ct__3OBJFv(elem);
-
-                // Copy the source node's state into the new one.
-                U32AT(obj, 0x14) = U32AT(o, 0x14) & ~0x70000000u;
-                U32AT(obj, 0x10) = U32AT(o, 0x10);
-                *(unsigned char*)((char*)obj + 0x75) = *(unsigned char*)((char*)o + 0x75);
-                obj->AllocMatrix((MTH_tt_TrMatrix*)o->pt_GetMatrixInit());
-                U32AT(obj, 0x8) = 0;
-                fn_8010FB3C(obj, o->pt_GetMatrixInit());
-                if (self->kind < 2) {
-                    if (U32AT(o, 0x18) & 0x08000000) fn_801109FC(o, 1, 1);
-                    char* src = PTRAT(o, 0);
-                    void* dst = obj->pt_GetMatrixOld();
-                    if (dst != src) memcpy(dst, src, 0x90);
-                } else {
-                    char* src = PTRAT(r26, 0x138) + 0x28;
-                    void* dst = obj->pt_GetMatrixOld();
-                    if (dst != src) memcpy(dst, src, 0x90);
-                }
-                U32AT(obj, 0x80) = (unsigned long)owner;
-                char* vi = (char*)c->s25((unsigned long)obj, 0);
-                Duplicate__18K3D_VisualInstanceFRC18K3D_VisualInstance(vi + 0x20, (void*)r30);
-                fn_80025094((char*)obj + 0x2C, 4, 1, 1);
-                fn_80076C38(lbl_8054DD84, (char*)obj + 0x2C, vi);
-                PTRAT(vi, 0x18) = (char*)obj;
-                U32AT(obj, 0x14) |= 0x10000;
-                OBJListInsert__3ViDFP3OBJ(lbl_8054DD84, obj);
-                fn_801804B4(self, r30, (unsigned long)r26, obj);
-            } while (0);
-            idx = o->u32_ModifierFindByType(3, idx);
+                idx = o->u32_ModifierFindByType(3, idx);
+            }
         }
     }
 }
@@ -352,13 +387,17 @@ extern "C" long fn_80180EF0(void* p1, unsigned long p2, void* p3, void* p4) {
 }
 
 // Loads a holder from a cursor: reads the per-slot counts and arrays, creates the instances, and wires them.
-// NONMATCHING: 98.8% register allocation around the matrix reads
+// NONMATCHING: 98.9% kind range test lacks the target's addis +0x10000 (the forms that produce it shift the saved registers)
+// (no inlining: the target calls fn_80180378)
+#pragma push
+#pragma dont_inline on
 extern "C" unsigned long fn_80180AA0(void* selfp) {
     char* self = (char*)selfp;
     unsigned long local_c;
     unsigned long local_8;
     ACT_Holder* h;
     unsigned long i;
+    MTH_tt_TrMatrix m;
 
     local_c = fn_8003101C(lbl_8054DD80, self, &local_8, 0, 0, (long)-1);
     if (local_c == 0) return 0;
@@ -390,9 +429,8 @@ extern "C" unsigned long fn_80180AA0(void* selfp) {
         h->a24[i] = (unsigned long)vi;
         U32AT(h->a24[i], 0xB8) = 0;
         unsigned long rd = fn_8002CCDC(&local_c, 2, 0, 0);
-        if (rd) fn_800312A4((void*)rd, (char*)h->a24[i] + 0xB8, (void*)fn_80180AA0, 0, 0);
+        if (rd) fn_800312A4((void*)rd, (char*)h->a24[i] + 0xB8, (void*)p_Callback_LoadVisual__10K3D_visualFP10LOA_tt_Ref, 0, 0);
         if (h->kind > 1) {
-            MTH_tt_TrMatrix m;
             fn_8002D1D0(&m, &local_c, 2, 0);
             ((K3D_GraphicInstance*)h->a24[i])->SetMatrix(m);
         }
@@ -417,8 +455,7 @@ extern "C" unsigned long fn_80180AA0(void* selfp) {
             if (vi) vi = __ct__18K3D_VisualInstanceFv(vi);
             h->a3C[i] = (unsigned long)vi;
             unsigned long rd = fn_8002CCDC(&local_c, 2, 0, 0);
-            if (rd) fn_800312A4((void*)rd, (char*)h->a3C[i] + 0xB8, (void*)fn_80180AA0, 0, 0);
-            MTH_tt_TrMatrix m;
+            if (rd) fn_800312A4((void*)rd, (char*)h->a3C[i] + 0xB8, (void*)p_Callback_LoadVisual__10K3D_visualFP10LOA_tt_Ref, 0, 0);
             fn_8002D1D0(&m, &local_c, 2, 0);
             ((K3D_GraphicInstance*)h->a3C[i])->SetMatrix(m);
             unsigned long v = fn_8002CCDC(&local_c, 2, 0, 0);
@@ -428,115 +465,113 @@ extern "C" unsigned long fn_80180AA0(void* selfp) {
     fn_801217E8(h, U32AT(self, 0x4));
     return (unsigned long)h;
 }
+#pragma pop
 
+// NONMATCHING: 98.9% saved-register numbering only (row offset vs geometry pointer in pass 1); logic verified
 // Refreshes the holder's render instances: resolves keys, drops stale rows, duplicates shared instances, and
 // sets their vertex format and render keys. kind > 3 also runs the second array set and a de-dup pass.
-// NONMATCHING: 59.7% removal loops inlined differently, register allocation; about 190 bytes short
+#pragma push
+#pragma pool_data on
 extern "C" void fn_80180F30(void* selfp) {
     ACT_Holder* self = (ACT_Holder*)selfp;
+    char* vol;
+    char* inst;
     unsigned long i;
     unsigned long j;
     unsigned long k;
 
-    // Pass 1: rows of (a28 = source key, a24 = instance).
+    // Pass 1 (sharp shadows): rows of (a28 = source key, a24 = instance).
     for (i = 0; i < self->n20; i++) {
         unsigned long tmp = self->a28[i];
-        unsigned long key = tmp;
-        if (key) LOA_ResolveKey__FP3BIGPUlUlPc(lbl_8054DD80, &tmp, 0, 0);
+        if (tmp) LOA_ResolveKey__FP3BIGPUlUlPc(lbl_8054DD80, &tmp, 0, 0);
         if (tmp == 0) {
-            fn_8006D598(lbl_80428130 + 0x00);
-            char* inst = (char*)U32AT(self->a24[i], 0xB8);
-            if (inst) ((ACT_VCall*)inst)->s7();
+            fn_8006D598("Warning: Invalid Sharp Shadow Data\n");
+            if (PTRAT(self->a24[i], 0xB8)) ((ACT_VCall*)PTRAT(self->a24[i], 0xB8))->s7();
             if (self->a24[i]) ((ACT_VCall*)self->a24[i])->s0(1);
             ACT_ROW_REMOVE(i, self->a28, self->a24, self->n20);
             i--;
-            continue;
-        }
-        self->a28[i] = (unsigned long)((ACT_VCall*)tmp)->s24();
-        char* ent = (char*)self->a24[i];
-        char* inst = PTRAT(ent, 0xB8);
-        if (!inst) {
-            fn_800073FC(lbl_80428130 + 0x24);
-            if (self->a24[i]) ((ACT_VCall*)self->a24[i])->s0(1);
-            ACT_ROW_REMOVE(i, self->a28, self->a24, self->n20);
-            i--;
-            continue;
-        }
-        if (U32AT(inst, 0x24) == 0) {
-            ((ACT_VCall*)inst)->s7();
-            if (self->a24[i]) ((ACT_VCall*)self->a24[i])->s0(1);
-            ACT_ROW_REMOVE(i, self->a28, self->a24, self->n20);
-            i--;
-            continue;
-        }
-        {
-            void* src = (void*)self->a28[i];
-            if (self->kind > 1) {
-                MTH_tt_TrMatrix m;
-                memcpy(&m, ent + 0x28, 0x90);
-                Duplicate__18K3D_VisualInstanceFRC18K3D_VisualInstance((void*)self->a24[i], src);
-                ((K3D_GraphicInstance*)self->a24[i])->SetMatrix(m);
-            } else {
-                Duplicate__18K3D_VisualInstanceFRC18K3D_VisualInstance((void*)self->a24[i], src);
-            }
-        }
-        ent = (char*)self->a24[i];
-        U32AT(ent, 0x8) &= ~7u;
-        U32AT(ent, 0xB8) = (unsigned long)inst;
-        U32AT(ent, 0xBC) = (unsigned long)inst;
-        void* mgr = PTRAT(lbl_8054E178, 0x19E58);
-        SetVertexFormat__23K3D_VertexFormatManagerFPP16K3D_VertexFormatP16K3D_VertexFormat(mgr, ent + 0x148, (void*)U32AT(inst, 0x9C));
-        U32AT(ent, 0xC4) = 0x74805003;
-        U32AT(ent, 0x14) = 0x74805003;
-        U32AT(ent, 0x8) |= 0x20000;
-        char* src28 = (char*)self->a28[i];
-        if (U32AT(src28, 0x134) == 0) {
-            U32AT(src28, 0x134) = (unsigned long)ent;
         } else {
-            if (self->a24[i]) ((ACT_VCall*)self->a24[i])->s0(1);
-            ACT_ROW_REMOVE(i, self->a28, self->a24, self->n20);
-            i--;
+            self->a28[i] = (unsigned long)((ACT_VCall*)tmp)->s24();
+            inst = PTRAT(self->a24[i], 0xB8);
+            if (inst) {
+                if (U32AT(inst, 0x24) == 0) {
+                    ((ACT_VCall*)inst)->s7();
+                    if (self->a24[i]) ((ACT_VCall*)self->a24[i])->s0(1);
+                    ACT_ROW_REMOVE(i, self->a28, self->a24, self->n20);
+                    i--;
+                } else {
+                    if (self->kind > 1) {
+                        MTH_tt_TrMatrix m;
+                        memcpy(&m, (char*)self->a24[i] + 0x28, 0x90);
+                        Duplicate__18K3D_VisualInstanceFRC18K3D_VisualInstance((void*)self->a24[i], (void*)self->a28[i]);
+                        ((K3D_GraphicInstance*)self->a24[i])->SetMatrix(m);
+                    } else {
+                        Duplicate__18K3D_VisualInstanceFRC18K3D_VisualInstance((void*)self->a24[i], (void*)self->a28[i]);
+                    }
+                    U32AT(self->a24[i], 0x8) &= ~7u;
+                    U32AT(self->a24[i], 0xB8) = (unsigned long)inst;
+                    U32AT(self->a24[i], 0xBC) = (unsigned long)inst;
+                    SetVertexFormat__23K3D_VertexFormatManagerFPP16K3D_VertexFormatP16K3D_VertexFormat(
+                        PTRAT(lbl_8054E178, 0x19E58), (char*)self->a24[i] + 0x148, (void*)U32AT(inst, 0x9C));
+                    U32AT(self->a24[i], 0xC4) = 0x74805003;
+                    U32AT(self->a24[i], 0x14) = 0x74805003;
+                    U32AT(self->a24[i], 0x8) |= 0x20000;
+                    if (U32AT(self->a28[i], 0x134) == 0) {
+                        U32AT(self->a28[i], 0x134) = self->a24[i];
+                    } else {
+                        if (self->a24[i]) ((ACT_VCall*)self->a24[i])->s0(1);
+                        ACT_ROW_REMOVE(i, self->a28, self->a24, self->n20);
+                        i--;
+                    }
+                }
+            } else {
+                fn_800073FC("Warning: Sharp Shadow has no geometric data\n");
+                if (self->a24[i]) ((ACT_VCall*)self->a24[i])->s0(1);
+                ACT_ROW_REMOVE(i, self->a28, self->a24, self->n20);
+                i--;
+            }
         }
     }
 
-    // Pass 2 (kind > 3): rows of (a40 = source key, a3C = instance).
+    // Pass 2 (kind > 3, shadow volumes): rows of (a40 = source key, a3C = instance).
     if (self->kind > 3) {
         for (i = 0; i < self->n38; i++) {
             unsigned long tmp = self->a40[i];
-            unsigned long key = tmp;
-            if (key) LOA_ResolveKey__FP3BIGPUlUlPc(lbl_8054DD80, &tmp, 0, 0);
             if (tmp == 0) {
-                fn_800073FC(lbl_80428130 + 0x54);
+                fn_800073FC("Warning: Invalid Shadow Volume Caster Data\n");
                 ACT_ROW_REMOVE(i, self->a40, self->a3C, self->n38);
                 i--;
-                continue;
+            } else {
+                LOA_ResolveKey__FP3BIGPUlUlPc(lbl_8054DD80, &tmp, 0, 0);
+                if (tmp == 0) {
+                    fn_800073FC("Warning: Invalid Shadow Volume Caster Data\n");
+                    ACT_ROW_REMOVE(i, self->a40, self->a3C, self->n38);
+                    i--;
+                } else {
+                    self->a40[i] = (unsigned long)((ACT_VCall*)tmp)->s24();
+                    vol = PTRAT(self->a3C[i], 0xB8);
+                    if (vol) {
+                        MTH_tt_TrMatrix m;
+                        memcpy(&m, (char*)self->a3C[i] + 0x28, 0x90);
+                        Duplicate__18K3D_VisualInstanceFRC18K3D_VisualInstance((void*)self->a3C[i], (void*)self->a40[i]);
+                        ((K3D_GraphicInstance*)self->a3C[i])->SetMatrix(m);
+                        U32AT(self->a40[i], 0x138) = self->a3C[i];
+                        U32AT(self->a3C[i], 0xB8) = (unsigned long)vol;
+                        U32AT(self->a3C[i], 0xBC) = (unsigned long)vol;
+                        SetVertexFormat__23K3D_VertexFormatManagerFPP16K3D_VertexFormatP16K3D_VertexFormat(
+                            PTRAT(lbl_8054E178, 0x19E58), (char*)self->a3C[i] + 0x148, (void*)U32AT(vol, 0x9C));
+                        U32AT(self->a3C[i], 0xC4) = 0x64805007;
+                        U32AT(self->a3C[i], 0x14) = 0x64805007;
+                        U32AT(self->a3C[i], 0x8) |= 0x20000;
+                        U32AT(self->a3C[i], 0x12C) = 1;
+                    } else {
+                        fn_800073FC("Warning: Shadow Volume has no geometric data\n");
+                        if (self->a3C[i]) ((ACT_VCall*)self->a3C[i])->s0(1);
+                        ACT_ROW_REMOVE(i, self->a40, self->a3C, self->n38);
+                        i--;
+                    }
+                }
             }
-            self->a40[i] = (unsigned long)((ACT_VCall*)tmp)->s24();
-            char* ent = (char*)self->a3C[i];
-            char* r26 = PTRAT(ent, 0xB8);
-            if (!r26) {
-                fn_800073FC(lbl_80428130 + 0x80);
-                if (self->a3C[i]) ((ACT_VCall*)self->a3C[i])->s0(1);
-                ACT_ROW_REMOVE(i, self->a40, self->a3C, self->n38);
-                i--;
-                continue;
-            }
-            {
-                MTH_tt_TrMatrix m;
-                memcpy(&m, ent + 0x28, 0x90);
-                Duplicate__18K3D_VisualInstanceFRC18K3D_VisualInstance((void*)self->a3C[i], (void*)self->a40[i]);
-                ((K3D_GraphicInstance*)self->a3C[i])->SetMatrix(m);
-            }
-            U32AT(self->a40[i], 0x138) = self->a3C[i];
-            ent = (char*)self->a3C[i];
-            U32AT(ent, 0xB8) = (unsigned long)r26;
-            U32AT(ent, 0xBC) = (unsigned long)r26;
-            void* mgr = PTRAT(lbl_8054E178, 0x19E58);
-            SetVertexFormat__23K3D_VertexFormatManagerFPP16K3D_VertexFormatP16K3D_VertexFormat(mgr, ent + 0x148, (void*)U32AT(r26, 0x9C));
-            U32AT(ent, 0xC4) = 0x64805007;
-            U32AT(ent, 0x14) = 0x64805007;
-            U32AT(ent, 0x8) |= 0x20000;
-            U32AT(ent, 0x12C) = 1;
         }
     }
 
@@ -553,3 +588,4 @@ extern "C" void fn_80180F30(void* selfp) {
     }
     fn_80180630(self, 0);
 }
+#pragma pop
