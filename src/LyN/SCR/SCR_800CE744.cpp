@@ -143,8 +143,12 @@ struct SCR_DS_ {
 // SCR base: the base constructor is still unnamed (fn_80120F20)
 struct SCR_Base_ { SCR_Base_() { fn_80120F20(this); } };
 
-// +0xF4 member: a 0x6C-byte object whose dtor is fn_80025044(this, flag)
-struct SCR_F4_ { char pad[0x6C]; };
+// +0xF4 member: a 0x6C-byte object (ctor fn_80025884). Its class's dtor is inline and calls the base dtor
+// fn_80025044 (an empty dtor: this check + delete when flag > 0) with flag 0.
+struct SCR_F4_ {
+    char pad[0x6C];
+    ~SCR_F4_() { fn_80025044(this, 0); }
+};
 
 // Script API: SCR class (0x180 bytes). The vtable has 60 slots: slot 0 = virtual dtor, 4, 25 (po_Duplicate's factory)
 // and 52 are called from this file; the rest are unnamed fillers.
@@ -189,12 +193,12 @@ struct SCR : SCR_Base_ {
     unsigned long uE8;               // +0xE8
     unsigned long uEC;               // +0xEC
     unsigned long uF0;               // +0xF0
-    char aF4[0x6C];                  // +0xF4 (fn_800258C0 array object)
+    SCR_F4_ aF4;                     // +0xF4 (fn_800258C0 array object)
     void* handle160;                 // +0x160
     unsigned long u164;              // +0x164
     unsigned long u168;              // +0x168
     unsigned long u16C;              // +0x16C
-    char vec170raw[0x0C];           // +0x170: TOOvector<void**,Ul,0> storage (cast in the ctor and the dtor)
+    TOOvector<void**, unsigned long, 0> vec170;  // +0x170
     void* res17C;                    // +0x17C
 
     SCR();
@@ -226,16 +230,16 @@ void SCR_ApplyUniverse() {
 }
 
 // ---- 800CE750: SCR_LoadGlobalLibrary() ----------------------------------------------------------------------
-// NONMATCHING: 99.7% register allocation of the record loops (logic verified)
 void SCR_LoadGlobalLibrary() {
+    unsigned long j;
     lbl_8054DDE0.count = 0;
     lbl_8054DDE0.arr = 0;
     long key = CFG_GetKey(lbl_80426FC0, 0);
     if (key == 0) {
         return;
     }
-    i64_ ret = fn_8002B628(lbl_8054DD80, key);
-    i64_ pos = ret;
+    i64_ pos;
+    pos = fn_8002B628(lbl_8054DD80, key);
     if (pos.hi == 0xFFFFFFFF) {
         return;
     }
@@ -244,15 +248,15 @@ void SCR_LoadGlobalLibrary() {
     if (recs == 0) {
         return;
     }
-    for (unsigned long j = 0; j < cnt; j++) {
+    for (j = 0; j < cnt; j++) {
         if (recs[j].w0 != 0 && (recs[j].w4 & 0x10000000) == 0 && recs[j].w8 == 0xFFFFFFFF) {
             lbl_8054DDE0.count = lbl_8054DDE0.count + 1;
         }
     }
     if (lbl_8054DDE0.count != 0) {
         lbl_8054DDE0.arr = (SCR_tt_ProcedureList_**)fn_800400DC(lbl_804A807C, lbl_8054DDE0.count << 2, 1);
-        unsigned long idx = 0;
-        for (unsigned long j = 0; j < cnt; j++) {
+        unsigned long idx;
+        for (j = 0, idx = 0; j < cnt; j++) {
             if (recs[j].w0 != 0 && (recs[j].w4 & 0x10000000) == 0 && recs[j].w8 == 0xFFFFFFFF) {
                 unsigned long k = idx;
                 idx = idx + 1;
@@ -260,7 +264,7 @@ void SCR_LoadGlobalLibrary() {
             }
         }
         LOA_Resolve(lbl_8054DD80, 0);
-        for (unsigned long j = 0; j < lbl_8054DDE0.count; j++) {
+        for (j = 0; j < lbl_8054DDE0.count; j++) {
             if (lbl_8054DDE0.arr[j] != 0) {
                 SCR_InitGlobalLibrary(lbl_8054DDE0.arr[j]);
             }
@@ -286,11 +290,10 @@ void SCR_ReloadGlobalLibrary() {
 
 // ---- 800CE9BC: SCR::SCR() -----------------------------------------------------------------------------------
 SCR::SCR() {
-    fn_80025884(aF4);
-    TOOvector<void**, unsigned long, 0>* vv = (TOOvector<void**, unsigned long, 0>*)vec170raw;
-    vv->data = 0;
-    vv->count = 0;
-    vv->maxSize = 0;
+    fn_80025884(&aF4);
+    vec170.data = 0;
+    vec170.count = 0;
+    vec170.maxSize = 0;
     h0A = 0;
     ds = 0;
     uE8 = 0;
@@ -340,22 +343,22 @@ int TOOvector<T, U, N>::SetMaxSize(U n) {
 }
 
 // ---- 800CEB7C: SCR::~SCR() ----------------------------------------------------------------------------------
-// NONMATCHING: 87.2% logic exact; only the vptr store at the top is extra. Diagnosis: CW omits the dtor vptr store only
-// when the dtor body is EMPTY (verified: real TOOvector member + empty body drops it). The target's guarded
-// fn_80025044(this+0xF4, 0) (null check + flag 0, member dtors get -1 and no check) is the compiler-generated call of a
-// BASE-class dtor at offset 0xF4 (SCR : <polymorphic base 0..0xF4>, <array class 0x6C>). It can only match once
-// fn_80025044 carries its real C++ dtor name (a lead rename); until then the explicit calls below keep the exact logic.
+// Empty body: CW then omits the vptr store. Members are destroyed in reverse order: the TOOvector at +0x170
+// (flag -1), then the +0xF4 object, whose class has an inline dtor that calls its base dtor fn_80025044(this, 0)
+// (still unnamed): inlined with the compiler's this != 0 guard. always_inline forces that inlining (an unreferenced
+// weak copy __dt__7SCR_F4_Fv is still emitted).
+#pragma push
+#pragma always_inline on
 SCR::~SCR() {
-    ((TOOvector<void**, unsigned long, 0>*)vec170raw)->~TOOvector();
-    if (aF4 != 0) fn_80025044(aF4, 0);
 }
+#pragma pop
 
 // ---- 800CEBF0: SCR::po_GetNewSCRInstance(OBJ*, MDF*) --------------------------------------------------------
-// NONMATCHING: 97.7% branch layout of the m == 0 test (target has beq + b)
 SCR* SCR::po_GetNewSCRInstance(OBJ* o, MDF* m) {
     MEM_M_PushExt(1);
-    SCR* s = (SCR*)m;
+    SCR* s;
     if (m != 0) {
+        s = (SCR*)m;
     } else {
         s = (SCR*)SCR_HeapAlloc(0x180);
         s = new (s) SCR();
@@ -405,37 +408,31 @@ extern "C" unsigned long fn_800CED10(SCR_tt_Var_* v, SCR_tt_DescElem_* e) {
 }
 
 // ---- 800CED78: SCR_DuplicateInVars(SCR_tt_Var_*, unsigned char* base): register the references of the copy --------
-#define SCR_ELEM(k) ((SCR_tt_DescElem_*)((char*)v->elems + (k)))
-// NONMATCHING: 97.8% register allocation of the loop counters (logic verified)
 void SCR_DuplicateInVars(SCR_tt_Var_* v, unsigned char* base) {
-    unsigned long i = 0;
-    unsigned long eo = 0;
-    for (; i < v->count; i++, eo += 0x2C) {
-        if (SCR_ELEM(eo)->tag == 0x2F0000) {
-            unsigned char* dst = base + SCR_ELEM(eo)->off;
-            if (SCR_ELEM(eo)->sub != 0) {
-                unsigned long j = 0;
-                for (; j < SCR_ELEM(eo)->size / SCR_ELEM(eo)->sub->stride; j++) {
-                    SCR_DuplicateInVars(SCR_ELEM(eo)->sub, dst + j * SCR_ELEM(eo)->sub->stride);
+    for (unsigned long i = 0; i < v->count; i++) {
+        unsigned long j;
+        unsigned char* dst;
+        if (v->elems[i].tag == 0x2F0000) {
+            dst = base + v->elems[i].off;
+            if (v->elems[i].sub != 0) {
+                for (j = 0; j < v->elems[i].size / v->elems[i].sub->stride; j++) {
+                    SCR_DuplicateInVars(v->elems[i].sub, dst + j * v->elems[i].sub->stride);
                 }
             }
-        } else if (SCR_ELEM(eo)->tag == 0x210000 || SCR_ELEM(eo)->tag == 0x370000 ||
-                   SCR_ELEM(eo)->tag == 0x4A0000 || SCR_ELEM(eo)->tag == 0x4C0000 ||
-                   SCR_ELEM(eo)->tag == 0x690000) {
-            void** p = (void**)(base + SCR_ELEM(eo)->off);
-            unsigned long j = 0;
-            for (; j < (SCR_ELEM(eo)->size >> 2); j++) {
-                if (p[j] != 0) {
-                    LOA_AddRefToAddress(p[j], 1);
+        } else if (v->elems[i].tag == 0x210000 || v->elems[i].tag == 0x370000 ||
+                   v->elems[i].tag == 0x4A0000 || v->elems[i].tag == 0x4C0000 ||
+                   v->elems[i].tag == 0x690000) {
+            dst = base + v->elems[i].off;
+            for (j = 0; j < (v->elems[i].size >> 2); j++) {
+                if (((void**)dst)[j] != 0) {
+                    LOA_AddRefToAddress(((void**)dst)[j], 1);
                 }
             }
         }
     }
 }
-#undef SCR_ELEM
 
 // ---- 800CEEB4: SCR_DuplicateDescVars(SCR_tt_Var_*): deep copy of a variable descriptor -------------------------------
-// NONMATCHING: 99.8% register allocation of the blob size
 SCR_tt_Var_* SCR_DuplicateDescVars(SCR_tt_Var_* src) {
     if (src == 0) {
         return 0;
@@ -453,8 +450,7 @@ SCR_tt_Var_* SCR_DuplicateDescVars(SCR_tt_Var_* src) {
             d->elems[i].sub = SCR_DuplicateDescVars(src->elems[i].sub);
         }
         if (d->elems[i].name != 0) {
-            unsigned long n = fn_8003C0FC(d->elems[i].name) + 1;
-            d->elems[i].name = (char*)SCR_HeapAlloc(n);
+            d->elems[i].name = (char*)SCR_HeapAlloc(fn_8003C0FC(d->elems[i].name) + 1);
             fn_8003C134(d->elems[i].name, src->elems[i].name);
         }
     }
@@ -472,17 +468,17 @@ SCR_tt_Var_* SCR::pt_DuplicateVars(SCR_tt_Var_* v) {
 }
 
 // ---- 800CF084: SCR::po_Duplicate(OBJ*, unsigned long, MDF*): clone the script instance -----------------------------
-// NONMATCHING: 96.2% register allocation of the accumulators and the list pointer (logic verified)
 SCR* SCR::po_Duplicate(OBJ* o, unsigned long flags, MDF* m) {
+    SCR_DS_* nd;
+    unsigned long sz0 = 0;
+    unsigned long sz4 = 0;
     SCR* n = v25(o, m);
     n->ds = ds;
     LOA_AddRefToAddress(ds, 1);
     n->vars = pt_DuplicateVars(vars);
     n->D0 = D0;
     n->D4 = D4;
-    unsigned long sz0 = 0;
-    unsigned long sz4 = 0;
-    for (SCR_DS_* nd = ds; nd != 0; nd = nd->next) {
+    for (nd = ds; nd != 0; nd = nd->next) {
         if (nd->m != 0) {
             sz0 += nd->m->f1C;
             sz4 += nd->m->f18;
@@ -502,23 +498,22 @@ SCR* SCR::po_Duplicate(OBJ* o, unsigned long flags, MDF* m) {
     n->DC = DC;
     if (D8 != 0) {
         unsigned long total = 0;
-        for (SCR_DS_* nd = ds; nd != 0; nd = nd->next) {
+        for (nd = ds; nd != 0; nd = nd->next) {
             total += nd->n3C;
         }
-        unsigned long bytes = total * 4;
-        n->D8 = (void**)SCR_HeapAlloc(bytes);
-        n->DC = (void**)fn_800400DC(lbl_804A807C, bytes, 1);
-        memcpy(n->D8, D8, bytes);
-        memcpy(n->DC, DC, bytes);
-        fn_800258C0(n->aF4, 4, total, 1);
-        unsigned long idx = 0;
-        for (SCR_DS_* nd = ds; nd != 0; nd = nd->next) {
+        n->D8 = (void**)SCR_HeapAlloc(total * 4);
+        n->DC = (void**)fn_800400DC(lbl_804A807C, total * 4, 1);
+        memcpy(n->D8, D8, total * 4);
+        memcpy(n->DC, DC, total * 4);
+        fn_800258C0(&n->aF4, 4, total, 1);
+        unsigned long idx;
+        for (nd = ds, idx = 0; nd != 0; nd = nd->next) {
             for (unsigned long j = 0; j < nd->cnt; j++) {
                 SCR_DSEnt_* e = nd->arr[j];
                 if (e != 0 && e->y != 0 && e->y->size != 0) {
                     n->D8[idx] = 0;
                     n->DC[idx] = 0;
-                    fn_80025B18(n->aF4, e, &idx);
+                    fn_80025B18(&n->aF4, e, &idx);
                     n->D8[idx] = SCR_HeapAlloc(e->y->size);
                     n->DC[idx] = fn_800400DC(lbl_804A807C, e->y->size, 1);
                     memcpy(n->D8[idx], D8[idx], e->y->size);
@@ -528,7 +523,7 @@ SCR* SCR::po_Duplicate(OBJ* o, unsigned long flags, MDF* m) {
             }
         }
     } else {
-        fn_800258C0(n->aF4, 4, 0, 0);
+        fn_800258C0(&n->aF4, 4, 0, 0);
     }
     n->res17C = 0;
     if (fn_80165678() != 0) {

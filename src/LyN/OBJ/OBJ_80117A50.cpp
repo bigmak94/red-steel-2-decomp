@@ -139,16 +139,19 @@ extern "C" char* fn_80117DA0(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 85.8% vtable call: target keeps the visibility object in r3 for the call, we keep it in r8 (vtable load scheduled first)
+// Visibility object held at OBJ+0x90: one data word, then the vtable pointer at +4.
+class OBJ_VisTester {
+public:
+    char p0[4];
+    virtual void f0(); virtual void f1(); virtual void f2(); virtual void f3(); virtual void f4();
+    virtual void f5(); virtual void f6(); virtual void f7(); virtual void f8();
+    virtual long IsVisible(MTH_tt_TrMatrix* m, long view, char* data, float vis, float scale);   // slot +0x2C
+};
+
 long OBJ_IsVisible_C(OBJ* obj) {
     if (!obj->f90) return 0;
-    typedef long (*VisFn)(void*, MTH_tt_TrMatrix*, long, char*, float, float);
     MTH_tt_TrMatrix* m = fn_8006D108(obj, 1, 1);
-    void* v = obj->f90;
-    char* base = lbl_804C1A18;
-    float vis = *(float*)(base + 0xA8);
-    VisFn f = (VisFn)((void**)(*(void***)((char*)v + 4)))[11];
-    return f(v, m, lbl_8054E190, base + 0x40, vis, 1.0f) != 0;
+    return ((OBJ_VisTester*)obj->f90)->IsVisible(m, lbl_8054E190, lbl_804C1A18 + 0x40, *(float*)(lbl_804C1A18 + 0xA8), 1.0f) != 0;
 }
 
 extern "C" char* fn_80117E68(char* pc) {
@@ -180,20 +183,23 @@ extern "C" char* fn_80117F20(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 92.0% other kept in r30 (target r31) and stack slots of d/M/t differ; M is 0x40 bytes but the target places t at sp+0x48 inside its footprint
+inline MTH_tt_Vector3* OBJ_WorldPos(OBJ* o) { return &fn_8006D108(o, 1, 1)->pos; }
+
+// NONMATCHING: 99.6% other/mopos swapped between r30 and r31 (logic verified)
+// Inverse of the other object's matrix: M = transposed rotation, translation row = M * (-v70); out = M * (pos(obj) - pos(other)).
 void OBJ_LocalPosGet_C(OBJ* obj, OBJ* other, MTH_tt_Vector3* out) {
     MTH_tt_Vector3 d;
-    MTH_tt_Vector3* mopos = &fn_8006D108(other, 1, 1)->pos;
-    MTH_tt_Vector3* mobjpos = &fn_8006D108(obj, 1, 1)->pos;
-    fn_80010CE0(&d, mobjpos, mopos);
-    MTH_tt_TrMatrix* m = fn_8006D108(other, 1, 1);
     MTH_tt_Matrix44 M;
-    MTH_tt_Vector3 t;
-    MTH_Matrix44SetExtra(&M);
-    register const MTH_tt_TrMatrix* _m = m;
-    register MTH_tt_Matrix44* _M = &M;
-    register MTH_tt_Vector3* _t = &t;
-    // rotation rows from horizon/sight/banking (paired-single merges, as in the target), -v70 into t
+    register const MTH_tt_TrMatrix* _m;
+    register MTH_tt_Matrix44* _M;
+    MTH_tt_Vector3* mopos = OBJ_WorldPos(other);
+    fn_80010CE0(&d, OBJ_WorldPos(obj), mopos);
+    _m = fn_8006D108(other, 1, 1);
+    _M = &M;
+    MTH_Matrix44SetExtra(_M);
+    register MTH_tt_Vector3* _t = (MTH_tt_Vector3*)M.m[3];
+    // transposed rotation rows from horizon/sight/banking (paired-single merges, as in the target),
+    // -v70 into the translation row of M
     asm {
         psq_l f3, 0x40(_m), 0, 0;
         psq_l f0, 0x50(_m), 0, 0;
@@ -218,8 +224,8 @@ void OBJ_LocalPosGet_C(OBJ* obj, OBJ* other, MTH_tt_Vector3* out) {
         fneg f0, f0;
         stfs f0, 8(_t);
     }
-    MTH_Matrix44Vec3Transform(&t, &M, &t);
-    MTH_Matrix44Vec3Transform(out, &M, &d);
+    MTH_Matrix44Vec3Transform(_t, _M, _t);
+    MTH_Matrix44Vec3Transform(out, _M, &d);
 }
 
 extern "C" char* fn_80118058(char* pc) {
@@ -231,11 +237,11 @@ extern "C" char* fn_80118058(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 91.8% transform argument scheduled differently (matrix pointer computed after the r5 move)
+inline const MTH_tt_Matrix44* OBJ_RotM44(OBJ* o) { return (const MTH_tt_Matrix44*)&fn_8006D108(o, 1, 1)->horizon; }
+
 void OBJ_LocalPosSet_C(OBJ* obj, OBJ* other, MTH_tt_Vector3* v) {
     MTH_tt_Vector3 t;
-    MTH_tt_TrMatrix* a = fn_8006D108(other, 1, 1);
-    MTH_Matrix44Vec3Transform(&t, (const MTH_tt_Matrix44*)&a->horizon, v);
+    MTH_Matrix44Vec3Transform(&t, OBJ_RotM44(other), v);
     MTH_tt_TrMatrix* m = fn_8006D108(other, 1, 1);
     register MTH_tt_Vector3* _d = &t;
     register const MTH_tt_TrMatrix* _m = m;
