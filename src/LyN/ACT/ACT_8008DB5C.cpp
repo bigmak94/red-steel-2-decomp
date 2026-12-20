@@ -18,7 +18,7 @@
 
 struct ACT_Seg_ { unsigned short kind; unsigned short start; unsigned short len; };
 struct ACT_SegList_ { ACT_Seg_** items; unsigned long count; };
-struct EVE_SignalInterval_ { unsigned long pad0; unsigned short a4; unsigned short c6; unsigned long pad8; unsigned short b12; unsigned short d14; };
+struct EVE_SignalInterval_ { unsigned long pad0; unsigned short a4; unsigned short c6; unsigned long pad8; unsigned short b12; unsigned short d14; unsigned long pad16; };
 
 extern void* lbl_8054DDF0;                  // script-VM globals (see header)
 extern void* lbl_8054DD84;                  // universe (ViD singleton)
@@ -52,7 +52,7 @@ extern "C" void fn_80083814(void* self, long mode, unsigned short frame, long v)
 #define ACT_TAKE_CUR(dst) {     char* s_ = (char*)lbl_8054DDF0 + 0x20000;     unsigned long v_ = *(unsigned long*)(s_ + 0x380c);     if (v_ & 1) {         if (v_ & 0x10000) {             *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DD84 + 0xc) + 0x18, (v_ & 0xffff0000) >> 17, (unsigned short)((v_ & 0xffff) >> 1));         } else {             *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)(s_ + 0x3804) + 0x2c, (v_ & 0xffff0000) >> 17, (unsigned short)((v_ & 0xffff) >> 1));         }     }     dst = *(char**)((char*)lbl_8054DDF0 + 0x2380c);     *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = *(unsigned long*)((char*)lbl_8054DDF0 + 0x23810); }
 
 // Pointer-stack pop written out where the target inlines it (same code as fn_8007E2EC).
-#define ACT_PTR_POP_INLINE(dst) {     unsigned long sp = lbl_8054DE20;     unsigned long n = lbl_8054DE24 - 1;     lbl_8054DE20 = sp - 4;     lbl_8054DE24 = n;     dst = lbl_8054DE1C[n]; }
+#define ACT_PTR_POP_INLINE(dst) {     lbl_8054DE20 -= 4;     dst = lbl_8054DE1C[--lbl_8054DE24]; }
 
 // ---- 0x8008DB5C: native, pushes the 32-bit word at +0x114 of the current ACT
 extern "C" char* fn_8008DB5C(char* pc) {
@@ -71,7 +71,6 @@ extern "C" char* fn_8008DC2C(char* pc) {
 }
 
 // ---- 0x8008DD00: ACT_CurSignalGet_C(ACT*, long): frame of the signal found for key at the slot's frame (-1 if none)
-// NONMATCHING: 96% block layout of the signal-found tail; target keeps the frame in r0 across the track load
 long ACT_CurSignalGet_C(ACT* self, long key) {
     char* owner = PTRAT(PTRAT(self, 0x30), 0);
     if (owner == 0 || (U32AT(owner, 8) & 2) == 0) return -1;
@@ -82,7 +81,7 @@ long ACT_CurSignalGet_C(ACT* self, long key) {
     void* sig;
     if (b_GetSignalAtFrame__3EVEFRC18EVE_tt_SignalTrackUsRP13EVE_tt_Signal(track, frame, &sig)) {
         unsigned short id = U16AT(sig, 0);
-        if (id != 0xffff) return id;
+        return id != 0xffff ? id : -1;
     }
     return -1;
 }
@@ -98,37 +97,32 @@ extern "C" char* fn_8008DDD0(char* pc) {
 
 // ---- 0x8008DEAC: finds the signals around the frame of the slot's track; writes the two signal frames and a blend
 // ratio; returns 1 when both signal frames exist.
-// NONMATCHING: 96% float register allocation; target lays out the owner early-returns differently (12 bytes over)
 extern "C" long fn_8008DEAC(ACT* self, unsigned long key, long* outA, long* outB, float* outC) {
-    long a = -1;
-    *outA = a;
-    *outB = a;
+    long a;
+    *outA = -1;
+    *outB = -1;
     *outC = 1.0f;
     char* owner = PTRAT(PTRAT(self, 0x30), 0);
-    if (owner == 0 || (U32AT(owner, 8) & 2) == 0) return 0;
-    if (U32AT(PTRAT(owner, 0x10), 4) == 0) return 0;
+    if (owner == 0 || (U32AT(owner, 8) & 2) == 0 || U32AT(PTRAT(owner, 0x10), 4) == 0) return 0;
     void* track = pt_FindSignalTrack__3EVEFRC23EVE_tt_ListSignalTracksUl(PTRAT(owner, 0x10), key);
     if (track == 0) return 0;
     float t = fn_80196C68(owner, PTRAT(self, 0x30) + 4, 0);
     unsigned short frame = fn_80085200((unsigned short)U8AT(owner, 0xc), 1);
     EVE_SignalInterval_ iv;
     if (!b_GetSignalsAroundFrame__3EVEFRC18EVE_tt_SignalTrackUsR21EVE_tt_SignalInterval(track, frame, &iv)) return 0;
-    if (iv.a4 < 0xffff) a = iv.a4;
+    a = iv.a4 < 0xffff ? iv.a4 : -1;
     *outA = a;
-    long b = -1;
-    if (iv.b12 < 0xffff) b = iv.b12;
+    long b = iv.b12 < 0xffff ? iv.b12 : -1;
     *outB = b;
     if (iv.d14 != iv.c6) {
-        float o = t - (float)iv.c6 / (float)U8AT(owner, 0xc);
-        *outC = o;
-        *outC = o / ((float)(unsigned short)(iv.d14 - iv.c6) / (float)U8AT(owner, 0xc));
+        *outC = t - (float)iv.c6 / (float)U8AT(owner, 0xc);
+        *outC /= ((float)(unsigned short)(iv.d14 - iv.c6) / (float)U8AT(owner, 0xc));
     }
     if (*outA == -1 || *outB == -1) return 0;
     return 1;
 }
 
 // ---- 0x8008E080: native, pops two pointers and a key, pushes fn_8008DEAC(current ACT, key, ...)
-// NONMATCHING: 99% pointer-stack pop register order
 extern "C" char* fn_8008E080(char* pc) {
     long key;
     void* p30;
@@ -147,16 +141,20 @@ extern "C" char* fn_8008E080(char* pc) {
 // ---- 0x8008E19C: does any segment of the list for (key, kind) overlap [lo, hi]
 extern "C" long fn_8008E254(char* table, unsigned long key, void** out);
 
-// NONMATCHING: 92% loop index: target walks the segment array with a byte offset (register allocation)
 extern "C" long fn_8008E19C(char* self, unsigned long key, unsigned long kind, unsigned long lo, unsigned long hi) {
     void* list;
+    unsigned long i = 0;
+    ACT_SegList_* sl;
+    unsigned long st;
+    ACT_Seg_* sg;
     if (!fn_8008E254(self + 0xe8, key, &list)) return 0;
-    ACT_SegList_* sl = (ACT_SegList_*)list;
-    for (unsigned long i = 0; i < sl->count; i++) {
-        ACT_Seg_* sg = sl->items[i];
+    sl = (ACT_SegList_*)list;
+    for (; i < sl->count; i++) {
+        sg = sl->items[i];
         if (sg->kind != (unsigned short)kind) continue;
-        if (sg->start > (unsigned short)hi) continue;
-        if ((long)(sg->start + sg->len - 1) < (long)(unsigned short)lo) continue;
+        st = sg->start;
+        if (st > (unsigned short)hi) continue;
+        if ((long)(st + sg->len - 1) < (long)(unsigned short)lo) continue;
         return 1;
     }
     return 0;

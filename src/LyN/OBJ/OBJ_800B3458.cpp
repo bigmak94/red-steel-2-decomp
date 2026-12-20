@@ -5,8 +5,8 @@
 struct MTH_tt_Vector3 { float x, y, z; };
 struct MTH_tt_Box { MTH_tt_Vector3 center; MTH_tt_Vector3 lo; MTH_tt_Vector3 hi; };   // 0x24
 
-// TOOarr {data, stride, x8, count}: 16 bytes
-struct TOOarr { void* data; unsigned long stride; unsigned long x8; unsigned long count; };
+// TOOarr {data, stride, x8, count, x10}: 20 bytes (a stack TOOarr takes a 0x14-byte slot)
+struct TOOarr { void* data; unsigned long stride; unsigned long x8; unsigned long count; unsigned long x10; };
 
 struct OBJHie { void* f0; };                  // OBJ hierarchy link: first word = owner OBJ*
 struct OBJ {
@@ -54,7 +54,6 @@ struct TOOvector {
 // GRP_tt_Struct: TOOarr at 0x00, TOOvector<unsigned short, unsigned long, 0> at 0x14, two shorts at 0x20/0x22
 struct GRP_tt_Struct {
     TOOarr arr;
-    char pad0[4];
     TOOvector<unsigned short, unsigned long, 0> vec;
     unsigned short s20;
     unsigned short s22;
@@ -93,21 +92,23 @@ extern "C" long fn_800B45C0(OBJ* o);
 extern "C" void fn_800B43B4(OBJ* o, TOOarr* list, unsigned long flag);
 extern "C" long fn_800B3DCC(TOOarr* list, MTH_tt_Box* box);
 extern "C" void fn_800B4364(MTH_tt_Vector3* v, const float* m);
-extern "C" void fn_8011D314(void* p);
+extern "C" void fn_8011D314(void* p, OBJ* child);
 extern "C" void fn_8011D2E8(void* p, OBJ* child);
 extern "C" void fn_800B48B0(OBJ* owner, OBJ* child);
 extern "C" void fn_800B47C8(MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
 extern "C" void fn_800B44F0(POMod* m, TOOarr* list, unsigned long arg);
 extern "C" char* fn_8006D108(void* o, long a, long b);
 extern "C" void fn_80017540(void* v, float x, float y, float z);
+struct OBJ_Mat { char pad[0x80]; MTH_tt_Vector3 pos; };   // transform block of an OBJ: translation at +0x80
+inline MTH_tt_Vector3* OBJ_WorldPos(OBJ* o) { return &((OBJ_Mat*)fn_8006D108(o, 1, 1))->pos; }
 void MTH_ComputeMinMaxBox(MTH_tt_Box* acc, MTH_tt_Box* b);
 void MTH_Vec3AddEqual(MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
 
 // Element search: index of the first element equal to key, or -1 (unsigned: the callers compare it with -1).
-// NONMATCHING: 99.4% register allocation of the search loop
 extern "C" unsigned long fn_800B3458(TOOarr* a, unsigned long key) {
     for (unsigned long i = 0; i < a->count; i++) {
-        if (*(unsigned long*)((char*)a->data + i * a->stride) == key) {
+        unsigned long v = *(unsigned long*)((char*)a->data + i * a->stride);
+        if (v == key) {
             return i;
         }
     }
@@ -116,7 +117,6 @@ extern "C" unsigned long fn_800B3458(TOOarr* a, unsigned long key) {
 
 // Builds a GRP from the child records of an OBJ (12-byte records {element, -, short}), each element goes through
 // fn_800312A4 with the base of the OBJ hierarchy.
-// NONMATCHING: 99.6% register allocation of the record loop
 extern "C" GRP_tt_Struct* fn_800B349C(OBJ* a) {
     unsigned long cnt;
     char* rec = (char*)fn_8003101C(lbl_8054DD80, a, &cnt, 1, 0, -1);
@@ -132,13 +132,17 @@ extern "C" GRP_tt_Struct* fn_800B349C(OBJ* a) {
     g->vec.SetMaxSize(cnt);
     g->s20 = 0;
     g->s22 = 0;
-    void* base = *(void**)((char*)lbl_8054DD84 + 0xc);
-    if (a->hie8 != 0) {
-        base = a->hie8;
+    // the parameter variable is reused for the hierarchy base (shares its register, as in the target)
+    OBJHie* h = a->hie8;
+    a = (OBJ*)*(void**)((char*)lbl_8054DD84 + 0xc);
+    if (h != 0) {
+        a = (OBJ*)h;
     }
-    for (unsigned long i = 0; i < cnt; i++) {
-        unsigned long* r = (unsigned long*)(rec + i * 12);
-        fn_800312A4(r[0], (char*)g->arr.data + i * g->arr.stride, (void*)fn_80113E74, base, 0);
+    unsigned long* r;
+    unsigned long i = 0;
+    for (; i < cnt; i++) {
+        r = (unsigned long*)(rec + i * 12);
+        fn_800312A4(r[0], (char*)g->arr.data + i * g->arr.stride, (void*)fn_80113E74, a, 0);
         unsigned short sv = (unsigned short)r[2];
         fn_800B3684(&g->vec, &sv);
     }
@@ -228,12 +232,12 @@ extern "C" GRP_tt_Struct* fn_800B3784(OBJ* a) {
 }
 
 // Sets the flag word (s22) and calls AfterLoadingPass2 on every element.
-// NONMATCHING: 98.8% loop scheduling of the flag walk
 extern "C" void fn_800B3878(GRP_tt_Struct* s) {
     if (s->s22 == 0) {
         s->s22 = 1;
+        unsigned long i = 0;
         unsigned long n = s->arr.count;
-        for (unsigned long i = 0; i < n; i++) {
+        for (; i < n; i++) {
             OBJ* e = *(OBJ**)((char*)s->arr.data + i * s->arr.stride);
             if (e != 0) {
                 e->AfterLoadingPass2();
@@ -270,12 +274,12 @@ extern "C" void fn_800B38E8(GRP_tt_Struct* s, unsigned long flag) {
 }
 
 // Calls fn_80137B4C on every element of a GRP, then fn_800B38E8 (which returns at once: s20 is already set).
-// NONMATCHING: 99.0% register allocation of the element loop
 extern "C" void fn_800B39E4(GRP_tt_Struct* s, unsigned long flag) {
     if (s->s20 == 0) {
         s->s20 = 1;
+        unsigned long i = 0;
         unsigned long n = s->arr.count;
-        for (unsigned long i = 0; i < n; i++) {
+        for (; i < n; i++) {
             fn_80137B4C(lbl_8054DD84, lbl_8054DD80, (char*)s->arr.data + i * s->arr.stride, 0, 0);
         }
         fn_800B38E8(s, flag);
@@ -284,60 +288,61 @@ extern "C" void fn_800B39E4(GRP_tt_Struct* s, unsigned long flag) {
 
 // Syncs the element list of dst to src: elements missing in dst are appended (with their short), elements of src
 // whose owner is not in src are removed from src, and the hierarchy of the others is destroyed.
-// NONMATCHING: 97.2% list sync: block layout and one extra byte of frame
+// NONMATCHING: 98.2% list sync: only the scheduling of the first `lwz r3,0xc(r28)` against `li r31,0` differs
+// (the target jumps straight back to the loop top after HieDestroy / the index jump, without re-testing the counts)
 extern "C" void fn_800B3A6C(GRP_tt_Struct* dst, GRP_tt_Struct* src) {
     fn_800B3188(dst);
     unsigned long i = 0;
     if (dst->arr.count != src->arr.count) {
-        do {
-            OBJ* e = *(OBJ**)((char*)src->arr.data + i * src->arr.stride);
-            if (fn_800B3458(&dst->arr, (unsigned long)e) == -1) {
-                unsigned short sv = ((unsigned short*)src->vec.data)[i];
-                if (e->hie8 != 0 && e->hie8->f0 != 0) {
-                    unsigned long idx2 = fn_800B3458(&src->arr, (unsigned long)e->hie8->f0);
-                    if (idx2 == -1) {
-                        fn_80025548(src, i);
-                        if (i != src->vec.count - 1) {
-                            memcpy((char*)src->vec.data + i * 2, (char*)src->vec.data + (src->vec.count - 1) * 2, 2);
-                        }
-                        fn_800B3744(&src->vec, src->vec.count - 1);
-                        i--;
-                        goto advance;
+    top:
+        OBJ* e = *(OBJ**)((char*)src->arr.data + i * src->arr.stride);
+        if (fn_800B3458(&dst->arr, (unsigned long)e) == -1) {
+            unsigned short sv = ((unsigned short*)src->vec.data)[i];
+            if (e->hie8 != 0 && e->hie8->f0 != 0) {
+                unsigned long idx2 = fn_800B3458(&src->arr, (unsigned long)e->hie8->f0);
+                if (idx2 == -1) {
+                    fn_80025548(src, i);
+                    if (i != src->vec.count - 1) {
+                        memcpy((char*)src->vec.data + i * 2, (char*)src->vec.data + (src->vec.count - 1) * 2, 2);
                     }
-                    if (sv == 0) {
-                        e->HieDestroy(1, 1);
-                        continue;
-                    }
-                    if (fn_800B3458(&dst->arr, (unsigned long)e->hie8->f0) == -1) {
-                        i = idx2;
-                        continue;
-                    }
+                    fn_800B3744(&src->vec, src->vec.count - 1);
+                    i--;
+                    goto advance;
                 }
-                fn_80025230(&dst->arr, &e);
-                int ok;
-                if (dst->vec.data == 0 || dst->vec.count == dst->vec.maxSize) {
-                    unsigned long nm = (dst->vec.maxSize * 3) / 2 + 4;
-                    if (nm > dst->vec.maxSize * 2) {
-                        nm = dst->vec.maxSize * 2;
-                    }
-                    if (nm < 4) {
-                        nm = 4;
-                    }
-                    ok = dst->vec.SetMaxSize(nm);
-                } else {
-                    ok = 1;
+                if (sv == 0) {
+                    e->HieDestroy(1, 1);
+                    goto top;
                 }
-                if (ok != 0) {
-                    dst->vec.data[dst->vec.count] = sv;
-                    fn_800B3744(&dst->vec, dst->vec.count + 1);
+                if (fn_800B3458(&dst->arr, (unsigned long)e->hie8->f0) == -1) {
+                    i = idx2;
+                    goto top;
                 }
             }
-        advance:
-            i++;
-            if (i == src->arr.count) {
-                i = 0;
+            fn_80025230(&dst->arr, &e);
+            int ok;
+            if (dst->vec.data == 0 || dst->vec.count == dst->vec.maxSize) {
+                unsigned long nm = (dst->vec.maxSize * 3) / 2 + 4;
+                if (nm > dst->vec.maxSize * 2) {
+                    nm = dst->vec.maxSize * 2;
+                }
+                if (nm < 4) {
+                    nm = 4;
+                }
+                ok = dst->vec.SetMaxSize(nm);
+            } else {
+                ok = 1;
             }
-        } while (dst->arr.count != src->arr.count);
+            if (ok != 0) {
+                dst->vec.data[dst->vec.count] = sv;
+                fn_800B3744(&dst->vec, dst->vec.count + 1);
+            }
+        }
+    advance:
+        i++;
+        if (i == src->arr.count) {
+            i = 0;
+        }
+        if (dst->arr.count != src->arr.count) goto top;
     }
 }
 
@@ -364,7 +369,6 @@ extern "C" void fn_800B3C54(GRP_tt_Struct* s) {
 }
 
 // Element bounds of one OBJ: its own OOBox when it has no children, otherwise the box of its child list (fn_800B3DCC).
-// NONMATCHING: 99.9% register allocation of the list temp
 extern "C" long fn_800B3D10(OBJ* o, MTH_tt_Box* box) {
     TOOarr list;
     fn_80025028(&list);
@@ -455,12 +459,35 @@ extern "C" long fn_800B3DCC(TOOarr* list, MTH_tt_Box* box) {
 }
 
 // Point transform: v = v * M (3x4 rows of 0x10 bytes, the rows are indexed by v's components) + the vector at M+0x80.
-// Paired-single math: asm block with register operands, the tail call to MTH_Vec3AddEqual is a plain call.
-#define GRP_M_VecMulMat34(v, m) { register MTH_tt_Vector3* _v = (v); register const float* _m = (m); asm { psq_l f4, 0(_v), 0, 0; psq_l f1, 0(_m), 0, 0; psq_l f3, 8(_v), 1, 0; ps_muls0 f0, f1, f4; psq_l f1, 0x10(_m), 0, 0; ps_madds1 f2, f1, f4, f0; psq_l f1, 0x20(_m), 0, 0; ps_madds0 f0, f1, f3, f2; psq_st f0, 0(_v), 0, 0; psq_l f2, 0x8(_m), 1, 0; psq_l f0, 0x18(_m), 1, 0; ps_merge00 f1, f2, f0; psq_l f0, 0x28(_m), 1, 0; ps_mul f2, f4, f1; ps_mul f1, f3, f0; ps_sum0 f0, f2, f0, f2; ps_add f0, f1, f0; psq_st f0, 8(_v), 1, 0 } }
-// NONMATCHING: 90% the scheduler hoists the psq_l of the last matrix pair above the psq_st of the vector (logic verified)
-extern "C" void fn_800B4364(MTH_tt_Vector3* v, const float* m) {
-    GRP_M_VecMulMat34(v, m);
-    MTH_Vec3AddEqual(v, (const MTH_tt_Vector3*)(m + 0x20));
+// Hand-written paired-single routine (whole-function asm, nofralloc, no compiler prologue, tail branch to
+// MTH_Vec3AddEqual). Plain C equivalent for the PC port (m = float[...] with rows of 4 floats, translation at m[0x20]):
+//   float x = v->x, y = v->y, z = v->z;
+//   v->x = x * m[0] + y * m[4] + z * m[8];
+//   v->y = x * m[1] + y * m[5] + z * m[9];
+//   v->z = x * m[2] + y * m[6] + z * m[10];
+//   MTH_Vec3AddEqual(v, (const MTH_tt_Vector3*)(m + 0x20));
+extern "C" asm void fn_800B4364(MTH_tt_Vector3* v, const float* m) {
+    nofralloc
+    psq_l f4, 0x0(r3), 0, 0
+    psq_l f1, 0x0(r4), 0, 0
+    psq_l f3, 0x8(r3), 1, 0
+    ps_muls0 f0, f1, f4
+    psq_l f1, 0x10(r4), 0, 0
+    ps_madds1 f2, f1, f4, f0
+    psq_l f1, 0x20(r4), 0, 0
+    ps_madds0 f0, f1, f3, f2
+    psq_st f0, 0x0(r3), 0, 0
+    psq_l f2, 0x8(r4), 1, 0
+    psq_l f0, 0x18(r4), 1, 0
+    ps_merge00 f1, f2, f0
+    psq_l f0, 0x28(r4), 1, 0
+    addi r4, r4, 0x80
+    ps_mul f2, f4, f1
+    ps_mul f1, f3, f0
+    ps_sum0 f0, f2, f0, f2
+    ps_add f0, f1, f0
+    psq_st f0, 0x8(r3), 1, 0
+    b MTH_Vec3AddEqual
 }
 
 // Child list of the OBJ owner at 0x24 is a TOOarr of OBJ*. Pushes the modifier children of the OBJ list at 0x2C.
@@ -499,9 +526,8 @@ extern "C" void fn_800B43B4(OBJ* self, TOOarr* list, unsigned long flags) {
 }
 
 // Pushes every child of the modifier m, and recursively the children of the modifiers of those children.
-// NONMATCHING: 98.8% register allocation of the recursion
 extern "C" void fn_800B44F0(POMod* m, TOOarr* list, unsigned long arg) {
-    for (unsigned long i = 0; i < m->list.count; i++) {
+    for (long i = 0; i < (long)m->list.count; i++) {
         OBJ* e = *(OBJ**)((char*)m->list.data + i * m->list.stride);
         fn_80025230(list, &e);
         unsigned long k = 0;
@@ -534,7 +560,6 @@ extern "C" long fn_800B45C0(OBJ* self) {
     return 0;
 }
 
-// NONMATCHING: 92.8% local register assignment in the child loop (logic verified)
 // Box of the non-empty children of a TOOarr of OBJ* (flag 0: all, else only elements with flag 0x20 at +0x14), each
 // child box is moved to the parent frame (+0x80 translation of its matrix block, relative to the first child) and merged.
 // Returns 1 when at least one child was used.
@@ -560,10 +585,10 @@ extern "C" long fn_800B465C(TOOarr* list, MTH_tt_Box* box, unsigned long flag) {
             MTH_tt_Box tmp;
             o->GetAABox(&tmp, flag);
             if (o != first) {
-                MTH_Vec3AddEqual(&tmp.lo, (const MTH_tt_Vector3*)(fn_8006D108(o, 1, 1) + 0x80));
-                MTH_Vec3AddEqual(&tmp.hi, (const MTH_tt_Vector3*)(fn_8006D108(o, 1, 1) + 0x80));
-                fn_800B47C8(&tmp.lo, (const MTH_tt_Vector3*)(fn_8006D108(first, 1, 1) + 0x80));
-                fn_800B47C8(&tmp.hi, (const MTH_tt_Vector3*)(fn_8006D108(first, 1, 1) + 0x80));
+                MTH_Vec3AddEqual(&tmp.lo, OBJ_WorldPos(o));
+                MTH_Vec3AddEqual(&tmp.hi, OBJ_WorldPos(o));
+                fn_800B47C8(&tmp.lo, OBJ_WorldPos(first));
+                fn_800B47C8(&tmp.hi, OBJ_WorldPos(first));
             }
             MTH_ComputeMinMaxBox(box, &tmp);
         }
@@ -578,7 +603,6 @@ extern "C" void fn_800B47C8(MTH_tt_Vector3* a, const MTH_tt_Vector3* b) {
 }
 
 // Attaches child to the owner: removes it from its old parent (fn_800B48B0), then pushes it on the owner's child list.
-// NONMATCHING: 99.8% parent-chain walk: e is reloaded into r4 before the hook test (logic verified)
 extern "C" void fn_800B47EC(OBJ* owner, OBJ* child) {
     OBJ* e = child;
     OBJ* p;
@@ -600,7 +624,7 @@ extern "C" void fn_800B47EC(OBJ* owner, OBJ* child) {
     fn_80025230(&OBJ_CHILDREN(owner), &e);
     e->f8C = (unsigned long)owner;
     if (e->f80 != 0) {
-        fn_8011D314(e->f80);
+        fn_8011D314(e->f80, e);
     }
 }
 
