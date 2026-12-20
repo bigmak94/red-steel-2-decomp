@@ -348,7 +348,7 @@ void PAR_subsystem::UpdateUVForSpriteTex(K3D_tt_Particule* p0) {
     }
 }
 
-// NONMATCHING: 96.4% logic verified; int-to-float temp slots and a few registers are assigned differently
+// NONMATCHING: 96.9% logic verified; int-to-float temp slots match, remaining: register numbers of t and of the phase halfword loads
 // ---- 0x8019AB28: UpdateUVPhaseAnimation(K3D_tt_Particule*, PAR_tt_Phase*)
 void PAR_subsystem::UpdateUVPhaseAnimation(K3D_tt_Particule* p, PAR_tt_Phase* ph) {
     PAR_cfg_* cfg = PS_CFG(this);
@@ -367,15 +367,16 @@ void PAR_subsystem::UpdateUVPhaseAnimation(K3D_tt_Particule* p, PAR_tt_Phase* ph
     unsigned long cols = ph->cols;
     unsigned long hi = ph->c6 + ph->c8 * cols + 1;
     unsigned long base = ph->c2 + ph->c4 * cols;
-    unsigned long total = fn_802A61DC(t * (float)(hi - base)) + base;
+    unsigned long total = fn_802A61DC(t * (float)(hi - base));
+    total += base;
     ph->cols = cols > 1 ? cols : 1;
     ph->rows = ph->rows > 1 ? ph->rows : 1;
+    float invCols = 1.0f / (float)ph->cols;
     float invRows = 1.0f / (float)ph->rows;
     unsigned long q = total / ph->cols;
     unsigned long r = total % ph->cols;
-    float invCols = 1.0f / (float)ph->cols;
-    float qf = (float)q * invRows;
     float rf = (float)r * invCols;
+    float qf = (float)q * invRows;
     p->uv[0] = rf;
     p->uv[1] = 1.0f - (qf + invRows);
     p->uv[2] = rf + invCols;
@@ -705,18 +706,17 @@ void PAR_subsystem::SetTransfertConstraintContact(unsigned long ul, K3D_tt_Parti
 
 // 0x8019BA94 ConstraintGZoneForce() is defined after Constraints() (below): the target calls it out of line.
 
-// NONMATCHING: 99.8% one register allocation difference
 // ---- 0x8019BAFC: ConstraintContactPhys(unsigned long, K3D_tt_Particule*, MTH_tt_Vector3*, MTH_tt_Vector3*, float)
 void PAR_subsystem::ConstraintContactPhys(unsigned long ul, K3D_tt_Particule* p0, MTH_tt_Vector3* a, MTH_tt_Vector3* b,
                                           float k) {
     K3D_tt_Particule* p = (K3D_tt_Particule*)p0;
-    MTH_tt_Vector3 n, t1, t2;
+    MTH_tt_Vector3 n, t2;               // n is dead after the projection: the target reuses its slot for the sum
     fn_80033584(&n, b);
     MTH_Vec3ProjSegmentOnSegment(&t2, &p->vel, &n);
     fn_800BAF3C(&t2);
-    MTH_Vec3Add(&t1, &p->vel, &t2);
+    MTH_Vec3Add(&n, &p->vel, &t2);
     fn_80015FD4(&t2, &t2, k);
-    MTH_Vec3Add(&t2, &t2, &t1);
+    MTH_Vec3Add(&t2, &t2, &n);
     MTH_M_VecCopy(&p->vel, &t2);
     SetTransfertConstraintContact(ul, p0, b);
 }
@@ -1237,11 +1237,11 @@ void PAR_subsystem::RotateAddAxis(MTH_tt_Vector3* axis, unsigned short mode, MTH
 #define PS_OWNERC(s) (*(char**)((char*)(s) + 0x1bc))
 #define PS_PHCNT(s) (*(char**)((char*)(s) + 0x250))
 
-// NONMATCHING: 98.7% logic verified block by block; callee-saved GPRs (p/ph/result vs the hoisted stack
-// addresses) are swapped
 // ---- 0x8019D2C0: Update()
 // Walks the live particle list (head at +0x1E2, records of 0x154 bytes at +0x1E4), applies death, timing, motion,
 // the speed/position/angle updates, the blend, constraints and trail, and moves each particle to the next index.
+// pa/pv/pp are named pointers to the three scratch vectors, declared before result/p/ph and assigned at their first
+// use: that gives the hoisted stack addresses the highest callee-saved registers like the target (plain &vacc does not).
 unsigned long PAR_subsystem::Update() {
     if (PS_CFG(this) == 0 || (*(unsigned long*)((char*)this + 0x1b8) & 0x2) == 0 || lbl_8054F060 == lbl_8054DBB8) {
         return 0;
@@ -1249,6 +1249,7 @@ unsigned long PAR_subsystem::Update() {
     MTH_tt_Vector3 dir;
     PAR_subsystem_UpdateParams pr;
     MTH_tt_Vector3 vacc, vvel, vpos;
+    MTH_tt_Vector3 *pa, *pv, *pp;
     unsigned long result = 0;
     fn_80010CE0(&dir, OBJ_WorldPos(*(char**)(PS_OWNERC(this) + 0x18)), (MTH_tt_Vector3*)(PS_OWNERC(this) + 0x5c));
     for (unsigned long i = 0; i < (unsigned long)PS_CFG(this)->count248; i++) {
@@ -1288,17 +1289,20 @@ unsigned long PAR_subsystem::Update() {
             UpdateMotion(pr);
         } else {
             if (!MTH_b_Vec3Null(&p->acc)) {
-                VCOPY1(&vacc, &p->acc);
-                UpdateSpeedUp(pr, vacc);
-                MTH_Vec3Add(&p->vel, &p->vel, &vacc);
+                pa = &vacc;
+                VCOPY1(pa, &p->acc);
+                UpdateSpeedUp(pr, *pa);
+                MTH_Vec3Add(&p->vel, &p->vel, pa);
             }
             if (!MTH_b_Vec3Null(&p->vel)) {
-                VCOPY1(&vvel, &p->vel);
-                UpdateSpeed(pr, vvel);
-                MTH_Vec3Add(&p->pos, &p->pos, &vvel);
+                pv = &vvel;
+                VCOPY1(pv, &p->vel);
+                UpdateSpeed(pr, *pv);
+                MTH_Vec3Add(&p->pos, &p->pos, pv);
             }
         }
-        VCOPY1(&vpos, &p->pos);
+        pp = &vpos;
+        VCOPY1(pp, &p->pos);
         if ((PS_CFG(this)->flags240 & 0x1000) || *(void**)(ph + 0xac) != 0 || *(void**)(ph + 0xb0) != 0 ||
             *(void**)(ph + 0xb4) != 0) {
             UpdatePosition(pr);
@@ -1325,9 +1329,9 @@ unsigned long PAR_subsystem::Update() {
     return result;
 }
 
-// NONMATCHING: 99.8% logic verified; the two hoisted constants (0.0f, -1.0f) get f31/f30 instead of f30/f31
 // ---- 0x8019D6C4: fn_8019D6C4 (R4 name PAR_subsystem::UpdateFast), a lighter Update() that kills expired particles
-// directly and uses the first phase record for every particle.
+// directly and uses the first phase record for every particle. nOne/zero (declared nOne first, assigned at their
+// first use in the loop) fix the registers of the two hoisted constants: nOne gets f31, zero f30 like the target.
 extern "C" unsigned long fn_8019D6C4(PAR_subsystem* self) {
     if (PS_CFG(self) == 0 || (*(unsigned long*)((char*)self + 0x1b8) & 0x2) == 0 || lbl_8054F060 == lbl_8054DBB8) {
         return 0;
@@ -1336,6 +1340,7 @@ extern "C" unsigned long fn_8019D6C4(PAR_subsystem* self) {
     PAR_subsystem_UpdateParams pr;
     MTH_tt_Vector3 t14, t8;
     unsigned long result = 0;
+    float nOne, zero;
     fn_80010CE0(&dir, OBJ_WorldPos(PS_OWNER(self)->obj), (MTH_tt_Vector3*)((char*)PS_OWNER(self) + 0x5c));
     if (*(long*)((char*)self + 0x1dc) == 0) {
         *(unsigned long*)((char*)self + 0x1d8) = 0;
@@ -1364,7 +1369,8 @@ extern "C" unsigned long fn_8019D6C4(PAR_subsystem* self) {
         if (PS_CFG(self)->flags240 & 0x1000) {
             MTH_Vec3AddScaleEqual(&p->pos, pr.dir, PS_CFG(self)->f270);
         }
-        if (p->rot.x != lbl_8054F060 || p->rot.y != lbl_8054F060 || p->rot.z != lbl_8054F060) {
+        zero = lbl_8054F060;
+        if (p->rot.x != zero || p->rot.y != zero || p->rot.z != zero) {
             p->ang.x = p->rot.x * lbl_8054DBB8 + p->ang.x;
             p->ang.y = p->rot.y * lbl_8054DBB8 + p->ang.y;
             p->ang.z = p->rot.z * lbl_8054DBB8 + p->ang.z;
@@ -1372,7 +1378,8 @@ extern "C" unsigned long fn_8019D6C4(PAR_subsystem* self) {
         self->InterpolePBlendFast(p, (PAR_tt_Phase*)ph);
         if (PS_CFG(self)->flags240 & 0xFF000000) {
             self->Constraints(&p->pos, p);
-            if (lbl_8054F080 == p->f78) {
+            nOne = lbl_8054F080;
+            if (nOne == p->f78) {
                 result |= self->KillParticule(p);
                 idx = p->u06;
                 continue;
@@ -1433,23 +1440,23 @@ void PAR_subsystem::UpdateTimeTransfert(PAR_subsystem_UpdateParams& pr) {
     }
 }
 
-// NONMATCHING: 97.0% register allocation differs
 // ---- 0x8019DBC0: UpdateMotion(PAR_subsystem_UpdateParams&)
 void PAR_subsystem::UpdateMotion(PAR_subsystem_UpdateParams& pr) {
-    K3D_tt_Particule* p = pr.p;
     MTH_tt_Vector3 v, t;
+    MTH_tt_Vector3* pv;
+    K3D_tt_Particule* p = pr.p;
     fn_80015FD4(&t, &p->acc, lbl_8054DBB8);
     MTH_Vec3Add(&p->vel, &p->vel, &t);
-    MTH_M_VecCopy(&v, &p->vel);
-    MTH_Vec3Add(&v, &v, &p->force);
-    fn_80033584(&p->dir, &v);
+    pv = &v;
+    VCOPY1(pv, &p->vel);
+    MTH_Vec3Add(pv, pv, &p->force);
+    fn_80033584(&p->dir, pv);
     fn_8001594C(&p->force);
-    float s = *(float*)((char*)(*(char**)((char*)this + 0x1bc)) + 0x54);
-    fn_80015FD4(&v, &v, lbl_8054DBB8 * s);
+    fn_80015FD4(pv, pv, lbl_8054DBB8 * *(float*)((char*)(*(char**)((char*)this + 0x1bc)) + 0x54));
     PAR_cfg_* cfg = PS_CFG(this);
     float rnd = f32_RandInter(cfg->f234 - cfg->f238, cfg->f234 + cfg->f238);
     p->vel.z = p->vel.z - lbl_8054DBB8 * rnd;
-    MTH_Vec3Add(&p->pos, &p->pos, &v);
+    MTH_Vec3Add(&p->pos, &p->pos, pv);
 }
 
 // ---- 0x8019DCA0: UpdateSpeedUp(PAR_subsystem_UpdateParams&, MTH_tt_Vector3&)
@@ -1486,7 +1493,6 @@ void PAR_subsystem::UpdateSpeedUp(PAR_subsystem_UpdateParams& pr, MTH_tt_Vector3
     fn_80015FD4(o, o, lbl_8054DBB8);
 }
 
-// NONMATCHING: 99.8% one register difference
 // ---- 0x8019DE5C: UpdateSpeed(PAR_subsystem_UpdateParams&, MTH_tt_Vector3&)
 void PAR_subsystem::UpdateSpeed(PAR_subsystem_UpdateParams& pr, MTH_tt_Vector3& out) {
     K3D_tt_Particule* p = pr.p;
@@ -1520,8 +1526,7 @@ void PAR_subsystem::UpdateSpeed(PAR_subsystem_UpdateParams& pr, MTH_tt_Vector3& 
     }
     fn_80033584(&p->dir, o);
     fn_8001594C(&p->force);
-    float s = *(float*)((char*)(*(char**)((char*)this + 0x1bc)) + 0x54);
-    fn_80015FD4(o, o, lbl_8054DBB8 * s);
+    fn_80015FD4(o, o, lbl_8054DBB8 * *(float*)((char*)(*(char**)((char*)this + 0x1bc)) + 0x54));
 }
 
 // ---- 0x8019E038: UpdatePosition(PAR_subsystem_UpdateParams&)

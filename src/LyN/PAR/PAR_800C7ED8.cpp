@@ -343,9 +343,8 @@ void CMetaballs::Reinit() {
 }
 
 // ---- 0x800C871C: CMetaballs::Render(): clears the grids, clamps the elements, then flood-fills the grid
-// NONMATCHING: 99.4% register choice of the ball pointer / x / found flag; logic verified
 void CMetaballs::Render() {
-    long z; char* ball; long j; long y; long c; long x; long bComputed; long i;
+    long x; long y; long z; long j; long c; long bComputed; long i;
     c = 0;
     this->n2B0 = 0;
     this->n2AC = 0;
@@ -354,19 +353,18 @@ void CMetaballs::Render() {
     memset(this->p2A8, 0, this->n298 * this->n298 * this->n298);
     fn_8006D108(*(void**)(*(char**)((char*)this->owner + 0x1BC) + 0x18), 1, 1);
     for (i = 0; i < (long)this->n08; i++) {
-        ball = (char*)this + 0x14 * i;
         // keep the balls inside the grid
         for (j = 0; j < 3; j++) {
-            if (((float*)(ball + 0xC))[j] < -1.0f + this->r29C) {
-                ((float*)(ball + 0xC))[j] = -1.0f + this->r29C;
+            if (((float*)((char*)this + 0x14 * i + 0xC))[j] < -1.0f + this->r29C) {
+                ((float*)((char*)this + 0x14 * i + 0xC))[j] = -1.0f + this->r29C;
             }
-            if (((float*)(ball + 0xC))[j] > 1.0f - this->r29C) {
-                ((float*)(ball + 0xC))[j] = 1.0f - this->r29C;
+            if (((float*)((char*)this + 0x14 * i + 0xC))[j] > 1.0f - this->r29C) {
+                ((float*)((char*)this + 0x14 * i + 0xC))[j] = 1.0f - this->r29C;
             }
         }
-        x = this->ConvertWorldCoordinateToGridPoint(*(float*)(ball + 0xC));
-        y = this->ConvertWorldCoordinateToGridPoint(*(float*)(ball + 0x10));
-        z = this->ConvertWorldCoordinateToGridPoint(*(float*)(ball + 0x14));
+        x = this->ConvertWorldCoordinateToGridPoint(*(float*)((char*)this + 0x14 * i + 0xC));
+        y = this->ConvertWorldCoordinateToGridPoint(*(float*)((char*)this + 0x14 * i + 0x10));
+        z = this->ConvertWorldCoordinateToGridPoint(*(float*)((char*)this + 0x14 * i + 0x14));
         // walk out from the centre of the ball until the surface is reached; an already computed voxel means
         // this ball shares its surface with a previous one
         bComputed = 0;
@@ -505,26 +503,27 @@ void CMetaballs::ComputeNormal(SVertex* v) {
 }
 
 // ---- 0x800C8DE4: CMetaballs::ComputeGridPointEnergy(long x, long y, long z): cached field value at a grid point
-// NONMATCHING: 98.8% the value-array pointer and the index swap registers (r26/r27); logic verified
+// off = 4 * (x + y * (N + 1) + z * (N + 1)^2): a named byte offset (declared after vals) gives the registers of the target;
+// an element index in a named local does not.
 float CMetaballs::ComputeGridPointEnergy(long x, long y, long z) {
     float* vals = (float*)this->p2A0;
-    long idx = x + y * (this->n298 + 1) + z * (this->n298 + 1) * (this->n298 + 1);
-    if (((long*)this->p2A4)[idx] == 1) {
-        return vals[idx];
+    long off = (x + y * (this->n298 + 1) + z * (this->n298 + 1) * (this->n298 + 1)) * 4;
+    if (*(long*)((char*)this->p2A4 + off) == 1) {
+        return *(float*)((char*)vals + off);
     }
     // the energy on the grid border is always zero so that the isosurface stays closed
     if (x == 0 || y == 0 || z == 0 || x == this->n298 || y == this->n298 || z == this->n298) {
-        vals[idx] = 0.0f;
+        *(float*)((char*)vals + off) = 0.0f;
         this->SetGridPointComputed(x, y, z);
         return 0.0f;
     }
     float fx = this->ConvertGridPointToWorldCoordinate(x);
     float fy = this->ConvertGridPointToWorldCoordinate(y);
     float fz = this->ConvertGridPointToWorldCoordinate(z);
-    vals[idx] *= this->f04;             // decay of the previous frame's value
-    vals[idx] += this->ComputeEnergy(fx, fy, fz);
+    *(float*)((char*)vals + off) *= this->f04;             // decay of the previous frame's value
+    *(float*)((char*)vals + off) += this->ComputeEnergy(fx, fy, fz);
     this->SetGridPointComputed(x, y, z);
-    return vals[idx];
+    return *(float*)((char*)vals + off);
 }
 
 // ---- 0x800C8F3C: CMetaballs::ComputeGridVoxel(long x, long y, long z): marching cubes cell, returns the case index
@@ -595,14 +594,12 @@ long CMetaballs::ConvertWorldCoordinateToGridPoint(float v) {
 }
 
 // ---- 0x800C93F4: CMetaballs::SetGridSize(long n): grid radius, the value / flag / voxel arrays, then Reinit
-// NONMATCHING: 98.7% register order of the float conversion and the M*M / M*4 size terms; logic verified
 void CMetaballs::SetGridSize(long n) {
     this->n298 = n;
     this->r29C = 2.0f / (float)n;
-    long M = n + 1;
-    this->p2A0 = fn_8001CBD8(lbl_804A807C, M * M * (M * 4));
-    this->p2A4 = fn_8001CBD8(lbl_804A807C, M * M * (M * 4));
-    this->p2A8 = fn_8001CBD8(lbl_804A807C, n * n * (n * 4));
+    this->p2A0 = fn_8001CBD8(lbl_804A807C, 4 * (n + 1) * (n + 1) * (n + 1));
+    this->p2A4 = fn_8001CBD8(lbl_804A807C, 4 * (n + 1) * (n + 1) * (n + 1));
+    this->p2A8 = fn_8001CBD8(lbl_804A807C, 4 * n * n * n);
     this->Reinit();
 }
 
@@ -649,6 +646,7 @@ public:
 // is non-zero. Finally the bounds are flagged dirty when the owner moved by more than 1e-6 on any axis.
 // NONMATCHING: 99.6% first loop: float registers of the saved time step and the hoisted constants; logic verified
 extern "C" void fn_800C9504(PAR* self) {
+    float saved;
     char* p = (char*)self;
     if (self->table == 0) {
         return;
@@ -667,7 +665,6 @@ extern "C" void fn_800C9504(PAR* self) {
         }
         PAR_subsystem** it = self->table;
         PAR_subsystem** end = it + self->count;
-        float saved;
         if (PL(p, 0x22C) == 0) {
             for (; it < end; it++) {
                 if (*it == 0 || (*it)->p214 == 0) {
@@ -724,6 +721,7 @@ extern "C" void fn_800C9504(PAR* self) {
                     continue;
                 }
                 long ok = 0;
+                float saved;
                 if ((PU(p, 0x04) & 2) && (saved = lbl_8054DBB8) > 0.0f) {
                     if (PF(*it, 0x260) < PF((*it)->p214, 0x23C)) {
                         while (PF(*it, 0x260) < PF((*it)->p214, 0x23C)) {
