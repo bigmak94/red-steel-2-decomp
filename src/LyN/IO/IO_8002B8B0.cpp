@@ -71,6 +71,8 @@ public:
                     void (*cb)(long, void*), void* state);             // slot 0x20
     virtual void v7();
     virtual void Seek(i64_* pos, long mode);                           // slot 0x28
+    void Seek2(i64_ pos, long mode) { Seek(&pos, mode); }
+    void v6b(void* dst, unsigned long n, i64_ pos, void (*cb)(long, void*), void* state) { v6(dst, n, &pos, cb, state); }
     virtual void v9();
     virtual void v10();
     virtual void v11();
@@ -252,8 +254,7 @@ void BIG::ReadFatFiles() {
 
 void BIG_Endns(BIG_tt_FileHeader_& h);
 
-// NONMATCHING: 99% register allocation of the position copy
-void BIG::ReadFileHeader(i64_ pos, BIG_tt_FileHeader_* hdr) {
+void BIG::ReadFileHeader(const i64_ pos, BIG_tt_FileHeader_* hdr) {
     i64_ p = pos;
     Seek(&p, 1);
     v5(hdr, 0x20);
@@ -283,14 +284,12 @@ void ReadFileHeaderAsyncCB(long, void* p) {
     ((void (*)())s->cb)();
 }
 
-// NONMATCHING: 95% position copies: target stores the high word first (scheduling/registers)
-void BIG::b_ReadFileHeaderAsync(i64_ pos, BIG_tt_FileHeader_* hdr, void* cb) {
-    i64_ p = pos;
+// By-value position wrappers (Seek2/v6b) reproduce the target's temporaries; the plain `i64_ p = pos` form does not.
+void BIG::b_ReadFileHeaderAsync(const i64_ pos, BIG_tt_FileHeader_* hdr, void* cb) {
     lbl_8054DC28.hdr = hdr;
     lbl_8054DC28.cb = cb;
-    Seek(&p, 1);
-    i64_ q = pos;
-    v6(hdr, 0x20, &q, ReadFileHeaderAsyncCB, &lbl_8054DC28);
+    Seek2(pos, 1);
+    v6b(hdr, 0x20, pos, ReadFileHeaderAsyncCB, &lbl_8054DC28);
 }
 
 bool BIG_b_IsBinaryData() {
@@ -559,13 +558,12 @@ extern "C" void fn_8002C710(unsigned long n) {
     }
 }
 
-// NONMATCHING: 98.6% register allocation (the asm trap makes CW keep temporaries in r29-r31)
+// NONMATCHING: 98.7% register allocation (the asm trap makes CW keep temporaries in r29-r31)
 extern "C" void fn_8002C82C(long n) {
     if (n == 0) {
         return;
     }
-    unsigned long pos = lbl_8054DC80 + n;
-    lbl_8054DC80 = pos;
+    lbl_8054DC80 += n;
     unsigned long limit = (lbl_8054DC60 != 0) ? lbl_8054DC6C : lbl_8054D0E8;
     unsigned long used = (unsigned long)(lbl_8054DC54 - lbl_8054DC50);
     limit -= used;

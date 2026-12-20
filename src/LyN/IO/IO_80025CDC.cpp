@@ -125,11 +125,10 @@ unsigned long ABGR_u32_Interpol2Colors(unsigned long c1, unsigned long c2, float
     return s;
 }
 
-// NONMATCHING: 91.8% loop count compare form and blend operand scheduling
+// NONMATCHING: 94.2% register numbers of the loop temporaries and the hoisted weights (logic verified)
 void ABGR_ArrayBlendAlpha(unsigned long* dst, unsigned long* src, unsigned long n, float t) {
-    unsigned long i;
     if (t >= 0.98f) {
-        for (i = 0; i < n; i++) {
+        while (n--) {
             unsigned long* p = dst;
             *dst = *dst & 0xFFFFFF;
             dst++;
@@ -142,7 +141,7 @@ void ABGR_ArrayBlendAlpha(unsigned long* dst, unsigned long* src, unsigned long 
     if (t <= 0.02f) return;
     float v = 16384.0f + (32768.0f + t);
     unsigned long w = *(unsigned long*)&v;
-    for (i = 0; i < n; i++) {
+    while (n--) {
         unsigned long* p = dst;
         unsigned long sv = *src;
         unsigned long dv = *dst;
@@ -208,11 +207,10 @@ void ABGR_ArrayMulKeepAlpha(unsigned long* dst, unsigned long* src, unsigned lon
 // Defined after its callers: ArrayAddMulNoAlpha calls it out of line.
 void ABGR_Add(unsigned long* dst, unsigned long c);
 
-// NONMATCHING: 91.0% register allocation and call-site order
+// NONMATCHING: 97.6% register numbers of the hoisted bit masks and constants (logic verified)
 void ABGR_ArrayAddMulNoAlpha(unsigned long* dst, unsigned long* src, unsigned long n, float t) {
     if (t >= 0.98f) {
-        unsigned long i;
-        for (i = 0; i < n; i++) {
+        while (n--) {
             ABGR_Add(dst++, *src++);
         }
         return;
@@ -222,8 +220,7 @@ void ABGR_ArrayAddMulNoAlpha(unsigned long* dst, unsigned long* src, unsigned lo
     unsigned long w = *(unsigned long*)&v;
     unsigned long* table = lbl_8054DBD8;
     unsigned long e = table[w & 0xFF];
-    unsigned long i;
-    for (i = 0; i < n; i++) {
+    while (n--) {
         unsigned long s = 0;
         if (e & 0x80) s = (*src & 0xFEFEFE) >> 1;
         if (e & 0x40) s += (*src & 0xFCFCFC) >> 2;
@@ -235,7 +232,7 @@ void ABGR_ArrayAddMulNoAlpha(unsigned long* dst, unsigned long* src, unsigned lo
     }
 }
 
-// NONMATCHING: 98.0% saturation test order
+// NONMATCHING: 98.0% register numbers of d and the masked c byte (logic verified)
 void ABGR_Add(unsigned long* dst, unsigned long c) {
     unsigned long mask = 0;
     unsigned long d = *dst;
@@ -265,56 +262,56 @@ void ABGR_Add(unsigned long* dst, unsigned long c) {
     *dst += mask & c;
 }
 
-// NONMATCHING: 91.3% branch layout of the min/max selection
-void ABGR_BGR2HSV(float r, float g, float b, float* h, float* s, float* v) {
+// Inputs are in BGR order (b first, r last); `*h *= 60` / `*h += 360` keep the target's value-first float ops.
+void ABGR_BGR2HSV(float b, float g, float r, float* h, float* s, float* v) {
     int r0 = 0;
-    if (b < g && b < r) {
+    if (r < g && r < b) {
         r0 = 1;
     }
     float mn;
     if (r0 != 0) {
-        mn = b;
-    } else if (g < r) {
+        mn = r;
+    } else if (g < b) {
         mn = g;
     } else {
-        mn = r;
+        mn = b;
     }
     int r1 = 0;
-    if (b > g && b > r) {
+    if (r > g && r > b) {
         r1 = 1;
     }
     float mx;
     if (r1 != 0) {
-        mx = b;
-    } else if (g > r) {
+        mx = r;
+    } else if (g > b) {
         mx = g;
     } else {
-        mx = r;
+        mx = b;
     }
     float delta = mx - mn;
     *v = mx;
-    if (mx == 0.0f) {
+    if (0.0f != mx) {
+        *s = delta / mx;
+    } else {
         *s = 0.0f;
         *h = -1.0f;
         return;
     }
-    *s = delta / mx;
     if (mx == mn) {
         *h = 0.0f;
         *s = 0.0f;
         return;
     }
-    if (b == mx) {
-        *h = (g - r) / delta;
+    if (r == mx) {
+        *h = (g - b) / delta;
     } else if (g == mx) {
-        *h = 2.0f + ((r - b) / delta);
+        *h = 2.0f + ((b - r) / delta);
     } else {
-        *h = 4.0f + ((b - g) / delta);
+        *h = 4.0f + ((r - g) / delta);
     }
-    float hh = *h * 60.0f;
-    *h = hh;
-    if (hh < 0.0f) {
-        *h = hh + 360.0f;
+    *h *= 60.0f;
+    if (*h < 0.0f) {
+        *h += 360.0f;
     }
 }
 
@@ -344,12 +341,16 @@ void ABGR_SetU32(unsigned long* dst, const ABGRf_* c) {
     *dst |= (unsigned char)ABGR_M_F2B(c->c0);
 }
 
-// NONMATCHING: 98.5% constant scaling operand order
+// The `*=` on the stored member (not a one-line multiply) gives the target's value-first fmuls.
 void ABGR_SetABGR(ABGRf_* dst, unsigned long c) {
-    dst->c3 = (float)(c >> 24) * 0.003921569f;
-    dst->c2 = (float)((c >> 16) & 0xFF) * 0.003921569f;
-    dst->c1 = (float)((c >> 8) & 0xFF) * 0.003921569f;
-    dst->c0 = (float)(c & 0xFF) * 0.003921569f;
+    dst->c3 = (float)(c >> 24);
+    dst->c3 *= 0.003921569f;
+    dst->c2 = (float)((c >> 16) & 0xFF);
+    dst->c2 *= 0.003921569f;
+    dst->c1 = (float)((c >> 8) & 0xFF);
+    dst->c1 *= 0.003921569f;
+    dst->c0 = (float)(c & 0xFF);
+    dst->c0 *= 0.003921569f;
 }
 
 extern "C" unsigned long fn_80026B40(unsigned long c) {
@@ -375,38 +376,38 @@ void IO_Update() {
     fn_8002AA34();
 }
 
-// NONMATCHING: 98.5% switch layout and temporaries
-void ABGR_HSV2BGR(float* r, float* g, float* b, float h, float s, float v) {
+// Output pointers are in BGR order (b first, r last). `h` is reused for h/60 (it then takes the lowest saved FPR).
+void ABGR_HSV2BGR(float* b, float* g, float* r, float h, float s, float v) {
     if (0.0f == s) {
-        *r = v;
-        *g = v;
         *b = v;
+        *g = v;
+        *r = v;
         return;
     }
-    float h6 = h / 60.0f;
-    int sector = (int)(float)floor(h6);
-    float f = h6 - (float)sector;
+    h = h / 60.0f;
+    int sector = (int)(float)floor(h);
+    float f = h - (float)sector;
     float p = v * (1.0f - s);
     float q = v * -((s * f) - 1.0f);
     float tt = v * -((s * (1.0f - f)) - 1.0f);
     switch (sector) {
     case 0:
-        *b = p; *g = tt; *r = v;
+        *r = v; *g = tt; *b = p;
         return;
     case 1:
-        *b = p; *g = v; *r = q;
+        *r = q; *g = v; *b = p;
         return;
     case 2:
-        *b = tt; *g = v; *r = p;
+        *r = p; *g = v; *b = tt;
         return;
     case 3:
-        *b = v; *g = q; *r = p;
+        *r = p; *g = q; *b = v;
         return;
     case 4:
-        *b = v; *g = p; *r = tt;
+        *r = tt; *g = p; *b = v;
         return;
     default:
-        *b = q; *g = p; *r = v;
+        *r = v; *g = p; *b = q;
         return;
     }
 }
@@ -416,13 +417,13 @@ void ABGR_HSV2BGR(float* r, float* g, float* b, float h, float s, float v) {
 void ABGR_ColorCorrection(ABGR_* col, float lum, float contrast, float sat, float hue, unsigned long k) {
     float amt = (float)(unsigned char)k / 255.0f;
     if (0.5f != lum || 0.5f != contrast || 0.5f != sat || 0.5f != hue || 0.0f != amt) {
-        float R, G, B;
+        float B, G, R;
         float h, s, v;
         float A = (float)col->b[3] / 255.0f;   // unused; its int->float temp slot is needed for the match
-        R = (float)col->b[2] / 255.0f;
+        B = (float)col->b[2] / 255.0f;
         G = (float)col->b[1] / 255.0f;
-        B = (float)col->b[0] / 255.0f;
-        ABGR_BGR2HSV(R, G, B, &h, &s, &v);
+        R = (float)col->b[0] / 255.0f;
+        ABGR_BGR2HSV(B, G, R, &h, &s, &v);
         v += 2.0f * (lum - 0.5f);
         v = f32_Limit(v, 0.0f, 1.0f);
         s += 2.0f * (sat - 0.5f);
@@ -430,16 +431,16 @@ void ABGR_ColorCorrection(ABGR_* col, float lum, float contrast, float sat, floa
         h += 360.0f * (hue - 0.5f);
         if (h < 0.0f) h += 360.0f;
         if (h > 360.0f) h -= 360.0f;
-        ABGR_HSV2BGR(&R, &G, &B, h, s, v);
-        R = f32_Limit(2.0f * ((R - 0.5f) * contrast) + 0.5f, 0.0f, 1.0f);
-        G = f32_Limit(2.0f * ((G - 0.5f) * contrast) + 0.5f, 0.0f, 1.0f);
+        ABGR_HSV2BGR(&B, &G, &R, h, s, v);
         B = f32_Limit(2.0f * ((B - 0.5f) * contrast) + 0.5f, 0.0f, 1.0f);
-        R = R * (1.0f - amt) + amt * ((float)(unsigned char)((k & 0xFF00) >> 8) / 255.0f);
+        G = f32_Limit(2.0f * ((G - 0.5f) * contrast) + 0.5f, 0.0f, 1.0f);
+        R = f32_Limit(2.0f * ((R - 0.5f) * contrast) + 0.5f, 0.0f, 1.0f);
+        B = B * (1.0f - amt) + amt * ((float)(unsigned char)((k & 0xFF00) >> 8) / 255.0f);
         G = G * (1.0f - amt) + amt * ((float)(unsigned char)((k & 0xFF0000) >> 16) / 255.0f);
-        B = B * (1.0f - amt) + amt * ((float)(unsigned char)((k & 0xFF000000) >> 24) / 255.0f);
-        col->b[2] = 255.0f * R;
+        R = R * (1.0f - amt) + amt * ((float)(unsigned char)((k & 0xFF000000) >> 24) / 255.0f);
+        col->b[2] = 255.0f * B;
         col->b[1] = 255.0f * G;
-        col->b[0] = 255.0f * B;
+        col->b[0] = 255.0f * R;
     }
 }
 

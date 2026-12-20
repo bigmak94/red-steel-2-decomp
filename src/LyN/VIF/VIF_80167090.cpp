@@ -8,10 +8,13 @@ struct VIF_Obj_;
 struct K3D_GraphicInstance;
 struct MTH_tt_TrMatrix { char pad[0x90]; };      // 4x4 transform block (TrMatrix at obj+4 in VIF objects)
 
-#define VFN(obj, off) (((void**)*(void**)(obj))[(off) / 4])
-
 struct VIF {
-    void** vtbl;                 // +0x00
+    virtual void v0(); virtual void v1(); virtual void v2(); virtual void v3(); virtual void v4();
+    virtual void v5(); virtual void v6(); virtual void v7(); virtual void v8(); virtual void v9();
+    virtual void v10(); virtual void v11(); virtual void v12(); virtual void v13(); virtual void v14();
+    virtual void v15(); virtual void v16(); virtual void v17(); virtual void v18(); virtual void v19();
+    virtual void v20(); virtual void v21(); virtual void v22();
+    virtual void ListChanged();  // slot 23, vtable +0x64
     unsigned long flags;         // +0x04 (0x01000000 set after a visual change)
     char pad08[0x18];
     unsigned long count;         // +0x20 number of visuals
@@ -27,7 +30,9 @@ struct VIF_tt_Visual_ {
 };
 
 struct VIF_Obj_ {               // object behind K3D_GraphicInstance::obj (virtual at +0x2C, bounding volume at +0x14)
-    void** vtbl;
+    virtual void v0(); virtual void v1(); virtual void v2(); virtual void v3(); virtual void v4();
+    virtual void v5(); virtual void v6(); virtual void v7(); virtual void v8();
+    virtual void Attach(K3D_GraphicInstance* inst, long on);  // slot 9, vtable +0x2C
     char pad04[0x10];
     BV_BoundingVolume* bv;       // +0x14
 };
@@ -52,8 +57,8 @@ struct VIF_Key_ {               // key (visual descriptor) passed to the visual 
 };
 
 // Engine globals (sda21 unless noted).
-extern char* lbl_8054DDF0;                  // handle table: +0x2380C current VIF, +0x23810 saved slot, +0x23804 manager
-extern char* lbl_8054DD84;                  // VIF manager object
+extern void* lbl_8054DDF0;                  // handle table: +0x2380C current VIF, +0x23810 saved slot, +0x23804 manager
+extern void* lbl_8054DD84;                  // VIF manager object
 extern char* lbl_8054DE18;                  // matrix stack base
 extern unsigned long lbl_8054DE20;          // matrix stack byte offset (0x40 per entry)
 extern unsigned long* lbl_8054DE1C;         // pointer stack
@@ -64,7 +69,7 @@ extern "C" long fn_8007E2C0();              // pop long
 extern "C" void fn_8007E434(long);          // push long
 
 // Engine functions.
-extern "C" char* fn_80076DE4(char*, char*, unsigned long, unsigned long);
+extern "C" unsigned long fn_80076DE4(void* universe, void* table, unsigned short type, unsigned long index);
 extern "C" void fn_80036CC0(MTH_tt_Matrix44* dst, const MTH_tt_Matrix44* src);      // copy 64 bytes
 extern "C" void fn_8003A818(MTH_tt_Matrix44* dst, const MTH_tt_TrMatrix* src);      // TrMatrix -> matrix44
 extern "C" char* fn_80169760(VIF*, long, long);       // returns a VIF item (or 0)
@@ -83,22 +88,25 @@ void LOA_AddRefToAddress(void* p, long n);
 // Takes the current VIF from the handle table (decoding a handle first when bit 0 is set), then swaps the
 // saved slot into the current one. Declares `VIF* cur`.
 #define VIF_TAKE_CURRENT()                                                                          \
-    unsigned long vfl = *(unsigned long*)(lbl_8054DDF0 + 0x2380C);                                  \
-    if (vfl & 1) {                                                                                  \
-        if (vfl & 0x10000) {                                                                        \
-            char* vmgr = lbl_8054DD84;                                                              \
-            *(char**)(lbl_8054DDF0 + 0x2380C) = fn_80076DE4(vmgr, *(char**)(vmgr + 0xc) + 0x18,     \
-                (vfl & 0xFFFF0000) >> 17, (unsigned short)((vfl & 0xFFFF) >> 1));                  \
-        } else {                                                                                    \
-            *(char**)(lbl_8054DDF0 + 0x2380C) = fn_80076DE4(lbl_8054DD84,                          \
-                *(char**)(lbl_8054DDF0 + 0x23804) + 0x2c,                                           \
-                (vfl & 0xFFFF0000) >> 17, (unsigned short)((vfl & 0xFFFF) >> 1));                  \
+    VIF* cur;                                                                                       \
+    {                                                                                               \
+        char* s_ = (char*)lbl_8054DDF0 + 0x20000;                                                   \
+        unsigned long v_ = *(unsigned long*)(s_ + 0x380c);                                          \
+        if (v_ & 1) {                                                                               \
+            if (v_ & 0x10000) {                                                                     \
+                *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84,        \
+                    *(char**)((char*)lbl_8054DD84 + 0xc) + 0x18, (v_ & 0xffff0000) >> 17,           \
+                    (unsigned short)((v_ & 0xffff) >> 1));                                          \
+            } else {                                                                                \
+                *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84,        \
+                    *(char**)(s_ + 0x3804) + 0x2c, (v_ & 0xffff0000) >> 17,                         \
+                    (unsigned short)((v_ & 0xffff) >> 1));                                          \
+            }                                                                                       \
         }                                                                                           \
-    }                                                                                               \
-    VIF* cur = *(VIF**)(lbl_8054DDF0 + 0x2380C);                                                    \
-    *(char**)(lbl_8054DDF0 + 0x2380C) = *(char**)(lbl_8054DDF0 + 0x23810)
+        cur = *(VIF**)((char*)lbl_8054DDF0 + 0x2380c);                                              \
+        *(void**)((char*)lbl_8054DDF0 + 0x2380c) = *(void**)((char*)lbl_8054DDF0 + 0x23810);        \
+    }
 
-// NONMATCHING: 90.9% take-current decode scheduling (clrrwi/srwi order, table base register in the else branch)
 extern "C" char* fn_80167090(char* pc) {
     VIF_TAKE_CURRENT();
     long b = fn_8007E2C0();
@@ -107,10 +115,8 @@ extern "C" char* fn_80167090(char* pc) {
     MTH_tt_Matrix44 m;
     if (item) fn_8003A818(&m, (MTH_tt_TrMatrix*)(item + 4));
     fn_80036CC0((MTH_tt_Matrix44*)(lbl_8054DE18 + lbl_8054DE20), &m);
-    unsigned long n = lbl_8054DE24;
-    lbl_8054DE1C[n] = (unsigned long)(lbl_8054DE18 + lbl_8054DE20);
-    lbl_8054DE24 = n + 1;
-    lbl_8054DE20 = lbl_8054DE20 + 0x40;
+    lbl_8054DE1C[lbl_8054DE24++] = (unsigned long)(lbl_8054DE18 + lbl_8054DE20);
+    lbl_8054DE20 += 0x40;
     return pc + 4;
 }
 
@@ -122,7 +128,6 @@ void VIF_Clean_C(VIF* self, long id) {
     fn_80169518(self, id);
 }
 
-// NONMATCHING: 91.8%% VIF_TAKE_CURRENT decode is scheduled differently (clrrwi/srwi order, base register)
 extern "C" char* fn_801671E4(char* pc) {
     VIF_TAKE_CURRENT();
     long id = fn_8007E2C0();
@@ -136,25 +141,21 @@ extern "C" char* fn_801671E4(char* pc) {
 
 long VIF_NumberVisualsGet_C(VIF* self) { return self->count; }
 
-// NONMATCHING: 90.5%% VIF_TAKE_CURRENT decode is scheduled differently (clrrwi/srwi order, base register)
 extern "C" char* fn_801672DC(char* pc) {
     VIF_TAKE_CURRENT();
     fn_8007E434(VIF_NumberVisualsGet_C(cur));
     return pc + 4;
 }
 
-// NONMATCHING: 90.9% early-return layout (target shares one li r3,0 exit, 2 extra instructions)
 extern "C" void* fn_801673AC(VIF* self, long id) {
     VIF_tt_Visual_* item = fn_80167408(self, id);
-    if (!item) return 0;
+    if (!item || !item->src) return 0;
     K3D_GraphicInstance* src = item->src;
-    if (!src) return 0;
     void* k = fn_80105190(src, -1);
     if (k) return LOA_h_AddressSearchKey(k, 0);
     return 0;
 }
 
-// NONMATCHING: 91.0%% VIF_TAKE_CURRENT decode is scheduled differently (clrrwi/srwi order, base register)
 extern "C" char* fn_8016742C(char* pc) {
     VIF_TAKE_CURRENT();
     long id = fn_8007E2C0();
@@ -173,7 +174,6 @@ long VIF_Visual_InstanceNumberGet_C(VIF* self, long id) {
     return 0;
 }
 
-// NONMATCHING: 91.0%% VIF_TAKE_CURRENT decode is scheduled differently (clrrwi/srwi order, base register)
 extern "C" char* fn_8016753C(char* pc) {
     VIF_TAKE_CURRENT();
     long id = fn_8007E2C0();
@@ -181,7 +181,6 @@ extern "C" char* fn_8016753C(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 97.0% register allocation of the key/slot/new-object temporaries
 extern "C" long fn_80167618(VIF* self, unsigned long slot, unsigned long key) {
     VIF_tt_Visual_* item = fn_80167408(self, slot);
     if (!item) return 0;
@@ -190,22 +189,21 @@ extern "C" long fn_80167618(VIF* self, unsigned long slot, unsigned long key) {
     if (item->src->obj == newObj) return 0;
     if (LOA_h_AddressSearchKey(item->src->obj, 0)) {
         VIF_Obj_* old = item->src->obj;
-        ((void (*)(void*, void*, long))VFN(old, 0x2c))(old, item->src, 0);
+        old->Attach(item->src, 0);
     }
     item->src->obj = newObj;
     if (item->src->obj) {
         LOA_AddRefToAddress(item->src->obj, 1);
         VIF_Obj_* obj = item->src->obj;
-        ((void (*)(void*, void*, long))VFN(obj, 0x2c))(obj, item->src, 1);
+        obj->Attach(item->src, 1);
         item->src->SetBV(item->src->obj->bv);
     }
-    ((void (*)(void*))VFN(self, 0x64))(self);
+    self->ListChanged();
     self->DestroyInstanceList(slot);
     self->flags |= 0x01000000;
     return 1;
 }
 
-// NONMATCHING: 91.5%% VIF_TAKE_CURRENT decode is scheduled differently (clrrwi/srwi order, base register)
 extern "C" char* fn_80167744(char* pc) {
     VIF_TAKE_CURRENT();
     long key = fn_8007E2C0();
@@ -225,7 +223,6 @@ extern "C" long fn_8016782C(VIF* self, unsigned long slot, void* mat) {
     return 1;
 }
 
-// NONMATCHING: 91.5%% VIF_TAKE_CURRENT decode is scheduled differently (clrrwi/srwi order, base register)
 extern "C" char* fn_801678C8(char* pc) {
     VIF_TAKE_CURRENT();
     long mat = fn_8007E2C0();
@@ -240,7 +237,6 @@ void* VIF_Visual_MaterialGet_C(VIF* self, long id) {
     return item->src->mat;
 }
 
-// NONMATCHING: 91.0%% VIF_TAKE_CURRENT decode is scheduled differently (clrrwi/srwi order, base register)
 extern "C" char* fn_801679F0(char* pc) {
     VIF_TAKE_CURRENT();
     long id = fn_8007E2C0();
@@ -258,14 +254,12 @@ extern "C" long fn_80167ACC(VIF* self, VIF_Key_* key) {
     return -1;
 }
 
-// NONMATCHING: 91.2%% VIF_TAKE_CURRENT decode is scheduled differently (clrrwi/srwi order, base register)
 extern "C" char* fn_80167B70(char* pc) {
     VIF_TAKE_CURRENT();
     fn_8007E434(fn_80167ACC(cur, fn_8010EA98(3)));
     return pc + 4;
 }
 
-// NONMATCHING: 96.5% register allocation of the item pointer across the mat/obj stores
 extern "C" long fn_80167C50(VIF* self, VIF_Key_* key) {
     if (!key || key->type != 3) return -1;
     fn_801695EC(self, self->count + 1);
@@ -276,21 +270,19 @@ extern "C" long fn_80167C50(VIF* self, VIF_Key_* key) {
     if (item->src->obj) {
         LOA_AddRefToAddress(item->src->obj, 1);
         VIF_Obj_* obj = item->src->obj;
-        ((void (*)(void*, void*, long))VFN(obj, 0x2c))(obj, item->src, 1);
+        obj->Attach(item->src, 1);
         item->src->SetBV(item->src->obj->bv);
     }
-    ((void (*)(void*))VFN(self, 0x64))(self);
+    self->ListChanged();
     return self->count - 1;
 }
 
-// NONMATCHING: 91.2%% VIF_TAKE_CURRENT decode is scheduled differently (clrrwi/srwi order, base register)
 extern "C" char* fn_80167D48(char* pc) {
     VIF_TAKE_CURRENT();
     fn_8007E434(fn_80167C50(cur, fn_8010EA98(3)));
     return pc + 4;
 }
 
-// NONMATCHING: 91.0%% VIF_TAKE_CURRENT decode is scheduled differently (clrrwi/srwi order, base register)
 extern "C" char* fn_80167E28(char* pc) {
     VIF_TAKE_CURRENT();
     long id = fn_8007E2C0();
@@ -298,19 +290,18 @@ extern "C" char* fn_80167E28(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 90.1%% VIF_TAKE_CURRENT decode is scheduled differently (clrrwi/srwi order, base register)
 extern "C" char* fn_80167F04(char* pc) {
     VIF_TAKE_CURRENT();
     fn_8007E2C0();
     return pc + 4;
 }
 
-// NONMATCHING: 91.4%% VIF_TAKE_CURRENT decode is scheduled differently (clrrwi/srwi order, base register)
 extern "C" char* fn_80167FCC(char* pc) {
     VIF_TAKE_CURRENT();
-    long c = fn_8007E2C0();
-    long b = fn_8007E2C0();
-    long a = fn_8007E2C0();
+    long a, b, c;
+    c = fn_8007E2C0();
+    b = fn_8007E2C0();
+    a = fn_8007E2C0();
     fn_8016AAEC(cur, a, b, c);
     return pc + 4;
 }
@@ -323,7 +314,6 @@ extern "C" void* fn_801680BC(VIF* self, long id) {
     return 0;
 }
 
-// NONMATCHING: 91.0%% VIF_TAKE_CURRENT decode is scheduled differently (clrrwi/srwi order, base register)
 extern "C" char* fn_801680FC(char* pc) {
     VIF_TAKE_CURRENT();
     long id = fn_8007E2C0();
