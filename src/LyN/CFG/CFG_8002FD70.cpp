@@ -9,7 +9,12 @@
 #include "LyN/lyn.h"
 
 struct BIG;
-struct BIG_S;
+
+// BIG_S (open archive): the file name sits at +4
+struct BIG_S {
+    unsigned long w0;                                                   // +0
+    char name[1];                                                       // +4
+};
 
 struct i64_ {
     unsigned long hi;
@@ -41,8 +46,8 @@ extern "C" char lbl_804240D8[0x0C];                                     // "CFG_
 extern "C" char lbl_804240E8[0x10];                                     // "BIG_SwapRef[%s]"
 extern "C" char lbl_804240F8[0xC0];                                     // "BIG_SwapRefList" (keyword)
 extern "C" char* lbl_8054DCB8;                                          // LOA request queue (0x18-byte records)
-extern "C" unsigned long lbl_8054DCBC;                                  // queue read index
-extern "C" unsigned long lbl_8054DCC0;                                  // queue write index
+extern "C" long lbl_8054DCBC;                                  // queue read index
+extern "C" long lbl_8054DCC0;                                  // queue write index
 extern "C" unsigned long lbl_8054DCC4;                                  // key being resolved
 
 extern "C" char LOA_go_SwapRef[0x1C];
@@ -135,7 +140,7 @@ extern "C" void fn_8003C134(char* dst, const char* src);                // strcp
 extern "C" unsigned long fn_8003C0FC(const char* s);                    // strlen
 extern "C" char* fn_8003C0BC(char* s, int c);                           // strchr
 extern "C" char* fn_8003C0F4(char* s, int c);                           // strrchr
-extern "C" void fn_8003C164(char* dst, const char* src, unsigned long n, int stop);
+extern "C" void fn_8003C164(char* dst, const char* src, unsigned long n);   // strncpy n-1 chars + terminator
 extern "C" int fn_8003C590(char* dst, const char* fmt, ...);            // sprintf
 extern "C" char* fn_8003D028();                                         // exec path ("./")
 extern "C" char* fn_8003D030();                                         // current path
@@ -146,7 +151,7 @@ extern "C" void fn_8002C82C(unsigned long v);
 extern "C" unsigned long fn_8002CCDC(void* cursor, unsigned long size, unsigned long a, unsigned long b);
 extern "C" unsigned long* fn_802CC540(long key);
 extern "C" i64_ fn_8002B628(void* self, unsigned long key);
-extern "C" void* fn_8002ACD8(void* self, i64_* pos, unsigned long* outCount, unsigned long useAlloc, unsigned long heapIdx);
+extern "C" void* fn_8002ACD8(void* self, i64_ pos, unsigned long* outCount, unsigned long useAlloc, unsigned long heapIdx);
 extern "C" void fn_80025120(void* go);
 extern "C" long fn_800258C0(void* go, unsigned long a, unsigned long b, unsigned long c);
 extern "C" void fn_80025B18(void* go, unsigned long key, unsigned long* ref);
@@ -162,8 +167,40 @@ struct BIG_Ret_ {
 
 struct BIG_tt_Ref_;
 
-struct BIG {
-    void* pt_RefsReadFileTmpWPos(i64_ pos, unsigned long* outCount, unsigned long alloc);
+// (virtual layout as in CFG_8002E0D0.cpp; slot N at 8 + 4*N)
+class BIG {
+public:
+    virtual void vf0();
+    virtual void vf1();
+    virtual void vf2();
+    virtual void vf3();
+    virtual void vf4();
+    virtual void vf5();
+    virtual void vf6();
+    virtual void vf7();
+    virtual void vf8();
+    virtual void vf9();
+    virtual void vf10();
+    virtual void vf11();
+    virtual void vf12();
+    virtual void vf13();
+    virtual void vf14();
+    virtual void vf15();
+    virtual void vf16();
+    virtual void vf17();
+    virtual void vf18();
+    virtual void vf19();
+    virtual void vf20();
+    virtual void vf21();
+    virtual void vf22();
+    virtual void vf23();
+    virtual void vf24();
+    virtual void vf25();
+    virtual void vf26();
+    virtual void vf27();
+    virtual BIG_Ret_* vf28();                                           // slot 0x78: the file record
+
+    void* pt_RefsReadFileTmpWPos(const i64_ pos, unsigned long* outCount, unsigned long alloc);
     long b_RequestTmpBuf(BIG_tt_TmpBuffer_* tb, unsigned long n);
 };
 
@@ -203,60 +240,61 @@ unsigned long LOA_h_AddressSearchKey(const void* ptr, unsigned long* out);
 // NONMATCHING: 85% pass structure follows the asm; register allocation and the record loop layout differ
 void CFG_GenerateVariableTable(BIG_S* file) {
     char* pool = lbl_80424010;
+    unsigned long stride;
+    char* table;
+    unsigned long maxLen;
+    unsigned long off;
+    char* v;
+    unsigned long count;
+    unsigned long i;
+    char* p;
     CFG_DestroyVariableTable();
     lbl_8054DCA0 = lbl_8054DC88;
-    unsigned long count = 4;
-    unsigned long maxLen = 0x400;
-    char* p = CFG_FindNextVariable();
+    p = CFG_FindNextVariable();
+    maxLen = 0x400;
+    count = 4;
     while (p != 0) {
-        if (maxLen < fn_8003C0FC(p)) {
-            maxLen = fn_8003C0FC(p);
-        }
+        maxLen = maxLen >= fn_8003C0FC(p) ? maxLen : fn_8003C0FC(p);
         count++;
         p = CFG_FindNextVariable();
     }
     if (count != 0) {
-        unsigned long stride = maxLen + 1;
-        char* table = (char*)fn_80040290(lbl_804A807C, stride * count);
+        stride = maxLen + 1;
+        table = (char*)fn_80040290(lbl_804A807C, (int)stride * (int)count);
         memset(table, 0, stride * count);
         lbl_8054DCA0 = lbl_8054DC88;
         p = CFG_FindNextVariable();
         lbl_8054DCA4 = 0;
-        unsigned long off = 0;
+        off = 0;
         while (p != 0) {
-            char* v = CFG_GetVariable(p);
+            v = CFG_GetVariable(p);
             if (v != 0) {
-                off = fn_8003C0FC(p) + off + 1;
-                off = fn_8003C0FC(v) + off + 1;
+                off += fn_8003C0FC(p) + 1;
+                off += fn_8003C0FC(v) + 1;
                 fn_8003C134(table + lbl_8054DCA4 * stride, p);
                 lbl_8054DCA4 += 1;
             }
             p = CFG_FindNextVariable();
         }
         // built-in keys: their values are produced in pass 3
-        char* k80 = pool + 0x80;                                // <$execpath$>
-        off = fn_8003C0FC(k80) + off + 1;
-        off = fn_8003C0FC(fn_8003D028()) + off + 1;
-        fn_8003C134(table + lbl_8054DCA4 * stride, k80);
+        off += fn_8003C0FC(pool + 0x80) + 1;               // <$execpath$>
+        off += fn_8003C0FC(fn_8003D028()) + 1;
+        fn_8003C134(table + lbl_8054DCA4 * stride, pool + 0x80);
         lbl_8054DCA4 += 1;
 
-        char* k8C = pool + 0x8C;                                // <$currpath$>
-        off = fn_8003C0FC(k8C) + off + 1;
-        off = fn_8003C0FC(fn_8003D030()) + off + 1;
-        fn_8003C134(table + lbl_8054DCA4 * stride, k8C);
+        off += fn_8003C0FC(pool + 0x8C) + 1;               // <$currpath$>
+        off += fn_8003C0FC(fn_8003D030()) + 1;
+        fn_8003C134(table + lbl_8054DCA4 * stride, pool + 0x8C);
         lbl_8054DCA4 += 1;
 
-        char* kA0 = pool + 0xA0;                                // <$projectpath$>
-        off = fn_8003C0FC(kA0) + off + 1;
-        off = fn_8003C0FC(fn_8003D038((char*)file + 4)) + off + 1;
-        fn_8003C134(table + lbl_8054DCA4 * stride, kA0);
+        off += fn_8003C0FC(pool + 0xA0) + 1;               // <$projectpath$>
+        off += fn_8003C0FC(fn_8003D038(file->name)) + 1;
+        fn_8003C134(table + lbl_8054DCA4 * stride, pool + 0xA0);
         lbl_8054DCA4 += 1;
 
-        char* kB0 = pool + 0xB0;                                // <$shadow$>
-        off = fn_8003C0FC(kB0) + off + 1;
-        unsigned long lenBC = fn_8003C0FC(pool + 0xBC);         // /LyNshadow
-        off = fn_8003C0FC(fn_8003D038((char*)file + 4)) + lenBC + off + 1;
-        fn_8003C134(table + lbl_8054DCA4 * stride, kB0);
+        off += fn_8003C0FC(pool + 0xB0) + 1;               // <$shadow$>
+        off += fn_8003C0FC(fn_8003D038(file->name)) + fn_8003C0FC(pool + 0xBC) + 1;
+        fn_8003C134(table + lbl_8054DCA4 * stride, pool + 0xB0);
         lbl_8054DCA4 += 1;
 
         fn_8003DF10(table, lbl_8054DCA4, stride, STD_strcmp);
@@ -266,29 +304,25 @@ void CFG_GenerateVariableTable(BIG_S* file) {
         lbl_8054DCA8 = (char*)fn_8001CBD8(lbl_804A807C, lbl_8054DCA4 * 8);
         memset(lbl_8054DCA8, 0, lbl_8054DCA4 * 8);
 
-        char* cursor = lbl_8054DCAC;
-        unsigned long i = 0;
-        unsigned long rec = 0;
-        while (i < lbl_8054DCA4) {
-            ((CFG_VarRec*)(lbl_8054DCA8 + rec))->key = cursor;
-            fn_8003C134(cursor, table + i * stride);
-            char* value = cursor + fn_8003C0FC(cursor) + 1;
-            ((CFG_VarRec*)(lbl_8054DCA8 + rec))->value = value;
-            if (STD_strcmp(((CFG_VarRec*)(lbl_8054DCA8 + rec))->key, k80) == 0) {
-                fn_8003C134(value, fn_8003D028());
-            } else if (STD_strcmp(((CFG_VarRec*)(lbl_8054DCA8 + rec))->key, k8C) == 0) {
-                fn_8003C134(value, fn_8003D030());
-            } else if (STD_strcmp(((CFG_VarRec*)(lbl_8054DCA8 + rec))->key, kA0) == 0) {
-                fn_8003C134(value, fn_8003D038((char*)file + 4));
-            } else if (STD_strcmp(((CFG_VarRec*)(lbl_8054DCA8 + rec))->key, kB0) == 0) {
-                fn_8003C134(value, fn_8003D038((char*)file + 4));
-                STD_strcat(value, pool + 0xBC);
+        p = lbl_8054DCAC;
+        for (i = 0; i < lbl_8054DCA4; i++) {
+            ((CFG_VarRec*)lbl_8054DCA8)[i].key = p;
+            fn_8003C134(p, table + i * stride);
+            p += fn_8003C0FC(p) + 1;
+            ((CFG_VarRec*)lbl_8054DCA8)[i].value = p;
+            if (STD_strcmp(((CFG_VarRec*)lbl_8054DCA8)[i].key, pool + 0x80) == 0) {
+                fn_8003C134(p, fn_8003D028());
+            } else if (STD_strcmp(((CFG_VarRec*)lbl_8054DCA8)[i].key, pool + 0x8C) == 0) {
+                fn_8003C134(p, fn_8003D030());
+            } else if (STD_strcmp(((CFG_VarRec*)lbl_8054DCA8)[i].key, pool + 0xA0) == 0) {
+                fn_8003C134(p, fn_8003D038(file->name));
+            } else if (STD_strcmp(((CFG_VarRec*)lbl_8054DCA8)[i].key, pool + 0xB0) == 0) {
+                fn_8003C134(p, fn_8003D038(file->name));
+                STD_strcat(p, pool + 0xBC);
             } else {
-                fn_8003C134(value, CFG_GetVariable(((CFG_VarRec*)(lbl_8054DCA8 + rec))->key));
+                fn_8003C134(p, CFG_GetVariable(((CFG_VarRec*)lbl_8054DCA8)[i].key));
             }
-            i += 1;
-            cursor = value + fn_8003C0FC(value) + 1;
-            rec += 8;
+            p += fn_8003C0FC(p) + 1;
         }
         fn_80040488(lbl_804A807C, table);
     }
@@ -335,34 +369,38 @@ char* CFG_QuickGetVariable(char* name) {
 }
 
 // ---- fn_800302C8 (R4: CFG_pz_TranslatePath): expand a <$...$> path through the variable table and the shadow table -------
-// NONMATCHING: 85% shadow branch selection and fn_8003C164 argument order unverified; block layout differs
-extern "C" char* fn_800302C8(char* arg0) {
-    char* var = arg0;
-    if (*arg0 == '<') {
-        if (STD_strncmp(arg0, lbl_804240C0, fn_8003C0FC(lbl_804240C0)) == 0) {
+// Note: fn_8003C164 terminates the copied key at o[7], so the ".$hd$.<name>" tail written after it is not part
+// of the resulting C string (as in the original).
+extern "C" char* fn_800302C8(char* path) {
+    if (*path == '<') {
+        if (STD_strncmp(path, lbl_804240C0, fn_8003C0FC(lbl_804240C0)) == 0) {
+            char* ret;
             char* base = CFG_QuickGetVariable(lbl_804240C0);
-            if (base != 0) {
+            if (base == 0) {
+                ret = path;
+            } else {
                 fn_8003C134(lbl_804A61D0, base);
-                STD_strcat(lbl_804A61D0, arg0 + fn_8003C0FC(lbl_804240C0));
+                char* rest = path + fn_8003C0FC(lbl_804240C0);
+                STD_strcat(lbl_804A61D0, rest);
                 char* dot = fn_8003C0F4(lbl_804A61D0, '.');
                 if (dot == 0) {
-                    var = lbl_804A61D0;
+                    ret = lbl_804A61D0;
                 } else {
-                    unsigned long i = 0;
-                    for (; i < lbl_8054DCB4; i++) {
-                        CFG_tt_ShadowDef* def = (CFG_tt_ShadowDef*)lbl_8054DCB0[i];
-                        if (STD_strcmpi(dot + 1, def->name) == 0) {
-                            if (def->branches != 0) {
+                    unsigned long i;
+                    for (i = 0; i < lbl_8054DCB4; i++) {
+                        if (STD_strcmpi(dot + 1, lbl_8054DCB0[i]) == 0) {
+                            if (((CFG_tt_ShadowDef*)lbl_8054DCB0[i])->branches != 0) {
+                                // <$shadow$>/...$...name.ext: put the selected branch in place of the '$' part
                                 char* dollar = fn_8003C0BC(lbl_804A61D0, '$');
                                 if (dollar == 0) {
-                                    var = lbl_804A61D0;
-                                } else {
-                                    fn_8003C134(dollar, def->branches[def->index]);
-                                    STD_strcat(dollar, lbl_8054F324);
-                                    STD_strcat(dollar, def->name);
-                                    var = lbl_804A61D0;
+                                    ret = lbl_804A61D0;
+                                    goto done;
                                 }
+                                fn_8003C134(dollar, ((CFG_tt_ShadowDef*)lbl_8054DCB0[i])->branches[((CFG_tt_ShadowDef*)lbl_8054DCB0[i])->index]);
+                                STD_strcat(dollar, lbl_8054F324);
+                                STD_strcat(dollar, lbl_8054DCB0[i]);
                             } else {
+                                // no branch: rebuild the path as <$shadow$>/k0k1/k6k7/<8 chars>.$hd$.<name>
                                 char* ext;
                                 if (lbl_804A61D0[0] == '.') {
                                     ext = fn_8003C0BC(lbl_804A61D0 + 1, '.');
@@ -370,73 +408,69 @@ extern "C" char* fn_800302C8(char* arg0) {
                                     ext = fn_8003C0BC(lbl_804A61D0, '.');
                                 }
                                 if (ext == 0) {
-                                    var = lbl_804A61D0;
-                                } else if (STD_strncmp(ext, lbl_8054F328, 6) == 0) {
-                                    var = lbl_804A61D0;
-                                } else {
-                                    char* src = ext + 2;
-                                    fn_8003C134(lbl_804A61D0, CFG_QuickGetVariable(lbl_804240C0));
-                                    STD_strcat(lbl_804A61D0, lbl_8054F330);
-                                    char* o = lbl_804A61D0 + fn_8003C0FC(lbl_804A61D0);
-                                    o[0] = ext[2];
-                                    o[1] = src[1];
-                                    o[2] = '/';
-                                    o[3] = src[6];
-                                    o[4] = src[7];
-                                    o[5] = '/';
-                                    char* o6 = o + 6;
-                                    fn_8003C164(o6, src, 8, '/');
-                                    o6[8] = '.';
-                                    o6[9] = '$';
-                                    char* s9 = src + 9;
-                                    o6[0xA] = 'h';
-                                    o6[0xB] = 'd';
-                                    o6[0xC] = '$';
-                                    o6[0xD] = '.';
-                                    char* o14 = o6 + 0xE;
-                                    while (*s9 != 0 && *s9 != '$' && *s9 != '.') {
-                                        *o14 = *s9;
-                                        o14++;
-                                        s9++;
-                                    }
-                                    *o14 = 0;
-                                    var = lbl_804A61D0;
+                                    ret = lbl_804A61D0;
+                                    goto done;
                                 }
+                                if (STD_strncmp(ext, lbl_8054F328, 6) == 0) {
+                                    ret = lbl_804A61D0;
+                                    goto done;
+                                }
+                                char* src = ext + 2;
+                                fn_8003C134(lbl_804A61D0, CFG_QuickGetVariable(lbl_804240C0));
+                                STD_strcat(lbl_804A61D0, lbl_8054F330);
+                                char* o = lbl_804A61D0 + fn_8003C0FC(lbl_804A61D0);
+                                *o++ = src[0];
+                                *o++ = src[1];
+                                *o++ = '/';
+                                *o++ = src[6];
+                                *o++ = src[7];
+                                *o++ = '/';
+                                fn_8003C164(o, src, 8);
+                                o += 8;
+                                *o++ = '.';
+                                *o++ = '$';
+                                *o++ = 'h';
+                                *o++ = 'd';
+                                *o++ = '$';
+                                *o++ = '.';
+                                src += 9;
+                                while (*src != 0 && *src != '$' && *src != '.') {
+                                    *o++ = *src++;
+                                }
+                                *o = 0;
                             }
-                            return var;
+                            break;
                         }
                     }
-                    var = lbl_804A61D0;
+                    ret = lbl_804A61D0;
                 }
             }
-            return var;
+        done:
+            return ret;
         }
-        // not a shadow path: take the name up to '>' and look it up
-        char* src = arg0;
+        // not a shadow path: <name>rest -> value of <name> followed by rest
+        char* orig = path;
         char* dst = lbl_804A5DD0;
-        while (*src != 0 && *src != '>') {
-            *dst = *src;
-            dst++;
-            src++;
+        while (*path != 0 && *path != '>') {
+            *dst++ = *path++;
         }
-        *dst = *src;
-        if (*src == 0) {
-            return arg0;
+        *dst = *path;
+        if (*path++ == 0) {
+            return orig;
         }
         dst[1] = 0;
         char* v = CFG_QuickGetVariable(lbl_804A5DD0);
         if (v == 0) {
-            return arg0;
+            return orig;
         }
         fn_8003C134(lbl_804A5DD0, v);
-        STD_strcat(lbl_804A5DD0, src + 1);
-        var = lbl_804A5DD0;
+        STD_strcat(lbl_804A5DD0, path);
+        return lbl_804A5DD0;
     }
-    return var;
+    return path;
 }
 
 // ---- CFG_ShadowAddDef(def): append a shadow definition to lbl_8054DCB0 -----------------------------------------------
-// NONMATCHING: 99% index register allocation differs
 void CFG_ShadowAddDef(CFG_tt_ShadowDef* def) {
     char** table;
     if (lbl_8054DCB0 != 0) {
@@ -446,22 +480,17 @@ void CFG_ShadowAddDef(CFG_tt_ShadowDef* def) {
         table = (char**)fn_8001CBD8(lbl_804A807C, 4);
         lbl_8054DCB0 = table;
     }
-    long i = lbl_8054DCB4;
-    table[i] = (char*)def;
-    lbl_8054DCB4 = i + 1;
+    table[lbl_8054DCB4++] = (char*)def;
 }
 
 // ---- CFG_ShadowAddBranch(def, branch): append a branch string to a shadow definition -----------------------------------
-// NONMATCHING: 96% one extra local in the realloc path
 void CFG_ShadowAddBranch(CFG_tt_ShadowDef* def, CFG_tt_ShadowBranch* branch) {
     if (def->branches != 0) {
         def->branches = (char**)fn_800404E8(lbl_804A807C, def->branches, (def->count + 1) * 4);
     } else {
         def->branches = (char**)fn_8001CBD8(lbl_804A807C, 4);
     }
-    unsigned short n = def->count;
-    def->branches[n] = (char*)branch;
-    def->count = (unsigned short)(n + 1);
+    def->branches[def->count++] = (char*)branch;
 }
 
 // ---- CFG_DestroyShadowTable(): free every shadow definition, its branches and lbl_8054DCB0 ------------------------------
@@ -497,13 +526,13 @@ void CFG_ReadTarget() {
 }
 
 // ---- CFG_AddSwapRef(text): register "BIG_SwapRef[text]" in the swap table ----------------------------------------------
-// NONMATCHING: 93% stack buffer layout of the format call
-void CFG_AddSwapRef(char* arg0) {
-    char buf[0x40];
-    fn_8003C590(buf, lbl_804240E8, arg0);
-    unsigned long key = STD_atox(arg0);
-    unsigned long flag = 0;
-    unsigned long v = (unsigned long)CFG_GetKey(buf, &flag);
+void CFG_AddSwapRef(char* name) {
+    unsigned long v;
+    unsigned long flag;
+    char buf[0x80];
+    fn_8003C590(buf, lbl_804240E8, name);
+    unsigned long key = STD_atox(name);
+    v = (unsigned long)CFG_GetKey(buf, &flag);
     if (flag != 0) {
         fn_80025B18(LOA_go_SwapRef, key, &v);
     }
@@ -538,25 +567,37 @@ void CFG_ReadSwapRef() {
 }
 
 // ---- CFG_GenerateShadowTable(): build the shadow definitions and branches from the CFG text ----------------------------
-// NONMATCHING: 93% keyword parser register allocation and the frame size differ
 void CFG_GenerateShadowTable() {
-    char* pool = lbl_80424010;
+    char* t;
+    CFG_tt_ShadowDef* def;
+    char* pool;
+    unsigned long i;
+    char* r;
+    unsigned long j;
+    char* br;
+    char* q;
+    char* p;
+    char c;
+    unsigned long n;
+    pool = lbl_80424010;
     CFG_DestroyShadowTable();
-    char* p = CFG_pz_FindKeywordParam(pool + 0xF8, 0, 0, 0);
-    if (p != 0) {
-        CFG_tt_ShadowDef* def = (CFG_tt_ShadowDef*)fn_8001CBD8(lbl_804A807C, 0x18);
+    p = CFG_pz_FindKeywordParam(pool + 0xF8, 0, 0, 0);           // BIG_ShadowList
+    if (p == 0) {
+        return;
+    }
+    {
+        def = (CFG_tt_ShadowDef*)fn_8001CBD8(lbl_804A807C, 0x18);
         memset(def, 0, 0x18);
-        unsigned long n = 0;
-        char c;
+        n = 0;
         while ((c = *p) != 0 && c != 10) {
             if (c == ';') {
-                ((char*)def)[n] = 0;
+                def->name[n] = 0;
                 CFG_ShadowAddDef(def);
                 def = (CFG_tt_ShadowDef*)fn_8001CBD8(lbl_804A807C, 0x18);
                 memset(def, 0, 0x18);
                 n = 0;
             } else if (c != ' ') {
-                ((char*)def)[n++] = c;
+                def->name[n++] = c;
             }
             p++;
             while (*p == ' ' || *p == 9 || *p == 13) {
@@ -564,23 +605,22 @@ void CFG_GenerateShadowTable() {
             }
         }
         if (n != 0) {
-            ((char*)def)[n] = 0;
+            def->name[n] = 0;
             CFG_ShadowAddDef(def);
         }
     }
 
-    unsigned long i = 0;
+    i = 0;
     while (i < lbl_8054DCB4) {
-        char buf[0x40];
+        char buf[0x80];
 
         // BIG_ShadowBranchList[name]: one branch per ';'
         fn_8003C590(buf, pool + 0x108, lbl_8054DCB0[i]);
-        char* q = CFG_pz_FindKeywordParam(buf, 0, 0, 0);
+        q = CFG_pz_FindKeywordParam(buf, 0, 0, 0);
         if (q != 0) {
-            char* br = (char*)fn_8001CBD8(lbl_804A807C, 0x10);
+            br = (char*)fn_8001CBD8(lbl_804A807C, 0x10);
             memset(br, 0, 0x10);
             unsigned long m = 0;
-            char c;
             while ((c = *q) != 0 && c != 10) {
                 if (c == ';') {
                     br[m] = 0;
@@ -604,12 +644,11 @@ void CFG_GenerateShadowTable() {
 
         // BIG_ShadowRawData[name]: raw bytes copied into def+8
         fn_8003C590(buf, pool + 0x124, lbl_8054DCB0[i]);
-        char* r = CFG_pz_FindKeywordParam(buf, 0, 0, 0);
+        r = CFG_pz_FindKeywordParam(buf, 0, 0, 0);
         if (r != 0) {
             unsigned long m = 0;
-            while (*r != 0 && *r != 10) {
-                ((CFG_tt_ShadowDef*)lbl_8054DCB0[i])->raw[m] = *r;
-                m++;
+            while ((c = *r) != 0 && c != 10) {
+                ((CFG_tt_ShadowDef*)lbl_8054DCB0[i])->raw[m++] = c;
                 r++;
                 while (*r == ' ' || *r == 9 || *r == 13) {
                     r++;
@@ -620,12 +659,12 @@ void CFG_GenerateShadowTable() {
         // BIG_ShadowBranchCurr[name]: selects the branch index
         if (((CFG_tt_ShadowDef*)lbl_8054DCB0[i])->count != 0) {
             fn_8003C590(buf, pool + 0x13C, lbl_8054DCB0[i]);
-            char* t = CFG_pz_FindKeywordParam(buf, 0, 0, 0);
+            t = CFG_pz_FindKeywordParam(buf, 0, 0, 0);
             if (t != 0) {
-                unsigned short j = 0;
+                j = 0;
                 while (j < ((CFG_tt_ShadowDef*)lbl_8054DCB0[i])->count) {
                     if (STD_strncmp(t, ((CFG_tt_ShadowDef*)lbl_8054DCB0[i])->branches[j], fn_8003C0FC(((CFG_tt_ShadowDef*)lbl_8054DCB0[i])->branches[j])) == 0) {
-                        ((CFG_tt_ShadowDef*)lbl_8054DCB0[i])->index = j;
+                        ((CFG_tt_ShadowDef*)lbl_8054DCB0[i])->index = (unsigned short)j;
                         break;
                     }
                     j++;
@@ -682,79 +721,74 @@ int TOOvector<T, U, N>::SetMaxSize(U n) {
 }
 
 // ---- LOA_p_LoadRef(file, ref, count, a3, a4, a5): read the reference table of a file ------------------------------------
-// NONMATCHING: 91% buffer selection and virtual-call layout differ (BIG slot 0x78 used as in the asm)
 extern "C" unsigned long fn_8003101C(BIG* file, LOA_tt_Ref* ref, unsigned long* count, unsigned long a3, unsigned long a4, unsigned long a5) {
-    lbl_8054D0F8 = a5 > 0x1400 ? a5 : 0x1400;
-    unsigned long ret = 0;
-    unsigned long cur = 0;
-    *count = 0;
+    unsigned long bytes;
+    unsigned long ret;
+    unsigned long cur;
+    void* holder;
+    unsigned long key;
     i64_ pos;
-    pos.hi = 0xFFFFFFFFUL;
+    lbl_8054D0F8 = a5 > 0x1400 ? a5 : 0x1400;
+    cur = 0;
+    ret = 0;
+    *count = 0;
     pos.lo = 0xFFFFFFFFUL;
+    key = ref->key;
+    pos.hi = 0xFFFFFFFFUL;
     if (BIG_b_IsBinaryData() == 0) {
-        pos = fn_8002B628(file, ref->key);
-        if ((unsigned long)(pos.hi + 0x10000) == 0xFFFFFFFFUL) {
+        pos = fn_8002B628(file, key);
+        if (pos.hi == 0xFFFFFFFFUL) {
             lbl_8054D0F8 = 0xFFFFFFFFUL;
             return 0;
         }
     }
     if (a3 != 0) {
         if (BIG_b_IsBinaryData() == 0) {
-            i64_ copy = pos;
-            ret = (unsigned long)file->pt_RefsReadFileTmpWPos(copy, count, a4);
-            cur = ret;
+            ret = cur = (unsigned long)file->pt_RefsReadFileTmpWPos(pos, count, a4);
         }
         if (BIG_b_IsBinaryData() != 0) {
-            void* holder = count;
+            holder = count;
             *count = fn_8002CCDC(&holder, 2, 0, 0);
             if (BIG_b_IsBinaryData() != 0) {
                 if (a4 != 0) {
-                    unsigned long bytes = *count * 0xC;
-                    unsigned long* tbl = fn_802CC540(0);
-                    unsigned long hidx = tbl != 0 ? tbl[*(unsigned long*)(lbl_804A807C + 0x388)] : 0;
-                    void* user = *(void**)(lbl_804A807C + hidx * 0x2C + 0x3C);
-                    ret = (unsigned long)fn_800400DC(lbl_804A807C, bytes, user);
-                    cur = ret;
+                    bytes = *count * 0xC;
+                    unsigned long* t = fn_802CC540(0);
+                    char* heap = lbl_804A807C;
+                    ret = cur = (unsigned long)fn_800400DC(heap, bytes, *(void**)(heap + (t != 0 ? t[*(unsigned long*)(heap + 0x388)] : 0) * 0x2c + 0x3c));
                 } else {
-                    BIG_Ret_* vf = ((BIG_Ret_* (*)(BIG*))((*(void***)file)[0x78 / 4]))(file);
-                    if (file->b_RequestTmpBuf(vf->tb, *count * 0xC) == 0) {
+                    BIG_Ret_* r = file->vf28();
+                    if (!file->b_RequestTmpBuf(r->tb, *count * 0xC)) {
                         lbl_8054D0F8 = 0xFFFFFFFFUL;
                         return 0;
                     }
-                    vf = ((BIG_Ret_* (*)(BIG*))((*(void***)file)[0x78 / 4]))(file);
-                    ret = (unsigned long)vf->tb->data;
+                    r = file->vf28();
+                    ret = (unsigned long)r->tb->data;
                     cur = ret;
                 }
-                unsigned long n = 0;
-                unsigned long off = 0;
-                while (n < *count) {
-                    Priv_Readref((BIG_tt_Ref_*)((char*)ret + off), (void**)&cur, 2, 0);
-                    n++;
-                    off += 0xC;
-                }
+            }
+            unsigned long n;
+            unsigned long off;
+            for (n = 0, off = 0; n < *count; n++, off += 0xC) {
+                Priv_Readref((BIG_tt_Ref_*)((char*)ret + off), (void**)&cur, 2, 0);
             }
         }
-        lbl_8054D0F8 = 0xFFFFFFFFUL;
-        return ret;
-    }
-    if (BIG_b_IsBinaryData() == 0) {
-        i64_ copy = pos;
-        ret = (unsigned long)fn_8002ACD8(file, &copy, count, 0, 0);
     } else {
-        ret = 1;
-    }
-    if (BIG_b_IsBinaryData() != 0) {
-        void* holder = count;
-        *count = fn_8002CCDC(&holder, 2, 0, 0);
+        if (BIG_b_IsBinaryData() == 0) {
+            ret = (unsigned long)fn_8002ACD8(file, pos, count, 0, 0);
+        } else {
+            ret = 1;
+        }
+        if (BIG_b_IsBinaryData() != 0) {
+            holder = count;
+            *count = fn_8002CCDC(&holder, 2, 0, 0);
+        }
     }
     lbl_8054D0F8 = 0xFFFFFFFFUL;
     return ret;
 }
 
 // ---- LOA_MakeFileRef(key, out, cb, size, flags): queue a reference for LOA_Resolve ---------------------------------------
-// NONMATCHING: 98% queue store order
 extern "C" void fn_800312A4(unsigned long key, unsigned long* out, void* (*cb)(LOA_tt_Req*), unsigned long size, unsigned long flags) {
-    unsigned long k = key;
     if ((flags & 1) == 0) {
         if (key == 0) {
             if (out != 0) {
@@ -762,13 +796,13 @@ extern "C" void fn_800312A4(unsigned long key, unsigned long* out, void* (*cb)(L
             }
             return;
         }
-        k = LOA_h_SwapRef(key);
+        key = LOA_h_SwapRef(key);
     }
     if (lbl_8054DCB8 == 0) {
         lbl_8054DCB8 = (char*)fn_800400DC(lbl_804A807C, 0x1D4C0, (void*)2);
     }
     LOA_tt_Req* e = (LOA_tt_Req*)(lbl_8054DCB8 + lbl_8054DCC0 * 0x18);
-    e->key = k;
+    e->key = key;
     e->out = out;
     e->cb = (void* (*)(LOA_tt_Req*))cb;
     e->size = size;
@@ -777,29 +811,26 @@ extern "C" void fn_800312A4(unsigned long key, unsigned long* out, void* (*cb)(L
 }
 
 // ---- LOA_Resolve(file, arg1): drain the request queue, resolving every queued reference -------------------------------
-// NONMATCHING: 96% loop layout of the queue drain
 void LOA_Resolve(BIG* file, unsigned long arg1) {
     lbl_8054DCC4 = 0;
     unsigned long var29 = 0;
     unsigned long var28 = 0;
-    unsigned long idx = lbl_8054DCBC;
-    while (idx % 5000 != lbl_8054DCC0) {
-        LOA_tt_Req* r = (LOA_tt_Req*)(lbl_8054DCB8 + idx * 0x18);
+    unsigned long* cursor;
+    while (lbl_8054DCBC % 5000 != lbl_8054DCC0) {
+        LOA_tt_Req* r = (LOA_tt_Req*)(lbl_8054DCB8 + lbl_8054DCBC * 0x18);
         r->file = file;
         if ((r->flags & 1) != 0) {
             r->cb(r);
-            idx = (lbl_8054DCBC + 1) % 5000;
-            lbl_8054DCBC = idx;
+            lbl_8054DCBC = (lbl_8054DCBC + 1) % 5000;
         } else if (r->key == 0) {
             fn_800068C0(lbl_804241B8);
             if (r->out != 0) {
                 *r->out = 0;
             }
-            idx = (lbl_8054DCBC + 1) % 5000;
-            lbl_8054DCBC = idx;
+            lbl_8054DCBC = (lbl_8054DCBC + 1) % 5000;
         } else {
             if (BIG_b_IsBinaryData() != 0) {
-                unsigned long* cursor = &r->key;
+                cursor = &r->key;
                 var29 = fn_8002CCDC(&cursor, 2, 0, 0);
                 var28 = fn_8002CCDC(&cursor, 2, 0, 0);
             }
@@ -809,7 +840,7 @@ void LOA_Resolve(BIG* file, unsigned long arg1) {
                 if (BIG_b_IsBinaryData() != 0) {
                     while (var29 != r->key) {
                         fn_8002C82C(var28);
-                        unsigned long* cursor = &r->key;
+                        cursor = &r->key;
                         var29 = fn_8002CCDC(&cursor, 2, 0, 0);
                         var28 = fn_8002CCDC(&cursor, 2, 0, 0);
                     }
@@ -836,8 +867,7 @@ void LOA_Resolve(BIG* file, unsigned long arg1) {
                 *r->out = val;
             }
             BIG_Throttle();
-            idx = (lbl_8054DCBC + 1) % 5000;
-            lbl_8054DCBC = idx;
+            lbl_8054DCBC = (lbl_8054DCBC + 1) % 5000;
         }
     }
     lbl_8054DCBC = 0;
@@ -858,41 +888,42 @@ void LOA_SubRefToAddress(void* addr, unsigned long n) {
 }
 
 // ---- TOOhash<Ul, LOA_tt_KeyAdr, 4>::getPtrValue(key): element of key, or 0 ----------------------------------------------
-// NONMATCHING: 96% probe loop register allocation differs
+// (same body as in CFG_800317FC.cpp)
 template <class K, class V, int N>
 typename TOOhash<K, V, N>::Element* TOOhash<K, V, N>::getPtrValue(K key) {
     if (key != emptyKey) {
+        Element* e;
+        Element* d;
+        K empty;
         unsigned long i = KeyToIndex(key);
-        Element* e = &vec.data[i];
-        while (e->key != emptyKey && e->key != key) {
+        empty = emptyKey;
+        d = vec.data;
+        e = &d[i];
+        while (e->key != empty && e->key != key) {
             i = (i + 1) & mask;
-            e = &vec.data[i];
+            e = &d[i];
         }
-        if (e->key == emptyKey) {
-            e = 0;
-        }
-        if (e != 0) {
-            return e;
+        Element* r = (e->key != empty) ? e : 0;
+        if (r != 0) {
+            return r;
         }
     }
     return 0;
 }
 
 // ---- TOOhash::KeyToIndex: pointer/word hash, masked with the table mask ----------------------------------------------
-// NONMATCHING: 94% register allocation in the hash mix
+// Thomas Wang's 32-bit integer hash
 template <class K, class V, int N>
 template <class KK>
 unsigned long TOOhash<K, V, N>::KeyToIndex(KK key) const {
-    unsigned long h = ~(unsigned long)key + ((unsigned long)key << 15);
-    h ^= h >> 12;
-    h += h << 2;
-    h ^= h >> 4;
-    unsigned long a = h << 11;
-    unsigned long b = h << 3;
-    a += h;
-    b += a;
-    b ^= b >> 16;
-    return mask & b;
+    unsigned long k = (unsigned long)key;
+    k = ~k + (k << 15);
+    k = k ^ (k >> 12);
+    k = k + (k << 2);
+    k = k ^ (k >> 4);
+    k = (k + (k << 3)) + (k << 11);
+    k = k ^ (k >> 16);
+    return mask & k;
 }
 
 // ---- LOA_AddRefToAddress(addr, n): add n to the reference count of addr ---------------------------------------------

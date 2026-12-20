@@ -105,35 +105,42 @@ extern float f32_Sqrt(float x);
 
 // ---- K3D::GZone_IntersectBox ----
 // Paired-single helpers written with register variables (not fixed f-registers like lyn.h MTH_M_VecCopy, which
-// would keep f0 away from the allocator for the whole function). The register variables are allocated in
-// declaration order, so the declaration lists below reproduce the target registers.
-// d = s, two registers
-#define GZ_M_VecCopy2(d, s) { register MTH_tt_Vector3* _d = (d); register const MTH_tt_Vector3* _s = (s); \
-    register float z, xy; \
-    asm { psq_l xy, 0(_s), 0, 0; psq_l z, 8(_s), 1, 0; psq_st xy, 0(_d), 0, 0; psq_st z, 8(_d), 1, 0 } }
+// would keep f0 away from the allocator for the whole function).
+// The two-register copy and the cross product are forced-inline FUNCTIONS with register parameters, not macros:
+// as inlined parameters their pointer registers come out in the target order (a macro's block-local pointers get
+// the registers in the opposite order and below the loop temporaries). In such a helper the float registers go to
+// the FIRST declared variable highest, so the declaration lists below are in reverse register order.
 // d = s, one register
 #define GZ_M_VecCopy1(d, s) { register MTH_tt_Vector3* _d = (d); register const MTH_tt_Vector3* _s = (s); \
     register float t; \
     asm { psq_l t, 0(_s), 0, 0; psq_st t, 0(_d), 0, 0; psq_l t, 8(_s), 1, 0; psq_st t, 8(_d), 1, 0 } }
-// d = a x b (the SDK PSVECCrossProduct sequence, inlined)
-#define GZ_M_VecCross(d, a, b) { register MTH_tt_Vector3* _d = (d); register const MTH_tt_Vector3* _a = (a); \
-    register const MTH_tt_Vector3* _b = (b); \
-    register float az, b10, txy, bz, bxy, axy; \
-    asm { psq_l bxy, 0(_b), 0, 0; lfs az, 8(_a); psq_l axy, 0(_a), 0, 0; ps_merge10 b10, bxy, bxy; \
-          ps_mul txy, bxy, az; lfs bz, 8(_b); ps_muls0 az, bxy, axy; ps_msub txy, axy, bz, txy; \
-          ps_msub az, axy, b10, az; ps_merge11 bxy, txy, txy; ps_merge01 axy, txy, az; \
-          psq_st bxy, 0(_d), 1, 0; ps_neg axy, axy; psq_st axy, 4(_d), 0, 0 } }
-
+// d = s, two registers (plain C: *d = *s)
+inline __attribute__((always_inline)) void GZ_VecCopy2F(register MTH_tt_Vector3* d, register const MTH_tt_Vector3* s) {
+    register float xy, z;
+    asm { psq_l xy, 0(s), 0, 0; psq_l z, 8(s), 1, 0; psq_st xy, 0(d), 0, 0; psq_st z, 8(d), 1, 0 }
+}
+// d = a x b (the SDK PSVECCrossProduct sequence, inlined; plain C: the usual cross product)
+inline __attribute__((always_inline)) void GZ_VecCrossF(register MTH_tt_Vector3* d, register const MTH_tt_Vector3* a, register const MTH_tt_Vector3* b) {
+    register float axy, bxy, bz, txy, b10, az;
+    asm { psq_l bxy, 0(b), 0, 0; lfs az, 8(a); psq_l axy, 0(a), 0, 0; ps_merge10 b10, bxy, bxy;
+          ps_mul txy, bxy, az; lfs bz, 8(b); ps_muls0 az, bxy, axy; ps_msub txy, axy, bz, txy;
+          ps_msub az, axy, b10, az; ps_merge11 bxy, txy, txy; ps_merge01 axy, txy, az;
+          psq_st bxy, 0(d), 1, 0; ps_neg axy, axy; psq_st axy, 4(d), 0, 0 }
+}
 // Segment start -> start+delta against an oriented box (centre + three half-axis end points). Only a segment with
 // exactly one end point inside the box counts (both in or both out: 0; flags == 2 also rejects a segment that
 // ENDS inside, i.e. only exits count). The 8 corners are built from the half axes, then a ray from start along
 // delta is tested against the 12 face triangles; the closest hit nearer than the segment end (squared lengths,
 // 0.001 margin) wins. outHit = hit point pushed 0.001 along the face normal, outNormal = (v0-v1)n x (v2-v1)n
 // (unnormalised cross of the two normalised triangle edges; fn_80033584 normalises it only for the push).
-// NONMATCHING: 97.7% logic verified block by block; GPR allocation (asm pointer registers vs loop temps) and the
-// corner loop shares one induction variable for corner/sign offsets where the target keeps two
+// NONMATCHING: 99.3% logic verified block by block; only the registers of the corner loop temporaries differ
+// (loop counter / corner pointer / sign pointer r25/r26/r23 here, r26/r23/r25 in the target). The sign table is
+// walked with its own induction variable k (the target keeps separate offset registers for corner[] and sign[]).
 int K3D::GZone_IntersectBox(K3D_tt_GZone* zone, MTH_tt_Vector3* start, MTH_tt_Vector3* delta,
                             MTH_tt_Vector3* outHit, MTH_tt_Vector3* outNormal, unsigned long flags) {
+    int i;
+    int k;
+    MTH_tt_Vector3* c;
     MTH_tt_Vector3 corner[8];
     float sign[8][3] = {
         {1.0f, 1.0f, 1.0f}, {1.0f, 1.0f, -1.0f}, {1.0f, -1.0f, 1.0f}, {1.0f, -1.0f, -1.0f},
@@ -148,7 +155,7 @@ int K3D::GZone_IntersectBox(K3D_tt_GZone* zone, MTH_tt_Vector3* start, MTH_tt_Ve
     float deltaLen2;
     unsigned long endIn, startIn, hit;
     float best;
-    int i;
+
 
     MTH_Vec3Add(&endp, delta, start);
     deltaLen2 = fn_8001B77C(delta);
@@ -186,12 +193,12 @@ int K3D::GZone_IntersectBox(K3D_tt_GZone* zone, MTH_tt_Vector3* start, MTH_tt_Ve
     }
 
     // the 8 corners of the box
-    for (i = 0; i < 8; i++) {
-        MTH_tt_Vector3* c = &corner[i];
+    for (i = 0, k = 0; i < 8; i++, k += 3) {
+        c = &corner[i];
         fn_8001594C(c);
-        MTH_Vec3AddScaleEqual(c, &axis0, sign[i][0]);
-        MTH_Vec3AddScaleEqual(c, &axis1, sign[i][1]);
-        MTH_Vec3AddScaleEqual(c, &axis2, sign[i][2]);
+        MTH_Vec3AddScaleEqual(c, &axis0, ((float*)sign)[k]);
+        MTH_Vec3AddScaleEqual(c, &axis1, ((float*)sign)[k+1]);
+        MTH_Vec3AddScaleEqual(c, &axis2, ((float*)sign)[k+2]);
         MTH_Vec3Add(c, c, &zone->center);
     }
 
@@ -205,13 +212,13 @@ int K3D::GZone_IntersectBox(K3D_tt_GZone* zone, MTH_tt_Vector3* start, MTH_tt_Ve
             float d2 = fn_8001B77C(&e01);
             if (d2 < best && d2 < deltaLen2 - 0.001f) {
                 best = d2;
-                GZ_M_VecCopy2(&hitOut, &hitp);
+                GZ_VecCopy2F(&hitOut, &hitp);
                 hit = 1;
                 fn_80010CE0(&e01, &corner[tri[i][0]], &corner[tri[i][1]]);
                 fn_80010CE0(&q0, &corner[tri[i][2]], &corner[tri[i][1]]);   // q0 reused as edge v2-v1
                 fn_80033584(&e01, &e01);
                 fn_80033584(&q0, &q0);
-                GZ_M_VecCross(&normal, &e01, &q0);
+                GZ_VecCrossF(&normal, &e01, &q0);
                 fn_80033584(&e01, &normal);
                 fn_80015FD4(&e01, &e01, 0.001f);
                 MTH_Vec3Add(&hitOut, &hitOut, &e01);

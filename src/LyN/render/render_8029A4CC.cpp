@@ -593,6 +593,10 @@ extern "C" void fn_8029B568(const K3D_S* self, const K3D_material_atomic* m) {
     }
 }
 
+// 0x8029B5BC: an empty function (lone blr) that the symbol table still counts inside fn_8029B568 (size 0x58);
+// split the symbol (fn_8029B568 size 0x54 + fn_8029B5BC size 0x4) and fn_8029B568 becomes [OK]
+extern "C" void fn_8029B5BC() {}
+
 extern "C" void fn_8029B5C0() {}
 
 // ---------------------------------------------------------------------------------------------------------------

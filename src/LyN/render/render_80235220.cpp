@@ -781,10 +781,9 @@ void K3D_material_WiiSimpleTex::EndLevel() {
 // KColorSet (0x80236D9C): constant-colour / alpha selection. Argument bytes c0..c3 (MSB first) read back from
 // the spilled argument; c0 and c3 select konst-colour and alpha slots, c0..c2 a record of 4 stages at +0x5C
 // (the TEV konst-colour table), stage use mask at +0x6C (0xE colour / 0x1 alpha per 4-bit stage nibble).
-// NONMATCHING: 99.1% logic verified block by block; one lbz scheduled one slot earlier, and the c[3] byte / shift count swap r5/r6 in the alpha-slot store
 void WGL_material_MultiLevelNfo::KColorSet(_GXTevKColorSel& sel, _GXTevKAlphaSel& asel, unsigned long arg, bool flag) {
     unsigned char* c = (unsigned char*)&arg;
-    unsigned char r, g, b, a;
+    unsigned char g, b, a;
     long k;
     long afound = 0;
     long found = 0;
@@ -812,9 +811,8 @@ void WGL_material_MultiLevelNfo::KColorSet(_GXTevKColorSel& sel, _GXTevKAlphaSel
         if (!found) {
             g = c[1];
             b = c[2];
-            r = c[0];
             for (k = 0; k < 4; k++) {
-                if ((r == rec[k][0] || !(flags & (8 << (k * 4)))) &&
+                if ((c[0] == rec[k][0] || !(flags & (8 << (k * 4)))) &&
                     (g == rec[k][1] || !(flags & (4 << (k * 4)))) &&
                     (b == rec[k][2] || !(flags & (2 << (k * 4))))) {
                     found = 1;
@@ -896,7 +894,7 @@ void WGL_material_MultiLevelNfo::KColorSet(_GXTevKColorSel& sel, _GXTevKAlphaSel
     if (aslot != 0) {
         long idx = aslot - 1;
         rec[idx][3] = c[3];
-        flags = (unsigned short)(flags | (1 << (idx * 4)));
+        flags = (unsigned short)(flags | (1 << (idx << 2)));
     }
     if (slot != 0) {
         long idx = slot - 1;

@@ -514,22 +514,23 @@ void K3D_S::TexConvertRGBATileToUntile(void* dst, const void* src, unsigned shor
 }
 
 // ---- K3D_S::TexConvertRGBAUntileToTile: linear rows -> 4x4 GX RGBA8 tiles ----
-// NONMATCHING: 98.8% the inner counter k takes r6 and the word b r11 (swapped in the target); logic verified
+
 void K3D_S::TexConvertRGBAUntileToTile(void* dst, const void* src, unsigned short w, unsigned short h) {
     unsigned long* base = (unsigned long*)dst;
     const unsigned long* s = (const unsigned long*)src;
-    unsigned short k;
+    unsigned long b;
     unsigned short y;
     unsigned long* t;
     unsigned long r;
     unsigned short x;
+    unsigned short k;
     for (y = 0; y < h; y = y + 4) {
         for (r = 0; r < 4; r++, base += 2) {
             t = base;
             for (x = 0; x < w; x = x + 4, t += 14) {
                 for (k = 0; k < 2; k++) {
                     unsigned long a = s[0];
-                    unsigned long b = s[1];
+                    b = s[1];
                     s += 2;
                     t[0] = ((a & 0xFF) << 24) | ((a & 0xFF00) << 8);
                     t[8] = ((a & 0xFF0000) << 8) | ((a & 0xFF000000) >> 8);

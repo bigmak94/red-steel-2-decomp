@@ -637,29 +637,22 @@ int K3D_FastOccluder::ComputeInitialScore() {
 // normalised view direction lbl+0xD4 (1 - cos on one side, cos - 1 on the other) and the extreme points (+0x70,
 // +0x7C) give the side planes; 3D mode: extremes along the axis lbl+0xC4, side planes through point + lbl+0xD4.
 // The float constants must be literals (extern labels block their hoisting out of the loop).
-// Occluder volume: the occluder points (clipped against the plane at lbl+0x60 when the score is 0) are compared
-// with the eye point lbl+0xE4. 2D mode (lbl+0xA0 == 0): each point direction is ranked by its angle around the
-// normalised view direction lbl+0xD4 (1 - cos on one side, cos - 1 on the other) and the extreme points (+0x70,
-// +0x7C) give the side planes; 3D mode: extremes along the axis lbl+0xC4, side planes through point + lbl+0xD4.
-// The float constants must be literals (extern labels block their hoisting out of the loop).
-// Occluder volume: the occluder points (clipped against the plane at lbl+0x60 when the score is 0) are compared
-// with the eye point lbl+0xE4. 2D mode (lbl+0xA0 == 0): each point direction is ranked by its angle around the
-// normalised view direction lbl+0xD4 (1 - cos on one side, cos - 1 on the other) and the extreme points (+0x70,
-// +0x7C) give the side planes; 3D mode: extremes along the ((const MTH_tt_Vector3*)(lbl_804C1A18 + 0xC4)) lbl+0xC4, side planes through point + lbl+0xD4.
-// The float constants must be literals (extern labels block their hoisting out of the loop).
-// Occluder volume: the occluder points (clipped against the plane at lbl+0x60 when the score is 0) are compared
-// with the eye point lbl+0xE4. 2D mode (lbl+0xA0 == 0): each point direction is ranked by its angle around the
-// normalised view direction lbl+0xD4 (1 - cos on one side, cos - 1 on the other) and the extreme points (+0x70,
-// +0x7C) give the side planes; 3D mode: extremes along the axis lbl+0xC4, side planes through point + lbl+0xD4.
-// The float constants must be literals (extern labels block their hoisting out of the loop).
-// NONMATCHING: 97.6% register allocation only (logic verified block by block)
+// Locals are declared up front in the order that reproduces the target's register colouring (pd, i, axis, p0,
+// edge, pts, n; the float locals of each branch first, then the loop variables).
+// NONMATCHING: 98.7% register allocation only (the hoisted lbl_804C1A18 base gets r5 instead of r4 and the
+// pn temporary r29 instead of r30; logic verified block by block)
 int K3D_FastOccluder::ComputeOcclusionVolume() {
     MTH_tt_Vector3 clipOut[100];
-    const MTH_tt_Vector3* axis = (const MTH_tt_Vector3*)(lbl_804C1A18 + 0xC4);
-    unsigned long n;
-    const MTH_tt_Vector3* p0 = (const MTH_tt_Vector3*)(lbl_804C1A18 + 0xE4);
-    const MTH_tt_Vector3* edge = (const MTH_tt_Vector3*)(lbl_804C1A18 + 0xD4);
+    register MTH_tt_Vector2* pd;
+    unsigned long i;
+    const MTH_tt_Vector3* axis;
+    const MTH_tt_Vector3* p0;
+    const MTH_tt_Vector3* edge;
     MTH_tt_Vector3* pts;
+    unsigned long n;
+    p0 = (const MTH_tt_Vector3*)(lbl_804C1A18 + 0xE4);
+    axis = (const MTH_tt_Vector3*)(lbl_804C1A18 + 0xC4);
+    edge = (const MTH_tt_Vector3*)(lbl_804C1A18 + 0xD4);
     if (0.0f == f64) {
         n = MTH_u16_ClipPolyWithPlane((const MTH_tt_Plane*)(lbl_804C1A18 + 0x60), (const MTH_tt_Vector3*)buf, count, clipOut);
         if (n < 2) return 0;
@@ -687,18 +680,19 @@ int K3D_FastOccluder::ComputeOcclusionVolume() {
         }
         perp.x = nrm.y;
         perp.y = -nrm.x;
-        float fmin = 2.0f;
-        float fmax = -2.0f;
-        for (unsigned long i = 0; i < n; i++) {
-            register const MTH_tt_Vector3* pt = &pts[i];
+        register const MTH_tt_Vector3* pt;
+        float f; float fmin; float fmax; 
+        fmin = 2.0f;
+        fmax = -2.0f;
+        for (i = 0; i < n; i++) {
+            pt = &pts[i];
             {
                 register const MTH_tt_Vector3* pp = p0;
-                register MTH_tt_Vector2* pd = &d;
+                pd = &d;
                 register float a, b;
                 asm { psq_l a, 0(pp), 0, 0; psq_l b, 0(pt), 0, 0; ps_sub b, b, a; psq_st b, 0(pd), 0, 0 }
             }
             MTH_Vec2NormalizeEqual(&d);
-            float f;
             if (MTH_f32_Vec2DotProduct(&d, &perp) >= 0.0f) {
                 f = 1.0f - MTH_f32_Vec2DotProduct(&d, &nrm);
             } else {
@@ -718,13 +712,15 @@ int K3D_FastOccluder::ComputeOcclusionVolume() {
         ComputeVertPlaneFrom2Points(&p24, (const MTH_tt_Vector2*)&v70, (const MTH_tt_Vector2*)&v7C);
         MTH_PlaneSetFrom3Points(&p54, &v70, p0, &v7C);
     } else {
-        float fmin = 1000000000.0f;
-        float fmax = -1000000000.0f;
+        register const MTH_tt_Vector3* pt;
+        float t; float fmin; float fmax; 
+        fmin = 1000000000.0f;
+        fmax = -1000000000.0f;
         MTH_tt_Vector3 diff;
-        for (unsigned long i = 0; i < n; i++) {
-            const MTH_tt_Vector3* pt = &pts[i];
+        for (i = 0; i < n; i++) {
+            pt = &pts[i];
             fn_80010CE0(&diff, pt, p0);
-            float t = MTH_f32_Vec3DotProduct(&diff, axis);
+            t = MTH_f32_Vec3DotProduct(&diff, axis);
             if (t < fmin) {
                 fmin = t;
                 __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&v70, pt);
@@ -804,27 +800,39 @@ int OccluderSortFn(const void* pa, const void* pb) {
 }
 
 // Drops occluders that fail the volume / pair / score tests, sorts the rest and flags the best two.
-// NONMATCHING: 96.0% register allocation only (target keeps the running count n in r31 above the parameters)
+// NONMATCHING: 99.6% register allocation only (lim and the inner-loop pointer swap r22/r26; locals declared up front in the order the search found)
 void K3D_VisibilityManager::PostProcessOccluders(K3D_FastOccluder** occs, unsigned int& nOcc) {
-    unsigned long n = nOcc;
-    unsigned long j = 0;
+    K3D_FastOccluder** p1;
+    K3D_FastOccluder** p3;
+    unsigned long lim;
+    unsigned long kk;
+    unsigned long i;
+    unsigned long j;
+    unsigned long k;
+    K3D_FastOccluder* occI;
+    K3D_FastOccluder** p2;
+    unsigned long cap;
+    unsigned long n;
+    unsigned long two;
+    n = nOcc;
+    j = 0;
     while (j < n) {
-        K3D_FastOccluder** p = &occs[j];
-        if ((*p)->ComputeOcclusionVolume() == 0) {
-            fn_802AB9F8(p, p + 1, (n - j - 1) * 4);
+        p1 = &occs[j];
+        if ((*p1)->ComputeOcclusionVolume() == 0) {
+            fn_802AB9F8(p1, p1 + 1, (n - j - 1) * 4);
             n -= 1;
         } else {
             j += 1;
         }
     }
-    unsigned long lim = n < 3 ? n : 3;
-    for (unsigned long i = 0; i < lim; i++) {
-        K3D_FastOccluder* occI = occs[i];
-        unsigned long k = i + 1;
+    lim = n < 3 ? n : 3;
+    for (i = 0; i < lim; i++) {
+        occI = occs[i];
+        k = i + 1;
         while (k < n) {
-            K3D_FastOccluder** p = &occs[k];
-            if ((*p)->b_IsOccluded(occI) != 0) {
-                fn_802AB9F8(p, p + 1, (n - k - 1) * 4);
+            p2 = &occs[k];
+            if ((*p2)->b_IsOccluded(occI) != 0) {
+                fn_802AB9F8(p2, p2 + 1, (n - k - 1) * 4);
                 n -= 1;
                 lim = n < 3 ? n : 3;
             } else {
@@ -834,36 +842,40 @@ void K3D_VisibilityManager::PostProcessOccluders(K3D_FastOccluder** occs, unsign
     }
     j = 0;
     while (j < n) {
-        K3D_FastOccluder** p = &occs[j];
-        if ((*p)->ComputeFinalScore() == 0) {
-            fn_802AB9F8(p, p + 1, (n - j - 1) * 4);
+        p3 = &occs[j];
+        if ((*p3)->ComputeFinalScore() == 0) {
+            fn_802AB9F8(p3, p3 + 1, (n - j - 1) * 4);
             n -= 1;
         } else {
             j += 1;
         }
     }
     fn_8003DF10(occs, n, 4, &OccluderSortFn);
-    unsigned long cap = n < 0xF ? n : 0xF;
-    unsigned long two = cap < 2 ? cap : 2;
-    for (unsigned long k = 0; k < two; k++) {
-        occs[k]->CheckOccluderNbrPlane();
+    cap = n < 0xF ? n : 0xF;
+    two = cap < 2 ? cap : 2;
+    for (kk = 0; kk < two; kk++) {
+        occs[kk]->CheckOccluderNbrPlane();
     }
     nOcc = cap;
 }
 
 // Copies the occluders selected by the 2-bit mask into a fresh record block for object id (sorted by id).
-// NONMATCHING: 99.5% register allocation of the record loop differs (target: n r22, ent r23; ours r23, r24)
+// Locals are declared up front: their order fixes the register allocation (ent, o, n, r, i).
 void K3D_VisibilityManager::AddObjectOccluders(unsigned int id, K3D_FastOccluder** occs, unsigned int mask) {
+    K3D_OccEntry* ent;
+    K3D_FastOccluder* o;
+    unsigned char n;
+    K3D_OccRec* r;
+    unsigned long i;
     if (mask == 0) return;
-    unsigned char n = lbl_8045EEA8[mask];
-    K3D_OccEntry* ent = &occTable[id];
-    K3D_OccRec* rec = (K3D_OccRec*)p_PushVisiStack(n * 12);
-    ent->list->recs = rec;
+    n = lbl_8045EEA8[mask];
+    ent = &occTable[id];
+    r = (K3D_OccRec*)p_PushVisiStack(n * 12);
+    ent->list->recs = r;
     ent->list->count = n;
-    K3D_OccRec* r = rec;
-    for (unsigned long i = 0; i < 2; i++) {
+    for (i = 0; i < 2; i++) {
         if (mask & (1u << i)) {
-            K3D_FastOccluder* o = occs[i];
+            o = occs[i];
             r->nPlanes = o->b06;
             r->planes = p_PushVisiStack(r->nPlanes * 16);
             memcpy(r->planes, (const char*)o + 0x24, r->nPlanes * 16);

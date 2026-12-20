@@ -419,7 +419,7 @@ void K3D_2DRenderer::AddSpriteToList(float f1, float f2, float f3, float f4, uns
 extern "C" void fn_800B4364(MTH_tt_Vector3* v, MTH_tt_Matrix44* mat);
 // Vector copy through a compiler-allocated paired-single register (the target uses f0 for it and elsewhere).
 #define K3D_M_VecCopyR(d, s) { register MTH_tt_Vector3* _d = (d); register const MTH_tt_Vector3* _s = (s); register float _t;     asm { psq_l _t, 0(_s), 0, 0; psq_st _t, 0(_d), 0, 0; psq_l _t, 8(_s), 1, 0; psq_st _t, 8(_d), 1, 0 } }
-// NONMATCHING: 97.2% register allocation only (self/k and quad/offset swapped); logic verified
+// NONMATCHING: 98.3% register allocation only (self/k and quad/offset GPRs rotated, scratch FPRs of the divisions); logic verified
 extern "C" void fn_8027C320(K3D_2DRenderer* self) {
     float H = (float)U32(lbl_8054E178, 0x5c4);
     float W = (float)U32(lbl_8054E178, 0x5c0);
@@ -430,8 +430,8 @@ extern "C" void fn_8027C320(K3D_2DRenderer* self) {
         if (q->fl30 & 1) {
             float x1, x0, y1, y0;
             y0 = self->vec160.y + q->y;
-            x0 = self->vec160.x + q->x;
             y1 = q->h18 + y0;
+            x0 = self->vec160.x + q->x;
             x1 = q->w14 + x0;
             fn_80017540(&v0, x0, y0, q->z);
             fn_80017540(&v1, x0, y1, q->z);
@@ -489,7 +489,7 @@ extern "C" void fn_8027C320(K3D_2DRenderer* self) {
 
 // Renders the 2D pass: resets the buffers when nothing was added, builds the sprite list and the render groups,
 // sets the view / projection of the render context (a selects the z-flipped 2D view) and submits the groups.
-// NONMATCHING: 99.7% volatile register rotation in the draw-range loop; logic verified
+// NONMATCHING: 99.8% scratch registers of the draw-range loop: the stack-array address and the range record swap (r9/r10); logic verified
 extern "C" void fn_8027C67C(K3D_2DRenderer* self, long a, long b) {
     MTH_tt_Matrix44 proj;
     MTH_tt_Matrix44 view;
@@ -507,10 +507,12 @@ extern "C" void fn_8027C67C(K3D_2DRenderer* self, long a, long b) {
     fn_8027B684(self, 0x10);
     if (a != 0 && (self->m_flags & 0x100) == 0) return;
     if (a == 0 && (self->m_flags & 0x200) == 0) return;
-    for (unsigned long i = 0; i < self->m_nGroups; i++) {
+    K3D_2DRange_* rec;
+    unsigned long i;
+    for (i = 0; i < self->m_nGroups; i++) {
         K3D_2DGroup* g = &self->m_groups[i];
         unsigned long idx = (g->f24 & 0x10) != 0;
-        K3D_2DRange_* rec = &((K3D_2DRange_*)U32(self->m_dum, 0x8))[i];
+        rec = &((K3D_2DRange_*)U32(self->m_dum, 0x8))[i];
         rec->count = (unsigned short)((unsigned short)g->u8 * 6);
         rec->start = (unsigned short)cnt[idx];
         cnt[idx] = cnt[idx] + g->u8 * 6;

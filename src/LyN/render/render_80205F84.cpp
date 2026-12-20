@@ -112,49 +112,65 @@ struct K3D_renderer_FillShadow : K3D_renderer {
     void AddShadow(K3D_renderer_BasicShadow::DD_tdst_ShadowStackNode_* node, SDW_PositionInfos* pos);
 };
 
-// NONMATCHING: 91% register allocation of the loop-invariant loads
+// Virtual slots of the renderer (this) and of the K3D_S root through real classes (slot N is at +8+4*N).
+struct FSRP_ {
+    virtual void r0(); virtual void r1(); virtual void r2(); virtual void r3(); virtual void r4(); virtual void r5();
+    virtual void StartPass(); virtual void EndPass();
+};
+struct K3DSVT_ {
+    virtual void r0(); virtual void r1(); virtual void r2(); virtual void r3(); virtual void r4(); virtual void r5();
+    virtual void r6(); virtual void SetFlags(long a, long b);
+    virtual void r8(); virtual void r9(); virtual void r10(); virtual void r11(); virtual void r12(); virtual void r13();
+    virtual void r14(); virtual void r15(); virtual void r16(); virtual void r17(); virtual void r18(); virtual void r19();
+    virtual void r20(); virtual void r21(); virtual void r22(); virtual void r23(); virtual void r24(); virtual void r25();
+    virtual void r26(); virtual void r27(); virtual void r28(); virtual void r29(); virtual void r30(); virtual void r31();
+    virtual void r32(); virtual void r33(); virtual void r34(); virtual void r35(); virtual void r36(); virtual void r37();
+    virtual void r38(); virtual void SetViewport(long a, long b, long c, long d, long e);
+};
+// NONMATCHING: 98.3% register allocation of the loop variables (this/ctx get higher registers than e/end/first)
 void K3D_renderer_FillShadow::RenderPass(K3D_RenderList* list) {
     if (OFF(long, list, 8) == 0) return;
     OFF(void*, lbl_8054E178, 0x104) = this;
     ComputeShadows(list);
     K3D_SdwStack_* st = (K3D_SdwStack_*)lbl_8054E078;
-    if (st == 0 || st->count == 0) return;
-    K3D_renderer_BasicShadow::DD_tdst_ShadowStackNode_* e = st->entries;
-    K3D_renderer_BasicShadow::DD_tdst_ShadowStackNode_* end =
-        (K3D_renderer_BasicShadow::DD_tdst_ShadowStackNode_*)((char*)e + st->count * 0x78);
-    long first = 1;
-    for (; e < end; e = (K3D_renderer_BasicShadow::DD_tdst_ShadowStackNode_*)((char*)e + 0x78)) {
-        if ((OFF(unsigned long, e->obj, 0xd0) & 8) == 0) continue;
-        MTH_tt_Matrix44 ortho;
-        MTH_tt_Matrix44 view;
-        if (first != 0) {
-            MTH_Matrix44OrthoOffCenterLH__FP15MTH_tt_Matrix44ffffff(&ortho, lbl_8054F080, lbl_8054F078,
-                                                                    lbl_8054F078, lbl_8054F080, lbl_8054F060,
-                                                                    lbl_8054F078);
-            ((void (*)(void*))VSLOT(this, 8))(this);
-            first = 0;
+    if (st != 0 && st->count != 0) {
+        K3D_renderer_BasicShadow::DD_tdst_ShadowStackNode_* e = st->entries;
+        K3D_renderer_BasicShadow::DD_tdst_ShadowStackNode_* end =
+            (K3D_renderer_BasicShadow::DD_tdst_ShadowStackNode_*)((char*)e + st->count * 0x78);
+        long first = 1;
+        for (; e < end; e = (K3D_renderer_BasicShadow::DD_tdst_ShadowStackNode_*)((char*)e + 0x78)) {
+            if ((OFF(unsigned long, e->obj, 0xd0) & 8) == 0) continue;
+            MTH_tt_Matrix44 ortho;
+            MTH_tt_Matrix44 view;
+            if (first != 0) {
+                MTH_Matrix44OrthoOffCenterLH__FP15MTH_tt_Matrix44ffffff(&ortho, lbl_8054F080, lbl_8054F078,
+                                                                        lbl_8054F078, lbl_8054F080, lbl_8054F060,
+                                                                        lbl_8054F078);
+                ((FSRP_*)this)->StartPass();
+                first = 0;
+            }
+            void* ctx = fn_80283130(lbl_8054E178);
+            fn_8028331C(ctx, OFF(long, lbl_8054E178, 0x5c8), OFF(long, lbl_8054E178, 0x5cc), lbl_8054D1E0,
+                        lbl_8054D1E0, lbl_8054F060, lbl_8054F078);
+            GetShadowTarget__24K3D_renderer_BasicShadowFUlP5K3D_S(e->w74, lbl_8054E178);
+            fn_802833BC(ctx, 0, ((unsigned long*)lbl_8054E178)[e->w74 + 0x1ABCC / 4], 0, 0, lbl_8054E178);
+            ((K3D_RenderContext*)ctx)->SetProj(ortho, ortho);
+            ComputeShadowMatrix(e, view);
+            ((K3D_RenderContext*)ctx)->SetView(view);
+            fn_8028329C(lbl_8054E178);
+            ((K3DSVT_*)lbl_8054E178)->SetFlags(0x10, 0);
+            long x = OFF(long, lbl_8054E178, 0x5c8);
+            long y = OFF(long, lbl_8054E178, 0x5cc);
+            long w = lbl_8054D1E0;
+            ((K3DSVT_*)lbl_8054E178)->SetViewport(x + 2, y + 2, x + w - 2, y + w - 2, x);
+            fn_8020B098(this, OFF(float, e->obj, 0x134));
+            Render__18K3D_ShadowInstanceFv(e->obj);
+            void* kk = lbl_8054E178;
+            fn_80283304(kk);
+            fn_80283260(kk);
         }
-        void* ctx = fn_80283130(lbl_8054E178);
-        fn_8028331C(ctx, OFF(long, lbl_8054E178, 0x5c8), OFF(long, lbl_8054E178, 0x5cc), lbl_8054D1E0,
-                    lbl_8054D1E0, lbl_8054F060, lbl_8054F078);
-        GetShadowTarget__24K3D_renderer_BasicShadowFUlP5K3D_S(e->w74, lbl_8054E178);
-        fn_802833BC(ctx, 0, OFF(unsigned long, lbl_8054E178, e->w74 * 4 + 0x1ABCC), 0, 0, lbl_8054E178);
-        ((K3D_RenderContext*)ctx)->SetProj(ortho, ortho);
-        ComputeShadowMatrix(e, view);
-        ((K3D_RenderContext*)ctx)->SetView(view);
-        fn_8028329C(lbl_8054E178);
-        ((void (*)(void*, long, long))VSLOT(lbl_8054E178, 9))(lbl_8054E178, 0x10, 0);
-        long x = OFF(long, lbl_8054E178, 0x5c8);
-        long y = OFF(long, lbl_8054E178, 0x5cc);
-        long w = lbl_8054D1E0;
-        ((void (*)(void*, long, long, long, long, long))VSLOT(lbl_8054E178, 41))(
-            lbl_8054E178, x + 2, y + 2, x + w - 2, y + w - 2, x);
-        fn_8020B098(this, OFF(float, e->obj, 0x134));
-        Render__18K3D_ShadowInstanceFv(e->obj);
-        fn_80283304(lbl_8054E178);
-        fn_80283260(lbl_8054E178);
+        if (first == 0) ((FSRP_*)this)->EndPass();
     }
-    if (first == 0) ((void (*)(void*))VSLOT(this, 9))(this);
 }
 
 // The 0.0f arguments must be literals: an extern float label may alias the stores and blocks scheduling.
@@ -181,15 +197,11 @@ struct WGL_BlendSt_ {
 };
 
 // Sets the GX blend state unless the cached copy (lbl_8054E1C8) already holds it. Mode 1 caches src/dst, mode 2 the op.
-// NONMATCHING: 97% register allocation in the cached-state compare
 void WGL_SetBlendMode(enum _GXBlendMode m, enum _GXBlendFactor s, enum _GXBlendFactor d, enum _GXLogicOp op) {
     WGL_BlendSt_* R = (WGL_BlendSt_*)lbl_8054E1C8;
     if (R->force == 0 && R->mode == m) {
-        if (m == 1) {
-            if (R->src == s && R->dst == d) return;
-        } else if (m == 2) {
-            if (R->op == op) return;
-        }
+        if (m == 1 && R->src == s && R->dst == d) return;
+        if (m == 2 && R->op == op) return;
     }
     GXSetBlendMode(m, s, d, op);
     R->mode = m;
@@ -203,13 +215,12 @@ extern "C" float MTH_f32_Vec3DotProduct__FPC14MTH_tt_Vector3PC14MTH_tt_Vector3(c
 
 // Projection matrix of one shadow: U and V axes scaled by the shadow's U/V scales and the object factors (+0x120/+0x124),
 // translated so the shadow box origin maps to the centre of the shadow map.
-// NONMATCHING: 97.7% f-register choice for the vector loads
 void K3D_renderer_FillShadow::ComputeShadowMatrix(const K3D_renderer_BasicShadow::DD_tdst_ShadowStackNode_* node,
                                                   MTH_tt_Matrix44& out) {
     char* n = (char*)node;
     MTH_tt_Vector3 a;
     MTH_tt_Vector3 b;
-    fn_80015FD4((float*)&a, (const float*)(n + 0x40), OFF(float, OFF(void*, n, 0), 0x124) * (2.0f * OFF(float, n, 0x58)));
+    fn_80015FD4((float*)&a, (const float*)(n + 0x40), (2.0f * OFF(float, n, 0x58)) * OFF(float, OFF(void*, n, 0), 0x124));
     float negV = -OFF(float, n, 0x5c);
     fn_80015FD4((float*)&b, (const float*)(n + 0x4C), 2.0f * negV * OFF(float, OFF(void*, n, 0), 0x120));
     float* o = &out.m[0][0];
@@ -219,25 +230,27 @@ void K3D_renderer_FillShadow::ComputeShadowMatrix(const K3D_renderer_BasicShadow
     o[0x04 / 4] = b.x;
     o[0x14 / 4] = b.y;
     o[0x24 / 4] = b.z;
-    float z = 0.0f;
-    o[0x28 / 4] = z;
-    o[0x18 / 4] = z;
-    o[0x08 / 4] = z;
+    o[0x28 / 4] = 0.0f;
+    o[0x18 / 4] = 0.0f;
+    o[0x08 / 4] = 0.0f;
     o[0x30 / 4] = -MTH_f32_Vec3DotProduct__FPC14MTH_tt_Vector3PC14MTH_tt_Vector3(&a, (const MTH_tt_Vector3*)(n + 4));
     float d2 = -MTH_f32_Vec3DotProduct__FPC14MTH_tt_Vector3PC14MTH_tt_Vector3(&b, (const MTH_tt_Vector3*)(n + 4));
-    z = 0.0f;
-    float one = 1.0f;
     o[0x34 / 4] = d2;
-    o[0x38 / 4] = z;
-    o[0x2c / 4] = z;
-    o[0x1c / 4] = z;
-    o[0x0c / 4] = z;
-    o[0x3c / 4] = one;
+    o[0x38 / 4] = 0.0f;
+    o[0x2c / 4] = 0.0f;
+    o[0x1c / 4] = 0.0f;
+    o[0x0c / 4] = 0.0f;
+    o[0x3c / 4] = 1.0f;
 }
 
-// NONMATCHING: 99% register allocation of the virtual call arguments
+// Renderer vtable as a real class (the vptr is loaded into r12 only through a virtual call): slot 12 = +0x38.
+struct FSVT_ {
+    virtual void r0(); virtual void r1(); virtual void r2(); virtual void r3(); virtual void r4(); virtual void r5();
+    virtual void r6(); virtual void r7(); virtual void r8(); virtual void r9(); virtual void r10(); virtual void r11();
+    virtual void Draw(K3D_material_atomic* mat, long z);
+};
 void K3D_renderer_FillShadow::DrawElement(unsigned long id, K3D_material_atomic* mat) {
-    ((void (*)(void*, void*, long))VSLOT(this, 14))(this, mat, 0);
+    ((FSVT_*)this)->Draw(mat, 0);
     OFF(unsigned long, lbl_8054E178, 0x458) = 0;
     fn_8029B41C(lbl_8054E178, id);
 }
@@ -458,7 +471,6 @@ struct SdwVis_ : SdwVisBase_ {
 // degrees), grows the node box over the 8 volume corners, then culls it against the visibility region, fades it with
 // the distance window K3D_S +0xD4..+0xD8 and pushes it (AddShadowNode). Colour: 0x80000 squares the channels and uses
 // priority 0x11, otherwise the colour is inverted with priority 6.
-// NONMATCHING: 99.4% the two reciprocal stores (+0x5C/+0x58) are scheduled after the argument setup
 void K3D_renderer_FillShadow::AddShadow(K3D_renderer_BasicShadow::DD_tdst_ShadowStackNode_* node, SDW_PositionInfos* pos) {
     SdwFrame_ frame;
     char box[0x28];
@@ -733,11 +745,10 @@ void K3D_renderer_FillShadow::AddShadow(K3D_renderer_BasicShadow::DD_tdst_Shadow
             VSCALE(&nV, &nU, k * PSVECMag(&V));
             fn_80010CE0(&N->u, &U, &offs);
             fn_80010CE0(&N->v, &V, &nV);
-            double inv = fn_800D65D8(PSVECMag(&N->v));
-            N->invV = inv;
+            double inv;
+            inv = N->invV = fn_800D65D8(PSVECMag(&N->v));
             VSCALE(&N->v, &N->v, inv);
-            inv = fn_800D65D8(PSVECMag(&N->u));
-            N->invU = inv;
+            inv = N->invU = fn_800D65D8(PSVECMag(&N->u));
             VSCALE(&N->u, &N->u, inv);
             N->invDist = fn_800D65D8(N->dist);
             if ((OFF(unsigned long, SOBJ, 0xD0) & 0x80000) != 0) {
@@ -763,22 +774,27 @@ void K3D_renderer_FillShadow::AddShadow(K3D_renderer_BasicShadow::DD_tdst_Shadow
 }
 
 // Squares one 8-bit channel of an ABGR word (c*c/255 + 0.5), keeping the other channels.
-// NONMATCHING: 95% constant pool order in the square term
+// (c is signed here: c * c converts through the signed int -> float path)
 extern "C" void ABGR_U32_SquareComp__FPUlUc(unsigned long* p, unsigned char shift) {
-    unsigned long mask = 0xff << shift;
-    unsigned long v = *p;
-    unsigned long c = (v & mask) >> shift;
+    unsigned long v;
+    unsigned long mask;
+    long c;
+    mask = 0xff << shift;
+    v = *p;
+    c = (v & mask) >> shift;
     c &= 0xff;
     unsigned long r = (long)(lbl_8054F368 * (float)(c * c) + lbl_8054F0DC);
     *p = (v & ~mask) | ((r & 0xff) << shift);
 }
 
 // Scales one 8-bit channel of an ABGR word by f (+0.5 rounding), keeping the other channels.
-// NONMATCHING: 99% register allocation
 extern "C" void ABGR_U32_BlendComp__FPUlfUc(unsigned long* p, float f, unsigned char shift) {
-    unsigned long mask = 0xff << shift;
-    unsigned long v = *p;
-    unsigned long c = (v & mask) >> shift;
+    unsigned long v;
+    unsigned long mask;
+    unsigned long c;
+    mask = 0xff << shift;
+    v = *p;
+    c = (v & mask) >> shift;
     c &= 0xff;
     unsigned long r = (long)(f * (float)c + lbl_8054F0DC);
     *p = (v & ~mask) | ((r & 0xff) << shift);
@@ -795,11 +811,12 @@ extern "C" void* __ct__18K3D_renderer_BasicFv(void* self);
 extern "C" void* __dt__24K3D_renderer_BasicShadowFv(void* self, short del);
 extern "C" void fn_800403C4(void* heap, void* p);
 
-// NONMATCHING: 95% register allocation around the base destructor call
+// Virtual slot 4 (+0x18) is called through a real class: only a virtual call reloads the vptr just stored.
+struct FSDT_ { virtual void r0(); virtual void r1(); virtual void r2(); virtual void r3(); virtual void v4(); };
 extern "C" void* __dt__23K3D_renderer_FillShadowFv(void* self, short del) {
     if (self != 0) {
         OFF(void*, self, 0) = (void*)__vt__23K3D_renderer_FillShadow;
-        ((void (*)(void*))VSLOT(self, 6))(self);
+        ((FSDT_*)self)->v4();
         __dt__24K3D_renderer_BasicShadowFv(self, 0);
         if (del > 0) fn_800403C4((void*)lbl_804A807C, self);
     }
@@ -910,11 +927,10 @@ static inline void GXPosition1x16(unsigned short x) { GXWGFifo_.u16 = x; }
 #define WGL_PIPE8(v) (*(volatile unsigned char*)0xCC008000 = (unsigned char)(v))
 #define WGL_PIPE16(v) (*(volatile unsigned short*)0xCC008000 = (unsigned short)(v))
 // One attribute value: a single byte when its size is 1, else a halfword.
-#define WGL_EMIT(sz, ptr) do { unsigned long e1_ = ((sz) == 1); if (e1_ != 0) WGL_PIPE8(*(const unsigned char*)(ptr));     else WGL_PIPE16(*(const unsigned short*)(ptr)); } while (0)
+#define WGL_EMIT(sz, ptr) do { unsigned long e1_ = ((sz) == 1); if (e1_ != 0) WGL_PIPE8(*(const unsigned char*)(ptr)); if (e1_ == 0) WGL_PIPE16(*(const unsigned short*)(ptr)); } while (0)
 
 // Writes one vertex of a display list (or the padding byte when pad is set) to the GX pipe; flags select the
 // attributes emitted, ep->+4 selects the ones that advance the read pointer.
-// NONMATCHING: 91% size-compare boolean kept in r0 vs r4 and the trailing padding branch order
 extern "C" void fn_80207CD4(unsigned char* base, unsigned long i, unsigned long flags, const K3D_IndexBufferSet* set,
                             const K3D_IndexBufferElementParam* ep, unsigned long stride, unsigned long unused,
                             unsigned long pad) {
@@ -923,7 +939,8 @@ extern "C" void fn_80207CD4(unsigned char* base, unsigned long i, unsigned long 
     WGL_EMIT(fn_8027635C(set), p);
     p += fn_8027635C(set);
     if ((flags & 0x20) != 0) {
-        WGL_EMIT(fn_802763C4(set), p);
+        if (fn_802763C4(set) == 1) WGL_PIPE8(*(const unsigned char*)(p));
+        else WGL_PIPE16(*(const unsigned short*)(p));
     } else if (pad != 0) {
         WGL_PIPE8(0);
     }
@@ -1186,13 +1203,13 @@ void WGL_GetIndexData(K3D_S* k, WGL_IndexData* d, unsigned long idx) {
 }
 
 // Caches the vertex attribute format per attribute (lbl_8054E1C8 +0x34 + 4*attr); only sent when it changes or force is set.
-// NONMATCHING: 99% register allocation of the cache compare
+// (the store address is written base + 0x34 + off so it is not CSE'd with the load's base + off)
 void WGL_SetVtxDesc(enum _GXAttr attr, enum _GXAttrType type) {
     long off = attr * 4;
     char* base = (char*)lbl_8054E1C8;
     if (OFF(long, base + off, 0x34) != type || OFF(long, base, 0) != 0) {
         GXSetVtxDesc(attr, type);
-        OFF(long, base, off + 0x34) = type;
+        *(long*)(base + 0x34 + off) = type;
     }
 }
 

@@ -40,7 +40,17 @@ struct PAR_p_VBdata { unsigned char* p0; unsigned char* p4; unsigned char* p8; u
 
 struct K3D_PARticule_Elem;
 struct K3D_VisualInstance;
-class K3D { public: void DrawCurrentMaskOr(unsigned long mask); };
+class K3D {
+public:
+    virtual void vf0(); virtual void vf1(); virtual void vf2(); virtual void vf3(); virtual void vf4(); virtual void vf5(); virtual void vf6(); virtual void vf7(); virtual void vf8(); virtual void vf9(); 
+    virtual void vf10(); virtual void vf11(); virtual void vf12(); virtual void vf13(); virtual void vf14(); virtual void vf15(); virtual void vf16(); virtual void vf17(); virtual void vf18(); virtual void vf19(); 
+    virtual void vf20(); virtual void vf21(); virtual void vf22(); virtual void vf23(); virtual void vf24(); virtual void vf25(); virtual void vf26(); virtual void vf27(); virtual void vf28(); virtual void vf29(); 
+    virtual void vf30(); virtual void vf31(); virtual void vf32(); virtual void vf33(); virtual void vf34(); virtual void vf35(); virtual void vf36(); virtual void vf37(); virtual void vf38(); virtual void vf39(); 
+    virtual void vf40(); virtual void vf41(); virtual void vf42(); virtual void vf43(); virtual void vf44(); virtual void vf45(); virtual void vf46(); virtual void vf47(); virtual void vf48(); virtual void vf49(); 
+    virtual void vf50();
+    virtual void vf51(unsigned long a, void* b, void** c, unsigned long d);   // vtable +0xD4
+    void DrawCurrentMaskOr(unsigned long mask);
+};
 extern "C" void fn_8029D4B4(K3D_PARticule_Elem* self, unsigned long a);
 extern "C" void fn_8029F470(K3D_PARticule_Elem* self);
 
@@ -724,7 +734,6 @@ unsigned long K3D_PARticule_Elem::u32MulColor(unsigned long a, unsigned long b) 
     return ((al >> 8) << 24) | (((r >> 8) << 16) | ((bl >> 8) | ((g >> 8) << 8)));
 }
 
-// NONMATCHING: 99.1% two FPRs swapped in the wrap branches of modes 1 and 3 (logic verified)
 // UV rectangle of the particle's current atlas frame: the atlas has params+0x2A8 x +0x2AA cells; the scroll mode
 // (params+0x29C, flipped by particle flag 0x4) steps u or v by one cell and wraps at 0 / 0.999.
 void K3D_PARticule_Elem::ComputeUV2(K3D_tt_Particule* pp, K3D_geometric_tt_UV_* uv0, K3D_geometric_tt_UV_* uv1) {
@@ -756,8 +765,8 @@ void K3D_PARticule_Elem::ComputeUV2(K3D_tt_Particule* pp, K3D_geometric_tt_UV_* 
         uv0->u = F32(pp, 0x98) - du;
         uv0->v = F32(pp, 0x9C);
         if (uv0->u < 0.0f) {
-            uv0->v = uv0->v + dv;
             uv0->u = 1.0f - du;
+            uv0->v = uv0->v + dv;
             if (uv0->v > 0.999f) uv0->v = 0.0f;
         }
         uv1->u = uv0->u + du;
@@ -778,8 +787,8 @@ void K3D_PARticule_Elem::ComputeUV2(K3D_tt_Particule* pp, K3D_geometric_tt_UV_* 
         uv0->u = F32(pp, 0x98) - du;
         uv0->v = F32(pp, 0x9C);
         if (uv0->u < 0.0f) {
-            uv0->v = uv0->v - dv;
             uv0->u = 1.0f - du;
+            uv0->v = uv0->v - dv;
             if (uv0->v < 0.0f) uv0->v = 1.0f - dv;
         }
         uv1->u = uv0->u + du;
@@ -800,8 +809,8 @@ void K3D_PARticule_Elem::ComputeUV2(K3D_tt_Particule* pp, K3D_geometric_tt_UV_* 
         uv0->u = F32(pp, 0x98);
         uv0->v = F32(pp, 0x9C) - du;
         if (uv0->v < 0.0f) {
-            uv0->u = uv0->u - dv;
             uv0->v = 1.0f - du;
+            uv0->u = uv0->u - dv;
             if (uv0->u < 0.0f) uv0->u = 1.0f - dv;
         }
         uv1->u = uv0->u + dv;
@@ -995,7 +1004,6 @@ void K3D_PARticule_Elem::FillParticuleVertexBufferBLD(unsigned long a) {
 
 // psq vec3 copy, load/load/store/store form
 #define PAR_VecCopy2(d, s) { register MTH_tt_Vector3* _d = (d); register const MTH_tt_Vector3* _s = (s); register float _z, _xy; asm { psq_l _xy, 0(_s), 0, 0; psq_l _z, 8(_s), 1, 0; psq_st _xy, 0(_d), 0, 0; psq_st _z, 8(_d), 1, 0 } }
-// NONMATCHING: 99.0% volatile GPR/FPR numbering in the loop (logic verified)
 // Re-spline the trail samples of particle pp (samples of 0x28 bytes, count params+0x14C) between its head and tail
 // indices (u16 +0x130 / +0x132): Hermite-style cramp per axis, one sample per step.
 void K3D_PARticule_Elem::RecomputeTrailPosCramp(K3D_tt_Particule* pp) {
@@ -1005,16 +1013,17 @@ void K3D_PARticule_Elem::RecomputeTrailPosCramp(K3D_tt_Particule* pp) {
     MTH_tt_Vector3 a;
     MTH_tt_Vector3 o;
     char* p = (char*)pp;
-    unsigned long n = U32(params2C, 0x14C);
-    if (n < 2) return;
+    if (U32(params2C, 0x14C) < 2) return;
     char* trail = PTR(p, 0x12C);
     if (trail == 0) return;
     if (U16(p, 0x130) > U16(p, 0x132)) return;
-    long cnt = (float)(U16(p, 0x132) - U16(p, 0x130)) * F32(params2C, 0x15C);
+    float span = (float)(U16(p, 0x132) - U16(p, 0x130));
+    long cnt = span * F32(params2C, 0x15C);
     if (cnt == 0) return;
-    unsigned long cur = (U16(p, 0x130) + cnt) % n;
-    unsigned long nxt = (cur + 1) % n;
-    PAR_VecCopy2(&a, V3(trail, cur * 0x28));
+    MTH_tt_Vector3* pa = &a;
+    unsigned long cur = (U16(p, 0x130) + cnt) % U32(params2C, 0x14C);
+    unsigned long nxt = (cur + 1) % U32(params2C, 0x14C);
+    PAR_VecCopy2(pa, V3(trail, cur * 0x28));
     fn_80010CE0(&e, V3(trail, nxt * 0x28), V3(trail, cur * 0x28));
     {
         float s = F32(params2C, 0x160);
@@ -1029,6 +1038,10 @@ void K3D_PARticule_Elem::RecomputeTrailPosCramp(K3D_tt_Particule* pp) {
     }
     MTH_Matrix44Vec3Transform(&b, (MTH_tt_Matrix44*)m68, V3(p, 0x100));
     MTH_Vec3Add(&b, &b, V3(m68, 0x80));
+    register MTH_tt_Vector3* _d2;
+    register const MTH_tt_Vector3* _s2;
+    register float _xy2;
+    register float _z2;
     long idx = U16(p, 0x130);
     long i = 0;
     while (idx != U16(p, 0x132)) {
@@ -1071,7 +1084,9 @@ void K3D_PARticule_Elem::RecomputeTrailPosCramp(K3D_tt_Particule* pp) {
             float qb = (1.0f - m0) - qa;
             o.z = t * (t * (qa * t + qb) + m0) * (a.z - b.z) + b.z;
         }
-        PAR_VecCopy2(dst, &o);
+        _d2 = dst;
+        _s2 = &o;
+        asm { psq_l _xy2, 0(_s2), 0, 0; psq_l _z2, 8(_s2), 1, 0; psq_st _xy2, 0(_d2), 0, 0; psq_st _z2, 8(_d2), 1, 0 }
         i++;
         idx = (idx + 1) % U32(params2C, 0x14C);
     }
@@ -1652,7 +1667,6 @@ extern "C" void fn_8029F470(K3D_PARticule_Elem* self) {
 
 
 // Build the geometry of the visible particles and upload them through the root's render vtable slot.
-// NONMATCHING: 99.8% register use of the zero constant (logic verified)
 int K3D_PARticule_Elem::SetPARticuleGeometry(K3D_VisualInstance* vi) {
     unsigned long z = 0;
     ROOT_U32(0x434) = z;
@@ -1687,11 +1701,9 @@ int K3D_PARticule_Elem::SetPARticuleGeometry(K3D_VisualInstance* vi) {
     void* tmp = buf0;
     ROOT_U32(0x19E5C) = U32(vi, 0x148);
     if (w74 != 0) {
-        ((void (*)(void*, unsigned long, void*, void**, unsigned long))((*(void***)lbl_8054E178)[53]))(
-            lbl_8054E178, U32(vi, 0x148), vb4, &tmp, 1);
+        ((K3D*)lbl_8054E178)->vf51(U32(vi, 0x148), vb4, &tmp, 1);
     } else {
-        ((void (*)(void*, unsigned long, void*, void**, unsigned long))((*(void***)lbl_8054E178)[53]))(
-            lbl_8054E178, U32(vi, 0x148), ROOT_PTR(0xF4), &tmp, 1);
+        ((K3D*)lbl_8054E178)->vf51(U32(vi, 0x148), ROOT_PTR(0xF4), &tmp, 1);
     }
     return 1;
 }
@@ -1710,6 +1722,7 @@ extern char lbl_804A807C[0x480];
 extern "C" void fn_800403C4(void* heap, void* p);
 inline void operator delete(void* p) { fn_800403C4(lbl_804A807C, p); }   // K3D heap free
 
+extern "C" void fn_80015FD4(MTH_tt_Vector3* out, const MTH_tt_Vector3* in, float s);
 class K3D_geometric_Octree {
 public:
     K3D_geometric_Octree();
@@ -1721,6 +1734,32 @@ public:
     void BuildMax(unsigned short i, MTH_tt_Vector3 v);
     void recursiveSubdivide(unsigned short i, MTH_tt_Vector3* pts, struct K3D_geometric_tt_ElementIT_* elems, unsigned short* out);
     unsigned long SubdivideNode(unsigned short i, MTH_tt_Vector3* pts, struct K3D_geometric_tt_ElementIT_* elems, unsigned short* out);
+    // Node byte box -> world corner: (bmax * q + bmin * (255 - q)) / 255 per axis. Inlined into SubdivideNode, where
+    // the result is a stack temporary that is copied into the named local.
+    inline __attribute__((always_inline)) MTH_tt_Vector3 DequantMax(unsigned short i) {
+        MTH_tt_Vector3 r;
+        r.x = (bmax[0] * nodes[i].mx[0]) / 255.0f + (bmin[0] * (255 - nodes[i].mx[0])) / 255.0f;
+        r.y = (bmax[1] * nodes[i].mx[1]) / 255.0f + (bmin[1] * (255 - nodes[i].mx[1])) / 255.0f;
+        r.z = (bmax[2] * nodes[i].mx[2]) / 255.0f + (bmin[2] * (255 - nodes[i].mx[2])) / 255.0f;
+        return r;
+    }
+    inline __attribute__((always_inline)) MTH_tt_Vector3 DequantMin(unsigned short i) {
+        MTH_tt_Vector3 r;
+        r.x = (bmax[0] * nodes[i].mn[0]) / 255.0f + (bmin[0] * (255 - nodes[i].mn[0])) / 255.0f;
+        r.y = (bmax[1] * nodes[i].mn[1]) / 255.0f + (bmin[1] * (255 - nodes[i].mn[1])) / 255.0f;
+        r.z = (bmax[2] * nodes[i].mn[2]) / 255.0f + (bmin[2] * (255 - nodes[i].mn[2])) / 255.0f;
+        return r;
+    }
+    // Minimal cell size: box extent * 0.00824, clamped to 1.3 / 1.3 / 2.0.
+    inline __attribute__((always_inline)) MTH_tt_Vector3 MinCell() {
+        MTH_tt_Vector3 ext;
+        fn_80010CE0(&ext, (MTH_tt_Vector3*)bmax, (MTH_tt_Vector3*)bmin);
+        fn_80015FD4(&ext, &ext, 0.008235293f);
+        if (1.3f > ext.x) ext.x = 1.3f;
+        if (1.3f > ext.y) ext.y = 1.3f;
+        if (2.0f > ext.z) ext.z = 2.0f;
+        return ext;
+    }
     float bmin[3];                       // +0x00
     float bmax[3];                       // +0x0C
     unsigned short count;                // +0x18
@@ -1753,6 +1792,11 @@ extern "C" void fn_80015FD4(MTH_tt_Vector3* out, const MTH_tt_Vector3* in, float
 // NONMATCHING: 95.3% callee-saved registers of this/npts/pts/nelem/elems assigned in another order (logic verified)
 // Build the octree over npts points (only when npts >= 30) with nelem element records.
 void K3D_geometric_Octree::Build(unsigned long freeOld, unsigned long npts, MTH_tt_Vector3* pts, unsigned long nelem, struct K3D_geometric_tt_ElementIT_* elems) {
+    unsigned short* out;
+    unsigned short* tmp;
+    K3D_geometric_Octree_Node* root;
+    K3D_geometric_tt_ElementIT_* el;
+    K3D_geometric_Rec8* rec;
     if (freeOld != 0) fn_802A14F4(this);
     if (npts < 0x1E) return;
     VCOPY((MTH_tt_Vector3*)bmin, pts);
@@ -1788,23 +1832,23 @@ void K3D_geometric_Octree::Build(unsigned long freeOld, unsigned long npts, MTH_
             psq_st x, 8(d), 1, 0
         }
     }
-    K3D_geometric_Octree_Node* root = (K3D_geometric_Octree_Node*)fn_8001CBD8(lbl_804A807C, 0x120);
+    root = (K3D_geometric_Octree_Node*)fn_8001CBD8(lbl_804A807C, 0x120);
     w1A = 0x18;
     nodes = root;
     BuildMin(0, *(MTH_tt_Vector3*)bmin);
     BuildMax(0, *(MTH_tt_Vector3*)bmax);
     root->flags6 = nelem * 4;
     root->p8 = (char*)fn_8001CBD8(lbl_804A807C, nelem * 8);
-    K3D_geometric_Rec8* rec = (K3D_geometric_Rec8*)root->p8;
+    rec = (K3D_geometric_Rec8*)root->p8;
     unsigned long sum = 0;
     K3D_geometric_tt_ElementIT_* es = elems;
     for (unsigned long j = 0; j < nelem; j++) {
         sum += es->w0;
         es++;
     }
-    unsigned short* tmp = 0;
+    tmp = 0;
     if (nelem != 0) tmp = (unsigned short*)fn_8001CBD8(lbl_804A807C, sum * 2);
-    K3D_geometric_tt_ElementIT_* el = elems;
+    el = elems;
     for (unsigned long i = 0; i < nelem; i++) {
         rec->idx = i;
         rec->cnt = el->w0;
@@ -1819,14 +1863,13 @@ void K3D_geometric_Octree::Build(unsigned long freeOld, unsigned long npts, MTH_
         rec++;
     }
     count++;
-    unsigned short* out = (unsigned short*)fn_80040290(lbl_804A807C, 0x1FFFE);
+    out = (unsigned short*)fn_80040290(lbl_804A807C, 0x1FFFE);
     recursiveSubdivide(0, pts, elems, out);
     fn_80040488(lbl_804A807C, out);
 }
 
-// NONMATCHING: 91.0% the next axis' v load is scheduled after the byte store (logic verified)
 // Quantise a point against the box into the three min bytes of node i (255 * (v - min) / (max - min), floored).
-void K3D_geometric_Octree::BuildMin(unsigned short i, MTH_tt_Vector3 v) {
+void K3D_geometric_Octree::BuildMin(unsigned short i, const MTH_tt_Vector3 v) {
     float f;
     f = floor(255.0f * ((v.x - bmin[0]) / (bmax[0] - bmin[0])));
     nodes[i].mn[0] = f;
@@ -1836,9 +1879,8 @@ void K3D_geometric_Octree::BuildMin(unsigned short i, MTH_tt_Vector3 v) {
     nodes[i].mn[2] = f;
 }
 
-// NONMATCHING: 91.1% same schedule difference as BuildMin (logic verified)
 // Same as BuildMin for the three max bytes of node i (ceiled).
-void K3D_geometric_Octree::BuildMax(unsigned short i, MTH_tt_Vector3 v) {
+void K3D_geometric_Octree::BuildMax(unsigned short i, const MTH_tt_Vector3 v) {
     float f;
     f = ceil(255.0f * ((v.x - bmin[0]) / (bmax[0] - bmin[0])));
     nodes[i].mx[0] = f;
@@ -1872,7 +1914,6 @@ unsigned short K3D_geometric_Octree::GetNumElements(unsigned short i) {
 
 // Split node i while it holds more than 30 elements (sum of the per-element u16 at +2): subdivide it and recurse
 // into its children (first child index in the flags word >> 2).
-// NONMATCHING: 96.8% the loop counter init and the child count truncation are scheduled in the other order (logic verified)
 void K3D_geometric_Octree::recursiveSubdivide(unsigned short i, MTH_tt_Vector3* pts, struct K3D_geometric_tt_ElementIT_* elems, unsigned short* out) {
     unsigned long sum = 0;
     unsigned short k = 0;
@@ -1881,8 +1922,10 @@ void K3D_geometric_Octree::recursiveSubdivide(unsigned short i, MTH_tt_Vector3* 
         k++;
     }
     if (sum > 0x1E) {
-        unsigned short j = 0;
-        for (unsigned short cnt = SubdivideNode(i, pts, elems, out); j < cnt; j++) {
+        unsigned short j;
+        unsigned long cnt;
+        cnt = SubdivideNode(i, pts, elems, out);
+        for (j = 0; j < (unsigned short)cnt; j++) {
             recursiveSubdivide((unsigned short)(j + (unsigned short)(nodes[i].flags6 >> 2)), pts, elems, out);
         }
     }
@@ -1892,29 +1935,15 @@ extern "C" void* fn_800404E8(void* heap, void* p, unsigned long size);     // K3
 extern "C" void* memset(void* p, int c, unsigned long n);
 long INT_b_TriangleAABBox(MTH_tt_Vector3* a, MTH_tt_Vector3* b, MTH_tt_Vector3* c, MTH_tt_Vector3* mn, MTH_tt_Vector3* mx);
 
-// NONMATCHING: 95.7% register allocation and the stack slots of the corner temporaries differ (logic verified)
+// NONMATCHING: 99.6% scratch registers of the three triangle vertex indices (logic verified)
 // Split node i into 2, 4 or 8 children along the axes whose extent is clearly the longest (> 1.5x another axis and
 // larger than the minimal cell size = box extent * 0.00824, clamped to 1.3 / 1.3 / 2.0). Each child gets the
 // triangles of the parent's elements that touch its box (INT_b_TriangleAABBox), its box is shrunk to those
 // triangles and quantised (BuildMin/BuildMax), and the parent keeps (first child << 2) | split code in its flags.
 unsigned long K3D_geometric_Octree::SubdivideNode(unsigned short i, MTH_tt_Vector3* pts, K3D_geometric_tt_ElementIT_* elems, unsigned short* out) {
-    MTH_tt_Vector3 tmin;
-    MTH_tt_Vector3 tmax;
-    tmax.x = (bmax[0] * nodes[i].mx[0]) / 255.0f + (bmin[0] * (255 - nodes[i].mx[0])) / 255.0f;
-    tmax.y = (bmax[1] * nodes[i].mx[1]) / 255.0f + (bmin[1] * (255 - nodes[i].mx[1])) / 255.0f;
-    tmax.z = (bmax[2] * nodes[i].mx[2]) / 255.0f + (bmin[2] * (255 - nodes[i].mx[2])) / 255.0f;
-    MTH_tt_Vector3 nmax = tmax;
-    tmin.x = (bmax[0] * nodes[i].mn[0]) / 255.0f + (bmin[0] * (255 - nodes[i].mn[0])) / 255.0f;
-    tmin.y = (bmax[1] * nodes[i].mn[1]) / 255.0f + (bmin[1] * (255 - nodes[i].mn[1])) / 255.0f;
-    tmin.z = (bmax[2] * nodes[i].mn[2]) / 255.0f + (bmin[2] * (255 - nodes[i].mn[2])) / 255.0f;
-    MTH_tt_Vector3 nmin = tmin;
-    MTH_tt_Vector3 ext;
-    fn_80010CE0(&ext, (MTH_tt_Vector3*)bmax, (MTH_tt_Vector3*)bmin);
-    fn_80015FD4(&ext, &ext, 0.008235293f);
-    if (1.3f > ext.x) ext.x = 1.3f;
-    if (1.3f > ext.y) ext.y = 1.3f;
-    if (2.0f > ext.z) ext.z = 2.0f;
-    MTH_tt_Vector3 minSize = ext;
+    MTH_tt_Vector3 nmax = DequantMax(i);
+    MTH_tt_Vector3 nmin = DequantMin(i);
+    MTH_tt_Vector3 minSize = MinCell();
     MTH_tt_Vector3 size;
     fn_80010CE0(&size, &nmax, &nmin);
     long axes = 0;
@@ -1952,13 +1981,14 @@ unsigned long K3D_geometric_Octree::SubdivideNode(unsigned short i, MTH_tt_Vecto
         w1A = count + 0x18;
         nodes = (K3D_geometric_Octree_Node*)fn_800404E8(lbl_804A807C, nodes, w1A * 12);
     }
+    long child;
     unsigned short first = count;
-    long numEl = GetNumElements(i);
+    unsigned short numEl = GetNumElements(i);
     for (unsigned short k = 0; k < n; k++) {
         MTH_tt_Vector3 lo;
         MTH_tt_Vector3 hi;
         long bit = 1;
-        long child = first + k;
+        child = first + k;
         K3D_geometric_Octree_Node* c = &nodes[child];
         if (axes & 1) {
             lo.z = (k & 1) ? nmin.z : nmin.z + size.z;
@@ -1985,21 +2015,34 @@ unsigned long K3D_geometric_Octree::SubdivideNode(unsigned short i, MTH_tt_Vecto
         }
         c->p8 = (char*)fn_8001CBD8(lbl_804A807C, (unsigned short)numEl * 8);
         memset(c->p8, 0, (unsigned short)numEl * 8);
-        unsigned long total = 0;
-        unsigned short empty = 0;
-        unsigned short kept = 0;
+        unsigned short e;
+        unsigned short cnt;
+        unsigned short j;
+        unsigned long total;
+        MTH_tt_Vector3* v0;
+        MTH_tt_Vector3* v1;
+        MTH_tt_Vector3* v2;
+        unsigned short empty;
+        K3D_geometric_Rec8* rec;
+        unsigned short kept;
+        unsigned short m;
+        unsigned short nk;
+        unsigned short* buf;
+        total = 0;
+        empty = 0;
+        kept = 0;
         MTH_tt_Vector3 bbMin = nmax;
         MTH_tt_Vector3 bbMax = nmin;
-        for (unsigned short e = 0; e < (unsigned short)numEl; e++) {
-            K3D_geometric_Rec8* rec = (K3D_geometric_Rec8*)c->p8 + kept;
-            unsigned short cnt = 0;
+        for (e = 0; e < (unsigned short)numEl; e++) {
+            rec = (K3D_geometric_Rec8*)c->p8 + kept;
+            cnt = 0;
             rec->idx = ((K3D_geometric_Rec8*)nodes[i].p8)[e].idx;
             rec->cnt = 0;
-            for (unsigned short j = 0; j < ((K3D_geometric_Rec8*)nodes[i].p8)[e].cnt; j++) {
+            for (j = 0; j < ((K3D_geometric_Rec8*)nodes[i].p8)[e].cnt; j++) {
                 K3D_geometric_Tri* tri = &elems[rec->idx].tris[((K3D_geometric_Rec8*)nodes[i].p8)[e].list[j]];
-                MTH_tt_Vector3* v2 = &pts[tri->v[2]];
-                MTH_tt_Vector3* v0 = &pts[tri->v[0]];
-                MTH_tt_Vector3* v1 = &pts[tri->v[1]];
+                v2 = &pts[tri->v[2]];
+                v0 = &pts[tri->v[0]];
+                v1 = &pts[tri->v[1]];
                 if (INT_b_TriangleAABBox(v0, v1, v2, &lo, &hi)) {
                     out[cnt++] = ((K3D_geometric_Rec8*)nodes[i].p8)[e].list[j];
                     if (v0->x < bbMin.x) bbMin.x = v0->x;
@@ -2032,10 +2075,10 @@ unsigned long K3D_geometric_Octree::SubdivideNode(unsigned short i, MTH_tt_Vecto
                 empty++;
             }
         }
-        unsigned short nk = numEl - empty;
+        nk = numEl - empty;
         if (total != 0) {
-            unsigned short* buf = (unsigned short*)fn_8001CBD8(lbl_804A807C, total * 2);
-            for (unsigned short m = 0; m < nk; m++) {
+            buf = (unsigned short*)fn_8001CBD8(lbl_804A807C, total * 2);
+            for (m = 0; m < nk; m++) {
                 K3D_geometric_Rec8* r = (K3D_geometric_Rec8*)c->p8 + m;
                 memcpy(buf, r->list, r->cnt * 2);
                 fn_80040488(lbl_804A807C, r->list);
