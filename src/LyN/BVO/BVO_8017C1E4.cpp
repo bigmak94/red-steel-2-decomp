@@ -50,6 +50,17 @@ struct BVOSeq {
     char pad49[3];
 };
 
+// Virtual view of the sequence object: slot 0 (vtable +8) is the deleting destructor, slot 25 (+0x6C) creates the copy used by fn_8017C480.
+class BVOSeqV {
+public:
+    virtual ~BVOSeqV();
+    virtual void s1(); virtual void s2(); virtual void s3(); virtual void s4(); virtual void s5(); virtual void s6();
+    virtual void s7(); virtual void s8(); virtual void s9(); virtual void s10(); virtual void s11(); virtual void s12();
+    virtual void s13(); virtual void s14(); virtual void s15(); virtual void s16(); virtual void s17(); virtual void s18();
+    virtual void s19(); virtual void s20(); virtual void s21(); virtual void s22(); virtual void s23(); virtual void s24();
+    virtual void* s25(void* a, long c);
+};
+
 // Element of the sequence arrays (virtual slots 1 and 2 are called by fn_8017C344 / fn_8017C748).
 class BVOElem {
 public:
@@ -59,7 +70,17 @@ public:
 };
 
 // WOL: 0x10 bytes. +0x04 copied from the LOA ref, +0x08 count, +0x0C handle of the loaded list.
-class WOL {
+// The target stores x4 BEFORE the vptr (and the iterator's fields before its vptr): a polymorphic base class holds
+// those words and its inline ctor runs first (the base vptr store is dead and dropped). Stand-in names (WOL_Hdr,
+// RefIterator_Hdr); the weak inline base destructors they emit are not in the target.
+class WOL_Hdr {
+public:
+    WOL_Hdr() : x4(0) {}
+    virtual ~WOL_Hdr() {}
+    unsigned long x4;
+};
+
+class WOL : public WOL_Hdr {
 public:
     WOL();
     virtual ~WOL();
@@ -69,18 +90,23 @@ public:
     void Destroy();
     static WOL* p_Callback_LoadWorldList(LOA_tt_Ref* r);
 
-    class RefIterator {
+    class RefIterator_Hdr {
+    public:
+        RefIterator_Hdr(WOL* w_) : w(w_), idx(0) {}
+        virtual ~RefIterator_Hdr() {}
+        WOL* w;
+        unsigned long idx;
+    };
+
+    class RefIterator : public RefIterator_Hdr {
     public:
         RefIterator(const WOL& w);
         virtual ~RefIterator() {}
         static void operator delete(void* p) { fn_800403C4(lbl_804A807C, p); }
         static void* operator new(unsigned long n) { return fn_8001CBD8(lbl_804A807C, n); }
         void* operator*() const;
-        WOL* w;
-        unsigned long idx;
     };
 
-    unsigned long x4;
     unsigned long x8;
     void* handle;
 };
@@ -131,7 +157,6 @@ extern "C" BVOSeq* fn_8017C338(void* a, BVOSeq* b, void* c) {
     return fn_8017C260(b, (BVOSeq*)c);
 }
 
-// NONMATCHING: 96% register allocation in the element loop differs (logic verified)
 extern "C" void fn_8017C344(BVOSeq* self, long a, long b) {
     if (b == 0) {
         long n = self->a.count;
@@ -145,8 +170,8 @@ extern "C" void fn_8017C344(BVOSeq* self, long a, long b) {
         fn_80025120(&self->a);
         fn_80025120(&self->b);
         fn_80120F5C(self, a, b);
-        if (a != 0 && self != 0) {
-            ((void (*)(void*, long))(*(void***)self)[2])(self, 1);
+        if (a != 0) {
+            delete (BVOSeqV*)self;
         }
     }
 }
@@ -166,10 +191,8 @@ extern "C" void* fn_8017C478() {
     return 0;
 }
 
-// NONMATCHING: 99% vtable load uses another register (lwz r7 instead of r12)
 extern "C" void* fn_8017C480(void* self, void* a, long b, long c) {
-    void** vt = *(void***)self;
-    void* o = ((void* (*)(void*, void*, long))vt[27])(self, a, c);
+    void* o = ((BVOSeqV*)self)->s25(a, c);
     fn_80025440((char*)o + 0x34, (char*)self + 0x34);
     fn_80025440((char*)o + 0x20, (char*)self + 0x20);
     fn_8012107C(self, a, o, b);
@@ -188,7 +211,6 @@ extern "C" void fn_8017C52C(void* self) {
     *((unsigned char*)self + 0x48) = 1;
 }
 
-// NONMATCHING: 98% register allocation / loop scheduling differs (logic verified)
 extern "C" void* fn_8017C544(WOL* w) {
     long spC;
     unsigned long sp8;
@@ -199,10 +221,7 @@ extern "C" void* fn_8017C544(WOL* w) {
     BVOSeq* seq = fn_8017C260((void*)(unsigned long)w->x8, 0);
     spC = fn_801216E8(seq, spC, (void*)w->x4);
     if (spC == 0) {
-        if (seq != 0) {
-            void** vt = *(void***)seq;
-            ((void (*)(void*, long))vt[2])(seq, 1);
-        }
+        delete (BVOSeqV*)seq;
         return 0;
     }
     if (seq->n8 >= 1) {
@@ -234,11 +253,12 @@ extern "C" long fn_8017C708(void*, long a2, void* a3, void* a4) {
     return 1;
 }
 
-// NONMATCHING: 98% register allocation of the loop counter differs (logic verified)
 extern "C" void fn_8017C748(BVOSeq* self) {
+    void* elem;
     long n = self->a.count;
-    for (long i = 0; i < n; i++) {
-        void* elem = *(void**)((char*)self->a.base + i * self->a.stride);
+    long i;
+    for (i = 0; i < n; i++) {
+        elem = *(void**)((char*)self->a.base + i * self->a.stride);
         void* r = ((BVOElem*)elem)->f2();
         r = ((void* (*)(void*))fn_8039E710)(r);
         fn_8039E78C(r, elem);
@@ -253,11 +273,7 @@ extern "C" void fn_8017C7BC() {
 
 // ---------------------------------------------------------------------------------------------
 
-// NONMATCHING: 95% vptr store uses the class-generated vtable and is stored before the fields (ordering)
-WOL::WOL() {
-    x4 = 0;
-    x8 = 0;
-    handle = 0;
+WOL::WOL() : x8(0), handle(0) {
 }
 
 bool WOL::b_IsValid() const {
@@ -283,10 +299,7 @@ WOL* WOL::p_Callback_LoadWorldList(LOA_tt_Ref* r) {
     return w;
 }
 
-// NONMATCHING: 97% vptr store uses the class-generated vtable (ordering of the field stores)
-WOL::RefIterator::RefIterator(const WOL& w) {
-    this->w = (WOL*)&w;
-    idx = 0;
+WOL::RefIterator::RefIterator(const WOL& w) : RefIterator_Hdr((WOL*)&w) {
 }
 
 void* WOL::RefIterator::operator*() const {

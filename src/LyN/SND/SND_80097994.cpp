@@ -4,8 +4,8 @@
 #include "LyN/lyn.h"
 
 struct OBJ_ { char pad[0x18]; unsigned long flags; };
-struct MTH_tt_TrMatrix;
-struct SND_TrMat { char pad[0x40]; };
+// MTH_tt_TrMatrix: 0x90 bytes; the instance virtuals 9 / 8 are handed the two blocks at +0x40 / +0x80
+struct MTH_tt_TrMatrix { char rot[0x40]; char x40[0x40]; MTH_tt_Vector3 x80; char pad8c[4]; };
 
 struct SND_Inst {
     virtual void vf0();
@@ -62,6 +62,11 @@ void MTH_TrMatrixSetRotation(MTH_tt_TrMatrix* tm, const MTH_tt_Matrix44* m);
 void MTH_TrMatrixMakeRotUsingY(MTH_tt_TrMatrix* tm, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
 void MTH_TrMatrixMakeRotUsingZ(MTH_tt_TrMatrix* tm, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
 void MTH_TrMatrixMakeRotUsingX(MTH_tt_TrMatrix* tm, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
+
+// MTH_M_VecCopy of a member address that is tested for null first (the compiler keeps the test: `&p->vd8 != 0`).
+// The target has the source in r4 and the destination in r3, so the destination register variable is declared
+// first and assigned inside the test (MTH_M_VecCopy itself gives src r3 / dst r4 here).
+#define SND_M_VecCopyNZ(d, s) { register MTH_tt_Vector3* _d; register const MTH_tt_Vector3* _s = (s); if (_s != 0) { _d = (d); asm { psq_l f0, 0(_s), 0, 0; psq_st f0, 0(_d), 0, 0; psq_l f0, 8(_s), 1, 0; psq_st f0, 8(_d), 1, 0 } } }
 
 extern float lbl_804BF0D0[32];
 extern void* lbl_8054E004;
@@ -206,25 +211,22 @@ extern "C" char* fn_80097E88(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 99.1% stack frame 0x130 (target 0x100) and the copy base registers r3/r4 swapped
 extern "C" void fn_80097EE0(long id, MTH_tt_Vector3* a, MTH_tt_Vector3* b) {
     SND_Inst* p = SLib_InstanceId::po_GetInstanceFromId(id);
     if (p) {
         MTH_tt_Vector3 v8;
         MTH_tt_Matrix44 m;
-        SND_TrMat tm;
-        SND_TrMat v98;
-        SND_TrMat vd8;
+        MTH_tt_TrMatrix tm;
         MTH_Matrix44SetIdentity(&m);
         if (&p->me4 != 0) fn_80036CC0(&m, &p->me4);
         fn_8001594C(&v8);
-        if (&p->vd8 != 0) MTH_M_VecCopy(&v8, &p->vd8);
+        SND_M_VecCopyNZ(&v8, &p->vd8);
         fn_80085184(&tm);
-        MTH_TrMatrixSetRotation((MTH_tt_TrMatrix*)&tm, &m);
+        MTH_TrMatrixSetRotation(&tm, &m);
         fn_80085FBC(&tm, &v8);
-        MTH_TrMatrixMakeRotUsingY((MTH_tt_TrMatrix*)&tm, a, b);
-        p->vf9((MTH_tt_Vector3*)&v98);
-        p->vf8((MTH_tt_Vector3*)&vd8);
+        MTH_TrMatrixMakeRotUsingY(&tm, a, b);
+        p->vf9((MTH_tt_Vector3*)tm.x40);
+        p->vf8(&tm.x80);
     }
 }
 
@@ -237,25 +239,22 @@ extern "C" char* fn_80097FC8(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 99.1% stack frame 0x130 (target 0x100) and the copy base registers r3/r4 swapped
 extern "C" void fn_80098014(long id, MTH_tt_Vector3* a, MTH_tt_Vector3* b) {
     SND_Inst* p = SLib_InstanceId::po_GetInstanceFromId(id);
     if (p) {
         MTH_tt_Vector3 v8;
         MTH_tt_Matrix44 m;
-        SND_TrMat tm;
-        SND_TrMat v98;
-        SND_TrMat vd8;
+        MTH_tt_TrMatrix tm;
         MTH_Matrix44SetIdentity(&m);
         if (&p->me4 != 0) fn_80036CC0(&m, &p->me4);
         fn_8001594C(&v8);
-        if (&p->vd8 != 0) MTH_M_VecCopy(&v8, &p->vd8);
+        SND_M_VecCopyNZ(&v8, &p->vd8);
         fn_80085184(&tm);
-        MTH_TrMatrixSetRotation((MTH_tt_TrMatrix*)&tm, &m);
+        MTH_TrMatrixSetRotation(&tm, &m);
         fn_80085FBC(&tm, &v8);
-        MTH_TrMatrixMakeRotUsingZ((MTH_tt_TrMatrix*)&tm, a, b);
-        p->vf9((MTH_tt_Vector3*)&v98);
-        p->vf8((MTH_tt_Vector3*)&vd8);
+        MTH_TrMatrixMakeRotUsingZ(&tm, a, b);
+        p->vf9((MTH_tt_Vector3*)tm.x40);
+        p->vf8(&tm.x80);
     }
 }
 
@@ -268,25 +267,22 @@ extern "C" char* fn_800980FC(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 99.1% stack frame 0x130 (target 0x100) and the copy base registers r3/r4 swapped
 extern "C" void fn_80098148(long id, MTH_tt_Vector3* a, MTH_tt_Vector3* b) {
     SND_Inst* p = SLib_InstanceId::po_GetInstanceFromId(id);
     if (p) {
         MTH_tt_Vector3 v8;
         MTH_tt_Matrix44 m;
-        SND_TrMat tm;
-        SND_TrMat v98;
-        SND_TrMat vd8;
+        MTH_tt_TrMatrix tm;
         MTH_Matrix44SetIdentity(&m);
         if (&p->me4 != 0) fn_80036CC0(&m, &p->me4);
         fn_8001594C(&v8);
-        if (&p->vd8 != 0) MTH_M_VecCopy(&v8, &p->vd8);
+        SND_M_VecCopyNZ(&v8, &p->vd8);
         fn_80085184(&tm);
-        MTH_TrMatrixSetRotation((MTH_tt_TrMatrix*)&tm, &m);
+        MTH_TrMatrixSetRotation(&tm, &m);
         fn_80085FBC(&tm, &v8);
-        MTH_TrMatrixMakeRotUsingX((MTH_tt_TrMatrix*)&tm, a, b);
-        p->vf9((MTH_tt_Vector3*)&v98);
-        p->vf8((MTH_tt_Vector3*)&vd8);
+        MTH_TrMatrixMakeRotUsingX(&tm, a, b);
+        p->vf9((MTH_tt_Vector3*)tm.x40);
+        p->vf8(&tm.x80);
     }
 }
 
