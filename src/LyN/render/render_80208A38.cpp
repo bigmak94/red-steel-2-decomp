@@ -805,16 +805,11 @@ extern "C" void fn_80209B60(void* selfp) {
 
 // Copy one 4-byte colour, byte by byte.
 // This is the compiler-generated _GXColor::operator= (struct assignment calls it out of line).
-// NONMATCHING: 98.7% the r and a bytes take r0/r7 swapped (register choice only)
 extern "C" void fn_8020A71C(_GXColor* dst, const _GXColor* src) {
-    unsigned char d = src->a;
-    unsigned char a = src->r;
-    unsigned char b = src->g;
-    unsigned char c = src->b;
-    dst->r = a;
-    dst->g = b;
-    dst->b = c;
-    dst->a = d;
+    dst->r = src->r;
+    dst->g = src->g;
+    dst->b = src->b;
+    dst->a = src->a;
 }
 
 // Cached GXSetZMode (enable, compare func, update): only call the GX setter when something changed or a flag is pending.
@@ -947,7 +942,18 @@ extern "C" void fn_80006778(long, float, float, float, float);
 extern "C" void fn_8033FC30(long, long, unsigned long);
 extern "C" void fn_80267E68();
 
-// NONMATCHING: 99.1% logic verified; z-texture cache pointer/bias take r31/r29 swapped (register choice only)
+// Cached GXSetZTexture (the inlined WGL_SetZTexture): re-sent only when a field differs or a flag is pending.
+inline __attribute__((always_inline)) void SO_SetZTexture_(unsigned long op, unsigned long bias) {
+    long fmt = (long)((SO_State_*)lbl_8054E1C8)->f1ec;
+    SO_State_* st = (SO_State_*)lbl_8054E1C8;
+    if (st->f1e8 != op || st->f1f0 != bias || (long)st->f1ec != fmt || *(long*)st != 0) {
+        fn_8033FC30(op, fmt, bias);
+        st->f1e8 = op;
+        st->f1ec = fmt;
+        st->f1f0 = bias;
+    }
+}
+// NONMATCHING: 99.4% logic verified; only the fog block's saved registers (tbl/mode r30/r29 instead of r31/r30) differ
 extern "C" void StartObject__18K3D_renderer_BasicFv(void* self) {
     unsigned long on;
     {
@@ -965,20 +971,7 @@ extern "C" void StartObject__18K3D_renderer_BasicFv(void* self) {
     } else {
         fn_80006778(0, 0.0f, 0.0f, 0.0f, 0.0f);
     }
-    {
-        SO_State_* st;
-        long fmt;
-        unsigned long bias;
-        bias = ((SO_State_*)lbl_8054E1C8)->f1f0;
-        fmt = (long)((SO_State_*)lbl_8054E1C8)->f1ec;
-        st = (SO_State_*)lbl_8054E1C8;
-        if (st->f1e8 != 0 || st->f1f0 != bias || (long)st->f1ec != fmt || *(long*)st != 0) {
-            fn_8033FC30(0, fmt, bias);
-            st->f1e8 = 0;
-            st->f1ec = fmt;
-            st->f1f0 = bias;
-        }
-    }
+    SO_SetZTexture_(0, ((SO_State_*)lbl_8054E1C8)->f1f0);
     *(unsigned long*)((char*)lbl_8054E178 + 0x4d8) = 0;
     if (*(unsigned long*)((char*)lbl_8054E178 + 0x430) != 0) fn_80267E68();
 }

@@ -118,7 +118,7 @@ extern char* lbl_8054E1C8;                  // current render-state block (sda21
 extern char lbl_804A807C[0x480];            // engine heap
 extern char lbl_8054E1F8[8];                // render thread sleep queue (sda21)
 extern "C" void fn_800403C4(char* heap, void* p);
-extern "C" void fn_80218334(long on);
+extern "C" void fn_80218334(long on, long keep);
 extern "C" void OSSleepThread(void* queue);
 extern "C" void fn_802955F4();
 extern "C" void OSPanic(const char* file, int line, const char* msg, ...);
@@ -129,22 +129,24 @@ extern "C" void fn_8033C280(long);
 // ---- render thread: GQR setup, then sleep forever (CleanupThread(void*)) ----
 class MEM_Manager_Concrete_WII { public: void RegisterThread(); };
 
-// NONMATCHING: 96% register allocation (GQR constants and the heap pointer use r0/r3 instead of r3/r4)
 void* CleanupThread(void* arg) {
     ((MEM_Manager_Concrete_WII*)lbl_804A807C)->RegisterThread();
+    // OSInitFastCast (SDK inline asm: GQR2..GQR5 = 4..7 quantisation types) and GQR6
+    asm {
+        li r3, 4
+        oris r3, r3, 4
+        mtspr GQR2, r3
+        li r3, 5
+        oris r3, r3, 5
+        mtspr GQR3, r3
+        li r3, 6
+        oris r3, r3, 6
+        mtspr GQR4, r3
+        li r3, 7
+        oris r3, r3, 7
+        mtspr GQR5, r3
+    }
     {
-        register unsigned long q2 = 4;
-        q2 |= 0x00040000;
-        asm { mtspr GQR2, q2 }
-        register unsigned long q3 = 5;
-        q3 |= 0x00050000;
-        asm { mtspr GQR3, q3 }
-        register unsigned long q4 = 6;
-        q4 |= 0x00060000;
-        asm { mtspr GQR4, q4 }
-        register unsigned long q5 = 7;
-        q5 |= 0x00070000;
-        asm { mtspr GQR5, q5 }
         register unsigned long q6 = 0x0F070F07;
         asm { mtspr GQR6, q6 }
     }
@@ -225,7 +227,6 @@ extern "C" void fn_80067F50(void* params, K3D_DriverPaths_ paths);
 void STD_GetConsolePath(const char* name, char* out);
 extern void* lbl_8054DD18;
 
-// NONMATCHING: 99.5% register allocation (0x280 / 0x1C0 constants swap r0 and r5); logic identical
 bool K3D_S::b_CreateDriver(unsigned long) {
     char path1[256];
     char path2[256];
@@ -237,8 +238,8 @@ bool K3D_S::b_CreateDriver(unsigned long) {
     p.flags.second = 1;
     p.n10 = 0x10;
     p.n8 = 8;
-    p.h = 0x1C0;
     p.w = 0x280;
+    p.h = 0x1C0;
     p.z = 0;
     m880 = p.w;
     m884 = p.h;
@@ -283,7 +284,6 @@ extern "C" void fn_800403C4(char* heap, void* p);
 extern unsigned long lbl_805500D8;
 extern unsigned short lbl_805500DC;
 
-// NONMATCHING: 99.9% register allocation of the locals (logic and every call match)
 void K3D_S::OSFontInit() {
     if (font) {
         fn_800403C4(lbl_804A807C, (char*)font);
@@ -302,9 +302,9 @@ void K3D_S::OSFontInit() {
     fontC4 = 0;
     fontCC = 0;
     unsigned short sz = lbl_805500DC;
-    unsigned long c0C;
-    unsigned long c10;
     void* img;
+    unsigned long c10;
+    unsigned long c0C;
     OSGetFontTexture((const char*)&sz, &img, (long*)&c10, (long*)&c0C, (long*)&fontC8);
     GXInitTexObj(fontTexObj, img, font->u1E, font->u20, font->u18, 0, 0, 0);
     GXInitTexObjLOD(fontTexObj, 1, 1, 0.0f, 0.0f, 0.0f, 0, 0, 0);
@@ -327,7 +327,6 @@ void K3D_S::SetOSFontTexture(void* tex, _GXTexMapID map) {
     }
 }
 
-// NONMATCHING: 99.8% register allocation of the saved floats (logic and every call match)
 void K3D_S::OSFontPrintErrorMsg(const char* msg) {
     if (font == 0) {
         return;
@@ -335,26 +334,28 @@ void K3D_S::OSFontPrintErrorMsg(const char* msg) {
     float x = fontScaleX;
     float y = fontScaleY;
     unsigned long saved;
-    unsigned long t = fontColor;
+    float fx, fy;
+    unsigned long t, col, t2;
+    t = fontColor;
     fn_8020A71C(&saved, &t);
     unsigned long c4;
     unsigned long prev;
     prev = fn_80299E8C((char*)this, 0);
     c4 = fontCC;
     fontCC = 0;
-    unsigned long col = lbl_805500E4;
+    col = lbl_805500E4;
     fn_8020A71C(&fontColor, &col);
     fontScaleX = 1.0f;
     fontScaleY = 1.0f;
     Render_BeginNonEngineScene();
     vslot7(0x10, 0);
     BeforeNonEngineFrame();
-    float fy = lbl_8054F320;
-    float fx = lbl_8054F4D0;
+    fx = lbl_8054F4D0;
+    fy = lbl_8054F320;
     OSFontPrintMsgWrap(fx, fy, msg, true, true, -1);
     fontScaleX = x;
     fontScaleY = y;
-    unsigned long t2 = saved;
+    t2 = saved;
     fn_8020A71C(&fontColor, &t2);
     fn_80299E8C((char*)this, prev);
     fontCC = c4;
@@ -363,13 +364,14 @@ void K3D_S::OSFontPrintErrorMsg(const char* msg) {
     fn_80296C2C(this);
 }
 
-// NONMATCHING: 99.8% register allocation
 void K3D_S::OSFontPrintPrepare(float farg0, float farg1, _GXColor color) {
     float m34s[12];
     float m34[12];
     float m44[16];
     float fw = 1.0f / (float)font->u1E;
-    GXSetViewport(0.0f, 0.0f, (float)m870, (float)m874, 0.0f, 1.0f);
+    float vh = (float)m874;
+    float vw = (float)m870;
+    GXSetViewport(0.0f, 0.0f, vw, vh, 0.0f, 1.0f);
     GXSetScissor(0, 0, m870, m874);
     C_MTXOrtho(m44, 0.0f, farg1, 0.0f, farg0, 0.0f, lbl_8054F92C);
     GXSetProjection(m44, 1);
@@ -750,12 +752,11 @@ extern "C" void fn_802988C8(K3D_S* self) {
     }
     fn_80024D24((char*)self + 0x1ADD4);
 }
-// NONMATCHING: 99% register allocation (dead 0x1C0 load lands in r3 instead of r4)
 void K3D_S::EnableFrameBufferAlpha() {
     char* st = lbl_8054E1C8;
-    (void)*(volatile unsigned long*)(st + 0x1C0);
+    long keep = *(long*)(st + 0x1C0);
     if (*(long*)(st + 0x1BC) == 0) {
-        fn_80218334(1);
+        fn_80218334(1, keep);
     }
 }
 
