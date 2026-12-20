@@ -232,16 +232,13 @@ float WOR_SetLoadingThrottle_C(float f) {
     return lbl_8054DD84->f32_LoadList_SetThrottle(f);
 }
 
-// NONMATCHING: 93% the target loads the count and the record base before the store and updates the count last
 extern "C" char* fn_8011F274(char* pc) {
     lbl_8054DE20 -= 4;
     lbl_8054DE24 -= 1;
     float v = *(float*)((void**)lbl_8054DE1C)[lbl_8054DE24];
     float r = WOR_SetLoadingThrottle_C(v);
     *(float*)((char*)lbl_8054DE18 + lbl_8054DE20) = r;
-    unsigned long n = lbl_8054DE24;
-    ((void**)lbl_8054DE1C)[n] = (char*)lbl_8054DE18 + lbl_8054DE20;
-    lbl_8054DE24 = n + 1;
+    ((void**)lbl_8054DE1C)[lbl_8054DE24++] = (char*)lbl_8054DE18 + lbl_8054DE20;
     lbl_8054DE20 += 4;
     return pc + 4;
 }
@@ -290,7 +287,9 @@ end:
     return *p;
 }
 
-// NONMATCHING: 98% logic verified (sizes and call order match); the remaining diff is loop-counter register assignment
+// NONMATCHING: 98.4% logic verified (sizes, call order and instruction order match); the remaining diff is the saved-register
+// numbering (target: ver r27, self r26, record pointer r29, offset r25; ours: ver r29, self r24, record pointer r23).
+// The 10.0f default for old secto formats is a literal (hoisted into f31 like the target); loops step `k++, off += 0x2C8`.
 unsigned char* WOR::LoadSectoFromBuffer(unsigned long* arg) {
     char* self = (char*)this;
     unsigned char* sp = (unsigned char*)arg;
@@ -315,10 +314,9 @@ unsigned char* WOR::LoadSectoFromBuffer(unsigned long* arg) {
         } else {
             n = fn_8002CCDC(&sp, 2, 0, 0);
         }
-        float def = lbl_8054F8FC;
         unsigned long k = 0;
         long off = 0;
-        for (; k < n; k++) {
+        for (; k < n; k++, off += 0x2C8) {
             WOR_Secto_ld* r = (WOR_Secto_ld*)(*(char**)(self + 0x48) + off);
             fn_8002D81C(r, &sp, 0x40, 2, 0);
             r->u40 = fn_8002CCDC(&sp, 2, 0, 0);
@@ -337,7 +335,7 @@ unsigned char* WOR::LoadSectoFromBuffer(unsigned long* arg) {
             if (ver >= 0xB) {
                 r->f2B4 = fn_8002CE54(&sp, 2, 0);
             } else {
-                r->f2B4 = def;
+                r->f2B4 = 10.0f;
             }
             if (ver >= 9 && r->b2B1 == 1) {
                 r->f2B8 = fn_8002CE54(&sp, 2, 0);
@@ -386,7 +384,7 @@ unsigned char* WOR::LoadSectoFromBuffer(unsigned long* arg) {
                 *(unsigned long*)(self + 0x50) = fn_8002CCDC(&sp, 2, 0, 0);
                 unsigned long j = 0;
                 long eo = 0;
-                for (; j < *(unsigned long*)(self + 0x50); j++) {
+                for (; j < *(unsigned long*)(self + 0x50); j++, eo += 0x84) {
                             fn_8002D81C(WOR_ENT(self, eo), &sp, 0x40, 2, 0);
                     if (ver > 0xC) {
                         WOR_ENT(self, eo)->u40 = fn_8002CCDC(&sp, 2, 0, 0);
@@ -401,10 +399,8 @@ unsigned char* WOR::LoadSectoFromBuffer(unsigned long* arg) {
                     fn_8002CE84(WOR_ENT(self, eo)->p4C + 0xC, &sp, 2, 0);
                     fn_8002CE84(WOR_ENT(self, eo)->p4C + 0x18, &sp, 2, 0);
                     fn_8002CE84(WOR_ENT(self, eo)->p4C + 0x24, &sp, 2, 0);
-                    eo += 0x84;
                 }
             }
-            off += 0x2C8;
         }
     } else {
         unsigned long cnt = fn_8002CCDC(&sp, 2, 0, 0);
@@ -465,7 +461,7 @@ unsigned char* WOR::LoadSectoFromBuffer(unsigned long* arg) {
         }
         unsigned long j = 0;
         long eo = 0;
-        for (; j < *(unsigned long*)(self + 0x50); j++) {
+        for (; j < *(unsigned long*)(self + 0x50); j++, eo += 0x84) {
             fn_8002D81C(WOR_ENT(self, eo), &sp, 0x40, 2, 0);
             if (ver > 0xC) {
                 WOR_ENT(self, eo)->u40 = fn_8002CCDC(&sp, 2, 0, 0);
@@ -480,7 +476,6 @@ unsigned char* WOR::LoadSectoFromBuffer(unsigned long* arg) {
             fn_8002CE84(WOR_ENT(self, eo)->p4C + 0xC, &sp, 2, 0);
             fn_8002CE84(WOR_ENT(self, eo)->p4C + 0x18, &sp, 2, 0);
             fn_8002CE84(WOR_ENT(self, eo)->p4C + 0x24, &sp, 2, 0);
-            eo += 0x84;
         }
     }
     return sp;

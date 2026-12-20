@@ -48,7 +48,7 @@ extern "C" void fn_8027E3CC(K3D_S* k3d, char* big);
 extern "C" void fn_8027E3D4(K3D_S* k3d, char* big);
 extern "C" void fn_800068C0(const char* fmt, ...);
 extern "C" void fn_80024C10(unsigned long h, long flag);
-extern "C" void fn_80024CEC();
+extern "C" long fn_80024CEC(unsigned long h);
 extern "C" long fn_80165678();
 extern "C" void SCR2CPP_InitializeModels();
 extern "C" void* fn_8017CB14(LOA_tt_Ref* r);
@@ -84,8 +84,8 @@ struct WOR {
     char p04[0x2C - 0x04];
     ViD_ListRef list2C;                          // +0x2C sub-object list
     void Destroy(unsigned long a, unsigned long b);
-    static void AfterLoading();
-    static void Reinit();
+    void AfterLoading();
+    void Reinit();
 };
 
 struct WOL_Base;
@@ -270,11 +270,10 @@ void ViD::LoadList_Do() {
 }
 
 // ---- 0x80074864 LoadList_DoReinit ----
-// NONMATCHING: 99.7% register allocation in the reinit loops
 void ViD::LoadList_DoReinit() {
     for (unsigned long i = n10; i < n14; i++) {
         if (lbl_8054DD84->f203C == 0 && arr18[i] != 0) {
-            WOR::AfterLoading();
+            arr18[i]->AfterLoading();
         }
     }
     for (unsigned long j = 0; j < n409C; j++) {
@@ -282,7 +281,7 @@ void ViD::LoadList_DoReinit() {
     }
     for (unsigned long i = n10; i < n14; i++) {
         if (lbl_8054DD84->f203C == 0 && arr18[i] != 0) {
-            WOR::Reinit();
+            arr18[i]->Reinit();
         }
     }
     if (fn_80165678() != 0) {
@@ -352,16 +351,18 @@ extern "C" long fn_8002BE14();
 extern "C" void fn_8002C82C(long t);
 extern "C" void* fn_8003101C(char* big, void* sp18, unsigned long* sp14, long a, long b, long c);
 extern "C" void* memset(void* p, int c, unsigned long n);
-// NONMATCHING: 97.5% register allocation (lang copy into r27, loop counters) and sp18/sp30 stack slots swapped
+// NONMATCHING: 98.1% register allocation only (target keeps the current-language load in r3 and copies it to lang/r27; table/lang swapped, loop counters)
+// The list at sp30 is the 0x14-byte list record that fn_80025028 clears (data, stride, max, count, +0x10), which gives the 0x80 frame.
 extern "C" void fn_80074AF0(WOR** arr, unsigned long n, long flag) {
+    void* table;
     unsigned long lang;
+    unsigned long r27;
+    struct ViD_List5 : ViD_ListRef { unsigned long f10; } sp30;
     unsigned long sp18[6];
-    ViD_ListRef sp30;
     unsigned long sp14;
     long sp10;
     long spC;
     long* p8;
-    void* table;
 
     fn_80025028(&sp30);
     sp14 = 0;
@@ -391,7 +392,7 @@ extern "C" void fn_80074AF0(WOR** arr, unsigned long n, long flag) {
                     fn_8002C690(lbl_8054DD80);
                     lbl_8054D170 = lbl_8054D174;
                     lang = lbl_8054D174;
-                    unsigned long r27 = lang;
+                    r27 = lang;
                     if (table != 0) {
                         r27 = 0;
                         for (unsigned long q = 0; q < sp14; q++) {
@@ -480,7 +481,6 @@ void ViD::LoadList_Init(unsigned long a, unsigned long b, unsigned long c, unsig
 }
 
 // ---- 0x80074F14 fn_80074F14 (LoadList exit: frees the list buffers) ----
-// NONMATCHING: 99.8% register allocation of the free sequence
 extern "C" void fn_80074F14(ViD* self, long flag) {
     fn_800403C4(lbl_804A807C, self->p4070);
     self->f406C = 0;
@@ -493,7 +493,7 @@ extern "C" void fn_80074F14(ViD* self, long flag) {
     }
     self->n409C = 0;
     if (self->f2024 != 0) {
-        fn_80024CEC();
+        fn_80024CEC(self->f2024);
         fn_80024C10(self->f2024, 1);
         self->f2024 = 0;
     }
@@ -582,7 +582,6 @@ struct ViD_GoDesc { unsigned long key; void* p04; void* p08; void* p0C; void* p1
 struct ViD_Mod { virtual void d0(); virtual void d1(); virtual void d2(); virtual void d3(); virtual void d4();
                  virtual void d5(); virtual void d6(); virtual void d7(); virtual void d8(); virtual void d9();
                  virtual void d10(); virtual void d11(); virtual void d12(); virtual void d13(); };
-extern char lbl_804266F0[0x650];                 // modifier name/record table
 extern ViD_ListRef ViD_go_Modifiers;
 extern "C" void fn_800258C0(void* p, unsigned long size, unsigned long count, unsigned long zero);
 extern "C" void fn_80025B18(void* tbl, unsigned long key, void* ent);
@@ -638,15 +637,17 @@ extern "C" void* fn_8017C20C(void* p);
 extern "C" void* fn_801801E4(void* p);
 extern "C" void* fn_801AB2A0(void* p);
 extern "C" void* fn_801ABD50(void* p);
-// NONMATCHING: 99.4% the table-base address (addi r7,r31,0) is folded away by the compiler
+// The long type-name strings are real literals, pooled into one .rodata block (pool_data on around this function only):
+// the unit reaches them all through one base register (lbl_804266F0), incl. the offset-0 `addi r7,r31,0`.
+#pragma push
+#pragma pool_data on
 extern "C" void fn_80075258() {
-    char* tb = lbl_804266F0;
     fn_800258C0(&ViD_go_Modifiers, 0x2c, 0x64, 1);
     { // 0: __ct__3SCRFv
         ViD_GoDesc d;
         void* p;
         d.key = 0;
-        d.p04 = (void*)&tb[0];
+        d.p04 = (void*)"ViD_ENGTYPE_SCRipt";
         d.p08 = (void*)"SCR";
         d.p0C = (void*)"Script";
         d.p10 = (void*)".ins";
@@ -661,9 +662,9 @@ extern "C" void fn_80075258() {
         ViD_GoDesc d;
         void* p;
         d.key = 1;
-        d.p04 = (void*)(tb + 20);
+        d.p04 = (void*)"ViD_ENGTYPE_DesignStrucT";
         d.p08 = (void*)"DST";
-        d.p0C = (void*)(tb + 48);
+        d.p0C = (void*)"Design Struct";
         d.p10 = (void*)".dst";
         d.p14 = (void*)"Data";
         p = fn_80076B78(172);
@@ -676,7 +677,7 @@ extern "C" void fn_80075258() {
         ViD_GoDesc d;
         void* p;
         d.key = 2;
-        d.p04 = (void*)(tb + 64);
+        d.p04 = (void*)"ViD_ENGTYPE_MeSSaGe";
         d.p08 = (void*)"MSSG";
         d.p0C = (void*)"Message";
         d.p10 = (void*)".msg";
@@ -691,7 +692,7 @@ extern "C" void fn_80075258() {
         ViD_GoDesc d;
         void* p;
         d.key = 3;
-        d.p04 = (void*)(tb + 84);
+        d.p04 = (void*)"ViD_ENGTYPE_VISual";
         d.p08 = (void*)"VIS";
         d.p0C = (void*)"Visual";
         d.p10 = (void*)".vii";
@@ -706,7 +707,7 @@ extern "C" void fn_80075258() {
         ViD_GoDesc d;
         void* p;
         d.key = 4;
-        d.p04 = (void*)(tb + 104);
+        d.p04 = (void*)"ViD_ENGTYPE_GRouP";
         d.p08 = (void*)"GRP";
         d.p0C = (void*)"Group";
         d.p10 = (void*)".igr";
@@ -721,7 +722,7 @@ extern "C" void fn_80075258() {
         ViD_GoDesc d;
         void* p;
         d.key = 5;
-        d.p04 = (void*)(tb + 124);
+        d.p04 = (void*)"ViD_ENGTYPE_NETwork";
         d.p08 = (void*)"NET";
         d.p0C = (void*)"Network";
         d.p10 = (void*)".net";
@@ -736,11 +737,11 @@ extern "C" void fn_80075258() {
         ViD_GoDesc d;
         void* p;
         d.key = 6;
-        d.p04 = (void*)(tb + 144);
+        d.p04 = (void*)"ViD_ENGTYPE_SKeLeton";
         d.p08 = (void*)"SKL";
-        d.p0C = (void*)(tb + 168);
+        d.p0C = (void*)"Skeleton";
         d.p10 = (void*)".skl";
-        d.p14 = (void*)(tb + 180);
+        d.p14 = (void*)"Animation";
         p = fn_80076B78(160);
         if (p) p = fn_800F851C(p);
         d.obj = p;
@@ -751,11 +752,11 @@ extern "C" void fn_80075258() {
         ViD_GoDesc d;
         void* p;
         d.key = 7;
-        d.p04 = (void*)(tb + 192);
+        d.p04 = (void*)"ViD_ENGTYPE_TBL";
         d.p08 = (void*)"TBO";
-        d.p0C = (void*)(tb + 208);
+        d.p0C = (void*)"Object Table";
         d.p10 = (void*)".tbl";
-        d.p14 = (void*)(tb + 180);
+        d.p14 = (void*)"Animation";
         p = fn_80076B78(52);
         if (p) p = fn_80098EC8(p);
         d.obj = p;
@@ -766,9 +767,9 @@ extern "C" void fn_80075258() {
         ViD_GoDesc d;
         void* p;
         d.key = 8;
-        d.p04 = (void*)(tb + 224);
+        d.p04 = (void*)"ViD_ENGTYPE_TeXTs";
         d.p08 = (void*)"TXT";
-        d.p0C = (void*)(tb + 244);
+        d.p0C = (void*)"Text List";
         d.p10 = (void*)".txt";
         d.p14 = (void*)"Data";
         p = fn_80076B78(104);
@@ -781,7 +782,7 @@ extern "C" void fn_80075258() {
         ViD_GoDesc d;
         void* p;
         d.key = 9;
-        d.p04 = (void*)(tb + 256);
+        d.p04 = (void*)"ViD_ENGTYPE_LIGht";
         d.p08 = (void*)"LIG";
         d.p0C = (void*)"Light";
         d.p10 = (void*)".lig";
@@ -796,9 +797,9 @@ extern "C" void fn_80075258() {
         ViD_GoDesc d;
         void* p;
         d.key = 10;
-        d.p04 = (void*)(tb + 276);
+        d.p04 = (void*)"ViD_ENGTYPE_PARticule";
         d.p08 = (void*)"PAR";
-        d.p0C = (void*)(tb + 300);
+        d.p0C = (void*)"Particles";
         d.p10 = (void*)".par";
         d.p14 = (void*)"Gfx";
         p = fn_80076B78(580);
@@ -811,7 +812,7 @@ extern "C" void fn_80075258() {
         ViD_GoDesc d;
         void* p;
         d.key = 11;
-        d.p04 = (void*)(tb + 312);
+        d.p04 = (void*)"ViD_ENGTYPE_Flexi";
         d.p08 = (void*)"Flexi";
         d.p0C = (void*)"Flexi";
         d.p10 = (void*)".tsr";
@@ -826,9 +827,9 @@ extern "C" void fn_80075258() {
         ViD_GoDesc d;
         void* p;
         d.key = 12;
-        d.p04 = (void*)(tb + 336);
+        d.p04 = (void*)"ViD_ENGTYPE_IK3";
         d.p08 = (void*)"IK3";
-        d.p0C = (void*)(tb + 352);
+        d.p0C = (void*)"IK 3 Points";
         d.p10 = (void*)".ik3";
         d.p14 = (void*)"Physic";
         p = fn_80076B78(44);
@@ -841,11 +842,11 @@ extern "C" void fn_80075258() {
         ViD_GoDesc d;
         void* p;
         d.key = 13;
-        d.p04 = (void*)(tb + 364);
+        d.p04 = (void*)"ViD_ENGTYPE_EVEnts";
         d.p08 = (void*)"EVE";
         d.p0C = (void*)"Events";
         d.p10 = (void*)".eve";
-        d.p14 = (void*)(tb + 180);
+        d.p14 = (void*)"Animation";
         p = fn_80076B78(92);
         if (p) p = fn_800ADFE0(p);
         d.obj = p;
@@ -856,11 +857,11 @@ extern "C" void fn_80075258() {
         ViD_GoDesc d;
         void* p;
         d.key = 14;
-        d.p04 = (void*)(tb + 384);
+        d.p04 = (void*)"ViD_ENGTYPE_ANImation";
         d.p08 = (void*)"ANI";
-        d.p0C = (void*)(tb + 180);
+        d.p0C = (void*)"Animation";
         d.p10 = (void*)".ani";
-        d.p14 = (void*)(tb + 180);
+        d.p14 = (void*)"Animation";
         p = fn_80076B78(468);
         if (p) p = __ct__3ANIFv(p);
         d.obj = p;
@@ -871,11 +872,11 @@ extern "C" void fn_80075258() {
         ViD_GoDesc d;
         void* p;
         d.key = 15;
-        d.p04 = (void*)(tb + 408);
+        d.p04 = (void*)"ViD_ENGTYPE_ACTions";
         d.p08 = (void*)"ACT";
         d.p0C = (void*)"Actions";
         d.p10 = (void*)".aci";
-        d.p14 = (void*)(tb + 180);
+        d.p14 = (void*)"Animation";
         p = fn_80076B78(292);
         if (p) p = fn_80087698(p);
         d.obj = p;
@@ -886,7 +887,7 @@ extern "C" void fn_80075258() {
         ViD_GoDesc d;
         void* p;
         d.key = 16;
-        d.p04 = (void*)(tb + 428);
+        d.p04 = (void*)"ViD_ENGTYPE_LOOkat";
         d.p08 = (void*)"LOO";
         d.p0C = (void*)"LookAt";
         d.p10 = (void*)".loo";
@@ -901,7 +902,7 @@ extern "C" void fn_80075258() {
         ViD_GoDesc d;
         void* p;
         d.key = 17;
-        d.p04 = (void*)(tb + 448);
+        d.p04 = (void*)"ViD_ENGTYPE_DUMMY";
         d.p08 = (void*)"MDF";
         d.p0C = (void*)"---";
         d.p10 = (void*)"---";
@@ -916,9 +917,9 @@ extern "C" void fn_80075258() {
         ViD_GoDesc d;
         void* p;
         d.key = 18;
-        d.p04 = (void*)(tb + 468);
+        d.p04 = (void*)"ViD_ENGTYPE_EFFects";
         d.p08 = (void*)"EFF";
-        d.p0C = (void*)(tb + 488);
+        d.p0C = (void*)"Gfx Misc";
         d.p10 = (void*)".gfx";
         d.p14 = (void*)"Gfx";
         p = fn_80076B78(568);
@@ -931,9 +932,9 @@ extern "C" void fn_80075258() {
         ViD_GoDesc d;
         void* p;
         d.key = 19;
-        d.p04 = (void*)(tb + 504);
+        d.p04 = (void*)"ViD_ENGTYPE_ZDE";
         d.p08 = (void*)"ZDE";
-        d.p0C = (void*)(tb + 520);
+        d.p0C = (void*)"Event Zone";
         d.p10 = (void*)".zde";
         d.p14 = (void*)"Data";
         p = fn_80076B78(88);
@@ -946,7 +947,7 @@ extern "C" void fn_80075258() {
         ViD_GoDesc d;
         void* p;
         d.key = 20;
-        d.p04 = (void*)(tb + 536);
+        d.p04 = (void*)"ViD_ENGTYPE_COB";
         d.p08 = (void*)"COB";
         d.p0C = (void*)"Colmap";
         d.p10 = (void*)".coi";
@@ -961,7 +962,7 @@ extern "C" void fn_80075258() {
         ViD_GoDesc d;
         void* p;
         d.key = 21;
-        d.p04 = (void*)(tb + 552);
+        d.p04 = (void*)"ViD_ENGTYPE_DYNamic";
         d.p08 = (void*)"DYN";
         d.p0C = (void*)"Dynamic";
         d.p10 = (void*)".dyn";
@@ -976,7 +977,7 @@ extern "C" void fn_80075258() {
         ViD_GoDesc d;
         void* p;
         d.key = 22;
-        d.p04 = (void*)(tb + 572);
+        d.p04 = (void*)"ViD_ENGTYPE_SoundBank";
         d.p08 = (void*)"SNK";
         d.p0C = (void*)"Sound";
         d.p10 = (void*)".skm";
@@ -991,9 +992,9 @@ extern "C" void fn_80075258() {
         ViD_GoDesc d;
         void* p;
         d.key = 23;
-        d.p04 = (void*)(tb + 596);
+        d.p04 = (void*)"ViD_ENGTYPE_SoundFx";
         d.p08 = (void*)"SNF";
-        d.p0C = (void*)(tb + 616);
+        d.p0C = (void*)"Sound Area";
         d.p10 = (void*)".snf";
         d.p14 = (void*)"Sound";
         p = fn_80076B78(476);
@@ -1006,9 +1007,9 @@ extern "C" void fn_80075258() {
         ViD_GoDesc d;
         void* p;
         d.key = 24;
-        d.p04 = (void*)(tb + 628);
+        d.p04 = (void*)"ViD_ENGTYPE_ViewPoint";
         d.p08 = (void*)"VP";
-        d.p0C = (void*)(tb + 652);
+        d.p0C = (void*)"ViewPoint";
         d.p10 = (void*)".vp";
         d.p14 = (void*)"Graphic";
         p = fn_80076B78(344);
@@ -1021,7 +1022,7 @@ extern "C" void fn_80075258() {
         ViD_GoDesc d;
         void* p;
         d.key = 25;
-        d.p04 = (void*)(tb + 664);
+        d.p04 = (void*)"ViD_ENGTYPE_NOX";
         d.p08 = (void*)"NOX";
         d.p0C = (void*)"Novodex";
         d.p10 = (void*)".nox";
@@ -1036,9 +1037,9 @@ extern "C" void fn_80075258() {
         ViD_GoDesc d;
         void* p;
         d.key = 26;
-        d.p04 = (void*)(tb + 680);
+        d.p04 = (void*)"ViD_ENGTYPE_Constraint";
         d.p08 = (void*)"CON";
-        d.p0C = (void*)(tb + 704);
+        d.p0C = (void*)"Constraint";
         d.p10 = (void*)".con";
         d.p14 = (void*)"Physic";
         p = fn_80076B78(40);
@@ -1051,11 +1052,11 @@ extern "C" void fn_80075258() {
         ViD_GoDesc d;
         void* p;
         d.key = 27;
-        d.p04 = (void*)(tb + 716);
+        d.p04 = (void*)"ViD_ENGTYPE_LIPs";
         d.p08 = (void*)"LIP";
         d.p0C = (void*)"Lips";
         d.p10 = (void*)".lip";
-        d.p14 = (void*)(tb + 180);
+        d.p14 = (void*)"Animation";
         p = fn_80076B78(124);
         if (p) p = __ct__3LIPFv(p);
         d.obj = p;
@@ -1066,9 +1067,9 @@ extern "C" void fn_80075258() {
         ViD_GoDesc d;
         void* p;
         d.key = 28;
-        d.p04 = (void*)(tb + 736);
+        d.p04 = (void*)"ViD_ENGTYPE_GlobalGizmo";
         d.p08 = (void*)"GG";
-        d.p0C = (void*)(tb + 760);
+        d.p0C = (void*)"Global Gizmo";
         d.p10 = (void*)".gg";
         d.p14 = (void*)"Graphic";
         p = fn_80076B78(36);
@@ -1081,9 +1082,9 @@ extern "C" void fn_80075258() {
         ViD_GoDesc d;
         void* p;
         d.key = 29;
-        d.p04 = (void*)(tb + 776);
+        d.p04 = (void*)"ViD_ENGTYPE_AfterFX";
         d.p08 = (void*)"AFX";
-        d.p0C = (void*)(tb + 796);
+        d.p0C = (void*)"After Graphic FX";
         d.p10 = (void*)".afx";
         d.p14 = (void*)"Gfx";
         p = fn_80076B78(40);
@@ -1096,9 +1097,9 @@ extern "C" void fn_80075258() {
         ViD_GoDesc d;
         void* p;
         d.key = 31;
-        d.p04 = (void*)(tb + 816);
+        d.p04 = (void*)"ViD_ENGTYPE_LocalGizmo";
         d.p08 = (void*)"LG";
-        d.p0C = (void*)(tb + 840);
+        d.p0C = (void*)"Local Gizmo";
         d.p10 = (void*)".lg";
         d.p14 = (void*)"Graphic";
         p = fn_80076B78(44);
@@ -1111,9 +1112,9 @@ extern "C" void fn_80075258() {
         ViD_GoDesc d;
         void* p;
         d.key = 33;
-        d.p04 = (void*)(tb + 852);
+        d.p04 = (void*)"ViD_ENGTYPE_VEGetation";
         d.p08 = (void*)"VEG";
-        d.p0C = (void*)(tb + 876);
+        d.p0C = (void*)"Vegetation";
         d.p10 = (void*)".veg";
         d.p14 = (void*)"Graphic";
         p = fn_80076B78(752);
@@ -1126,9 +1127,9 @@ extern "C" void fn_80075258() {
         ViD_GoDesc d;
         void* p;
         d.key = 35;
-        d.p04 = (void*)(tb + 888);
+        d.p04 = (void*)"ViD_ENGTYPE_OCCluder";
         d.p08 = (void*)"OCC";
-        d.p0C = (void*)(tb + 912);
+        d.p0C = (void*)"Occluder";
         d.p10 = (void*)".occ";
         d.p14 = (void*)"Graphic";
         p = fn_80076B78(52);
@@ -1141,9 +1142,9 @@ extern "C" void fn_80075258() {
         ViD_GoDesc d;
         void* p;
         d.key = 36;
-        d.p04 = (void*)(tb + 924);
+        d.p04 = (void*)"ViD_ENGTYPE_GZone";
         d.p08 = (void*)"GZ";
-        d.p0C = (void*)(tb + 944);
+        d.p0C = (void*)"Global Zone";
         d.p10 = (void*)".gzn";
         d.p14 = (void*)"Graphic";
         p = fn_80076B78(152);
@@ -1156,9 +1157,9 @@ extern "C" void fn_80075258() {
         ViD_GoDesc d;
         void* p;
         d.key = 37;
-        d.p04 = (void*)(tb + 956);
+        d.p04 = (void*)"ViD_ENGTYPE_SavePos";
         d.p08 = (void*)"SP";
-        d.p0C = (void*)(tb + 976);
+        d.p0C = (void*)"Save Pos";
         d.p10 = (void*)".sp";
         d.p14 = (void*)"Graphic";
         p = fn_80076B78(52);
@@ -1171,9 +1172,9 @@ extern "C" void fn_80075258() {
         ViD_GoDesc d;
         void* p;
         d.key = 39;
-        d.p04 = (void*)(tb + 988);
+        d.p04 = (void*)"ViD_ENGTYPE_TRailGenerator";
         d.p08 = (void*)"TRG";
-        d.p0C = (void*)(tb + 1016);
+        d.p0C = (void*)"Trail Generator";
         d.p10 = (void*)".trg";
         d.p14 = (void*)"Gfx";
         p = fn_80076B78(584);
@@ -1186,9 +1187,9 @@ extern "C" void fn_80075258() {
         ViD_GoDesc d;
         void* p;
         d.key = 40;
-        d.p04 = (void*)(tb + 1032);
+        d.p04 = (void*)"ViD_ENGTYPE_RenDerParams";
         d.p08 = (void*)"RDP";
-        d.p0C = (void*)(tb + 1060);
+        d.p0C = (void*)"Render Parameters";
         d.p10 = (void*)".rdp";
         d.p14 = (void*)"Gfx";
         p = fn_80076B78(40);
@@ -1201,9 +1202,9 @@ extern "C" void fn_80075258() {
         ViD_GoDesc d;
         void* p;
         d.key = 41;
-        d.p04 = (void*)(tb + 1080);
+        d.p04 = (void*)"ViD_ENGTYPE_SoundLinker";
         d.p08 = (void*)"SNL";
-        d.p0C = (void*)(tb + 1104);
+        d.p0C = (void*)"Sound Linker";
         d.p10 = (void*)".snl";
         d.p14 = (void*)"Sound";
         p = fn_80076B78(164);
@@ -1216,9 +1217,9 @@ extern "C" void fn_80075258() {
         ViD_GoDesc d;
         void* p;
         d.key = 42;
-        d.p04 = (void*)(tb + 1120);
+        d.p04 = (void*)"ViD_ENGTYPE_VIsualFarm";
         d.p08 = (void*)"VIF";
-        d.p0C = (void*)(tb + 1144);
+        d.p0C = (void*)"Visual Farm";
         d.p10 = (void*)".vif";
         d.p14 = (void*)"Graphic";
         p = fn_80076B78(44);
@@ -1231,7 +1232,7 @@ extern "C" void fn_80075258() {
         ViD_GoDesc d;
         void* p;
         d.key = 44;
-        d.p04 = (void*)(tb + 1156);
+        d.p04 = (void*)"ViD_ENGTYPE_GRId";
         d.p08 = (void*)"GRI";
         d.p0C = (void*)"Grid";
         d.p10 = (void*)".gri";
@@ -1246,9 +1247,9 @@ extern "C" void fn_80075258() {
         ViD_GoDesc d;
         void* p;
         d.key = 45;
-        d.p04 = (void*)(tb + 1176);
+        d.p04 = (void*)"ViD_ENGTYPE_REPlication";
         d.p08 = (void*)"REP";
-        d.p0C = (void*)(tb + 1200);
+        d.p0C = (void*)"Online replication";
         d.p10 = (void*)".rep";
         d.p14 = (void*)"Data";
         p = fn_80076B78(96);
@@ -1261,9 +1262,9 @@ extern "C" void fn_80075258() {
         ViD_GoDesc d;
         void* p;
         d.key = 46;
-        d.p04 = (void*)(tb + 1220);
+        d.p04 = (void*)"ViD_ENGTYPE_BgVideO";
         d.p08 = (void*)"BVO";
-        d.p0C = (void*)(tb + 1240);
+        d.p0C = (void*)"Background Video";
         d.p10 = (void*)".bvo";
         d.p14 = (void*)"Graphic";
         p = fn_80076B78(128);
@@ -1276,7 +1277,7 @@ extern "C" void fn_80075258() {
         ViD_GoDesc d;
         void* p;
         d.key = 48;
-        d.p04 = (void*)(tb + 1260);
+        d.p04 = (void*)"ViD_ENGTYPE_MaGMa";
         d.p08 = (void*)"MGM";
         d.p0C = (void*)"Magma";
         d.p10 = (void*)".mgm";
@@ -1291,9 +1292,9 @@ extern "C" void fn_80075258() {
         ViD_GoDesc d;
         void* p;
         d.key = 49;
-        d.p04 = (void*)(tb + 1280);
+        d.p04 = (void*)"ViD_ENGTYPE_SharpShadow";
         d.p08 = (void*)"SHS";
-        d.p0C = (void*)(tb + 1304);
+        d.p0C = (void*)"Sharp Shadows";
         d.p10 = (void*)".shs";
         d.p14 = (void*)"Graphic";
         p = fn_80076B78(72);
@@ -1306,9 +1307,9 @@ extern "C" void fn_80075258() {
         ViD_GoDesc d;
         void* p;
         d.key = 53;
-        d.p04 = (void*)(tb + 1320);
+        d.p04 = (void*)"ViD_ENGTYPE_GraphicBV";
         d.p08 = (void*)"GBV";
-        d.p0C = (void*)(tb + 1344);
+        d.p0C = (void*)"Graphic BV";
         d.p10 = (void*)".gbv";
         d.p14 = (void*)"Graphic";
         p = fn_80076B78(220);
@@ -1321,9 +1322,9 @@ extern "C" void fn_80075258() {
         ViD_GoDesc d;
         void* p;
         d.key = 57;
-        d.p04 = (void*)(tb + 1356);
+        d.p04 = (void*)"ViD_ENGTYPE_SoundPrefetch";
         d.p08 = (void*)"SDP";
-        d.p0C = (void*)(tb + 1384);
+        d.p0C = (void*)"Sound Prefetch";
         d.p10 = (void*)".sdp";
         d.p14 = (void*)"Sound";
         p = fn_80076B78(60);
@@ -1336,7 +1337,7 @@ extern "C" void fn_80075258() {
         ViD_GoDesc d;
         void* p;
         d.key = 61;
-        d.p04 = (void*)(tb + 1400);
+        d.p04 = (void*)"ViD_ENGTYPE_CAMera";
         d.p08 = (void*)"CAM";
         d.p0C = (void*)"Camera";
         d.p10 = (void*)".cam";
@@ -1351,9 +1352,9 @@ extern "C" void fn_80075258() {
         ViD_GoDesc d;
         void* p;
         d.key = 62;
-        d.p04 = (void*)(tb + 1420);
+        d.p04 = (void*)"ViD_ENGTYPE_ROPe";
         d.p08 = (void*)"ROPe";
-        d.p0C = (void*)(tb + 1440);
+        d.p0C = (void*)"RxN-Rope";
         d.p10 = (void*)".rop";
         d.p14 = (void*)"Physic";
         p = fn_80076B78(1668);
@@ -1366,9 +1367,9 @@ extern "C" void fn_80075258() {
         ViD_GoDesc d;
         void* p;
         d.key = 65;
-        d.p04 = (void*)(tb + 1452);
+        d.p04 = (void*)"ViD_ENGTYPE_LocalRenderParams";
         d.p08 = (void*)"LRP";
-        d.p0C = (void*)(tb + 1488);
+        d.p0C = (void*)"Local Render Parameters";
         d.p10 = (void*)".lrp";
         d.p14 = (void*)"Gfx";
         p = fn_80076B78(64);
@@ -1381,9 +1382,9 @@ extern "C" void fn_80075258() {
         ViD_GoDesc d;
         void* p;
         d.key = 66;
-        d.p04 = (void*)(tb + 1512);
+        d.p04 = (void*)"ViD_ENGTYPE_PfbiNstanceParams";
         d.p08 = (void*)"PNP";
-        d.p0C = (void*)(tb + 1544);
+        d.p0C = (void*)"Prefab Instance Parameters";
         d.p10 = (void*)".pnp";
         d.p14 = (void*)"Graphic";
         p = fn_80076B78(72);
@@ -1396,9 +1397,9 @@ extern "C" void fn_80075258() {
         ViD_GoDesc d;
         void* p;
         d.key = 67;
-        d.p04 = (void*)(tb + 1572);
+        d.p04 = (void*)"ViD_ENGTYPE_WiResGen";
         d.p08 = (void*)"WRG";
-        d.p0C = (void*)(tb + 1600);
+        d.p0C = (void*)"Wires Generator";
         d.p10 = (void*)".wrg";
         d.p14 = (void*)"Graphic";
         p = fn_80076B78(92);
@@ -1412,6 +1413,7 @@ extern "C" void fn_80075258() {
         m->d13();
     }
 }
+#pragma pop
 
 // ---- 0x80076B78 fn_80076B78 (heap allocation with the type taken from the current heap record) ----
 extern "C" unsigned long* fn_802CC540(long);
@@ -1437,12 +1439,12 @@ MDF::~MDF() {}
 // ---- 0x80076C38 fn_80076C38 (insert into a sorted list of refs keyed by fn_80076CDC(u16)->+0x1C) ----
 extern "C" void* fn_80076CDC(unsigned short id);
 extern "C" void fn_80025368(void* list, unsigned long idx, void* elem);
-// NONMATCHING: 98.9% register allocation of key/index
 extern "C" void fn_80076C38(void* unused, ViD_ListRef* list, void* ref) {
     void* sp8 = ref;
-    unsigned long n = list->count;
-    unsigned long key = *(unsigned long*)((char*)fn_80076CDC(*(unsigned short*)((char*)ref + 0xA)) + 0x1C);
-    unsigned long i = 0;
+    unsigned long n, i, key;
+    n = list->count;
+    key = *(unsigned long*)((char*)fn_80076CDC(*(unsigned short*)((char*)ref + 0xA)) + 0x1C);
+    i = 0;
     while (i < n) {
         void* e = *(void**)(list->data + i * list->stride);
         if (e != 0 && key < *(unsigned long*)((char*)fn_80076CDC(*(unsigned short*)((char*)e + 0xA)) + 0x1C)) {
