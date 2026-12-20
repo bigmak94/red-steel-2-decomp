@@ -196,7 +196,7 @@ void COB::NavLinkStaticDel(COB_tt_Layer* layer) {
     layer->p88 = 0;
 }
 
-// NONMATCHING: 92% 4 bytes over; the wall/cutter/triangle loops are in the right order but the scheduling differs
+
 void COB::NavLinkDel(COB_tt_Layer* layer, unsigned short idx) {
     COB_tt_NavLinkE_* e = (COB_tt_NavLinkE_*)((char*)layer->p8C + (idx - layer->u1C) * 0x28);
     unsigned short a = e->u0;
@@ -206,7 +206,7 @@ void COB::NavLinkDel(COB_tt_Layer* layer, unsigned short idx) {
     COB_tt_NavNode_* na = (COB_tt_NavNode_*)NavNodeGet(layer, a);
     for (long k = (long)na->u0E - 1; k >= 0; k--) {
         if (na->p2C[k] == idx) {
-            na->u0E = na->u0E - 1;
+            na->u0E--;
             na->p2C[k] = na->p2C[na->u0E];
             break;
         }
@@ -214,7 +214,7 @@ void COB::NavLinkDel(COB_tt_Layer* layer, unsigned short idx) {
     COB_tt_NavNode_* nb = (COB_tt_NavNode_*)NavNodeGet(layer, b);
     for (long k = (long)nb->u0E - 1; k >= 0; k--) {
         if (nb->p2C[k] == idx) {
-            nb->u0E = nb->u0E - 1;
+            nb->u0E--;
             nb->p2C[k] = nb->p2C[nb->u0E];
             break;
         }
@@ -223,7 +223,7 @@ void COB::NavLinkDel(COB_tt_Layer* layer, unsigned short idx) {
         NavCutterDel(layer, e->p1C[e->u4 - 1], idx);
     }
     if (e->p20 != 0) {
-        for (unsigned long k = 0; k < e->u8; k++) {
+        for (long k = 0; k < e->u8; k++) {
             unsigned long w = e->p20[k];
             TriangleNavLinkDel(layer, w & 0xFF, w >> 8, idx);
         }
@@ -235,12 +235,12 @@ void COB::NavLinkDel(COB_tt_Layer* layer, unsigned short idx) {
         e->p1C = 0;
     }
     e->u8 = layer->u24;
-    e->u0C = 8;
     layer->u24 = idx - layer->u1C;
-    layer->u20 = layer->u20 - 1;
+    layer->u20--;
+    e->u0C = 8;
 }
 
-// NONMATCHING: 95% register allocation of the link pointers and the free-list loop
+// NONMATCHING: 99.2% register numbering only (e and the SCR* parameter swap r27/r29, u20/u22 temps swapped)
 unsigned short COB::NavLinkAdd(COB_tt_Layer* layer, unsigned short a, unsigned short b, unsigned long c, unsigned long d, float f, SCR* s) {
     if (layer->u20 + 1 > layer->u22) {
         unsigned short cap = layer->u22 + 0xFA;
@@ -251,19 +251,18 @@ unsigned short COB::NavLinkAdd(COB_tt_Layer* layer, unsigned short a, unsigned s
             layer->p8C = (COB_tt_NavLinkE_*)fn_8001CBD8(lbl_804A807C, cap * 0x28);
         }
         for (unsigned short i = layer->u20; i < layer->u22; i++) {
-            COB_tt_NavLinkE_* e = &layer->p8C[i];
-            e->u8 = i + 1;
-            e->u0C = 8;
+            layer->p8C[i].u8 = i + 1;
+            layer->p8C[i].u0C = 8;
         }
         layer->u24 = layer->u20;
     }
     COB_tt_NavNode_* na = (COB_tt_NavNode_*)NavNodeGet(layer, a);
     COB_tt_NavNode_* nb = (COB_tt_NavNode_*)NavNodeGet(layer, b);
     MTH_tt_Vector3 sp8;
-    unsigned short idx = (unsigned short)(layer->u24 + layer->u1C);
     COB_tt_NavLinkE_* e = &layer->p8C[layer->u24];
+    unsigned short idx = (unsigned short)(layer->u24 + layer->u1C);
     layer->u24 = e->u8;
-    layer->u20 = layer->u20 + 1;
+    layer->u20++;
     memset(e, 0, 0x28);
     e->u0 = a;
     e->u2 = b;
@@ -295,7 +294,6 @@ unsigned short COB::NavLinkAdd(COB_tt_Layer* layer, unsigned short a, unsigned s
         COB_Vec3Sub(&sp8, &lbl_8054DED8[lbl_8054DED0 - 1], nb->p0);
         e->u18 = e->u18 + PSVECMag(&sp8);
     }
-    unsigned short n;
     if (na->u0E + 1 > na->u10) {
         na->u10 = na->u10 + 0xA;
         if (na->u0E != 0) {
@@ -304,9 +302,7 @@ unsigned short COB::NavLinkAdd(COB_tt_Layer* layer, unsigned short a, unsigned s
             na->p2C = (unsigned short*)fn_8001CBD8(lbl_804A807C, na->u10 * 2);
         }
     }
-    n = na->u0E;
-    na->p2C[n] = idx;
-    na->u0E = n + 1;
+    na->p2C[na->u0E++] = idx;
     if (nb->u0E + 1 > nb->u10) {
         nb->u10 = nb->u10 + 0xA;
         if (nb->u0E != 0) {
@@ -315,9 +311,7 @@ unsigned short COB::NavLinkAdd(COB_tt_Layer* layer, unsigned short a, unsigned s
             nb->p2C = (unsigned short*)fn_8001CBD8(lbl_804A807C, nb->u10 * 2);
         }
     }
-    n = nb->u0E;
-    nb->p2C[n] = idx;
-    nb->u0E = n + 1;
+    nb->p2C[nb->u0E++] = idx;
     return idx;
 }
 
@@ -328,8 +322,13 @@ void COB_Vec3Sub(MTH_tt_Vector3* d, const MTH_tt_Vector3* a, const COB_tt_Vector
 }
 
 // Static link append (static array p88, count u1C, capacity u1E); returns the new link index.
-// NONMATCHING: 97% register allocation in the static link append
+// NONMATCHING: 99.4% register numbering only (idx and the flags parameter c swap r27/r28, u0E/u10 temps swapped)
 extern "C" unsigned short fn_8013E99C(COB* self, COB_tt_Layer* layer, unsigned short a, unsigned short b, unsigned long c) {
+    COB_tt_NavLinkE_* e;
+    unsigned short idx;
+    COB_tt_NavNode_* na;
+    COB_tt_NavNode_* nb;
+    MTH_tt_Vector3 sp8;
     if (layer->u1C + 1 > layer->u1E) {
         unsigned short cap = layer->u1E + 0x1F4;
         layer->u1E = cap;
@@ -340,21 +339,19 @@ extern "C" unsigned short fn_8013E99C(COB* self, COB_tt_Layer* layer, unsigned s
         }
         memset(&layer->p88[layer->u1C], 0, (layer->u1E - layer->u1C) * 0x28);
     }
-    COB_tt_NavNode_* na = (COB_tt_NavNode_*)self->NavNodeGet(layer, a);
-    COB_tt_NavNode_* nb = (COB_tt_NavNode_*)self->NavNodeGet(layer, b);
-    MTH_tt_Vector3 sp8;
-    unsigned short idx = layer->u1C;
-    layer->u1C = idx + 1;
-    COB_tt_NavLinkE_* e = &layer->p88[idx];
+    na = (COB_tt_NavNode_*)self->NavNodeGet(layer, a);
+    nb = (COB_tt_NavNode_*)self->NavNodeGet(layer, b);
+    idx = layer->u1C++;
+    e = &layer->p88[idx];
     e->u0 = a;
     e->u2 = b;
     e->u0C = c;
     e->u4 = 0;
     e->u6 = 0;
     e->p1C = 0;
-    e->u14 = 0;
     e->p20 = 0;
     e->p24 = 0;
+    e->u14 = 0;
     for (unsigned short i = 0; i < lbl_8054DEC4; i++) {
         self->NavCutterAdd(layer, lbl_8054DEC8[i], idx);
     }
@@ -376,7 +373,6 @@ extern "C" unsigned short fn_8013E99C(COB* self, COB_tt_Layer* layer, unsigned s
     }
     COB_Vec3Sub(&sp8, &lbl_8054DED8[lbl_8054DED0 - 1], nb->p0);
     e->u18 = e->u18 + PSVECMag(&sp8);
-    unsigned short n;
     if (na->u0E + 1 > na->u10) {
         na->u10 = na->u10 + 0xA;
         if (na->u0E != 0) {
@@ -385,9 +381,7 @@ extern "C" unsigned short fn_8013E99C(COB* self, COB_tt_Layer* layer, unsigned s
             na->p2C = (unsigned short*)fn_8001CBD8(lbl_804A807C, na->u10 * 2);
         }
     }
-    n = na->u0E;
-    na->p2C[n] = idx;
-    na->u0E = n + 1;
+    na->p2C[na->u0E++] = idx;
     if (nb->u0E + 1 > nb->u10) {
         nb->u10 = nb->u10 + 0xA;
         if (nb->u0E != 0) {
@@ -396,14 +390,12 @@ extern "C" unsigned short fn_8013E99C(COB* self, COB_tt_Layer* layer, unsigned s
             nb->p2C = (unsigned short*)fn_8001CBD8(lbl_804A807C, nb->u10 * 2);
         }
     }
-    n = nb->u0E;
-    nb->p2C[n] = idx;
-    nb->u0E = n + 1;
+    nb->p2C[nb->u0E++] = idx;
     return idx;
 }
 
 // 0x8013ED3C: appends an external link (pushes a free entry, grows the array by 5)
-// NONMATCHING: 91% external link push; the init loop and the store order differ in scheduling
+// NONMATCHING: 99% register numbering only (u26/u28 temps swapped)
 extern "C" unsigned short fn_8013ED3C(COB* self, COB_tt_Layer* layer, unsigned short a, unsigned short b, unsigned long c, SCR* s, float f) {
     if (layer->u26 + 1 > layer->u28) {
         unsigned short newcap = layer->u28 + 5;
@@ -413,7 +405,7 @@ extern "C" unsigned short fn_8013ED3C(COB* self, COB_tt_Layer* layer, unsigned s
         } else {
             layer->p90 = (COB_tt_Ext_*)fn_8001CBD8(lbl_804A807C, newcap * 0x14);
         }
-        for (unsigned short i = layer->u26; i < layer->u28; i++) {
+        for (unsigned long i = layer->u26; i < layer->u28; i++) {
             layer->p90[i].u0 = 0xFFFF;
             layer->p90[i].u2 = i + 1;
             layer->p90[i].u10 = 0;
@@ -423,7 +415,7 @@ extern "C" unsigned short fn_8013ED3C(COB* self, COB_tt_Layer* layer, unsigned s
     unsigned short idx = layer->u2A;
     COB_tt_Ext_* e = &layer->p90[idx];
     layer->u2A = e->u2;
-    layer->u26 = layer->u26 + 1;
+    layer->u26++;
     e->u4 = a;
     e->u6 = b;
     e->u10 = (unsigned long)s;
@@ -442,19 +434,18 @@ void COB::NavLinkExternalDel(COB_tt_Layer* layer) {
     layer->u2A = 0xFFFF;
 }
 
-// NONMATCHING: 96% register allocation of the loop counter
 extern "C" void fn_8013EE88(COB* self, COB_tt_Layer* layer) {
-    for (unsigned long i = 0, off = 0; i < layer->u28; i++, off += 0x14) {
-        COB_tt_Ext_* e = (COB_tt_Ext_*)((char*)layer->p90 + off);
+    for (unsigned long i = 0; i < layer->u28; i++) {
+        COB_tt_Ext_* e = &layer->p90[i];
         if (e->u10 != 0) {
             e->u0 = 0xFFFF;
         }
     }
 }
 
-// NONMATCHING: 98% register allocation of the loop counter
 extern "C" void fn_8013EF44(COB* self, COB_tt_Layer* layer) {
-    for (unsigned long i = 0, off = 0; i < layer->u28; i++, off += 0x14) {
+    unsigned long off, i;
+    for (i = 0, off = 0; i < layer->u28; i++, off += 0x14) {
         COB_tt_Ext_* e = (COB_tt_Ext_*)((char*)layer->p90 + off);
         if (e->u10 != 0) {
             fn_8013EECC(self, layer, (unsigned short)i);
@@ -492,8 +483,10 @@ void COB_Vec3Copy(MTH_tt_Vector3* d, const COB_tt_Vector3* s);
 // Cost of walking along a link: length weighted by the material of every triangle crossed (flag 0x40 = walked
 // backwards), plus the cutter walls and the penalty circle of lbl_804B2AF0. Script links (flag 0x4) cost their
 // stored length plus their flag-bit costs.
-// NONMATCHING: 97.1% register allocation only (f27-f30 / r26-r29 colouring); logic checked block by block
+// NONMATCHING: 97.3% register allocation only (f27-f30 / r26-r29 colouring); logic checked block by block
 extern "C" float fn_8013F00C(COB* self, COB_tt_Layer* layer, COB_tt_NavLinkE_* link, unsigned long flags) {
+    float len, f;
+    unsigned long tri;
     MTH_tt_Vector3 cur;
     MTH_tt_Vector3 d;
     MTH_tt_Vector3 a;
@@ -527,9 +520,9 @@ extern "C" float fn_8013F00C(COB* self, COB_tt_Layer* layer, COB_tt_NavLinkE_* l
             d.x = 0.01f * (pb->x - pa->x);
             d.y = 0.01f * (pb->y - pa->y);
             d.z = 0.01f * (pb->z - pa->z);
-            float len = link->u18;
-            unsigned long tri = link->p20[0];
-            float f = lbl_804B2AF0.f1C[((COB_Self_*)self)->p24->GMatID(0, tri & 0xFF, tri >> 8)];
+            len = link->u18;
+            tri = link->p20[0];
+            f = lbl_804B2AF0.f1C[((COB_Self_*)self)->p24->GMatID(0, tri & 0xFF, tri >> 8)];
             if (len && f > 1.0f) {
                 fn_8012AB60(&d, len);
                 if (d.z <= -lbl_804B2AF0.f4C8) {
@@ -550,9 +543,9 @@ extern "C" float fn_8013F00C(COB* self, COB_tt_Layer* layer, COB_tt_NavLinkE_* l
                 } else {
                     fn_80010CE0(&d, (MTH_tt_Vector3*)link->p24 + i, &cur);
                 }
-                float len = PSVECMag(&d);
-                unsigned long tri = link->p20[i];
-                float f = lbl_804B2AF0.f1C[((COB_Self_*)self)->p24->GMatID(0, tri & 0xFF, tri >> 8)];
+                len = PSVECMag(&d);
+                tri = link->p20[i];
+                f = lbl_804B2AF0.f1C[((COB_Self_*)self)->p24->GMatID(0, tri & 0xFF, tri >> 8)];
                 if (len && f > 1.0f) {
                     fn_8012AB60(&d, len);
                     if (d.z <= -lbl_804B2AF0.f4C8) {
@@ -582,9 +575,9 @@ extern "C" float fn_8013F00C(COB* self, COB_tt_Layer* layer, COB_tt_NavLinkE_* l
                 d.y = 0.01f * p->y - cur.y;
                 d.z = 0.01f * p->z - cur.z;
             }
-            float len = PSVECMag(&d);
-            unsigned long tri = link->p20[i];
-            float f = lbl_804B2AF0.f1C[((COB_Self_*)self)->p24->GMatID(0, tri & 0xFF, tri >> 8)];
+            len = PSVECMag(&d);
+            tri = link->p20[i];
+            f = lbl_804B2AF0.f1C[((COB_Self_*)self)->p24->GMatID(0, tri & 0xFF, tri >> 8)];
             if (len && f > 1.0f) {
                 fn_8012AB60(&d, len);
                 if (d.z <= -lbl_804B2AF0.f4C8) {
@@ -685,12 +678,10 @@ extern "C" int fn_8013F87C(COB* self, COB_tt_Layer* layer, unsigned short idx) {
     return 1;
 }
 
-// NONMATCHING: 96% register allocation of the loop counters
+
 extern "C" int fn_8013F950(COB* self, COB_tt_Layer* layer, unsigned short idx, unsigned long flags) {
     COB_tt_NavLinkE_* link = self->NavLinkGet(layer, idx);
     long i;
-    COB_tt_Pond_* pond;
-    unsigned long off;
     if ((link->u0C & 0x80) != 0) {
         return 0;
     }
@@ -714,18 +705,13 @@ extern "C" int fn_8013F950(COB* self, COB_tt_Layer* layer, unsigned short idx, u
     if ((flags & 1) != 0) {
         return 0;
     }
-    i = 0;
-    off = 0;
-    for (; i < link->u8; i++, off += 4) {
-        if (fn_8015272C(self, (void*)*(unsigned long*)((char*)link->p20 + off)) != 0) {
+    for (i = 0; i < link->u8; i++) {
+        if (fn_8015272C(self, (void*)link->p20[i]) != 0) {
             return 0;
         }
     }
-    pond = &lbl_804B2AF0;
-    i = 0;
-    off = 0;
-    for (; i < link->u4; i++, off += 2) {
-        if (fn_80147A28(self, layer, link, *(unsigned short*)((char*)link->p1C + off), flags, pond->u4, pond->u8) == 0) {
+    for (i = 0; i < link->u4; i++) {
+        if (fn_80147A28(self, layer, link, link->p1C[i], flags, lbl_804B2AF0.u4, lbl_804B2AF0.u8) == 0) {
             return 0;
         }
     }
@@ -733,14 +719,15 @@ ret1:
     return 1;
 }
 
-// NONMATCHING: 98% the write of the static link flags and register allocation
+// NONMATCHING: 99.6% register numbering only (u0E/u10 temps r4/r5 swapped, the second node pointer lands in r28 not r31)
 void COB::NavLinkLoad(unsigned char** stream, COB_tt_Layer* layer) {
     unsigned short count = fn_8002CC1C(stream, 2, 0);
     layer->u1C = count;
-    layer->u1E = count;
+    layer->u1E = layer->u1C;
     if (count != 0) {
         layer->p88 = (COB_tt_NavLinkE_*)fn_8001CBD8(lbl_804A807C, count * 0x28);
         memset(layer->p88, 0, layer->u1C * 0x28);
+        int k;
         for (unsigned short i = 0; i < layer->u1C; i++) {
             COB_tt_NavLinkE_* e = &layer->p88[i];
             e->u0 = fn_8002CC1C(stream, 2, 0);
@@ -748,17 +735,17 @@ void COB::NavLinkLoad(unsigned char** stream, COB_tt_Layer* layer) {
             e->u18 = fn_8002CE54(stream, 2, 0);
             e->u0C = fn_8002CCDC(stream, 2, 0, 0);
             if (*(unsigned short*)((char*)this + 8) < 7) {
-                for (int k = 0; k < 8; k++) {
+                for (k = 0; k < 8; k++) {
                     fn_8002CCDC(stream, 2, 0, 0);
                 }
             }
             e->u8 = fn_8002CC1C(stream, 2, 0);
             e->p20 = (unsigned long*)fn_8001CBD8(lbl_804A807C, e->u8 * 4 + (e->u8 - 1) * 0xC);
             e->p24 = (char*)e->p20 + e->u8 * 4;
-            for (int k = 0; k < e->u8; k++) {
+            for (k = 0; k < e->u8; k++) {
                 e->p20[k] = fn_8002CCDC(stream, 2, 0, 0);
             }
-            for (int k = 0; k < e->u8 - 1; k++) {
+            for (k = 0; k < e->u8 - 1; k++) {
                 fn_8002CE84((char*)e->p24 + k * 12, stream, 2, 0);
             }
             if (*(unsigned short*)((char*)this + 8) > 4) {
@@ -766,13 +753,12 @@ void COB::NavLinkLoad(unsigned char** stream, COB_tt_Layer* layer) {
                 e->u6 = e->u4;
                 if (e->u6 != 0) {
                     e->p1C = (unsigned short*)fn_8001CBD8(lbl_804A807C, e->u6 * 2);
-                    for (int k = 0; k < e->u4; k++) {
+                    for (k = 0; k < e->u4; k++) {
                         e->p1C[k] = fn_8002CC1C(stream, 2, 0);
                     }
                 }
             }
             COB_tt_NavNode_* na = (COB_tt_NavNode_*)NavNodeGet(layer, e->u0);
-            unsigned short n;
             if (na->u0E + 1 > na->u10) {
                 na->u10 = na->u10 + 0xA;
                 if (na->u0E != 0) {
@@ -781,21 +767,17 @@ void COB::NavLinkLoad(unsigned char** stream, COB_tt_Layer* layer) {
                     na->p2C = (unsigned short*)fn_8001CBD8(lbl_804A807C, na->u10 * 2);
                 }
             }
-            n = na->u0E;
-            na->p2C[n] = i;
-            na->u0E = n + 1;
-            COB_tt_NavNode_* nb = (COB_tt_NavNode_*)NavNodeGet(layer, e->u2);
-            if (nb->u0E + 1 > nb->u10) {
-                nb->u10 = nb->u10 + 0xA;
-                if (nb->u0E != 0) {
-                    nb->p2C = (unsigned short*)fn_800404E8(lbl_804A807C, nb->p2C, nb->u10 * 2);
+            na->p2C[na->u0E++] = i;
+            na = (COB_tt_NavNode_*)NavNodeGet(layer, e->u2);
+            if (na->u0E + 1 > na->u10) {
+                na->u10 = na->u10 + 0xA;
+                if (na->u0E != 0) {
+                    na->p2C = (unsigned short*)fn_800404E8(lbl_804A807C, na->p2C, na->u10 * 2);
                 } else {
-                    nb->p2C = (unsigned short*)fn_8001CBD8(lbl_804A807C, nb->u10 * 2);
+                    na->p2C = (unsigned short*)fn_8001CBD8(lbl_804A807C, na->u10 * 2);
                 }
             }
-            n = nb->u0E;
-            nb->p2C[n] = i;
-            nb->u0E = n + 1;
+            na->p2C[na->u0E++] = i;
         }
     }
 }
@@ -860,13 +842,64 @@ int COB::NavNodeInSilhouetteZone(COB_tt_Layer* layer, COB_tt_NavNode_* node, COB
     return 0;
 }
 
+inline __attribute__((always_inline)) int COB_NavSegCross(COB_tt_Vector3* a, COB_tt_Vector3* b, COB_tt_Vector3* c, COB_tt_Vector3* d) {
+    long Ax = b->x - a->x;
+    long Bx = c->x - d->x;
+    short hi;
+    short lo;
+    if (Ax < 0) {
+        hi = a->x;
+        lo = b->x;
+    } else {
+        lo = a->x;
+        hi = b->x;
+    }
+    if (Bx > 0) {
+        if (hi < d->x || c->x < lo) return 0;
+    } else {
+        if (hi < c->x || d->x < lo) return 0;
+    }
+    long Ay = b->y - a->y;
+    long By = c->y - d->y;
+    if (Ay < 0) {
+        hi = a->y;
+        lo = b->y;
+    } else {
+        lo = a->y;
+        hi = b->y;
+    }
+    if (By > 0) {
+        if (hi < d->y || c->y < lo) return 0;
+    } else {
+        if (hi < c->y || d->y < lo) return 0;
+    }
+    long f = Ay * Bx - Ax * By;
+    if (f == 0) return 0;
+    long Cx = a->x - c->x;
+    long Cy = a->y - c->y;
+    long dd = By * Cx - Bx * Cy;
+    if (f > 0) {
+        if (dd < 0 || dd > f) return 0;
+    } else {
+        if (dd > 0 || dd < f) return 0;
+    }
+    long e = Ax * Cy - Ay * Cx;
+    if (e == f) return 0;
+    if (f > 0) {
+        if (e < 0 || e > f) return 0;
+    } else {
+        if (e > 0 || e < f) return 0;
+    }
+    return 1;
+}
+
 // 1 when the segment node -> v crosses none of the silhouette edges of list `list` (node +0x38 / +0x3C), else 0.
 // The edge test is the Graphics Gems III "faster line segment intersection" (Franklin Antonio) written in
-// place (an inlined helper in the original: every rejection sets the result and jumps to one test): edge a-b
+// place (the helper COB_NavSegCross above; the original inlines it): edge a-b
 // (prev, cur) against node->p0 - v, bounding boxes first, then the two parametric tests; e == f (the crossing
 // exactly at v) does not count.
-// NONMATCHING: 95.3% register allocation (the target reloads prev.x for the bounding box and needs one saved
-// register less); logic checked block by block
+// NONMATCHING: 95.7% register allocation (the target reloads prev.x / cur.x for the bounding box and needs one
+// saved register less); logic checked block by block
 int COB::NavNodeInSilhouetteZone(COB_tt_Layer* layer, COB_tt_NavNode_* node, COB_tt_Vector3* v, unsigned short list) {
     COB_tt_Vector3 prev;
     COB_tt_Vector3 cur;
@@ -876,63 +909,7 @@ int COB::NavNodeInSilhouetteZone(COB_tt_Layer* layer, COB_tt_NavNode_* node, COB
     NavNodeSilhouettePosGet(layer, node, 0, list, &prev);
     for (long i = 1; i < node->u34[list] - 1; i++) {
         NavNodeSilhouettePosGet(layer, node, i, list, &cur);
-        int hit;
-        {
-            COB_tt_Vector3* a = &prev;
-            COB_tt_Vector3* b = &cur;
-            COB_tt_Vector3* c = node->p0;
-            COB_tt_Vector3* d = v;
-            long Ax = b->x - a->x;
-            long Bx = c->x - d->x;
-            short hi;
-            short lo;
-            if (Ax < 0) {
-                hi = a->x;
-                lo = b->x;
-            } else {
-                lo = a->x;
-                hi = b->x;
-            }
-            if (Bx > 0) {
-                if (hi < d->x || c->x < lo) { hit = 0; goto done; }
-            } else {
-                if (hi < c->x || d->x < lo) { hit = 0; goto done; }
-            }
-            long Ay = b->y - a->y;
-            long By = c->y - d->y;
-            if (Ay < 0) {
-                hi = a->y;
-                lo = b->y;
-            } else {
-                lo = a->y;
-                hi = b->y;
-            }
-            if (By > 0) {
-                if (hi < d->y || c->y < lo) { hit = 0; goto done; }
-            } else {
-                if (hi < c->y || d->y < lo) { hit = 0; goto done; }
-            }
-            long f = Ay * Bx - Ax * By;
-            if (f == 0) { hit = 0; goto done; }
-            long Cx = a->x - c->x;
-            long Cy = a->y - c->y;
-            long dd = By * Cx - Bx * Cy;
-            if (f > 0) {
-                if (dd < 0 || dd > f) { hit = 0; goto done; }
-            } else {
-                if (dd > 0 || dd < f) { hit = 0; goto done; }
-            }
-            long e = Ax * Cy - Ay * Cx;
-            if (e == f) { hit = 0; goto done; }
-            if (f > 0) {
-                if (e < 0 || e > f) { hit = 0; goto done; }
-            } else {
-                if (e > 0 || e < f) { hit = 0; goto done; }
-            }
-            hit = 1;
-        }
-    done:
-        if (hit) {
+        if (COB_NavSegCross(&prev, &cur, node->p0, v)) {
             return 0;
         }
         COB_Vec3Copy(&prev, &cur);
@@ -947,14 +924,14 @@ void COB_Vec3Copy(COB_tt_Vector3* d, const COB_tt_Vector3* s) {
 }
 
 // Interpolated silhouette point: records of list b (node +0x38 / +0x3C) at index a, lerp along the wall edge.
-// NONMATCHING: 95% p/q load order (the target loads the point at k first)
+
 void COB::NavNodeSilhouettePosGet(COB_tt_Layer* layer, COB_tt_NavNode_* node, unsigned short a, unsigned short b, COB_tt_Vector3* out) {
     COB_tt_SilRec_* rec = (COB_tt_SilRec_*)((void**)&node->p38)[b] + a;
     COB_tt_NavWall_* wall = NavWallGet(layer, rec->wall);
     unsigned short k = rec->pt;
     long next = (k + 1) % wall->u0;
-    COB_tt_Vector3* p = &wall->p1C[k];
     COB_tt_Vector3* q = &wall->p1C[next];
+    COB_tt_Vector3* p = &wall->p1C[k];
     float t = rec->t;
     if (t < 0.0f) {
         t = 0.0f;
@@ -962,19 +939,20 @@ void COB::NavNodeSilhouettePosGet(COB_tt_Layer* layer, COB_tt_NavNode_* node, un
     if (t > 1.0f) {
         t = 1.0f;
     }
-    out->x = (short)(p->x * (1.0f - t) + q->x * t);
-    out->y = (short)(p->y * (1.0f - t) + q->y * t);
-    out->z = p->z * (1.0f - t) + q->z * t;
+    float u = 1.0f - t;
+    out->x = (short)(q->x * t + p->x * u);
+    out->y = (short)(q->y * t + p->y * u);
+    out->z = q->z * t + p->z * u;
 }
 
-// NONMATCHING: 95% register order of the lerp (the target stores x and y unscaled first, then scaled)
+// The target stores x and y unscaled first, then scales them in place.
 void COB::NavNodeSilhouettePosGet(COB_tt_Layer* layer, COB_tt_NavNode_* node, unsigned short a, unsigned short b, MTH_tt_Vector3* out) {
     COB_tt_SilRec_* rec = (COB_tt_SilRec_*)((void**)&node->p38)[b] + a;
     COB_tt_NavWall_* wall = NavWallGet(layer, rec->wall);
     unsigned short k = rec->pt;
     long next = (k + 1) % wall->u0;
-    COB_tt_Vector3* p = &wall->p1C[k];
     COB_tt_Vector3* q = &wall->p1C[next];
+    COB_tt_Vector3* p = &wall->p1C[k];
     float t = rec->t;
     if (t < 0.0f) {
         t = 0.0f;
@@ -982,12 +960,14 @@ void COB::NavNodeSilhouettePosGet(COB_tt_Layer* layer, COB_tt_NavNode_* node, un
     if (t > 1.0f) {
         t = 1.0f;
     }
-    float x = p->x * (1.0f - t) + q->x * t;
+    float u = 1.0f - t;
+    float x = q->x * t + p->x * u;
     out->x = x;
-    float y = p->y * (1.0f - t) + q->y * t;
+    float y = q->y * t + p->y * u;
     out->y = y;
-    float z = p->z * (1.0f - t) + q->z * t;
-    out->x = x * 0.01f;
-    out->y = y * 0.01f;
-    out->z = z * 0.01f;
+    float z = q->z * t + p->z * u;
+    out->x *= 0.01f;
+    out->y *= 0.01f;
+    out->z = z;
+    out->z *= 0.01f;
 }

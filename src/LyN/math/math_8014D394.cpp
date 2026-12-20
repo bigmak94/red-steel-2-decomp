@@ -241,7 +241,7 @@ extern "C" void fn_8014D2E4(COB* self, COB_tt_Q3_* q3);
 // leaf listing every element with all its triangles, then fn_8014CA58 splits it recursively. reset != 0 frees
 // the current tree first; nothing is done when a tree exists or there is no geometry. The elapsed-time and
 // sqrt calls whose results are unused are leftovers of compiled-out debug code.
-// NONMATCHING: 97.1% register assignment, ushort loop counters stored after clrlwi in the target
+// NONMATCHING: 99.5% register numbers of the two vector-copy source addresses (r6/r7 instead of r5/r6)
 extern "C" void fn_8014D394(COB* self, long reset) {
     MTH_tt_Vector3 min;
     MTH_tt_Vector3 max;
@@ -253,12 +253,13 @@ extern "C" void fn_8014D394(COB* self, long reset) {
         self->Q3Free();
     }
     if (self->q3 == 0 && self->geom != 0) {
-    min.x = 3.4028235e38f;
-    min.y = 3.4028235e38f;
-    min.z = 3.4028235e38f;
-    max.x = -3.4028235e38f;
-    max.y = -3.4028235e38f;
-    max.z = -3.4028235e38f;
+    // 0x7F7FFFF8: the engine's largest float (not FLT_MAX); counters are long with ushort casts, as in the target.
+    min.x = 3.402822e38f;
+    min.y = 3.402822e38f;
+    min.z = 3.402822e38f;
+    max.x = -3.402822e38f;
+    max.y = -3.402822e38f;
+    max.z = -3.402822e38f;
     for (unsigned short i = 0; i < ((K3D_geometric_*)self->geom)->nVtx; i++) {
         MTH_tt_Vector3* v = &((K3D_geometric_*)self->geom)->vtx[i];
         if (v->x < min.x) {
@@ -283,9 +284,9 @@ extern "C" void fn_8014D394(COB* self, long reset) {
     lbl_8054DF00 = (max.x - min.x) * (max.y - min.y);
     f32_Sqrt(lbl_8054DF00 / 1000.0f);
     f32_Sqrt(lbl_8054DF00 / 1000.0f);
+    lbl_8054DF00 = 4.0f;
     min.z -= 1.0f;
     max.z += 1.0f;
-    lbl_8054DF00 = 4.0f;
     fn_80010CE0(&size, &max, &min);
     self->geom->u32_GetNumberOfTriangles();
     self->q3 = (COB_tt_Q3_*)fn_8001CBD8(lbl_804A807C, 0xC);
@@ -300,14 +301,15 @@ extern "C" void fn_8014D394(COB* self, long reset) {
     self->q3->arr->n18 = ((K3D_geometric_*)self->geom)->nElem;
     self->q3->arr->n1A = ((K3D_geometric_*)self->geom)->nElem;
     self->q3->arr->list = (unsigned short*)fn_8001CBD8(lbl_804A807C, ((K3D_geometric_*)self->geom)->nElem << 3);
+    unsigned long k;
     COB_tt_Q3elem_* e = (COB_tt_Q3elem_*)self->q3->arr->list;
-    for (unsigned short k = 0; k < ((K3D_geometric_*)self->geom)->nElem; k++) {
-        e->elem = k;
-        e->n = ((K3D_geometric_*)self->geom)->elem[k].nTri;
+    for (k = 0; (unsigned short)k < ((K3D_geometric_*)self->geom)->nElem; k++) {
+        e->elem = (unsigned short)k;
+        e->n = ((K3D_geometric_*)self->geom)->elem[(unsigned short)k].nTri;
         if (e->n != 0) {
-            e->tri = (unsigned short*)fn_8001CBD8(lbl_804A807C, ((K3D_geometric_*)self->geom)->elem[k].nTri << 1);
-            for (unsigned short t = 0; t < ((K3D_geometric_*)self->geom)->elem[k].nTri; t++) {
-                e->tri[t] = t;
+            e->tri = (unsigned short*)fn_8001CBD8(lbl_804A807C, ((K3D_geometric_*)self->geom)->elem[(unsigned short)k].nTri << 1);
+            for (unsigned long t = 0; (unsigned short)t < ((K3D_geometric_*)self->geom)->elem[(unsigned short)k].nTri; t++) {
+                e->tri[(unsigned short)t] = (unsigned short)t;
             }
         } else {
             e->tri = 0;
@@ -574,7 +576,7 @@ extern "C" void fn_8013CCD0(COB* self, COB_tt_Layer* layer, unsigned short idx);
 // along the axis that is closest to vertical, or the silhouette of the tilted box) transformed by the matrix and
 // grown by the layer radius (Minkowski sum with an 8-gon), or for an upright cylinder (flags 0x200/0x400/0x800 on
 // the vertical axis) an 8-gon of half the box width.
-// NONMATCHING: 98.1% register assignment only (rec in r31 instead of r28; logic and block layout verified)
+// NONMATCHING: 98.5% register assignment only (rec in r31 instead of r28; logic and block layout verified)
 void COB::NavDynWallUpdate(COB_tt_Layer* layer, unsigned short idx) {
     MTH_tt_TrMatrix inv;
     MTH_tt_TrMatrix m;
@@ -1113,7 +1115,7 @@ void COB::NavDynWallUpdate(COB_tt_Layer* layer, unsigned short idx) {
         w->u0 = 8;
         w->p1C = (char*)rec + 0x274;
         w->pC = (char*)rec + 0x208;
-        w->p20 = (char*)rec + 0x180;
+        w->p20 = rec->p180_pad;
         w->p18 = (char*)rec + 0x22C;
         w->p14 = (unsigned long*)((char*)rec + 0x1E0);
         for (unsigned short j = 0; j < 8; j++) {
@@ -1124,8 +1126,8 @@ void COB::NavDynWallUpdate(COB_tt_Layer* layer, unsigned short idx) {
             ((MTH_tt_Vector3*)w->p20)[j].y = s2 * radius + rec->m90.t.y;
             ((MTH_tt_Vector3*)w->p20)[j].z = rec->m90.t.z;
             COB_Vec3Copy(&((COB_tt_Vector3*)w->p1C)[j], &((MTH_tt_Vector3*)w->p20)[j]);
-            ((COB_tt_Vector3*)w->p1C)[j].x += (int)(100.0f * (c2 * layer->f70));
-            ((COB_tt_Vector3*)w->p1C)[j].y += (int)(100.0f * (s2 * layer->f70));
+            ((COB_tt_Vector3*)w->p1C)[j].x = ((COB_tt_Vector3*)w->p1C)[j].x + (int)(100.0f * (c2 * layer->f70));
+            ((COB_tt_Vector3*)w->p1C)[j].y = ((COB_tt_Vector3*)w->p1C)[j].y + (int)(100.0f * (s2 * layer->f70));
         }
         COB_Vec3Sub(&d, &((COB_tt_Vector3*)w->p1C)[0], &((COB_tt_Vector3*)w->p1C)[1]);
         float l2 = d.z * d.z + (float)(d.x * d.x) + (float)(d.y * d.y);
@@ -1336,13 +1338,15 @@ inline __attribute__((always_inline)) int COB_SegmentCut(short* a, short* b, sho
 
 // Tests whether the link segment (two nodes) crosses any edge of the wall polygon (s16 points).
 // Returns 1 on the first crossing edge, 0 when none.
-// NONMATCHING: 96% register assignment only (logic and block layout verified)
+// NONMATCHING: 99.0% register assignment only, y-part temporaries rotated (logic and block layout verified)
 int COB::NavWallCutLink(COB_tt_Layer* layer, COB_tt_NavWall_* wall, COB_tt_NavLink_* link) {
+    unsigned short i;
     short* P = *(short**)NavNodeGet(layer, link->u0);
     short* Q = *(short**)NavNodeGet(layer, link->u2);
-    for (unsigned short i = 0; i < wall->u0; i++) {
-        COB_tt_WallPt_* V = (COB_tt_WallPt_*)wall->p1C;
-        if (COB_SegmentCut(P, Q, &V[i].x, &V[(i + 1) % wall->u0].x)) {
+    for (i = 0; i < wall->u0; i++) {
+        short* c = &((COB_tt_WallPt_*)wall->p1C)[i].x;
+        short* d = &((COB_tt_WallPt_*)wall->p1C)[(i + 1) % wall->u0].x;
+        if (COB_SegmentCut(P, Q, c, d)) {
             return 1;
         }
     }
@@ -1390,16 +1394,16 @@ extern "C" void fn_80150350(COB* self, COB_tt_Layer* layer, unsigned short idx, 
 }
 
 // Same as fn_80150350 for the edge after idx (index (idx+1) % n).
-// NONMATCHING: 98.5% register assignment only (out and the new index swap r30/r31)
 extern "C" void fn_801503F4(COB* self, COB_tt_Layer* layer, unsigned short idx, MTH_tt_Vector3* out) {
-    COB_EdgeNormalGet(layer, (idx + 1) % layer->u0, out);
+    idx = (idx + 1) % layer->u0;
+    COB_EdgeNormalGet(layer, idx, out);
 }
 
 // Clears the bit-array state of every wall queued since the last reset.
-// NONMATCHING: 99.3% register assignment only
 void COB::NavWallBitReset(COB_tt_Layer* layer) {
     while (lbl_8054DEBC != 0) {
-        COB_tt_NavWall_* w = NavWallGet(layer, lbl_8054DEC0[--lbl_8054DEBC]);
+        lbl_8054DEBC--;
+        COB_tt_NavWall_* w = NavWallGet(layer, lbl_8054DEC0[lbl_8054DEBC]);
         w->u8 &= ~0x0C;
     }
 }
@@ -1438,21 +1442,23 @@ extern long lbl_8054DF10;              // side of the last NavWallIntersection h
 // crossing point, ta its parameter along the edge and tb its parameter along a-b. flags: 1 = ignore one side,
 // 0x40 = no hit at the far edge vertex, 0x100 = clip to the edge end, 0x20 = vertex hits only when the polygon
 // really passes through. out->z uses the height of vertex idx on both ends of the interpolation (as the asm does).
-// NONMATCHING: 96.1% register assignment only (logic and block layout verified)
+// NONMATCHING: 98.0% register assignment only (logic and block layout verified)
 int COB::NavWallIntersection(COB_tt_NavWall_* wall, unsigned short idx, COB_tt_Vector3* a, COB_tt_Vector3* b,
                              unsigned long flags, float& ta, float& tb, COB_tt_Vector3* out) {
-    int vx;
-    int nxt = idx + 1;
-    COB_tt_Vector3* vi = &((COB_tt_Vector3*)wall->p1C)[idx];
-    COB_tt_Vector3* vn = &((COB_tt_Vector3*)wall->p1C)[nxt % wall->u0];
+    COB_tt_Vector3* pts = (COB_tt_Vector3*)wall->p1C;
+    unsigned short n = wall->u0;
+    COB_tt_Vector3* vi = &pts[idx];
+    int nxt = (idx + 1) % n;
+    COB_tt_Vector3* vn = &pts[nxt];
+    int vix = vi->x;
+    int vx = vn->x - vix;
     int dx = a->x - b->x;
-    vx = vn->x - vi->x;
     short mn, mx;
     if (vx < 0) {
         mn = vn->x;
-        mx = vi->x;
+        mx = vix;
     } else {
-        mn = vi->x;
+        mn = vix;
         mx = vn->x;
     }
     if (dx > 0) {
@@ -1582,22 +1588,23 @@ int COB::NavWallIntersection(COB_tt_NavWall_* wall, unsigned short idx, COB_tt_V
 // Tests segment a-b against edge idx of the wall polygon (vertex idx to idx+1). Returns 1 on a crossing.
 // flags: 1 = ignore crossings from one side (denominator > 0), 0x80 / 0x40 = how a touch at the edge end points
 // counts, 0x20 = a crossing exactly at a vertex of a-b only counts when the polygon really passes through.
-// NONMATCHING: 96.1% register assignment only (logic and block layout verified)
+// NONMATCHING: 98.6% register assignment only (logic and block layout verified)
 int COB::NavWallIntersection(COB_tt_NavWall_* wall, unsigned short idx, COB_tt_Vector3* a, COB_tt_Vector3* b,
                              unsigned long flags) {
-    unsigned short n = wall->u0;
     COB_tt_Vector3* pts = (COB_tt_Vector3*)wall->p1C;
+    unsigned short n = wall->u0;
     COB_tt_Vector3* vi = &pts[idx];
+    int vix = vi->x;
     int nxt = (idx + 1) % n;
     COB_tt_Vector3* vn = &pts[nxt];
+    int vx = vn->x - vix;
     int dx = a->x - b->x;
-    int vx = vn->x - vi->x;
     short mn, mx;
     if (vx < 0) {
         mn = vn->x;
-        mx = vi->x;
+        mx = vix;
     } else {
-        mn = vi->x;
+        mn = vix;
         mx = vn->x;
     }
     if (dx > 0) {
@@ -1609,13 +1616,14 @@ int COB::NavWallIntersection(COB_tt_NavWall_* wall, unsigned short idx, COB_tt_V
             return 0;
         }
     }
-    int vy = vn->y - vi->y;
+    int viy = vi->y;
+    int vy = vn->y - viy;
     int dy = a->y - b->y;
     if (vy < 0) {
         mn = vn->y;
-        mx = vi->y;
+        mx = viy;
     } else {
-        mn = vi->y;
+        mn = viy;
         mx = vn->y;
     }
     if (dy > 0) {
@@ -1634,8 +1642,8 @@ int COB::NavWallIntersection(COB_tt_NavWall_* wall, unsigned short idx, COB_tt_V
     if ((flags & 1) != 0 && denom > 0) {
         return 0;
     }
-    int ex = vi->x - a->x;
-    int ey = vi->y - a->y;
+    int ex = vix - a->x;
+    int ey = viy - a->y;
     int u = dy * ex - dx * ey;
     if (denom > 0) {
         if (u < 0 || u > denom) {
@@ -1702,7 +1710,7 @@ int COB::NavWallIntersection(COB_tt_NavWall_* wall, unsigned short idx, COB_tt_V
             }
         } else {
             COB_tt_Vector3* p = &pts[(unsigned short)((idx + n - 1) % n)];
-            if (-dx * (vi->x - p->x) - dy * (vi->y - p->y) < 0 && -dy * (p->x - b->x) + dx * (p->y - b->y) <= 0) {
+            if (-dx * (vix - p->x) - dy * (viy - p->y) < 0 && -dy * (p->x - b->x) + dx * (p->y - b->y) <= 0) {
                 return 0;
             }
         }
