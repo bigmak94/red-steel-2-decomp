@@ -206,7 +206,7 @@ extern "C" char* fn_80102260(char* pc) {
 }
 
 // Looks up index a in the record table; writes the value through out (two longs).
-// NONMATCHING: 93% register allocation of the record pointers (logic matches)
+// NONMATCHING: 94.5% the b * 0xa0 product is computed before the branch (the target computes it right after the n4 load)
 extern "C" void fn_80102340(void* self, long, long a, long b, long* out) {
     out[1] = 0;
     out[0] = 0;
@@ -215,9 +215,10 @@ extern "C" void fn_80102340(void* self, long, long a, long b, long* out) {
     if (a == -1) return;
     if ((unsigned long)a >= r->n0c) return;
     out[1] = r->v1c;
+    long off = b * 0xa0;
     if (b != -1) {
         char* last = r->p8 + (r->n4 - 1) * 0xa0;
-        char* elem = (char*)r->p10[a] + b * 0xa0;
+        char* elem = (char*)r->p10[a] + off;
         if ((unsigned long)elem <= (unsigned long)last) out[0] = *(long*)(elem + 0xa0);
     } else {
         out[0] = *(long*)(r->p10[a]);

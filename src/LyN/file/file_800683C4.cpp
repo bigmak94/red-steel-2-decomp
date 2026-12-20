@@ -22,7 +22,6 @@ extern char lbl_804A807C[0x10];                                          // engi
 extern "C" void* fn_800404E8(char* heap, void* p, unsigned long size);   // heap realloc
 extern "C" void* memset_generic(void* p, int c, unsigned long n);
 extern char lbl_80449C00[0x10];          // vtable of the preloader variant built by fn_8006A188
-extern char lbl_804AAEA8[0x0C];          // static records of the file layer (sinit fn_8006A83C)
 extern "C" void fn_800679C0(void* self, unsigned long* init);
 extern "C" void* fn_80067AE8(void* self, long flags);
 extern "C" void fn_8006A8B8(void* p);
@@ -164,9 +163,9 @@ template<class K, class V> struct LOA_HashMap {
 };
 
 template<class K, class V> inline void LOA_HashMap<K, V>::Remove(const K& key) {
-    Entry* d = m_tab.m_data;
     unsigned long i = m_mask & LOA_Hash(key);
-    Entry* e = &d[i];
+    Entry* e = &m_tab.m_data[i];
+    Entry* d = m_tab.m_data;
     K k;
     while (key != (k = e->key) && m_empty != k) {
         i = (i + 1) & m_mask;
@@ -213,14 +212,23 @@ extern "C" void fn_8006A04C(LOA_KeyA* r);
 extern "C" void fn_8006A098(LOA_KeyB* r, long a, long b);
 extern "C" void fn_8006A0D4(LOA_KeyC* r);
 struct LOA_KeyA {
-    LOA_RecBits bits; unsigned long w;
+    unsigned long bits; unsigned long w;      // bits holds a LOA_RecBits
     LOA_KeyA() { fn_8006A04C(this); }
+    LOA_KeyA(const LOA_KeyA& o) : bits(o.bits), w(o.w) {}
     bool operator==(const LOA_KeyA& o) const { return *(const unsigned long long*)this == *(const unsigned long long*)&o; }
 };
 struct LOA_Bytes8 { unsigned char b0, b1, b2, b3, b4, b5, b6, b7; };
+// KeyB tail with a member-wise copy constructor: a key passed by value is then copied field by field into registers
+// (a block copy of the key keeps a dead stack copy of the parameter, which the target does not have for KeyA / KeyB).
+struct LOA_Bytes8B {
+    unsigned char b0, b1, b2, b3, b4, b5, b6, b7;
+    LOA_Bytes8B() {}
+    LOA_Bytes8B(const LOA_Bytes8B& o) : b0(o.b0), b1(o.b1), b2(o.b2), b3(o.b3), b4(o.b4), b5(o.b5), b6(o.b6), b7(o.b7) {}
+};
 struct LOA_KeyB {
-    LOA_RecBits12 bits; LOA_Bytes8 b;
+    unsigned long bits; LOA_Bytes8B b;      // bits holds a LOA_RecBits12
     LOA_KeyB() { fn_8006A098(this, 0, 0); }
+    LOA_KeyB(const LOA_KeyB& o) : bits(o.bits), b(o.b) {}
     LOA_KeyB& operator=(const LOA_KeyB& o) { bits = o.bits; b = o.b; return *this; }
     bool operator==(const LOA_KeyB& o) const {
         return *(const unsigned long long*)this == *(const unsigned long long*)&o &&
@@ -272,11 +280,6 @@ struct LOA_Res {
 inline void LOA_KeyCtor(LOA_KeyA* k) { fn_8006A04C(k); }
 inline void LOA_KeyCtor(LOA_KeyB* k) { fn_8006A098(k, 0, 0); }
 inline void LOA_KeyCtor(LOA_KeyC* k) { fn_8006A0D4(k); }
-// Empty-slot markers of the three cache maps.
-inline LOA_KeyA LOA_EmptyKeyA() { LOA_KeyA k; memset_generic(&k, 0, sizeof(k)); k.bits.f10 = 1; return k; }
-inline LOA_KeyB LOA_EmptyKeyB() { LOA_KeyB k; memset_generic(&k, 0, sizeof(k)); k.bits.c11 = 1; return k; }
-inline LOA_KeyC LOA_EmptyKeyC() { LOA_KeyC k; memset_generic(&k, 0, sizeof(k)); k.b.b7 = 1; return k; }
-
 struct LOA_ResCache {
     LOA_HashMap<LOA_KeyA, LOA_Res*> a;
     LOA_HashMap<LOA_KeyB, LOA_Res*> b;
@@ -406,8 +409,8 @@ extern "C" void fn_800687E0(LOA_RefObj* p) {
 
 // Constructor of the resource cache: three 64-slot hash maps; the empty-key marker of each map is a zeroed key
 // with one marker bit set (bit 0 of KeyA, bit 20 of KeyB, byte 7 of KeyC).
-// NONMATCHING: 96.2% the empty keys A and B get a by-value parameter copy on the stack (the target loads them from
-// the temporary directly); every call, store and loop follows the asm
+// NONMATCHING: 99.5% register numbering of the constants and key words in the Init expansions of A and B (the constant
+// 1 of the marker bit is shared with the 1 << shift in r0 of the target); every call, store, stack slot and loop matches
 extern "C" LOA_ResCache* fn_80068814(LOA_ResCache* self) {
     LOA_HashMap<LOA_KeyB, LOA_Res*>* pb;
     LOA_HashMap<LOA_KeyC, LOA_Res*>* pc;
@@ -416,16 +419,19 @@ extern "C" LOA_ResCache* fn_80068814(LOA_ResCache* self) {
     LOA_MapConstruct(*pb);
     pc = &self->c;
     LOA_MapConstruct(*pc);
-    self->a.Init(6, LOA_EmptyKeyA());
-    self->b.Init(6, LOA_EmptyKeyB());
-    self->c.Init(6, LOA_EmptyKeyC());
+    LOA_KeyA ka; memset_generic(&ka, 0, sizeof(ka)); ((LOA_RecBits*)&ka.bits)->f10 = 1;
+    self->a.Init(6, ka);
+    LOA_KeyB kb; memset_generic(&kb, 0, sizeof(kb)); ((LOA_RecBits12*)&kb.bits)->c11 = 1;
+    self->b.Init(6, kb);
+    LOA_KeyC kc; memset_generic(&kc, 0, sizeof(kc)); kc.b.b7 = 1;
+    self->c.Init(6, kc);
     return self;
 }
 
 // Destructor of the resource cache: drops one reference of every cached resource (freeing the last), then the
 // three slot vectors, then the object itself when flags > 0.
-template<class K> inline void LOA_ReleaseAll(LOA_HashMap<K, LOA_Res*>& m) {
-    for (unsigned long i = m.First(); i != (unsigned long)-1; i = m.Next(i)) {
+template<class K> inline void LOA_ReleaseAll(LOA_HashMap<K, LOA_Res*>& m, unsigned long& i) {
+    for (i = m.First(); i != (unsigned long)-1; i = m.Next(i)) {
         LOA_Res* r = m.m_tab.m_data[i].value;
         if (--r->refs == 0) {
             if (r != 0) fn_800403C4(lbl_804A807C, r);
@@ -433,12 +439,13 @@ template<class K> inline void LOA_ReleaseAll(LOA_HashMap<K, LOA_Res*>& m) {
     }
 }
 
-// NONMATCHING: 99.5% r30/r31 swapped between the slot index and the heap address; logic identical
+// The slot index is one variable shared by the three release loops (a per-loop index swaps r30/r31).
 extern "C" LOA_ResCache* fn_80068EE0(LOA_ResCache* self, short flags) {
+    unsigned long i;
     if (self != 0) {
-        LOA_ReleaseAll(self->a);
-        LOA_ReleaseAll(self->b);
-        LOA_ReleaseAll(self->c);
+        LOA_ReleaseAll(self->a, i);
+        LOA_ReleaseAll(self->b, i);
+        LOA_ReleaseAll(self->c, i);
         self->c.~LOA_HashMap();
         self->b.~LOA_HashMap();
         self->a.~LOA_HashMap();
@@ -475,7 +482,7 @@ extern "C" LOA_Res* fn_80069454(LOA_ResCache* self, const LOA_KeyC* key) {
 
 // KeyA constructor: the flag word (fields 1 and 3 set) and 0xFFFF.
 extern "C" void fn_8006A04C(LOA_KeyA* r) {
-    LOA_RecBits* b = &r->bits;
+    LOA_RecBits* b = (LOA_RecBits*)&r->bits;
     b->f0 = 0;
     b->f1 = 1;
     b->f2 = 0;
@@ -501,7 +508,7 @@ extern "C" void fn_8006A098(LOA_KeyB* k, long a, long b) {
     bits.b = b;
     bits.d = 7;
     k->b.b0 = 7;
-    k->bits = bits;
+    k->bits = *(unsigned long*)&bits;
     k->b.b4 = 7;
     k->b.b5 = 0xFF;
     k->b.b6 = 0xFF;
@@ -664,7 +671,7 @@ extern "C" LOA_UlMap* fn_8006A5A8(LOA_UlMap* t, short flags) {
     return t;
 }
 // Removes a key from the <unsigned long, unsigned long> hash map (backward-shift deletion).
-// NONMATCHING: 98.5% r7/r8 swapped between the slot base and the hash temporary; logic identical
+// NONMATCHING: 99.3% r5/r7 swapped between the hole pointer and the probe pointer of the shift loop; logic identical
 extern "C" void fn_8006A65C(LOA_UlMap* t, unsigned long key) {
     t->Remove(key);
 }
@@ -674,22 +681,25 @@ extern "C" void fn_8006A830(unsigned long* p) {
     *p = 0;
 }
 
-// Static initializer of the file layer: two 3-word records zeroed and registered for destruction (fn_8006A8B8).
-// NONMATCHING: 94% register allocation of the record base and the zero
+// Static initializer of the file layer: two 3-word objects zeroed and registered for destruction (fn_8006A8B8). The
+// unit's .bss holds, in order, the registration record of the first object, the object, the record of the second
+// object, the object (target label lbl_804AAEA8, 0x30 bytes); pool_data gives the single base register of the target.
+// EQUIVALENT: same instructions; the base is the unit's own .bss symbol, which the target names lbl_804AAEA8
+#pragma push
+#pragma pool_data on
+static unsigned long s_chainA[3]; static unsigned long s_objA[3];
+static unsigned long s_chainB[3]; static unsigned long s_objB[3];
 extern "C" void fn_8006A83C() {
-    unsigned long z;
-    char* b;
     unsigned long* q;
-    b = lbl_804AAEA8;
-    z = 0;
-    *(unsigned long*)(b + 0x0C) = z;
-    q = (unsigned long*)(b + 0x0C);
-    q[1] = z;
-    q[2] = z;
-    __register_global_object(q, fn_8006A8B8, b);
-    *(unsigned long*)(b + 0x24) = z;
-    q = (unsigned long*)(b + 0x24);
-    q[1] = z;
-    q[2] = z;
-    __register_global_object(q, fn_8006A8B8, b + 0x18);
+    s_objA[0] = 0;
+    q = s_objA;
+    q[1] = 0;
+    q[2] = 0;
+    __register_global_object(q, fn_8006A8B8, s_chainA);
+    s_objB[0] = 0;
+    q = s_objB;
+    q[1] = 0;
+    q[2] = 0;
+    __register_global_object(q, fn_8006A8B8, s_chainB);
 }
+#pragma pop

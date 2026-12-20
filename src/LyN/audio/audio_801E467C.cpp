@@ -9,7 +9,7 @@ class SLib_instance;
 class SLib_instance_S;
 
 struct SLib_strm_ {                       // SLib_instance_S+0x234: stream state
-    long state;                           // 0x00
+    volatile long state;                  // 0x00
     volatile unsigned long u4;            // 0x04
     char p8[4];
     long unkC;                            // 0x0C
@@ -120,9 +120,9 @@ extern "C" void AXSetVoiceCurrentAddr(void*, long);
 extern "C" void AXSetVoiceRmtOn(void*, long);
 extern "C" void AXSetVoiceRmtIIR(void*, unsigned short*);
 extern "C" void AXSetVoiceRmtIIRCoefs(void*, ...);
-extern "C" void AXSetVoiceBiquad(unsigned short*);
-extern "C" void AXSetVoiceBiquadCoefs(unsigned short, unsigned short, unsigned short, unsigned short, unsigned short);
-extern "C" void Speaker_SignalUser(long);
+extern "C" void AXSetVoiceBiquad(void*, unsigned short*);
+extern "C" void AXSetVoiceBiquadCoefs(void*, unsigned short, unsigned short, unsigned short, unsigned short, unsigned short);
+void Speaker_SignalUser(long);
 extern "C" void fn_80371420(void*, long);
 extern "C" void fn_80371470(void*, long);
 extern "C" void fn_803714C0(void*, long);
@@ -299,7 +299,7 @@ void SLib_instance_S::StreamingProc(SLib_S*) {
 }
 
 // ---- 0x801E4760
-// NONMATCHING: 97.8% register allocation in the stream-slot store
+// NONMATCHING: 97.8% register allocation in the stream-slot store (st/count/n r8/r7/r6 in the target)
 void SLib_instance_S::StreamRegister(unsigned long arg1) {
     SLib_strm_* st = unk234;
     if (st->state == 0 && arg1 == 1 && unk210 != 0) {
@@ -313,7 +313,7 @@ void SLib_instance_S::StreamRegister(unsigned long arg1) {
 }
 
 // ---- 0x801E47B0
-// NONMATCHING: 94.1% loop reads the count into CTR (bdnz) differently; block order differs
+// NONMATCHING: 97.0% the first early return is a beqlr here, the target has bne+blr (4 bytes longer); reload of state is volatile
 void SLib_instance_S::StreamUnregister() {
     SLib_strm_* st = unk234;
     if (st == 0) return;
@@ -347,16 +347,14 @@ extern "C" void* __dt__15SLib_instance_SFv(void* arg0, short arg1) {
         *(void**)arg0 = lbl_8044FFD0;
         SLib_instance_S* self = (SLib_instance_S*)arg0;
         if (self->unk230 != 0) {
-            unsigned short count = (self->unkC != 0) ? self->unk1E0 : 0;
-            unsigned long i = 0;
-            long off = 0;
-            while (i < count) {
-                SLib_Ax_ReleaseVoice((SLib_instance_S::tt_Resource*)((char*)self->unk230 + off));
-                if (((SLib_instance_S::tt_Resource*)((char*)self->unk230 + off))->unk4C != 0) {
-                    SLib_instance_S::DeleteRmtResource((SLib_instance_S::tt_Resource*)((char*)self->unk230 + off));
+            unsigned long i;
+            unsigned long count;
+            count = (self->unkC != 0) ? self->unk1E0 : 0;
+            for (i = 0; i < count; i++) {
+                SLib_Ax_ReleaseVoice(&self->unk230[i]);
+                if (self->unk230[i].unk4C != 0) {
+                    SLib_instance_S::DeleteRmtResource(&self->unk230[i]);
                 }
-                i += 1;
-                off += 0x58;
             }
             if (self->unk230 != 0) {
                 fn_800403C4(lbl_804A807C, (char*)self->unk230 - 0x10);
@@ -372,7 +370,7 @@ extern "C" void* __dt__15SLib_instance_SFv(void* arg0, short arg1) {
 }
 
 // ---- 0x801E497C
-// NONMATCHING: 95.3% float constants and temp order in the per-voice init; register allocation
+// NONMATCHING: 98.1% instructions identical; only the saved-register numbering differs (this/off/n/var17/var20 r15-r21)
 long SLib_instance_S::b_PrivCreate(SLib*, const SLib_file*) {
     SLib_dat_* d = unkC;
     SLib_snd_* snd = d->unk8;
@@ -391,25 +389,22 @@ long SLib_instance_S::b_PrivCreate(SLib*, const SLib_file*) {
         sp8 = 0x9F00;
         var19 = unk234->unk1C + 0x80000000;
     }
-    unsigned long var19_2;
     long var18;
     if (var17 == 0xA) {
         unsigned long t0 = var0 >> 1;
-        var19_2 = var19 >> 1;
+        var19 = var19 >> 1;
         sp8 = t0;
-        var18 = (long)((var19_2 + t0) - 1);
+        var18 = (long)((var19 + t0) - 1);
     } else {
         unsigned long t0 = var0 * 2;
-        unsigned long t19 = var19 * 2;
+        var19 = var19 * 2;
         sp8 = t0;
-        var18 = (long)((t19 + t0) - 1);
-        var19_2 = t19 + 2;
+        var18 = (long)((var19 + t0) - 1);
+        var19 = var19 + 2;
     }
     unk230 = (tt_Resource*)__construct_new_array(fn_8001CBD8(lbl_804A807C, (n * 0x58) + 0x10), 0, 0, 0x58, n);
     unsigned long var20 = 0;
     long off = 0;
-    float f30 = lbl_8054FCB4;
-    float f31 = lbl_8054FCB0;
     while (var20 < n) {
         ((tt_Resource*)((char*)unk230 + off))->unk0 = 0;
         ((tt_Resource*)((char*)unk230 + off))->unk4 = 0x1FF;
@@ -422,14 +417,14 @@ long SLib_instance_S::b_PrivCreate(SLib*, const SLib_file*) {
         ((tt_Resource*)((char*)unk230 + off))->unk20 = -0x388;
         ((tt_Resource*)((char*)unk230 + off))->unk2C = (unsigned short)var17;
         unsigned long t4 = unkC->unk4 - 1;
-        ((tt_Resource*)((char*)unk230 + off))->unk2E = (unsigned short)(t4 != 0);
-        ((tt_Resource*)((char*)unk230 + off))->unk30 = var19_2;
+        ((tt_Resource*)((char*)unk230 + off))->unk2E = (t4 != 0) ? 1 : 0;
+        ((tt_Resource*)((char*)unk230 + off))->unk30 = var19;
         ((tt_Resource*)((char*)unk230 + off))->unk34 = (unsigned long)var18;
-        ((tt_Resource*)((char*)unk230 + off))->unk38 = var19_2;
-        unsigned long v24 = (unsigned long)(f31 * ((float)unkC->unk8->unk44 / f30));
+        ((tt_Resource*)((char*)unk230 + off))->unk38 = var19;
+        unsigned long v24 = (unsigned long)(65536.0f * ((float)unkC->unk8->unk44 / 32000.0f));
         var20 += 1;
         ((tt_Resource*)((char*)unk230 + off))->unk24 = v24;
-        ((tt_Resource*)((char*)unk230 + off))->unk28 = (float)((float)unkC->unk8->unk44 / f30);
+        ((tt_Resource*)((char*)unk230 + off))->unk28 = (float)((float)unkC->unk8->unk44 / 32000.0f);
         ((tt_Resource*)((char*)unk230 + off))->unk40 = 0;
         ((tt_Resource*)((char*)unk230 + off))->unk42 = 0x35;
         ((tt_Resource*)((char*)unk230 + off))->unk44 = 0x69;
@@ -438,7 +433,7 @@ long SLib_instance_S::b_PrivCreate(SLib*, const SLib_file*) {
         ((tt_Resource*)((char*)unk230 + off))->unk4A = 0xC85A;
         ((tt_Resource*)((char*)unk230 + off))->unk3C = 0;
         ((tt_Resource*)((char*)unk230 + off))->unk4C = 0;
-        var19_2 += sp8;
+        var19 += sp8;
         var18 += sp8;
         off += 0x58;
     }
@@ -474,7 +469,6 @@ void SLib_instance_S::DeleteRmtResource(tt_Resource* r) {
 }
 
 // ---- 0x801E4DBC
-// NONMATCHING: 95.4% voice-field copies order differs; 744 vs 740 bytes
 void SLib_instance_S::GetParametersFromHW(tt_Resource* r) {
     void* v = r->unk0;
     if (v == 0) return;
@@ -489,11 +483,11 @@ void SLib_instance_S::GetParametersFromHW(tt_Resource* r) {
         SLib_voice_* vc = (SLib_voice_*)r->unk0;
         unsigned long t0 = (unsigned long)vc->unkCE << (vc->unkD0 + 0x10);
         r->unk24 = t0;
-        r->unk28 = (float)t0 / lbl_8054FCB4;
+        r->unk28 = (float)t0 / 32000.0f;
     }
     if ((r->unk4 & 0x100000) == 0) {
         SLib_voice_* vc = (SLib_voice_*)r->unk0;
-        long v0 = (vc != 0) ? vc->unkA2 : 0;
+        long v0 = (vc != 0) ? *(unsigned long*)&vc->unkA2 : 0;
         r->unk38 = v0;
     }
     if ((r->unk4 & 0x100) == 0) {
@@ -515,9 +509,9 @@ void SLib_instance_S::GetParametersFromHW(tt_Resource* r) {
                 r->unk4C->aux[i] = MIXRmtGetAux(r->unk0, i);
             }
             if ((r->unk4 & 0x200) != 0) {
-                long bit = 1 << i;
+                unsigned long bit = 1 << i;
                 if (MIXRmtAuxIsPostFader(r->unk0, i) != 0) {
-                    r->unk4C->unk0 &= ~bit;
+                    r->unk4C->unk0 = r->unk4C->unk0 & ~bit;
                 } else {
                     r->unk4C->unk0 |= bit;
                 }
@@ -537,7 +531,6 @@ void SLib_instance_S::GetParametersFromHW(tt_Resource* r) {
 }
 
 // ---- 0x801E50A0
-// NONMATCHING: 95.7% register allocation of the aux loop and biquad block
 void SLib_instance_S::SendParametersToHW(tt_Resource* r) {
     void* v = r->unk0;
     if (v == 0) return;
@@ -552,7 +545,7 @@ void SLib_instance_S::SendParametersToHW(tt_Resource* r) {
     if ((r->unk4 & 0x100000) != 0) AXSetVoiceCurrentAddr(r->unk0, r->unk38);
     if ((r->unk4 & 0x100) != 0) {
         unsigned short t40 = r->unk40;
-        if (t40 != ((SLib_voice_*)v)->unkEA) {
+        if (t40 != ((SLib_voice_*)r->unk0)->unkEA) {
             struct {
                 unsigned short a;
                 short b, c, d, e;
@@ -568,29 +561,28 @@ void SLib_instance_S::SendParametersToHW(tt_Resource* r) {
             blk.h = r->unk46;
             blk.i = r->unk48;
             blk.j = r->unk4A;
-            AXSetVoiceBiquad((unsigned short*)&blk);
+            AXSetVoiceBiquad(r->unk0, (unsigned short*)&blk);
         } else if (t40 != 0) {
-            AXSetVoiceBiquadCoefs(r->unk42, r->unk44, r->unk46, r->unk48, r->unk4A);
+            AXSetVoiceBiquadCoefs(r->unk0, r->unk42, r->unk44, r->unk46, r->unk48, r->unk4A);
         }
     }
     if ((r->unk4 & 0x80000) != 0) {
         if (r->unk4C != 0) {
             AXSetVoiceRmtOn(r->unk0, 1);
-            SLib_rmt_* rm = r->unk4C;
-            MIXRmtSetVolumes(r->unk0, rm->unk0, rm->fader[0], rm->fader[1], rm->fader[2], rm->fader[3], rm->aux[0], rm->aux[1], rm->aux[2], rm->aux[3]);
-            if (rm->iir[0] != 0) {
+            MIXRmtSetVolumes(r->unk0, r->unk4C->unk0, r->unk4C->fader[0], r->unk4C->fader[1], r->unk4C->fader[2], r->unk4C->fader[3], r->unk4C->aux[0], r->unk4C->aux[1], r->unk4C->aux[2], r->unk4C->aux[3]);
+            if (r->unk4C->iir[0] != 0) {
                 unsigned short blk[10];
                 blk[0] = 0;
-                blk[0] = rm->iir[0];
+                blk[0] = r->unk4C->iir[0];
                 blk[1] = 0;
                 blk[2] = 0;
                 blk[3] = 0;
                 blk[4] = 0;
-                blk[5] = rm->iir[1];
-                blk[6] = rm->iir[2];
-                blk[7] = rm->iir[3];
-                blk[8] = rm->iir[4];
-                blk[9] = rm->iir[5];
+                blk[5] = r->unk4C->iir[1];
+                blk[6] = r->unk4C->iir[2];
+                blk[7] = r->unk4C->iir[3];
+                blk[8] = r->unk4C->iir[4];
+                blk[9] = r->unk4C->iir[5];
                 AXSetVoiceRmtIIR(r->unk0, blk);
             }
         } else {
@@ -615,23 +607,22 @@ void SLib_instance_S::SendParametersToHW(tt_Resource* r) {
             i += 1;
         } while (i < 4U);
         if ((r->unk4 & 0x40000) != 0) {
-            SLib_rmt_* rm = r->unk4C;
-            if (rm->iir[0] != ((SLib_voice_*)v)->unk13C) {
+            if (r->unk4C->iir[0] != ((SLib_voice_*)r->unk0)->unk13C) {
                 unsigned short blk[10];
                 blk[0] = 0;
-                blk[0] = rm->iir[0];
+                blk[0] = r->unk4C->iir[0];
                 blk[1] = 0;
                 blk[2] = 0;
                 blk[3] = 0;
                 blk[4] = 0;
-                blk[5] = rm->iir[1];
-                blk[6] = rm->iir[2];
-                blk[7] = rm->iir[3];
-                blk[8] = rm->iir[4];
-                blk[9] = rm->iir[5];
+                blk[5] = r->unk4C->iir[1];
+                blk[6] = r->unk4C->iir[2];
+                blk[7] = r->unk4C->iir[3];
+                blk[8] = r->unk4C->iir[4];
+                blk[9] = r->unk4C->iir[5];
                 AXSetVoiceRmtIIR(r->unk0, blk);
             } else {
-                AXSetVoiceRmtIIRCoefs(r->unk0, rm->iir[1], rm->iir[2], rm->iir[3], rm->iir[4], rm->iir[5]);
+                AXSetVoiceRmtIIRCoefs(r->unk0, r->unk4C->iir[1], r->unk4C->iir[2], r->unk4C->iir[3], r->unk4C->iir[4], r->unk4C->iir[5]);
             }
         }
     }
@@ -639,43 +630,45 @@ void SLib_instance_S::SendParametersToHW(tt_Resource* r) {
 }
 
 // ---- 0x801E54AC
-// NONMATCHING: 92.9% clamp and fader-update branch layout
 void SLib_instance_S::SetRmtVolume(tt_Resource* r, const long* arr) {
-    for (unsigned long i = 0; i < 4U; i++) {
+    unsigned long i = 0;
+    do {
         long sp8 = arr[i] / 10;
         SLib_Clamp<long>(sp8, -0x388, 0x3C);
         if (sp8 > -0x384) {
             Speaker_SignalUser(i);
         }
-        SLib_rmt_* rm = r->unk4C;
-        if (sp8 != rm->fader[i]) {
-            rm->fader[i] = sp8;
+        long v = sp8;
+        if (v != r->unk4C->fader[i]) {
+            r->unk4C->fader[i] = v;
             if (r->unk0 != 0) {
-                MIXRmtSetFader(r->unk0, i, rm->fader[i]);
+                MIXRmtSetFader(r->unk0, i, r->unk4C->fader[i]);
             } else {
                 r->unk4 = r->unk4 | (0x400 << i);
             }
         }
-    }
+        i++;
+    } while (i < 4U);
 }
 
 // ---- 0x801E5578
-// NONMATCHING: 94.7% clamp and aux-update branch layout
 void SLib_instance_S::SetRmtAuxSend(tt_Resource* r, const long* arr) {
     if (arr != 0) {
-        for (unsigned long i = 0; i < 4U; i++) {
+        unsigned long i = 0;
+        do {
             long sp8 = arr[i] / 10;
             SLib_Clamp<long>(sp8, -0x388, 0x3C);
-            SLib_rmt_* rm = r->unk4C;
-            if (sp8 != rm->aux[i]) {
-                rm->aux[i] = sp8;
+            long v = sp8;
+            if (v != r->unk4C->aux[i]) {
+                r->unk4C->aux[i] = v;
                 if (r->unk0 != 0) {
-                    MIXRmtSetAux(r->unk0, i, rm->aux[i]);
+                    MIXRmtSetAux(r->unk0, i, r->unk4C->aux[i]);
                 } else {
                     r->unk4 = r->unk4 | (0x4000 << i);
                 }
             }
-        }
+            i++;
+        } while (i < 4U);
     }
 }
 
@@ -711,14 +704,14 @@ void SLib_instance_S::SetRmtFilter(tt_Resource* r, unsigned long arg1) {
 }
 
 // ---- 0x801E5714
-// NONMATCHING: 96.7% clamp call sequence
 void SLib_instance_S::SetVolume(tt_Resource* r, long arg1) {
     long sp8 = arg1 / 10;
     SLib_Clamp<long>(sp8, -0x388, 0x3C);
-    if (r->unk20 != sp8) {
-        r->unk20 = sp8;
+    long v = sp8;
+    if (r->unk20 != v) {
+        r->unk20 = v;
         if (r->unk0 != 0) {
-            fn_80371690(r->unk0, sp8);
+            fn_80371690(r->unk0, v);
             return;
         }
         r->unk4 = r->unk4 | 0x40;
@@ -726,15 +719,15 @@ void SLib_instance_S::SetVolume(tt_Resource* r, long arg1) {
 }
 
 // ---- 0x801E578C
-// NONMATCHING: 97.3% float expression order in the pan computation
 void SLib_instance_S::SetPan(tt_Resource* r, float farg0) {
     float t = lbl_8054FCB8 * (lbl_8054F078 + farg0);
     long sp8 = (long)((lbl_8054F0DC * t) + lbl_8054F0DC);
     SLib_Clamp<long>(sp8, 0, 0x7F);
-    if (r->unk18 != sp8) {
-        r->unk18 = sp8;
+    long v = sp8;
+    if (r->unk18 != v) {
+        r->unk18 = v;
         if (r->unk0 != 0) {
-            fn_80371570(r->unk0, sp8);
+            fn_80371570(r->unk0, v);
             return;
         }
         r->unk4 = r->unk4 | 0x10;
@@ -742,15 +735,15 @@ void SLib_instance_S::SetPan(tt_Resource* r, float farg0) {
 }
 
 // ---- 0x801E5820
-// NONMATCHING: 97.3% float expression order in the pan computation
 void SLib_instance_S::SetSPan(tt_Resource* r, float farg0) {
     float t = lbl_8054FCB8 * (lbl_8054F078 + farg0);
     long sp8 = (long)((lbl_8054F0DC * t) + lbl_8054F0DC);
     SLib_Clamp<long>(sp8, 0, 0x7F);
-    if (r->unk1C != sp8) {
-        r->unk1C = sp8;
+    long v = sp8;
+    if (r->unk1C != v) {
+        r->unk1C = v;
         if (r->unk0 != 0) {
-            fn_80371600(r->unk0, sp8);
+            fn_80371600(r->unk0, v);
             return;
         }
         r->unk4 = r->unk4 | 0x20;
@@ -758,26 +751,22 @@ void SLib_instance_S::SetSPan(tt_Resource* r, float farg0) {
 }
 
 // ---- 0x801E58B4
-// NONMATCHING: 96.7% register allocation of the loop counters and float constants
+// EQUIVALENT: runtime helper not yet named (bl fn_802A61DC = __cvt_fp2unsigned); 32000.0f / 65536.0f literals = lbl_8054FCB4 / lbl_8054FCB0
 void SLib_instance_S::SetFrequency(long arg1) const {
-    float fc = lbl_8054FCB4;
-    float f2 = (float)arg1;
-    unsigned long r30 = (unsigned long)(lbl_8054FCB0 * (f2 / fc));
-    long off = 0;
+    unsigned long r30 = (unsigned long)(65536.0f * ((float)arg1 / 32000.0f));
     unsigned long i = 0;
     while (i < (unsigned short)unk1E0) {
-        tt_Resource* e = (tt_Resource*)((char*)unk230 + off);
+        tt_Resource* e = &unk230[i];
         if (r30 != e->unk24) {
             e->unk24 = r30;
-            e->unk28 = (float)arg1 / fc;
+            e->unk28 = (float)arg1 / 32000.0f;
             if (e->unk0 != 0) {
                 AXSetVoiceSrcRatio(e->unk0, e->unk28);
             } else {
                 e->unk4 = e->unk4 | 0x80;
             }
         }
-        i += 1;
-        off += 0x58;
+        i++;
     }
 }
 
