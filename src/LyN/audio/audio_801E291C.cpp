@@ -153,9 +153,13 @@ struct SLibVtInit_ { virtual void s0(); virtual void s1(); virtual void s2(); vi
 
 // 0x801E31A8: pause (on != 0: read back HW params, release the AX voices, set flag 0x20000000) or resume
 // (clear the flag, re-sync the play position, re-assign the voices and send the params) a stream instance.
-// NONMATCHING: 99.7% logic verified block by block; only the counter of the two pause loops gets r29 instead of r28
 extern "C" void fn_801E31A8(void* self_, long on) {
     SLibStream_* self = (SLibStream_*)self_;
+    // one counter per loop, declared in this order (any, resume, pause 1, pause 2): that is what gives the target registers
+    unsigned short any;
+    unsigned long i_play;
+    unsigned long i_get;
+    unsigned long i_rel;
     if (on != 0 && (self->flags & 0x20000000) != 0) {
         return;
     }
@@ -169,32 +173,32 @@ extern "C" void fn_801E31A8(void* self_, long on) {
         } else {
             v->state = 0;
         }
-        for (unsigned long i = 0; i < self->nch; i++) {
-            if (self->voices[i].voice != 0) {
-                AXSetVoiceState(self->voices[i].voice, 0);
-                GetParametersFromHW__15SLib_instance_SFPQ215SLib_instance_S11tt_Resource(&self->voices[i]);
+        for (i_get = 0; i_get < self->nch; i_get++) {
+            if (self->voices[i_get].voice != 0) {
+                AXSetVoiceState(self->voices[i_get].voice, 0);
+                GetParametersFromHW__15SLib_instance_SFPQ215SLib_instance_S11tt_Resource(&self->voices[i_get]);
             }
         }
         self->voices->pos = 0;
         if (self->voices->voice != 0) {
             self->voices->pos = fn_801E0540(self->voices->voice);
         }
-        for (unsigned long j = 0; j < self->nch; j++) {
-            SLib_Ax_ReleaseVoice__FPQ215SLib_instance_S11tt_Resource(&self->voices[j]);
+        for (i_rel = 0; i_rel < self->nch; i_rel++) {
+            SLib_Ax_ReleaseVoice__FPQ215SLib_instance_S11tt_Resource(&self->voices[i_rel]);
         }
         self->flags |= 0x20000000;
     } else {
         self->flags &= ~0x20000000;
         fn_801E2488(self, self->voices->pos);
-        unsigned short any = self->count != 0 ? 1 : 0;
-        for (unsigned long i = 0; i < self->nch; i++) {
-            self->voices[i].any = any;
-            SLib_Ax_AssignVoice__FPQ215SLib_instance_S11tt_Resource(&self->voices[i]);
-            if (self->voices[i].voice == 0) {
+        any = self->count != 0 ? 1 : 0;
+        for (i_play = 0; i_play < self->nch; i_play++) {
+            self->voices[i_play].any = any;
+            SLib_Ax_AssignVoice__FPQ215SLib_instance_S11tt_Resource(&self->voices[i_play]);
+            if (self->voices[i_play].voice == 0) {
                 fn_801E7258(self, 2);
                 return;
             }
-            SendParametersToHW__15SLib_instance_SFPQ215SLib_instance_S11tt_Resource(&self->voices[i]);
+            SendParametersToHW__15SLib_instance_SFPQ215SLib_instance_S11tt_Resource(&self->voices[i_play]);
         }
         if (self->voices->state == 1) {
             ((SLibVtInit_*)self)->s3(self->count);
@@ -279,34 +283,42 @@ extern "C" unsigned long u_GetDataBufferSize__21SLib_codec_ngcadpcm_SFv(void* se
 }
 
 // 0x801E3534: SLib_codec_ngcadpcm_S::uDecode(unsigned long offset, unsigned char* dst, unsigned long count, unsigned long flag)
-// NONMATCHING: 93.9% logic verified against the asm; register assignment of the parameters differs
+// NONMATCHING: 97.6% logic verified against the asm; registers match, only the `li` that zeroes the interleave offset is scheduled before the result copy instead of after
 extern "C" unsigned long uDecode__21SLib_codec_ngcadpcm_SFUlPUcUlUl(void* self, unsigned long offset, unsigned char* dst, unsigned long count, unsigned long flag) {
+    unsigned long o, blk;
+    unsigned short ch;
+    unsigned long stride;
+    unsigned char* tmp;
     unsigned long done = 0;
-    unsigned long n = count;
+    SLib_wave_* w;
+    unsigned long total;
     if (VIGetDimmingCount() != 0) {
-        SLib_wave_* w = FLD<SLib_wave_*>(self, 4);
-        unsigned short ch = w->ch;
-        unsigned long total = w->size;
-        unsigned long stride = count / ch;
+        w = FLD<SLib_wave_*>(self, 4);
+        total = w->size;
+        ch = w->ch;
+        stride = count / ch;
         if (offset < total) {
-            if (offset + count >= total) {
-                n = total - offset;
+            if (count + offset >= total) {
+                count = total - offset;
             }
-            if (n != 0) {
-                unsigned long blk = ch * 8;
-                unsigned char* src = (unsigned char*)w->base + (offset / blk) * blk;
+            if (count != 0) {
+                blk = ch * 8;
+                offset = w->base + (offset / blk) * (ch * 8);
                 if (flag != 0) {
-                    done = fn_801BCE94(self, dst, (unsigned long)src, n);
+                    done = fn_801BCE94(self, dst, offset, count);
                 } else {
-                    unsigned char* tmp = (unsigned char*)pGetTempBuffer__10SLib_codecFv();
-                    unsigned long o = 0;
-                    while (n > done) {
-                        unsigned long got = fn_801BCE94(self, tmp, (unsigned long)src, blk);
-                        src += got;
+                    tmp = (unsigned char*)pGetTempBuffer__10SLib_codecFv();
+                    o = 0;
+                    while (count > done) {
+                        unsigned long got = fn_801BCE94(self, tmp, offset, blk);
+                        offset += got;
                         done += got;
-                        unsigned char* d = dst + o;
-                        unsigned char* s = tmp;
-                        unsigned long c = 0;
+                        unsigned long c;
+                        unsigned char* s;
+                        unsigned char* d;
+                        d = dst + o;
+                        s = tmp;
+                        c = 0;
                         do {
                             *(unsigned long*)d = *(unsigned long*)s;
                             *(unsigned long*)(d + 4) = *(unsigned long*)(s + 4);
@@ -325,7 +337,7 @@ extern "C" unsigned long uDecode__21SLib_codec_ngcadpcm_SFUlPUcUlUl(void* self, 
         memset(dst, 0, count);
         done = count;
     }
-    DCFlushRange(dst, n);
+    DCFlushRange(dst, count);
     return done;
 }
 
@@ -556,7 +568,9 @@ static inline unsigned long VRing(void* o) { return ((SLibVtRing_*)o)->s39(); }
 static inline unsigned long VBlk(void* o) { return ((SLibVtRing_*)o)->s40(); }
 
 // NONMATCHING: 97.5% logic verified block by block (every call, argument, field, branch); only the register
-// coloring differs (target keeps self in r23 and the block length in r31, we get r31/r26) plus one scheduled cmplwi
+// coloring differs (target keeps self in r23 and the block length in r31, we get r31/r26) plus one scheduled cmplwi.
+// Also `bl fn_802A61DC` in the target is `__cvt_fp2unsigned` here (runtime helper not yet named): [OK] is out of reach
+// until that symbol is renamed.
 extern "C" void fn_801E291C(void* self_) {
     unsigned long len;
     unsigned long dst1;

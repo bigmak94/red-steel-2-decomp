@@ -274,13 +274,11 @@ extern "C" void fn_801E8DC4(void* o) {
     ((SLib_instance*)o)->v4c();
 }
 
-// NONMATCHING: 95% register allocation of the loop counter and the list pointer
 extern "C" unsigned long fn_801E8DD4(void* p) {
     SLib_g* self = (SLib_g*)p;
     SLib_g* g = (SLib_g*)lbl_8054E004;
     SLib_list* list = (SLib_list*)&g->listA;
     long pending = 0;
-    float zero = 0.0f;
     for (unsigned long k = 0; k < list->size(); k++) {
         SLib_instance* o = list->get(k);
         SLib_file* f = (SLib_file*)o->file;
@@ -288,7 +286,7 @@ extern "C" unsigned long fn_801E8DD4(void* p) {
             long r;
             if (o->x1c != 0) {
                 r = 4;
-            } else if (o->f194 != zero) {
+            } else if (o->f194) {
                 r = 1;
             } else if (o->x18 == 1) {
                 r = 1;
@@ -366,7 +364,8 @@ extern "C" void fn_801E9080(void* p, unsigned long mask, unsigned long filt) {
     }
 }
 
-// NONMATCHING: 98% bit31 is computed before the f1c store in the target; float add operand order
+// NONMATCHING: 98.1% every register matches; the only difference is the scheduling of `slw r31` (bit31): the target puts it
+// before the two parameter copies (mr r30,r3 / mr r26,r4), we put it after them (the float constants differ by label name only)
 extern "C" void fn_801E91C4(void* p, unsigned long n) {
     SLib_g* self = (SLib_g*)p;
     unsigned long bit28 = 0x08000000UL << n;
@@ -416,47 +415,62 @@ extern "C" void fn_801E939C(void* p, unsigned long n) {
     fn_801E9080(p, 4UL << n, 4UL << n);
 }
 
-// NONMATCHING: 98.5% logic verified; register numbering only (loop counter r25 vs r23, f1c base / curve swapped)
 // Per channel n: fade-in curve (pr[n].b, bit 0x01000000<<n) or fade-out curve (pr[n].a, bit 0x08000000<<n) advanced by
 // the SLib frame delta; i28[n] = curve percent (rounded), -10000 / 0 without a curve.
+// Locals are declared at function scope in this order (one variable per role) and ch1/ch2 view the channel slot as an
+// SLib_g shifted by 4*n (f1c[0] / i28[0] of that view): that is what reproduces the target registers.
 extern "C" void fn_801E94E4(void* p) {
     SLib_g* self = (SLib_g*)p;
-    for (unsigned long n = 0; n < 3; n++) {
-        unsigned long bitX = (0x01000000UL << n) & 0xFF000000UL;
+    SLib_curve_* curve1;
+    unsigned long bitX;
+    SLib_curve_* curve2;
+    unsigned long clr;
+    unsigned long bitY;
+    SLib_g* ch2;
+    unsigned long n;
+    unsigned long k;
+    SLib_list* list;
+    unsigned long j;
+    SLib_instance* o;
+    SLib_g* ch1;
+    for (n = 0; n < 3; n++) {
+        bitX = (0x01000000UL << n) & 0xFF000000UL;
         if (self->w9d8 & bitX) {
-            SLib_curve_* curve = (SLib_curve_*)self->pr[n].b;
-            self->f1c[n] += ((SLib_g*)lbl_8054E004)->dt9d0;
-            if (curve == 0 || self->f1c[n] >= curve->end) {
-                self->f1c[n] = (curve != 0) ? curve->end : 1.0f;
+            ch1 = (SLib_g*)((char*)self + n * 4);
+            curve1 = (SLib_curve_*)self->pr[n].b;
+            ch1->f1c[0] += ((SLib_g*)lbl_8054E004)->dt9d0;
+            if (curve1 == 0 || ch1->f1c[0] >= curve1->end) {
+                ch1->f1c[0] = (curve1 != 0) ? curve1->end : 1.0f;
                 fn_801E8EE8(p, 4UL << n, 4UL << n);
                 self->w9d8 &= ~bitX;
             }
-            if (curve != 0) {
-                self->i28[n] = (long)(100.0f * MTH_f32_CurveInterpolate((const MTH_tt_Curve*)curve, self->f1c[n]) + 0.5f);
+            if (curve1 != 0) {
+                ch1->i28[0] = (long)(100.0f * MTH_f32_CurveInterpolate((const MTH_tt_Curve*)curve1, ch1->f1c[0]) + 0.5f);
             } else {
-                self->i28[n] = -10000;
+                ch1->i28[0] = -10000;
             }
         } else {
-            unsigned long bitY = (0x08000000UL << n) & 0xFF000000UL;
+            bitY = (0x08000000UL << n) & 0xFF000000UL;
             if (self->w9d8 & bitY) {
-                SLib_curve_* curve = (SLib_curve_*)self->pr[n].a;
-                self->f1c[n] += ((SLib_g*)lbl_8054E004)->dt9d0;
-                if (curve == 0 || self->f1c[n] >= curve->end) {
-                    self->f1c[n] = (curve != 0) ? curve->end : 0.0f;
-                    unsigned long clr = 4UL << n;
-                    for (unsigned long k = 0; k < 3; k++) {
-                        SLib_list* list = (SLib_list*)fn_80097208(p, k);
-                        for (unsigned long j = 0; j < list->size(); j++) {
-                            SLib_instance* o = list->get(j);
-                            o->flags &= ~(clr | clr);
+                ch2 = (SLib_g*)((char*)self + n * 4);
+                curve2 = (SLib_curve_*)self->pr[n].a;
+                ch2->f1c[0] += ((SLib_g*)lbl_8054E004)->dt9d0;
+                if (curve2 == 0 || ch2->f1c[0] >= curve2->end) {
+                    ch2->f1c[0] = (curve2 != 0) ? curve2->end : 0.0f;
+                    clr = ~(4UL << n);
+                    for (k = 0; k < 3; k++) {
+                        list = (SLib_list*)fn_80097208(p, k);
+                        for (j = 0; j < list->size(); j++) {
+                            o = list->get(j);
+                            o->flags &= clr;
                         }
                     }
                     self->w9d8 &= ~bitY;
                 }
-                if (curve != 0) {
-                    self->i28[n] = (long)(100.0f * MTH_f32_CurveInterpolate((const MTH_tt_Curve*)curve, self->f1c[n]) + 0.5f);
+                if (curve2 != 0) {
+                    ch2->i28[0] = (long)(100.0f * MTH_f32_CurveInterpolate((const MTH_tt_Curve*)curve2, ch2->f1c[0]) + 0.5f);
                 } else {
-                    self->i28[n] = 0;
+                    ch2->i28[0] = 0;
                 }
             }
         }

@@ -201,11 +201,13 @@ void ViD::RemoveFromListDirty(OBJ* o) {
     }
 }
 
-// NONMATCHING: 98.8% register allocation of the loop counters and item pointers
 void ViD::ManageDirtyList() {
-    for (unsigned long i = 0; i < listDirty.count; i++) {
-        ViD_OBJ* v = (ViD_OBJ*)ViD_At(listDirty, i);
-        for (unsigned long j = 0; j < v->sub2C.count; j++) {
+    ViD_OBJ* v;
+    unsigned long i;
+    unsigned long j;
+    for (i = 0; i < listDirty.count; i++) {
+        v = (ViD_OBJ*)ViD_At(listDirty, i);
+        for (j = 0; j < v->sub2C.count; j++) {
             ViD_MDF* m = *(ViD_MDF**)(v->sub2C.data + j * v->sub2C.stride);
             if (m != 0) m->DirtyPos();
         }
@@ -217,9 +219,12 @@ extern "C" void fn_800724D8() {}
 
 // NONMATCHING: 98.3% register allocation (object pointer and loop index swapped)
 void ViD::UpdateDisplayMatrixChange() {
-    for (unsigned long i = 0; i < list4C04.count; i++) {
-        OBJ* o = ViD_At(list4C04, i);
-        ViD_OBJ* v = (ViD_OBJ*)o;
+    OBJ* o;
+    unsigned long i;
+    ViD_OBJ* v;
+    for (i = 0; i < list4C04.count; i++) {
+        o = ViD_At(list4C04, i);
+        v = (ViD_OBJ*)o;
         if ((v->f18 & 0x2) == 0) {
             o->UpdateSecto();
             o->UpdateDisplayMatrix();
@@ -328,7 +333,6 @@ void TOOkdtree<T, U, N>::RemoveFromTree(TOOkdNode* node, T* obj, const U* mn, co
     }
 }
 
-// NONMATCHING: 99.7% register allocation in the packed-word decode
 template <class T, class U, int N>
 void TOOkdtree<T, U, N>::ComputeChildPointers(const TOOkdNode* node, TOOkdNode** c1, TOOkdNode** c2) {
     unsigned long p = (unsigned long)node;
@@ -347,14 +351,14 @@ void TOOkdtree<T, U, N>::ComputeChildPointers(const TOOkdNode* node, TOOkdNode**
         unsigned long w = *(unsigned long*)(blk + 0x1C);
         unsigned long mask = (1UL << (k - 3)) - 1;
         unsigned long lo = w & 0xF;
-        unsigned long hi = w & ~0xFUL;
+        unsigned long hi = (w & ~0xFUL) >> 4;
         unsigned long s = lo & mask;
         unsigned long t = (s & 0xA) >> 1;
         s = s - t;
         unsigned long a = s & 3;
         unsigned long b2 = (s >> 2) & 3;
         unsigned long off = (a + b2) << 1;
-        hi = (hi >> 4) + off;
+        hi += off;
         *c1 = (TOOkdNode*)(base + (hi << 5));
         *c2 = (TOOkdNode*)((unsigned long)this->base + ((hi + 1) << 5));
     }

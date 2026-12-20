@@ -124,16 +124,16 @@ extern "C" EVE* fn_800ADFE0(EVE* self) {
 }
 
 // ---- fn_800AE050: instance factory (allocate + construct if mdf is 0, then owner store) ------
-// NONMATCHING: 95% branch layout (target jumps to the alloc block with beq and joins with b); logic verified
 extern "C" EVE* fn_800AE050(OBJ* obj, EVE* e) {
-    if (e == 0) {
-        e = (EVE*)fn_8001CBD8(lbl_804A807C, 0x5c);
-        if (e != 0) {
-            e = fn_800ADFE0(e);
-        }
+    EVE* p;
+    if (e != 0) {
+        p = e;
+    } else {
+        p = (EVE*)fn_8001CBD8(lbl_804A807C, 0x5c);
+        if (p != 0) p = fn_800ADFE0(p);
     }
-    e->owner18 = obj;
-    return e;
+    p->owner18 = obj;
+    return p;
 }
 
 extern "C" EVE* fn_800AE0B0(void* unused, OBJ* obj, EVE* e) {
@@ -184,18 +184,12 @@ void EVE::Reinit() {
 }
 
 // ---- EVE::po_Duplicate ------------------------------------------------------------------------
-// NONMATCHING: 96% register allocation (target keeps 8 GPRs live) and one extra reload of dst->f20; logic verified
-EVE* EVE::po_Duplicate(OBJ* o, unsigned long flags, MDF* m) {
-    EVE* dst = (EVE*)vf25(o, m);
-    dst->f24 = f24;
-    if (f24 != 0) {
-        LOA_AddRefToAddress__FPvl(f24, 1);
-    }
-    dst->f20 = (EVE_tt_ObjArray*)fn_8001CBD8(lbl_804A807C, 8);
-    dst->f20->count = 0;
-    dst->f20->items = 0;
-    EVE_tt_ObjArray* src = f20;
-    EVE_tt_ObjArray* d = dst->f20;
+inline __attribute__((always_inline)) void ObjArrayZero_(EVE_tt_ObjArray* a) {
+    a->count = 0;
+    a->items = 0;
+}
+
+inline __attribute__((always_inline)) void ObjArrayCopy_(EVE_tt_ObjArray* d, EVE_tt_ObjArray* src) {
     if (src == 0) {
         d->EmptyContent();
         d->count = 0;
@@ -208,6 +202,17 @@ EVE* EVE::po_Duplicate(OBJ* o, unsigned long flags, MDF* m) {
         }
         memcpy(d->items, src->items, n * 4);
     }
+}
+
+EVE* EVE::po_Duplicate(OBJ* o, unsigned long flags, MDF* m) {
+    EVE* dst = (EVE*)vf25(o, m);
+    dst->f24 = f24;
+    if (f24 != 0) {
+        LOA_AddRefToAddress__FPvl(f24, 1);
+    }
+    dst->f20 = (EVE_tt_ObjArray*)fn_8001CBD8(lbl_804A807C, 8);
+    ObjArrayZero_(dst->f20);
+    ObjArrayCopy_(dst->f20, f20);
     fn_80193CDC(&dst->sub28, dst->f24, 1, dst->f20);
     if (f4c != 0) {
         dst->f4c = (EVE_LabelRec*)fn_8001CBD8(lbl_804A807C, f50 * 8);
@@ -301,9 +306,12 @@ extern "C" EVE* fn_800AE6B0() {
 }
 
 // ---- EVE::p_Callback_LoadEVE (LOA load callback) ----------------------------------------------
-// NONMATCHING: 98% register allocation in the loops (target counter in r25) and one extra reload of e->f20
 void* EVE::p_Callback_LoadEVE(LOA_tt_Ref* arg0) {
     void* cur;
+    EVE_tt_ObjArray* a;
+    unsigned long i3;
+    unsigned long i2;
+    unsigned long i1;
     unsigned long sz;
     cur = fn_8003101C(lbl_8054DD80, arg0, &sz, 0, 0, -1);
     if (cur == 0) {
@@ -312,9 +320,7 @@ void* EVE::p_Callback_LoadEVE(LOA_tt_Ref* arg0) {
     EVE* e = fn_800AE050(arg0->obj8, 0);
     cur = fn_801216E8(e, cur, arg0->n4);
     if (cur == 0) {
-        if (e != 0) {
-            delete e;
-        }
+        delete e;
         return 0;
     }
     unsigned long id = fn_8002CCDC(&cur, 2, 0, 0);
@@ -324,21 +330,20 @@ void* EVE::p_Callback_LoadEVE(LOA_tt_Ref* arg0) {
     e->f50 = fn_8002CCDC(&cur, 2, 0, 0);
     if (e->f50 != 0) {
         e->f4c = (EVE_LabelRec*)fn_8001CBD8(lbl_804A807C, e->f50 * 8);
-        for (unsigned long i = 0; i < e->f50; i++) {
-            e->f4c[i].fl0 = fn_8002CE54(&cur, 2, 0);
-            e->f4c[i].label4 = fn_8002CCDC(&cur, 2, 0, 0);
+        for (i1 = 0; i1 < e->f50; i1++) {
+            e->f4c[i1].fl0 = fn_8002CE54(&cur, 2, 0);
+            e->f4c[i1].label4 = fn_8002CCDC(&cur, 2, 0, 0);
             fn_8002D720(0, &cur, 0x20, 1, 0);
             fn_8002DD9C(0, &cur, 1, 0);
         }
     }
     e->f20 = (EVE_tt_ObjArray*)fn_8001CBD8(lbl_804A807C, 8);
-    e->f20->count = 0;
-    e->f20->items = 0;
+    ObjArrayZero_(e->f20);
     if (e->u08 >= 3) {
         unsigned long n = fn_8002CCDC(&cur, 2, 0, 0);
-        for (unsigned long i = 0; i < n; i++) {
+        for (i2 = 0; i2 < n; i2++) {
             unsigned long v = fn_8002CCDC(&cur, 2, 0, 0);
-            EVE_tt_ObjArray* a = e->f20;
+            a = e->f20;
             a->count = a->count + 1;
             a->items = fn_800404E8(lbl_804A807C, a->items, a->count * 4);
             ((unsigned long*)a->items)[a->count - 1] = v;
@@ -347,8 +352,8 @@ void* EVE::p_Callback_LoadEVE(LOA_tt_Ref* arg0) {
     if (e->u08 > 1) {
         e->f54 = fn_8002CCDC(&cur, 2, 0, 0);
         e->f58 = fn_8001CBD8(lbl_804A807C, e->f54 * 4);
-        for (unsigned long i = 0; i < e->f54; i++) {
-            ((unsigned long*)e->f58)[i] = fn_8002CCDC(&cur, 2, 0, 0);
+        for (i3 = 0; i3 < e->f54; i3++) {
+            ((unsigned long*)e->f58)[i3] = fn_8002CCDC(&cur, 2, 0, 0);
         }
     }
     fn_801217E8(e, arg0->n4);

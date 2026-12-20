@@ -197,9 +197,10 @@ extern "C" SCR_IADll_Manager* __ct__17SCR_IADll_ManagerFv(SCR_IADll_Manager* p) 
 }
 
 // ---- 801A67B0 ----
-// NONMATCHING: 99.6% local/register order of the returned module (r30 vs r31)
 RSOModule* SCR_IADll_Manager::LoadDll(const char* name, SCR_IADll* dll) {
-    for (unsigned long i = 0; i < vec.size; i++) {
+    RSOModule* ret;
+    unsigned long i;
+    for (i = 0; i < vec.size; i++) {
         SRC_IADll_Record* e = (SRC_IADll_Record*)((char*)vec.data + i * vec.stride);
         if (STD_strcmpi(e->name, name) == 0) {
             SCR_IADll* d = dll;
@@ -208,7 +209,6 @@ RSOModule* SCR_IADll_Manager::LoadDll(const char* name, SCR_IADll* dll) {
             return e->module;
         }
     }
-    RSOModule* ret;
     SRC_IADll_Record rec;
     fn_80025028(&rec.dlls);
     rec.Init();
@@ -262,7 +262,6 @@ void SCR_IADll_Manager::UnLoadDll(RSOModule* mod, SCR_IADll* dll) {
 }
 
 // ---- 801A6A14 ----
-// NONMATCHING: 99.6% float compare operand order and fcmp/const load order
 void* SDP::p_Callback_LoadSDP(LOA_tt_Ref* ref) {
     long h;
     unsigned long v8;
@@ -280,7 +279,7 @@ void* SDP::p_Callback_LoadSDP(LOA_tt_Ref* ref) {
     if (sdp->activator + 0x10000 == 0xffff) sdp->activator = 0;
     sdp->r2c = fn_8002CE54(&h, 2, 0);
     sdp->r30 = fn_8002CE54(&h, 2, 0);
-    if (sdp->r2c != 0.0f && sdp->r30 != 0.0f && sdp->r2c > sdp->r30) {
+    if (sdp->r2c && sdp->r30 && sdp->r2c > sdp->r30) {
         fn_8006D598("[SDP]WAR0001: Modifier $k%x, needs a \"Request Radius\" lower than \"Destroy Radius\". Engine reverse it\n", 0);
         float t = sdp->r2c;
         sdp->r2c = sdp->r30;
@@ -308,16 +307,19 @@ void SDP::AfterLoading() {
 }
 
 // ---- 801A6C74 ----
-// NONMATCHING: 92.3% return-u block placed before the error path (ble layout), error arg reloaded from stack not r3
 unsigned long SDP::po_ResolveActivator(unsigned long u) const {
     unsigned long v = u;
-    if (u <= 0xc7) return u;
-    if (u != 0xFFFFFFFF) {
-        fn_80137B4C(lbl_8054DD84, lbl_8054DD80, &v, 0, 0);
-        if (v) return v;
+    unsigned long ret = u;
+    if (ret > 0xc7) {
+        if (ret != 0xFFFFFFFF) {
+            fn_80137B4C(lbl_8054DD84, lbl_8054DD80, &v, 0, 0);
+            ret = v;
+            if (ret) return ret;
+        }
+        fn_800068C0("[SDP]ERR0000: Modifier $k%x, uses a bad activator %d.\n", 0UL, ret);
+        ret = 0;
     }
-    fn_800068C0("[SDP]ERR0000: Modifier $k%x, uses a bad activator %d.\n", 0UL, v);
-    return 0;
+    return ret;
 }
 
 // ---- 801A6CF0 ----
@@ -341,15 +343,14 @@ extern "C" SDP* __ct__3SDPFv(SDP* p) {
 }
 
 // ---- 801A6D60 ----
-// NONMATCHING: 93.0% float compare operand order (fcmpu lhs is the constant)
 void SDP::Reinit() {
     fn_801210A4(this);
     flag38 = 0;
-    if (0.0f != r30 && 0.0f != r2c) {
+    if (r30 && r2c) {
         mode34 = 3;
-    } else if (0.0f != r2c) {
+    } else if (r2c) {
         mode34 = 1;
-    } else if (0.0f != r30) {
+    } else if (r30) {
         mode34 = 2;
         flag38 = 1;
     } else {

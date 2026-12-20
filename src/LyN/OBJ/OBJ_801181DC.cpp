@@ -78,14 +78,15 @@ extern "C" char* fn_80118368(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 95.6% fast-path argument setup (matrix pointer copied via r5 before +0x80, 4 bytes)
+inline MTH_tt_Vector3* OBJ_WorldPos(OBJ* o) { return &fn_8006D108(o, 1, 1)->pos; }
+
 void OBJ_PosSetDyn_C(OBJ* obj, MTH_tt_Vector3* v) {
     char* mod = 0;
     unsigned long idx = obj->u32_ModifierFindByType(0x15, 0xFFFFFFFF);
     if (idx != 0xFFFFFFFF) mod = *(char**)(obj->modBase + idx * obj->modStride);
     if (mod) {
         MTH_tt_Vector3 d;
-        fn_80010CE0(&d, v, &fn_8006D108(obj, 1, 1)->pos);
+        fn_80010CE0(&d, v, OBJ_WorldPos(obj));
         float s = fn_800D65D8(lbl_8054DBB8);
         fn_80015FD4(&d, &d, s);
         MTH_M_VecCopy((MTH_tt_Vector3*)(mod + 0x310), &d);
