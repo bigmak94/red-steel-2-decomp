@@ -350,7 +350,7 @@ public:
         (inst)->cap7c = (long)(0.5f + (f));                                         \
     }                                                                               \
     SLib_Clamp<unsigned long>((inst)->cap7c, 50, 20000);
-// NONMATCHING: 99.4% register allocation of the arguments / micro cursor (r26/r27 swapped), fcmpu operand order
+// NONMATCHING: 99.4% register allocation of the arguments / micro cursor (sl r27 / m r26 in the target, swapped here)
 extern "C" void fn_801D6984(SLib_insert_instance_3dCone* self, long n, SLib_instance* inst, SLib* sl) {
     switch (n) {
     case 0:
@@ -374,7 +374,7 @@ extern "C" void fn_801D6984(SLib_insert_instance_3dCone* self, long n, SLib_inst
             }
             m = sl->GetNextActiveMicro(cursor);
         }
-        if (total == 0.0f) break;
+        if (!total) break;
         float a;
         float cs = acc / total;
         SLib_vm_* ins = self->p8;

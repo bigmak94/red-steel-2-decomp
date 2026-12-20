@@ -173,7 +173,7 @@ void MEM_Heap::AddFreeBlock(void* p, unsigned long size) {
 }
 
 // MEM_Heap::pAddAllocBlock: write an allocated header; optionally clear the prev-free bit of the next block.
-// NONMATCHING: 98.3% register allocation of size-userSize and size>>2 swapped (logic matches)
+// NONMATCHING: 98.3% two scratch temps swapped (target: a != 0 and size - userSize in r3, size >> 2 in r0; ours r0 / r3); logic matches. ~30 variants (temp locals, bool/ternary/!! forms, always_inline helper with every argument order, autoperm) give the same code
 void* MEM_Heap::pAddAllocBlock(void* p, unsigned long size, unsigned long userSize, unsigned long a, unsigned long b) {
     MEM_BlockHdr* hp = (MEM_BlockHdr*)p;
     hp->b0 = 0;

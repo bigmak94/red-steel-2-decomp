@@ -769,8 +769,8 @@ void SLib_aux_user_instance::Notify(te_Notification n, const SLib_smx_instance* 
 
 
 // ---- SLib_aux_user_instance::NotifyUpdate: advances the time/value of one aux user and writes the output ----
-// NONMATCHING: 99.2% register allocation only (user/hi swapped r4/r6 in the curve-range part, f-regs of the
-// (f10 - f8) / f0c ramp and of the second state-2 compare); logic verified block by block against the asm
+// (register allocation of the curve-range part: a local `u` for the reloaded user pointer, declared after hi and c;
+// the ramp / clamp floats as named locals declared in the order of their registers)
 void SLib_aux_user_instance::NotifyUpdate(const SLib_smx_instance* smx, SLib_aux* aux) {
     if (user->curve != 0) {
         long s = state;
@@ -789,19 +789,22 @@ void SLib_aux_user_instance::NotifyUpdate(const SLib_smx_instance* smx, SLib_aux
                 else f4 = f4 + *(float*)((char*)lbl_8054E004 + 0x9D0);
             }
             // range handling against the curve bounds
+            unsigned long hi;
+            CRange_* c;
+            const SLib_aux_user* u = user;
             float t = f4;
-            CRange_* c = (CRange_*)user->curve;
-            unsigned long hi = user->flags & 0xFFF00000;
+            c = (CRange_*)u->curve;
+            hi = u->flags & 0xFFF00000;
             if (t > c->hi) {
                 if (hi & 0x80000000u) {
                     f4 = c->hi;
-                    f8 = MTH_f32_CurveInterpolate((const MTH_tt_Curve*)user->curve, f4);
+                    f8 = MTH_f32_CurveInterpolate((const MTH_tt_Curve*)u->curve, f4);
                 } else if (hi & 0x20000000u) {
                     f4 = c->hi;
-                    f8 = MTH_f32_CurveInterpolate((const MTH_tt_Curve*)user->curve, f4);
+                    f8 = MTH_f32_CurveInterpolate((const MTH_tt_Curve*)u->curve, f4);
                     state = 3;
                 } else if (hi & 0x40000000u) {
-                    f4 = (user->f10 - f8) / user->f0c;
+                    { float cur, tgt, d; tgt = u->f10; cur = f8; d = u->f0c; f4 = (tgt - cur) / d; }
                     state = 2;
                 } else if (hi & 0x10000000u) {
                     while (f4 > ((CRange_*)user->curve)->hi)
@@ -811,13 +814,13 @@ void SLib_aux_user_instance::NotifyUpdate(const SLib_smx_instance* smx, SLib_aux
             } else if (t < c->lo) {
                 if (hi & 0x80000000u) {
                     f4 = c->lo;
-                    f8 = MTH_f32_CurveInterpolate((const MTH_tt_Curve*)user->curve, f4);
+                    f8 = MTH_f32_CurveInterpolate((const MTH_tt_Curve*)u->curve, f4);
                 } else if (hi & 0x20000000u) {
                     f4 = c->lo;
-                    f8 = MTH_f32_CurveInterpolate((const MTH_tt_Curve*)user->curve, f4);
+                    f8 = MTH_f32_CurveInterpolate((const MTH_tt_Curve*)u->curve, f4);
                     state = 3;
                 } else if (hi & 0x40000000u) {
-                    f4 = (user->f10 - f8) / user->f0c;
+                    { float cur, tgt, d; tgt = u->f10; cur = f8; d = u->f0c; f4 = (tgt - cur) / d; }
                     state = 2;
                 } else if (hi & 0x10000000u) {
                     while (f4 < ((CRange_*)user->curve)->lo)
@@ -833,9 +836,14 @@ void SLib_aux_user_instance::NotifyUpdate(const SLib_smx_instance* smx, SLib_aux
             if (t > 0.0f && f8 >= user->f10) {
                 f8 = user->f10;
                 state = 3;
-            } else if (f4 < 0.0f && f8 <= user->f10) {
-                f8 = user->f10;
-                state = 3;
+            } else if (f4 < 0.0f) {
+                float cur, lim;
+                cur = f8;
+                lim = user->f10;
+                if (cur <= lim) {
+                    f8 = lim;
+                    state = 3;
+                }
             }
         }
     }

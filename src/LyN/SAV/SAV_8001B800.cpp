@@ -366,9 +366,8 @@ extern "C" void fn_8001C140(unsigned char* src, unsigned char* dst, unsigned lon
 }
 
 // Vertical 2-row average of 24-bit pixels into one output row, stepping two source rows at a time.
-// NONMATCHING: 98% register allocation differs (row pointer r6 vs r5), logic verified
+// The second row is read as src[stride] (the compiler makes its own running pointer).
 extern "C" void fn_8001C1D4(unsigned char* src, unsigned char* dst, unsigned long w, unsigned long h) {
-    unsigned char* row1;
     unsigned long k;
     unsigned long pairs = h >> 1;
     unsigned long stride = w * 3;
@@ -376,12 +375,10 @@ extern "C" void fn_8001C1D4(unsigned char* src, unsigned char* dst, unsigned lon
         return;
     }
     while (pairs-- != 0) {
-        row1 = &src[stride];
         k = stride;
         while (k-- != 0) {
-            *dst++ = (unsigned char)(((*src & 0xFC) >> 1) + ((*row1 & 0xFC) >> 1));
+            *dst++ = (unsigned char)(((*src & 0xFC) >> 1) + ((src[stride] & 0xFC) >> 1));
             src++;
-            row1++;
         }
         src += stride;
     }
@@ -404,56 +401,48 @@ void GDK_images_Convert24To32Bpp(unsigned char* dst, unsigned char* src, unsigne
 }
 
 // Vertical flip of two 24-bit images, swapping the first and last channel of each pixel.
-// NONMATCHING: 95% register allocation differs, logic verified
+// Pixels are indexed as 3-byte records (the offset counter of the original); the row stride is written inline as w * 3.
+struct GDK_Pix3 { unsigned char c[3]; };
 extern "C" void fn_8001C29C(unsigned char* top, unsigned char* bottomBase, unsigned long w, unsigned long h) {
-    unsigned long off;
     unsigned long i;
-    unsigned long stride = w * 3;
-    unsigned char* bot = bottomBase + (h - 1) * stride;
-    unsigned char* t = top;
-    while ((unsigned long)t < (unsigned long)bot) {
-        off = 0;
+    GDK_Pix3* bot = (GDK_Pix3*)(bottomBase + (h - 1) * (w * 3));
+    GDK_Pix3* t = (GDK_Pix3*)top;
+    while (bot > t) {
         for (i = 0; i < w; i++) {
-            unsigned char x = bot[off + 2];
-            bot[off + 2] = t[off + 0];
-            t[off + 0] = x;
-            x = bot[off + 1];
-            bot[off + 1] = t[off + 1];
-            t[off + 1] = x;
-            x = bot[off + 0];
-            bot[off + 0] = t[off + 2];
-            t[off + 2] = x;
-            off += 3;
+            unsigned char x = bot[i].c[2];
+            bot[i].c[2] = t[i].c[0];
+            t[i].c[0] = x;
+            x = bot[i].c[1];
+            bot[i].c[1] = t[i].c[1];
+            t[i].c[1] = x;
+            x = bot[i].c[0];
+            bot[i].c[0] = t[i].c[2];
+            t[i].c[2] = x;
         }
-        t += stride;
-        bot -= stride;
+        t = (GDK_Pix3*)((char*)t + (w * 3));
+        bot = (GDK_Pix3*)((char*)bot - (w * 3));
     }
 }
 
 // Vertical flip of two 24-bit images (channels in place).
-// NONMATCHING: 95% register allocation differs, logic verified
 void GDK_images_Invert24YAndRB(unsigned char* top, unsigned char* bottomBase, unsigned long w, unsigned long h) {
-    unsigned long off;
-    unsigned long stride = w * 3;
-    unsigned char* bot = bottomBase + (h - 1) * stride;
-    unsigned char* t = top;
-    while ((unsigned long)t < (unsigned long)bot) {
-        unsigned long i;
-        off = 0;
+    unsigned long i;
+    GDK_Pix3* bot = (GDK_Pix3*)(bottomBase + (h - 1) * (w * 3));
+    GDK_Pix3* t = (GDK_Pix3*)top;
+    while (bot > t) {
         for (i = 0; i < w; i++) {
-            unsigned char x = bot[off + 2];
-            bot[off + 2] = t[off + 2];
-            t[off + 2] = x;
-            x = bot[off + 1];
-            bot[off + 1] = t[off + 1];
-            t[off + 1] = x;
-            x = bot[off + 0];
-            bot[off + 0] = t[off + 0];
-            t[off + 0] = x;
-            off += 3;
+            unsigned char x = bot[i].c[2];
+            bot[i].c[2] = t[i].c[2];
+            t[i].c[2] = x;
+            x = bot[i].c[1];
+            bot[i].c[1] = t[i].c[1];
+            t[i].c[1] = x;
+            x = bot[i].c[0];
+            bot[i].c[0] = t[i].c[0];
+            t[i].c[0] = x;
         }
-        t += stride;
-        bot -= stride;
+        t = (GDK_Pix3*)((char*)t + (w * 3));
+        bot = (GDK_Pix3*)((char*)bot - (w * 3));
     }
 }
 
