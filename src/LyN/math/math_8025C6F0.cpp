@@ -9,7 +9,6 @@
 #pragma readonly_strings on
 #include "LyN/lyn.h"
 
-struct K3D_geometric;
 struct K3D_VisualInstance;
 struct K3D_material;
 struct BIG_S;
@@ -31,8 +30,6 @@ extern char __vt__12K3D_MeshList[];
 
 #define R_F32(off) (*(float*)(lbl_8054E178 + (off)))
 #define R_U32(off) (*(unsigned long*)(lbl_8054E178 + (off)))
-// Virtual slot at byte offset `off` of the object's vtable (vptr in the first word).
-inline void* VSlot(void* o, unsigned long off) { return (*(void***)o)[off / 4]; }
 // The BV pointer of a K3D_geometric (offset 0x14).
 inline BV_BoundingVolume*& GeomBV(void* g) { return *(BV_BoundingVolume**)((char*)g + 0x14); }
 
@@ -58,9 +55,23 @@ extern "C" void __ct__10K3D_visualFv(void* p);
 extern "C" void __dt__10K3D_visualFv(void* p, short del);
 extern "C" void* __ct__7GOM_furFv(void* self);
 
+// Bounding volume: one data word, then the vptr (+0x04); slot 11 (+0x34) writes the volume's centre.
 class BV_BoundingVolume {
 public:
-    char pad0[0xc];
+    unsigned long w0;                            // 0x00
+    virtual void vf0();
+    virtual void vf1();
+    virtual void vf2();
+    virtual void vf3();
+    virtual void vf4();
+    virtual void vf5();
+    virtual void vf6();
+    virtual void vf7();
+    virtual void vf8();
+    virtual void vf9();
+    virtual void vf10();
+    virtual void vf11(MTH_tt_Vector3* out);      // +0x34
+    char pad8[4];
     unsigned long refs;                          // 0x0C
     void Release();
 };
@@ -73,6 +84,41 @@ public:
 class K3D_visual {
 public:
     static K3D_visual* p_Callback_LoadVisual(LOA_tt_Ref* ref);
+};
+
+// K3D_geometric: only the virtual slots the LOD set calls (slot N is at vtable offset 8 + 4*N).
+class K3D_geometric {
+public:
+    virtual void vf0();
+    virtual void vf1(K3D_VisualInstance* vi);        // +0x0C (reinit)
+    virtual void vf2();
+    virtual void vf3();
+    virtual void vf4();
+    virtual void vf5();
+    virtual unsigned long vf6();                     // +0x20 (update vertex format)
+    virtual void vf7();                              // +0x24 (destroy)
+    virtual void vf8();
+    virtual void vf9(K3D_VisualInstance* vi, unsigned long add);   // +0x2C (use it)
+    virtual void vf10();
+    virtual void vf11(K3D_material* m);              // +0x34 (reference a material)
+    virtual void vf12();                             // +0x38 (clean geometric data)
+    virtual unsigned long vf13(unsigned long age);   // +0x3C (clean if old)
+    virtual void vf14();
+    virtual void vf15();
+    virtual void vf16(K3D_VisualInstance* vi);       // +0x48 (render)
+    virtual void vf17();
+    virtual void vf18();
+    virtual void vf19();
+    virtual void vf20();
+    virtual unsigned long vf21();                    // +0x5C (element count)
+    virtual void* vf22(unsigned long i);             // +0x60 (element)
+    virtual K3D_geometric* vf23();                   // +0x64 (duplicate)
+};
+
+// Slot 0 (+0x08) of every K3D / GOM object is its deleting destructor.
+class K3D_Deletable {
+public:
+    virtual void vdel(long flags);
 };
 
 // Six-word block copied as a struct (inline pair loop in the target).
@@ -175,7 +221,7 @@ public:
 extern "C" void fn_8025C830() {
 }
 
-// NONMATCHING: 99.1% vtable slot loaded into r5 (target r12) and one fdivs result in f4 (target f5), logic matches
+// NONMATCHING: 99.3% register numbering only (the fdivs result is in f4, target f5), logic matches
 void GOM_fur::Apply() {
     f24 = 0;
     R_U32(0x56C) = 0;
@@ -186,12 +232,12 @@ void GOM_fur::Apply() {
         MTH_tt_Vector3 vB;
         MTH_tt_Vector3 vA;
         char* cur = *(char**)(lbl_8054E178 + 0x42c);
-        void* sub = *(void**)(cur + 0x14);
-        ((void (*)(void*, MTH_tt_Vector3*))(*(void***)((char*)sub + 0x4))[0x34 / 4])(sub, &vA);
+        (*(BV_BoundingVolume**)(cur + 0x14))->vf11(&vA);
         float d = lbl_8054E194->f32_ComputeVisibilityDistance(
             &vB, &vC, (const MTH_tt_TrMatrix*)(*(char**)(lbl_8054E178 + 0x430) + 0x28));
         float x = (d - f10) / (hi - f10);
-        float y = (float)__fsel(x, x, 0.0);
+        double yd = __fsel(x, x, 0.0);
+        float y = (float)yd;
         float t = (float)__fsel(1.0f - y, y, 1.0);
         s = 1.0f - t;
         if (s == 0.0f) {
@@ -206,10 +252,9 @@ void GOM_fur::Apply() {
     R_F32(0x570) = f18 / 100.0f;
 }
 
-// NONMATCHING: 98.8% tail-call layout differs, logic matches
 void GOM_fur::Destroy() {
     if (this != 0) {
-        ((void (*)(void*, long))VSlot(this, 0x8))(this, 1);
+        ((K3D_Deletable*)this)->vdel(1);
     }
 }
 
@@ -302,12 +347,11 @@ extern "C" void* __dt__7K3D_lodFv(K3D_lod* self, short flags) {
     return self;
 }
 
-// NONMATCHING: 93.3% instruction order differs, logic matches
 void K3D_lod::Destroy() {
     if (fn_80031E0C()) {
-        for (int i = 0; i < 6; i++) {
+        for (unsigned long i = 0; i < 6; i++) {
             if (geom[i] != 0) {
-                ((void (*)(void*))VSlot(geom[i], 0x24))(geom[i]);
+                geom[i]->vf7();
             }
         }
         if (bv != 0) {
@@ -315,24 +359,23 @@ void K3D_lod::Destroy() {
             bv = 0;
         }
         if (this != 0) {
-            ((void (*)(void*, long))VSlot(this, 0x8))(this, 1);
+            ((K3D_Deletable*)this)->vdel(1);
         }
     }
 }
 
-// NONMATCHING: 98.5% instruction order differs, logic matches
 void K3D_lod::Reinit(K3D_VisualInstance* vi) {
     fn_80264408(this);
     cur = 0;
-    for (int i = 0; i < 6; i++) {
+    for (unsigned long i = 0; i < 6; i++) {
         if (geom[i] != 0) {
-            ((void (*)(void*, K3D_VisualInstance*))VSlot(geom[i], 0xc))(geom[i], vi);
+            geom[i]->vf1(vi);
         }
     }
     if (bv != 0) {
         bv->Release();
     }
-    for (int i = 0; i < 6; i++) {
+    for (unsigned long i = 0; i < 6; i++) {
         if (geom[i] != 0) {
             bv = GeomBV(geom[i]);
             bv->refs++;
@@ -341,21 +384,19 @@ void K3D_lod::Reinit(K3D_VisualInstance* vi) {
     }
 }
 
-// NONMATCHING: 97.5% instruction order differs, logic matches
 void K3D_lod::UseIt(K3D_VisualInstance* vi, unsigned long add) {
-    for (int i = 0; i < 6; i++) {
+    for (unsigned long i = 0; i < 6; i++) {
         if (geom[i] != 0) {
-            ((void (*)(void*, K3D_VisualInstance*, unsigned long))VSlot(geom[i], 0x2c))(geom[i], vi, add);
+            geom[i]->vf9(vi, add);
         }
     }
 }
 
-// NONMATCHING: 97.6% instruction order differs, logic matches
 unsigned long K3D_lod::UpdateVertexFormat() {
     vfmt = 0;
-    for (int i = 0; i < 6; i++) {
+    for (unsigned long i = 0; i < 6; i++) {
         if (geom[i] != 0) {
-            vfmt |= ((unsigned long (*)(void*))VSlot(geom[i], 0x20))(geom[i]);
+            vfmt |= geom[i]->vf6();
         }
     }
     return vfmt;
@@ -372,39 +413,32 @@ K3D_geometric* K3D_lod::GetCurGeometric(K3D_VisualInstance* vi) {
     return geom[*(unsigned char*)((char*)vi + 0xcc)];
 }
 
-// NONMATCHING: 98.8% tail-call register use differs, logic matches
 unsigned long K3D_lod::u32_GetElementCount() const {
-    void* g = geom[cur];
-    return ((unsigned long (*)(void*))VSlot(g, 0x5c))(g);
+    return geom[cur]->vf21();
 }
 
-// NONMATCHING: 98.8% tail-call register use differs, logic matches
 void* K3D_lod::pt_GetElement(unsigned long i) {
-    void* g = geom[cur];
-    return ((void* (*)(void*, unsigned long))VSlot(g, 0x60))(g, i);
+    return geom[cur]->vf22(i);
 }
 
-// NONMATCHING: 97.1% instruction order differs, logic matches
 void K3D_lod::CleanGeometricData() {
-    for (int i = 0; i < 6; i++) {
+    for (unsigned long i = 0; i < 6; i++) {
         if (geom[i] != 0) {
-            ((void (*)(void*))VSlot(geom[i], 0x38))(geom[i]);
+            geom[i]->vf12();
         }
     }
 }
 
-// NONMATCHING: 97.6% instruction order differs, logic matches
 unsigned long K3D_lod::CleanIfOld(unsigned long age) {
     unsigned long acc = 0;
-    for (int i = 0; i < 6; i++) {
+    for (unsigned long i = 0; i < 6; i++) {
         if (geom[i] != 0) {
-            acc |= ((unsigned long (*)(void*, unsigned long))VSlot(geom[i], 0x3c))(geom[i], age);
+            acc |= geom[i]->vf13(age);
         }
     }
     return acc;
 }
 
-// NONMATCHING: 99.8% vtable load for the virtual call uses r4 (target r12), logic matches
 K3D_lod* K3D_lod::po_DuplicateGeometry() const {
     K3D_lod* d = (K3D_lod*)fn_80076B78(0x54);
     if (d != 0) {
@@ -422,10 +456,10 @@ K3D_lod* K3D_lod::po_DuplicateGeometry() const {
         d->cur = cur;
         *(Arr6*)d->thr = *(const Arr6*)thr;
         *(Arr6*)d->geom = *(const Arr6*)geom;
-        for (unsigned long i = 0; i < 6; i++) {
-            if (geom[i] != 0) {
-                d->geom[i] = (K3D_geometric*)((void* (*)(void*))(*(void***)geom[i])[0x64 / 4])(geom[i]);
-            }
+    }
+    for (unsigned long i = 0; i < 6; i++) {
+        if (geom[i] != 0) {
+            d->geom[i] = geom[i]->vf23();
         }
     }
     return d;
@@ -466,26 +500,23 @@ void K3D_lod::AfterLoading(BIG_S* b) {
     }
 }
 
-// NONMATCHING: 97.4% instruction order differs, logic matches
 long K3D_lod::b_RefMaterial(K3D_material* m) {
-    for (int i = 0; i < 6; i++) {
+    for (unsigned long i = 0; i < 6; i++) {
         if (geom[i] != 0) {
-            ((void (*)(void*, K3D_material*))VSlot(geom[i], 0x34))(geom[i], m);
+            geom[i]->vf11(m);
         }
     }
     return 1;
 }
 
-// NONMATCHING: 96.9% block layout differs (target is 8 bytes larger), logic matches
 void K3D_lod::ApplyLod(K3D_VisualInstance* vi) {
     cur = 0;
     if ((*(unsigned long*)((char*)vi + 0xc4) & 0x00100000) == 0 &&
-        *(unsigned long*)(lbl_8054E178 + 0x1bbc4) == 0) {
-        MTH_tt_Vector3 vA;
-        MTH_tt_Vector3 vB;
+        *(unsigned long*)(lbl_8054E178 + 0x1abc4) == 0) {
         MTH_tt_Vector3 vC;
-        void* sub = bv;
-        ((void (*)(void*, MTH_tt_Vector3*))VSlot(sub, 0x34))(sub, &vA);
+        MTH_tt_Vector3 vB;
+        MTH_tt_Vector3 vA;
+        bv->vf11(&vA);
         float d = lbl_8054E194->f32_ComputeVisibilityDistance(
             &vB, &vC, (const MTH_tt_TrMatrix*)((char*)vi + 0x28));
         while (cur < 5) {
@@ -499,7 +530,7 @@ void K3D_lod::ApplyLod(K3D_VisualInstance* vi) {
         }
         if ((*(unsigned long*)(lbl_8054E178 + 0x41c) & 0x00100000) != 0) {
             if (geom[cur + 1] != 0) {
-                cur = (unsigned char)(cur + 1);
+                cur = (unsigned char)(++cur);        // re-reads and truncates, like the target
             }
         }
     }
@@ -507,13 +538,12 @@ void K3D_lod::ApplyLod(K3D_VisualInstance* vi) {
     *(K3D_geometric**)((char*)vi + 0xbc) = geom[cur];
 }
 
-// NONMATCHING: 99.1% register use differs, logic matches
 void K3D_lod::Render(K3D_VisualInstance* vi) {
-    void* g = geom[*(unsigned char*)((char*)vi + 0xcc)];
+    K3D_geometric* g = geom[*(unsigned char*)((char*)vi + 0xcc)];
     if (g == 0) {
         return;
     }
-    ((void (*)(void*, K3D_VisualInstance*))VSlot(g, 0x48))(g, vi);
+    g->vf16(vi);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -548,7 +578,8 @@ struct BV_AABox {
     }
 };
 
-// NONMATCHING: 98.6% register permutation only (this/page swapped, align/count swapped), logic verified
+// NONMATCHING: 98.6% saved-register numbering only (this is r30 and the zero/offset/page register r29, target r29 and r30;
+// align/size/count also permuted); the same pool-allocation quirk is open in ComputeBV and fn_800B8378. Logic verified.
 K3D_MeshList::K3D_MeshList() {
     __ct__10K3D_visualFv(this);
     vt = (void**)__vt__12K3D_MeshList;

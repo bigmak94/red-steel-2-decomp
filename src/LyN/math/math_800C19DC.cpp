@@ -107,14 +107,11 @@ struct NET_Reg_ { void* cb; unsigned long key; unsigned long z; };
 // Registers one native (the record is zeroed, then the callback and the key are stored).
 #define NET_REG(self, fnp, hi) { NET_Reg_ e_; memset(&e_, 0, 0xC); e_.cb = (void*)(fnp); e_.key = *(unsigned short*)((self) + 0xa) + (hi); fn_80025B18(lbl_804B2904, e_.key, &e_); }
 
-// NONMATCHING: 96.7% the three float stores are scheduled in another order (logic verified)
-extern "C" void fn_800C19DC(MTH_tt_Vector3* dst, MTH_tt_Vector3* src) {
-    float x = src->x;
-    float y = src->y;
-    float z = src->z;
-    dst->x = x;
-    dst->y = y;
-    dst->z = z;
+// Vector copy (the compiler-generated MTH_tt_Vector3 assignment; the const source parameter gives the target schedule).
+extern "C" void fn_800C19DC(MTH_tt_Vector3* dst, const MTH_tt_Vector3* src) {
+    dst->x = src->x;
+    dst->y = src->y;
+    dst->z = src->z;
 }
 
 // Registers the NET natives in the callback table, keyed by the u16 id at +0x0A plus a native index << 16.
@@ -155,14 +152,14 @@ extern "C" void fn_800C19F8(char* self) {
 }
 
 // Rank of the index-th usable link of node 'node' (links accepted by IsLinkOk, at most 100); -1 if none.
-// NONMATCHING: 99.2% loop counter registers swapped (logic verified)
 long NET_NextRank_C(NET* self, long node, long idx) {
     NET_tt_Node_* n = self->Elem(node);
     NET_tt_Link_* list[100];
-    unsigned long j;
+    NET_tt_Link_* l;
     long k = 0;
+    unsigned long j;
     for (j = 0; j < n->links.count; j++) {
-        NET_tt_Link_* l = (NET_tt_Link_*)((char*)n->links.data + j * n->links.stride);
+        l = (NET_tt_Link_*)((char*)n->links.data + j * n->links.stride);
         if (self->IsLinkOk(l)) {
             if (k == 100) break;
             list[k++] = l;
@@ -185,14 +182,14 @@ extern "C" char* fn_800C2070(char* pc) {
 }
 
 // Rank of a random usable link of node 'node'; -1 if none.
-// NONMATCHING: 99.2% loop counter registers swapped (logic verified)
 extern "C" long fn_800C2158(NET* self, long node) {
     NET_tt_Node_* n = self->Elem(node);
     NET_tt_Link_* list[100];
-    unsigned long j;
+    NET_tt_Link_* l;
     unsigned long k = 0;
+    unsigned long j;
     for (j = 0; j < n->links.count; j++) {
-        NET_tt_Link_* l = (NET_tt_Link_*)((char*)n->links.data + j * n->links.stride);
+        l = (NET_tt_Link_*)((char*)n->links.data + j * n->links.stride);
         if (self->IsLinkOk(l)) {
             if (k == 100) break;
             list[k++] = l;
@@ -216,10 +213,10 @@ extern "C" char* fn_800C2228(char* pc) {
 
 // Rank of the usable neighbour of 'node' whose direction (from the node, normalized) has the largest dot
 // product with 'dir' (normalized); -1 if none is above -2.
-// NONMATCHING: 98.2% register numbering differs (r22/r23 roles swapped, dot result in f3 not f0); frame and paired-single sequences match (logic verified)
+// NONMATCHING: 98.4% GPR numbering only: the target ranks the addresses of d / v8 above n, j, l (r26/r25 vs r23/r22 here); stack slots, frame and paired-single sequences (dot in f0) match (logic verified)
 extern "C" long fn_800C2304(NET* self, long node, MTH_tt_Vector3* dir) {
-    MTH_tt_Vector3 v8;
     MTH_tt_Vector3 d;
+    MTH_tt_Vector3 v8;
     NET_tt_Link_* list[100];
     NET_tt_Node_* n = self->Elem(node);
     if (n->obj == 0) return -1;
@@ -241,38 +238,38 @@ extern "C" long fn_800C2304(NET* self, long node, MTH_tt_Vector3* dir) {
             NET_tt_Node_* t = self->Elem(l->rank);
             if (t->obj != 0) {
                 MTH_tt_Vector3* tp = t->obj->pt_GetTranslation(1);
+                register float b, a, c;
                 {
                     register float* _tp = (float*)tp;
                     register float* _np = (float*)np;
                     register float* _d = (float*)&d;
                     asm {
-                        psq_l f1, 0x0(_tp), 0, 0
-                        psq_l f0, 0x0(_np), 0, 0
-                        ps_sub f0, f1, f0
-                        psq_st f0, 0x0(_d), 0, 0
-                        psq_l f1, 0x8(_tp), 1, 0
-                        psq_l f0, 0x8(_np), 1, 0
-                        ps_sub f0, f1, f0
-                        psq_st f0, 0x8(_d), 1, 0
+                        psq_l a, 0x0(_tp), 0, 0
+                        psq_l b, 0x0(_np), 0, 0
+                        ps_sub b, a, b
+                        psq_st b, 0x0(_d), 0, 0
+                        psq_l a, 0x8(_tp), 1, 0
+                        psq_l b, 0x8(_np), 1, 0
+                        ps_sub b, a, b
+                        psq_st b, 0x8(_d), 1, 0
                     }
                 }
                 fn_80033584(&d, &d);
-                register float dot;
                 {
                     register float* _d = (float*)&d;
                     register float* _v = (float*)&v8;
                     asm {
-                        psq_l f1, 0x4(_d), 0, 0
-                        psq_l f0, 0x4(_v), 0, 0
-                        psq_l f2, 0x0(_d), 0, 0
-                        ps_mul f1, f1, f0
-                        psq_l f0, 0x0(_v), 0, 0
-                        ps_madd f0, f2, f0, f1
-                        ps_sum0 dot, f0, f1, f1
+                        psq_l a, 0x4(_d), 0, 0
+                        psq_l b, 0x4(_v), 0, 0
+                        psq_l c, 0x0(_d), 0, 0
+                        ps_mul a, a, b
+                        psq_l b, 0x0(_v), 0, 0
+                        ps_madd b, c, b, a
+                        ps_sum0 b, b, a, a
                     }
                 }
-                if (dot > best) {
-                    best = dot;
+                if (b > best) {
+                    best = b;
                     r = (long)l->rank;
                 }
             }
@@ -349,12 +346,11 @@ extern "C" char* fn_800C28B8(char* pc) {
 }
 
 // Sets the bits 'set' and clears the bits 'clr' in the word at +0x04 of the link (a, b).
-// NONMATCHING: 91.2% flag update scheduling: target computes ~clr with nor and reloads the word (logic verified)
-extern "C" void fn_800C29A0(NET* self, unsigned long a, unsigned long b, unsigned long set, unsigned long clr) {
+extern "C" void fn_800C29A0(NET* self, unsigned long a, unsigned long b, long set, long clr) {
     NET_tt_Link_* l = self->pt_SearchLinkNodeNode(a, b);
     if (l != 0) {
-        l->a4 = l->a4 | set;
-        l->a4 = l->a4 & ~clr;
+        l->a4 |= set;
+        l->a4 &= ~clr;
     }
 }
 
