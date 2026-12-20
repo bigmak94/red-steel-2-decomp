@@ -20,8 +20,8 @@ struct EVE_tt_ListTracks;
 
 extern char lbl_804A807C[0x480];            // engine heap
 extern void* lbl_8054DD80;                  // loader / universe (LOA)
-extern char* lbl_8054DD84;                  // ViD singleton
-extern char* lbl_8054DDF0;                  // VM universe: queue at +0x2380C, next head at +0x23810
+extern void* lbl_8054DD84;                  // ViD singleton
+extern void* lbl_8054DDF0;                  // VM universe: queue at +0x2380C, next head at +0x23810
 extern long lbl_8054DE78;                   // loader re-entry flag
 extern float lbl_8054F060;                  // 0.0f
 
@@ -30,12 +30,13 @@ extern "C" long fn_8007E2C0();              // pop long
 extern "C" float fn_8007F238();             // pop float
 extern "C" void fn_8007E434(long v);        // push long
 
-extern "C" void* fn_80076DE4(char*, char*, unsigned long, unsigned long);
+extern "C" unsigned long fn_80076DE4(void* universe, void* table, unsigned short type, unsigned long index);
 extern "C" void fn_80083274(ACT*, unsigned char, unsigned short, long);
 extern "C" void fn_80083370(char* self, unsigned long id);
-extern "C" long fn_80083464(char* self, unsigned long id, float f, unsigned long a5, unsigned long a6,
-                            unsigned long a7, unsigned long idx, unsigned long a9);
-extern "C" long fn_80083744(char* self, unsigned long id, unsigned long a3, unsigned long a4, unsigned long a5, float f);
+// Narrow parameter types: the original converts the arguments at the call (moves first, then clrlwi).
+extern "C" long fn_80083464(char* self, unsigned short id, float f, unsigned char a5, unsigned char a6,
+                            unsigned char a7, long idx, long a9);
+extern "C" long fn_80083744(char* self, unsigned short id, unsigned char a3, long a4, long a5, float f);
 
 // heap / loader
 extern "C" char* fn_80007368(void* heap);
@@ -70,7 +71,7 @@ struct OBJ {
 struct MorphContext {
     void SaveTargets();
 };
-extern "C" void __ct__12MorphContextFv(void* self);
+extern "C" void* __ct__12MorphContextFv(void* self);   // returns this
 extern "C" void* __ct__12ACT_MorphKitFv(void* self);
 
 struct ACT_MorphKit {
@@ -93,23 +94,23 @@ struct ACT {
 
 // Resolve the pending request packed in the state word (the common prologue of every mix native).
 // The store is written in each branch, as the target does.
-#define ACT_MIX_RESOLVE_PENDING()                                                 \
-    {                                                                             \
-        char* s_ = lbl_8054DDF0 + 0x20000;                                        \
-        unsigned long v_ = U32(s_, 0x380C);                                       \
-        if (v_ & 1) {                                                             \
-            if (v_ & 0x10000) {                                                   \
-                char* m_ = PTR(lbl_8054DD84, 0xc) + 0x18;                         \
-                unsigned long t_ = (v_ & 0xFFFF0000) >> 17;                       \
-                unsigned short x_ = (unsigned short)(((unsigned long)(unsigned short)v_) >> 1); \
-                U32(lbl_8054DDF0, 0x2380C) = (unsigned long)fn_80076DE4(lbl_8054DD84, m_, t_, x_); \
-            } else {                                                              \
-                char* m_ = PTR(s_, 0x3804) + 0x2c;                                \
-                unsigned long t_ = (v_ & 0xFFFF0000) >> 17;                       \
-                unsigned short x_ = (unsigned short)(((unsigned long)(unsigned short)v_) >> 1); \
-                U32(lbl_8054DDF0, 0x2380C) = (unsigned long)fn_80076DE4(lbl_8054DD84, m_, t_, x_); \
-            }                                                                     \
-        }                                                                         \
+#define ACT_MIX_RESOLVE_PENDING()                                                                 \
+    {                                                                                             \
+        char* s_ = (char*)lbl_8054DDF0 + 0x20000;                                                 \
+        unsigned long v_ = U32(s_, 0x380C);                                                       \
+        if (v_ & 1) {                                                                             \
+            if (v_ & 0x10000) {                                                                   \
+                U32(lbl_8054DDF0, 0x2380C) = (unsigned long)fn_80076DE4(lbl_8054DD84,             \
+                                 PTR(lbl_8054DD84, 0xc) + 0x18,                                   \
+                                 (v_ & 0xFFFF0000) >> 17,                                         \
+                                 (unsigned short)(((unsigned long)(unsigned short)v_) >> 1));     \
+            } else {                                                                              \
+                U32(lbl_8054DDF0, 0x2380C) = (unsigned long)fn_80076DE4(lbl_8054DD84,             \
+                                 PTR(s_, 0x3804) + 0x2c,                                          \
+                                 (v_ & 0xFFFF0000) >> 17,                                         \
+                                 (unsigned short)(((unsigned long)(unsigned short)v_) >> 1));     \
+            }                                                                                     \
+        }                                                                                         \
     }
 
 // Dequeue the current mix target (the next one moves into its place).
@@ -238,11 +239,16 @@ extern "C" long fn_80088E2C() { return 1; }
 extern "C" long fn_80088E34() { return 0x90; }
 
 // ---- 0x80088E3C: LOA callback for an ACT record (ACT::p_Callback_LoadACI), returns the new ACT or 0
-// NONMATCHING: 97% register/stack schedule around the LOA callback chain; logic verified
+// Object with a virtual destroy at slot 0 (+0x8 with the two header words).
+struct ACT_VObj {
+    virtual void Destroy(long flag);
+};
+
 extern "C" char* fn_80088E3C(LOA_tt_Ref* ref) {
-    MEM_M_PushExt(1);
+    long res;
     long cnt;
-    long res = fn_8003101C(lbl_8054DD80, ref, &cnt, 0, 0, -1);
+    MEM_M_PushExt(1);
+    res = fn_8003101C(lbl_8054DD80, ref, &cnt, 0, 0, -1);
     if (res == 0) {
         MEM_M_PopExt();
         return 0;
@@ -255,10 +261,7 @@ extern "C" char* fn_80088E3C(LOA_tt_Ref* ref) {
     res = fn_801216E8(obj, res, PTR(ref, 0x4));
     if (res == 0) {
         if (obj) {
-            // vtable slot 2 (+0x8) with argument 1
-            typedef void (*VFn)(char*, long);
-            VFn f = (VFn)(*(void***)obj)[2];
-            f(obj, 1);
+            ((ACT_VObj*)obj)->Destroy(1);           // vtable +0x8 (first virtual): delete
         }
         MEM_M_PopExt();
         return 0;
@@ -272,11 +275,11 @@ extern "C" char* fn_80088E3C(LOA_tt_Ref* ref) {
     if (U16(obj, 0x8) >= 1) {
         unsigned long h2 = fn_8002CCDC(&res, 2, 0, 0);
         if (h2 != 0) {
-            fn_800312A4(h2, (void**)(obj + 0x24), (void (*)(LOA_tt_Ref*))&ACT::p_Callback_LoadAck, 0, 0);
+            fn_800312A4(h2, (void**)(obj + 0x24), (void (*)(LOA_tt_Ref*))&ACT::p_Callback_LoadMpk, 0, 0);
             if (PTR(obj, 0xE4) == 0) {
                 char* hdr = fn_80007368(lbl_804A807C);
                 char* mc = (char*)fn_800400DC(lbl_804A807C, 0x1028, PTR(hdr, 0x24));
-                if (mc) __ct__12MorphContextFv(mc);
+                if (mc) mc = (char*)__ct__12MorphContextFv(mc);
                 PTR(obj, 0xE4) = mc;
                 *(char**)PTR(obj, 0xE4) = obj;
             }
@@ -298,32 +301,33 @@ long ACT::Load(OBJ* o, unsigned long ul, void** pp) {
 }
 
 // ---- 0x8008905C: ACT::AfterLoading() - for every owner entry, destroy and re-link the EVE track lists
-// NONMATCHING: 98% loop reload order; logic verified
 void ACT::AfterLoading() {
     char* self = (char*)this;
+    char* owner;
+    unsigned long i;
+    unsigned long j;
     if (PTR(self, 0x20) == 0) return;
     MEM_M_PushExt(1);
-    for (unsigned long i = 0; i < 0x200; i++) {
-        char* owner = ((char**)PTR(self, 0x20))[i];
+    for (i = 0; i < 0x200; i++) {
+        owner = ((char**)PTR(self, 0x20))[i];
         if (owner == 0) continue;
         if (fn_80025844(PTR(self, 0x20) + 0x800, i) != 0) continue;
-        unsigned long off = 0;
-        for (unsigned long j = 0; j < U8(owner, 0x140); j++, off += 0x14) {
-            if (PTR(owner, off) == 0) continue;
+        for (j = 0; j < U8(owner, 0x140); j++) {
+            if (PTR(owner, j * 0x14) == 0) continue;
             if ((U8(owner, 0x142) & 4) == 0) {
-                if ((U32(PTR(owner, off), 8) & 8) == 0) {
-                    EVE::DestroySpecificContentTrl((EVE_tt_ListTracks*)PTR(owner, off));
-                    U32(PTR(owner, off), 8) |= 8;
-                    U32(PTR(owner, off), 8) &= ~1ul;
+                if ((U32(PTR(owner, j * 0x14), 8) & 8) == 0) {
+                    EVE::DestroySpecificContentTrl((EVE_tt_ListTracks*)PTR(owner, j * 0x14));
+                    U32(PTR(owner, j * 0x14), 8) |= 8;
+                    U32(PTR(owner, j * 0x14), 8) &= ~1ul;
                 }
             } else {
-                if ((U32(PTR(owner, off), 8) & 0x10) == 0) {
-                    EVE::DestroySpecificContentTrl((EVE_tt_ListTracks*)PTR(owner, off));
-                    U32(PTR(owner, off), 8) |= 0x10;
-                    U32(PTR(owner, off), 8) &= ~1ul;
+                if ((U32(PTR(owner, j * 0x14), 8) & 0x10) == 0) {
+                    EVE::DestroySpecificContentTrl((EVE_tt_ListTracks*)PTR(owner, j * 0x14));
+                    U32(PTR(owner, j * 0x14), 8) |= 0x10;
+                    U32(PTR(owner, j * 0x14), 8) &= ~1ul;
                 }
             }
-            EVE::AfterLoadingTrl((EVE_tt_ListTracks*)PTR(owner, off));
+            EVE::AfterLoadingTrl((EVE_tt_ListTracks*)PTR(owner, j * 0x14));
         }
     }
     MEM_M_PopExt();
@@ -357,54 +361,60 @@ void ACT::ApplyAlways() {
 }
 
 // ---- 0x8008929C: rebuild the per-matrix table of the morph slot (stride 0x90) from its owner's object list
-// NONMATCHING: 91% alloc/matrix-copy block layout (556 vs 564 bytes); logic verified
+// NONMATCHING: 99.9% allocation size in r24 instead of r26 (shares the strength-reduced i*0x90 in the target)
 extern "C" long fn_8008929C(char* self) {
+    char* list;
+    unsigned long count;
+    char* e;
+    unsigned long parent;
+    long saved;
+    unsigned long i;
     char* r4 = PTR(self, 0x30);
     if (U32(r4, 0) != 0) {
-        char* r30;
         if (U32(r4, 0x30) & 4) {
-            if (U16(r4, 0x28) != 0) return 0;
-            r4 = PTR(r4, 0x2c);
-            r30 = PTR(r4, 0x28);
+            if (U16(r4, 0x28) == 0) {
+                r4 = PTR(r4, 0x2c);
+                list = PTR(r4, 0x28);
+            } else {
+                return 0;
+            }
         } else {
-            r30 = PTR(self, 0x28);
+            list = PTR(self, 0x28);
         }
-        unsigned long r31 = r30 ? U32(r30, 0x30) : 0;
-        if (U32(self, 0x108) < r31) {
+        count = list ? U32(list, 0x30) : 0;
+        if (U32(self, 0x108) < count) {
             char* old = PTR(self, 0x104);
-            U32(self, 0x108) = r31;
+            U32(self, 0x108) = count;
             if (old) fn_800403C4(lbl_804A807C, old);
-            unsigned long r26 = U32(self, 0x108) * 0x90;
-            unsigned long* tbl = fn_802CC540(0);
-            unsigned long idx = U32(lbl_804A807C, 0x388);
-            unsigned long ent = tbl ? tbl[idx] : 0;
-            void* user = PTR(lbl_804A807C + ent * 0x2c, 0x3c);
-            PTR(self, 0x104) = (char*)fn_800400DC(lbl_804A807C, r26, user);
+            unsigned long size = U32(self, 0x108) * 0x90;
+            unsigned long* t = fn_802CC540(0);
+            char* heap = lbl_804A807C;
+            unsigned long k = (t != 0) ? t[*(unsigned long*)(heap + 0x388)] : 0;
+            PTR(self, 0x104) = (char*)fn_800400DC(heap, size, *(void**)(heap + k * 0x2C + 0x3C));
         }
-        if (PTR(self, 0x104) != 0 && r30 != 0) {
-            long saved = lbl_8054DE78;
+        if (PTR(self, 0x104) != 0 && list != 0) {
+            saved = lbl_8054DE78;
             lbl_8054DE78 = 1;
-            unsigned long off = 0;
-            for (unsigned long i = 0; i < r31; i++, off += 0x90) {
-                char* e = *(char**)(PTR(r30, 0x24) + i * U32(r30, 0x28));
+            for (i = 0; i < count; i++) {
+                e = *(char**)(PTR(list, 0x24) + i * U32(list, 0x28));
                 char* node = PTR(e, 0x8);
-                unsigned long r25 = node ? U32(node, 4) : 0;
-                if (r25 != fn_800858D8(e)) {
+                parent = node ? U32(node, 4) : 0;
+                if (parent != fn_800858D8(e)) {
                     if (fn_800858D8(e) != 0) {
                         MTH_tt_TrMatrix inv;
                         MTH_TrMatrixInvert(&inv, (const MTH_tt_TrMatrix*)fn_8006D108((void*)fn_800858D8(e), 1, 1));
-                        MTH_TrMatrixMul((MTH_tt_TrMatrix*)(PTR(self, 0x104) + off),
+                        MTH_TrMatrixMul((MTH_tt_TrMatrix*)(PTR(self, 0x104) + i * 0x90),
                                         (const MTH_tt_TrMatrix*)fn_8006D108(e, 1, 1), &inv);
                     }
                 } else {
                     node = PTR(e, 0x8);
                     if (node != 0) {
-                        if (U32(node, 8) & 0x8000) ((OBJ*)e)->HieComputeLocalWithGlobal();
+                        if (U32(node, 8) & 0x10000) ((OBJ*)e)->HieComputeLocalWithGlobal();
+                        node = PTR(e, 0x8);
+                        char* src = node ? PTR(node, 0xc) : 0;
+                        char* dst = PTR(self, 0x104) + i * 0x90;
+                        if (dst != src) memcpy(dst, src, 0x90);
                     }
-                    node = PTR(e, 0x8);
-                    char* src = node ? PTR(node, 0xc) : 0;
-                    char* dst = PTR(self, 0x104) + off;
-                    if (dst != src) memcpy(dst, src, 0x90);
                 }
             }
             lbl_8054DE78 = saved;
@@ -866,7 +876,6 @@ long ACT_MixAdd_C(ACT* a, long x, long y, float f, long z, long w) {
 }
 
 // ---- 0x8008AA78: script native for ACT_MixAdd (4 longs + float, pushes the result)
-// NONMATCHING: 88.5% resolve-prologue addis/branch-order schedule and late x-cast move; logic verified
 extern "C" char* fn_8008AA78(char* pc) {
     ACT_MIX_RESOLVE_PENDING();
     ACT* a;
@@ -876,8 +885,7 @@ extern "C" char* fn_8008AA78(char* pc) {
     float f = fn_8007F238();
     long y = fn_8007E2C0();
     long x = fn_8007E2C0();
-    long r = fn_80083464((char*)a, (unsigned short)x, f, (unsigned char)y, (unsigned char)z, (unsigned char)w, 0, 0);
-    fn_8007E434(r);
+    fn_8007E434(ACT_MixAdd_C(a, x, y, f, z, w));
     return pc + 4;
 }
 
@@ -887,7 +895,6 @@ long ACT_MixSetAt_C(ACT* a, long x, long y, float f, long z, long w) {
 }
 
 // ---- 0x8008ABA4: script native for ACT_MixSetAt (4 longs + float, pushes the result)
-// NONMATCHING: 85.9% resolve-prologue addis/branch-order schedule and late x-cast move; logic verified
 extern "C" char* fn_8008ABA4(char* pc) {
     ACT_MIX_RESOLVE_PENDING();
     ACT* a;
@@ -899,13 +906,11 @@ extern "C" char* fn_8008ABA4(char* pc) {
     float f = fn_8007F238();
     long y = fn_8007E2C0();
     long x = fn_8007E2C0();
-    long r = fn_80083744((char*)a, (unsigned short)x, (unsigned char)y, z, w, f);
-    fn_8007E434(r);
+    fn_8007E434(ACT_MixSetAt_C(a, x, y, f, z, w));
     return pc + 4;
 }
 
 // ---- 0x8008ACBC: script native for the indexed mix add (5 longs + float, pushes the result)
-// NONMATCHING: 87.0% resolve-prologue addis/branch-order schedule and argument move order; logic verified
 extern "C" char* fn_8008ACBC(char* pc) {
     ACT_MIX_RESOLVE_PENDING();
     ACT* a;
@@ -927,7 +932,6 @@ void ACT_MixOff_C(ACT* a, long id) {
 }
 
 // ---- 0x8008ADEC: script native for ACT_MixOff (one long, no push)
-// NONMATCHING: 91.0% resolve-prologue addis/branch-order schedule; logic verified
 extern "C" char* fn_8008ADEC(char* pc) {
     ACT* a;
     ACT_MIX_RESOLVE_PENDING();
@@ -943,7 +947,6 @@ void ACT_MixChannelAdd_C(ACT* a, long x, long y) {
 }
 
 // ---- 0x8008AED8: script native for ACT_MixChannelAdd (two longs, no push)
-// NONMATCHING: 92% resolve-prologue and tail schedule; logic verified
 extern "C" char* fn_8008AED8(char* pc) {
     ACT_MIX_RESOLVE_PENDING();
     ACT* a;

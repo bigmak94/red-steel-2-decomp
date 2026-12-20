@@ -35,7 +35,7 @@ extern char lbl_804A807C[0x480];         // engine heap
 extern char lbl_804B297C[];              // TXT dialog global
 extern long lbl_8054DE40;                // LOD enable flag
 
-extern "C" unsigned long fn_80076DE4(void* universe, void* table, unsigned long type, unsigned long index);
+extern "C" unsigned long fn_80076DE4(void* universe, void* table, unsigned short type, unsigned long index);
 extern "C" long fn_8007E2C0();           // pop long
 extern "C" float fn_8007F238();          // pop float
 extern "C" void fn_8007E434(long v);     // push long
@@ -49,42 +49,41 @@ extern unsigned long lbl_8054DE24;       // vector stack: count
 
 // Resolve the pending handle (see header), then take the current handle and dequeue the pending one.
 #define SKL_RESOLVE() { \
-    char* s_ = (char*)lbl_8054DDF0; \
-    unsigned long v_ = *(unsigned long*)(s_ + 0x2380c); \
+    char* s_ = (char*)lbl_8054DDF0 + 0x20000; \
+    unsigned long v_ = *(unsigned long*)(s_ + 0x380c); \
     if (v_ & 1) { \
         if (v_ & 0x10000) { \
-            unsigned short ix_ = (unsigned short)((v_ & 0xffff) >> 1); \
-            unsigned long ty_ = (v_ & 0xffff0000) >> 17; \
-            *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DD84 + 0xc) + 0x18, ty_, ix_); \
+            *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DD84 + 0xc) + 0x18, (v_ & 0xffff0000) >> 17, (unsigned short)((v_ & 0xffff) >> 1)); \
         } else { \
-            unsigned short ix_ = (unsigned short)((v_ & 0xffff) >> 1); \
-            unsigned long ty_ = (v_ & 0xffff0000) >> 17; \
-            *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)(s_ + 0x23804) + 0x2c, ty_, ix_); \
+            *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)(s_ + 0x3804) + 0x2c, (v_ & 0xffff0000) >> 17, (unsigned short)((v_ & 0xffff) >> 1)); \
         } \
     } \
 }
 #define SKL_TAKE(dst) { SKL_RESOLVE(); dst = (SKL*)*(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c); *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = *(unsigned long*)((char*)lbl_8054DDF0 + 0x23810); }
 #define SKL_DROP() { SKL_RESOLVE(); U32(lbl_8054DDF0, 0x2380c) = U32(lbl_8054DDF0, 0x23810); }
 
-// Virtual calls on the wrapper object: its vtable pointer is at +0x4, slot k at vtable + 8 + 4k.
-#define SKL_VT4(o) (*(char**)((char*)(o) + 4))
-#define SKL_VCALL4_1(o, off, a)    ((void (*)(void*, void*))(*(void**)(SKL_VT4(o) + (off))))((o), (a))
-#define SKL_VCALL4_2(o, off, a, b) ((void (*)(void*, void*, void*))(*(void**)(SKL_VT4(o) + (off))))((o), (a), (b))
+// The wrapper's object (vtable pointer at +0x4, behind one data word) and its two virtuals used here: slot 11 fills a
+// 24-byte record (two vectors), slot 2 takes that record and a second one whose first vector is the caller's.
+struct SKL_WBase { long w0; };
+class SKL_Wrap : public SKL_WBase { public:
+    virtual void v0(); virtual void v1(); virtual void v2(MTH_tt_Vector3* a, MTH_tt_Vector3* b); virtual void v3();
+    virtual void v4(); virtual void v5(); virtual void v6(); virtual void v7(); virtual void v8(); virtual void v9();
+    virtual void v10(); virtual void v11(MTH_tt_Vector3* out);
+};
+struct SKL_VecPair { MTH_tt_Vector3 a; MTH_tt_Vector3 b; };
 
-// NONMATCHING: 93% temporary vector stack slots differ (target frame 0x40), vptr reloaded per call
 extern "C" void fn_800FB588(SKL* s, MTH_tt_Vector3* v) {
     char* w = s->p94;
     if (w) {
-        char* o = PTR(w, 0x4);
-        MTH_tt_Vector3 t1;
-        MTH_tt_Vector3 t2;
-        SKL_VCALL4_1(o, 0x34, &t1);
-        MTH_M_VecCopy(&t2, v);
-        SKL_VCALL4_2(o, 0x10, &t1, &t2);
+        SKL_Wrap* o = *(SKL_Wrap**)(w + 4);
+        SKL_VecPair t2;
+        SKL_VecPair t1;
+        o->v11((MTH_tt_Vector3*)&t1);
+        MTH_M_VecCopy((MTH_tt_Vector3*)&t2, v);
+        o->v2((MTH_tt_Vector3*)&t1, (MTH_tt_Vector3*)&t2);
     }
 }
 
-// NONMATCHING: 91% resolve block base register (addis r3 vs r4), arg order
 extern "C" SKL* fn_800FB60C(SKL* s) {
     SKL* cur;
     SKL_TAKE(cur);
@@ -94,20 +93,19 @@ extern "C" SKL* fn_800FB60C(SKL* s) {
     return (SKL*)((char*)s + 4);
 }
 
-// NONMATCHING: 93% temporary vector stack slots differ (target frame 0x40), vptr reloaded per call
+// Same body as fn_800FB588, but the target frame here holds two vectors plus 24 spare bytes (a three-vector record).
+struct SKL_VecTriple { MTH_tt_Vector3 a; MTH_tt_Vector3 b; MTH_tt_Vector3 c; };
 extern "C" void fn_800FB6E8(SKL* s, MTH_tt_Vector3* v) {
     char* w = s->p94;
     if (w) {
-        char* o = PTR(w, 0x4);
-        MTH_tt_Vector3 t1;
-        MTH_tt_Vector3 t2;
-        SKL_VCALL4_1(o, 0x34, &t1);
-        MTH_M_VecCopy(&t2, v);
-        SKL_VCALL4_2(o, 0x10, &t1, &t2);
+        SKL_Wrap* o = *(SKL_Wrap**)(w + 4);
+        SKL_VecTriple t;
+        o->v11(&t.a);
+        MTH_M_VecCopy(&t.b, v);
+        o->v2(&t.a, &t.b);
     }
 }
 
-// NONMATCHING: 91% resolve block base register (addis r3 vs r4), arg order
 extern "C" SKL* fn_800FB76C(SKL* s) {
     SKL* cur;
     SKL_TAKE(cur);
@@ -121,7 +119,6 @@ extern "C" SKL* fn_800FB76C(SKL* s) {
 // is broken on purpose: an earlier definition would be inlined into fn_800FB870).
 char* SKL_ObjGetByChannel_C(SKL* s, long channel);
 
-// NONMATCHING: 91% resolve block base register (addis r3 vs r4), arg order
 extern "C" SKL* fn_800FB870(SKL* s) {
     SKL* cur;
     SKL_TAKE(cur);
@@ -137,7 +134,6 @@ char* SKL_ObjGetByChannel_C(SKL* s, long channel) {
 
 unsigned short SKL_GetNumChannels_C(SKL* s) { return s->u4c; }
 
-// NONMATCHING: 90% resolve block base register (addis r3 vs r4), arg order
 extern "C" SKL* fn_800FB954(SKL* s) {
     SKL* cur;
     SKL_TAKE(cur);
@@ -145,7 +141,6 @@ extern "C" SKL* fn_800FB954(SKL* s) {
     return (SKL*)((char*)s + 4);
 }
 
-// NONMATCHING: 92% resolve base register and vector-stack push scheduling
 extern "C" SKL* fn_800FBA24(SKL* s) {
     MTH_tt_Vector3 v;                    // the target reads this frame slot without writing it first
     SKL_RESOLVE();
@@ -166,8 +161,14 @@ extern "C" SKL* fn_800FBA24(SKL* s) {
     return (SKL*)((char*)s + 4);
 }
 
+// Pool member with a virtual at slot 14 (vtable + 0x40).
+class SKL_PoolItem { public:
+    virtual void v0(); virtual void v1(); virtual void v2(); virtual void v3(); virtual void v4(); virtual void v5();
+    virtual void v6(); virtual void v7(); virtual void v8(); virtual void v9(); virtual void v10(); virtual void v11();
+    virtual void v12(); virtual void v13(); virtual void v14();
+};
+
 // Calls fn_80076DE4 for each slot's pool (index 0x1A) and runs the virtual at +0x40 on every match.
-// NONMATCHING: 99% virtual call base register (lwz r4 vs r12)
 extern "C" void fn_800FBB2C(SKL* s) {
     char* slot;
     unsigned long i;
@@ -175,16 +176,17 @@ extern "C" void fn_800FBB2C(SKL* s) {
         slot = *(char**)(s->p24 + i * s->u28);
         if (slot) {
             unsigned long gen = 1;
-            char* it = (char*)fn_80076DE4(lbl_8054DD84, slot + 0x2c, 0x1a, 0);
+            SKL_PoolItem* it = (SKL_PoolItem*)fn_80076DE4(lbl_8054DD84, slot + 0x2c, 0x1a, 0);
             while (it) {
-                ((void (*)(void*))(*(void**)(*(char**)it + 0x40)))(it);
-                it = (char*)fn_80076DE4(lbl_8054DD84, slot + 0x2c, 0x1a, gen++);
+                it->v14();
+                unsigned long k = gen;
+                gen++;
+                it = (SKL_PoolItem*)fn_80076DE4(lbl_8054DD84, slot + 0x2c, 0x1a, k);
             }
         }
     }
 }
 
-// NONMATCHING: 90% resolve block base register (addis r3 vs r4)
 extern "C" SKL* fn_800FBBD0(SKL* s) {
     SKL* cur;
     SKL_TAKE(cur);
@@ -202,7 +204,6 @@ extern "C" void fn_800FBC9C(SKL* s, long mode) {
     }
 }
 
-// NONMATCHING: 91% resolve block base register (addis r3 vs r4)
 extern "C" SKL* fn_800FBCF4(SKL* s) {
     SKL* cur;
     SKL_TAKE(cur);
@@ -220,7 +221,6 @@ extern "C" SKL* fn_800FBDDC(SKL* s) {
     return (SKL*)((char*)s + 4);
 }
 
-// NONMATCHING: 91% resolve block base register (addis r3 vs r4)
 extern "C" SKL* fn_800FBE18(SKL* s) {
     SKL_DROP();
     fn_8007F238();
@@ -231,7 +231,6 @@ extern "C" SKL* fn_800FBE18(SKL* s) {
     return (SKL*)((char*)s + 4);
 }
 
-// NONMATCHING: 90% resolve block base register (addis r3 vs r4)
 extern "C" SKL* fn_800FBEF0(SKL* s) {
     SKL_DROP();
     fn_8007F238();
@@ -240,7 +239,6 @@ extern "C" SKL* fn_800FBEF0(SKL* s) {
     return (SKL*)((char*)s + 4);
 }
 
-// NONMATCHING: 90% resolve block base register (addis r3 vs r4)
 extern "C" SKL* fn_800FBFC0(SKL* s) {
     SKL_DROP();
     fn_8007E2C0();
@@ -248,7 +246,6 @@ extern "C" SKL* fn_800FBFC0(SKL* s) {
     return (SKL*)((char*)s + 4);
 }
 
-// NONMATCHING: 90% resolve block base register (addis r3 vs r4)
 extern "C" SKL* fn_800FC08C(SKL* s) {
     SKL_DROP();
     fn_8007F238();
@@ -267,7 +264,6 @@ extern "C" void fn_800FC15C(SKL* s, unsigned long v) {
     }
 }
 
-// NONMATCHING: 91% resolve block base register (addis r3 vs r4)
 extern "C" SKL* fn_800FC198(SKL* s) {
     SKL* cur;
     SKL_TAKE(cur);
@@ -282,7 +278,8 @@ extern "C" void fn_80025120(void* self);
 extern "C" void fn_80025044(void* self, long flags);
 extern "C" void fn_800403C4(void* heap, void* p);
 extern "C" void fn_80025B18(void* table, unsigned long key, void* item);
-extern "C" long fn_800FC36C(char* self, unsigned long key);
+struct SKL_DSelf;
+extern "C" long fn_800FC36C(SKL_DSelf* self, unsigned long key);
 
 struct TXT_tt_DialogItem_;
 
@@ -312,10 +309,10 @@ TXT::DIAL_Context::DIAL_Context() {
     fn_800258C0(this, 4, 10, 0);
 }
 
-// NONMATCHING: 92% base dtor call lacks the redundant null check, no trailing mr r3 return
+// The base-class destructor call (fn_80025044, flag 0) keeps its own null test on `this`.
 TXT::DIAL_Context::~DIAL_Context() {
     fn_80025120(this);
-    fn_80025044(this, 0);
+    if (this) fn_80025044(this, 0);
 }
 
 void TXT::GlobalSetDialogItem(TXT_tt_DialogItem_* item) {
@@ -323,15 +320,17 @@ void TXT::GlobalSetDialogItem(TXT_tt_DialogItem_* item) {
     fn_80025B18(lbl_804B297C, *(unsigned long*)item, &p);
 }
 
-// NONMATCHING: 95% inner loop register allocation (target reloads the slot pointer each pass)
-extern "C" long fn_800FC36C(char* self, unsigned long key) {
-    if (U32(self, 0x2c)) return 1;
-    unsigned long n = U32(self, 0x28);
-    for (unsigned long i = 0; i < n; i++) {
-        char* e = *(char**)(PTR(self, 0x24) + i * 4);
-        unsigned long m = U32(e, 0x4);
+// Is `key` registered? Returns 1 when the flag word at +0x2C is set, else when any record of any entry holds it.
+struct SKL_DRec { unsigned long key; char pad[0x9c]; };                              // 0xA0-byte record, key first
+struct SKL_DEnt { char p0[4]; unsigned long n; SKL_DRec* recs; };                    // entry: record count, records
+struct SKL_DSelf { char p0[0x24]; SKL_DEnt** tab; unsigned long n; unsigned long f2c; };
+extern "C" long fn_800FC36C(SKL_DSelf* self, unsigned long key) {
+    unsigned long i;
+    if (self->f2c) return 1;
+    for (i = 0; i < self->n; i++) {
+        unsigned long m = self->tab[i]->n;
         for (unsigned long j = 0; j < m; j++) {
-            if (key == U32(PTR(e, 0x8), j * 0xa0)) return 1;
+            if (key == self->tab[i]->recs[j].key) return 1;
         }
     }
     return 0;
