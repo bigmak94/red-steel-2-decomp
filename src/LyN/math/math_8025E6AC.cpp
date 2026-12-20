@@ -54,10 +54,9 @@ extern "C" void* fn_800404E8(void* heap, void* p, unsigned long size);
 extern "C" void fn_8022A8A8(void* p);
 extern "C" void fn_8022ABB4(void* p);
 extern "C" void fn_8027DA78(void* root, void* p);
-extern "C" void fn_8027D944(void* root, void* p);
+extern "C" void fn_8027D944(void* root, void* big, void* p);
 extern "C" void MTH_CurveDestroyFile__FP12MTH_tt_Curve(void* curve);
 extern "C" void* memset(void* d, int c, unsigned long n);
-// NONMATCHING: 97.7% element loop register use
 extern "C" void fn_8025E7BC(void* self);
 
 // K3D_VisualInstance (only the offsets read in this file)
@@ -65,7 +64,9 @@ class K3D_VisualInstance {
 public:
     char p0[0x10];
     void* w10;                              // +0x10 (set by K3D_PARticule::Reinit)
-    char p14[0xBC - 0x14];
+    char p14[0x28 - 0x14];
+    char m28[0x40];                         // +0x28 world matrix (MTH_tt_TrMatrix)
+    char p68[0xBC - 0x68];
     unsigned long w0BC;                     // +0xBC
     unsigned long w0C0;                     // +0xC0
     unsigned long w0C4;                     // +0xC4
@@ -118,7 +119,6 @@ struct PAR_Sub {
 struct PAR_Elem {
     char p0[8];
     unsigned long w8;                       // +0x08 flag
-    char pC[4];
     struct K3D_material* mat0C;             // +0x0C
     char p10[0x2C - 0x10];
     PAR_Sub* sub2C;                         // +0x2C
@@ -177,30 +177,27 @@ extern "C" unsigned long fn_8025E6F0() {
 }
 
 // K3D_PARticule::Render
-// NONMATCHING: 97.1% root-field reloads and the vertex-format call scheduling
 void K3D_PARticule::Render(K3D_VisualInstance* vi) {
-    if (n1B4 == 0) return;
-    if (buf1BC != 0) {
-        R_PV(0x430) = vi;
-        K3D_VisualInstance* cur = (K3D_VisualInstance*)R_PV(0x430);
-        R_U32(0x428) = cur ? cur->bCC : 0;
-        if (vf1A0 == 0) vf6();
-        R_U32(0x41C) &= 0xF3F9F7E3UL;
-        R_U32(0x420) = R_U32(0x424);
-        fn_8025E7BC(this);
-        R_PV(0x430) = 0;
-    }
+    if (n1B4 == 0 || buf1BC == 0) return;
+    R_PV(0x430) = vi;
+    R_U32(0x428) = R_PV(0x430) ? ((K3D_VisualInstance*)R_PV(0x430))->bCC : 0;
+    if (vf1A0 == 0) vf6();
+    R_U32(0x41C) &= 0xF3F9F7E3UL;
+    R_U32(0x420) = R_U32(0x424);
+    fn_8025E7BC(this);
+    R_PV(0x430) = 0;
 }
 
 // fn_8025E7BC: K3D_PARticule::DrawElements (every element of the table, vertex format chosen by its flags)
-// NONMATCHING: 97.7% element loop register use
 extern "C" void fn_8025E7BC(void* self_) {
     K3D_PARticule* self = (K3D_PARticule*)self_;
-    for (unsigned long i = 0, off = 0; i < self->n1B4; i++, off += 4) {
-        PAR_Elem* e = *(PAR_Elem**)((char*)self->buf1BC + off);
+    PAR_Elem* e;
+    unsigned long i;
+    for (i = 0; i < self->n1B4; i++) {
+        e = (PAR_Elem*)self->buf1BC[i];
         if (e == 0) continue;
+        if (e->sub2C == 0 || e->sub2C->w284 != 0) continue;
         PAR_Sub* sub = e->sub2C;
-        if (sub == 0 || sub->w284 != 0) continue;
         if (sub->w54 & 1) {
             K3D_VFMGR->SetVertexFormat(&self->vf168, self->vf1A0);
         } else if ((sub->w240 & 0x200000) && sub->w294 != 0) {
@@ -237,7 +234,7 @@ class K3D_PArticleModel {
 public:
     void Destroy(unsigned long del);
     void ClearParticleModel();
-    void DestroyPhaseContent(PAR_tt_Phase* ph);
+    static void DestroyPhaseContent(PAR_tt_Phase* ph);
     void Reinit(K3D_VisualInstance* vi);
     void SetAutoStopLoop(float f);
     void SetAutoStopCount(unsigned long n);
@@ -270,6 +267,23 @@ public:
     void* m24C;                             // +0x24C phase table (0xE4 each)
 };
 
+struct PAR_tt_Phase {                       // 0xE4 bytes, table at K3D_PArticleModel+0x24C
+    unsigned short h00;                     // +0x00
+    unsigned short h02;                     // +0x02
+    float f04;                              // +0x04
+    float f08;                              // +0x08
+    unsigned long col0C[8];                 // +0x0C colours (byte-swapped on load)
+    unsigned long col2C[8];                 // +0x2C colours
+    float f4C, f50, f54, f58, f5C, f60;     // +0x4C .. +0x60
+    MTH_tt_Curve* cv64[22];                 // +0x64 .. +0xB8 curves
+    unsigned short hBC[8];                  // +0xBC .. +0xCA
+    unsigned short hCC;                     // +0xCC (not loaded)
+    unsigned short hCE;                     // +0xCE
+    unsigned short hD0;                     // +0xD0
+    unsigned short hD2;                     // +0xD2 (version >= 14)
+    MTH_tt_Curve* cvD4[4];                  // +0xD4 .. +0xE0 curves
+};
+
 static inline void MC_Free(MTH_tt_Curve*& c) {
     MTH_CurveDestroyFile__FP12MTH_tt_Curve(c);
     c = 0;
@@ -282,7 +296,6 @@ static inline void PH_Free(char* p, unsigned long off) {
 
 // K3D_PArticleModel constructor (0x8025E8DC): zero the object, set the defaults in asm order, return this.
 // The 1-argument helpers are called through casts because the asm passes no float arguments to them.
-// NONMATCHING: 97.2% float register allocation for the constants and the 0x214 call
 struct MTH_tt_Box;
 struct MTH_tt_Sphere;
 struct MTH_tt_Cylinder;
@@ -424,7 +437,10 @@ extern "C" void* __ct__17K3D_PArticleModelFv(void* p) {
     CT_H(0x2A8, 1);
     CT_H(0x2AA, 1);
     CT_F(0x2A4, 0.5f);
-    CT_W(0x18, ((0xC42F5UL & ~0x4UL) & ~0x80UL) | 0x01000000UL);
+    CT_W(0x18, 0xC42F5UL);
+    CT_W(0x18, *(unsigned long*)(s + 0x18) & ~0x4UL);
+    CT_W(0x18, *(unsigned long*)(s + 0x18) & ~0x80UL);
+    CT_W(0x18, *(unsigned long*)(s + 0x18) | 0x01000000UL);
     CT_B(0x4D0, 1);
     CT_W(0x8, 1);
     CT_W(0xC, 0);
@@ -450,10 +466,10 @@ extern "C" void* __ct__17K3D_PArticleModelFv(void* p) {
 }
 
 // K3D_PArticleModel::ClearParticleModel
-// NONMATCHING: 98.5% one extra store in the release tail
 void K3D_PArticleModel::ClearParticleModel() {
     if (m24C) {
-        for (unsigned long i = 0, off = 0; i < m248; i++, off += 0xE4)
+        unsigned long off, i;
+        for (i = 0, off = 0; i < m248; i++, off += 0xE4)
             DestroyPhaseContent((PAR_tt_Phase*)((char*)m24C + off));
         fn_800403C4(lbl_804A807C, m24C);
         m24C = 0;
@@ -480,8 +496,7 @@ void K3D_PArticleModel::ClearParticleModel() {
     m4 = 0;
 }
 
-// K3D_PArticleModel::DestroyPhaseContent
-// NONMATCHING: 94.7% release sequence scheduling
+// K3D_PArticleModel::DestroyPhaseContent (static: the asm passes no `this`)
 void K3D_PArticleModel::DestroyPhaseContent(PAR_tt_Phase* ph) {
     char* p = (char*)ph;
     PH_Free(p, 0x64);
@@ -506,7 +521,7 @@ void K3D_PArticleModel::DestroyPhaseContent(PAR_tt_Phase* ph) {
     PH_Free(p, 0xB0);
     PH_Free(p, 0xB4);
     PH_Free(p, 0xB8);
-    for (unsigned long k = 0, off = 0; k < 4; k++, off += 4) PH_Free(p, 0xD4 + off);
+    for (unsigned long k = 0; k < 4; k++) MC_Free(ph->cvD4[k]);
 }
 
 // K3D_PArticleModel::Destroy
@@ -546,7 +561,6 @@ void K3D_PArticleModel::SetAutoStopCount(unsigned long n) {
 }
 
 // K3D_PArticleModel::SetNumPhase (fill: every colour entry of every phase set to 0xFF808080)
-// NONMATCHING: 97.4% register assignment of this/fill
 void K3D_PArticleModel::SetNumPhase(unsigned long n, unsigned long fill) {
     m248 = n;
     if (n == 0) {
@@ -557,10 +571,10 @@ void K3D_PArticleModel::SetNumPhase(unsigned long n, unsigned long fill) {
     m24C = fn_800404E8(lbl_804A807C, m24C, n * 0xE4);
     if (fill == 0) return;
     memset(m24C, 0, m248 * 0xE4);
-    for (unsigned long i = 0, base = 0; i < m248; i++, base += 0xE4) {
-        for (unsigned long k = 0, o = 0; k < 8; k++, o += 4) {
-            *(unsigned long*)((char*)m24C + base + o + 0x0C) = 0xFF808080UL;
-            *(unsigned long*)((char*)m24C + base + o + 0x2C) = 0xFF808080UL;
+    for (unsigned long i = 0; i < m248; i++) {
+        for (unsigned long k = 0; k < 8; k++) {
+            ((PAR_tt_Phase*)m24C)[i].col0C[k] = 0xFF808080UL;
+            ((PAR_tt_Phase*)m24C)[i].col2C[k] = 0xFF808080UL;
         }
     }
 }
@@ -616,22 +630,6 @@ void K3D_PArticleModel::patch_ConvertOldSpawnShapeType(unsigned char t, PAR_SHAP
 struct MTH_tt_Box;
 struct MTH_tt_Sphere;
 struct MTH_tt_Cylinder;
-struct PAR_tt_Phase {                       // 0xE4 bytes, table at K3D_PArticleModel+0x24C
-    unsigned short h00;                     // +0x00
-    unsigned short h02;                     // +0x02
-    float f04;                              // +0x04
-    float f08;                              // +0x08
-    unsigned long col0C[8];                 // +0x0C colours (byte-swapped on load)
-    unsigned long col2C[8];                 // +0x2C colours
-    float f4C, f50, f54, f58, f5C, f60;     // +0x4C .. +0x60
-    MTH_tt_Curve* cv64[22];                 // +0x64 .. +0xB8 curves
-    unsigned short hBC[8];                  // +0xBC .. +0xCA
-    unsigned short hCC;                     // +0xCC (not loaded)
-    unsigned short hCE;                     // +0xCE
-    unsigned short hD0;                     // +0xD0
-    unsigned short hD2;                     // +0xD2 (version >= 14)
-    MTH_tt_Curve* cvD4[4];                  // +0xD4 .. +0xE0 curves
-};
 struct PAR_ModelEntry {                     // 8 entries at K3D_PArticleModel+0x2B0
     unsigned long id;
     unsigned long data[16];
@@ -670,7 +668,7 @@ unsigned char* MTH_pu8_LoadCylinderFromBuffer(MTH_tt_Cylinder* b, unsigned char*
 #define LD_CURVE(slot) LD_RES(slot, MTH_p_Callback_CurveLoad, big)
 #define PH (((PAR_tt_Phase*)m24C)[i])
 
-// NONMATCHING: 99.9% logic verified; only the counter register of the first 4-word loop differs (r26 vs r24)
+// NONMATCHING: 100.0% logic verified; only the counter register of the first 4-word loop differs (target r24, ours r26)
 char* K3D_PArticleModel::pc_LoadFromBuffer(char* buf, BIG_S* big) {
     unsigned long i;
     char* s = (char*)this;
@@ -983,10 +981,9 @@ K3D_PArticleModel* K3D_PArticleModel::p_Callback_LoadParticleModel(LOA_tt_Ref* r
 }
 
 // K3D_PArticleModel::AfterLoading
-// NONMATCHING: 99.6% one instruction of scheduling
 void K3D_PArticleModel::AfterLoading(BIG_S* b) {
     if (m0) fn_8022B144(m0, b, 0);
-    if (m4) fn_8027D944(lbl_8054E178 + 0x498, b);
+    if (m4) fn_8027D944(lbl_8054E178 + 0x498, b, m4);
 }
 
 // --- K3D_TRG render path ----------------------------------------------------------------------------
@@ -1007,7 +1004,7 @@ public:
     virtual void vf8();
     virtual void vf9();                     // +0x2C
     virtual void vf10();                    // +0x30
-    virtual void vf11(unsigned long i);     // +0x34
+    virtual void vf11(unsigned long i, K3D_material* m);     // +0x34
     char p4[0x14 - 4];
     unsigned long w14;                      // +0x14
 };
@@ -1102,21 +1099,19 @@ public:
 };
 
 // K3D_TRG::Render
-// NONMATCHING: 98.8% root reloads around SetGeometry
 void K3D_TRG::Render(K3D_VisualInstance* vi) {
     R_U32(0x454) = vi->w0C0;
     R_U32(0x42C) = vi->w0BC;
-    R_PV(0x440) = (char*)vi + 0x28;
+    R_PV(0x440) = vi->m28;
     R_U32(0x418) = vi->w0C4;
     if (m1F8 == 4) {
         if (*(unsigned long*)p200 != 0) return;
     }
-    ((K3D_S*)lbl_8054E178)->SetWorldMatrix((const MTH_tt_TrMatrix*)((char*)vi + 0x28));
+    ((K3D_S*)lbl_8054E178)->SetWorldMatrix((const MTH_tt_TrMatrix*)vi->m28);
     if (vf48 == 0) vf6();
     if (vi && vi->w148 == 0) vi = 0;
     R_PV(0x430) = vi;
-    K3D_VisualInstance* cur = (K3D_VisualInstance*)R_PV(0x430);
-    R_U32(0x428) = cur ? cur->bCC : 0;
+    R_U32(0x428) = R_PV(0x430) ? ((K3D_VisualInstance*)R_PV(0x430))->bCC : 0;
     R_U32(0x41C) &= 0xF3F9F7E3UL;
     K3D_VertexFormat* f = vi ? (K3D_VertexFormat*)vi->w148 : vf48;
     if (SetGeometry(vi, vf48)) {
@@ -1129,21 +1124,21 @@ void K3D_TRG::Render(K3D_VisualInstance* vi) {
     R_PV(0x430) = 0;
 }
 
-// K3D_TRG::DrawElements
-// NONMATCHING: 90.4% loop register allocation and table-index test
+// K3D_TRG::DrawElements (vf11 = draw element i with its sub-material)
 void K3D_TRG::DrawElements(K3D_VisualInstance* vi, K3D_material* mat, K3D_renderer* rnd) {
+    unsigned long off, i;
+    i = 0;
+    off = 0;
     if (mat == 0 || mat->n2 == 0) return;
-    unsigned long i = 0;
-    unsigned long off = 0;
     void** e = tbl1D0;
     void** end = (void**)((char*)tbl1D0 + n1DC * 4);
-    for (; e < end; e++, i++, off += 0x10) {
+    for (; e < end; i++, off += 0x10, e++) {
         K3D_material* s = fn_8022AAD8(mat, i, ((unsigned short*)e)[1], vi);
         if (s == 0) continue;
         if ((s->m18 & rnd->w14) == 0) continue;
         char* tbl = *(char**)(*(char**)(lbl_8054E178 + 0x410) + 0x8);
         if (((unsigned short*)(tbl + off))[3] == 0) continue;
-        rnd->vf11(i);
+        rnd->vf11(i, s);
     }
 }
 
@@ -1158,7 +1153,7 @@ void K3D_TRG::SetIndexInfo(unsigned long a, unsigned long idx) {
 // K3D_TRG::LockVertexBuffer (mode 2 and 3 lock through the buffer manager, mode 1 takes the TRG buffer)
 // The buffer is busy while it is unlocked (+0x20 == 0) but stamped with the manager's current frame (+0x1C low
 // 30 bits): it was already filled this frame and the GPU may still read it.
-// NONMATCHING: 99.6% logic verified; scratch registers of the busy test (r7/r6 vs r9/r7)
+// NONMATCHING: 99.7% logic verified; scratch registers of the busy test (v/frame are r7/r9, target r9/r7)
 int K3D_TRG::LockVertexBuffer(K3D_VertexBuffer_S* vbuf, TRG_p_VBdata* out) {
     unsigned long size = 0;
     unsigned char mode = b1D4;
@@ -1171,7 +1166,7 @@ int K3D_TRG::LockVertexBuffer(K3D_VertexBuffer_S* vbuf, TRG_p_VBdata* out) {
         else {
             unsigned long frame = *(unsigned long*)mgr;
             if (v->p20 != 0) busy = 0;
-            else busy = (frame & 0xFFFFFF) == (v->n1C & 0x3FFFFFFF);
+            else busy = (v->n1C & 0x3FFFFFFF) == (frame & 0xFFFFFF);
         }
         if (busy) return 0;
     }
@@ -1360,8 +1355,8 @@ extern long lbl_8054E0DC;                                    // flip the triangl
 #define SK_VecCopy1(d, s) { register MTH_tt_Vector3* _d = (d); register const MTH_tt_Vector3* _s = (s);     register float _a; asm { psq_l _a, 0(_s), 0, 0; psq_st _a, 0(_d), 0, 0; psq_l _a, 8(_s), 1, 0; psq_st _a, 8(_d), 1, 0 } }
 #define SK_VecCopy(d, s) { register MTH_tt_Vector3* _d = (d); register const MTH_tt_Vector3* _s = (s);     register float _a, _b; asm { psq_l _a, 0(_s), 0, 0; psq_l _b, 8(_s), 1, 0; psq_st _a, 0(_d), 0, 0; psq_st _b, 8(_d), 1, 0 } }
 
-// NONMATCHING: 97.8% logic verified block by block; callee-saved register numbering (this/l/n) and one
-// reload of the link count after the start search
+// NONMATCHING: 98.6% logic verified block by block; only callee-saved register numbering differs (target:
+// this r27, l r29, n r31, first*0x54 r16; ours: this r16, l r31, n r29, first*0x54 r17)
 int K3D_TRG::Skidmarks_FillVB() {
     MTH_tt_Matrix44 mtx;
     MTH_tt_Vector3 pos[4];
@@ -1384,22 +1379,25 @@ int K3D_TRG::Skidmarks_FillVB() {
         lbl_8054E0D8 = 1;
     }
     TRG_SkidData* d = SKD;
-    unsigned long first = 0;
-    unsigned long nIdx = 0;
+    unsigned long i;
+    unsigned long first;
+    unsigned long nIdx;
+    nIdx = 0;
+    first = 0;
     if (d->x3C == 0) return 0;
     if (d->x3C == d->x34) {
-        for (unsigned long i = 0; i < d->x3C; i++) {
+        for (i = 0; i < d->x3C; i++) {
             if (SKD->links[i].x4C == 1) {
                 first = i;
                 break;
             }
         }
     }
-    float step = 1.0f / (float)d->x3C;
+    float step = 1.0f / (float)SKD->x3C;
     unsigned long nVtx = 0;
-    TRG_tt_Skid_Link_* links = d->links;
+    TRG_tt_Skid_Link_* links = SKD->links;
     l = &links[first];
-    for (k = 0; k < d->x3C - 1; k++) {
+    for (k = 0; k < SKD->x3C - 1; k++) {
         n = &links[l->x48];
         if (n->x4C != 1) {
             nIdx += 2;

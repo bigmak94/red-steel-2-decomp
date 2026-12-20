@@ -824,6 +824,10 @@ inline __attribute__((always_inline)) void* VegHeapAlloc(VegHeap_* heap, unsigne
     return fn_800401B0(heap, size, align, ((VegHeapSlot_*)((char*)heap + 0x14))[tbl != 0 ? tbl[heap->cur388] : 0].owner);
 }
 void K3D_veg::DrawVeg(K3D_VisualInstance* vi) {
+    K3D_VisPool* pool;
+    unsigned long idx;
+    unsigned long i;
+    K3D_VegUnit* uu;
     unsigned long r19 = K3D_ROOT_W(0xD2C);
     *(unsigned long*)((char*)((K3D_visual*)this->vis)->s2(0) + 0xB8) = r19;
     K3D_ROOT_W(0x454) = *(unsigned long*)((char*)vi + 0xC0);
@@ -862,16 +866,16 @@ void K3D_veg::DrawVeg(K3D_VisualInstance* vi) {
     K3D_ROOT_W(0x19E5C) = (unsigned long)this->fmt28;
     K3D_ROOT_P(0x42C) = this;
 
-    for (unsigned long i = 0; i < this->nunits; i++) {
-        K3D_VegUnit* uu = (K3D_VegUnit*)((char*)this->units + i * 0x144);
+    for (i = 0; i < this->nunits; i++) {
+        uu = (K3D_VegUnit*)((char*)this->units + i * 0x144);
         char* u = (char*)uu;
         if ((*(unsigned long*)(u + 0xE0) & this->i28c) != 0) {
             if (*(void**)(u + 0x20) != 0) {
                 if (*(void**)(u + 0x1C) == 0) {
                     // K3D_VisualInstance pool allocation: first free slot of any block, else a new block
-                    K3D_VisPool* pool = (K3D_VisPool*)lbl_8054DF60;
+                    pool = (K3D_VisPool*)lbl_8054DF60;
                     void* elem;
-                    for (unsigned long idx = 0; idx < pool->count; idx++) {
+                    for (idx = 0; idx < pool->count; idx++) {
                         void* e = fn_80168918(pool->table[idx]);
                         if (e != 0) {
                             elem = e;
@@ -1061,13 +1065,19 @@ void K3D_VegUnit::SetVegGeometry(K3D_VertexFormat* fmt) {
 // in [-1, 1]; the vertex is kept when |noise| <= density (+0x34). An optional colour channel (+0x2C) masks
 // vertices out (mode 1 per channel at +0x30..+0x33) or gives the point alpha (mode 2). Pass 0 counts the points
 // (at most 10000) and sizes the point buffer at +0xD0, then pass 1 fills it (0x1C bytes per point); then cb.
-// NONMATCHING: 99.3% logic verified; register swap of the normal pointer and the point pointer (r21/r28), f0/f1 of the noise
+// (the vector copy uses a `register float` block, not MTH_M_VecCopy: its fixed f0 would keep f0 away from the noise maths)
 extern "C" void fn_80249534(void* self, void* geom, void* buf, long a3, long a4, void (*cb)(), long a6, long a7) {
+    unsigned char* elem;
     unsigned char* s = (unsigned char*)self;
-    MTH_tt_Vector3* nrm = (MTH_tt_Vector3*)a3;
     unsigned long* col = 0;
     unsigned long* aux0;
     unsigned long* aux1;
+    unsigned long k;
+    unsigned long i;
+    MTH_tt_Vector3* v;
+    MTH_tt_Vector3* vend;
+    MTH_tt_Vector3* nrm;
+    nrm = (MTH_tt_Vector3*)a3;
     unsigned long key = *(unsigned long*)(s + 0x2C);
     if (key != 0) {
         unsigned long idx = fn_8025119C(geom, key);
@@ -1091,11 +1101,10 @@ extern "C" void fn_80249534(void* self, void* geom, void* buf, long a3, long a4,
             aux1 = *(unsigned long**)(*(char**)((char*)geom + 0x48) + idx * 0x14 + 0xC);
         }
     }
-    unsigned long k = 0;
-    unsigned long i = 0;
-    MTH_tt_Vector3* v = (MTH_tt_Vector3*)buf;
-    MTH_tt_Vector3* vend = v + a4;
-    unsigned char* elem;
+    k = 0;
+    i = 0;
+    v = (MTH_tt_Vector3*)buf;
+    vend = v + a4;
     unsigned long c;
     for (; v != vend; v++, nrm++, i++) {
         unsigned long n = i ^ (i << 13);
@@ -1112,7 +1121,12 @@ extern "C" void fn_80249534(void* self, void* geom, void* buf, long a3, long a4,
         }
         if (a7 != 0 && k < 10000) {
             elem = *(unsigned char**)(s + 0xD0) + k * 0x1C;
-            MTH_M_VecCopy((MTH_tt_Vector3*)elem, v);
+            {
+                register MTH_tt_Vector3* _d = (MTH_tt_Vector3*)elem;
+                register const MTH_tt_Vector3* _s = v;
+                register float _x;
+                asm { psq_l _x, 0(_s), 0, 0; psq_st _x, 0(_d), 0, 0; psq_l _x, 8(_s), 1, 0; psq_st _x, 8(_d), 1, 0 }
+            }
             fn_802498D8((unsigned long*)(elem + 0xC), (float*)nrm);
             *(short*)(elem + 0x10) = 0;
             elem[0x12] = *(unsigned long*)v;
@@ -1206,6 +1220,8 @@ extern "C" void fn_80249A9C(void* self, void* geom, void* buf, long a3, long a4,
     float dens3[3];
     float alpha3[3];
     unsigned long packedN;
+    unsigned long c0, c1, c2;
+    unsigned long u0, u1, u2;
     unsigned char* s = (unsigned char*)self;
     VegGeo_* g = (VegGeo_*)geom;
     MTH_tt_Vector3* pos = (MTH_tt_Vector3*)buf;
@@ -1328,8 +1344,6 @@ extern "C" void fn_80249A9C(void* self, void* geom, void* buf, long a3, long a4,
             aux1 = *(unsigned long**)(g->recs48 + idx * 0x14 + 0xC);
         }
     }
-    unsigned long c0, c1, c2;
-    unsigned long u0, u1, u2;
     unsigned long k = 0;
     for (e = g->elems; e != eend && k < 10000; e++) {
         unsigned long j = 0;

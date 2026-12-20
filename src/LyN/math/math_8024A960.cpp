@@ -82,7 +82,7 @@ extern "C" void fn_8024AA58(void* dst, void* src) {
 }
 
 // ---- 0x8024AAB8: OK3LoadNodes(unsigned char** p)
-// NONMATCHING: 97% the asm ends with a dead cmpwi on the last call result (4 bytes short), not reproduced
+// (the trailing `if (... == 0) return;` has no effect; it only keeps the original's final signed compare of the last result)
 void OK3LoadNodes(unsigned char** p) {
     fn_8002CCDC(p, 2, 0, 0);
     unsigned long r = fn_8002CCDC(p, 2, 0, 0);
@@ -92,8 +92,9 @@ void OK3LoadNodes(unsigned char** p) {
     }
     if (r == 2) {
         OK3LoadNodes(p);
-        fn_8002CCDC(p, 2, 0, 0);
+        r = fn_8002CCDC(p, 2, 0, 0);
     }
+    if ((long)r == 0) return;
 }
 
 // K3D_geometric: only the members of this packet.
@@ -206,41 +207,59 @@ void K3D_geometric::ProximityDestroy() {
 }
 
 // ---- 0x8024AD8C: K3D_geometric::ProximityAllocate()
-// NONMATCHING: 98% register allocation of the size and loop counters differs (logic matches)
 void K3D_geometric::ProximityAllocate() {
     K3D_prox_* g = (K3D_prox_*)this;
     if (g->ents == 0 && g->cellCount != 0) {
-        unsigned long size = g->cellCount * 8;
+        unsigned long n, i, size;
+        size = g->cellCount * 8;
         g->ents = (ProxEnt_*)fn_8001CBD8(lbl_804A807C, size);
         memset(g->ents, 0, size);
-        for (unsigned long i = 0; i < g->cellCount; i++) {
+        for (i = 0; i < g->cellCount; i++) {
             unsigned long c = g->cells[i].count;
             if (c != 0) {
                 g->ents[i].count = c;
-                unsigned long n = g->ents[i].count * 0x1C;
+                n = g->ents[i].count * 0x1C;
                 g->ents[i].nodes = (ProxNode_*)fn_8001CBD8(lbl_804A807C, n);
-                // the asm passes the entry address as a 4th (unused) argument register
-                ((void (*)(void*, long, unsigned long, void*))memset_generic)(g->ents[i].nodes, -1, n, &g->ents[i]);
+                memset_generic(g->ents[i].nodes, -1, n);
             }
         }
     }
 }
 
 // ---- 0x8024AE6C: K3D_geometric::ProximityComputeFast()
-// NONMATCHING: 97% logic verified block by block; register allocation only (same size and schedule)
+// NONMATCHING: 98.1% logic verified block by block; register allocation only (same size and schedule; the target keeps counter/T in r16/r17)
 // Builds the per-cell neighbour links: a table of vertex chains (one record per vertex and per
 // triangle corner), then each triangle edge looks up the triangles of the other cells that share it.
 void K3D_geometric::ProximityComputeFast() {
     K3D_prox_* g = (K3D_prox_*)this;
-    unsigned long counter = 0;
+    unsigned long next;
+    ProxTable_* rec;
+    unsigned long j2;
+    unsigned long r;
+    unsigned long v;
+    unsigned long counter;
+    unsigned long e;
+    unsigned long j1;
+    unsigned long c;
+    ProxCell_* cell;
+    ProxNode_* node;
+    unsigned short* end1;
+    unsigned long size;
+    unsigned short* p1;
+    unsigned long k1;
+    unsigned short* p2;
+    ProxTable_* T;
+    long k2;
+    unsigned short b;
+    unsigned short idx;
+    counter = 0;
     Throttle__3K3DFv(lbl_8054E178);
     ProximityDestroy();
     if (g->cellCount != 0) {
         ProximityAllocate();
-        unsigned long size = (g->u24 + u32_GetNumberOfTriangles() * 3) * 0x14;
-        ProxTable_* T = (ProxTable_*)fn_80040290(lbl_804A807C, size);
+        size = (g->u24 + u32_GetNumberOfTriangles() * 3) * 0x14;
+        T = (ProxTable_*)fn_80040290(lbl_804A807C, size);
         memset_generic(T, -1, size);
-        unsigned long v;
         for (v = 0; v < g->u24; v++) {
             counter++;
             T[v].w0 = v;
@@ -249,19 +268,18 @@ void K3D_geometric::ProximityComputeFast() {
                 Throttle__3K3DFv(lbl_8054E178);
             }
         }
-        unsigned long next = g->u24;
-        unsigned long c;
+        next = g->u24;
         for (c = 0; c < g->cellCount; c++) {
-            ProxCell_* cell = &g->cells[c];
-            unsigned long j = 0;
-            unsigned short* p = (unsigned short*)cell->tris;
-            unsigned short* end = (unsigned short*)(cell->tris + cell->count * 0xC);
-            for (; p < end; j++, p += 6) {
-                for (unsigned long k = 0; k < 3; k++) {
-                    unsigned short idx = p[k];
+            cell = &g->cells[c];
+            j1 = 0;
+            p1 = (unsigned short*)cell->tris;
+            end1 = (unsigned short*)(cell->tris + cell->count * 0xC);
+            for (; p1 < end1; j1++, p1 += 6) {
+                for (k1 = 0; k1 < 3; k1++) {
+                    idx = p1[k1];
                     T[T[idx].w0].cell = c;
-                    T[T[idx].w0].tri = j;
-                    T[T[idx].w0].p = p;
+                    T[T[idx].w0].tri = j1;
+                    T[T[idx].w0].p = p1;
                     T[T[idx].w0].next = next;
                     T[idx].w0 = next++;
                 }
@@ -273,19 +291,19 @@ void K3D_geometric::ProximityComputeFast() {
             }
         }
         for (c = 0; c < g->cellCount; c++) {
-            for (unsigned long j = 0; j < g->cells[c].count; j++) {
-                ProxNode_* node = &g->ents[c].nodes[j];
-                unsigned short* p = (unsigned short*)(g->cells[c].tris + j * 0xC);
+            for (j2 = 0; j2 < g->cells[c].count; j2++) {
+                node = &g->ents[c].nodes[j2];
+                p2 = (unsigned short*)(g->cells[c].tris + j2 * 0xC);
                 node->z14 = 0;
                 node->ptr18 = 0;
-                for (unsigned long e = 0; e < 3; e++) {
-                    unsigned long r = p[e];
-                    unsigned short b = p[(e + 1) % 3];
+                for (e = 0; e < 3; e++) {
+                    r = p2[e];
+                    b = p2[(e + 1) % 3];
                     while (T[r].cell != 0xFFFFFFFF) {
-                        ProxTable_* rec = &T[r];
-                        if (!(c == rec->cell && j == rec->tri)) {
-                            for (long k = 0; k < 3; k++) {
-                                if (b == rec->p[k]) {
+                        rec = &T[r];
+                        if (!(c == rec->cell && j2 == rec->tri)) {
+                            for (k2 = 0; k2 < 3; k2++) {
+                                if (b == rec->p[k2]) {
                                     node->nb[e] = rec->tri;
                                     node->ed[e] = (unsigned short)rec->cell;
                                     break;
@@ -493,6 +511,7 @@ extern "C" void fn_8001594C(MTH_tt_Vector3* v);             // v = 0
 #define RC_VecCopy2(d1, s1, d2, s2) { register const MTH_tt_Vector3* _s1 = (s1); register MTH_tt_Vector3* _d1 = (d1);     register MTH_tt_Vector3* _d2 = (d2); register const MTH_tt_Vector3* _s2 = (s2); register float a1, a0, b1, b0;     asm { psq_l a0, 0(_s1), 0, 0; psq_l a1, 8(_s1), 1, 0; psq_l b0, 0(_s2), 0, 0; psq_l b1, 8(_s2), 1, 0;           psq_st a0, 0(_d1), 0, 0; psq_st a1, 8(_d1), 1, 0; psq_st b0, 0(_d2), 0, 0; psq_st b1, 8(_d2), 1, 0 } }
 // same, other register order
 #define RC_VecCopy2b(d1, s1, d2, s2) { register MTH_tt_Vector3* _d1 = (d1); register const MTH_tt_Vector3* _s1 = (s1);     register const MTH_tt_Vector3* _s2 = (s2); register MTH_tt_Vector3* _d2 = (d2); register float a1, a0, b1, b0;     asm { psq_l a0, 0(_s1), 0, 0; psq_l a1, 8(_s1), 1, 0; psq_l b0, 0(_s2), 0, 0; psq_l b1, 8(_s2), 1, 0;           psq_st a0, 0(_d1), 0, 0; psq_st a1, 8(_d1), 1, 0; psq_st b0, 0(_d2), 0, 0; psq_st b1, 8(_d2), 1, 0 } }
+#define RC_VecCopy2r(d1, s1, d2, s2) { register MTH_tt_Vector3* _d1 = (d1); register const MTH_tt_Vector3* _s1 = (s1); register MTH_tt_Vector3* _d2 = (d2); register const MTH_tt_Vector3* _s2 = (s2); register float b0, b1, a0, a1;     asm { psq_l a0, 0(_s1), 0, 0; psq_l a1, 8(_s1), 1, 0; psq_l b0, 0(_s2), 0, 0; psq_l b1, 8(_s2), 1, 0;           psq_st a0, 0(_d1), 0, 0; psq_st a1, 8(_d1), 1, 0; psq_st b0, 0(_d2), 0, 0; psq_st b1, 8(_d2), 1, 0 } }
 #define RC_MAX(a, b) ((float)__fsel((a) - (b), (a), (b)))
 #define RC_MIN(a, b) ((float)__fsel((b) - (a), (a), (b)))
 #define RC_MAX3(a, b, c) RC_MAX(RC_MAX(a, b), c)
@@ -602,7 +621,7 @@ extern "C" long fn_8024B3E0(K3D_geometric* self, K3D_geometric_tt_RayParams_* p,
 // Material filter of the ray cast (shared by the octree walk and the cell loop): a one-entry cache
 // (lastMat/lastRes), then the accepted and rejected lists (0x40 entries each, 0x40 = full), then the
 // callback, whose answer is appended to the matching list. "continue"s the triangle loop when rejected.
-#define RC_MAT_FILTER(p, mat, it, end)                                              \
+#define RC_MAT_FILTER(p, mat, it, end, cb)                                          \
     if (mat == p->lastMat) {                                                        \
         if (p->lastRes != 0) continue;                                              \
     } else {                                                                        \
@@ -626,7 +645,7 @@ extern "C" long fn_8024B3E0(K3D_geometric* self, K3D_geometric_tt_RayParams_* p,
                 }                                                                   \
                 if (it != end) continue;                                            \
             }                                                                       \
-            if (!p->cbMat(mat)) {                                                   \
+            if (!cb(mat)) {                                                         \
                 if (p->nRej < 0x40) p->rej[p->nRej++] = mat;                        \
                 p->lastMat = mat;                                                   \
                 p->lastRes = 1;                                                     \
@@ -671,7 +690,7 @@ long K3D_geometric::b_RayCastOctreeNode(unsigned short node, K3D_geometric_tt_Ra
             tri = leaf->tris[j];
             if (p->cbMat != 0) {
                 mat = ((K3D_geometric*)geo)->GMatID(0, leaf->cell, tri);
-                RC_MAT_FILTER(p, mat, it, end)
+                RC_MAT_FILTER(p, mat, it, end, p->cbMat)
             }
             unsigned long* bits = *(unsigned long**)((char*)lbl_8054E178 + 0x898);
             unsigned long idx = base + tri;
@@ -761,31 +780,32 @@ void K3D_geometric::RayCastOctreeNodeRecursive(unsigned short node, K3D_geometri
 extern "C" void fn_8024C0EC(void) {
 }
 
-// NONMATCHING: 98% logic verified block by block; register allocation only (the target keeps it/end in r31/r30)
+// NONMATCHING: 98.9% logic verified block by block; register allocation only (the target keeps it/end in r31/r30; BRC_Impl wrapper gives the target's stack layout)
 // ---- 0x8024C0F0: K3D_geometric::b_RayCast(m, origin, dir, res, outCell, outTri, hintCell, hintTri, cbCell, cbMat, flags, f)
 // Ray cast in the object's local space (gizmo-deformed vertices when the GOM 9 buffer exists). The hinted
 // triangle (*hintCell/*hintTri, reset to -1) is tested first; then the octree, or every cell. res->dist is
 // the max distance in and the hit distance out; returns 1 on a hit (f is not read).
-long K3D_geometric::b_RayCast(MTH_tt_TrMatrix* m, MTH_tt_Vector3* o, MTH_tt_Vector3* d, INT_tt_RayCast* res_,
+// Same helper form as BV_Impl (arguments/locals in the target's register order, locals declared in reverse for the stack layout).
+inline __attribute__((always_inline)) long BRC_Impl(K3D_geometric* self, MTH_tt_TrMatrix* m, MTH_tt_Vector3* o, MTH_tt_Vector3* d, INT_tt_RayCast* res_,
                               unsigned long* outCell, unsigned long* outTri, unsigned long* hintCell,
                               unsigned long* hintTri, unsigned long (*cbCell)(unsigned long),
                               unsigned long (*cbMat)(unsigned long), unsigned long flags, float f) {
-    unsigned long* it;
-    unsigned long* end;
-    K3D_geo_rc_* g = (K3D_geo_rc_*)this;
+    K3D_geo_rc_* g = (K3D_geo_rc_*)self;
     INT_tt_RayCast_* res = (INT_tt_RayCast_*)res_;
-    float maxd;
-    unsigned long hit;
-    MTH_tt_Vector3* verts;
-    MTH_tt_Vector3* dummy;
-    MTH_tt_Vector3 ld;
-    MTH_tt_Vector3 lo;
-    MTH_tt_Vector3 s;
-    MTH_tt_Vector3 w;
-    MTH_tt_Box box;
-    MTH_tt_TrMatrix inv;
-    MTH_tt_TrMatrix mc;
+    unsigned long* end;
+    unsigned long* it;
     K3D_geometric_tt_RayParams_ p;
+    MTH_tt_TrMatrix mc;
+    MTH_tt_TrMatrix inv;
+    MTH_tt_Box box;
+    MTH_tt_Vector3 w;
+    MTH_tt_Vector3 s;
+    MTH_tt_Vector3 lo;
+    MTH_tt_Vector3 ld;
+    MTH_tt_Vector3* dummy;
+    MTH_tt_Vector3* verts;
+    unsigned long hit;
+    float maxd;
     p.nAcc = 0;
     p.nRej = 0;
     p.lastMat = 0xFFFFFFFF;
@@ -796,9 +816,9 @@ long K3D_geometric::b_RayCast(MTH_tt_TrMatrix* m, MTH_tt_Vector3* o, MTH_tt_Vect
     if (&mc != m) {
         memcpy(&mc, m, 0x90);
     }
-    MTH_tt_TrMatrix* pm = &mc;
     long gizmo = 0;
-    GOM_vgizmo* gom = (GOM_vgizmo*)po_GetGOM(GOM_Type_9, 0);
+    MTH_tt_TrMatrix* pm = &mc;
+    GOM_vgizmo* gom = (GOM_vgizmo*)self->po_GetGOM(GOM_Type_9, 0);
     if (gom != 0) {
         gom->GetCurrentBuffer(*(K3D_VisualInstance**)((char*)lbl_8054E178 + 0x430), pm, &verts, &dummy, 0);
         MTH_tt_Vector3* v = verts;
@@ -814,8 +834,8 @@ long K3D_geometric::b_RayCast(MTH_tt_TrMatrix* m, MTH_tt_Vector3* o, MTH_tt_Vect
     MTH_Vec3Add(&lo, &lo, &inv.t);
     MTH_TrMatrixVec3Transform(&ld, &inv, d);
     MTH_Vec3NormalizeEqual(&ld);
-    MTH_tt_Vector3* pld = &ld;
     MTH_tt_Vector3* plo = &lo;
+    MTH_tt_Vector3* pld = &ld;
     if (mc.flags & 1) {
         fn_80015FD4(&s, d, res->dist);
         MTH_TrMatrixVec3Transform(&w, &inv, &s);
@@ -823,7 +843,7 @@ long K3D_geometric::b_RayCast(MTH_tt_TrMatrix* m, MTH_tt_Vector3* o, MTH_tt_Vect
     } else {
         maxd = res->dist;
     }
-    p.geo = this;
+    p.geo = self;
     p.m = pm;
     p.inv = &inv;
     p.dir = pld;
@@ -869,7 +889,7 @@ long K3D_geometric::b_RayCast(MTH_tt_TrMatrix* m, MTH_tt_Vector3* o, MTH_tt_Vect
         p.v[2] = &verts[cell->tris[*hintTri].i[2]];
         p.cell = hc;
         p.tri = *hintTri;
-        if (fn_8024B3E0(this, &p, flags)) {
+        if (fn_8024B3E0(self, &p, flags)) {
             hit = 1;
             if (res->flags & 1) return 1;
         }
@@ -877,8 +897,8 @@ long K3D_geometric::b_RayCast(MTH_tt_TrMatrix* m, MTH_tt_Vector3* o, MTH_tt_Vect
     *hintCell = 0xFFFFFFFF;
     *hintTri = 0xFFFFFFFF;
     if (g->octree != 0 && !gizmo) {
-        memset(*(void**)((char*)lbl_8054E178 + 0x898), 0, ((u32_GetNumberOfTriangles() >> 5) + 1) << 2);
-        RayCastOctreeNodeRecursive(0, &p, flags);
+        memset(*(void**)((char*)lbl_8054E178 + 0x898), 0, ((self->u32_GetNumberOfTriangles() >> 5) + 1) << 2);
+        self->RayCastOctreeNodeRecursive(0, &p, flags);
     } else {
         unsigned long c = 0;
         K3D_RcCell_* cell = (K3D_RcCell_*)g->cells;
@@ -890,16 +910,15 @@ long K3D_geometric::b_RayCast(MTH_tt_TrMatrix* m, MTH_tt_Vector3* o, MTH_tt_Vect
             K3D_RcTri_* triEnd = tri + cell->count;
             for (; tri < triEnd; tri++, t++) {
                 if (cbMat != 0) {
-                    unsigned short mat = GMatID(0, c, t);
-                    K3D_geometric_tt_RayParams_* pp = &p;
-                    RC_MAT_FILTER(pp, mat, it, end)
+                    unsigned short mat = self->GMatID(0, c, t);
+                    RC_MAT_FILTER((&p), mat, it, end, cbMat)
                 }
                 p.v[0] = &verts[tri->i[0]];
                 p.v[1] = &verts[tri->i[1]];
                 p.v[2] = &verts[tri->i[2]];
                 p.cell = c;
                 p.tri = t;
-                if (fn_8024B3E0(this, &p, flags)) {
+                if (fn_8024B3E0(self, &p, flags)) {
                     hit = 1;
                     if (res->flags & 1) return 1;
                 }
@@ -909,7 +928,14 @@ long K3D_geometric::b_RayCast(MTH_tt_TrMatrix* m, MTH_tt_Vector3* o, MTH_tt_Vect
     return hit;
 }
 
-// NONMATCHING: 98% logic verified; register allocation only (the target gives the hoisted flag masks r29-r31)
+long K3D_geometric::b_RayCast(MTH_tt_TrMatrix* m, MTH_tt_Vector3* o, MTH_tt_Vector3* d, INT_tt_RayCast* res_,
+                              unsigned long* outCell, unsigned long* outTri, unsigned long* hintCell,
+                              unsigned long* hintTri, unsigned long (*cbCell)(unsigned long),
+                              unsigned long (*cbMat)(unsigned long), unsigned long flags, float f) {
+    return BRC_Impl(this, m, o, d, res_, outCell, outTri, hintCell, hintTri, cbCell, cbMat, flags, f);
+}
+
+// NONMATCHING: 99.6% logic verified; only the scratch registers of the paired-single copy block differ (r3/r5)
 // ---- 0x8024C71C: K3D_geometric::bComputeBV(m, minL, maxL, minW, maxW, flags)
 // Bounds of the vertex array (+0x28, +0x24 entries): local-space min/max of the negated vertices
 // (flags 0x10000000/0x20000000/0x40000000 negate x/y/z) and world-space min/max of the transformed
@@ -925,42 +951,49 @@ void MTH_Vec3Max(MTH_tt_Vector3* d, const MTH_tt_Vector3* a, const MTH_tt_Vector
 void MTH_Vec3Add(MTH_tt_Vector3* d, const MTH_tt_Vector3* a, float f);
 void MTH_Vec3Add(MTH_tt_Vector3* d, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
 
-long K3D_geometric::bComputeBV(MTH_tt_TrMatrix* m, MTH_tt_Vector3* oMinL, MTH_tt_Vector3* oMaxL,
+// The body sits in an always_inline helper: that gives the target's register order (arguments below the hoisted
+// masks) and, with the locals declared in reverse, its stack layout.
+inline __attribute__((always_inline)) long BV_Impl(K3D_bv_* g, MTH_tt_TrMatrix* m, MTH_tt_Vector3* oMinL, MTH_tt_Vector3* oMaxL,
                                MTH_tt_Vector3* oMinW, MTH_tt_Vector3* oMaxW, unsigned long flags) {
-    K3D_bv_* g = (K3D_bv_*)this;
-    MTH_tt_Vector3 mnL;
-    MTH_tt_Vector3 mxL;
-    MTH_tt_Vector3 mnW;
-    MTH_tt_Vector3 mxW;
-    MTH_tt_Vector3 wv;
     MTH_tt_Vector3 q;
+    MTH_tt_Vector3 wv;
+    MTH_tt_Vector3 mxW;
+    MTH_tt_Vector3 mnW;
+    MTH_tt_Vector3 mxL;
+    MTH_tt_Vector3 mnL;
     MTH_tt_Vector3* t;
+    unsigned long fz, fy, fx;
     if (g->n24 != 0 && g->v28 != 0) {
         RC_VecCopy(&mnL, g->v28);
-        if (flags & 0x10000000) {
+        fx = flags & 0x10000000;
+        if (fx) {
             mnL.x = -mnL.x;
         }
-        if (flags & 0x20000000) {
+        fy = flags & 0x20000000;
+        if (fy) {
             mnL.y = -mnL.y;
         }
-        if (flags & 0x40000000) {
+        fz = flags & 0x40000000;
+        if (fz) {
             mnL.z = -mnL.z;
         }
         MTH_TrMatrixVec3Transform(&mnW, m, &mnL);
         t = &m->t;
         MTH_Vec3Add(&mnW, &mnW, t);
-        RC_VecCopy2b(&mxL, &mnL, &mxW, &mnW);
-        MTH_tt_Vector3* it = g->v28 + 1;
-        MTH_tt_Vector3* end = g->v28 + g->n24;
+        RC_VecCopy2r(&mxL, &mnL, &mxW, &mnW);
+        MTH_tt_Vector3* end;
+        MTH_tt_Vector3* it;
+        it = g->v28 + 1;
+        end = g->v28 + g->n24;
         for (; it < end; it++) {
             RC_VecCopy(&q, it);
-            if (flags & 0x10000000) {
+            if (fx) {
                 q.x = -q.x;
             }
-            if (flags & 0x20000000) {
+            if (fy) {
                 q.y = -q.y;
             }
-            if (flags & 0x40000000) {
+            if (fz) {
                 q.z = -q.z;
             }
             MTH_Vec3Min(&mnL, &mnL, &q);
@@ -977,6 +1010,11 @@ long K3D_geometric::bComputeBV(MTH_tt_TrMatrix* m, MTH_tt_Vector3* oMinL, MTH_tt
         return 1;
     }
     return 0;
+}
+
+long K3D_geometric::bComputeBV(MTH_tt_TrMatrix* m, MTH_tt_Vector3* oMinL, MTH_tt_Vector3* oMaxL,
+                               MTH_tt_Vector3* oMinW, MTH_tt_Vector3* oMaxW, unsigned long flags) {
+    return BV_Impl((K3D_bv_*)this, m, oMinL, oMaxL, oMinW, oMaxW, flags);
 }
 
 // ---- 0x8024C950: K3D_geometric::b_CollisionAgainstSphere(center, radius, flags)
@@ -1404,7 +1442,7 @@ long K3D_geometric::b_CollisionAgainstTriangle(MTH_tt_Vector3* a, MTH_tt_Vector3
     return 0;
 }
 
-// NONMATCHING: 99.8% logic verified; only r3/r4 swapped between the table pointer and the first entry index
+// (tab / i0 are named so the table pointer and the first entry index keep the target's r3/r4)
 // ---- 0x8024DF0C: K3D_geometric::InitRLI(unsigned long flag)
 // Per-frame light/colour blend setup: blends the record's colour arrays into the K3D table at +0x89C
 // (or copies the base colours when no blend is needed) and publishes the result at +0x460 / +0x45C.
@@ -1450,8 +1488,10 @@ void K3D_geometric::InitRLI(unsigned long flag) {
     RLI_K(0x41C) |= 0x40000;
     RLI_* r;
     char* k;
-    if (RLI_TAB == 0 || !(*(unsigned long*)((k = (char*)lbl_8054E178) + 0x418) & 0x40) ||
-        (r = *(RLI_**)(k + 0x430)) == 0 || r->i104 == -1) {
+    RLIEnt_* tab;
+    long i0;
+    if ((tab = RLI_TAB) == 0 || !(*(unsigned long*)((k = (char*)lbl_8054E178) + 0x418) & 0x40) ||
+        (r = *(RLI_**)(k + 0x430)) == 0 || (i0 = r->i104) == -1) {
         memset_generic(RLI_KP(0x89C), 0xff, *(unsigned long*)((char*)this + 0x3C) << 2);
         RLI_KP(0x460) = RLI_KP(0x89C);
         RLI_KP(0x45C) = RLI_KP(0x89C);
@@ -1460,7 +1500,7 @@ void K3D_geometric::InitRLI(unsigned long flag) {
     float f118 = r->f118;
     if (r->i108 == -1) {
         if (r->f10C >= 0.9999f) {
-            *(void**)(k + 0x460) = RLI_TAB[r->i104].data;
+            *(void**)(k + 0x460) = tab[i0].data;
         } else {
             void* d = *(void**)(k + 0x898);
             *(void**)(k + 0x460) = d;
