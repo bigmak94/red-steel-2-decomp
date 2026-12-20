@@ -219,51 +219,54 @@ extern "C" void fn_800B43B4(OBJ* o, TOOarray* list, unsigned long flag);
 extern "C" void fn_8011D2E8(void* p, OBJ* child);
 extern "C" void fn_80083024(const char* fmt, ...);
 extern "C" void* __ct__3OBJFv(void* mem);
-// NONMATCHING: 97.7% register/scheduling (carried from earlier pass)
 extern "C" void fn_80112968(OBJ* self, unsigned long a, unsigned long b);
-// NONMATCHING: 90.6% pool-alloc register numbering (p/i/align/dataOff) and ctr-loop/ok branch layout
 extern "C" OBJ* fn_801130B0(unsigned long size);
-// NONMATCHING: 98.8% register numbering (carried from earlier pass)
 extern "C" OBJ* fn_8011326C(OBJChunk* c);
-extern "C" LOA_tt_KeyAdr* LOA_pt_KeySearchAddress(unsigned long key, unsigned long x);
-extern "C" void LOA_AddAddress(unsigned long key, void* addr);
+// ViD::b_OBJCanApply(OBJ*, unsigned char*): the callers here never set the third argument register (the callee
+// overwrites r5 first), so the call is made with the two real arguments (universe, object).
+extern "C" long b_OBJCanApply__3ViDFP3OBJPUc(ViD* universe, OBJ* o);
+LOA_tt_KeyAdr* LOA_pt_KeySearchAddress(unsigned long key, unsigned long x);
+void LOA_AddAddress(unsigned long key, void* addr);
 void MTH_TrMatrixInvert(MTH_tt_TrMatrix* d, const MTH_tt_TrMatrix* s);
 void MTH_TrMatrixMul(MTH_tt_TrMatrix* d, const MTH_tt_TrMatrix* a, const MTH_tt_TrMatrix* b);
 
 // ---- Matrix re-allocation -------------------------------------------------------------------------------------
-// NONMATCHING: 98.7% register/scheduling (carried from earlier pass)
 void OBJ::AfterMatrixReAlloc() {
-    unsigned long n = mods.count;
-    for (unsigned long i = 0; i < n; i++) {
-        MDF* m = OBJ_ModAt(this, i);
+    unsigned long i;
+    unsigned long n;
+    MDF* m;
+    n = mods.count;
+    for (i = 0; i < n; i++) {
+        m = OBJ_ModAt(this, i);
         if (m) m->vf12();
     }
 }
 
-// NONMATCHING: 93.3% register/scheduling (carried from earlier pass)
 void OBJ::AllocMatrix(MTH_tt_TrMatrix* init) {
+    unsigned long count;
+    MTH_tt_TrMatrix* m;
+    unsigned long i;
     f10 = 0;
-    unsigned long count = 1;
+    count = 1;
     if (f14 & 0x80) count = 2;
     if (f14 & 0x100) count++;
     if (cur) fn_800403C4(lbl_804A807C, cur);
     cur = (MTH_tt_TrMatrix*)fn_800400DC(lbl_804A807C, count * 0x90, 1);
     if (init == 0) {
-        float one = lbl_8054F078;
-        for (unsigned long i = 0; i < count; i++) {
-            MTH_tt_TrMatrix* m = (MTH_tt_TrMatrix*)((char*)cur + i * 0x90);
+        for (i = 0; i < count; i++) {
+            m = (MTH_tt_TrMatrix*)((char*)cur + i * 0x90);
             memset(m, 0, 0x90);
-            m->f[31] = one;
-            m->f[26] = one;
-            m->f[21] = one;
-            m->f[16] = one;
-            m->f[15] = one;
-            m->f[10] = one;
-            m->f[5] = one;
-            m->f[0] = one;
+            m->f[31] = 1.0f;
+            m->f[26] = 1.0f;
+            m->f[21] = 1.0f;
+            m->f[16] = 1.0f;
+            m->f[15] = 1.0f;
+            m->f[10] = 1.0f;
+            m->f[5] = 1.0f;
+            m->f[0] = 1.0f;
         }
     } else {
-        for (unsigned long i = 0; i < count; i++) {
+        for (i = 0; i < count; i++) {
             MTH_tt_TrMatrix* d = (MTH_tt_TrMatrix*)((char*)cur + i * 0x90);
             if (d != init) memcpy(d, init, 0x90);
         }
@@ -283,7 +286,7 @@ void OBJ::ResetRenderModifiers(unsigned long a) {
     }
 }
 
-// NONMATCHING: 99.0% register/scheduling (carried from earlier pass)
+// NONMATCHING: 99.0% saved-register numbering: target n=r31 m=r30 i=r29, ours m=r31 n=r30 i=r29 (decl order and loop shapes tried)
 void OBJ::ResetApplyRenderModifiers(unsigned long a) {
     unsigned long n = mods.count;
     for (unsigned long i = 0; i < n; i++) {
@@ -301,7 +304,7 @@ void OBJ::ResetApplyRenderModifiers(unsigned long a) {
     }
 }
 
-// NONMATCHING: 99.0% register/scheduling (carried from earlier pass)
+// NONMATCHING: 99.0% saved-register numbering: n and m swapped (same as ResetApplyRenderModifiers)
 void OBJ::ResetApplyRenderSameTypeModifiers(OBJ* src, unsigned long a) {
     unsigned long n = mods.count;
     for (unsigned long i = 0; i < n; i++) {
@@ -320,30 +323,24 @@ void OBJ::ResetApplyRenderSameTypeModifiers(OBJ* src, unsigned long a) {
     }
 }
 
-// NONMATCHING: 93.4% 24-byte shortfall, block layout (carried from earlier pass)
+// NONMATCHING: 99.1% saved-register numbering: n and m swapped (same as ResetApplyRenderModifiers)
 void OBJ::RestoreApplyRenderModifiers(unsigned long a) {
     unsigned long n = mods.count;
     for (unsigned long i = 0; i < n; i++) {
         MDF* m = OBJ_ModAt(this, i);
         if (!m) continue;
         if (a && (m->f4 & 0x200)) continue;
-        unsigned long t4 = m->f4 & 0x4;
-        if (t4) {
-            if (!(m->f4 & 0x8)) {
-                m->f4 |= 0x8;
-                if (m->owner->f14 & 0x40) m->vf43(1);
-            }
-        } else if (m->f4 & 0x8) {
+        if ((m->f4 & 0x4) && !(m->f4 & 0x8)) {
+            m->f4 |= 0x8;
+            if (m->owner->f14 & 0x40) m->vf43(1);
+        } else if (!(m->f4 & 0x4) && (m->f4 & 0x8)) {
             m->f4 &= ~0x8ul;
             if (m->owner->f14 & 0x40) m->vf43(0);
         }
-        unsigned long t1 = m->f4 & 0x1;
-        if (t1) {
-            if (!(m->f4 & 0x2)) {
-                m->f4 |= 0x2;
-                if (m->owner->f14 & 0x400) m->vf42(1, 0);
-            }
-        } else if (m->f4 & 0x2) {
+        if ((m->f4 & 0x1) && !(m->f4 & 0x2)) {
+            m->f4 |= 0x2;
+            if (m->owner->f14 & 0x400) m->vf42(1, 0);
+        } else if (!(m->f4 & 0x1) && (m->f4 & 0x2)) {
             m->f4 &= ~0x2ul;
             if (m->owner->f14 & 0x400) m->vf42(0, 0);
         }
@@ -404,29 +401,24 @@ void OBJ::ChangeRefPass() {
     fn_80025170(&lbl_8054DD84->listB);
 }
 
-// NONMATCHING: 91.8% 16-byte shortfall, register/scheduling (carried from earlier pass)
 void OBJ::Reinit() {
-    unsigned long v = f14;
+    unsigned long i, n;
+    MDF* m;
     f18 &= ~0x10ul;
-    if (v & 0x4) f14 = v | 0x8;
-    else f14 = v & ~0x8ul;
-    v = f14;
-    if (v & 0x10) f14 = v | 0x20;
-    else f14 = v & ~0x20ul;
-    v = f14;
-    if (v & 0x20000) f14 = v | 0x40000;
-    else f14 = v & ~0x40000ul;
-    v = f14;
-    unsigned long r0 = f18;
-    r0 &= ~0x800000ul;
-    r0 &= ~0x100000ul;
-    f14 = v & ~0x1000ul;
-    r0 &= ~0x200000ul;
-    r0 &= ~0x4000ul;
-    r0 &= ~0x8000ul;
-    r0 &= ~0x20000ul;
-    r0 &= ~0x100ul;
-    f18 = r0;
+    if (f14 & 0x4) f14 |= 0x8;
+    else f14 &= ~0x8ul;
+    if (f14 & 0x10) f14 |= 0x20;
+    else f14 &= ~0x20ul;
+    if (f14 & 0x20000) f14 |= 0x40000;
+    else f14 &= ~0x40000ul;
+    f14 &= ~0x1000ul;
+    f18 &= ~0x800000ul;
+    f18 &= ~0x100000ul;
+    f18 &= ~0x200000ul;
+    f18 &= ~0x4000ul;
+    f18 &= ~0x8000ul;
+    f18 &= ~0x20000ul;
+    f18 &= ~0x100ul;
     if (f18 & 0x80) lbl_8054DD84->RemoveFromListDirty(this);
     if (hie && hie->owner && (hie->owner->f18 & 0x10)) hie->owner->Reinit();
     if (f84) f84->f4 = 0;
@@ -434,9 +426,9 @@ void OBJ::Reinit() {
     RestoreMatrixFromInit();
     f24 = f20;
     lbl_8054DD84->OBJScriptListSet(this, s7a);
-    unsigned long n = mods.count;
-    for (unsigned long i = 0; n > i; i++) {
-        MDF* m = OBJ_ModAt(this, i);
+    n = mods.count;
+    for (i = 0; n > i; i++) {
+        m = OBJ_ModAt(this, i);
         if (m) {
             if (m->f4 & 0x100) {
                 lbl_8054DD84->ModifierListRemoveAt(&mods, i);
@@ -452,8 +444,8 @@ void OBJ::Reinit() {
     UpdateBVChange(0);
     lbl_8054DD84->SectoUpdateOneObj(this);
     n = mods.count;
-    for (unsigned long i = 0; i < n; i++) {
-        MDF* m = OBJ_ModAt(this, i);
+    for (i = 0; i < n; i++) {
+        m = OBJ_ModAt(this, i);
         if (m) m->vf59();
     }
     RecomputeAbleFlags();
@@ -469,8 +461,8 @@ void OBJ::UpdateSectoApply(unsigned long a) {
 }
 
 // ---- Inherit flags ----------------------------------------------------------------------------------------------
-// NONMATCHING: 94.8% register/scheduling (carried from earlier pass)
 void OBJ::UpdateInheritApplyFlag() {
+    OBJ* p;
     unsigned long ok = (f14 & 0x8) != 0;
     MDF* m5 = f8c;
     while (m5 && ok) {
@@ -478,8 +470,8 @@ void OBJ::UpdateInheritApplyFlag() {
         if (!(m5->f4 & 0x2) || !(o->f14 & 0x400)) ok = 0;
         m5 = o->f8c;
     }
-    OBJ* p = 0;
     if (f84) p = f84->owner;
+    else p = 0;
     while (p && ok) {
         MDF* m = (MDF*)fn_80076DE4(lbl_8054DD84, (char*)p + 0x2c, 6, 0);
         if (!m) break;
@@ -492,15 +484,14 @@ void OBJ::UpdateInheritApplyFlag() {
     if ((old & 0x400) != (f14 & 0x400)) {
         unsigned long v = 0;
         if (f14 & 0x400) {
-            unsigned char* q;
-            if (lbl_8054DD84->b_OBJCanApply(this, q)) v = 1;
+            if (b_OBJCanApply__3ViDFP3OBJPUc(lbl_8054DD84, this)) v = 1;
         }
         fn_80112968(this, v, 0);
     }
 }
 
-// NONMATCHING: 95.3% 4-byte shortfall, register/scheduling (carried from earlier pass)
 void OBJ::UpdateInheritRenderFlag() {
+    OBJ* p;
     unsigned long ok = (f14 & 0x20) != 0;
     MDF* m5 = f8c;
     while (m5 && ok) {
@@ -508,8 +499,8 @@ void OBJ::UpdateInheritRenderFlag() {
         if (!(m5->f4 & 0x8) || !(o->f14 & 0x40)) ok = 0;
         m5 = o->f8c;
     }
-    OBJ* p = 0;
     if (f84) p = f84->owner;
+    else p = 0;
     while (p && ok) {
         MDF* m = (MDF*)fn_80076DE4(lbl_8054DD84, (char*)p + 0x2c, 6, 0);
         if (!m) break;
@@ -523,11 +514,18 @@ void OBJ::UpdateInheritRenderFlag() {
 }
 
 // Propagates a flag down the child tree (MDF children, type 6). Args: a = clear/set flag, b = recurse flag.
+// NONMATCHING: 99.0% saved-register numbering: target i=r30 m=r28, ours i=r28 m=r30 (n, params, inner loop match)
 extern "C" void fn_80112968(OBJ* self, unsigned long a, unsigned long b) {
+    OBJ* ch;
+    unsigned long n;
+    unsigned long i;
+    MDF* m;
+    unsigned long c;
+    unsigned long j;
     if (a == 0) lbl_8054DD84->RegVariableTest(2, (unsigned long)self);
-    unsigned long n = self->mods.count;
-    for (unsigned long i = 0; i < n; i++) {
-        MDF* m = OBJ_ModAt(self, i);
+    n = self->mods.count;
+    for (i = 0; i < n; i++) {
+        m = OBJ_ModAt(self, i);
         if (!m) {
             fn_80083024("[OBJ]FAT4033: Fatal error while loading object $k%x : the modifier at index %d is null.\n", self->f60, i);
             continue;
@@ -535,9 +533,9 @@ extern "C" void fn_80112968(OBJ* self, unsigned long a, unsigned long b) {
         if (m->f4 & 0x2) m->vf42(a, b);
         m->vf44(a);
         if (b && m->type == 6) {
-            unsigned long c = m->children.count;
-            for (unsigned long j = 0; j < c; j++) {
-                OBJ* ch = *(OBJ**)((char*)m->children.data + j * m->children.stride);
+            c = m->children.count;
+            for (j = 0; j < c; j++) {
+                ch = *(OBJ**)((char*)m->children.data + j * m->children.stride);
                 if (ch->mods.count != 0) {
                     fn_80112968(ch, a, b);
                     if (a) ch->f1c |= 0x20000000ul;
@@ -550,7 +548,7 @@ extern "C" void fn_80112968(OBJ* self, unsigned long a, unsigned long b) {
 
 extern "C" unsigned long fn_80112ABC() { return 0; }
 
-// NONMATCHING: 99.1% register/scheduling (carried from earlier pass)
+// NONMATCHING: 99.1% saved-register numbering: target i=r31 n=r30 m=r29, ours m=r31 n=r30 i=r29
 void OBJ::ChangeControlRender(unsigned long a) {
     if (a) UpdateDisplayMatrix();
     UpdateRenderState(0);
@@ -568,34 +566,37 @@ void OBJ::ChangeControlRender(unsigned long a) {
 }
 
 // ---- Duplicate ------------------------------------------------------------------------------------------------
-// NONMATCHING: 94.1% obj/c stack-slot and register numbering; ListC search loop keeps CTR counter and hoisted count (target re-reads count each pass); 28-byte shortfall
 OBJ* OBJ::po_Duplicate(unsigned long a, MTH_tt_TrMatrix* mtx, unsigned long b, unsigned long key) {
+    OBJ* obj;
+    OBJ* src;
     HeapStk* hs = fn_80007368(lbl_804A807C);
     hs->cur = 1;
-    unsigned long top = hs->top;
-    hs->top = top + 1;
-    hs->a[top + 1] = 1;
+    unsigned long t = hs->top + 1;
+    hs->top = t;
+    hs->a[t] = 1;
 
-    OBJ* obj = 0;
     if (key) {
         LOA_tt_KeyAdr* ka = LOA_pt_KeySearchAddress(key, 0);
         if (ka) {
             obj = ka->obj;
             if (obj->cur) return obj;
             for (unsigned long i = 0; i < lbl_8054DD84->listC.count; i++) {
-                if (ViD_ListObj(&lbl_8054DD84->listC, i) == obj) {
+                src = ViD_ListObj(&lbl_8054DD84->listC, i);
+                if (src == obj) {
                     fn_80025548(&lbl_8054DD84->listC, i);
                     break;
                 }
             }
         } else {
-            obj = fn_801130B0(0x9c);
-            if (obj) obj = (OBJ*)__ct__3OBJFv(obj);
-            LOA_AddAddress(key, obj);
+            OBJ* o = fn_801130B0(0x9c);
+            if (o) o = (OBJ*)__ct__3OBJFv(o);
+            obj = o;
+            LOA_AddAddress(key, o);
         }
     } else {
-        obj = fn_801130B0(0x9c);
-        if (obj) obj = (OBJ*)__ct__3OBJFv(obj);
+        OBJ* o = fn_801130B0(0x9c);
+        if (o) o = (OBJ*)__ct__3OBJFv(o);
+        obj = o;
     }
 
     hs = fn_80007368(lbl_804A807C);
@@ -603,11 +604,12 @@ OBJ* OBJ::po_Duplicate(unsigned long a, MTH_tt_TrMatrix* mtx, unsigned long b, u
         hs->cur = 0;
         hs->top = 0xFFFFFFFF;
     } else {
-        hs->top = hs->top - 1;
-        hs->cur = hs->a[hs->top];
+        unsigned long u = hs->top - 1;
+        hs->top = u;
+        hs->cur = hs->a[u];
     }
 
-    OBJ* src = this;
+    src = this;
     fn_80025230(&lbl_8054DD84->listB, &obj);
     fn_80025230(&lbl_8054DD84->listB, &src);
 
@@ -670,8 +672,9 @@ OBJ* OBJ::po_Duplicate(unsigned long a, MTH_tt_TrMatrix* mtx, unsigned long b, u
         if (m) {
             MDF* c = m->vf27(obj, a, 0);
             if (c) {
-                fn_80076C38(lbl_8054DD84, &obj->mods, c);
-                c->owner = obj;
+                OBJ* o = obj;
+                fn_80076C38(lbl_8054DD84, &o->mods, c);
+                c->owner = o;
             }
         }
     }
@@ -693,27 +696,35 @@ extern "C" void* fn_801130A8() { return 0; }
 extern "C" OBJ* fn_801130B0(unsigned long size) {
     (void)size;
     OBJPool* p = lbl_8054DD94;
+    unsigned long dataOff;
+    unsigned long bytes;
     unsigned long i;
+    unsigned long align;
     for (i = 0; i < p->n; i++) {
         OBJ* e = fn_8011326C((OBJChunk*)p->chunks[i]);
         if (e) return e;
     }
-    unsigned long align = p->align;
+    align = p->align;
     unsigned long rem = 0x10 - (0x10 / align) * align;
     unsigned long pad = rem ? align - rem : 0;
-    unsigned long dataOff = pad + 0x10;
-    unsigned long bytes = dataOff + p->perChunk * 0x9c;
+    dataOff = pad + 0x10;
+    bytes = dataOff + p->perChunk * 0x9c;
     OBJChunk* c = (OBJChunk*)fn_800401B0(lbl_804A807C, bytes, align, fn_80007368(lbl_804A807C)->cur);
     if (c) {
+        unsigned long cnt = p->perChunk;
         c->head = 0;
-        c->count = p->perChunk;
+        c->count = cnt;
         c->used = 0;
         char* base = (char*)c + dataOff;
-        if (base == 0) base = (char*)c + 0x10;
-        c->base = base;
-        unsigned long cnt = c->count;
-        for (unsigned long k = 0; k < cnt - 1; k++) *(unsigned long*)(base + k * 0x9c) = k + 1;
-        *(unsigned long*)(base + (cnt - 1) * 0x9c) = 0xFFFFFFFF;
+        if (base) c->base = base;
+        else c->base = (char*)c + 0x10;
+        unsigned long k;
+        unsigned long* e = (unsigned long*)c->base;
+        for (k = 0; k < cnt - 1; k++) {
+            *e = k + 1;
+            e = (unsigned long*)((char*)e + 0x9c);
+        }
+        *e = 0xFFFFFFFF;
     }
     long ok;
     if (p->chunks == 0 || p->n == p->cap) {
@@ -742,25 +753,31 @@ extern "C" OBJ* fn_8011326C(OBJChunk* c) {
     return (OBJ*)e;
 }
 
-// NONMATCHING: 98.9% register/scheduling (carried from earlier pass)
 void OBJ::ChangeReference(OBJ* a, OBJ* b) {
+    unsigned long i;
+    unsigned long n;
+    MDF* m;
     HieChangeReference(a, b);
-    unsigned long n = mods.count;
-    for (unsigned long i = 0; i < n; i++) {
-        MDF* m = OBJ_ModAt(this, i);
+    n = mods.count;
+    for (i = 0; i < n; i++) {
+        m = OBJ_ModAt(this, i);
         if (m) m->vf45(a, b);
     }
 }
 
-// NONMATCHING: 98.8% register/scheduling (carried from earlier pass)
 void OBJ::MergeModifiers(OBJ* src, unsigned long flag) {
-    unsigned long n = src->mods.count;
-    unsigned long any = 0;
-    for (unsigned long i = 0; i < n; i++) {
-        MDF* m = OBJ_ModAt(src, i);
+    unsigned long i;
+    unsigned long n;
+    MDF* m;
+    MDF* c;
+    unsigned long any;
+    n = src->mods.count;
+    any = 0;
+    for (i = 0; i < n; i++) {
+        m = OBJ_ModAt(src, i);
         if (!m) continue;
         if (flag && (m->f4 & 0x80)) continue;
-        MDF* c = m->vf27(this, 1, 0);
+        c = m->vf27(this, 1, 0);
         if (c) {
             c->f4 |= 0x10;
             fn_80076C38(lbl_8054DD84, &mods, c);

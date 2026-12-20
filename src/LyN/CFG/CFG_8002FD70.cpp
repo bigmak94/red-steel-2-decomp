@@ -237,30 +237,28 @@ unsigned long LOA_h_AddressSearchKey(const void* ptr, unsigned long* out);
 // <$...$> keys). Pass 2 copies the names into the stride table, sorted with qsort. Pass 3 lays out key + value
 // strings in lbl_8054DCAC and fills lbl_8054DCA8 with {key, value}. The keys are the built-in <$execpath$>,
 // <$currpath$>, <$projectpath$> and <$shadow$> plus the CFG variables.
-// NONMATCHING: 99.1% logic verified; pass-1 regalloc only (target puts maxLen in the stride register r30 and shares p's r25 across passes)
+// NONMATCHING: 99.2% logic verified; only the order of two preheader instructions differs (target: li stride, li count, mr p; ours: li stride, mr p, li count)
 void CFG_GenerateVariableTable(BIG_S* file) {
     char* pool = lbl_80424010;
-    unsigned long stride;
+    unsigned long stride;   // pass 1: longest name so far, then stride = longest + 1 (one register in the original)
     char* table;
-    unsigned long maxLen;
     unsigned long off;
     char* v;
-    unsigned long count;
     unsigned long i;
     char* p;
+    unsigned long count;
     CFG_DestroyVariableTable();
     lbl_8054DCA0 = lbl_8054DC88;
     p = CFG_FindNextVariable();
-    maxLen = 0x400;
+    stride = 0x400;
     count = 4;
     while (p != 0) {
-        maxLen = maxLen >= fn_8003C0FC(p) ? maxLen : fn_8003C0FC(p);
+        stride = stride >= fn_8003C0FC(p) ? stride : fn_8003C0FC(p);
         count++;
         p = CFG_FindNextVariable();
     }
     if (count != 0) {
-        stride = maxLen + 1;
-        table = (char*)fn_80040290(lbl_804A807C, (int)stride * (int)count);
+        table = (char*)fn_80040290(lbl_804A807C, (int)++stride * (int)count);
         memset(table, 0, stride * count);
         lbl_8054DCA0 = lbl_8054DC88;
         p = CFG_FindNextVariable();

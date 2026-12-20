@@ -30,7 +30,7 @@ extern void* lbl_8054DD84;
 
 extern OBJ* SCR_MainActorGet_C(long i);
 extern "C" char* fn_8006D108(void* o, long a, long b);
-extern "C" void* fn_80076DE4(void* a, long b, long c, long d);
+extern "C" unsigned long fn_80076DE4(void* universe, void* table, unsigned short type, unsigned long index);  // ViD::po_ModifierGetByType in R4
 extern "C" void* fn_800852EC(void* p, unsigned short key);
 extern "C" void fn_80137B4C(void* a, void* b, unsigned long* out, long c, long d);
 extern "C" void* memcpy(void* d, const void* s, unsigned long n);
@@ -69,7 +69,7 @@ extern "C" void* fn_801D2F8C(unsigned long id, unsigned long key) {
         return lbl_8054E004->pt_GetMicroOrientation(id - 100);
     } else if (id != 0) {
         if (key != 0xFFFFFFFF) {
-            void* p = fn_80076DE4(lbl_8054DD84, id + 0x2c, 6, 0);
+            void* p = (void*)fn_80076DE4(lbl_8054DD84, (void*)(id + 0x2c), 6, 0);
             void* q = fn_800852EC(p, (unsigned short)key);
             if (q != 0) {
                 return fn_8006D108(q, 1, 1) + 0x80;
@@ -92,7 +92,7 @@ extern "C" void* fn_801D3080(unsigned long id, unsigned long key) {
         return lbl_8054E004->pt_GetMicroOwner(id - 100);
     } else if (id != 0) {
         if (key != 0xFFFFFFFF) {
-            void* p = fn_80076DE4(lbl_8054DD84, id + 0x2c, 6, 0);
+            void* p = (void*)fn_80076DE4(lbl_8054DD84, (void*)(id + 0x2c), 6, 0);
             void* q = fn_800852EC(p, (unsigned short)key);
             if (q != 0) {
                 return fn_8006D108(q, 1, 1) + 0x40;
