@@ -175,12 +175,11 @@ void LG_model::CopyContentFrom(LG_model* src) {
 
 // ---- LG object: construction, factories, destruction ----
 
-// NONMATCHING: 90.3% constant stores scheduled differently (the target materialises 0x1F and 0x80 first)
 extern "C" LG* __ct__2LGFv(LG* self) {
     fn_80120F20(self);
     self->vptr = lbl_8044B350;
-    self->flags04 |= 0x80;
     self->u0A = 0x1f;
+    self->flags04 |= 0x80;
     self->f20 = 0;
     self->f28 = 0;
     self->f24 = 0;
@@ -265,7 +264,6 @@ void LG::ChangeReference(OBJ* p1, OBJ* p2) {
 
 // ---- per-frame: rebuild the gizmo set of the owner ----
 
-// NONMATCHING: 92.2% register allocation of the loop and gizmo pointers (logic verified against the asm)
 void LG::ApplyAlways() {
     OBJ* base0 = f18;
     if (((OBJ_*)base0)->flags18 & 0x20000000) return;
@@ -289,11 +287,13 @@ void LG::ApplyAlways() {
     MTH_tt_Matrix44 inv;
     fn_800BA048(&inv, (char*)f28 + 0x98);
     for (unsigned long i = 0; i < f20->count04; i++) {
-        if (f20->entries08[i].n4 >= 0x100) f20->entries08[i].n4 = 0;
-        if (f20->entries08[i].p0 != 0) {
-            *((unsigned char*)f28 + f20->entries08[i].n4 + 0x128) = (unsigned char)i;
+        LG_Ent* e = &f20->entries08[i];
+        if (e->n4 >= 0x100) e->n4 = 0;
+        void* p = e->p0;
+        if (p != 0) {
+            { unsigned char* g = (unsigned char*)f28 + e->n4; g[0x128] = (unsigned char)i; }
             MTH_tt_Matrix44 child;
-            fn_800BA048(&child, fn_8006D108(f20->entries08[i].p0, 1, 1));
+            fn_800BA048(&child, fn_8006D108(p, 1, 1));
             char* out = *(char**)((char*)f28 + 0x22c) + i * 0x40;
             MTH_Matrix33MulTr((MTH_tt_Matrix44*)out, &child, (const MTH_tt_Vector3*)&child.m[3][0], &inv);
         }
@@ -385,7 +385,7 @@ void LG_model::AfterLoading() {
 
 // ---- resource load callback ----
 
-// NONMATCHING: 99.2% register allocation of the callback locals (control flow matches)
+// The kind word doubles as the loop counter of the entry loops (one local in the original).
 LG* LG::p_Callback_LoadLG(LOA_tt_Ref* ref) {
     long cur;
     long h;
@@ -418,9 +418,9 @@ LG* LG::p_Callback_LoadLG(LOA_tt_Ref* ref) {
         if (node->f20->count04 != 0) {
             node->f20->entries08 = (LG_Ent*)fn_8001CBD8(lbl_804A807C, node->f20->count04 << 3);
             memset(node->f20->entries08, 0, node->f20->count04 << 3);
-            for (unsigned long i = 0; i < node->f20->count04; i++) {
-                node->f20->entries08[i].p0 = (void*)fn_8002CCDC(&cur, 2, 0, 0);
-                node->f20->entries08[i].n4 = fn_8002CCDC(&cur, 2, 0, 0);
+            for (kind = 0; kind < node->f20->count04; kind++) {
+                node->f20->entries08[kind].p0 = (void*)fn_8002CCDC(&cur, 2, 0, 0);
+                node->f20->entries08[kind].n4 = fn_8002CCDC(&cur, 2, 0, 0);
             }
         }
     } else if (kind == 1) {
@@ -431,9 +431,9 @@ LG* LG::p_Callback_LoadLG(LOA_tt_Ref* ref) {
         if (node->f20->count04 != 0) {
             node->f20->entries08 = (LG_Ent*)fn_8001CBD8(lbl_804A807C, node->f20->count04 << 3);
             memset(node->f20->entries08, 0, node->f20->count04 << 3);
-            for (unsigned long i = 0; i < node->f20->count04; i++) {
-                node->f20->entries08[i].n4 = fn_8002CCDC(&cur, 2, 0, 0);
-                node->f20->entries08[i].p0 = (void*)fn_8002CCDC(&cur, 2, 0, 0);
+            for (kind = 0; kind < node->f20->count04; kind++) {
+                node->f20->entries08[kind].n4 = fn_8002CCDC(&cur, 2, 0, 0);
+                node->f20->entries08[kind].p0 = (void*)fn_8002CCDC(&cur, 2, 0, 0);
                 fn_8002DD9C(0, &cur, 1, 0);
             }
         }
@@ -444,9 +444,9 @@ LG* LG::p_Callback_LoadLG(LOA_tt_Ref* ref) {
         node->f20->count04 = fn_8002CCDC(&cur, 2, 0, 0);
         if (node->f20->count04 != 0) {
             node->f20->entries08 = (LG_Ent*)fn_8001CBD8(lbl_804A807C, node->f20->count04 << 3);
-            for (unsigned long i = 0; i < node->f20->count04; i++) {
-                node->f20->entries08[i].n4 = fn_8002CCDC(&cur, 2, 0, 0);
-                node->f20->entries08[i].p0 = (void*)fn_8002CCDC(&cur, 2, 0, 0);
+            for (kind = 0; kind < node->f20->count04; kind++) {
+                node->f20->entries08[kind].n4 = fn_8002CCDC(&cur, 2, 0, 0);
+                node->f20->entries08[kind].p0 = (void*)fn_8002CCDC(&cur, 2, 0, 0);
                 fn_8002DD9C(0, &cur, 1, 0);
                 Priv_ReadDOEf32(0, (void**)&cur, 1, 0);
                 fn_8002DD9C(0, &cur, 1, 0);

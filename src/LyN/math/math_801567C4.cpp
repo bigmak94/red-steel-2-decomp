@@ -41,6 +41,15 @@ void MTH_TrMatrixInvert(MTH_tt_TrMatrix* out, const MTH_tt_TrMatrix* in);
 
 #define MTH_CTX ((MTH_Ctx_*)lbl_8054DDF0)
 
+// Paired-single vector copy (hand-written asm in the original; plain C: *d = *s, three floats). Same code as
+// MTH_M_VecCopy, but the three source-pointer registers are declared once at the top of the function
+// (MTH_VC_DECL): the original keeps them in lower scratch registers than the base pointer of the table they
+// are read from, which a register declared inside each copy does not reproduce.
+#define MTH_VC_DECL() register const MTH_tt_Vector3 *vc_s1_, *vc_s2_, *vc_s3_;
+#define MTH_VC(n, d, s) { \
+    register MTH_tt_Vector3* vc_d_ = (d); vc_s##n##_ = (s); \
+    asm { psq_l f0, 0(vc_s##n##_), 0, 0; psq_st f0, 0(vc_d_), 0, 0; psq_l f0, 8(vc_s##n##_), 1, 0; psq_st f0, 8(vc_d_), 1, 0 } }
+
 // Resolve the record at cur (bit 0: a table reference; bit 16 picks the universe sub-table).
 #define MTH_CUR_RESOLVE() \
     do { \
@@ -137,18 +146,20 @@ extern "C" char* fn_80156B54(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 99% register allocation of the pop sequence (one extra move)
+// Locals declared in the target's register order (rec last), assigned in pop order.
 extern "C" char* fn_80156B9C(char* pc) {
+    float f;
+    long pd, pc3, pb, pa, ea, pe;
     MTH_Obj_* rec;
     MTH_CUR_RESOLVE();
     MTH_CUR_POP(rec);
-    float f = fn_8007F238();
-    long pa = fn_8007E2C0();
-    long pb = fn_8007E2C0();
-    long ea = fn_8010EA98(0);
-    long pc3 = fn_8007E2C0();
-    long pd = fn_8007E2C0();
-    long pe = fn_8007E2C0();
+    f = fn_8007F238();
+    pa = fn_8007E2C0();
+    pb = fn_8007E2C0();
+    ea = fn_8010EA98(0);
+    pc3 = fn_8007E2C0();
+    pd = fn_8007E2C0();
+    pe = fn_8007E2C0();
     fn_8024B15C(rec->p24, (unsigned char)pe, pe >> 8, pd, pc3, ea, pb, pa, f);
     return pc + 4;
 }
@@ -200,60 +211,66 @@ extern "C" char* fn_80157098(char* pc) {
 }
 
 // Copy three indexed vectors out of the record and transform each by its matrix (+0x18 record).
-// NONMATCHING: 99% register choice of the verts loads (r3/r6 swapped)
+// The three source-pointer registers of the copies are declared once at the top (MTH_VC_DECL).
 extern "C" void fn_801570D4(MTH_Obj_* self, long A, long B, MTH_tt_Vector3* v1, MTH_tt_Vector3* v2, MTH_tt_Vector3* v3) {
     unsigned long i1, i2, i3;
+    MTH_VC_DECL();
     fn_8015A248((COB*)self, A & 0xff, A >> 8, B & 0xff, B >> 8, &i1, &i2, &i3);
     char* verts = self->p24->verts;
-    MTH_M_VecCopy(v1, (MTH_tt_Vector3*)(verts + i1 * 12));
-    MTH_M_VecCopy(v2, (MTH_tt_Vector3*)(verts + i2 * 12));
-    MTH_M_VecCopy(v3, (MTH_tt_Vector3*)(verts + i3 * 12));
-    MTH_tt_Matrix44* m = (MTH_tt_Matrix44*)fn_8006D108(self->p18, 1, 1);
-    MTH_Matrix44Vec3Transform(v1, m, v1);
-    MTH_Vec3AddEqual(v1, (MTH_tt_Vector3*)((char*)m + 0x80));
-    m = (MTH_tt_Matrix44*)fn_8006D108(self->p18, 1, 1);
-    MTH_Matrix44Vec3Transform(v2, m, v2);
-    MTH_Vec3AddEqual(v2, (MTH_tt_Vector3*)((char*)m + 0x80));
-    m = (MTH_tt_Matrix44*)fn_8006D108(self->p18, 1, 1);
-    MTH_Matrix44Vec3Transform(v3, m, v3);
-    MTH_Vec3AddEqual(v3, (MTH_tt_Vector3*)((char*)m + 0x80));
+    MTH_VC(1, v1, (MTH_tt_Vector3*)(verts + i1 * 12));
+    MTH_VC(2, v2, (MTH_tt_Vector3*)(verts + i2 * 12));
+    MTH_VC(3, v3, (MTH_tt_Vector3*)(verts + i3 * 12));
+    MTH_tt_Matrix44* m1 = (MTH_tt_Matrix44*)fn_8006D108(self->p18, 1, 1);
+    MTH_Matrix44Vec3Transform(v1, m1, v1);
+    MTH_Vec3AddEqual(v1, (MTH_tt_Vector3*)((char*)m1 + 0x80));
+    MTH_tt_Matrix44* m2 = (MTH_tt_Matrix44*)fn_8006D108(self->p18, 1, 1);
+    MTH_Matrix44Vec3Transform(v2, m2, v2);
+    MTH_Vec3AddEqual(v2, (MTH_tt_Vector3*)((char*)m2 + 0x80));
+    MTH_tt_Matrix44* m3 = (MTH_tt_Matrix44*)fn_8006D108(self->p18, 1, 1);
+    MTH_Matrix44Vec3Transform(v3, m3, v3);
+    MTH_Vec3AddEqual(v3, (MTH_tt_Vector3*)((char*)m3 + 0x80));
 }
 
-// NONMATCHING: 99% register allocation of the call setup
+// Locals declared in reverse pop order (the target keeps the first vector in the lowest saved register).
 extern "C" char* fn_80157220(char* pc) {
     MTH_Obj_* rec;
+    long int1, int2;
+    MTH_tt_Vector3 *vec3, *vec2, *vec1;
     MTH_CUR_RESOLVE();
     MTH_CUR_POP(rec);
-    MTH_tt_Vector3* vec1 = fn_8007E678();
-    MTH_tt_Vector3* vec2 = fn_8007E678();
-    MTH_tt_Vector3* vec3 = fn_8007E678();
-    long int1 = fn_8007E2C0();
-    long int2 = fn_8007E2C0();
+    vec1 = fn_8007E678();
+    vec2 = fn_8007E678();
+    vec3 = fn_8007E678();
+    int1 = fn_8007E2C0();
+    int2 = fn_8007E2C0();
     fn_801570D4(rec, int2, int1, vec3, vec2, vec1);
     return pc + 4;
 }
 
 // Same as fn_801570D4 without the transform: copies the three indexed vectors out.
-// NONMATCHING: 99% register choice of the verts loads (r3/r4 swapped)
+// The three source-pointer registers of the copies are declared once at the top (MTH_VC_DECL).
 extern "C" void fn_80157328(MTH_Obj_* self, long A, long B, MTH_tt_Vector3* p6, MTH_tt_Vector3* p7, MTH_tt_Vector3* p8) {
     unsigned long i1, i2, i3;
+    MTH_VC_DECL();
     fn_8015A248((COB*)self, A & 0xff, A >> 8, B & 0xff, B >> 8, &i1, &i2, &i3);
     char* verts = self->p24->verts;
-    MTH_M_VecCopy(p7, (MTH_tt_Vector3*)(verts + i1 * 12));
-    MTH_M_VecCopy(p6, (MTH_tt_Vector3*)(verts + i2 * 12));
-    MTH_M_VecCopy(p8, (MTH_tt_Vector3*)(verts + i3 * 12));
+    MTH_VC(1, p7, (MTH_tt_Vector3*)(verts + i1 * 12));
+    MTH_VC(2, p6, (MTH_tt_Vector3*)(verts + i2 * 12));
+    MTH_VC(3, p8, (MTH_tt_Vector3*)(verts + i3 * 12));
 }
 
-// NONMATCHING: 99% register allocation of the call setup
+// Locals declared in reverse pop order (the target keeps the first vector in the lowest saved register).
 extern "C" char* fn_801573E4(char* pc) {
     MTH_Obj_* rec;
+    long int1, int2;
+    MTH_tt_Vector3 *vec3, *vec2, *vec1;
     MTH_CUR_RESOLVE();
     MTH_CUR_POP(rec);
-    MTH_tt_Vector3* vec1 = fn_8007E678();
-    MTH_tt_Vector3* vec2 = fn_8007E678();
-    MTH_tt_Vector3* vec3 = fn_8007E678();
-    long int1 = fn_8007E2C0();
-    long int2 = fn_8007E2C0();
+    vec1 = fn_8007E678();
+    vec2 = fn_8007E678();
+    vec3 = fn_8007E678();
+    int1 = fn_8007E2C0();
+    int2 = fn_8007E2C0();
     fn_80157328(rec, int2, int1, vec3, vec2, vec1);
     return pc + 4;
 }

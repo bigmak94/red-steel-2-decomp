@@ -81,6 +81,7 @@ extern "C" void* __ct__22SLib_aux_ringmodulatorFv(void* self);
 extern "C" void* memset(void* p, int c, unsigned long n);
 extern "C" void fn_801B7F80(SLib_aux_base* self);
 extern "C" float fn_801B80F4(float a, float b, const float* x, const float* y);
+extern "C" long fn_801B810C(float a, float b, const long* x, const long* y);   // symbol file still says b_Load (see MixCopy)
 extern "C" void fn_801B7D5C(SLib_aux_base* self);
 extern char lbl_804A807C[0x480];
 extern char lbl_8044F02C[0x20];
@@ -240,8 +241,13 @@ template <> void* SLib_aux_type_supported<SLib_aux_echo_eax>::b_Load(SLib_bridge
     return h;
 }
 
-// Mixes two long values as floats: (float)(this->w0) and (float)(f.w0) with the mix coefficients of f1/f2.
-// The coefficients are read on entry from f1/f2 (the caller sets them, see MixCopy).
+// Misnamed symbol: this is really long fn_801B810C(float a, float b, const long* x, const long* y), the rounded mix of two
+// longs (MixCopy calls it by that name). The asm reads the coefficients from f1/f2 only because the symbol's member signature
+// has no float parameters. Plain C equivalent for the PC port (use it once the symbol is renamed):
+//   long fn_801B810C(float a, float b, const long* x, const long* y) {
+//       float fa = (float)*x; float fb = (float)*y;
+//       return (long)(0.5f + fn_801B80F4(a, b, &fa, &fb));
+//   }
 long SLib_aux_type_supported<SLib_aux_echo_xaudio2>::b_Load(SLib_bridge::LOA::tt_File& f) {
     register float ma;
     register float mb;
@@ -293,9 +299,10 @@ extern "C" void* fn_801B81F0(SLib_aux_echo_wii* self, void* h) {
 }
 
 // Mixes two echo_wii blocks: each float is a*x + b*y; w0 is the rounded mix of the two w0 values.
-// NONMATCHING: 95.7% the target passes a and b to the last call in f1/f2 (fmr f1,f30; fmr f2,f31). That callee is really
-// long Mix(float a, float b, const long* x, const long* y) (its symbol name is a misnomer, see b_Load below); the member
-// declaration cannot take the floats and an asm block that sets f1/f2 is deleted by the optimiser as dead.
+// NONMATCHING: 99.9% only the callee NAME differs: the last call is fn_801B810C below, but config/RD2E41/symbols.txt
+// names that address b_Load__48SLib_aux_type_supported<21SLib_aux_echo_xaudio2>FRQ311SLib_bridge3LOA7tt_File (a
+// misnomer, its real signature is long(float a, float b, const long* x, const long* y)). After that symbol is renamed to
+// fn_801B810C this function is [OK] (every instruction already matches, verified with a typed fn_801B810C).
 template <> void SLib_aux_type_supported<SLib_aux_echo_wii>::MixCopy(float a, const SLib_aux_echo_wii* x, float b, const SLib_aux_echo_wii* y) {
     SLib_aux_echo_wii* self = (SLib_aux_echo_wii*)this;
     float rb;
@@ -306,7 +313,7 @@ template <> void SLib_aux_type_supported<SLib_aux_echo_wii>::MixCopy(float a, co
     self->f8 = fn_801B80F4(ra, rb, &x->f8, &y->f8);
     self->fC = fn_801B80F4(ra, rb, &x->fC, &y->fC);
     self->f10 = fn_801B80F4(ra, rb, &x->f10, &y->f10);
-    self->w0 = ((SLib_aux_type_supported<SLib_aux_echo_xaudio2>*)x)->b_Load(*(SLib_bridge::LOA::tt_File*)y);
+    self->w0 = fn_801B810C(ra, rb, &x->w0, &y->w0);
 }
 
 template <> void SLib_aux_type_supported<SLib_aux_echo_wii>::Zero() {
