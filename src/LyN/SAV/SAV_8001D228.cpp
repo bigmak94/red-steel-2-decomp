@@ -159,12 +159,12 @@ extern "C" void fn_8001D454(unsigned char* dst, unsigned char* src, unsigned lon
 }
 
 // reverses n bytes in place through an 8-byte stack buffer
-// NONMATCHING: 98.9% loop register allocation
 extern "C" void fn_8001D62C(unsigned char* p, unsigned long n) {
     unsigned char buf[8];
-    unsigned long i = 0;
+    unsigned long last;
+    unsigned long i;
     if (n > 1) {
-        unsigned long last = n - 1;
+        last = n - 1;
         for (i = 0; i < n; i++) {
             buf[last - i] = p[i];
         }
@@ -295,28 +295,32 @@ extern "C" void fn_8001D82C(unsigned char* tile, unsigned long w, unsigned long 
 
 // encodes a w x h source into 8x8 tiles of 4x4 blocks (32 bytes per tile) via fn_8001D704
 extern "C" void fn_8001D704(unsigned char* src, unsigned long w, unsigned long h, unsigned long x, unsigned long y, unsigned char* dst);
-// NONMATCHING: 96.3% register allocation of the tile loop
 extern "C" void fn_8001D954(unsigned char* dst, unsigned char* src, unsigned long w, unsigned long h) {
     unsigned long y;
     unsigned long x;
-    for (y = 0; y < ((h + 3) >> 2); y += 2) {
-        for (x = 0; x < ((w + 3) >> 2); x += 2) {
-            fn_8001D704(src, w, h, x, y, dst);
-            dst += 0x20;
+    unsigned long hb = (h + 3) >> 2;
+    unsigned long wb = (w + 3) >> 2;
+    unsigned char* out = dst;
+    for (y = 0; y < hb; y += 2) {
+        for (x = 0; x < wb; x += 2) {
+            fn_8001D704(src, w, h, x, y, out);
+            out += 0x20;
         }
     }
 }
 
 // decodes the 8x8 tiles (tiles) back into a linear image via fn_8001D82C (inverse of fn_8001D954)
 extern "C" void fn_8001D82C(unsigned char* tile, unsigned long w, unsigned long h, unsigned long x, unsigned long y, unsigned char* src);
-// NONMATCHING: 96.6% register allocation of the tile loop
 extern "C" void fn_8001D9E0(unsigned char* linear, unsigned char* tiles, unsigned long w, unsigned long h) {
     unsigned long y;
     unsigned long x;
-    for (y = 0; y < ((h + 3) >> 2); y += 2) {
-        for (x = 0; x < ((w + 3) >> 2); x += 2) {
-            fn_8001D82C(tiles, w, h, x, y, linear);
-            tiles += 0x20;
+    unsigned long hb = (h + 3) >> 2;
+    unsigned long wb = (w + 3) >> 2;
+    unsigned char* in = tiles;
+    for (y = 0; y < hb; y += 2) {
+        for (x = 0; x < wb; x += 2) {
+            fn_8001D82C(in, w, h, x, y, linear);
+            in += 0x20;
         }
     }
 }
@@ -325,7 +329,10 @@ extern "C" void fn_8001D9E0(unsigned char* linear, unsigned char* tiles, unsigne
 // must have the sign of n. Returns 1 when inside; otherwise 0 and *out = the failing edge (0, 1 or 2) when out != 0.
 extern "C" void fn_80010CE0(MTH_tt_Vector3* out, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
 extern "C" float fn_80016250(float x);
-// NONMATCHING: 97.9% edge-test operation order and register allocation
+// all three components are +0 or -0 (sign bits ignored)
+inline __attribute__((always_inline)) long INT_IsNullVector(unsigned long* v) {
+    return (v[0] & 0x7FFFFFFF) == 0 && (v[1] & 0x7FFFFFFF) == 0 && (v[2] & 0x7FFFFFFF) == 0;
+}
 extern "C" long fn_8001DA6C(MTH_tt_Vector3* p0, MTH_tt_Vector3* p1, MTH_tt_Vector3* p2, MTH_tt_Vector3* p3, MTH_tt_Vector3* n, unsigned char* out) {
     MTH_tt_Vector3 e1;
     MTH_tt_Vector3 e2;
@@ -334,7 +341,7 @@ extern "C" long fn_8001DA6C(MTH_tt_Vector3* p0, MTH_tt_Vector3* p1, MTH_tt_Vecto
     unsigned long sb;
     float c;
 
-    if ((nb[0] & 0x7FFFFFFF) == 0 && (nb[1] & 0x7FFFFFFF) == 0 && (nb[2] & 0x7FFFFFFF) == 0) {
+    if (INT_IsNullVector(nb)) {
         return 0;
     }
     fn_80010CE0(&e1, p1, p0);
@@ -425,16 +432,17 @@ extern "C" long fn_8001DA6C(MTH_tt_Vector3* p0, MTH_tt_Vector3* p1, MTH_tt_Vecto
 // closest points between segment p1..q1 and segment p2..q2 (unclamped line parameters, Ericson style):
 // *ps / *pt receive the parameters, c1 / c2 the points. Returns 0 for a degenerate segment or parallel lines.
 extern "C" float fn_80016250(float x);
+// NONMATCHING: 98.4% scratch float register allocation of the dot products
 extern "C" long fn_8001DDA8(const MTH_tt_Vector3* p1, const MTH_tt_Vector3* q1, const MTH_tt_Vector3* p2, const MTH_tt_Vector3* q2, MTH_tt_Vector3* c1, MTH_tt_Vector3* c2, float* ps, float* pt) {
     MTH_tt_Vector3 r;
     MTH_tt_Vector3 v;
     MTH_tt_Vector3 u;
-    float D;
+    float f;
     float b;
-    float a;
     float e;
     float c;
-    float f;
+    float D;
+    float a;
     float s;
 
     r.x = p1->x - p2->x;
@@ -477,7 +485,6 @@ extern "C" long fn_8001DDA8(const MTH_tt_Vector3* p1, const MTH_tt_Vector3* q1, 
 extern "C" void fn_80010CE0(MTH_tt_Vector3* out, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
 void MTH_Vec3CrossProduct(MTH_tt_Vector3* a, const MTH_tt_Vector3* b, const MTH_tt_Vector3* c);
 float MTH_f32_Vec3DotProduct(const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
-// NONMATCHING: 99.2% loop register allocation
 long INT_b_PointInPolygon(MTH_tt_Vector3* pt, unsigned int n, MTH_tt_Vector3* poly, MTH_tt_Vector3* normal) {
     MTH_tt_Vector3 sp20;
     MTH_tt_Vector3 sp14;
@@ -489,10 +496,12 @@ long INT_b_PointInPolygon(MTH_tt_Vector3* pt, unsigned int n, MTH_tt_Vector3* po
     MTH_Vec3CrossProduct(&sp20, &sp14, normal);
     f30 = MTH_f32_Vec3DotProduct(&sp20, &sp8);
     for (i = 1; i < n; i++) {
-        fn_80010CE0(&sp8, poly + i, pt);
-        fn_80010CE0(&sp14, poly + (i + 1) % n, poly + i);
+        MTH_tt_Vector3* a = poly + i;
+        fn_80010CE0(&sp8, a, pt);
+        fn_80010CE0(&sp14, poly + (i + 1) % n, a);
         MTH_Vec3CrossProduct(&sp20, &sp14, normal);
-        if (MTH_f32_Vec3DotProduct(&sp20, &sp8) * f30 < 0.0f) {
+        float d = MTH_f32_Vec3DotProduct(&sp20, &sp8);
+        if (d * f30 < 0.0f) {
             break;
         }
     }
@@ -532,48 +541,62 @@ void MTH_Vec3CrossProduct(MTH_tt_Vector3* a, const MTH_tt_Vector3* b, const MTH_
 void MTH_Vec3Add(MTH_tt_Vector3* a, const MTH_tt_Vector3* b, const MTH_tt_Vector3* c);
 float MTH_f32_Vec3DotProduct(const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
 long INT_b_PointInPolygon(MTH_tt_Vector3* pt, unsigned int n, MTH_tt_Vector3* poly, MTH_tt_Vector3* normal);
-// NONMATCHING: 91.0% target recomputes the closest-point distance once more in the loop; register allocation differs
+// distance between two points through a temporary difference vector (inlined; the loop below evaluates it twice)
+inline float INT_PointDist(const MTH_tt_Vector3* a, const MTH_tt_Vector3* b) {
+    MTH_tt_Vector3 d;
+    fn_80010CE0(&d, a, b);
+    return PSVECMag(&d);
+}
+
+// vector copy through a compiler-allocated paired-single register (MTH_M_VecCopy hard-codes f0)
+inline __attribute__((always_inline)) void INT_M_VecCopy(register MTH_tt_Vector3* _d, register MTH_tt_Vector3* _s) { register float _t; asm { psq_l _t, 0(_s), 0, 0; psq_st _t, 0(_d), 0, 0; psq_l _t, 8(_s), 1, 0; psq_st _t, 8(_d), 1, 0 } }
+
+// v = v / |v| with one Newton step on frsqrte (y * 0.5 * (3 - y*y*l2)); zero vector when |v| == 0
+// (the frsqrte step is hand-written asm in the engine, as in CAM_800B4938.cpp; PC port: s = 1.0f / sqrtf(l2))
+inline __attribute__((always_inline)) void INT_Vec3Normalize(MTH_tt_Vector3* v) {
+    float l2 = fn_8001B77C(v);
+    if (l2 != 0.0f) {
+        register float y;
+        register float a;
+        register float c05 = 0.5f;
+        register float c3 = 3.0f;
+        register float s;
+        register float rl2 = l2;
+        asm {
+            frsqrte y, rl2
+            fmuls a, y, y
+            fmuls c05, y, c05
+            fnmsubs a, a, rl2, c3
+            fmuls s, a, c05
+        }
+        fn_80015FD4(v, v, s);
+    } else {
+        v->z = 0.0f;
+        v->y = 0.0f;
+        v->x = 0.0f;
+    }
+}
+
+// NONMATCHING: 99.7% the normalised-normal pointer gets r30 instead of r31
 float INT_f_PointDistFromPolygon(MTH_tt_Vector3* pt, unsigned int n, MTH_tt_Vector3* poly) {
-    MTH_tt_Vector3 normal;
-    MTH_tt_Vector3 e1;
-    MTH_tt_Vector3 e2;
-    MTH_tt_Vector3 q;
     MTH_tt_Vector3 closest;
     MTH_tt_Vector3 edge;
-    MTH_tt_Vector3 tmp;
+    MTH_tt_Vector3 q;
+    MTH_tt_Vector3 e1;
+    MTH_tt_Vector3 e2;
+    MTH_tt_Vector3 normal;
     float d;
-    float dist;
     float best;
     float len;
     float t;
+    MTH_tt_Vector3* a;
+    MTH_tt_Vector3* b;
     unsigned int i;
 
     fn_80010CE0(&e1, poly + 1, poly);
     fn_80010CE0(&e2, poly + 2, poly);
     MTH_Vec3CrossProduct(&normal, &e1, &e2);
-    {
-        float l2 = fn_8001B77C(&normal);
-        if (l2 != 0.0f) {
-            register float y;
-            register float a;
-            register float s;
-            register float rl2 = l2;
-            register float c05 = 0.5f;
-            register float c3 = 3.0f;
-            asm {
-                frsqrte y, rl2
-                fmuls a, y, y
-                fmuls s, y, c05
-                fnmsubs a, a, rl2, c3
-                fmuls s, a, s
-            }
-            fn_80015FD4(&normal, &normal, s);
-        } else {
-            normal.x = 0.0f;
-            normal.y = 0.0f;
-            normal.z = 0.0f;
-        }
-    }
+    INT_Vec3Normalize(&normal);
 
     fn_80010CE0(&q, pt, poly);
     d = MTH_f32_Vec3DotProduct(&q, &normal);
@@ -582,30 +605,27 @@ float INT_f_PointDistFromPolygon(MTH_tt_Vector3* pt, unsigned int n, MTH_tt_Vect
     MTH_Vec3Add(&q, &q, poly);
 
     if (INT_b_PointInPolygon(pt, n, poly, &normal)) {
-        fn_80010CE0(&tmp, &q, pt);
-        return PSVECMag(&tmp);
+        return INT_PointDist(&q, pt);
     }
 
     best = 340282200000000000000000000000000000000.0f;
     for (i = 0; i < n; i++) {
-        MTH_tt_Vector3* a = poly + i;
-        MTH_tt_Vector3* b = poly + ((i + 1) % n);
+        a = poly + i;
+        b = poly + ((i + 1) % n);
         fn_80010CE0(&edge, b, a);
         len = PSVECMag(&edge);
         fn_80015FD4(&edge, &edge, 1.0f / len);
         fn_80010CE0(&closest, &q, a);
         t = MTH_f32_Vec3DotProduct(&closest, &edge);
         if (t <= 0.0f) {
-            MTH_M_VecCopy(&closest, a);
+            INT_M_VecCopy(&closest, a);
         } else if (t >= len) {
-            MTH_M_VecCopy(&closest, b);
+            INT_M_VecCopy(&closest, b);
         } else {
             fn_80015FD4(&edge, &edge, t);
             MTH_Vec3Add(&closest, a, &edge);
         }
-        fn_80010CE0(&tmp, &closest, pt);
-        dist = PSVECMag(&tmp);
-        best = (float)__fsel(dist - best, best, dist);
+        best = (float)__fsel(INT_PointDist(&closest, pt) - best, best, INT_PointDist(&closest, pt));
     }
     return best;
 }
@@ -614,8 +634,7 @@ struct MTH_tt_TrMatrix;
 // 15-axis separating test of an axis-aligned box a..b (half extent E = (b - a) / 2) against an oriented box with
 // axes c, d, e, half extents f and translation g. M[i][j] = component i of axis j (c, d, e), A = |M|. Each test
 // returns 0 when its radius sum does not exceed the projected distance; the cross-product axes are only tested
-// when both partial sums are positive.
-// NONMATCHING: 87.6% register allocation of the gate temporaries differs
+// when both partial sums exceed 1e-4 (near-parallel axes are skipped).
 long INT_BoxOBBox_Precise(MTH_tt_Vector3& a, MTH_tt_Vector3& b, MTH_tt_Vector3& c, MTH_tt_Vector3& d, MTH_tt_Vector3& e, MTH_tt_Vector3& f, MTH_tt_Vector3& g) {
     MTH_tt_Vector3 T;
     MTH_tt_Vector3 E;
@@ -624,7 +643,7 @@ long INT_BoxOBBox_Precise(MTH_tt_Vector3& a, MTH_tt_Vector3& b, MTH_tt_Vector3& 
     float R;
     float g1;
     float g2;
-    float zero = 0.0f;
+    float eps = 0.0001f; // the cross-axis gates need both partial sums above 1e-4
 
     fn_80010CE0(&E, &b, &a);
     fn_80015FD4(&E, &E, 0.5f);
@@ -674,75 +693,93 @@ long INT_BoxOBBox_Precise(MTH_tt_Vector3& a, MTH_tt_Vector3& b, MTH_tt_Vector3& 
         return 0;
     }
     g1 = E.y * A[2][0] + E.z * A[1][0];
-    g2 = f.y * A[0][2] + f.z * A[0][1];
-    if (g1 > zero && g2 > zero) {
-        R = g1 + g2;
-        if (R <= fn_80016250(M[1][0] * T.z - M[2][0] * T.y)) {
-            return 0;
+    if (g1 > eps) {
+        g2 = f.y * A[0][2] + f.z * A[0][1];
+        if (g2 > eps) {
+            R = g1 + g2;
+            if (R <= fn_80016250(M[1][0] * T.z - M[2][0] * T.y)) {
+                return 0;
+            }
         }
     }
     g1 = E.y * A[2][1] + E.z * A[1][1];
-    g2 = f.x * A[0][2] + f.z * A[0][0];
-    if (g1 > zero && g2 > zero) {
-        R = g1 + g2;
-        if (R <= fn_80016250(M[1][1] * T.z - M[2][1] * T.y)) {
-            return 0;
+    if (g1 > eps) {
+        g2 = f.x * A[0][2] + f.z * A[0][0];
+        if (g2 > eps) {
+            R = g1 + g2;
+            if (R <= fn_80016250(M[1][1] * T.z - M[2][1] * T.y)) {
+                return 0;
+            }
         }
     }
     g1 = E.y * A[2][2] + E.z * A[1][2];
-    g2 = f.x * A[0][1] + f.y * A[0][0];
-    if (g1 > zero && g2 > zero) {
-        R = g1 + g2;
-        if (R <= fn_80016250(M[1][2] * T.z - M[2][2] * T.y)) {
-            return 0;
+    if (g1 > eps) {
+        g2 = f.x * A[0][1] + f.y * A[0][0];
+        if (g2 > eps) {
+            R = g1 + g2;
+            if (R <= fn_80016250(M[1][2] * T.z - M[2][2] * T.y)) {
+                return 0;
+            }
         }
     }
     g1 = E.x * A[2][0] + E.z * A[0][0];
-    g2 = f.z * A[1][1] + f.y * A[1][2];
-    if (g1 > zero && g2 > zero) {
-        R = g1 + g2;
-        if (R <= fn_80016250(M[2][0] * T.x - M[0][0] * T.z)) {
-            return 0;
+    if (g1 > eps) {
+        g2 = f.y * A[1][2] + f.z * A[1][1];
+        if (g2 > eps) {
+            R = g1 + g2;
+            if (R <= fn_80016250(M[2][0] * T.x - M[0][0] * T.z)) {
+                return 0;
+            }
         }
     }
     g1 = E.x * A[2][1] + E.z * A[0][1];
-    g2 = f.x * A[1][2] + f.z * A[1][0];
-    if (g1 > zero && g2 > zero) {
-        R = g1 + g2;
-        if (R <= fn_80016250(M[2][1] * T.x - M[0][1] * T.z)) {
-            return 0;
+    if (g1 > eps) {
+        g2 = f.x * A[1][2] + f.z * A[1][0];
+        if (g2 > eps) {
+            R = g1 + g2;
+            if (R <= fn_80016250(M[2][1] * T.x - M[0][1] * T.z)) {
+                return 0;
+            }
         }
     }
     g1 = E.x * A[2][2] + E.z * A[0][2];
-    g2 = f.x * A[1][1] + f.y * A[1][0];
-    if (g1 > zero && g2 > zero) {
-        R = g1 + g2;
-        if (R <= fn_80016250(M[2][2] * T.x - M[0][2] * T.z)) {
-            return 0;
+    if (g1 > eps) {
+        g2 = f.x * A[1][1] + f.y * A[1][0];
+        if (g2 > eps) {
+            R = g1 + g2;
+            if (R <= fn_80016250(M[2][2] * T.x - M[0][2] * T.z)) {
+                return 0;
+            }
         }
     }
     g1 = E.x * A[1][0] + E.y * A[0][0];
-    g2 = f.z * A[2][1] + f.y * A[2][2];
-    if (g1 > zero && g2 > zero) {
-        R = g1 + g2;
-        if (R <= fn_80016250(M[0][0] * T.y - M[1][0] * T.x)) {
-            return 0;
+    if (g1 > eps) {
+        g2 = f.y * A[2][2] + f.z * A[2][1];
+        if (g2 > eps) {
+            R = g1 + g2;
+            if (R <= fn_80016250(M[0][0] * T.y - M[1][0] * T.x)) {
+                return 0;
+            }
         }
     }
     g1 = E.x * A[1][1] + E.y * A[0][1];
-    g2 = f.x * A[2][2] + f.z * A[2][0];
-    if (g1 > zero && g2 > zero) {
-        R = g1 + g2;
-        if (R <= fn_80016250(M[0][1] * T.y - M[1][1] * T.x)) {
-            return 0;
+    if (g1 > eps) {
+        g2 = f.x * A[2][2] + f.z * A[2][0];
+        if (g2 > eps) {
+            R = g1 + g2;
+            if (R <= fn_80016250(M[0][1] * T.y - M[1][1] * T.x)) {
+                return 0;
+            }
         }
     }
     g1 = E.x * A[1][2] + E.y * A[0][2];
-    g2 = f.x * A[2][1] + f.y * A[2][0];
-    if (g1 > zero && g2 > zero) {
-        R = g1 + g2;
-        if (R <= fn_80016250(M[0][2] * T.y - M[1][2] * T.x)) {
-            return 0;
+    if (g1 > eps) {
+        g2 = f.x * A[2][1] + f.y * A[2][0];
+        if (g2 > eps) {
+            R = g1 + g2;
+            if (R <= fn_80016250(M[0][2] * T.y - M[1][2] * T.x)) {
+                return 0;
+            }
         }
     }
     return 1;
@@ -752,7 +789,6 @@ long INT_BoxOBBox_Precise(MTH_tt_Vector3& a, MTH_tt_Vector3& b, MTH_tt_Vector3& 
 // (axes in columns 0x40/0x50/0x60, translation 0x80). sa / sb (optional) scale the half extents by their diagonal.
 // Tests the six face axes; returns 0 as soon as one axis separates the boxes.
 extern "C" float fn_80016250(float x);
-// NONMATCHING: 96.9% register allocation of the axis tests
 long INT_b_OBBoxOBBox(MTH_tt_Vector3* a0, MTH_tt_Vector3* a1, MTH_tt_Vector3* b0, MTH_tt_Vector3* b1, MTH_tt_TrMatrix* m, MTH_tt_Matrix44* sa, MTH_tt_Matrix44* sb) {
     float* M = (float*)m;
     float ex;
@@ -805,17 +841,20 @@ long INT_b_OBBoxOBBox(MTH_tt_Vector3* a0, MTH_tt_Vector3* a1, MTH_tt_Vector3* b0
 
     ra = (ez * fn_80016250(M[18])) + ((ex * fn_80016250(M[16])) + (ey * fn_80016250(M[17])));
     p = (M[34] * M[18]) + ((M[32] * M[16]) + (M[33] * M[17]));
-    if (fn_80016250(p) > fx + ra) {
+    fx += ra;
+    if (fn_80016250(p) > fx) {
         return 0;
     }
     ra = (ez * fn_80016250(M[22])) + ((ex * fn_80016250(M[20])) + (ey * fn_80016250(M[21])));
     p = (M[34] * M[22]) + ((M[32] * M[20]) + (M[33] * M[21]));
-    if (fn_80016250(p) > fy + ra) {
+    fy += ra;
+    if (fn_80016250(p) > fy) {
         return 0;
     }
     ra = (ez * fn_80016250(M[26])) + ((ex * fn_80016250(M[24])) + (ey * fn_80016250(M[25])));
     p = (M[34] * M[26]) + ((M[32] * M[24]) + (M[33] * M[25]));
-    if (fn_80016250(p) > fz + ra) {
+    fz += ra;
+    if (fn_80016250(p) > fz) {
         return 0;
     }
     return 1;
@@ -839,13 +878,12 @@ long INT_b_OBBoxOBBox_Precise(MTH_tt_Vector3* p0, MTH_tt_Vector3* p1, MTH_tt_Vec
 extern "C" void fn_80010CE0(MTH_tt_Vector3* out, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
 extern "C" void fn_80015FD4(MTH_tt_Vector3* out, const MTH_tt_Vector3* a, float s);
 void MTH_Vec3AddEqual(MTH_tt_Vector3* d, const MTH_tt_Vector3* s);
-// NONMATCHING: 96.8% register allocation
 long INT_Bevel2D(MTH_tt_Vector3* p0, MTH_tt_Vector3* p1, MTH_tt_Vector3* p2) {
     MTH_tt_Vector3 m;
     MTH_tt_Vector3 a;
     MTH_tt_Vector3 b;
     MTH_tt_Vector3 c;
-    long r = 0;
+    long r;
 
     fn_80010CE0(&m, p2, p1);
     fn_80015FD4(&m, &m, 0.5f);
@@ -854,6 +892,7 @@ long INT_Bevel2D(MTH_tt_Vector3* p0, MTH_tt_Vector3* p1, MTH_tt_Vector3* p2) {
     fn_80010CE0(&b, p2, &m);
     fn_80010CE0(&c, p1, &m);
 
+    r = 0;
     if (a.x + a.y > b.x + b.y) r |= 0x1;
     if (a.x - a.y > b.x + b.y) r |= 0x2;
     if (-a.x + a.y > b.x + b.y) r |= 0x4;
@@ -888,13 +927,12 @@ void MTH_Vec3AddEqual(MTH_tt_Vector3* d, const MTH_tt_Vector3* s) {
 extern "C" void fn_80010CE0(MTH_tt_Vector3* out, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
 extern "C" void fn_80015FD4(MTH_tt_Vector3* out, const MTH_tt_Vector3* a, float s);
 void MTH_Vec3AddEqual(MTH_tt_Vector3* d, const MTH_tt_Vector3* s);
-// NONMATCHING: 97.0% register allocation
 long INT_Bevel3D(MTH_tt_Vector3* p0, MTH_tt_Vector3* p1, MTH_tt_Vector3* p2) {
     MTH_tt_Vector3 m;
     MTH_tt_Vector3 a;
     MTH_tt_Vector3 b;
     MTH_tt_Vector3 c;
-    long r = 0;
+    long r;
 
     fn_80010CE0(&m, p2, p1);
     fn_80015FD4(&m, &m, 0.5f);
@@ -903,6 +941,7 @@ long INT_Bevel3D(MTH_tt_Vector3* p0, MTH_tt_Vector3* p1, MTH_tt_Vector3* p2) {
     fn_80010CE0(&b, p2, &m);
     fn_80010CE0(&c, p1, &m);
 
+    r = 0;
     if (a.z + (a.x + a.y) > b.z + (b.x + b.y)) r |= 0x1;
     if ((a.x + a.y) - a.z > b.z + (b.x + b.y)) r |= 0x2;
     if (a.z + (a.x - a.y) > b.z + (b.x + b.y)) r |= 0x4;
