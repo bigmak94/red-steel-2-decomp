@@ -359,22 +359,22 @@ GOM_skin* GOM_skin::po_GetNewInstance(K3D_geometric* g) const {
 }
 
 // ---- 0x80257880: GOM_skin::DuplicatePdrtList (static) ----
-// NONMATCHING: 98.3% the target tests n with `bne body; b end` (4 bytes longer), ours is a single `beq end` (logic verified)
 void GOM_skin::DuplicatePdrtList(SKIN_tt_VertexPonderationList**& dst, SKIN_tt_VertexPonderationList** src, unsigned short n) {
     unsigned long sz;
     unsigned long i;
-    if (src != 0 && n != 0) {
-        dst = (SKIN_tt_VertexPonderationList**)fn_8001CBD8(lbl_804A807C, n * 4);
-        memcpy(dst, src, n * 4);
-        i = n;
-        while (i-- != 0) {
-            dst[i] = (SKIN_tt_VertexPonderationList*)fn_8001CBD8(lbl_804A807C, 0x48);
-            memcpy(dst[i], src[i], 0x48);
-            if (dst[i]->count != 0) {
-                sz = dst[i]->count * 8;
-                dst[i]->items = fn_8001CBD8(lbl_804A807C, sz);
-                memcpy(dst[i]->items, src[i]->items, sz);
-            }
+    if (src == 0 || n == 0) {
+        return;
+    }
+    dst = (SKIN_tt_VertexPonderationList**)fn_8001CBD8(lbl_804A807C, n * 4);
+    memcpy(dst, src, n * 4);
+    i = n;
+    while (i-- != 0) {
+        dst[i] = (SKIN_tt_VertexPonderationList*)fn_8001CBD8(lbl_804A807C, 0x48);
+        memcpy(dst[i], src[i], 0x48);
+        if (dst[i]->count != 0) {
+            sz = dst[i]->count * 8;
+            dst[i]->items = fn_8001CBD8(lbl_804A807C, sz);
+            memcpy(dst[i]->items, src[i]->items, sz);
         }
     }
 }
@@ -498,7 +498,8 @@ void MTH_Matrix43SetIdentity(MTH_tt_Matrix43* m) {
 // bones), transforms the source positions into the deform buffer, then (flag 0x10000) the normals, either all
 // of them (vertex count == normal count) or through the (stitch index, normal index) pairs at K3D_S+0x44C.
 // NONMATCHING: 97.7% register allocation only (the inner bone counter j takes r19 instead of r30, which shifts
-// every saved register by one); every call, argument, offset and branch verified against the asm
+// every saved register by one); every call, argument, offset and branch verified against the asm. The position of
+// the declaration of j, for-scoped j/k, while-loop shape and tools/autoperm.py (400 compiles) do not move it.
 void GOM_skin::ApplyStitchSoftware() {
     MTH_tt_Vector3* src;
     unsigned long k;
@@ -625,15 +626,13 @@ void GOM_skin::ApplyStitchSoftware() {
 }
 
 // ---- 0x80258138: MTH_Matrix43Vec3Transform ----
-// NONMATCHING: 98.7% register numbering of the x-row fmadds (m6/vz swapped)
+// The original stores the three results directly (the compiler loads all of *v before the first store), so
+// `out` must not alias `v` on a compiler without that scheduling.
 void MTH_Matrix43Vec3Transform(MTH_tt_Vector3* out, const MTH_tt_Matrix43* mm, const MTH_tt_Vector3* v) {
     const float* m = mm->f;
-    float x = m[0] * v->x + m[3] * v->y + v->z * m[6];
-    float y = m[1] * v->x + m[4] * v->y + m[7] * v->z;
-    float z = m[2] * v->x + m[5] * v->y + m[8] * v->z;
-    out->x = x;
-    out->y = y;
-    out->z = z;
+    out->x = m[0] * v->x + m[3] * v->y + m[6] * v->z;
+    out->y = m[1] * v->x + m[4] * v->y + m[7] * v->z;
+    out->z = m[2] * v->x + m[5] * v->y + m[8] * v->z;
 }
 
 // ---- 0x8025811C: MTH_Vec4Scale ----

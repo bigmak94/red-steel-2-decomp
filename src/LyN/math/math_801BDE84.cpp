@@ -110,10 +110,23 @@ extern "C" void* __ct__16SLib_insert_gainFv(void* self);
 // ---- 0x801BDF28: SLib_insert factory by type (case 8..23 are user inserts, others 0)
 extern "C" void* __ct__20SLib_insert_3dVolumeFv(void* self);
 
-// NONMATCHING: 96.9% case blocks in a different order; the 8..23 user range is merged
+// The case bodies follow the original block layout (5, 6, 8..23, 1, 2, 3, 4, 24, 26, 27, 25, 7), not numeric order.
 extern "C" void* fn_801BDF28(long type) {
     void* p;
     switch (type) {
+    case 5:
+        p = fn_80076B78(0x138);
+        if (p) p = fn_801C1C2C(p);
+        return p;
+    case 6:
+        p = fn_80076B78(0x68);
+        if (p) p = __ct__20SLib_insert_3dVolumeFv(p);
+        return p;
+    case 8: case 9: case 10: case 11: case 12: case 13: case 14: case 15:
+    case 16: case 17: case 18: case 19: case 20: case 21: case 22: case 23:
+        p = fn_80076B78(0x1C);
+        if (p) p = __ct__16SLib_insert_userFl(p, type);
+        return p;
     case 1:
         p = fn_80076B78(0x18);
         if (p) p = __ct__15SLib_insert_lfeFv(p);
@@ -130,30 +143,9 @@ extern "C" void* fn_801BDF28(long type) {
         p = fn_80076B78(0x14);
         if (p) p = __ct__18SLib_insert_fadeinFv(p);
         return p;
-    case 5:
-        p = fn_80076B78(0x138);
-        if (p) p = fn_801C1C2C(p);
-        return p;
-    case 6:
-        p = fn_80076B78(0x68);
-        if (p) p = __ct__20SLib_insert_3dVolumeFv(p);
-        return p;
-    case 7:
-        p = fn_80076B78(0x10);
-        if (p) p = __ct__16SLib_insert_gainFv(p);
-        return p;
-    case 8: case 9: case 10: case 11: case 12: case 13: case 14: case 15:
-    case 16: case 17: case 18: case 19: case 20: case 21: case 22: case 23:
-        p = fn_80076B78(0x1C);
-        if (p) p = __ct__16SLib_insert_userFl(p, type);
-        return p;
     case 24:
         p = fn_80076B78(0x18);
         if (p) p = fn_801C0ED4(p);
-        return p;
-    case 25:
-        p = fn_80076B78(0x18);
-        if (p) p = __ct__19SLib_insert_fadeoutFv(p);
         return p;
     case 26:
         p = fn_80076B78(0x30);
@@ -162,6 +154,14 @@ extern "C" void* fn_801BDF28(long type) {
     case 27:
         p = fn_80076B78(0x0C);
         if (p) p = __ct__18SLib_insert_dirmicFv(p);
+        return p;
+    case 25:
+        p = fn_80076B78(0x18);
+        if (p) p = __ct__19SLib_insert_fadeoutFv(p);
+        return p;
+    case 7:
+        p = fn_80076B78(0x10);
+        if (p) p = __ct__16SLib_insert_gainFv(p);
         return p;
     default:
         return 0;
@@ -183,13 +183,13 @@ extern "C" void* __ct__25SLib_insert_instance_userFP11SLib_insert(void* self, SL
 extern "C" void* __ct__29SLib_insert_instance_3dVolumeFP11SLib_insert(void* self, SLib_insert* ins);
 
 // ---- 0x801BE098: SLib_insert_instance factory by type
-// NONMATCHING: 95.4% case block layout differs (user range and default)
-extern "C" void* fn_801BE098(long type, SLib_insert* ins) {
+// The case bodies follow the original block layout (6, 2, 3, 4, 7, 5, 1, 24..27); the user range 8..23 is tested in the default block.
+extern "C" void* fn_801BE098(unsigned long type, SLib_insert* ins) {
     void* p;
     switch (type) {
-    case 1:
-        p = fn_80076B78(0x10);
-        if (p) p = __ct__26SLib_insert_instance_pitchFP11SLib_insert(p, ins);
+    case 6:
+        p = fn_80076B78(0x58);
+        if (p) p = __ct__29SLib_insert_instance_3dVolumeFP11SLib_insert(p, ins);
         return p;
     case 2:
         p = fn_80076B78(0x10);
@@ -203,22 +203,17 @@ extern "C" void* fn_801BE098(long type, SLib_insert* ins) {
         p = fn_80076B78(0x18);
         if (p) p = fn_801C09FC(p, ins);
         return p;
-    case 5:
-        p = fn_80076B78(0x64);
-        if (p) p = __ct__24SLib_insert_instance_panFP11SLib_insert(p, ins);
-        return p;
-    case 6:
-        p = fn_80076B78(0x58);
-        if (p) p = __ct__29SLib_insert_instance_3dVolumeFP11SLib_insert(p, ins);
-        return p;
     case 7:
         p = fn_80076B78(0x0C);
         if (p) p = fn_801C17B0(p, ins);
         return p;
-    case 8: case 9: case 10: case 11: case 12: case 13: case 14: case 15:
-    case 16: case 17: case 18: case 19: case 20: case 21: case 22: case 23:
-        p = fn_80076B78(0x18);
-        if (p) p = __ct__25SLib_insert_instance_userFP11SLib_insert(p, ins);
+    case 5:
+        p = fn_80076B78(0x64);
+        if (p) p = __ct__24SLib_insert_instance_panFP11SLib_insert(p, ins);
+        return p;
+    case 1:
+        p = fn_80076B78(0x10);
+        if (p) p = __ct__26SLib_insert_instance_pitchFP11SLib_insert(p, ins);
         return p;
     case 24:
         p = fn_80076B78(0x0C);
@@ -237,6 +232,11 @@ extern "C" void* fn_801BE098(long type, SLib_insert* ins) {
         if (p) p = __ct__27SLib_insert_instance_dirmicFP11SLib_insert(p, ins);
         return p;
     default:
+        if (8 <= type && type <= 23) {
+            p = fn_80076B78(0x18);
+            if (p) p = __ct__25SLib_insert_instance_userFP11SLib_insert(p, ins);
+            return p;
+        }
         return 0;
     }
 }
@@ -444,7 +444,6 @@ extern "C" void* GetNextActiveMicro__4SLibFRl(void* slib, long* idx);
 extern "C" void SLib_ApplyMicroBalance__FP13SLib_tt_MicroRf(void* micro, float& f);
 extern "C" void fn_801BF1A0(void* self, float* a, float* b, float* c, float* d, void* set, void* micro);
 extern "C" long u_GetLfeRank__13SLib_instanceCFv(void* set);
-// NONMATCHING (fn_801BE9B0 below): 99.3% logic verified; register allocation of the loop-invariant array pointers and two fcmpu operand orders differ
 struct SLib_Channel { unsigned long idx; unsigned long flags; char pad08[4]; long vol; char pad10[0xB8 - 0x10]; };
 inline SLib_Channel& SLib_Ch(char* set, unsigned long k) { return (*(SLib_Channel**)(set + 0x224))[k]; }
 extern "C" void fn_801BE9B0(void* selfv, void* setv, void* slib) {
@@ -471,14 +470,14 @@ extern "C" void fn_801BE9B0(void* selfv, void* setv, void* slib) {
             den += out8;
             for (unsigned long i = 0; i < n; i++) {
                 SLib_ApplyMicroBalance__FP13SLib_tt_MicroRf(micro, d18[i]);
-                b58[i] = a38[i] * d18[i] + b58[i];
-                c78[i] = c78[i] + d18[i];
+                b58[i] += a38[i] * d18[i];
+                c78[i] += d18[i];
             }
         }
         micro = (char*)GetNextActiveMicro__4SLibFRl(slib, &idx);
     }
     long vol = 0;
-    if (den != 0.0f) {
+    if (den) {
         vol = (long)(0.5f + num / den);
         *(long*)(set + 0x78) += vol;
     }
@@ -499,7 +498,7 @@ extern "C" void fn_801BE9B0(void* selfv, void* setv, void* slib) {
                 SLib_Ch(set, k).flags |= 4;
             } else if (SLib_Ch(set, k).flags & 0x20) {
                 unsigned long c = SLib_Ch(set, k).idx;
-                if (c78[c] != 0.0f) {
+                if (c78[c]) {
                     b58[c] = b58[c] / c78[c];
                     SLib_Ch(set, k).vol += (long)(0.5f + b58[c]);
                 }
@@ -516,9 +515,9 @@ extern "C" void* pt_GetMicroOrientation__4SLibFl(void* slib, long ch);
 extern "C" void fn_80010CE0(void* out, const void* in, const void* m);
 extern "C" float MTH_f32_Vec3DotProduct__FPC14MTH_tt_Vector3PC14MTH_tt_Vector3(const void* a, const void* b);
 // Paired-single 3-float copy (same asm as MTH_M_VecCopy in lyn.h, which this file does not include)
-#define SLib_VecCopy(d, s) { register float* _d = (d); register const float* _s = (s); asm { psq_l f0, 0(_s), 0, 0; psq_st f0, 0(_d), 0, 0; psq_l f0, 8(_s), 1, 0; psq_st f0, 8(_d), 1, 0 } }
-#define SLib_VecCopyF1(d, s) { register float* _d = (d); register const float* _s = (s); asm { psq_l f1, 0(_s), 0, 0; psq_st f1, 0(_d), 0, 0; psq_l f0, 8(_s), 1, 0; psq_st f0, 8(_d), 1, 0 } }
-// NONMATCHING: 96.7% logic verified block by block; the target keeps the second copy in f0 and a few reloads differ in register choice
+#define SLib_VecCopy(d, s) { register float* _d = (d); register const float* _s = (s); register float _f; asm { psq_l _f, 0(_s), 0, 0; psq_st _f, 0(_d), 0, 0; psq_l _f, 8(_s), 1, 0; psq_st _f, 8(_d), 1, 0 } }
+#define SLib_VecCopyF1(d, s) { register float* _d = (d); register const float* _s = (s); register float _z, _xy; asm { psq_l _xy, 0(_s), 0, 0; psq_l _z, 8(_s), 1, 0; psq_st _xy, 0(_d), 0, 0; psq_st _z, 8(_d), 1, 0 } }
+// NONMATCHING: 99.6% logic verified block by block; only the callee-saved numbering differs (the matrix pointer and the tmp address swap r26/r27)
 void SLib_insert_instance_3dVolume::CalcOffset(MTH_tt_Vector3* out, SLib_instance* inst, unsigned long ul, long l, void* p) {
     char* I = (char*)inst;
     char* m26 = I + 0xD8;
@@ -529,23 +528,23 @@ void SLib_insert_instance_3dVolume::CalcOffset(MTH_tt_Vector3* out, SLib_instanc
     fn_8001594C(out);
     float* o = (float*)out;
     float vA[3];
+    float t1[3];
     float tmp[3];
     float t[3];
     unsigned long n = *(unsigned long*)(*(char**)((char*)p + 0x08) + 0x0C);
     if (n & 1) {
         float a40 = *(float*)(*(char**)((char*)p + 0x08) + 0x40);
-        if (a40 == 0.0f) return;
+        if (!a40) return;
         if (n & 2) { SLib_VecCopyF1(vA, (const float*)(I + 0xE4)); }
         else if (n & 4) { SLib_VecCopyF1(vA, (const float*)(I + 0xF4)); }
         else if (n & 8) { SLib_VecCopyF1(vA, (const float*)(I + 0x104)); }
         else return;
         SLib_VecCopyF1(tmp, vA);
-        fn_80010CE0(t, pt_GetMicroOrientation__4SLibFl(*(void**)(I + 0x04), l), m26);
-        float d = MTH_f32_Vec3DotProduct__FPC14MTH_tt_Vector3PC14MTH_tt_Vector3(t, tmp);
+        fn_80010CE0(t1, pt_GetMicroOrientation__4SLibFl(*(void**)(I + 0x04), l), m26);
+        float d = MTH_f32_Vec3DotProduct__FPC14MTH_tt_Vector3PC14MTH_tt_Vector3(t1, tmp);
         float f;
         if (d >= 0.0f) {
-            float A = *(float*)(*(char**)((char*)p + 0x08) + 0x40);
-            f = (float)__fsel(0.5f * A - d, d, 0.5f * A);
+            f = (float)__fsel(0.5f * *(float*)(*(char**)((char*)p + 0x08) + 0x40) - d, d, 0.5f * *(float*)(*(char**)((char*)p + 0x08) + 0x40));
         } else {
             float na = -*(float*)(*(char**)((char*)p + 0x08) + 0x40);
             f = (float)__fsel(-(0.5f * na - d), d, 0.5f * na);
@@ -566,7 +565,7 @@ void SLib_insert_instance_3dVolume::CalcOffset(MTH_tt_Vector3* out, SLib_instanc
                 float nr = -*(float*)(*(char**)((char*)p + 0x08) + 0x10);
                 f = (float)__fsel(d - nr, d, nr);
             }
-            o[0] = tmp[0] * f;
+            o[0] = f * tmp[0];
         }
         if (!(*(unsigned long*)(*(char**)((char*)p + 0x08) + 0x0C) & 4)) {
             SLib_VecCopy(tmp, (const float*)(I + 0xF4));
@@ -579,7 +578,7 @@ void SLib_insert_instance_3dVolume::CalcOffset(MTH_tt_Vector3* out, SLib_instanc
                 float nr = -*(float*)(*(char**)((char*)p + 0x08) + 0x1C);
                 f = (float)__fsel(d - nr, d, nr);
             }
-            o[1] = tmp[1] * f;
+            o[1] = f * tmp[1];
         }
         if (!(*(unsigned long*)(*(char**)((char*)p + 0x08) + 0x0C) & 8)) {
             SLib_VecCopy(tmp, (const float*)(I + 0x104));
@@ -592,7 +591,7 @@ void SLib_insert_instance_3dVolume::CalcOffset(MTH_tt_Vector3* out, SLib_instanc
                 float nr = -*(float*)(*(char**)((char*)p + 0x08) + 0x28);
                 f = (float)__fsel(d - nr, d, nr);
             }
-            o[2] = tmp[2] * f;
+            o[2] = f * tmp[2];
         }
     }
 }
@@ -602,7 +601,6 @@ extern "C" void* pt_GetMicroOrientation__4SLibFl(void* slib, long ch);
 extern "C" long i_SphericComputing__29SLib_insert_instance_3dVolumeFP13SLib_instancePC14MTH_tt_Vector3PC14MTH_tt_Vector3(void* self, void* inst, const void* vec, const void* orient);
 extern "C" long i_AxisComputing__29SLib_insert_instance_3dVolumeFP13SLib_instancePC14MTH_tt_Vector3PC14MTH_tt_Vector3l(void* self, void* inst, const void* vec, const void* orient, long axis);
 extern "C" float PSVECMag(const void* v);   // SDK: f32 PSVECMag(const Vec*)
-// NONMATCHING: 99.7% logic verified; the final tmp[] sum loads its three slots in a different order
 extern "C" long fn_801BF024(void* self, float* pf, void* inst, const float* vec, void* micro) {
     float off[3];
     float sum[3];
@@ -618,9 +616,10 @@ extern "C" long fn_801BF024(void* self, float* pf, void* inst, const float* vec,
         asm { psq_l va, 0(_v), 0, 0; psq_l oa, 0(_o), 0, 0; psq_l ob, 8(_o), 1, 0; psq_l vb, 8(_v), 1, 0; ps_add va, oa, va; ps_add vb, ob, vb; psq_st va, 0(_s), 0, 0; psq_st vb, 8(_s), 1, 0 }
     }
     fn_80010CE0(t, orient, sum);
-    // the target rounds the result with frsp as if PSVECMag returned double: call it through a double-returning cast
-    float mag = (float)((double (*)(const void*))PSVECMag)(t);
-    *pf = mag;
+    // the original stores the raw result and rounds a second copy through double (frsp into another register)
+    float dd = PSVECMag(t);
+    *pf = dd;
+    float mag = (float)(double)dd;
     *pf = (mag < 0.00001f) ? 100000.0f : 1.0f / mag;
     long ret = 0;
     char* ins = *(char**)((char*)self + 0x08);
@@ -633,28 +632,26 @@ extern "C" long fn_801BF024(void* self, float* pf, void* inst, const float* vec,
             if (*(unsigned long*)(*(char**)((char*)self + 0x08) + 0x0C) & (2ul << i)) tmp[i] = i_AxisComputing__29SLib_insert_instance_3dVolumeFP13SLib_instancePC14MTH_tt_Vector3PC14MTH_tt_Vector3l(self, inst, vec, orient, i);
             else tmp[i] = 0;
         }
-        ret = tmp[1] + (tmp[2] + tmp[0]);
+        ret = tmp[0] + tmp[1] + tmp[2];
     }
     return ret;
 }
 
 // ---- 0x801BF1A0: per-micro sub-pass (unnamed); fills out12, out8 and the d18 / a38 arrays
 extern "C" long fn_801BF024(void* self, float* pf, void* inst, const float* vec, void* micro);
-// NONMATCHING: 99.6% register allocation of the loop pointers differs
-extern "C" void fn_801BF1A0(void* self, float* out12, float* out8, float* a38, float* d18, void* setv, void* micro) {
-    char* set = (char*)setv;
+extern "C" void fn_801BF1A0(void* self, float* out12, float* out8, float* a38, float* d18, void* set, void* micro) {
     *out8 = 0.0f;
     memset(d18, 0, 0x20);
-    void* orient = pt_GetMicroOrientation__4SLibFl(*(void**)(set + 0x04), *(long*)((char*)micro + 0x04));
+    void* orient = pt_GetMicroOrientation__4SLibFl(*(void**)((char*)set + 0x04), *(long*)((char*)micro + 0x04));
     if (!orient) return;
-    long ret = fn_801BF024(self, out8, set, (const float*)(set + 0xD8), micro);
+    long ret = fn_801BF024(self, out8, set, (const float*)((char*)set + 0xD8), micro);
     *out12 = (float)ret;
-    unsigned long n = *(unsigned long*)(set + 0x220);
+    unsigned long n = *(unsigned long*)((char*)set + 0x220);
     unsigned long mask = 0;
-    for (unsigned long i = 0; i < n; i++) mask |= *(unsigned long*)(*(char**)(set + 0x224) + i * 0xB8 + 0x04);
+    for (unsigned long i = 0; i < n; i++) mask |= *(unsigned long*)(*(char**)((char*)set + 0x224) + i * 0xB8 + 0x04);
     if (mask & 0x20) {
-        for (unsigned long i = 0; i < *(unsigned long*)(set + 0x220); i++) {
-            char* e = *(char**)(set + 0x224) + i * 0xB8;
+        for (unsigned long i = 0; i < *(unsigned long*)((char*)set + 0x220); i++) {
+            char* e = *(char**)((char*)set + 0x224) + i * 0xB8;
             if (*(unsigned long*)(e + 0x04) & 0x20) {
                 unsigned long idx = *(unsigned long*)e;
                 long r = fn_801BF024(self, &d18[idx], set, (const float*)(e + 0x88), micro);

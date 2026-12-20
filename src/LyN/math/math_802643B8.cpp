@@ -475,7 +475,8 @@ inline __attribute__((always_inline)) void* K3D_AllocVIItem(K3D_VIPool_* pool) {
 }
 
 // NONMATCHING: 99.8% logic verified block by block; register numbering only (the `used` index and the page-init
-// loop temporaries swap r3/r4, and the target copies src before self at entry)
+// loop temporaries swap r3/r4, and the target copies src before self at entry). Local declaration order, macro/
+// member forms of the root accesses, an inlined copy helper and tools/autoperm.py (400 compiles) do not move it.
 // 0x80264B04 (R4: K3D_SymmetryData::po_RetrieveSymmetryInstance): reuse the next cached mirror instance or
 // allocate a new one from the K3D_VisualInstance pool, copy src into it and mirror its matrix through
 // gt_TrSymMatrix (scaled by 2 * f4), flipping the culling flags.
@@ -705,7 +706,6 @@ extern "C" void* __ct__17K3D_LightInstanceFv(void* self) {
     return self;
 }
 
-// NONMATCHING: 99.2% logic verified; register numbering only in the inlined block Free (Q/base/cur permuted among r5/r6/r8)
 // 0x802653E0 (deleting destructor of K3D_LightInstance: operator delete returns the instance to its TOOdynpool
 // page (0xE0-byte items, sorted free list); an emptied page is destroyed, freed and swap-removed from the page vector)
 struct K3D_Block_ { unsigned long head; unsigned long cap; long used; char* base; };
@@ -725,22 +725,30 @@ extern "C" void* fn_802653E0(void* self, short flag) {
             unsigned long i;
             K3D_Pool_* P = lbl_8054E0F0;
             for (i = 0; i < P->count; i++) {
-                K3D_Block_* Q = P->list[i];
-                unsigned long idx = (unsigned long)((char*)self - Q->base) / 0xE0;
+                // `base` declared last, and the final store re-reads Q->base: this is what gives the target's registers
+                K3D_Block_* Q;
+                unsigned long idx;
+                unsigned long cur;
+                unsigned long prev;
                 int ok;
+                unsigned long head;
+                char* base;
+                Q = P->list[i];
+                base = Q->base;
+                idx = (unsigned long)((char*)self - base) / 0xE0;
                 if (idx < Q->cap) {
-                    unsigned long head = Q->head;
+                    head = Q->head;
                     if (head == 0xFFFFFFFF || idx < head) {
-                        *(unsigned long*)(Q->base + idx * 0xE0) = head;
+                        *(unsigned long*)(base + idx * 0xE0) = head;
                         Q->head = idx;
                     } else {
-                        unsigned long prev = head;
-                        unsigned long cur = *(unsigned long*)(Q->base + head * 0xE0);
+                        prev = head;
+                        cur = *(unsigned long*)(base + head * 0xE0);
                         while (cur != 0xFFFFFFFF && cur < idx) {
                             prev = cur;
-                            cur = *(unsigned long*)(Q->base + cur * 0xE0);
+                            cur = *(unsigned long*)(base + cur * 0xE0);
                         }
-                        *(unsigned long*)(Q->base + prev * 0xE0) = idx;
+                        *(unsigned long*)(base + prev * 0xE0) = idx;
                         *(unsigned long*)(Q->base + idx * 0xE0) = cur;
                     }
                     Q->used--;
