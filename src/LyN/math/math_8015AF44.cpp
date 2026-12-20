@@ -106,10 +106,20 @@ float MTH_f32_Vec3DotProduct(const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
 extern "C" void* memcpy(void* d, const void* s, unsigned long n);
 
 // Centroid of a triangle: out = (pool[v0] + pool[v1] + pool[v2]) / 3.
-// NONMATCHING: 99.3% register allocation of the three vertex adds
+// The first vertex is copied with a paired-single asm block (plain C: *out = pool[v[0]];). The locals are declared in
+// this order because the allocator colours named locals in declaration order (this order gives the exact registers).
 extern "C" void fn_8015AF44(COB* self, unsigned short* v, MTH_tt_Vector3* out) {
-    COB_M_VecCopyR(out, &self->geo->pool[v[0]]);
-    MTH_Vec3Add(out, out, &self->geo->pool[v[1]]);
+    register const MTH_tt_Vector3* s0;
+    MTH_tt_Vector3* pool;
+    MTH_tt_Vector3* p1;
+    register MTH_tt_Vector3* d0;
+    register float f_;
+    pool = self->geo->pool;
+    d0 = out;
+    s0 = &pool[v[0]];
+    asm { psq_l f_, 0(s0), 0, 0; psq_st f_, 0(d0), 0, 0; psq_l f_, 8(s0), 1, 0; psq_st f_, 8(d0), 1, 0 }
+    p1 = &pool[v[1]];
+    MTH_Vec3Add(out, out, p1);
     MTH_Vec3Add(out, out, &self->geo->pool[v[2]]);
     fn_80015FD4(out, out, lbl_8054F19C);
 }
@@ -154,23 +164,37 @@ void COB::NavRoutingDataDestroy() {
 
 // Returns the packed node reference for the second packed argument's triangle corner:
 // (e[code] << 8) | (v[code] & 0xFF), or -1 if no navigation data or the 2-bit route code is 3 (unreachable).
-// NONMATCHING: 96.2% register numbers of the nav pointer and the base pointer (p/base swapped)
+// NONMATCHING: 97.6% the first half is exact; only the registers of the final triangle lookup differ (the multiply temp is
+// coloured before the geometry pointer). The locals are declared up front in this order: the allocator colours the
+// named locals in declaration order (base before the nav pointer, w before idx2).
 extern "C" long fn_8015D4A4(COB* self, unsigned long a, unsigned long b, unsigned long* out) {
-    COB_tt_NavRouting_* p = self->nav;
+    unsigned short* base;
+    unsigned long w;
+    long code;
+    COB_tt_NavRouting_* p;
+    unsigned long idx2;
+    unsigned long j1;
+    unsigned long bit;
+    unsigned long k2;
+    unsigned long j2;
+    unsigned long idx1;
+    unsigned long k1;
+    K3D_Tri_* tri;
+    p = self->nav;
     if (p == 0) return -1;
-    unsigned short* base = p->base;
-    unsigned long j1 = a >> 8;
-    unsigned long k1 = a & 0xFF;
-    unsigned long j2 = b >> 8;
-    unsigned long k2 = b & 0xFF;
-    unsigned long idx1 = base[k2] + j2;
-    unsigned long idx2 = base[k1] + j1;
-    unsigned long w = idx2 >> 4;
-    unsigned long bit = idx2 - w * 16;
-    long code = (p->rows[idx1][w] >> (bit * 2)) & 3;
+    base = p->base;
+    j1 = a >> 8;
+    k1 = a & 0xFF;
+    j2 = b >> 8;
+    k2 = b & 0xFF;
+    idx1 = base[k2] + j2;
+    idx2 = base[k1] + j1;
+    w = idx2 >> 4;
+    bit = idx2 - w * 16;
+    code = (p->rows[idx1][w] >> (bit * 2)) & 3;
     *out = code;
     if (code == 3) return -1;
-    K3D_Tri_* tri = (K3D_Tri_*)(self->geo->lays[k1].tris + j1 * 0x1C);
+    tri = (K3D_Tri_*)(self->geo->lays[k1].tris + j1 * 0x1C);
     return (long)((tri->e[code] << 8) | (tri->v[code] & 0xFF));
 }
 
@@ -402,13 +426,14 @@ struct COB_NavStock_ {                 // 0x8C bytes: ViD_tt_Stock record handed
 // e == 3, the edge point of the previous edge is reused, as in the original). Without a path and with NAVP->flags bit
 // 0 set, the reached node closest to gv is used instead. Writes the packed path (goal first) into out and returns its
 // length, 0 when no path exists, or -1 when the COB has no layer data.
-// NONMATCHING: 99.8% integer register numbering only (sv / total*0x2C temp / startIdx / sn registers differ)
 extern "C" long fn_8015B270(COB* self, unsigned long* out, unsigned long maxSteps, unsigned long start,
                             MTH_tt_Vector3* sv, unsigned long goal, MTH_tt_Vector3* gv) {
     unsigned long L[256];
+    COB_tt_NavSearchNode_* s2;
     COB_tt_NavSearchNode_* sn;
     unsigned long total;
     unsigned long k0;
+    unsigned long mat0;
     MTH_tt_Vector3 d;
     MTH_tt_Vector3 mid;
     COB_NavHeap_ hp;
@@ -417,6 +442,7 @@ extern "C" long fn_8015B270(COB* self, unsigned long* out, unsigned long maxStep
     float c1;
     float best;
     MTH_tt_Vector3* np;
+    unsigned long j0;
     COB_tt_NavSearchNode_* cn;
     COB_tt_NavSearchNode_* nb;
     unsigned long e;
@@ -434,10 +460,8 @@ extern "C" long fn_8015B270(COB* self, unsigned long* out, unsigned long maxStep
     unsigned long cnt;
     if (self->geo->lays == 0) return -1;
     if (fn_8015272C(self, start)) return 0;
-    unsigned long j0;
     j0 = start >> 8;
     k0 = start & 0xFF;
-    unsigned long mat0;
     mat0 = self->geo->GMatID(0, k0, j0) & 0xFFFF;
     if (mat0 > 0xFF) return 0;
     if (*(float*)((char*)lbl_804B2AF0 + 0x1C + mat0 * 4) <= 0.0001f) return 0;
@@ -472,7 +496,7 @@ extern "C" long fn_8015B270(COB* self, unsigned long* out, unsigned long maxStep
     float h0;
     h0 = PSVECMag(&d);
     sn->parent = 0xFFFFFFFF;
-    COB_tt_NavSearchNode_* s2 = (COB_tt_NavSearchNode_*)((char*)pool + startIdx * 0x2C);
+    s2 = (COB_tt_NavSearchNode_*)((char*)pool + startIdx * 0x2C);
     s2->steps = 0;
     s2->j = j0;
     s2->k = k0;
@@ -596,7 +620,7 @@ struct COB_tt_NavDijkNode_ {           // 0x24 bytes, one per triangle in the Di
 // (NavTriangleIsValid) and not rejected by fn_801526DC. Edge cost = distance through the shared edge point; the edge
 // loop only covers the three triangle edges (the e == 3 extra-link cost branch is dead code, as in the original).
 // Writes the packed path (goal first) into out and returns its length (0 when none, -1 when the COB has no layers).
-// NONMATCHING: 99.9% the two psq_l of the start vector are scheduled 8-first (f-register numbers of va/vb/0.0f differ)
+// NONMATCHING: 99.9% only the order of the two psq_l of the start vector differs (8-part first here; the registers match)
 extern "C" long fn_8015BA20(COB* self, unsigned long* out, unsigned long maxSteps, unsigned long start, MTH_tt_Vector3* sv) {
     unsigned long L[256];
     MTH_tt_Vector3 d;
@@ -631,6 +655,7 @@ extern "C" long fn_8015BA20(COB* self, unsigned long* out, unsigned long maxStep
     fn_8014A2EC(&hp, total, 0);
     pool = (COB_tt_NavDijkNode_*)fn_8001CBD8(lbl_804A807C, total * 0x24);
     memset_generic(pool, 0, total * 0x24);
+    float zero = 0.0f;
     COB_M_VecLoad(va, vb, sv);
     unsigned long startIdx = L[k0] + j0;
     COB_tt_NavDijkNode_* sn = pool + startIdx;
@@ -641,7 +666,7 @@ extern "C" long fn_8015BA20(COB* self, unsigned long* out, unsigned long maxStep
     sn->steps = 0;
     sn->j = j0;
     sn->k = k0;
-    sn->g = 0.0f;
+    sn->g = zero;
     sn->flags |= 1;
     fn_801469E8(&hp, startIdx, sn->g);
     while (hp.count != 0) {
@@ -732,7 +757,7 @@ inline void COB_NavAddBitCost(float& cost, unsigned long mask) {
 // normal); the stock record holds both packed nodes, the cost and the edge's two world corners and world normal. The
 // cheapest offered record is kept; result 1 stops the search. The best record is sent again with result = 1 and its
 // path (node first) is written to out. Returns the path length, 0 when none, or -1 when the COB has no layer data.
-// NONMATCHING: 98.3% register numbering (float constants f24-f31, GPRs of the loop variables); size and logic match
+// NONMATCHING: 98.4% register numbering (float constants f24-f31, GPRs of the loop variables); size and logic match
 extern "C" long fn_8015BECC(COB* self, unsigned long* out, unsigned long maxSteps, unsigned long start, MTH_tt_Vector3* sv,
                             unsigned long nPts, MTH_tt_Vector3* pts, SCR_tt_Signal_* sig) {
     unsigned long L[256];
@@ -780,9 +805,10 @@ extern "C" long fn_8015BECC(COB* self, unsigned long* out, unsigned long maxStep
     memset_generic(pool, 0, total * 0x24);
     unsigned long startIdx;
     startIdx = L[k0] + j0;
+    float zero = 0.0f;
     up.z = 1.0f;
-    up.x = 0.0f;
-    up.y = 0.0f;
+    up.x = zero;
+    up.y = zero;
     COB_tt_NavDijkNode_* sn;
     sn = pool + startIdx;
     unsigned long nbGroup;
@@ -793,7 +819,7 @@ extern "C" long fn_8015BECC(COB* self, unsigned long* out, unsigned long maxStep
     sn->steps = 0;
     sn->j = j0;
     sn->k = k0;
-    sn->g = 0.0f;
+    sn->g = zero;
     sn->flags |= 3;
     COB_M_VecStore(&sn->pos, va, vb);
     sn->flags |= 1;
@@ -830,8 +856,8 @@ extern "C" long fn_8015BECC(COB* self, unsigned long* out, unsigned long maxStep
                 register MTH_tt_Vector3* pv = &n;
                 register float l = fn_8001B77C(pv);
                 if (0.0f != l) {
-                    register float c05 = 0.5f;
                     register float c3 = 3.0f;
+                    register float c05 = 0.5f;
                     register float y;
                     register float y2;
                     register float s;
