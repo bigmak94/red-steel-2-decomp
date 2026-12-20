@@ -81,7 +81,7 @@ extern "C" void* fn_802A2B8C(void* p);                          // camera -> wor
 extern "C" MTH_tt_Vector3* fn_802A2B20(void* cam);              // camera position
 extern "C" unsigned long fn_802A61DC(float f);                  // __cvt_fp2unsigned
 extern "C" unsigned long fn_80268A4C(K3D_LightInstance* light);
-extern "C" unsigned long fn_80268BCC(unsigned long c, unsigned long kk);
+extern "C" unsigned long fn_80268BCC(unsigned long c, unsigned char kk);
 extern "C" float PSVECMag(const MTH_tt_Vector3* v);
 extern "C" float fn_8018D6BC(float x);
 long LIG_ObjAcceptHWL();
@@ -114,7 +114,7 @@ extern "C" float fn_80016250(float f);
 extern "C" void fn_80010CE0(MTH_tt_Vector3* out, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
 extern "C" void fn_8003A818(void* d, const void* s);
 extern "C" void fn_8026A560(void* arg0, void* a, float* b, unsigned long c, unsigned long d, void* e, void* f);
-extern "C" unsigned long fn_80268BCC(unsigned long c, unsigned long kk);
+extern "C" unsigned long fn_80268BCC(unsigned long c, unsigned char kk);
 unsigned long K3D_u32MulColor(unsigned long c, unsigned long m);
 
 void LIG_ComputeOmni_Wii(K3D_LightInstance* light, WII_tt_LightAttn_* attn);
@@ -148,8 +148,7 @@ void ComputeCommon(const K3D_LightInstance* light) {
     lbl_8054E10C = n + 1;
 }
 
-// NONMATCHING: 95.6% scheduling of the GXInitLightPos/Dir arguments, one add operand order (logic verified)
-// 0x80267F40
+// 0x80267F40 (GXInitLightPos/Dir arguments read z, y, x into named floats: the target loads them right to left)
 long InitLightColorAndPos(K3D_LightInstance* light, unsigned long flags) {
     char* L = (char*)light;
     unsigned long c;
@@ -184,7 +183,9 @@ long InitLightColorAndPos(K3D_LightInstance* light, unsigned long flags) {
             if (xg > lbl_8054F1B0) fg = lbl_8054F1B0; else fg = xg;
             if (xr > lbl_8054F1B0) fr = lbl_8054F1B0; else fr = xr;
             if (xa > lbl_8054F1B0) fa = lbl_8054F1B0; else fa = xa;
-            c = (fn_802A61DC(fa) << 24) + (((fn_802A61DC(fr) << 16) & 0xFF0000) + (fn_802A61DC(fb) + ((fn_802A61DC(fg) << 8) & 0xFF00)));
+            unsigned long tg = (fn_802A61DC(fg) << 8) & 0xFF00;
+            unsigned long tb = fn_802A61DC(fb);
+            c = (fn_802A61DC(fa) << 24) + (((fn_802A61DC(fr) << 16) & 0xFF0000) + (tg + tb));
         }
     }
     if ((c & 0xFFFFFF00) == 0) return 0;
@@ -219,8 +220,14 @@ long InitLightColorAndPos(K3D_LightInstance* light, unsigned long flags) {
         PSMTXMultVec(M, &lbl_804C1938, &lbl_804C1938);
         PSMTXMultVecSR(M, &lbl_804C1944, &lbl_804C1944);
     }
-    GXInitLightPos(LIG_ObjPtr(), lbl_804C1938.x, lbl_804C1938.y, lbl_804C1938.z);
-    GXInitLightDir(LIG_ObjPtr(), lbl_804C1944.x, lbl_804C1944.y, lbl_804C1944.z);
+    {
+        float pz = lbl_804C1938.z, py = lbl_804C1938.y, px = lbl_804C1938.x;
+        GXInitLightPos(LIG_ObjPtr(), px, py, pz);
+    }
+    {
+        float dz = lbl_804C1944.z, dy = lbl_804C1944.y, dx = lbl_804C1944.x;
+        GXInitLightDir(LIG_ObjPtr(), dx, dy, dz);
+    }
     {
         unsigned long bit = 1UL << (lbl_8054E10C - 1);
         if (*(unsigned long*)(L + 0xBC) & 2) {
@@ -250,8 +257,7 @@ extern "C" void fn_80268450(K3D_S* self, K3D_LightInstance* light, unsigned long
     self->LIG_SetSpotWiiHW(light);
 }
 
-// NONMATCHING: 97% stack slot order of the attn struct (logic verified)
-// 0x80268454
+// 0x80268454 (the named temporaries read attn.a14, a10, aC in that order, as the target loads them)
 void K3D_S::LIG_SetOmniWiiHW(K3D_LightInstance* light) {
     WII_tt_LightAttn_ attn;
     ComputeCommon(light);
@@ -265,7 +271,10 @@ void K3D_S::LIG_SetOmniWiiHW(K3D_LightInstance* light) {
             lbl_8054E100 = 1;
         }
     }
-    GXInitLightAttn(LIG_ObjPtr(), lbl_8054F078, lbl_8054F060, lbl_8054F060, attn.aC, attn.a10, attn.a14);
+    {
+        float t14 = attn.a14, t10 = attn.a10, tC = attn.aC;
+        GXInitLightAttn(LIG_ObjPtr(), lbl_8054F078, lbl_8054F060, lbl_8054F060, tC, t10, t14);
+    }
 }
 
 // 0x80268534 (thunk: tail call to K3D_S::LIG_SetOmniWiiHW)
@@ -290,36 +299,36 @@ extern "C" void fn_802685AC(K3D_S* self, K3D_LightInstance* light, unsigned long
     self->LIG_SetDirectAttenuateWiiHW(light);
 }
 
-// NONMATCHING: 99% register order of the paired-single position math (logic verified)
-// 0x802685B0
+// 0x802685B0 (the three function-scope register floats give the target's f0/f1/f2 use across both asm blocks)
 void K3D_S::LIG_SetDirectWiiHW(K3D_LightInstance* light) {
     WII_tt_LightAttn_ attn;
+    register float x0, x1, x2;
     ComputeCommon(light);
     {
         register char* dirp = (char*)&lbl_804C1944;
         register char* posp = (char*)&lbl_804C1938;
-        register float kk = lbl_8054FB98;
+        x0 = lbl_8054FB98;
         asm {
-            psq_l f2, 0(dirp), 0, 0
-            psq_l f1, 8(dirp), 1, 0
-            ps_muls0 f2, f2, kk
-            ps_muls0 f0, f1, kk
-            psq_st f2, 0(posp), 0, 0
-            psq_st f0, 8(posp), 1, 0
+            psq_l x2, 0(dirp), 0, 0
+            psq_l x1, 8(dirp), 1, 0
+            ps_muls0 x2, x2, x0
+            ps_muls0 x0, x1, x0
+            psq_st x2, 0(posp), 0, 0
+            psq_st x0, 8(posp), 1, 0
         }
     }
     {
         register char* posp = (char*)&lbl_804C1938;
         register char* cp = (char*)fn_802A2B20(lbl_8054E194);
         asm {
-            psq_l f0, 0(posp), 0, 0
-            psq_l f2, 0(cp), 0, 0
-            psq_l f1, 8(posp), 1, 0
-            ps_add f0, f0, f2
-            psq_st f0, 0(posp), 0, 0
-            psq_l f0, 8(cp), 1, 0
-            ps_add f0, f1, f0
-            psq_st f0, 8(posp), 1, 0
+            psq_l x0, 0(posp), 0, 0
+            psq_l x2, 0(cp), 0, 0
+            psq_l x1, 8(posp), 1, 0
+            ps_add x0, x0, x2
+            psq_st x0, 0(posp), 0, 0
+            psq_l x0, 8(cp), 1, 0
+            ps_add x0, x1, x0
+            psq_st x0, 8(posp), 1, 0
         }
     }
     if (InitLightColorAndPos(light, fn_80268A4C(light)) == 0) {
@@ -469,8 +478,7 @@ void LIG_ComputeOmni_Wii(K3D_LightInstance* light, WII_tt_LightAttn_* attn) {
     }
 }
 
-// NONMATCHING: 99.7% one register (r0 vs r4) on the fctiwz result (logic verified)
-// 0x80268A4C
+// 0x80268A4C (fn_80268BCC takes an unsigned char: the float converts straight to it, no (long) in between)
 extern "C" unsigned long fn_80268A4C(K3D_LightInstance* light) {
     char* L = (char*)light;
     char* S = lbl_8054E178->p430;
@@ -521,13 +529,12 @@ extern "C" unsigned long fn_80268A4C(K3D_LightInstance* light) {
     {
         float v = 9.999998f;
         float sl = -v / range;
-        return fn_80268BCC(lbl_8054E108, (unsigned char)(long)((float)k * (dist * sl + v)));
+        return fn_80268BCC(lbl_8054E108, (unsigned char)((float)k * (dist * sl + v)));
     }
 }
 
 // 0x80268BCC
-extern "C" unsigned long fn_80268BCC(unsigned long c, unsigned long kk) {
-    unsigned char k = (unsigned char)kk;
+extern "C" unsigned long fn_80268BCC(unsigned long c, unsigned char k) {
     if (k == 0xFF) return c;
     if (k == 0) return 0;
     return ((((c & 0xFF000000) >> 8) * k) & 0xFF000000) +
@@ -657,7 +664,8 @@ struct K3D_Xf_ { float m[3][4]; MTH_tt_Vector3 t; float w; };     // Matrix44 vi
 struct K3D_LightCube_ { unsigned long c[6]; };
 struct K3D_LightCube2_ { char p[0x20]; unsigned long c[6]; };
 
-// NONMATCHING: 98.2% register allocation only (logic verified block by block)
+// NONMATCHING: 99.0% register allocation only (logic verified block by block): the loop counters n/noff and the hoisted
+// heap/table bases land in other callee-saved registers than the target
 // 0x80268ED4 (K3D::LIG_Compute); dont_inline keeps the fn_80268450 thunk out of line as in the target
 #pragma dont_inline on
 extern "C" void fn_80268ED4(K3D_Obj* arg0) {
@@ -670,14 +678,18 @@ extern "C" void fn_80268ED4(K3D_Obj* arg0) {
     MTH_tt_Vector3 sp18;
     MTH_tt_Vector3 spC;
     K3D_LightInstance** sp8;
+    unsigned long n;
     unsigned long count;
     unsigned long flags;
-    unsigned long n;
-    char* saved444;
-    char* saved448;
-    unsigned long noff;
     unsigned long i;
+    char* m;
+    char* t;
+    MTH_tt_Vector3* d;
+    unsigned long noff;
+    float sq;
+    char* saved444;
     unsigned long off;
+    char* saved448;
     lbl_8054E178->LIG_SetNoLight();
     lbl_8054E108 = 0xFFFFFFFF;
     arg0->n474 = arg0->n46C;
@@ -694,14 +706,13 @@ extern "C" void fn_80268ED4(K3D_Obj* arg0) {
         arg0->p444 = (char*)fn_80040290(lbl_804A807C, arg0->n434 * 12);
         arg0->p448 = (char*)fn_80040290(lbl_804A807C, arg0->n438 * 12);
         for (i = 0, off = 0; i < arg0->n434; i++, off += 12) {
-            MTH_tt_Vector3* d = (MTH_tt_Vector3*)(arg0->p444 + off);
-            char* m = arg0->p440;
+            d = (MTH_tt_Vector3*)(arg0->p444 + off);
+            m = arg0->p440;
             MTH_Matrix44Vec3Transform(d, (const MTH_tt_Matrix44*)m, (const MTH_tt_Vector3*)(saved444 + off));
             MTH_Vec3AddEqual(d, (const MTH_tt_Vector3*)(m + 0x80));
         }
         for (i = 0, off = 0; i < arg0->n438; i++, off += 12) {
             MTH_tt_Vector3* v;
-            float sq;
             MTH_Matrix44Vec3Transform((MTH_tt_Vector3*)(arg0->p448 + off), (const MTH_tt_Matrix44*)arg0->p440,
                                       (const MTH_tt_Vector3*)(saved448 + off));
             v = (MTH_tt_Vector3*)(arg0->p448 + off);
@@ -740,7 +751,7 @@ extern "C" void fn_80268ED4(K3D_Obj* arg0) {
     lbl_804C18E8[0] = 1.0f;
     lbl_804C18E8[2] = 1.0f;
     lbl_804C18E8[1] = 1.0f;
-    for (n = 0, noff = 0; n < count; n++, noff += 4) {
+    for (noff = 0, n = 0; n < count; noff += 4, n++) {
         K3D_LightInstance* light = *(K3D_LightInstance**)((char*)sp8 + noff);
         char* L = (char*)light;
         if (flags) {
@@ -811,7 +822,7 @@ extern "C" void fn_80268ED4(K3D_Obj* arg0) {
             fn_80268450((K3D_S*)arg0, light, arg0->n464, arg0->p448, 0);
             break;
         case 10: {
-            char* t = *(char**)(L + 0xD0);
+            t = *(char**)(L + 0xD0);
             arg0->f98 = *(float*)(t + 0x38) + *(float*)(L + 0xB0);
             arg0->f9C = *(float*)(t + 0x3C) + *(float*)(L + 0xB0);
             arg0->uA0 = ABGR_u32_Mul(*(unsigned long*)(L + 0xC0), *(float*)(L + 0xC8));
@@ -841,7 +852,7 @@ struct LIG_Mod_ {                                               // modifier data
     unsigned char flags;                                        // +0x6D
 };
 
-// NONMATCHING: 98.6% register allocation only (logic verified block by block)
+// NONMATCHING: 99.0% register allocation only (logic verified block by block): w120/scratch/mod and the b-loop scratch registers
 // 0x8026954C (K3D::ScanModifiersLights in R4): modifier lights (type 0xB) tint the ambient colours and the
 // selected lights; scratch is an alloca of min(u94, 8) floats.
 extern "C" void fn_8026954C(K3D_Obj* arg0) {
@@ -858,8 +869,11 @@ extern "C" void fn_8026954C(K3D_Obj* arg0) {
     unsigned long cnt44;
     ABGR_ m40;
     ABGR_ m3C;
+    char* L;
+    K3D_LightInstance* light;
     unsigned long var10;
     float* scratch;
+    unsigned long k;
     unsigned long i;
     unsigned long off;
     unsigned long first;
@@ -878,8 +892,8 @@ extern "C" void fn_8026954C(K3D_Obj* arg0) {
 
     // pass 1: modifier lights (type 0xB): weight w120[i] and colour accumulation
     for (i = 0, off = 0; i < cnt44; i++, off += 4) {
-        K3D_LightInstance* light = lights144[i];
-        char* L = (char*)light;
+        light = lights144[i];
+        L = (char*)light;
         LIG_Mod_* mod;
         unsigned char fl;
         if (*(unsigned char*)(L + 0xB8) != 0xB) continue;
@@ -956,9 +970,8 @@ extern "C" void fn_8026954C(K3D_Obj* arg0) {
     // pass 2: each selected light, tinted by the modifiers whose mask matches it
     first = 1;
     for (i = 0, off = 0; i < cnt48; i++, off += 4) {
-        K3D_LightInstance* light = lights168[i];
-        char* L = (char*)light;
-        unsigned long k;
+        light = lights168[i];
+        L = (char*)light;
         if (first) {
             first = 0;
             MTH_TrMatrixInvert(&tr190, (const MTH_tt_TrMatrix*)arg0->p440);
@@ -991,7 +1004,7 @@ extern "C" void fn_8026954C(K3D_Obj* arg0) {
             for (b = 0; b < 8; b++) {
                 if (*(unsigned char*)(L + 0xC4) & (1 << b)) {
                     unsigned long c = lbl_8054E108;
-                    unsigned char kk = (unsigned char)(long)(255.0f * arg0->f70[b]);
+                    unsigned char kk = (unsigned char)(255.0f * arg0->f70[b]);
                     unsigned long r;
                     if (kk == 0xFF) r = c;
                     else if (kk == 0) r = 0;

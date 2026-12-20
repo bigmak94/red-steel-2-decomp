@@ -121,14 +121,18 @@ void Priv_ReadDOEf32(float* out, void** h, unsigned char c, const char* s);
 
 // Collects the distinct link indices of path entry idx (layer nodes above the layer base u2) into out, up to limit.
 // Returns the count; 0 when the entry is not active.
-// NONMATCHING: 97.9% register allocation of the scan loops
+// NONMATCHING: 99.9% only the base-address register of the first lis/addi (r4 vs r6)
 extern "C" unsigned long fn_80145F30(unsigned long idx, unsigned long limit, unsigned long* out) {
-    COB_NavPathE_* rec = (COB_NavPathE_*)(lbl_804B2AC8.p24 + idx * 0x58);
-    COB_tt_Layer* layer = rec->owner->layers[rec->u0C];
+    long n;
+    unsigned long count;
+    COB_NavPathE_* rec;
+    COB_tt_Layer* layer;
+    rec = (COB_NavPathE_*)(lbl_804B2AC8.p24 + idx * 0x58);
+    layer = rec->owner->layers[rec->u0C];
     if ((rec->u24 & 1) == 0) return 0;
     if (rec->u34 != 0) return 0;
-    unsigned long count = 0;
-    long n = (long)rec->u18 - 2;
+    count = 0;
+    n = (long)rec->u18 - 2;
     while (n >= 0) {
         unsigned short v;
         if (n == (long)rec->u18 - 2) v = rec->u10;
@@ -138,8 +142,8 @@ extern "C" unsigned long fn_80145F30(unsigned long idx, unsigned long limit, uns
         for (k = 0; k < link->u4; k++) {
             unsigned short v5 = link->p1C[k];
             if (v5 >= ((COB_LayerU2_*)layer)->u2) {
-                unsigned long d = v5 - ((COB_LayerU2_*)layer)->u2;
                 unsigned long j;
+                unsigned long d = v5 - ((COB_LayerU2_*)layer)->u2;
                 for (j = 0; j < count; j++) {
                     if (d == out[j]) break;
                 }
@@ -154,41 +158,44 @@ extern "C" unsigned long fn_80145F30(unsigned long idx, unsigned long limit, uns
     return count;
 }
 
-// NONMATCHING: 97.9% register allocation of the two scan loops
+// NONMATCHING: 99.8% only the operand order of the two `cmplw` key compares differs (registers are right)
 // Collects distinct keys of the path entry idx into two parallel arrays (outA: -1 for a link key, else the layer
 // entry offset; outB: the key), up to limit. Returns the count.
 extern "C" unsigned long fn_80146094(unsigned long idx, unsigned long limit, unsigned long* outA, unsigned long* outB) {
-    COB_NavPathE_* rec = (COB_NavPathE_*)(lbl_804B2AC8.p24 + idx * 0x58);
-    COB_tt_Layer* layer = rec->owner->layers[rec->u0C];
+    long n;
+    unsigned short count;
+    COB_NavPathE_* rec;
+    COB_tt_Layer* layer;
+    rec = (COB_NavPathE_*)(lbl_804B2AC8.p24 + idx * 0x58);
+    layer = rec->owner->layers[rec->u0C];
     if ((rec->u24 & 1) == 0) return 0;
     if (rec->u34 != 0) return 0;
-    unsigned short count = 0;
-    long n = (long)rec->u18 - 2;
-    while (n >= 0) {
+    count = 0;
+    for (n = (long)rec->u18 - 2; n >= 0; n--) {
         unsigned short v;
         if (n == (long)rec->u18 - 2) v = rec->u10;
         else v = rec->p44[n];
         COB_tt_NavLink_* link = rec->owner->NavLinkGet(layer, v);
         if (link->f0C & 4) {
-            unsigned long key = link->u14;
             unsigned long j;
+            unsigned long key = link->u14;
             for (j = 0; j < count; j++) {
                 if (outB[j] == key) break;
             }
-            if (j >= count) {
-                outA[count] = 0xFFFFFFFF;
-                outB[count] = key;
-                count++;
-                if (count == limit) return count;
-            }
+            if (j < count) continue;       // key already listed: the link's layer entries are skipped too
+            outA[count] = 0xFFFFFFFF;
+            outB[count] = key;
+            count++;
+            if (count == limit) return count;
         }
-        for (unsigned long k = 0; k < link->u4; k++) {
+        unsigned long key, j, k;
+        unsigned short d;
+        for (k = 0; k < link->u4; k++) {
             unsigned short v5 = link->p1C[k];
             if (v5 >= ((COB_LayerU2_*)layer)->u2) {
-                unsigned short d = v5 - ((COB_LayerU2_*)layer)->u2;
+                d = v5 - ((COB_LayerU2_*)layer)->u2;
                 char* tab = *(char**)((char*)layer + 0x98);
-                unsigned long key = *(unsigned long*)(tab + d * 0x304 + 0x14C);
-                unsigned long j;
+                key = *(unsigned long*)(tab + d * 0x304 + 0x14C);
                 for (j = 0; j < count; j++) {
                     if (outB[j] == key) break;
                 }
@@ -200,7 +207,6 @@ extern "C" unsigned long fn_80146094(unsigned long idx, unsigned long limit, uns
                 }
             }
         }
-        n--;
     }
     return count;
 }
@@ -221,12 +227,13 @@ void COB_Vec3Sub(COB_tt_Vector3* d, const COB_tt_Vector3* a, const COB_tt_Vector
 float COB_f32_Vec3Norm(const COB_tt_Vector3* v);
 void COB_Vec3Copy(COB_tt_Vector3* d, const COB_tt_Vector3* s);
 
-// NONMATCHING: 97.8% register allocation only (every variable one register off; logic and layout follow the asm)
+// NONMATCHING: 98.0% register allocation only (best/upd/k/side/other get other saved registers than the target; logic and layout follow the asm)
 extern "C" void fn_80146294(COB* self, COB_NavPathE_* rec, unsigned short start, unsigned long unused3, unsigned short goal, COB_tt_Vector3* target) {
     MTH_Heap_ heap;
     NavSet_ open, closed;
     COB_Pt3s_ nrm;
     COB_Pt3s_ d;
+    unsigned long side;
     fn_8002570C(&open);
     fn_8002570C(&closed);
     COB_tt_Layer* layer = self->layers[rec->u0C];
@@ -242,7 +249,7 @@ extern "C" void fn_80146294(COB* self, COB_NavPathE_* rec, unsigned short start,
     float bestF = 0.0f;
     nrm.y = 0;
     nrm.x = 0;
-    unsigned long side = 1;
+    side = 1;
     nrm.z = 0.0f;
     unsigned short best = 0xFFFF;
 
@@ -381,12 +388,11 @@ extern "C" void fn_80146294(COB* self, COB_NavPathE_* rec, unsigned short start,
 }
 
 // Sift up: insert (key, idx) at position i, moving larger parents down.
-// NONMATCHING: 99.3% register allocation (the count store and parent index are swapped)
 extern "C" void fn_801469E8(void* heap, unsigned long idx, float key) {
     MTH_Heap_* h = (MTH_Heap_*)heap;
     unsigned long i = h->count;
-    h->count = i + 1;
     unsigned long p = (i - 1) >> 1;
+    h->count = i + 1;
     while (i != 0 && h->keys[p] > key) {
         h->keys[i] = h->keys[p];
         h->vals[i] = h->vals[p];
@@ -411,14 +417,12 @@ extern "C" unsigned long fn_80146A58(void* heap) {
 }
 
 // Decrease key of entry idx: find its position, then sift up as in fn_801469E8.
-// NONMATCHING: 98.3% loop shape of the position search
 extern "C" void fn_80146AC0(void* heap, unsigned long idx, float key) {
     MTH_Heap_* h = (MTH_Heap_*)heap;
     unsigned long i = 0;
     unsigned long n = h->count;
-    for (; n > 0; n--) {
+    for (; i < n; i++) {
         if (h->vals[i] == idx) break;
-        i++;
     }
     unsigned long p = (i - 1) >> 1;
     while (i != 0 && h->keys[p] > key) {
@@ -692,14 +696,10 @@ extern "C" void fn_80147718(MTH_tt_Vector3* d, const COB_Pt3s_* a, const COB_Pt3
 }
 
 // Moves a layer point by a vector scaled by 100 (truncated to integer units).
-// NONMATCHING: 96.9% float register numbering only
 extern "C" void fn_80147794(COB_Pt3s_* d, const MTH_tt_Vector3* v) {
-    float tx = 100.0f * v->x;
-    float ty = 100.0f * v->y;
-    float tz = d->z - 100.0f * v->z;
-    d->x -= (short)tx;
-    d->y -= (short)ty;
-    d->z = tz;
+    d->x -= (short)(100.0f * v->x);
+    d->y -= (short)(100.0f * v->y);
+    d->z -= 100.0f * v->z;
 }
 
 // Path-tail rewrite: when the path has 3+ nodes, drops the last node and re-links the tail (wall ray cast
@@ -779,7 +779,6 @@ inline float COB_DistSq(const COB_tt_Vector3* a, const COB_tt_Vector3* b) {
     COB_Vec3Sub((COB_tt_Vector3*)&d, a, b);
     return COB_f32_Vec3SqrNorm((const COB_tt_Vector3*)&d);
 }
-// NONMATCHING: 99.8% float register numbering of the two compares
 extern "C" void fn_80147BFC(COB* self, COB_tt_Layer* layer, COB_NavPathE_* rec, COB_tt_Vector3* p, unsigned long* a, unsigned long* b, long flag, float tol) {
     unsigned long flags = 0;
     COB_tt_Vector3* q = (COB_tt_Vector3*)(flag != 0 ? (char*)rec + 0x48 : (char*)rec + 0x50);
@@ -799,7 +798,7 @@ extern "C" void fn_80147BFC(COB* self, COB_tt_Layer* layer, COB_NavPathE_* rec, 
             if (fn_80146E74(self, layer, p, a, b) != 0) flags |= 4;
             K3D_geometric* G = *(K3D_geometric**)((char*)self + 0x24);
             unsigned long id = G->GMatID(0, *a, *b);
-            if (((COB_PondN_*)lbl_804B2AF0)->fNode[(unsigned short)id] == 0.0f) flags |= 8;
+            if (!((COB_PondN_*)lbl_804B2AF0)->fNode[(unsigned short)id]) flags |= 8;
         } else {
             flags |= 0x10;
         }
@@ -926,16 +925,15 @@ extern "C" void fn_80148564(void* unused, COB_FlagsM_* r) {
 
 // Marks the bits of layer idx in the engine state: per group a flag word (+0x41C) and a float (+0x1C) per bit;
 // the layer's float at +0x6C goes to +0x4C0.
-// NONMATCHING: 97.8% register allocation of the flag loop
 extern "C" void fn_80148670(void* self, unsigned short idx) {
+    COB_LayerM_* L;
     unsigned short g;
-    COB_LayerM_* L = ((COB_LayersM_*)self)->layers[idx];
+    L = ((COB_LayersM_*)self)->layers[idx];
     for (g = 0; g < 8; g++) {
         unsigned short b;
         for (b = 0; b < 32; b++) {
-            unsigned long bit = 1UL << b;
-            if (L->mask[g] & bit) {
-                *(unsigned long*)(lbl_804B2AF0 + 0x41C + g * 4) |= bit;
+            if (L->mask[g] & (1UL << b)) {
+                *(unsigned long*)(lbl_804B2AF0 + g * 4 + 0x41C) |= 1UL << b;
                 *(float*)((char*)lbl_804B2AF0 + ((g << 5) * 4) + b * 4 + 0x1C) = 0.0f;
             }
         }
@@ -945,13 +943,15 @@ extern "C" void fn_80148670(void* self, unsigned short idx) {
 
 // Updates one path record: re-derives its wall flags (0x100..0x800 and 0x4000/0x8000) from the two boundary tests,
 // rebuilds its nodes or re-runs the path search (fn_80146294), and recomputes the record cost.
-// NONMATCHING: 98.0% register use of the rebuild paths (logic follows the asm)
-extern "C" unsigned long fn_80142884(void* self, unsigned short a, unsigned long b);
+// NONMATCHING: 100.0% only one scratch register differs (the rec base load p24 is r4, the target keeps r5); logic follows the asm
+extern "C" unsigned long fn_80142884(COB* self, unsigned short layerIdx, unsigned short count, unsigned long a6);
 extern "C" void fn_8014872C(COB* self, unsigned long* idxp, unsigned short layerIdx, unsigned short arg3, COB_tt_Vector3* arg4, COB_tt_Vector3* arg5, unsigned long arg6, unsigned long arg7, float farg0) {
+    COB_NavPathE_* rec;
+    COB_tt_Layer* layer;
     fn_80148670(self, layerIdx);
-    COB_tt_Layer* layer = self->layers[layerIdx];
-    if (*idxp == 0xFFFFFFFF) *idxp = fn_80142884(self, arg3, arg6);
-    COB_NavPathE_* rec = (COB_NavPathE_*)(lbl_804B2AC8.p24 + *idxp * 0x58);
+    layer = self->layers[layerIdx];
+    if (*idxp == 0xFFFFFFFF) *idxp = fn_80142884(self, layerIdx, arg3, arg6);
+    rec = (COB_NavPathE_*)(lbl_804B2AC8.p24 + *idxp * 0x58);
     rec->u24 &= ~4UL;
     unsigned long old38 = rec->u38;
     unsigned long old3C = rec->u3C;
@@ -966,6 +966,7 @@ extern "C" void fn_8014872C(COB* self, unsigned long* idxp, unsigned short layer
     }
     fn_80147BFC(self, layer, rec, arg5, &sp14, &sp10, 0, farg0);
     rec->u34 &= ~1UL;
+    unsigned long r4;
     unsigned long t5 = *(unsigned long*)lbl_804B2AF0 & 1;
     if (t5 == 0 && (rec->u3C & 0x18) != 0) {
         rec->u34 = 0;
@@ -974,7 +975,7 @@ extern "C" void fn_8014872C(COB* self, unsigned long* idxp, unsigned short layer
         return;
     }
     if (rec->u34 == 0) {
-        unsigned long r4 = rec->u24;
+        r4 = rec->u24;
         if ((r4 & 2) == 0) {
             if ((old38 & 0x10) && !(rec->u38 & 0x10)) rec->u34 |= 0x100;
             else if ((old38 & 8) && !(rec->u38 & 8)) rec->u34 |= 0x100;
@@ -1112,8 +1113,8 @@ extern "C" void* memcpy(void* d, const void* s, unsigned long n);
 // plus the pond margin (+0x4CC). Each spot that passes the wall ray cast is handed to the script trigger sig
 // (SCR::CallEGLTrigger with a stock record); the cheapest one is kept, and the search stops when the script sets
 // result = 1. The best spot (raised by 0.1) becomes the record's end node and the path is searched with fn_80146294.
-// NONMATCHING: 96.8% register allocation and spill slots; the corner vertex index is not reloaded after the two
-// vertex scans (logic follows the asm). Note: the spot test converts the node position with 0.01 for x/y/z when
+// NONMATCHING: 97.0% register allocation and spill slots; the corner vertex index W->vidx[node->u0C] is not reloaded after
+// the two vertex scans (the target re-reads it; logic follows the asm). Note: the spot test converts the node position with 0.01 for x/y/z when
 // adding it back but with 100.0 for z when subtracting it (as in the original code).
 extern "C" void fn_80148E8C(COB* self, unsigned long* idxp, unsigned short layerIdx, unsigned short maxSteps,
                             COB_tt_Vector3* pos, unsigned long nTargets, MTH_tt_Vector3* targets, SCR_tt_Signal_* sig,
@@ -1129,7 +1130,7 @@ extern "C" void fn_80148E8C(COB* self, unsigned long* idxp, unsigned short layer
     fn_8002570C(&closed);
     fn_80148670(self, layerIdx);
     COB_tt_Layer* layer = self->layers[layerIdx];
-    if (*idxp == 0xFFFFFFFF) *idxp = fn_80142884(self, maxSteps, (unsigned long)scr);
+    if (*idxp == 0xFFFFFFFF) *idxp = fn_80142884(self, layerIdx, maxSteps, (unsigned long)scr);
     COB_NavPathE_* rec = (COB_NavPathE_*)(lbl_804B2AC8.p24 + *idxp * 0x58);
     fn_80147BFC(self, layer, rec, pos, &a, &b, 1, tol);
     if (rec->u38 & 0x18) {
@@ -1411,22 +1412,22 @@ extern "C" void fn_80148E8C(COB* self, unsigned long* idxp, unsigned short layer
 struct COB_LayerE_ { char p0[0x74]; unsigned long n74; COB_ElemE_* p78; };
 extern "C" unsigned char fn_8002C964(void* s, long a, long b);
 
-// NONMATCHING: 98.9% register allocation of the loops (loads and stores match)
 void COB::ElemDataLoad(unsigned char** s, COB_tt_Layer* layer) {
     COB_LayerE_* L = (COB_LayerE_*)layer;
+    unsigned long q, k, j;
     L->n74 = fn_8002CCDC(s, 2, 0, 0);
     L->p78 = (COB_ElemE_*)fn_8001CBD8(lbl_804A807C, L->n74 * 8);
-    for (unsigned long k = 0; k < L->n74; k++) {
+    for (k = 0; k < L->n74; k++) {
         COB_ElemE_* e = &L->p78[k];
         e->n = fn_8002CCDC(s, 2, 0, 0);
         e->arr = (COB_ElemP_**)fn_8001CBD8(lbl_804A807C, e->n * 4);
-        for (unsigned long j = 0; j < e->n; j++) {
+        for (j = 0; j < e->n; j++) {
             if (fn_8002C964(s, 2, 0) != 0) {
                 e->arr[j] = (COB_ElemP_*)fn_8001CBD8(lbl_804A807C, 0x18);
                 e->arr[j]->u0 = fn_8002CC1C(s, 2, 0);
                 e->arr[j]->u2 = e->arr[j]->u0;
                 e->arr[j]->p0C = (COB_Elem4_*)fn_8001CBD8(lbl_804A807C, e->arr[j]->u0 * 4);
-                for (unsigned long q = 0; q < e->arr[j]->u0; q++) {
+                for (q = 0; q < e->arr[j]->u0; q++) {
                     e->arr[j]->p0C[q].a = fn_8002CC1C(s, 2, 0);
                     e->arr[j]->p0C[q].b = fn_8002CC1C(s, 2, 0);
                 }
@@ -1434,7 +1435,7 @@ void COB::ElemDataLoad(unsigned char** s, COB_tt_Layer* layer) {
                     e->arr[j]->u4 = fn_8002CC1C(s, 2, 0);
                     e->arr[j]->u6 = e->arr[j]->u4;
                     e->arr[j]->p10 = (COB_Elem4_*)fn_8001CBD8(lbl_804A807C, e->arr[j]->u4 * 4);
-                    for (unsigned long q = 0; q < e->arr[j]->u4; q++) {
+                    for (q = 0; q < e->arr[j]->u4; q++) {
                         e->arr[j]->p10[q].a = fn_8002CC1C(s, 2, 0);
                         e->arr[j]->p10[q].b = fn_8002CC1C(s, 2, 0);
                     }
@@ -1446,7 +1447,7 @@ void COB::ElemDataLoad(unsigned char** s, COB_tt_Layer* layer) {
                 e->arr[j]->u8 = fn_8002CC1C(s, 2, 0);
                 e->arr[j]->uA = e->arr[j]->u8;
                 e->arr[j]->p14 = (unsigned short*)fn_8001CBD8(lbl_804A807C, e->arr[j]->u8 * 2);
-                for (unsigned long q = 0; q < e->arr[j]->u8; q++) {
+                for (q = 0; q < e->arr[j]->u8; q++) {
                     e->arr[j]->p14[q] = fn_8002CC1C(s, 2, 0);
                 }
             } else {
@@ -1481,15 +1482,13 @@ void COB::NavDataLoad(unsigned char** s) {
 }
 
 // Clears every nav path entry owned by this COB: frees its two nodes and resets the entry.
-// NONMATCHING: 98.5% register allocation
 void COB::NavPathInvalidate() {
     unsigned short i = lbl_804B2AC8.u4;
     while (i != 0xFFFF) {
         unsigned long off = i * 0x58;
-        COB_tt_Layer* layer;
         COB_NavPathE_* r = (COB_NavPathE_*)(lbl_804B2AC8.p24 + off);
         if (r->owner == this) {
-            layer = this->layers[r->u0C];
+            COB_tt_Layer* layer = this->layers[r->u0C];
             if (r->u0E != 0xFFFF) {
                 NavNodeDel(layer, r->u0E);
                 r->u0E = 0xFFFF;
