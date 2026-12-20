@@ -67,10 +67,17 @@ struct SLib_codec_ {
 struct SLib_bufent_ {
     char p0[8];
     void* ptr;                  // 0x08 voice
+    char p0c[4];
     unsigned long u10;          // 0x10
     unsigned long u14;          // 0x14
     unsigned long flag18;       // 0x18
     char rest[0x28 - 0x1C];
+};
+
+struct SLib_buf_ {
+    char p0[0x10];
+    unsigned long count;        // 0x10
+    SLib_bufent_* ents;         // 0x14
 };
 
 struct SLib_sub_ {
@@ -126,30 +133,29 @@ public:
 };
 
 // Channel buffer: fills each channel's voice with its share of the data, then mixes the channels into dst.
-// NONMATCHING: 90.6% register allocation and block layout of the channel loop
-extern "C" unsigned long fn_801E3CE0(char* self, short* dst, unsigned long size) {
-    char* ents = *(char**)(self + 0x14);
-    if (ents == 0 || *(void**)(ents + 8) == 0) {
+// NONMATCHING: 94.8% register numbering only (target ranks i/produced/chan/buf above the parameters; same instructions)
+extern "C" unsigned long fn_801E3CE0(SLib_buf_* self, short* dst, unsigned long size) {
+    unsigned long step;
+    char* buf;
+    char* chan;
+    unsigned long i;
+    unsigned long produced;
+    if (self->ents == 0 || self->ents[0].ptr == 0) {
         return 0;
     }
-    char* buf = (char*)fn_8001CBD8(lbl_804A807C, size);
+    buf = (char*)fn_8001CBD8(lbl_804A807C, size);
     memset(buf, 0, size);
-    unsigned long count = *(unsigned long*)(self + 0x10);
-    unsigned long step = size / count;
-    unsigned long produced = 0;
-    unsigned long zero = 0;
-    char* chan = buf;
-    unsigned long off = 0;
-    for (unsigned long i = 0; i < count; i++, off += 0x28) {
-        if (*(unsigned long*)(*(char**)(self + 0x14) + off + 0x18) != 0) {
-            *(unsigned long*)(*(char**)(self + 0x14) + off + 0x18) = zero;
-            SLib_bufent_* e = (SLib_bufent_*)(*(char**)(self + 0x14) + off);
-            fn_801FA780(e->ptr, e, e->u10, e->u14);
+    step = size / self->count;
+    produced = 0;
+    chan = buf;
+    for (i = 0; i < self->count; i++) {
+        if (self->ents[i].flag18 != 0) {
+            self->ents[i].flag18 = 0;
+            fn_801FA780(self->ents[i].ptr, &self->ents[i], self->ents[i].u10, self->ents[i].u14);
         }
         unsigned long pos = 0;
         for (;;) {
-            SLib_bufent_* e = (SLib_bufent_*)(*(char**)(self + 0x14) + off);
-            long ret = fn_801FAC10(e->ptr, chan + pos, step - pos, 0, 2, 1, (char*)e + 0x20);
+            long ret = fn_801FAC10(self->ents[i].ptr, chan + pos, step - pos, 0, 2, 1, (char*)&self->ents[i] + 0x20);
             if (ret != -3) {
                 if (ret <= 0) {
                     break;
@@ -163,29 +169,24 @@ extern "C" unsigned long fn_801E3CE0(char* self, short* dst, unsigned long size)
         produced += pos;
         chan += step;
     }
-    SLib_pcmMux(dst, step * count, (short*)buf, step * count, count);
+    SLib_pcmMux(dst, step * self->count, (short*)buf, step * self->count, self->count);
     fn_800403C4(lbl_804A807C, buf);
     return produced;
 }
 
-// NONMATCHING: 92.2% register allocation (zero store kept in a register)
-extern "C" void fn_801E3E2C(char* self) {
-    unsigned long zero = 0;
-    unsigned long i = 0;
-    unsigned long off = 0;
-    while (i < *(unsigned long*)(self + 0x10)) {
-        if (*(void**)(*(char**)(self + 0x14) + off + 8) != 0) {
-            fn_801F97F8(*(void**)(*(char**)(self + 0x14) + off + 8));
-            fn_800403C4(lbl_804A807C, *(void**)(*(char**)(self + 0x14) + off + 8));
+extern "C" void fn_801E3E2C(SLib_buf_* self) {
+    unsigned long i;
+    for (i = 0; i < self->count; i++) {
+        if (self->ents[i].ptr != 0) {
+            fn_801F97F8(self->ents[i].ptr);
+            fn_800403C4(lbl_804A807C, self->ents[i].ptr);
         }
-        i++;
-        *(void**)(*(char**)(self + 0x14) + off + 8) = (void*)zero;
-        off += 0x28;
+        self->ents[i].ptr = 0;
     }
 }
 
 // Streams up to maxn blocks of step bytes from the source (base, total, position, codec) into dst.
-// NONMATCHING: 97.4% register allocation in the block loop
+// NONMATCHING: 97.4% register numbering only (target ranks sub/n/q above the parameters; same instructions)
 extern "C" unsigned long fn_801E3EB4(char* dst, unsigned long step, unsigned long maxn, char* o) {
     unsigned long total = *(unsigned long*)(o + 4);
     unsigned long pos = *(unsigned long*)(o + 0x1C);
@@ -224,17 +225,16 @@ extern "C" unsigned long fn_801E3EB4(char* dst, unsigned long step, unsigned lon
 }
 
 // Position update: mode 0 sets pos = lo, 1 adds lo, 2 sets pos = total + lo. Returns -1 when pos is past total.
-// NONMATCHING: 95.4% the 64-bit delta sign test of modes 1/2 is reproduced; the zero high word is re-materialised per arm (r4 not r8)
 extern "C" long fn_801E3FB8(char* self, unsigned long, long long delta, long mode) {
     unsigned long lo = (unsigned long)delta;
+
     switch (mode) {
     case 0:
         *(unsigned long*)(self + 0x1C) = lo;
         break;
     case 1:
         if (delta < 0) {
-            unsigned long long t = *(unsigned long*)(self + 0x1C);
-            t += delta;
+            unsigned long long t = *(unsigned long*)(self + 0x1C) + delta;
             *(unsigned long*)(self + 0x1C) = (unsigned long)t;
         } else {
             *(unsigned long*)(self + 0x1C) += lo;
@@ -242,8 +242,7 @@ extern "C" long fn_801E3FB8(char* self, unsigned long, long long delta, long mod
         break;
     case 2:
         if (delta < 0) {
-            unsigned long long t = *(unsigned long*)(self + 4);
-            t += delta;
+            unsigned long long t = *(unsigned long*)(self + 4) + delta;
             *(unsigned long*)(self + 0x1C) = (unsigned long)t;
         } else {
             *(unsigned long*)(self + 0x1C) = *(unsigned long*)(self + 4) + lo;
@@ -308,7 +307,6 @@ unsigned long SLib_codec_pcm_S::u_GetDataBufferSize() {
 }
 
 // Reads one block of the wave into buf (decoded through the codec), with byte swap and cache flush.
-// NONMATCHING: 96.9% the n > 0 test is emitted as cmpwi/beq at the top (target: cmplwi/ble after the ctr setup)
 extern "C" unsigned long fn_801E4188(SLib_codec_* self, unsigned long off, char* buf, unsigned long size, long flag) {
     unsigned long n = off;
     if (VIGetDimmingCount() != 0) {
@@ -336,14 +334,12 @@ extern "C" unsigned long fn_801E4188(SLib_codec_* self, unsigned long off, char*
             fn_800403C4(lbl_804A807C, tmp);
         }
         char* p = buf;
-        unsigned long cnt = (n + 1) >> 1;
-        if (n > 0) {
-            for (; cnt != 0; cnt--) {
-                char t = p[0];
-                p[0] = p[1];
-                p[1] = t;
-                p += 2;
-            }
+        unsigned long i;
+        for (i = 0; i < n; i += 2) {
+            char t = p[0];
+            p[0] = p[1];
+            p[1] = t;
+            p += 2;
         }
         DCFlushRange(buf, n);
         if (flag == 0) {

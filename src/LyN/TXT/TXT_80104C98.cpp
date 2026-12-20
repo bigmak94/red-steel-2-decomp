@@ -26,6 +26,12 @@ struct VIS_ShadowPool {                 // lbl_8054DE44: growable array of shado
     unsigned long e;                    // +0xC: elements per block
     unsigned long k;                    // +0x10: block alignment
 };
+struct VIS_PoolBlk {                    // header of one shadow pool block (elements of 0x158 bytes follow at +base)
+    unsigned long head;                 // +0x0: first free element
+    unsigned long count;                // +0x4
+    unsigned long used;                 // +0x8
+    char* base;                         // +0xC: first element
+};
 struct K3D_geometric {
     void ProximityComputeFast();
 };
@@ -88,6 +94,24 @@ struct VIS_Ref {                        // the ref object at +0xD8 (and the shad
     virtual void f9(void* self, long flag);  // +0x2C
     virtual void f10(void* loader);     // +0x30
 };
+struct VIS_Base4 { unsigned long w0; };
+struct VIS_Obj4 : VIS_Base4 {           // the object at ref+0x14: vptr at +4 (one data word before it), slot k at 8 + 4k
+    virtual void f0();
+    virtual void f1();
+    virtual void f2();
+    virtual void f3();
+    virtual void f4();
+    virtual void f5();
+    virtual void f6();
+    virtual void f7();
+    virtual void f8();
+    virtual void f9();
+    virtual void f10();
+    virtual void f11(long a);           // +0x34
+    virtual void f12();
+    virtual void f13();
+    virtual void f14(void* m, MTH_tt_Box* box);   // +0x40
+};
 struct VIS_Geo {                        // K3D_geometric (returned by po_GetGeometric)
     virtual void f0();
     virtual void f1();
@@ -103,6 +127,17 @@ struct VIS_Geo {                        // K3D_geometric (returned by po_GetGeom
     virtual void f11();
     virtual void f12();
     virtual void f13(unsigned long a);  // +0x3C
+};
+
+struct VIS_Shadow {                     // real data members: each access is its own lwz (a raw (char*)self + off is CSE'd)
+    char pad0[0x18];
+    char* owner;                        // +0x18
+    char pad1[0xEE - 0x1C];
+    unsigned char flagEE;               // +0xEE
+    char pad2[0x1A4 - 0xEF];
+    unsigned long state;                // +0x1A4
+    char* shadow;                       // +0x1A8
+    unsigned long key;                  // +0x1AC
 };
 
 class VIS : public MDF {
@@ -159,6 +194,60 @@ extern "C" void* fn_802656CC(void* obj, void* gi);
 extern "C" void* fn_80076DE4(void* universe, void* key, unsigned long kind, unsigned long index);
 extern VIS_ShadowPool* lbl_8054DE44;
 
+// Takes one 0x158-byte element out of the shadow pool lbl_8054DE44 (growing it by one block when every block is full).
+static inline __attribute__((always_inline)) void* VIS_ShadowPoolAlloc() {
+    VIS_ShadowPool* T = lbl_8054DE44;
+    unsigned long i;
+    for (i = 0; i < T->count; i++) {
+        void* r = fn_800FA484(T->data[i]);
+        if (r != 0) return r;
+    }
+    unsigned long K = T->k;
+    unsigned long m = 16 % K;
+    unsigned long off = (m != 0 ? K - m : 0) + 0x10;
+    unsigned long size = off + T->e * 0x158;
+    char* heap = lbl_804A807C;
+    void* user = *(void**)((char*)fn_80007368(heap) + 0x24);
+    VIS_PoolBlk* blk = (VIS_PoolBlk*)fn_800401B0(heap, size, K, user);
+    if (blk != 0) {
+        unsigned long E2 = T->e;
+        blk->head = 0;
+        blk->count = E2;
+        blk->used = 0;
+        char* p = (char*)blk + off;
+        if (p != 0) {
+            blk->base = p;
+        } else {
+            blk->base = (char*)blk + 0x10;
+        }
+        char* el = blk->base;
+        unsigned long j;
+        for (j = 0; j < E2 - 1; j++) {
+            VIS_U32(el, 0) = j + 1;
+            el += 0x158;
+        }
+        VIS_U32(el, 0) = 0xFFFFFFFF;
+    }
+    long need;
+    if (T->data == 0 || T->count == T->capacity) {
+        unsigned long cap = T->capacity;
+        unsigned long n = ((cap * 3) >> 1) + 4;
+        if (n > cap * 2) n = cap * 2;
+        if (n < 4) n = 4;
+        need = fn_800FA4C4(T, n);
+    } else {
+        need = 1;
+    }
+    if (need != 0) {
+        T->data[T->count] = blk;
+        unsigned long nc = T->count + 1;
+        if (nc > T->capacity) fn_800FA4C4(T, nc);
+        T->count = nc;
+    }
+    unsigned long last = T->count - 1;
+    return fn_800FA484(T->data[last]);
+}
+
 // ---- instance construction, duplication and destruction ----
 
 // spawn: a new VIS (m == 0) or the given one, owner OBJ at +0x18
@@ -178,7 +267,6 @@ VIS* VIS::po_GetNewInstance(OBJ* o, MDF* m) {
     return spo_GetNewVISInstance(o, m);
 }
 
-// NONMATCHING: 99.9% register choice for the duplicated ref loads differs
 VIS* VIS::po_Duplicate(OBJ* o, unsigned long flags, MDF* m) {
     char* self = (char*)this;
     char* n = (char*)((VIS_Self*)self)->f25(o, m);
@@ -265,20 +353,17 @@ extern "C" void fn_80105048(char* self) {
     ((VIS*)self)->ComputeShadowInstance(0, 0, 0);
 }
 
-// NONMATCHING: 99.6% switch lowering of the two kind cases differs slightly
 extern "C" long fn_801050C8(char* self, long arg) {
     char* d8 = VIS_PTR(self, 0xD8);
     if (d8 == 0) return 0;
     int kind = (unsigned char)((VIS_Ref*)d8)->f8();
     switch (kind) {
     case 1: {
-        char* obj = VIS_PTR(VIS_PTR(self, 0xD8), 0x14);
-        ((void (*)(void*, long))VIS_VT4(obj, 0x34))(obj, arg);
+        ((VIS_Obj4*)VIS_PTR(VIS_PTR(self, 0xD8), 0x14))->f11(arg);
         return 1;
     }
     case 2: {
-        char* obj = VIS_PTR(fn_80105190(self + 0x20, 0), 0x14);
-        ((void (*)(void*, long))VIS_VT4(obj, 0x34))(obj, arg);
+        ((VIS_Obj4*)VIS_PTR(fn_80105190(self + 0x20, 0), 0x14))->f11(arg);
         return 1;
     }
     default:
@@ -298,7 +383,8 @@ struct VIS_Obj {                        // vtable slots of the object at +0xB8 (
     virtual void* f3(void* self);
 };
 
-// NONMATCHING: 94.7% vtable load order around the two slot calls differs
+// SYMBOL-TABLE CASE: the instructions are the target's; our build also emits the dead trailing `blr` after the last tail
+// call, which the original symbol table lists as the separate 4-byte function fn_801051DC (target size 76, ours 80).
 extern "C" void* fn_80105190(char* self, long n) {
     char* p = VIS_PTR(self, 0xB8);
     if (p == 0) return 0;
@@ -312,24 +398,17 @@ extern "C" long fn_801051E0() {
     return 0;
 }
 
-// NONMATCHING: 92.7% block order of the two kind cases differs
 long VIS::b_GetAABox(MTH_tt_Box* box, unsigned long) {
     char* self = (char*)this;
-    char* d8 = VIS_PTR(self, 0xD8);
-    if (d8 == 0) return 0;
-    int kind = (unsigned char)((VIS_Ref*)d8)->f8();
+    if (VIS_PTR(self, 0xD8) == 0) return 0;
+    int kind = (unsigned char)((VIS_Ref*)VIS_PTR(self, 0xD8))->f8();
     switch (kind) {
-    case 1: {
-        char* m =(char*)fn_8006D108(VIS_PTR(self, 0x18), 1, 1);
-        char* obj = VIS_PTR(d8, 0x14);
-        ((void (*)(void*, void*, MTH_tt_Box*))VIS_VT4(obj, 0x40))(obj, m, box);
+    case 1:
+        ((VIS_Obj4*)VIS_PTR(VIS_PTR(self, 0xD8), 0x14))->f14(fn_8006D108(VIS_PTR(self, 0x18), 1, 1), box);
         return 1;
-    }
     case 2: {
         char* x = (char*)fn_80105190(self + 0x20, 0);
-        char* m = (char*)fn_8006D108(VIS_PTR(self, 0x18), 1, 1);
-        char* obj = VIS_PTR(x, 0x14);
-        ((void (*)(void*, void*, MTH_tt_Box*))VIS_VT4(obj, 0x40))(obj, m, box);
+        ((VIS_Obj4*)VIS_PTR(x, 0x14))->f14(fn_8006D108(VIS_PTR(self, 0x18), 1, 1), box);
         return 1;
     }
     default:
@@ -337,80 +416,29 @@ long VIS::b_GetAABox(MTH_tt_Box* box, unsigned long) {
     }
 }
 
-// NONMATCHING: 94.7% register choice (self kept in a different register, extra 0x1A8 address CSE) and loop exit layout; logic follows the asm
+// NONMATCHING: 98.8% register numbering only (saved registers of the flags / pool / loop temps); logic follows the asm
 void VIS::ComputeShadowInstance(unsigned long a, unsigned long b, const K3D_ShadowInstance* src) {
     char* self = (char*)this;
-    int f31 = (b != 0) || (VIS_U32(self, 0x1A8) == 0);
-    int f29 = (VIS_U32(self, 0x1A4) != 0) || (VIS_U32(self, 0x1A8) != 0);
-    if (VIS_U32(self, 0x1A4) != 0) {
-        if (VIS_PTR(self, 0x1A8) == 0) {
-            VIS_ShadowPool* T = lbl_8054DE44;
-            void* r = 0;
-            unsigned long i;
-            for (i = 0; i < T->count; i++) {
-                r = fn_800FA484(T->data[i]);
-                if (r == 0) continue;
-                goto found;
-            }
-            {
-                // nothing free: allocate a block of e elements (0x158 bytes each) with a free list
-                unsigned long K = T->k;
-                unsigned long m = 16 % K;
-                unsigned long off = (m != 0 ? K - m : 0) + 0x10;
-                unsigned long size = off + T->e * 0x158;
-                char* heap = lbl_804A807C;
-                void* user = *(void**)((char*)fn_80007368(heap) + 0x24);
-                char* blk = (char*)fn_800401B0(heap, size, K, user);
-                if (blk != 0) {
-                    unsigned long E2 = T->e;
-                    VIS_U32(blk, 0) = 0;
-                    VIS_U32(blk, 4) = E2;
-                    VIS_U32(blk, 8) = 0;
-                    char* p = blk + off;
-                    VIS_PTR(blk, 0xC) = (p != 0) ? p : blk + 0x10;
-                    char* el = VIS_PTR(blk, 0xC);
-                    unsigned long n = E2 - 1;
-                    for (unsigned long j = 0; j < n; j++) {
-                        VIS_U32(el, 0) = j + 1;
-                        el += 0x158;
-                    }
-                    VIS_U32(el, 0) = 0xFFFFFFFF;
-                }
-                // push the block into the pool (growing the array when full), then take an element from it
-                long need;
-                if (T->data == 0 || T->count == T->capacity) {
-                    unsigned long cap = T->capacity;
-                    unsigned long n = ((cap * 3) >> 1) + 4;
-                    if (n > cap * 2) n = cap * 2;
-                    if (n < 4) n = 4;
-                    need = fn_800FA4C4(T, n);
-                } else {
-                    need = 1;
-                }
-                if (need != 0) {
-                    T->data[T->count] = blk;
-                    unsigned long nc = T->count + 1;
-                    if (nc > T->capacity) fn_800FA4C4(T, nc);
-                    T->count = nc;
-                }
-                unsigned long last = T->count - 1;
-                r = fn_800FA484(T->data[last]);
-            }
-        found:
+    VIS_Shadow* v = (VIS_Shadow*)this;
+    int f31 = (b != 0) || (v->shadow == 0);
+    int f29 = (v->state != 0) || (v->shadow != 0);
+    if (v->state != 0) {
+        if (v->shadow == 0) {
+            void* r = VIS_ShadowPoolAlloc();
             if (r != 0) r = fn_802656CC(r, self + 0x20);
-            VIS_PTR(self, 0x1A8) = (char*)r;
+            v->shadow = (char*)r;
         }
-        if (src != 0) ((K3D_ShadowInstance*)VIS_PTR(self, 0x1A8))->Duplicate(*src);
-        if (VIS_U32(self, 0x1AC) != 0) {
-            VIS_U32(VIS_PTR(self, 0x1A8), 0x154) = VIS_U32(self, 0x1AC) + 0xD8;
+        if (src != 0) ((K3D_ShadowInstance*)v->shadow)->Duplicate(*src);
+        if (v->key != 0) {
+            VIS_U32(v->shadow, 0x154) = v->key + 0xD8;
         }
-        ((VIS_Ref*)VIS_PTR(self, 0x1A8))->f1(0);
-        VIS_U8(VIS_PTR(self, 0x1A8), 0x14D) = VIS_U8(self, 0xEE);
+        ((VIS_Ref*)v->shadow)->f1(0);
+        VIS_U8(v->shadow, 0x14D) = v->flagEE;
     } else {
-        if (VIS_PTR(self, 0x1A8) != 0) DestroyBasicShadow();
+        if (v->shadow != 0) DestroyBasicShadow();
     }
     if (a != 0) {
-        char* o = VIS_PTR(self, 0x18);
+        char* o = v->owner;
         if ((VIS_U32(o, 0x18) & 0x20000000) != 0) {
             if (f29 != 0) {
                 char* mdl = VIS_PTR(o, 0x84);
@@ -421,7 +449,7 @@ void VIS::ComputeShadowInstance(unsigned long a, unsigned long b, const K3D_Shad
                 }
             }
         } else {
-            if (f31 != 0 && VIS_PTR(self, 0x1A8) != 0) ((VIS_Self*)self)->f17(0);
+            if (f31 != 0 && v->shadow != 0) ((VIS_Self*)self)->f17(0);
         }
     }
 }
@@ -457,7 +485,7 @@ extern "C" void fn_8026EA58();
 extern "C" void p_Callback_LoadVisual__10K3D_visualFP10LOA_tt_Ref(LOA_tt_Ref* ref);
 extern "C" void p_Callback_LoadMaterial__12K3D_materialFP10LOA_tt_Ref(LOA_tt_Ref* ref);
 
-// NONMATCHING: 97.7% register choice (arg/self in other registers) and loop exit layout; logic follows the asm
+// NONMATCHING: 98.6% register numbering only (arg/self/temps in other saved registers); logic follows the asm
 // Load callback of a VIS (R4: VIS::p_Callback_LoadVIS): reads the VIS record from the loader stream.
 extern "C" void* fn_80105674(LOA_tt_Ref* arg0) {
     long spC;
@@ -535,57 +563,7 @@ extern "C" void* fn_80105674(LOA_tt_Ref* arg0) {
     }
     if (fn_8002CCDC(&spC, 2, 0, 0) != 0) {
         VIS_U32(s, 0x1A4) = 1;
-        VIS_ShadowPool* T = lbl_8054DE44;
-        void* r = 0;
-        unsigned long i;
-        for (i = 0; i < T->count; i++) {
-            r = fn_800FA484(T->data[i]);
-            if (r == 0) continue;
-            goto found;
-        }
-        {
-            unsigned long K = T->k;
-            unsigned long m = 16 % K;
-            unsigned long off = (m != 0 ? K - m : 0) + 0x10;
-            unsigned long size = off + T->e * 0x158;
-            char* heap = lbl_804A807C;
-            void* user = *(void**)((char*)fn_80007368(heap) + 0x24);
-            char* blk = (char*)fn_800401B0(heap, size, K, user);
-            if (blk != 0) {
-                unsigned long E2 = T->e;
-                VIS_U32(blk, 0) = 0;
-                VIS_U32(blk, 4) = E2;
-                VIS_U32(blk, 8) = 0;
-                char* p = blk + off;
-                VIS_PTR(blk, 0xC) = (p != 0) ? p : blk + 0x10;
-                char* el = VIS_PTR(blk, 0xC);
-                unsigned long n = E2 - 1;
-                for (unsigned long j = 0; j < n; j++) {
-                    VIS_U32(el, 0) = j + 1;
-                    el += 0x158;
-                }
-                VIS_U32(el, 0) = 0xFFFFFFFF;
-            }
-            long need;
-            if (T->data == 0 || T->count == T->capacity) {
-                unsigned long cap = T->capacity;
-                unsigned long n = ((cap * 3) >> 1) + 4;
-                if (n > cap * 2) n = cap * 2;
-                if (n < 4) n = 4;
-                need = fn_800FA4C4(T, n);
-            } else {
-                need = 1;
-            }
-            if (need != 0) {
-                T->data[T->count] = blk;
-                unsigned long nc = T->count + 1;
-                if (nc > T->capacity) fn_800FA4C4(T, nc);
-                T->count = nc;
-            }
-            unsigned long last = T->count - 1;
-            r = fn_800FA484(T->data[last]);
-        }
-    found:
+        void* r = VIS_ShadowPoolAlloc();
         if (r != 0) r = fn_802656CC(r, s + 0x20);
         VIS_PTR(s, 0x1A8) = (char*)r;
         spC = SDW_pu32_LoadFromBuffer__3K3DFP18K3D_ShadowInstancePUl(lbl_8054E178, VIS_PTR(s, 0x1A8), spC);
