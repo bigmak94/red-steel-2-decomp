@@ -218,33 +218,40 @@ extern "C" void fn_80015FD4(MTH_tt_Vector3* out, const MTH_tt_Vector3* in, float
     }
 }
 
-// NONMATCHING: 97.5% register allocation and operand order in the plane loops (logic verified)
+// Loop pointers are declared uninitialised at the top (inner loop first): the saved-register order follows them.
 bool BV_AABox::b_InVisiRegion(const MTH_tt_TrMatrix&, const BV_VisibilityRegion& vr, float f, const MTH_tt_Plane& pl, float) const {
+    MTH_tt_Plane* qend;
     MTH_tt_Plane* q = vr.first->planes;
-    MTH_tt_Plane* qend = q + vr.first->count;
+    qend = q + vr.first->count;
+    MTH_tt_Plane* pe;
+    MTH_tt_Plane* p;
+    bool hit;
+    BV_PlaneGroup* g;
+    BV_PlaneGroup* gend;
     for (; q < qend; q++) {
         float dist = MTH_f32_Vec3DotProduct(&q->n, &center) + q->d;
         if (dist > 0.0f) {
             if (dist > MTH_f32_PlaneDistFromBoxSize(q, &ext)) return false;
         }
     }
-    float dist = (pl.d + MTH_f32_Vec3DotProduct(&pl.n, &center)) + f;
+    float t = pl.d + MTH_f32_Vec3DotProduct(&pl.n, &center);
+    float dist = t + f;
     if (dist < 0.0f) {
         if (dist < -MTH_f32_PlaneDistFromBoxSize(&pl, &ext)) return false;
     }
-    BV_PlaneGroup* g = vr.groups;
-    BV_PlaneGroup* gend = g + vr.groupCount;
+    g = vr.groups;
+    gend = g + vr.groupCount;
     for (; g < gend; g++) {
-        bool hit = false;
-        MTH_tt_Plane* p = g->planes;
-        MTH_tt_Plane* pe = p + g->count;
+        hit = false;
+        p = g->planes;
+        pe = p + g->count;
         for (; p < pe; p++) {
             float dd = MTH_f32_Vec3DotProduct(&p->n, &center) + p->d;
             if (dd > 0.0f) {
                 hit = true;
                 break;
             }
-            if (!(dd <= -MTH_f32_PlaneDistFromBoxSize(p, &ext))) {
+            if (dd > -MTH_f32_PlaneDistFromBoxSize(p, &ext)) {
                 hit = true;
                 break;
             }
@@ -270,11 +277,8 @@ float MTH_f32_Vec3DotProduct(const MTH_tt_Vector3* a, const MTH_tt_Vector3* b) {
     return r;
 }
 
-// NONMATCHING: 99.4% operand order of the final fadds (logic verified)
 float MTH_f32_PlaneDistFromBoxSize(const MTH_tt_Plane* p, const MTH_tt_Vector3* s) {
-    float r = fn_80016250(s->y * p->n.y);
-    r = fn_80016250(s->x * p->n.x) + r;
-    return fn_80016250(s->z * p->n.z) + r;
+    return fn_80016250(s->x * p->n.x) + fn_80016250(s->y * p->n.y) + fn_80016250(s->z * p->n.z);
 }
 
 void BV_AABox::GetWorldCenter(MTH_tt_Vector3& out, const MTH_tt_TrMatrix&) const {

@@ -545,8 +545,9 @@ extern "C" double __fabs(double);
 
 // GetMultiplicity1Evector(Sym3x3 const& matrix, float evalue): the column of the cofactor matrix of
 // (matrix - evalue*I) with the largest entry = the eigenvector of a single eigenvalue
-// NONMATCHING: 99.1% logic verified; m[1]/m[2] float registers swapped (the natural assignment order gives the
-// right registers but schedules the u[1]/u[2] products the other way)
+// NONMATCHING: 99.5% logic verified; only the schedule of the u[1]/u[4] products differs (f1/f4 swapped). The u
+// statement order below is the best of an exhaustive 720-order search; m-statement orders, named products and
+// operand swaps were tried as well.
 extern "C" void fn_80014524(MTH_tt_Vector3* out, const Sym3x3& matrix, float evalue) {
     Sym3x3 m;
     m[0] = matrix[0] - evalue;
