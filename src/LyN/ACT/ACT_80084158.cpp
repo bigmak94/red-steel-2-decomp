@@ -68,7 +68,7 @@ struct EVE {
                               unsigned long, unsigned long, unsigned long);
 };
 struct ViD {
-    signed char u8_GetBoxRenderMaxRatio(MTH_tt_TrMatrix*, MTH_tt_Box*);
+    unsigned char u8_GetBoxRenderMaxRatio(MTH_tt_TrMatrix*, MTH_tt_Box*);
 };
 
 void MTH_TrMatrixInvert(MTH_tt_TrMatrix*, const MTH_tt_TrMatrix*);
@@ -91,17 +91,17 @@ extern "C" void fn_80085FBC(void* dst, const void* vec);
 extern "C" void* fn_8006D108(void* key, long a, long b);
 extern "C" unsigned long fn_800F9960(void*, void*, void*, void*);  // (u16 result)
 extern "C" long fn_800FA8AC(void* a, unsigned long idx, long bit, long zero);
-extern "C" void fn_800FA750(void* p);
+extern "C" void fn_800FA750(void* vid, void* p);
 extern "C" void fn_800FA860(void* obj, long mode);
 extern "C" long fn_800865D8(void* a, long idx);
 extern "C" void fn_80087FAC(void* a, long idx, unsigned char v);
 extern "C" void fn_80083074(void* a, long idx, void* track);
-extern "C" void fn_80083738(long* out, long v);
+extern "C" void fn_80083738(void* p, unsigned long n);       // memset(p, 0, n)
 extern "C" void fn_800837F8(void* a, long idx, float v);
-extern "C" void fn_80083814(void* a, long idx, long v);
-extern "C" void fn_80083A44(void* a, unsigned long kind, unsigned long x, unsigned long y);
+extern "C" void fn_80083814(void* a, long idx, unsigned short t, long flag);
+extern "C" void fn_80083A44(void* a, unsigned long idx, unsigned short item, unsigned long flags);
 extern "C" void fn_80083FCC(void* a, long idx);
-extern "C" float fn_80196C68(void* p, long n);
+extern "C" float fn_80196C68(void* list, void* params, long n);
 extern "C" unsigned short fn_80196E1C(void* a, void* b, long n);
 extern "C" float fn_80188C50(void* a, void* b, unsigned char f, void* c, void* d, long e, float g);
 extern "C" void* fn_8008517C(void* p);
@@ -145,6 +145,21 @@ struct TOOhash {
     unsigned long bits;                             // +0x14
     unsigned long mask;                             // +0x18
     ~TOOhash();
+    inline __attribute__((always_inline)) void Create(unsigned long bitCount, K key) {
+        unsigned long b = bitCount > 3 ? bitCount : 3;
+        unsigned long slots = 1UL << b;
+        bits = b;
+        mask = slots - 1;
+        emptyKey = key;
+        if (slots > vec.maxSize) {
+            vec.SetMaxSize(slots);
+        }
+        vec.count = slots;
+        for (unsigned long i = 0; i < slots; i++) {
+            vec.data[i].key = emptyKey;
+        }
+        count = 0;
+    }
     static void operator delete(void* p) { fn_800403C4(lbl_804A807C, p); }
 };
 
@@ -152,7 +167,7 @@ typedef TOOvector<EVE_tt_Signal*, unsigned long, 0> ActSigVec;
 typedef TOOhash<unsigned long, ActSigVec*, 4> ActSigHash;
 
 // 8-byte signal record (EVE_tt_Signal) and the element/list layouts used by fn_80084158
-struct ActSignal_ { unsigned long pad0; unsigned short start; unsigned short len; };
+struct ActSignal_ { unsigned short pad0; unsigned short start; unsigned short len; unsigned short pad6; };
 struct ActSigElem_ {
     unsigned long key;
     unsigned long nSig;
@@ -202,91 +217,104 @@ TOOhash<K, V, N>::~TOOhash() {
 }
 
 // ---- 0x80084158: ACT signal/trigger pass over one EVE group list -----------------------------------------------
-// NONMATCHING: 74.5% three per-element loops (signal hash, trigger and callback modes) follow the asm; register allocation differs
+// The trigger mode lives in the global lbl_8054DDBC (the compiler keeps it in a register inside the loops).
+struct ActSigOwner_ {
+    char pad0[0x18];
+    void* obj;                                      // +0x18 OBJ
+    char pad1[0xE8 - 0x1C];
+    ActSigHash hash;                                // +0xE8 signal lists by key
+};
 extern "C" void fn_80084158(void* a, void* listp, unsigned short lo, unsigned short cur) {
+    ActSigOwner_* A = (ActSigOwner_*)a;
     ActEveList_* list = (ActEveList_*)listp;
+    unsigned long cap;
+    unsigned long k;
+    ActSigVec* vec;
+    ActSigElem_* e;
+    ActSignal_* s;
+    unsigned long i;
+    unsigned long j;
     if (!(list->flags & 2)) {
         return;
     }
-    char* A = (char*)a;
-    ActSigHash& H = *(ActSigHash*)(A + 0xE8);
 
-    for (unsigned long i = 0; i < list->elems->count; i++) {
-        ActSigElem_* e = &list->elems->data[i];
+    for (i = 0; i < list->elems->count; i++) {
+        e = &list->elems->data[i];
 
         // loop 1: signal records whose range overlaps [lo, cur] are collected under e->key
-        for (unsigned long j = 0; j < e->nSig; j++) {
-            ActSignal_* s = &e->sig[j];
-            if (s->start > cur) {
-                continue;
-            }
+        for (j = 0; j < e->nSig; j++) {
+            s = &e->sig[j];
             unsigned short last = (unsigned short)(s->start + s->len - 1);
-            if (last <= lo) {
+            if (s->start > cur || last <= lo) {
                 continue;
             }
-            unsigned long key = e->key;
-            unsigned long idx = fn_80084848(&H, key);
-            ActSigHash::Element* ent = &H.vec.data[idx];
-            while (ent->key != H.emptyKey && ent->key != key) {
-                idx = (idx + 1) & H.mask;
-                ent = &H.vec.data[idx];
+            // TOOhash::bGetValue(key, vec)
+            int found;
+            unsigned long key;
+            {
+                key = e->key;
+                ActSigHash::Element* p;
+                ActSigHash::Element* d;
+                unsigned long empty;
+                unsigned long idx = fn_80084848(&A->hash, key);
+                empty = A->hash.emptyKey;
+                d = A->hash.vec.data;
+                p = &d[idx];
+                while (p->key != empty && p->key != key) {
+                    idx = (idx + 1) & A->hash.mask;
+                    p = &d[idx];
+                }
+                p = (p->key != empty) ? p : 0;
+                if (p) {
+                    vec = p->value;
+                    found = 1;
+                } else {
+                    found = 0;
+                }
             }
-            ActSigVec* vec;
-            if (ent->key != H.emptyKey) {
-                vec = ent->value;
-            } else {
+            if (!found) {
                 vec = (ActSigVec*)fn_8001CBD8(lbl_804A807C, 0xC);
                 if (vec) {
                     vec->data = 0;
                     vec->count = 0;
                     vec->maxSize = 0;
                 }
-                if (H.vec.count * 3 < H.count * 4) {
-                    // grow the hash: rebuild into a temporary with bits + 1 (at least 3)
+                // TOOhash::Add(key, vec): grow (rehash into a temporary) when 3/4 full
+                key = e->key;
+                if (A->hash.vec.count * 3 < A->hash.count * 4) {
                     ActSigHash tmp;
-                    unsigned long bits = H.bits + 1;
-                    if (bits <= 3) {
-                        bits = 3;
-                    }
-                    unsigned long slots = 1UL << bits;
-                    tmp.emptyKey = H.emptyKey;
                     tmp.vec.data = 0;
                     tmp.vec.count = 0;
                     tmp.vec.maxSize = 0;
                     tmp.count = 0;
-                    tmp.bits = bits;
-                    tmp.mask = slots - 1;
-                    if (slots > tmp.vec.maxSize) {
-                        tmp.vec.SetMaxSize(slots);
-                    }
-                    tmp.vec.count = slots;
-                    for (unsigned long k = 0; k < slots; k++) {
-                        tmp.vec.data[k].key = tmp.emptyKey;
-                    }
-                    unsigned long oldSlots = H.vec.count;
-                    for (unsigned long k = 0; k < oldSlots; k++) {
-                        ActSigHash::Element* oe = &H.vec.data[k];
-                        if (oe->key != H.emptyKey) {
+                    tmp.bits = 0;
+                    tmp.mask = 0;
+                    tmp.Create(A->hash.bits + 1, A->hash.emptyKey);
+                    cap = A->hash.vec.count;
+                    for (k = 0; k < cap; k++) {
+                        ActSigHash::Element* oe = &A->hash.vec.data[k];
+                        if (oe->key != A->hash.emptyKey) {
                             unsigned long ix;
                             fn_80084890(&tmp, oe->key, oe->value, &ix);
                             tmp.count++;
                         }
                     }
-                    ActSigHash::Element* td = H.vec.data;
-                    H.vec.data = tmp.vec.data;
+                    ActSigHash::Element* td = A->hash.vec.data;
+                    A->hash.vec.data = tmp.vec.data;
                     tmp.vec.data = td;
-                    fn_80031C30(&H.vec.count, &tmp.vec.count);
-                    fn_80031C30(&H.vec.maxSize, &tmp.vec.maxSize);
-                    fn_80031C30(&H.count, &tmp.count);
-                    fn_80031C30(&H.bits, &tmp.bits);
-                    fn_80031C30(&H.mask, &tmp.mask);
+                    fn_80031C30(&A->hash.vec.count, &tmp.vec.count);
+                    fn_80031C30(&A->hash.vec.maxSize, &tmp.vec.maxSize);
+                    fn_80031C30(&A->hash.count, &tmp.count);
+                    fn_80031C30(&A->hash.bits, &tmp.bits);
+                    fn_80031C30(&A->hash.mask, &tmp.mask);
                 }
                 unsigned long ix;
-                if (fn_80084890(&H, key, vec, &ix)) {
-                    H.count++;
+                if (fn_80084890(&A->hash, key, vec, &ix)) {
+                    A->hash.count++;
                 }
             }
-            // append the record to the list of the key
+            // TOOvector::PushBack(s): grow by 1.5 (+4, at most x2, at least 4) when full
+            long ok;
             if (vec->data == 0 || vec->count == vec->maxSize) {
                 unsigned long mx = vec->maxSize;
                 unsigned long nc = (mx * 3) / 2 + 4;
@@ -296,15 +324,11 @@ extern "C" void fn_80084158(void* a, void* listp, unsigned short lo, unsigned sh
                 if (nc < 4) {
                     nc = 4;
                 }
-                if (fn_80084A70(vec, nc)) {
-                    vec->data[vec->count] = (EVE_tt_Signal*)(void*)s;
-                    unsigned long nn = vec->count + 1;
-                    if (nn > vec->maxSize) {
-                        fn_80084A70(vec, nn);
-                    }
-                    vec->count = nn;
-                }
+                ok = fn_80084A70(vec, nc);
             } else {
+                ok = 1;
+            }
+            if (ok) {
                 vec->data[vec->count] = (EVE_tt_Signal*)(void*)s;
                 unsigned long nn = vec->count + 1;
                 if (nn > vec->maxSize) {
@@ -315,15 +339,11 @@ extern "C" void fn_80084158(void* a, void* listp, unsigned short lo, unsigned sh
         }
 
         // loop 2: trigger records (SCR_tt_Trigger_ + range + flags)
-        unsigned long mode = lbl_8054DDBC;
-        for (unsigned long j = 0; j < e->nTrig; j++) {
+        for (j = 0; j < e->nTrig; j++) {
             char* r = e->trig + j * 0xE8;
             unsigned short start = U16AT(r, 0xE0);
             unsigned short last = (unsigned short)(start + U16AT(r, 0xE2) - 1);
-            if (start > cur) {
-                continue;
-            }
-            if (last < lo) {
+            if (start > cur || last < lo) {
                 continue;
             }
             unsigned short flags = U16AT(r, 0xE4);
@@ -331,58 +351,43 @@ extern "C" void fn_80084158(void* a, void* listp, unsigned short lo, unsigned sh
                 if (!(flags & 4)) {
                     U16AT(r, 0xE4) = flags | 4;
                     lbl_8054DDBC = 0x17;
-                    mode = 0x17;
                 }
             } else {
-                if (flags & 0x100) {
-                    if (start >= lo && !(flags & 4)) {
-                        U16AT(r, 0xE4) = flags | 4;
-                        lbl_8054DDBC = 1;
-                        mode = 1;
-                    }
+                if ((flags & 0x100) && start >= lo && !(flags & 4)) {
+                    U16AT(r, 0xE4) = flags | 4;
+                    lbl_8054DDBC = 1;
                 }
                 flags = U16AT(r, 0xE4);
-                if (flags & 0x200) {
-                    if (last <= cur && !(flags & 8)) {
-                        U16AT(r, 0xE4) = flags | 8;
-                        lbl_8054DDBC = 4;
-                        mode = 4;
-                    }
+                if ((flags & 0x200) && last <= cur && !(flags & 8)) {
+                    U16AT(r, 0xE4) = flags | 8;
+                    lbl_8054DDBC = 4;
                 }
-                flags = U16AT(r, 0xE4);
-                if (flags & 0x400) {
+                if (U16AT(r, 0xE4) & 0x400) {
                     lbl_8054DDBC = 2;
-                    mode = 2;
                 }
             }
-            if (mode != 0) {
-                float div = (float)list->divisor;
+            if (lbl_8054DDBC != 0) {
                 lbl_8054D13C = start;
                 lbl_8054D140 = last;
-                lbl_8054DDC0 = (float)start / div;
-                lbl_8054DDC8 = (float)last / div;
-                lbl_8054DDCC = PTRAT(A, 0x18);
+                lbl_8054DDC0 = (float)start / (float)list->divisor;
+                lbl_8054DDC8 = (float)last / (float)list->divisor;
+                lbl_8054DDCC = A->obj;
                 SCR::CallTrigger((SCR_tt_Trigger_*)r, 1);
                 lbl_8054DDBC = 0;
-                mode = 0;
                 lbl_8054D13C = -1;
                 lbl_8054D140 = -1;
-                lbl_8054DDC0 = lbl_8054F060;
-                lbl_8054DDC8 = lbl_8054F060;
+                lbl_8054DDC0 = 0.0f;
+                lbl_8054DDC8 = 0.0f;
                 lbl_8054DDCC = 0;
             }
         }
 
         // loop 3: callback records (u32 payload at +0x8C)
-        mode = lbl_8054DDBC;
-        for (unsigned long j = 0; j < e->nCb; j++) {
+        for (j = 0; j < e->nCb; j++) {
             char* r = e->cb + j * 0x98;
             unsigned short start = U16AT(r, 0x90);
             unsigned short last = (unsigned short)(start + U16AT(r, 0x92) - 1);
-            if (start > cur) {
-                continue;
-            }
-            if (last < lo) {
+            if (start > cur || last < lo) {
                 continue;
             }
             unsigned short flags = U16AT(r, 0x94);
@@ -390,43 +395,32 @@ extern "C" void fn_80084158(void* a, void* listp, unsigned short lo, unsigned sh
                 if (!(flags & 4)) {
                     U16AT(r, 0x94) = flags | 4;
                     lbl_8054DDBC = 0x17;
-                    mode = 0x17;
                 }
             } else {
-                if (flags & 0x100) {
-                    if (start >= lo && !(flags & 4)) {
-                        U16AT(r, 0x94) = flags | 4;
-                        lbl_8054DDBC = 1;
-                        mode = 1;
-                    }
+                if ((flags & 0x100) && start >= lo && !(flags & 4)) {
+                    U16AT(r, 0x94) = flags | 4;
+                    lbl_8054DDBC = 1;
                 }
                 flags = U16AT(r, 0x94);
-                if (flags & 0x200) {
-                    if (last <= cur && !(flags & 8)) {
-                        U16AT(r, 0x94) = flags | 8;
-                        lbl_8054DDBC = 4;
-                        mode = 4;
-                    }
+                if ((flags & 0x200) && last <= cur && !(flags & 8)) {
+                    U16AT(r, 0x94) = flags | 8;
+                    lbl_8054DDBC = 4;
                 }
-                flags = U16AT(r, 0x94);
-                if (flags & 0x400) {
+                if (U16AT(r, 0x94) & 0x400) {
                     lbl_8054DDBC = 2;
-                    mode = 2;
                 }
             }
-            if (mode != 0) {
-                float div = (float)list->divisor;
+            if (lbl_8054DDBC != 0) {
                 lbl_8054D13C = start;
                 lbl_8054D140 = last;
-                lbl_8054DDC0 = (float)start / div;
-                lbl_8054DDC8 = (float)last / div;
-                ((OBJ*)PTRAT(A, 0x18))->CallCallback(U32AT(r, 0x8C), r);
+                lbl_8054DDC0 = (float)start / (float)list->divisor;
+                lbl_8054DDC8 = (float)last / (float)list->divisor;
+                ((OBJ*)A->obj)->CallCallback(U32AT(r, 0x8C), r);
                 lbl_8054DDBC = 0;
-                mode = 0;
                 lbl_8054D13C = -1;
                 lbl_8054D140 = -1;
-                lbl_8054DDC0 = lbl_8054F060;
-                lbl_8054DDC8 = lbl_8054F060;
+                lbl_8054DDC0 = 0.0f;
+                lbl_8054DDC8 = 0.0f;
             }
         }
     }
@@ -495,38 +489,51 @@ extern "C" long fn_80084A70(void* vecp, unsigned long n) {
 }
 
 // ---- 0x80084AF0: per-slot update of the ACT (recursive for the re-run) ---------------------------------------------
-// NONMATCHING: 82.1% control flow follows the asm; register use and the sp148 buffer size (guessed) differ
-extern "C" void fn_80084AF0(void* a, long idx, unsigned char flagsIn, float farg0) {
+// Object returned by fn_8008517C: one data word, then the vtable pointer at +4; slot 11 (+0x34) fills a box.
+struct ActBoxSrcBase_ { unsigned long w0; };
+struct ActBoxSrc_ : ActBoxSrcBase_ {
+    virtual void f0(); virtual void f1(); virtual void f2(); virtual void f3(); virtual void f4(); virtual void f5();
+    virtual void f6(); virtual void f7(); virtual void f8(); virtual void f9(); virtual void f10();
+    virtual void GetBox(void* box);
+};
+// Message passed to the MDF callback 0x03E8000F (0x8C bytes, cleared first): +0 new item (-1 = none), +0x14 time.
+struct ActCbMsg_ {
+    long item;                                      // +0x00
+    char pad4[0x10];
+    float time;                                     // +0x14
+    char pad18[0x8C - 0x18];
+};
+struct ActBox_ { char pad[0x24]; };
+extern "C" void fn_80084AF0(void* a, long idx, unsigned char flags, float t) {
     char* A = (char*)a;
-    char* slot = PTRAT(A, 0x30 + idx * 4);
-    float t = farg0;
-    unsigned char flags = flagsIn;
+    char* slot = *(char**)(A + idx * 4 + 0x30);
     long hasNew = U16AT(slot, 0x1C4) != 0xFFFF;
     if (PTRAT(slot, 0x40) == 0 && !hasNew) {
         return;
     }
     if (U32AT(slot, 0x170) & 1) {
         U32AT(slot, 0x170) &= ~1UL;
-        t = lbl_8054F060;
+        t = 0.0f;
     }
     if (PTRAT(A, 0x28) != 0) {
-        char* vo = (char*)fn_8008517C(PTRAT(PTRAT(A, 0x28), 0x94));
-        char sp8[0x30];
-        void** vt = *(void***)(vo + 4);
-        ((void (*)(void*, void*))vt[13])(vo, sp8);
-        U8AT(PTRAT(A, 0x28), 0x90) = (unsigned char)((ViD*)lbl_8054DD84)->u8_GetBoxRenderMaxRatio(
-            (MTH_tt_TrMatrix*)fn_8006D108(PTRAT(A, 0x18), 1, 1), (MTH_tt_Box*)sp8);
+        ActBox_ box;
+        ActBoxSrc_* vo = (ActBoxSrc_*)fn_8008517C(PTRAT(PTRAT(A, 0x28), 0x94));
+        vo->GetBox(&box);
+        U8AT(PTRAT(A, 0x28), 0x90) = ((ViD*)lbl_8054DD84)->u8_GetBoxRenderMaxRatio(
+            (MTH_tt_TrMatrix*)fn_8006D108(PTRAT(A, 0x18), 1, 1), (MTH_tt_Box*)&box);
         char* o2 = PTRAT(A, 0x28);
-        if ((lbl_8054DBAC - FLTAT(PTRAT(o2, 0x94), 0x24)) > lbl_8054F078) {
+        if ((lbl_8054DBAC - FLTAT(PTRAT(o2, 0x94), 0x24)) > 1.0f) {
             U8AT(o2, 0x90) = 0;
         }
     }
     if (PTRAT(slot, 0) == 0 && !hasNew) {
         return;
     }
-    char sp148[0x90];
+    MTH_tt_TrMatrix delta;
+    MTH_tt_TrMatrix tmp;
+    ActCbMsg_ msg;
     if (PTRAT(A, 0x28) != 0) {
-        fn_800FA750(slot + 0x28);
+        fn_800FA750(PTRAT(A, 0x28), slot + 0x28);
     }
     long anyCur = 0;
     if (PTRAT(slot, 0x40) != 0 && fn_800865D8(A, idx) != 0) {
@@ -540,138 +547,122 @@ extern "C" void fn_80084AF0(void* a, long idx, unsigned char flagsIn, float farg
         if (tr != 0) {
             fn_80083074(A, idx, *(void**)tr);
         }
-        EVE::SetCurTimeTrl((const EVE_tt_ListTracks*)PTRAT(slot, 0), (EVE_tt_ListParams*)(slot + 4), lbl_8054F060,
+        EVE::SetCurTimeTrl((const EVE_tt_ListTracks*)PTRAT(slot, 0), (EVE_tt_ListParams*)(slot + 4), 0.0f,
                            0, 1, 0, 1, 1);
         if (!hasNew) {
-            t = lbl_8054F060;
+            t = 0.0f;
         }
     }
-    if (PTRAT(slot, 0x40) != 0 && !(U32AT(PTRAT(slot, 0x40), 0x142) & 4)) {
+    if (PTRAT(slot, 0x40) != 0 && !(U8AT(PTRAT(slot, 0x40), 0x142) & 4)) {
         fn_80085184(slot + 0x50);
         fn_80085184(slot + 0xE0);
     }
-    if (PTRAT(slot, 0x40) != 0 && (U32AT(PTRAT(slot, 0x40), 0x142) & 2)) {
+    if (PTRAT(slot, 0x40) != 0 && (U8AT(PTRAT(slot, 0x40), 0x142) & 2)) {
         flags |= 0x80;
     }
     if (hasNew) {
         U16AT(slot, 0x174) = 0xFFFF;
     }
-    float f27 = t;
+    float t0 = t;
     unsigned char savedFlags = U8AT(A, 0x120);
-    float f30 = lbl_8054F060;
-    float f29 = lbl_8054F238;
-    float f31 = lbl_8054F1F4;
-    for (;;) {
-        if (!hasNew && PTRAT(slot, 0x44) == 0 && fn_800865D8(A, idx) != 0) {
-            break;
-        }
+    while (hasNew || PTRAT(slot, 0x44) != 0 || fn_800865D8(A, idx) == 0) {
         char* tr = PTRAT(slot, 0x44);
         if (tr != 0) {
-            float f28 = t;
-            int run = 1;
+            float dt;
             if (hasNew) {
-                f28 = FLTAT(slot, 0x1C8);
-                if (f30 == f28) {
-                    run = 0;
+                dt = FLTAT(slot, 0x1C8);
+                if (0.0f == dt) {
+                    goto next;
                 }
+            } else {
+                dt = t;
             }
-            if (run) {
-                float f25 = FLTAT(tr, 0x10) * FLTAT(slot, 0x4C);
-                float f28b = f28 * f25;
+            {
+                float pos;
+                float rate = FLTAT(tr, 0x10) * FLTAT(slot, 0x4C);
+                dt = dt * rate;
                 if (PTRAT(slot, 0) != 0) {
-                    float f1 = fn_80196C68(slot + 4, 0);
-                    char* ow = PTRAT(slot, 0x40);
-                    if (ow != 0 && !(U32AT(ow, 0x142) & 4) &&
-                        (f1 + f28b) > (f29 + FLTAT(PTRAT(slot, 0), 0x18))) {
-                        U8AT(A, 0x120) = (unsigned char)(U8AT(A, 0x120) | 2);
+                    pos = fn_80196C68(PTRAT(slot, 0), slot + 4, 0);
+                    if (PTRAT(slot, 0x40) != 0 && !(U8AT(PTRAT(slot, 0x40), 0x142) & 4) &&
+                        pos + dt > 0.0001f + FLTAT(PTRAT(slot, 0), 0x18)) {
+                        U8AT(A, 0x120) |= 2;
                     }
-                    ow = PTRAT(slot, 0x40);
-                    if (ow != 0 && (U32AT(ow, 0x142) & 4)) {
+                    if (PTRAT(slot, 0x40) != 0 && (U8AT(PTRAT(slot, 0x40), 0x142) & 4)) {
                         fn_800851DC(fn_800851F8(A), 0);
                     }
-                    char* rec = PTRAT(slot, 0);
-                    f28b = fn_80188C50(rec, slot + 4, U8AT(A, 0x120), PTRAT(A, 0x28), sp148, 0, f28b);
-                    if (U32AT(rec, 0x8) & 2) {
-                        unsigned short lo = (unsigned short)fn_80085200(U16AT(rec, 0xC), 1, f1);
-                        unsigned short cur = (unsigned short)fn_80196E1C(rec, slot + 4, 0);
-                        lbl_8054DDC4 = f1;
-                        fn_80084158(A, rec, lo, cur);
-                        lbl_8054DDC4 = f30;
+                    dt = fn_80188C50(PTRAT(slot, 0), slot + 4, U8AT(A, 0x120), PTRAT(A, 0x28), &delta, 0, dt);
+                    if (U32AT(PTRAT(slot, 0), 0x8) & 2) {
+                        long lo = fn_80085200(U8AT(PTRAT(slot, 0), 0xC), 1, pos);
+                        unsigned short cur = fn_80196E1C(PTRAT(slot, 0), slot + 4, 0);
+                        lbl_8054DDC4 = pos;
+                        fn_80084158(A, PTRAT(slot, 0), (unsigned short)lo, cur);
+                        lbl_8054DDC4 = 0.0f;
                     }
-                    U8AT(A, 0x120) = (unsigned char)(U8AT(A, 0x120) | 2);
-                    ow = PTRAT(slot, 0x40);
-                    if (ow != 0 && !(U32AT(ow, 0x142) & 4)) {
-                        char sp[0x90];
-                        fn_8003A6C4(sp, slot + 0x50, sp148);
-                        fn_800852C4(slot + 0x50, sp);
+                    U8AT(A, 0x120) |= 2;
+                    if (PTRAT(slot, 0x40) != 0 && !(U8AT(PTRAT(slot, 0x40), 0x142) & 4)) {
+                        fn_8003A6C4(&tmp, slot + 0x50, &delta);
+                        fn_800852C4(slot + 0x50, &tmp);
                     }
                     U8AT(A, 0x120) = savedFlags;
                 }
-                if (f30 != f25) {
-                    t = f28b / f25;
-                    if (t < f29) {
-                        t = f30;
+                if (0.0f != rate) {
+                    t = dt / rate;
+                    if (t < 0.0001f) {
+                        t = 0.0f;
                     }
                 } else {
-                    t = f30;
+                    t = 0.0f;
                 }
             }
         }
+    next:
         if (hasNew) {
             fn_80083A44(A, idx, U16AT(slot, 0x1C4), U32AT(slot, 0x1CC) | 2);
             if (U16AT(slot, 0x1D0) != 0xFFFF) {
-                fn_80083814(A, idx, 0);
+                fn_80083814(A, idx, U16AT(slot, 0x1D0), 0);
                 U32AT(slot, 0x170) &= ~1UL;
             }
             fn_800837F8(A, idx, FLTAT(slot, 0x1D4));
-            float rest = f27 - FLTAT(slot, 0x1C8);
+            t = t0 - FLTAT(slot, 0x1C8);
             U16AT(slot, 0x1C4) = 0xFFFF;
-            FLTAT(slot, 0x1C8) = lbl_8054F060;
-            fn_80084AF0(A, idx, flags, rest);
+            FLTAT(slot, 0x1C8) = 0.0f;
+            fn_80084AF0(A, idx, flags, t);
             return;
         }
-        if (t > f31) {
+        if (t > 1e-7f) {
             fn_80083FCC(A, idx);
             if (PTRAT(slot, 0) == 0) {
                 break;
             }
-            if (fn_800852D8(A, idx) != 0) {
+            if (fn_800852D8(A, idx)) {
                 FLTAT(slot, 0x1C0) = t;
             }
             if (fn_800865D8(A, idx) != 0) {
-                fn_80188C50(PTRAT(slot, 0), slot + 4, U8AT(A, 0x120), PTRAT(A, 0x28), 0, 0, lbl_8054F060);
-                char* ow = PTRAT(slot, 0x40);
-                if (idx == 0 && ow != 0 && (U32AT(ow, 0x142) & 1)) {
-                    long out = -1;
-                    fn_80083738(&out, 0x8C);
-                    out = -1;
-                    float keep = t;
-                    ((MDF*)A)->CallCallback(0x03E8000F, &out);
-                    if (out != -1) {
-                        fn_80083A44(A, idx, (unsigned short)out, 2);
-                        t = keep;
+                fn_80188C50(PTRAT(slot, 0), slot + 4, U8AT(A, 0x120), PTRAT(A, 0x28), 0, 0, 0.0f);
+                if (idx == 0 && PTRAT(slot, 0x40) != 0 && (U8AT(PTRAT(slot, 0x40), 0x142) & 1)) {
+                    fn_80083738(&msg, sizeof(msg));
+                    msg.item = -1;
+                    msg.time = t;
+                    ((MDF*)A)->CallCallback(0x03E8000F, &msg);
+                    if (msg.item != -1) {
+                        fn_80083A44(A, idx, (unsigned short)msg.item, 2);
+                        t = msg.time;
                     } else {
-                        t = lbl_8054F060;
+                        t = 0.0f;
                     }
                 } else {
-                    t = lbl_8054F060;
+                    t = 0.0f;
                 }
             }
-            if (!(t < f31)) {
-                continue;
-            }
+        }
+        if (t < 1e-7f) {
             break;
         }
-        if (!(t < f31)) {
-            continue;
-        }
-        break;
     }
     if (anyCur) {
         U32AT(slot, 0x170) |= 2;
     }
-    char* owner = PTRAT(slot, 0x40);
-    if (owner != 0 && !(U32AT(owner, 0x142) & 4)) {
+    if (PTRAT(slot, 0x40) != 0 && !(U8AT(PTRAT(slot, 0x40), 0x142) & 4)) {
         char* o = PTRAT(A, 0x28) != 0 ? (char*)fn_800852EC(PTRAT(A, 0x28), 0) : 0;
         if (o != 0) {
             ((OBJ*)o)->SetLocalMatrix((const MTH_tt_TrMatrix*)(slot + 0x50));

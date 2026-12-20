@@ -26,10 +26,10 @@ extern void* lbl_8054DD80;                       // loader
 extern void* lbl_8054DD84;                       // universe
 
 // VM stack used by the float natives
-extern char* lbl_8054DE18;                       // float buffer base
-extern long lbl_8054DE20;                        // float buffer offset (bytes)
-extern char** lbl_8054DE1C;                      // pointer table
-extern long lbl_8054DE24;                        // pointer table count
+extern void* lbl_8054DE18;                       // float buffer base
+extern unsigned long lbl_8054DE20;               // float buffer offset (bytes)
+extern void* lbl_8054DE1C;                       // pointer table
+extern unsigned long lbl_8054DE24;               // pointer table count
 
 unsigned long* LOA_pt_KeySearchAddress(unsigned long key, unsigned long zero);
 struct TXT_tt_TextLang_;
@@ -42,7 +42,7 @@ public:
 
 // ---- text sound and script natives ----
 
-// NONMATCHING: 97% the second read of spec->p8 for the return is CSE-d into the flag path (target reloads it)
+// The target reloads spec->p8 for the return (volatile read keeps the compiler from sharing the first load).
 unsigned long TXT_SoundGet_C(TXT_tt_TextEval_* ev) {
     unsigned long* key = LOA_pt_KeySearchAddress(ev->key, 0);
     if (key == 0) return 0;
@@ -51,7 +51,7 @@ unsigned long TXT_SoundGet_C(TXT_tt_TextEval_* ev) {
         int ok = 0;
         unsigned long* p = spec->p8;
         if (p != 0 && (unsigned long)p != 0xFFFFFFFF) ok = 1;
-        if (ok) return *spec->p8;
+        if (ok) return *(*(unsigned long* volatile*)&spec->p8);
     }
     return 0;
 }
@@ -71,14 +71,9 @@ extern "C" float fn_80102CAC(TXT_tt_TextEval_* ev) {
 // NONMATCHING: 91% register allocation and load order of the float/pointer stack update (logic verified)
 extern "C" char* fn_80102CFC(char* pc) {
     float f = fn_80102CAC((TXT_tt_TextEval_*)fn_800CC538(8));
-    *(float*)(lbl_8054DE18 + lbl_8054DE20) = f;
-    long n = lbl_8054DE24;
-    char* base = lbl_8054DE18;
-    long off = lbl_8054DE20;
-    long m = n + 1;
-    lbl_8054DE1C[n] = base + off;
-    lbl_8054DE24 = m;
-    lbl_8054DE20 = lbl_8054DE20 + 4;
+    *(float*)((char*)lbl_8054DE18 + lbl_8054DE20) = f;
+    ((void**)lbl_8054DE1C)[lbl_8054DE24++] = (char*)lbl_8054DE18 + lbl_8054DE20;
+    lbl_8054DE20 += 4;
     return pc + 4;
 }
 

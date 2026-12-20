@@ -85,7 +85,7 @@ public:
 
 extern char lbl_8044B258[];                // LIP vtable
 extern char lbl_804A807C[0x480];           // heap manager
-extern void* lbl_8054DD84;                 // universe
+extern void* lbl_8054DD84;                 // universe (ViD singleton)
 
 extern "C" void fn_80120F20(void* self);                                   // base constructor
 extern "C" void fn_80120F5C(void* self);                                   // base destroy
@@ -93,7 +93,7 @@ extern "C" void fn_8012107C(void* self, void* o, void* dst, unsigned long flags)
 extern "C" void fn_801210A4(void* self);
 extern "C" void fn_80193D5C(void* list, void* elem, long flag);
 extern "C" void fn_80193BA8(void* p);
-extern "C" void* fn_80076DE4(void* universe, void* base, unsigned long hi, unsigned long lo);
+extern "C" unsigned long fn_80076DE4(void* universe, void* table, unsigned short type, unsigned long index);
 extern "C" void* fn_800400DC(void* heap, unsigned long size, void* user);
 extern "C" void fn_800403C4(void* heap, void* p);
 extern "C" unsigned long* fn_802CC540(long);
@@ -104,11 +104,8 @@ extern "C" void fn_800312A4(unsigned long id, void** slot, void (*cb)(), void* a
 extern "C" long fn_801216E8(void* node, long h, void* cur);
 extern "C" void fn_801217E8(void* node, void* cur);
 extern "C" void fn_80025B18(void* table, long key, void* entry);
-// NONMATCHING: 91.6% float and long pops are scheduled differently around the context update
 extern "C" char* fn_800B95B0(char* pc);
-// NONMATCHING: 92.0% pop order of the two long arguments and the float
 extern "C" char* fn_800B969C(char* pc);
-// NONMATCHING: 92.5% handle-prologue base kept in r3 (target r4); hi/lo arg scheduling
 extern "C" char* fn_800B9794(char* pc);
 extern "C" char* lbl_8054DE18;             // VM stack data
 extern "C" char** lbl_8054DE1C;            // VM stack: pointer per slot
@@ -297,7 +294,6 @@ extern "C" void fn_800B91E0(LIP* self, void* p, float f) {
     }
 }
 
-// NONMATCHING: 99.9% register choice for the loop pointers
 extern "C" void fn_800B9284(LIP* self, LIP_Elem* p, unsigned long flags, float f) {
     self->h4C = (unsigned short)flags;
     if (self->f24 != 0) {
@@ -309,11 +305,11 @@ extern "C" void fn_800B9284(LIP* self, LIP_Elem* p, unsigned long flags, float f
         LOA_AddRefToAddress__FPvl(p, 1);
         fn_80193CDC(&self->f28, self->f24, 1, 0);
         fn_801944E0(self->owner, &self->f28, self->f24, 1);
-    }
-    for (unsigned long i = 0; i < self->f30; i++) {
-        *(unsigned short*)(((LIP_Elem*)self->f24)->recs + i * 0x20 + 0x0A) |= 0x320;
-        *(unsigned long*)(((LIP_Elem*)self->f24)->recs + i * 0x20 + 0x10) |= (unsigned long)self->h4C << 1;
-        *(unsigned short*)(self->f34 + i * 0x1C + 0x06) |= 1;
+        for (unsigned long i = 0; i < self->f30; i++) {
+            *(unsigned short*)(((LIP_Elem*)self->f24)->recs + i * 0x20 + 0x0A) |= 0x320;
+            *(unsigned long*)(((LIP_Elem*)self->f24)->recs + i * 0x20 + 0x10) |= (unsigned long)self->h4C << 1;
+            *(unsigned short*)(self->f34 + i * 0x1C + 0x06) |= 1;
+        }
     }
 }
 
@@ -359,32 +355,29 @@ extern "C" void fn_800B94E4(LIP* self) {
 struct LIP_Entry { void (*cb)(); long key; long z; };
 
 // Registers the three per-morph callbacks in the table lbl_804B2904, keyed by the LIP type (+0x0A) and a stage.
-// NONMATCHING: 99.7% register/scheduling of the three registrations
 extern "C" void fn_800B94E8(LIP* self) {
-    LIP_Entry e;
-    memset(&e, 0, 0xC);
-    e.cb = (void (*)())fn_800B95B0;
-    e.key = (unsigned long)self->h0A + 0x10000;
-    fn_80025B18(lbl_804B2904, e.key, &e);
-    memset(&e, 0, 0xC);
-    e.cb = (void (*)())fn_800B969C;
-    e.key = (unsigned long)self->h0A + 0x20000;
-    fn_80025B18(lbl_804B2904, e.key, &e);
-    memset(&e, 0, 0xC);
-    e.cb = (void (*)())fn_800B9794;
-    e.key = (unsigned long)self->h0A + 0x30000;
-    fn_80025B18(lbl_804B2904, e.key, &e);
+    LIP_Entry e1;
+    LIP_Entry e2;
+    LIP_Entry e3;
+    memset(&e1, 0, 0xC);
+    e1.cb = (void (*)())fn_800B95B0;
+    e1.key = (unsigned long)self->h0A + 0x10000;
+    fn_80025B18(lbl_804B2904, e1.key, &e1);
+    memset(&e2, 0, 0xC);
+    e2.cb = (void (*)())fn_800B969C;
+    e2.key = (unsigned long)self->h0A + 0x20000;
+    fn_80025B18(lbl_804B2904, e2.key, &e2);
+    memset(&e3, 0, 0xC);
+    e3.cb = (void (*)())fn_800B9794;
+    e3.key = (unsigned long)self->h0A + 0x30000;
+    fn_80025B18(lbl_804B2904, e3.key, &e3);
 }
-
-struct LIP_Ctx { char p0[0x23804]; char* p23804; unsigned long pad23808; unsigned long cur; unsigned long next; };
-struct LIP_Uni { char pad0[0xc]; char* p0c; };
 
 // Script context step (macro: an inline helper with an if would not be inlined): takes the current record
 // (cur) out of the context, resolving a handle first when the low bit is set.
-#define LIP_TAKE_CUR(rec) { unsigned long v_ = ((LIP_Ctx*)lbl_8054DDF0)->cur;       if (v_ & 1) {           if (v_ & 0x10000) {               LIP_Uni* u_ = (LIP_Uni*)lbl_8054DD84;               ((LIP_Ctx*)lbl_8054DDF0)->cur = (unsigned long)fn_80076DE4(u_, u_->p0c + 0x18, (v_ & 0xFFFF0000) >> 17, (unsigned short)((v_ & 0xFFFF) >> 1));           } else {               ((LIP_Ctx*)lbl_8054DDF0)->cur = (unsigned long)fn_80076DE4(lbl_8054DD84, ((LIP_Ctx*)lbl_8054DDF0)->p23804 + 0x2c, (v_ & 0xFFFF0000) >> 17, (unsigned short)((v_ & 0xFFFF) >> 1));           } }     LIP_Ctx* ctx_ = (LIP_Ctx*)lbl_8054DDF0;     (rec) = (LIP*)ctx_->cur;     ctx_->cur = ctx_->next; }
+#define LIP_TAKE_CUR(rec) {     char* s_ = (char*)lbl_8054DDF0 + 0x20000;     unsigned long v_ = *(unsigned long*)(s_ + 0x380c);     if (v_ & 1) {         if (v_ & 0x10000) {             *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DD84 + 0xc) + 0x18, (v_ & 0xffff0000) >> 17, (unsigned short)((v_ & 0xffff) >> 1));         } else {             *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)(s_ + 0x3804) + 0x2c, (v_ & 0xffff0000) >> 17, (unsigned short)((v_ & 0xffff) >> 1));         }     }     (rec) = (LIP*)*(void**)((char*)lbl_8054DDF0 + 0x2380c);     *(void**)((char*)lbl_8054DDF0 + 0x2380c) = *(void**)((char*)lbl_8054DDF0 + 0x23810); }
 
 // VM native: takes the current record out of the script context, pops a float and a long, and applies them.
-// NONMATCHING: 91.6% float and long pops are scheduled differently around the context update
 extern "C" char* fn_800B95B0(char* pc) {
     LIP* rec;
     LIP_TAKE_CUR(rec);
@@ -395,7 +388,6 @@ extern "C" char* fn_800B95B0(char* pc) {
 }
 
 // VM native: takes the current record out of the script context, pops a long, a float and a long.
-// NONMATCHING: 92.0% pop order of the two long arguments and the float
 extern "C" char* fn_800B969C(char* pc) {
     LIP* rec;
     LIP_TAKE_CUR(rec);
@@ -407,21 +399,9 @@ extern "C" char* fn_800B969C(char* pc) {
 }
 
 // VM native: takes the current record out of the script context and pushes its +0x78 word (long).
-// NONMATCHING: 92.5% handle-prologue base kept in r3 (target r4); hi/lo arg scheduling
 extern "C" char* fn_800B9794(char* pc) {
     LIP* rec;
-    char* s_ = (char*)lbl_8054DDF0 + 0x20000;
-    unsigned long v_ = *(unsigned long*)(s_ + 0x380C);
-    if (v_ & 1) {
-        if (v_ & 0x10000) {
-            LIP_Uni* u_ = (LIP_Uni*)lbl_8054DD84;
-            ((LIP_Ctx*)lbl_8054DDF0)->cur = (unsigned long)fn_80076DE4(u_, u_->p0c + 0x18, (v_ & 0xFFFF0000) >> 17, (unsigned short)((v_ & 0xFFFF) >> 1));
-        } else {
-            ((LIP_Ctx*)lbl_8054DDF0)->cur = (unsigned long)fn_80076DE4(lbl_8054DD84, ((LIP_Ctx*)lbl_8054DDF0)->p23804 + 0x2c, (v_ & 0xFFFF0000) >> 17, (unsigned short)((v_ & 0xFFFF) >> 1));
-        }
-    }
-    rec = (LIP*)((LIP_Ctx*)lbl_8054DDF0)->cur;
-    ((LIP_Ctx*)lbl_8054DDF0)->cur = ((LIP_Ctx*)lbl_8054DDF0)->next;
+    LIP_TAKE_CUR(rec);
     long v = rec->f78;
     *(long*)(lbl_8054DE18 + lbl_8054DE20) = v;
     lbl_8054DE1C[lbl_8054DE24++] = lbl_8054DE18 + lbl_8054DE20;

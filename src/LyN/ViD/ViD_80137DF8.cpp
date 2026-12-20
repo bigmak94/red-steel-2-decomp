@@ -10,7 +10,7 @@ struct EFF_LS_ {
     unsigned long a00;              // 0x00
     unsigned long count;            // 0x04 samples in use
     void* data;                     // 0x08 sample buffer, 12 bytes per sample
-    short flag0c;                   // 0x0C set to 1 by FirstInit
+    unsigned short flag0c;                   // 0x0C set to 1 by FirstInit
     unsigned long cap;              // 0x10 sample capacity (IFV 0x64, clamped to 1000)
     long a14;                       // 0x14 IFV 0x65 (init -1)
     long a18;                       // 0x18 IFV 0x66
@@ -77,29 +77,32 @@ void LOA_AddRefToAddress(void* p, long n);
 void MTH_p_Callback_CurveLoad(LOA_tt_Ref* r);
 
 // Sample the curves over the pattern: each sample is base + (diff * t) + curveA(t)*v44 + curveB(t)*v50.
-// NONMATCHING: 92% register allocation of the curve temporaries, reload order of the lasso pointer
 void EFF::Lasso_SampleCurve() {
     if (st->count == 0) return;
     MTH_tt_Vector3 diff;
     fn_80010CE0(&diff, &st->v38, &st->v2c);
     float step = 1.0f / (float)(st->cap + 1);
-    for (unsigned long i = 0; i < st->cap; i++) {
+    EFF_LS_* s;
+    unsigned long i;
+    for (i = 0; i < st->cap; i++) {
         float t = (float)(i + 1) * step;
         MTH_tt_Vector3 dt;
+        float fa, fb;
+        fb = 0.0f;
+        fa = fb;
         fn_80015FD4(&dt, &diff, t);
-        EFF_LS_* s = st;
-        float fa = 0.0f;
-        float fb = fa;
+        s = st;
         if (s->c5c != 0) {
             float c = MTH_f32_CurveInterpolate(s->c5c, t * *(float*)((char*)s->c5c + 4));
             fa = s->f1c * c;
         }
-        if (st->c60 != 0) {
-            float c = MTH_f32_CurveInterpolate(st->c60, t * *(float*)((char*)st->c60 + 4));
-            fb = st->f20 * c;
+        if (s->c60 != 0) {
+            s = st;
+            float c = MTH_f32_CurveInterpolate(s->c60, t * *(float*)((char*)s->c60 + 4));
+            fb = s->f20 * c;
         }
         MTH_tt_Vector3 a20, a14, a8;
-        fn_80015FD4(&a20, &st->v44, fa);
+        fn_80015FD4(&a20, &s->v44, fa);
         fn_80015FD4(&a14, &st->v50, fb);
         MTH_Vec3Add(&a8, &dt, &a20);
         MTH_Vec3Add(&a8, &a8, &a14);
@@ -246,7 +249,6 @@ void EFF::Lasso_Prepare_K3DRender() {
 }
 
 // Read a lasso from the stream: four counts/floats, the base vectors and two curves. Returns the advanced cursor.
-// NONMATCHING: 98% one extra instruction (464 vs 460 bytes); register allocation of the buffer cursor
 unsigned long* EFF::Lasso_Load(unsigned long* p) {
     char* buf = (char*)p;
     st->cap = fn_8002CCDC(&buf, 2, 0, 0);
@@ -256,7 +258,7 @@ unsigned long* EFF::Lasso_Load(unsigned long* p) {
     st->f20 = fn_8002CE54(&buf, 2, 0);
     st->f24 = fn_8002CE54(&buf, 2, 0);
     st->f28 = fn_8002CE54(&buf, 2, 0);
-    st->flag0c = (short)fn_8002CC1C(&buf, 2, 0);
+    st->flag0c = fn_8002CC1C(&buf, 2, 0);
     fn_8002CE84(&st->v2c, &buf, 2, 0);
     fn_8002CE84(&st->v38, &buf, 2, 0);
     fn_8002CE84(&st->v44, &buf, 2, 0);
@@ -345,15 +347,14 @@ public:
     long f78;
 
     void Apply();
-    long GetGomInstance(GOM_morph** out, void* o, unsigned long n);
+    void* GetGomInstance(GOM_morph** out, OBJ* o, unsigned long n);
 };
 
-// NONMATCHING: 99.8% register allocation of the this pointer
 void LIP::Apply() {
     if (o24 != 0) {
         lbl_8054DF98 = this;
         GOM_morph* m;
-        if (GetGomInstance(&m, obj18, u4c) != 0) {
+        if (GetGomInstance(&m, (OBJ*)obj18, u4c) != 0) {
             fn_80188828(o24, &a28, lbl_8054DBB8, 1);
         }
     }
@@ -393,7 +394,7 @@ struct RDP_D_ {
     float f48, f4c, f50, f54, f58;  // 0x48..0x58
     long i5c, i60, i64, i68;        // 0x5C..0x68
     float f6c, f70;                 // 0x6C, 0x70
-    char p74[4];
+    char p74[8];
     float f7c, f80;                 // 0x7C, 0x80
 };
 
@@ -447,17 +448,16 @@ long RDP::IFVGeti(long id) {
     return 0;
 }
 
-// NONMATCHING: 99.6% switch layout (case bodies order differs from the target block order)
 void RDP::IFVSetf(long id, float v) {
     switch (id) {
     case 0x140: d->f14 = v; break;
+    case 0x147: d->f18 = v; break;
     case 0x141: d->f1c = v; break;
     case 0x142: d->f20 = v; break;
     case 0x143: d->f28 = v; break;
     case 0x144: d->f2c = v; break;
     case 0x145: d->f30 = v; break;
     case 0x146: d->f34 = v; break;
-    case 0x147: d->f18 = v; break;
     case 0x1A4: d->f3c = v; break;
     case 0x1A5: d->f40 = v; break;
     case 0x1A6: d->f48 = v; break;
@@ -472,17 +472,16 @@ void RDP::IFVSetf(long id, float v) {
     }
 }
 
-// NONMATCHING: 99.5% switch layout (case bodies order differs from the target block order)
 float RDP::IFVGetf(long id) {
     switch (id) {
     case 0x140: return d->f14;
+    case 0x147: return d->f18;
     case 0x141: return d->f1c;
     case 0x142: return d->f20;
     case 0x143: return d->f28;
     case 0x144: return d->f2c;
     case 0x145: return d->f30;
     case 0x146: return d->f34;
-    case 0x147: return d->f18;
     case 0x1A4: return d->f3c;
     case 0x1A5: return d->f40;
     case 0x1A6: return d->f48;

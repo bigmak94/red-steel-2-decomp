@@ -114,8 +114,9 @@ template <> TOOvector<OBJ*, unsigned long, 0>::~TOOvector();
 
 // ---- kd-tree over OBJ leaves: a cell vector (base at +0) ----
 template <class T, class V, int N>
-class TOOkdtree : public TOOvector<TOOkdTreeCell, unsigned long, 32> {
+class TOOkdtree {
 public:
+    TOOvector<TOOkdTreeCell, unsigned long, 32> cells;     // +0x00 (destroyed as a member: flag -1)
     ~TOOkdtree();
     void DestroyTree();
     void DestroyNode(TOOkdNode* node);
@@ -143,8 +144,12 @@ struct ViD_tt_Stock_ {
     float f50[15];                              // +0x50..0x88
 };
 
+struct ViD_KdVec { void* data; unsigned long count; unsigned long max; };   // TOOvector<TOOkdTreeCell,Ul,32> layout
+
 class ViD {
 public:
+    char pad0[0x6d28];
+    ViD_KdVec kd;                               // +0x6d28 kd-tree cell vector (destroyed through ~VID_RayCastManager)
     ~ViD();
     void operator delete(void* p) { fn_800403C4(lbl_804A807C, p); }
     int b_Create(unsigned long n);
@@ -208,10 +213,10 @@ TOOkdtree<T, V, N>::~TOOkdtree() {
 // ---- 8006E98C DestroyTree ----
 template <class T, class V, int N>
 void TOOkdtree<T, V, N>::DestroyTree() {
-    if (count != 0) {
-        DestroyNode((TOOkdNode*)data);
-        SetMaxSize(0);
-        data = 0;
+    if (cells.count != 0) {
+        DestroyNode((TOOkdNode*)cells.data);
+        cells.SetMaxSize(0);
+        cells.data = 0;
     }
 }
 
@@ -219,7 +224,7 @@ void TOOkdtree<T, V, N>::DestroyTree() {
 struct DN_Packed { unsigned long cell : 24; unsigned long k : 8; };
 
 // ---- 8006E9DC DestroyNode: leaf (tag 3) frees a TOOvector<OBJ*,Us,0>; inner nodes recurse into the cell array ----
-// NONMATCHING: 94.5% register allocation of the packed cell/slot word (the logic is the asm's, verified by the scratch scorer)
+// NONMATCHING: 97.5% registers only: the packed cell/slot word and the 4*k temp swap r3/r5 (the signed /32 is the asm's srawi+addze)
 template <class T, class V, int N>
 void TOOkdtree<T, V, N>::DestroyNode(TOOkdNode* node) {
     unsigned long w = node->w0;
@@ -233,7 +238,7 @@ void TOOkdtree<T, V, N>::DestroyNode(TOOkdNode* node) {
     }
     DN_Packed pk;
     unsigned long k = ((unsigned long)node >> 2) & 7;
-    long cell = ((long)((char*)node - 4 * k - (char*)data)) >> 5;
+    long cell = ((long)((char*)node - 4 * k - (char*)cells.data)) / 32;
     pk.cell = cell;
     pk.k = k;
     unsigned long kk = pk.k;
@@ -244,7 +249,7 @@ void TOOkdtree<T, V, N>::DestroyNode(TOOkdNode* node) {
         b = (TOOkdNode*)((char*)a + 4);
     } else {
         unsigned long ci = pk.cell;
-        TOOkdTreeCell* c = (TOOkdTreeCell*)((char*)data + (ci << 5));
+        TOOkdTreeCell* c = (TOOkdTreeCell*)((char*)cells.data + (ci << 5));
         unsigned long W = c->w[7];
         unsigned long m = W & 0xF;
         unsigned long base = (W & ~0xFUL) >> 4;
@@ -253,8 +258,8 @@ void TOOkdtree<T, V, N>::DestroyNode(TOOkdNode* node) {
         unsigned long t = x - ((x & 0xA) >> 1);
         unsigned long cnt = (t & 3) + ((t >> 2) & 3);
         unsigned long idx = base + (cnt << 1);
-        a = (TOOkdNode*)((char*)data + (idx << 5));
-        b = (TOOkdNode*)((char*)data + ((idx + 1) << 5));
+        a = (TOOkdNode*)((char*)cells.data + (idx << 5));
+        b = (TOOkdNode*)((char*)cells.data + ((idx + 1) << 5));
     }
     DestroyNode(a);
     DestroyNode(b);
@@ -288,7 +293,8 @@ ViD_tt_View::~ViD_tt_View() {
 }
 
 // ---- 8006ED60 __dt__3ViDFv: member arrays and objects destroyed in reverse declaration order ----
-// NONMATCHING: 99.9% element dtor of the OBJ* leaf vector is passed as ViD_DtorThunk (the target passes the TOOvector<OBJ*,Ul,0> dtor symbol)
+// NONMATCHING: 99.9% element dtor of the OBJ* leaf vector is passed as ViD_DtorThunk (the target passes the TOOvector<OBJ*,Ul,0> dtor symbol;
+// a destructor address cannot be taken in C++, and a real array member / wrapper class changes the instruction order)
 ViD::~ViD() {
     __destroy_arr((char*)this + 0x77b4, __dt__11ViD_tt_ViewFv, 0xa4, 5);
     ((VID_RayCastManager*)((char*)this + 0x6d28))->~VID_RayCastManager();
@@ -317,14 +323,22 @@ ViD::~ViD() {
     fn_801ABCF0((char*)this + 0x4074, -1);
 }
 
+// dummy vtable classes: slot N sits at 8 + 4*N
+struct ViD_VT9 { virtual void f0(); virtual void f1(); virtual void f2(); virtual void f3(); virtual void f4();
+                 virtual void f5(); virtual void f6(); virtual void f7(); virtual void f8(); virtual void f9(); };
+struct ViD_VT4 { virtual void f0(); virtual void f1(); virtual void f2(); virtual void f3(); virtual void f4(); };
+struct ViD_Pad10 { char pad[0x10]; };
+struct ViD_VT1 : ViD_Pad10 { virtual void f0(); virtual void f1(); };   // vptr at +0x10
+
 // heap flags word of the engine heap, read from the heap descriptor (+0x24)
 static inline unsigned long ViD_HeapFlags(void* hd) {
     return *(unsigned long*)((char*)hd + 0x24);
 }
 
 // ---- 8006EF0C ViD::b_Create(unsigned long) ----
-// NONMATCHING: 98.6% vtable loads go through r4 (target r12) and the kd-tree base address is CSE-d into one register
 int ViD::b_Create(unsigned long n) {
+    TOOkdNode* cell;
+    void* q;
     unsigned long i;
     void* hd;
     MEM_M_PushExt(1);
@@ -429,15 +443,15 @@ int ViD::b_Create(unsigned long n) {
     if (!SCR_b_Init()) return 0;
     fn_80020600();
 
-    ((TOOvector<TOOkdTreeCell, unsigned long, 32>*)((char*)this + 0x6d28))->SetMaxSize(0x10);
-    if (*(unsigned long*)((char*)this + 0x6d30) < 1) {
-        ((TOOvector<TOOkdTreeCell, unsigned long, 32>*)((char*)this + 0x6d28))->SetMaxSize(1);
+    ((TOOvector<TOOkdTreeCell, unsigned long, 32>*)&kd)->SetMaxSize(0x10);
+    if (kd.max < 1) {
+        ((TOOvector<TOOkdTreeCell, unsigned long, 32>*)&kd)->SetMaxSize(1);
     }
-    *(unsigned long*)((char*)this + 0x6d2c) = 1;
-    ((TOOkdTreeCell*)*(void**)((char*)this + 0x6d28))->w[7] = 0;
-    TOOkdNode* cell = (TOOkdNode*)*(void**)((char*)this + 0x6d28);
+    kd.count = 1;
+    ((TOOkdTreeCell*)kd.data)->w[7] = 0;
+    cell = (TOOkdNode*)kd.data;
     hd = fn_80007368(lbl_804A807C);
-    void* q = fn_800400DC(lbl_804A807C, 8, ViD_HeapFlags(hd));
+    q = fn_800400DC(lbl_804A807C, 8, ViD_HeapFlags(hd));
     if (q) {
         *(unsigned long*)q = 0;
         *(unsigned short*)((char*)q + 4) = 0;
@@ -450,8 +464,7 @@ int ViD::b_Create(unsigned long n) {
     MEM_M_PushExt(1);
     fn_8017C1E4();
     {
-        void* o = fn_801B0F9C();
-        ((void (*)(void*))(*(void***)((char*)o + 0x10))[3])(o);
+        ((ViD_VT1*)fn_801B0F9C())->f1();
     }
     lbl_804B2904.SetFastMode(1);
     fn_8007A9A0(this);
@@ -475,7 +488,7 @@ int ViD::b_Create(unsigned long n) {
     *(unsigned long*)((char*)this + 0x410c) = 0x40d1;
     if (!b_CreateCamFXLists()) return 0;
     {
-        ((void (*)(void*))(*(void***)this)[11])(this);
+        ((ViD_VT9*)this)->f9();
     }
     return 1;
 }
@@ -494,12 +507,10 @@ extern "C" int fn_8006F374(ViD_VecF4* v, unsigned long n) {
 }
 
 // ---- 8006F3F8 unnamed: K3D root update, then a virtual call on the fn_8038FAE0 object, then 2 calls ----
-// NONMATCHING: 99.2% vtable load register (r4 instead of r12)
 extern "C" void fn_8006F3F8(void* unused, void* p) {
     fn_80027064(p);
     *(unsigned long*)((char*)lbl_8054E178 + 0xd3c) = lbl_8054DD80;
-    void* o = fn_8038FAE0();
-    ((void (*)(void*))(*(void***)o)[6])(o);
+    ((ViD_VT4*)fn_8038FAE0())->f4();
     fn_8038D5F4(3, 0, 1000);
     fn_8038D63C(3, "Logos/Splash/Tips_icn_load.tpl");
 }

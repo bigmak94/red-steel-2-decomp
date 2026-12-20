@@ -33,21 +33,24 @@ extern "C" void fn_8007E434(long v);           // push long
 extern "C" COB* fn_8010EA98(long id);          // engine object by id (0x14 = COB)
 extern "C" long fn_80146094(long a, long b, void* c, void* d);
 extern "C" unsigned long fn_801418D4(COB* self, COB_tt_Layer* layer, MTH_tt_Vector3* v, unsigned long old, float f);
-extern "C" unsigned long fn_80076DE4(char* u, char* list, unsigned long a, unsigned long b);
+extern "C" unsigned long fn_80076DE4(void* universe, void* table, unsigned short type, unsigned long index);
 extern "C" void fn_801586EC(COB* self, long layer, unsigned short idx);
-extern "C" unsigned long fn_801592A4(COB* self, long layer, unsigned short idx);
+extern "C" unsigned long fn_801592A4(COB* self, long layer, long idx);
 extern "C" char* fn_8003C134(char* dst, const char* src);     // strcpy
-extern char* lbl_8054DDF0;
-extern char* lbl_8054DD84;
+extern void* lbl_8054DDF0;
+extern void* lbl_8054DD84;
 extern unsigned long lbl_8054DF18;
 extern unsigned long lbl_8054DF1C;
 
-// NONMATCHING: 98.7% register allocation of the four pops
 extern "C" char* fn_80158E5C(char* pc) {
-    void* a = fn_8007E2EC();
-    void* b = fn_8007E2EC();
-    long c = fn_8007E2C0();
-    long d = fn_8007E2C0();
+    long c;
+    void* a;
+    void* b;
+    long d;
+    a = fn_8007E2EC();
+    b = fn_8007E2EC();
+    c = fn_8007E2C0();
+    d = fn_8007E2C0();
     fn_8007E434(fn_80146094(d, c, b, a));
     return pc + 4;
 }
@@ -63,31 +66,28 @@ extern "C" long fn_80158EEC(COB* self, long layer, long idx) {
     return *(long*)(l->p98 + idx * 0x304 + 0x14C);
 }
 
-// NONMATCHING: 99.0% register allocation
 extern "C" char* fn_80158F0C(char* pc) {
-    long idx = fn_8007E2C0();
-    long layer = fn_8007E2C0();
+    long layer;
+    long idx;
+    idx = fn_8007E2C0();
+    layer = fn_8007E2C0();
     COB* o = fn_8010EA98(0x14);
     fn_8007E434(fn_80158EEC(o, layer, idx));
     return pc + 4;
 }
 
-// NONMATCHING: 91.6% register allocation in the table-state branches
 extern "C" unsigned long fn_80158F60(COB* self, long layer, MTH_tt_Vector3* v, float f) {
-    unsigned long s = *(unsigned long*)(lbl_8054DDF0 + 0x2380C);
-    if (s & 1) {
-        if (s & 0x10000) {
-            char* u = lbl_8054DD84;
-            *(unsigned long*)(lbl_8054DDF0 + 0x2380C) =
-                fn_80076DE4(u, *(char**)(u + 0xC) + 0x18, (s & 0xFFFF0000UL) >> 17, (unsigned short)((unsigned short)s >> 1));
+    char* s_ = (char*)lbl_8054DDF0 + 0x20000;
+    unsigned long v_ = *(unsigned long*)(s_ + 0x380c);
+    if (v_ & 1) {
+        if (v_ & 0x10000) {
+            *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DD84 + 0xc) + 0x18, (v_ & 0xffff0000) >> 17, (unsigned short)((v_ & 0xffff) >> 1));
         } else {
-            char* list = (char*)*(unsigned long*)(lbl_8054DDF0 + 0x23804) + 0x2C;
-            *(unsigned long*)(lbl_8054DDF0 + 0x2380C) =
-                fn_80076DE4(lbl_8054DD84, list, (s & 0xFFFF0000UL) >> 17, (unsigned short)((unsigned short)s >> 1));
+            *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)(s_ + 0x3804) + 0x2c, (v_ & 0xffff0000) >> 17, (unsigned short)((v_ & 0xffff) >> 1));
         }
     }
-    unsigned long old = *(unsigned long*)(lbl_8054DDF0 + 0x2380C);
-    *(unsigned long*)(lbl_8054DDF0 + 0x2380C) = *(unsigned long*)(lbl_8054DDF0 + 0x23810);
+    unsigned long old = *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c);
+    *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = *(unsigned long*)((char*)lbl_8054DDF0 + 0x23810);
     return (unsigned short)fn_801418D4(self, self->layers[layer], v, old, f);
 }
 
@@ -102,22 +102,18 @@ extern "C" char* fn_80159058(char* pc) {
 }
 
 // Same code as fn_80158F60 (the engine has two copies of this worker).
-// NONMATCHING: 91.6% register allocation in the table-state branches (copy of fn_80158F60)
 extern "C" unsigned long fn_801590C0(COB* self, long layer, MTH_tt_Vector3* v, float f) {
-    unsigned long s = *(unsigned long*)(lbl_8054DDF0 + 0x2380C);
-    if (s & 1) {
-        if (s & 0x10000) {
-            char* u = lbl_8054DD84;
-            *(unsigned long*)(lbl_8054DDF0 + 0x2380C) =
-                fn_80076DE4(u, *(char**)(u + 0xC) + 0x18, (s & 0xFFFF0000UL) >> 17, (unsigned short)((unsigned short)s >> 1));
+    char* s_ = (char*)lbl_8054DDF0 + 0x20000;
+    unsigned long v_ = *(unsigned long*)(s_ + 0x380c);
+    if (v_ & 1) {
+        if (v_ & 0x10000) {
+            *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DD84 + 0xc) + 0x18, (v_ & 0xffff0000) >> 17, (unsigned short)((v_ & 0xffff) >> 1));
         } else {
-            char* list = (char*)*(unsigned long*)(lbl_8054DDF0 + 0x23804) + 0x2C;
-            *(unsigned long*)(lbl_8054DDF0 + 0x2380C) =
-                fn_80076DE4(lbl_8054DD84, list, (s & 0xFFFF0000UL) >> 17, (unsigned short)((unsigned short)s >> 1));
+            *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)(s_ + 0x3804) + 0x2c, (v_ & 0xffff0000) >> 17, (unsigned short)((v_ & 0xffff) >> 1));
         }
     }
-    unsigned long old = *(unsigned long*)(lbl_8054DDF0 + 0x2380C);
-    *(unsigned long*)(lbl_8054DDF0 + 0x2380C) = *(unsigned long*)(lbl_8054DDF0 + 0x23810);
+    unsigned long old = *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c);
+    *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = *(unsigned long*)((char*)lbl_8054DDF0 + 0x23810);
     return (unsigned short)fn_801418D4(self, self->layers[layer], v, old, f);
 }
 
@@ -137,15 +133,17 @@ extern "C" unsigned long fn_80159220(COB* self, long layer, long idx) {
 }
 
 extern "C" char* fn_8015923C(char* pc) {
-    long idx = fn_8007E2C0();
-    long layer = fn_8007E2C0();
-    COB* o = fn_8010EA98(0x14);
+    COB* o;
+    long layer;
+    long idx;
+    idx = fn_8007E2C0();
+    layer = fn_8007E2C0();
+    o = fn_8010EA98(0x14);
     fn_801586EC(o, layer, (unsigned short)idx);
     fn_8007E434(fn_80159220(o, layer, idx));
     return pc + 4;
 }
 
-// NONMATCHING: 96.6% layer index CSE differs
 extern "C" char* fn_801592D8(char* pc) {
     COB* o;
     long layer;
@@ -158,17 +156,20 @@ extern "C" char* fn_801592D8(char* pc) {
 }
 
 // Defined after its caller fn_801592D8 so that the caller keeps a bl (see guide pitfalls).
-extern "C" unsigned long fn_801592A4(COB* self, long layer, unsigned short idx) {
-    return *(unsigned long*)(self->NavNodeGet(self->layers[layer], idx) + 0x1C);
+extern "C" unsigned long fn_801592A4(COB* self, long layer, long idx) {
+    return *(unsigned long*)(self->NavNodeGet(self->layers[layer], (unsigned short)idx) + 0x1C);
 }
 
-// NONMATCHING: 96.3% target recomputes layers[layer] for the second NavNodeGet (CSE)
+inline long NavNodeField18(COB* self, unsigned long layer, long idx) {
+    return *(long*)(self->NavNodeGet(self->layers[layer], (unsigned short)idx) + 0x18);
+}
+
 extern "C" char* fn_80159348(char* pc) {
     long idx = fn_8007E2C0();
     long layer = fn_8007E2C0();
     COB* o = fn_8010EA98(0x14);
     o->NavNodeGet(o->layers[layer], (unsigned short)idx);
-    fn_8007E434(*(long*)(o->NavNodeGet(o->layers[layer], (unsigned short)idx) + 0x18));
+    fn_8007E434(NavNodeField18(o, layer, idx));
     return pc + 4;
 }
 
@@ -193,11 +194,13 @@ extern "C" long fn_801593C4(COB* self, long key, unsigned long cap, unsigned lon
     return -1;
 }
 
-// NONMATCHING: 99.2% register allocation
 extern "C" char* fn_80159468(char* pc) {
-    unsigned long* out = (unsigned long*)fn_8007E2EC();
-    long cap = fn_8007E2C0();
-    long key = fn_8007E2C0();
+    long key;
+    long cap;
+    unsigned long* out;
+    out = (unsigned long*)fn_8007E2EC();
+    cap = fn_8007E2C0();
+    key = fn_8007E2C0();
     COB* o = fn_8010EA98(0x14);
     fn_8007E434(fn_801593C4(o, key, cap, out));
     return pc + 4;
@@ -225,10 +228,11 @@ extern "C" void fn_80159564(COB* self, long key, char* src) {
     }
 }
 
-// NONMATCHING: 99.0% register allocation
 extern "C" char* fn_801595E4(char* pc) {
-    long src = fn_8007E2C0();
-    long key = fn_8007E2C0();
+    long key;
+    long src;
+    src = fn_8007E2C0();
+    key = fn_8007E2C0();
     COB* o = fn_8010EA98(0x14);
     fn_80159564(o, key, (char*)src);
     return pc + 4;

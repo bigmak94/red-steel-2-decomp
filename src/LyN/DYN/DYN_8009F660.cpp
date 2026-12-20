@@ -32,6 +32,13 @@ extern "C" void* memcpy(void* d, const void* s, unsigned long n);
 // MTH_M_VecCopy with a register temporary: a hard-coded f0 in an asm block makes CodeWarrior keep f0 out of the
 // function's float allocation, which the original code does not do.
 #define DYN_M_VecCopy(d, s) { register MTH_tt_Vector3* _d = (d); register const MTH_tt_Vector3* _s = (s); register float _f;     asm { psq_l _f, 0(_s), 0, 0; psq_st _f, 0(_d), 0, 0; psq_l _f, 8(_s), 1, 0; psq_st _f, 8(_d), 1, 0 } }
+// Same copy with the temporaries declared the other way round (first half through f1, second through f0).
+#define DYN_M_VecCopy2r(d, s) { register MTH_tt_Vector3* _d2 = (d); register const MTH_tt_Vector3* _s2 = (s); register float _b2, _a2;     asm { psq_l _a2, 0(_s2), 0, 0; psq_l _b2, 8(_s2), 1, 0; psq_st _a2, 0(_d2), 0, 0; psq_st _b2, 8(_d2), 1, 0 } }
+// Reads a const parameter through a non-const view. CodeWarrior assumes that the object behind a const pointer
+// PARAMETER is never written in the function, so its loads float above stores to locals and asm copies; the
+// original keeps them in source order (as for non-const pointers). Reading the pointer back through its address
+// drops that assumption without emitting code. PC port: plain `p`.
+inline MTH_tt_Vector3* DYN_NC(const MTH_tt_Vector3* p) { return *(MTH_tt_Vector3**)&p; }
 
 struct DYN {
     static void ComputeSumOfForces(float f, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b, MTH_tt_Vector3* out);
@@ -123,15 +130,15 @@ void DYN::ComputeSumOfForces(float f, const MTH_tt_Vector3* a, const MTH_tt_Vect
     }
 }
 
-// NONMATCHING: 95.1% stack-frame layout (target frame 0x130) and fp register allocation, logic verified
 // ---- 0x8009F6E8: speed after dt under a force (gain-scaled), exponential damping per axis when mass != 0.
 // flags bit 0 = do nothing, bit 1 = transform by the inverse of m (when m), bit 8 = write only the z component.
 void DYN::ComputeSpeedAfterDt(float dt, const MTH_tt_Vector3* speed, float gain, const MTH_tt_Vector3* mass,
                               const MTH_tt_Vector3* a, const MTH_tt_Vector3* b, MTH_tt_Vector3* out,
                               MTH_tt_TrMatrix* m, unsigned long flags) {
-    MTH_tt_Vector3 tmp, rel, acc, fp, vnew, v, force;
-    char inv[0x80];
+    char inv[0x90];
+    MTH_tt_Vector3 force, v, vnew, fp, acc, rel, tmp;
     if ((flags & 1) == 0) {
+        MTH_tt_Vector3* pm = DYN_NC(mass);
         DYN::ComputeSumOfForces(gain, a, b, &force);
         bool useM = ((flags & 2) != 0) && (m != 0);
         if (useM) {
@@ -139,27 +146,26 @@ void DYN::ComputeSpeedAfterDt(float dt, const MTH_tt_Vector3* speed, float gain,
             MTH_Matrix44Vec3Transform(&fp, (const MTH_tt_Matrix44*)(inv + 0x40), &force);
             MTH_Matrix44Vec3Transform(&v, (const MTH_tt_Matrix44*)(inv + 0x40), speed);
         } else {
-            DYN_M_VecCopy(&fp, &force);
-            DYN_M_VecCopy(&v, speed);
+            DYN_M_VecCopy2r(&fp, &force);
+            DYN_M_VecCopy(&v, DYN_NC(speed));
         }
-        acc.x = (0.0f != mass->x) ? fp.x / mass->x : 0.0f;
-        acc.y = (0.0f != mass->y) ? fp.y / mass->y : 0.0f;
-        acc.z = (0.0f != mass->z) ? fp.z / mass->z : 0.0f;
+        acc.x = (0.0f != pm->x) ? fp.x / pm->x : 0.0f;
+        acc.y = (0.0f != pm->y) ? fp.y / pm->y : 0.0f;
+        acc.z = (0.0f != pm->z) ? fp.z / pm->z : 0.0f;
         fn_80010CE0(&rel, &acc, &v);
-        if (0.0f != mass->x) {
-            float e = (float)fn_802B844C(-mass->x * dt / gain);
-            vnew.x = acc.x - rel.x * e;
+        if (0.0f != pm->x) {
+            vnew.x = acc.x - rel.x * (float)fn_802B844C(-pm->x * dt / gain);
         } else {
             vnew.x = dt * (fp.x / gain) + v.x;
         }
-        if (0.0f != mass->y) {
-            float e = (float)fn_802B844C(-mass->y * dt / gain);
+        if (0.0f != pm->y) {
+            float e = (float)fn_802B844C(-pm->y * dt / gain);
             vnew.y = acc.y - rel.y * e;
         } else {
             vnew.y = dt * (fp.y / gain) + v.y;
         }
-        if (0.0f != mass->z) {
-            float e = (float)fn_802B844C(-mass->z * dt / gain);
+        if (0.0f != pm->z) {
+            float e = (float)fn_802B844C(-pm->z * dt / gain);
             vnew.z = acc.z - rel.z * e;
         } else {
             vnew.z = dt * (fp.z / gain) + v.z;
@@ -181,19 +187,21 @@ void DYN::ComputeSpeedAfterDt(float dt, const MTH_tt_Vector3* speed, float gain,
     }
 }
 
-// NONMATCHING: 83.3% instruction scheduling of the vector copies and fp registers, logic verified
+// NONMATCHING: 99.4% fp register choice in the exp branch (fp.x / 1/k swapped), logic verified
 // ---- 0x8009F9AC: position after dt under a force. Axis terms are integrated closed-form (exp when mass != 0).
 // flags bit 0 = out = a + b * dt, bit 1 = transform by the inverse of m (when m).
 #define DYN_POS_AXIS(cc, fpc, vc, tvc, tfc)                                                     \
     k = cc;                                                                                     \
-    if (0.0f != k) {                                                                            \
-        float ex = (float)fn_802B844C(-k * dt / gain);                                          \
-        tfc = fpc * (dt / k);                                                                   \
-        float acc = fpc * (1.0f / k);                                                           \
+    if (k) {                                                                                    \
+        float q, ex, acc;                                                                       \
+        ex = (float)fn_802B844C(-k * dt / gain);                                                \
+        q = dt / k;                                                                             \
+        acc = (1.0f / k) * fpc;                                                                 \
+        tfc = fpc * q;                                                                          \
         tvc = (acc - vc) * ((gain * (ex - 1.0f)) / k);                                          \
     } else {                                                                                    \
-        tvc = vc * dt;                                                                          \
         tfc = fpc * ((dt * dt) / (2.0f * gain));                                                \
+        tvc = vc * dt;                                                                          \
     }
 void DYN::ComputePosAfterDt(float dt, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b, float gain,
                             const MTH_tt_Vector3* c, const MTH_tt_Vector3* d, const MTH_tt_Vector3* e,
@@ -201,11 +209,12 @@ void DYN::ComputePosAfterDt(float dt, const MTH_tt_Vector3* a, const MTH_tt_Vect
     char inv[0x90];
     MTH_tt_Vector3 fp, force, v, w, w2, res, tf, tv;
     float k;
-    DYN_M_VecCopy(out, a);
+    DYN_M_VecCopy(out, DYN_NC(a));
     if ((flags & 1) != 0) {
-        tv.x = b->x * dt;
-        tv.y = b->y * dt;
-        tv.z = b->z * dt;
+        MTH_tt_Vector3* pb = DYN_NC(b);
+        tv.x = pb->x * dt;
+        tv.y = pb->y * dt;
+        tv.z = pb->z * dt;
         MTH_Vec3Add(out, out, &tv);
         return;
     }
@@ -214,18 +223,18 @@ void DYN::ComputePosAfterDt(float dt, const MTH_tt_Vector3* a, const MTH_tt_Vect
     if (useM) {
         MTH_TrMatrixInvert((MTH_tt_TrMatrix*)inv, m);
         MTH_Matrix44Vec3Transform(&fp, (const MTH_tt_Matrix44*)(inv + 0x40), &force);
-        MTH_Matrix44Vec3Transform(&v, (const MTH_tt_Matrix44*)(inv + 0x40), b);
-        MTH_Matrix44Vec3Transform(&w, (const MTH_tt_Matrix44*)(inv + 0x40), a);
+        MTH_Matrix44Vec3Transform(&v, (const MTH_tt_Matrix44*)(inv + 0x40), DYN_NC(b));
+        MTH_Matrix44Vec3Transform(&w, (const MTH_tt_Matrix44*)(inv + 0x40), DYN_NC(a));
         MTH_Vec3Add(&w, &w, (const MTH_tt_Vector3*)(inv + 0x80));
     } else {
-        DYN_M_VecCopy2(&fp, &force);
-        DYN_M_VecCopy(&v, b);
-        DYN_M_VecCopy(&w, a);
+        DYN_M_VecCopy2r(&fp, &force);
+        DYN_M_VecCopy(&v, DYN_NC(b));
+        DYN_M_VecCopy(&w, DYN_NC(a));
     }
     DYN_M_VecCopy2(&w2, &w);
-    DYN_POS_AXIS(c->x, fp.x, v.x, tv.x, tf.x)
-    DYN_POS_AXIS(c->y, fp.y, v.y, tv.y, tf.y)
-    DYN_POS_AXIS(c->z, fp.z, v.z, tv.z, tf.z)
+    DYN_POS_AXIS(DYN_NC(c)->x, fp.x, v.x, tv.x, tf.x)
+    DYN_POS_AXIS(DYN_NC(c)->y, fp.y, v.y, tv.y, tf.y)
+    DYN_POS_AXIS(DYN_NC(c)->z, fp.z, v.z, tv.z, tf.z)
     MTH_Vec3Add(&w2, &w2, &tf);
     MTH_Vec3Add(&w2, &w2, &tv);
     if (useM) {
@@ -238,16 +247,19 @@ void DYN::ComputePosAfterDt(float dt, const MTH_tt_Vector3* a, const MTH_tt_Vect
 }
 #undef DYN_POS_AXIS
 
-// NONMATCHING: 93.0% fp register allocation and scheduling of the copies, logic verified
+// NONMATCHING: 99.0% fp register choice in the exp branch, logic verified
 // ---- 0x8009FD74: initial speed that reaches the point b - a at time T under force d (gain g), axis-wise
 // (exp-damped when mass c != 0). out == 0 -> nothing.
 #define DYN_INITSPEED_AXIS(cc, ddc, dvc, ac, bc, cc2, resc)                                     \
     k = cc;                                                                                     \
-    if (0.0f != k) {                                                                            \
-        float tt = T * ((float)fn_802B844C(-k * g / T) - 1.0f);                                 \
-        ac = ddc / k;                                                                           \
-        bc = dvc * (-k / tt);                                                                   \
-        cc2 = ddc * (g / tt);                                                                   \
+    if (k) {                                                                                    \
+        float tt, dx, nk;                                                                       \
+        tt = T * ((float)fn_802B844C(-k * g / T) - 1.0f);                                       \
+        dx = ddc;                                                                               \
+        nk = -k;                                                                                \
+        ac = dx / k;                                                                            \
+        bc = dvc * (nk / tt);                                                                   \
+        cc2 = dx * (g / tt);                                                                    \
         resc = cc2 + (ac + bc);                                                                 \
     } else {                                                                                    \
         ac = dvc * (1.0f / g);                                                                  \
@@ -270,12 +282,12 @@ void DYN::ComputeInitialSpeedToReachAPointInTime(const MTH_tt_Vector3* a, const 
         MTH_Matrix44Vec3Transform(&dd, (const MTH_tt_Matrix44*)(inv + 0x40), d);
         MTH_Matrix44Vec3Transform(&dv, (const MTH_tt_Matrix44*)(inv + 0x40), &tmp);
     } else {
-        DYN_M_VecCopy(&dd, d);
-        DYN_M_VecCopy2(&dv, &tmp);
+        DYN_M_VecCopy(&dd, DYN_NC(d));
+        DYN_M_VecCopy2r(&dv, &tmp);
     }
-    DYN_INITSPEED_AXIS(c->x, dd.x, dv.x, va.x, vb.x, vc.x, res.x)
-    DYN_INITSPEED_AXIS(c->y, dd.y, dv.y, va.y, vb.y, vc.y, res.y)
-    DYN_INITSPEED_AXIS(c->z, dd.z, dv.z, va.z, vb.z, vc.z, res.z)
+    DYN_INITSPEED_AXIS(DYN_NC(c)->x, dd.x, dv.x, va.x, vb.x, vc.x, res.x)
+    DYN_INITSPEED_AXIS(DYN_NC(c)->y, dd.y, dv.y, va.y, vb.y, vc.y, res.y)
+    DYN_INITSPEED_AXIS(DYN_NC(c)->z, dd.z, dv.z, va.z, vb.z, vc.z, res.z)
     if (useM) {
         MTH_Matrix44Vec3Transform(out, (const MTH_tt_Matrix44*)((const char*)m + 0x40), &res);
     } else {

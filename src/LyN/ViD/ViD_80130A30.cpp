@@ -251,8 +251,10 @@ extern "C" void fn_80130D2C(TRG* t) {
 }
 
 // Resets the trail: links cleared, state set up for a new run (a98 = "reset done").
-// NONMATCHING: 96.1% logic verified; the target has a `b` to the next block after the a98 store (probably an
-// inlined Skidmarks_Reset whose loop keeps it from being reproduced) and does not share the zero register
+// NONMATCHING: 96.1% logic verified. Symbol-table case: the target's fn_80130DB4 (0xDC bytes) is TWO functions: a
+// 20-byte head (p220 = skid; a98 = 0; `b` to the next instruction) and the body at 0x80130DC8 (called directly from
+// ViD_8012FCCC.cpp as fn_80130DC8). Compiled as two functions both halves are byte-exact; merged here they differ
+// only by the `b` and the zero register of the head (li r0) vs the body (li r5).
 extern "C" void fn_80130DB4(TRG* t) {
     t->p220 = t->skid;
     t->skid->a98 = 0;

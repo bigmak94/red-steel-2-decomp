@@ -192,8 +192,8 @@ VIS* VIS::po_Duplicate(OBJ* o, unsigned long flags, MDF* m) {
     VIS_U8(n, 0x1A0) = VIS_U8(self, 0x1A0);
     fn_8012107C(self, o, n, flags);
     ((K3D_VisualInstance*)(n + 0x20))->Duplicate(*(K3D_VisualInstance*)(self + 0x20));
-    if (VIS_PTR(n, 0xD8) != 0) {
-        ((K3D_GraphicInstance*)(n + 0x20))->SetBV((BV_BoundingVolume*)VIS_PTR(VIS_PTR(n, 0xD8), 0x14));
+    if (VIS_PTR(self, 0xD8) != 0) {
+        ((K3D_GraphicInstance*)(n + 0x20))->SetBV((BV_BoundingVolume*)VIS_PTR(VIS_PTR(self, 0xD8), 0x14));
     }
     LOA_AddRefToAddress(VIS_PTR(n, 0x114), 1);
     VIS_U32(n, 0x1AC) = VIS_U32(self, 0x1AC);

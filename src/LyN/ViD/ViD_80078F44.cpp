@@ -235,9 +235,11 @@ void ViD::RemoveObjectFromRayCastOptim(OBJ* o) {
 extern "C" void fn_80079328(OBJKdTree* tree, TOOkdNode* node, TOOvector<OBJ*, unsigned long, 0>* out,
                             const MTH_tt_Vector3* min, const MTH_tt_Vector3* max);
 
-// NONMATCHING: 99.5% second loop: index/count registers swapped (r30/r31 in target)
 // collect the objects inside [min,max]: from the kd tree (raycast optim off) or the flat object list
 extern "C" void fn_800791FC(ViD* self, const MTH_tt_Vector3* min, const MTH_tt_Vector3* max) {
+    OBJ* obj;
+    unsigned long i;
+    unsigned long n;
     fn_80071E4C(&self->vecB, 0);
     self->zero713C = 0;
     if (self->rayOptim == 0) {
@@ -245,20 +247,17 @@ extern "C" void fn_800791FC(ViD* self, const MTH_tt_Vector3* min, const MTH_tt_V
         fn_80071E4C(&self->vecA, 0);
         self->kd.counter++;
         fn_80079328(&self->kd, self->kd.root, &self->vecA, min, max);
-        unsigned long i;
-        unsigned long n = self->vecA.count;
+        n = self->vecA.count;
         for (i = 0; i < n; i++) {
-            OBJ* obj = ((OBJ**)self->vecA.data)[i];
+            obj = ((OBJ**)self->vecA.data)[i];
             if (self->b_TestFilterObject(obj)) {
                 self->vecB.push_back(obj);
             }
         }
     } else {
-        unsigned long i;
-        unsigned long n;
         n = self->objCount;
         for (i = 0; i < n; i++) {
-            OBJ* obj = *(OBJ**)(self->objBase + i * self->objStride);
+            obj = *(OBJ**)(self->objBase + i * self->objStride);
             if (obj != 0 && ((OBJ_*)obj)->f38 != 0) {
                 if (self->b_TestFilterObject(obj)) {
                     self->vecB.push_back(obj);
@@ -268,11 +267,12 @@ extern "C" void fn_800791FC(ViD* self, const MTH_tt_Vector3* min, const MTH_tt_V
     }
 }
 
-// NONMATCHING: 98.2% stack temp reload of the object in the leaf loop and the left/right register choice
+// NONMATCHING: 99.4% omin/omax swap r3/r4 (the bounds pointer is loaded into r4 first, target r3)
 // kd-tree walk: leaves test each object once per frame (counter), interior nodes recurse into the children
 // whose half-space overlaps [min,max]
 extern "C" void fn_80079328(OBJKdTree* tree, TOOkdNode* node, TOOvector<OBJ*, unsigned long, 0>* out,
                             const MTH_tt_Vector3* min, const MTH_tt_Vector3* max) {
+    bool left, right;
     unsigned long w = *(unsigned long*)node;
     unsigned long t = w & 3;
     if (t == 3) {
@@ -282,7 +282,8 @@ extern "C" void fn_80079328(OBJKdTree* tree, TOOkdNode* node, TOOvector<OBJ*, un
             if (GetCounter__3OBJFv(obj) != tree->counter) {
                 SetCounter__3OBJFUl(obj, tree->counter);
                 MTH_tt_Vector3* omin = ((OBJ_*)obj)->f94 ? (MTH_tt_Vector3*)(((OBJ_*)obj)->f94 + 0x10) : 0;
-                MTH_tt_Vector3* omax = ((OBJ_*)obj)->f94 ? (MTH_tt_Vector3*)((OBJ_*)obj)->f94 : 0;
+                // the target re-reads the bounds pointer in the taken branch (a different access form keeps the reload)
+                MTH_tt_Vector3* omax = ((OBJ_*)obj)->f94 ? (MTH_tt_Vector3*)(*(char**)((char*)obj + 0x94)) : 0;
                 long inside = 0;
                 if (omin->x >= min->x && max->x >= omax->x
                     && omin->y >= min->y && max->y >= omax->y
@@ -296,8 +297,8 @@ extern "C" void fn_80079328(OBJKdTree* tree, TOOkdNode* node, TOOvector<OBJ*, un
         }
     } else {
         float split = *(float*)node;
-        bool left = split > ((const float*)min)[t];
-        bool right = split < ((const float*)max)[t];
+        left = split > ((const float*)min)[t];
+        right = split < ((const float*)max)[t];
         TOOkdNode* lo;
         TOOkdNode* hi;
         tree->ComputeChildPointers(node, &lo, &hi);

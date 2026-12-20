@@ -6,6 +6,10 @@
 #define VFN(obj, off) (((void**)*(void**)(obj))[(off) / 4])
 
 struct VIF;
+struct VDel_ { virtual void del(long); };
+struct VIFVt_ { virtual void s0(); virtual void s1(); virtual void s2(); virtual void s3(); virtual void s4(); virtual void s5(); virtual void s6(); virtual void s7(); virtual void s8(); virtual void s9(); virtual void s10(); virtual void s11(); virtual void s12(); virtual void s13(); virtual void s14(); virtual void s15(); virtual void s16(); virtual void s17(); virtual void s18(); virtual void s19(); virtual void s20(); virtual void s21(); virtual void s22(); virtual void s23(); virtual void s24(); virtual VIFVt_* s25(OBJ*, MDF*); };   // VIF vtable slots 0x5C (s21) / 0x64 / 0x6C
+// K3D_GraphicInstance vtable slots used here: +0x0C attach, +0x24 destroy, +0x2C unregister
+struct VGfx_ { virtual void s0(); virtual void attach(void*); virtual void s2(); virtual void s3(); virtual void s4(); virtual void s5(); virtual void s6(); virtual void destroy(); virtual void s8(); virtual void unreg(void*, long); };
 struct K3D_VisualInstance;
 struct VIF_tt_Visual_;
 struct DynPool_ { void** data; unsigned long count; unsigned long cap; unsigned long perChunk; unsigned long align; };
@@ -46,7 +50,7 @@ extern "C" long fn_80267530(void* inst, long c);
 extern "C" void fn_8022F514();
 extern "C" void* spo_Copy__19K3D_material_atomicFP19K3D_material_atomic(void* m);
 extern "C" void* fn_800404E8(void* heap, void* p, unsigned long size);
-extern "C" void* fn_80076DE4(void* universe, void* p, unsigned long a, unsigned long b);
+extern "C" unsigned long fn_80076DE4(void* universe, void* table, unsigned short type, unsigned long index);   // ViD::po_ModifierGetByType
 extern "C" void* fn_800400DC(void* heap, unsigned long size, unsigned long pool);
 extern "C" void* fn_800401B0(void* heap, unsigned long size, unsigned long align, unsigned long pool);
 extern "C" HeapDesc_* fn_80007368(void* heap);
@@ -102,17 +106,18 @@ struct VIF {
 };
 
 // ---- 801681D8: add a material copy to an instance's table (script native helper) ----
-// NONMATCHING: 99.4% register allocation of the copy-table update
 extern "C" long fn_801681D8(void* obj, long a, long b, long c) {
     void* rec = fn_80169760(obj);
     if (rec == 0) return 0;
     void* inst = AT(void*, rec, 0x94);
     if (inst == 0) return 0;
+    void* cp;
+    void* m;
     fn_80105190(inst, -1);
-    void* m = AT(void*, inst, 0xC0);
+    m = AT(void*, inst, 0xC0);
     long r = fn_80267530(inst, c);
     if (r != 0) return r;
-    void* cp = spo_Copy__19K3D_material_atomicFP19K3D_material_atomic(((void**)AT(void*, m, 4))[c]);
+    cp = spo_Copy__19K3D_material_atomicFP19K3D_material_atomic(((void**)AT(void*, m, 4))[c]);
     fn_8022F514();
     AT(void*, cp, 0x10) = ((void**)AT(void*, m, 4))[c];
     AT(void*, cp, 0x14) = inst;
@@ -128,19 +133,21 @@ extern "C" long fn_801681D8(void* obj, long a, long b, long c) {
 // ---- 801682D8: script native (pops 3 longs, resolves the pending handle, pushes the result) ----
 // NONMATCHING: 91.4% register allocation of the pop order
 extern "C" char* fn_801682D8(char* pc) {
-    unsigned long v = *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c);
+    long c;
+    void* obj;
+    long b;
+    long a;
+    char* s_ = (char*)lbl_8054DDF0 + 0x20000;
+    unsigned long v = *(unsigned long*)(s_ + 0x380c);
     if (v & 1) {
         if (v & 0x10000) {
-            *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DD84 + 0xc) + 0x18, (v & 0xFFFF0000) >> 17, (unsigned short)((v & 0xFFFF) >> 1));
+            *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DD84 + 0xc) + 0x18, (v & 0xffff0000) >> 17, (unsigned short)((v & 0xffff) >> 1));
         } else {
-            *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DDF0 + 0x23804) + 0x2c, (v & 0xFFFF0000) >> 17, (unsigned short)((v & 0xFFFF) >> 1));
+            *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)(s_ + 0x3804) + 0x2c, (v & 0xffff0000) >> 17, (unsigned short)((v & 0xffff) >> 1));
         }
     }
-    void* obj = *(void**)((char*)lbl_8054DDF0 + 0x2380c);
+    obj = *(void**)((char*)lbl_8054DDF0 + 0x2380c);
     *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = *(unsigned long*)((char*)lbl_8054DDF0 + 0x23810);
-    long a;
-    long b;
-    long c;
     c = fn_8007E2C0();
     b = fn_8007E2C0();
     a = fn_8007E2C0();
@@ -184,10 +191,11 @@ extern "C" VIF* __ct__3VIFFv(VIF* self) {
 }
 
 // ---- 801684C0 ----
-// NONMATCHING: 96.1% one instruction short; register allocation
 VIF* VIF::spo_GetNewVIFInstance(OBJ* obj, MDF* mdf) {
-    VIF* p = (VIF*)mdf;
-    if (mdf == 0) {
+    VIF* p;
+    if (mdf != 0) {
+        p = (VIF*)mdf;
+    } else {
         p = (VIF*)fn_800400DC(lbl_804A807C, 0x2C, fn_80007368(lbl_804A807C)->pool);
         if (p) p = __ct__3VIFFv(p);
     }
@@ -201,16 +209,20 @@ VIF* VIF::po_GetNewInstance(OBJ* obj, MDF* mdf) {
 }
 
 // ---- 8016853C ----
-// NONMATCHING: 96.1% same size; this/obj register swap (r25/r26) and copy-loop register order
 VIF* VIF::po_Duplicate(OBJ* obj, unsigned long n, MDF* mdf) {
-    VIF* nw = ((VIF* (*)(VIF*, OBJ*, MDF*))VFN(this, 0x6C))(this, obj, mdf);
+    VIF* nw;
+    unsigned long i;
+    unsigned long k;
+    VIF_tt_Visual_* d;
+    unsigned long sz;
+    nw = (VIF*)((VIFVt_*)this)->s25(obj, mdf);
     fn_8012107C(this, obj, nw, n);
     nw->count20 = count20;
     unsigned long sz0 = nw->count20 * 0x18;
     nw->vis24 = (VIF_tt_Visual_*)fn_800400DC(lbl_804A807C, sz0, fn_80007368(lbl_804A807C)->pool);
     memset(nw->vis24, 0, nw->count20 * 0x18);
-    VIF_tt_Visual_* d = nw->vis24;
-    for (unsigned long i = 0; i < count20; i++, d++) {
+    d = nw->vis24;
+    for (i = 0; i < count20; i++, d++) {
         void* ni = fn_80168748(0x180);
         if (ni) ni = __ct__18K3D_VisualInstanceFv(ni);
         d->src = ni;
@@ -223,20 +235,18 @@ VIF* VIF::po_Duplicate(OBJ* obj, unsigned long n, MDF* mdf) {
         *(unsigned long*)d->pad04 = *(unsigned long*)vis24[i].pad04;
         d->n = vis24[i].n;
         if (d->n != 0) {
-            unsigned long sz = d->n * 0xA0;
+            sz = d->n * 0xA0;
             d->recs = (VIF_tt_Instance_*)fn_800400DC(lbl_804A807C, sz, fn_80007368(lbl_804A807C)->pool);
             memset(d->recs, 0, sz);
-            unsigned long off = 0;
-            for (unsigned long k = 0; k < d->n; k++) {
-                char* dst = (char*)d->recs + off + 4;
-                char* src = (char*)vis24[i].recs + off + 4;
+            for (k = 0; k < d->n; k++) {
+                char* src = vis24[i].recs[k].m;
+                char* dst = d->recs[k].m;
                 if (dst != src) memcpy(dst, src, 0x90);
-                *(unsigned long*)((char*)d->recs + off) = *(unsigned long*)((char*)vis24[i].recs + off);
-                off += 0xA0;
+                d->recs[k].flags = vis24[i].recs[k].flags;
             }
         }
     }
-    ((void (*)(void*))VFN(nw, 0x64))(nw);
+    ((VIFVt_*)nw)->s23();
     return nw;
 }
 
@@ -314,24 +324,20 @@ extern "C" long fn_80168958(DynPool_* pool, unsigned long newcap) {
 }
 
 // ---- 801689DC ----
-// NONMATCHING: 94.2% register allocation around the virtual calls
 void VIF::DestroyInstance(K3D_VisualInstance* inst) {
     if (AT(void*, inst, 0xB8) != 0) {
-        void* g = AT(void*, inst, 0xB8);
-        ((void (*)(void*, void*, long))VFN(g, 0x2C))(g, inst, 0);
-        g = AT(void*, inst, 0xB8);
-        ((void (*)(void*))VFN(g, 0x24))(g);
+        ((VGfx_*)AT(void*, inst, 0xB8))->unreg(inst, 0);
+        ((VGfx_*)AT(void*, inst, 0xB8))->destroy();
         AT(void*, inst, 0xB8) = 0;
     }
     if (AT(void*, inst, 0xC0) != 0) {
         fn_8022A8A8(AT(void*, inst, 0xC0));
         AT(void*, inst, 0xC0) = 0;
     }
-    if (inst != 0) ((void (*)(void*, long))VFN(inst, 8))(inst, 1);
+    if (inst != 0) ((VDel_*)inst)->del(1);
 }
 
 // ---- 80168A78 ----
-// NONMATCHING: 99.8% register allocation
 void VIF::DestroyInstanceList(unsigned long i) {
     if (i >= count20) return;
     for (unsigned long k = 0; k < vis24[i].n; k++) {
@@ -341,16 +347,14 @@ void VIF::DestroyInstanceList(unsigned long i) {
         UnregisterInstance(r);
         vis24[i].recs[k].flags = saved;
         K3D_VisualInstance* inst = vis24[i].recs[k].inst;
-        if (inst != 0) ((void (*)(void*, long))VFN(inst, 8))(inst, 1);
+        if (inst != 0) ((VDel_*)inst)->del(1);
         vis24[i].recs[k].inst = 0;
     }
 }
 
 // ---- 80168B50 ----
-// NONMATCHING: 96.2% 1 instruction short; register allocation
 void VIF::UnregisterInstance(VIF_tt_Instance_* rec) {
-    if (rec == 0) return;
-    if (rec->inst == 0) return;
+    if (rec == 0 || rec->inst == 0) return;
     void* scene = AT(void*, lbl_8054E090, 0x10);
     RegisterInstanceVisibility__9K3D_SceneFP19K3D_GraphicInstancePCUsUs(scene, rec->inst, 0, 0);
     DestroyInstance(rec->inst);
@@ -372,7 +376,6 @@ void VIF::DestroyData(unsigned long i) {
 }
 
 // ---- 80168C78 ----
-// NONMATCHING: 95.6% register allocation around the base call
 void VIF::Destroy(unsigned long a, unsigned long b) {
     if (b != 0) return;
     for (unsigned long i = 0; i < count20; i++) DestroyData(i);
@@ -382,11 +385,10 @@ void VIF::Destroy(unsigned long a, unsigned long b) {
         bv28 = 0;
     }
     fn_80120F5C(this, a, b);
-    if (a != 0 && this != 0) ((void (*)(void*, long))VFN(this, 8))(this, 1);
+    if (a != 0 && this != 0) ((VDel_*)this)->del(1);
 }
 
 // ---- 80168D34 ----
-// NONMATCHING: 98.1% 1 instruction short; register allocation
 void VIF::Reinit() {
     for (unsigned long i = 0; i < count20; i++) {
         for (unsigned long k = 0; k < vis24[i].n; k++) {
@@ -401,10 +403,12 @@ void VIF::Reinit() {
     unsigned long i;
     unsigned long zero = 0;
     for (i = 0; i < count20; i++) {
-        K3D_VisualInstance* inst = (K3D_VisualInstance*)vis24[i].src;
+        unsigned long k;
+        unsigned long last;
+        K3D_VisualInstance* inst;
+        inst = (K3D_VisualInstance*)vis24[i].src;
         if (AT(void*, inst, 0xB8) != 0) {
-            void* g = AT(void*, inst, 0xB8);
-            ((void (*)(void*, void*))VFN(g, 0xC))(g, inst);
+            ((VGfx_*)AT(void*, inst, 0xB8))->attach(inst);
         }
         if (AT(void*, inst, 0xC0) != 0) fn_8022ABB4(AT(void*, inst, 0xC0));
         fn_80267570(inst);
@@ -412,21 +416,21 @@ void VIF::Reinit() {
             MeshList_Reinit(&vis24[i]);
             continue;
         }
-        long last = -1;
-        for (unsigned long k = 0; k < vis24[i].n; k++) {
+        last = 0xFFFFFFFF;
+        for (k = 0; k < vis24[i].n; k++) {
             if (vis24[i].recs[k].flags & 1) {
                 if (vis24[i].recs[k].inst != 0) UnregisterInstance(&vis24[i].recs[k]);
             } else {
                 fn_80267570(vis24[i].recs[k].inst);
-                last = (long)k;
+                last = k;
             }
         }
-        if (last == -1) {
+        if (last == 0xFFFFFFFF) {
             vis24[i].n = zero;
             fn_800403C4(lbl_804A807C, vis24[i].recs);
             vis24[i].recs = 0;
         } else {
-            vis24[i].n = (unsigned long)(last + 1);
+            vis24[i].n = last + 1;
         }
     }
 }
@@ -436,8 +440,7 @@ void VIF::Reinit() {
 extern "C" long fn_80168F18() { return 0; }
 extern "C" long fn_80168F20() { return 0; }
 
-// NONMATCHING: 91.5% vtable load scheduled differently (r4 instead of r3)
 void VIF::ApplyAlways() {
     if (flags04 & 0x01000000) CheckVisualInstance();
-    if (flags04 & 0x02000000) ((void (*)(VIF*))((void**)vptr)[0x5C / 4])(this);
+    if (flags04 & 0x02000000) ((VIFVt_*)this)->s21();      // vtable +0x5C
 }

@@ -13,6 +13,10 @@ struct K3D_GI_V {                                            // K3D graphic inst
     virtual void s0();
     virtual void s1(BV_BoundingVolume* bv);
 };
+struct TRG_Pad4 { long pad; };
+struct TRG_GIView : TRG_Pad4 {                               // graphic instance with its vptr at +4 (slot 2 = +0x10)
+    virtual void s0(); virtual void s1(); virtual void s2(void* box);
+};
 struct K3D_geometric_V {                                     // same object, virtual view (slot 6 = +0x20)
     virtual void s0(); virtual void s1(); virtual void s2(); virtual void s3(); virtual void s4(); virtual void s5();
     virtual unsigned long s6();
@@ -150,16 +154,21 @@ struct TRG {
     void XMen_Render();
 };
 
+// Vector copy through a compiler-allocated float register (MTH_M_VecCopy hard-codes f0, which keeps the other floats out of f0).
+#define TRG_VecCopy(d, s) { register MTH_tt_Vector3* _d = (d); register const MTH_tt_Vector3* _s = (s); register float _t; \
+    asm { psq_l _t, 0(_s), 0, 0; psq_st _t, 0(_d), 0, 0; psq_l _t, 8(_s), 1, 0; psq_st _t, 8(_d), 1, 0 } }
+
 // ---- link setup / per-frame update ----
 
-// NONMATCHING: 99.2% register/frame layout; the add at SP+0xB0 reads a temp the source never fills (tr is uninitialised here)
+// NONMATCHING: 99.7% only the register of `o` (r30, the target keeps it in r29). The add at SP+0xB0 reads a temp the original never fills
+// (fr.tr is uninitialised there too; the 0x50 scratch bytes only reproduce the original frame: two more unused locals)
 void TRG::Rectangles_SetParams(TRG_tt_Rectangle_Link_* L) {
     L->f24 = SK(this)->f04;
     L->f28 = SK(this)->f08;
     L->a38 = SK(this)->a24;
-    MTH_M_VecCopy(&L->p00, &SK(this)->v28);
-    MTH_M_VecCopy(&L->p18, &SK(this)->v34);
-    MTH_M_VecCopy(&L->p0c, &SK(this)->v40);
+    TRG_VecCopy(&L->p00, &SK(this)->v28);
+    TRG_VecCopy(&L->p18, &SK(this)->v34);
+    TRG_VecCopy(&L->p0c, &SK(this)->v40);
     L->a2c = SK(this)->a1c | 1;
     L->f30 = SK(this)->f50;
     L->f34 = SK(this)->f54;
@@ -169,23 +178,22 @@ void TRG::Rectangles_SetParams(TRG_tt_Rectangle_Link_* L) {
     if (o != 0) {
         if (o->flags18 & 0x08000000) fn_801109FC(o, 1, 1);
         L->m44 = (MTH_tt_TrMatrix*)o->w00;
-        MTH_tt_Vector3 tr;
-        MTH_tt_TrMatrix inv;
-        MTH_TrMatrixInvert__FP15MTH_tt_TrMatrixPC15MTH_tt_TrMatrix(&inv, L->m44);
+        struct TRG_SPFrame { MTH_tt_TrMatrix inv; char scratch[0x50]; MTH_tt_Vector3 tr; } __attribute__((aligned(8)));
+        TRG_SPFrame fr;   // frame layout of the original
+        MTH_TrMatrixInvert__FP15MTH_tt_TrMatrixPC15MTH_tt_TrMatrix(&fr.inv, L->m44);
         MTH_tt_Vector3 a, b, c;
-        MTH_M_VecCopy(&a, &L->p00);
-        MTH_M_VecCopy(&b, &L->p18);
-        MTH_M_VecCopy(&c, &L->p0c);
-        MTH_TrMatrixVec3Transform__FP14MTH_tt_Vector3PC15MTH_tt_TrMatrixPC14MTH_tt_Vector3(&L->p00, &inv, &a);
-        MTH_Vec3Add__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(&L->p00, &L->p00, &tr);
-        MTH_TrMatrixVec3Transform__FP14MTH_tt_Vector3PC15MTH_tt_TrMatrixPC14MTH_tt_Vector3(&L->p18, &inv, &b);
-        MTH_TrMatrixVec3Transform__FP14MTH_tt_Vector3PC15MTH_tt_TrMatrixPC14MTH_tt_Vector3(&L->p0c, &inv, &c);
+        TRG_VecCopy(&a, &L->p00);
+        TRG_VecCopy(&b, &L->p18);
+        TRG_VecCopy(&c, &L->p0c);
+        MTH_TrMatrixVec3Transform__FP14MTH_tt_Vector3PC15MTH_tt_TrMatrixPC14MTH_tt_Vector3(&L->p00, &fr.inv, &a);
+        MTH_Vec3Add__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(&L->p00, &L->p00, &fr.tr);
+        MTH_TrMatrixVec3Transform__FP14MTH_tt_Vector3PC15MTH_tt_TrMatrixPC14MTH_tt_Vector3(&L->p18, &fr.inv, &b);
+        MTH_TrMatrixVec3Transform__FP14MTH_tt_Vector3PC15MTH_tt_TrMatrixPC14MTH_tt_Vector3(&L->p0c, &fr.inv, &c);
     } else {
         L->m44 = 0;
     }
 }
 
-// NONMATCHING: 99.7% kill-branch block layout differs slightly
 void TRG::Rectangles_Update() {
     if (lbl_8054DBB8 != 0.0f) {
         if (SK(this)->b00 != 0) Rectangles_Create();
@@ -194,7 +202,7 @@ void TRG::Rectangles_Update() {
             if (L->a2c & 1) {
                 float step = lbl_8054DBB8;
                 if (L->f30 <= 0.0f) {
-                    if (L->f34 != 0.0f) {
+                    if (L->f34) {
                         L->a2c |= 4;
                         if (L->f30 < -L->f34) Rectangles_Kill(L);
                     } else {
@@ -300,7 +308,8 @@ void ComputeRectanglesOrientation(TRG_tt_Rectangle_Link_* L, MTH_tt_Matrix44* ou
 }
 #undef RECT_ROW
 
-// NONMATCHING: 95.7% vB store uses a different base register (r16 vs r27 in the target); copies share one row load
+// NONMATCHING: 96.0% GPR numbering of the loop-invariant local addresses (the target keeps &vA/&vC/&M rows in r26-r30, above the
+// mesh pointers) and one psq_st scheduled before the lfs of L->f24
 K3D_geometric* TRG::Rectangles_CreateMesh() {
     if (SK(this)->a14 == 0) return 0;
     char* dum = (char*)this + 0x228;
@@ -313,12 +322,12 @@ K3D_geometric* TRG::Rectangles_CreateMesh() {
     AT(unsigned long, g, 0x4C) = SK(this)->a14 * 4;
     AT(unsigned long, g, 0x5C) = 1;
     AT(unsigned long, g, 0x44) = 1;
-    K3D_Elem_* el = AT(K3D_Elem_*, g, 0x60);
-    unsigned short* tris = (unsigned short*)((char*)el->tris + el->count * 12);
     MTH_tt_Vector3* pos = AT(MTH_tt_Vector3*, g, 0x28);
     MTH_tt_Vector3* nrm = AT(MTH_tt_Vector3*, g, 0x34);
     unsigned long* col = AT(unsigned long*, AT(void*, g, 0x48), 0x0C);
     float* uv = AT(float*, g, 0x50);
+    K3D_Elem_* el = AT(K3D_Elem_*, g, 0x60);
+    unsigned short* tris = (unsigned short*)((char*)el->tris + el->count * 12);
     unsigned short v = 0;
     for (unsigned long i = 0; i < SK(this)->a10; i++) {
         TRG_tt_Rectangle_Link_* L = (TRG_tt_Rectangle_Link_*)((char*)SK(this)->p5c + i * 0x48);
@@ -329,19 +338,19 @@ K3D_geometric* TRG::Rectangles_CreateMesh() {
         tris += 12;
         v = v + 4;
         MTH_tt_Vector3 vN, vC, vB, vA;
-        MTH_M_VecCopy(&vA, &L->p00);
+        TRG_VecCopy(&vA, &L->p00);
         MTH_tt_Matrix44 M;
         ComputeRectanglesOrientation(L, &M);
         fn_8003A7FC(&vN, (MTH_tt_Vector3*)&M.m[0][0]);
         {
             register const MTH_tt_Vector3* c_ = (const MTH_tt_Vector3*)&M.m[2][0];
             register MTH_tt_Vector3* d_ = &vC;
-            register float c0_, c1_;
+            register float c1_, c0_;
             asm { psq_l c0_, 0(c_), 0, 0; psq_l c1_, 8(c_), 1, 0; psq_st c0_, 0(d_), 0, 0; psq_st c1_, 8(d_), 1, 0 }
         }
         {   // vB and the four normals are copies of the same row: load it once, store five times
             register const MTH_tt_Vector3* row1_ = (const MTH_tt_Vector3*)&M.m[1][0];
-            register float r0_, r1_;
+            register float r1_, r0_;
             asm { psq_l r0_, 0(row1_), 0, 0; psq_l r1_, 8(row1_), 1, 0 }
 #define RECT_NRM_STORE(d) { register MTH_tt_Vector3* _d = (d); asm { psq_st r0_, 0(_d), 0, 0; psq_st r1_, 8(_d), 1, 0 } }
             RECT_NRM_STORE(nrm++);
@@ -505,18 +514,15 @@ void* TRG::Rectangles_IFVGetv(long id) {
 
 // ---- per-frame apply / render state ----
 
-// NONMATCHING: 99.8% local box/vector frame offsets (0x8/0x14/0x20 expected) differ by one slot; vcall through P+4 vtable
+// box (a, b) is the volume passed to slot 2 of the graphic instance (vptr at +4); c follows it in the frame
 void TRG::ApplyAlways() {
     if (fn_80282558(lbl_8054E178) == 1) return;
-    struct { MTH_tt_Vector3 a; MTH_tt_Vector3 b; } box;
-    MTH_tt_Vector3 c;
+    struct { MTH_tt_Vector3 a; MTH_tt_Vector3 b; MTH_tt_Vector3 c; } box;
     char* m = fn_8006D108(AT(void*, this, 0x18), 1, 1);
     MTH_Vec3Add__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(&box.b, (MTH_tt_Vector3*)(m + 0x80), (MTH_tt_Vector3*)((char*)this + 0x50));
     m = fn_8006D108(AT(void*, this, 0x18), 1, 1);
-    MTH_Vec3Add__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(&c, (MTH_tt_Vector3*)(m + 0x80), (MTH_tt_Vector3*)((char*)this + 0x5C));
-    void* P = AT(void*, this, 0x70);
-    void** vt = *(void***)((char*)P + 4);
-    ((void (*)(void*, void*))vt[4])(P, &box);
+    MTH_Vec3Add__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(&box.c, (MTH_tt_Vector3*)(m + 0x80), (MTH_tt_Vector3*)((char*)this + 0x5C));
+    ((TRG_GIView*)AT(void*, this, 0x70))->s2(&box);
     if (AT(unsigned long, this, 0x224) != 0) AT(unsigned short, this, 0x214) = AT(unsigned short, this, 0x240);
     switch (AT(unsigned long, this, 0x23C)) {
     case 1: Rectangles_Render(); break;
@@ -526,11 +532,10 @@ void TRG::ApplyAlways() {
     }
 }
 
-// NONMATCHING: 99.8% the enable flag is folded into the branch layout differently
 void TRG::UpdateRenderState(unsigned char) {
     unsigned long vis = 0;
-    unsigned long fl = f04;
     long en = 1;
+    unsigned long fl = f04;
     if (!(fl & 0x40)) {
         if (!(((OBJ_*)obj)->flags18 & 0x800)) en = 0;
     }
