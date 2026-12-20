@@ -1,7 +1,8 @@
 // Engine OBJ modifier-list / ability-flag / matrix / box / ray-cast functions of packet D0450: main.dol 0x8011341C-0x80114AF0.
 // Modifier list: TOOarray at OBJ+0x2c (data, stride, x8, count), per-type lookup cache at 0x40 (4 x {u16 type, s16 value}), cache count at 0x50.
 // Modifier element (MDF): vtable @0, flags @4 (0x10 = to remove on merge, 0x08 = box filter), type u16 @0xA, owner OBJ* @0x18.
-// Virtual slots are read as VSlot(obj, off) = vtable[off] (CodeWarrior: lwz r12,0(r3); lwz r12,off(r12); bctrl).
+// Virtual calls go through classes with filler virtuals (MDFVt, MDFClass, ViDVt): slot N is at byte offset 8 + 4*N
+// (CodeWarrior: lwz r12,0(r3); lwz r12,off(r12); bctrl; a cast function pointer would load the vptr into r4+).
 // Universe ViD singleton = lbl_8054DD84; ViD member calls go through ((ViD*)lbl_8054DD84)->...
 
 #include "LyN/lyn.h"
@@ -15,13 +16,46 @@ struct OBJHie { OBJ* owner; };                              // hierarchy link: f
 struct TOOarray { void* data; unsigned long stride; unsigned long x8; unsigned long count; };
 
 // Modifier element: a virtual object (vtable at 0) with flags at 4, a type at 0xA and an owner OBJ* at 0x18.
-struct MDF {
-    void* vt;                                               // 0x00
+// Virtual slot N is at byte offset 8 + 4*N; unused slots are fillers so the called ones land on the right offsets.
+#define MDF_F(n) virtual void f##n();
+struct MDFVt {
+    MDF_F(0) MDF_F(1) MDF_F(2)
+    virtual void Release(unsigned long a, unsigned long b);          // 0x14
+    MDF_F(4) MDF_F(5) MDF_F(6)
+    virtual unsigned long GetAbleFlags();                            // 0x24
+    MDF_F(8) MDF_F(9) MDF_F(10) MDF_F(11) MDF_F(12) MDF_F(13) MDF_F(14) MDF_F(15) MDF_F(16) MDF_F(17) MDF_F(18)
+    virtual unsigned long Symmetrize(unsigned long a, unsigned long b);   // 0x54
+    MDF_F(20) MDF_F(21) MDF_F(22) MDF_F(23) MDF_F(24) MDF_F(25) MDF_F(26) MDF_F(27)
+    virtual long RayCast(void* a, void* b, void* rc);                // 0x78
+    virtual long RayCastMat(void* a, void* b, void* c, void* m);     // 0x7C
+    MDF_F(30) MDF_F(31) MDF_F(32) MDF_F(33) MDF_F(34) MDF_F(35) MDF_F(36) MDF_F(37) MDF_F(38) MDF_F(39)
+    MDF_F(40) MDF_F(41) MDF_F(42) MDF_F(43) MDF_F(44) MDF_F(45) MDF_F(46) MDF_F(47) MDF_F(48)
+    virtual long GetOOBox(void* box);                                // 0xCC
+    virtual long GetAABox(void* box, unsigned long flag);            // 0xD0
+    MDF_F(51)
+    virtual void AfterLoading();                                     // 0xD8
+    virtual void AfterLoadingPass2();                                // 0xDC
+    virtual void ComputingPass();                                    // 0xE0
+    virtual void AfterReinitPass();                                  // 0xE4
+    virtual void CleanGeometricData();                               // 0xE8
+    virtual void CleanIfOld(unsigned long a);                        // 0xEC
+    virtual void UpdateWorld(void* w);                               // 0xF0
+};
+struct MDF : MDFVt {
     unsigned long f4;                                       // 0x04
     char p8[2];
     unsigned short type;                                    // 0x0A
     char pc[0x0c];
     OBJ* owner;                                             // 0x18
+};
+
+// Modifier class descriptor (registry entry +0x18): its slot 0xD4 loads a modifier of this class from the loader table.
+#define MDF_F10(n) MDF_F(n##0) MDF_F(n##1) MDF_F(n##2) MDF_F(n##3) MDF_F(n##4) MDF_F(n##5) MDF_F(n##6) MDF_F(n##7) MDF_F(n##8) MDF_F(n##9)
+struct MDFClass {
+    MDF_F(0) MDF_F(1) MDF_F(2) MDF_F(3) MDF_F(4) MDF_F(5) MDF_F(6) MDF_F(7) MDF_F(8) MDF_F(9)
+    MDF_F10(1) MDF_F10(2) MDF_F10(3) MDF_F10(4)
+    MDF_F(50)
+    virtual long Load(OBJ* o, void* data, char* slot);               // 0xD4
 };
 
 // Ray-cast record (ViD_tt_RayCast) as used by b_RayCast.
@@ -40,7 +74,11 @@ struct ViD_tt_RayCast {
 };
 
 // The ViD universe (lbl_8054DD84): member calls are direct (bl ViD::...).
-struct ViD {
+struct ViDVt {
+    MDF_F(0) MDF_F(1) MDF_F(2) MDF_F(3) MDF_F(4) MDF_F(5) MDF_F(6)
+    virtual void v24(unsigned long a);                                // 0x24
+};
+struct ViD : ViDVt {
     void ModifierListRemoveAt(TOOarray* arr, unsigned long idx);
     unsigned long u32_ModifierFindByType(TOOarray* arr, unsigned short type, unsigned long key);
     unsigned long u32_SearchApplyAbleObject(OBJ* o, unsigned long p);
@@ -68,10 +106,11 @@ void MTH_Vec3Add(MTH_tt_Vector3*, const MTH_tt_Vector3*, const MTH_tt_Vector3*);
 void MTH_TrMatrixMul(MTH_tt_TrMatrix*, const MTH_tt_TrMatrix*, const MTH_tt_TrMatrix*);
 void MTH_ComputeMinMaxBox(MTH_tt_Box*, MTH_tt_Box*);
 
-// Vtable slot of obj at byte offset off (vptr at 0, slot at vptr + off).
-inline void* VSlot(const void* obj, unsigned long off) { return *(void**)((char*)*(void* const*)obj + off); }
+struct OBJMat { char pad[0x80]; MTH_tt_Vector3 pos; };         // object matrix block: translation at +0x80
 
 struct OBJ {
+    OBJ();
+    static inline __attribute__((always_inline)) void* operator new(unsigned long size);
     char* mat0;                                             // 0x00 matrix block
     char p04[4];
     OBJHie* hie8;                                           // 0x08
@@ -121,19 +160,17 @@ struct OBJ {
     unsigned long* pu32_HieLoad(unsigned long* cur);
 };
 
-// NONMATCHING: 98.1% register allocation of the loop and result
 extern "C" unsigned long fn_80113520(OBJ* o) {
-    unsigned long r = 0;
-    unsigned long n = o->mods.count;
     unsigned long i;
+    unsigned long n = o->mods.count;
+    unsigned long r = 0;
     for (i = 0; i < n; i++) {
         MDF* m = o->Elem(i);
-        if (m) r |= ((unsigned long (*)(void*))VSlot(m, 0x24))(m);
+        if (m) r |= m->GetAbleFlags();
     }
     return r;
 }
 
-// NONMATCHING: 95.3% loop counter / temp register allocation
 void OBJ::DelMergeModifiers() {
     unsigned long i;
     unsigned long changed = 0;
@@ -141,7 +178,7 @@ void OBJ::DelMergeModifiers() {
         MDF* m = Elem(i);
         if (m && (m->f4 & 0x10)) {
             ((ViD*)lbl_8054DD84)->ModifierListRemoveAt(&mods, i);
-            ((void (*)(void*, unsigned long, unsigned long))VSlot(m, 0x14))(m, 1, 0);
+            m->Release(1, 0);
             i--;
             changed = 1;
         }
@@ -149,13 +186,12 @@ void OBJ::DelMergeModifiers() {
     if (changed) RecomputeAbleFlags();
 }
 
-// NONMATCHING: 95.2% loop counter register allocation
 unsigned long OBJ::u32_ModifierGetCountByType(unsigned short type) {
-    unsigned long n = 0;
     unsigned long i;
+    unsigned long n = 0;
     for (i = 0; i < mods.count; i++) {
         MDF* m = Elem(i);
-        if (m && m->type == type) n++;
+        if (m && type == m->type) n++;
     }
     return n;
 }
@@ -242,9 +278,8 @@ MTH_tt_TrMatrix* OBJ::pt_GetGlobalMatrixInit(MTH_tt_TrMatrix* out) {
     return out;
 }
 
-// NONMATCHING: 99.7% register allocation
 MTH_tt_TrMatrix* OBJ::pt_GetMatrixOld() {
-    if (flags & 0x100) return (MTH_tt_TrMatrix*)mat0;
+    if (!(flags & 0x100)) return (MTH_tt_TrMatrix*)mat0;
     if (flags & 0x80) return (MTH_tt_TrMatrix*)(mat0 + 0x120);
     return (MTH_tt_TrMatrix*)(mat0 + 0x90);
 }
@@ -253,17 +288,16 @@ extern "C" void* fn_80113AA4(OBJ* o) {
     return o->f80 ? *(void**)o->f80 : 0;
 }
 
-// NONMATCHING: 98.7% scheduling of the scale constant and the vtable load
 void OBJ::GetOOBox(MTH_tt_Box* out) {
     MTH_tt_Box tmp;
     fn_80017540(&out->min, 3.4028220e38f, 3.4028220e38f, 3.4028220e38f);
     fn_80017540(&out->max, -3.4028220e38f, -3.4028220e38f, -3.4028220e38f);
-    unsigned long found = 0;
     unsigned long i;
+    unsigned long found = 0;
     for (i = 0; i < mods.count; i++) {
         MDF* m = Elem(i);
         if (m) {
-            if (((long (*)(void*, MTH_tt_Box*))VSlot(m, 0xcc))(m, &tmp)) {
+            if (m->GetOOBox(&tmp)) {
                 MTH_ComputeMinMaxBox(out, &tmp);
                 found = 1;
             }
@@ -275,20 +309,25 @@ void OBJ::GetOOBox(MTH_tt_Box* out) {
     } else {
         MTH_Vec3Add(&out->a, &out->min, &out->max);
         MTH_tt_Vector3* o = &out->a;
+        // Hand-written paired-single scale in the original; plain C: out->a.x *= 0.5f; out->a.y *= 0.5f; out->a.z *= 0.5f;
         register MTH_tt_Vector3* _o = o;
         register float _k = 0.5f;
+        register float _a;
+        register float _b;
         asm {
-            psq_l f1, 0(_o), 0, 0;
-            psq_l f2, 8(_o), 1, 0;
-            ps_muls0 f1, f1, _k;
-            ps_muls0 f0, f2, _k;
-            psq_st f1, 0(_o), 0, 0;
-            psq_st f0, 8(_o), 1, 0;
+            psq_l _a, 0(_o), 0, 0
+            psq_l _b, 8(_o), 1, 0
+            ps_muls0 _a, _a, _k
+            ps_muls0 _k, _b, _k
+            psq_st _a, 0(_o), 0, 0
+            psq_st _k, 8(_o), 1, 0
         }
     }
 }
 
-// NONMATCHING: 95.8% translation add: two extra address moves
+// World translation of the object (the +0x80 add sticks to the call result only through this accessor).
+inline MTH_tt_Vector3* OBJ_WorldPos(OBJ* o) { return &((OBJMat*)fn_8006D108(o, 1, 1))->pos; }
+
 void OBJ::GetAABox(MTH_tt_Box* out, unsigned long flag) {
     MTH_tt_Box tmp;
     fn_80017540(&out->min, 3.4028220e38f, 3.4028220e38f, 3.4028220e38f);
@@ -298,7 +337,7 @@ void OBJ::GetAABox(MTH_tt_Box* out, unsigned long flag) {
     for (i = 0; i < mods.count; i++) {
         MDF* m = Elem(i);
         if (m && (flag == 0 || (m->f4 & 0x8))) {
-            if (((long (*)(void*, MTH_tt_Box*, unsigned long))VSlot(m, 0xd0))(m, &tmp, flag)) {
+            if (m->GetAABox(&tmp, flag)) {
                 MTH_ComputeMinMaxBox(out, &tmp);
                 found = 1;
             }
@@ -306,36 +345,33 @@ void OBJ::GetAABox(MTH_tt_Box* out, unsigned long flag) {
     }
     if (!found) {
         fn_80017540(&out->min, -0.1f, -0.1f, -0.1f);
-        MTH_Vec3Add(&out->min, &out->min, (MTH_tt_Vector3*)(fn_8006D108(this, 1, 1) + 0x80));
+        MTH_Vec3Add(&out->min, &out->min, OBJ_WorldPos(this));
         fn_80017540(&out->max, 0.1f, 0.1f, 0.1f);
-        MTH_Vec3Add(&out->max, &out->max, (MTH_tt_Vector3*)(fn_8006D108(this, 1, 1) + 0x80));
+        MTH_Vec3Add(&out->max, &out->max, OBJ_WorldPos(this));
     }
 }
 
-// NONMATCHING: 99.6% vtable load scheduling
 void OBJ::CleanGeometricData() {
     unsigned long i;
     for (i = 0; i < mods.count; i++) {
         MDF* m = Elem(i);
-        if (m) ((void (*)(void*))VSlot(m, 0xe8))(m);
+        if (m) m->CleanGeometricData();
     }
 }
 
-// NONMATCHING: 99.6% vtable load scheduling
 void OBJ::CleanIfOld(unsigned long a) {
     unsigned long i;
     for (i = 0; i < mods.count; i++) {
         MDF* m = Elem(i);
-        if (m) ((void (*)(void*, unsigned long))VSlot(m, 0xec))(m, a);
+        if (m) m->CleanIfOld(a);
     }
 }
 
-// NONMATCHING: 99.7% vtable load scheduling
 void OBJ::UpdateWorld(WOR* w) {
     unsigned long i;
     for (i = 0; i < mods.count; i++) {
         MDF* m = Elem(i);
-        if (m) ((void (*)(void*, WOR*))VSlot(m, 0xf0))(m, w);
+        if (m) m->UpdateWorld(w);
     }
     f80 = (void*)w;
 }
@@ -380,9 +416,72 @@ extern "C" short Priv_Readi16__FPPvUcPCc(void* cursor, unsigned char mode, const
 extern "C" int fn_8003C590(char* buf, const char* fmt, ...);   // sprintf
 extern "C" void fn_800068C0(const char* fmt, ...);             // debug print
 extern "C" void* memset(void* d, long c, unsigned long n);
-extern "C" void* __ct__3OBJFv(void* self);
 
-// NONMATCHING: 93.1% register allocation and branch layout of the pool find loop and free-list init; logic verified
+struct LoaderEnt { void* data; unsigned long flags; unsigned long key; };   // loader table entry (0xC bytes)
+
+struct OBJPoolBlock {                                   // pool block header, records follow (free list through word 0)
+    unsigned long head;                                 // +0x00 first free record
+    unsigned long count;                                // +0x04
+    unsigned long used;                                 // +0x08
+    char* recs;                                         // +0x0C
+};
+
+// OBJ records (0x9C bytes) come from a block pool; the allocation is inlined into the loader.
+inline __attribute__((always_inline)) void* OBJ::operator new(unsigned long) {
+    OBJPool* pool = (OBJPool*)lbl_8054DD94;
+    for (unsigned long k = 0; k < pool->count; k++) {
+        void* r = fn_8011326C(pool->blocks[k]);
+        if (r != 0) {
+            return r;
+        }
+    }
+    unsigned long al = pool->align;
+    unsigned long rem = 0x10 % al;
+    unsigned long pad = (rem != 0) ? (al - rem) : 0;
+    unsigned long hdr = pad + 0x10;                     // block header, padded to the alignment
+    unsigned long size = hdr + pool->perBlock * 0x9C;
+    OBJPoolBlock* blk = (OBJPoolBlock*)fn_800401B0(lbl_804A807C, size, al, U32AT(fn_80007368(lbl_804A807C), 0x24));
+    if (blk != 0) {
+        unsigned long n = pool->perBlock;
+        char* recs = (char*)blk + hdr;
+        blk->head = 0;
+        blk->count = n;
+        blk->used = 0;
+        if (recs != 0) {
+            blk->recs = recs;
+        } else {
+            blk->recs = (char*)blk + 0x10;
+        }
+        unsigned long m;
+        char* w = blk->recs;
+        for (m = 0; m < n - 1; m++) {
+            *(long*)w = m + 1;
+            w += 0x9C;
+        }
+        *(long*)w = -1;
+    }
+    long grow;
+    if (pool->blocks == 0 || pool->count == pool->cap) {
+        unsigned long nc = ((pool->cap * 3) >> 1) + 4;
+        if (nc > pool->cap * 2) nc = pool->cap * 2;
+        if (nc < 4) nc = 4;
+        grow = fn_8006F374(pool, nc);
+    } else {
+        grow = 1;
+    }
+    if (grow != 0) {
+        pool->blocks[pool->count] = (unsigned long*)blk;
+        unsigned long c3 = pool->count + 1;
+        if (c3 > pool->cap) {
+            fn_8006F374(pool, c3);
+        }
+        pool->count = c3;
+    }
+    unsigned long last = pool->count - 1;
+    return fn_8011326C(pool->blocks[last]);
+}
+
+// NONMATCHING: 99.0% saved-register numbering only (ref/obj/pool and the loop offset registers); same instruction stream, logic verified
 extern "C" void* fn_80113E74(LOA_tt_Ref* ref) {
     unsigned long version;
     OBJ* obj;
@@ -391,7 +490,6 @@ extern "C" void* fn_80113E74(LOA_tt_Ref* ref) {
     MTH_tt_TrMatrix sp10;
     char msg[0x200];
     unsigned long i;
-    unsigned long k;
 
     spC = fn_8003101C(lbl_8054DD80, ref, &sp8, 0, 0, -1);
     if (!spC) return 0;
@@ -410,58 +508,7 @@ extern "C" void* fn_80113E74(LOA_tt_Ref* ref) {
     hh->top = top;
     hh->slot[top] = 1;
 
-    // Find a free node in an existing block.
-    OBJPool* pool = (OBJPool*)lbl_8054DD94;
-    char* elem = 0;
-    for (k = 0; k < pool->count; k++) {
-        elem = (char*)fn_8011326C(pool->blocks[k]);
-        if (elem) break;
-    }
-    if (!elem) {
-        unsigned long align = pool->align;
-        unsigned long rem = 0x10 % align;
-        unsigned long pad = rem ? align - rem : 0;
-        unsigned long hdr = pad + 0x10;
-        unsigned long size = hdr + pool->perBlock * 0x9C;
-        char* block = (char*)fn_800401B0(lbl_804A807C, size, align, U32AT(fn_80007368(lbl_804A807C), 0x24));
-        if (block) {
-            U32AT(block, 0x0) = 0;
-            U32AT(block, 0x4) = pool->perBlock;
-            U32AT(block, 0x8) = 0;
-            char* data = block + hdr;
-            PTRAT(block, 0xC) = data ? data : block + 0x10;
-            char* d = (char*)PTRAT(block, 0xC);
-            unsigned long n = pool->perBlock;
-            unsigned long ctr = n - 1;
-            if (ctr > 0) {
-                unsigned long m = 0;
-                do {
-                    U32AT(d, 0) = m + 1;
-                    d += 0x9C;
-                    m++;
-                } while (--ctr != 0);
-            }
-            U32AT(d, 0) = (unsigned long)-1;
-        }
-        int ok;
-        if (pool->blocks == 0 || pool->count == pool->cap) {
-            unsigned long newcap = ((pool->cap * 3) >> 1) + 4;
-            if (newcap > pool->cap * 2) newcap = pool->cap * 2;
-            if (newcap < 4) newcap = 4;
-            ok = fn_8006F374(pool, newcap);
-        } else {
-            ok = 1;
-        }
-        if (ok) {
-            pool->blocks[pool->count] = (unsigned long*)block;
-            unsigned long nc = pool->count + 1;
-            if (nc > pool->cap) fn_8006F374(pool, nc);
-            pool->count = nc;
-        }
-        elem = (char*)fn_8011326C(pool->blocks[pool->count - 1]);
-    }
-    obj = (OBJ*)elem;
-    if (elem) obj = (OBJ*)__ct__3OBJFv(elem);
+    obj = new OBJ;
 
     // Pop the pool id.
     hh = (OBJHeapHdr*)fn_80007368(lbl_804A807C);
@@ -502,11 +549,9 @@ extern "C" void* fn_80113E74(LOA_tt_Ref* ref) {
         if (U8AT(obj, 0x79) != 0) {
             PTRAT(obj, 0x98) = fn_800400DC(lbl_804A807C, U8AT(obj, 0x79) * 2, 1);
             unsigned long j;
-            unsigned long off = 0;
             for (j = 0; j < U8AT(obj, 0x79); j++) {
                 short v = Priv_Readi16__FPPvUcPCc(&spC, 2, 0);
-                *(short*)((char*)PTRAT(obj, 0x98) + off) = v;
-                off += 2;
+                ((short*)PTRAT(obj, 0x98))[j] = v;
             }
         } else {
             PTRAT(obj, 0x98) = 0;
@@ -529,14 +574,11 @@ extern "C" void* fn_80113E74(LOA_tt_Ref* ref) {
     }
     if (version > 3) Priv_ReadDOEf32__FPfPPvUcPCc(0, &spC, 1, 0);
     if (version > 1) {
-        unsigned long c = 0;
-        unsigned long off = 0;
-        do {
+        unsigned long c;
+        for (c = 0; c < 8; c++) {
             unsigned short v = fn_8002CC1C(&spC, 2, 0);
-            U16AT(obj, 0x64 + off) = v;
-            c++;
-            off += 2;
-        } while (c < 8);
+            ((unsigned short*)((char*)obj + 0x64))[c] = v;
+        }
     }
     fn_8002D720(0, &spC, 0x40, 3, 0);
     fn_8002D1D0(&sp10, &spC, 2, 0);
@@ -549,17 +591,15 @@ extern "C" void* fn_80113E74(LOA_tt_Ref* ref) {
 
     // Modifier list: every entry of the loader table (flags bit 28 clear) is handed to its class.
     unsigned long accepted = 0;
-    char* ent = (char*)fn_8003101C(lbl_8054DD80, ref, &sp8, 1, 0, -1);
-    unsigned long off = 0;
+    LoaderEnt* ent = (LoaderEnt*)fn_8003101C(lbl_8054DD80, ref, &sp8, 1, 0, -1);
     for (i = 0; i < sp8; i++) {
-        if (!(U32AT(ent + off, 4) & 0x10000000)) {
-            void* reg = fn_80025A9C(ViD_go_Modifiers, (unsigned short)U32AT(ent + off, 8), 0);
-            if (!reg) reg = fn_80025A9C(ViD_go_Modifiers, 0x11, 0);
-            void* h = PTRAT(reg, 0x18);
+        if (!(ent[i].flags & 0x10000000)) {
+            void* reg = fn_80025A9C(ViD_go_Modifiers, (unsigned short)ent[i].key, 0);
+            reg = reg ? reg : fn_80025A9C(ViD_go_Modifiers, 0x11, 0);
+            MDFClass* h = (MDFClass*)PTRAT(reg, 0x18);
             char* slot = (char*)obj->mods.data + accepted * obj->mods.stride;
-            if (((long (*)(void*, OBJ*, void*, char*))VSlot(h, 0xd4))(h, obj, PTRAT(ent + off, 0), slot)) accepted++;
+            if (h->Load(obj, ent[i].data, slot)) accepted++;
         }
-        off += 0xC;
     }
     obj->mods.count = accepted;
     U32AT(obj, 0x60) = ref->size;
@@ -570,35 +610,35 @@ extern "C" long fn_801145C8(OBJ*, unsigned long, void**) {
     return 1;
 }
 
-// NONMATCHING: 98.6% register allocation of the flag accumulator
 unsigned long OBJ::SymmetrizeIfNeeded(unsigned long a) {
-    unsigned long flag = 1;
-    unsigned long n = mods.count;
     unsigned long i;
+    unsigned long n = mods.count;
+    unsigned long flag = 1;
     for (i = 0; i < n; i++) {
         MDF* m = Elem(i);
-        if (m) flag &= ((unsigned long (*)(void*, unsigned long, unsigned long))VSlot(m, 0x54))(m, a, flags);
+        if (m) flag &= m->Symmetrize(a, flags);
     }
     ((ViD*)lbl_8054DD84)->RemoveObjectFromRayCastOptim(this);
     ((ViD*)lbl_8054DD84)->AddObjectToRayCastOptim(this);
     return flag;
 }
 
-// NONMATCHING: 98.9% loop register allocation
 void OBJ::AfterLoading() {
     if (!(f18 & 0x40000000)) {
         f18 |= 0x40000000;
-        ((void (*)(void*, unsigned long))VSlot(lbl_8054DD84, 0x24))(lbl_8054DD84, 0);
+        ((ViD*)lbl_8054DD84)->v24(0);
         HieAfterLoading();
-        unsigned long n = mods.count;
-        unsigned long i = 0;
-        while (n > i) {
+        unsigned long i;
+        unsigned long n;
+        n = mods.count;
+        i = 0;
+        while (i < n) {
             MDF* m = Elem(i);
             if (!m) {
                 ((ViD*)lbl_8054DD84)->ModifierListRemoveAt(&mods, i);
                 n--;
             } else {
-                ((void (*)(void*))VSlot(m, 0xd8))(m);
+                m->AfterLoading();
                 i++;
             }
         }
@@ -606,37 +646,33 @@ void OBJ::AfterLoading() {
     }
 }
 
-// NONMATCHING: 98.3% loop register allocation
 void OBJ::ComputingPass() {
-    unsigned long n = mods.count;
     unsigned long i;
+    unsigned long n = mods.count;
     for (i = 0; i < n; i++) {
         MDF* m = Elem(i);
-        if (m) ((void (*)(void*))VSlot(m, 0xe0))(m);
+        if (m) m->ComputingPass();
     }
 }
 
-// NONMATCHING: 98.3% loop register allocation
 void OBJ::AfterLoadingPass2() {
-    unsigned long n = mods.count;
     unsigned long i;
+    unsigned long n = mods.count;
     for (i = 0; i < n; i++) {
         MDF* m = Elem(i);
-        if (m) ((void (*)(void*))VSlot(m, 0xdc))(m);
+        if (m) m->AfterLoadingPass2();
     }
 }
 
-// NONMATCHING: 98.3% loop register allocation
 void OBJ::AfterReinitPass() {
-    unsigned long n = mods.count;
     unsigned long i;
+    unsigned long n = mods.count;
     for (i = 0; i < n; i++) {
         MDF* m = Elem(i);
-        if (m) ((void (*)(void*))VSlot(m, 0xe4))(m);
+        if (m) m->AfterReinitPass();
     }
 }
 
-// NONMATCHING: 93.6% vtable load scheduling and the register of the rc fields
 long OBJ::b_RayCast(MTH_tt_Vector3* a, MTH_tt_Vector3* b, ViD_tt_RayCast* rc, float) {
     MDF* cand = rc->f48;
     if (cand) {
@@ -651,7 +687,7 @@ long OBJ::b_RayCast(MTH_tt_Vector3* a, MTH_tt_Vector3* b, ViD_tt_RayCast* rc, fl
     long r31 = 0;
     MDF* c3 = rc->f48;
     if (c3) {
-        if (((long (*)(void*, MTH_tt_Vector3*, MTH_tt_Vector3*, ViD_tt_RayCast*))VSlot(c3, 0x78))(c3, a, b, rc)) {
+        if (c3->RayCast(a, b, rc)) {
             r31 = 1;
             rc->f44 = rc->f48;
             if (rc->f2c & 1) goto done;
@@ -663,12 +699,12 @@ long OBJ::b_RayCast(MTH_tt_Vector3* a, MTH_tt_Vector3* b, ViD_tt_RayCast* rc, fl
     rc->f54 = 0xFFFFFFFFUL;
     rc->f58 = 0xFFFFFFFFUL;
     {
-        unsigned long n = mods.count;
         unsigned long i;
+        unsigned long n = mods.count;
         for (i = 0; i < n; i++) {
             MDF* e = Elem(i);
             if (e && ((ViD*)lbl_8054DD84)->b_TestFilterModifier(e)) {
-                if (((long (*)(void*, MTH_tt_Vector3*, MTH_tt_Vector3*, ViD_tt_RayCast*))VSlot(e, 0x78))(e, a, b, rc)) {
+                if (e->RayCast(a, b, rc)) {
                     r31 = 1;
                     if (rc->f2c & 1) goto done;
                 }
@@ -691,7 +727,7 @@ end:
     return r31;
 }
 
-// NONMATCHING: 90.4% register allocation and vtable load order after the matrix call
+// NONMATCHING: 99.4% saved-register numbering only (loop count r31 / element r30 swapped); same instruction stream
 extern "C" long fn_80114A30(OBJ* o, void* a, void* b, void* c) {
     unsigned long n = o->mods.count;
     unsigned long i;
@@ -699,7 +735,7 @@ extern "C" long fn_80114A30(OBJ* o, void* a, void* b, void* c) {
         MDF* e = o->Elem(i);
         if (e && ((ViD*)lbl_8054DD84)->b_TestFilterModifier(e)) {
             char* m = fn_8006D108(o, 1, 1);
-            if (((long (*)(void*, void*, void*, void*, char*))VSlot(e, 0x7c))(e, a, b, c, m)) return 1;
+            if (e->RayCastMat(a, b, c, m)) return 1;
         }
     }
     return 0;
