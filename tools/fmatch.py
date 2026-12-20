@@ -30,6 +30,7 @@ INDEX = ROOT / "build" / "fmatch_index.json"
 FLAGS_FILE = ROOT / "tools" / "fmatch_flags.json"
 SINIT_MAP = ROOT / "tools" / "sinit_map.json"
 LABEL = re.compile(r'lbl_1_(bss|data|rodata)_([0-9A-F]+)$')
+ADDR_LABEL = re.compile(r'lbl_[0-9A-Fa-f]{8}$')
 
 
 def rename_sinit(obj, src_name):
@@ -332,6 +333,53 @@ def module_data(mod):
     return _MODULE_DATA[mod]
 
 
+_ROBJ = [None, None]  # path of our compiled object, lazily parsed {section index: sorted [(value, name)]} + {name: (shndx, value, sectype)}
+
+
+def _our_symtab():
+    if _ROBJ[1] is None and _ROBJ[0]:
+        import struct
+        d = Path(_ROBJ[0]).read_bytes()
+        shoff, = struct.unpack(">I", d[0x20:0x24])
+        shentsize, shnum = struct.unpack(">HH", d[0x2E:0x32])
+        secs = [struct.unpack(">10I", d[shoff + i * shentsize: shoff + i * shentsize + 40]) for i in range(shnum)]
+        by_sec, by_name = {}, {}
+        for sec in secs:
+            if sec[1] != 2:
+                continue
+            strtab = secs[sec[6]]
+            for off in range(sec[4], sec[4] + sec[5], 16):
+                name, value, size, info, other, shndx = struct.unpack(">IIIBBH", d[off:off + 16])
+                if shndx == 0 or shndx >= len(secs):
+                    continue
+                end = d.index(bytes(1), strtab[4] + name)
+                nm = d[strtab[4] + name:end].decode("latin-1")
+                if nm:
+                    by_sec.setdefault(shndx, []).append((value, nm))
+                    by_name.setdefault(nm, (shndx, value, secs[shndx][1]))
+        for v in by_sec.values():
+            v.sort()
+        _ROBJ[1] = (by_sec, by_name)
+    return _ROBJ[1]
+
+
+def pooled_bss_address(rn, ra):
+    """Our side references uninitialised data through a pool/section symbol + addend (`#pragma pool_data on`).
+    If the object it lands in is a static named by its address (lbl_XXXXXXXX), return that final address."""
+    st = _our_symtab()
+    if not st or rn not in st[1]:
+        return None
+    shndx, value, sectype = st[1][rn]
+    if sectype != 8:  # NOBITS only: initialised data is compared by content elsewhere
+        return None
+    off = value + ra
+    best = None
+    for v, nm in st[0].get(shndx, []):
+        if ADDR_LABEL.match(nm) and v <= off and (best is None or v >= best[0]):
+            best = (v, int(nm[4:], 16))
+    return None if best is None else best[1] + (off - best[0])
+
+
 def const_equivalent(l, r, ldata, rdata, lsyms, rsyms):
     """True if two instructions differ only by relocation target symbols whose data is identical."""
     li, ri = l.get("instruction"), r.get("instruction")
@@ -365,6 +413,14 @@ def const_equivalent(l, r, ldata, rdata, lsyms, rsyms):
         # Same address-named label and same offset: the same final address by construction.
         return True
     lm, rm = LABEL.match(ln), LABEL.match(rn)
+    if ADDR_LABEL.match(ln) and ln != rn:
+        # main.dol: the target names data by address (lbl_XXXXXXXX). Ours may name a neighbouring label of the same
+        # block (objdiff's pooled-reference annotation), or go through a pooled .bss base (`#pragma pool_data on`)
+        # + addend that lands in a static named by its address: equal when both give the same final address.
+        ra = int(rr.get("addend", 0) or 0)
+        ours = int(rn[4:], 16) + ra if ADDR_LABEL.match(rn) else pooled_bss_address(rn, ra)
+        if ours is not None and int(ln[4:], 16) + int(lr.get("addend", 0) or 0) == ours:
+            return True
     if lm and rm:
         # Both sides are address-named labels (ours may be a neighbouring label of the same block, or
         # a pooled reference resolved by objdiff): same section and same final address.
@@ -471,6 +527,8 @@ def cmd_check(args):
             if l and pct < 100.0 and l.get("size") == r.get("size"):
                 ldata = dict(module_data(e["module"])); ldata.update(elf_symbol_bytes(ROOT / e["obj"], _LREST))
                 rdata = elf_symbol_bytes(obj)
+                if _ROBJ[0] != str(obj):
+                    _ROBJ[0], _ROBJ[1] = str(obj), None
                 li, ri = l.get("instructions", []), r.get("instructions", [])
                 bad = [k for k in range(max(len(li), len(ri)))
                        if (li[k] if k < len(li) else {}).get("diff_kind") or (ri[k] if k < len(ri) else {}).get("diff_kind")]

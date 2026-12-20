@@ -255,8 +255,7 @@ extern char MTH_gt_TrMatrixIdentity[0x40];
 // the start of this unit's .bss (0x804C1410..0x804C1470) and the target reaches all four through ONE pooled base register
 // (`#pragma pool_data on`: `addi r31,rBase,0x10` / `0x40`, and `addi r5,r31,0` for the first handle), so they are four
 // separate statics here. The pragma is only active for this function (float literals elsewhere must not be pooled).
-// fmatch cannot equate the pool symbol (`...bss.0`) with `lbl_804C1410`, so the function scores 99.8% although every
-// instruction is identical to the target.
+// fmatch resolves the pool symbol (`...bss.0` + offset) to these address-named statics.
 #pragma pool_data on
 static char lbl_804C1410[0x10];   // handle of the rest-query sphere
 static char lbl_804C1420[0x20];   // rest-query sphere
@@ -266,7 +265,6 @@ static char lbl_804C1450[0x20];   // sphere around the first hit sector
 // Sector pass: the flag bits pick the view (bit 0 enables the sector pass, bit 1 the point / frustum set,
 // bit 2 the far frustum set). The sector list comes from a point query (or a sphere query when that is empty),
 // the sphere query results are filtered by sector byte +0xA, then every listed sector is added to the visible set.
-// NONMATCHING: 99.8% identical code; only the pooled .bss base relocation (`...bss.0` vs lbl_804C1410) differs for fmatch
 void K3D_VisibilityManager::ComputeSectorVisibility() {
     char* self = (char*)this;
     unsigned long F = flags28C;
