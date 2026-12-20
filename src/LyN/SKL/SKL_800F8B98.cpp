@@ -275,7 +275,7 @@ extern "C" void fn_800F901C(SKL* s) {
     fn_800FAA08(s, fn_8006D108(s->p18, 1, 1), v, w);
 }
 
-// NONMATCHING: 99.2% register allocation of the inner-loop list reads (logic verified)
+// NONMATCHING: 99.2% register allocation of the inner-loop list reads (logic verified; target keeps the list base in r6 and the slot in r5, ours r5 and r0; no declaration/statement order changes it)
 extern "C" void fn_800F9098(SKL* s) {
     unsigned long n;
     unsigned long i;
@@ -293,7 +293,8 @@ extern "C" void fn_800F9098(SKL* s) {
             base = l->base;
             OBJ* b = *(OBJ**)(s->p24 + j * s->u28);
             unsigned long off = j * stride;
-            if (b) {
+            if (b == 0) {
+            } else {
                 OBJ::ChangeReference(a, *(OBJ**)(base + off));
             }
         }
@@ -407,16 +408,13 @@ extern "C" void fn_800F959C(SKL* s, unsigned long a) {
     }
 }
 
-// NONMATCHING: 99.9% one register swap in the render-flag setup (logic verified)
 extern "C" void fn_800F960C(SKL* s, unsigned char arg1) {
     unsigned short n;
     unsigned long f4 = s->u4;
     long var4 = 1;
-    if (!(f4 & 0x40)) {
-        if (!(s->p18->flags18 & 0x800)) var4 = 0;
-    }
-    unsigned long r29 = 0;
-    if (var4 && (f4 & 0x8)) r29 = 1;
+    if (((f4 & 0x40) == 0) && ((s->p18->flags18 & 0x800) == 0)) var4 = 0;
+    long r29 = 0;
+    if (var4 != 0 && (f4 & 0x8)) r29 = 1;
     s->vf21();
     if (s->p20) {
         if (arg1 == 2) {
@@ -475,11 +473,10 @@ extern "C" void fn_800F98F0(SKL* s) {
     }
 }
 
-// NONMATCHING: 97.7% loop counter kept as u16 (the target returns the counter register directly; call-argument scheduling differs)
-extern "C" unsigned long fn_800F9960(SKL* s, OBJ* o) {
+extern "C" unsigned short fn_800F9960(SKL* s, OBJ* o) {
     unsigned short i;
     for (i = 0; i < s->u4C; i++) {
-        if (fn_800852EC(s, i) == o) return (unsigned long)i;
+        if (fn_800852EC(s, i) == o) return i;
     }
     return 0xFF;
 }

@@ -51,7 +51,7 @@ extern "C" char* fn_800F6D98(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 99.7% logic and calls verified; pc and self swap r30/r31
+// NONMATCHING: 99.7% logic and calls verified; pc and self swap r30/r31 (no declaration order, type or statement order changes it)
 extern "C" char* fn_800F6E6C(char* pc) {
     char* self = (char*)fn_8007E2C0();
     SKL_RESOLVE();
@@ -62,17 +62,11 @@ extern "C" char* fn_800F6E6C(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 99.0% logic and calls verified; VM pointer-stack pop temporaries scheduled differently
+// NONMATCHING: 99.5% logic and calls verified; the pointer-stack pop now matches, but pc/p/self land in r29/r30/r31 instead of r30/r31/r29
 extern "C" char* fn_800F6F54(char* pc) {
-    char* self;
-    char* p;
-    // pop a pointer from the VM pointer stack
-    long off = lbl_8054DE20;
-    long idx = lbl_8054DE24 - 1;
-    lbl_8054DE20 = off - 8;
-    lbl_8054DE24 = idx;
-    p = (char*)lbl_8054DE1C[idx];
-    self = (char*)fn_8007E2C0();
+    lbl_8054DE20 -= 8;
+    char* p = (char*)lbl_8054DE1C[--lbl_8054DE24];
+    char* self = (char*)fn_8007E2C0();
     SKL_RESOLVE();
     SKL_COPY();
     memcpy(self + 0xE8, p, 8);
@@ -162,13 +156,15 @@ extern "C" long fn_800F7784(void* cur, char* start, char* target) {
     return p != 0;
 }
 
-// NONMATCHING: 99.7% logic and calls verified; pc and cur swap r29/r30
 extern "C" char* fn_800F77A8(char* pc) {
+    long t;
+    char* start;
+    char* cur;
     SKL_RESOLVE();
-    char* cur = *(char**)(SKL_C() + 0x2380C);
+    cur = *(char**)(SKL_C() + 0x2380C);
     SKL_COPY();
-    long t = fn_8007E2C0();
-    char* start = (char*)fn_8007E2C0();
+    t = fn_8007E2C0();
+    start = (char*)fn_8007E2C0();
     fn_8007E434(fn_800F7784(cur, start, (char*)t));
     return pc + 4;
 }
@@ -230,13 +226,15 @@ extern "C" void fn_800F7CDC(void* cur, char* self, long n) {
     }
 }
 
-// NONMATCHING: 99.6% logic and calls verified; pc and cur swap r29/r30
 extern "C" char* fn_800F7D50(char* pc) {
+    long n;
+    char* self;
+    char* cur;
     SKL_RESOLVE();
-    char* cur = *(char**)(SKL_C() + 0x2380C);
+    cur = *(char**)(SKL_C() + 0x2380C);
     SKL_COPY();
-    long n = fn_8007E2C0();
-    char* self = (char*)fn_8007E2C0();
+    n = fn_8007E2C0();
+    self = (char*)fn_8007E2C0();
     fn_800F7CDC(cur, self, n);
     return pc + 4;
 }
