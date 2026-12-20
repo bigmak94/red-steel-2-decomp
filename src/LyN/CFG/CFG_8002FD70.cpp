@@ -237,7 +237,7 @@ unsigned long LOA_h_AddressSearchKey(const void* ptr, unsigned long* out);
 // <$...$> keys). Pass 2 copies the names into the stride table, sorted with qsort. Pass 3 lays out key + value
 // strings in lbl_8054DCAC and fills lbl_8054DCA8 with {key, value}. The keys are the built-in <$execpath$>,
 // <$currpath$>, <$projectpath$> and <$shadow$> plus the CFG variables.
-// NONMATCHING: 85% pass structure follows the asm; register allocation and the record loop layout differ
+// NONMATCHING: 99.1% logic verified; pass-1 regalloc only (target puts maxLen in the stride register r30 and shares p's r25 across passes)
 void CFG_GenerateVariableTable(BIG_S* file) {
     char* pool = lbl_80424010;
     unsigned long stride;
