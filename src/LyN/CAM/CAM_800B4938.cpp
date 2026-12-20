@@ -8,10 +8,33 @@
 #include "LyN/lyn.h"
 
 struct MTH_tt_TrMatrix;
+void MTH_Vec3AddEqual(MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
+void MTH_TrMatrixVec3Transform(MTH_tt_Vector3* out, const MTH_tt_TrMatrix* m, const MTH_tt_Vector3* v);
 struct LOA_tt_Ref { char p0[4]; void* f4; OBJ* f8; };
+
+struct K3D_Zone {                 // 0x64 bytes
+    long type;                    // +0x00 (0..3)
+    float rad0;                   // +0x04
+    float rad1;                   // +0x08
+    long f2C;                     // +0x0C
+    MTH_tt_Vector3 dir;           // +0x10
+    MTH_tt_Vector3 pos;           // +0x1C
+    MTH_tt_Vector3 vec1, vec2, vec3, vec4;   // +0x28 .. +0x57
+    unsigned long flags[3];       // +0x58
+};
+struct K3D_Bank { K3D_Zone zones[0x20]; };   // 0xC80
 
 class K3D {
 public:
+    char pad0[0xD54];
+    K3D_Bank banks[0x20];         // +0xD54
+    unsigned long counts[0x20];   // +0x19D54 zones in use per bank
+    // Fourth zone vector (no symbol of its own: inlined into GZ::Apply). Written with the zone address spelled out
+    // twice and the parameters held in registers across the call, like the original.
+    inline __attribute__((always_inline)) void GZone_SetVec4(unsigned long b, unsigned long z, MTH_tt_TrMatrix* m, MTH_tt_Vector3* v) {
+        MTH_TrMatrixVec3Transform(&banks[b].zones[z].vec4, m, v);
+        MTH_Vec3AddEqual(&banks[b].zones[z].vec4, (const MTH_tt_Vector3*)((char*)m + 0x80));
+    }
     void GZone_SetRadius(unsigned long bank, unsigned long zone, float r);
     void GZone_DirNormalize(unsigned long bank, unsigned long zone, MTH_tt_Vector3* v);
     void GZone_SetVec1(unsigned long bank, unsigned long zone, MTH_tt_TrMatrix* m, MTH_tt_Vector3* v);
@@ -28,7 +51,7 @@ public:
     char p0C[0x0C];
     OBJ* owner;                       // +0x18
     char p1C[4];
-    long kind;                        // +0x20
+    unsigned long kind;               // +0x20
     float rad0;                       // +0x24
     float rad1;                       // +0x28
     long f2C;                         // +0x2C
@@ -78,9 +101,19 @@ extern "C" float f32_RandInter__Fff(float lo, float hi);
 void MTH_Vec3AddEqual(MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
 void MTH_TrMatrixVec3Transform(MTH_tt_Vector3* out, const MTH_tt_TrMatrix* m, const MTH_tt_Vector3* v);
 
-// Virtual slot 0 (vtable word at +8) of a GZ, called with a long argument.
+// Virtual slot 0 (vtable word at +8) of a GZ, called with a long argument (dummy class: a cast function
+// pointer would load the vptr into another register).
+struct GZ_VT {
+    virtual void Dispose(long arg);                    // vtable +0x08
+    virtual void v01(); virtual void v02(); virtual void v03(); virtual void v04(); virtual void v05();
+    virtual void v06(); virtual void v07(); virtual void v08(); virtual void v09(); virtual void v10();
+    virtual void v11(); virtual void v12(); virtual void v13(); virtual void v14(); virtual void v15();
+    virtual void v16(); virtual void v17(); virtual void v18(); virtual void v19(); virtual void v20();
+    virtual void v21(); virtual void v22(); virtual void v23(); virtual void v24();
+    virtual GZ* New(OBJ* owner, MDF* mdf);             // vtable +0x6C (po_GetNewInstance)
+};
 static inline void GZ_VCall0(GZ* self, long arg) {
-    ((void (*)(GZ*, long))(*(void***)self)[2])(self, arg);
+    ((GZ_VT*)self)->Dispose(arg);
 }
 
 // ---- GZ construction, lookup, destruction ----
@@ -126,7 +159,6 @@ GZ* GZ::po_GetNewInstance(OBJ* owner, MDF* mdf) {
     return spo_GetNewGZInstance(owner, mdf);
 }
 
-// NONMATCHING: 91.5% vtable load is scheduled before the argument setup (target loads it from r3 after li r4,1)
 void GZ::Destroy(unsigned long a, unsigned long b) {
     if (b == 0) {
         fn_80120F5C(this);
@@ -141,9 +173,8 @@ extern "C" void* __dt__2GZFv(GZ* self, short del) {
     return self;
 }
 
-// NONMATCHING: 98.5% float copies use f1 as scratch (target uses f0)
 GZ* GZ::po_Duplicate(OBJ* owner, unsigned long a, MDF* mdf) {
-    GZ* node = (GZ*)((void* (*)(GZ*, OBJ*, MDF*))(*(void***)this)[27])(this, owner, mdf);
+    GZ* node = ((GZ_VT*)this)->New(owner, mdf);
     fn_8012107C(this, owner, node, a);
     node->kind = kind;
     node->rad0 = rad0;
@@ -158,13 +189,17 @@ GZ* GZ::po_Duplicate(OBJ* owner, unsigned long a, MDF* mdf) {
     node->f7C = f7C;
     node->f84 = f84;
     node->f88 = f88;
-    MTH_M_VecCopy(&node->pos, &pos);
+    {
+        register float t;
+        register MTH_tt_Vector3* _d = &node->pos;
+        register const MTH_tt_Vector3* _s = &pos;
+        asm { psq_l t, 0(_s), 0, 0; psq_st t, 0(_d), 0, 0; psq_l t, 8(_s), 1, 0; psq_st t, 8(_d), 1, 0 }
+    }
     return node;
 }
 
 // ---- per-frame update ----
 
-// NONMATCHING: 96.0% order of the damping terms (target computes 1-d before f88*d)
 void GZ::ApplyForces() {
     if (flags & 1) {
         f80 = f80 - lbl_8054DBB8;
@@ -172,9 +207,11 @@ void GZ::ApplyForces() {
             f88 = f32_RandInter__Fff(f70, f74);
             f80 = f32_RandInter__Fff(f78, f7C);
         }
+        float cur = f6C;
+        float tgt = f88;
         float d = f84 * lbl_8054DBB8;
-        float r = __fsel(d - 1.0f, f88, (1.0f - d) * f6C + f88 * d);
-        f6C = __fsel(d, r, f6C);
+        float r = __fsel(d - 1.0f, tgt, (1.0f - d) * cur + tgt * d);
+        f6C = __fsel(d, r, cur);
     }
 }
 
@@ -185,65 +222,77 @@ void GZ::Reinit() {
     f6C = r;
 }
 
-static inline char* GZ_Zone(unsigned long bank, unsigned long zone) {
-    return (char*)lbl_8054E178 + bank * 0xc80 + zone * 0x64;
-}
-
-// NONMATCHING: 90.4% stack frame layout (target frame 0xF0, v8 at r1+8) and the K3D base pointer kept in r26/r27 across the case-2 calls
+// The three vectors v18/v24/v30 are the first elements of a four-vector array (stack layout of the original).
+// NONMATCHING: 99.5% callee-saved register numbering of vpos and the case-2 CSE temporaries (r26-r29); logic verified
 void GZ::Apply() {
     MTH_tt_Vector3 v8;
-    MTH_tt_Vector3 v18, v24, v30;
+    MTH_tt_Vector3 va[4];
     char mat[0x90];
+    K3D* k = lbl_8054E178;
     unsigned long zone;
     if (bank >= 0x20) zone = 0;
-    else zone = ((unsigned long*)((char*)lbl_8054E178 + 0x19D54))[bank];
+    else zone = k->counts[bank];
     if (zone >= 0x20) return;
     if (bank >= 0x20) bank = 0x1f;
     ApplyForces();
     MTH_TrMatrixVec3Transform(&v8, (MTH_tt_TrMatrix*)fn_8006D108(owner, 1, 1), &pos);
-    MTH_Vec3AddEqual(&v8, (const MTH_tt_Vector3*)((char*)fn_8006D108(owner, 1, 1) + 0x80));
+    const MTH_tt_Vector3* tr = (const MTH_tt_Vector3*)((char*)fn_8006D108(owner, 1, 1) + 0x80);
+    MTH_Vec3AddEqual(&v8, tr);
     void* m2 = fn_8006D108(owner, 1, 1);
     if ((void*)mat != m2) memcpy(mat, m2, 0x90);
     MTH_tt_Vector3* vpos = (MTH_tt_Vector3*)(mat + 0x80);
-    MTH_M_VecCopy(vpos, &v8);
+    {
+        register const MTH_tt_Vector3* s = &v8;
+        register MTH_tt_Vector3* d = vpos;
+        register float b, a;
+        asm {
+            psq_l a, 0(s), 0, 0
+            psq_l b, 8(s), 1, 0
+            psq_st a, 0(d), 0, 0
+            psq_st b, 8(d), 1, 0
+        }
+    }
 
     switch (kind) {
     case 0:
-        *(long*)(GZ_Zone(bank, zone) + 0xD54) = 0;
+        lbl_8054E178->banks[bank].zones[zone].type = 0;
         lbl_8054E178->GZone_SetRadius(bank, zone, rad0);
         lbl_8054E178->GZone_DirNormalize(bank, zone, (MTH_tt_Vector3*)((char*)fn_8006D108(owner, 1, 1) + 0x60));
         break;
     case 1:
-        *(long*)(GZ_Zone(bank, zone) + 0xD54) = 1;
+        lbl_8054E178->banks[bank].zones[zone].type = 1;
         lbl_8054E178->GZone_SetRadius(bank, zone, rad0);
-        *(float*)(GZ_Zone(bank, zone) + 0xD5C) = rad1;
+        lbl_8054E178->banks[bank].zones[zone].rad1 = rad1;
         lbl_8054E178->GZone_DirNormalize(bank, zone, (MTH_tt_Vector3*)((char*)fn_8006D108(owner, 1, 1) + 0x60));
         break;
     case 2:
-        *(long*)(GZ_Zone(bank, zone) + 0xD54) = 2;
+        lbl_8054E178->banks[bank].zones[zone].type = 2;
         lbl_8054E178->GZone_SetVec1(bank, zone, (MTH_tt_TrMatrix*)mat, &v34);
         lbl_8054E178->GZone_SetVec2(bank, zone, (MTH_tt_TrMatrix*)mat, &v40);
         lbl_8054E178->GZone_SetVec3(bank, zone, (MTH_tt_TrMatrix*)mat, &v4C);
-        MTH_TrMatrixVec3Transform((MTH_tt_Vector3*)(GZ_Zone(bank, zone) + 0xDA0), (MTH_tt_TrMatrix*)mat, &v58);
-        MTH_Vec3AddEqual((MTH_tt_Vector3*)(GZ_Zone(bank, zone) + 0xDA0), vpos);
+        lbl_8054E178->GZone_SetVec4(bank, zone, (MTH_tt_TrMatrix*)mat, &v58);
         break;
     case 3:
-        *(long*)(GZ_Zone(bank, zone) + 0xD54) = 3;
-        fn_80017540(&v18, v34.x, 0.0f, 0.0f);
-        fn_80017540(&v24, 0.0f, v34.y, 0.0f);
-        fn_80017540(&v30, 0.0f, 0.0f, v34.z);
-        lbl_8054E178->GZone_SetVec1(bank, zone, (MTH_tt_TrMatrix*)mat, &v18);
-        lbl_8054E178->GZone_SetVec2(bank, zone, (MTH_tt_TrMatrix*)mat, &v24);
-        lbl_8054E178->GZone_SetVec3(bank, zone, (MTH_tt_TrMatrix*)mat, &v30);
+        lbl_8054E178->banks[bank].zones[zone].type = 3;
+        fn_80017540(&va[0], v34.x, 0.0f, 0.0f);
+        fn_80017540(&va[1], 0.0f, v34.y, 0.0f);
+        fn_80017540(&va[2], 0.0f, 0.0f, v34.z);
+        lbl_8054E178->GZone_SetVec1(bank, zone, (MTH_tt_TrMatrix*)mat, &va[0]);
+        lbl_8054E178->GZone_SetVec2(bank, zone, (MTH_tt_TrMatrix*)mat, &va[1]);
+        lbl_8054E178->GZone_SetVec3(bank, zone, (MTH_tt_TrMatrix*)mat, &va[2]);
         break;
     }
 
-    char* zb = GZ_Zone(bank, zone);
-    *(long*)(zb + 0xD60) = f2C;
-    MTH_M_VecCopy((MTH_tt_Vector3*)(zb + 0xD70), &v8);
-    if (&flags != 0) memcpy(zb + 0xDAC, &flags, 0xC);
-    else memset(zb + 0xDAC, 0, 0xC);
-    ((unsigned long*)((char*)lbl_8054E178 + 0x19D54))[bank] += 1;
+    lbl_8054E178->banks[bank].zones[zone].f2C = f2C;
+    {
+        register float t;
+        register MTH_tt_Vector3* _d = &lbl_8054E178->banks[bank].zones[zone].pos;
+        register const MTH_tt_Vector3* _s = &v8;
+        asm { psq_l t, 0(_s), 0, 0; psq_st t, 0(_d), 0, 0; psq_l t, 8(_s), 1, 0; psq_st t, 8(_d), 1, 0 }
+    }
+    if (&flags != 0) memcpy(lbl_8054E178->banks[bank].zones[zone].flags, &flags, 0xC);
+    else memset(lbl_8054E178->banks[bank].zones[zone].flags, 0, 0xC);
+    lbl_8054E178->counts[bank] += 1;
 }
 
 // Transform by a TrMatrix: out = m * v (paired-single, verbatim: the W=1 loads supply the 1.0 terms).
@@ -350,7 +399,6 @@ extern "C" long fn_800B52E4() {
 
 // ---- resource load callback ----
 
-// NONMATCHING: 98.8% vtable load scheduling in the error path
 GZ* GZ::p_Callback_LoadGZ(LOA_tt_Ref* ref) {
     long cur;
     long h;

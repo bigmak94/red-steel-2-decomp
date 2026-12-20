@@ -26,6 +26,7 @@ extern "C" unsigned long fn_8002CCDC(void* cursor, long kind, long flags, long p
 extern "C" float fn_8002CE54(void* cursor, long kind, long flags);
 extern "C" unsigned long ABGR_u32_Interpol2Colors__FUlUlf(unsigned long c1, unsigned long c2, float t);
 extern "C" void* memset(void* dst, int c, unsigned long n);
+extern "C" void* memset_generic(void* dst, int c, unsigned long n);
 
 // Branch-free min/max (fsel + frsp); macros because an inline function using __fsel is not inlined.
 #define MTH_M_f32_Max(a, b) ((float)__fsel((a) - (b), (a), (b)))
@@ -94,10 +95,7 @@ struct K3D_texpro_photo {
     long f28;                   // 0x28
     short s2c;                  // 0x2C
     short s2e;                  // 0x2E
-    char table[0x20];           // 0x30..0x4F (memset to 0xFF in the constructor, then cleared)
-    long f50;                   // 0x50
-    long f54;                   // 0x54
-    long f58;                   // 0x58
+    long cells[8][8];           // 0x30 picture id per tile (memset to -1, the 3x3 corner holds ids 0..8)
 
     K3D_texpro_photo* po_GetNewInstance(BIG_S* big, K3D_texture* tex);
     unsigned long* pu32_LoadFromBuffer(unsigned long* buf);
@@ -108,12 +106,15 @@ struct K3D_texpro_photo {
 extern "C" void fn_802702D4();
 
 // Virtual slot 0x24 is called only when the object at self+4 has a non-zero word at +4.
-// NONMATCHING: 98.9% register choice for the vtable load (asm reuses r12)
-extern "C" void fn_802702D8(void* self) {
+// Texture provider base seen through its vtable: slot 0x24 (index 7) is the image update hook.
+struct K3D_texpro_vt {
+    virtual void v00(); virtual void v01(); virtual void v02(); virtual void v03(); virtual void v04();
+    virtual void v05(); virtual void v06(); virtual void Update();   // 0x24
+};
+extern "C" void fn_802702D8(K3D_texpro_vt* self) {
     char* sub = (char*)*(void**)((char*)self + 4);
     if (*(long*)(sub + 4) == 0) return;
-    void (*slot)(void*) = (void (*)(void*))((*(void***)self)[0x24 / 4]);
-    slot(self);
+    self->Update();
 }
 
 extern "C" long fn_802702FC() {
@@ -205,10 +206,12 @@ float K3D_texpro_perlin::Noise(long x, long y) {
 
 // Cosine interpolation between a and b (t in [0, 1]). cos(pi*t) uses the engine's range-folded polynomial
 // cosine (Taylor series in x^2 on [0, pi/2]), written in place.
-#define K3D_CosPoly(u) r = ((((r * (u) + k1) * (u) - k2) * (u) + k3) * (u) - k4) * (u) + k5
+#define K3D_CosPoly(u) r = r * (u) + k1; r = r * (u) - k2; r = r * (u) + k3; r = r * (u) - k4; r = r * (u) + k5
 
-// NONMATCHING: 95.2% register allocation of the polynomial accumulator (target keeps it in f9); logic verified
-extern "C" float fn_80270624(float a, float b, float t) {
+// The accumulator r stays in one register in the original (no live-range splitting): opt_lifetimes off.
+#pragma push
+#pragma opt_lifetimes off
+extern "C" float fn_80270624(void* self, float a, float b, float t) {
     float k1, k2, k3, k4, k5, r;
     float x = 3.1415927f * t;
     if (x < 0.0f) x = -x;
@@ -241,33 +244,34 @@ extern "C" float fn_80270624(float a, float b, float t) {
     float w = 0.5f * (1.0f - r);
     return a * (1.0f - w) + b * w;
 }
+#pragma pop
 
-// NONMATCHING: 96.8% argument register order around the four Noise calls
+// fn_80270624 is a member function in the original (this passed in r3, unused).
 float K3D_texpro_perlin::InterpolateNoise(float x, float y) {
     long ix = (long)x;
-    long iy = (long)y;
     float fx = x - (float)ix;
+    long iy = (long)y;
     float fy = y - (float)iy;
     float n00 = Noise(ix, iy);
     float n10 = Noise(ix + 1, iy);
     float n01 = Noise(ix, iy + 1);
     float n11 = Noise(ix + 1, iy + 1);
-    float top = fn_80270624(n00, n10, fx);
-    float bottom = fn_80270624(n01, n11, fx);
-    return fn_80270624(top, bottom, fy);
+    float top = fn_80270624(this, n00, n10, fx);
+    float bottom = fn_80270624(this, n01, n11, fx);
+    return fn_80270624(this, top, bottom, fy);
 }
 
-// NONMATCHING: 97.6% loop-carried amp/freq update order
 float K3D_texpro_perlin::PerlinNoise(long x, long y) {
-    float sum = 0.0f;
-    float f = freq;
-    float a = amp;
+    float sum, a, f;
+    f = freq;
+    a = amp;
+    sum = 0.0f;
     for (unsigned long i = 0; i < octaves; i++) {
         float px = ((float)x * f) / scale;
         float py = ((float)y * f) / scale;
         float n = InterpolateNoise(px, py);
         sum = a * n + sum;
-        f = f * 2.0f;
+        f *= 2.0f;
         a = a * persist;
     }
     return sum;
@@ -308,7 +312,6 @@ const char* K3D_texpro_perlin::GetName() const {
 }
 
 // Photo texture: constructor (base ctor, vtable, defaults, then the table fill).
-// NONMATCHING: 92.9% stores scheduled differently (200 vs 196 bytes)
 extern "C" void* fn_80270BF4(void* self) {
     K3D_texpro_photo* p = (K3D_texpro_photo*)self;
     fn_80270264(self);
@@ -323,16 +326,16 @@ extern "C" void* fn_80270BF4(void* self) {
     p->f28 = 0;
     p->s2c = 3;
     p->s2e = 3;
-    memset((char*)p + 0x30, -1, 0x100);
-    *(long*)((char*)p + 0x30) = 0;
-    *(long*)((char*)p + 0x34) = 1;
-    *(long*)((char*)p + 0x38) = 2;
-    p->f50 = 3;
-    p->f54 = 4;
-    p->f58 = 5;
-    *(long*)((char*)p + 0x70) = 6;
-    *(long*)((char*)p + 0x74) = 7;
-    *(long*)((char*)p + 0x78) = 8;
+    memset_generic(p->cells, -1, 0x100);
+    p->cells[0][0] = 0;
+    p->cells[0][1] = 1;
+    p->cells[0][2] = 2;
+    p->cells[1][0] = 3;
+    p->cells[1][1] = 4;
+    p->cells[1][2] = 5;
+    p->cells[2][0] = 6;
+    p->cells[2][1] = 7;
+    p->cells[2][2] = 8;
     return self;
 }
 

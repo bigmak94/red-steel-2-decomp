@@ -59,7 +59,7 @@ extern "C" char* fn_800E8D98(char* pc) {
 }
 
 // fn_800E8E0C is defined after its caller fn_800E8E70: the target calls it (bl), and defined first it would be inlined.
-extern "C" void fn_800E8E0C(long id, unsigned long set, unsigned long clear);
+extern "C" void fn_800E8E0C(long id, unsigned long set, long clear);
 
 extern "C" char* fn_800E8E70(char* pc) {
     long id, set, clear;
@@ -70,11 +70,10 @@ extern "C" char* fn_800E8E70(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 93% target keeps the flag load before the nor of ~clear (andc here); logic verified
 // flags = (flags & ~clear) | set
-extern "C" void fn_800E8E0C(long id, unsigned long set, unsigned long clear) {
+extern "C" void fn_800E8E0C(long id, unsigned long set, long clear) {
     CAM_View* view = CAM_ViewGet(id);
-    view->flags = view->flags & ~clear;
+    view->flags &= ~clear;
     CAM_ViewGet(id)->flags |= set;
 }
 

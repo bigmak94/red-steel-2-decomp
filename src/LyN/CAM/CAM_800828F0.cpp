@@ -18,10 +18,10 @@ extern "C" char* fn_80082920(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 96.8% register allocation (index and count registers swapped)
 extern "C" long fn_80082954() {
     UNI_* u = (UNI_*)lbl_8054DD84;
-    unsigned long i = u->index + 1;
+    unsigned long i = u->index;
+    i += 1;
     u->index = i;
     u = (UNI_*)lbl_8054DD84;
     if (i < u->count) return u->list[i];

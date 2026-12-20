@@ -49,9 +49,8 @@ extern "C" void fn_8008059C(MTH_tt_Vector3* v);
 extern "C" void fn_800791FC(void* universe, MTH_tt_Vector3* a, MTH_tt_Vector3* b);
 extern "C" void fn_8006C02C(void* universe);
 
-// NONMATCHING: 99.8% register allocation of the two local vectors
 extern "C" char* fn_8008289C(char* pc) {
-    MTH_tt_Vector3 a, b;
+    MTH_tt_Vector3 b, a;
     fn_8008059C(&a);
     fn_8008059C(&b);
     fn_800791FC(lbl_8054DD84, &b, &a);
