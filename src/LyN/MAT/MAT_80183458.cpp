@@ -4,8 +4,7 @@
 #include "LyN/lyn.h"
 
 struct MTH_tt_Box;
-struct Universe_ { char pad[0x0c]; void* x0c; };
-extern Universe_* lbl_8054DD84;                                  // universe
+extern void* lbl_8054DD84;                                       // universe
 extern void* lbl_8054DDF0;                                       // engine state; the anim slot pair is at +0x2380C
 extern char lbl_804A807C[0x480];                                 // engine heap
 
@@ -20,7 +19,7 @@ extern "C" void fn_8022F37C(void* p);
 extern "C" unsigned long fn_8022F514(void* p);
 extern "C" void* fn_80267530(void* self, unsigned long key);
 extern "C" long LOA_pt_KeySearchRealAddress__FUlUl(unsigned long key, unsigned long idx);
-extern "C" void* fn_80076DE4(Universe_* u, void* pool, unsigned long index, unsigned long gen);
+extern "C" unsigned long fn_80076DE4(void* universe, void* table, unsigned short type, unsigned long index);  // ViD::po_ModifierGetByType
 
 struct VIS;
 struct TBO { void* b_GetAABox(MTH_tt_Box* box, unsigned long flags); };
@@ -246,15 +245,15 @@ K3D_material_atomic* MATANIM_CreateGlobalAnim_C(long key, long idx) {
 // Defined after its caller fn_80183990: the target calls it out of line (bl).
 K3D_material_atomic* MATANIM_CreateInstanceAnim_C(VIS* vis, long idx);
 
-// NONMATCHING: 91% register allocation (pc/idx and the lbl_8054DDF0 base); calls, slots and flags match
 extern "C" char* fn_80183990(char* pc) {
     long idx = fn_8007E2C0();
-    unsigned long v = *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c);
+    char* s_ = (char*)lbl_8054DDF0 + 0x20000;
+    unsigned long v = *(unsigned long*)(s_ + 0x380c);
     if (v & 1) {
         if (v & 0x10000) {
-            *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, (char*)lbl_8054DD84->x0c + 0x18, (v & 0xFFFF0000) >> 17, (unsigned short)((v & 0xFFFF) >> 1));
+            *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DD84 + 0xc) + 0x18, (v & 0xffff0000) >> 17, (unsigned short)((v & 0xffff) >> 1));
         } else {
-            *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DDF0 + 0x20000 + 0x3804) + 0x2c, (v & 0xFFFF0000) >> 17, (unsigned short)((v & 0xFFFF) >> 1));
+            *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)(s_ + 0x3804) + 0x2c, (v & 0xffff0000) >> 17, (unsigned short)((v & 0xffff) >> 1));
         }
     }
     VIS* cur = (VIS*)*(void**)((char*)lbl_8054DDF0 + 0x2380c);

@@ -50,7 +50,6 @@ extern "C" void fn_800EF8A0() {
     }
 }
 
-// NONMATCHING: 98% block-advance step is scheduled differently (target keeps size+0xC in r0 for both updates)
 extern "C" void fn_800EF904(long mode) {
     if (mode == 4) {
         fn_800EF854();
@@ -67,8 +66,9 @@ extern "C" void fn_800EF904(long mode) {
     while ((unsigned long)rem > 12) {
         if (p->w0 != 0xFFFFFFFF && *(unsigned long*)(lbl_804B2768 + 0x24) != 0)
             fn_800D162C(lbl_804B2768, p->w0, p->w4, p->size, (char*)p + 0xC);
-        rem -= p->size + 0xC;
-        p = (SAV_Blk*)((char*)p + p->size + 0xC);
+        long step = p->size + 0xC;
+        rem -= step;
+        p = (SAV_Blk*)((char*)p + step);
     }
     p = (SAV_Blk*)fn_80020BBC((unsigned long*)&count);
     rem = count;

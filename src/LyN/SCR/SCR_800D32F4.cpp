@@ -45,10 +45,9 @@ unsigned long* SCR_eval_KEYWORD_intneg(unsigned long* pc) {
     return pc + 1;
 }
 
-// NONMATCHING: 99.2% fcmpu operand order and lfs placement differ (logic verified)
 unsigned long* SCR_eval_KEYWORD_floatnot(unsigned long* pc) {
     float f = fn_8007F238();
-    fn_8007F298((float)(unsigned long)!(0.0f != f));
+    fn_8007F298((float)(unsigned long)!f);
     return pc + 1;
 }
 
@@ -120,18 +119,18 @@ unsigned long* SCR_eval_KEYWORD_floatminus(unsigned long* pc) {
     return pc + 1;
 }
 
-// NONMATCHING: 99.5% fadds operand registers swapped (logic verified)
 unsigned long* SCR_eval_KEYWORD_floatplus(unsigned long* pc) {
     float v = fn_8007F238();
-    v = v + fn_8007F238();
+    float w = fn_8007F238();   // named temporary: the target adds the second pop to the first (fadds f0,f1,f0)
+    v = w + v;
     SCR_Push_4(&v);
     return pc + 1;
 }
 
-// NONMATCHING: 99.5% fmuls operand registers swapped (logic verified)
 unsigned long* SCR_eval_KEYWORD_floatmul(unsigned long* pc) {
     float v = fn_8007F238();
-    v = v * fn_8007F238();
+    float w = fn_8007F238();
+    v = w * v;
     SCR_Push_4(&v);
     return pc + 1;
 }

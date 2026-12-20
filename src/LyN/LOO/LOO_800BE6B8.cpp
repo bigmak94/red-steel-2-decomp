@@ -4,13 +4,12 @@
 
 struct MSSG { char p0[0x20]; char* base; unsigned long stride; char p28[4]; unsigned long count; };   // record array
 struct MSSG_tt_Struct_ { char p0[8]; void* owner; char p10[0x9c - 0x0c]; };                          // 0x9C record
-struct LOO_Universe { char pad[0x0c]; void* x0c; };
 
-extern LOO_Universe* lbl_8054DD84;                 // universe
+extern void* lbl_8054DD84;                         // universe
 extern void* lbl_8054DDF0;                         // engine state pointer; slot pairs at +0x20000 (see BVO_8017DF88)
 extern void* lbl_8054DE1C;                         // pointer stack base
 extern long lbl_8054DE24;                          // pointer stack count
-extern "C" void* fn_80076DE4(void* u, void* pool, unsigned long index, unsigned long gen);   // resolves a handle
+extern "C" unsigned long fn_80076DE4(void* universe, void* table, unsigned short type, unsigned long index);   // ViD::po_ModifierGetByType
 extern "C" long fn_8007E2C0();                     // pop long
 extern "C" void* fn_8007E2EC();                    // pop pointer
 extern "C" void fn_8007E434(long v);               // push long
@@ -27,9 +26,8 @@ void MSSG_Push_C(MSSG* self, MSSG_tt_Struct_* st, long n);
 void MSSG_PopFirst_C(MSSG* self, MSSG_tt_Struct_* out);
 
 // Takes the current slot of the pair (resolving a handle first) into cur and advances the pair.
-#define LOO_SLOT_TAKE(dst) {     char* ep = (char*)lbl_8054DDF0 + 0x20000;     unsigned long v = *(unsigned long*)(ep + 0x380c);     if (v & 1) {         if (v & 0x10000) {             *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, (char*)lbl_8054DD84->x0c + 0x18, (v & 0xFFFF0000) >> 17, (unsigned short)((v & 0xFFFF) >> 1));         } else {             *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)(ep + 0x3804) + 0x2c, (v & 0xFFFF0000) >> 17, (unsigned short)((v & 0xFFFF) >> 1));         }     }     dst = *(void**)((char*)lbl_8054DDF0 + 0x2380c);     *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = *(unsigned long*)((char*)lbl_8054DDF0 + 0x23810); }
+#define LOO_SLOT_TAKE(dst) {     char* ep = (char*)lbl_8054DDF0 + 0x20000;     unsigned long v = *(unsigned long*)(ep + 0x380c);     if (v & 1) {         if (v & 0x10000) {             *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DD84 + 0xc) + 0x18, (v & 0xFFFF0000) >> 17, (unsigned short)((v & 0xFFFF) >> 1));         } else {             *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)(ep + 0x3804) + 0x2c, (v & 0xFFFF0000) >> 17, (unsigned short)((v & 0xFFFF) >> 1));         }     }     dst = *(void**)((char*)lbl_8054DDF0 + 0x2380c);     *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = *(unsigned long*)((char*)lbl_8054DDF0 + 0x23810); }
 
-// NONMATCHING: 91% slot-take block register/CSE order (logic verified)
 extern "C" char* fn_800BE6B8(char* pc) {
     void* cur;
     LOO_SLOT_TAKE(cur);
@@ -38,7 +36,6 @@ extern "C" char* fn_800BE6B8(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 91% slot-take block register/CSE order (logic verified)
 extern "C" char* fn_800BE7AC(char* pc) {
     void* cur;
     LOO_SLOT_TAKE(cur);
@@ -60,7 +57,6 @@ extern "C" void fn_800BE888(MSSG* self, unsigned long idx, void* dst) {
     }
 }
 
-// NONMATCHING: 91.5% slot-take block register/CSE order (logic verified)
 extern "C" char* fn_800BE8C4(char* pc) {
     void* cur;
     LOO_SLOT_TAKE(cur);
@@ -79,7 +75,6 @@ extern "C" void fn_800BE9AC(MSSG* self, unsigned long idx, void* dst) {
     }
 }
 
-// NONMATCHING: 91% slot-take block register/CSE order (logic verified)
 extern "C" char* fn_800BE9E8(char* pc) {
     void* cur;
     LOO_SLOT_TAKE(cur);
@@ -89,7 +84,6 @@ extern "C" char* fn_800BE9E8(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 92% slot-take block register/CSE order (logic verified)
 extern "C" char* fn_800BEACC(char* pc) {
     void* cur;
     LOO_SLOT_TAKE(cur);
@@ -100,16 +94,16 @@ extern "C" char* fn_800BEACC(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 99% search loop register choice (bdnz form)
 extern "C" long fn_800BEBBC(MSSG* self, unsigned long key) {
     unsigned long i;
+    unsigned long v;
     for (i = 0; i < self->count; i++) {
-        if (*(unsigned long*)((char*)self->base + i * self->stride) == key) return i;
+        v = *(unsigned long*)((char*)self->base + i * self->stride);
+        if (v == key) return i;
     }
     return -1;
 }
 
-// NONMATCHING: 91% slot-take block register/CSE order (logic verified)
 extern "C" char* fn_800BEC00(char* pc) {
     void* cur;
     LOO_SLOT_TAKE(cur);
@@ -133,13 +127,15 @@ extern "C" void fn_800BED28(long a, unsigned long key, unsigned long gen, MSSG_t
     }
 }
 
-// NONMATCHING: 98% pop result register allocation
 extern "C" char* fn_800BED9C(char* pc) {
-    long p1 = fn_8007E2C0();
-    void* p2 = fn_8007E2EC();
-    long p3 = fn_8007E2C0();
-    long p4 = fn_8007E2C0();
-    long p5 = fn_8007E2C0();
+    long p5, p4, p3;
+    void* p2;
+    long p1;
+    p1 = fn_8007E2C0();
+    p2 = fn_8007E2EC();
+    p3 = fn_8007E2C0();
+    p4 = fn_8007E2C0();
+    p5 = fn_8007E2C0();
     fn_800BED28(p5, p4, p3, (MSSG_tt_Struct_*)p2, p1);
     return pc + 4;
 }
@@ -163,14 +159,17 @@ extern "C" void fn_800BEE40(char* pool, long idx, unsigned long gen, MSSG_tt_Str
     }
 }
 
-// NONMATCHING: 99% pool-stack pop register allocation
 extern "C" char* fn_800BEECC(char* pc) {
-    char* pool = *(char**)((char*)lbl_8054DDF0 + 0x23804);
+    char* pool;
+    long p3, p4;
+    void* p2;
+    long p1;
+    pool = *(char**)((char*)lbl_8054DDF0 + 0x23804);
     *(void**)((char*)lbl_8054DDF0 + 0x23804) = *(void**)((char*)lbl_8054DDF0 + 0x23808);
-    long p1 = fn_8007E2C0();
-    void* p2 = fn_8007E2EC();
-    long p3 = fn_8007E2C0();
-    long p4 = fn_8007E2C0();
+    p1 = fn_8007E2C0();
+    p2 = fn_8007E2EC();
+    p3 = fn_8007E2C0();
+    p4 = fn_8007E2C0();
     fn_800BEE40(pool, p4, p3, (MSSG_tt_Struct_*)p2, p1);
     return pc + 4;
 }
@@ -184,7 +183,6 @@ void MSSG_PopFirst_C(MSSG* self, MSSG_tt_Struct_* out) {
     }
 }
 
-// NONMATCHING: 91% slot-take block register/CSE order (logic verified)
 extern "C" char* fn_800BEFA0(char* pc) {
     void* cur;
     LOO_SLOT_TAKE(cur);
@@ -194,7 +192,6 @@ extern "C" char* fn_800BEFA0(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 90.5% slot-take block register/CSE order (logic verified)
 extern "C" char* fn_800BF07C(char* pc) {
     void* cur;
     LOO_SLOT_TAKE(cur);

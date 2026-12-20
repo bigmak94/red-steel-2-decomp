@@ -5,7 +5,7 @@
 // TOOarr: +0x0 data, +0x4 stride, +0xC count.
 #include "LyN/lyn.h"
 
-struct MTH_tt_TrMatrix { float m[12]; };
+struct MTH_tt_TrMatrix { char pad[0x90]; };   // 0x90 bytes (see MTH_TrMatrixInvert: Matrix44 at +0x40, vector at +0x80, flag +0x8C)
 struct WOR;
 struct LOA_tt_Ref { char p0[4]; unsigned long x4; OBJ* x8; };
 struct TOOarr { void* data; unsigned long stride; unsigned long x8; unsigned long count; };
@@ -112,8 +112,9 @@ GRP::GRP() {
 }
 
 // Calls the virtual slot 0x8 (deleting dtor) of an object: vptr loaded after the arguments, as the asm does.
+struct GRP_VDel { virtual void del(short); };   // vtable slot 0x8 (deleting destructor)
 static inline void GRP_VDelete(void* p) {
-    ((void (*)(void*, short))(*(void**)((char*)*(void**)p + 0x8)))(p, 1);
+    ((GRP_VDel*)p)->del(1);
 }
 
 // ---- 0x800B0824: GRP::spo_GetNewGRPInstance(OBJ* owner, MDF* mdf) (static): reuses mdf, else pool-allocates
@@ -142,7 +143,6 @@ GRP* GRP::po_GetNewInstance(OBJ* owner, MDF* mdf) {  // non-static: r3 is the un
     return g;
 }
 
-// NONMATCHING: 96.3% vptr load of the virtual dtor scheduled before the argument moves (logic verified)
 // ---- 0x800B0904: GRP::Destroy(unsigned long a1, unsigned long a2)
 void GRP::Destroy(unsigned long a1, unsigned long a2) {
     if (a2 == 0 && refs != 0) {
@@ -189,10 +189,18 @@ unsigned long GRP::u32_GetAbleFlags() {
     return flags;
 }
 
-// NONMATCHING: 99.0% register allocation of the matrix temporaries (logic verified)
+// NONMATCHING: 99.3% n/c callee-saved pair (r30/r31) swapped; frame, slots and calls match (logic verified)
 // ---- 0x800B0AC0: GRP::po_Duplicate(OBJ* parent, unsigned long flags, MDF* mdf)
+struct GRP_VNew {   // dummy class with filler virtuals up to the slot 0x6C (= 8 + 4 * 25): po_GetNewInstance
+    virtual void f0(); virtual void f1(); virtual void f2(); virtual void f3(); virtual void f4();
+    virtual void f5(); virtual void f6(); virtual void f7(); virtual void f8(); virtual void f9();
+    virtual void f10(); virtual void f11(); virtual void f12(); virtual void f13(); virtual void f14();
+    virtual void f15(); virtual void f16(); virtual void f17(); virtual void f18(); virtual void f19();
+    virtual void f20(); virtual void f21(); virtual void f22(); virtual void f23(); virtual void f24();
+    virtual GRP* f25(OBJ*, MDF*);
+};
 OBJ* GRP::po_Duplicate(OBJ* parent, unsigned long flags, MDF* mdf) {
-    GRP* n = (GRP*)((GRP* (*)(void*, OBJ*, MDF*))(*(void**)((char*)vt + 0x6C)))(this, parent, mdf);
+    GRP* n = ((GRP_VNew*)this)->f25(parent, mdf);
     n->refs = refs;
     n->x38 = flags;
     if (refs != 0) {
@@ -201,8 +209,8 @@ OBJ* GRP::po_Duplicate(OBJ* parent, unsigned long flags, MDF* mdf) {
     for (unsigned long i = 0; i < children.count; i++) {
         OBJ* c = GRP_Child(this, i);
         if (c != 0) {
-            MTH_tt_TrMatrix m0;
             MTH_tt_TrMatrix m1;
+            MTH_tt_TrMatrix m0;
             MTH_TrMatrixInvert(&m1, fn_8006D108(owner, 1, 1));
             MTH_TrMatrixMul(&m0, fn_8006D108(c, 1, 1), &m1);
             MTH_TrMatrixMul(&m1, &m0, fn_8006D108(parent, 1, 1));
@@ -215,7 +223,7 @@ OBJ* GRP::po_Duplicate(OBJ* parent, unsigned long flags, MDF* mdf) {
     return (OBJ*)n;
 }
 
-// NONMATCHING: 98.4% loop register allocation (count/index swapped) (logic verified)
+// NONMATCHING: 98.4% loop registers: target has i=r31 n=r30 c=r29, ours c=r31 i=r29 (logic verified)
 // ---- 0x800B0C00: GRP::Reinit()
 void GRP::Reinit() {
     fn_801210A4(this);
@@ -289,10 +297,17 @@ void GRP::ChangeControlRender(unsigned long a) {
     }
 }
 
-// NONMATCHING: 95.9% clrlwi emitted before the virtual call (the asm passes r4 untouched) (logic verified)
 // ---- 0x800B0E60: GRP::UpdateRenderState(unsigned char a)
+// Slot 0x5C (= 8 + 4 * 21) is a no-arg virtual (empty blr in the base, see ACT_80088D68.cpp vf21): r4 is not passed on.
+struct GRP_VURS {   // dummy class with filler virtuals up to the slot
+    virtual void f0(); virtual void f1(); virtual void f2(); virtual void f3(); virtual void f4();
+    virtual void f5(); virtual void f6(); virtual void f7(); virtual void f8(); virtual void f9();
+    virtual void f10(); virtual void f11(); virtual void f12(); virtual void f13(); virtual void f14();
+    virtual void f15(); virtual void f16(); virtual void f17(); virtual void f18(); virtual void f19();
+    virtual void f20(); virtual void f21();
+};
 void GRP::UpdateRenderState(unsigned char a) {
-    ((void (*)(void*, unsigned char))(*(void**)((char*)vt + 0x5C)))(this, a);
+    ((GRP_VURS*)this)->f21();
     if ((unsigned char)a == 2) {
         for (unsigned long i = 0; i < children.count; i++) {
             OBJ* c = GRP_Child(this, i);
@@ -351,7 +366,6 @@ extern "C" long fn_800B1048(GRP* self, void* list, void* box) {
     return fn_800B3DCC((char*)self + 0x24, list, box);
 }
 
-// NONMATCHING: 95.7% temporaries for the element address and the owner slot (logic verified)
 // ---- 0x800B1050: GRP::p_Callback_LoadGRP(LOA_tt_Ref* ref) (static LOA load callback)
 GRP* GRP::p_Callback_LoadGRP(LOA_tt_Ref* ref) {
     void* cur;
@@ -385,11 +399,7 @@ GRP* GRP::p_Callback_LoadGRP(LOA_tt_Ref* ref) {
                 fn_8002CCDC(&cur, 2, 0, 0);
                 g->children.count = g->children.count + 1;
                 void* elem = (char*)g->children.data + (g->children.count - 1) * g->children.stride;
-                void* ownerv = 0;
-                if (ref->x8 != 0) {
-                    ownerv = *(void**)((char*)ref->x8 + 0x80);
-                }
-                fn_800312A4(a, elem, (void*)fn_80113E74, ownerv, 0);
+                fn_800312A4(a, elem, (void*)fn_80113E74, ref->x8 != 0 ? *(void**)((char*)ref->x8 + 0x80) : 0, 0);
             }
         }
         fn_8002D720(0, &cur, 0x40, 3, 0);
