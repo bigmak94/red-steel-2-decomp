@@ -189,9 +189,13 @@ struct K3D {
 // Render targets (flag 0x8) get an empty RGBA8 image of the texture size. Other textures copy their mip chain
 // (from the first mip level t->u24) into one 32-byte aligned block (or take over the source block when the source
 // owns exactly the needed levels, flag 2), then set wrap modes, filters, LOD range and LOD bias.
-// NONMATCHING: 99.7% the two block-local variables of the render-target path (obj, size) take r26/r27 where the target
-// has r21/r26, and the final obj / address-mode temporaries take r25/r28 where it has r31/r22 (logic verified)
+// NONMATCHING: 99.8% only the block-local obj of the render-target path takes r27 where the target has r21 (logic
+// verified). The render-target size, the final obj and the wrapT address mode are function-level locals declared
+// first: that gives the target's r26 / r31 / r22.
 void K3D_S::TexLoad(K3D_texture* t) {
+    long wrapTm;
+    void* finalObj;
+    unsigned long rtSize;
     unsigned long size;
     unsigned short w;
     unsigned short h;
@@ -204,8 +208,8 @@ void K3D_S::TexLoad(K3D_texture* t) {
     t->handle20 = -1;
     if (fl & 0x8) {
         void* obj = fn_800400DC(lbl_804A807C, 0x20, fn_80007368(lbl_804A807C)->owner);
-        unsigned long size = GXGetTexBufferSize(t->width, t->height, 6, 0, 0);
-        t->extra18 = fn_800401B0(lbl_804A807C, size, 0x20, fn_80007368(lbl_804A807C)->owner);
+        rtSize = GXGetTexBufferSize(t->width, t->height, 6, 0, 0);
+        t->extra18 = fn_800401B0(lbl_804A807C, rtSize, 0x20, fn_80007368(lbl_804A807C)->owner);
         t->SetFlags(0x800, 0);
         LockDisplay();
         GXInitTexObj(obj, t->extra18, t->width, t->height, 6, AddrMode(t->wrapS), AddrMode(t->wrapT), 0);
@@ -288,9 +292,10 @@ void K3D_S::TexLoad(K3D_texture* t) {
     }
 
     DCFlushRange(t->extra18, size);
-    void* obj = fn_800400DC(lbl_804A807C, 0x20, fn_80007368(lbl_804A807C)->owner);
+    finalObj = fn_800400DC(lbl_804A807C, 0x20, fn_80007368(lbl_804A807C)->owner);
     LockDisplay();
-    GXInitTexObj(obj, t->extra18, w, h, fmt, AddrMode(t->wrapS), AddrMode(t->wrapT), 1);
+    wrapTm = AddrMode(t->wrapT);
+    GXInitTexObj(finalObj, t->extra18, w, h, fmt, AddrMode(t->wrapS), wrapTm, 1);
     float maxLod = (float)levels - 1.0f;
     if (levels > 1) {
         long minF;
@@ -323,12 +328,12 @@ void K3D_S::TexLoad(K3D_texture* t) {
         } else {
             bias = lbl_8054E110;
         }
-        GXInitTexObjLOD(obj, minF, magF, 0.0f, maxLod, bias, clamp, 1, aniso);
+        GXInitTexObjLOD(finalObj, minF, magF, 0.0f, maxLod, bias, clamp, 1, aniso);
     } else {
-        GXInitTexObjLOD(obj, 1, 1, 0.0f, 0.0f, 0.0f, 0, 0, 0);
+        GXInitTexObjLOD(finalObj, 1, 1, 0.0f, 0.0f, 0.0f, 0, 0, 0);
     }
     UnlockDisplay();
-    t->data = obj;
+    t->data = finalObj;
 }
 
 // ---- AddrMode(unsigned char): address mode 1 -> 1, 2 -> 2, else 0 ----
@@ -422,9 +427,9 @@ extern "C" void fn_8027EC5C() {}
 extern "C" void fn_8027EC60() {}
 
 // ---- K3D_S::TexPostRenderTo(unsigned long, unsigned long, K3D_texture*): copy the framebuffer into a texture ----
-// NONMATCHING: 99.6% stack slots of the GXColor local and its by-value copy swapped (logic verified)
+// NONMATCHING: 99.9% the stack slots of the GXColor local and of its by-value copy are swapped (logic verified);
+// declaring col with its initialiser (not at the top) gives the target's registers
 void K3D_S::TexPostRenderTo(unsigned long a, unsigned long b, K3D_texture* t) {
-    _GXColor col;
     if (t == 0) return;
     void* obj = t->data;
     if (obj == 0) return;
@@ -461,7 +466,7 @@ void K3D_S::TexPostRenderTo(unsigned long a, unsigned long b, K3D_texture* t) {
     } else {
         clr = ((ViD*)lbl_8054DD84)->pt_GetActiverRenderParams(0)->u4;
     }
-    *(unsigned long*)&col = clr;
+    _GXColor col = *(_GXColor*)&clr;
 
     s = lbl_8054E1C8;
     if (clr != *(unsigned long*)&s->color || s->zclear != 0xFFFFFF) {
@@ -604,18 +609,19 @@ long K3D::GZone_GetForMatrixTransform(K3D_tt_GZone* dst, unsigned long idx, unsi
 
 // ---- K3D::GZone_GetForMatrix: collect the zones of one bank whose flags pass both masks ----
 // (flag != 0 keeps only zones with bit 0 of +0x58 set, flag == 0 only those without it)
-// NONMATCHING: 99.1% zone pointer / flags registers swapped (logic verified)
+// The zone address stays an expression (&zones[i]) and only the flags word is a named local: a named zone
+// pointer takes the flags register of the original.
 long K3D::GZone_GetForMatrix(K3D_tt_GZone** out, unsigned long idx, unsigned long maskA, unsigned long maskB,
                              MTH_tt_TrMatrix* m, MTH_tt_Vector3* v1, MTH_tt_Vector3* v2, unsigned long flag) {
-    K3D_tt_GZone* zones; unsigned long count; long n; unsigned long i; K3D_tt_GZone* z;
+    K3D_tt_GZone* zones; unsigned long count; long n; unsigned long i;
     n = 0;
     count = idx >= 32 ? 0 : gzoneCount[idx];
     zones = gzones[idx];
     for (i = 0; i < count; i++) {
-        z = &zones[i];
-        if ((z->flags & maskA) != 0 && (z->flags & maskB) == 0 &&
-            (flag == 0 || (z->flags58 & 1) != 0) && (flag != 0 || (z->flags58 & 1) == 0)) {
-            *out++ = z;
+        unsigned long f = zones[i].flags;
+        if ((f & maskA) != 0 && (f & maskB) == 0 &&
+            (flag == 0 || (zones[i].flags58 & 1) != 0) && (flag != 0 || (zones[i].flags58 & 1) == 0)) {
+            *out++ = &zones[i];
             n++;
         }
     }

@@ -133,14 +133,16 @@ inline __attribute__((always_inline)) void GZ_VecCrossF(register MTH_tt_Vector3*
 // delta is tested against the 12 face triangles; the closest hit nearer than the segment end (squared lengths,
 // 0.001 margin) wins. outHit = hit point pushed 0.001 along the face normal, outNormal = (v0-v1)n x (v2-v1)n
 // (unnormalised cross of the two normalised triangle edges; fn_80033584 normalises it only for the push).
-// NONMATCHING: 99.3% logic verified block by block; only the registers of the corner loop temporaries differ
-// (loop counter / corner pointer / sign pointer r25/r26/r23 here, r26/r23/r25 in the target). The sign table is
-// walked with its own induction variable k (the target keeps separate offset registers for corner[] and sign[]).
+// The sign table is walked with its own induction variable k (the target keeps separate offset registers for
+// corner[] and sign[]); the locals c, sp, i are declared in this order and sp is assigned after the first call to
+// get the target's saved registers (counter r26, sign pointer r25, corner pointer r23). The initial `best` is
+// 0x7F7FFFF8 (3.402822e38f), not FLT_MAX.
 int K3D::GZone_IntersectBox(K3D_tt_GZone* zone, MTH_tt_Vector3* start, MTH_tt_Vector3* delta,
                             MTH_tt_Vector3* outHit, MTH_tt_Vector3* outNormal, unsigned long flags) {
+    MTH_tt_Vector3* c;
+    float* sp;
     int i;
     int k;
-    MTH_tt_Vector3* c;
     MTH_tt_Vector3 corner[8];
     float sign[8][3] = {
         {1.0f, 1.0f, 1.0f}, {1.0f, 1.0f, -1.0f}, {1.0f, -1.0f, 1.0f}, {1.0f, -1.0f, -1.0f},
@@ -196,13 +198,14 @@ int K3D::GZone_IntersectBox(K3D_tt_GZone* zone, MTH_tt_Vector3* start, MTH_tt_Ve
     for (i = 0, k = 0; i < 8; i++, k += 3) {
         c = &corner[i];
         fn_8001594C(c);
-        MTH_Vec3AddScaleEqual(c, &axis0, ((float*)sign)[k]);
-        MTH_Vec3AddScaleEqual(c, &axis1, ((float*)sign)[k+1]);
-        MTH_Vec3AddScaleEqual(c, &axis2, ((float*)sign)[k+2]);
+        sp = (float*)sign + k;
+        MTH_Vec3AddScaleEqual(c, &axis0, sp[0]);
+        MTH_Vec3AddScaleEqual(c, &axis1, sp[1]);
+        MTH_Vec3AddScaleEqual(c, &axis2, sp[2]);
         MTH_Vec3Add(c, c, &zone->center);
     }
 
-    best = 3.4028235e38f;
+    best = 3.402822e38f;   // 0x7F7FFFF8, not FLT_MAX
     hit = 0;
     for (i = 0; i < 12; i++) {
         fn_80010CE0(&tmp, &endp, start);

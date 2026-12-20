@@ -344,6 +344,10 @@ void K3D_S::SetSampler(K3D_texture* tex, unsigned long slot) {
 // lbl_804C1EA8 / lbl_8054E21C are a function-local 'static K3D_texture' and its guard byte (extsb test):
 // written out by hand so the labels stay the DOL's.
 // NONMATCHING: 92.7% logic verified; 'mr r3,obj' for GXGetTexObjAll is scheduled before the texture-address 'lis'
+// (target: lis r3 / addi r4,&img / addi r31 ... mr r3,obj later). Passing the first argument as *(void**)&obj makes the
+// schedule identical (97.8%) but takes the address of the parameter, which moves obj to r31 and shifts every other
+// saved register by one; it also breaks on a 64-bit build, so it is not used. Tried without effect: stores/locals in
+// all orders, a copy of obj, tex->f4 as the argument, a static local, cast spellings, comma-expression stores.
 void K3D_S::SetSamplerBind(unsigned long obj, unsigned long slot, unsigned char s, unsigned char t) {
     _GXTexWrapMode ws, wt;
     if (lbl_8054E21C == 0) {
