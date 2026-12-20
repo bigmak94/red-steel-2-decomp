@@ -25,9 +25,9 @@ public:
     char* GetNextActiveMicro(long& idx);
     unsigned long GetOutputFromRouting(unsigned long n);
     long GetGroupInsert(unsigned long n, long k);
-    long iGetiVolFromfVol(float x);
-    float fGetfVolFromiVol(long a);
-    long LPF_ConvertGainToFc(long a);
+    static long iGetiVolFromfVol(float x);
+    static float fGetfVolFromiVol(long a);
+    static long LPF_ConvertGainToFc(long a);
     void PrivSetMasterVolume(long v);
     void SetProjectOptions(unsigned long v);
     void SetStreamMax(unsigned long v);
@@ -69,23 +69,21 @@ unsigned long SLib::GetOutputFromRouting(unsigned long n) {
     return *(unsigned long*)(mixer + 0xF00 + n * 4);
 }
 
-// NONMATCHING: 97% logic exact; register allocation of n*12 and the mixer base differs
 long SLib::GetGroupInsert(unsigned long n, long k) {
     if (n & 0x80000000UL) return 0;
-    char* base = mixer;
-    unsigned long off = n * 12;
-    return *(long*)(base + off + k * 4 + 0x1404);
+    return *(long*)(mixer + (n * 12) + 0x1404 + k * 4);
 }
 
 // Engine functions 0x801BC674 (inverse of mai table): log10 of x by binary search on maf_InvLog10.
 // NONMATCHING: 90% logic exact; the target has an extra dead `b` + `blr` pair before the tail and different table-base register order
+// (a dead `if (hi - lo > 1) return x;` still gives a conditional `bgtlr`; goto/ternary forms drop the pair)
 extern "C" float fn_801BC674(float x) {
     long lo = 0;
     long hi = 0x1FF;
     if (maf_InvLog10__4SLib[0] <= x) return 0.0f;
     if (x <= maf_InvLog10__4SLib[511]) return -1000.0f;
     while (hi - lo > 1) {
-        long mid = (lo + hi) / 2;
+        long mid = (hi + lo) / 2;
         if (maf_InvLog10__4SLib[mid] < x) hi = mid;
         else lo = mid;
     }
@@ -96,7 +94,6 @@ extern "C" float fn_801BC674(float x) {
 }
 
 // Percent to decibel-index conversion: binary search on mai_Percent, interpolation with the decibel table.
-// NONMATCHING: 96% logic exact; slope/float temporary scheduling differs (dHi and x-pLo order)
 long SLib::iGetiVolFromfVol(float x) {
     long lo = 0;
     long hi = 255;
@@ -113,62 +110,57 @@ long SLib::iGetiVolFromfVol(float x) {
     float pLo = 0.00001f * (float)mai_Percent__4SLib[lo];
     float pHi = 0.00001f * (float)mai_Percent__4SLib[hi];
     float dLo = 0.001f * (float)mai_decibel__4SLib[lo];
+    float d = x - pLo;
     float dHi = 0.001f * (float)mai_decibel__4SLib[hi];
     float slope = (dLo - dHi) / (pLo - pHi);
-    return (long)(0.5f + ((x - pLo) * slope + dLo));
+    return (long)(0.5f + (d * slope + dLo));
 }
 
 // Decibel to percent: binary search on mai_decibel, interpolation with the percent table.
-// NONMATCHING: 90% logic exact; register allocation and float temporary order differ
+// NONMATCHING: 98% logic exact; float register numbers of the interpolation differ (scheduling only)
 float SLib::fGetfVolFromiVol(long a) {
+    long lo = 0;
+    long hi = 255;
+    long mid;
     long a1000 = a * 1000;
     if (mai_decibel__4SLib[255] <= a1000) return 2.0f;
     if (a1000 <= mai_decibel__4SLib[0]) return 0.0f;
-    long hi = 255;
-    long lo = 0;
-    long mid;
-    long m;
     do {
         mid = (hi + lo) >> 1;
-        m = (mai_decibel__4SLib[mid] - a1000) >> 31;
-        long nlo = (mid & m) | (lo & ~m);
+        long m = (mai_decibel__4SLib[mid] - a1000) >> 31;
+        lo = (mid & m) | (lo & ~m);
         hi = (hi & m) | (mid & ~m);
-        lo = nlo;
     } while (hi - lo > 1);
-    float pHi = 0.00001f * (float)mai_Percent__4SLib[hi];
     float pLo = 0.00001f * (float)mai_Percent__4SLib[lo];
+    float pHi = 0.00001f * (float)mai_Percent__4SLib[hi];
     float dLo = 0.001f * (float)mai_decibel__4SLib[lo];
     float dHi = 0.001f * (float)mai_decibel__4SLib[hi];
     float slope = (pLo - pHi) / (dLo - dHi);
-    return ((float)a - dLo) * slope + pLo;
+    float d = (float)a - dLo;
+    return d * slope + pLo;
 }
 
 // Linear interpolation helper for the LPF table. Defined after its caller (LPF_ConvertGainToFc) so the caller
 // keeps the bl instead of inlining it.
 long SLib_Interpolate(long a, long b, long c, long d, long e);
 
-// NONMATCHING: 92% logic exact; loop bound and index register allocation differ
 long SLib::LPF_ConvertGainToFc(long a) {
-    long hi = 0x37;
     long lo = 0;
+    long hi = 0x37;
     if (mai_LpfGain__4SLib[55] <= a) return 0x4E20;
     if (a <= mai_LpfGain__4SLib[0]) return 0x32;
     while (hi - lo > 1) {
         long mid = (hi + lo) / 2;
         if (mai_LpfGain__4SLib[mid] < a) lo = mid;
-        if (mai_LpfGain__4SLib[mid] >= a) hi = mid;
+        // The unsigned index makes the target reload the entry instead of reusing the first load.
+        if (mai_LpfGain__4SLib[(unsigned long)mid] >= a) hi = mid;
     }
     return (long)(lbl_8054F0DC + (float)SLib_Interpolate(a, mai_LpfGain__4SLib[lo], mau_LpfFc__4SLib[lo],
                                                           mai_LpfGain__4SLib[hi], mau_LpfFc__4SLib[hi]));
 }
 
-// NONMATCHING: 98% logic exact; float temporary register allocation differs
 long SLib_Interpolate(long a, long b, long c, long d, long e) {
-    float p = (float)(a - b);
-    float q = (float)(c - e);
-    float s = (float)(b - d);
-    float r = p * (q / s) + (float)c;
-    return (long)(0.5f + r);
+    return (long)(0.5f + ((float)(a - b) * ((float)(c - e) / (float)(b - d)) + (float)c));
 }
 
 void SLib::PrivSetMasterVolume(long v) {
@@ -266,13 +258,12 @@ void SLib_codec::SetMode(unsigned long a, unsigned long b) {
     flags = (flags | a) & ~b;
 }
 
-// NONMATCHING: 99% logic exact; register choice for the stack count and value differs
 void SLib_codec::InitTemp() {
     char* p = fn_80007368(lbl_804A807C);
-    *(long*)(p + 0x24) = 1;
-    long n = *(long*)(p + 0x20);
-    *(long*)(p + 0x20) = n + 1;
-    *(long*)(p + (n + 1) * 4) = 1;
+    struct HS_ { long st[8]; long sp; long cur; };
+    HS_* h = (HS_*)p;
+    h->cur = 1;
+    h->st[++h->sp] = 1;
     char* q = fn_80007368(lbl_804A807C);
     lbl_8054DFF0 = fn_800401B0(lbl_804A807C, 0xC00, 0x20, *(long*)(q + 0x24));
     char* s = fn_80007368(lbl_804A807C);
@@ -332,8 +323,15 @@ extern "C" void fn_801BCE94(SLib_codec* self, void* a, unsigned long b, unsigned
     return fn_801D2788(self->wave, a, b, c);
 }
 
-// NONMATCHING: 99% logic exact; the vtable pointer load uses a different register
+// Virtual dispatch on the codec vtable (slot 2 = vtable +0x10): a dummy class with filler virtuals.
+class SLib_codec_V {
+public:
+    virtual void f0();
+    virtual void f1();
+    virtual void* f2();
+};
+
 void SLib_codec::UpdateWavOwner() {
-    void* v = ((void* (*)(SLib_codec*))(*(void***)this)[4])(this);
+    void* v = ((SLib_codec_V*)this)->f2();
     *(void**)((char*)wave + 0x64) = v;
 }

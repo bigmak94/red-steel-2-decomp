@@ -395,7 +395,8 @@ void SLib_instance::DetachOneChild(SLib_instance* child) {
 }
 
 // Count the markers of the instance that start at *a / end at *b; fills whichever of *a / *b is -1 (returns count).
-// NONMATCHING: 98% the target re-reads *a / *b inside the last (both -1) loop; logic verified
+// The last loop is unreachable (both *a and *b are -1 only in the first branch); the target still re-reads *a / *b
+// in every iteration, which the volatile reads reproduce (no effect on the live paths).
 extern "C" long fn_801C67A8(SLib_instance* self, long* a, long* b) {
     long cnt = 0;
     if ((*(unsigned long*)((char*)self + 0x08) & 0xC0) == 0) return 0;
@@ -425,7 +426,7 @@ extern "C" long fn_801C67A8(SLib_instance* self, long* a, long* b) {
     } else {
         for (unsigned long i = 0; i < self->m_MarkerCount; i++) {
             SLib_marker_entry_* e = MarkerEntry(m, self->m_MarkerList[i]);
-            if (*b == e->end && *a == e->start) {
+            if (*(volatile long*)b == e->end && *(volatile long*)a == e->start) {
                 cnt++;
             }
         }

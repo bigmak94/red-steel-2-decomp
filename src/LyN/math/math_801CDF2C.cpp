@@ -40,9 +40,8 @@ struct SLib_set_data {
     char p2C[8];
     long index34;                        // +0x34
     char p38[0x14];
-    void* inserts[0x10];                 // +0x4C
+    void* inserts[0x20];                 // +0x4C
     void* aux[9];                        // +0xCC
-    char pF0[4];
     unsigned long f0;                    // +0xF0
 };
 
@@ -79,7 +78,6 @@ public:
     virtual void vf10(); virtual void vf11(); virtual void vf12();
     virtual void vf13(SLib_instance* c);             // +0x3C: child-removed callback (gets the child)
 
-    void UpdateChainSection();
     void SetCalcOffsetFunction(void (*fn)(MTH_tt_Vector3*, SLib_instance*, unsigned long, long, void*), void* user);
     void CalcOffset(MTH_tt_Vector3* out, long id, unsigned long n);
     long i_GetAuxSend(long idx, const SLib_aux_send* ov);
@@ -139,42 +137,42 @@ extern char lbl_804A807C[0x480];                     // engine heap
 extern char lbl_804BFD60[0x58];                      // TOOsarray globals
 extern void* lbl_8054E004;                           // global pointer to the SLib instance (routing at +0xA3C)
 
-// 0x801CDF2C: argument-less symbol, but the asm uses r4 as the object for its vcall (slot 6, arg 1) and never
-// sets r4. The object is read from the SLib global lbl_8054E004 here. Logic follows the asm.
-// NONMATCHING: 93% r4 input replaced by the global, block order and the sign of the time compare
-void SLib_set_instance::UpdateChainSection() {
-    SLib_set_data* d = (data->type == 3) ? data : 0;
-    SLib_instance* obj = (SLib_instance*)lbl_8054E004;
-    unsigned long now = obj->vf6(1);
-    tt_TimeStamp* prev = 0;
-    tt_TimeStamp* cur = stamps;
+// 0x801CDF2C: the symbol is named `UpdateChainSection__17SLib_set_instanceFv` (no parameters), but the asm takes the
+// set's child instance (SLib_instance*, = set->child at +0x230) in r4 and calls its vtable slot 6 (position, arg 1).
+// All seven callers (audio_801D64B0.cpp) leave the child in r4 without setting it, so the real signature is
+// UpdateChainSection(SLib_instance* child). It is defined here with its symbol name as an extern "C" function so
+// the extra parameter does not change the symbol.
+extern "C" void UpdateChainSection__17SLib_set_instanceFv(SLib_set_instance* self, SLib_instance* h) {
+    SLib_set_data* d = (self->data->type == 3) ? self->data : 0;
+    unsigned long now = h->vf6(1);
+    SLib_set_instance::tt_TimeStamp* prev = 0;
+    SLib_set_instance::tt_TimeStamp* cur = self->stamps;
     while (cur && now < cur->start) {
         prev = cur;
         cur = cur->next;
     }
-    if (!cur || now < cur->start) return;
+    if (cur && now >= cur->start) {
+        long k;
+        if (d->mode28) {
+            if (cur->w8 < (unsigned long)d->n20) k = 1;
+            else if (cur->w8 <= (unsigned long)d->n24) k = 2;
+            else k = 3;
+        } else {
+            k = 3;
+        }
+        self->secKind = (short)k;
+        self->secW6 = (unsigned short)cur->w8;
+        self->secW8 = cur->start;
+        self->secWC = cur->w4;
+        if (prev) prev->next = 0;
 
-    unsigned long u = cur->w8;
-    long k;
-    if (d->mode28) {
-        if (u < (unsigned long)d->n20) k = 1;
-        else if (u > (unsigned long)d->n24) k = 3;
-        else k = 2;
-    } else {
-        k = 3;
-    }
-    secKind = (short)k;
-    secW6 = (unsigned short)cur->w8;
-    secW8 = cur->start;
-    secWC = cur->w4;
-    if (prev) prev->next = 0;
-
-    float zero = 0.0f;
-    while (cur) {
-        if (chance2) chance2[cur->w8] = zero;
-        tt_TimeStamp* old = cur;
-        cur = cur->next;
-        DeleteTimeStamp(old);
+        float zero = 0.0f;
+        while (cur) {
+            if (self->chance2) self->chance2[cur->w8] = zero;
+            SLib_set_instance::tt_TimeStamp* old = cur;
+            cur = cur->next;
+            self->DeleteTimeStamp(old);
+        }
     }
 }
 
@@ -196,7 +194,6 @@ void SLib_set_instance::CalcOffset(MTH_tt_Vector3* out, long id, unsigned long n
 }
 
 // 0x801CE0D8: aux send level for slot idx, optionally overridden by ov (flag bit 1 sets/clears bit idx in flags).
-// NONMATCHING: 97% register and block layout differ from the asm (logic checked)
 long SLib_set_instance::i_GetAuxSend(long idx, const SLib_aux_send* ov) {
     SLib_set_data* d = (data->type == 3) ? data : 0;
     void* base = d->aux[idx];
@@ -207,7 +204,7 @@ long SLib_set_instance::i_GetAuxSend(long idx, const SLib_aux_send* ov) {
         if (ov->w0 & 4) v = i_CalcDynAuxSend(ov);
         else v = ov->w4;
         if (ov->w0 & 2) flags = flags | (0x40000 >> idx);
-        else flags = flags & ~(0x40000 >> idx);
+        else flags = flags & ~(unsigned long)(0x40000 >> idx);
         return v;
     }
     long v;
@@ -222,9 +219,10 @@ long SLib_set_instance::i_GetAuxSend(long idx, const SLib_aux_send* ov) {
 }
 
 // 0x801CE1F4: level of the active micro sources, weighted by distance (routing mask at +0x19C).
-// NONMATCHING: 98.4% logic verified block by block; callee-saved register allocation differs
-// (micro / hoisted vector addresses and sumW, sumLW / hoisted float constants are rotated)
+// NONMATCHING: 98.8% logic verified block by block; callee-saved register allocation differs
+// (micro / hoisted vector addresses and sumLW / the int-to-float magic constant are rotated)
 long SLib_set_instance::i_CalcDynAuxSend(const SLib_aux_send* aux) {
+    SLib_tt_Micro* micro;
     MTH_tt_Vector3 pos;
     MTH_tt_Vector3 p1;
     MTH_tt_Vector3 dv;
@@ -233,19 +231,21 @@ long SLib_set_instance::i_CalcDynAuxSend(const SLib_aux_send* aux) {
     float sumW;
     float sumLW;
     unsigned long mask;
-    SLib_tt_Micro* micro;
     sumW = 0.0f;
     cursor = 0;
     sumLW = sumW;
     mask = GetOutputFromRouting__4SLibFUl(sl, routing);
-    micro = (SLib_tt_Micro*)GetNextActiveMicro__4SLibFRl(sl, &cursor);
-    while (micro) {
+    for (micro = (SLib_tt_Micro*)GetNextActiveMicro__4SLibFRl(sl, &cursor); micro; micro = (SLib_tt_Micro*)GetNextActiveMicro__4SLibFRl(sl, &cursor)) {
         if (mask & (1 << micro->id)) {
-            w = 0.0f;
+            float one, eps, zero;
+            zero = 0.0f;
+            eps = 0.00001f;
+            one = 1.0f;
+            w = zero;
             CalcOffset(&pos, micro->id, 0xFFFFFFFF);
             {
-                register MTH_tt_Vector3* _d = &p1;
                 register MTH_tt_Vector3* _a = &pos;
+                register MTH_tt_Vector3* _d = &p1;
                 register MTH_tt_Vector3* _b = &vec;
                 register double b1, b0, a1, a0;
                 asm {
@@ -276,14 +276,13 @@ long SLib_set_instance::i_CalcDynAuxSend(const SLib_aux_send* aux) {
                 }
             }
             float mag = PSVECMag(&dv);
-            if (mag < 0.00001f) w = 100000.0f;
-            else w = 1.0f / mag;
+            if (mag < eps) w = 100000.0f;
+            else w = one / mag;
             float lv = (float)i_GetLevel__13SLib_aux_sendCFf(aux, mag);
             SLib_ApplyMicroBalance__FP13SLib_tt_MicroRf(micro, &w);
             sumLW = lv * w + sumLW;
             sumW = sumW + w;
         }
-        micro = (SLib_tt_Micro*)GetNextActiveMicro__4SLibFRl(sl, &cursor);
     }
     if (sumW != 0.0f) {
         float r = sumLW / sumW;
@@ -293,7 +292,7 @@ long SLib_set_instance::i_CalcDynAuxSend(const SLib_aux_send* aux) {
 }
 
 // 0x801CE420: copies the set (base instance, then the chance arrays of the destination count).
-// NONMATCHING: 99% register allocation differs from the asm (logic checked)
+// NONMATCHING: 99.6% only the order of the two parameter copies (mr r30,r4 before mr r29,r3) differs
 extern "C" void fn_801CE420(SLib_set_instance* self, SLib_set_instance* src) {
     SLib_set_data* d = (self->data->type == 3) ? self->data : 0;
     fn_801CB97C(self);
@@ -414,17 +413,17 @@ void SLib_set_instance::SetTimeSeek(float t) {
 }
 
 // 0x801CE960: activates the aux-insert user object whose id matches (id + 8).
-// NONMATCHING: 94% block layout differs from the asm (logic checked)
+// NONMATCHING: 99.0% d and want are in swapped saved registers (r29/r30)
 void SLib_set_instance::ActivateInsert(unsigned long id, unsigned long p) {
     SLib_set_data* d = (data->type == 3) ? data : 0;
-    unsigned long want = id + 8;
     if (!d) return;
+    unsigned long want = id + 8;
     if (want > 0x17) return;
     unsigned long i = 0;
     while (i < 0x20) {
         void* ins = d->inserts[i];
         if (!ins) return;
-        if (((unsigned short*)ins)[3] == want) {
+        if (want == ((unsigned short*)ins)[3]) {
             if (users[i]) Activate__25SLib_insert_instance_userFUl(users[i], p);
         }
         i++;
@@ -533,9 +532,10 @@ extern "C" float fn_801CEA04(SLib_set_instance* self) {
 }
 
 // 0x801CF030: wave time length = (f64 / f44) as floats.
-// NONMATCHING: 98% instruction scheduling differs from the asm (logic checked)
 float SLib_wave::f32_GetTimeLength() const {
-    return (float)f64 / (float)f44;
+    float n = (float)f64;
+    float d = (float)f44;
+    return n / d;
 }
 
 // 0x801CF070: static destroy callback of a child (user = the set that holds it): calls the set's
@@ -564,13 +564,14 @@ extern "C" unsigned long fn_801CF12C(SLib_set_instance* self) {
 }
 
 // 0x801CF14C: 0x10 when the routing lookup succeeds and some child has type 2, else 0.
-// NONMATCHING: 99% register allocation differs from the asm; the sensitivity argument is an added parameter (r4 is not set by the symbol's void signature)
+// The sensitivity argument is an added parameter (the caller leaves r4 untouched; the symbol is extern "C").
 extern "C" unsigned long fn_801CF14C(SLib_set_instance* self, unsigned long sens) {
-    unsigned long r = u_GetPauseSensitivity__13SLib_instanceCFUl(self, sens);
-    unsigned long ret = r;
-    if (r == 0x10) {
-        long found = 1;
-        SLib_set_data* d = (self->data->type == 3) ? self->data : 0;
+    SLib_set_data* d;
+    long found;
+    unsigned long ret = u_GetPauseSensitivity__13SLib_instanceCFUl(self, sens);
+    if (ret == 0x10) {
+        found = 1;
+        d = (self->data->type == 3) ? self->data : 0;
         void* routingObj = *(void**)((char*)lbl_8054E004 + 0xA3C);
         if (fn_801C9D64(routingObj, d->f0, 10)) {
             unsigned long n = d->count;
@@ -590,7 +591,7 @@ extern "C" unsigned long fn_801CF14C(SLib_set_instance* self, unsigned long sens
 }
 
 // 0x801CF20C: static initialisers of two TOOsarray globals.
-// NONMATCHING: 92% global address materialisation differs from the asm (logic checked)
+// NONMATCHING: 92.5% the target addresses the chain node as `addi r5,r30,0` (pooled unit base); needs the real globals
 extern "C" void fn_801CF20C() {
     fn_80025884(lbl_804BFD60 + 0xC);
     __register_global_object(lbl_804BFD60 + 0xC, (void*)__dt__9TOOsarrayFv, lbl_804BFD60);
