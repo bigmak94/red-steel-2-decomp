@@ -15,7 +15,7 @@ extern unsigned long lbl_8054DE20;          // pointer stack byte cursor
 extern unsigned long lbl_8054DE24;          // pointer stack count
 extern float lbl_8054E0E8;                  // float constant (zero-initialised in the DOL, set at run time)
 
-extern "C" void* fn_80076DE4(char*, char*, unsigned long, unsigned long);
+extern "C" void* fn_80076DE4(void* universe, void* table, unsigned short type, unsigned long index);
 extern "C" long fn_8007E2C0();              // pop long
 extern "C" MTH_tt_Vector3* fn_8007E678();   // pop vector
 extern "C" void fn_8007E434(long);          // push long
