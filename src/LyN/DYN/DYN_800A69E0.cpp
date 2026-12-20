@@ -541,13 +541,18 @@ long DYN::RegisterToSnPIfApplyable() {
     return ret;
 }
 
-// NONMATCHING: 99.1% register allocation of this and the cursor
+// The declarations sit at function scope in this order (s, d, i, count, flag): that order gives the target's saved registers.
 extern "C" DYN* fn_800A7AD0(DYN_LoadArg_* a) {
     unsigned char* cur;
     long outSize;
+    DYN_Shape_* s;
+    DYN* d;
+    unsigned long i;
+    unsigned long count;
+    unsigned char flag;
     cur = (unsigned char*)fn_8003101C(lbl_8054DD80, a, &outSize, 0, 0, -1);
     if (!cur) return 0;
-    DYN* d = DYN::spo_GetNewDYNInstance(a->obj8, 0);
+    d = DYN::spo_GetNewDYNInstance(a->obj8, 0);
     cur = (unsigned char*)fn_801216E8(d, cur, a->u4);
     if (!cur) {
         if (d) d->vf0(1);
@@ -566,8 +571,8 @@ extern "C" DYN* fn_800A7AD0(DYN_LoadArg_* a) {
     fn_8002CCDC(&cur, 2, 0, 0);
     if (d->version < 3) {
         d->ShapeAdd(fn_8002C964(&cur, 2, 0), 0);
-        unsigned char flag = fn_8002C964(&cur, 2, 0);
-        DYN_Shape_* s = d->shapes;
+        flag = fn_8002C964(&cur, 2, 0);
+        s = d->shapes;
         switch (s->type) {
         case 0: cur = MTH_pu8_LoadSphereFromBuffer((MTH_tt_Sphere*)((char*)s + 4), cur); break;
         case 2: cur = MTH_pu8_LoadEllipseFromBuffer((MTH_tt_Ellipse*)((char*)s + 4), cur); break;
@@ -575,11 +580,11 @@ extern "C" DYN* fn_800A7AD0(DYN_LoadArg_* a) {
         }
         d->shapes->flags = flag;
     } else {
-        unsigned long count = fn_8002CCDC(&cur, 2, 0, 0);
-        for (unsigned long i = 0; i < count; i++) {
+        count = fn_8002CCDC(&cur, 2, 0, 0);
+        for (i = 0; i < count; i++) {
             d->ShapeAdd(fn_8002C964(&cur, 2, 0), 0);
-            unsigned char flag = fn_8002C964(&cur, 2, 0);
-            DYN_Shape_* s = &d->shapes[i];
+            flag = fn_8002C964(&cur, 2, 0);
+            s = &d->shapes[i];
             switch (s->type) {
             case 0: cur = MTH_pu8_LoadSphereFromBuffer((MTH_tt_Sphere*)((char*)s + 4), cur); break;
             case 2: cur = MTH_pu8_LoadEllipseFromBuffer((MTH_tt_Ellipse*)((char*)s + 4), cur); break;
