@@ -101,20 +101,23 @@ extern "C" void* fn_80007510(void* p, short flag) {
     return p;
 }
 
-// NONMATCHING: 99.4% epilogue restores r31 and r0 in the other order (logic verified)
-// 80007568
+// 80007568: the target restores r31 before the link register; that is the scheduler-off epilogue order
+#pragma push
+#pragma scheduling off
 long THR_LocalStorage::iGetValue() const {
     unsigned long* cur = fn_802CC540(0);
     if (cur != 0) return cur[m_iIndex];
     return 0;
 }
+#pragma pop
 
-// NONMATCHING: 99.4% r30/r31 (axis pointer and end pointer) assigned the other way round (logic verified)
 // 800075B4: Box3() - center and the three axes use the empty Vector3 default ctor
 template<class Real> Wml::Box3<Real>::Box3() {
+    char* end;
+    char* p;
     fn_800111D0(this);
-    char* end = (char*)this + 0x30;
-    char* p = (char*)this + 0xC;
+    p = (char*)this + 0xC;
+    end = (char*)this + 0x30;
     do {
         fn_800111D0(p);
         p += 0xC;
@@ -142,20 +145,22 @@ template<class Real> Real& Wml::Box3<Real>::Extent(int i) { return m_afExtent[i]
 // 80007648
 template<class Real> const Real& Wml::Box3<Real>::Extent(int i) const { return m_afExtent[i]; }
 
-// NONMATCHING: 100.0% evaluation order of the three extent temporaries differs in the stack slots (logic verified)
 // 80007668: the eight corners, c +/- e0 +/- e1 +/- e2 with e_k = extent[k] * axis[k]
+// (an array of three copy-constructed Vector3, as in Wild Magic: the array gives e0 the lowest stack slot)
 template<class Real> void Wml::Box3<Real>::ComputeVertices(Vector3<Real>* akVertex) const {
-    Vector3<Real> kEAxis2 = m_afExtent[2] * m_akAxis[2];
-    Vector3<Real> kEAxis1 = m_afExtent[1] * m_akAxis[1];
-    Vector3<Real> kEAxis0 = m_afExtent[0] * m_akAxis[0];
-    akVertex[0] = m_kCenter - kEAxis0 - kEAxis1 - kEAxis2;
-    akVertex[1] = m_kCenter + kEAxis0 - kEAxis1 - kEAxis2;
-    akVertex[2] = m_kCenter + kEAxis0 + kEAxis1 - kEAxis2;
-    akVertex[3] = m_kCenter - kEAxis0 + kEAxis1 - kEAxis2;
-    akVertex[4] = m_kCenter - kEAxis0 - kEAxis1 + kEAxis2;
-    akVertex[5] = m_kCenter + kEAxis0 - kEAxis1 + kEAxis2;
-    akVertex[6] = m_kCenter + kEAxis0 + kEAxis1 + kEAxis2;
-    akVertex[7] = m_kCenter - kEAxis0 + kEAxis1 + kEAxis2;
+    Vector3<Real> akEAxis[3] = {
+        m_afExtent[0] * m_akAxis[0],
+        m_afExtent[1] * m_akAxis[1],
+        m_afExtent[2] * m_akAxis[2]
+    };
+    akVertex[0] = m_kCenter - akEAxis[0] - akEAxis[1] - akEAxis[2];
+    akVertex[1] = m_kCenter + akEAxis[0] - akEAxis[1] - akEAxis[2];
+    akVertex[2] = m_kCenter + akEAxis[0] + akEAxis[1] - akEAxis[2];
+    akVertex[3] = m_kCenter - akEAxis[0] + akEAxis[1] - akEAxis[2];
+    akVertex[4] = m_kCenter - akEAxis[0] - akEAxis[1] + akEAxis[2];
+    akVertex[5] = m_kCenter + akEAxis[0] - akEAxis[1] + akEAxis[2];
+    akVertex[6] = m_kCenter + akEAxis[0] + akEAxis[1] + akEAxis[2];
+    akVertex[7] = m_kCenter - akEAxis[0] + akEAxis[1] + akEAxis[2];
 }
 
 // 800078D0: Capsule3() - Segment3 base, radius = 0
