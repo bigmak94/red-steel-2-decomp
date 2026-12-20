@@ -44,7 +44,7 @@ struct ViD_Tab_ {
 extern "C" void fn_80120F20(void*);
 extern "C" void* fn_8001CBD8(void* heap, unsigned long size);
 extern "C" void* fn_80285840(void*);
-extern "C" void fn_80079810(void*);
+extern "C" void fn_80079810(void* universe, void* p);
 extern "C" void fn_800403C4(void* heap, void* p);
 extern "C" void fn_80120F5C(void*, void*, void*);
 extern "C" void fn_8012107C(void*, void*, void*, void*);
@@ -79,7 +79,7 @@ extern "C" void fn_80138FEC() {}
 
 extern "C" void* fn_80138FF0() { return 0; }
 
-// NONMATCHING: 94% two extra mr r4 copies of the 0xE4 block pointer around fn_80285840 (plain/ternary/inline-new/class-new shapes tried)
+// fn_80079810 takes the new 0xE4 block as its second argument (the target keeps it in r4).
 extern "C" void* fn_80138FF8(ViD_Obj_* self) {
     fn_80120F20(self);
     *(void**)self = lbl_8044D818;
@@ -87,7 +87,7 @@ extern "C" void* fn_80138FF8(ViD_Obj_* self) {
     void* q = fn_8001CBD8(lbl_804A807C, 0xe4);
     if (q != 0) q = fn_80285840(q);
     self->f20 = q;
-    fn_80079810(lbl_8054DD84);
+    fn_80079810(lbl_8054DD84, q);
     ((char*)self->f20)[1] = 0x10;
     self->f24 = 0;
     return self;

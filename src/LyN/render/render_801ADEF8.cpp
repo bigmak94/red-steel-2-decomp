@@ -41,7 +41,7 @@ int TOOvector<T, U, N>::SetMaxSize(U n) {
     return 1;
 }
 
-extern "C" void fn_80079810(void* universe);
+extern "C" void fn_80079810(void* universe, void* p);
 extern "C" unsigned long fn_80076DE4(void* universe, char* table, unsigned short type, unsigned long index);
 extern "C" void fn_801AC174(void* p);
 extern "C" void fn_801AC364(void* p);
@@ -742,7 +742,7 @@ extern "C" void fn_801AF634(char** h) {
 }
 
 // Base ctor, vptr store, 0xE4-byte sub-object at +0x24, short type 0x41 at +0x0A, flag +0x3C, zeroed +0x2C..0x3B.
-// NONMATCHING: 94.5% sub-object allocation order
+// NONMATCHING: 99.9% (fn_80079810 takes the sub-object as its second argument; one difference left)
 extern "C" LRP* __ct__3LRPFv(void* self) {
     fn_80120F20(self);
     FLD(void*, self, 0x00) = lbl_8044ECB0;
@@ -751,7 +751,7 @@ extern "C" LRP* __ct__3LRPFv(void* self) {
     void* sub = fn_80076B78(0xE4);
     if (sub != 0) sub = fn_80285840(sub);
     FLD(void*, self, 0x24) = sub;
-    fn_80079810(lbl_8054DD84);
+    fn_80079810(lbl_8054DD84, sub);
     sub = FLD(void*, self, 0x24);
     FLD(unsigned char, sub, 0x01) = 0x10;
     FLD(float, self, 0x28) = 0.0f;
