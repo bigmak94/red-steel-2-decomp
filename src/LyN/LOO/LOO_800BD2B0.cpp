@@ -6,11 +6,10 @@
 #include "LyN/lyn.h"
 
 struct LOO_Rec { char p0[0x20]; char* base; unsigned long stride; };     // record array (base, stride)
-struct LOO_Universe { char pad[0x0c]; void* x0c; };
 
-extern LOO_Universe* lbl_8054DD84;                 // universe
+extern void* lbl_8054DD84;                         // universe (ViD singleton)
 extern void* lbl_8054DDF0;                         // engine state pointer; slot pairs at +0x20000
-extern "C" void* fn_80076DE4(LOO_Universe* u, void* pool, unsigned long index, unsigned long gen);   // resolves a handle
+extern "C" unsigned long fn_80076DE4(void* universe, void* table, unsigned short type, unsigned long index);   // resolves a handle
 extern "C" long fn_8007E2C0();                     // pop long
 extern "C" void fn_8007E434(long v);               // push long
 extern "C" void fn_8007F298(float v);              // push float
@@ -21,9 +20,9 @@ extern "C" void fn_8007F298(float v);              // push float
     unsigned long v = *(unsigned long*)(ep + 0x380c); \
     if (v & 1) { \
         if (v & 0x10000) { \
-            *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, (char*)lbl_8054DD84->x0c + 0x18, (v & 0xFFFF0000) >> 17, (unsigned short)((v & 0xFFFF) >> 1)); \
+            *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DD84 + 0xc) + 0x18, (v & 0xFFFF0000) >> 17, (unsigned short)((v & 0xFFFF) >> 1)); \
         } else { \
-            *(void**)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)(ep + 0x3804) + 0x2c, (v & 0xFFFF0000) >> 17, (unsigned short)((v & 0xFFFF) >> 1)); \
+            *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)(ep + 0x3804) + 0x2c, (v & 0xFFFF0000) >> 17, (unsigned short)((v & 0xFFFF) >> 1)); \
         } \
     } \
     dst = *(void**)((char*)lbl_8054DDF0 + 0x2380c); \
@@ -40,7 +39,6 @@ extern "C" long fn_800BD95C(LOO_Rec* self, long idx);
 extern "C" long fn_800BDA50(LOO_Rec* self, long idx);
 extern "C" long fn_800BDB44(LOO_Rec* self, long idx);
 
-// NONMATCHING: 91% slot-take block register/CSE order (logic verified)
 extern "C" char* fn_800BD2C8(char* pc) {
     void* cur;
     LOO_SLOT_TAKE(cur);
@@ -49,7 +47,6 @@ extern "C" char* fn_800BD2C8(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 91% slot-take block register/CSE order (logic verified)
 extern "C" char* fn_800BD3BC(char* pc) {
     void* cur;
     LOO_SLOT_TAKE(cur);
@@ -58,7 +55,6 @@ extern "C" char* fn_800BD3BC(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 91% slot-take block register/CSE order (logic verified)
 extern "C" char* fn_800BD4B0(char* pc) {
     void* cur;
     LOO_SLOT_TAKE(cur);
@@ -67,7 +63,6 @@ extern "C" char* fn_800BD4B0(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 91% slot-take block register/CSE order (logic verified)
 extern "C" char* fn_800BD5A4(char* pc) {
     void* cur;
     LOO_SLOT_TAKE(cur);
@@ -76,7 +71,6 @@ extern "C" char* fn_800BD5A4(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 91% slot-take block register/CSE order (logic verified)
 extern "C" char* fn_800BD698(char* pc) {
     void* cur;
     LOO_SLOT_TAKE(cur);
@@ -85,7 +79,6 @@ extern "C" char* fn_800BD698(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 91% slot-take block register/CSE order (logic verified)
 extern "C" char* fn_800BD78C(char* pc) {
     void* cur;
     LOO_SLOT_TAKE(cur);
@@ -94,7 +87,6 @@ extern "C" char* fn_800BD78C(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 91% slot-take block register/CSE order (logic verified)
 extern "C" char* fn_800BD880(char* pc) {
     void* cur;
     LOO_SLOT_TAKE(cur);
@@ -103,7 +95,6 @@ extern "C" char* fn_800BD880(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 91% slot-take block register/CSE order (logic verified)
 extern "C" char* fn_800BD974(char* pc) {
     void* cur;
     LOO_SLOT_TAKE(cur);
@@ -112,7 +103,6 @@ extern "C" char* fn_800BD974(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 91% slot-take block register/CSE order (logic verified)
 extern "C" char* fn_800BDA68(char* pc) {
     void* cur;
     LOO_SLOT_TAKE(cur);
@@ -121,7 +111,6 @@ extern "C" char* fn_800BDA68(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 91% slot-take block register/CSE order (logic verified)
 extern "C" char* fn_800BDB5C(char* pc) {
     void* cur;
     LOO_SLOT_TAKE(cur);
@@ -130,7 +119,6 @@ extern "C" char* fn_800BDB5C(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 91% slot-take block register/CSE order (logic verified)
 // 0x800BDC38: the record field (no offset) is read inline: *(long*)(base + idx * stride).
 extern "C" char* fn_800BDC38(char* pc) {
     void* cur;

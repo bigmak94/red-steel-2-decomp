@@ -19,8 +19,8 @@ struct MDF;
 #define PTR(p, o) (*(char**)((char*)(p) + (o)))
 #define FLT(p, o) (*(float*)((char*)(p) + (o)))
 
-extern char* lbl_8054DDF0;                  // engine state (SCR handles at +0x2380C)
-extern char* lbl_8054DD84;                  // universe
+extern void* lbl_8054DDF0;                  // engine state (SCR handles at +0x2380C)
+extern void* lbl_8054DD84;                  // universe
 extern unsigned long lbl_8054DD80;          // loader handle
 extern char lbl_804A807C[0x480];            // engine heap
 extern char* lbl_8054E004;                  // SLib loader object (vtable calls)
@@ -33,7 +33,7 @@ extern "C" long lbl_8054DE24;               // VM stack slot count
 extern "C" void fn_800403C4(void*, void*);
 extern "C" void* fn_800404E8(void*, void*, unsigned long);
 extern "C" void* fn_8001CBD8(void*, unsigned long);
-extern "C" void* fn_80076DE4(void*, void*, unsigned long, unsigned long);
+extern "C" unsigned long fn_80076DE4(void*, void*, unsigned short, unsigned long);
 extern "C" void fn_8007E434(long v);                          // VM push (long)
 extern "C" long fn_8003101C(void*, LOA_tt_Ref*, unsigned long*, long, long, long);
 extern "C" void fn_800312A4(unsigned long, void*, void (*)(), void*, long);
@@ -113,27 +113,24 @@ struct SNL_Link {
 // ---- Pump of the SCR handle queue (shared by fn_8015D890 / D984 / DA58 / DB48) -------------------------
 // Re-evaluates the current handle (bit 0 = busy), then pops it: cur = handle, handle = next.
 #define SNL_PUMP(cur) \
-    char* _b = (char*)lbl_8054DDF0 + 0x20000; \
-    unsigned long _h = U32(_b, 0x380c); \
-    if (_h & 1) { \
-        if (_h & 0x10000) { \
-            char* _vid = lbl_8054DD84; \
-            unsigned long _hi = _h & 0xffff0000; \
-            unsigned long _lo = _h & 0xffff; \
-            char* _tab = PTR(_vid, 0xc) + 0x18; \
-            unsigned long _idx = (unsigned short)(_lo >> 1); \
-            U32((char*)lbl_8054DDF0 + 0x20000, 0x380c) = (unsigned long)fn_80076DE4(_vid, _tab, _hi >> 17, (unsigned short)_idx); \
-        } else { \
-            unsigned long _lo = _h & 0xffff; \
-            unsigned long _hi = _h & 0xffff0000; \
-            char* _tab = PTR(_b, 0x3804) + 0x2c; \
-            U32((char*)lbl_8054DDF0 + 0x20000, 0x380c) = (unsigned long)fn_80076DE4(lbl_8054DD84, _tab, _hi >> 17, (unsigned short)(_lo >> 1)); \
+    { \
+        char* s_ = (char*)lbl_8054DDF0 + 0x20000; \
+        unsigned long v_ = *(unsigned long*)(s_ + 0x380c); \
+        if (v_ & 1) { \
+            if (v_ & 0x10000) { \
+                *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4( \
+                    lbl_8054DD84, *(char**)((char*)lbl_8054DD84 + 0xc) + 0x18, (v_ & 0xffff0000) >> 17, \
+                    (unsigned short)((v_ & 0xffff) >> 1)); \
+            } else { \
+                *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4( \
+                    lbl_8054DD84, *(char**)(s_ + 0x3804) + 0x2c, (v_ & 0xffff0000) >> 17, \
+                    (unsigned short)((v_ & 0xffff) >> 1)); \
+            } \
         } \
     } \
-    char* cur = (char*)U32((char*)lbl_8054DDF0 + 0x20000, 0x380c); \
-    U32((char*)lbl_8054DDF0 + 0x20000, 0x380c) = U32((char*)lbl_8054DDF0 + 0x20000, 0x3810);
+    char* cur = (char*)*(void**)((char*)lbl_8054DDF0 + 0x2380c); \
+    *(void**)((char*)lbl_8054DDF0 + 0x2380c) = *(void**)((char*)lbl_8054DDF0 + 0x23810);
 
-// NONMATCHING: 91.8% pump: lo/hi mask and table-load scheduling of the handle update differs
 extern "C" char* fn_8015D890(char* self) {
     SNL_PUMP(cur)
     lbl_8054DE20 -= 12;
@@ -145,7 +142,6 @@ extern "C" char* fn_8015D890(char* self) {
 
 long SNL_StatusGet_C(SNL* s) { return s->i_GetStatus(); }
 
-// NONMATCHING: 90.5% pump: lo/hi mask and table-load scheduling of the handle update differs
 extern "C" char* fn_8015D984(char* self) {
     SNL_PUMP(cur)
     fn_8007E434(((SNL*)cur)->i_GetStatus());
@@ -154,7 +150,6 @@ extern "C" char* fn_8015D984(char* self) {
 
 void SNL_Stop_C(SNL* s) { fn_80161048(s); }
 
-// NONMATCHING: 90.3% pump: lo/hi mask and table-load scheduling of the handle update differs
 extern "C" char* fn_8015DA58(char* self) {
     SNL_PUMP(cur)
     fn_80161048(cur);
@@ -163,7 +158,6 @@ extern "C" char* fn_8015DA58(char* self) {
 
 long SNL_Start_C(SNL* s, long id);
 
-// NONMATCHING: 92.0% pump: lo/hi mask and table-load scheduling of the handle update differs
 extern "C" char* fn_8015DB48(char* self) {
     SNL_PUMP(cur)
     lbl_8054DE20 -= 4;
@@ -179,10 +173,10 @@ long SNL_Start_C(SNL* s, long id) {
     return New__15SLib_InstanceIdFP13SLib_instance(fn_8015FF68(s, id));
 }
 
-// NONMATCHING: 99.9% one instruction differs (not analysed further)
 SNL* SNL::p_Callback_LoadSNL(LOA_tt_Ref* ref) {
+    long h;
     unsigned long cursor;
-    long h = fn_8003101C((void*)lbl_8054DD80, ref, &cursor, 0, 0, -1);
+    h = fn_8003101C((void*)lbl_8054DD80, ref, &cursor, 0, 0, -1);
     if (h == 0) return 0;
     SNL* inst = spo_GetNewSNLInstance((OBJ*)U32(ref, 0x8), 0);
     h = fn_801216E8(inst, h, (void*)U32(ref, 0x4));
@@ -287,10 +281,10 @@ extern "C" void fn_8015DED8(char* self) {
 // Loader callback for an SNL_Link record: header, entries, curve records, child link.
 #define LE(i) (((char**)PTR(link, 0x8))[i])     // entry i
 #define LRo(o) (*(char**)(PTR(link, 0x2c) + (o)))  // curve record at byte offset o
-// NONMATCHING: 98.8% loop register order of the curve records (one instruction longer)
 SNL_Link* SNL_Link::p_Callback_Load(LOA_tt_Ref* ref) {
     unsigned long out;                      // r1+0xc
     unsigned long cur;                      // r1+8: loader result, then the stream cursor
+    unsigned long vH;
     cur = fn_8003101C((void*)U32(ref, 0x0), ref, &out, 0, 0, -1);
     if (cur == 0 || out == 0) return 0;
     char* link = (char*)fn_8001CBD8(lbl_804A807C, 0x40);
@@ -323,8 +317,8 @@ SNL_Link* SNL_Link::p_Callback_Load(LOA_tt_Ref* ref) {
     U32(link, 0x28) = fn_8002CCDC(&cur, 2, 0, 0);
     U32(link, 0x2c) = (unsigned long)fn_8001CBD8(lbl_804A807C, U32(link, 0x28) * 4);
     memset(PTR(link, 0x2c), 0, U32(link, 0x28) * 4);
-    float zero = lbl_8054F060;
-    for (unsigned long off = 0, j = 0; j < U32(link, 0x28); j++, off += 4) {
+    unsigned long off, j;
+    for (j = 0, off = 0; j < U32(link, 0x28); j++, off += 4) {
         LRo(off) = (char*)fn_8001CBD8(lbl_804A807C, 0x44);
         U32(LRo(off), 0x0) = fn_8002CCDC(&cur, 2, 0, 0);
         *(unsigned short*)(LRo(off) + 0x4) = fn_8002CC1C(&cur, 2, 0);
@@ -335,7 +329,7 @@ SNL_Link* SNL_Link::p_Callback_Load(LOA_tt_Ref* ref) {
         if (version >= 4) {
             FLT(LRo(off), 0x14) = fn_8002CE54(&cur, 2, 0);
         } else {
-            FLT(LRo(off), 0x14) = zero;
+            FLT(LRo(off), 0x14) = 0.0f;
         }
         FLT(LRo(off), 0x10) = fn_8002CE54(&cur, 2, 0);
         FLT(LRo(off), 0x20) = fn_8002CE54(&cur, 2, 0);
@@ -343,15 +337,15 @@ SNL_Link* SNL_Link::p_Callback_Load(LOA_tt_Ref* ref) {
             FLT(LRo(off), 0x18) = fn_8002CE54(&cur, 2, 0);
             FLT(LRo(off), 0x1c) = fn_8002CE54(&cur, 2, 0);
         } else {
-            FLT(LRo(off), 0x18) = zero;
-            FLT(LRo(off), 0x1c) = zero;
+            FLT(LRo(off), 0x18) = 0.0f;
+            FLT(LRo(off), 0x1c) = 0.0f;
         }
         unsigned long vF = fn_8002CCDC(&cur, 2, 0, 0);
         fn_800312A4(vF, LRo(off) + 0x24, (void (*)())MTH_p_Callback_CurveLoad, (void*)U32(ref, 0x0), 0);
         if (version >= 4) {
             FLT(LRo(off), 0x2c) = fn_8002CE54(&cur, 2, 0);
         } else {
-            FLT(LRo(off), 0x2c) = zero;
+            FLT(LRo(off), 0x2c) = 0.0f;
         }
         FLT(LRo(off), 0x28) = fn_8002CE54(&cur, 2, 0);
         unsigned long vG = fn_8002CCDC(&cur, 2, 0, 0);
@@ -359,19 +353,18 @@ SNL_Link* SNL_Link::p_Callback_Load(LOA_tt_Ref* ref) {
         if (version >= 4) {
             FLT(LRo(off), 0x38) = fn_8002CE54(&cur, 2, 0);
         } else {
-            FLT(LRo(off), 0x38) = zero;
+            FLT(LRo(off), 0x38) = 0.0f;
         }
         FLT(LRo(off), 0x34) = fn_8002CE54(&cur, 2, 0);
-        unsigned long vH = fn_8002CCDC(&cur, 2, 0, 0);
+        vH = fn_8002CCDC(&cur, 2, 0, 0);
         unsigned long vI = fn_8002CCDC(&cur, 2, 0, 0);
         fn_800312A4(vI, LRo(off) + 0x3c, (void (*)())fn_801E98B0, (void*)vH, 0);
         FLT(LRo(off), 0x40) = fn_8002CE54(&cur, 2, 0);
     }
     if (version < 2) {
-        char* curves = PTR(link, 0x2c);
-        if (curves) {
-            fn_800403C4(lbl_804A807C, PTR(curves, 0x4));
-            U32(curves, 0x4) = 0;
+        if (PTR(link, 0x2c)) {
+            fn_800403C4(lbl_804A807C, PTR(PTR(link, 0x2c), 0x4));
+            U32(PTR(link, 0x2c), 0x4) = 0;
         }
     }
     if (version > 2) {
@@ -418,46 +411,47 @@ long SNL_Link::pu_GetEntryIdx(unsigned long key) {
 }
 
 // Rebuilds the entries of L from its child: the child's entries come first, L's own entries follow.
-#define LEo(o) (*(char**)(PTR(L, 0x8) + (o)))                  // entry of L at byte offset o
-#define CEo(o) (*(char**)(PTR(PTR(L, 0x30), 0x8) + (o)))       // entry of the child at byte offset o
-// NONMATCHING: 91.5% one instruction short (size 776 vs 780), not analysed further
+#define LEn(i) (((char**)PTR(L, 0x8))[i])                        // entry i of L
+#define CEn(i) (((char**)PTR(PTR(L, 0x30), 0x8))[i])             // entry i of the child
 extern "C" void fn_8015E94C(char* L) {
-    char* C = PTR(L, 0x30);
-    if (C == 0) return;
-    if (U32(C, 0x4) == 0) return;
-    U32(L, 0x8) = (unsigned long)fn_800404E8(lbl_804A807C, PTR(L, 0x8), (U32(L, 0x4) + U32(C, 0x4)) * 4);
-    fn_802AB9F8(PTR(L, 0x8) + U32(C, 0x4) * 4, PTR(L, 0x8), U32(L, 0x4) * 4);
-    unsigned long i = 0, off = 0;
-    for (; i < U32(PTR(L, 0x30), 0x4); i++, off += 4) {
-        LEo(off) = (char*)fn_8001CBD8(lbl_804A807C, 0x10);
-        U32(LEo(off), 0x0) = U32(CEo(off), 0x0) ? (unsigned long)fn_801BD17C((void*)U32(CEo(off), 0x0)) : 0;
-        U32(LEo(off), 0x4) = U32(CEo(off), 0x4) ? (unsigned long)fn_801BD17C((void*)U32(CEo(off), 0x4)) : 0;
-        U32(LEo(off), 0xc) = U32(CEo(off), 0xc);
-        U32(LEo(off), 0x8) = (unsigned long)fn_8001CBD8(lbl_804A807C, (U32(PTR(L, 0x30), 0x4) + U32(L, 0x4)) * 4);
-        memset(PTR(LEo(off), 0x8), 0, (U32(PTR(L, 0x30), 0x4) + U32(L, 0x4)) * 4);
+    unsigned long i;
+    if (PTR(L, 0x30) == 0) return;
+    if (U32(PTR(L, 0x30), 0x4) == 0) return;
+    U32(L, 0x8) = (unsigned long)fn_800404E8(lbl_804A807C, PTR(L, 0x8), (U32(L, 0x4) + U32(PTR(L, 0x30), 0x4)) * 4);
+    fn_802AB9F8(PTR(L, 0x8) + U32(PTR(L, 0x30), 0x4) * 4, PTR(L, 0x8), U32(L, 0x4) * 4);
+    for (i = 0; i < U32(PTR(L, 0x30), 0x4); i++) {
+        LEn(i) = (char*)fn_8001CBD8(lbl_804A807C, 0x10);
+        U32(LEn(i), 0x0) = U32(CEn(i), 0x0) ? (unsigned long)fn_801BD17C((void*)U32(CEn(i), 0x0)) : 0;
+        U32(LEn(i), 0x4) = U32(CEn(i), 0x4) ? (unsigned long)fn_801BD17C((void*)U32(CEn(i), 0x4)) : 0;
+        U32(LEn(i), 0xc) = U32(CEn(i), 0xc);
+        U32(LEn(i), 0x8) = (unsigned long)fn_8001CBD8(lbl_804A807C, (U32(PTR(L, 0x30), 0x4) + U32(L, 0x4)) * 4);
+        memset(PTR(LEn(i), 0x8), 0, (U32(PTR(L, 0x30), 0x4) + U32(L, 0x4)) * 4);
         if (U32(L, 0x3c)) {
             unsigned long k;
             for (k = U32(PTR(L, 0x30), 0x4); k < U32(PTR(L, 0x30), 0x4) + U32(L, 0x4); k++) {
-                ((unsigned long*)PTR(LEo(off), 0x8))[k] =
+                ((unsigned long*)PTR(LEn(i), 0x8))[k] =
                     ((unsigned long*)PTR(L, 0x3c))[(k - U32(PTR(L, 0x30), 0x4)) + U32(L, 0x4) * i];
             }
         }
     }
-    unsigned long total = U32(PTR(L, 0x30), 0x4) + U32(L, 0x4);
-    for (; i < total; i++, off += 4) {
-        U32(LEo(off), 0x8) = (unsigned long)fn_800404E8(lbl_804A807C, PTR(LEo(off), 0x8), total * 4);
-        fn_802AB9F8(PTR(LEo(off), 0x8) + U32(PTR(L, 0x30), 0x4) * 4, PTR(LEo(off), 0x8), U32(L, 0x4) * 4);
+    for (i = U32(PTR(L, 0x30), 0x4); i < U32(PTR(L, 0x30), 0x4) + U32(L, 0x4); i++) {
+        U32(LEn(i), 0x8) = (unsigned long)fn_800404E8(lbl_804A807C, PTR(LEn(i), 0x8), (U32(PTR(L, 0x30), 0x4) + U32(L, 0x4)) * 4);
+        fn_802AB9F8(PTR(LEn(i), 0x8) + U32(PTR(L, 0x30), 0x4) * 4, PTR(LEn(i), 0x8), U32(L, 0x4) * 4);
         unsigned long k;
         for (k = 0; k < U32(PTR(L, 0x30), 0x4); k++) {
-            unsigned long v = 0;
+            unsigned long v, d;
+            d = i - U32(PTR(L, 0x30), 0x4);
             if (PTR(L, 0x38)) {
-                v = ((unsigned long*)PTR(L, 0x38))[(i - U32(PTR(L, 0x30), 0x4)) * U32(PTR(L, 0x30), 0x4) + k];
+                v = ((unsigned long*)PTR(L, 0x38))[U32(PTR(L, 0x30), 0x4) * d + k];
+            } else {
+                v = 0;
             }
-            ((unsigned long*)PTR(LEo(off), 0x8))[k] = v;
+            ((unsigned long*)PTR(LEn(i), 0x8))[k] = v;
         }
     }
-    void* p3c = (void*)PTR(L, 0x3c);
-    U32(L, 0x4) = total;
+    void* p3c;
+    U32(L, 0x4) = U32(PTR(L, 0x30), 0x4) + U32(L, 0x4);
+    p3c = (void*)PTR(L, 0x3c);
     if (p3c) fn_800403C4(lbl_804A807C, p3c);
     void* p38 = (void*)PTR(L, 0x38);
     U32(L, 0x3c) = 0;
@@ -468,12 +462,9 @@ extern "C" void fn_8015E94C(char* L) {
 }
 
 // Re-syncs the frame table of L with its child, then posts the prefetch requests of its entries.
-// NONMATCHING: 96.7% copy-loop register allocation of the grow path (one spill less)
 extern "C" void fn_8015EC58(char* L) {
     if (U32(L, 0x34) != 0 && PTR(L, 0x30) != 0) {
-        if (U32(PTR(L, 0x30), 0x4) == U32(L, 0x34)) {
-            fn_8015E94C(L);
-        } else {
+        if (U32(PTR(L, 0x30), 0x4) != U32(L, 0x34)) {
             if (U32(PTR(L, 0x30), 0x4) < U32(L, 0x34)) {
                 char* old38 = PTR(L, 0x38);
                 U32(L, 0x38) = (unsigned long)fn_8001CBD8(lbl_804A807C, U32(PTR(L, 0x30), 0x4) * U32(L, 0x4) * 4);
@@ -498,9 +489,12 @@ extern "C" void fn_8015EC58(char* L) {
                 fn_800403C4(lbl_804A807C, old38);
             }
             fn_8015E94C(L);
+        } else {
+            fn_8015E94C(L);
         }
     }
-    for (unsigned long q = 0, off = 0; q < U32(L, 0x4); q++, off += 4) {
+    unsigned long off, q;
+    for (q = 0, off = 0; q < U32(L, 0x4); q++, off += 4) {
         char* e = *(char**)(PTR(L, 0x8) + off);
         if (U32(e, 0x0)) {
             PostRequest__13SLib_prefetchFPC9SLib_fileUlUlUl((void*)PTR(lbl_8054E004, 0xa68), (void*)U32(e, 0x0), 0xff, 0, 0);
@@ -509,10 +503,8 @@ extern "C" void fn_8015EC58(char* L) {
 }
 
 // SNL constructor body.
-// NONMATCHING: 91.8% constant scheduling of the constructor stores (li/lis order)
 extern "C" char* fn_8015EE78(char* self) {
     fn_80120F20(self);
-    float z = lbl_8054F060;
     U32(self, 0x0) = (unsigned long)lbl_8044DA50;
     U16(self, 0xa) = 0x29;
     U32(self, 0x20) = 0;
@@ -535,11 +527,11 @@ extern "C" char* fn_8015EE78(char* self) {
     U32(self, 0x4c) = 0xffffffff;
     U32(self, 0x38) = 0;
     U32(self, 0x40) = 0;
-    FLT(self, 0x30) = z;
-    FLT(self, 0x34) = z;
-    FLT(self, 0xa0) = z;
-    FLT(self, 0x9c) = z;
-    FLT(self, 0x98) = z;
+    FLT(self, 0x30) = 0.0f;
+    FLT(self, 0x34) = 0.0f;
+    FLT(self, 0xa0) = 0.0f;
+    FLT(self, 0x9c) = 0.0f;
+    FLT(self, 0x98) = 0.0f;
     return self;
 }
 
