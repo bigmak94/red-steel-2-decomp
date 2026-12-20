@@ -1,11 +1,12 @@
 // Script API: OBJ rotation / matrix natives, OBJ custom-bit and sector natives (0x80119E08-0x8011A82C).
 #include "LyN/lyn.h"
 
-// Vector copy through f1/f0 (the target loads the first pair into f1 for both copies in this function).
-#define OBJ_M_VecCopyF1(d, s) { register MTH_tt_Vector3* _d = (d); register const MTH_tt_Vector3* _s = (s); asm { psq_l f1, 0(_s), 0, 0; psq_l f0, 8(_s), 1, 0; psq_st f1, 0(_d), 0, 0; psq_st f0, 8(_d), 1, 0 } }
+// Vector copy through register variables (_z declared first: the pair lands in f1, z in f0, as in the target).
+#define OBJ_M_VecCopyF1(d, s) { register MTH_tt_Vector3* _d = (d); register const MTH_tt_Vector3* _s = (s); register float _z, _xy; asm { psq_l _xy, 0(_s), 0, 0; psq_l _z, 8(_s), 1, 0; psq_st _xy, 0(_d), 0, 0; psq_st _z, 8(_d), 1, 0 } }
 
 struct MTH_tt_TrMatrix {                          // world matrix block (0x90 bytes), see OBJ_801193D8.cpp
-    char pad0[0x80];
+    MTH_tt_Matrix44 m;                            // 0x00
+    MTH_tt_Matrix44 base;                         // 0x40 rotation block
     MTH_tt_Vector3 pos;                           // 0x80 translation
     unsigned long flags;                          // 0x8C
 };
@@ -65,7 +66,7 @@ void OBJ_CustomBitsSet_C(OBJ* obj, long set, long clear);
 long OBJ_CustomBitsGet_C(OBJ* obj);
 long OBJ_CustomBitsTest_C(OBJ* obj, long mask);
 unsigned short OBJ_SectoGet_C(OBJ* obj, long idx);
-extern "C" void fn_8011A5F8(OBJ* obj, unsigned long set, unsigned long clear);
+extern "C" void fn_8011A5F8(OBJ* obj, long set, long clear);
 
 extern "C" char* fn_80119E08(char* pc) {
     OBJ* obj = fn_800817F0();
@@ -77,7 +78,6 @@ extern "C" char* fn_80119E08(char* pc) {
 
 // Rotate the vector b - a (negated when neg) into a 4x4 by the axis selector, apply it to a, then restore a's
 // saved translation (link->mat->pos) when the object has a link.
-// NONMATCHING: 99.8% z negation loads into f2 (target f0)
 extern "C" void fn_80119E60(OBJ* a, OBJ* b, long axis, long neg, MTH_tt_Vector3* v) {
     MTH_tt_Vector3 saved;
     unsigned long has = a->link != 0;
@@ -89,7 +89,7 @@ extern "C" void fn_80119E60(OBJ* a, OBJ* b, long axis, long neg, MTH_tt_Vector3*
     fn_80010CE0(&d, pb, pa);
     if (neg) {
         register MTH_tt_Vector3* _p = &d;
-        asm { psq_l f1, 0(_p), 0, 0; ps_neg f1, f1; psq_st f1, 0(_p), 0, 0 }
+        register float _v; asm { psq_l _v, 0(_p), 0, 0; ps_neg _v, _v; psq_st _v, 0(_p), 0, 0 }
         d.z = -d.z;
     }
     MTH_tt_Matrix44 m;
@@ -140,72 +140,105 @@ extern "C" char* fn_8011A0CC(char* pc) {
     return pc + 4;
 }
 
-// cos polynomial in y^2 (cos series to y^10, last coefficients fitted), used by fn_8011A124.
-#define FN_8011A124_COSPOLY(y2) ((((((-0.0000002605f) * (y2) + 0.0000247609f) * (y2) - 0.0013888397f) * (y2) + 0.04166664f) * (y2) - 0.5f) * (y2) + 1.0f)
+// Engine polynomial cosine step (accumulator r, constants k1..k5), see MTH_FloatCos_C in MTH_800ECCE8.cpp.
+#define FN_8011A124_COSPOLY(r, u) r = r * (u) + k1; r = r * (u) - k2; r = r * (u) + k3; r = r * (u) - k4; r = r * (u) + k5
 
-// Slerp-like object rotation: the rotation of angle asin(|n2 x n1|) * t (or the full angle when t >= 0.98) about
-// the axis n2 x n1 of the normalised vectors a and b, applied to obj's world matrix, then orthonormalised.
-// NONMATCHING: 58.2% the cross product and normalisation are scalar float here (target uses paired-single ps_* ops);
-// the branch structure and the matrix element formulas match the asm (logic verified block by block); the
-// remaining diff is register/stack layout and the paired-single cross product
+// Rotates obj towards the direction b: the rotation about n1 x n2 (n1, n2 = normalised a, b) by the fraction t
+// of the angle between them (the whole angle when t >= 0.98), Rodrigues matrix built in the rotation block of
+// a fresh TrMatrix, premultiplied onto obj's world matrix, then orthonormalised.
+#pragma push
+#pragma opt_lifetimes off
 extern "C" void fn_8011A124(OBJ* obj, float t, MTH_tt_Vector3* a, MTH_tt_Vector3* b) {
-    MTH_tt_Vector3 n1, n2;
+    MTH_tt_TrMatrix tm, out;
+    MTH_tt_Vector3 n1, n2, axis, k, v8;
+    float c, s, th;
     fn_80033584(&n1, a);
     fn_80033584(&n2, b);
-    float c = MTH_f32_Vec3DotProduct(&n1, &n2);
-    MTH_tt_Vector3 axis;
-    axis.x = n2.y * n1.z - n2.z * n1.y;
-    axis.y = n2.z * n1.x - n2.x * n1.z;
-    axis.z = n2.x * n1.y - n2.y * n1.x;
-    float s = PSVECMag(&axis);
+    c = MTH_f32_Vec3DotProduct(&n1, &n2);
+    {
+        // axis = n1 x n2 (paired-single cross product, as PSVECCrossProduct)
+        register MTH_tt_Vector3* pa = &n1;
+        register MTH_tt_Vector3* pb = &n2;
+        register MTH_tt_Vector3* po = &axis;
+        register float bz, xr, ayx, t0, axy, bxy;
+        asm {
+            psq_l axy, 0(pa), 0, 0
+            lfs bz, 8(pb)
+            psq_l bxy, 0(pb), 0, 0
+            ps_merge10 ayx, axy, axy
+            ps_mul t0, axy, bz
+            ps_muls0 bz, axy, bxy
+            lfs axy, 8(pa)
+            ps_msub xr, bxy, axy, t0
+            ps_msub bz, bxy, ayx, bz
+            ps_merge11 axy, xr, xr
+            ps_merge01 bxy, xr, bz
+            psq_st axy, 0(po), 1, 0
+            ps_neg bxy, bxy
+            psq_st bxy, 4(po), 0, 0
+        }
+    }
+    s = PSVECMag(&axis);
     if (s < 0.0000001f) return;
     if (s > 1.0f) s = 1.0f;
     if (t < 0.98f) {
-        float th = (float)fn_802B8444((double)s) * t;
+        th = (float)fn_802B8444(s);
+        th *= t;
         fn_80015FD4(&axis, &axis, fn_800D65D8(s));
-        float sn = (th < 0.0f) ? -fn_8003834C(-th) : fn_8003834C(th);
-        float x = th < 0.0f ? -th : th;
-        if (x <= 1.5707964f) {
-            c = FN_8011A124_COSPOLY(x * x);
-        } else if (x <= 3.1415927f) {
-            float y = 1.5707964f - (x - 1.5707964f);
-            c = -FN_8011A124_COSPOLY(y * y);
-        } else if (x < 4.712389f) {
-            float y = x - 3.1415927f;
-            c = -FN_8011A124_COSPOLY(y * y);
-        } else {
-            float y = 1.5707964f - (x - 4.712389f);
-            c = FN_8011A124_COSPOLY(y * y);
+        s = (th < 0.0f) ? -fn_8003834C(-th) : fn_8003834C(th);
+        {
+            float u, k1, k2, k3, k4, k5;
+            if (th < 0.0f) th = -th;
+            c = -0.0000002605f;
+            k1 = 0.0000247609f;
+            k2 = 0.0013888397f;
+            k3 = 0.04166664f;
+            k4 = 0.5f;
+            k5 = 1.0f;
+            if (th <= 3.1415927f) {
+                if (th <= 1.5707964f) {
+                    u = th * th;
+                    FN_8011A124_COSPOLY(c, u);
+                } else {
+                    u = 1.5707964f - (th - 1.5707964f);
+                    u = u * u;
+                    FN_8011A124_COSPOLY(c, u);
+                    c = -c;
+                }
+            } else if (th < 4.712389f) {
+                u = th - 3.1415927f;
+                u = u * u;
+                FN_8011A124_COSPOLY(c, u);
+                c = -c;
+            } else {
+                u = 1.5707964f - (th - 4.712389f);
+                u = u * u;
+                FN_8011A124_COSPOLY(c, u);
+            }
         }
-        s = sn;
         fn_80015FD4(&axis, &axis, s);
     }
-    MTH_tt_Vector3 k;
     fn_80015FD4(&k, &axis, fn_800D65D8(s));
-    MTH_tt_Vector3 v8;
     fn_80015FD4(&v8, &k, 1.0f - c);
-    float kx = k.x, ky = k.y, kz = k.z;
-    MTH_tt_Matrix44 r;
-    float xky = v8.x * ky;                        // shared products (not fused into the sums)
-    float zkx = v8.z * kx;
-    float ykz = v8.y * kz;
-    r.m[0][0] = v8.x * kx + c;
-    r.m[0][1] = xky - axis.z;
-    r.m[0][2] = zkx + axis.y;
-    r.m[1][0] = xky + axis.z;
-    r.m[1][1] = v8.y * ky + c;
-    r.m[1][2] = ykz - axis.x;
-    r.m[2][0] = zkx - axis.y;
-    r.m[2][1] = ykz + axis.x;
-    r.m[2][2] = v8.z * kz + c;
-    MTH_tt_TrMatrix tm;
     fn_80085184(&tm);
-    MTH_TrMatrixSetRotation(&tm, &r);
-    MTH_tt_TrMatrix out;
+    tm.base.m[0][0] = v8.x * k.x + c;
+    tm.base.m[1][1] = v8.y * k.y + c;
+    tm.base.m[2][2] = v8.z * k.z + c;
+    v8.x *= k.y;
+    v8.z *= k.x;
+    v8.y *= k.z;
+    tm.base.m[0][1] = v8.x - axis.z;
+    tm.base.m[0][2] = v8.z + axis.y;
+    tm.base.m[1][0] = v8.x + axis.z;
+    tm.base.m[1][2] = v8.y - axis.x;
+    tm.base.m[2][0] = v8.z - axis.y;
+    tm.base.m[2][1] = v8.y + axis.x;
+    MTH_TrMatrixSetRotation(&tm, &tm.base);
     MTH_TrMatrixMul(&out, &tm, fn_8006D108(obj, 1, 1));
     MTH_TrMatrixOrthonormalize(&out);
     obj->SetMatrix(&out, 1, 1);
 }
+#pragma pop
 
 extern "C" char* fn_8011A47C(char* pc) {
     OBJ* obj = fn_800817F0();
@@ -226,11 +259,9 @@ extern "C" char* fn_8011A4E4(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 98.3% the or result takes r6 (target r4)
 void OBJ_CustomBitsSet_C(OBJ* obj, long set, long clear) {
-    unsigned long o = obj->custom;
-    o = o | set;
-    obj->custom = o & ~clear;
+    set = obj->custom | set;
+    obj->custom = (unsigned long)set & ~clear;
 }
 
 extern "C" char* fn_8011A55C(char* pc) {
@@ -253,14 +284,11 @@ extern "C" char* fn_8011A5C0(char* pc) {
 }
 
 // Sets/clears bits in the sub-record at OBJ+0x84 (no-op when the record is absent).
-// NONMATCHING: 81.7% ~clear is folded into andc (target keeps a separate nor)
-extern "C" void fn_8011A5F8(OBJ* obj, unsigned long set, unsigned long clear) {
+extern "C" void fn_8011A5F8(OBJ* obj, long set, long clear) {
     OBJ_Sub* s = obj->sub84;
     if (!s) return;
-    unsigned long nc = ~clear;
-    s->f4 = s->f4 | set;
-    OBJ_Sub* t = obj->sub84;
-    t->f4 = t->f4 & nc;
+    s->f4 |= set;
+    obj->sub84->f4 &= ~clear;
 }
 
 extern "C" char* fn_8011A628(char* pc) {
