@@ -19,12 +19,20 @@ extern "C" void fn_8007E434(long);          // push long
 extern "C" void fn_8007F298(float);         // push float
 extern "C" void fn_8007F080(MTH_tt_Vector3*); // push vector
 
-extern "C" void* fn_80076DE4(char*, char*, unsigned long, unsigned long);
+extern "C" unsigned long fn_80076DE4(void*, void*, unsigned short, unsigned long);  // ViD::po_ModifierGetByType
 extern "C" void fn_8001594C(MTH_tt_Vector3*);
 extern "C" long fn_80082B1C(void*, long, char*, long, unsigned char*, float*);
 
 // Box buffer filled by the visual's vtable slot 0x34: min at +0xC, max at +0x18.
 struct VIS_BVBuf { char pad[0xc]; MTH_tt_Vector3 mn; MTH_tt_Vector3 mx; };
+// The visual's bounding volume: a kind word at +0, the vptr at +4 (slot k at 8 + 4*k); slot 11 (+0x34) fills the box buffer.
+struct VIS_BVBase { unsigned long kind; };
+struct VIS_BV : VIS_BVBase {
+    virtual void v0(); virtual void v1(); virtual void v2(); virtual void v3(); virtual void v4();
+    virtual void v5(); virtual void v6(); virtual void v7(); virtual void v8(); virtual void v9();
+    virtual void v10();
+    virtual void GetBox(VIS_BVBuf* buf);
+};
 
 // Resolve the pending request packed in the state word (common prologue of every native). Macro, as in ACT.
 #define VIS_RESOLVE_PENDING()                                                                     \
@@ -52,13 +60,8 @@ struct VIS_BVBuf { char pad[0xc]; MTH_tt_Vector3 mn; MTH_tt_Vector3 mx; };
     }
 
 // Calls the visual's object (+0xD8 -> +0x14) through vtable slot 0x34 with the box buffer.
-#define VIS_BV_CALL(visual, buf)                                                                  \
-    {                                                                                             \
-        char* obj_ = VIS_PTR(visual, 0x14);                                                       \
-        ((void (*)(char*, VIS_BVBuf*))(*(void**)(VIS_PTR(obj_, 4) + 0x34)))(obj_, &(buf));        \
-    }
+#define VIS_BV_CALL(visual, buf) ((VIS_BV*)VIS_PTR(visual, 0x14))->GetBox(&(buf))
 
-// NONMATCHING: 99.6% register allocation of the box copy; logic verified
 void VIS_BVMinGet_C(VIS* v, MTH_tt_Vector3* out) {
     char* visual = VIS_PTR(v, 0xd8);
     if (!visual) {
@@ -70,7 +73,6 @@ void VIS_BVMinGet_C(VIS* v, MTH_tt_Vector3* out) {
     MTH_M_VecCopy(out, &buf.mn);
 }
 
-// NONMATCHING: 90.8% pending-request prologue register allocation (same as the VIS pilot natives); logic verified
 extern "C" char* fn_801093C0(char* pc) {
     VIS_RESOLVE_PENDING();
     char* v;
@@ -81,7 +83,6 @@ extern "C" char* fn_801093C0(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 99.6% register allocation of the box copy; logic verified
 void VIS_BVMaxGet_C(VIS* v, MTH_tt_Vector3* out) {
     char* visual = VIS_PTR(v, 0xd8);
     if (!visual) {
@@ -93,7 +94,6 @@ void VIS_BVMaxGet_C(VIS* v, MTH_tt_Vector3* out) {
     MTH_M_VecCopy(out, &buf.mx);
 }
 
-// NONMATCHING: 90.8% pending-request prologue register allocation (same as the VIS pilot natives); logic verified
 extern "C" char* fn_80109504(char* pc) {
     VIS_RESOLVE_PENDING();
     char* v;
@@ -104,7 +104,6 @@ extern "C" char* fn_80109504(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 99.2% paired-single scheduling of the centre; logic verified
 void VIS_BVCenterGet_C(VIS* v, MTH_tt_Vector3* out) {
     char* visual = VIS_PTR(v, 0xd8);
     if (!visual) {
@@ -115,8 +114,10 @@ void VIS_BVCenterGet_C(VIS* v, MTH_tt_Vector3* out) {
     VIS_BV_CALL(visual, buf);
     // out = (min + max) * 0.5, paired singles as in the target
     register MTH_tt_Vector3* _o = out;
-    register const MTH_tt_Vector3* _mn = &buf.mn;
-    register const MTH_tt_Vector3* _mx = &buf.mx;
+    register const MTH_tt_Vector3* _mn;
+    register const MTH_tt_Vector3* _mx;
+    _mx = &buf.mx;
+    _mn = &buf.mn;
     register float h = 0.5f;
     asm {
         psq_l f1, 0(_mn), 0, 0
@@ -133,7 +134,6 @@ void VIS_BVCenterGet_C(VIS* v, MTH_tt_Vector3* out) {
     }
 }
 
-// NONMATCHING: 90.8% pending-request prologue register allocation (same as the VIS pilot natives); logic verified
 extern "C" char* fn_8010966C(char* pc) {
     VIS_RESOLVE_PENDING();
     char* v;
@@ -144,14 +144,13 @@ extern "C" char* fn_8010966C(char* pc) {
     return pc + 4;
 }
 
-// v->+0x34 = (v->+0x34 | a) & ~b (straight-line, inlined into its native as in the target)
-// NONMATCHING: 95.8% register allocation of the mask update; logic verified
+// v->+0x34 = (v->+0x34 | a) & ~b as two compound statements (straight-line, inlined into its native as in the target)
 void VIS_DrawMaskSet_C(VIS* v, long a, long b) {
     unsigned long* m = (unsigned long*)((char*)v + 0x34);
-    *m = (*m | a) & ~b;
+    *m |= a;
+    *m &= ~b;
 }
 
-// NONMATCHING: 91.8% pending-request prologue register allocation (same as the VIS pilot natives); logic verified
 extern "C" char* fn_8010975C(char* pc) {
     VIS_RESOLVE_PENDING();
     char* v;
@@ -163,7 +162,6 @@ extern "C" char* fn_8010975C(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 90.5% pending-request prologue register allocation (same as the VIS pilot natives); logic verified
 extern "C" char* fn_8010984C(char* pc) {
     VIS_RESOLVE_PENDING();
     char* v;
@@ -181,7 +179,6 @@ void VIS_ZListOrderSet_C(VIS* v, long a) {
     }
 }
 
-// NONMATCHING: 90.8% pending-request prologue register allocation (same as the VIS pilot natives); logic verified
 extern "C" char* fn_8010993C(char* pc) {
     VIS_RESOLVE_PENDING();
     char* v;
@@ -195,7 +192,6 @@ extern "C" long fn_80109A14(VIS* v) {
     return 0;
 }
 
-// NONMATCHING: 90.5% pending-request prologue register allocation (same as the VIS pilot natives); logic verified
 extern "C" char* fn_80109A2C(char* pc) {
     VIS_RESOLVE_PENDING();
     char* v;
@@ -213,7 +209,6 @@ void VIS_RenderListOrderSet_C(VIS* v, long a) {
     *(unsigned char*)((char*)v + 0xF2) = r;
 }
 
-// NONMATCHING: 90.8% pending-request prologue register allocation (same as the VIS pilot natives); logic verified
 extern "C" char* fn_80109B28(char* pc) {
     VIS_RESOLVE_PENDING();
     char* v;
@@ -227,7 +222,6 @@ extern "C" long fn_80109C00(VIS* v) {
     return 0;
 }
 
-// NONMATCHING: 90.5% pending-request prologue register allocation (same as the VIS pilot natives); logic verified
 extern "C" char* fn_80109C18(char* pc) {
     VIS_RESOLVE_PENDING();
     char* v;
@@ -236,7 +230,6 @@ extern "C" char* fn_80109C18(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 91.8% pending-request prologue register allocation (same as the VIS pilot natives); logic verified
 extern "C" char* fn_80109CE8(char* pc) {
     VIS_RESOLVE_PENDING();
     char* v;
@@ -247,7 +240,6 @@ extern "C" char* fn_80109CE8(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 92.0% pending-request prologue register allocation (same as the VIS pilot natives); logic verified
 extern "C" char* fn_80109DD8(char* pc) {
     VIS_RESOLVE_PENDING();
     char* v;
@@ -258,7 +250,6 @@ extern "C" char* fn_80109DD8(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 91.5% pending-request prologue register allocation (same as the VIS pilot natives); logic verified
 extern "C" char* fn_80109ED0(char* pc) {
     VIS_RESOLVE_PENDING();
     char* v;
@@ -269,7 +260,6 @@ extern "C" char* fn_80109ED0(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 90.8% pending-request prologue register allocation (same as the VIS pilot natives); logic verified
 extern "C" char* fn_80109FB8(char* pc) {
     VIS_RESOLVE_PENDING();
     char* v;
@@ -278,7 +268,6 @@ extern "C" char* fn_80109FB8(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 91.5% pending-request prologue register allocation (same as the VIS pilot natives); logic verified
 extern "C" char* fn_8010A090(char* pc) {
     VIS_RESOLVE_PENDING();
     char* v;
