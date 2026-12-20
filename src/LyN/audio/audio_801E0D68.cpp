@@ -23,7 +23,7 @@ extern "C" void DCFlushRange(void* p, unsigned long n);
 extern "C" void AXSetVoiceAdpcmLoop(void* voice, short* loop);
 extern "C" void SLib_DemuxChannel__FPUcPUcUlUlUlUl(unsigned char* dst, unsigned char* src, unsigned long a, unsigned long b, unsigned long c, unsigned long d);
 extern "C" unsigned long fn_802A61DC(float f);
-extern "C" long fn_801E7214(void* self, unsigned long v, float f);
+extern "C" unsigned long fn_801E7214(void* self, unsigned long n);
 extern "C" unsigned long fn_801E0540(long h);
 extern "C" void* pt_GetCluster__19SLib_buffer_historyFUl(void* h, unsigned long a);
 extern "C" void SLib_Ax_AssignVoice__FPQ215SLib_instance_S11tt_Resource(void* el);
@@ -33,7 +33,7 @@ extern "C" void fn_801E7258(void* self, long flag);
 template <class T> inline T& FLD(void* p, long o) { return *(T*)((char*)p + o); }
 
 
-typedef void (*SLib_fx_fn)(void*, void*, void*);
+typedef void (*SLib_fx_fn)(void*, void*);
 extern SLib_fx_fn lbl_8044FDD8[];
 extern "C" long fn_802F4450();
 extern "C" void CopySettings__15SLib_aux_slot_SFP17AXFX_REVERBHI_EXPPCQ210AXFX_cache8t_reverb(void*, void*);
@@ -158,6 +158,7 @@ public:
     void Destroy();
     void Reset();
     long b_Create(unsigned long n);
+    char pad[8];                          // record size 8: array indexing gives the target's strength-reduced offset loops
 };
 
 struct SLib_file;
@@ -183,6 +184,7 @@ public:
 };
 
 struct SLib_stream_ { char p0[0x1C]; void* buf; void* hist; };   // SLib_buffer_S::+0x234
+struct SLib_vrec_ { void* voice; char p4[0x2A]; unsigned short loop; unsigned long a; unsigned long b; unsigned long c; char p3C[0x1C]; };   // stride 0x58
 
 inline SLib_stream_* SLib_StreamGet(const void* self) { return *(SLib_stream_**)((char*)self + 0x234); }
 
@@ -321,7 +323,6 @@ void SLib_aux_slot_S::BlendSetFx(const SLib_aux* a, const SLib_aux* b, float f) 
     }
 }
 
-// NONMATCHING: 95% switch lowered as if-chains; 28 bytes longer
 extern "C" void fn_801E135C(void* self) {
     char* t = (char*)self;
     if (FLD<long>(t, 0x62C) == 0) return;
@@ -341,7 +342,7 @@ extern "C" void fn_801E135C(void* self) {
         }
     }
     long m = fn_802F4450();
-    if ((short)m != FLD<short>(t, 0x10E)) {
+    if (m != FLD<short>(t, 0x10E)) {
         FLD<short>(t, 0x10E) = (short)m;
         FLD<long>(t, 0x62C) |= 1;
     }
@@ -351,7 +352,7 @@ extern "C" void fn_801E135C(void* self) {
             if (sw_ == 1) {
                 if (FLD<long>(t, 0x62C) & 1) {
                     AXFXReverbHiExpInitDpl2(t + 0x2A0);
-                    lbl_8044FDD8[FLD<long>(t, 4)]((void*)AXFXReverbHiExpCallbackDpl2, t + 0x2A0, (void*)AXFXReverbHiExpCallbackDpl2);
+                    lbl_8044FDD8[FLD<long>(t, 4)]((void*)AXFXReverbHiExpCallbackDpl2, t + 0x2A0);
                 } else if (FLD<long>(t, 0x62C) & 4) {
                     AXFXReverbHiExpSettingsDpl2(t + 0x2A0);
                 } else if (FLD<long>(t, 0x62C) & 2) {
@@ -361,7 +362,7 @@ extern "C" void fn_801E135C(void* self) {
             else if (sw_ == 6) {
                 if (FLD<long>(t, 0x62C) & 1) {
                     AXFXChorusExpInitDpl2(t + 0x570);
-                    lbl_8044FDD8[FLD<long>(t, 4)]((void*)fn_802FAC60, t + 0x570, (void*)fn_802FAC60);
+                    lbl_8044FDD8[FLD<long>(t, 4)]((void*)fn_802FAC60, t + 0x570);
                 } else if (FLD<long>(t, 0x62C) & 4) {
                     AXFXChorusExpSettingsDpl2(t + 0x570);
                 } else if (FLD<long>(t, 0x62C) & 2) {
@@ -371,7 +372,7 @@ extern "C" void fn_801E135C(void* self) {
             else if (sw_ == 0) {
                 if (FLD<long>(t, 0x62C) & 1) {
                     fn_802F9190(t + 0x470);
-                    lbl_8044FDD8[FLD<long>(t, 4)]((void*)fn_802F9650, t + 0x470, (void*)fn_802F9650);
+                    lbl_8044FDD8[FLD<long>(t, 4)]((void*)fn_802F9650, t + 0x470);
                 } else if (FLD<long>(t, 0x62C) & 4) {
                     fn_802F93C0(t + 0x470);
                 } else if (FLD<long>(t, 0x62C) & 2) {
@@ -379,7 +380,7 @@ extern "C" void fn_801E135C(void* self) {
                 }
             }
             else {
-                lbl_8044FDD8[FLD<long>(t, 4)]((void*)0, (void*)0, (void*)lbl_8044FDD8);
+                lbl_8044FDD8[FLD<long>(t, 4)]((void*)0, (void*)0);
             }
         }
     } else {
@@ -388,7 +389,7 @@ extern "C" void fn_801E135C(void* self) {
             if (sw_ == 1) {
                 if (FLD<long>(t, 0x62C) & 1) {
                     AXFXReverbHiExpInit(t + 0x158);
-                    lbl_8044FDD8[FLD<long>(t, 4)]((void*)AXFXReverbHiExpCallback, t + 0x158, (void*)AXFXReverbHiExpCallback);
+                    lbl_8044FDD8[FLD<long>(t, 4)]((void*)AXFXReverbHiExpCallback, t + 0x158);
                 } else if (FLD<long>(t, 0x62C) & 4) {
                     AXFXReverbHiExpSettings(t + 0x158);
                 } else if (FLD<long>(t, 0x62C) & 2) {
@@ -398,7 +399,7 @@ extern "C" void fn_801E135C(void* self) {
             else if (sw_ == 6) {
                 if (FLD<long>(t, 0x62C) & 1) {
                     AXFXChorusExpInit(t + 0x4D0);
-                    lbl_8044FDD8[FLD<long>(t, 4)]((void*)fn_802FA000, t + 0x4D0, (void*)fn_802FA000);
+                    lbl_8044FDD8[FLD<long>(t, 4)]((void*)fn_802FA000, t + 0x4D0);
                 } else if (FLD<long>(t, 0x62C) & 4) {
                     AXFXChorusExpSettings(t + 0x4D0);
                 } else if (FLD<long>(t, 0x62C) & 2) {
@@ -408,7 +409,7 @@ extern "C" void fn_801E135C(void* self) {
             else if (sw_ == 0) {
                 if (FLD<long>(t, 0x62C) & 1) {
                     fn_802F86F0(t + 0x418);
-                    lbl_8044FDD8[FLD<long>(t, 4)]((void*)fn_802F8D10, t + 0x418, (void*)fn_802F8D10);
+                    lbl_8044FDD8[FLD<long>(t, 4)]((void*)fn_802F8D10, t + 0x418);
                 } else if (FLD<long>(t, 0x62C) & 4) {
                     fn_802F89C0(t + 0x418);
                 } else if (FLD<long>(t, 0x62C) & 2) {
@@ -416,12 +417,12 @@ extern "C" void fn_801E135C(void* self) {
                 }
             }
             else {
-                lbl_8044FDD8[FLD<long>(t, 4)]((void*)0, (void*)0, (void*)lbl_8044FDD8);
+                lbl_8044FDD8[FLD<long>(t, 4)]((void*)0, (void*)0);
             }
         }
     }
     if (FLD<short>(t, 0x10C) != FLD<short>(t, 0x624) || FLD<short>(t, 0x10E) != FLD<short>(t, 0x626)) {
-        ((SLib_aux_slot_S*)self)->FreeAXFX(FLD<short>(t, 0x626), FLD<short>(t, 0x626));
+        ((SLib_aux_slot_S*)self)->FreeAXFX(FLD<short>(t, 0x624), FLD<short>(t, 0x626));
         FLD<short>(t, 0x624) = FLD<short>(t, 0x10C);
         FLD<short>(t, 0x626) = FLD<short>(t, 0x10E);
     }
@@ -456,55 +457,54 @@ SLib_buffer_S::~SLib_buffer_S() {
     if (*(void**)((char*)this + 0x234) != 0) DestroyStream();
 }
 
-// NONMATCHING: 92% register allocation (target keeps this in r29, loop counters in r27/r28, base lis in r28); logic verified
 long SLib_buffer_S::b_CreateStream(SLib* s, const SLib_file* f) {
     void* info = fn_80007368(lbl_804A807C);
     FLD<void*>(this, 0x234) = fn_800400DC(lbl_804A807C, 0x24, FLD<unsigned long>(info, 0x24));
     memset(FLD<void*>(this, 0x234), 0, 0x24);
-    unsigned long m = FLD<unsigned short>(this, 0x1E0);
-    unsigned long n = m * vf39();
+    unsigned long m1 = FLD<unsigned short>(this, 0x1E0);
+    unsigned long n = m1 * vf39();
     void* info2 = fn_80007368(lbl_804A807C);
     void* buf = fn_800401B0(lbl_804A807C, n, 0x20, FLD<unsigned long>(info2, 0x24));
     FLD<void*>(SLib_StreamGet(this), 0x1C) = buf;
-    memset(FLD<void*>(SLib_StreamGet(this), 0x1C), 0, m * vf39());
+    unsigned long m2 = FLD<unsigned short>(this, 0x1E0);
+    unsigned long n2 = m2 * vf39();
+    memset(FLD<void*>(SLib_StreamGet(this), 0x1C), 0, n2);
     unsigned long cnt = u_GetStreamSegmentCount();
     void* info3 = fn_80007368(lbl_804A807C);
     void* arr = fn_800400DC(lbl_804A807C, cnt * 8 + 0x10, FLD<unsigned long>(info3, 0x24));
     void* hist = __construct_new_array(arr, (void*)__ct__19SLib_buffer_historyFv, 0, 8, cnt);
     FLD<void*>(SLib_StreamGet(this), 0x20) = hist;
-    unsigned long i = 0;
-    unsigned long off = 0;
-    while (i < u_GetStreamSegmentCount()) {
-        if (((SLib_buffer_history*)(FLD<char*>(SLib_StreamGet(this), 0x20) + off))->b_Create(0x40) == 0) break;
-        i++;
-        off += 8;
+    char* base;
+    unsigned long i;
+    for (i = 0; i < u_GetStreamSegmentCount(); i++) {
+        if (((SLib_buffer_history*)FLD<char*>(SLib_StreamGet(this), 0x20))[i].b_Create(0x40) == 0) break;
     }
-    char* base = FLD<char*>(SLib_StreamGet(this), 0x1C);
+    base = FLD<char*>(SLib_StreamGet(this), 0x1C);
     unsigned long sz = vf39();
     char* voices = FLD<char*>(this, 0x230);
-    unsigned long r30 = 0;
-    unsigned long r31 = 0;
-    if (FLD<short>(voices, 0x2C) == 0xA) {
+    unsigned long r31, r30;
+    switch (FLD<unsigned short>(voices, 0x2C)) {
+    case 0xA:
         sz = sz >> 1;
         r30 = ((unsigned long)base + 0x80000000) >> 1;
         r31 = r30 + sz - 1;
-    } else if (FLD<short>(voices, 0x2C) == 0) {
+        break;
+    case 0: {
         sz = sz << 1;
         unsigned long t = ((unsigned long)base + 0x80000000) << 1;
         r31 = t + sz - 1;
         r30 = t + 2;
+        break;
     }
-    unsigned long k = 0;
-    unsigned long eoff = 0;
-    for (; k < FLD<unsigned short>(this, 0x1E0); k++) {
-        char* el = FLD<char*>(this, 0x230) + eoff;
-        FLD<unsigned short>(el, 0x2E) = 1;
-        FLD<unsigned long>(FLD<char*>(this, 0x230) + eoff, 0x30) = r30;
-        FLD<unsigned long>(FLD<char*>(this, 0x230) + eoff, 0x34) = r31;
+    }
+    unsigned long k;
+    for (k = 0; k < FLD<unsigned short>(this, 0x1E0); k++) {
+        FLD<SLib_vrec_*>(this, 0x230)[k].loop = 1;
+        FLD<SLib_vrec_*>(this, 0x230)[k].a = r30;
+        FLD<SLib_vrec_*>(this, 0x230)[k].b = r31;
         r31 += sz;
-        FLD<unsigned long>(FLD<char*>(this, 0x230) + eoff, 0x38) = r30;
+        FLD<SLib_vrec_*>(this, 0x230)[k].c = r30;
         r30 += sz;
-        eoff += 0x58;
     }
     ((SLib_instance_S*)this)->vf32(0);
     SetFrequency(FLD<long>(this, 0xD4));
@@ -520,15 +520,12 @@ extern "C" unsigned long fn_801E1B70() {
     return 3;
 }
 
-// NONMATCHING: 97% loop body register allocation; 4 bytes longer
 void SLib_buffer_S::DestroyStream() {
     if (SLib_StreamGet(this)->buf) fn_800403C4(lbl_804A807C, SLib_StreamGet(this)->buf);
     SLib_StreamGet(this)->buf = 0;
     if (SLib_StreamGet(this)->hist != 0) {
-        unsigned long off = 0;
         for (unsigned long i = 0; i < u_GetStreamSegmentCount(); i++) {
-            ((SLib_buffer_history*)((char*)SLib_StreamGet(this)->hist + off))->Destroy();
-            off += 8;
+            ((SLib_buffer_history*)SLib_StreamGet(this)->hist)[i].Destroy();
         }
         if (SLib_StreamGet(this)->hist != 0) fn_800403C4(lbl_804A807C, (char*)SLib_StreamGet(this)->hist - 0x10);
     }
@@ -656,24 +653,21 @@ extern "C" unsigned long fn_801E2180(void* self, unsigned long n) {
 
 
 
-// NONMATCHING: 97% one extra instruction in the reset loop
 extern "C" void fn_801E2188(void* self, long flag) {
     if (FLD<char*>(self, 0x234) == 0) {
         fn_801E2488(self, 0);
         return;
     }
+    unsigned long i;
     FLD<unsigned long>(FLD<char*>(self, 0x234), 0x14) = 0;
-    unsigned long i = 0;
-    unsigned long off = 0;
     FLD<unsigned long>(FLD<char*>(self, 0x234), 0x10) = 0;
     FLD<unsigned long>(FLD<char*>(self, 0x234), 0x8) = 0;
     FLD<unsigned long>(FLD<char*>(self, 0x234), 0x4) = 0;
     FLD<unsigned long>(FLD<char*>(self, 0x234), 0xC) = 0;
     FLD<unsigned long>(self, 0x21C) = 0;
     FLD<unsigned long>(self, 0x20C) = 0;
-    for (; i < ((SLib_buffer_S*)self)->u_GetStreamSegmentCount(); i++) {
-        ((SLib_buffer_history*)(FLD<char*>(FLD<char*>(self, 0x234), 0x20) + off))->Reset();
-        off += 8;
+    for (i = 0; i < ((SLib_buffer_S*)self)->u_GetStreamSegmentCount(); i++) {
+        ((SLib_buffer_history*)FLD<char*>(FLD<char*>(self, 0x234), 0x20))[i].Reset();
     }
     ((SLib_buffer_S*)self)->SetFrequency(FLD<long>(self, 0xD4));
     fn_801E2488(self, 0);
@@ -686,10 +680,9 @@ extern "C" void fn_801E2260(void* self, unsigned long arg) {
 }
 
 
-// NONMATCHING: 91% register allocation of the voice loop counters
+// NONMATCHING: 99.8% only the register of the last loop counter (target r28, ours r27); logic verified
 extern "C" void fn_801E22A8(void* self) {
-    unsigned long i = 0;
-    unsigned long off = 0;
+    unsigned long i, j;
     if (FLD<unsigned long>(self, 0x8) & 0x20000000) {
         FLD<long>(FLD<char*>(self, 0x230), 0x50) = 1;
         if (FLD<char*>(self, 0x234) != 0) {
@@ -700,83 +693,80 @@ extern "C" void fn_801E22A8(void* self) {
     }
     if (FLD<char*>(self, 0x234) != 0) {
         unsigned short n = FLD<unsigned short>(self, 0x1E0);
-        i = 0;
-        off = 0;
-        for (; i < n; i++, off += 0x58) {
-            if (FLD<void*>(FLD<char*>(self, 0x230), off) == 0) {
-                SLib_Ax_AssignVoice__FPQ215SLib_instance_S11tt_Resource(FLD<char*>(self, 0x230) + off);
+        for (i = 0; i < n; i++) {
+            SLib_vrec_* p = &FLD<SLib_vrec_*>(self, 0x230)[i];
+            if (p->voice == 0) {
+                SLib_Ax_AssignVoice__FPQ215SLib_instance_S11tt_Resource(p);
             }
-            if (FLD<void*>(FLD<char*>(self, 0x230), off) == 0) {
+            if (FLD<SLib_vrec_*>(self, 0x230)[i].voice == 0) {
                 fn_801E7258(self, 1);
                 return;
             }
         }
-        for (i = 0, off = 0; i < n; i++, off += 0x58) {
-            AXSetVoiceState(FLD<void*>(FLD<char*>(self, 0x230), off), 1);
+        for (i = 0; i < n; i++) {
+            AXSetVoiceState(FLD<SLib_vrec_*>(self, 0x230)[i].voice, 1);
         }
         ((SLib_instance_S*)self)->vf35(1);
         return;
     }
-    unsigned long n = FLD<unsigned short>(self, 0x1E0);
-    i = 0;
-    off = 0;
     unsigned long loop = FLD<long>(self, 0x10) != 0;
-    for (; i < n; i++, off += 0x58) {
-        char* el = FLD<char*>(self, 0x230) + off;
-        if (loop != FLD<unsigned short>(el, 0x2E)) {
-            FLD<unsigned short>(el, 0x2E) = (unsigned short)loop;
-            if (FLD<void*>(el, 0) != 0) {
-                AXSetVoiceLoop(FLD<void*>(el, 0), FLD<unsigned short>(el, 0x2E));
+    unsigned short n = FLD<unsigned short>(self, 0x1E0);
+    for (i = 0; i < n; i++) {
+        SLib_vrec_* el = &FLD<SLib_vrec_*>(self, 0x230)[i];
+        if (loop != el->loop) {
+            el->loop = (unsigned short)loop;
+            SLib_vrec_* q = &FLD<SLib_vrec_*>(self, 0x230)[i];
+            if (q->voice != 0) {
+                AXSetVoiceLoop(q->voice, q->loop);
             }
         }
-        if (FLD<void*>(FLD<char*>(self, 0x230), off) == 0) {
-            SLib_Ax_AssignVoice__FPQ215SLib_instance_S11tt_Resource(FLD<char*>(self, 0x230) + off);
+        SLib_vrec_* p = &FLD<SLib_vrec_*>(self, 0x230)[i];
+        if (p->voice == 0) {
+            SLib_Ax_AssignVoice__FPQ215SLib_instance_S11tt_Resource(p);
         }
-        if (FLD<void*>(FLD<char*>(self, 0x230), off) == 0) {
+        if (FLD<SLib_vrec_*>(self, 0x230)[i].voice == 0) {
             fn_801E7258(self, 0);
             return;
         }
     }
-    for (i = 0, off = 0; i < n; i++, off += 0x58) {
-        AXSetVoiceState(FLD<void*>(FLD<char*>(self, 0x230), off), 1);
+    for (j = 0; j < n; j++) {
+        AXSetVoiceState(FLD<SLib_vrec_*>(self, 0x230)[j].voice, 1);
     }
 }
 
-// NONMATCHING: 91% register allocation in the voice loop; 4 bytes longer
+// NONMATCHING: 98.8% register numbering only (target: addr r26, counter r27, count r28); logic verified
 extern "C" void fn_801E2488(void* self, unsigned long arg) {
     unsigned short n = FLD<unsigned short>(self, 0x1E0);
+    unsigned long c;
     unsigned long tmp;
-    unsigned long base;
+    unsigned long addr;
     if (FLD<char*>(self, 0x234) != 0) {
-        base = FLD<unsigned long>(FLD<char*>(self, 0x234), 0x1C);
+        addr = FLD<unsigned long>(FLD<char*>(self, 0x234), 0x1C);
         tmp = ((SLib_buffer_S*)self)->vf39();
     } else {
-        base = fn_801D2068(FLD<char*>(FLD<char*>(self, 0xC), 0x8), &tmp);
+        addr = fn_801D2068(FLD<char*>(FLD<char*>(self, 0xC), 0x8), &tmp);
         tmp = tmp / n;
     }
     char* voices = FLD<char*>(self, 0x230);
-    unsigned long hi = base + 0x80000000;
-    unsigned long addr;
+    unsigned long hi = addr + 0x80000000;
     if (FLD<unsigned short>(voices, 0x2C) == 0xA) {
         tmp = tmp >> 1;
         addr = arg >> 1;
         hi = hi >> 1;
     } else {
-        addr = ((arg >> 3) << 4) + 2;
+        addr = ((arg >> 3) << 4);
         tmp = tmp << 1;
         hi = hi << 1;
+        addr += 2;
     }
     addr = addr + hi;
-    unsigned long c = 0;
-    unsigned long roff = 0;
-    for (; c < n; c++) {
-        char* el = FLD<char*>(self, 0x230) + roff;
-        FLD<unsigned long>(el, 0x38) = addr;
-        if (FLD<void*>(FLD<char*>(self, 0x230), roff) != 0) {
-            AXSetVoiceCurrentAddr(FLD<void*>(FLD<char*>(self, 0x230), roff), FLD<unsigned long>(FLD<char*>(self, 0x230) + roff, 0x38));
+    for (c = 0; c < n; c++) {
+        FLD<SLib_vrec_*>(self, 0x230)[c].c = addr;
+        SLib_vrec_* v = FLD<SLib_vrec_*>(self, 0x230);
+        if (v[c].voice != 0) {
+            AXSetVoiceCurrentAddr(v[c].voice, v[c].c);
         }
         addr += tmp;
-        roff += 0x58;
     }
     if (FLD<unsigned long>(self, 0x8) & 0x20000000) {
         FLD<unsigned long>(FLD<char*>(self, 0x230), 0x54) = arg;
@@ -798,7 +788,7 @@ extern "C" unsigned long fn_801E25A8(void* self) {
     return 0;
 }
 
-// NONMATCHING: 95% float conversion store order and hist reload in the fall-through path; logic verified
+// NONMATCHING: 99.7% only the FPR numbering of the magic constant in the else branch; logic verified
 extern "C" long fn_801E261C(void* self, long arg1) {
     unsigned long var = 0;
     if (FLD<long>(self, 0x210) == 0) {
@@ -808,7 +798,7 @@ extern "C" long fn_801E261C(void* self, long arg1) {
         } else if (FLD<unsigned long>(self, 0x8) & 0x20000000) {
             var = FLD<unsigned long>(st, 0x54);
         }
-        return ((long (*)(void*, unsigned long))fn_801E7214)(self, var);
+        return fn_801E7214(self, var);
     }
     if (arg1 != 0) {
         char* st = FLD<char*>(self, 0x230);
@@ -821,15 +811,16 @@ extern "C" long fn_801E261C(void* self, long arg1) {
         float f1;
         if (FLD<unsigned long>(hist, 0x4) <= var) {
             float fv = (float)var;
-            float fh = (float)FLD<unsigned long>(hist, 0x4);
+            float fh = (float)FLD<volatile unsigned long>(hist, 0x4);   // the target reloads the field here (volatile stops the CSE)
             f1 = fv - fh;
         } else {
             float f2 = (float)((SLib_buffer_S*)self)->vf39();
-            f1 = (float)var + (f2 - (float)FLD<unsigned long>(hist, 0x4));
+            float d = f2 - (float)FLD<unsigned long>(hist, 0x4);
+            f1 = (float)var + d;
         }
         FLD<long>(hist, 0xC) = FLD<long>(hist, 0xC) + (long)((0.5f * f1) + 0.5f);
         FLD<unsigned long>(FLD<char*>(self, 0x234), 0x4) = var;
-        return ((long (*)(void*, unsigned long))fn_801E7214)(self, FLD<long>(FLD<char*>(self, 0x234), 0xC) * 2);
+        return fn_801E7214(self, FLD<long>(FLD<char*>(self, 0x234), 0xC) * 2);
     }
     char* st = FLD<char*>(self, 0x230);
     if (FLD<unsigned long>(st, 0) != 0) {
@@ -841,24 +832,23 @@ extern "C" long fn_801E261C(void* self, long arg1) {
     unsigned long rem = var % ((SLib_buffer_S*)self)->vf40();
     void* cl = pt_GetCluster__19SLib_buffer_historyFUl(FLD<char*>(FLD<char*>(self, 0x234), 0x20) + idx * 8, rem);
     if (cl != 0) {
-        return (long)FLD<unsigned long>(cl, 0x4) + ((long (*)(void*, unsigned long))fn_801E7214)(self, rem - FLD<unsigned short>(cl, 0x8));
+        return (long)FLD<unsigned long>(cl, 0x4) + fn_801E7214(self, rem - FLD<unsigned short>(cl, 0x8));
     }
     return -1;
 }
 
-// NONMATCHING: 92% float scheduling of the upper clamp
 extern "C" void fn_801E285C(void* self, float v) {
     if (FLD<long>(self, 0x210) == 0) {
         char* w = FLD<char*>(FLD<char*>(self, 0xC), 0x8);
-        unsigned long n64 = FLD<unsigned long>(w, 0x64);
-        unsigned long n44 = FLD<unsigned long>(w, 0x44);
-        float top = (float)n64 / (float)n44;
+        float f64 = (float)FLD<unsigned long>(w, 0x64);
+        float f44 = (float)FLD<unsigned long>(w, 0x44);
+        float top = f64 / f44;
         if (v < 0.0f) {
             v = 0.0f;
         } else if (v > top) {
             v = top;
         }
-        unsigned long t = FLD<unsigned long>(w, 0x44);
-        fn_801E2488(self, fn_802A61DC(v * (float)t));
+        // the target reloads the sample count here: the 32-bit read through a different integer type is not CSE'd
+        fn_801E2488(self, fn_802A61DC(v * (float)FLD<unsigned int>(w, 0x44)));
     }
 }

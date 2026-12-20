@@ -266,22 +266,23 @@ extern "C" char* fn_8012A728(char* pc) {
 
 // Triangle sample: world corners of a 3-vertex record (matrix copy spB8, translation at +0x80), UVs of the
 // corners and barycentric weights of the point; writes the interpolated point into *arg2 (x, y) and the weights.
-// NONMATCHING: 94.8% register allocation and stack layout of the 3-corner loop (logic verified; sp138 is the matrix translation at spB8+0x80)
+// NONMATCHING: 97.2% saved-GPR numbering of the locals (target: matrix pointer in r31, geo r30, record r29, j r28) and the
+// position of two stfs; stack layout matches (the two lengths are a float[2] in memory, uvp has four slots; the
+// asm block uses register float locals; sp138 is the matrix translation at spB8+0x80)
 extern "C" long fn_8012A788(MDF* arg0, MTH_tt_Vector3* arg1, STR_Args* arg2) {
     char mtx[0x90];
     MTH_tt_Vector3 tri[3];
     float uv[3][2];
-    float* uvp[3];
-    MTH_tt_Vector3 e1;
     MTH_tt_Vector3 e2;
-    MTH_tt_Vector3 p1;
+    MTH_tt_Vector3 e1;
     MTH_tt_Vector3 p2;
-    MTH_tt_Vector3 q30;
+    MTH_tt_Vector3 p1;
     MTH_tt_Vector3 q3C;
+    MTH_tt_Vector3 q30;
+    float* uvp[4];
+    float len[2];
     MTH_tt_Vector3* base;
     long spC;
-    float len1;
-    float len2;
     float w;
     K3D_geometric* geo;
     STR_Ent* ent;
@@ -316,25 +317,26 @@ extern "C" long fn_8012A788(MDF* arg0, MTH_tt_Vector3* arg1, STR_Args* arg2) {
             register const char* mp = mtx;
             register const MTH_tt_Vector3* v = (const MTH_tt_Vector3*)((char*)base + vi * 0xC);
             register MTH_tt_Vector3* dd = d;
+            register float rf0, rf1, rf2, rf3, rf4, rf5;
             asm {
-                psq_l f1, 0(mp), 0, 0
-                psq_l f0, 0x18(mp), 1, 0
-                psq_l f5, 0(v), 0, 0
-                psq_l f4, 8(v), 1, 0
-                ps_muls0 f3, f1, f5
-                psq_l f1, 0x10(mp), 0, 0
-                ps_madds1 f2, f1, f5, f3
-                psq_l f1, 0x20(mp), 0, 0
-                ps_madds0 f3, f1, f4, f2
-                psq_l f2, 0x8(mp), 1, 0
-                ps_merge00 f1, f2, f0
-                psq_l f0, 0x28(mp), 1, 0
-                psq_st f3, 0(dd), 0, 0
-                ps_mul f2, f5, f1
-                ps_mul f1, f4, f0
-                ps_sum0 f0, f2, f0, f2
-                ps_add f0, f1, f0
-                psq_st f0, 8(dd), 1, 0
+                psq_l rf1, 0(mp), 0, 0
+                psq_l rf0, 0x18(mp), 1, 0
+                psq_l rf5, 0(v), 0, 0
+                psq_l rf4, 8(v), 1, 0
+                ps_muls0 rf3, rf1, rf5
+                psq_l rf1, 0x10(mp), 0, 0
+                ps_madds1 rf2, rf1, rf5, rf3
+                psq_l rf1, 0x20(mp), 0, 0
+                ps_madds0 rf3, rf1, rf4, rf2
+                psq_l rf2, 0x8(mp), 1, 0
+                ps_merge00 rf1, rf2, rf0
+                psq_l rf0, 0x28(mp), 1, 0
+                psq_st rf3, 0(dd), 0, 0
+                ps_mul rf2, rf5, rf1
+                ps_mul rf1, rf4, rf0
+                ps_sum0 rf0, rf2, rf0, rf2
+                ps_add rf0, rf1, rf0
+                psq_st rf0, 8(dd), 1, 0
             }
         }
         MTH_Vec3Add(d, d, (const MTH_tt_Vector3*)(mtx + 0x80));
@@ -342,32 +344,32 @@ extern "C" long fn_8012A788(MDF* arg0, MTH_tt_Vector3* arg1, STR_Args* arg2) {
             unsigned long ui = tr[3];
             short* t = (short*)(geo->p50 + ui * 4);
             uvp[j] = uv[j];
-            uv[j][0] = (float)t[0] * 0.0009765625f;
-            uv[j][1] = (float)t[1] * 0.0009765625f;
+            uv[j][0] = (float)t[0] / 1024.0f;
+            uv[j][1] = (float)t[1] / 1024.0f;
         }
     }
     fn_80010CE0(&e1, &tri[1], &tri[0]);
     {
         double m1 = PSVECMag(&e1);
-        len1 = (float)m1;
-        fn_8012AB60(&e1, (float)m1);
+        len[0] = m1;
+        fn_8012AB60(&e1, m1);
     }
     fn_80010CE0(&e2, &tri[2], &tri[0]);
     {
         double m2 = PSVECMag(&e2);
-        len2 = (float)m2;
-        fn_8012AB60(&e2, (float)m2);
+        len[1] = m2;
+        fn_8012AB60(&e2, m2);
     }
     MTH_Vec3Add(&p1, &tri[0], &e1);
     MTH_Vec3Add(&p2, arg1, &e2);
     if (fn_8001DDA8(&tri[0], &p1, arg1, &p2, &q30, &q3C, &arg2->c, &w) == 0) return 1;
-    arg2->c = arg2->c / len1;
+    arg2->c = arg2->c / len[0];
     MTH_Vec3Add(&p1, &tri[0], &e2);
     MTH_Vec3Add(&p2, arg1, &e1);
     if (fn_8001DDA8(&tri[0], &p1, arg1, &p2, &q30, &q3C, &arg2->d, &w) == 0) return 1;
     {
-        float f5 = arg2->d / len2;
         float f4 = arg2->c;
+        float f5 = arg2->d / len[1];
         arg2->d = f5;
         w = (1.0f - f4) - f5;
         arg2->v.x = f5 * uvp[2][0] + (w * uvp[0][0] + f4 * uvp[1][0]);

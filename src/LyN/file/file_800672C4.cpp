@@ -222,15 +222,16 @@ long LOA_NANDPreloading::b_DeleteQueuedKey(unsigned long key) {
 }
 
 // 80067428: the entry of the three lists with this key and index, in state 7, unless it is the current item
-// NONMATCHING: 97% register allocation of the search loop
 extern "C" LOA_PreloadFileInfo* fn_80067428(LOA_NANDPreloading* self, unsigned long a, unsigned long b) {
+    LOA_PreloadFileInfo* cur;
+    LOA_PreloadFileInfo* e;
     for (unsigned long k = 0; k < 3; k++) {
         unsigned long count = self->vec[k].count;
         for (unsigned long i = 0; i < count; i++) {
-            LOA_PreloadFileInfo* e = self->vec[k].data[i];
-            if (e->f08 == a && e->f10 == b) {
-                LOA_PreloadFileInfo* cur = self->cur;
-                if (cur != 0 && cur->f08 == a && cur->f10 == b) {
+            e = self->vec[k].data[i];
+            if (a == e->f08 && b == e->f10) {
+                cur = self->cur;
+                if (cur != 0 && a == cur->f08 && b == cur->f10) {
                     continue;
                 }
                 if (e->state == 7) {
@@ -269,14 +270,15 @@ LOA_NANDPreloading::LOA_PreloadFileInfo* LOA_NANDPreloading::po_GetQueuedKey(uns
 }
 
 // 8006756C: 1 when every index 1..6 of this key is either absent or found by fn_80067604
-// NONMATCHING: 94% register allocation of the index loop; the 64-bit result is kept in a register
+// (the 64-bit result lives in a stack slot: its high word is read back through its address)
 extern "C" long fn_8006756C(LOA_NANDPreloading* self, unsigned long key) {
-    unsigned long idx;
     unsigned long r;
+    unsigned long idx;
     for (idx = 1; idx <= 6; idx++) {
         r = fn_8002BE1C(key, lbl_8054DC30, idx);
         if (r != key) {
-            unsigned long hi = (unsigned long)(fn_8002B628(self->src, r) >> 32);
+            unsigned long long q = fn_8002B628(self->src, r);
+            unsigned long hi = *(unsigned long*)&q;
             if (hi != 0xFFFFFFFF) {
                 if (fn_80067604(self, r) == 0) {
                     return 0;
@@ -288,21 +290,22 @@ extern "C" long fn_8006756C(LOA_NANDPreloading* self, unsigned long key) {
 }
 
 // 80067604: 1 when the key is the current item, or in the queue or one of the three lists
-// NONMATCHING: 99% register allocation of the list scans
 extern "C" long fn_80067604(LOA_NANDPreloading* self, unsigned long key) {
     if (self->cur != 0 && self->cur->key == key) {
         return 1;
     }
     unsigned long count = self->list320.count;
     for (unsigned long i = 0; i < count; i++) {
-        if (self->list320.data[i]->key == key) {
+        LOA_PreloadFileInfo* e = self->list320.data[i];
+        if (e->key == key) {
             return 1;
         }
     }
     for (unsigned long k = 0; k < 3; k++) {
         unsigned long n = self->vec[k].count;
         for (unsigned long i = 0; i < n; i++) {
-            if (self->vec[k].data[i]->key == key) {
+            LOA_PreloadFileInfo* e = self->vec[k].data[i];
+            if (e->key == key) {
                 return 1;
             }
         }
@@ -311,24 +314,29 @@ extern "C" long fn_80067604(LOA_NANDPreloading* self, unsigned long key) {
 }
 
 // 800676B8: the next work item of the queue (lowest state; among state 6 the highest f0C unless 2); removed
-// NONMATCHING: 97% register allocation of the queue scan; 4 bytes short
 extern "C" LOA_PreloadFileInfo* fn_800676B8(LOA_NANDPreloading* self) {
     unsigned long bestIdx = 0;
-    unsigned long count = self->list320.count;
+    LOA_PreloadFileInfo* cand;
     unsigned long i;
-    LOA_PreloadFileInfo* best = self->list320.data[0];
-    for (i = 1; best->state > 1 && i < count; i++) {
-        LOA_PreloadFileInfo* cand = self->list320.data[i];
+    unsigned long count;
+    LOA_PreloadFileInfo* best;
+    count = self->list320.count;
+    best = self->list320.data[0];
+    i = 1;
+    while (best->state > 1 && i < count) {
+        cand = self->list320.data[i];
         if (cand->state < best->state) {
             bestIdx = i;
             best = cand;
+        } else {
+            i++;
         }
     }
     if (best->state == 6 && best->f0C != 2) {
-        for (unsigned long j = 1; j < count; j++) {
-            LOA_PreloadFileInfo* cand = self->list320.data[j];
+        for (i = 1; i < count; i++) {
+            cand = self->list320.data[i];
             if (cand->f0C > best->f0C) {
-                bestIdx = j;
+                bestIdx = i;
                 best = cand;
             }
         }
@@ -438,28 +446,24 @@ extern "C" void fn_8006799C(void* p) {
 }
 
 // 800679AC: the sub-object init with its default block at +0x24D0 when none is given (tail call)
-// NONMATCHING: 99% tail-call layout
 extern "C" void fn_800679AC(char* self, char* p) {
-    if (p != 0) {
-        fn_8006A234(self, p);
-    } else {
-        fn_8006A234(self, self + 0x24D0);
-    }
+    fn_8006A234(self, p ? p : self + 0x24D0);
 }
 
 // 800679C0: constructor of the preloader: vtable, the 0x20-byte init block copied to +4, the sub-objects and
-// the defaults of the preloader state
-// NONMATCHING: 93% register allocation of the init copy and the constant stores
-extern "C" void fn_800679C0(LOA_NANDPreloading* self, unsigned long* init) {
+// the defaults of the preloader state; returns this
+// NONMATCHING: 95.9% register numbering of the init copy (target: r11..r5, r0) and the hoisting of one float load
+struct LOA_InitCopy { unsigned long a, b, c, d, e, f, g, h; };
+extern "C" LOA_NANDPreloading* fn_800679C0(LOA_NANDPreloading* self, LOA_InitCopy* init) {
     unsigned long* d = (unsigned long*)self;
-    unsigned long i0 = init[0];
-    unsigned long i1 = init[1];
-    unsigned long i2 = init[2];
-    unsigned long i3 = init[3];
-    unsigned long i4 = init[4];
-    unsigned long i5 = init[5];
-    unsigned long i6 = init[6];
-    unsigned long i7 = init[7];
+    unsigned long i0 = init->a;
+    unsigned long i1 = init->b;
+    unsigned long i2 = init->c;
+    unsigned long i3 = init->d;
+    unsigned long i4 = init->e;
+    unsigned long i5 = init->f;
+    unsigned long i6 = init->g;
+    unsigned long i7 = init->h;
     d[0] = (unsigned long)&lbl_80449BE0;
     d[1] = i0;
     d[2] = i1;
@@ -474,7 +478,9 @@ extern "C" void fn_800679C0(LOA_NANDPreloading* self, unsigned long* init) {
     memset_generic((char*)self + 0x24B0, 0, 0x20);
     memset_generic((char*)self + 0x24D0, 0, 0x20);
     memset_generic((char*)self + 0x24F0, 0, 0x20);
-    float c1 = lbl_8054F4D8;
+    float c0;
+    float c1;
+    c1 = lbl_8054F4D8;
     *(unsigned long*)((char*)self + 0x251C) = 1;
     *(unsigned long*)((char*)self + 0x2510) = 0;
     *(unsigned long*)((char*)self + 0x2514) = 0;
@@ -489,7 +495,7 @@ extern "C" void fn_800679C0(LOA_NANDPreloading* self, unsigned long* init) {
     *(unsigned long*)((char*)self + 0x2558) = 0;
     *(unsigned long*)((char*)self + 0x255C) = 0;
     *(unsigned long*)((char*)self + 0x2574) = 0;
-    float c0 = lbl_8054F078;
+    c0 = lbl_8054F078;
     *(float*)((char*)self + 0x2578) = c1;
     *(float*)((char*)self + 0x257C) = c0;
     *(unsigned long*)((char*)self + 0x2580) = 3;
@@ -499,6 +505,7 @@ extern "C" void fn_800679C0(LOA_NANDPreloading* self, unsigned long* init) {
     *(unsigned long*)((char*)self + 0x256C) = 0;
     *(unsigned long*)((char*)self + 0x2570) = 0;
     *(unsigned long*)((char*)self + 0x2538) = 0;
+    return self;
 }
 
 // Members released by the two destructors below. The +0x255C block is a ref-counted node whose inline
@@ -643,7 +650,6 @@ extern "C" LOA_Preloader* fn_80067CBC(LOA_Preloader* self, short flags) {
 #pragma pop
 
 // 80067E34: releases the two record arrays of the file layer and the manager / object globals
-// NONMATCHING: 98% register allocation of the record globals
 extern "C" void fn_80067E34(void) {
     if (lbl_804AAEB4[2] != 0) {
         if (lbl_804AAEB4[1] != 0) {
@@ -666,7 +672,7 @@ extern "C" void fn_80067E34(void) {
         lbl_8054DD20 = 0;
     }
     if (lbl_8054DD18 != 0) {
-        ((LOA_VirtObj*)lbl_8054DD18)->v0(1);
+        delete (LOA_VirtDel*)lbl_8054DD18;
         lbl_8054DD18 = 0;
     }
 }
@@ -780,31 +786,25 @@ extern "C" void fn_80068264(unsigned char* p, unsigned long v) {
     }
 }
 
-// 80068280: sets flag bit 0 and copies four words of the source block to +8..+0x14
-// NONMATCHING: 97% register allocation of the copy
-extern "C" void fn_80068280(unsigned char* p, unsigned long* src) {
+// the source blocks of the two flag setters below are passed by value (a pointer to the caller's copy in r4)
+struct LOA_Block16 { long long a, b; };
+struct LOA_Block8 { unsigned long a, b; };
+
+// 80068280: sets flag bit 0 and copies the two 64-bit words of the source block to +8 / +0x10
+extern "C" void fn_80068280(unsigned char* p, const LOA_Block16 src) {
     unsigned char f = p[0];
-    unsigned long a = src[0];
-    unsigned long b = src[1];
     f |= 1;
-    unsigned long c = src[2];
-    unsigned long d = src[3];
-    *(unsigned long*)(p + 0x0C) = b;
-    *(unsigned long*)(p + 0x08) = a;
-    *(unsigned long*)(p + 0x14) = d;
-    *(unsigned long*)(p + 0x10) = c;
+    *(long long*)(p + 8) = src.a;
+    *(long long*)(p + 0x10) = src.b;
     p[0] = f;
 }
 
-// 800682B0: sets flag bit 1 and copies two words of the source block to +0x18 / +0x1C
-// NONMATCHING: 98% register allocation of the copy
-extern "C" void fn_800682B0(unsigned char* p, unsigned long* src) {
+// 800682B0: sets flag bit 1 and copies the two words of the source block to +0x18 / +0x1C
+extern "C" void fn_800682B0(unsigned char* p, const LOA_Block8 src) {
     unsigned char f = p[0];
-    unsigned long a = src[0];
-    unsigned long b = src[1];
     f |= 2;
-    *(unsigned long*)(p + 0x18) = a;
-    *(unsigned long*)(p + 0x1C) = b;
+    *(unsigned long*)(p + 0x18) = src.a;
+    *(unsigned long*)(p + 0x1C) = src.b;
     p[0] = f;
 }
 
