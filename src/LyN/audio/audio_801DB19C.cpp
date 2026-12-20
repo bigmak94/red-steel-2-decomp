@@ -18,6 +18,8 @@
 #define SMP7(self) ((U16F(PF(self, 0xC), 4) == 7) ? PF(self, 0xC) : 0)
 // child pointer array element (byte offset off inside the array at +0x234)
 #define CHILDP(self, off) (*(void**)(U32F(self, 0x234) + (off)))
+// child pointer array element i
+#define CHILDV(self, i) (((void**)U32F(self, 0x234))[i])
 
 extern char lbl_804A807C[0x480];                 // engine heap
 extern void* lbl_8054E004;                       // sound manager pointer (sda21)
@@ -113,9 +115,12 @@ public:
 };
 
 // ---- 0x801DB19C: instance child-array setup from the SLib_smp (R4 unknown)
-// NONMATCHING: 98.2% second mode check reloads the flag into another register, frame 248 vs 252
+// The first mode test reads the SLib_smp through a typed record; the later raw reads are not merged with it (the
+// target reloads the mode halfword in the else branch but keeps the pointer).
+struct SmpRec_ { char pad0[4]; unsigned short mode; char pad1[0x16]; unsigned long m1c; };
 extern "C" long fn_801DB19C(void* self) {
-    if ((unsigned long)(U32F(SMP7(self), 0x1C) - 1) <= 1) {
+    SmpRec_* sp = (SmpRec_*)PF(self, 0xC);
+    if ((unsigned long)((sp->mode == 7 ? sp : 0)->m1c - 1) <= 1) {
         U32F(self, 0x230) = 1;
         void* p = fn_8001CBD8(lbl_804A807C, 4);
         PF(self, 0x234) = p;
@@ -157,9 +162,9 @@ void SLib_smp_instance::Play(unsigned long a) {
 }
 
 // ---- 0x801DB37C: SLib_smp_instance::PlayMultiMode
-// NONMATCHING: 99.7% loop counter/offset register order
 void SLib_smp_instance::PlayMultiMode() {
-    for (unsigned long off = 0, i = 0; i < U32F(this, 0x230); i++, off += 4) {
+    unsigned long off, i;
+    for (i = 0, off = 0; i < U32F(this, 0x230); i++, off += 4) {
         if (CHILDP(this, off)) {
             ((SLib_instance*)this)->DetachOneChild((SLib_instance*)CHILDP(this, off));
             ((SLib_vobj*)CHILDP(this, off))->f26();
@@ -195,14 +200,15 @@ void SLib_smp_instance::PlaySortMode() {
 }
 
 // ---- 0x801DB580: SLib_smp_instance::Stop
-// NONMATCHING: 96.8% loop counter/offset register order
+// the state is re-read for the second test (the target reloads it)
 void SLib_smp_instance::Stop() {
     long st = (long)U32F(this, 0x14);
     *(float*)((char*)this + 0x194) = 0.0f;
     if (st == 3) return;
-    if (st == 2) return;
+    if (*(volatile long*)((char*)this + 0x14) == 2) return;
     fn_801C6FE8(this, 3);
-    for (unsigned long off = 0, i = 0; i < U32F(this, 0x230); i++, off += 4) {
+    unsigned long off, i;
+    for (i = 0, off = 0; i < U32F(this, 0x230); i++, off += 4) {
         if (CHILDP(this, off)) {
             ((SLib_instance*)CHILDP(this, off))->RqState((SLib_instance::te_InstanceState)2);
         }
@@ -210,9 +216,9 @@ void SLib_smp_instance::Stop() {
 }
 
 // ---- 0x801DB610: SLib_smp_instance::PrivPause
-// NONMATCHING: 99.6% loop counter/offset register order
 void SLib_smp_instance::PrivPause(unsigned long p) {
-    for (unsigned long off = 0, i = 0; i < U32F(this, 0x230); i++, off += 4) {
+    unsigned long off, i;
+    for (i = 0, off = 0; i < U32F(this, 0x230); i++, off += 4) {
         if (CHILDP(this, off)) {
             ((SLib_instance*)CHILDP(this, off))->Pause(p);
         }
@@ -220,9 +226,9 @@ void SLib_smp_instance::PrivPause(unsigned long p) {
 }
 
 // ---- 0x801DB674: SLib_smp_instance::PrivUnpause
-// NONMATCHING: 99.6% loop counter/offset register order
 void SLib_smp_instance::PrivUnpause(unsigned long p) {
-    for (unsigned long off = 0, i = 0; i < U32F(this, 0x230); i++, off += 4) {
+    unsigned long off, i;
+    for (i = 0, off = 0; i < U32F(this, 0x230); i++, off += 4) {
         if (CHILDP(this, off)) {
             ((SLib_instance*)CHILDP(this, off))->Unpause(p);
         }
@@ -230,9 +236,9 @@ void SLib_smp_instance::PrivUnpause(unsigned long p) {
 }
 
 // ---- 0x801DB6D8: SLib_smp_instance::u_PrivIsPlaying
-// NONMATCHING: 99.7% loop counter/offset register order
 unsigned long SLib_smp_instance::u_PrivIsPlaying() {
-    for (unsigned long off = 0, i = 0; i < U32F(this, 0x230); i++, off += 4) {
+    unsigned long off, i;
+    for (i = 0, off = 0; i < U32F(this, 0x230); i++, off += 4) {
         if (CHILDP(this, off) && fn_80091ED0(CHILDP(this, off))) {
             return fn_80091ED0(CHILDP(this, off));
         }
@@ -241,9 +247,9 @@ unsigned long SLib_smp_instance::u_PrivIsPlaying() {
 }
 
 // ---- 0x801DB750: SLib_smp_instance::u_PrivIsRunning
-// NONMATCHING: 99.7% loop counter/offset register order
 unsigned long SLib_smp_instance::u_PrivIsRunning() const {
-    for (unsigned long off = 0, i = 0; i < U32F(this, 0x230); i++, off += 4) {
+    unsigned long off, i;
+    for (i = 0, off = 0; i < U32F(this, 0x230); i++, off += 4) {
         if (CHILDP(this, off) && fn_801B7A9C(CHILDP(this, off))) {
             return fn_801B7A9C(CHILDP(this, off));
         }
@@ -252,24 +258,23 @@ unsigned long SLib_smp_instance::u_PrivIsRunning() const {
 }
 
 // ---- 0x801DB7C8: SLib_smp_instance::DetachOneChild (clears the slot, then base detach)
-// NONMATCHING: 92.7% loop counter/offset and zero register allocation
+// (indexed by element, not by a byte-offset counter: that is the shape that gives the target's registers)
 void SLib_smp_instance::DetachOneChild(SLib_instance* child) {
-    for (unsigned long off = 0, i = 0; i < U32F(this, 0x230); i++, off += 4) {
-        if (CHILDP(this, off) == child) {
-            CHILDP(this, off) = 0;
+    for (unsigned long i = 0; i < U32F(this, 0x230); i++) {
+        if (CHILDV(this, i) == child) {
+            CHILDV(this, i) = 0;
         }
     }
     ((SLib_instance*)this)->DetachOneChild(child);
 }
 
 // ---- 0x801DB804: SLib_smp_instance::DetachAllChildren
-// NONMATCHING: 97.0% loop counter/offset register order
 void SLib_smp_instance::DetachAllChildren() {
-    for (unsigned long off = 0, i = 0; i < U32F(this, 0x230); i++, off += 4) {
-        if (CHILDP(this, off)) {
-            ((SLib_instance*)this)->DetachOneChild((SLib_instance*)CHILDP(this, off));
-            ((SLib_vobj*)CHILDP(this, off))->f26();
-            CHILDP(this, off) = 0;
+    for (unsigned long i = 0; i < U32F(this, 0x230); i++) {
+        if (CHILDV(this, i)) {
+            ((SLib_instance*)this)->DetachOneChild((SLib_instance*)CHILDV(this, i));
+            ((SLib_vobj*)CHILDV(this, i))->f26();
+            CHILDV(this, i) = 0;
         }
     }
 }
@@ -306,11 +311,10 @@ extern "C" void fn_801DB930(void* self, void* child) {
 }
 
 // ---- 0x801DBA04: SLib_smp_instance::ForcePlayNow
-// NONMATCHING: 97.2% zero store uses r0 instead of the offset register (one extra li)
 void SLib_smp_instance::ForcePlayNow() {
-    unsigned long off = 0;
-    U32F(this, 0x10) = off;
-    for (unsigned long i = 0; i < U32F(this, 0x230); i++, off += 4) {
+    unsigned long off, i;
+    U32F(this, 0x10) = off = 0;
+    for (i = 0; i < U32F(this, 0x230); i++, off += 4) {
         if (CHILDP(this, off)) {
             fn_801DB930(this, CHILDP(this, off));
             ((SLib_vobj*)CHILDP(this, off))->f12((void*)U32F(this, 4));
@@ -335,12 +339,15 @@ extern "C" void fn_801DBAB8(const void*, float) {
 }
 
 // ---- 0x801DBABC: SLib_smp_instance::SetOwnerBone
-// NONMATCHING: 93.3% unsigned char params are zero-extended (clrlwi) where the target stores them raw
+// NONMATCHING: 93.6% the target stores both narrow params raw (no clrlwi). With (unsigned long, unsigned long, unsigned long)
+// parameters this body is byte-exact (checked by renaming FUlUlUl to FUlUcUc in the object, build/tmp/fix114/chk_ul.py), so
+// the symbol name (R4 signature UlUcUc) is probably wrong for RS2; kept as unsigned char to keep the symbol.
 void SLib_smp_instance::SetOwnerBone(unsigned long bone, unsigned char b, unsigned char c) {
     U32F(this, 0x13C) = bone;
     U32F(this, 0x144) = b;
     U32F(this, 0x140) = c;
-    for (unsigned long off = 0, i = 0; i < U32F(this, 0x230); i++, off += 4) {
+    unsigned long off, i;
+    for (i = 0, off = 0; i < U32F(this, 0x230); i++, off += 4) {
         if (CHILDP(this, off)) {
             ((SLib_vobj*)CHILDP(this, off))->f10(this, U32F(this, 0x144), U32F(this, 0x140));
         }
@@ -348,9 +355,9 @@ void SLib_smp_instance::SetOwnerBone(unsigned long bone, unsigned char b, unsign
 }
 
 // ---- 0x801DBB3C: SLib_smp_instance::ActivateInsert
-// NONMATCHING: 99.7% loop counter/offset register order
 void SLib_smp_instance::ActivateInsert(unsigned long a, unsigned long b) {
-    for (unsigned long off = 0, i = 0; i < U32F(this, 0x230); i++, off += 4) {
+    unsigned long off, i;
+    for (i = 0, off = 0; i < U32F(this, 0x230); i++, off += 4) {
         if (CHILDP(this, off)) {
             ((SLib_vobj*)CHILDP(this, off))->f15(a, b);
         }
@@ -358,10 +365,10 @@ void SLib_smp_instance::ActivateInsert(unsigned long a, unsigned long b) {
 }
 
 // ---- 0x801DBBB4: SLib_smp_instance::SetLocal
-// NONMATCHING: 99.7% loop counter/offset register order
 void SLib_smp_instance::SetLocal(unsigned long idx, float v) {
     *(float*)((char*)this + 0x1A0 + idx * 4) = v;
-    for (unsigned long off = 0, i = 0; i < U32F(this, 0x230); i++, off += 4) {
+    unsigned long off, i;
+    for (i = 0, off = 0; i < U32F(this, 0x230); i++, off += 4) {
         if (CHILDP(this, off)) {
             ((SLib_vobj*)CHILDP(this, off))->f16(idx, v);
         }
@@ -369,10 +376,10 @@ void SLib_smp_instance::SetLocal(unsigned long idx, float v) {
 }
 
 // ---- 0x801DBC40: SLib_smp_instance::SetPosition
-// NONMATCHING: 99.7% loop counter/offset register order
 void SLib_smp_instance::SetPosition(const MTH_tt_Vector3* pos) {
     fn_80092754(this, pos);
-    for (unsigned long off = 0, i = 0; i < U32F(this, 0x230); i++, off += 4) {
+    unsigned long off, i;
+    for (i = 0, off = 0; i < U32F(this, 0x230); i++, off += 4) {
         if (CHILDP(this, off)) {
             ((SLib_vobj*)CHILDP(this, off))->f8(pos);
         }
@@ -380,12 +387,11 @@ void SLib_smp_instance::SetPosition(const MTH_tt_Vector3* pos) {
 }
 
 // ---- 0x801DBCB4 (R4 unknown): copies a vector into +0x154, clears +0x140, forwards to children
-// NONMATCHING: 96.3% zero store uses r0 instead of the offset register (one extra li)
 extern "C" void fn_801DBCB4(void* self, const void* src) {
     fn_80036CC0((char*)self + 0x154, src);
-    unsigned long off = 0;
-    U32F(self, 0x140) = off;
-    for (unsigned long i = 0; i < U32F(self, 0x230); i++, off += 4) {
+    unsigned long off, i;
+    U32F(self, 0x140) = off = 0;
+    for (i = 0; i < U32F(self, 0x230); i++, off += 4) {
         if (CHILDP(self, off)) {
             ((SLib_vobj*)CHILDP(self, off))->f9(src);
         }
