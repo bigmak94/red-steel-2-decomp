@@ -90,7 +90,6 @@ void SDP::DestroyPrefetch() {
 }
 
 // ---- 801A7128 ----
-// NONMATCHING: 99.5% threshold compare loaded into f2 instead of f0 (register allocation only)
 void SDP::Apply() {
     if (ref20 == 0) return;
     if (activator == 0) return;
@@ -101,15 +100,16 @@ void SDP::Apply() {
     register MTH_tt_Vector3* _p = p;
     register MTH_tt_Vector3* _o = o;
     register MTH_tt_Vector3* _d = &d;
+    register float t0, t1;
     asm {
-        psq_l f0, 0(_p), 0, 0
-        psq_l f1, 0(_o), 0, 0
-        ps_sub f0, f0, f1
-        psq_st f0, 0(_d), 0, 0
-        psq_l f1, 8(_o), 1, 0
-        psq_l f0, 8(_p), 1, 0
-        ps_sub f0, f0, f1
-        psq_st f0, 8(_d), 1, 0
+        psq_l t0, 0(_p), 0, 0
+        psq_l t1, 0(_o), 0, 0
+        ps_sub t0, t0, t1
+        psq_st t0, 0(_d), 0, 0
+        psq_l t1, 8(_o), 1, 0
+        psq_l t0, 8(_p), 1, 0
+        ps_sub t0, t0, t1
+        psq_st t0, 8(_d), 1, 0
     }
     float mag = PSVECMag(&d);
     if (mode34 == 1) {
@@ -195,7 +195,7 @@ void EVE::DialogTrack_Resolve(EVE_tt_ListTracks* lt, EVE_tt_Track* tr) {
 }
 
 // ---- 801A7448 ----
-// NONMATCHING: 94.7% temporaries of the record and the lookup chain (register order, extra branch block)
+// NONMATCHING: 99.1% register order only: the target keeps the dialog pointer in r30 and the track index/record in r31 (here r31/r30)
 void EVE::DialogEvent_Play(EVE_tt_ListTracks* lt, EVE_tt_Track* tr, unsigned short idx, EVE_tt_ListParams* lp,
                            EVE_tt_Param* par, float f) {
     EVE_Dialog_* d = tr->f04;
@@ -210,8 +210,8 @@ void EVE::DialogEvent_Play(EVE_tt_ListTracks* lt, EVE_tt_Track* tr, unsigned sho
     d->f70 = par->f18;
     unsigned long v = 0;
     if (lp->f1c != 0) {
-        if (rec[3] < lp->f1c->count) v = lp->f1c->items[rec[3]];
-        else v = 0;
+        if (rec[3] >= lp->f1c->count) v = 0;
+        else v = lp->f1c->items[rec[3]];
     } else {
         v = 0;
     }
@@ -337,10 +337,8 @@ void MorphContext::ApplyExpressions(float f) {
 }
 
 // ---- 801A78EC ----
-// NONMATCHING: 99.2% clamp to [0,1] via two __fsel (logic verified); fsel/fsubs/frsp registers f2/f3/f4 differ
 void MorphContext::ApplyTargetBlend(float w) {
-    float a = (float)__fsel(w, w, 0.0);
-    float t = (float)__fsel(1.0f - w, a, 1.0);
+    float t = (float)__fsel(1.0f - w, (float)__fsel(w, w, 0.0), 1.0);
     float s = 1.0f - t;
     unsigned long n = gCount;
     for (unsigned long i = 0; i < n; i++) gWeights[i] *= s;

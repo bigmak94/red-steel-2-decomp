@@ -60,11 +60,11 @@ struct SCR_GlobalLibTable {                     // lbl_8054DDE0 (8 bytes): list 
 
 extern SCR_GlobalLibTable lbl_8054DDE0;
 
-// NONMATCHING: 98.9% list pointer is loaded into a different register (r5 vs r6); logic verified
 void* SCR_go_GetGlobalLibVars(unsigned long id) {
+    SCR_GlobalLibEntry* e;
     SCR_GlobalLibEntry** list = lbl_8054DDE0.list;
     for (unsigned long i = 0; i < lbl_8054DDE0.count; i++) {
-        SCR_GlobalLibEntry* e = list[i];
+        e = list[i];
         if (id == e->id) {
             if (e->obj == 0) return 0;
             return *(void**)e->obj;
@@ -75,29 +75,26 @@ void* SCR_go_GetGlobalLibVars(unsigned long id) {
 
 void* SCR_go_GetNativeObject(SCR* s) { return *(void**)((char*)s + 0x17C); }
 
-struct SCR_SignalRec {                          // 0x54 bytes built on the stack, then copied to the SCR at +0
+// The signal record is returned by value (0x54 bytes, hidden return pointer in r3): the record is built on the
+// stack and copied to the caller's slot by the compiler-generated struct copy.
+struct SCR_tt_Signal_ {
     unsigned long w00;                          // 0x00 zero
-    char buf[0x40];                             // 0x04 filled by strncpy
+    char name[0x40];                            // 0x04 signal name (strncpy of the second argument)
     unsigned long w44;                          // 0x44 zero
     unsigned long w48;                          // 0x48 zero
-    char* f4C;                                  // 0x4C second argument
-    long f50;                                   // 0x50 fourth argument
+    SCR* scr;                                   // 0x4C owner script
+    long (*fn)(void*, ViD_tt_Stock_&);          // 0x50 trigger callback
 };
 
-// NONMATCHING: 95.8% the 4th register (r6, never set by any caller) is stored at +0x50 of the record in the
-// target and is kept in r30 across the strncpy call; an uninitialised local cannot reproduce that register
-// liveness, so the saved-register set is one lower (stmw r29 vs r28). Copy loop and record layout match.
-void SCR_CreateSignal(SCR* scr, char* a, long (*fn)(void*, ViD_tt_Stock_&)) {
-    SCR_SignalRec r;
-    long lv;                                    // never set by the caller: the target stores an unused register here
+SCR_tt_Signal_ SCR_CreateSignal(SCR* scr, char* name, long (*fn)(void*, ViD_tt_Stock_&)) {
+    SCR_tt_Signal_ r;
     r.w00 = 0;
-    fn_8003C164(r.buf, (char*)fn, 0x40);
+    fn_8003C164(r.name, name, 0x40);
     r.w44 = 0;
     r.w48 = 0;
-    r.f4C = a;
-    r.f50 = lv;
-    struct SCR_Blob_ { char b[0x54]; };
-    *(SCR_Blob_*)scr = *(SCR_Blob_*)&r;
+    r.scr = scr;
+    r.fn = fn;
+    return r;
 }
 
 // Meta-wait tracks: the current script context record (0x238 bytes per level, selected by the first word of

@@ -31,7 +31,7 @@ void GDK_images_CompressXo2(unsigned long* src, unsigned long* dst, unsigned lon
 }
 
 // 2x vertical downscale: each output word averages the word and the one a row below
-// NONMATCHING: 95% register allocation differs (target keeps the row counter in r30 and the stride in r10)
+// NONMATCHING: 95.5% register allocation only: the target keeps the row counter in r30 (and the second row word in r31) and the first row word in r12; here rows sits in r10 and the row words in r30/r31
 void GDK_images_CompressYo2(unsigned long* src, unsigned long* dst, unsigned long w, unsigned long h) {
     unsigned long rows = h >> 1;
     if (rows != 0) {
@@ -39,8 +39,9 @@ void GDK_images_CompressYo2(unsigned long* src, unsigned long* dst, unsigned lon
             unsigned long c = w;
             unsigned long* q = src + w;
             while (c--) {
+                unsigned long r;
                 unsigned long p = *src;
-                unsigned long r = *q;
+                r = *q;
                 src++;
                 q++;
                 unsigned long hi = ((p & 0xFF00FF00) >> 1) + ((r & 0xFF00FF00) >> 1);
@@ -55,7 +56,7 @@ void GDK_images_CompressYo2(unsigned long* src, unsigned long* dst, unsigned lon
 }
 
 // vertical downscale, then the RGB bytes of each output word are inverted (alpha kept)
-// NONMATCHING: 95% register allocation differs (target keeps the row counter in r30 and the stride in r10)
+// NONMATCHING: 95.7% register allocation only: the target keeps the row counter in r30 (and the second row word in r31) and the first row word in r12; here rows sits in r10 and the row words in r30/r31
 extern "C" void fn_8001C580(unsigned long* src, unsigned long* dst, unsigned long w, unsigned long h) {
     unsigned long rows = h >> 1;
     if (rows != 0) {
@@ -63,8 +64,9 @@ extern "C" void fn_8001C580(unsigned long* src, unsigned long* dst, unsigned lon
             unsigned long c = w;
             unsigned long* q = src + w;
             while (c--) {
+                unsigned long r;
                 unsigned long p = *src;
-                unsigned long r = *q;
+                r = *q;
                 src++;
                 q++;
                 unsigned long hi = ((p & 0xFF00FF00) >> 1) + ((r & 0xFF00FF00) >> 1);
@@ -165,18 +167,16 @@ extern "C" void fn_8001C900(unsigned long* src, unsigned long* dst, unsigned lon
 }
 
 // buffer fix-up: copy row 0 to row 1, copy the last row to row h-2, then shift the first and last word of each row
-// NONMATCHING: 96% register allocation differs (memcpy tail)
 extern "C" void fn_8001C944(unsigned long* buf, unsigned long w, unsigned long h) {
     unsigned long stride = w << 2;
-    memcpy((char*)buf + stride, buf, stride);
-    memcpy((char*)buf + (h - 2) * w * 4, (char*)buf + (h - 1) * w * 4, stride);
-    unsigned long* end = (unsigned long*)((char*)buf + h * stride);
+    memcpy(buf + w, buf, stride);
+    memcpy(buf + (h - 2) * w, buf + (h - 1) * w, stride);
+    unsigned long* end = buf + h * w;
     unsigned long* p = buf;
     while (p < end) {
         p[1] = p[0];
-        unsigned long* q = p + w;
-        q[-2] = q[-1];
-        p = q;
+        p[w - 2] = p[w - 1];
+        p += w;
     }
 }
 
@@ -184,37 +184,38 @@ extern "C" void fn_8001C944(unsigned long* buf, unsigned long w, unsigned long h
 extern "C" void* memcpy(void* d, const void* s, unsigned long n);
 extern "C" void* fn_80040290(char* heap, unsigned long size);
 extern "C" void fn_80040488(char* heap, void* p);
-// NONMATCHING: 96% register allocation in the resample loop
 extern "C" void fn_8001C9E0(unsigned long* dst, unsigned long dw, unsigned long dh, unsigned long* src, unsigned long sw, unsigned long sh) {
     float fx = (float)sw / (float)dw;
     float fy = (float)sh / (float)dh;
+    float sx;
+    float sy;
+    unsigned long* tmp;
+    unsigned long size;
     if (dst == src) {
         if (dw == sw && dh == sh) {
             return;
         }
-        unsigned long size = dw * dh * 4;
-        unsigned long* tmp = (unsigned long*)fn_80040290(lbl_804A807C, size);
-        float sy = 0.0f;
-        for (unsigned long y = 0; y < dh; y++) {
-            float sx = 0.0f;
+        size = dw * dh * 4;
+        tmp = (unsigned long*)fn_80040290(lbl_804A807C, size);
+        sy = 0.0f;
+        for (unsigned long y = 0; y < dh; y++, sy += fy) {
+            sx = 0.0f;
             for (unsigned long x = 0; x < dw; x++) {
                 tmp[y * dw + x] = src[(long)sy * sw + (long)sx];
                 sx += fx;
             }
-            sy += fy;
         }
         memcpy(src, tmp, size);
         fn_80040488(lbl_804A807C, tmp);
         return;
     }
-    float sy = 0.0f;
-    for (unsigned long y = 0; y < dh; y++) {
-        float sx = 0.0f;
+    sy = 0.0f;
+    for (unsigned long y = 0; y < dh; y++, sy += fy) {
+        sx = 0.0f;
         for (unsigned long x = 0; x < dw; x++) {
             dst[y * dw + x] = src[(long)sy * sw + (long)sx];
             sx += fx;
         }
-        sy += fy;
     }
 }
 
