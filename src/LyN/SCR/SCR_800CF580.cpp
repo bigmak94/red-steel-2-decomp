@@ -77,7 +77,7 @@ struct SCR_IADll {
     void ReInit(SCR* s);
 };
 struct SCR_RefObj_ { char pad0[0xA]; unsigned short h0a; char pad0c[0x10]; unsigned long w1c; };
-struct SCR_Rec8_ { unsigned long w0; long w4; };   // 8 bytes, array at this->+0xEC (count at +0xF0)
+struct SCR_Rec8_ { void* p; long w4; };   // 8 bytes, array at this->+0xEC (count at +0xF0)
 struct SCR_RefElem18_ {          // 0x18 bytes, array at this->+0xE0 (count at +0xE4)
     unsigned long w0;            // +0x00 flags
     SCR_RefObj_* p4;             // +0x04
@@ -95,6 +95,14 @@ struct TOOvector {
     U count;
     U maxSize;
     int SetMaxSize(U n);
+    inline __attribute__((always_inline)) long iFind(T item) {
+        T* p;
+        T* end = data + count;
+        for (p = data; p < end; p++) {
+            if (*p == item) return p - data;
+        }
+        return -1;
+    }
 };
 struct SCR {
     static void DestroyProcList(struct SCR_tt_ProcedureList_* l);
@@ -398,19 +406,11 @@ void SCR::DestroyAutoVars(SCR_tt_AutoVar_* v) {
 }
 
 // ---- SCR::DestroyModel (0x800CFDB4) ----
-// NONMATCHING: 96.8% register allocation in the model registry search and swap-remove
+// NONMATCHING: 99.7% the inlined registry search (TOOvector::iFind shape) keeps its result in r0 instead of r3, and count-1 lands in r5 instead of r0 (register numbering only)
 void SCR::DestroyModel(SCR_tt_Model_* m) {
     if (!m) return;
     if (!fn_80031E0C(m)) return;
-    long idx = -1;
-    SCR_tt_Model_** begin = lbl_804B292C.data;
-    SCR_tt_Model_** end = begin + lbl_804B292C.count;
-    for (SCR_tt_Model_** p = begin; p < end; p++) {
-        if (*p == m) {
-            idx = p - begin;
-            break;
-        }
-    }
+    long idx = lbl_804B292C.iFind(m);
     if ((unsigned long)idx != lbl_804B292C.count - 1) {
         memcpy(lbl_804B292C.data + idx, lbl_804B292C.data + (lbl_804B292C.count - 1), 4);
     }
@@ -559,7 +559,7 @@ struct SCR_tt_StrBlock_ {
     void* p;                         // +0x0C
 };
 
-// NONMATCHING: 96.2% register allocation (saves 18 GPRs, target 16) and one extra pointer induction in the 0x64 loop; logic verified against the asm (copy, clear, sub-descriptor recursion)
+// NONMATCHING: 97.6% same instructions as the target, register numbering only: the target colours m/dst/src/flags above the parameters (r28-r31); ours puts them below the hoisted constants (declaration order of the locals changes nothing, 120 orders tried)
 void SCR::ReinitByFlagBuf(unsigned long x, SCR_tt_Var_* var, void* a, void* b, unsigned long c, unsigned long d) {
     unsigned long sel = (unsigned char)d & 0x40;
     for (unsigned long m = 0; m < var->count; m++) {
@@ -587,16 +587,14 @@ void SCR::ReinitByFlagBuf(unsigned long x, SCR_tt_Var_* var, void* a, void* b, u
                 continue;
             }
             if (var->elems[m].tag == 0x640000) {
-                unsigned long o = 0;
-                for (unsigned long k = 0; k < var->elems[m].size / 8; k++, o += 8) {
+                for (unsigned long k = 0; k < var->elems[m].size / 8; k++) {
                     if (x == 0 || (var->elems[m].h20 & 0x200)) {
-                        void** slot = (void**)(dst + o);
-                        if (*slot) {
-                            fn_800403C4(lbl_804A807C, *slot);
-                            *slot = 0;
+                        if (((SCR_Rec8_*)dst)[k].p) {
+                            fn_800403C4(lbl_804A807C, ((SCR_Rec8_*)dst)[k].p);
+                            ((SCR_Rec8_*)dst)[k].p = 0;
                         }
                     }
-                    void* tmp = dst + o;
+                    void* tmp = &((SCR_Rec8_*)dst)[k];
                     fn_800D08A8(&f170, (void**)&tmp);
                 }
                 continue;
@@ -669,16 +667,17 @@ extern "C" void fn_800D0968(TOOvector<void**, unsigned long, 0>* v, unsigned lon
 }
 
 // ---- fn_800D09A8 (0x800D09A8): walks the model chain and re-initializes the var blocks by flag ----
-// NONMATCHING: 98.6% register allocation of the model-chain loop variable
 extern "C" void fn_800D09A8(SCR* self, unsigned long x) {
+    SCR_tt_Model_* m;
+    unsigned long i, j;
     fn_800D0968(&self->f170, 0);
-    for (SCR_tt_Model_* m = self->f24; m; m = m->child) {
+    for (m = self->f24; m; m = m->child) {
         if (m->vars) self->ReinitByFlagBuf(x, m->vars, self->f_d0, self->f_d4, 0, 0);
     }
     if (self->f_dc) {
-        unsigned long j = 0;
-        for (SCR_tt_Model_* m = self->f24; m; m = m->child) {
-            for (unsigned long i = 0; i < m->nProcs; i++) {
+        j = 0;
+        for (m = self->f24; m; m = m->child) {
+            for (i = 0; i < m->nProcs; i++) {
                 void** p = (void**)m->procs[i];
                 if (p && *p && ((SCR_tt_Var_*)*p)->stride && self->f_dc[j]) {
                     self->ReinitByFlagBuf(x, (SCR_tt_Var_*)*p, self->f_d8[j], self->f_dc[j], ((SCR_tt_Var_*)*p)->f18, 0);
@@ -711,7 +710,7 @@ extern "C" void fn_80271430(void* p);
 extern "C" void fn_801A9A44(long x);
 void STR2_Reinit(STR2_tdst_Data_* d);
 
-// NONMATCHING: 90.5% register allocation of the table walk (the target keeps the table block address in a register)
+// NONMATCHING: 99.3% register numbering only: the target hands the table pointer the lowest saved register (r26), ours r28 above the two offset inductions
 extern "C" void fn_800D0AC0() {
     lbl_8054D158++;
     fn_800F50BC();
@@ -720,15 +719,16 @@ extern "C" void fn_800D0AC0() {
     STR2_Reinit((STR2_tdst_Data_*)STR2_gt_Data);
     memset(lbl_804B28E8, 0, 0x10);
     if (lbl_804B2768.f24) fn_800D09A8(&lbl_804B2768, 1);
-    SCR_tt_CopyTable_* tab = &lbl_8054DDE0;
-    for (unsigned long i = 0; i < tab->count; i++) {
-        SCR_tt_CopyEntry_* entry = tab->data[i];
-        if (!entry) continue;
-        SCR_tt_Var_* var = entry->var;
+    unsigned long i, j;
+    SCR_tt_Var_* var;
+    SCR_tt_CopyTable_* tab;
+    for (i = 0, tab = &lbl_8054DDE0; i < tab->count; i++) {
+        if (!lbl_8054DDE0.data[i]) continue;
+        var = lbl_8054DDE0.data[i]->var;
         if (!var || !var->count) continue;
-        for (unsigned long j = 0; j < var->count; j++) {
+        for (j = 0; j < var->count; j++) {
             if (var->elems[j].h20 & 0x200) {
-                memcpy((char*)*entry->dst + var->elems[j].off, (char*)*entry->src + var->elems[j].off, var->elems[j].size);
+                memcpy((char*)*lbl_8054DDE0.data[i]->dst + var->elems[j].off, (char*)*lbl_8054DDE0.data[i]->src + var->elems[j].off, var->elems[j].size);
             }
         }
     }
