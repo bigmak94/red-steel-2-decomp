@@ -37,7 +37,8 @@ work per stage, is [ROADMAP.md](ROADMAP.md).
    for both the RSO and the engine.
 4. **Platform layer**: reimplement the SDK porting surface on PC: graphics (GX on a modern API), file system
    (DVD/NAND on host files), audio (AX), input (WPAD/KPAD from OpenXR controllers), OS (threads, time, heaps).
-   Big-endian game data must be byte-swapped at load time.
+   Archives and stream-read values are little-endian (the Wii code swaps on load); raw blocks in console
+   formats need a check per loader (docs/FILE_FORMATS.md).
 5. **Native build**: compile engine + scripts for x86-64 / ARM64 with a modern compiler; fix PowerPC-isms
    (paired-single intrinsics, 32-bit pointer assumptions in data structures, alignment, endianness).
 6. **VR**: OpenXR session and stereo rendering in the renderer; per-eye projection from the headset;

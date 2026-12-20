@@ -7,10 +7,14 @@ gen_splits.py, which needs to know what each file defines, including files not i
 import argparse
 import json
 import subprocess
+import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools"))
+import hosttools  # noqa: E402
+
 # same code flags as tools/fmatch_flags.json + the layout flags of configure.py (cflags_rso)
 EXTRA = ["-func_align", "4", "-pragma", "merge_float_consts on", "-pragma", "readonly_strings on"]
 
@@ -22,14 +26,14 @@ def main():
     args = ap.parse_args()
     fl = json.load(open(ROOT / "tools/fmatch_flags.json"))
     flags = fl["common"] + fl["Ai2CppWiiFinal"]["flags"] + EXTRA + ["-i", "include", "-i", "src/Ai2CppWiiFinal"]
-    cc = ROOT / "build/compilers" / fl["Ai2CppWiiFinal"]["cc"] / "mwcceppc.exe"
+    cc = hosttools.mwcc(fl["Ai2CppWiiFinal"]["cc"])
     out = ROOT / args.out
     out.mkdir(parents=True, exist_ok=True)
     srcs = sorted((ROOT / "src/Ai2CppWiiFinal").glob("*.cpp"))
 
     def one(s):
-        p = subprocess.run([str(cc)] + flags + ["-c", str(s.relative_to(ROOT)), "-o", str(out / (s.stem + ".o"))],
-                           capture_output=True, text=True, cwd=ROOT)
+        p = subprocess.run(cc + flags + ["-c", s.relative_to(ROOT).as_posix(), "-o", str(out / (s.stem + ".o"))],
+                           capture_output=True, text=True, errors="replace", cwd=ROOT)
         return s.name, p.returncode, (p.stdout + p.stderr)[-400:]
 
     fails = 0

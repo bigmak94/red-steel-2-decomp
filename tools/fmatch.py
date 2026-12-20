@@ -22,10 +22,13 @@ import sys
 import tempfile
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import hosttools  # noqa: E402
+
 ROOT = Path(__file__).resolve().parent.parent
 BUILD = ROOT / "build" / "RD2E41"
-OBJDIFF = ROOT / "build" / "tools" / "objdiff-cli.exe"
-COMPILERS = ROOT / "build" / "compilers"
+OBJDIFF = hosttools.native_tool("objdiff-cli")
+COMPILERS = hosttools.COMPILERS
 INDEX = ROOT / "build" / "fmatch_index.json"
 FLAGS_FILE = ROOT / "tools" / "fmatch_flags.json"
 SINIT_MAP = ROOT / "tools" / "sinit_map.json"
@@ -243,9 +246,8 @@ def cmd_vtable(cls):
 
 
 def compile_src(src, cc, flags, out_obj):
-    exe = COMPILERS / cc / "mwcceppc.exe"
-    cmd = [str(exe)] + flags + ["-c", str(src), "-o", str(out_obj)]
-    p = subprocess.run(cmd, capture_output=True, text=True, cwd=ROOT)
+    cmd = hosttools.mwcc(cc) + flags + ["-c", str(src), "-o", str(out_obj)]
+    p = subprocess.run(cmd, capture_output=True, text=True, errors="replace", cwd=ROOT)
     msg = (p.stdout + p.stderr).strip()
     return p.returncode == 0 and out_obj.exists(), msg
 
@@ -253,7 +255,7 @@ def compile_src(src, cc, flags, out_obj):
 def objdiff(target, base, sym, tmpdir):
     out = Path(tmpdir) / "diff.json"
     p = subprocess.run([str(OBJDIFF), "diff", "-1", str(target), "-2", str(base), sym,
-                        "-o", str(out), "--format", "json"], capture_output=True, text=True)
+                        "-o", str(out), "--format", "json"], capture_output=True, text=True, errors="replace")
     if not out.exists():
         return None
     with open(out, encoding="utf-8") as f:

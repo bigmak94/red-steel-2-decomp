@@ -113,7 +113,11 @@ Engine facts that shape this layer:
 
 - Disc reads spin-wait on `DVDGetCommandBlockStatus` while calling an idle callback, through a 64 KB ring cache
   (`STD_b_IOReadFile`). The host version must not block the frame.
-- All game data is big-endian. Loaders must byte-swap, which means knowing each file format's layout.
+- The archives and every value the engine reads through its stream helpers are little-endian; the Wii code
+  swaps them on load, so a little-endian host drops those swaps. Blocks that loaders copy as raw bytes
+  (textures, vertex data, animation tracks, ADPCM sound) are in console formats and need a check per loader.
+  [FILE_FORMATS.md](FILE_FORMATS.md) documents the archive container and the file layer;
+  `python tools/bigfile.py` lists, verifies and extracts the archives.
 - Rabbids Go Home shipped on PC with this engine, and a raw Ghidra dump of it is public. It is not matchable, but
   it shows how Ubisoft structured LyN's own PC platform layer.
 
@@ -127,6 +131,8 @@ single engine subsystem (math, strings, the file layer) compiling and unit-teste
 - Replace paired-single code and CodeWarrior intrinsics (`__fsel` and friends).
 - Undo matching-only constructs: dummy classes with filler virtuals, `void*` parameters standing in for by-value
   structs, `volatile` loads, pragma tricks. Known cases are marked `PORT NOTE` in source and in FOLLOWUPS.txt.
+- [PORT_ASSUMPTIONS.md](PORT_ASSUMPTIONS.md) is the inventory of all of the above: each pattern, how often it
+  occurs, examples and the replacement. `python tools/port_scan.py` counts and lists them.
 - First target: the game boots to the menu and plays a level on a monitor with keyboard, mouse or a gamepad.
 
 ## Stage 6: VR
@@ -141,7 +147,8 @@ single engine subsystem (math, strings, the file layer) compiling and unit-teste
 - **Sword and gun.** The game reads the Wiimote and MotionPlus through KPAD into a script layer
   (`RS2_Input_Wiimote_libs`) that recognises slashes and their direction. Either feed controller poses into that
   layer, or replace recognition with the tracked blade. The second is the reason to do this port, and it touches
-  combat rules: parries, strong hits, finishers.
+  combat rules: parries, strong hits, finishers. [INPUT_SLASH_RECOGNITION.md](INPUT_SLASH_RECOGNITION.md)
+  describes how recognition works today, who consumes it, and what a VR input layer has to supply.
 - **HUD and menus.** Magma draws in screen space. It needs a world-space or head-locked surface and a pointer.
 - **Comfort.** Smooth and snap turning, vignette, seated play, handedness. Dashes and finishers move the player
   and need care.
