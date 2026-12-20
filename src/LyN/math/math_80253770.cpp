@@ -234,117 +234,118 @@ struct GOMLink_ {
 
 #define ELEM(o) ((K3D_geoElem_*)((char*)f60 + (o)))
 // Geometry loader: the stream is a sequence of counted tables, read in order into the geometry.
-// NONMATCHING: 94.9% same tables, calls and branches; register allocation and the pool-page creation order differ
+// The cursor is the parameter itself (its address is passed to the readers); `f20` is read as a member after the
+// calls (the target reloads it); `tmp` is a 16-byte scratch (the frame is 0x50).
+// NONMATCHING: 95.8% same tables, calls and branches; register allocation differs (`version` gets r26 and the
+// two skip counters r25/r27 instead of r25 / r26 / r27, the loop counters shift accordingly)
 void* K3D_geometric::pu32_LoadFromBuffer(unsigned long* buf) {
-    void* cur = buf;
-    unsigned long version = 0;                              // r25
     unsigned long n26 = 0;                                  // r26
     unsigned long n27 = 0;                                  // r27
-    unsigned long v = fn_8002CCDC(&cur, 2, 0, 0);
+    unsigned long version = 0;                              // r25
+    unsigned long v = fn_8002CCDC((void**)&buf, 2, 0, 0);
     f24 = v;
     if ((unsigned long)(v + 0x3F220000) == 0xC0DE) {
-        version = fn_8002CCDC(&cur, 2, 0, 0);
-        f24 = fn_8002CCDC(&cur, 2, 0, 0);
+        version = fn_8002CCDC((void**)&buf, 2, 0, 0);
+        f24 = fn_8002CCDC((void**)&buf, 2, 0, 0);
     }
     if (version < 0x1B) {
         f24 = 0;
         fn_8006D598(lbl_8042C280);
-        return cur;
+        return buf;
     }
-    f30 = fn_8002CCDC(&cur, 2, 0, 0);
+    f30 = fn_8002CCDC((void**)&buf, 2, 0, 0);
     if ((version - 0x1F) <= 2) {
-        n26 = fn_8002CCDC(&cur, 2, 0, 0);
-        n27 = fn_8002CCDC(&cur, 2, 0, 0);
+        n26 = fn_8002CCDC((void**)&buf, 2, 0, 0);
+        n27 = fn_8002CCDC((void**)&buf, 2, 0, 0);
     }
-    f3C = fn_8002CCDC(&cur, 2, 0, 0);
+    f3C = fn_8002CCDC((void**)&buf, 2, 0, 0);
     unsigned long n3C = f3C;
-    f4C = fn_8002CCDC(&cur, 2, 0, 0);
-    f54 = fn_8002CCDC(&cur, 2, 0, 0);
-    f5C = fn_8002CCDC(&cur, 2, 0, 0);
-    f44 = fn_8002CCDC(&cur, 2, 0, 0);
-    v = fn_8002CCDC(&cur, 2, 0, 0);
-    f20 = v;
+    f4C = fn_8002CCDC((void**)&buf, 2, 0, 0);
+    f54 = fn_8002CCDC((void**)&buf, 2, 0, 0);
+    f5C = fn_8002CCDC((void**)&buf, 2, 0, 0);
+    f44 = fn_8002CCDC((void**)&buf, 2, 0, 0);
+    f20 = fn_8002CCDC((void**)&buf, 2, 0, 0);
     unsigned long r28 = 0;
     unsigned long r5 = 0;
-    if ((v & 0x40) != 0 && lbl_8054E178->f19e70 != 0) {
+    if ((f20 & 0x40) != 0 && lbl_8054E178->f19e70 != 0) {
         r5 = 1;
     }
-    if (r5 != 0 && (v & 8) == 0) {
+    if (r5 != 0 && (f20 & 8) == 0) {
         r28 = 1;
     }
     if (version > 0x24) {
-        f04 = fn_8002CD98(&cur, 2, 0);
+        f04 = fn_8002CD98((void**)&buf, 2, 0);
     }
     unsigned long r6 = (r28 != 0) ? 0 : f3C;
-    if (b_Create__13K3D_geometricFUlUlUlUlUlUlUlUlUl(this, f24, f30, r6, f4C, f5C, f44, f54, v, v & 0x80) == 0) {
+    if (b_Create__13K3D_geometricFUlUlUlUlUlUlUlUlUl(this, f24, f30, r6, f4C, f5C, f44, f54, f20, f20 & 0x80) == 0) {
         return 0;
     }
-    if ((v & 0x80) == 0) {
-        fn_8002DB78(f28, &cur, f24, 2, 0);
-        fn_8002DB78(f34, &cur, f30, 2, 0);
+    if ((f20 & 0x80) == 0) {
+        fn_8002DB78(f28, (void**)&buf, f24, 2, 0);
+        fn_8002DB78(f34, (void**)&buf, f30, 2, 0);
     }
     if (n26 != 0) {
-        fn_8002DA90(0, &cur, n26 * 4, 1, 0);
+        fn_8002DA90(0, (void**)&buf, n26 * 4, 1, 0);
     }
     if (n27 != 0) {
-        fn_8002DB78(0, &cur, n27, 1, 0);
+        fn_8002DB78(0, (void**)&buf, n27, 1, 0);
     }
-    fn_8002D8E4(f40, &cur, (n3C * 4) >> 1, 2, 0);
+    fn_8002D8E4(f40, (void**)&buf, (n3C * 4) >> 1, 2, 0);
     if (r28 != 0) {
         f3C = 0;
     }
     if ((f20 & 0x80) == 0) {
         for (unsigned long i = 0, off = 0; i < f4C; i++, off += 8) {
-            *(float*)((char*)f50 + off) = fn_8002CE54(&cur, 2, 0);
-            *(float*)((char*)f50 + off + 4) = fn_8002CE54(&cur, 2, 0);
+            *(float*)((char*)f50 + off) = fn_8002CE54((void**)&buf, 2, 0);
+            *(float*)((char*)f50 + off + 4) = fn_8002CE54((void**)&buf, 2, 0);
         }
         for (unsigned long i = 0, off = 0; i < f54; i++, off += 8) {
-            *(float*)((char*)f58 + off) = fn_8002CE54(&cur, 2, 0);
-            *(float*)((char*)f58 + off + 4) = fn_8002CE54(&cur, 2, 0);
+            *(float*)((char*)f58 + off) = fn_8002CE54((void**)&buf, 2, 0);
+            *(float*)((char*)f58 + off + 4) = fn_8002CE54((void**)&buf, 2, 0);
         }
     }
     // Element table: 0x18 bytes per element, each with a sub-entry list, floats and u16 pairs.
     for (unsigned long i = 0, off = 0; i < f5C; i++, off += 0x18) {
-        ((K3D_geoElem_*)((char*)f60 + off))->a4 = fn_8002CC1C(&cur, 2, 0);
-        ((K3D_geoElem_*)((char*)f60 + off))->v16 = fn_8002CC1C(&cur, 2, 0);
-        ((K3D_geoElem_*)((char*)f60 + off))->f6 = fn_8002CCDC(&cur, 2, 0, 0);
-        *(unsigned long*)((char*)f60 + off) = fn_8002CCDC(&cur, 2, 0, 0);
+        ((K3D_geoElem_*)((char*)f60 + off))->a4 = fn_8002CC1C((void**)&buf, 2, 0);
+        ((K3D_geoElem_*)((char*)f60 + off))->v16 = fn_8002CC1C((void**)&buf, 2, 0);
+        ((K3D_geoElem_*)((char*)f60 + off))->f6 = fn_8002CC1C((void**)&buf, 2, 0);
+        *(unsigned long*)((char*)f60 + off) = fn_8002CCDC((void**)&buf, 2, 0, 0);
         b_CreateElement__13K3D_geometricFP27K3D_geometric_tt_ElementIT_Ul(this, (char*)f60 + off, version < 0x23);
         for (unsigned long k = 0, so = 0; k < ((K3D_geoElem_*)((char*)f60 + off))->n0; k++, so += 0xC) {
             unsigned short* s = (unsigned short*)((char*)((K3D_geoElem_*)((char*)f60 + off))->p8 + so);
-            s[0] = fn_8002CC1C(&cur, 2, 0);
-            s[1] = fn_8002CC1C(&cur, 2, 0);
-            s[2] = fn_8002CC1C(&cur, 2, 0);
-            s[3] = fn_8002CC1C(&cur, 2, 0);
-            s[4] = fn_8002CC1C(&cur, 2, 0);
-            s[5] = fn_8002CC1C(&cur, 2, 0);
-            Priv_ReadDOEu16__FPUsPPvUcPCc(0, &cur, 1, 0);
-            Priv_ReadDOEu16__FPUsPPvUcPCc(0, &cur, 1, 0);
-            Priv_ReadDOEu16__FPUsPPvUcPCc(0, &cur, 1, 0);
-            Priv_ReadDOEu16__FPUsPPvUcPCc(0, &cur, 1, 0);
-            Priv_ReadDOEu16__FPUsPPvUcPCc(0, &cur, 1, 0);
-            Priv_ReadDOEu16__FPUsPPvUcPCc(0, &cur, 1, 0);
-            fn_8002DD9C(0, &cur, 1, 0);
-            fn_8002DD9C(0, &cur, 1, 0);
-            Priv_ReadDOEu16__FPUsPPvUcPCc(0, &cur, 1, 0);
-            Priv_ReadDOEu16__FPUsPPvUcPCc(0, &cur, 1, 0);
+            s[0] = fn_8002CC1C((void**)&buf, 2, 0);
+            s[1] = fn_8002CC1C((void**)&buf, 2, 0);
+            s[2] = fn_8002CC1C((void**)&buf, 2, 0);
+            s[3] = fn_8002CC1C((void**)&buf, 2, 0);
+            s[4] = fn_8002CC1C((void**)&buf, 2, 0);
+            s[5] = fn_8002CC1C((void**)&buf, 2, 0);
+            Priv_ReadDOEu16__FPUsPPvUcPCc(0, (void**)&buf, 1, 0);
+            Priv_ReadDOEu16__FPUsPPvUcPCc(0, (void**)&buf, 1, 0);
+            Priv_ReadDOEu16__FPUsPPvUcPCc(0, (void**)&buf, 1, 0);
+            Priv_ReadDOEu16__FPUsPPvUcPCc(0, (void**)&buf, 1, 0);
+            Priv_ReadDOEu16__FPUsPPvUcPCc(0, (void**)&buf, 1, 0);
+            Priv_ReadDOEu16__FPUsPPvUcPCc(0, (void**)&buf, 1, 0);
+            fn_8002DD9C(0, (void**)&buf, 1, 0);
+            fn_8002DD9C(0, (void**)&buf, 1, 0);
+            Priv_ReadDOEu16__FPUsPPvUcPCc(0, (void**)&buf, 1, 0);
+            Priv_ReadDOEu16__FPUsPPvUcPCc(0, (void**)&buf, 1, 0);
         }
         if ((version < 0x23 && (ELEM(off)->f6 & 8) != 0) || (f20 & 0x4000) != 0) {
             ELEM(off)->f6 = (unsigned short)(ELEM(off)->f6 & ~8);
             for (unsigned long k = 0, so = 0; k < ELEM(off)->n0; k++, so += 0xC) {
-                fn_8002CE84((char*)ELEM(off)->pC + so, &cur, 2, 0);
+                fn_8002CE84((char*)ELEM(off)->pC + so, (void**)&buf, 2, 0);
             }
         }
         if ((ELEM(off)->f6 & 0x80) != 0) {
             for (unsigned long k = 0; k < ELEM(off)->n0; k++) {
-                Priv_ReadDOEu8__FPUcPPvUcPCc(0, &cur, 1, 0);
+                Priv_ReadDOEu8__FPUcPPvUcPCc(0, (void**)&buf, 1, 0);
             }
         }
         if ((ELEM(off)->f6 & 0x20) != 0) {
             for (unsigned long k = 0, so = 0; k < ELEM(off)->n0; k++, so += 6) {
-                ((unsigned short*)((char*)ELEM(off)->p10 + so))[0] = fn_8002CC1C(&cur, 2, 0);
-                ((unsigned short*)((char*)ELEM(off)->p10 + so))[1] = fn_8002CC1C(&cur, 2, 0);
-                ((unsigned short*)((char*)ELEM(off)->p10 + so))[2] = fn_8002CC1C(&cur, 2, 0);
+                ((unsigned short*)((char*)ELEM(off)->p10 + so))[0] = fn_8002CC1C((void**)&buf, 2, 0);
+                ((unsigned short*)((char*)ELEM(off)->p10 + so))[1] = fn_8002CC1C((void**)&buf, 2, 0);
+                ((unsigned short*)((char*)ELEM(off)->p10 + so))[2] = fn_8002CC1C((void**)&buf, 2, 0);
             }
         }
     }
@@ -352,11 +353,11 @@ void* K3D_geometric::pu32_LoadFromBuffer(unsigned long* buf) {
     // Per-entry table (0x14 bytes each): a 0x20-byte skip, the item list, and a remap through f40.
 #define ENT(o) ((K3D_geoEnt_*)((char*)f48 + (o)))
     for (unsigned long i = 0, eo = 0; i < f44; i++, eo += 0x14) {
-        fn_8002D720(0, &cur, 0x20, 3, 0);
-        ENT(eo)->e0 = fn_8002CCDC(&cur, 2, 0, 0);
+        fn_8002D720(0, (void**)&buf, 0x20, 3, 0);
+        ENT(eo)->e0 = fn_8002CCDC((void**)&buf, 2, 0, 0);
         if (version > 0x23) {
-            ENT(eo)->e8 = fn_8002CCDC(&cur, 2, 0, 0);
-            unsigned long t = fn_8002CCDC(&cur, 2, 0, 0);
+            ENT(eo)->e8 = fn_8002CCDC((void**)&buf, 2, 0, 0);
+            unsigned long t = fn_8002CCDC((void**)&buf, 2, 0, 0);
             if (t != ENT(eo)->e4) {
                 ENT(eo)->e4 = t;
                 ENT(eo)->eC = fn_800404E8(lbl_804A807C, ENT(eo)->eC, ENT(eo)->e4 * 4);
@@ -367,7 +368,7 @@ void* K3D_geometric::pu32_LoadFromBuffer(unsigned long* buf) {
             ENT(eo)->eC = fn_800400DC(lbl_804A807C, sz2, ((HeapInfo_*)fn_80007368(lbl_804A807C))->flags24);
             ENT(eo)->e8 = 0;
         }
-        fn_8002D9B8(ENT(eo)->eC, &cur, ENT(eo)->e4, 2, 0);
+        fn_8002D9B8(ENT(eo)->eC, (void**)&buf, ENT(eo)->e4, 2, 0);
         if (ENT(eo)->e8 == 0 && lbl_8054E178->f19e70 != 0) {
             unsigned long sz3 = f3C * 4;
             void* tmp = fn_800400DC(lbl_804A807C, sz3, ((HeapInfo_*)fn_80007368(lbl_804A807C))->flags24);
@@ -383,8 +384,8 @@ void* K3D_geometric::pu32_LoadFromBuffer(unsigned long* buf) {
             ENT(eo)->e8 = 1;
             ENT(eo)->e4 = f3C;
         }
-        fn_8002DD9C(0, &cur, 1, 0);
-        fn_8002DD9C(0, &cur, 1, 0);
+        fn_8002DD9C(0, (void**)&buf, 1, 0);
+        fn_8002DD9C(0, (void**)&buf, 1, 0);
         for (unsigned long j = 0, so = 0; j < ENT(eo)->e4; j++, so += 4) {
             *(unsigned long*)((char*)ENT(eo)->eC + so) = fn_80026B40(*(unsigned long*)((char*)ENT(eo)->eC + so));
         }
@@ -393,9 +394,9 @@ void* K3D_geometric::pu32_LoadFromBuffer(unsigned long* buf) {
 #undef ENT
     f64 = 0;
     void* prev = 0;
-    unsigned long gv = fn_8002CCDC(&cur, 2, 0, 0);
+    unsigned long gv = fn_8002CCDC((void**)&buf, 2, 0, 0);
     while ((unsigned long)(gv + 0x10000) != 0xFFFF) {
-        GOMLink_* po = (GOMLink_*)po_CreateFromBuffer__3GOMFPPUlUl(&cur, gv);
+        GOMLink_* po = (GOMLink_*)po_CreateFromBuffer__3GOMFPPUlUl((void**)&buf, gv);
         if (po != 0) {
             po->geo0C = (K3D_geometric*)this;
             if (prev == 0) {
@@ -405,46 +406,46 @@ void* K3D_geometric::pu32_LoadFromBuffer(unsigned long* buf) {
             }
             prev = po;
         }
-        gv = fn_8002CCDC(&cur, 2, 0, 0);
+        gv = fn_8002CCDC((void**)&buf, 2, 0, 0);
     }
     unsigned long n3 = 0;
     if (version < 0x22) {
-        n3 = fn_8002CCDC(&cur, 2, 0, 0);
+        n3 = fn_8002CCDC((void**)&buf, 2, 0, 0);
     }
     if (n3 != 0) {
-        fn_8002CE54(&cur, 2, 0);
-        fn_8002CE84(0, &cur, 1, 0);
+        fn_8002CE54((void**)&buf, 2, 0);
+        fn_8002CE84(0, (void**)&buf, 1, 0);
         unsigned long k = 0;
         do {
-            fn_8002CE84(0, &cur, 1, 0);
+            fn_8002CE84(0, (void**)&buf, 1, 0);
             k++;
         } while (k < 0x20);
     }
-    f90 = fn_8002CCDC(&cur, 2, 0, 0);
-    Priv_ReadDOEf32__FPfPPvUcPCc(0, &cur, 1, 0);
+    f90 = fn_8002CCDC((void**)&buf, 2, 0, 0);
+    Priv_ReadDOEf32__FPfPPvUcPCc(0, (void**)&buf, 1, 0);
     f80 = 0;
-    if (fn_8002CCDC(&cur, 2, 0, 0) != 0) {
+    if (fn_8002CCDC((void**)&buf, 2, 0, 0) != 0) {
         unsigned long sz4 = f5C * 8;
         f80 = fn_800400DC(lbl_804A807C, sz4, ((HeapInfo_*)fn_80007368(lbl_804A807C))->flags24);
         for (unsigned long i = 0, o = 0; i < f5C; i++, o += 8) {
-            *(unsigned long*)((char*)f80 + o) = fn_8002CCDC(&cur, 2, 0, 0);
+            *(unsigned long*)((char*)f80 + o) = fn_8002CCDC((void**)&buf, 2, 0, 0);
             *(void**)((char*)f80 + o + 4) = 0;
             if (*(unsigned long*)((char*)f80 + o) != 0) {
                 unsigned long c24 = *(unsigned long*)((char*)f80 + o);
                 unsigned long sz24 = c24 * 4;
                 *(void**)((char*)f80 + o + 4) = fn_800400DC(lbl_804A807C, sz24, ((HeapInfo_*)fn_80007368(lbl_804A807C))->flags24);
                 for (unsigned long j = 0, s = 0; j < *(unsigned long*)((char*)f80 + o); j++, s += 4) {
-                    ((unsigned short*)((char*)*(void**)((char*)f80 + o + 4) + s))[0] = fn_8002CC1C(&cur, 2, 0);
-                    ((unsigned short*)((char*)*(void**)((char*)f80 + o + 4) + s))[1] = fn_8002CC1C(&cur, 2, 0);
+                    ((unsigned short*)((char*)*(void**)((char*)f80 + o + 4) + s))[0] = fn_8002CC1C((void**)&buf, 2, 0);
+                    ((unsigned short*)((char*)*(void**)((char*)f80 + o + 4) + s))[1] = fn_8002CC1C((void**)&buf, 2, 0);
                 }
             }
         }
     }
-    if (fn_8002CCDC(&cur, 2, 0, 0) != 0) {
-        f94 = LoadStaticFromBuffer__28K3D_VertexBufferManager_BaseFPPUlUl(lbl_8054E178->p8e0, &cur, 0);
+    if (fn_8002CCDC((void**)&buf, 2, 0, 0) != 0) {
+        f94 = LoadStaticFromBuffer__28K3D_VertexBufferManager_BaseFPPUlUl(lbl_8054E178->p8e0, (void**)&buf, 0);
     }
-    if (fn_8002CCDC(&cur, 2, 0, 0) != 0) {
-        f98 = LoadIndexBufferSetFromBuffer__28K3D_VertexBufferManager_BaseFPPUl(lbl_8054E178->p8e0, &cur);
+    if (fn_8002CCDC((void**)&buf, 2, 0, 0) != 0) {
+        f98 = LoadIndexBufferSetFromBuffer__28K3D_VertexBufferManager_BaseFPPUl(lbl_8054E178->p8e0, (void**)&buf);
         for (unsigned long j = 0, eo = 0, ro = 0; j < *(unsigned long*)((char*)f98 + 4); j++, eo += 0x18, ro += 0x10) {
             unsigned long* t8 = *(unsigned long**)((char*)f98 + 8);
             if ((unsigned long)(*(unsigned long*)((char*)t8 + ro) + 0x10000) == 0xFFFF) {
@@ -452,7 +453,7 @@ void* K3D_geometric::pu32_LoadFromBuffer(unsigned long* buf) {
             }
         }
     }
-    unsigned long bits = fn_8002CCDC(&cur, 2, 0, 0);
+    unsigned long bits = fn_8002CCDC((void**)&buf, 2, 0, 0);
     if (bits != 0) {
         f9C = GetVertexFormat__23K3D_VertexFormatManagerFUl(lbl_8054E178->p19e58, bits, lbl_8054E178);
     }
@@ -461,28 +462,28 @@ void* K3D_geometric::pu32_LoadFromBuffer(unsigned long* buf) {
             lbl_8054E178->p8e0, f94, (void*)f9C, f24, f30, f4C, f54);
         *(unsigned char*)((char*)f94 + 0x24) |= 2;
     }
-    fB4 = fn_8002CCDC(&cur, 2, 0, 0);
+    fB4 = fn_8002CCDC((void**)&buf, 2, 0, 0);
     if (fB4 != 0) {
         unsigned long sz6 = fB4 * 2;
         fA0 = fn_800400DC(lbl_804A807C, sz6, ((HeapInfo_*)fn_80007368(lbl_804A807C))->flags24);
-        fn_8002D8E4(fA0, &cur, fB4, 2, 0);
+        fn_8002D8E4(fA0, (void**)&buf, fB4, 2, 0);
         unsigned long sz7 = fB4 * 2;
         fA4 = fn_800400DC(lbl_804A807C, sz7, ((HeapInfo_*)fn_80007368(lbl_804A807C))->flags24);
-        fn_8002D8E4(fA4, &cur, fB4, 2, 0);
+        fn_8002D8E4(fA4, (void**)&buf, fB4, 2, 0);
         unsigned long sz8 = fB4 * 2;
         fA8 = fn_800400DC(lbl_804A807C, sz8, ((HeapInfo_*)fn_80007368(lbl_804A807C))->flags24);
-        fn_8002D8E4(fA8, &cur, fB4, 2, 0);
+        fn_8002D8E4(fA8, (void**)&buf, fB4, 2, 0);
         if (version >= 0x1C) {
             unsigned long sz9 = fB4 * 2;
             fAC = fn_800400DC(lbl_804A807C, sz9, ((HeapInfo_*)fn_80007368(lbl_804A807C))->flags24);
-            fn_8002D8E4(fAC, &cur, fB4, 2, 0);
+            fn_8002D8E4(fAC, (void**)&buf, fB4, 2, 0);
             unsigned long sz10 = fB4 * 2;
             fB0 = fn_800400DC(lbl_804A807C, sz10, ((HeapInfo_*)fn_80007368(lbl_804A807C))->flags24);
-            fn_8002D8E4(fB0, &cur, fB4, 2, 0);
+            fn_8002D8E4(fB0, (void**)&buf, fB4, 2, 0);
         }
     }
-    f0C = fn_8002CCDC(&cur, 2, 0, 0);
-    unsigned long sw = fn_8002CCDC(&cur, 2, 0, 0);
+    f0C = fn_8002CCDC((void**)&buf, 2, 0, 0);
+    unsigned long sw = fn_8002CCDC((void**)&buf, 2, 0, 0);
     switch (sw) {
     case 1:
         if (f14 != 0 && *(unsigned long*)f14 != sw) {
@@ -496,9 +497,9 @@ void* K3D_geometric::pu32_LoadFromBuffer(unsigned long* buf) {
             f14 = p;
         }
         {
-            unsigned long c26 = (unsigned long)cur;
+            unsigned long c26 = (unsigned long)buf;
             long nb = BV_Call6C(f14, (void*)c26);
-            cur = (void*)(c26 + nb);
+            buf = (unsigned long*)(c26 + nb);
         }
         break;
     case 0: {
@@ -568,9 +569,9 @@ void* K3D_geometric::pu32_LoadFromBuffer(unsigned long* buf) {
             f14 = item;
         }
         {
-            unsigned long c26 = (unsigned long)cur;
+            unsigned long c26 = (unsigned long)buf;
             long nb = BV_Call6C(f14, (void*)c26);
-            cur = (void*)(c26 + nb);
+            buf = (unsigned long*)(c26 + nb);
         }
         break;
     }
@@ -586,10 +587,10 @@ void* K3D_geometric::pu32_LoadFromBuffer(unsigned long* buf) {
         break;
     }
     if (version < 0x20) {
-        OK3LoadFromBuffer__13K3D_geometricFPPUcUl(this, &cur, version);
+        OK3LoadFromBuffer__13K3D_geometricFPPUcUl(this, (void**)&buf, version);
     }
     if (version >= 0x20) {
-        unsigned short u = fn_8002CC1C(&cur, 2, 0);
+        unsigned short u = fn_8002CC1C((void**)&buf, 2, 0);
         if (u != 0) {
             unsigned long sz11 = 0x20;
             void* oct = fn_800400DC(lbl_804A807C, sz11, ((HeapInfo_*)fn_80007368(lbl_804A807C))->flags24);
@@ -597,38 +598,38 @@ void* K3D_geometric::pu32_LoadFromBuffer(unsigned long* buf) {
                 oct = __ct__20K3D_geometric_OctreeFv(oct);
             }
             f68 = oct;
-            LoadFromBuffer__20K3D_geometric_OctreeFPPUcUs(oct, &cur, u);
+            LoadFromBuffer__20K3D_geometric_OctreeFPPUcUs(oct, (void**)&buf, u);
         } else if (version == 0x20) {
-            float tmp;
-            fn_8002CE84(&tmp, &cur, 2, 0);
-            fn_8002CE84(&tmp, &cur, 2, 0);
+            float tmp[4];
+            fn_8002CE84(tmp, (void**)&buf, 2, 0);
+            fn_8002CE84(tmp, (void**)&buf, 2, 0);
         }
     }
     if (version >= 0x1D) {
-        unsigned long cnt = fn_8002CCDC(&cur, 2, 0, 0);
+        unsigned long cnt = fn_8002CCDC((void**)&buf, 2, 0, 0);
         Init__12K3D_BatchKeyFUl(&f84, cnt);
         for (unsigned long j = 0, o = 0; j < cnt; j++, o += 4) {
-            *(unsigned long*)((char*)f84 + o) = fn_8002CCDC(&cur, 2, 0, 0);
+            *(unsigned long*)((char*)f84 + o) = fn_8002CCDC((void**)&buf, 2, 0, 0);
         }
-        f8C = fn_8002C964(&cur, 2, 0);
+        f8C = fn_8002C964((void**)&buf, 2, 0);
     } else {
-        fn_8002CCDC(&cur, 2, 0, 0);
-        unsigned char t = fn_8002C964(&cur, 2, 0);
+        fn_8002CCDC((void**)&buf, 2, 0, 0);
+        unsigned char t = fn_8002C964((void**)&buf, 2, 0);
         void* g = f98;
         f8C = 0;
         if (g != 0 && t != 0) {
             fn_80275FC8(g, *(long*)((char*)g + 4) - 1);
         }
     }
-    f8D = fn_8002C964(&cur, 2, 0);
-    f8E = fn_8002C964(&cur, 2, 0);
-    f8F = fn_8002C964(&cur, 2, 0);
-    cur = LoadGrpSel__13K3D_geometricFPUl(this, cur);
-    fn_8002DD9C(0, &cur, 1, 0);
-    fn_8002DD9C(0, &cur, 1, 0);
-    fn_8002DD9C(0, &cur, 1, 0);
-    fn_8002DD9C(0, &cur, 1, 0);
-    fn_8002DD9C(0, &cur, 1, 0);
+    f8D = fn_8002C964((void**)&buf, 2, 0);
+    f8E = fn_8002C964((void**)&buf, 2, 0);
+    f8F = fn_8002C964((void**)&buf, 2, 0);
+    buf = (unsigned long*)LoadGrpSel__13K3D_geometricFPUl(this, buf);
+    fn_8002DD9C(0, (void**)&buf, 1, 0);
+    fn_8002DD9C(0, (void**)&buf, 1, 0);
+    fn_8002DD9C(0, (void**)&buf, 1, 0);
+    fn_8002DD9C(0, (void**)&buf, 1, 0);
+    fn_8002DD9C(0, (void**)&buf, 1, 0);
     if ((f20 & 0x80) == 0) {
         ComputeThings__13K3D_geometricFUlUl(this, 0, 0);
     }
@@ -642,20 +643,23 @@ void* K3D_geometric::pu32_LoadFromBuffer(unsigned long* buf) {
     if (version < 0x26) {
         f20 = f20 | 2;
     }
-    return cur;
+    return buf;
 }
 
-// NONMATCHING: 98.2% register allocation only (logic verified)
+// NONMATCHING: 98.8% register allocation only: `this` gets r29 and `off` r30 (target: r30 and r29); logic verified
 void K3D_geometric::AfterLoading(BIG_S* big) {
-    for (K3D_geoNode* n = f64; n != 0; n = n->next8) {
+    unsigned long i;
+    unsigned long off;
+    unsigned long size;
+    K3D_geoNode* n;
+    for (n = f64; n != 0; n = n->next8) {
         n->vf12();
     }
     if (f58 != 0) {
-        unsigned long off = 0;
-        for (unsigned long i = 0; i < f5C; i++, off += 0x18) {
+        for (i = 0, off = 0; i < f5C; i++, off += 0x18) {
             ((K3D_geoElem_*)((char*)f60 + off))->f6 |= 0x20;
             if (((K3D_geoElem_*)((char*)f60 + off))->p10 == 0) {
-                unsigned long size = ((K3D_geoElem_*)((char*)f60 + off))->n0 * 6;
+                size = ((K3D_geoElem_*)((char*)f60 + off))->n0 * 6;
                 unsigned long sz12 = size;
                 ((K3D_geoElem_*)((char*)f60 + off))->p10 = fn_800400DC(lbl_804A807C, sz12, ((HeapInfo_*)fn_80007368(lbl_804A807C))->flags24);
                 memset_generic(((K3D_geoElem_*)((char*)f60 + off))->p10, 0,
@@ -702,14 +706,7 @@ extern "C" void* memcpy(void* d, const void* s, unsigned long n);
 extern char lbl_80470050[0x60];                             // __vt__3GOM
 extern char __vt__10GOM_empty2[0x5c];
 extern char __vt__10GOM_empty1[0x5c];
-extern char lbl_8042C2C0[0x40];                             // registry names (rodata)
-extern char lbl_8054FEE8[4];                                // 4-byte zero object: an empty name
-extern char lbl_8054FEE0[6];                                // "Sinus"
-extern char lbl_8054FEEC[5];                                // "Skin"
-extern char lbl_8054FEF4[7];                                // "Spring"
-extern char lbl_8054FEFC[4];                                // "FFD"
-extern char lbl_8054FF00[4];                                // "Fur"
-extern char lbl_8054FF04[5];                                // "Wrap"
+// (the registry names are real string literals: lbl_8042C2C0 pool 0x00/0x0C/0x20/0x2C, and the small ones in .sdata2)
 
 inline void operator delete(void* p) { fn_800403C4(lbl_804A807C, p); }
 
@@ -781,20 +778,22 @@ public:
 // GOM_empty1 is the same shape; its vptr is __vt__10GOM_empty1 (constructed in RegisterAll).
 
 // GOM::RegisterAll(): fills the 12-entry registry, each with its name and its new object.
+#pragma push
+#pragma pool_data on
 // NONMATCHING: 97.3% register allocation in the registry stores (logic verified)
 void GOM::RegisterAll() {
-    mat_AllGoms__3GOM[0].name = lbl_8054FEE0;
-    mat_AllGoms__3GOM[1].name = (const char*)lbl_8054FEE8;
-    mat_AllGoms__3GOM[2].name = lbl_8054FEEC;
-    mat_AllGoms__3GOM[3].name = lbl_8042C2C0;
-    mat_AllGoms__3GOM[4].name = lbl_8042C2C0 + 0xc;
-    mat_AllGoms__3GOM[5].name = lbl_8054FEF4;
-    mat_AllGoms__3GOM[6].name = lbl_8054FEFC;
-    mat_AllGoms__3GOM[7].name = (const char*)lbl_8054FEE8;
-    mat_AllGoms__3GOM[8].name = lbl_8042C2C0 + 0x20;
-    mat_AllGoms__3GOM[9].name = lbl_8042C2C0 + 0x2c;
-    mat_AllGoms__3GOM[10].name = lbl_8054FF00;
-    mat_AllGoms__3GOM[11].name = lbl_8054FF04;
+    mat_AllGoms__3GOM[0].name = "Sinus";
+    mat_AllGoms__3GOM[1].name = "";
+    mat_AllGoms__3GOM[2].name = "Skin";
+    mat_AllGoms__3GOM[3].name = "Morphing";
+    mat_AllGoms__3GOM[4].name = "Recompute Normals";
+    mat_AllGoms__3GOM[5].name = "Spring";
+    mat_AllGoms__3GOM[6].name = "FFD";
+    mat_AllGoms__3GOM[7].name = "";
+    mat_AllGoms__3GOM[8].name = "Vertices";
+    mat_AllGoms__3GOM[9].name = "Vertex Gizmos";
+    mat_AllGoms__3GOM[10].name = "Fur";
+    mat_AllGoms__3GOM[11].name = "Wrap";
 
     void* p = fn_80076B78(0x88);
     if (p) {
@@ -866,10 +865,11 @@ void GOM::RegisterAll() {
 
     p = fn_80076B78(0x14);
     if (p) {
-        __ct__8GOM_wrapFv(p);
+        p = __ct__8GOM_wrapFv(p);
     }
     mat_AllGoms__3GOM[11].obj = (GOM*)p;
 }
+#pragma pop
 
 // GOM::UnRegisterAll(): Destroy() on each registry entry.
 void GOM::UnRegisterAll() {
@@ -884,12 +884,10 @@ GOM* GOM::po_CreateFromBuffer(unsigned long** buf, unsigned long idx) {
 }
 
 // GOM::UseCBVertex(): once per frame, copies the vertex array into the 0x8A4 buffer and swaps it in.
-// NONMATCHING: 98.8% register allocation only (logic verified)
 void GOM::UseCBVertex() {
     K3D_S_* s = lbl_8054E178;
-    unsigned long f = s->f41c;
-    if ((f & 4) == 0) {
-        s->f41c = f | 0x00800004;
+    if ((s->f41c & 4) == 0) {
+        s->f41c |= 0x00800004;
         s = lbl_8054E178;
         unsigned long n = s->n434;
         void* src = s->p8a4;

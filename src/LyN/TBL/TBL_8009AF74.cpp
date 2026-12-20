@@ -80,7 +80,7 @@ struct SKL {
 // Slot block: u0 cleared, u4 bit 31 cleared on every update.
 struct SlotHdr { unsigned long u0; unsigned long u4; };
 // Bone index list: count at 0, u16 items from 8.
-struct BoneList { unsigned long n0; char p4[4]; };
+struct BoneList { unsigned long n0; char p4[4]; unsigned short items[1]; };
 // Table at d+0x6C: five list pointers at +0x10.
 struct TrkTbl { char p0[0x10]; BoneList* lists[5]; };
 // Event record (b): 0x20 stride, type byte at 0xC, flags at 8 of the header.
@@ -121,6 +121,16 @@ struct ViD { static void ChangeReferenceStock(ViD_tt_Stock_* s, OBJ* a, OBJ* b);
 struct EVE { static void* p_Callback_LoadTrl(LOA_tt_Ref* r); };
 extern "C" ANI* __ct__3ANIFv(ANI* self);
 
+// Virtual calls on ANI/DST objects: vptr at +0, deleting destructor at vtable +0x08, po_GetNewInstance at +0x6C.
+struct TblVirt {
+    virtual void Del(long flag);
+    virtual void f1(); virtual void f2(); virtual void f3(); virtual void f4(); virtual void f5(); virtual void f6();
+    virtual void f7(); virtual void f8(); virtual void f9(); virtual void f10(); virtual void f11(); virtual void f12();
+    virtual void f13(); virtual void f14(); virtual void f15(); virtual void f16(); virtual void f17(); virtual void f18();
+    virtual void f19(); virtual void f20(); virtual void f21(); virtual void f22(); virtual void f23(); virtual void f24();
+    virtual void* NewInstance(OBJ* o, MDF* m);
+};
+
 // ---- 0x8009AF74: ANI::Reinit()
 extern "C" void fn_8009AF74(ANI* self) {
     fn_801210A4(self);
@@ -141,15 +151,16 @@ extern "C" void fn_8009AF74(ANI* self) {
 }
 
 // ---- 0x8009B048: ANI::po_Duplicate(OBJ*, unsigned long, MDF*)
-// NONMATCHING: 97% vtable call and slot-loop register allocation
 extern "C" ANI* fn_8009B048(ANI* self, OBJ* o, unsigned long u, MDF* m) {
-    ANI* n = ((ANI* (*)(void*, OBJ*, MDF*))(*(void**)(*(char**)self + 0x6c)))(self, o, m);
+    ANI* n;
+    unsigned long i;
+    n = (ANI*)((TblVirt*)self)->NewInstance(o, m);
     fn_8012107C(self, o, n, u);
-    for (unsigned long i = 0; i < 3; i++) {
+    for (i = 0; i < 3; i++) {
         n->a20[i] = self->a20[i];
         if (self->a20[i] != 0) LOA_AddRefToAddress(self->a20[i], 1);
     }
-    for (unsigned long i = 0; i < 3; i++) {
+    for (i = 0; i < 3; i++) {
         n->a98[i] = self->a98[i];
         if (self->a98[i] != 0) LOA_AddRefToAddress(self->a98[i], 1);
     }
@@ -161,13 +172,15 @@ extern "C" ANI* fn_8009B048(ANI* self, OBJ* o, unsigned long u, MDF* m) {
 }
 
 // ---- 0x8009B140: update of the a20 slots (dt = step), then SetMatrix when dt != 0
-// NONMATCHING: 97% branch layout of the p110 gate (one extra b)
+// NONMATCHING: 98.9% saved-register numbering (self/bit/divisor-3 are r29/r30/r28, target r30/r28/r29)
 extern "C" void fn_8009B140(ANI* self, float dt) {
-    if (self->a20[self->u1a8] == 0) return;
-    if (self->p110 != 0) {
-    unsigned long bit = (self->flags04 & 0x80000) ? 0x80 : 0;
-    float cur = dt;
-    unsigned long count = 0;
+    if (self->a20[self->u1a8] == 0 || self->p110 == 0) return;
+    unsigned long count;
+    unsigned long bit;
+    float cur;
+    bit = (self->flags04 & 0x80000) ? 0x80 : 0;
+    cur = dt;
+    count = 0;
     while (count < 3) {
         float r = fn_80188C50(self->a20[self->u1a8], self->rec2c + self->u1a8 * 0x24, cur, bit, self->p110, self->p118, 0);
         cur = r;
@@ -182,7 +195,6 @@ extern "C" void fn_8009B140(ANI* self, float dt) {
     MTH_tt_TrMatrix m;
     fn_80189494(&m, self->owner18, self->p118, fl & 0x10000, fl & 0x20000, fl & 0x40000);
     if (dt != 0.0f) self->owner18->SetMatrix(&m, 1, 1);
-    }
 }
 
 // ---- 0x8009B2CC: update of the a98 slots (PlayMorph)
@@ -225,25 +237,26 @@ void ANI::Destroy(unsigned long a, unsigned long b) {
 }
 
 // ---- 0x8009B460: ANI::p_Callback_LoadANI(LOA_tt_Ref*)
-// NONMATCHING: 97% register allocation of the cursor local and the slot loops
 void* ANI::p_Callback_LoadANI(LOA_tt_Ref* r) {
     char* cur;
     unsigned long info;
     cur = (char*)fn_8003101C(lbl_8054DD80, r, &info, 0, 0, -1);
     if (cur == 0) return 0;
-    ANI* a = spo_GetNewANIInstance(r->f8, 0);
+    ANI* a;
+    unsigned long k;
+    a = spo_GetNewANIInstance(r->f8, 0);
     cur = (char*)fn_801216E8(a, cur, r->f4);
     if (cur == 0) {
-        if (a != 0) ((void (*)(void*, long))(*(void**)(*(char**)a + 8)))(a, 1);
+        if (a != 0) ((TblVirt*)a)->Del(1);
         return 0;
     }
-    for (unsigned long k = 0; k < 3; k++) {
+    for (k = 0; k < 3; k++) {
         a->a20[k] = 0;
         unsigned long x = fn_8002CCDC(&cur, 2, 0, 0);
         if (x != 0) fn_800312A4(x, &a->a20[k], &EVE::p_Callback_LoadTrl, 0, 0);
     }
     if (a->s08 >= 3) {
-        for (unsigned long k = 0; k < 3; k++) {
+        for (k = 0; k < 3; k++) {
             a->a98[k] = 0;
             unsigned long x = fn_8002CCDC(&cur, 2, 0, 0);
             if (x != 0) fn_800312A4(x, &a->a98[k], &EVE::p_Callback_LoadTrl, 0, 0);
@@ -272,7 +285,7 @@ long ANI::Load(OBJ* o, unsigned long u, void** pp) {
 }
 
 // ---- 0x8009B704: builds the bone-list tables of a skeleton entry (b = new record, out = previous record slot)
-// NONMATCHING: 96% bone-list loop register allocation (k/i counters, cnt registers, bone-branch layout)
+// NONMATCHING: 99% r5/r6 swap of the list pointer and the u16 index in the two list appends; target keeps a clrlwi after the bone-slot clamp
 extern "C" void fn_8009B704(void* a, BDesc* b, void** out, char* c, SKL* d) {
     if (*out != 0) fn_80193D5C(c, *out, 1);
     *out = b;
@@ -290,9 +303,8 @@ extern "C" void fn_8009B704(void* a, BDesc* b, void** out, char* c, SKL* d) {
                 void* sel = *(void**)(lbl_804A807C + 0x3c + idx * 0x2c);
                 d->s7c[k] = fn_800400DC(lbl_804A807C, 0x200, sel);
             }
-            SlotHdr* h = (SlotHdr*)d->s7c[k];
-            h->u4 &= 0x7fffffff;
-            h->u0 = 0;
+            ((SlotHdr*)d->s7c[k])->u4 &= 0x7fffffff;
+            ((SlotHdr*)d->s7c[k])->u0 = 0;
         }
         t = (TrkTbl*)((char*)d + 0x6c);
     } else {
@@ -304,14 +316,12 @@ extern "C" void fn_8009B704(void* a, BDesc* b, void** out, char* c, SKL* d) {
         if ((unsigned char)(ty + 0xfe) > 2) {
             if (t != 0) {
                 BoneList* l = *(BoneList**)((char*)t + 0x10);
-                unsigned long cnt = l->n0;
-                *(unsigned short*)((char*)l + 8 + cnt * 2) = (unsigned short)i;
-                l->n0 = cnt + 1;
+                l->items[l->n0++] = (unsigned short)i;
             }
         } else {
+            char* ent = *(char**)(c + 0x0c) + i * 0x1c;
             if (t != 0) {
-                char* arr = *(char**)(c + 0x0c);
-                OBJ* o = *(OBJ**)(arr + i * 0x1c + 8);
+                OBJ* o = *(OBJ**)(ent + 8);
                 if (o != 0) {
                     unsigned long bone = d->u32_GetBoneRank(o);
                     if (bone != 0xFFFFFFFF) {
@@ -319,9 +329,7 @@ extern "C" void fn_8009B704(void* a, BDesc* b, void** out, char* c, SKL* d) {
                         unsigned short sub = *(unsigned short*)(tb->base0 + bone * tb->stride4 + 6);
                         if (sub > 4) sub = 0;
                         BoneList* l = *(BoneList**)((char*)t + 0x10 + sub * 4);
-                        unsigned long cnt = l->n0;
-                        *(unsigned short*)((char*)l + 8 + cnt * 2) = (unsigned short)i;
-                        l->n0 = cnt + 1;
+                        l->items[l->n0++] = (unsigned short)i;
                     }
                 }
             }
@@ -382,12 +390,11 @@ DST* DST::po_GetNewInstance(OBJ* o, MDF* m) {
 }
 
 // ---- 0x8009BB1C: DST::Destroy(unsigned long, unsigned long)
-// NONMATCHING: 92% vtable call reloads this into r5 (register allocation)
 void DST::Destroy(unsigned long a, unsigned long b) {
     if (b != 0) return;
     fn_80120F5C(this, a, b);
     if (a != 0 && this != 0) {
-        ((void (*)(void*, long))(*(void**)(*(char**)this + 8)))(this, 1);
+        ((TblVirt*)this)->Del(1);
     }
 }
 
@@ -398,9 +405,8 @@ extern "C" void* __dt__3DSTFv(void* self, short flag) {
 }
 
 // ---- 0x8009BBCC: DST::po_Duplicate(OBJ*, unsigned long, MDF*)
-// NONMATCHING: 99% vtable call register allocation
 DST* DST::po_Duplicate(OBJ* o, unsigned long u, MDF* m) {
-    DST* n = ((DST* (*)(void*, OBJ*, MDF*))(*(void**)(*(char**)this + 0x6c)))(this, o, m);
+    DST* n = (DST*)((TblVirt*)this)->NewInstance(o, m);
     memcpy((char*)n + 0x20, (char*)this + 0x20, 0x8c);
     fn_8012107C(this, o, n, u);
     return n;
@@ -412,15 +418,15 @@ extern "C" void fn_8009BC3C(DST* self, OBJ* a, OBJ* b) {
 }
 
 // ---- 0x8009BC44: DST::p_Callback_LoadDesignStruct(LOA_tt_Ref*)
-// NONMATCHING: 98% cursor local and register allocation of the cont loop
 void* DST::p_Callback_LoadDesignStruct(LOA_tt_Ref* r) {
+    char* cur;
     unsigned long info;
-    char* cur = (char*)fn_8003101C(lbl_8054DD80, r, &info, 0, 0, -1);
+    cur = (char*)fn_8003101C(lbl_8054DD80, r, &info, 0, 0, -1);
     if (cur == 0) return 0;
     DST* inst = spo_GetNewDSTInstance(r->f8, 0);
     cur = (char*)fn_801216E8(inst, cur, r->f4);
     if (cur == 0) {
-        if (inst != 0) ((void (*)(void*, long))(((void**)*(void**)inst)[2]))(inst, 1);
+        if (inst != 0) ((TblVirt*)inst)->Del(1);
         return 0;
     }
     inst->u20 = fn_8002CCDC(&cur, 2, 0, 0);

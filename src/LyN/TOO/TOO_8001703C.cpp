@@ -71,21 +71,27 @@ extern "C" long fn_8001707C(BVI_PoolRoot* p, unsigned long cap) {
     return 1;
 }
 
-// NONMATCHING: 94.4% register allocation and branch layout in the grow path (logic verified)
-extern "C" void fn_80017100() {
+// The pool allocation is an inlined helper in the original (its early return from the page scan becomes the
+// "beq next; b end" pair): scan the pages, else grow the page table and add a page, then construct the item.
+// po_AllocItem is defined after this function, so it stays an out-of-line call.
+// Logic fix: the page-header padding is `pad != 0 ? align - pad : 0` (it was inverted).
+inline __attribute__((always_inline)) BV_Infinite* BVI_PoolAlloc() {
     BVI_PoolRoot* root = (BVI_PoolRoot*)lbl_8054DB40;
     BV_Infinite* obj;
+    unsigned long hdr;
+    unsigned long total;
     unsigned long i;
-    unsigned long pad, extra, total, align, hdr;
+    unsigned long pad;
+    unsigned long extra;
+    unsigned long align;
     TOOdynpool<BV_Infinite>::PoolHeader* page;
     for (i = 0; i < root->count; i++) {
         obj = (BV_Infinite*)root->pages[i]->po_AllocItem();
-        if (!obj) continue;
-        goto found;
+        if (obj) return obj;
     }
     align = root->align;
     pad = 0x10 % align;
-    extra = (pad == 0) ? (align - pad) : 0;
+    extra = (pad != 0) ? (align - pad) : 0;
     hdr = extra + 0x10;
     total = hdr + root->perPage * 16;
     {
@@ -96,24 +102,21 @@ extern "C" void fn_80017100() {
         page = (TOOdynpool<BV_Infinite>::PoolHeader*)fn_800401B0(base, total, align, flag);
     }
     if (page) {
-        char* items;
-        unsigned long perPage = root->perPage;
-        char* it;
-        unsigned long ctr;
+        unsigned long perPage;
         unsigned long k;
+        char* items;
+        char* it;
+        perPage = root->perPage;
         page->freeHead = 0;
         page->capacity = perPage;
         page->used = 0;
         items = (char*)page + hdr;
         if (items != 0) page->items = items;
         else page->items = (char*)page + 0x10;
-        ctr = perPage - 1;
         it = page->items;
-        if (ctr > 0) {
-            for (k = 0; k < ctr; k++) {
-                *(unsigned long*)it = k + 1;
-                it += 16;
-            }
+        for (k = 0; k < perPage - 1; k++) {
+            *(unsigned long*)it = k + 1;
+            it += 16;
         }
         *(long*)it = -1;
     }
@@ -137,7 +140,12 @@ extern "C" void fn_80017100() {
             obj = (BV_Infinite*)root->pages[last]->po_AllocItem();
         }
     }
-found:
+    return obj;
+}
+
+// NONMATCHING: 98.4% only the scheduling of the `addi r3,lbl_804A807C@l` before the heap-owner lookup differs
+extern "C" void fn_80017100() {
+    BV_Infinite* obj = BVI_PoolAlloc();
     if (obj) __ct__11BV_InfiniteFv(obj);
 }
 

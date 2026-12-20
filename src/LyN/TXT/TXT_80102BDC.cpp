@@ -68,7 +68,6 @@ extern "C" float fn_80102CAC(TXT_tt_TextEval_* ev) {
     return 0.0f;
 }
 
-// NONMATCHING: 91% register allocation and load order of the float/pointer stack update (logic verified)
 extern "C" char* fn_80102CFC(char* pc) {
     float f = fn_80102CAC((TXT_tt_TextEval_*)fn_800CC538(8));
     *(float*)((char*)lbl_8054DE18 + lbl_8054DE20) = f;
@@ -256,7 +255,7 @@ void VEG::Reinit() {
     fn_801210A4(this);
 }
 
-// NONMATCHING: 99% h264 is loaded into a different register (r4 vs r6)
+// NONMATCHING: 99.6% h264 is loaded into r4 (target r6); instructions identical, tried local copies and split ifs
 void VEG::OnChangeVisGizmo() {
     if (h264 != 0xFFFFFFFF && desc != 0) {
         void* r = fn_80076DE4(lbl_8054DD84, desc->key2c, 3);
@@ -281,13 +280,15 @@ void* VEG::po_GetMaterial(unsigned long n) {
 
 extern "C" unsigned long fn_801030BC() { return 0x20; }
 
-// NONMATCHING: 98% the spo call does not emit the li r5,0 mdf argument of the target
+// The target passes no mdf (r5 is never set) to spo_GetNewVEGInstance, which ignores that argument: an
+// uninitialised local reproduces that (warning 10185 is expected; zero it for the PC port if desired).
 VEG* VEG::p_Callback_LoadVEG(LOA_tt_Ref* ref) {
     unsigned long size;
     VEG* self;
+    MDF* unusedMdf;
     unsigned long* cur = (unsigned long*)fn_8003101C(lbl_8054DD80, ref, &size, 0, 0, -1);
     if (cur == 0) return 0;
-    self = ref->f8->spo_GetNewVEGInstance(0, 0);
+    self = ref->f8->spo_GetNewVEGInstance(0, unusedMdf);
     cur = fn_801216E8(self, cur, ref->f4);
     if (cur == 0) {
         delete self;
@@ -320,16 +321,11 @@ void VEG::AfterLoading() {
     }
 }
 
-// NONMATCHING: 96% branch layout of the visibility flag (target branches on flags & 0x40 with bne)
 void VEG::UpdateRenderState(unsigned char unused) {
     int vis = 0;
     if (flags4 & 8) {
         int c = 0;
-        if (flags4 & 0x40) {
-            c = 1;
-        } else {
-            if (desc->flags18 & 0x800) c = 1;
-        }
+        if ((flags4 & 0x40) || (desc->flags18 & 0x800)) c = 1;
         if (c) vis = 1;
     }
     vf21();

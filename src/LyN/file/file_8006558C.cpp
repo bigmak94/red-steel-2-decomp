@@ -4,7 +4,11 @@
 #include "LyN/lyn.h"
 
 struct NANDCommandBlock;
-struct i64_ { unsigned long hi; unsigned long lo; };
+struct i64_ {
+    unsigned long hi;
+    unsigned long lo;
+    i64_& operator=(const i64_& o) { hi = o.hi; lo = o.lo; return *this; }   // __as__4i64_FRC4i64_ (0x8002B8E4)
+};
 
 extern char lbl_804A807C[0x10];          // engine heap (fn_80007368 / fn_800400DC / fn_800403C4)
 extern unsigned long lbl_8054DC30;       // reader mode argument for fn_8002BE1C
@@ -18,7 +22,7 @@ extern "C" void fn_800403C4(char* heap, void* p);
 extern "C" void* fn_800404E8(void* heap, void* p, unsigned long size);
 extern "C" void* fn_80065A20(void* rec);
 extern "C" void fn_80066380(void* self, long r);
-extern "C" void fn_80066EBC(void* self);
+extern "C" void fn_80066EBC(void* self, void* rec);   // queues rec (AskFor)
 extern "C" i64_ fn_8002B628(void* src, unsigned long key);
 extern "C" unsigned long fn_8002BE1C(unsigned long v, unsigned long sub, unsigned long mode);
 extern "C" double fn_802A67C8(unsigned long hi, unsigned long lo);
@@ -32,7 +36,7 @@ struct LOA_DataSource {
     virtual void v4();  virtual void v5();  virtual void v6();  virtual void v7();
     virtual void v8();  virtual void v9();  virtual void v10(); virtual void v11();
     virtual void v12(); virtual void v13(); virtual void v14();
-    virtual long v15(void* hdr, void* buf, void (*cb)());                                  // +0x44
+    virtual long v15(i64_ pos, void* buf, void (*cb)());                                   // +0x44
     virtual void v16(); virtual void v17();
     virtual long v18(void* p, unsigned long key, unsigned long zero, void* buf);            // +0x50
     virtual void v19(void* p);                                                              // +0x54
@@ -192,7 +196,7 @@ void Loading_Callback_FailedNANDClose_End(long r, NANDCommandBlock* blk) {
 
 // 8006593C: starts a timed preload item. Stores the source and the elapsed time since the start
 // stamp, then allocates a work item (state 2) and queues it. Does nothing when key is 0.
-// NONMATCHING: 96% allocation result kept in r3 instead of r4 (copy scheduling)
+// Logic fix: fn_80066EBC takes the work item as its second argument (the call passed only the preloader).
 extern "C" void fn_8006593C(LOA_NANDPreloading* self, LOA_DataSource* src, long key, unsigned char a, unsigned char b) {
     if (key != 0) {
         unsigned long hi = lbl_8054DBA0;
@@ -218,7 +222,7 @@ extern "C" void fn_8006593C(LOA_NANDPreloading* self, LOA_DataSource* src, long 
         if (rec->f0C >= 3) {
             rec->f0C = 0;
         }
-        fn_80066EBC(self);
+        fn_80066EBC(self, rec);
     }
 }
 
@@ -238,7 +242,9 @@ extern "C" void* fn_80065A20(void* p) {
 // a matching item is moved to the next state, a state-3 item is removed from the queue; when nothing
 // matched, the item is handed to the data source (v15) with the completion callback, and freed when
 // that fails.
-// NONMATCHING: 94% extra 8-byte stack copy of the fn_8002B628 result, rec in r5 instead of r4
+// Logic fix: both fn_80066EBC calls pass the new work item as the second argument.
+// NONMATCHING: 98.4% the first fn_8002B628 result keeps no return-value temp (target stores it at 0x20(r1) too);
+// `release` gets r25 instead of r26
 extern "C" void fn_80065A40(LOA_NANDPreloading* self) {
     long found = 0;
     for (unsigned long i = 1; i <= 6; i++) {
@@ -246,7 +252,8 @@ extern "C" void fn_80065A40(LOA_NANDPreloading* self) {
         if (x == self->cur->key) {
             continue;
         }
-        i64_ e = fn_8002B628(self->src, x);
+        i64_ e;
+        e = fn_8002B628(self->src, x);
         if (e.hi == 0xFFFFFFFF) {
             continue;
         }
@@ -263,7 +270,7 @@ extern "C" void fn_80065A40(LOA_NANDPreloading* self) {
             rec->f08 = self->cur->f08;
             rec->f0C = self->cur->f0C;
             rec->f0D = self->cur->f0D;
-            fn_80066EBC(self);
+            fn_80066EBC(self, rec);
             break;
         }
         case 4: {
@@ -274,7 +281,7 @@ extern "C" void fn_80065A40(LOA_NANDPreloading* self) {
             }
             rec->key = x;
             rec->state = 5;
-            fn_80066EBC(self);
+            fn_80066EBC(self, rec);
             break;
         }
         case 3:
@@ -289,10 +296,11 @@ extern "C" void fn_80065A40(LOA_NANDPreloading* self) {
         return;
     }
 
-    i64_ pos = fn_8002B628(self->src, self->cur->key);
+    i64_ pos;
+    pos = fn_8002B628(self->src, self->cur->key);
     long release = 1;
     if (pos.hi != 0xFFFFFFFF) {
-        if (self->src->v15(&pos, self->buf180, fn_8006558C) != 0) {
+        if (self->src->v15(pos, self->buf180, fn_8006558C) != 0) {
             release = 0;
         }
     }

@@ -11,7 +11,7 @@
 
 struct MTH_tt_Box;
 class PAR;
-struct PAR_Axes { MTH_tt_Vector3 a; float pa; MTH_tt_Vector3 b; float pb; MTH_tt_Vector3 c; };  // stride 0x10
+struct PAR_Axes { MTH_tt_Vector3 a; float pa; MTH_tt_Vector3 b; float pb; MTH_tt_Vector3 c; float pc; char pad30[0x10]; };  // a MTH_tt_Matrix44 (0x40), axes stride 0x10
 
 class PAR_subsystem {
 public:
@@ -84,7 +84,6 @@ void MTH_SetDefaultBox(MTH_tt_Box* b);
 extern "C" void* __ct__3PARFv(void* self);                              // PAR::PAR()
 
 // ---- 0x800C4B18: PAR::Update()
-// NONMATCHING: 99.8% stack frame 0x50 vs 0x60 (16 bytes of locals the target has and this does not); logic and fsel select verified
 void PAR::Update() {
     PAR_Axes ax;
     fn_8003A818(&ax, fn_8006D108(this->owner, 1, 1));
@@ -116,7 +115,6 @@ void PAR::Reinit() {
 }
 
 // ---- 0x800C4C78: PAR::IFVSeti(long, long)
-// NONMATCHING: 98% switch compare chain has one extra branch at the end
 void PAR::IFVSeti(long packed, long value) {
     if (this->table == 0) {
         return;
@@ -138,7 +136,7 @@ void PAR::IFVSeti(long packed, long value) {
         return;
     case 0x3A:
         this->f238 = value;
-        return;
+        // falls through: the target also forwards the value to the subsystems
     default:
         if (this->sub50 != 0) {
             fn_801A2A64(this->sub50, key, hi, value);
@@ -204,7 +202,6 @@ extern "C" long fn_800C4D78(PAR* self, long packed) {
 }
 
 // ---- 0x800C4F28: PAR::IFVSetf(long, float) (unnamed)
-// NONMATCHING: 95% clrlwi of the key placed before the mr of the high half in the subsystem path
 extern "C" void fn_800C4F28(PAR* self, long packed, float f) {
     if (self->table == 0) {
         return;
@@ -212,7 +209,7 @@ extern "C" void fn_800C4F28(PAR* self, long packed, float f) {
     unsigned long key;
     long hi = packed >> 16;
     if (self->sub50 != 0) {
-        fn_801A2F34(self->sub50, (unsigned short)packed, hi, f);
+        fn_801A2F34(self->sub50, packed & 0xFFFF, hi, f);
         return;
     }
     key = (unsigned short)packed;
@@ -239,7 +236,6 @@ extern "C" float fn_800C4FCC(PAR* self, long packed) {
 }
 
 // ---- 0x800C5014: PAR::IFV...(long, void*) (unnamed)
-// NONMATCHING: 95% clrlwi of the key placed before the mr of the high half in the subsystem path
 extern "C" void fn_800C5014(PAR* self, long packed, void* v) {
     if (self->table == 0) {
         return;
@@ -247,7 +243,7 @@ extern "C" void fn_800C5014(PAR* self, long packed, void* v) {
     unsigned long key;
     long hi = packed >> 16;
     if (self->sub50 != 0) {
-        fn_801A341C(self->sub50, (unsigned short)packed, hi, v);
+        fn_801A341C(self->sub50, packed & 0xFFFF, hi, v);
         return;
     }
     key = (unsigned short)packed;
@@ -305,7 +301,6 @@ extern "C" char* fn_800C5188(char* pc) {
 }
 
 // ---- 0x800C51E8: PAR::IFVSetv(long, MTH_tt_Vector3*) native
-// NONMATCHING: 93% pointer-stack register allocation (count/top/buffer temporaries)
 char* PAR::IFVSetv(long id, MTH_tt_Vector3* v) {
     long p3;
     long p2;
@@ -320,12 +315,7 @@ char* PAR::IFVSetv(long id, MTH_tt_Vector3* v) {
         val = 0;
     }
     *(long*)(lbl_8054DE18 + lbl_8054DE20) = val;
-    long n = lbl_8054DE24;
-    char* buf = lbl_8054DE18;
-    long top = lbl_8054DE20;
-    long nn = n + 1;
-    lbl_8054DE1C[n] = buf + top;
-    lbl_8054DE24 = nn;
+    lbl_8054DE1C[lbl_8054DE24++] = lbl_8054DE18 + lbl_8054DE20;
     lbl_8054DE20 = lbl_8054DE20 + 4;
     return (char*)this + 4;
 }
@@ -350,7 +340,6 @@ char* PAR::IFVGetv(long id) {
 // ---- 0x800C5334: native push float (unnamed); the helper fn_800C5320 is defined after this function
 extern "C" float fn_800C5320(void* s, long key, long hi);
 
-// NONMATCHING: 92% pointer-stack register allocation (count/top/buffer temporaries)
 extern "C" char* fn_800C5334(char* pc) {
     long p3;
     long p2;
@@ -360,12 +349,7 @@ extern "C" char* fn_800C5334(char* pc) {
     p3 = fn_8007E2C0();
     float f = fn_800C5320((void*)p3, p2, p1);
     *(float*)(lbl_8054DE18 + lbl_8054DE20) = f;
-    long n = lbl_8054DE24;
-    char* buf = lbl_8054DE18;
-    long top = lbl_8054DE20;
-    long nn = n + 1;
-    lbl_8054DE1C[n] = buf + top;
-    lbl_8054DE24 = nn;
+    lbl_8054DE1C[lbl_8054DE24++] = lbl_8054DE18 + lbl_8054DE20;
     lbl_8054DE20 = lbl_8054DE20 + 4;
     return pc + 4;
 }
@@ -399,7 +383,6 @@ extern "C" char* fn_800C53BC(char* pc) {
 extern "C" void fn_800C5438(void* s, long key, long hi, MTH_tt_Vector3* dest);
 
 // ---- 0x800C547C: native push vector (unnamed)
-// NONMATCHING: 99% pointer-stack register allocation (count/top temporaries)
 extern "C" char* fn_800C547C(char* pc) {
     MTH_tt_Vector3 tmp;
     long p3;
@@ -411,9 +394,7 @@ extern "C" char* fn_800C547C(char* pc) {
     fn_800C5438((void*)p3, p2, p1, &tmp);
     char* dst = lbl_8054DE18 + lbl_8054DE20;
     MTH_M_VecCopy((MTH_tt_Vector3*)dst, &tmp);
-    long n = lbl_8054DE24;
-    lbl_8054DE1C[n] = dst;
-    lbl_8054DE24 = n + 1;
+    lbl_8054DE1C[lbl_8054DE24++] = dst;
     lbl_8054DE20 = lbl_8054DE20 + 12;
     return pc + 4;
 }
