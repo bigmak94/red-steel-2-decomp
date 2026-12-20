@@ -11,7 +11,7 @@
 #include "LyN/lyn.h"
 
 struct MTH_tt_Vector4;
-struct MTH_tt_TrMatrix;
+struct MTH_tt_TrMatrix { char d[0x30]; };
 class K3D_VisualInstance;
 class K3D_renderer;
 struct K3D_material;
@@ -65,7 +65,9 @@ void MTH_Matrix33MulTrNoExtra(MTH_tt_Matrix44* out, const MTH_tt_Matrix44* a, co
 class K3D_VisualInstance {
 public:
     void ForceUseFirstRLI();
-    char p0[0xC0];
+    char p0[0x28];
+    MTH_tt_TrMatrix mat28;                  // +0x28 world matrix (a real member: its address is CSE'd like the original)
+    char p0b[0xC0 - 0x28 - 0x30];
     unsigned long w0C0;                     // +0xC0
     unsigned long w0C4;                     // +0xC4
     char p0C8[4];
@@ -432,20 +434,15 @@ unsigned long* K3D_MeshList::pu32_LoadFromBuffer(unsigned long* buf) {
 }
 
 // K3D_MeshList::Render
-// NONMATCHING: 99.3% register swaps (matrix pointer / root reload), logic matches
 void K3D_MeshList::Render(K3D_VisualInstance* vi) {
     if (n24 == 0) return;
-    const MTH_tt_TrMatrix* m = (const MTH_tt_TrMatrix*)((char*)vi + 0x28);
     R_U32(0x454) = vi->w0C0;
     *(K3D_MeshList**)(lbl_8054E178 + 0x42c) = this;
     R_U32(0x418) = vi->w0C4;
-    *(const MTH_tt_TrMatrix**)(lbl_8054E178 + 0x440) = m;
-    ((K3D_S*)lbl_8054E178)->SetWorldMatrix(m);
+    *(const MTH_tt_TrMatrix**)(lbl_8054E178 + 0x440) = &vi->mat28;
+    ((K3D_S*)lbl_8054E178)->SetWorldMatrix(&vi->mat28);
     *(K3D_VisualInstance**)(lbl_8054E178 + 0x430) = vi;
-    {
-        K3D_VisualInstance* cur = *(K3D_VisualInstance**)(lbl_8054E178 + 0x430);
-        R_U32(0x428) = cur ? cur->bCC : 0;
-    }
+    R_U32(0x428) = (*(K3D_VisualInstance**)(lbl_8054E178 + 0x430)) ? (*(K3D_VisualInstance**)(lbl_8054E178 + 0x430))->bCC : 0;
     SetGeometry(vi);
     ((K3D_renderer*)R_PTR(0x104))->vf9();
     switch ((long)usage38) {
@@ -471,8 +468,8 @@ void K3D_MeshList::Render(K3D_VisualInstance* vi) {
 // shared element vertex buffer and binds everything through the root's virtual slot 51.
 // The paired-single parts are asm blocks on register floats (x/y/z reused as in the original); the address
 // registers and the -1.0f are set inside the loop so the compiler hoists them like the original.
-// NONMATCHING: 99.8% stack slot of the stream array (original: above the three matrices; CodeWarrior sorts
-// same-scope locals by size, so a 0x20-byte array lands below them here). Logic and instructions match.
+// The stream array has 10 entries (only 4 are ever used): CodeWarrior sorts stack locals by size, and the original
+// array sits above the three 0x40-byte matrices, which a 0x20-byte array would not (9 or 10 entries give the same code).
 void K3D_MeshList::SetGeometry(K3D_VisualInstance* vi) {
     register MTH_tt_Vector3* _t;
     register MTH_tt_Vector3* _pos;
@@ -481,7 +478,7 @@ void K3D_MeshList::SetGeometry(K3D_VisualInstance* vi) {
     MTH_tt_Vector3 scale;
     MTH_tt_Vector3 t;
     void* out;
-    void* ptrs[8];
+    void* ptrs[10];
     unsigned long fl = vf30->w0;
     unsigned long cnt = 1;
     K3D_Root* root;
@@ -744,7 +741,6 @@ void K3D_PARticule::Destroy() {
 }
 
 // K3D_PARticule::GetRenderMask (the material argument is not read; po_GetSubMin is written out in place)
-// NONMATCHING: 99.4% register swap in the sub-material lookup (logic matches)
 unsigned long K3D_PARticule::GetRenderMask(K3D_VisualInstance* vi, K3D_material* mat) {
     unsigned long mask = 0;
     if (n1B4 == 0) return 0x2002;
@@ -767,11 +763,13 @@ unsigned long K3D_PARticule::GetRenderMask(K3D_VisualInstance* vi, K3D_material*
         }
         if (e->mat0C->p0C) fn_8022AC14(e->mat0C);
         {
+            K3D_material* m;
             PAR_Sub* sub = e->sub2C;
             for (unsigned long j = 0; j < sub->n248; j++) {
-                K3D_material* m = e->mat0C;
                 K3D_material* s;
-                if (sub->tbl24C[j].idx >= m->n2) s = m->arr4[m->n2 - 1];
+                m = e->mat0C;
+                unsigned short n = m->n2;
+                if (sub->tbl24C[j].idx >= n) s = m->arr4[n - 1];
                 else s = m->arr4[sub->tbl24C[j].idx];
                 if (s) mask |= s->m18;
             }

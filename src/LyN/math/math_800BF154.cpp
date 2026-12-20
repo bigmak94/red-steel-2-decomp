@@ -210,17 +210,20 @@ void NET::Destroy(unsigned long a, unsigned long b) {
 NET::~NET() {
 }
 
-// NONMATCHING: 98% loop counter registers swapped; the 0.0f constant is an anonymous lbl (value equal)
 void NET::Reinit() {
+    NET_tt_Node_* e;
+    NET_Link_* l;
+    unsigned long i;
+    unsigned long j;
     fn_801210A4(this);
     m78 = m7c;
     fn_80025170(&objs);
     ShortResetParams();
-    for (unsigned long i = 0; i < nodes.count; i++) {
-        NET_tt_Node_* e = Elem(i);
+    for (i = 0; i < nodes.count; i++) {
+        e = Elem(i);
         e->f30 = 0.0f;
-        for (unsigned long j = 0; j < e->links.count; j++) {
-            NET_Link_* l = (NET_Link_*)((char*)e->links.data + j * e->links.stride);
+        for (j = 0; j < e->links.count; j++) {
+            l = (NET_Link_*)((char*)e->links.data + j * e->links.stride);
             l->a4 = l->a8;
             l->flags &= 1;
             fn_8001594C(&l->v10);
@@ -305,9 +308,9 @@ void NET::DeleteObj(OBJ* obj) {
 }
 
 // Removes the link between a and b; with flag set, drops objects left alone.
-// NONMATCHING: 99% register allocation in the C-record index shift loop
 void fn_800BF864(void* self_, OBJ* a, OBJ* b, unsigned long flag) {
     NET* self = (NET*)self_;
+    unsigned long* ix;
     unsigned long ia = self->u32_SearchObj(a);
     if (ia == 0xFFFFFFFF) {
         return;
@@ -327,7 +330,7 @@ void fn_800BF864(void* self_, OBJ* a, OBJ* b, unsigned long flag) {
         fn_800254D8(&self->nodes, x);
         fn_80025C5C(&self->refs, a);
         for (unsigned long j = 0; j < self->refs.count; j++) {
-            unsigned long* ix = (unsigned long*)((char*)self->refs.data + j * self->refs.stride + 4);
+            ix = (unsigned long*)((char*)self->refs.data + j * self->refs.stride + 4);
             if (*ix > x) {
                 *ix = *ix - 1;
             }
@@ -340,7 +343,7 @@ void fn_800BF864(void* self_, OBJ* a, OBJ* b, unsigned long flag) {
         fn_800254D8(&self->nodes, y);
         fn_80025C5C(&self->refs, b);
         for (unsigned long j = 0; j < self->refs.count; j++) {
-            unsigned long* ix = (unsigned long*)((char*)self->refs.data + j * self->refs.stride + 4);
+            ix = (unsigned long*)((char*)self->refs.data + j * self->refs.stride + 4);
             if (*ix > y) {
                 *ix = *ix - 1;
             }
@@ -364,11 +367,11 @@ unsigned long NET::u32_ObjIsAlone(OBJ* obj) {
     return idx;
 }
 
-// NONMATCHING: 98% loop counter registers swapped
 void NET::DecreaseRank(unsigned long rank) {
-    for (unsigned long i = 0; i < nodes.count; i++) {
+    unsigned long i, j;
+    for (i = 0; i < nodes.count; i++) {
         NET_tt_Node_* e = Elem(i);
-        for (unsigned long j = 0; j < e->links.count; j++) {
+        for (j = 0; j < e->links.count; j++) {
             NET_Link_* l = (NET_Link_*)((char*)e->links.data + j * e->links.stride);
             if (l->rank > rank) {
                 l->rank = l->rank - 1;
@@ -378,9 +381,11 @@ void NET::DecreaseRank(unsigned long rank) {
 }
 
 // Removes every object that has no links any more.
-// NONMATCHING: 98% index and element pointer registers swapped
+// NONMATCHING: 98.7% index and element pointer registers swapped (i is r30 and e r31, the target has them the other way
+// round; every declaration order, scope and loop shape and autoperm were tried)
 void fn_800BFB14(void* self_) {
     NET* self = (NET*)self_;
+    unsigned long* ix;
     unsigned long i;
     for (i = 0; i < self->nodes.count; i++) {
         NET_tt_Node_* e = self->Elem(i);
@@ -389,7 +394,7 @@ void fn_800BFB14(void* self_) {
             fn_800254D8(&self->nodes, i);
             fn_80025C5C(&self->refs, e->obj);
             for (unsigned long j = 0; j < self->refs.count; j++) {
-                unsigned long* ix = (unsigned long*)((char*)self->refs.data + j * self->refs.stride + 4);
+                ix = (unsigned long*)((char*)self->refs.data + j * self->refs.stride + 4);
                 if (*ix > i) {
                     *ix = *ix - 1;
                 }
@@ -417,12 +422,13 @@ unsigned long NET::u32_FastSearchObj(OBJ* obj) {
     return 0xFFFFFFFF;
 }
 
-// NONMATCHING: 92% register allocation; the original reloads ArrA stride inside the loop
+// The original reloads nodes.stride inside the loop (no CSE with the Elem(elem) lookup above it): the volatile read
+// reproduces that; the logic is the plain search of the link whose target node owns obj.
 unsigned long NET::u32_SearchLinkToObj(unsigned long elem, OBJ* obj) {
     NET_tt_Node_* e = Elem(elem);
     for (unsigned long j = 0; j < e->links.count; j++) {
         unsigned long rank = *(unsigned long*)((char*)e->links.data + j * e->links.stride);
-        if (*(OBJ**)((char*)nodes.data + rank * nodes.stride) == obj) {
+        if (*(OBJ**)((char*)nodes.data + rank * *(volatile unsigned long*)&nodes.stride) == obj) {
             return j;
         }
     }

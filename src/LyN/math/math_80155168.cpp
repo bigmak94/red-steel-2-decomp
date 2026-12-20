@@ -8,9 +8,9 @@ struct MTH_CtxB_ { char pad0[0x3804]; char* p3804; unsigned long pad3808; unsign
 struct MTH_Uni_ { char pad0[0xc]; char* p0c; };
 struct MTH_Sub_ { char pad0[0x24]; long count; char* verts; char pad1[0x5c - 0x2c]; long f5c; char* table; char pad2[0x6c - 0x64]; char* p6c; };
 struct MTH_Obj_ { char pad0[0x18]; char* p18; char pad1[0x24 - 0x1c]; MTH_Sub_* p24; };
-struct MTH_TrInv_ { char m[0x80]; MTH_tt_Vector3 t; };
+struct MTH_TrInv_ { char m[0x80]; MTH_tt_Vector3 t; char pad[4]; };
 struct MTH_Ent_ { char pad0[8]; char* p8; };
-struct MTH_Rec_ { long a; long b; long c; unsigned short ca; unsigned short cb; unsigned short cc; };
+struct MTH_Rec_ { unsigned long a; unsigned long b; unsigned long c; unsigned short ca; unsigned short cb; unsigned short cc; char pad[0x1c - 0x12]; };
 struct MTH_Ent4_ { char pad0[4]; char* p4; };
 
 struct MTH_tt_TrMatrix;
@@ -36,10 +36,10 @@ extern "C" void fn_800403C4(void* heap, void* p);
 extern "C" void* memcpy(void* d, const void* s, unsigned long n);
 extern "C" void* fn_80155A54(void* dst);
 extern "C" long fn_8015AFE8(long a, unsigned char b, long c, unsigned char d, long e, long f, long g);
-extern "C" long fn_8015B270(MTH_Obj_* o, long a1, long a2, long a3, MTH_tt_Vector3* c4, long a5, MTH_tt_Vector3* c6, long x);
-extern "C" long fn_8015BA20(MTH_Obj_* o, long a1, long a2, long a3, MTH_tt_Vector3* c, long x);
+extern "C" long fn_8015B270(MTH_Obj_* o, long a1, long a2, long a3, MTH_tt_Vector3* c4, long a5, MTH_tt_Vector3* c6);
+extern "C" long fn_8015BA20(MTH_Obj_* o, long a1, long a2, long a3, MTH_tt_Vector3* c);
 extern "C" long fn_8015BECC(MTH_Obj_* o, long a1, long a2, long a3, MTH_tt_Vector3* c, long n, char* arr, void* x);
-extern "C" long fn_8015C8EC(MTH_Obj_* o, long a1, MTH_tt_Vector3* c, void* a3, long x);
+extern "C" long fn_8015C8EC(MTH_Obj_* o, long a1, MTH_tt_Vector3* c, void* a3);
 extern "C" long fn_8015ABC8(long a, MTH_tt_Vector3* b, long c, MTH_tt_Vector3* d, long e);
 extern "C" long fn_8015D4A4(long a, long b, long c, long d);
 extern "C" long fn_80139D84(long a, long b, long c);
@@ -81,10 +81,17 @@ struct K3D_geometric { void ProximityComputeFast(); };
         MTH_TrMatrixInvert((MTH_tt_TrMatrix*)&(tr), (const MTH_tt_TrMatrix*)fn_8006D108((obj)->p18, 1, 1)); \
     } while (0)
 
-// NONMATCHING: 99.7% register allocation of the pop temporaries
+// The callees take the two positions through pointers to copies made by the caller (the original passed them by value).
+inline long MTH_NavSearchA(MTH_Obj_* o, long a1, long a2, long a3, MTH_tt_Vector3 c4, long a5, MTH_tt_Vector3 c6) {
+    return fn_8015B270(o, a1, a2, a3, &c4, a5, &c6);
+}
+inline long MTH_NavSearchB(MTH_Obj_* o, long a1, long a2, long a3, MTH_tt_Vector3 c) {
+    return fn_8015BA20(o, a1, a2, a3, &c);
+}
+
 extern "C" char* fn_80155168(char* pc) {
     unsigned long t;
-    long p1, p2, p3;
+    long p2, p1, p3;
     MTH_CUR_RESOLVE();
     MTH_CUR_POP(t);
     p1 = fn_8007E2EC();
@@ -106,10 +113,9 @@ extern "C" char* fn_8015525C(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 99.7% register allocation of the pop temporaries
 extern "C" char* fn_80155368(char* pc) {
     unsigned long t;
-    long p1, p2, p3, p4;
+    long p2, p1, p3, p4;
     MTH_CUR_RESOLVE();
     MTH_CUR_POP(t);
     p1 = fn_8007E2C0();
@@ -120,7 +126,6 @@ extern "C" char* fn_80155368(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 99.9% register allocation in the vector copies
 extern "C" long fn_80155474(MTH_Obj_* o, long a1, long a2, long a3, MTH_tt_Vector3* v4, long a5, MTH_tt_Vector3* v6) {
     MTH_TrInv_ tm;
     MTH_OBJ_TR_INV(o, tm);
@@ -128,16 +133,13 @@ extern "C" long fn_80155474(MTH_Obj_* o, long a1, long a2, long a3, MTH_tt_Vecto
     MTH_Vec3AddEqual(v4, &tm.t);
     MTH_Matrix44Vec3Transform(v6, (const MTH_tt_Matrix44*)&tm, v6);
     MTH_Vec3AddEqual(v6, &tm.t);
-    MTH_tt_Vector3 c6 = *v6;
-    MTH_tt_Vector3 c4 = *v4;
-    return fn_8015B270(o, a1, a2, a3, &c4, a5, &c6, *(long*)v4);
+    return MTH_NavSearchA(o, a1, a2, a3, *v4, a5, *v6);
 }
 
-// NONMATCHING: 99.7% register allocation of the vector pops
 extern "C" char* fn_80155558(char* pc) {
     unsigned long t;
-    MTH_tt_Vector3 a, b;
-    long p28, p29, p27, p4;
+    MTH_tt_Vector3 b, a;
+    long p29, p28, p27, p4;
     MTH_CUR_RESOLVE();
     MTH_CUR_POP(t);
     fn_8008059C(&a);
@@ -150,14 +152,12 @@ extern "C" char* fn_80155558(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 99.9% register allocation after the transform
 extern "C" long fn_80155670(MTH_Obj_* o, long a1, long a2, long a3, MTH_tt_Vector3* v) {
     MTH_TrInv_ tm;
     MTH_OBJ_TR_INV(o, tm);
     MTH_Matrix44Vec3Transform(v, (const MTH_tt_Matrix44*)&tm, v);
     MTH_Vec3AddEqual(v, &tm.t);
-    MTH_tt_Vector3 c = *v;
-    return fn_8015BA20(o, a1, a2, a3, &c, *(long*)v);
+    return MTH_NavSearchB(o, a1, a2, a3, *v);
 }
 
 extern "C" char* fn_80155710(char* pc) {
@@ -173,21 +173,20 @@ extern "C" char* fn_80155710(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 98.6% stack frame 0x10 larger in target (extra local)
 extern "C" long fn_80155810(MTH_Obj_* o, long a1, long a2, long a3, MTH_tt_Vector3* v4, long n, MTH_tt_Vector3* src, void* a7) {
     MTH_TrInv_ tm;
-    char* arr = fn_8001CBD8(lbl_804A807C, n * 0xC);
+    long off;
+    MTH_tt_Vector3* d;
+    long i;
+    char* arr;
+    arr = fn_8001CBD8(lbl_804A807C, n * 0xC);
     MTH_OBJ_TR_INV(o, tm);
     MTH_Matrix44Vec3Transform(v4, (const MTH_tt_Matrix44*)&tm, v4);
     MTH_Vec3AddEqual(v4, &tm.t);
-    long i = 0;
-    long off = 0;
-    while (i < n) {
-        MTH_tt_Vector3* d = (MTH_tt_Vector3*)(arr + off);
+    for (i = 0, off = 0; i < n; i++, off += 0xC) {
+        d = (MTH_tt_Vector3*)(arr + off);
         MTH_Matrix44Vec3Transform(d, (const MTH_tt_Matrix44*)&tm, (MTH_tt_Vector3*)((char*)src + off));
         MTH_Vec3AddEqual(d, &tm.t);
-        i += 1;
-        off += 0xC;
     }
     MTH_tt_Vector3 c = *v4;
     long r = fn_8015BECC(o, a1, a2, a3, &c, n, arr, a7);
@@ -195,12 +194,11 @@ extern "C" long fn_80155810(MTH_Obj_* o, long a1, long a2, long a3, MTH_tt_Vecto
     return r;
 }
 
-// NONMATCHING: 99.7% register allocation of the pop temporaries
 extern "C" char* fn_80155930(char* pc) {
     unsigned long t;
     char saved[0x54];
     MTH_tt_Vector3 a;
-    long p26, p27, p28, p29;
+    long p29, p28, p27;
     MTH_CUR_RESOLVE();
     MTH_CUR_POP(t);
     fn_80155A54(saved);
@@ -221,14 +219,13 @@ extern "C" void* fn_80155A54(void* dst) {
     return memcpy(dst, lbl_8054DE1C[n], 0x54);
 }
 
-// NONMATCHING: 99.8% register allocation after the transform
 extern "C" long fn_80155A80(MTH_Obj_* o, long a1, MTH_tt_Vector3* v, void* a3) {
     MTH_TrInv_ tm;
     MTH_OBJ_TR_INV(o, tm);
     MTH_Matrix44Vec3Transform(v, (const MTH_tt_Matrix44*)&tm, v);
     MTH_Vec3AddEqual(v, &tm.t);
     MTH_tt_Vector3 c = *v;
-    return fn_8015C8EC(o, a1, &c, a3, *(long*)v);
+    return fn_8015C8EC(o, a1, &c, a3);
 }
 
 extern "C" char* fn_80155B18(char* pc) {
@@ -244,10 +241,9 @@ extern "C" char* fn_80155B18(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 99.7% register allocation of the pop temporaries
 extern "C" char* fn_80155C0C(char* pc) {
     unsigned long t;
-    long p1, p3;
+    long p3, p1;
     MTH_tt_Vector3* v2;
     MTH_CUR_RESOLVE();
     MTH_CUR_POP(t);
@@ -258,11 +254,11 @@ extern "C" char* fn_80155C0C(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 90.8% ~a and | scheduling (target emits nor/or/and order)
 extern "C" char* fn_80155D0C(char* pc) {
-    unsigned long a = fn_8007E2C0();
-    unsigned long b = fn_8007E2C0();
-    lbl_8054DF28 = (lbl_8054DF28 | b) & ~a;
+    long a = fn_8007E2C0();
+    long b = fn_8007E2C0();
+    lbl_8054DF28 |= b;
+    lbl_8054DF28 &= ~a;
     return pc + 4;
 }
 
@@ -291,25 +287,23 @@ extern "C" char* fn_80155DD8(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 91.2% index load and register order of the copies and transforms
+// Same triangle copy as fn_80155D58, then the three vertices go through the object's transform (one record each).
 extern "C" void fn_80155ED4(MTH_Obj_* o, long arg1, MTH_tt_Vector3* v1, MTH_tt_Vector3* v2, MTH_tt_Vector3* v3) {
-    MTH_Sub_* s = o->p24;
-    MTH_Ent_* e = (MTH_Ent_*)(s->table + (unsigned char)arg1 * 0x18);
-    char* base = e->p8;
-    long off = (arg1 >> 8) * 0xC;
-    MTH_M_VecCopy(v1, (MTH_tt_Vector3*)(s->verts + *(unsigned short*)(base + off) * 0xC));
-    MTH_M_VecCopy(v2, (MTH_tt_Vector3*)(s->verts + *(unsigned short*)(base + off + 2) * 0xC));
-    MTH_M_VecCopy(v3, (MTH_tt_Vector3*)(s->verts + *(unsigned short*)(base + off + 4) * 0xC));
-    char* m;
-    m = fn_8006D108(o->p18, 1, 1);
-    MTH_Matrix44Vec3Transform(v1, (const MTH_tt_Matrix44*)m, v1);
-    MTH_Vec3AddEqual(v1, (const MTH_tt_Vector3*)(m + 0x80));
-    m = fn_8006D108(o->p18, 1, 1);
-    MTH_Matrix44Vec3Transform(v2, (const MTH_tt_Matrix44*)m, v2);
-    MTH_Vec3AddEqual(v2, (const MTH_tt_Vector3*)(m + 0x80));
-    m = fn_8006D108(o->p18, 1, 1);
-    MTH_Matrix44Vec3Transform(v3, (const MTH_tt_Matrix44*)m, v3);
-    MTH_Vec3AddEqual(v3, (const MTH_tt_Vector3*)(m + 0x80));
+    MTH_TriEnt_* e = &((MTH_TriEnt_*)o->p24->table)[(unsigned char)arg1];
+    MTH_tt_Vector3* v = (MTH_tt_Vector3*)o->p24->verts;
+    long i = arg1 >> 8;
+    MTH_M_VecCopy(v1, &v[e->tris[i].a]);
+    MTH_M_VecCopy(v2, &v[e->tris[i].b]);
+    MTH_M_VecCopy(v3, &v[e->tris[i].c]);
+    char* m1 = fn_8006D108(o->p18, 1, 1);
+    MTH_Matrix44Vec3Transform(v1, (const MTH_tt_Matrix44*)m1, v1);
+    MTH_Vec3AddEqual(v1, (const MTH_tt_Vector3*)(m1 + 0x80));
+    char* m2 = fn_8006D108(o->p18, 1, 1);
+    MTH_Matrix44Vec3Transform(v2, (const MTH_tt_Matrix44*)m2, v2);
+    MTH_Vec3AddEqual(v2, (const MTH_tt_Vector3*)(m2 + 0x80));
+    char* m3 = fn_8006D108(o->p18, 1, 1);
+    MTH_Matrix44Vec3Transform(v3, (const MTH_tt_Matrix44*)m3, v3);
+    MTH_Vec3AddEqual(v3, (const MTH_tt_Vector3*)(m3 + 0x80));
 }
 
 extern "C" char* fn_8015601C(char* pc) {
@@ -326,13 +320,13 @@ extern "C" char* fn_8015601C(char* pc) {
 
 // Records with three vertex-group references; returns how many of the three are valid.
 #define MTH_REC_AT(o, idx) ((MTH_Rec_*)(((MTH_Ent4_*)((o)->p24->p6c + ((unsigned char)(idx) << 3)))->p4 + ((idx) >> 8) * 0x1C))
-// NONMATCHING: 92.4% register allocation of the record loads
+// NONMATCHING: 97.8% the target computes idx >> 8 before (unsigned char)idx (r0/r6 swapped)
 extern "C" long fn_80156118(MTH_Obj_* o, long idx, long* o1, long* o2, long* o3) {
     if (o->p24->p6c == 0) {
         ((K3D_geometric*)o->p24)->ProximityComputeFast();
     }
     long n = 0;
-    long v = MTH_REC_AT(o, idx)->a;
+    unsigned long v = MTH_REC_AT(o, idx)->a;
     if (v == -1) {
         *o1 = -1;
     } else {
