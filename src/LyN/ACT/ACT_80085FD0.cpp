@@ -121,7 +121,7 @@ void MTH_TrMatrixInvert(MTH_tt_TrMatrix* d, const MTH_tt_TrMatrix* a);
 void MTH_TrMatrixSetRotation(MTH_tt_TrMatrix* d, const MTH_tt_Matrix44* m);
 void MTH_Matrix44Blend(MTH_tt_Matrix44* d, const MTH_tt_Matrix44* a, const MTH_tt_Matrix44* b, float t);
 extern "C" void fn_80120F20(char* a);
-extern "C" void fn_801612E4();
+extern "C" void fn_801612E4(char* skel);   // takes the owner (skeleton): lwz r0,0x38(r3)
 extern "C" char* fn_800852EC(char* a, long idx);
 extern "C" void fn_80087830(char* a);
 extern "C" void fn_80087920(char* a);
@@ -144,12 +144,14 @@ extern "C" char* fn_80087698(char* mem);
 void MTH_Matrix44Mul33(MTH_tt_Matrix44* dst, const MTH_tt_Matrix44* a, const MTH_tt_Matrix44* b);
 
 // 0x80085FD0: lerp (a, b, t) with the t >= 0 / t - 1 >= 0 clamps as selects.
-// NONMATCHING: 94.5% fsel lerp: register order of the (1-t)*a + b*t terms differs
+// NONMATCHING: 97.0% fsel lerp: same instructions; the target numbers the temporaries f0/f4/f5 (1.0 in f5), we get 1.0 in f0, b*t in f6
 extern "C" float fn_80085FD0(float a, float b, float t) {
-    float bt = b * t;
-    float omt = lbl_8054F078 - t;
-    float lerp = omt * a + bt;
-    float r = (float)__fsel(t - lbl_8054F078, b, lerp);
+    float omt, lerp, d, bt, r;
+    bt = b * t;
+    omt = 1.0f - t;
+    d = t - 1.0f;
+    lerp = omt * a + bt;
+    r = (float)__fsel(d, b, lerp);
     return (float)__fsel(t, r, a);
 }
 
@@ -168,29 +170,40 @@ extern "C" void fn_80085FF8(char* dst, float* m) {
     U32AT(dst, 0x8C) |= 1UL;
 }
 
-// 0x80086130: per-bone pose update of an EVE group (0x90-byte matrices, one per entry of the group list).
-// Arguments (from the caller fn_80086684 and the prologue): r3 pose buffer, r4 count, r5 list (fn_800832F4), r6 slot
-// flags, r7 skeleton, r8/r9 slot-0 words (unused), r10 apply-local flag, f1 weight, stack ACT.
-// NONMATCHING: 93.8% stack matrix temporaries are placed differently; the flag word after sp198 is approximated
+// 0x80086130: per-bone pose update of an EVE group (0x90-byte TrMatrix per entry of the group list; ACT_TrM below is
+// the layout: two 4x4 float blocks, a position vector at +0x80 and a flag word at +0x8C, bit 0 = scaled / dirty).
+// Arguments (from the caller fn_80086684 and the prologue): r3 pose buffer, r4 count (unused), r5 list (fn_800832F4),
+// r6 slot flags (0x10 = take the position from the pose, 0x20 = take the rotation), r7 skeleton, r8/r9 slot-0 words
+// (unused), r10 apply-local flag, f1 weight, stack ACT.
+// Locals: four TrMatrix on the stack (A = 0x238, B = 0x1A8, C = 0x118, D = 0x88) and two Matrix44 (m48, m8); the loop
+// variables are declared explicitly (lo, obj, rec4, the two flag masks, i, count) in the target's register order.
+// The pose address is written in two syntactic forms (`arg0 + i * 0x90` for the fn_8003A6C4 argument, struct-array
+// elements everywhere else): written one way throughout, the compiler keeps `arg0 + i * 0x90` in a saved register
+// (96-97%), the target recomputes it at each use.
 #define TM_(x) ((MTH_tt_TrMatrix*)(x))
 #define M44_(x) ((MTH_tt_Matrix44*)(x))
 #define V3_(x) ((MTH_tt_Vector3*)(x))
 #define FP_(x) ((float*)(x))
+struct ACT_TrM { float m0[16]; float m1[16]; float pos[3]; unsigned long flags; };   // MTH_tt_TrMatrix, 0x90 bytes
 extern "C" void fn_80086130(char* arg0, unsigned long count_, char* arg2, unsigned char arg3, char* arg4, unsigned long g0,
                             char* g4, long arg7, float farg0, char* act) {
-    char sp238[0x90], sp1A8[0x90], sp88[0x90], sp118[0x90];
-    char sp158[0x40], sp48[0x40], sp278[0x40], sp2B8[0x40], sp8[0x40], sp18[0x40], sp28[0x40];
-    char sp198[0x0C];
-    fn_80085184(sp238);
-    unsigned long count = U32AT(arg4, 0x30);
-    long off = 0;
-    for (unsigned long i = 0; i < count; i++) {
+    ACT_TrM A, B, C, D;
+    MTH_tt_Matrix44 m48, m8;
+    unsigned short lo;
+    char* obj;
+    unsigned short rec4;
+    unsigned long m10, m20, i, count;
+    fn_80085184((char*)&A);
+    count = U32AT(arg4, 0x30);
+    m10 = arg3 & 0x10;
+    m20 = arg3 & 0x20;
+    for (i = 0; i < count; i++) {
         char* list20 = PTRAT(arg4, 0x20);
         char* list24 = PTRAT(arg4, 0x24);
-        char* obj = ((char**)list24)[i * U32AT(arg4, 0x28) / 4];
+        obj = *(char**)(list24 + i * U32AT(arg4, 0x28));
         char* rec = *(char**)list20 + i * U32AT(list20, 0x4);
-        unsigned short rec4 = U16AT(rec, 0x4);
-        unsigned short lo = fn_800F9960(arg4, obj, rec, list24);
+        rec4 = U16AT(rec, 0x4);
+        lo = fn_800F9960(arg4, obj, rec, list24);
         if (U32AT(arg4, 0x48) == 0 && (U32AT(PTRAT(obj, 0x84), 0x4) & 1) == 0 && (rec4 & 1) != 0) {
             char* p8 = PTRAT(obj, 0x8);
             if (U32AT(p8, 0x4) == U32AT(p8, 0x0)) {
@@ -208,73 +221,69 @@ extern "C" void fn_80086130(char* arg0, unsigned long count_, char* arg2, unsign
         if (fn_800832F4(arg2, lo) == 0) {
             if (arg7 != 0) {
                 unsigned long h = fn_800858D8(obj);
-                if (fn_800858BC(obj) != h) {
-                    fn_800858D8(obj);
-                    MTH_TrMatrixMul(TM_(sp238), TM_(arg0 + off), TM_(fn_8006D108((void*)1, 1, 0)));
-                    fn_800858BC(obj);
-                    MTH_TrMatrixInvert(TM_(sp1A8), TM_(fn_8006D108((void*)1, 1, 0)));
-                    MTH_TrMatrixMul(TM_(sp88), TM_(sp238), TM_(sp1A8));
-                    ((OBJ*)obj)->SetLocalMatrix(TM_(sp88));
+                unsigned long bc = fn_800858BC(obj);
+                if (bc != h) {
+                    MTH_TrMatrixMul(TM_(&A), TM_((char*)&((ACT_TrM*)arg0)[i]), TM_(fn_8006D108((void*)fn_800858D8(obj), 1, 1)));
+                    MTH_TrMatrixInvert(TM_(&B), TM_(fn_8006D108((void*)fn_800858BC(obj), 1, 1)));
+                    MTH_TrMatrixMul(TM_(&D), TM_(&A), TM_(&B));
+                    ((OBJ*)obj)->SetLocalMatrix(TM_(&D));
                 } else {
-                    ((OBJ*)obj)->SetLocalMatrix(TM_(arg0 + off));
+                    ((OBJ*)obj)->SetLocalMatrix(TM_((char*)&((ACT_TrM*)arg0)[i]));
                 }
             }
         } else {
             unsigned long h = fn_800858D8(obj);
-            if (fn_800858BC(obj) != h) {
-                fn_800858D8(obj);
-                MTH_TrMatrixInvert(TM_(sp1A8), TM_(fn_8006D108((void*)1, 1, 0)));
-                MTH_TrMatrixMul(TM_(sp88), TM_(fn_8006D108(obj, 1, 1)), TM_(sp1A8));
+            unsigned long bc = fn_800858BC(obj);
+                if (bc != h) {
+                MTH_TrMatrixInvert(TM_(&B), TM_(fn_8006D108((void*)fn_800858D8(obj), 1, 1)));
+                MTH_TrMatrixMul(TM_(&D), TM_(fn_8006D108(obj, 1, 1)), TM_(&B));
             } else {
                 char* p8 = PTRAT(obj, 0x8);
                 char* src = p8 != 0 ? PTRAT(p8, 0xC) : 0;
-                if (sp88 != src) {
-                    memcpy(sp88, src, 0x90);
+                if ((char*)&D != src) {
+                    memcpy(&D, src, 0x90);
                 }
             }
-            MTH_TrMatrixInvert(TM_(sp1A8), TM_(((OBJ*)obj)->pt_GetMatrixInit()));
-            MTH_TrMatrixMul(TM_(sp118), TM_(sp88), TM_(sp1A8));
-            fn_800865BC(V3_(sp198), farg0);
-            MTH_Matrix44Blend(M44_(sp48), &MTH_gt_Matrix44Identity, M44_(sp158), farg0);
-            fn_80036CC0(sp158, sp48);
-            // m2c reads this flag from the stack word after sp198 (approximate).
-            if ((U32AT(sp198, 0xC) & 1) != 0) {
-                fn_8003A818(FP_(sp8), sp118);
-                fn_800865BC(V3_(sp8), farg0);
-                fn_800865BC(V3_(sp18), farg0);
-                fn_800865BC(V3_(sp28), farg0);
-                fn_80085FF8(sp118, FP_(sp8));
+            MTH_TrMatrixInvert(TM_(&B), TM_(((OBJ*)obj)->pt_GetMatrixInit()));
+            MTH_TrMatrixMul(TM_(&C), TM_(&D), TM_(&B));
+            fn_800865BC(V3_(C.pos), farg0);
+            MTH_Matrix44Blend(&m48, &MTH_gt_Matrix44Identity, M44_(C.m1), farg0);
+            fn_80036CC0(C.m1, &m48);
+            if ((C.flags & 1) != 0) {
+                fn_8003A818(FP_(&m8), &C);
+                fn_800865BC(V3_(m8.m[0]), farg0);
+                fn_800865BC(V3_(m8.m[1]), farg0);
+                fn_800865BC(V3_(m8.m[2]), farg0);
+                fn_80085FF8((char*)&C, FP_(&m8));
             }
-            fn_8003A6C4(sp238, sp118, arg0 + off);
-            fn_80085184(sp88);
-            if ((arg3 & 0x10) == 0) {
-                fn_80085FBC(sp88, sp2B8);
+            fn_8003A6C4(&A, &C, arg0 + i * 0x90);
+            fn_80085184((char*)&D);
+            if (m10 == 0) {
+                fn_80085FBC(&D, A.pos);
             } else {
-                fn_80085FBC(sp88, arg0 + off + 0x80);
+                fn_80085FBC(&D, (char*)((ACT_TrM*)arg0)[i].pos);
             }
-            if ((arg3 & 0x20) == 0) {
-                MTH_TrMatrixSetRotation(TM_(sp88), M44_(sp278));
+            if (m20 == 0) {
+                MTH_TrMatrixSetRotation(TM_(&D), M44_(A.m1));
             } else {
-                MTH_TrMatrixSetRotation(TM_(sp88), M44_(arg0 + off + 0x40));
+                MTH_TrMatrixSetRotation(TM_(&D), M44_((char*)((ACT_TrM*)arg0)[i].m1));
             }
-            if ((U32AT(arg0 + off, 0x8C) & 1) != 0) {
-                fn_8003A818(FP_(sp8), sp88);
-                fn_80085FF8(sp88, FP_(sp8));
+            if ((((ACT_TrM*)arg0)[i].flags & 1) != 0) {
+                fn_8003A818(FP_(&m8), (char*)&((ACT_TrM*)arg0)[i]);
+                fn_80085FF8((char*)&D, FP_(&m8));
             }
             unsigned long h2 = fn_800858D8(obj);
-            if (fn_800858BC(obj) != h2) {
-                fn_800858D8(obj);
-                MTH_TrMatrixMul(TM_(sp238), TM_(sp88), TM_(fn_8006D108((void*)1, 1, 0)));
-                fn_800858BC(obj);
-                MTH_TrMatrixInvert(TM_(sp1A8), TM_(fn_8006D108((void*)1, 1, 0)));
-                MTH_TrMatrixMul(TM_(sp88), TM_(sp238), TM_(sp1A8));
-                ((OBJ*)obj)->SetLocalMatrix(TM_(sp88));
+            unsigned long bc2 = fn_800858BC(obj);
+            if (bc2 != h2) {
+                MTH_TrMatrixMul(TM_(&A), TM_(&D), TM_(fn_8006D108((void*)fn_800858D8(obj), 1, 1)));
+                MTH_TrMatrixInvert(TM_(&B), TM_(fn_8006D108((void*)fn_800858BC(obj), 1, 1)));
+                MTH_TrMatrixMul(TM_(&D), TM_(&A), TM_(&B));
+                ((OBJ*)obj)->SetLocalMatrix(TM_(&D));
             } else {
-                ((OBJ*)obj)->SetLocalMatrix(TM_(sp88));
+                ((OBJ*)obj)->SetLocalMatrix(TM_(&D));
             }
         }
         ((OBJ*)obj)->HieComputeGlobalWithLocal();
-        off += 0x90;
     }
     U32AT(arg4, 0x48) = 1;
 }
@@ -321,8 +330,8 @@ extern "C" void fn_800865F8(char* a, float t) {
 // whose weight is above 0.001 (flag 8: fn_80086130 additive, else fn_800858F4 with 1 - w), copy the root matrix to
 // ACT+0x48, run the slot-0 morph transition (frames +0x1B7 at 60 fps), cache the local bone matrices when the skeleton
 // asks for it (+0x4 bit 0x10000 or slot-0 +0x38), then re-parent bones whose father changed.
-// NONMATCHING: 99.6% early-exit loop at the top: the target branches around a 'b' for the m == 0 test and keeps
-// the loop counter/pointer in r26/r24 (ours r28/r26); everything else matches
+// NONMATCHING: 99.9% only the register of the early-exit loop's pointer differs (target r24 = the slot pointer's register, ours r28);
+// the `p == 0 || (m = ...) == 0` form gives the target's `bne L; b END` layout, and the counter is the function-level `i`
 extern "C" void fn_80086684(char* a, float t) {
     unsigned long n;
     char* root;
@@ -335,14 +344,12 @@ extern "C" void fn_80086684(char* a, float t) {
     if ((U32AT(grp, 0x30) & 4) != 0) {
         if (U16AT(grp, 0x28) == 0) {
             char* p = PTRAT(PTRAT(grp, 0x2C), 0x28);
-            if (p != 0) {
-                char* m = PTRAT(p, 0x58);
-                if (m == 0) {
-                    return;
-                }
-                for (unsigned long i = 1; i < n; i++, m += 0x90) {
-                    ((OBJ*)fn_800858A8(PTRAT(a, 0x28), i))->SetLocalMatrix((MTH_tt_TrMatrix*)m);
-                }
+            char* m;
+            if (p == 0 || (m = PTRAT(p, 0x58)) == 0) {
+                return;
+            }
+            for (i = 1; i < n; i++, m += 0x90) {
+                ((OBJ*)fn_800858A8(PTRAT(a, 0x28), i))->SetLocalMatrix((MTH_tt_TrMatrix*)m);
             }
         }
         return;
@@ -469,7 +476,7 @@ extern "C" void fn_80086684(char* a, float t) {
 }
 
 // 0x80086DD0: per-frame morph step: expressions, then the target blend while the morph time is running.
-// NONMATCHING: 97.0% float register allocation of the blend terms
+// (`f3 = (f3 > 0) ? f3 : cur + t` is the target's branch shape: ble to the then-block without the cror of `f3 <= 0`)
 extern "C" void fn_80086DD0(char* a, float t) {
     if (PTRAT(a, 0x24) != 0 &&
         (S32AT(a, 0x118) == 1 ||
@@ -482,15 +489,11 @@ extern "C" void fn_80086DD0(char* a, float t) {
             char* b = PTRAT(a, 0x44);
             if (U8AT(b, 0x1B7) != 0) {
                 float f3 = FLTAT(b, 0x1C0);
-                if (f3 <= lbl_8054F060) {
-                    f3 = FLTAT(b, 0x1BC) + t;
-                }
+                f3 = (f3 > lbl_8054F060) ? f3 : FLTAT(b, 0x1BC) + t;
                 float f2 = (float)U8AT(b, 0x1B7) / lbl_8054F288;
                 if (f3 < f2) {
                     FLTAT(b, 0x1BC) = f3;
-                    float num = f2 - f3;
-                    float den = f2 - FLTAT(b, 0x1B8);
-                    ((MorphContext*)e)->ApplyTargetBlend(num / den);
+                    ((MorphContext*)e)->ApplyTargetBlend((f2 - f3) / (f2 - FLTAT(b, 0x1B8)));
                 } else {
                     FLTAT(b, 0x1BC) = lbl_8054F060;
                     U8AT(b, 0x1B7) = 0;
@@ -502,20 +505,19 @@ extern "C" void fn_80086DD0(char* a, float t) {
 }
 
 // 0x80086F18: apply the MorphContext entries (kind 0 -> fn_80086FD8, kind 1 -> fn_800870F8), then mark it done.
-// NONMATCHING: 98.6% register assignment of the loop index and the byte offset
 extern "C" void fn_80086F18(char* a) {
     fn_80087138(a);
     if (PTRAT(a, 0x28) == 0) {
         return;
     }
+    unsigned long off;
     char* e = PTRAT(a, 0xE4);
     unsigned long n = U32AT(e, 0x820);
+    unsigned long i;
     if (n == 0) {
         return;
     }
-    unsigned long i = 0;
-    unsigned long off = 0;
-    for (; i < n; i++) {
+    for (i = 0, off = 0; i < n; i++, off += 4) {
         char* rec = e + off;
         char** tbl = (char**)PTRAT(PTRAT(a, 0x24), 0x10C);
         char* ent = tbl[U32AT(rec, 0x824)];
@@ -527,20 +529,28 @@ extern "C" void fn_80086F18(char* a) {
             fn_800870F8(a, ent, FLTAT(rec, 0xA24));
             break;
         }
-        off += 4;
     }
     U32AT(e, 0x4) = 1;
 }
 
 // 0x80086FD8: morph-target record (12-byte entries at owner+0x930) -> visual instance list (+0x404 count).
-// NONMATCHING: 93.5% register allocation of the record loads
+struct ACT_MorphRec { unsigned long grp; unsigned long ent; unsigned long v; };   // 12-byte record at owner+0x930
+struct ACT_MorphInst { char pad0[4]; unsigned long id[128]; float w[128]; unsigned long n; };   // visual instance list
+struct ACT_MdfVt {                                                                // modifier: virtual +0x68
+    virtual void f0(); virtual void f1(); virtual void f2(); virtual void f3(); virtual void f4();
+    virtual void f5(); virtual void f6(); virtual void f7(); virtual void f8(); virtual void f9();
+    virtual void f10(); virtual void f11(); virtual void f12(); virtual void f13(); virtual void f14();
+    virtual void f15(); virtual void f16(); virtual void f17(); virtual void f18(); virtual void f19();
+    virtual void f20(); virtual void f21(); virtual void f22(); virtual void f23();
+    virtual void* GetVisualInstance();                                            // vtable +0x68
+};
 extern "C" void fn_80086FD8(char* a, char* ent, float f) {
     char* ownerTbl = PTRAT(a, 0x24);
-    unsigned long off = U32AT(ent, 0x4) * 12;
-    char* rec12 = PTRAT(ownerTbl, 0x930) + off;
-    unsigned long v31 = U32AT(rec12, 0x8);
-    char* k = ((char**)PTRAT(ownerTbl, 0x118))[U32AT(rec12, 0x0)];
-    unsigned short* idp = ((unsigned short**)PTRAT(k, 0xC))[U32AT(rec12, 0x4)];
+    ACT_MorphRec* recs = *(ACT_MorphRec**)(ownerTbl + 0x930);
+    unsigned long i = U32AT(ent, 0x4);
+    unsigned long v31 = recs[i].v;
+    char* k = ((char**)PTRAT(ownerTbl, 0x118))[recs[i].grp];
+    unsigned short* idp = ((unsigned short**)PTRAT(k, 0xC))[recs[i].ent];
     long v = (long)fn_800852EC(PTRAT(a, 0x28), U16AT(k, 0));
     if (v != 0) {
         char* t = (char*)((ViD*)lbl_8054DD84)->po_ModifierFindByID((TOOarray*)(v + 0x2C), 3, *idp);
@@ -549,11 +559,11 @@ extern "C" void fn_80086FD8(char* a, char* ent, float f) {
             if (geo != 0) {
                 char* g2 = (char*)((K3D_geometric*)geo)->po_GetGOM(GOM_Type_3, 0);
                 if (g2 != 0) {
-                    void* r = ((void* (*)(void*))(*(void***)t)[0x68 / 4])(t);
-                    char* inst = (char*)((GOM_morph*)g2)->pt_SearchInstance((K3D_VisualInstance*)r, 0);
-                    U32AT(inst, U32AT(inst, 0x404) * 4 + 0x4) = v31;
-                    FLTAT(inst, U32AT(inst, 0x404) * 4 + 0x204) = f;
-                    U32AT(inst, 0x404) = U32AT(inst, 0x404) + 1;
+                    void* r = ((ACT_MdfVt*)t)->GetVisualInstance();
+                    ACT_MorphInst* inst = (ACT_MorphInst*)((GOM_morph*)g2)->pt_SearchInstance((K3D_VisualInstance*)r, 0);
+                    inst->id[inst->n] = v31;
+                    inst->w[inst->n] = f;
+                    inst->n = inst->n + 1;
                 }
             }
         }
@@ -576,19 +586,23 @@ extern "C" void fn_800870F8(char* a, char* rec, float f) {
 }
 
 // 0x80087138: flush the pending modifier writes of the morph list (count +0x110 of the owner table at +0x24).
-// NONMATCHING: 93.5% register use in the flush loop; the virtual calls are written as raw vtable calls
+struct ACT_GomVt {                                                                // GOM_morph: virtual +0x1C
+    virtual void f0(); virtual void f1(); virtual void f2(); virtual void f3(); virtual void f4();
+    virtual void SetVisualInstance(void* inst);                                  // vtable +0x1C
+};
 extern "C" void fn_80087138(char* a) {
     char* e = PTRAT(a, 0xE4);
+    char* rec;
     if (U32AT(e, 0x4) == 0) {
         return;
     }
     if (PTRAT(a, 0x28) != 0) {
-        fn_801612E4();
+        fn_801612E4(PTRAT(a, 0x28));
     }
     for (unsigned long i = 0; i < U32AT(PTRAT(a, 0x24), 0x110); i++) {
         char* g = ((char**)PTRAT(PTRAT(a, 0x24), 0x118))[i];
         for (unsigned long j = 0; j < U32AT(g, 0x4); j++) {
-            char* rec = ((char**)PTRAT(g, 0xC))[j];
+            rec = ((char**)PTRAT(g, 0xC))[j];
             long v;
             if (PTRAT(a, 0x28) != 0) {
                 v = (long)fn_800852EC(PTRAT(a, 0x28), U16AT(g, 0));
@@ -602,8 +616,8 @@ extern "C" void fn_80087138(char* a) {
                     if (geo != 0) {
                         char* g2 = (char*)((K3D_geometric*)geo)->po_GetGOM(GOM_Type_3, 0);
                         if (g2 != 0) {
-                            void* r = ((void* (*)(void*))(*(void***)t)[0x68 / 4])(t);
-                            ((void (*)(void*, void*))(*(void***)g2)[0x1C / 4])(g2, r);
+                            void* r = ((ACT_MdfVt*)t)->GetVisualInstance();
+                            ((ACT_GomVt*)g2)->SetVisualInstance(r);
                         }
                     }
                 }
@@ -614,14 +628,11 @@ extern "C" void fn_80087138(char* a) {
 }
 
 // 0x80087278: sum of the 0x14-byte entries (count at +0x140) through fn_800872F0.
-// NONMATCHING: 91.6% register allocation of the accumulator loop
 extern "C" float fn_80087278(char* a) {
     float f = lbl_8054F060;
-    unsigned long n = U8AT(a, 0x140);
-    long off = 0;
-    for (unsigned long i = 0; i < n; i++) {
+    unsigned long off, i;
+    for (i = 0, off = 0; i < U8AT(a, 0x140); i++, off += 0x14) {
         f += fn_800872F0(a + off);
-        off += 0x14;
     }
     return f;
 }
@@ -637,9 +648,9 @@ float r = 0.0f;
 }
 
 // 0x80087370: bit 0x1B0 of slot idx is set.
-// NONMATCHING: 98.6% operand order of the slot address
 extern "C" long fn_80087370(char* a, long idx) {
-    return U32AT(PTRAT(a, 0x30 + idx * 4), 0x1B0) != 0;
+    char* slot = *(char**)(a + idx * 4 + 0x30);
+    return U32AT(slot, 0x1B0) != 0;
 }
 
 // 0x8008738C: merge the ACT list, then request the slot update when the first slot is idle and listed.
@@ -848,53 +859,44 @@ extern "C" void fn_80087830(char* a) {
 }
 
 // 0x80087920: fill the list entries (+0x4, stride 8) with the header word at +0x0, then reset the count at +0x10.
-// NONMATCHING: 97.1% register assignment of the list pointer and the running offset
+// (array of 8-byte entries: the indexed form gives the target registers)
 extern "C" void fn_80087920(char* a) {
     unsigned long n = U32AT(a, 0x8);
-    unsigned long off = 0;
+    struct E_ { unsigned long w[2]; };
     for (unsigned long i = 0; i < n; i++) {
-        U32AT(PTRAT(a, 0x4) + off, 0x4) = U32AT(a, 0x0);
-        off += 8;
+        ((E_*)PTRAT(a, 0x4))[i].w[1] = U32AT(a, 0x0);
     }
     U32AT(a, 0x10) = 0;
 }
 
 // 0x80087958: destructor (vtable reset, instance count, six slot blocks, the signal hash, optional delete).
-// NONMATCHING: 94.6% destructor call shape (TOOhash __dt flags) and the flag test
 extern "C" char* fn_80087958(char* a, short flags) {
-    if (a == 0) {
-        return 0;
-    }
-    *(char**)a = lbl_8044A530;
-    long cnt = lbl_8054DDA8 - 1;
-    lbl_8054DDA8 = cnt;
-    if (cnt == 1) {
-        if (lbl_8054DDA0 != 0) {
-            fn_800403C4(lbl_804A807C, lbl_8054DDA0);
+    if (a != 0) {
+        *(char**)a = lbl_8044A530;
+        unsigned long cnt = lbl_8054DDA8 - 1;
+        lbl_8054DDA8 = cnt;
+        if (cnt == 1) {
+            if (lbl_8054DDA0 != 0) {
+                fn_800403C4(lbl_804A807C, lbl_8054DDA0);
+            }
+            lbl_8054DDA0 = 0;
+            lbl_8054DDA4 = 0;
         }
-        lbl_8054DDA0 = 0;
-        lbl_8054DDA4 = 0;
-    }
-    for (unsigned long i = 0; i < 6; i++) {
-        fn_800403C4(lbl_804A807C, PTRAT(a, 0x30 + i * 4));
-    }
-    ((TOOhash<unsigned long, TOOvector<EVE_tt_Signal*, unsigned long, 0>*, 4>*)(a + 0xE8))->~TOOhash();
-    if (flags > 0) {
-        fn_800403C4(lbl_804A807C, a);
+        for (unsigned long i = 0; i < 6; i++) {
+            fn_800403C4(lbl_804A807C, *(char**)(a + i * 4 + 0x30));
+        }
+        ((TOOhash<unsigned long, TOOvector<EVE_tt_Signal*, unsigned long, 0>*, 4>*)(a + 0xE8))->~TOOhash();
+        if (flags > 0) {
+            fn_800403C4(lbl_804A807C, a);
+        }
     }
     return a;
 }
 
 // 0x80087A28: take the given instance or allocate one (0x124 bytes) and set its owner at +0x18.
-// NONMATCHING: 95.4% branch layout of the allocation fallback
+// (the nested ternary with the comma gives the target's `beq L; b M; L:` layout)
 extern "C" char* fn_80087A28(char* owner, char* p) {
-    if (p != 0) {
-    } else {
-        p = (char*)fn_8001CBD8(lbl_804A807C, 0x124);
-        if (p != 0) {
-            p = (char*)fn_80087698(p);
-        }
-    }
+    p = (p != 0) ? p : ((p = (char*)fn_8001CBD8(lbl_804A807C, 0x124)), ((p != 0) ? (void)(p = fn_80087698(p)) : (void)0), p);
     PTRAT(p, 0x18) = owner;
     return p;
 }
