@@ -233,14 +233,15 @@ struct K3D_MatSpr_ {
 
 // Render-group lookup keyed by material: returns the id of the current group when its keys match, else opens a
 // new group (max 200). The material entry f of mat (mat->table[f]) fills the group's colour/size fields.
-// NONMATCHING: 99.3% one extra clrlwi after the |= 4 flag (flags word typing)
+// NONMATCHING: 99.6% the target keeps `ori r0,r0,2` where the folded `fl = fl | 2` gives `li r0,2` (the compound form
+// `fl |= 2` is not folded but adds a clrlwi after the |= 4)
 extern "C" long fn_8027B918(K3D_2DRenderer* self, K3D_material* mat, unsigned short f) {
     unsigned short fl = 0;
     if (K3D_HW()->flags & 1) {
         fl |= 1;
         self->m_flags |= 0x100;
     } else {
-        fl |= 2;
+        fl = fl | 2;
         self->m_flags |= 0x200;
         if (K3D_HW()->flags & 4) fl |= 4;
     }
@@ -419,10 +420,10 @@ void K3D_2DRenderer::AddSpriteToList(float f1, float f2, float f3, float f4, uns
 extern "C" void fn_800B4364(MTH_tt_Vector3* v, MTH_tt_Matrix44* mat);
 // Vector copy through a compiler-allocated paired-single register (the target uses f0 for it and elsewhere).
 #define K3D_M_VecCopyR(d, s) { register MTH_tt_Vector3* _d = (d); register const MTH_tt_Vector3* _s = (s); register float _t;     asm { psq_l _t, 0(_s), 0, 0; psq_st _t, 0(_d), 0, 0; psq_l _t, 8(_s), 1, 0; psq_st _t, 8(_d), 1, 0 } }
-// NONMATCHING: 98.3% register allocation only (self/k and quad/offset GPRs rotated, scratch FPRs of the divisions); logic verified
+// NONMATCHING: 98.6% register allocation only (self/k and quad/offset GPRs rotated, scratch FPRs of the divisions); logic verified
 extern "C" void fn_8027C320(K3D_2DRenderer* self) {
-    float H = (float)U32(lbl_8054E178, 0x5c4);
     float W = (float)U32(lbl_8054E178, 0x5c0);
+    float H = (float)U32(lbl_8054E178, 0x5c4);
     if (self->m_nSprites == 0) return;
     for (unsigned long k = 0; k < self->m_nSprites; k++) {
         K3D_2DQuad_* q = &((K3D_2DQuad_*)self->m_quads)[k];
@@ -440,15 +441,13 @@ extern "C" void fn_8027C320(K3D_2DRenderer* self) {
         } else {
             q->w14 = q->w14 * self->f16c;
             q->h18 = q->h18 * self->f16c;
-            float sy0 = q->y / H;
-            float sy1 = (q->y + q->h18) / H;
             float sx0 = q->x / W;
             float sx1 = (q->x + q->w14) / W;
             float x1, x0, y1, y0;
             x0 = -sx0;
-            y0 = -sy0;
-            y1 = -sy1;
+            y0 = -(q->y / H);
             x1 = -sx1;
+            y1 = -((q->y + q->h18) / H);
             fn_80017540(&v0, x0, 0.0f, y0);
             fn_80017540(&v1, x0, 0.0f, y1);
             fn_80017540(&v2, x1, 0.0f, y1);

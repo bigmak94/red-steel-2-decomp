@@ -156,7 +156,7 @@ extern "C" long fn_80242514() { return 0; }
 extern "C" long fn_8024251C() { return 9; }
 
 // 0x80242524 Render: store the visual instance fields into the render root, set the world matrix, draw the elements.
-// NONMATCHING: 99.7% register allocation of the virtual-call temporaries
+// NONMATCHING: 99.7% only the first two scratch registers differ (root pointer r6 / world matrix r5 swapped); logic verified
 void K3D_EFFects::Render(K3D_VisualInstance* vi) {
     EF_U32(lbl_8054E178, 0x454) = EF_U32(vi, 0xc0);
     EF_U32(lbl_8054E178, 0x42c) = EF_U32(vi, 0xbc);
@@ -181,10 +181,10 @@ void K3D_EFFects::Render(K3D_VisualInstance* vi) {
 
 // 0x8024269C DrawElements: for each material index entry, ask the material for its element and draw it through the
 // renderer's virtual slot 0x34.
-// NONMATCHING: 99.2% loop block layout / register allocation
 void K3D_EFFects::DrawElements(K3D_VisualInstance* vi, K3D_material* mat, K3D_renderer* rend) {
+    unsigned long off;
     long n = 0;
-    unsigned long off = 0;
+    off = 0;
     if (mat == 0 || EF_U16(mat, 2) == 0) return;
     EFIdx* e = idx1d0;
     EFIdx* end = (EFIdx*)((char*)idx1d0 + (n1e0 << 2));
@@ -210,7 +210,8 @@ void K3D_EFFects::SetIndexInfo(unsigned long a) {
 
 // 0x802427B0 LockVertexBuffer: pick the lock path by mode (1 = static, 2 = dynamic, 3 = arg buffer) and fill the
 // vertex-buffer descriptor and the lock result (data + 0/4/8 pointers).
-// NONMATCHING: 96.4% the target reloads the just-stored descriptor word +0x8 (CodeWarrior forwards it here); regalloc
+// NONMATCHING: 99.2% register numbering only (mode/b/cur sit one register higher in the target); the volatile read
+// reproduces the target's reload of the just-stored descriptor word +0x8 (CodeWarrior would forward it)
 bool K3D_EFFects::LockVertexBuffer(K3D_VertexBuffer_S* vb, EFF_p_VBdata* data) {
     unsigned long off = 0;
     unsigned char mode = mode1d8;
@@ -222,8 +223,11 @@ bool K3D_EFFects::LockVertexBuffer(K3D_VertexBuffer_S* vb, EFF_p_VBdata* data) {
         mgr = EF_PTR(lbl_8054E178, 0x8e0);
         bool busy;
         if (b == 0) busy = false;
-        else if (EF_U32(b, 0x20) != 0) busy = false;
-        else busy = (EF_U32(mgr, 0) & 0xFFFFFF) == (EF_U32(b, 0x1c) & 0x3FFFFFFF);
+        else {
+            unsigned long cur = EF_U32(mgr, 0);   // loaded before the lock-word test (same block in the target)
+            if (EF_U32(b, 0x20) != 0) busy = false;
+            else busy = (cur & 0xFFFFFF) == (EF_U32(b, 0x1c) & 0x3FFFFFFF);
+        }
         if (busy) return false;
     }
     if (mode == 2 || mode == 3) off = n1e4 * 24;
@@ -247,7 +251,7 @@ bool K3D_EFFects::LockVertexBuffer(K3D_VertexBuffer_S* vb, EFF_p_VBdata* data) {
         return false;
     }
     *(long*)((char*)v + 0x8) = n1e4 * 12;
-    EF_U32(v, 0x0) = EF_U32(v, 0x8) + (n1e4 << 2);
+    EF_U32(v, 0x0) = *(volatile unsigned long*)((char*)v + 0x8) + (n1e4 << 2);   // the target reloads the word it just stored
     EF_U32(data, 0x8) = EF_U32(data, 0) + EF_U32(v, 0x8);
     EF_U32(data, 0x4) = EF_U32(data, 0) + EF_U32(v, 0x0);
     return true;
@@ -393,14 +397,14 @@ struct EFLasso {
     MTH_tt_Vector3 up50;              // 0x50
 };
 
-#define EFF_M_Matrix44Copy(d, s) {                                                                              register MTH_tt_Matrix44* _d = (d); register const MTH_tt_Matrix44* _s = (s); register float _a, _b;       asm {                                                                                                           psq_l _a, 0x00(_s), 0, 0; psq_l _b, 0x08(_s), 0, 0; psq_st _b, 0x08(_d), 0, 0; psq_st _a, 0x00(_d), 0, 0;         psq_l _a, 0x10(_s), 0, 0; psq_l _b, 0x18(_s), 0, 0; psq_st _b, 0x18(_d), 0, 0; psq_st _a, 0x10(_d), 0, 0;         psq_l _a, 0x20(_s), 0, 0; psq_l _b, 0x28(_s), 0, 0; psq_st _b, 0x28(_d), 0, 0; psq_st _a, 0x20(_d), 0, 0;         psq_l _a, 0x30(_s), 0, 0; psq_l _b, 0x38(_s), 0, 0; psq_st _b, 0x38(_d), 0, 0; psq_st _a, 0x30(_d), 0, 0      } }
+#define EFF_M_Matrix44Copy(d, s) {                                                                              register MTH_tt_Matrix44* _d = (d); register const MTH_tt_Matrix44* _s = (s); register float _b, _a;       asm {                                                                                                           psq_l _a, 0x00(_s), 0, 0; psq_l _b, 0x08(_s), 0, 0; psq_st _b, 0x08(_d), 0, 0; psq_st _a, 0x00(_d), 0, 0;         psq_l _a, 0x10(_s), 0, 0; psq_l _b, 0x18(_s), 0, 0; psq_st _b, 0x18(_d), 0, 0; psq_st _a, 0x10(_d), 0, 0;         psq_l _a, 0x20(_s), 0, 0; psq_l _b, 0x28(_s), 0, 0; psq_st _b, 0x28(_d), 0, 0; psq_st _a, 0x20(_d), 0, 0;         psq_l _a, 0x30(_s), 0, 0; psq_l _b, 0x38(_s), 0, 0; psq_st _b, 0x38(_d), 0, 0; psq_st _a, 0x30(_d), 0, 0      } }
 #define EFF_M_VecCopy2(d, s) { register MTH_tt_Vector3* _d = (d); register const MTH_tt_Vector3* _s = (s); register float _b; register float _a;     asm { psq_l _a, 0(_s), 0, 0; psq_l _b, 8(_s), 1, 0; psq_st _a, 0(_d), 0, 0; psq_st _b, 8(_d), 1, 0 } }
 extern "C" void fn_8003A7FC(MTH_tt_Vector3* d, const MTH_tt_Vector3* s);   // MTH_Vec3Neg
 
 // 0x80242D98 Lasso_FillVertexBuffer: walk start -> points[] -> end, build each link frame (Lasso_ComputeLink) and
 // emit a strip of quads offset by +-width along the link's side axis; v grows with the link index. Two-sided lassos
 // (side == 1) emit a second strip with the up50 vector.
-// NONMATCHING: 97.7% logic verified block by block; register allocation (GPR/FPR coloring) and one reload position
+// NONMATCHING: 98.0% logic verified block by block; register allocation (the hoisted local addresses sit below the scalars here, above them in the target) and one reload position
 bool K3D_EFFects::Lasso_FillVertexBuffer(EFF_p_VBdata& data) {
     EFLasso* s = (EFLasso*)seg1d4;
     char* root = (char*)lbl_8054E178;
@@ -449,8 +453,8 @@ bool K3D_EFFects::Lasso_FillVertexBuffer(EFF_p_VBdata& data) {
             if (s->side == 1 && pass != 0) EFF_M_VecCopyR(&up, &s->up50);
             Lasso_ComputeLink(a, b, &m, &up);
             fn_8003A7FC(&neg, (MTH_tt_Vector3*)m.m[0]);
-            EFF_M_VecCopy2(&side, &neg);
             EFF_M_VecCopy2(&sp14, (MTH_tt_Vector3*)m.m[1]);
+            EFF_M_VecCopy2(&side, &neg);
             fn_80015FD4(&side, &side, ((EFLasso*)seg1d4)->width);
             EFF_M_VecCopyR(&nxt, b);
             if (first) {
@@ -1162,9 +1166,18 @@ extern "C" bool fn_80244A7C(K3D_EFFects* self) {
     return r;
 }
 
+#define EFV4_(a, b, c, d) virtual void a(); virtual void b(); virtual void c(); virtual void d();
+class EFRoot_vt {                     // K3D root vtable view: slot 0xD4 = index 51 (SetVertexStreams)
+public:
+    EFV4_(f0, f1, f2, f3) EFV4_(f4, f5, f6, f7) EFV4_(f8, f9, f10, f11) EFV4_(f12, f13, f14, f15)
+    EFV4_(f16, f17, f18, f19) EFV4_(f20, f21, f22, f23) EFV4_(f24, f25, f26, f27) EFV4_(f28, f29, f30, f31)
+    EFV4_(f32, f33, f34, f35) EFV4_(f36, f37, f38, f39) EFV4_(f40, f41, f42, f43) EFV4_(f44, f45, f46, f47)
+    virtual void f48(); virtual void f49(); virtual void f50();
+    virtual void SetVertexStreams(void* fmt, void* ib, void** bufs, long n);
+};
+
 // 0x80244B88 SetEFFectsGeometry: reset the geometry counters, rebuild the element list and hand the buffer to the
 // render root's virtual slot 0xd4.
-// NONMATCHING: 99.8% register allocation
 bool K3D_EFFects::SetEFFectsGeometry(K3D_VisualInstance* vi, K3D_VertexFormat* fmt) {
     EF_U32(lbl_8054E178, 0x434) = 0;
     EF_U32(lbl_8054E178, 0x444) = 0;
@@ -1183,6 +1196,6 @@ bool K3D_EFFects::SetEFFectsGeometry(K3D_VisualInstance* vi, K3D_VertexFormat* f
     else filled = fn_80244A7C(this);
     if (vb20 == 0 || !filled) return false;
     void* tmp = vb20;
-    (*(void (**)(void*, void*, void*, void*, long))(*(char**)lbl_8054E178 + 0xd4))(lbl_8054E178, fmt, ib1cc, &tmp, 1);
+    ((EFRoot_vt*)lbl_8054E178)->SetVertexStreams(fmt, ib1cc, &tmp, 1);
     return true;
 }

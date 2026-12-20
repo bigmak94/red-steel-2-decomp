@@ -245,27 +245,29 @@ struct K3D_Scene {
 extern "C" void __ct__9BV_SphereFv(void* self);
 extern "C" void __dt__9BV_SphereFv(void* self);
 extern "C" int __register_global_object(void* obj, void (*dtor)(void*), void* handle);
-extern char lbl_804C1410[0x50];                 // two static BV_Sphere objects (+0x10, +0x40) with handles
 extern signed char lbl_8054E094;                // construction guard of the first sphere
 extern signed char lbl_8054E095;                // construction guard of the second sphere
 extern float lbl_8054F320;                      // radius of the first sphere (rest query)
 extern float lbl_8054F4D0;                      // radius of the second sphere (sector of the first hit)
 extern char MTH_gt_TrMatrixIdentity[0x40];
 
-// Function statics of ComputeSectorVisibility (two BV_Sphere objects with their destructor-chain handles).
-struct K3D_VisStatics_ {
-    char handle1[0x10];               // +0x00
-    char sphere1[0x20];               // +0x10 rest-query sphere
-    char handle2[0x10];               // +0x30
-    char sphere2[0x20];               // +0x40 sphere around the first hit sector
-};
+// Function statics of ComputeSectorVisibility: two BV_Sphere objects, each with its destructor-chain handle. They sit at
+// the start of this unit's .bss (0x804C1410..0x804C1470) and the target reaches all four through ONE pooled base register
+// (`#pragma pool_data on`: `addi r31,rBase,0x10` / `0x40`, and `addi r5,r31,0` for the first handle), so they are four
+// separate statics here. The pragma is only active for this function (float literals elsewhere must not be pooled).
+// fmatch cannot equate the pool symbol (`...bss.0`) with `lbl_804C1410`, so the function scores 99.8% although every
+// instruction is identical to the target.
+#pragma pool_data on
+static char lbl_804C1410[0x10];   // handle of the rest-query sphere
+static char lbl_804C1420[0x20];   // rest-query sphere
+static char lbl_804C1440[0x10];   // handle of the sphere around the first hit sector
+static char lbl_804C1450[0x20];   // sphere around the first hit sector
 
 // Sector pass: the flag bits pick the view (bit 0 enables the sector pass, bit 1 the point / frustum set,
 // bit 2 the far frustum set). The sector list comes from a point query (or a sphere query when that is empty),
 // the sphere query results are filtered by sector byte +0xA, then every listed sector is added to the visible set.
-// NONMATCHING: 99% the target addresses the first destructor handle as `addi r5,r31,0` (pooled statics), ours `mr`
+// NONMATCHING: 99.8% identical code; only the pooled .bss base relocation (`...bss.0` vs lbl_804C1410) differs for fmatch
 void K3D_VisibilityManager::ComputeSectorVisibility() {
-    K3D_VisStatics_* st = (K3D_VisStatics_*)lbl_804C1410;
     char* self = (char*)this;
     unsigned long F = flags28C;
     if ((F & 1) != 0) {
@@ -283,13 +285,13 @@ void K3D_VisibilityManager::ComputeSectorVisibility() {
                                                          (unsigned short*)(self + 0x2AC), p2A8);
         if (p2A8 == 0) {
             if (lbl_8054E094 == 0) {
-                __ct__9BV_SphereFv(st->sphere1);
-                __register_global_object(st->sphere1, __dt__9BV_SphereFv, st->handle1);
+                __ct__9BV_SphereFv(lbl_804C1420);
+                __register_global_object(lbl_804C1420, __dt__9BV_SphereFv, lbl_804C1410);
                 lbl_8054E094 = 1;
             }
-            ((BV_Sphere*)(st->sphere1))->Build(*(const MTH_tt_Vector3*)(self + 0x228), lbl_8054F320);
+            ((BV_Sphere*)(lbl_804C1420))->Build(*(const MTH_tt_Vector3*)(self + 0x228), lbl_8054F320);
             ((K3D_Scene*)scene)->ComputeSectorListFromBV(0xff, (const MTH_tt_TrMatrix*)MTH_gt_TrMatrixIdentity,
-                                                          (const BV_BoundingVolume*)(st->sphere1), 10,
+                                                          (const BV_BoundingVolume*)(lbl_804C1420), 10,
                                                           (unsigned short*)(self + 0x2AC), p2A8);
             if (p2A8 == 0) {
                 SetFullSectorVisibility();
@@ -297,16 +299,16 @@ void K3D_VisibilityManager::ComputeSectorVisibility() {
             }
         } else {
             if (lbl_8054E095 == 0) {
-                __ct__9BV_SphereFv(st->sphere2);
-                __register_global_object(st->sphere2, __dt__9BV_SphereFv, st->handle2);
+                __ct__9BV_SphereFv(lbl_804C1450);
+                __register_global_object(lbl_804C1450, __dt__9BV_SphereFv, lbl_804C1440);
                 lbl_8054E095 = 1;
             }
             unsigned char lim = *((unsigned char*)scene->sectors[*(unsigned short*)(self + 0x2AC)] + 0xA);
-            ((BV_Sphere*)(st->sphere2))->Build(*(const MTH_tt_Vector3*)(self + 0x228), lbl_8054F4D0);
+            ((BV_Sphere*)(lbl_804C1450))->Build(*(const MTH_tt_Vector3*)(self + 0x228), lbl_8054F4D0);
             unsigned short tmp[10];
             unsigned long tcount;
             ((K3D_Scene*)scene)->ComputeSectorListFromBV(0xff, (const MTH_tt_TrMatrix*)MTH_gt_TrMatrixIdentity,
-                                                          (const BV_BoundingVolume*)(st->sphere2), 10, tmp, tcount);
+                                                          (const BV_BoundingVolume*)(lbl_804C1450), 10, tmp, tcount);
             unsigned long total = tcount;
             tcount = 0;
             for (unsigned long j = 0; j < total; j++) {
@@ -343,6 +345,7 @@ void K3D_VisibilityManager::ComputeSectorVisibility() {
         SetFullSectorVisibility();
     }
 }
+#pragma pool_data reset
 
 // Object pass: asks the sub-sector for the instances inside the cull distance, then for each one not yet
 // visited in this pass (stamp18 != drawStamp) and in the pool mask: tests it (sub-object vcall, slot 0x2C),
@@ -800,17 +803,17 @@ int OccluderSortFn(const void* pa, const void* pb) {
 }
 
 // Drops occluders that fail the volume / pair / score tests, sorts the rest and flags the best two.
-// NONMATCHING: 99.6% register allocation only (lim and the inner-loop pointer swap r22/r26; locals declared up front in the order the search found)
+// Local declaration order decides the saved registers: p2 before the loop counters, lim after occI (matches the target's r26 / r22).
 void K3D_VisibilityManager::PostProcessOccluders(K3D_FastOccluder** occs, unsigned int& nOcc) {
     K3D_FastOccluder** p1;
     K3D_FastOccluder** p3;
-    unsigned long lim;
     unsigned long kk;
+    K3D_FastOccluder** p2;
     unsigned long i;
     unsigned long j;
     unsigned long k;
     K3D_FastOccluder* occI;
-    K3D_FastOccluder** p2;
+    unsigned long lim;
     unsigned long cap;
     unsigned long n;
     unsigned long two;
