@@ -16,7 +16,6 @@ char* strcpy(char*, const char*);
 char* strcat(char*, const char*);
 int strcmp(const char*, const char*);
 void SCR2CPP_InitializeModels();
-void CFG_ReadTarget();
 int fn_8003C590(char*, const char*, ...);
 void fn_800068C0(const char*, ...);
 void fn_800073FC(const char*, ...);
@@ -47,8 +46,8 @@ void fn_80029BE4(long);
 void fn_80029C54();
 long fn_80029CAC(long);
 void fn_80029CD4(long);
-long fn_80029CC0();
-unsigned long fn_80029B5C(long*);
+long fn_80029CC0(long);
+bool fn_80029B5C(long*);
 unsigned long fn_80029BA0(long*);
 void fn_8038CC84();
 void fn_8038CDA0();
@@ -93,6 +92,7 @@ struct ViD {
 struct BIG { int b_Open(char*, unsigned long, unsigned long); };
 struct BIG_S;
 void CFG_Load(BIG_S*, unsigned long);
+void CFG_ReadTarget();
 
 // Sound object (lbl_8054E004): slot 12 (offset 0x38) is the init call used by main.
 struct D71Snd_ {
@@ -123,7 +123,7 @@ extern char lbl_804A807C[];
 extern char lbl_804A0A58[];
 extern D71Ev_ lbl_804A09CC;
 extern D71Bss_ _f_bss;
-extern unsigned char lbl_8054DAE0;
+extern bool lbl_8054DAE0;
 extern long lbl_8054DAE4;
 extern unsigned char lbl_8054DAE8;
 extern long lbl_8054EA98;
@@ -174,24 +174,23 @@ extern "C" void fn_80006938(long* src) {
 
 extern "C" void* fn_80006A9C(void*, long);
 
-// Forwards the callback 0x3ED to every MDF object of the ViD table, then to the ViD itself.
-// NONMATCHING: 90.4% loop counter and pointer register allocation
+// Forwards the callback 0x3ED0000 to every MDF object of the ViD table, then to the ViD itself.
 extern "C" void fn_800069F0() {
-    D71ViD_* v = (D71ViD_*)lbl_8054DD84;
-    unsigned long n = v->n;
+    unsigned long n = ((D71ViD_*)lbl_8054DD84)->n;
     for (unsigned long i = 0; i < n; i++) {
-        D71Lst_* lst = (D71Lst_*)fn_80006A9C(v, i);
+        D71Lst_* lst = (D71Lst_*)fn_80006A9C(lbl_8054DD84, i);
         if (lst != 0) {
+            unsigned long j;
             unsigned long count = lst->count;
-            for (unsigned long j = 0; j < count; j++) {
+            for (j = 0; j < count; j++) {
                 void* item = *(void**)(lst->base + j * lst->stride);
                 if (item != 0) {
-                    ((MDF*)item)->CallCallback(0x3ed, &_f_bss);
+                    ((MDF*)item)->CallCallback(0x3ed0000, &_f_bss);
                 }
             }
         }
     }
-    ((ViD*)lbl_8054DD84)->CallCallback(0x3ed, &_f_bss);
+    ((ViD*)lbl_8054DD84)->CallCallback(0x3ed0000, &_f_bss);
 }
 
 extern "C" void fn_80006AB0() {}
@@ -216,30 +215,29 @@ extern "C" void fn_80006AF0() {
     }
 }
 
-// Same walk as fn_800069F0 for the callback 0x3EC and the block lbl_804A09CC (mode 1 also stores a handle).
-// NONMATCHING: 91.6% loop counter and pointer register allocation
-extern "C" void fn_80006B5C(long, long mode, long arg) {
+// Same walk as fn_800069F0 for the callback 0x3EC0000 and the block lbl_804A09CC (mode 1 also stores the handle of the pad).
+extern "C" void fn_80006B5C(long pad, long mode, long arg) {
     D71Ev_* e = &lbl_804A09CC;
     e->mode = mode;
     e->arg = arg;
     if (mode == 1) {
-        e->handle = fn_80029CC0();
+        e->handle = fn_80029CC0(pad);
     }
-    D71ViD_* v = (D71ViD_*)lbl_8054DD84;
-    unsigned long n = v->n;
+    unsigned long n = ((D71ViD_*)lbl_8054DD84)->n;
     for (unsigned long i = 0; i < n; i++) {
-        D71Lst_* lst = (D71Lst_*)fn_80006A9C(v, i);
+        D71Lst_* lst = (D71Lst_*)fn_80006A9C(lbl_8054DD84, i);
         if (lst != 0) {
+            unsigned long j;
             unsigned long count = lst->count;
-            for (unsigned long j = 0; j < count; j++) {
+            for (j = 0; j < count; j++) {
                 void* item = *(void**)(lst->base + j * lst->stride);
                 if (item != 0) {
-                    ((MDF*)item)->CallCallback(0x3ec, &lbl_804A09CC);
+                    ((MDF*)item)->CallCallback(0x3ec0000, &lbl_804A09CC);
                 }
             }
         }
     }
-    ((ViD*)lbl_8054DD84)->CallCallback(0x3ec, &lbl_804A09CC);
+    ((ViD*)lbl_8054DD84)->CallCallback(0x3ec0000, &lbl_804A09CC);
 }
 
 // Defined after its callers (fn_800069F0, fn_80006B5C) so that they call it out of line, as in the original.
@@ -258,11 +256,11 @@ extern "C" void fn_80006C28(long a, long b) {
 
 extern "C" void fn_80006C78() {}
 
-// Polls two input-state words and forwards changes through fn_80006B5C.
-// NONMATCHING: 97.1% one extra instruction, byte store order
+// Polls two input-state words (v = the pad index they report) and forwards changes through fn_80006B5C. The first one is a bool flag
+// (fn_80029B5C returns 0/1): typing it bool keeps the raw r3 in the store and the compare (no clrlwi).
 extern "C" void fn_80006C7C() {
     long v = 0;
-    unsigned long cur = fn_80029B5C(&v);
+    bool cur = fn_80029B5C(&v);
     if (cur != lbl_8054DAE0) {
         fn_80006B5C(v, 0, cur);
         lbl_8054DAE0 = cur;
@@ -298,21 +296,28 @@ extern "C" D71Rec_* fn_80007368(char* self) {
 extern "C" void fn_800073FC(const char*, ...) {}
 
 // Entry point: GQR setup, command line, SDK and engine init, data loading and the main loop.
-// NONMATCHING: 96.7% rodata literals pooled from a local block (target uses _f_rodata base), GQR constants and register allocation
+// NONMATCHING: 99.6% instruction-for-instruction identical. Only symbol names differ: the pooled literal base (target
+// `_f_rodata`, the start of .rodata, vs our section symbol `...rodata.0`) and the string offsets, because the first 0x50
+// bytes of the target's pool hold five version-string literals ("%s%d%s%s%s", ", pretest %d", "binarized", "not binarized",
+// "%s %d.%d.%d%s, %s, %s") whose code is gone from the release build. Defining them as a 0x50-byte const array makes the
+// offsets equal but the base symbol name still differs, so it was not added.
 int main(int argc, char** argv) {
+    // OSInitFastCast (SDK inline asm: GQR2..GQR5 = 4..7 quantisation types) and GQR6
+    asm {
+        li r3, 4
+        oris r3, r3, 4
+        mtspr GQR2, r3
+        li r3, 5
+        oris r3, r3, 5
+        mtspr GQR3, r3
+        li r3, 6
+        oris r3, r3, 6
+        mtspr GQR4, r3
+        li r3, 7
+        oris r3, r3, 7
+        mtspr GQR5, r3
+    }
     {
-        register unsigned long q2 = 4;
-        q2 |= 0x00040000;
-        asm { mtspr GQR2, q2 }
-        register unsigned long q3 = 5;
-        q3 |= 0x00050000;
-        asm { mtspr GQR3, q3 }
-        register unsigned long q4 = 6;
-        q4 |= 0x00060000;
-        asm { mtspr GQR4, q4 }
-        register unsigned long q5 = 7;
-        q5 |= 0x00070000;
-        asm { mtspr GQR5, q5 }
         register unsigned long q6 = 0x0F070F07;
         asm { mtspr GQR6, q6 }
     }
@@ -327,7 +332,8 @@ int main(int argc, char** argv) {
         fn_802C6430("/sys/mpls_movie/player.dol", cmd, "", "ASPECT_RATIO_AUTO", 0);
     } else {
         if (argc > 1) {
-            if (strcmp("MPLS_FIRST", argv[1]) == 0 || strcmp("MPLS_NORMAL", argv[1]) == 0) {
+            char* arg1 = argv[1];
+            if (strcmp("MPLS_FIRST", arg1) == 0 || strcmp("MPLS_NORMAL", arg1) == 0) {
                 argv[1] = argv[0];
                 argv[0] = "";
             }
@@ -357,8 +363,7 @@ int main(int argc, char** argv) {
 
     D71Rec_* rec = fn_80007368(lbl_804A807C);
     rec->cur = 1;
-    rec->count++;
-    rec->slot[rec->count] = 1;
+    rec->slot[++rec->count] = 1;
 
     D71Rec_* rec2 = fn_80007368(lbl_804A807C);
     void* mem = fn_800400DC(lbl_804A807C, 0x9CD0, rec2->cur);
@@ -372,8 +377,7 @@ int main(int argc, char** argv) {
         rec3->cur = 0;
         rec3->count = -1;
     } else {
-        rec3->count--;
-        rec3->cur = rec3->slot[rec3->count];
+        rec3->cur = rec3->slot[--rec3->count];
     }
 
     if (argc < 2 || STD_strncmp(argv[1], "/forcecmdline", 13) != 0) {
@@ -398,7 +402,7 @@ int main(int argc, char** argv) {
     }
     lbl_8054D170 = lbl_8054D174;
     if (lbl_804AAED8[0] == 0) {
-        fn_800073C0("");
+        fn_800073C0("No BigFile selected");
         return -1;
     }
     lbl_8054D110 = 0x4000000;
@@ -436,7 +440,7 @@ int main(int argc, char** argv) {
     unsigned long rc1 = OSGetResetCode() & 0xE0000000;
     unsigned long rc2 = OSGetResetCode() & 0x1FFFFFFF;
     long resetFlag = 0;
-    if (rc1 + 0x80000000 == 0 && rc2 != 0) {
+    if (rc1 == 0x80000000 && rc2 != 0) {
         resetFlag = 1;
     }
     if (resetFlag == 0) {
@@ -494,10 +498,10 @@ int main(int argc, char** argv) {
 }
 
 // Fatal error with a white-on-black message.
-// NONMATCHING: 99.2% stack slot order of the two GXColor words
 extern "C" void fn_800073C0(const char* msg) {
-    unsigned long fg = lbl_8054F070;
-    unsigned long bg = 0;
+    unsigned long fg, bg;
+    bg = 0;
+    fg = lbl_8054F070;
     OSFatal(&fg, &bg, msg);
 }
 

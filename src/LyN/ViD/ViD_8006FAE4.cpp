@@ -180,6 +180,7 @@ extern "C" void* fn_800400DC(void* heap, unsigned long size, unsigned long flags
 extern "C" void fn_800403C4(void* heap, void* p);
 extern "C" void* fn_80007368(void* heap);
 extern "C" int fn_8003C590(char* dst, const char* fmt, ...);
+extern "C" int sprintf(char* dst, const char* fmt, ...);        // MSL sprintf (0x802AE224); fn_8003C590 is the engine's own
 extern "C" void* memset(void* p, int c, unsigned long n);
 extern "C" void* memcpy(void* d, const void* s, unsigned long n);
 extern "C" long fn_802825D4(char* k3d);
@@ -258,6 +259,9 @@ public:
 };
 
 extern ViD* lbl_8054DD84;
+// ViD::b_OBJCanApply(OBJ*, unsigned char*): the second argument is unused by the callee and the callers never set r5, so
+// it is called through its mangled symbol with the two real arguments (as in DYN_800A42C4.cpp).
+extern "C" long b_OBJCanApply__3ViDFP3OBJPUc(ViD* self, OBJ* o);
 
 void ViD::RegVariableTest(unsigned long a, unsigned long b) {
     for (unsigned long i = 0; i < varCount; i++) {
@@ -373,13 +377,12 @@ void ViD::DelAllCallbackByType(unsigned long type) {
     }
 }
 
-// NONMATCHING: 98% the data pointer is copied to another register before b_OBJCanApply
 void ViD::CallCallback(unsigned long ev, void* data) {
     for (unsigned long i = 0; i < 0x40; i++) {
         for (ViD_tt_EngCallback_* node = bucket[i]; node; node = node->next) {
             if (node->type != ev) continue;
             if (ev - 1 <= 1 || ev == 4) {
-                if (!b_OBJCanApply((OBJ*)((ViD_MDFView*)node->mdf)->p18, (unsigned char*)data)) continue;
+                if (!b_OBJCanApply__3ViDFP3OBJPUc(this, (OBJ*)((ViD_MDFView*)node->mdf)->p18)) continue;
                 if (!(((ViD_MDFView*)node->mdf)->flags4 & 2)) continue;
             }
             node->fn(node, data);
@@ -388,15 +391,12 @@ void ViD::CallCallback(unsigned long ev, void* data) {
     if (ev == 3) DelAllCallbackByType(3);
 }
 
-// NONMATCHING: 98% one register differs in the fallback chain (logic identical)
+// The fallback chain is one ternary (`r = r ? r : ...`): it gives the target's `beq body; b end` block order.
 K3D_tt_RenderParams* ViD::pt_GetActiverRenderParams(unsigned long) {
     if (flag40B0 != 0) return rp40AC;
     K3D_tt_RenderParams* r31 = lbl_8054DD84->rp40B4;
-    if (r31 == 0) {
-        char* s = lbl_8054DD84->sub0C;
-        if (s != 0) r31 = *(K3D_tt_RenderParams**)(s + 0x40);
-        else r31 = rp40AC;
-    }
+    char* s;
+    r31 = r31 ? r31 : ((s = lbl_8054DD84->sub0C) != 0 ? *(K3D_tt_RenderParams**)(s + 0x40) : rp40AC);
     ((unsigned char*)r31)[1] = 0;
     unsigned long i = 0;
     unsigned long mask = 1UL << fn_802825D4(lbl_8054E178);
@@ -416,10 +416,11 @@ long LRP_sort(const void* a, const void* b) {
     return (long)ea->hw0C - (long)eb->hw0C;
 }
 
-// NONMATCHING: 99% the format strings sit in this unit's pool, the original shares one pool (addresses only)
+// NONMATCHING: 99.4% instruction-for-instruction identical; the format strings sit in this file's pool (base ...rodata.0) while
+// the target addresses them from the label lbl_80426618 (+0x74.. : the unit's pool starts in an earlier function of another file)
 void ViD::GetEngineVersionInfo() {
     char tmp[0x80];
-    fn_8003C590(tmp, "(Release)");
+    sprintf(tmp, "(Release)");
     fn_8003C590(verStr, "LyN Version %s %03d", tmp, verNum);
     if (betaNum != 0) {
         fn_8003C590(tmp, ".%d", betaNum);
@@ -448,12 +449,13 @@ void ViD::GetEngineVersionInfo() {
 // the 8 layers); then rp keeps 1 - (max coverage) of its original value.
 // The `def` argument is not used. The camera-position copy is the MTH_M_VecCopy asm with a `register float`
 // temporary: the lyn.h macro names f0, which keeps f0 out of the allocator for the whole function.
-// NONMATCHING: 99.2% the count is kept in r4 for qsort (target reloads it); hoisted channel masks and the left[]
-// pointer get other callee-saved registers (logic verified block by block)
+// The emptiness test reads the count volatile: the target reloads it for qsort instead of reusing the compared value. The
+// channel tests are `flags & mask & BIT` (hoisted masks in ascending registers) and the layer test goes through a named
+// `bit` temporary.
 void ViD::ApplyLRP(K3D_tt_RenderParams* rp, const K3D_tt_RenderParams* def) {
     LRPBlendStruct blend;
     fn_80285840(&blend.params);
-    if (lrps.count != 0) {
+    if (*(volatile unsigned long*)&lrps.count != 0) {
     if (lrpNeedSort != 0) lrps.Sort(LRP_sort);
     lrpNeedSort = 0;
     K3D_tt_RenderParams orig;
@@ -501,24 +503,25 @@ void ViD::ApplyLRP(K3D_tt_RenderParams* rp, const K3D_tt_RenderParams* def) {
             LRP* l = lrps.data[i];
             if (prio != l->params->b1) break;
             l->factor = l->ComputeLRPFactor(&lrpPos);
-            if (l->flags & (mask & 0x20000)) {
+            if (l->flags & mask & 0x20000) {
                 cover[0] = MTH_M_f32_Max(cover[0], l->factor);
                 sum[0] += l->factor;
             }
-            if (l->flags & (mask & 0x40000)) {
+            if (l->flags & mask & 0x40000) {
                 cover[1] = MTH_M_f32_Max(cover[1], l->factor);
                 sum[1] += l->factor;
             }
-            if (l->flags & (mask & 0x80000)) {
+            if (l->flags & mask & 0x80000) {
                 cover[2] = MTH_M_f32_Max(cover[2], l->factor);
                 sum[2] += l->factor;
             }
-            if (l->flags & (mask & 0x100000)) {
+            if (l->flags & mask & 0x100000) {
                 cover[3] = MTH_M_f32_Max(cover[3], l->factor);
                 sum[3] += l->factor;
             }
             for (unsigned long k = 0; k < 8; k++) {
-                if (mask & (0x1000000 << k) & l->flags) {
+                unsigned long bit = mask & (0x1000000 << k);
+                if (bit & l->flags) {
                     cover[4 + k] = MTH_M_f32_Max(cover[4 + k], l->factor);
                     sum[4 + k] += l->factor;
                 }
