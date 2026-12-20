@@ -205,17 +205,18 @@ public:
     static unsigned long* pu32_LoadSpecific(EVE_tt_ListTracks* lt, unsigned long* pu);
 };
 
+// Same copy as MTH_M_VecCopy but with a compiler-chosen temporary (the fixed f0 of the shared macro would keep f0 out of
+// the function's own float allocation, the target uses f0 for ordinary compiler floats here).
+#define EVE_VecCopy(d, s) { register MTH_tt_Vector3* _d = (d); register const MTH_tt_Vector3* _s = (s); register float _a; asm { psq_l _a, 0(_s), 0, 0; psq_st _a, 0(_d), 0, 0; psq_l _a, 8(_s), 1, 0; psq_st _a, 8(_d), 1, 0 } }
 // ---- 0x801933F0 ----
-// NONMATCHING: 91% per-kind float/vector/colour lerp: paired-single asm and register order differ
+// NONMATCHING: 98% same instructions as the target; only register numbering differs: the target keeps `rec` in r31 and the
+// parameters in r28-r30 (we give `rec` r28), and the kind-7 lerp temporaries get other f-registers.
 void EVE::ValueEvent_Play(EVE_tt_Track* tr, EVE_tt_BaseEvent* ev, EVE_tt_ListParams* lp, EVE_tt_Param* p) {
-    char* rec;
-    if (p->u4 == tr->count8 - 2) {
-        rec = tr->items;
-    } else {
-        rec = (char*)ev + 0x14;
-    }
+    char* rec = (p->u4 == tr->count8 - 2) ? tr->items : (char*)ev + 0x14;
+    float d18 = p->f18;
+    float n00 = p->f00;
     float t = 0.0f;
-    if (p->f18 != 0.0f) t = p->f00 / p->f18;
+    if (d18) t = n00 / d18;
     if (ev->flags2 & 0x100) {
         ((float*)ev->p10)[2] = 0.0f;
         ((float*)ev->p10)[0] = 0.0f;
@@ -229,9 +230,11 @@ void EVE::ValueEvent_Play(EVE_tt_Track* tr, EVE_tt_BaseEvent* ev, EVE_tt_ListPar
             v = ev->f4;
         } else {
             float rf4 = *(float*)(rec + 4);
-            float lerp = (1.0f - t) * ev->f4 + rf4 * t;
+            float omt = 1.0f - t;
+            float ef4 = ev->f4;
+            float lerp = omt * ef4 + rf4 * t;
             float a = (float)__fsel(t - 1.0f, rf4, lerp);
-            v = (float)__fsel(t, a, ev->f4);
+            v = (float)__fsel(t, a, ef4);
         }
         if (p->c0c != 0) {
             ((EVE_tt_ModVirt*)p->c0c)->f36(tr->u14, v);
@@ -241,28 +244,31 @@ void EVE::ValueEvent_Play(EVE_tt_Track* tr, EVE_tt_BaseEvent* ev, EVE_tt_ListPar
     } else if (tr->kindC == 9) {
         MTH_tt_Vector3 tmp;
         if (ev->flags2 & 0x10) {
-            MTH_M_VecCopy(&tmp, (MTH_tt_Vector3*)((char*)ev + 4));
-        } else if (t < 0.0f) {
-            MTH_M_VecCopy(&tmp, (MTH_tt_Vector3*)((char*)ev + 4));
-        } else if (t > 1.0f) {
-            MTH_M_VecCopy(&tmp, (MTH_tt_Vector3*)(rec + 4));
+            EVE_VecCopy(&tmp, (MTH_tt_Vector3*)((char*)ev + 4));
         } else {
-            register float* e = (float*)((char*)ev + 4);
-            register float* r = (float*)(rec + 4);
-            register MTH_tt_Vector3* d = &tmp;
-            register float omt = 1.0f - t;
-            register float tt = t;
-            asm {
-                psq_l f3, 0(e), 0, 0
-                lfs f2, 8(e)
-                psq_l f4, 0(r), 0, 0
-                ps_muls0 f5, f3, omt
-                lfs f3, 8(r)
-                fmuls f0, f2, omt
-                ps_madds0 f2, f4, tt, f5
-                psq_st f2, 0(d), 0, 0
-                fmadds f0, f3, tt, f0
-                stfs f0, 8(d)
+            register MTH_tt_Vector3* dd = &tmp;
+            if (t < 0.0f) {
+                EVE_VecCopy(dd, (MTH_tt_Vector3*)((char*)ev + 4));
+            } else if (t > 1.0f) {
+                EVE_VecCopy(dd, (MTH_tt_Vector3*)(rec + 4));
+            } else {
+                register float* e = (float*)((char*)ev + 4);
+                register float* r = (float*)(rec + 4);
+                register float tt = t;
+                register float omt = 1.0f - t;
+                register float ez, rz, ps, ep, rp, mz, res, zz;
+                asm {
+                    psq_l ep, 0(e), 0, 0
+                    lfs ez, 8(e)
+                    psq_l rp, 0(r), 0, 0
+                    ps_muls0 ps, ep, omt
+                    lfs rz, 8(r)
+                    fmuls mz, ez, omt
+                    ps_madds0 res, rp, tt, ps
+                    fmadds zz, rz, tt, mz
+                    psq_st res, 0(dd), 0, 0
+                }
+                tmp.z = zz;
             }
         }
         if (p->c0c != 0) {
@@ -286,7 +292,6 @@ void EVE::ValueEvent_Play(EVE_tt_Track* tr, EVE_tt_BaseEvent* ev, EVE_tt_ListPar
 }
 
 // ---- 0x80193658 ----
-// NONMATCHING: 94% list append: store order and realloc/branch layout differ
 extern "C" void fn_80193658(EVE_tt_ListTracks* lt, unsigned long key, unsigned short a, unsigned short b) {
     if (lt != 0) {
         if (lt->arr1c == 0) {
@@ -300,18 +305,15 @@ extern "C" void fn_80193658(EVE_tt_ListTracks* lt, unsigned long key, unsigned s
         }
         lt->arr1c[lt->count20].p4 = (void*)key;
         lt->arr1c[lt->count20].k2 = a;
-        ((unsigned short*)lt->arr1c)[lt->count20 * 4] = b;
-        lt->count20 = lt->count20 + 1;
+        lt->arr1c[lt->count20++].k0 = b;
     }
 }
 
 // ---- 0x80193734 ----
-// NONMATCHING: 98% list remove: copy order and tail branch layout differ
-extern "C" void fn_80193734(EVE_tt_ListTracks* lt, unsigned long key) {
-    if (lt == 0) return;
-    if (lt->arr1c == 0) return;
+extern "C" void fn_80193734(EVE_tt_ListTracks* lt, void* key) {
+    if (lt == 0 || lt->arr1c == 0) return;
     for (unsigned long i = 0; i < lt->count20; i++) {
-        if ((unsigned long)lt->arr1c[i].p4 == key) {
+        if (lt->arr1c[i].p4 == key) {
             if (i != lt->count20 - 1) {
                 lt->arr1c[i].p4 = lt->arr1c[lt->count20 - 1].p4;
                 lt->arr1c[i].k0 = lt->arr1c[lt->count20 - 1].k0;
@@ -332,7 +334,6 @@ extern "C" void fn_80193734(EVE_tt_ListTracks* lt, unsigned long key) {
 }
 
 // ---- 0x80193858 ----
-// NONMATCHING: 93% reference change: register order of the track loop differs
 void EVE::ChangeReferenceTrl(EVE_tt_ListParams* lp, EVE_tt_ListTracks* lt, OBJ* old, OBJ* nw) {
     if (lp != 0) {
         if (lp->obj0 == old) lp->obj0 = nw;
@@ -353,17 +354,22 @@ void EVE::ChangeReferenceTrl(EVE_tt_ListParams* lp, EVE_tt_ListTracks* lt, OBJ* 
             EVE_tt_Item* it = fn_80196688(tr, k);
             unsigned short fl = (tr->u18 & 0x80000000) ? tr->u1c : it->flags2;
             if (fl & 2) continue;
-            if ((int)tr->kindC == 0x14) {
+            switch (tr->kindC) {
+            case 0x14:
                 if (it->p4 == old) it->p4 = nw;
-            } else if ((int)tr->kindC == 0xc) {
+                break;
+            case 0xc: {
                 unsigned short v = ((unsigned short*)it)[2];
                 if (v == 2 && it->p8 != 0 && it->p8->o4 != 0) continue;
                 if (v == 1 && (fl & 0x80a0) != 0) {
                     EVE_tt_RefNode* q = it->p8->p20;
                     if (q != 0 && q->o4 == (unsigned long)old) q->o4 = (unsigned long)nw;
                 }
-            } else if ((int)tr->kindC == 1) {
+                break;
+            }
+            case 1:
                 if (it->p4 != 0) SCR::ChangeReferenceNodes((unsigned long*)((char*)it->p4 + 4), old, nw);
+                break;
             }
         }
     }
@@ -440,20 +446,16 @@ extern "C" void fn_80193C7C(EVE_tt_Track* tr) {
 }
 
 // ---- 0x80193CDC ----
-// NONMATCHING: 96% param-sub alloc: bne/b branch layout differs
 extern "C" void fn_80193CDC(EVE_tt_ParamSub* s, EVE_tt_ListTracks* lt, long unused, void* a) {
     s->count8 = 0;
     s->params = 0;
     s->u4 = 2;
     s->p1c = a;
-    if (lt != 0) {
-        unsigned long n = lt->count4;
-        if (n != 0) {
-            s->count8 = n;
-            s->params = (EVE_tt_Param*)fn_8001CBD8(lbl_804A807C, n * 0x1c);
-            memset(s->params, 0, s->count8 * 0x1c);
-        }
-    }
+    unsigned long n;
+    if (lt == 0 || (n = lt->count4) == 0) return;
+    s->count8 = n;
+    s->params = (EVE_tt_Param*)fn_8001CBD8(lbl_804A807C, n * 0x1c);
+    memset(s->params, 0, s->count8 * 0x1c);
 }
 
 // ---- 0x80193D5C ----
@@ -498,23 +500,20 @@ void EVE::CreateExtendedParam(EVE_tt_Param* p) {
 }
 
 // ---- 0x80193F10 ----
-// NONMATCHING: 96% object/param resolve: the target recomputes o+0x2c per call (ours keeps it in r30 and lp in r26) and tests o != 0 once more
-struct EVE_ObjMod { char pad[0x2c]; char tbl; };
-inline char* EVE_ObjModTbl(OBJ* o) { return &((EVE_ObjMod*)o)->tbl; }
+struct EVE_ModTbl { char b[0x14]; };
+struct EVE_ObjMod { char pad[0x2c]; EVE_ModTbl tbl; };
 extern "C" void fn_80193F10(EVE_tt_ListTracks* lt, EVE_tt_ListParams* lp, EVE_tt_Track* tr, EVE_tt_Param* p) {
-    OBJ* o = lp->obj0;
+    EVE_ObjMod* o = (EVE_ObjMod*)lp->obj0;
     if (lp->p1c != 0) {
         if (lp->p1c->po_GetObjById(tr->u1e) != 0) {
-            o = lp->p1c->po_GetObjById(tr->u1e);
+            o = (EVE_ObjMod*)lp->p1c->po_GetObjById(tr->u1e);
         }
     }
     SKL* m1 = 0;
     char* m2 = 0;
     if (o != 0) {
-        m1 = (SKL*)fn_80076DE4(lbl_8054DD84, EVE_ObjModTbl(o), 6, tr->b0f);
-    }
-    if (o != 0) {
-        m2 = fn_80076DE4(lbl_8054DD84, EVE_ObjModTbl(o), 4, 0);
+        m1 = (SKL*)fn_80076DE4(lbl_8054DD84, (char*)&o->tbl, 6, tr->b0f);
+        m2 = fn_80076DE4(lbl_8054DD84, (char*)&o->tbl, 4, 0);
     }
     unsigned char c = tr->chanE;
     if (c != 0xff) {
@@ -522,23 +521,23 @@ extern "C" void fn_80193F10(EVE_tt_ListTracks* lt, EVE_tt_ListParams* lp, EVE_tt
             if ((int)c >= (int)*(unsigned short*)((char*)m1 + 0x4c)) {
                 o = 0;
             } else {
-                o = ((OBJ**)*(char**)((char*)m1 + 0x50))[c];
+                o = ((EVE_ObjMod**)*(char**)((char*)m1 + 0x50))[c];
             }
         } else if (c == 0) {
-            o = lp->obj0;
+            o = (EVE_ObjMod*)lp->obj0;
         } else if (m2 != 0) {
             unsigned long stride = *(unsigned long*)(m2 + 0x28);
             char* base = *(char**)(m2 + 0x24);
-            o = *(OBJ**)(base + (c - 1) * stride);
+            o = *(EVE_ObjMod**)(base + (c - 1) * stride);
         } else {
             o = 0;
         }
     }
-    p->o08 = o;
+    p->o08 = (OBJ*)o;
     p->c0c = 0;
     unsigned long rank;
     if (m1 != 0) {
-        rank = m1->u32_GetBoneRank(o);
+        rank = m1->u32_GetBoneRank((OBJ*)o);
     } else {
         rank = (unsigned long)-1;
     }
@@ -553,18 +552,14 @@ extern "C" void fn_80193F10(EVE_tt_ListTracks* lt, EVE_tt_ListParams* lp, EVE_tt
                 if (flA & 0x40) {
                     p->c0c = lbl_8054DD84->po_ModifierFindByWorldID(type, idx);
                 } else {
-                    p->c0c = lbl_8054DD84->po_ModifierFindByID((TOOarray*)EVE_ObjModTbl(o), type, idx);
+                    p->c0c = lbl_8054DD84->po_ModifierFindByID((TOOarray*)(char*)&o->tbl, type, idx);
                 }
             } else {
                 if (flA & 0x40) {
                     char* r7 = *(char**)((char*)lbl_8054DD84 + 0xc);
-                    if (r7 != 0) {
-                        p->c0c = fn_80076DE4(lbl_8054DD84, r7 + 0x18, type, idx);
-                    } else {
-                        p->c0c = 0;
-                    }
+                    p->c0c = (r7 != 0) ? fn_80076DE4(lbl_8054DD84, r7 + 0x18, type, idx) : 0;
                 } else {
-                    p->c0c = fn_80076DE4(lbl_8054DD84, EVE_ObjModTbl(o), type, idx);
+                    p->c0c = fn_80076DE4(lbl_8054DD84, (char*)&o->tbl, type, idx);
                 }
             }
         }
@@ -639,9 +634,11 @@ extern "C" void SwapTrlParams__3EVEFP17EVE_tt_ListTracksP17EVE_tt_ListParamsUlUl
 }
 
 // ---- 0x801942C8 ----
-// NONMATCHING: 91% rank pass: register order and branch layout differ
 // Rank fix-up pass over one ListParams/ListTracks pair (argument order as in the asm: lp first, lt second).
 extern "C" void fn_801942C8(EVE_tt_ListParams* lp, EVE_tt_ListTracks* lt) {
+    unsigned long i;
+    EVE_tt_Track* T;
+    EVE_tt_Param* P;
     int r26;
     do {
         unsigned long A, B, C;
@@ -657,28 +654,28 @@ extern "C" void fn_801942C8(EVE_tt_ListParams* lp, EVE_tt_ListTracks* lt) {
             r26 = 1;
         } else {
             r26 = 0;
-            for (unsigned long i = 0; i < lt->count4; i++) {
-                EVE_tt_Param* P = &lp->params[i];
-                EVE_tt_Track* T = &lt->tracks[i];
+            for (i = 0; i < lt->count4; i++) {
+                T = &lt->tracks[i];
+                P = &lp->params[i];
                 if (P->o08 == 0) continue;
                 void* X = *(void**)((char*)P->o08 + 8);
                 if (X == 0) continue;
                 OBJ* o = X ? *(OBJ**)X : 0;
                 EVE::GetRankObjTrl(lt, lp, o, A, B, C);
                 if (A == (unsigned long)-1) continue;
-                if (A > i) {
+                if (A > i && A != (unsigned long)-1) {
                     SwapTrlParams__3EVEFP17EVE_tt_ListTracksP17EVE_tt_ListParamsUlUl(lt, lp, T, P, A);
                     i--;
                     r26 = 1;
                     continue;
                 }
-                if (B != (unsigned long)-1 && B > i) {
+                if (B > i && B != (unsigned long)-1) {
                     SwapTrlParams__3EVEFP17EVE_tt_ListTracksP17EVE_tt_ListParamsUlUl(lt, lp, T, P, B);
                     i--;
                     r26 = 1;
                     continue;
                 }
-                if (C != (unsigned long)-1 && C > i) {
+                if (C > i && C != (unsigned long)-1) {
                     SwapTrlParams__3EVEFP17EVE_tt_ListTracksP17EVE_tt_ListParamsUlUl(lt, lp, T, P, C);
                     r26 = 1;
                     i--;
@@ -689,18 +686,17 @@ extern "C" void fn_801942C8(EVE_tt_ListParams* lp, EVE_tt_ListTracks* lt) {
 }
 
 // ---- 0x801944E0 ----
-// NONMATCHING: 98% init and track loop: register order differs
 extern "C" void fn_801944E0(OBJ* a, EVE_tt_ListParams* lp, EVE_tt_ListTracks* lt, long flag) {
+    EVE_tt_Track* tr;
+    EVE_tt_Param* par;
+    unsigned long i;
     lp->obj0 = a;
     lp->u4 = 2;
-    EVE_tt_Param* par = lp->params;
-    EVE_tt_Track* tr = lt->tracks;
-    unsigned long i = 0;
-    for (i = 0; i < lt->count4; i++) {
+    par = lp->params;
+    tr = lt->tracks;
+    for (i = 0; i < lt->count4; i++, tr++, par++) {
         fn_801972F8(lt, tr, par);
         fn_80193F10(lt, lp, tr, par);
-        tr++;
-        par++;
     }
     if (flag != 0) fn_801942C8(lp, lt);
 }
@@ -840,16 +836,14 @@ unsigned long* EVE::pu32_LoadEventTrl(EVE_tt_ListTracks* lt, EVE_tt_Track* tr, u
 }
 
 // ---- 0x801949E0 ----
-// NONMATCHING: 95% dialog-track dispatch: register order differs
 unsigned long* EVE::pu32_LoadTrlSpecific(EVE_tt_Track* tr, unsigned long* pu) {
-    if (tr->kindC == 0x15) {
+    if ((int)tr->kindC == 0x15) {
         pu = DialogTrack_pu32_Load(tr, pu);
     }
     return pu;
 }
 
 // ---- 0x80194A14 ----
-// NONMATCHING: 96% LoadTrl: register allocation of var27 and a few branch layouts differ
 // Dialect-independent helpers used by LoadTrl (stream readers, heap, error log).
 extern "C" unsigned long fn_8002CCDC(unsigned long** cur, long kind, long a, long b);
 extern "C" unsigned short fn_8002CC1C(unsigned long** cur, long kind, long flags);
@@ -864,14 +858,20 @@ void Priv_ReadDOEu16(unsigned short* f, void** cur, unsigned char n, const char*
 void Priv_ReadDOEu8(unsigned char* f, void** cur, unsigned char n, const char* s);
 extern char lbl_80428380[];
 extern unsigned long lbl_8054DFA0;
-extern float lbl_8054F060;
 
 void EVE::LoadTrl(EVE_tt_ListTracks* lt, unsigned long* pu) {
+    unsigned long var29;
+    EVE_tt_Track* tr;
     unsigned long var27;
+    unsigned long var26_3;
+    unsigned long k;
+    unsigned long var25;
+    unsigned char var25_2;
+    unsigned long tot, extra;
     unsigned long* sp8 = pu;
     EVE_tt_ObjArray sp10;
     unsigned long n = fn_8002CCDC((unsigned long**)&sp8, 2, 0, 0);
-    if (n + 0x10000 == 0xffffffff) {
+    if (n == 0xffffffffUL) {
         var27 = fn_8002CCDC((unsigned long**)&sp8, 2, 0, 0);
         lt->count4 = fn_8002CCDC((unsigned long**)&sp8, 2, 0, 0);
     } else {
@@ -897,7 +897,7 @@ void EVE::LoadTrl(EVE_tt_ListTracks* lt, unsigned long* pu) {
     if (var27 >= 0x11) {
         fn_8002D720(0, (unsigned long**)&sp8, 0x40, 1, 0);
         unsigned long cnt = fn_8002CCDC((unsigned long**)&sp8, 2, 0, 0);
-        for (unsigned long k = 0; k < cnt; k++) {
+        for (k = 0; k < cnt; k++) {
             fn_8002DD9C(0, (unsigned long**)&sp8, 1, 0);
             fn_8002DD9C(0, (unsigned long**)&sp8, 1, 0);
             Priv_ReadDOEf32(0, (void**)&sp8, 1, 0);
@@ -907,31 +907,31 @@ void EVE::LoadTrl(EVE_tt_ListTracks* lt, unsigned long* pu) {
     sp10.items = 0;
     if (var27 == 0x15) {
         unsigned long cnt = fn_8002CCDC((unsigned long**)&sp8, 2, 0, 0);
-        for (unsigned long k = 0; k < cnt; k++) {
+        for (k = 0; k < cnt; k++) {
             sp10.u16_AddAndGetObjId((OBJ*)fn_8002CCDC((unsigned long**)&sp8, 2, 0, 0), 1);
             fn_8002D720(0, (unsigned long**)&sp8, 0x40, 3, 0);
         }
     }
-    unsigned long var26_3 = 0;
-    if (lt->count4 != 0) {
-        lt->tracks = (EVE_tt_Track*)fn_800400DC(lbl_804A807C, lt->count4 << 5, *(void**)((char*)fn_80007368(lbl_804A807C) + 0x24));
-        unsigned long var29 = 0;
+    var26_3 = 0;
+    unsigned long cnt4 = lt->count4;
+    if (cnt4 != 0) {
+        lt->tracks = (EVE_tt_Track*)fn_800400DC(lbl_804A807C, cnt4 << 5, *(void**)((char*)fn_80007368(lbl_804A807C) + 0x24));
+        var29 = 0;
         while (var29 < lt->count4) {
-            EVE_tt_Track* tr = &lt->tracks[var29];
+            tr = &lt->tracks[var29];
             if (var27 >= 0x11) {
                 fn_8002DD9C(0, (unsigned long**)&sp8, 3, 0);
                 Priv_ReadDOEf32(0, (void**)&sp8, 3, 0);
             }
-            unsigned short var25 = 0;
+            var25 = 0;
             if (var27 < 0x19) {
-                unsigned short t3 = (unsigned short)fn_8002CCDC((unsigned long**)&sp8, 2, 0, 0);
-                tr->u1e = t3;
-                var25 = t3;
+                var25 = fn_8002CCDC((unsigned long**)&sp8, 2, 0, 0);
+                tr->u1e = (unsigned short)var25;
             } else {
                 tr->u1e = fn_8002CC1C((unsigned long**)&sp8, 2, 0);
             }
             if (var27 < 0x15) {
-                tr->u1e = sp10.u16_AddAndGetObjId((OBJ*)(unsigned long)var25, 1);
+                tr->u1e = sp10.u16_AddAndGetObjId((OBJ*)var25, 1);
             }
             if (var27 >= 0x13) {
                 if (var27 < 0x19) {
@@ -941,7 +941,7 @@ void EVE::LoadTrl(EVE_tt_ListTracks* lt, unsigned long* pu) {
                 }
             }
             tr->count8 = fn_8002CC1C((unsigned long**)&sp8, 2, 0);
-            unsigned char var25_2 = 0;
+            var25_2 = 0;
             if (var27 >= 0x10) {
                 if (var27 < 0x19) {
                     tr->kindC = fn_8002C964((unsigned long**)&sp8, 2, 0);
@@ -953,7 +953,7 @@ void EVE::LoadTrl(EVE_tt_ListTracks* lt, unsigned long* pu) {
                 tr->kindC = fn_8002CC1C((unsigned long**)&sp8, 2, 0);
             }
             tr->flagsA = fn_8002CC1C((unsigned long**)&sp8, 2, 0);
-            if (var27 <= 0x16) tr->flagsA = (unsigned short)(tr->flagsA & 0xffdf);
+            if (var27 <= 0x16) tr->flagsA = (unsigned short)(tr->flagsA & ~0x20);
             if (var25_2 & 1) tr->flagsA = (unsigned short)(tr->flagsA | 0x80);
             tr->chanE = fn_8002C964((unsigned long**)&sp8, 2, 0);
             tr->b0f = fn_8002C964((unsigned long**)&sp8, 2, 0);
@@ -977,25 +977,24 @@ void EVE::LoadTrl(EVE_tt_ListTracks* lt, unsigned long* pu) {
                         lt->flags8 = lt->flags8 | 0x80;
                         return;
                     }
-                    unsigned long tot = (unsigned long)(sz * tr->count8);
-                    unsigned long extra = 0;
+                    tot = (unsigned long)(sz * tr->count8);
+                    extra = 0;
                     if ((tr->u18 & 0x20000) != 0) {
-                        unsigned long c = tr->count8 - 1;
                         switch (tr->kindC) {
                         case 2:
-                            if ((tr->u18 & 0x04000000) != 0) extra = c * 6; else extra = c * 0xc;
+                            if ((tr->u18 & 0x04000000) != 0) extra = (tr->count8 - 1) * 6; else extra = (tr->count8 - 1) * 0xc;
                             break;
                         case 3:
-                            if ((tr->u18 & 0x08000000) != 0) extra = c * 8;
-                            else if ((tr->u18 & 0x04000000) != 0) extra = c * 6;
-                            else if ((tr->u18 & 0x02000000) != 0) extra = c * 4;
-                            else extra = c * 0x10;
+                            if ((tr->u18 & 0x08000000) != 0) extra = (tr->count8 - 1) * 8;
+                            else if ((tr->u18 & 0x04000000) != 0) extra = (tr->count8 - 1) * 6;
+                            else if ((tr->u18 & 0x02000000) != 0) extra = (tr->count8 - 1) * 4;
+                            else extra = (tr->count8 - 1) * 0x10;
                             break;
                         case 4:
-                            if ((tr->u18 & 0x02000000) != 0) extra = c * 6;
-                            else if ((tr->u18 & 0x04000000) != 0) extra = c * 0xc;
-                            else if ((tr->u18 & 0x08000000) != 0) extra = c * 0x12;
-                            else extra = c * 0x24;
+                            if ((tr->u18 & 0x02000000) != 0) extra = (tr->count8 - 1) * 6;
+                            else if ((tr->u18 & 0x04000000) != 0) extra = (tr->count8 - 1) * 0xc;
+                            else if ((tr->u18 & 0x08000000) != 0) extra = (tr->count8 - 1) * 0x12;
+                            else extra = (tr->count8 - 1) * 0x24;
                             break;
                         }
                     }
@@ -1009,10 +1008,10 @@ void EVE::LoadTrl(EVE_tt_ListTracks* lt, unsigned long* pu) {
                 } else {
                     unsigned char kk = tr->kindC;
                     if (kk == 0x10 || kk == 0x14 || kk == 0x16) lt->flags8 = lt->flags8 | 0x100;
-                    unsigned long tot = (unsigned long)(tr->count8 * fn_80196A5C(tr));
+                    tot = (unsigned long)(tr->count8 * fn_80196A5C(tr));
                     if (tot == 0) {
-                        lt->tracks = 0;
                         lt->flags8 = lt->flags8 | 0x80;
+                        lt->tracks = 0;
                         return;
                     }
                     tr->items = (char*)fn_800400DC(lbl_804A807C, tot, *(void**)((char*)fn_80007368(lbl_804A807C) + 0x24));
@@ -1050,10 +1049,10 @@ void EVE::LoadTrl(EVE_tt_ListTracks* lt, unsigned long* pu) {
     } else {
         lt->sig10 = 0;
     }
-    *(float*)((char*)lt + 0x18) = lbl_8054F060;
+    *(float*)((char*)lt + 0x18) = 0.0f;
     lt->p24 = 0;
     if (var27 >= 0x14) {
-        Priv_ReadDOEu16(0, (void**)&sp8, 1, 0);
+        fn_8002DD9C(0, (unsigned long**)&sp8, 1, 0);
         unsigned long t7 = fn_8002CCDC((unsigned long**)&sp8, 2, 0, 0);
         if (t7 != 0) {
             lt->p24 = fn_800401B0(lbl_804A807C, t7, 0x10, *(void**)((char*)fn_80007368(lbl_804A807C) + 0x24));
