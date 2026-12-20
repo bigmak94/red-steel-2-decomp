@@ -64,24 +64,25 @@ struct TOOhash {
 };
 
 // ---- TOOhash<char*, Ul, 4>::bAddValue(key, value): insert or overwrite; 1 = new key ------------------------------
-// NONMATCHING: 99% grow-loop register allocation (logic verified)
 unsigned long TOOhash<char*, unsigned long, 4>::bAddValue(char* key, unsigned long value) {
     unsigned long idx;
     if (vec.count * 3 < count * 4) {
         TOOhash tmp;
+        unsigned long idx2;
         fn_800F375C(&tmp);
         tmp.Create(bits + 1, emptyKey);
-        unsigned long cap = vec.count;
-        for (unsigned long i = 0; i < cap; i++) {
+        unsigned long i, cap;
+        cap = vec.count;
+        for (i = 0; i < cap; i++) {
             Element* e = &vec.data[i];
             if (e->key != emptyKey) {
-                tmp.bAddElement(e->key, e->value, idx);
+                tmp.bAddElement(e->key, e->value, idx2);
                 tmp.count++;
             }
         }
-        Element* td = tmp.vec.data;
-        tmp.vec.data = vec.data;
-        vec.data = td;
+        Element* td = vec.data;
+        vec.data = tmp.vec.data;
+        tmp.vec.data = td;
         fn_80031C30(&vec.count, &tmp.vec.count);
         fn_80031C30(&vec.maxSize, &tmp.vec.maxSize);
         fn_80031C30(&count, &tmp.count);

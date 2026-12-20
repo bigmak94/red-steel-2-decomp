@@ -36,10 +36,8 @@ extern BIG* lbl_8054DD80;
 extern "C" long fn_800CB158() { return 0; }
 
 // ---- 0x800CB160: SP::p_Callback_LoadSP(LOA_tt_Ref*) (static, LOA resource callback)
-// NONMATCHING: 98% register allocation only (ref/instance saved regs and loop counters swapped); logic verified
 SP* SP::p_Callback_LoadSP(LOA_tt_Ref* ref) {
-    void* cur;
-    unsigned long sp8;
+    void* cur; unsigned long sp8, v26, j, i, k; SP_Rec* rec;
     cur = fn_8003101C(lbl_8054DD80, ref, &sp8, 0, 0, -1);
     if (cur == 0) {
         return 0;
@@ -52,7 +50,7 @@ SP* SP::p_Callback_LoadSP(LOA_tt_Ref* ref) {
         }
         return 0;
     }
-    unsigned long v26 = inst->version;
+    v26 = inst->version;
     if (v26 == 0) {
         v26 = fn_8002CCDC(&cur, 2, 0, 0);
     }
@@ -64,13 +62,13 @@ SP* SP::p_Callback_LoadSP(LOA_tt_Ref* ref) {
     inst->count24 = fn_8002CCDC(&cur, 2, 0, 0);
     if (inst->count24 != 0) {
         inst->remap = (unsigned long*)fn_8001CBD8(lbl_804A807C, inst->count24 * 4);
-        for (unsigned long i = 0; i < inst->count24; i++) {
+        for (i = 0; i < inst->count24; i++) {
             inst->remap[i] = fn_8002CCDC(&cur, 2, 0, 0);
         }
     }
     inst->SetSaveListNumber(fn_8002CCDC(&cur, 2, 0, 0));
-    SP_Rec* rec = inst->recs;
-    for (unsigned long j = 0; j < inst->count2C; j++) {
+    rec = inst->recs;
+    for (j = 0; j < inst->count2C; j++, rec++) {
         if (v26 != 0) {
             fn_8002D81C(rec, &cur, 0x40, 2, 0);
         } else {
@@ -78,11 +76,12 @@ SP* SP::p_Callback_LoadSP(LOA_tt_Ref* ref) {
         }
         rec->count = fn_8002CCDC(&cur, 2, 0, 0);
         rec->entries = (SP_Entry*)fn_8001CBD8(lbl_804A807C, rec->count * 0x94);
-        for (unsigned long k = 0; k < rec->count; k++) {
-            rec->entries[k].key = fn_8002CCDC(&cur, 2, 0, 0);
-            fn_8002D1D0(rec->entries[k].body, &cur, 2, 0, rec->entries);
+        for (k = 0; k < rec->count; k++) {
+            unsigned long key = fn_8002CCDC(&cur, 2, 0, 0);
+            SP_Entry* e = rec->entries;
+            e[k].key = key;
+            fn_8002D1D0(rec->entries[k].body, &cur, 2, 0, e);
         }
-        rec++;
     }
     fn_801217E8(inst, ref->unk4);
     return inst;

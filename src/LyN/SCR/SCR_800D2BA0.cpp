@@ -43,24 +43,21 @@ unsigned long* SCR_eval_KEYWORD_cvector(unsigned long* pc) {
     return pc + 1;
 }
 
-// NONMATCHING: 99.4% psq copy order and register choice differ
 unsigned long* SCR_eval_KEYWORD_cvector4(unsigned long* pc) {
     float v[4];
     v[3] = fn_8007F238();
     v[2] = fn_8007F238();
     v[1] = fn_8007F238();
     v[0] = fn_8007F238();
-    long off = lbl_8054DE20;
-    char* dst = lbl_8054DE18 + off;
     register float* src = v;
-    register char* d = dst;
+    register float* d = (float*)(lbl_8054DE18 + lbl_8054DE20);
     asm {
         psq_l f0, 0(src), 0, 0
         psq_l f1, 8(src), 0, 0
         psq_st f0, 0(d), 0, 0
         psq_st f1, 8(d), 0, 0
     }
-    lbl_8054DE1C[lbl_8054DE24++] = (unsigned long)dst;
+    lbl_8054DE1C[lbl_8054DE24++] = (unsigned long)d;
     lbl_8054DE20 += 16;
     return pc + 1;
 }
@@ -75,19 +72,19 @@ unsigned long* SCR_eval_KEYWORD_cvector001(unsigned long* pc) {
     return pc + 1;
 }
 
-// NONMATCHING: 95.0% register allocation of pc and the memcpy argument order
 unsigned long* SCR_eval_KEYWORD_popproc(unsigned long* pc) {
     SCR_Rec* rec = SCR_CurRec();
     void* src = fn_800CC538(pc[1], lbl_8054DDF0);
-    memcpy((char*)(pc[2] + (lbl_8054DE10 + rec->off20)), src, pc[1]);
+    char* dst = (char*)(lbl_8054DE10 + rec->off20);
+    memcpy(dst + pc[2], src, pc[1]);
     return pc + 3;
 }
 
-// NONMATCHING: 99.2% register allocation only
 unsigned long* SCR_eval_KEYWORD_poppproc(unsigned long* pc) {
     SCR_Rec* rec = SCR_CurRec();
     void* v = fn_800CC538(pc[1], lbl_8054DDF0);
-    memcpy((char*)(pc[2] + (lbl_8054DE10 + rec->off20)), &v, 4);
+    char* dst = (char*)(lbl_8054DE10 + rec->off20);
+    memcpy(dst + pc[2], &v, 4);
     return pc + 3;
 }
 
@@ -97,39 +94,39 @@ unsigned long* SCR_eval_KEYWORD_field(unsigned long* pc) {
     return pc + 2;
 }
 
-// NONMATCHING: 97.6% scheduling of the slot update
 unsigned long* SCR_eval_KEYWORD_field_a1(unsigned long* pc) {
     long v = fn_8007E2C0();
     unsigned long* slot = lbl_8054DE1C + lbl_8054DE24;
-    slot[-1] = (slot[-1] + pc[1]) + (pc[2] / pc[3]) * v;
+    unsigned long q = pc[2] / pc[3];
+    unsigned long top = slot[-1];
+    top = top + pc[1];
+    slot[-1] = top + q * v;
     return pc + 4;
 }
 
-// NONMATCHING: 98.2% scheduling and register choice in the slot update
 unsigned long* SCR_eval_KEYWORD_field_a2(unsigned long* pc) {
     long a = fn_8007E2C0();
     long b = fn_8007E2C0();
     unsigned long n4 = pc[4];
-    unsigned long ab = a + n4 * b;
     unsigned long* slot = lbl_8054DE1C + lbl_8054DE24;
     unsigned long top = slot[-1];
     top = top + pc[1];
-    slot[-1] = top + (pc[2] / (pc[3] * n4)) * ab;
+    slot[-1] = top + (pc[2] / (pc[3] * n4)) * (a + n4 * b);
     return pc + 5;
 }
 
-// NONMATCHING: 91.2% scheduling and register choice in the slot update
 unsigned long* SCR_eval_KEYWORD_field_a3(unsigned long* pc) {
     long a = fn_8007E2C0();
     long b = fn_8007E2C0();
     long c = fn_8007E2C0();
-    unsigned long n5 = pc[5];
     unsigned long n4 = pc[4];
-    unsigned long n3 = pc[3];
-    unsigned long abc = a + n5 * (b + n4 * c);
+    unsigned long n5 = pc[5];
     unsigned long* slot = lbl_8054DE1C + lbl_8054DE24;
-    unsigned long top = slot[-1] + pc[1];
-    slot[-1] = top + (pc[2] / (n3 * n4 * n5)) * abc;
+    unsigned long q = pc[2] / (pc[3] * n4 * n5);
+    unsigned long top = slot[-1];
+    top = top + pc[1];
+    unsigned long idx = n5 * (b + n4 * c);
+    slot[-1] = top + q * (idx + a);
     return pc + 6;
 }
 

@@ -18,7 +18,7 @@ extern "C" void fn_80193BA8(void* p);
 extern "C" void fn_80120F5C(void* self, long a, long b);
 extern "C" void fn_80025120(void* p);
 extern "C" void fn_801A6498(void* p);
-extern "C" void SCR2CPP_DestroyModel();
+extern "C" void SCR2CPP_DestroyModel(void* p);
 extern "C" void fn_801210A4(void* p);
 extern "C" void fn_800D09A8(SCR* s, unsigned long x);
 extern "C" void* memset(void* p, int c, unsigned long n);
@@ -77,6 +77,7 @@ struct SCR_IADll {
     void ReInit(SCR* s);
 };
 struct SCR_RefObj_ { char pad0[0xA]; unsigned short h0a; char pad0c[0x10]; unsigned long w1c; };
+struct SCR_Rec8_ { unsigned long w0; long w4; };   // 8 bytes, array at this->+0xEC (count at +0xF0)
 struct SCR_RefElem18_ {          // 0x18 bytes, array at this->+0xE0 (count at +0xE4)
     unsigned long w0;            // +0x00 flags
     SCR_RefObj_* p4;             // +0x04
@@ -114,17 +115,19 @@ struct SCR {
     char pad0[0x1C];
     void* f20;
     SCR_tt_Model_* f24;                          // root model
-    char pad28[0xA0];
+    unsigned long* f_a28[5];
+    unsigned long f_w3c[5];
+    char pad50[0x78];
     SCR_tt_Var_* f_c8;
     struct SCR_tt_AutoVar_* f_cc;
     void* f_d0;
     void* f_d4;
     void** f_d8;
     void** f_dc;
-    void* f_e0;
+    SCR_RefElem18_* f_e0;
     unsigned long f_e4;
     unsigned long f_e8;
-    void* f_ec;
+    SCR_Rec8_* f_ec;
     unsigned long f_f0;
     char f_f4[0x7C];
     TOOvector<void**, unsigned long, 0> f170;
@@ -285,9 +288,9 @@ void SCR::DestroyRuleList(SCR_tt_RuleList_* l) {
 }
 
 // ---- DestroyInsideVars (0x800CF8D8) ----
-// NONMATCHING: 99.8% register allocation of the sub-descriptor loop counter (logic verified)
 void DestroyInsideVars(SCR_tt_Var_* v, unsigned char* buf) {
     if (!buf) return;
+    unsigned long k;
     for (unsigned long i = 0; i < v->count; i++) {
         unsigned char* p = buf + fn_800CED10(v, &v->elems[i]);
         if (v->elems[i].tag == 0x4D0000) {
@@ -297,27 +300,27 @@ void DestroyInsideVars(SCR_tt_Var_* v, unsigned char* buf) {
             }
         }
         if (v->elems[i].tag == 0x2F0000 && v->elems[i].sub) {
-            for (unsigned long j = 0; j < v->elems[i].size / v->elems[i].sub->stride; j++) {
-                DestroyInsideVars(v->elems[i].sub, p + j * v->elems[i].sub->stride);
+            for (k = 0; k < v->elems[i].size / v->elems[i].sub->stride; k++) {
+                DestroyInsideVars(v->elems[i].sub, p + k * v->elems[i].sub->stride);
             }
         }
         if (v->elems[i].tag == 0x210000) {
-            for (unsigned long k = 0; k < (v->elems[i].size >> 2); k++) {
+            for (k = 0; k < (v->elems[i].size >> 2); k++) {
                 if (((MTH_tt_Curve**)p)[k]) MTH_CurveDestroyFile(((MTH_tt_Curve**)p)[k]);
             }
         }
         if (v->elems[i].tag == 0x690000) {
-            for (unsigned long k = 0; k < (v->elems[i].size >> 2); k++) {
+            for (k = 0; k < (v->elems[i].size >> 2); k++) {
                 if (((void**)p)[k]) K3D_texture::DestroyJpeg(((void**)p)[k]);
             }
         }
         if (v->elems[i].tag == 0x4C0000) {
-            for (unsigned long k = 0; k < (v->elems[i].size >> 2); k++) {
+            for (k = 0; k < (v->elems[i].size >> 2); k++) {
                 if (((void**)p)[k]) K3D_texture::DestroyTga(((void**)p)[k]);
             }
         }
         if (v->elems[i].tag == 0x370000 || v->elems[i].tag == 0x4A0000) {
-            for (unsigned long k = 0; k < (v->elems[i].size >> 2); k++) {
+            for (k = 0; k < (v->elems[i].size >> 2); k++) {
                 if (((void**)p)[k]) fn_80193BA8(((void**)p)[k]);
             }
         }
@@ -355,13 +358,16 @@ struct SCR_tt_AutoVar_ {
     SCR_tt_AutoVarEntry_* entries;   // +0x08
 };
 
-// NONMATCHING: 98.3% register allocation (a dead cmp/beq on the buffer pointer is not reproduced)
 void SCR::DestroyAutoVars(SCR_tt_AutoVar_* v) {
     if (!v) return;
     unsigned char* buf = v->buf;
-    for (unsigned long i = 0; i < v->count; i++) {
-        SCR_tt_AutoVarEntry_* e = &v->entries[i];
-        unsigned char* p = buf + e->off;
+    SCR_tt_AutoVarEntry_* e;
+    unsigned char* p;
+    unsigned long i;
+    if (v)
+    for (i = 0; i < v->count; i++) {
+        e = &v->entries[i];
+        p = buf + e->off;
         switch (e->tag) {
         case 0x210000:
             for (unsigned long k = 0; k < (e->size >> 2); k++) {
@@ -426,11 +432,11 @@ void SCR::DestroyModel(SCR_tt_Model_* m) {
 }
 
 // ---- SCR::DestroyCommon (0x800CFFC4): tears down the instance (root model, vars, callbacks) ----
-// NONMATCHING: 99.4% register allocation in the list-clear loops (logic verified)
 void SCR::DestroyCommon() {
+    unsigned long i, idx;
     fn_80120F5C(this, 1, 0);
     if (!f24) return;
-    for (unsigned long i = 0; i < f170.count; i++) {
+    for (i = 0; i < f170.count; i++) {
         if (*(void**)((void**)f170.data)[i]) fn_800403C4(lbl_804A807C, *(void**)((void**)f170.data)[i]);
     }
     f170.SetMaxSize(0);
@@ -441,10 +447,10 @@ void SCR::DestroyCommon() {
     if (f_cc) DestroyAutoVars(f_cc);
     SCR_tt_Model_* m = f24;
     if (m && f_dc && f_d8) {
-        unsigned long idx = 0;
+        idx = 0;
         for (; m; m = m->child) {
-            for (unsigned long j = 0; j < m->nProcs; j++) {
-                void** p = (void**)m->procs[j];
+            for (i = 0; i < m->nProcs; i++) {
+                void** p = (void**)m->procs[i];
                 if (p && *p && ((unsigned long*)*p)[4]) {
                     fn_800403C4(lbl_804A807C, f_d8[idx]);
                     fn_800403C4(lbl_804A807C, f_dc[idx]);
@@ -463,7 +469,7 @@ void SCR::DestroyCommon() {
     fn_80025120(f_f4);
     ((ViD*)lbl_8054DD84)->DelCallback((MDF*)this);
     if (f17c) {
-        SCR2CPP_DestroyModel();
+        SCR2CPP_DestroyModel(f17c);
         f17c = 0;
     }
     if (f20) fn_801A6498(f20);
@@ -481,8 +487,8 @@ void SCR::Destroy(unsigned long a, unsigned long b) {
             fn_800403C4(lbl_804A807C, f20);
             f20 = 0;
         }
+        if (a && this) VirtualStep(1);
     }
-    if (a && this) VirtualStep(1);
 }
 
 // ---- unnamed status function (0x800D0284) ----
@@ -491,7 +497,6 @@ extern "C" unsigned long fn_800D0284(unsigned long* pc) {
 }
 
 // ---- fn_800D028C (0x800D028C): SCR reinit (R4: SCR::Reinit, not renamed yet) ----
-// NONMATCHING: 98.2% register allocation of the loop offsets (r3/r4/r5 vs ours); logic verified against the asm
 extern "C" void fn_800D028C(SCR* self) {
     fn_801210A4(self);
     ((ViD*)lbl_8054DD84)->DelCallback((MDF*)self);
@@ -503,29 +508,18 @@ extern "C" void fn_800D028C(SCR* self) {
     memset((char*)self + 0x8C, 0, 0x14);
     memset((char*)self + 0xA0, 0, 0x14);
     memset((char*)self + 0xB4, 0, 0x14);
-    unsigned long off;
-    off = 0;
     for (unsigned long i = 0; i < 5; i++) {
-        char* q = (char*)self + off;
-        if (*(void**)(q + 0x28)) {
-            *(unsigned long*)(q + 0x3C) = ((unsigned long*)*(void**)(q + 0x28))[1];
-        }
-        off += 4;
+        if (self->f_a28[i]) self->f_w3c[i] = self->f_a28[i][1];
     }
     fn_800D09A8(self, 0);
-    unsigned long i2 = 0;
-    off = 0;
-    for (; i2 < self->f_e4; i2++) {
-        ((SCR_RefElem18_*)((char*)self->f_e0 + off))->w8 = ((SCR_RefElem18_*)((char*)self->f_e0 + off))->p4->w1c;
-        ((SCR_RefElem18_*)((char*)self->f_e0 + off))->f12 = 0.0f;
-        ((SCR_RefElem18_*)((char*)self->f_e0 + off))->w0 = 0;
-        if (((SCR_RefElem18_*)((char*)self->f_e0 + off))->p4->h0a & 1) ((SCR_RefElem18_*)((char*)self->f_e0 + off))->w0 |= 2;
-        off += 0x18;
+    for (unsigned long i2 = 0; i2 < self->f_e4; i2++) {
+        self->f_e0[i2].w8 = self->f_e0[i2].p4->w1c;
+        self->f_e0[i2].f12 = 0.0f;
+        self->f_e0[i2].w0 = 0;
+        if (self->f_e0[i2].p4->h0a & 1) self->f_e0[i2].w0 |= 2;
     }
-    off = 0;
     for (unsigned long j = 0; j < self->f_f0; j++) {
-        *(long*)((char*)self->f_ec + off + 4) = -1;
-        off += 8;
+        self->f_ec[j].w4 = -1;
     }
     self->TaskDestroyAll();
     lbl_8054DE30 = 0;
@@ -536,10 +530,9 @@ extern "C" void fn_800D028C(SCR* self) {
 }
 
 // ---- SCR::ChangeControlApply (0x800D0474) ----
-// NONMATCHING: 99.0% register allocation of the two callback calls (logic verified)
 void SCR::ChangeControlApply(unsigned long a, unsigned long b) {
     if (((ViD_Mgr_*)lbl_8054DD84)->f77a0 == 0) return;
-    if (b) {
+    if (a) {
         ((MDF*)this)->CallCallback(0x14FFFF, 0);
     } else {
         ((MDF*)this)->CallCallback(0x15FFFF, 0);

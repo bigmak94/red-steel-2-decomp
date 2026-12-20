@@ -1,12 +1,13 @@
 // ACT / ViD / EVE track engine 0x80082AC4-0x80084158 (packet D0412).
 #include "LyN/lyn.h"                        // MTH_tt_Vector3, MTH_tt_Matrix44
 
+struct ACT_Tab { char pad[0x30]; unsigned char* ent[5]; };
 struct MTH_tt_TrMatrix; struct MTH_tt_Box; struct ViD_tt_View;
 struct EVE_tt_ListTracks; struct EVE_tt_ListParams;
 
 // Event object at the head of an ACT entry (its vptr is at +0).
 struct EVE {
-    void AnimSoundEvent_StopSoundWithAnim(const EVE_tt_ListTracks*, EVE_tt_ListParams*);
+    static void AnimSoundEvent_StopSoundWithAnim(const EVE_tt_ListTracks*, EVE_tt_ListParams*);   // no `this`: (track list, params)
     void SetCurTimeTrl(const EVE_tt_ListTracks*, EVE_tt_ListParams*, float, unsigned long, unsigned long,
                        unsigned long, unsigned long, unsigned long);
 };
@@ -56,9 +57,8 @@ extern "C" void fn_80196F4C(void* a, void* b, unsigned long c, unsigned long d, 
 extern "C" float fn_80196C68(void* a, void* b, unsigned long c);
 extern "C" void* fn_800883DC(char* a, unsigned long b, unsigned long c, unsigned long d);
 extern "C" float fn_8027FC58(MTH_tt_Vector3*, MTH_tt_Vector3*, void*, void*, float);
-extern "C" void fn_80083A44(char* self, unsigned long idx, unsigned long old, unsigned long two);
-// NONMATCHING: 95.9% register allocation of the slot reset
-extern "C" long fn_8008356C(char* self, unsigned long id, unsigned char a5, unsigned char a6, unsigned char a7, unsigned long idx, unsigned long a9, unsigned long a10, float f);
+extern "C" void fn_80083A44(char* self, unsigned long idx, unsigned short v, unsigned long fl);
+extern "C" long fn_8008356C(char* self, unsigned short id, unsigned char a5, unsigned char a6, unsigned char a7, unsigned long idx, unsigned long a9, unsigned long a10, float f);
 extern "C" unsigned long fn_8002CCDC(void* cursor, long kind, long flags, long pad);
 extern "C" float fn_8002CE54(void* cursor, long kind, long flags);
 extern "C" void fn_8002D1D0(void* dst, void* cur, unsigned char mode, const char* name);
@@ -148,9 +148,10 @@ extern "C" long fn_80082B1C(void* u, long id, ACT_VisObj* self, ACT_VisHelper* i
 
 // fn_80082AC4 is defined after its caller so CodeWarrior does not inline it into fn_80082B1C.
 // ---- 0x80082AC4: view record lookup (id), out float + out pointer
-// NONMATCHING: 99.5% unused flag argument, register order differs
+struct ACT_ViewRec { char pad[0xA4]; };
+struct ACT_ViD { char pad[0x77B4]; ACT_ViewRec views[5]; };
 extern "C" long fn_80082AC4(void* self, long id, float* f, void** p, unsigned long flag) {
-    char* v = lbl_8054DD84 + id * 0xA4 + 0x77B4;
+    char* v = (char*)&((ACT_ViD*)lbl_8054DD84)->views[id];
     *p = fn_802A2B1C(v);
     *f = fn_802A2B3C(v);
     return 1;
@@ -175,14 +176,12 @@ unsigned char ViD::u8_GetBoxRenderMaxRatio(MTH_tt_TrMatrix* tr, MTH_tt_Box* box)
     return best;
 }
 
-// NONMATCHING: 99.9% the format string is pooled here, so the lis/addi relocations name a different label
 // ---- 0x80082DC0: ViD::pu8_ViewLoad(ViD_tt_View*, unsigned char*): read one view record from the data cursor
 unsigned char* ViD::pu8_ViewLoad(ViD_tt_View* view, unsigned char* data) {
     unsigned char* p = data;
     unsigned long ver = fn_8002CCDC(&p, 2, 0, 0);
     if (ver > 5) {
-        fn_80083024("[ViD]FAT4021: Can't load view info of this world, too recent for this LyN version (data version: %d, max supported: %d). 
-", ver, 5);
+        fn_80083024("[ViD]FAT4021: Can't load view info of this world, too recent for this LyN version (data version: %d, max supported: %d). \n", ver, 5);
         return 0;
     }
     memset(view, 0, 0xA4);
@@ -225,7 +224,7 @@ unsigned char* ViD::pu8_ViewLoad(ViD_tt_View* view, unsigned char* data) {
 extern "C" void fn_80083024(...) {}
 
 // ---- 0x80083074: (re)load an ACT entry from a template p5 (returns fn_80193658 result)
-// NONMATCHING: 95.3% block layout of the event reload branch
+// NONMATCHING: 99.9% only the temp of the slot address (target `add r6,r3,r0`, ours `add r3,r3,r0`)
 extern "C" long fn_80083074(char* self, unsigned long idx, void* p5) {
     unsigned char* e = ACT_Ent(self, idx);
     unsigned long changed = 0;
@@ -235,15 +234,15 @@ extern "C" long fn_80083074(char* self, unsigned long idx, void* p5) {
         lbl_8054DDB0++;
     }
     if (*(void**)e) {
-        ((EVE*)*(void**)e)->AnimSoundEvent_StopSoundWithAnim((const EVE_tt_ListTracks*)(e + 4), (EVE_tt_ListParams*)p5);
+        EVE::AnimSoundEvent_StopSoundWithAnim(*(const EVE_tt_ListTracks**)e, (EVE_tt_ListParams*)(e + 4));
         fn_80193734(*(void**)e, self);
         lbl_8054DDB0--;
     }
-    long r = -1;
-    if (lbl_8054DDAC && (*(unsigned long*)(e + 0x30) & 2) && p5 && *(unsigned long*)((char*)p5 + 0x20))
+    unsigned long r = 0xFFFFFFFFUL;
+    if (lbl_8054DDAC && (*(unsigned long*)(e + 0x30) & 2) && *(unsigned long*)((char*)p5 + 0x20))
         r = fn_80088928(self, idx, p5, 0.0f);
-    if (*(void**)e != p5) changed = 1;
-    if (r != -1) {
+    if (p5 != *(void**)e) changed = 1;
+    if (r != 0xFFFFFFFFUL) {
         unsigned char* rec = (unsigned char*)*(void**)((char*)p5 + 0x1C) + r * 8;
         *(unsigned long*)(e + 0x2C) = *(unsigned long*)(rec + 4);
         *(unsigned short*)(e + 0x2A) = *(unsigned short*)(rec + 2);
@@ -251,7 +250,7 @@ extern "C" long fn_80083074(char* self, unsigned long idx, void* p5) {
         *(void**)e = p5;
         fn_800886B4(self, idx);
     } else {
-        *(unsigned long*)(e + 0x30) &= ~2UL;
+        *(unsigned long*)(e + 0x30) &= ~4UL;
         fn_8009B704(*(void**)(self + 0x18), p5, e, e + 4, *(unsigned long*)(self + 0x28));
         lbl_8054DDB0++;
     }
@@ -260,16 +259,15 @@ extern "C" long fn_80083074(char* self, unsigned long idx, void* p5) {
 }
 
 // ---- 0x80083218: EVE stop sound for entry id
-extern "C" void fn_80083218(char* self, unsigned long id, void* p5) {
+extern "C" void fn_80083218(char* self, unsigned long id) {
     unsigned char* ent = ACT_Ent(self, id);
     if (*(void**)ent) {
-        ((EVE*)*(void**)ent)->AnimSoundEvent_StopSoundWithAnim((const EVE_tt_ListTracks*)(ent + 4), (EVE_tt_ListParams*)p5);
+        EVE::AnimSoundEvent_StopSoundWithAnim(*(const EVE_tt_ListTracks**)ent, (EVE_tt_ListParams*)(ent + 4));
+        fn_801944E0(*(void**)(self + 0x18), ent + 4, *(void**)ent, 0);
     }
-    fn_801944E0(*(void**)(self + 0x18), ent + 4, *(void**)ent, 0);
 }
 
 // ---- 0x80083274: set/clear one bit (code = 16-bit index, on)
-// NONMATCHING: 95.0% bit set/clear register allocation
 extern "C" void fn_80083274(char* self, unsigned long id, unsigned long code, unsigned long on) {
     unsigned short c = (unsigned short)code;
     if (c > 0xFE) return;
@@ -281,7 +279,7 @@ extern "C" void fn_80083274(char* self, unsigned long id, unsigned long code, un
         *p = *p | (1UL << bit);
     } else {
         unsigned long* p = (unsigned long*)(ACT_Ent(self, id) + w * 4 + 0x188);
-        *p = *p & ~(1UL << bit);
+        *p = *p & ~(1 << bit);
     }
 }
 
@@ -292,20 +290,19 @@ extern "C" long fn_800832F4(unsigned long* words, unsigned long code) {
 }
 
 // ---- 0x80083330: clamp f to [0,1] and store at +0x178
-// NONMATCHING: 93.4% clamp branch layout
 extern "C" void fn_80083330(char* self, unsigned long id, float f) {
     if (id >= 5) return;
-    if (!(f >= lbl_8054F060)) f = lbl_8054F060;
+    if (f < lbl_8054F060) f = lbl_8054F060;
     else if (f > lbl_8054F078) f = lbl_8054F078;
     *(float*)(ACT_Ent(self, id) + 0x178) = f;
 }
 
 // ---- 0x80083370: EVE stop sound + recompute frame time for entry id
-extern "C" void fn_80083370(char* self, unsigned long id, void* p5) {
+extern "C" void fn_80083370(char* self, unsigned long id) {
     char* slot = self + id * 4;
     unsigned char* ent = *(unsigned char**)(slot + 0x30);
     if (ent[0x17E] & 2) {
-        if (*(void**)ent) ((EVE*)*(void**)ent)->AnimSoundEvent_StopSoundWithAnim((const EVE_tt_ListTracks*)(ent + 4), (EVE_tt_ListParams*)p5);
+        if (*(void**)ent) EVE::AnimSoundEvent_StopSoundWithAnim(*(const EVE_tt_ListTracks**)ent, (EVE_tt_ListParams*)(ent + 4));
         ent[0x17E] = (unsigned char)((int)ent[0x17E] & ~2);
         if (ent[0x17E] & 0x80) {
             void* base = ((void**)*(void**)(self + 0x20))[*(unsigned short*)(*(unsigned char**)(slot + 0x30) + 0x48)];
@@ -342,38 +339,37 @@ extern "C" long fn_80083464(char* self, unsigned long id, float f, unsigned long
         unsigned char* e;
         if (idx - 1 > 3 || ((e = ACT_Ent(self, idx))[0x17E] & 1) && (unsigned short)id != *(unsigned short*)(e + 0x48)) return -1;
     }
-    return fn_8008356C(self, (unsigned short)id, (unsigned char)a5, (unsigned char)a6, (unsigned char)a7, idx, 0, a9, f);
+    return fn_8008356C(self, id, a5, a6, a7, idx, 0, a9, f);
 }
 
 // ---- 0x8008356C: (re)initialise a slot (idx) for id; returns idx or -1
-// NONMATCHING: 95.9% register allocation of the slot reset
-extern "C" long fn_8008356C(char* self, unsigned long id, unsigned char a5, unsigned char a6, unsigned char a7,
+extern "C" long fn_8008356C(char* self, unsigned short id, unsigned char a5, unsigned char a6, unsigned char a7,
                             unsigned long idx, unsigned long a9, unsigned long a10, float f) {
     unsigned char* e = ACT_Ent(self, idx);
-    if ((e[0x17E] & 1) && (e[0x17E] & 2) && (unsigned short)id == *(unsigned short*)(e + 0x48) && !a9) return idx;
-    unsigned char* e2 = *(unsigned char**)(*(char**)(self + 0x20) + (unsigned short)id * 4);
+    if ((e[0x17E] & 1) && (e[0x17E] & 2) && id == *(unsigned short*)(e + 0x48) && !a9) return idx;
+    unsigned char* e2 = *(unsigned char**)(*(char**)(self + 0x20) + id * 4);
     if (e2 && e2[0x140]) {
         unsigned char* h = *(unsigned char**)e2;
         *(float*)(e + 0x4C) = lbl_8054F078;
-        *(unsigned short*)(e + 0x48) = (unsigned short)id;
+        *(unsigned short*)(e + 0x48) = id;
         *(unsigned short*)(e + 0x174) = 0xFFFF;
         e[0x4A] = 0;
         e[0x4B] = 0;
         *(unsigned long*)(e + 0x170) = 0;
         fn_80083074(self, idx, h);
-        *(float*)(e + 0x180) = lbl_8054F060;
-        *(float*)(e + 0x184) = lbl_8054F060;
+        *(float*)(e + 0x180) = 0.0f;
+        *(float*)(e + 0x184) = 0.0f;
         *(float*)(e + 0x178) = f;
         e[0x17C] = a6;
         e[0x17D] = a7;
         e[0x17E] = a5;
         e[0x17E] |= 1;
         e[0x17E] |= 2;
-        *(float*)(e + 0x1A8) = lbl_8054F078;
+        *(float*)(e + 0x1A8) = 1.0f;
         if (a5 & 8) e[0x17E] |= 8;
         if (a5 & 4) memset_generic(e + 0x188, -1, 0x20);
-        else if (a10) memcpy(e + 0x188, (void*)a10, 0x20);
-        else memset(e + 0x188, 0, 0x20);
+        else if (!a10) memset(e + 0x188, 0, 0x20);
+        else memcpy(e + 0x188, (void*)a10, 0x20);
         fn_80087FAC(self, idx);
         return idx;
     }
@@ -385,14 +381,14 @@ extern "C" long fn_8008356C(char* self, unsigned long id, unsigned char a5, unsi
 extern "C" void fn_80083738(void* p, unsigned long n) { memset(p, 0, n); }
 
 // ---- 0x80083744: entry init helper calling 8356C with a looked-up byte
-// NONMATCHING: 95.3% argument register order
-extern "C" long fn_80083744(char* self, unsigned long id, unsigned long a3, unsigned long a4, unsigned long a5, float f) {
+// NONMATCHING: 99.8% only the temp of the id range test (target clrlwi r5, ours r0)
+extern "C" long fn_80083744(char* self, unsigned short id, unsigned long a3, unsigned long a4, unsigned long a5, float f) {
     if (!*(void**)(self + 0x20)) return -1;
-    if ((unsigned short)id >= 0x200) return -1;
+    if (id >= 0x200) return -1;
     unsigned char v = 0;
     void* p = fn_800883DC(self, a4, a3, 0);
     if (p) v = ((unsigned char*)p)[4];
-    return fn_8008356C(self, (unsigned short)id, (unsigned char)(a3 | 0x80), v, 0, a4, a5, 0, f);
+    return fn_8008356C(self, id, a3 | 0x80, v, 0, a4, a5, 0, f);
 }
 
 // ---- 0x800837F8: store float at +0x4C
@@ -411,26 +407,26 @@ extern "C" void fn_80083814(char* self, unsigned long id, unsigned long t, unsig
 }
 
 // ---- 0x8008388C: set the time of an entry, clamped to the track length
-// NONMATCHING: 90.3% loop layout and float saves
 extern "C" void fn_8008388C(char* self, unsigned long idx, unsigned long a2, float f) {
     unsigned char* e = ACT_Ent(self, idx);
     unsigned char* h = *(unsigned char**)e;
+    unsigned char* tr = e + 4;
     float lim = fn_80196B88(h, 0);
-    if (!(f >= lbl_8054F060)) f = lbl_8054F060;
+    if (f < lbl_8054F060) f = lbl_8054F060;
     else if (f > lim) f = lim;
     if (h) {
         for (unsigned long i = 0; i < *(unsigned long*)(h + 4); i++)
-            fn_80196F4C(h, e + 4, i, 1, 0, f);
+            fn_80196F4C(h, tr, i, 1, 0, f);
     }
     if (!a2) *(unsigned long*)(e + 0x170) |= 1;
 }
 
 // ---- 0x80083964: clamp f to [0,1], scale by the track length, forward to 8388C
-// NONMATCHING: 94.9% clamp and multiply order
 extern "C" void fn_80083964(char* self, unsigned long idx, unsigned long a2, float f) {
-    if (!(f >= lbl_8054F060)) f = lbl_8054F060;
+    if (f < lbl_8054F060) f = lbl_8054F060;
     else if (f > lbl_8054F078) f = lbl_8054F078;
-    fn_8008388C(self, idx, a2, f * fn_80196B88(*(void**)ACT_Ent(self, idx), 0));
+    f *= fn_80196B88(*(void**)ACT_Ent(self, idx), 0);
+    fn_8008388C(self, idx, a2, f);
 }
 
 // ---- 0x80083A08: store byte at +0x1B7
@@ -439,94 +435,91 @@ extern "C" void fn_80083A08(char* self, unsigned long id, unsigned char v) {
 }
 
 // ---- 0x80083A1C: store f at +0x1BC, lower +0x1B8 to it if larger
-// NONMATCHING: 97.5% compare branch layout
 extern "C" void fn_80083A1C(char* self, unsigned long id, float f) {
     unsigned char* ent = ACT_Ent(self, id);
     *(float*)(ent + 0x1BC) = f;
-    float a = *(float*)(ent + 0x1B8);
-    float b = *(float*)(ent + 0x1BC);
-    if (a > b) *(float*)(ent + 0x1B8) = b;
+    if (*(float*)(ent + 0x1B8) > *(float*)(ent + 0x1BC)) *(float*)(ent + 0x1B8) = *(float*)(ent + 0x1BC);
 }
 
-// NONMATCHING: 91.5% register allocation and a few reloads of the entry pointer; logic checked against the asm
 extern unsigned long lbl_8054DF80;
 extern float lbl_8054DF84;
 extern float lbl_8054DBB8;
 extern "C" void fn_800865F8(char* a, float b);
 extern "C" float fn_80083F60(char* self, unsigned long id);
 struct ACT { float f32_FindBlendTime(unsigned long idx, float f); };
-extern "C" void fn_80083A44(char* self, unsigned long idx, unsigned long v, unsigned long fl) {
+// ---- 0x80083A44: queue/start event v on entry idx (fl bit0 = force restart, bit1 = no hook)
+// The pending event pointer ent+0x1B0 is re-read at every use (the target reloads it after each store/call).
+#define ACT_PENDING (*(unsigned char**)(ent + 0x1B0))
+extern "C" void fn_80083A44(char* self, unsigned long idx, unsigned short v, unsigned long fl) {
     char* sub = *(char**)(self + 0x28);
     if (sub && *(unsigned long*)(sub + 0x20) == 0) return;
     char* tbl = *(char**)(self + 0x20);
-    if (!tbl) return;
-    if ((unsigned short)v >= 0x200) return;
-    char* rec = *(char**)(tbl + (unsigned short)v * 4);
+    if (!tbl || v >= 0x200) return;
+    char* rec = *(char**)(tbl + v * 4);
     if (!rec) return;
     if (((unsigned char*)rec)[0x142] & 4) {
         if (*(unsigned long*)(self + 0x24) == 0) return;
     }
-    unsigned char* ent = ACT_Ent(self, idx);
-    if (*(unsigned short*)(ent + 0x48) == (unsigned short)v && !(*(unsigned long*)(ent + 0x170) & 2) && !(fl & 1)) {
-        *(unsigned long*)(ent + 0x1B0) = 0;
+    char* slot = self + idx * 4;
+    unsigned char* ent = *(unsigned char**)(slot + 0x30);
+    if (v == *(unsigned short*)(ent + 0x48) && !(*(unsigned long*)(ent + 0x170) & 2) && !(fl & 1)) {
+        ACT_PENDING = 0;
         return;
     }
-    unsigned char* cur = *(unsigned char**)(ent + 0x1B0);
-    if (cur && *(unsigned short*)(ent + 0x1B4) == (unsigned short)v) return;
+    unsigned char* cur = ACT_PENDING;
+    if (cur && *(unsigned short*)(ent + 0x1B4) == v) return;
     if (lbl_8054DF80) {
-        *(unsigned short*)(ent + 0x1C4) = (unsigned short)v;
+        *(unsigned short*)(ent + 0x1C4) = v;
         *(float*)(ent + 0x1C8) = lbl_8054DF84;
         *(unsigned long*)(ent + 0x1CC) = fl;
         *(unsigned short*)(ent + 0x174) = 0xFFFF;
         return;
     }
-    unsigned long r27 = v;
-    float f30, f31;
-    *(void**)(ent + 0x1B0) = fn_800883DC(self, idx, (unsigned short)v, fl);
-    f31 = lbl_8054F060;
+    float len;
+    float t;
+    ACT_PENDING = (unsigned char*)fn_800883DC(self, idx, v, fl);
+    len = lbl_8054F060;
     ent[0x1B6] = 0;
-    f30 = f31;
-    unsigned char* nb = *(unsigned char**)(ent + 0x1B0);
-    if (nb) {
-        if (cur && *(unsigned short*)(cur + 2) == *(unsigned short*)(nb + 2)) {
-            *(unsigned short*)(ent + 0x1B4) = (unsigned short)v;
+    t = len;
+    if (ACT_PENDING) {
+        if (cur && *(unsigned short*)(cur + 2) == *(unsigned short*)(ACT_PENDING + 2)) {
+            *(unsigned short*)(ent + 0x1B4) = v;
             if (ent[0x1B7]) {
                 float f3 = *(float*)(ent + 0x1BC);
-                if (f3 > f31) f30 = f3 / ((float)(ent[0x1B7] + 1) / lbl_8054F288);
+                if (f3 > len) t = f3 / ((float)(ent[0x1B7] + 1) / lbl_8054F288);
             }
-            ent[0x1B7] = nb[4];
+            ACT_Ent(self, idx)[0x1B7] = ACT_PENDING[4];
             if (ent[0x1B7]) {
-                if (f30 > f31) f30 = f30 * ((float)(ent[0x1B7] + 1) / lbl_8054F288);
+                if (t > 0.0f) t = t * ((float)(ent[0x1B7] + 1) / lbl_8054F288);
             }
-            fn_80083A1C(self, idx, f30);
+            fn_80083A1C(self, idx, t);
             return;
         }
-        ent[0x1B6] = nb[5];
+        ent[0x1B6] = ACT_PENDING[5];
         if (ent[0x1B6] & 3) {
-            f30 = fn_80083F60(self, idx);
-            f31 = fn_80196B88(*(void**)ACT_Ent(self, idx), 0);
+            t = fn_80083F60(self, idx);
+            len = fn_80196B88(*(void**)ACT_Ent(self, idx), 0);
         } else if (ent[0x1B6] & 4) {
             *(unsigned long*)(ent + 0x1AC) = *(unsigned long*)ent;
-            f30 = fn_80083F60(self, idx);
+            t = fn_80083F60(self, idx);
         }
-        ACT_Ent(self, idx)[0x1B7] = nb[4];
+        ACT_Ent(self, idx)[0x1B7] = ACT_PENDING[4];
         fn_80083A1C(self, idx, 0.0f);
         *(float*)(ent + 0x1C0) = lbl_8054DBB8;
-        *(unsigned short*)(ent + 0x1B4) = (unsigned short)v;
-        r27 = *(unsigned short*)(*(unsigned char**)(ent + 0x1B0) + 2);
-        if ((unsigned short)r27 == 0xFFFF) {
-            r27 = *(unsigned short*)(ent + 0x1B4);
+        *(unsigned short*)(ent + 0x1B4) = v;
+        v = *(unsigned short*)(ACT_PENDING + 2);
+        if (v == 0xFFFF) {
+            v = *(unsigned short*)(ent + 0x1B4);
             *(unsigned short*)(ent + 0x1B4) = 0xFFFF;
-            *(unsigned long*)(ent + 0x1B0) = 0;
+            ACT_PENDING = 0;
         }
     }
-    char* rec2 = *(char**)(*(char**)(self + 0x20) + (unsigned short)r27 * 4);
-    void* h = 0;
+    char* rec2 = *(char**)(*(char**)(self + 0x20) + v * 4);
     if (rec2 && ((unsigned char*)rec2)[0x140]) {
-        h = *(void**)rec2;
+        void* h = *(void**)rec2;
         if (ent[0x1B6]) *(unsigned long*)(ent + 0x30) &= ~2UL;
         *(float*)(ent + 0x4C) = lbl_8054F078;
-        *(unsigned short*)(ent + 0x48) = (unsigned short)r27;
+        *(unsigned short*)(ent + 0x48) = v;
         *(unsigned short*)(ent + 0x174) = 0xFFFF;
         ent[0x4A] = 0;
         ent[0x4B] = 0;
@@ -535,17 +528,17 @@ extern "C" void fn_80083A44(char* self, unsigned long idx, unsigned long v, unsi
         if (ent[0x1B6]) {
             float f29 = lbl_8054F060;
             if (ent[0x1B6] & 3) {
-                float f1 = fn_80196B88(*(void**)ent, 0);
-                if (ent[0x1B6] & 1) f29 = f1 * (f30 / f31);
-                else f29 = f1 * (lbl_8054F078 - f30 / f31);
+                float f1 = fn_80196B88(*(void**)ACT_Ent(self, idx), 0);
+                if (ent[0x1B6] & 1) f29 = f1 * (t / len);
+                else f29 = f1 * (lbl_8054F078 - t / len);
                 fn_8008388C(self, idx, 1, f29);
             } else if (ent[0x1B6] & 4) {
-                f29 = ((ACT*)self)->f32_FindBlendTime(idx, f30);
+                f29 = ((ACT*)self)->f32_FindBlendTime(idx, t);
                 fn_8008388C(self, idx, 1, f29);
             }
             if (lbl_8054DDAC && (*(unsigned long*)(ent + 0x30) & 2) && *(void**)ent && *(unsigned long*)((char*)*(void**)ent + 0x20)) {
-                long r = fn_80088928(self, idx, *(void**)ent, f29);
-                if ((unsigned long)(r + 0x10000) != 0xFFFF) {
+                unsigned long r = fn_80088928(self, idx, *(void**)ent, f29);
+                if (r != 0xFFFFFFFFUL) {
                     char* table = *(char**)((char*)*(void**)ent + 0x1C);
                     char* rc = table + r * 8;
                     *(unsigned long*)(ent + 0x2C) = *(unsigned long*)(rc + 4);
@@ -556,12 +549,15 @@ extern "C" void fn_80083A44(char* self, unsigned long idx, unsigned long v, unsi
                 }
             }
         }
+        fn_80087FAC(self, idx);
+        if (h && !(fl & 2)) fn_800865F8(self, lbl_8054F060);
+    } else {
+        fn_80087FAC(self, idx);
     }
-    fn_80087FAC(self, idx);
-    if (h && !(fl & 2)) fn_800865F8(self, lbl_8054F060);
-    unsigned long* n2 = *(unsigned long**)(ent + 0x1B0);
-    if (n2 && *(unsigned short*)((char*)n2 + 2) == 0xFFFF) *(unsigned long*)(ent + 0x1B0) = 0;
+    unsigned long* n2 = (unsigned long*)ACT_PENDING;
+    if (n2 && *(unsigned short*)((char*)n2 + 2) == 0xFFFF) ACT_PENDING = 0;
 }
+#undef ACT_PENDING
 
 // ---- 0x80083F60: float getter of entry (tail call into fn_80196C68 when a target exists)
 extern "C" float fn_80083F60(char* self, unsigned long id) {
@@ -583,18 +579,13 @@ extern "C" float fn_80083F60(char* self, unsigned long id) {
 }
 
 // ---- 0x80083FCC: per-frame step of entry idx (advances its track, fires events)
-// NONMATCHING: 94.3% register allocation (self/idx/ent) and the null-check branch shape
 extern "C" void fn_80083FCC(char* self, unsigned long idx) {
     unsigned char* ent = ACT_Ent(self, idx);
     unsigned char* r27 = *(unsigned char**)(ent + 0x40);
     unsigned char* r26 = *(unsigned char**)(ent + 0x44);
-    if (!r27) return;
-    if (r26) {
-    unsigned long t4b = ent[0x4B] + 1;
-    ent[0x4B] = t4b;
-    unsigned long c = (unsigned char)t4b;
-    if (c < r26[0xC]) {
-        fn_80083218(self, idx, (void*)c);
+    if (!r27 || !r26) return;
+    if (++ent[0x4B] < r26[0xC]) {
+        fn_80083218(self, idx);
         return;
     }
     fn_80087EC8(self);
@@ -620,12 +611,11 @@ extern "C" void fn_80083FCC(char* self, unsigned long idx) {
             fn_80087FAC(self, idx);
             ACT_Ent(self, idx)[0x1B7] = r26[0xD];
             fn_80083A1C(self, idx, 0.0f);
-            fn_80083074(self, idx, *(void**)(*(unsigned char**)(ACT_Ent(self, idx) + 0x44)));
+            fn_80083074(self, idx, **(void***)(ent + 0x44));
         } else {
             *(unsigned long*)(ent + 0x170) |= 2;
         }
     } else {
-        ((void (*)(char*, long))fn_80083218)(self, idx);
-    }
+        fn_80083218(self, idx);
     }
 }

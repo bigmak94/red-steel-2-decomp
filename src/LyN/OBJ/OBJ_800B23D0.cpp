@@ -30,11 +30,12 @@ struct GRP_tt_Struct;
 struct GRP {
     char pad0[0x18];
     OBJ* obj;                            // 0x18
+    char pad1[4];
     void* list;                          // 0x20
     static void DestroyContentGrpRefs(GRP_tt_Struct* s);
 };
 
-struct TOOarr { void* data; unsigned long stride; unsigned long x8; unsigned long count; };
+struct TOOarr { void* data; unsigned long stride; unsigned long x8; unsigned long count; unsigned long x10; };   // 0x14 bytes
 
 // GRP_tt_Struct: TOOarr at 0, TOOvector<unsigned short, unsigned long, 0> at 0x14, two shorts at 0x20/0x22.
 template <class T, class U, int N>
@@ -46,7 +47,6 @@ struct TOOvector {
 };
 struct GRP_tt_Struct {
     TOOarr arr;                          // 0x00
-    char pad0[4];
     TOOvector<unsigned short, unsigned long, 0> vec;   // 0x14
     short s20;                           // 0x20
     short s22;                           // 0x22
@@ -94,22 +94,22 @@ extern "C" void* fn_8007E678();                 // pop vector*
 extern "C" OBJ* fn_80090490(void* ctx);         // pop OBJ*
 extern "C" void fn_8007F080(MTH_tt_Vector3* v); // push vector
 extern "C" void fn_800B249C(void*, MTH_tt_Vector3*);
-extern "C" void fn_800B2BC0(void*, const MTH_tt_Vector3*, const MTH_tt_Vector3*);
+extern "C" void fn_800B2BC0(void*, MTH_tt_Vector3*, MTH_tt_Vector3*);
 extern "C" void fn_800B2714(void*, OBJ*);
-extern "C" void fn_800B300C(void*, const MTH_tt_Vector3*, const MTH_tt_Vector3*);
-extern "C" void fn_800B2D3C(void*, const MTH_tt_Vector3*, const MTH_tt_Vector3*);
+extern "C" void fn_800B300C(void*, MTH_tt_Vector3*, MTH_tt_Vector3*);
+extern "C" void fn_800B2D3C(void*, MTH_tt_Vector3*, MTH_tt_Vector3*);
 extern "C" GRP_tt_Struct* fn_800B333C(GRP_tt_Struct* s, short del);
 extern "C" GRP_tt_Struct* fn_800B33A8(TOOvector<unsigned short, unsigned long, 0>* v, short del);
 
 void MTH_TrMatrixInvert(MTH_tt_TrMatrix* out, const MTH_tt_TrMatrix* in);
 void MTH_TrMatrixMul(MTH_tt_TrMatrix* out, const MTH_tt_TrMatrix* a, const MTH_tt_TrMatrix* b);
-void OBJ_PosSet_C(OBJ* obj, const MTH_tt_Vector3* v);
+void OBJ_PosSet_C(OBJ* obj, MTH_tt_Vector3* v);
 void OBJ_HorizonGet_C(OBJ* obj, MTH_tt_Vector3* out);
 void OBJ_SightGet_C(OBJ* obj, MTH_tt_Vector3* out);
 void OBJ_BankingGet_C(OBJ* obj, MTH_tt_Vector3* out);
-void OBJ_SightSet_C(OBJ* obj, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
-void OBJ_BankingSet_C(OBJ* obj, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
-void OBJ_HorizonSet_C(OBJ* obj, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
+void OBJ_SightSet_C(OBJ* obj, MTH_tt_Vector3* a, MTH_tt_Vector3* b);
+void OBJ_BankingSet_C(OBJ* obj, MTH_tt_Vector3* a, MTH_tt_Vector3* b);
+void OBJ_HorizonSet_C(OBJ* obj, MTH_tt_Vector3* a, MTH_tt_Vector3* b);
 long GRP_b_SkipElementDueToHierarchy(OBJ* child, GRP* grp);
 void GRP_UpdateElementMatrix(MTH_tt_TrMatrix* a, MTH_tt_TrMatrix* b, GRP* grp);
 
@@ -141,26 +141,32 @@ extern "C" char* fn_800B23D0(char* pc) {
 }
 
 // Moves a GRP to a new position: every child (not skipped by the hierarchy) keeps its offset from the owner.
-// NONMATCHING: 98.5% register allocation of the 8-register save area
 extern "C" void fn_800B249C(void* grp_, MTH_tt_Vector3* pos) {
     GRP* grp = (GRP*)grp_;
+    MTH_tt_Vector3* dp;
+    MTH_tt_Vector3* cpp;
+    OBJ* child;
+    OBJ* owner;
+    unsigned long i;
     TOOarr list;
     fn_80025028(&list);
-    OBJ* owner = grp->obj;
+    owner = grp->obj;
     MTH_tt_TrMatrix* om = (MTH_tt_TrMatrix*)fn_8006D108(owner, 1, 1);
     MTH_tt_Vector3 delta;
-    OBJ_M_VecSub(&delta, pos, &om->pos);
+    dp = &delta;
+    OBJ_M_VecSub(dp, pos, &om->pos);
     fn_80025094(&list, 4, 0xA, 0);
     fn_800B44F0(grp, &list, 0);
-    for (unsigned long i = 0; i < list.count; i++) {
-        OBJ* child = *(OBJ**)((char*)list.data + i * list.stride);
+    for (i = 0; i < list.count; i++) {
+        child = *(OBJ**)((char*)list.data + i * list.stride);
         if (GRP_b_SkipElementDueToHierarchy(child, grp) == 0) {
             MTH_tt_TrMatrix copy;
             MTH_tt_TrMatrix* cm = (MTH_tt_TrMatrix*)fn_8006D108(child, 1, 1);
             if ((char*)&copy != (char*)cm) {
                 memcpy(&copy, cm, 0x90);
             }
-            OBJ_M_VecAdd(&copy.pos, &copy.pos, &delta);
+            cpp = &copy.pos;
+            OBJ_M_VecAdd(cpp, cpp, dp);
             child->SetMatrix(&copy, 1, 1);
             if (child->f14 & 0x800) {
                 child->f18 = child->f18 | 1;
@@ -198,22 +204,24 @@ extern "C" char* fn_800B2854(char* pc) {
 }
 
 // Makes the GRP's matrix the matrix of another object, children follow with the same relative transform.
-// NONMATCHING: 99.1% register allocation in the child loop
 extern "C" void fn_800B2714(void* grp_, OBJ* other) {
     GRP* grp = (GRP*)grp_;
+    OBJ* child;
+    OBJ* owner;
+    unsigned long i;
     TOOarr list;
-    fn_80025028(&list);
-    OBJ* owner = grp->obj;
+    MTH_tt_TrMatrix t;
+    MTH_tt_TrMatrix r;
     MTH_tt_TrMatrix inv;
+    fn_80025028(&list);
+    owner = grp->obj;
     MTH_TrMatrixInvert(&inv, (MTH_tt_TrMatrix*)fn_8006D108(owner, 1, 1));
     fn_80025094(&list, 4, 0xA, 0);
     fn_800B44F0(grp, &list, 0);
-    for (unsigned long i = 0; i < list.count; i++) {
-        OBJ* child = *(OBJ**)((char*)list.data + i * list.stride);
+    for (i = 0; i < list.count; i++) {
+        child = *(OBJ**)((char*)list.data + i * list.stride);
         if (GRP_b_SkipElementDueToHierarchy(child, grp) == 0) {
-            MTH_tt_TrMatrix t;
             MTH_TrMatrixMul(&t, (MTH_tt_TrMatrix*)fn_8006D108(child, 1, 1), &inv);
-            MTH_tt_TrMatrix r;
             MTH_TrMatrixMul(&r, &t, (MTH_tt_TrMatrix*)fn_8006D108(other, 1, 1));
             child->SetMatrix(&r, 1, 1);
         }
@@ -255,8 +263,7 @@ extern "C" char* fn_800B2AE4(char* pc) {
 }
 
 // Sets the sight of the GRP owner; the owner's previous matrix is inverted first, children are re-expressed.
-// NONMATCHING: 99.9% register allocation of the local matrices
-extern "C" void fn_800B2BC0(void* grp_, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b) {
+extern "C" void fn_800B2BC0(void* grp_, MTH_tt_Vector3* a, MTH_tt_Vector3* b) {
     GRP* grp = (GRP*)grp_;
     MTH_tt_TrMatrix inv;
     MTH_TrMatrixInvert(&inv, (MTH_tt_TrMatrix*)fn_8006D108(grp->obj, 1, 1));
@@ -280,8 +287,7 @@ extern "C" char* fn_800B2C58(char* pc) {
 }
 
 // Banking set: same shape as the sight set.
-// NONMATCHING: 99.9% register allocation of the local matrices
-extern "C" void fn_800B2D3C(void* grp_, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b) {
+extern "C" void fn_800B2D3C(void* grp_, MTH_tt_Vector3* a, MTH_tt_Vector3* b) {
     GRP* grp = (GRP*)grp_;
     MTH_tt_TrMatrix inv;
     MTH_TrMatrixInvert(&inv, (MTH_tt_TrMatrix*)fn_8006D108(grp->obj, 1, 1));
@@ -305,7 +311,7 @@ extern "C" char* fn_800B2DD4(char* pc) {
 }
 
 // Propagates a changed owner matrix to the children: child = child_matrix * a * b (a = inverse of the old owner).
-// NONMATCHING: 95.4% local matrix stack layout
+// NONMATCHING: 95.6% the target keeps &list in r31 (one addi, two mr) for the init and fill calls; ours recomputes it
 void GRP_UpdateElementMatrix(MTH_tt_TrMatrix* a, MTH_tt_TrMatrix* b, GRP* grp) {
     TOOarr list;
     fn_80025028(&list);
@@ -318,8 +324,8 @@ void GRP_UpdateElementMatrix(MTH_tt_TrMatrix* a, MTH_tt_TrMatrix* b, GRP* grp) {
     for (unsigned long i = 0; i < list.count; i++) {
         OBJ* child = *(OBJ**)((char*)list.data + i * list.stride);
         if (child != 0 && GRP_b_SkipElementDueToHierarchy(child, grp) == 0) {
-            MTH_tt_TrMatrix out;
             MTH_tt_TrMatrix t;
+            MTH_tt_TrMatrix out;
             MTH_TrMatrixMul(&t, (MTH_tt_TrMatrix*)fn_8006D108(child, 1, 1), a);
             MTH_TrMatrixMul(&out, &t, b);
             child->SetMatrix(&out, 1, 1);
@@ -348,8 +354,7 @@ extern "C" char* fn_800B30A4(char* pc) {
 }
 
 // Horizon set (same as the sight set, through the horizon axis).
-// NONMATCHING: 99.9% register allocation of the local matrices
-extern "C" void fn_800B300C(void* grp_, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b) {
+extern "C" void fn_800B300C(void* grp_, MTH_tt_Vector3* a, MTH_tt_Vector3* b) {
     GRP* grp = (GRP*)grp_;
     MTH_tt_TrMatrix inv;
     MTH_TrMatrixInvert(&inv, (MTH_tt_TrMatrix*)fn_8006D108(grp->obj, 1, 1));

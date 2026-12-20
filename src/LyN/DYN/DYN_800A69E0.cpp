@@ -104,6 +104,9 @@ struct DYN {
     static DYN* spo_GetNewDYNInstance(OBJ* o, MDF* m);
 };
 
+// Paired-single vector copy through a compiler-allocated temporary (the target keeps its own floats in f0).
+#define DYN_M_VecCopyT(d, s) { register MTH_tt_Vector3* _d = (d); register const MTH_tt_Vector3* _s = (s); register float _t; asm { psq_l _t, 0(_s), 0, 0; psq_st _t, 0(_d), 0, 0; psq_l _t, 8(_s), 1, 0; psq_st _t, 8(_d), 1, 0 } }
+
 extern "C" void* fn_8001CBD8(void* heap, unsigned long size);
 extern "C" void* fn_800404E8(void* heap, void* p, unsigned long size);
 extern "C" void fn_800403C4(void* heap, void* p);
@@ -134,6 +137,7 @@ unsigned char* MTH_pu8_LoadSphereFromBuffer(MTH_tt_Sphere* s, unsigned char* p);
 unsigned char* MTH_pu8_LoadEllipseFromBuffer(MTH_tt_Ellipse* e, unsigned char* p);
 unsigned char* MTH_pu8_LoadBoxFromBuffer(MTH_tt_Box* b, unsigned char* p);
 void MTH_Vec3Add(MTH_tt_Vector3* d, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
+inline MTH_tt_Vector3* OBJ_WorldPos(OBJ* o) { return &fn_8006D108(o, 1, 1)->pos; }
 extern void* lbl_8054DD80;
 extern ViD* lbl_8054DD84;
 extern char lbl_804A807C[];                                    // DYN heap
@@ -141,27 +145,24 @@ extern float lbl_8054F158;                                     // FLT_MAX (initi
 
 // ---------------------------------------------------------------------------------------------
 
-// NONMATCHING: 97.9% target keeps the shape type read as lbzx and re-derives the record pointer in each case; logic verified
 float DYN::f32_GetSize(long i) {
     if (i >= nShapes) return -1.0f;
     float dflt = -1.0f;
-    unsigned char* base = (unsigned char*)shapes;
-    unsigned long off = i * 0x28;
-    switch (base[off]) {
+    switch (shapes[i].type) {
     case 0:
-        return *(float*)(base + i * 0x28 + 0x10);
+        return shapes[i].v[0];
     case 1: {
-        DYN_Shape_* s = (DYN_Shape_*)(base + i * 0x28);
-        float d0 = s->v[3] - s->v[0];
-        float d1 = s->v[4] - s->v[1];
-        float d2 = s->v[5] - s->v[2];
-        float m = (float)__fsel(d0 - d1, d0, d1);
+        float d0 = shapes[i].v[3] - shapes[i].v[0];
+        float d1 = shapes[i].v[4] - shapes[i].v[1];
+        float d2 = shapes[i].v[5] - shapes[i].v[2];
+        double md = __fsel(d0 - d1, d0, d1);
+        float m = (float)md;
         return (float)__fsel(m - d2, m, d2);
     }
     case 2: {
-        DYN_Shape_* s = (DYN_Shape_*)(base + i * 0x28);
-        float m = (float)__fsel(s->v[0] - s->v[1], s->v[0], s->v[1]);
-        return (float)__fsel(m - s->v[2], m, s->v[2]);
+        double md = __fsel(shapes[i].v[0] - shapes[i].v[1], shapes[i].v[0], shapes[i].v[1]);
+        float m = (float)md;
+        return (float)__fsel(m - shapes[i].v[2], m, shapes[i].v[2]);
     }
     }
     return dflt;
@@ -185,33 +186,36 @@ extern "C" long fn_800A79D0(DYN* d) {
 
 // ---------------------------------------------------------------------------------------------
 
-// NONMATCHING: 92.8% register allocation and vector-copy registers (f0 vs f1) differ
+// NONMATCHING: 99.7% register numbers only: the loop-invariant constant 1 (r->took = 1) takes r28 and the report offset r27, the target the reverse
 extern "C" long fn_800A6AB0(DYN* self, long idx, MTH_tt_Vector3* sizeV, MTH_tt_Vector3* posV) {
-    float size = self->f32_GetSize(idx);
-    MTH_tt_Vector3 sizeAll;
-    fn_80017540(&sizeAll, size, size, size);
     MTH_tt_Vector3 oldPos;
+    MTH_tt_Vector3 sizeAll;
+    MTH_tt_Vector3 savedPos;
+    float size = self->f32_GetSize(idx);
+    fn_80017540(&sizeAll, size, size, size);
     self->GetLocalPos(idx, &oldPos);
     self->SetSize(idx, sizeV);
     self->SetLocalPos(idx, posV);
     float f31 = sizeV->x - size;
-    MTH_tt_Vector3 savedPos;
-    MTH_M_VecCopy(&savedPos, &fn_8006D108(self->obj, 1, 1)->pos);
+    OBJ_Mat_* m0 = fn_8006D108(self->obj, 1, 1);
+    DYN_M_VecCopyT(&savedPos, &m0->pos);
     unsigned long n = 0;
     unsigned long flags = 0x10;
     while (n < self->maxPush) {
         self->prevCount = self->reportCount;
         fn_800A5568(self, 0, 0, &flags);
         long prev = self->prevCount;
-        if (self->reportCount == prev) return 1;
+        if ((unsigned long)self->reportCount == (unsigned long)prev) return 1;
+        long off;
+        DYN_tt_Report_* r;
         long best = -1;
         float bestD = lbl_8054F158;
         if (flags & 1) {
-            for (long k = prev; k < self->reportCount; k++) {
-                DYN_tt_Report_* r = &self->reports[k];
-                if (r->flags & 0x80000000) {
+            off = prev * 0xe8;
+            for (long k = prev; k < self->reportCount; k++, off += 0xe8) {
+                if (((DYN_tt_Report_*)((char*)self->reports + off))->flags & 0x80000000) {
                     MTH_tt_Vector3 t;
-                    fn_80010CE0(&t, &r->pos, &fn_8006D108(self->obj, 1, 1)->pos);
+                    fn_80010CE0(&t, &((DYN_tt_Report_*)((char*)self->reports + off))->pos, OBJ_WorldPos(self->obj));
                     float mag = PSVECMag(&t);
                     if (mag < bestD) {
                         bestD = mag;
@@ -221,15 +225,15 @@ extern "C" long fn_800A6AB0(DYN* self, long idx, MTH_tt_Vector3* sizeV, MTH_tt_V
             }
         }
         if (best == -1) return 1;
-        DYN_tt_Report_* r = &self->reports[best];
+        r = &self->reports[best];
         MTH_tt_Vector3 d;
-        fn_80010CE0(&d, &r->pos, &fn_8006D108(self->obj, 1, 1)->pos);
+        fn_80010CE0(&d, &r->pos, OBJ_WorldPos(self->obj));
         fn_80033584(&d, &d);
         fn_80015FD4(&d, &d, f31);
-        MTH_Vec3Add(&d, &fn_8006D108(self->obj, 1, 1)->pos, &d);
+        MTH_Vec3Add(&d, OBJ_WorldPos(self->obj), &d);
         self->obj->SetMatrixTranslation(&d, 1, 1);
         OBJ_Mat_* m = fn_8006D108(self->obj, 1, 1);
-        MTH_M_VecCopy(&self->obj->pt_GetMatrixOld()->pos, &m->pos);
+        DYN_M_VecCopyT(&self->obj->pt_GetMatrixOld()->pos, &m->pos);
         n += 1;
         r->took = 1;
     }
@@ -239,18 +243,19 @@ extern "C" long fn_800A6AB0(DYN* self, long idx, MTH_tt_Vector3* sizeV, MTH_tt_V
     return 0;
 }
 
-// NONMATCHING: 92.8% register allocation and vector-copy registers (f0 vs f1) differ
+// NONMATCHING: 99.7% register numbers only: the loop-invariant constant 1 (r->took = 1) takes r28 and the report offset r27, the target the reverse
 extern "C" long fn_800A6D60(DYN* self, long idx, MTH_tt_Vector3* sizeV, MTH_tt_Vector3* posV) {
-    float size = self->f32_GetSize(idx);
-    MTH_tt_Vector3 sizeAll;
-    fn_80017540(&sizeAll, size, size, size);
     MTH_tt_Vector3 oldPos;
+    MTH_tt_Vector3 sizeAll;
+    MTH_tt_Vector3 savedPos;
+    float size = self->f32_GetSize(idx);
+    fn_80017540(&sizeAll, size, size, size);
     self->GetLocalPos(idx, &oldPos);
     self->SetSize(idx, sizeV);
     self->SetLocalPos(idx, posV);
     float f31 = sizeV->x - size;
-    MTH_tt_Vector3 savedPos;
-    MTH_M_VecCopy(&savedPos, &fn_8006D108(self->obj, 1, 1)->pos);
+    OBJ_Mat_* m0 = fn_8006D108(self->obj, 1, 1);
+    DYN_M_VecCopyT(&savedPos, &m0->pos);
     unsigned long n = 0;
     unsigned long flags = 0x10;
     self->reportCount = 0;
@@ -258,15 +263,17 @@ extern "C" long fn_800A6D60(DYN* self, long idx, MTH_tt_Vector3* sizeV, MTH_tt_V
         self->prevCount = self->reportCount;
         fn_800A5568(self, 0, 0, &flags);
         long prev = self->prevCount;
-        if (self->reportCount == prev) break;
+        if ((unsigned long)self->reportCount == (unsigned long)prev) break;
+        long off;
+        DYN_tt_Report_* r;
         long best = -1;
         float bestD = lbl_8054F158;
         if (flags & 1) {
-            for (long k = prev; k < self->reportCount; k++) {
-                DYN_tt_Report_* r = &self->reports[k];
-                if (r->flags & 0x80000000) {
+            off = prev * 0xe8;
+            for (long k = prev; k < self->reportCount; k++, off += 0xe8) {
+                if (((DYN_tt_Report_*)((char*)self->reports + off))->flags & 0x80000000) {
                     MTH_tt_Vector3 t;
-                    fn_80010CE0(&t, &r->pos, &fn_8006D108(self->obj, 1, 1)->pos);
+                    fn_80010CE0(&t, &((DYN_tt_Report_*)((char*)self->reports + off))->pos, OBJ_WorldPos(self->obj));
                     float mag = PSVECMag(&t);
                     if (mag < bestD) {
                         bestD = mag;
@@ -276,15 +283,15 @@ extern "C" long fn_800A6D60(DYN* self, long idx, MTH_tt_Vector3* sizeV, MTH_tt_V
             }
         }
         if (best == -1) break;
-        DYN_tt_Report_* r = &self->reports[best];
+        r = &self->reports[best];
         MTH_tt_Vector3 d;
-        fn_80010CE0(&d, &r->pos, &fn_8006D108(self->obj, 1, 1)->pos);
+        fn_80010CE0(&d, &r->pos, OBJ_WorldPos(self->obj));
         fn_80033584(&d, &d);
         fn_80015FD4(&d, &d, f31);
-        MTH_Vec3Add(&d, &fn_8006D108(self->obj, 1, 1)->pos, &d);
+        MTH_Vec3Add(&d, OBJ_WorldPos(self->obj), &d);
         self->obj->SetMatrixTranslation(&d, 1, 1);
         OBJ_Mat_* m = fn_8006D108(self->obj, 1, 1);
-        MTH_M_VecCopy(&self->obj->pt_GetMatrixOld()->pos, &m->pos);
+        DYN_M_VecCopyT(&self->obj->pt_GetMatrixOld()->pos, &m->pos);
         n += 1;
         r->took = 1;
     }
@@ -294,7 +301,6 @@ extern "C" long fn_800A6D60(DYN* self, long idx, MTH_tt_Vector3* sizeV, MTH_tt_V
     return n != self->maxPush;
 }
 
-// NONMATCHING: 98.4% argument order of the pos pointer in the report distance call; logic verified
 extern "C" long fn_800A7014(DYN* self) {
     OBJ_Mat_* m = fn_8006D108(self->obj, 1, 1);
     MTH_tt_Vector3 pos;
@@ -318,7 +324,7 @@ extern "C" long fn_800A7014(DYN* self) {
         for (long k = prev; k < self->reportCount; k++, off += 0xe8) {
             if (((DYN_tt_Report_*)((char*)self->reports + off))->flags & 0x80000000) {
                 MTH_tt_Vector3 t;
-                fn_80010CE0(&t, &((DYN_tt_Report_*)((char*)self->reports + off))->pos, &fn_8006D108(self->obj, 1, 1)->pos);
+                fn_80010CE0(&t, &((DYN_tt_Report_*)((char*)self->reports + off))->pos, OBJ_WorldPos(self->obj));
                 float mag = PSVECMag(&t);
                 if (mag < bestD) {
                     bestD = mag;
@@ -419,11 +425,12 @@ DYN_tt_Report_* DYN::FindAdjacentTookReport(DYN_tt_Report_* a, DYN_tt_Report_* b
     return prev;
 }
 
-// NONMATCHING: 95.7% register allocation in the removal loop
 void DYN::CleanDyingCOBFromReportList() {
-    if (!reports) return;
-    DYN_tt_Report_* last = reports + (reportCount - 1);
-    for (DYN_tt_Report_* p = last; p >= reports; p--) {
+    DYN_tt_Report_* p;
+    DYN_tt_Report_* base = reports;
+    if (!base) return;
+    DYN_tt_Report_* last = base + (reportCount - 1);
+    for (p = last; p >= base; p--) {
         if (p->obj->vf2()) {
             if (p->took) {
                 tookCount -= 1;
@@ -453,7 +460,6 @@ extern "C" DYN_tt_Report_* fn_800A76DC(DYN* self, DYN_tt_Report_* rep) {
     return dst;
 }
 
-// NONMATCHING: 92.4% realloc branch layout (not analysed in detail)
 void DYN::AddUncol(OBJ* o) {
     if (!o) return;
     if (uncol == 0) {
@@ -462,46 +468,38 @@ void DYN::AddUncol(OBJ* o) {
     } else if (uncolCount % 5 == 0) {
         uncol = (OBJ**)fn_800404E8(lbl_804A807C, uncol, (uncolCount + 5) * 4);
     }
-    uncol[uncolCount] = o;
-    uncolCount += 1;
+    uncol[uncolCount++] = o;
 }
 
-// NONMATCHING: 96.5% null-list test emitted as beqlr (target bne + blr)
 void DYN::RemoveUncol(OBJ* o) {
-    if (!o) return;
     unsigned long n;
-    OBJ** list = uncol;
-    if (list != 0) {
-        n = uncolCount;
-        for (unsigned long k = 0; k < n; k++) {
-            if (list[k] == o) {
-                if (k != n - 1) list[k] = list[n - 1];
-                uncolCount -= 1;
-                return;
-            }
+    OBJ** list;
+    if (o == 0 || (list = uncol) == 0) return;
+    n = uncolCount;
+    for (unsigned long k = 0; k < n; k++) {
+        if (list[k] == o) {
+            if (k != n - 1) list[k] = list[n - 1];
+            uncolCount -= 1;
+            return;
         }
     }
 }
 
-// NONMATCHING: 99.8% early-return block shared differently (o==0 jumps to the list-null block)
 extern "C" long fn_800A78B8(DYN* self, OBJ* o) {
-    if (o != 0) {
-        OBJ** list = self->uncol;
-        if (list == 0) return 0;
-        unsigned long n = self->uncolCount;
-        for (unsigned long i = 0; i < n; i++) {
-            if (list[i] == o) return 1;
-        }
+    OBJ** list;
+    if (o == 0 || (list = self->uncol) == 0) return 0;
+    unsigned long n = self->uncolCount;
+    for (unsigned long i = 0; i < n; i++) {
+        if (list[i] == o) return 1;
     }
     return 0;
 }
 
-// NONMATCHING: 92.9% register allocation and early-return layout (not analysed in detail)
 DYN_tt_Report_* DYN::pt_GetReport(unsigned long a, unsigned long b) {
     if (!reports) return 0;
-    long idx = head;
-    if (idx == -1) return 0;
-    while (idx != -1) {
+    unsigned long idx = head;
+    if (idx == 0xFFFFFFFF) return 0;
+    while (idx != 0xFFFFFFFF) {
         DYN_tt_Report_* r = &reports[idx];
         if (r->flags & b) {
             if (--a == 0xFFFFFFFF) {
@@ -514,21 +512,30 @@ DYN_tt_Report_* DYN::pt_GetReport(unsigned long a, unsigned long b) {
     return 0;
 }
 
-// NONMATCHING: 90.7% target passes an unset r5 to b_OBJCanApply; we pass 0
+inline MTH_tt_Vector3* OBJ_OldPos(OBJ* o) { return &o->pt_GetMatrixOld()->pos; }
+
+// NONMATCHING: 98.2% the target keeps the return flag and the cached obj pointer in separate saved registers
+// (r29 / r30; ours shares one, so every register after r28 is shifted); b_OBJCanApply ignores its second argument:
+// the original passes whatever r5 holds (never set), written here as an unset local.
 long DYN::RegisterToSnPIfApplyable() {
+    OBJ* o;
+    SnP_Reference* r;
     long ret = 0;
-    long ok = lbl_8054DD84->b_OBJCanApply(obj, 0);
+    unsigned char* unset;
+    long ok = lbl_8054DD84->b_OBJCanApply(obj, unset);
     if (ok && snpRef == 0) {
         snpRef = SnP_Manager::po_GetManager()->po_GetSnP(0)->po_GetFreeReference();
-        if (obj->flags & 0x08000000) fn_801109FC(obj, 1, 1);
-        snpRef->SetPosOffset(&obj->m0->pos);
-        snpRef->SetOldPosOffset(&obj->pt_GetMatrixOld()->pos);
+        o = obj;
+        if (o->flags & 0x08000000) fn_801109FC(o, 1, 1);
+        snpRef->SetPosOffset(&o->m0->pos);
+        snpRef->SetOldPosOffset(OBJ_OldPos(obj));
         snpRef->obj = obj;
         snpRef->dyn = this;
         ret = 1;
     }
     if (!ok && snpRef) {
-        SnP_Manager::po_GetManager()->po_GetSnP(0)->DestroyRef(snpRef, 0);
+        r = snpRef;
+        SnP_Manager::po_GetManager()->po_GetSnP(0)->DestroyRef(r, 0);
         snpRef = 0;
     }
     return ret;

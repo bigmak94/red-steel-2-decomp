@@ -30,50 +30,50 @@ extern BIG* lbl_8054DD80;
 extern void* lbl_8054DD84;
 
 // ---- 0x800CB420: SP::AfterLoading()
-// NONMATCHING: 99.6% register allocation only (loop counters and index registers swapped); logic verified
 void SP::AfterLoading() {
     unsigned long sp8;
+    unsigned long i, v;
     flags = flags | 0x80;
     if (key != 0) {
         sp8 = key;
         LOA_ResolveKey(lbl_8054DD80, &sp8, 0, 0);
         if (sp8 != 0) {
-            for (unsigned long i = 0; i < count24; i++) {
-                unsigned long v = remap[i];
+            for (i = 0; i < count24; i++) {
+                v = remap[i];
                 if (v < ((LOA_ResMap*)sp8)->count) {
                     remap[i] = ((LOA_ResMap*)sp8)->table[v];
                 } else {
                     remap[i] = 0;
                 }
             }
-            for (unsigned long j = 0; j < count2C; j++) {
-                for (unsigned long k = 0; k < recs[j].count; k++) {
-                    unsigned long v = recs[j].entries[k].key;
+            for (i = 0; i < count2C; i++) {
+                for (unsigned long k = 0; k < recs[i].count; k++) {
+                    v = recs[i].entries[k].key;
                     if (v < ((LOA_ResMap*)sp8)->count) {
-                        recs[j].entries[k].key = ((LOA_ResMap*)sp8)->table[v];
+                        recs[i].entries[k].key = ((LOA_ResMap*)sp8)->table[v];
                     } else {
-                        recs[j].entries[k].key = 0;
+                        recs[i].entries[k].key = 0;
                     }
                 }
             }
             return;
         }
-        for (unsigned long i = 0; i < count24; i++) {
+        for (i = 0; i < count24; i++) {
             remap[i] = 0;
         }
-        for (unsigned long j = 0; j < count2C; j++) {
-            for (unsigned long k = 0; k < recs[j].count; k++) {
-                recs[j].entries[k].key = 0;
+        for (i = 0; i < count2C; i++) {
+            for (unsigned long k = 0; k < recs[i].count; k++) {
+                recs[i].entries[k].key = 0;
             }
         }
         return;
     }
-    for (unsigned long i = 0; i < count24; i++) {
+    for (i = 0; i < count24; i++) {
         fn_80137B4C(lbl_8054DD84, lbl_8054DD80, &remap[i], 0, 0);
     }
-    for (unsigned long j = 0; j < count2C; j++) {
-        for (unsigned long k = 0; k < recs[j].count; k++) {
-            fn_80137B4C(lbl_8054DD84, lbl_8054DD80, &recs[j].entries[k], 0, 0);
+    for (i = 0; i < count2C; i++) {
+        for (unsigned long k = 0; k < recs[i].count; k++) {
+            fn_80137B4C(lbl_8054DD84, lbl_8054DD80, &recs[i].entries[k], 0, 0);
         }
     }
 }

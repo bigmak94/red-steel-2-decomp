@@ -306,62 +306,70 @@ unsigned long* SCR_eval_KEYWORD_dynarray_free(unsigned long* pc) {
 }
 
 // NONMATCHING: 95% register allocation of pc/size/this
-extern "C" unsigned long* fn_800D73D4(unsigned long* pc) {
-    unsigned long size = pc[1];
-    void* src = fn_800CC538(size);
-    SCR_DynArr_* d = (SCR_DynArr_*)lbl_8054DE1C[lbl_8054DE24 - 1];
-    if (d->count == d->cap / size) {
-        unsigned long g = 100;
-        if (d->gran != 0) g = d->gran;
-        d->cap = d->cap + g * size;
-        d->data = (char*)fn_800404E8(lbl_804A807C, d->data, d->cap);
-    }
-    memcpy(d->data + d->count * size, src, size);
-    d->count = d->count + 1;
-    SCR_ResetStack();
-    return pc + 2;
-}
+extern "C" unsigned long* fn_800D73D4(unsigned long* pc) {
+    SCR_DynArr_* d;
+    void* src;
+    unsigned long size;
+    size = pc[1];
+    src = fn_800CC538(size);
+    d = (SCR_DynArr_*)lbl_8054DE1C[lbl_8054DE24 - 1];
+    if (d->count == d->cap / size) {
+        unsigned long g = d->gran != 0 ? d->gran : 100;
+        d->cap += g * size;
+        d->data = (char*)fn_800404E8(lbl_804A807C, d->data, d->cap);
+    }
+    memcpy(d->data + d->count * size, src, size);
+    d->count = d->count + 1;
+    SCR_ResetStack();
+    return pc + 2;
+}
 
 // NONMATCHING: 97% register allocation
-extern "C" unsigned long* fn_800D749C(unsigned long* pc) {
-    unsigned long size = pc[1];
-    void* src = fn_800CC538(size);
-    unsigned long index = fn_8007E2C0();
-    SCR_DynArr_* d = (SCR_DynArr_*)lbl_8054DE1C[lbl_8054DE24 - 1];
-    if (index >= d->count) {
-        unsigned long g = 100;
-        if (d->gran != 0) g = d->gran;
-        d->cap = (index + g + 1) * size;
-        d->data = (char*)fn_800404E8(lbl_804A807C, d->data, d->cap);
-        while (d->count <= index) {
-            memcpy(d->data + d->count * size, src, size);
-            d->count = d->count + 1;
-        }
-    } else {
-        memcpy(d->data + index * size, src, size);
-    }
-    SCR_ResetStack();
-    return pc + 2;
-}
+extern "C" unsigned long* fn_800D749C(unsigned long* pc) {
+    SCR_DynArr_* d;
+    void* src;
+    unsigned long size;
+    unsigned long index;
+    size = pc[1];
+    src = fn_800CC538(size);
+    index = fn_8007E2C0();
+    d = (SCR_DynArr_*)lbl_8054DE1C[lbl_8054DE24 - 1];
+    if (index >= d->count) {
+        unsigned long g = d->gran != 0 ? d->gran : 100;
+        d->cap = (index + g + 1) * size;
+        d->data = (char*)fn_800404E8(lbl_804A807C, d->data, d->cap);
+        while (d->count <= index) {
+            memcpy(d->data + d->count * size, src, size);
+            d->count = d->count + 1;
+        }
+    } else {
+        memcpy(d->data + index * size, src, size);
+    }
+    SCR_ResetStack();
+    return pc + 2;
+}
 
 // NONMATCHING: 96% register allocation and the grow path order
-extern "C" unsigned long* fn_800D7590(unsigned long* pc) {
-    unsigned long size = pc[1];
-    void* src = fn_800CC538(size);
-    unsigned long index = fn_8007E2C0();
-    SCR_DynArr_* d = (SCR_DynArr_*)lbl_8054DE1C[lbl_8054DE24 - 1];
-    if (d->count == d->cap / size) {
-        unsigned long g = 100;
-        if (d->gran != 0) g = d->gran;
-        d->cap = d->cap + g * size;
-        d->data = (char*)fn_800404E8(lbl_804A807C, d->data, d->cap);
-    }
-    fn_802AB9F8(d->data + (index + 1) * size, d->data + index * size, size * (d->count - index));
-    memcpy(d->data + index * size, src, size);
-    d->count = d->count + 1;
-    SCR_ResetStack();
-    return pc + 2;
-}
+extern "C" unsigned long* fn_800D7590(unsigned long* pc) {
+    SCR_DynArr_* d;
+    void* src;
+    unsigned long size;
+    unsigned long index;
+    size = pc[1];
+    src = fn_800CC538(size);
+    index = fn_8007E2C0();
+    d = (SCR_DynArr_*)lbl_8054DE1C[lbl_8054DE24 - 1];
+    if (d->count == d->cap / size) {
+        unsigned long g = d->gran != 0 ? d->gran : 100;
+        d->cap += g * size;
+        d->data = (char*)fn_800404E8(lbl_804A807C, d->data, d->cap);
+    }
+    fn_802AB9F8(d->data + (index + 1) * size, d->data + index * size, size * (d->count - index));
+    memcpy(d->data + index * size, src, size);
+    d->count = d->count + 1;
+    SCR_ResetStack();
+    return pc + 2;
+}
 
 unsigned long* SCR_eval_KEYWORD_dynarray_getnum(unsigned long* pc) {
     SCR_DynArr_* d = (SCR_DynArr_*)fn_800CC538(0x14);

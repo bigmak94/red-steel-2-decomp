@@ -52,7 +52,7 @@ extern "C" void* fn_8012107C(void*, void*, void*, unsigned long); // MDF base du
 extern "C" void fn_801210A4(void*);                              // MDF base reset
 extern "C" void fn_801217E8(void*, void*);
 extern "C" long fn_801216E8(void*, void*, void*);
-extern "C" long fn_802AE468(unsigned long);                      // rand, 0..32767
+extern "C" long fn_802AE468();                                    // rand, 0..32767 (takes no argument)
 extern "C" unsigned long* fn_802CC540(long);                     // current context
 extern "C" void* fn_800400DC(void*, unsigned long, void*);       // pool allocation
 extern "C" void fn_800403C4(void*, void*);                       // heap free
@@ -60,10 +60,20 @@ extern "C" void* fn_8003101C(void*, void*, void**, long, long, long);
 extern "C" unsigned long fn_8002CCDC(void**, long, long, long);
 extern "C" float fn_8002CE54(void**, long, long);
 extern "C" long fn_8002CD98(void**, long, long);
-extern "C" long fn_8002C964(void**, long, long);
+extern "C" unsigned char fn_8002C964(void**, long, long);
 extern "C" void fn_80172A68();
 
-// NONMATCHING: 94% constructor: one extra li of the id constant (0x2D used by sth and fn_802AE468)
+// Virtual slots of a GRI used by the code below (real class with filler virtuals: the call loads the vptr into r12).
+struct GRI_VCalls {
+    virtual void Destroy(long);                                  // slot 0, vtable +0x08 (deleting destructor)
+    virtual void f1(); virtual void f2(); virtual void f3(); virtual void f4();
+    virtual void f5(); virtual void f6(); virtual void f7(); virtual void f8(); virtual void f9();
+    virtual void f10(); virtual void f11(); virtual void f12(); virtual void f13(); virtual void f14();
+    virtual void f15(); virtual void f16(); virtual void f17(); virtual void f18(); virtual void f19();
+    virtual void f20(); virtual void f21(); virtual void f22(); virtual void f23(); virtual void f24();
+    virtual void* Duplicate(void* owner, void* m);               // slot 25, vtable +0x6C
+};
+
 // ---- 0x80172654: GRI constructor (returns self)
 extern "C" GRI* fn_80172654(GRI* self) {
     fn_80120F20(self);
@@ -75,34 +85,31 @@ extern "C" GRI* fn_80172654(GRI* self) {
     self->f2c = 1;
     self->f30 = 0;
     self->b34 = 1;
-    long r = fn_802AE468(0x2D);
+    long r = fn_802AE468();
     self->f38 = -1;
+    self->self5c = self;
     self->f3c = fn_80172A68;
+    self->f54 = 0x20;
     self->f40 = 3;
     self->f44 = 0;
     self->f48 = 0;
     self->f4c = 0;
     self->f50 = 0;
-    self->f54 = 0x20;
-    self->self5c = self;
     self->b35 = (unsigned char)(255.0 * ((double)r / 32767.0));
     return self;
 }
 
-// NONMATCHING: 68% target lays out the pooled-allocation block as beq + b (not if-else); logic verified
-// NONMATCHING: 97% outer if laid out as beq+b (logic verified)
 // ---- 0x80172730: GRI factory: takes a pooled instance when g is 0, stores value in +0x18
+// (the target's beq + b layout is the ternary form; the allocation is one comma expression, not an inline helper:
+//  a helper made this function small enough for the thunk and the loader to inline it)
 extern "C" GRI* fn_80172730(unsigned long value, GRI* g) {
-    if (g == 0) {
-        unsigned long* cur = fn_802CC540(0);
-        char* hp = lbl_804A807C;
-        unsigned long k = cur != 0 ? cur[*(unsigned long*)(hp + 0x388)] : 0;
-        void* pool = *(void**)(hp + k * 0x2C + 0x3C);
-        g = (GRI*)fn_800400DC(hp, 0x60, pool);
-        if (g != 0) {
-            g = fn_80172654(g);
-        }
-    }
+    unsigned long* cur;
+    char* hp;
+    unsigned long k;
+    void* pool;
+    g = g ? g : (cur = fn_802CC540(0), hp = lbl_804A807C, k = cur != 0 ? cur[*(unsigned long*)(hp + 0x388)] : 0,
+                 pool = *(void**)(hp + k * 0x2C + 0x3C), g = (GRI*)fn_800400DC(hp, 0x60, pool),
+                 (g != 0 ? (g = fn_80172654(g)) : 0), g);
     g->value = value;
     return g;
 }
@@ -112,14 +119,13 @@ extern "C" GRI* fn_801727C4(void*, unsigned long value, GRI* g) {
     return fn_80172730(value, g);
 }
 
-// NONMATCHING: 93% vtable pointer reloaded later in the target (lwz r12,0(r3) after the arg setup)
 // ---- 0x801727D0: on the zero flag, unregister from the ViD and destroy through the virtual slot
 extern "C" void fn_801727D0(GRI* self, unsigned long a, unsigned long b) {
     if (b == 0) {
         ((ViD*)lbl_8054DD84)->DelCallback((MDF*)self);
         fn_80120F5C(self, a, b);
         if (a != 0 && self != 0) {
-            ((void (*)(void*, long))(*(void***)self)[2])(self, 1);
+            ((GRI_VCalls*)self)->Destroy(1);
         }
     }
 }
@@ -132,17 +138,16 @@ extern "C" GRI* fn_8017284C(GRI* self, short n) {
     return self;
 }
 
-// NONMATCHING: 99% one instruction scheduling difference in the field copies
 // ---- 0x8017289C: duplicate: new instance through the virtual slot 0x6C, then copy the state
 extern "C" GRI* fn_8017289C(GRI* self, void* owner, unsigned long flags, void* m) {
-    GRI* dst = (GRI*)((void* (*)(void*, void*, void*))(*(void***)self)[27])(self, owner, m);
+    GRI* dst = (GRI*)((GRI_VCalls*)self)->Duplicate(owner, m);
     unsigned long rv = (unsigned long)fn_8012107C(self, owner, dst, flags);
     dst->f20 = self->f20;
     dst->f24 = self->f24;
     dst->f28 = self->f28;
     dst->f30 = self->f30;
     dst->b34 = self->b34;
-    dst->b35 = (unsigned char)(255.0 * ((double)fn_802AE468(rv) / 32767.0));
+    dst->b35 = (unsigned char)(255.0 * ((double)fn_802AE468() / 32767.0));
     dst->f38 = self->f38;
     return dst;
 }
@@ -188,7 +193,6 @@ extern "C" void fn_80172A64() {}
 // ---- 0x80172A68: empty (callback stored in the constructor)
 extern "C" void fn_80172A68() {}
 
-// NONMATCHING: 97% addis/subi scheduling of the (u16)(count - k) compares
 // ---- 0x80172A6C: loader: reads a GRI from the stream cursor, then the header-dependent fields
 extern "C" GRI* fn_80172A6C(GRI_Src* s) {
     void* cur;
@@ -201,7 +205,7 @@ extern "C" GRI* fn_80172A6C(GRI_Src* s) {
     cur = (void*)fn_801216E8(g, cur, s->f4);
     if (cur == 0) {
         if (g != 0) {
-            ((void (*)(void*, long))(*(void***)g)[2])(g, 1);
+            ((GRI_VCalls*)g)->Destroy(1);
         }
         return 0;
     }
@@ -214,7 +218,7 @@ extern "C" GRI* fn_80172A6C(GRI_Src* s) {
     if (g->n > 2) {
         g->b34 = fn_8002C964((void**)&cur, 2, 0);
     }
-    if ((unsigned short)(g->n - 4) <= 2) {
+    if ((unsigned short)(g->n + 0xFFFC) <= 2) {
         fn_8002CE54((void**)&cur, 2, 0);
         fn_8002CE54((void**)&cur, 2, 0);
         fn_8002CE54((void**)&cur, 2, 0);
@@ -224,7 +228,7 @@ extern "C" GRI* fn_80172A6C(GRI_Src* s) {
         fn_8002CE54((void**)&cur, 2, 0);
         fn_8002CE54((void**)&cur, 2, 0);
     }
-    if ((unsigned short)(g->n - 5) <= 1) {
+    if ((unsigned short)(g->n + 0xFFFB) <= 1) {
         fn_8002CCDC((void**)&cur, 2, 0, 0);
         fn_8002CCDC((void**)&cur, 2, 0, 0);
         fn_8002CE54((void**)&cur, 2, 0);
