@@ -23,6 +23,9 @@ struct BV_OOBox {
     void ToOOBox(MTH_tt_HVecBox&) const;
 };
 
+// Virtual dispatch on a pool item: vptr at +4, slot 1 (vtable +0xC) is the destructor taking a flags short.
+struct BV_PyramidV { unsigned long kind; virtual void vf0(); virtual void vf1(short flags); };
+
 struct BV_PlaneSet { unsigned char count; char pad1[3]; MTH_tt_Plane* planes; };          // 8 bytes
 struct BV_PlaneGroup { unsigned char count; char pad1[3]; MTH_tt_Plane* planes; unsigned long x8; };   // 12 bytes
 struct BV_VisibilityRegion { BV_PlaneSet* sets; BV_PlaneGroup* groups; unsigned char groupCount; };
@@ -44,8 +47,34 @@ template <class T> struct TOOdynpool {
         unsigned long used;         // 0x08
         char* items;                // 0x0C
         T* po_AllocItem();
+        int po_FreeItem(void* pv);
     };
 };
+
+// Return a pool item to its page's free list (sorted by index); 0 when the pointer is not inside this page.
+#pragma always_inline on
+template <class T> inline int TOOdynpool<T>::PoolHeader::po_FreeItem(void* pv) {
+    unsigned long off = (unsigned long)((char*)pv - items) / 0x1C;
+    if (off < capacity) {
+        if (freeHead == 0xFFFFFFFF || off < freeHead) {
+            *(unsigned long*)(items + off * 0x1C) = freeHead;
+            freeHead = off;
+        } else {
+            unsigned long prev = freeHead;
+            unsigned long cur = *(unsigned long*)(items + prev * 0x1C);
+            while (cur != 0xFFFFFFFF && cur < off) {
+                prev = cur;
+                cur = *(unsigned long*)(items + cur * 0x1C);
+            }
+            *(unsigned long*)(items + prev * 0x1C) = off;
+            *(unsigned long*)(items + off * 0x1C) = cur;
+        }
+        used = used - 1;
+        return 1;
+    }
+    return 0;
+}
+#pragma always_inline off
 
 struct BVP_Root {
     TOOdynpool<struct BV_Pyramid>::PoolHeader** pages;   // 0x00 page pointers
@@ -77,7 +106,7 @@ extern "C" void fn_800403C4(void* heap, void* p);
 extern "C" unsigned long* fn_802CC540(long key);
 extern "C" void fn_800068C0(const char* msg, ...);
 extern "C" void* memcpy(void* d, const void* s, unsigned long n);
-extern "C" void __ct__10BV_PyramidFRC10BV_Pyramid(void* self, const void* src);
+extern "C" void* __ct__10BV_PyramidFRC10BV_Pyramid(void* self, const void* src);
 extern "C" void fn_800192C4(BVP_Root* root, unsigned long n);
 extern "C" long fn_80019304(BVP_Root* root, unsigned long cap);
 
@@ -121,7 +150,7 @@ void BV_OOBox::ToOOBox(BV_OOBox& out) const {
 }
 
 // 0x80018F50: min/max box from centre and size.
-// NONMATCHING: 92.3% the second half of the psq copy is interleaved with the call setup in the target (logic verified)
+// NONMATCHING: 92.3% the target schedules the second psq_l after the call-argument setup, ours before it (logic verified)
 void BV_OOBox::ToOOBox(MTH_tt_Box& out) const {
     MTH_M_VecCopy(&out.center, &center);
     MTH_Vec3Add(&out.hi, &center, &size);
@@ -151,28 +180,7 @@ struct BV_Pyramid : BV_BoundingVolume {
         unsigned long i = 0;
         while (i < root->count) {
             TOOdynpool<BV_Pyramid>::PoolHeader* page = root->pages[i];
-            unsigned long off = (unsigned long)((char*)pv - page->items) / 0x1C;
-            int ok;
-            if (off < page->capacity) {
-                ok = 1;
-                if (page->freeHead == 0xFFFFFFFF || off < page->freeHead) {
-                    *(unsigned long*)(page->items + off * 0x1C) = page->freeHead;
-                    page->freeHead = off;
-                } else {
-                    unsigned long prev = page->freeHead;
-                    unsigned long cur = *(unsigned long*)(page->items + prev * 0x1C);
-                    while (cur != 0xFFFFFFFF && cur < off) {
-                        prev = cur;
-                        cur = *(unsigned long*)(page->items + cur * 0x1C);
-                    }
-                    *(unsigned long*)(page->items + prev * 0x1C) = off;
-                    *(unsigned long*)(page->items + off * 0x1C) = cur;
-                }
-                page->used = page->used - 1;
-            } else {
-                ok = 0;
-            }
-            if (ok) {
+            if (page->po_FreeItem(pv)) {
                 if (page->used != 0) return;
                 TOOdynpool<BV_Pyramid>::PoolHeader* pg = root->pages[i];
                 if (pg != 0 && pg->used != 0) {
@@ -182,8 +190,7 @@ struct BV_Pyramid : BV_BoundingVolume {
                     while (j < pg->capacity) {
                         if (fh == 0xFFFFFFFF || j < fh) {
                             char* item = pg->items + bo;
-                            void* vp = *(void**)(item + 4);
-                            ((void (*)(void*, short))((void**)vp)[3])(item, -1);
+                            ((BV_PyramidV*)item)->vf1(-1);
                         } else {
                             fh = *(unsigned long*)(pg->items + fh * 0x1C);
                         }
@@ -220,7 +227,6 @@ BV_Pyramid::BV_Pyramid(const BV_Pyramid& src) : BV_BoundingVolume(3) {
 }
 
 // 0x800190B0: destructor; the base destructor runs, the pool free is in operator delete.
-// NONMATCHING: 97.3% register allocation and block order in the inlined pool free (logic verified)
 BV_Pyramid::~BV_Pyramid() {
 }
 #pragma always_inline off
@@ -243,16 +249,13 @@ extern "C" long fn_80019304(BVP_Root* root, unsigned long cap) {
     return 1;
 }
 
-// 0x80019388: BV_Pyramid::po_Duplicate() const - allocate an item (new page when all are full) and copy-construct.
-// NONMATCHING: 93.4% branch layout of the found path and item register kept across the page grow (logic verified)
-extern "C" BV_Pyramid* fn_80019388(const BV_Pyramid* self) {
-    BVP_Root* root = (BVP_Root*)lbl_8054DB50;
+// TOOdynpool<BV_Pyramid>::po_AllocItem(): first free item of any page, else grow the pool by one page (inlined below).
+inline __attribute__((always_inline)) BV_Pyramid* BVP_AllocItem(BVP_Root* root) {
     BV_Pyramid* item;
     unsigned long i;
     for (i = 0; i < root->count; i++) {
         item = (BV_Pyramid*)root->pages[i]->po_AllocItem();
-        if (!item) continue;
-        goto found;
+        if (item) return item;
     }
     {
         unsigned long align = root->align;
@@ -307,8 +310,14 @@ extern "C" BV_Pyramid* fn_80019388(const BV_Pyramid* self) {
             }
         }
     }
-found:
-    if (item) __ct__10BV_PyramidFRC10BV_Pyramid(item, self);
+    return item;
+}
+
+// 0x80019388: BV_Pyramid::po_Duplicate() const - allocate an item (new page when all are full) and copy-construct.
+// NONMATCHING: 96.9% saved-register numbering only (self/page index/offset); instructions and branch layout match (logic verified)
+extern "C" BV_Pyramid* fn_80019388(const BV_Pyramid* self) {
+    BV_Pyramid* item = BVP_AllocItem((BVP_Root*)lbl_8054DB50);
+    if (item) item = (BV_Pyramid*)__ct__10BV_PyramidFRC10BV_Pyramid(item, self);
     return item;
 }
 
@@ -339,11 +348,10 @@ extern "C" void fn_80019624(void* self) {
 }
 
 // 0x80019628: visibility test of the pyramid against a visibility region (0 = culled).
-// NONMATCHING: 97.4% register allocation and branch layout in the plane loops (logic verified)
+// NONMATCHING: 98.6% register numbering only (the target keeps this/m/vr in r30/r29/r28, we get vr in r30) (logic verified)
 long BV_Pyramid::b_InVisiRegion(const MTH_tt_TrMatrix& m, const BV_VisibilityRegion& vr, float f1,
                                 const MTH_tt_Plane& pl, float f2) const {
-    MTH_tt_Vector3 center, A, B, C;
-    BV_PlaneSet* sets = vr.sets;
+    MTH_tt_Vector3 center, C, A, B;
     BV_PlaneGroup* g;
     BV_PlaneGroup* gend;
     MTH_tt_Plane* p;
@@ -355,8 +363,8 @@ long BV_Pyramid::b_InVisiRegion(const MTH_tt_TrMatrix& m, const BV_VisibilityReg
     fn_80015FD4(&C, (const MTH_tt_Vector3*)m.m[1], dist);
 
     // pass 1: every plane of the first set
-    p = sets->planes;
-    pend = p + sets->count;
+    p = vr.sets->planes;
+    pend = p + vr.sets->count;
     for (; p < pend; p++) {
         float d1 = p->d + MTH_f32_Vec3DotProduct(&p->normal, &center);
         if (d1 > 0.0f) {

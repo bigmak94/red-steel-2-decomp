@@ -7,7 +7,7 @@
 
 #pragma dont_inline on
 
-struct MTH_tt_TrMatrix { MTH_tt_Matrix44 m; char pad[0x40]; MTH_tt_Vector3 pos; };
+struct MTH_tt_TrMatrix { MTH_tt_Matrix44 m; char pad[0x40]; MTH_tt_Vector3 pos; char pad2[4]; };   // 0x90 bytes: 8-aligned on the stack
 struct MTH_tt_Plane { MTH_tt_Vector3 normal; float d; };        // normal 0x00, d 0x0C
 struct MTH_tt_Sphere { MTH_tt_Vector3 center; float radius; };  // center 0x00, radius 0x0C
 struct MTH_tt_Box { MTH_tt_Vector3 c; MTH_tt_Vector3 mn; MTH_tt_Vector3 mx; };
@@ -62,11 +62,6 @@ float MTH_f32_Vec3DotProduct(const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
 void MTH_Vec3AbsEqual(MTH_tt_Vector3* v);
 void MTH_Matrix33MulTr(MTH_tt_Matrix44* out, const MTH_tt_Matrix44* a, const MTH_tt_Vector3* v, const MTH_tt_Matrix44* b);
 void MTH_TrMatrixInvert(MTH_tt_TrMatrix* d, const MTH_tt_TrMatrix* s);
-
-// Virtual dispatch by slot offset (vtable slot = vptr + 8 + 4*index; the offsets used here are 0x10, 0x40, 0x44).
-typedef void (*BVOO_Fn2)(const void* self, void* out);
-typedef void (*BVOO_Fn3)(const void* self, const void* tr, void* out);
-#define BVOO_Entry(self, off) (*(void* const*)((const char*)*(void* const*)((const char*)(self) + 4) + (off)))
 
 // out = transpose(3x3 of m) * v (the translation is added by the callers). Paired-single asm in the body.
 void MTH_Matrix44Vec3Transform(MTH_tt_Vector3* out, const MTH_tt_Matrix44* m, const MTH_tt_Vector3* v) {
@@ -168,11 +163,10 @@ bool BV_OOBox::b_Intersect(const MTH_tt_TrMatrix& tr, const MTH_tt_Box& box) con
     return true;
 }
 
-// NONMATCHING: 93% register allocation of the extent sums
 void BV_OOBox::ToAABox(const MTH_tt_TrMatrix& tr, MTH_tt_Box& box) const {
     MTH_Matrix44Vec3Transform(&box.c, &tr.m, &center);
     MTH_Vec3Add(&box.c, &box.c, &tr.pos);
-    MTH_tt_Vector3 e0, e1, e2, ext;
+    MTH_tt_Vector3 ext, e0, e1, e2;
     fn_80015FD4(&e0, (const MTH_tt_Vector3*)tr.m.m[0], size.x);
     fn_80015FD4(&e1, (const MTH_tt_Vector3*)tr.m.m[1], size.y);
     fn_80015FD4(&e2, (const MTH_tt_Vector3*)tr.m.m[2], size.z);
@@ -181,15 +175,24 @@ void BV_OOBox::ToAABox(const MTH_tt_TrMatrix& tr, MTH_tt_Box& box) const {
     MTH_Vec3AbsEqual(&e2);
     MTH_Vec3Add(&ext, &e0, &e1);
     MTH_Vec3Add(&ext, &ext, &e2);
-    MTH_M_VecCopy(&box.c, &box.c);
+    {   // paired-single copy of the centre onto itself (a no-op in the original); plain C: box.c = box.c
+        register const MTH_tt_Vector3* _s = &box.c;
+        register MTH_tt_Vector3* _d = &box.c;
+        register float xy, z;
+        asm {
+            psq_l xy, 0(_s), 0, 0
+            psq_l z, 8(_s), 1, 0
+            psq_st xy, 0(_d), 0, 0
+            psq_st z, 8(_d), 1, 0
+        }
+    }
     fn_80010CE0(&box.mn, &box.c, &ext);
     MTH_Vec3Add(&box.mx, &box.c, &ext);
 }
 
-// NONMATCHING: 99% register allocation of the squared-distance sum
 bool BV_OOBox::b_Intersect(const MTH_tt_TrMatrix& tr, const MTH_tt_Sphere& s) const {
     MTH_tt_Box t;
-    ((BVOO_Fn3)BVOO_Entry(this, 0x40))(this, &tr, &t);
+    vf14_ToAABox(tr, t);
     float d2 = 0.0f;
     float d;
     d = t.mn.x - s.center.x;
@@ -207,7 +210,6 @@ bool BV_OOBox::b_Intersect(const MTH_tt_TrMatrix& tr, const MTH_tt_Sphere& s) co
     return d2 < s.radius * s.radius;
 }
 
-// NONMATCHING: 94% fabs as builtin, register allocation of the final test
 bool BV_OOBox::b_IsPointInside(const MTH_tt_TrMatrix& tr, const MTH_tt_Vector3& p) const {
     MTH_tt_TrMatrix inv;
     MTH_TrMatrixInvert(&inv, &tr);
@@ -215,52 +217,39 @@ bool BV_OOBox::b_IsPointInside(const MTH_tt_TrMatrix& tr, const MTH_tt_Vector3& 
     MTH_Matrix44Vec3Transform(&q, &inv.m, &p);
     MTH_Vec3Add(&q, &q, &inv.pos);
     fn_80010CE0(&q, &q, &center);
-    if (__fabs(q.x) > size.x) return false;
-    if (__fabs(q.y) > size.y) return false;
-    return !(__fabs(q.z) > size.z);
+    if ((float)__fabs(q.x) > size.x) return false;
+    if ((float)__fabs(q.y) > size.y) return false;
+    return !((float)__fabs(q.z) > size.z);
 }
 
-// NONMATCHING: 99% register allocation
 void BV_OOBox::GetDistFromPlane(const MTH_tt_TrMatrix& tr, const MTH_tt_Plane& pl, float& a, float& b) const {
-    MTH_tt_Vector3 c, e0, e1, e2;
+    MTH_tt_Vector3 e0, e1, e2, c;
     MTH_Matrix44Vec3Transform(&c, &tr.m, &center);
     MTH_Vec3Add(&c, &c, &tr.pos);
     fn_80015FD4(&e0, (const MTH_tt_Vector3*)tr.m.m[0], size.x);
     fn_80015FD4(&e1, (const MTH_tt_Vector3*)tr.m.m[1], size.y);
     fn_80015FD4(&e2, (const MTH_tt_Vector3*)tr.m.m[2], size.z);
     float base = pl.d + MTH_f32_Vec3DotProduct(&pl.normal, &c);
-    float ext = fn_80016250(MTH_f32_Vec3DotProduct(&e1, &pl.normal));
-    ext = fn_80016250(MTH_f32_Vec3DotProduct(&e0, &pl.normal)) + ext;
-    ext = fn_80016250(MTH_f32_Vec3DotProduct(&e2, &pl.normal)) + ext;
+    float ext = fn_80016250(MTH_f32_Vec3DotProduct(&e2, &pl.normal)) + (fn_80016250(MTH_f32_Vec3DotProduct(&e0, &pl.normal)) + fn_80016250(MTH_f32_Vec3DotProduct(&e1, &pl.normal)));
     a = base + ext;
     b = base - ext;
 }
 
-// NONMATCHING: 98% register allocation of the max chain
 void BV_OOBox::GetDistFromAABox(const MTH_tt_TrMatrix& tr, const MTH_tt_Vector3& v1, const MTH_tt_Vector3& v2,
                                 float& a, float& b) const {
     MTH_tt_HVecBox hb;
-    ((BVOO_Fn3)BVOO_Entry(this, 0x44))(this, &tr, &hb);
+    vf15_ToAABox(tr, hb);
     MTH_tt_Vector3 tmp, t14, t8;
     fn_80010CE0(&tmp, &hb.a, &v1);
     MTH_Vec3AbsEqual(&tmp);
     fn_80010CE0(&tmp, &tmp, &v2);
     fn_80010CE0(&t14, &tmp, &hb.b);
     MTH_Vec3Add(&t8, &tmp, &hb.b);
-    // max over the three components as fsub + fsel (the engine's max pattern); each step stores through the reference.
-    register float dd, x0, x1, x2;
-    x0 = t14.x; x1 = t14.y;
-    asm { fsubs dd, x0, x1; fsel dd, dd, x0, x1; frsp x0, dd }
-    b = x0;
-    x2 = t14.z;
-    asm { fsubs dd, x0, x2; fsel dd, dd, x0, x2; frsp dd, dd }
-    b = dd;
-    x0 = t8.x; x1 = t8.y;
-    asm { fsubs dd, x0, x1; fsel dd, dd, x0, x1; frsp x0, dd }
-    a = x0;
-    x2 = t8.z;
-    asm { fsubs dd, x0, x2; fsel dd, dd, x0, x2; frsp dd, dd }
-    a = dd;
+    // max over the three components (the engine's fsub + fsel pattern); each step stores through the reference.
+    b = (float)__fsel(t14.x - t14.y, t14.x, t14.y);
+    b = (float)__fsel(b - t14.z, b, t14.z);
+    a = (float)__fsel(t8.x - t8.y, t8.x, t8.y);
+    a = (float)__fsel(a - t8.z, a, t8.z);
 }
 
 void BV_OOBox::ToAABox(const MTH_tt_TrMatrix& tr, MTH_tt_HVecBox& hb) const {
@@ -369,35 +358,30 @@ void BV_OOBox::GetDistFromOOBox(const MTH_tt_TrMatrix& tr, const MTH_tt_Matrix44
     a = (float)__fsel(a - hi.z, a, hi.z);
 }
 
-// NONMATCHING: 92% register allocation; target never reads nVerts/verts
+// Needs nPlanes >= 1 (the first plane is read unconditionally and the loop is `while (--nPlanes)`, as in the target);
+// the target never reads nVerts/verts.
 void BV_OOBox::GetDistFromConvex(const MTH_tt_TrMatrix& tr, unsigned long nPlanes, const MTH_tt_Plane* planes,
                                  unsigned long nVerts, const MTH_tt_Vector3* verts, float& a, float& b) const {
     (void)nVerts;
     (void)verts;
-    MTH_tt_Vector3 c, e0, e1, e2;
+    MTH_tt_Vector3 e0, e1, e2, c;
     MTH_Matrix44Vec3Transform(&c, &tr.m, &center);
     MTH_Vec3Add(&c, &c, &tr.pos);
     fn_80015FD4(&e0, (const MTH_tt_Vector3*)tr.m.m[0], size.x);
     fn_80015FD4(&e1, (const MTH_tt_Vector3*)tr.m.m[1], size.y);
     fn_80015FD4(&e2, (const MTH_tt_Vector3*)tr.m.m[2], size.z);
 
-    const MTH_tt_Plane* pl = planes;
-    float base = pl->d + MTH_f32_Vec3DotProduct(&pl->normal, &c);
-    float ext = fn_80016250(MTH_f32_Vec3DotProduct(&e1, &pl->normal));
-    ext = fn_80016250(MTH_f32_Vec3DotProduct(&e0, &pl->normal)) + ext;
-    ext = fn_80016250(MTH_f32_Vec3DotProduct(&e2, &pl->normal)) + ext;
+    float base = planes->d + MTH_f32_Vec3DotProduct(&planes->normal, &c);
+    float ext = fn_80016250(MTH_f32_Vec3DotProduct(&e2, &planes->normal)) + (fn_80016250(MTH_f32_Vec3DotProduct(&e0, &planes->normal)) + fn_80016250(MTH_f32_Vec3DotProduct(&e1, &planes->normal)));
     float lo = base - ext;
     float hi = base + ext;
-    for (unsigned long i = 1; i < nPlanes; i++) {
-        pl = &planes[i];
-        base = pl->d + MTH_f32_Vec3DotProduct(&pl->normal, &c);
-        ext = fn_80016250(MTH_f32_Vec3DotProduct(&e1, &pl->normal));
-        ext = fn_80016250(MTH_f32_Vec3DotProduct(&e0, &pl->normal)) + ext;
-        ext = fn_80016250(MTH_f32_Vec3DotProduct(&e2, &pl->normal)) + ext;
-        float l = base - ext;
-        if (l > lo) lo = l;
-        float h = base + ext;
-        if (h > hi) hi = h;
+    planes++;
+    while (--nPlanes != 0) {
+        base = planes->d + MTH_f32_Vec3DotProduct(&planes->normal, &c);
+        ext = fn_80016250(MTH_f32_Vec3DotProduct(&e2, &planes->normal)) + (fn_80016250(MTH_f32_Vec3DotProduct(&e0, &planes->normal)) + fn_80016250(MTH_f32_Vec3DotProduct(&e1, &planes->normal)));
+        if (base - ext > lo) lo = base - ext;
+        if (base + ext > hi) hi = base + ext;
+        planes++;
     }
     a = hi;
     b = lo;

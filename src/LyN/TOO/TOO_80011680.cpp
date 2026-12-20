@@ -120,6 +120,7 @@ extern "C" long fn_80011CE0(const unsigned char* rgba, long mask, const unsigned
 extern "C" void fn_80011D90(long alpha0, long alpha1, const unsigned char* indices, void* block);
 
 extern char lbl_80459220[];     // ClusterFit vtable
+extern char _f_data[];      // start of .data (linker symbol): the ClusterFit vtable is its first object
 
 // FixFlags: low 3 bits -> 1/2/4, 0x10 or 8, 0x40 or 0x20, plus bit 0x80
 extern "C" long fn_80011680(long flags) {
@@ -428,11 +429,10 @@ extern "C" void fn_8001213C(unsigned char* rgba, const void* block) {
 }
 
 // ClusterFit::ClusterFit(ColourSet const*, int flags)
-// EQUIVALENT: 99.4%, code identical; the target addresses the vtable through the .data section start symbol
-// `_f_data` (same address 0x80459220, the ClusterFit vtable is the first object of .data), we use its label
+// the target addresses the vtable through the .data section start symbol `_f_data` (0x80459220)
 extern "C" ClusterFit* fn_80012280(ClusterFit* self, ColourSet* colours, long flags) {
     fn_80013EE8(self, colours, flags);
-    self->vtbl = lbl_80459220;
+    self->vtbl = _f_data;
     self->m_iterationCount = (self->m_flags & 0x100) ? 8 : 1;
     Vec4 t0;
     self->m_besterror = *fn_8001237C(&t0, 3.4028235e38f);
