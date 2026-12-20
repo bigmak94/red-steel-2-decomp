@@ -326,7 +326,7 @@ void COB::NavPathDataInit() {
     lbl_804B2AC8.u10 = 0;
 }
 
-// NONMATCHING: 96.8% float register allocation of the edge temporaries (logic verified)
+// NONMATCHING: 99.8% float registers of ey and py swapped (logic verified)
 // Next triangle crossed by the segment c -> d inside triangle (a, b) of the collision geometry: for each edge of the
 // triangle, the 2D intersection parameter along the edge (t in [0, 1]) and along c -> d (e <= f); the hit point goes
 // to g (g = d when no edge is crossed) and (a, b) becomes the neighbour across that edge, or -1 if it is not valid.
@@ -587,7 +587,6 @@ long COB::NavBuildWallInfo(COB_tt_Layer* layer, unsigned short idx, float f, SCR
     return 1;
 }
 
-// NONMATCHING: 99.6% register allocation of the walk variables (3 of the callee-saved registers rotated)
 // Tells whether the corner v0 -> v1 -> v2 of the collision mesh is convex as seen from the triangle (a, b): a
 // clockwise turn (cross z < 0) is convex at once; otherwise the triangles around v1 are walked (through the edges
 // that touch v1) until one contains v2, and the turn against the last edge decides. Returns 0 when the walk loops.
@@ -602,18 +601,18 @@ long COB::NavEdgeConvex(unsigned long a, unsigned long b, unsigned long v0, unsi
         return 1;
     }
     unsigned long j;
-    unsigned long startA;
-    long more;
-    unsigned short na;
-    unsigned long nb;
     unsigned long startB;
-    unsigned long prevB;
+    unsigned long startA;
+    unsigned long nb;
+    unsigned short na;
     unsigned long prevA;
+    unsigned long prevB;
+    unsigned short o;
+    COB_tt_Geo_* geo;
+    long more;
     COB_tt_GeoAdj_* adj;
     COB_tt_GeoTri_* tri;
     int k;
-    COB_tt_Geo_* geo;
-    unsigned short o;
     startB = 0xFFFFFFFF;
     startA = 0xFFFFFFFF;
     prevA = 0xFFFFFFFF;
@@ -684,7 +683,7 @@ long COB::NavEdgeConvex(unsigned long a, unsigned long b, unsigned long v0, unsi
     return 1;
 }
 
-// NONMATCHING: 97.1% register allocation (logic verified block by block)
+// NONMATCHING: 98.0% callee-saved register numbering only (instruction order and stack layout match; logic verified)
 // Builds wall idx of the layer as the Minkowski sum of the path pts (npts points, optionally reordered by order[],
 // closed when order[] starts and ends on the same point) with the convex shape (nshape points): for every edge the
 // shape point farthest along the edge normal is kept, the corners between two edges get the shape points in between
@@ -735,13 +734,11 @@ long COB::NavMinkowski_Sum(COB_tt_Layer* layer, unsigned short idx, unsigned sho
             a = order[i];
             b = order[b];
         }
-        d.z = 100.0f * (pts[b].z - pts[a].z);
-        d.y = (short)(100.0f * (pts[b].y - pts[a].y));
         d.x = (short)(100.0f * (pts[b].x - pts[a].x));
-        long nx = -d.y;
-        long ny = d.x;
+        d.y = (short)(100.0f * (pts[b].y - pts[a].y));
+        d.z = 100.0f * (pts[b].z - pts[a].z);
         for (unsigned short k = 0; k < nshape; k++) {
-            long dot = nx * shape[k].x + ny * shape[k].y;
+            long dot = -d.y * shape[k].x + d.x * shape[k].y;
             if (k == 0 || dot > maxd) {
                 maxd = dot;
                 best[i] = k;
@@ -779,6 +776,7 @@ long COB::NavMinkowski_Sum(COB_tt_Layer* layer, unsigned short idx, unsigned sho
         unsigned short k = best[i];
         unsigned short next = (i + 1) % n;
         unsigned short b = next;
+        long flag;
         unsigned short c = (i + 2) % n;
         if (order != 0) {
             a = order[i];
@@ -820,7 +818,7 @@ long COB::NavMinkowski_Sum(COB_tt_Layer* layer, unsigned short idx, unsigned sho
         if (convex != 0 && i == n - 1) {
             break;
         }
-        long flag = 0;
+        flag = 0;
         while (k != best[next]) {
             if (i == n - 1) {
                 break;
@@ -893,7 +891,8 @@ long COB::NavMinkowski_Sum(COB_tt_Layer* layer, unsigned short idx, unsigned sho
         return 0;
     }
     if (dyn == 0) {
-        unsigned short words = (unsigned short)(w->u0 >> 5) + 1;
+        unsigned short words = w->u0 >> 5;
+        words++;
         w->p14 = (unsigned long*)fn_8001CBD8(lbl_804A807C, (words + w->u0) * 4);
         w->p18 = (float*)(w->p14 + words);
     }
@@ -1178,12 +1177,12 @@ void COB::NavCutterAdd(COB_tt_Layer* layer, unsigned short a, unsigned short b) 
     w->p10[w->u2++] = b;
 }
 
-// NONMATCHING: 98.8% scratch order of the ok copy and one callee-saved register of the second loop
 // Collects the node indices of the silhouette nodes around pt that the layer's path must cut (engine 0x801452B8).
 extern "C" void fn_801452B8(COB* self, COB_tt_Layer* layer, COB_tt_NavNode_* prev, COB_tt_Vector3* pt) {
     MTH_tt_Vector3 q;
     unsigned long k;
     unsigned short node;
+    COB_tt_NavNode_* n2;
     lbl_8054DEEC = 0;
     COB_Vec3Copy(&q, pt);
     q.z = lbl_8054F158;
@@ -1192,14 +1191,15 @@ extern "C" void fn_801452B8(COB* self, COB_tt_Layer* layer, COB_tt_NavNode_* pre
         for (unsigned short i = 0; i < box->u18; i++) {
             COB_tt_Q3ent_* e = &box->p1C[i];
             if (e->id == layer->u0) {
-                COB_tt_NavNode_* n = self->NavNodeGet(layer, e->node);
                 int ok;
+                COB_tt_NavNode_* n = self->NavNodeGet(layer, e->node);
                 if ((n->flags14 & 1) != 0) {
                     ok = 1;
-                } else {
-                    ok = self->NavNodeInSilhouetteZone(layer, n, pt);
+                    goto HAVE; // the original jumps past the ok test (ok is known to be 1)
                 }
+                ok = self->NavNodeInSilhouetteZone(layer, n, pt);
                 if (ok != 0) {
+                HAVE:
                     if ((prev == 0 || prev->uA == 0xFFFF || self->NavNodeInSilhouetteZone(layer, prev, n->pv) != 0) &&
                         self->NavNodeInSilhouetteZone(layer, n, pt, (unsigned short)((unsigned short)ok - 1)) != 0) {
                         if ((long)lbl_8054DEEC + 1 > (long)lbl_8054DEEE) {
@@ -1221,13 +1221,13 @@ extern "C" void fn_801452B8(COB* self, COB_tt_Layer* layer, COB_tt_NavNode_* pre
         COB_tt_RecEnt_* r = &lbl_8054DEB0[k];
         if (r->owner == (void*)self && layer->u0 == r->layer) {
             node = r->node;
-            COB_tt_NavNode_* n = self->NavNodeGet(layer, node);
-            if ((n->flags14 & 1) == 0) {
-                if (self->NavNodeInSilhouetteZone(layer, n, pt) == 0) {
+            n2 = self->NavNodeGet(layer, node);
+            if ((n2->flags14 & 1) == 0) {
+                if (self->NavNodeInSilhouetteZone(layer, n2, pt) == 0) {
                     continue;
                 }
             }
-            if (prev == 0 || prev->uA == 0xFFFF || self->NavNodeInSilhouetteZone(layer, prev, n->pv) != 0) {
+            if (prev == 0 || prev->uA == 0xFFFF || self->NavNodeInSilhouetteZone(layer, prev, n2->pv) != 0) {
                 if ((long)lbl_8054DEEC + 1 > (long)lbl_8054DEEE) {
                     unsigned short& cap = lbl_8054DEEE;
                     cap = cap + 0xA;
@@ -1359,7 +1359,7 @@ extern "C" unsigned long fn_801459BC(unsigned long idx, unsigned long* out) {
     return 0;
 }
 
-// NONMATCHING: 99.4% spill store of the start pointer scheduled earlier
+// NONMATCHING: 99.4% spill store of the start pointer (0x38(r1)) is scheduled one slot earlier
 // Walks the valid path record idx from its start point along its links and records every point where the ground
 // material (K3D_geometric::GMatID of the triangle under the path) changes: per entry the material, the previous and the
 // new triangle, the distance along the path and the world position (layer point through the owner's matrix). Stops

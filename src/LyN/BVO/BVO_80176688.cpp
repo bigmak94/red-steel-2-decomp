@@ -191,7 +191,7 @@ void SNF::GlobalToLocal(MTH_tt_Vector3* out, MTH_tt_Vector3* in) {
 }
 
 // ---- 0x8017694C ----
-// NONMATCHING: 90% range-table check and bind-flag store scheduled differently
+// The bounds test of the inlined table accessor reloads rg->n (the volatile read keeps the second load).
 SLib_instance* SNF::po_Play(ZON_tt_Area* area, unsigned long idx) {
     if (area == 0) return 0;
     SNF_Range_* rg = SNF_SLOT(this, idx)->range;
@@ -199,8 +199,8 @@ SLib_instance* SNF::po_Play(ZON_tt_Area* area, unsigned long idx) {
     unsigned long id = *(unsigned long*)area;
     SLib_instance* inst;
     if (rg->n > id) {
-        if (id >= rg->n) inst = 0;
-        else inst = rg->tab[id];
+        if (id < *(volatile unsigned long*)&rg->n) inst = rg->tab[id];
+        else inst = 0;
     } else {
         return 0;
     }
@@ -248,10 +248,10 @@ long SNF_BindSortCallback(const void* a, const void* b) {
 }
 
 // ---- 0x80176B90 ----
-// NONMATCHING: 99% loop reloads of the record fields
 void SNF::SortBind() {
+    SNF_Slot_* s;
     for (unsigned long k = 0; k < 2; k++) {
-        SNF_Slot_* s = SNF_SLOT(this, k);
+        s = SNF_SLOT(this, k);
         if (s->idx != 0) fn_800403C4(lbl_804A807C, s->idx);
         s->idx = (unsigned long*)fn_8001CBD8(lbl_804A807C, data->rec[k].count * 4);
         for (unsigned long j = 0; j < data->rec[k].count; j++) s->idx[j] = j;
@@ -316,21 +316,18 @@ long SNF::UpdateZoneId(unsigned long* out) {
 }
 
 // ---- 0x80176E88 ----
-// NONMATCHING: 93% max-count stores scheduled differently
 void SNF::ComputeBuffer_Alloc() {
     for (unsigned long k = 0; k < 2; k++) {
         if (cnt1c4[k] == 0) {
-            SNF_Rec_* r = &data->rec[k];
-            for (unsigned long j = 0; j < r->count; j++) {
-                ZON_ASlot_SNDFxBind* b = BindOfEntry(r->data, j);
+            for (unsigned long j = 0; j < data->rec[k].count; j++) {
+                ZON_ASlot_SNDFxBind* b = BindOfEntry(data->rec[k].data, j);
                 if (b->type8 == 0) {
                     unsigned long t = cnt1c4[k];
-                    if (t < b->n10) t = b->n10;
-                    cnt1c4[k] = t;
+                    unsigned long n = b->n10;
+                    cnt1c4[k] = (t < n) ? n : t;
                 } else if (b->type8 == 4) {
-                    unsigned long t = 2;
-                    if (cnt1c4[k] >= 2) t = cnt1c4[k];
-                    cnt1c4[k] = t;
+                    unsigned long t = cnt1c4[k];
+                    cnt1c4[k] = (t >= 2) ? t : 2;
                 }
             }
             if (cnt1c4[k] != 0) {
@@ -363,19 +360,21 @@ long SNF_BorderCompareDistanceCallback(const void* a, const void* b) {
 }
 
 // ---- 0x801770A0 ----
-// NONMATCHING: 98% register numbering and frame size (0xB0 vs 0xA0) differ; logic verified against every branch
+// NONMATCHING: 99.8% only the register of the 1.0f constant of `1.0f - prog` (f1, target f0); logic verified against every branch
 void SNF::GetBestVector(MTH_tt_Vector3* p, MTH_tt_Vector3* outA, MTH_tt_Vector3* outB, ZON_ASlot_SNDFxBind* bind) {
+    MTH_tt_Vector3 tmp, dirA, m0, midI, d;     // tmp = the midpoint of the first loop and the edge of the second
     float prog = 0.0f;
+    unsigned long i;
+    long sf;
     bool found = false;
+    unsigned long s0;
     if (bind->n10 > 1) {
         memset(f1cc[cur1b8], 0, cnt1c4[cur1b8] * 4);
         memset(u1d4[cur1b8], 0, cnt1c4[cur1b8] * 4);
-        for (unsigned long i = 0; i < bind->n10; i++) {
-            MTH_tt_Vector3 mid;
-            MTH_tt_Vector3 d;
-            MTH_Vec3Add(&mid, &bind->pts14[2 * i], &bind->pts14[2 * i + 1]);
-            fn_80015FD4(&mid, &mid, 0.5f);
-            fn_80010CE0(&d, p, &mid);
+        for (i = 0; i < bind->n10; i++) {
+            MTH_Vec3Add(&tmp, &bind->pts14[2 * i], &bind->pts14[2 * i + 1]);
+            fn_80015FD4(&tmp, &tmp, 0.5f);
+            fn_80010CE0(&d, p, &tmp);
             f1cc[cur1b8][i] = fn_8001B77C(&d);
             u1d4[cur1b8][i] = i;
         }
@@ -383,20 +382,15 @@ void SNF::GetBestVector(MTH_tt_Vector3* p, MTH_tt_Vector3* outA, MTH_tt_Vector3*
         fn_8003DF10(u1d4[cur1b8], cnt1c4[cur1b8], 4, SNF_BorderCompareDistanceCallback);
         lbl_8054DF7C = 0;
 
-        unsigned long s0 = u1d4[cur1b8][0];
-        MTH_tt_Vector3 dirA;
-        MTH_tt_Vector3 m0;
+        sf = -1;
+        s0 = u1d4[cur1b8][0];
         fn_80010CE0(&dirA, &bind->pts14[2 * s0 + 1], &bind->pts14[2 * s0]);
         MTH_Vec3Add(&m0, &bind->pts14[2 * s0], &bind->pts14[2 * s0 + 1]);
         fn_80015FD4(&m0, &m0, 0.5f);
-
-        long sf = -1;
-        for (unsigned long i = 1; i < bind->n10; i++) {
+        for (i = 1; i < bind->n10; i++) {
             sf = u1d4[cur1b8][i];
-            MTH_tt_Vector3 dirI;
-            MTH_tt_Vector3 midI;
-            fn_80010CE0(&dirI, &bind->pts14[2 * sf + 1], &bind->pts14[2 * sf]);
-            if (!(MTH_f32_Vec3DotProduct(&dirA, &dirI) >= 0.0f)) continue;
+            fn_80010CE0(&tmp, &bind->pts14[2 * sf + 1], &bind->pts14[2 * sf]);
+            if (!(MTH_f32_Vec3DotProduct(&dirA, &tmp) >= 0.0f)) continue;
             MTH_Vec3Add(&midI, &bind->pts14[2 * sf], &bind->pts14[2 * sf + 1]);
             fn_80015FD4(&midI, &midI, 0.5f);
             prog = GetAxisProgression(p, &m0, &midI);
@@ -537,17 +531,20 @@ template <> void SLib_Clamp<unsigned long>(unsigned long& v, unsigned long lo, u
 }
 
 // ---- 0x801778C0 ----
-// NONMATCHING: 96% constant register allocation in the float expression
+static inline float SNF_Lerp(float t, float a, float b) { return t * (b - a) + a; }
+// NONMATCHING: 98.8% the 0.5f and 19950.0f constants swap f2/f3
 unsigned long SNF::u_CalcFilter(MTH_tt_Curve* curve, float f) {
     unsigned long v;
     if (curve != 0) {
         v = (long)(0.5f + MTH_f32_CurveInterpolate(curve, f));
-    } else if (f <= 0.0f) {
-        v = 50;
-    } else if (f < 0.5f) {
-        v = (long)(0.5f + ((2.0f * f) * 19950.0f + 50.0f));
     } else {
-        v = 20000;
+        if (f <= 0.0f) {
+            v = 50;
+        } else if (f < 0.5f) {
+            v = (long)(0.5f + SNF_Lerp(2.0f * f, 50.0f, 20000.0f));
+        } else {
+            v = 20000;
+        }
     }
     SLib_Clamp<unsigned long>(v, 50, 20000);
     return v;

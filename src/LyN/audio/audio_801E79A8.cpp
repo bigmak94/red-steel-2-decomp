@@ -126,6 +126,9 @@ public:
 
 void SLib_DemuxChannel(unsigned char* dst, unsigned char* src, unsigned long n, unsigned long chan, unsigned long nch, unsigned long fmt);
 
+// Stream-block cursor words are updated from the AX callback: read them as volatile.
+#define SV(p, off) (*(volatile unsigned long*)((char*)(p) + (off)))
+
 inline SLib_buffer_history* SLib_HistAt(void* self, unsigned long i) {
     return (SLib_buffer_history*)((char*)FLD<void*>(FLD<void*>(self, 0x234), 0x20) + i * 8);
 }
@@ -134,34 +137,32 @@ inline SLib_buffer_history* SLib_HistAt(void* self, unsigned long i) {
 // Stream destructor (deleting form: flag > 0 frees the object)
 // ---------------------------------------------------------------------------------------------------------------
 
-// NONMATCHING: 93.6% busy-wait loop and vptr store scheduling differ, 4 bytes short
+// The busy flag (+0x238) and the pending count (+0x240) are shared with the stream callback: volatile accesses.
 extern "C" void* __dt__13SLib_stream_SFv(void* self, short flag) {
-    if (self == 0) return self;
-    FLD<long>(self, 0x238) = 1;
-    long pending = FLD<long>(self, 0x240);
-    *(void**)self = (void*)lbl_80450088;
-    if (pending > 0) lbl_8054E058 = lbl_8054E058 + 1;
-    ((SLib_instance_S*)self)->ShutDown();
-    ((SLib_stream_S*)self)->UnregisterRequest();
-    while (FLD<long>(self, 0x240) > 0) FLD<long>(self, 0x238) = 1;
-    fn_80024D1C((char*)self + 0x24C);
-    void* s = FLD<void*>(self, 0x234);
-    if (FLD<void*>(s, 0x1C) != 0) fn_800403C4(lbl_804A807C, FLD<void*>(s, 0x1C));
-    FLD<void*>(s, 0x1C) = 0;
-    if (FLD<void*>(s, 0x20) != 0) {
-        for (unsigned long i = 0; i < ((SLib_instance*)self)->v_AC(); i++) {
-            SLib_HistAt(self, i)->Destroy();
-        }
+    if (self != 0) {
+        *(volatile long*)((char*)self + 0x238) = 1;
+        *(void**)self = (void*)lbl_80450088;
+        if (*(volatile long*)((char*)self + 0x240) > 0) lbl_8054E058 = lbl_8054E058 + 1;
+        ((SLib_instance_S*)self)->ShutDown();
+        ((SLib_stream_S*)self)->UnregisterRequest();
+        while (FLD<long>(self, 0x240) > 0) FLD<long>(self, 0x238) = 1;
+        fn_80024D1C((char*)self + 0x24C);
+        if (FLD<void*>(FLD<void*>(self, 0x234), 0x1C) != 0) fn_800403C4(lbl_804A807C, FLD<void*>(FLD<void*>(self, 0x234), 0x1C));
+        FLD<void*>(FLD<void*>(self, 0x234), 0x1C) = 0;
         if (FLD<void*>(FLD<void*>(self, 0x234), 0x20) != 0) {
-            fn_800403C4(lbl_804A807C, (char*)FLD<void*>(FLD<void*>(self, 0x234), 0x20) - 0x10);
+            for (unsigned long i = 0; i < ((SLib_instance*)self)->v_AC(); i++) {
+                SLib_HistAt(self, i)->Destroy();
+            }
+            if (FLD<void*>(FLD<void*>(self, 0x234), 0x20) != 0) {
+                fn_800403C4(lbl_804A807C, (char*)FLD<void*>(FLD<void*>(self, 0x234), 0x20) - 0x10);
+            }
+            FLD<void*>(FLD<void*>(self, 0x234), 0x20) = 0;
         }
-        FLD<void*>(FLD<void*>(self, 0x234), 0x20) = 0;
+        if (FLD<void*>(self, 0x234) != 0) fn_800403C4(lbl_804A807C, FLD<void*>(self, 0x234));
+        FLD<void*>(self, 0x234) = 0;
+        __dt__15SLib_instance_SFv(self, 0);
+        if (flag > 0) fn_800403C4(lbl_804A807C, self);
     }
-    s = FLD<void*>(self, 0x234);
-    if (s != 0) fn_800403C4(lbl_804A807C, s);
-    FLD<void*>(self, 0x234) = 0;
-    __dt__15SLib_instance_SFv(self, 0);
-    if (flag > 0) fn_800403C4(lbl_804A807C, self);
     return self;
 }
 
@@ -171,7 +172,6 @@ extern "C" long fn_801E7B24() { return 3; }
 // Stream creation from a sound file
 // ---------------------------------------------------------------------------------------------------------------
 
-// NONMATCHING: 92.1% same size; register allocation of the buffer-history loop differs
 long SLib_stream_S::b_PrivCreate(SLib* sl, const SLib_file* f) {
     void* snd = FLD<void*>(f, 0x8);
     if (snd == 0) return 0;
@@ -182,14 +182,16 @@ long SLib_stream_S::b_PrivCreate(SLib* sl, const SLib_file* f) {
     unsigned short cnt = FLD<unsigned short>(this, 0x1E0);
     unsigned long n = cnt * ((SLib_instance*)this)->v_A4();
     hi = fn_80007368(lbl_804A807C);
-    FLD<void*>(FLD<void*>(this, 0x234), 0x1C) = fn_800401B0(lbl_804A807C, n, 0x20, FLD<long>(hi, 0x24));
+    void* sbuf = fn_800401B0(lbl_804A807C, n, 0x20, FLD<long>(hi, 0x24));
+    FLD<void*>(FLD<void*>(this, 0x234), 0x1C) = sbuf;
     unsigned short cnt2 = FLD<unsigned short>(this, 0x1E0);
-    memset(FLD<void*>(FLD<void*>(this, 0x234), 0x1C), 0, cnt2 * ((SLib_instance*)this)->v_A4());
+    unsigned long msz = cnt2 * ((SLib_instance*)this)->v_A4();
+    memset(FLD<void*>(FLD<void*>(this, 0x234), 0x1C), 0, msz);
     unsigned long count = ((SLib_instance*)this)->v_AC();
     hi = fn_80007368(lbl_804A807C);
     void* arr = fn_800400DC(lbl_804A807C, count * 8 + 0x10, FLD<unsigned long>(hi, 0x24));
-    FLD<void*>(FLD<void*>(this, 0x234), 0x20) =
-        __construct_new_array(arr, (void*)__ct__19SLib_buffer_historyFv, 0, 8, count);
+    void* hist = __construct_new_array(arr, (void*)__ct__19SLib_buffer_historyFv, 0, 8, count);
+    FLD<void*>(FLD<void*>(this, 0x234), 0x20) = hist;
     unsigned long i = 0;
     for (; i < ((SLib_instance*)this)->v_AC(); i++) {
         if (SLib_HistAt(this, i)->b_Create(0x40) == 0) break;
@@ -266,15 +268,15 @@ void SLib_stream_S::PrivPlay(unsigned long) {
     RegisterRequest();
 }
 
-// NONMATCHING: 98.4% ratio operand registers and fmuls destination differ (logic verified)
 void SLib_stream_S::SetTimeSeek(float f) {
     void* snd = FLD<void*>(FLD<void*>(this, 0xC), 0x8);
-    float ratio = (float)FLD<unsigned long>(snd, 0x64) / (float)FLD<unsigned long>(snd, 0x44);
-    float t = f;
+    float num = (float)FLD<unsigned long>(snd, 0x64);
+    float den = (float)FLD<unsigned long>(snd, 0x44);
+    float ratio = num / den;
     if (f < 0.0f) {
-        t = 0.0f;
+        f = 0.0f;
     } else {
-        if (f > ratio) t = ratio;
+        if (f > ratio) f = ratio;
     }
     unsigned short i;
     unsigned long vflag;
@@ -286,13 +288,13 @@ void SLib_stream_S::SetTimeSeek(float f) {
         if (ax != 0) AXSetVoiceState(ax, 0);
     }
     float rate = (float)FLD<unsigned long>(FLD<void*>(FLD<void*>(this, 0xC), 0x8), 0x44);
-    t = t * rate;
-    unsigned long pos = fn_802A61DC(t);
+    f = f * rate;
+    unsigned long pos = fn_802A61DC(f);
     ((SLib_instance*)this)->v_80();
     fn_801E8278(this, pos);
     ((SLib_instance*)this)->v_84();
     if (vflag == 1) {
-        for (unsigned short i = 0; i < FLD<unsigned short>(this, 0x1E0); i++) {
+        for (i = 0; i < FLD<unsigned short>(this, 0x1E0); i++) {
             void* ax = FLD<void*>(FLD<void*>(this, 0x230), i * 0x58);
             if (ax != 0) AXSetVoiceState(ax, 1);
         }
@@ -300,7 +302,6 @@ void SLib_stream_S::SetTimeSeek(float f) {
     RegisterRequest();
 }
 
-// NONMATCHING: 93.8% stream pointer reloads in the seek branch differ (logic verified)
 extern "C" long fn_801E8100(void* self, long seek) {
     SLib_instance* si = (SLib_instance*)self;
     if (seek != 0) {
@@ -309,11 +310,12 @@ extern "C" long fn_801E8100(void* self, long seek) {
             void* ax0 = FLD<void*>(voices, 0);
             if (ax0 != 0) {
                 unsigned long t = fn_801E0540(ax0);
-                if (FLD<unsigned long>(FLD<void*>(self, 0x234), 0x4) <= t) {
-                    FLD<unsigned long>(FLD<void*>(self, 0x234), 0xC) += (t - FLD<unsigned long>(FLD<void*>(self, 0x234), 0x4)) >> 1;
+                void* stream = FLD<void*>(self, 0x234);
+                if (SV(stream, 0x4) <= t) {
+                    SV(stream, 0xC) += (t - SV(stream, 0x4)) >> 1;
                 } else {
-                    unsigned long add = (t + (si->v_A4() - FLD<unsigned long>(FLD<void*>(self, 0x234), 0x4))) >> 1;
-                    FLD<unsigned long>(FLD<void*>(self, 0x234), 0xC) += add;
+                    unsigned long add = (t + (si->v_A4() - SV(stream, 0x4))) >> 1;
+                    SV(stream, 0xC) += add;
                 }
                 FLD<unsigned long>(FLD<void*>(self, 0x234), 0x4) = t;
             }
@@ -333,8 +335,7 @@ extern "C" long fn_801E8100(void* self, long seek) {
             unsigned long rem = t - q * n2;
             void* cl = SLib_HistAt(self, idx)->pt_GetCluster(rem);
             if (cl != 0) {
-                long r = (long)fn_801E7214(self, rem - FLD<unsigned short>(cl, 0x8));
-                return r + FLD<long>(cl, 0x4);
+                return FLD<long>(cl, 0x4) + (long)fn_801E7214(self, rem - FLD<unsigned short>(cl, 0x8));
             }
         }
     }
@@ -347,7 +348,7 @@ extern "C" long fn_801E8270() { return 0x3500; }
 // Stream buffer (re)fill: ring-buffer wrap, demux of each channel, flush
 // ---------------------------------------------------------------------------------------------------------------
 
-// NONMATCHING: 95.5% register allocation of the demux loop differs (logic verified)
+// NONMATCHING: 98.7% register numbering only (target: self r30, dst r31, cnt r28; ours r31, r28, r29)
 extern "C" void fn_801E8278(void* self, unsigned long arg) {
     FLD<unsigned long>(FLD<void*>(self, 0x234), 0x14) = 0;
     FLD<unsigned long>(FLD<void*>(self, 0x234), 0x10) = 0;
@@ -379,25 +380,27 @@ extern "C" void fn_801E8278(void* self, unsigned long arg) {
         FLD<long>(self, 0x244) = b_StreamWriteNextSegment__15SLib_instance_SFPUcUlUlUl(self, (unsigned char*)dst, seg, 1);
         unsigned char* buf = (unsigned char*)FLD<void*>(FLD<void*>(self, 0x234), 0x1C);
         unsigned short cnt2 = FLD<unsigned short>(self, 0x1E0);
-        memset(FLD<void*>(FLD<void*>(self, 0x234), 0x1C), 0, cnt2 * ((SLib_instance*)self)->v_A4());
+        unsigned long msz = cnt2 * ((SLib_instance*)self)->v_A4();
+        memset(FLD<void*>(FLD<void*>(self, 0x234), 0x1C), 0, msz);
         for (unsigned long i = 0; i < FLD<unsigned short>(self, 0x1E0); i++) {
             void* voice = (char*)FLD<void*>(self, 0x230) + i * 0x58;
             FLD<unsigned long>(voice, 0x38) = FLD<unsigned long>(voice, 0x30);
             void* ax = FLD<void*>(FLD<void*>(self, 0x230), i * 0x58);
-            if (ax != 0) AXSetVoiceCurrentAddr(ax, FLD<long>(voice, 0x38));
+            if (ax != 0) AXSetVoiceCurrentAddr(ax, FLD<long>((char*)FLD<void*>(self, 0x230) + i * 0x58, 0x38));
             unsigned long fmt = 2;
             if (FLD<unsigned short>(FLD<void*>(FLD<void*>(self, 0xC), 0x8), 0x40) == 0x5050) fmt = 8;
             unsigned long n = ((SLib_instance*)self)->v_A8();
             SLib_DemuxChannel(buf, (unsigned char*)dst, n, i, FLD<unsigned short>(self, 0x1E0), fmt);
             buf += ((SLib_instance*)self)->v_A4();
         }
-        DCFlushRange(FLD<void*>(FLD<void*>(self, 0x234), 0x1C), cnt2 * ((SLib_instance*)self)->v_A4());
+        unsigned short cnt3 = FLD<unsigned short>(self, 0x1E0);
+        unsigned long fsz = cnt3 * ((SLib_instance*)self)->v_A4();
+        DCFlushRange(FLD<void*>(FLD<void*>(self, 0x234), 0x1C), fsz);
         fn_80040488(lbl_804A807C, dst);
     }
     ((SLib_instance_S*)self)->SetLoop();
 }
 
-// NONMATCHING: 94.1% register allocation of the ring-buffer locals and the demux loop differs (logic verified)
 extern "C" void fn_801E84D0(void* self) {
     SLib_instance* si = (SLib_instance*)self;
     if (FLD<long>(self, 0x238) != 0) return;
@@ -405,12 +408,12 @@ extern "C" void fn_801E84D0(void* self) {
         void* ax0 = FLD<void*>(FLD<void*>(self, 0x230), 0);
         if (ax0 == 0) return;
         unsigned long t = fn_801E0540(ax0);
-        void* stream = FLD<void*>(self, 0x234);
         unsigned long pos;
-        if (FLD<unsigned long>(stream, 0x8) <= t) {
-            pos = t - FLD<unsigned long>(FLD<void*>(self, 0x234), 0x8);
+        if (SV(FLD<void*>(self, 0x234), 0x8) <= t) {
+            pos = t - SV(FLD<void*>(self, 0x234), 0x8);
         } else {
-            pos = t + (si->v_A4() - FLD<unsigned long>(FLD<void*>(self, 0x234), 0x8));
+            unsigned long ring = si->v_A4();
+            pos = t + (ring - SV(FLD<void*>(self, 0x234), 0x8));
         }
         if (pos < si->v_A8()) {
             if (FLD<unsigned short>(FLD<void*>(FLD<void*>(self, 0x230), 0), 0x38) == 0) return;
@@ -451,9 +454,8 @@ extern "C" void fn_801E84D0(void* self) {
         }
         for (unsigned long i = 0; i < FLD<unsigned short>(self, 0x1E0); i++) {
             if (FLD<long>(self, 0x238) != 0) break;
-            unsigned long fmt = 2;
-            if (FLD<unsigned short>(FLD<void*>(FLD<void*>(self, 0xC), 0x8), 0x40) == 0x5050) fmt = 8;
-            SLib_DemuxChannel(dst2, dst, len1, i, FLD<unsigned short>(self, 0x1E0), fmt);
+            SLib_DemuxChannel(dst2, dst, len1, i, FLD<unsigned short>(self, 0x1E0),
+                              FLD<unsigned short>(FLD<void*>(FLD<void*>(self, 0xC), 0x8), 0x40) == 0x5050 ? 8 : 2);
             DCFlushRange(dst2, len1);
             if (FLD<long>(self, 0x238) != 0) break;
             if (len2 != 0) {
@@ -528,20 +530,21 @@ extern "C" void* __ct__15SLib_prefetch_SFv(void* self) {
     return self;
 }
 
-// NONMATCHING: 99.1% branch layout of the sign test
 void SLib_prefetch_S::Callback(long r, void* self) {
-    if (r < 0) {
-        FLD<long>(self, 0x30) = 4;
-    } else {
+    if (r >= 0) {
         FLD<long>(self, 0x30) = 3;
+    } else {
+        FLD<long>(self, 0x30) = 4;
     }
 }
 
-// NONMATCHING: 92.4% 8 bytes short: argument scheduling of the CancelAsync path
+// The current request pointer (+0x10) is volatile: the DVD callback changes the prefetch state asynchronously.
+#define PF_CUR(self) (*(void* volatile*)((char*)(self) + 0x10))
+
 void SLib_prefetch_S::CancelRequest(const SLib_prefetch_tt_Desc* d) {
-    if (FLD<void*>(this, 0x10) != 0 && FLD<const void*>(this, 0x10) == (const void*)d) {
+    if (PF_CUR(this) != 0 && (const void*)PF_CUR(this) == (const void*)d) {
         if (FLD<long>(this, 0x30) == 2) {
-            void* cur = FLD<void*>(this, 0x10);
+            void* cur = PF_CUR(this);
             SLib_io_file* io = (SLib_io_file*)FLD<void*>(FLD<void*>(cur, 0x10), 0x8);
             io->CancelAsync();
         }
@@ -550,33 +553,37 @@ void SLib_prefetch_S::CancelRequest(const SLib_prefetch_tt_Desc* d) {
     SLib_prefetch::CancelRequest(d);
 }
 
-// NONMATCHING: 97.5% argument reload order of the fn_801D2B64 call differs (logic verified)
+// NONMATCHING: 99.7% the four volatile reloads of the request pointer take r6,r9,r4,r5 (target r5,r9,r4,r6); logic verified
 void SLib_prefetch_S::Update() {
     SLib_prefetch::Update();
     switch (FLD<long>(this, 0x30)) {
     case 0: {
         if (FLD<void*>(this, 0x10) == 0) return;
         if (fn_801D2DA0() == 0) return;
-        fn_801D2B64(FLD<void*>(FLD<void*>(*(void* volatile*)((char*)this + 0x10), 0x10), 0x8),
-                    FLD<unsigned long>(*(void* volatile*)((char*)this + 0x10), 0xC),
-                    FLD<unsigned long>(FLD<void*>(FLD<void*>(*(void* volatile*)((char*)this + 0x10), 0x10), 0x8), 0x5C),
-                    FLD<void*>(*(void* volatile*)((char*)this + 0x10), 0x8),
-                    SLib_prefetch_S::Callback, this);
+        void* io;
+        unsigned long xc;
+        unsigned long x5c;
+        void* x8;
+        x8 = FLD<void*>(PF_CUR(this), 0x8);
+        xc = FLD<unsigned long>(PF_CUR(this), 0xC);
+        x5c = FLD<unsigned long>(FLD<void*>(FLD<void*>(PF_CUR(this), 0x10), 0x8), 0x5C);
+        io = FLD<void*>(FLD<void*>(PF_CUR(this), 0x10), 0x8);
+        fn_801D2B64(io, xc, x5c, x8, SLib_prefetch_S::Callback, this);
         FLD<long>(this, 0x30) = 2;
-        return;
+        break;
     }
     case 2:
-        return;
+        break;
     case 3:
         SignalRequestDone((SLib_prefetch_tt_Desc*)FLD<void*>(this, 0x10), 1);
         FLD<long>(this, 0x30) = 0;
-        return;
+        break;
     case 4:
         SignalRequestDone((SLib_prefetch_tt_Desc*)FLD<void*>(this, 0x10), 0);
         FLD<long>(this, 0x30) = 0;
-        return;
+        break;
     default:
         FLD<long>(this, 0x30) = 0;
-        return;
+        break;
     }
 }
