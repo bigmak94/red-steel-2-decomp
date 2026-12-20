@@ -53,7 +53,6 @@ int INT_CheckLine(MTH_tt_Vector3* a, MTH_tt_Vector3* b, long mask, MTH_tt_Vector
 // Per-vertex outcodes (face, 2D bevel <<8, 3D bevel <<24); a shared outcode rejects. Then the three edges
 // (CheckLine with the combined codes), then the triangle normal N = (B-A) x (C-A) and the four box diagonals:
 // each diagonal is cut by the triangle plane, and the cut point inside the triangle means overlap.
-// NONMATCHING: 100% two addi of the cross-product block are in the other order; logic verified
 #define SAV_TRI_DIAG_TAIL                                  \
     fn_80010CE0(&v20, A, &v38);                            \
     fn_80010CE0(&v14, &v2c, &v38);                         \
@@ -97,9 +96,12 @@ long INT_b_TriangleAABBox(MTH_tt_Vector3* A, MTH_tt_Vector3* B, MTH_tt_Vector3* 
     fn_80010CE0(&eBC, C, B);
     {
         // N = eAB x eAC with paired singles (f4 = eAC.xy, f5 = eAB.xy, s0 = eAB.z, f3 = eAC.z)
-        register float* pAB = (float*)&eAB;
-        register float* pAC = (float*)&eAC;
-        register float* pN = (float*)&N;
+        register float* pAB;
+        register float* pAC;
+        register float* pN;
+        pAC = (float*)&eAC;
+        pAB = (float*)&eAB;
+        pN = (float*)&N;
         register float s0, f1v, f2v, f3v, f4v, f5v;
         asm {
             psq_l f4v, 0(pAC), 0, 0
@@ -194,7 +196,6 @@ unsigned long INT_u32_FullRayAABBox(MTH_tt_Vector3* orig, MTH_tt_Vector3* dir, M
     return ax + 1;
 }
 
-// NONMATCHING: 93% the hit path of the plane tests is laid out as a shared branch in the target
 // 0x8001FF30: segment against the box lo..hi: endpoint tests, then the six face crossings (SegmentPlaneZ with the
 // axes cycled). lbl_8054DB60 / lbl_8054DB64 are debug switches that force the answer to 1.
 extern long lbl_8054DB60;
@@ -208,41 +209,27 @@ long INT_b_SegmentAABBox3(const MTH_tt_Vector3* lo, const MTH_tt_Vector3* hi, co
     if (lbl_8054DB60 != 0) return 1;
     long ok = 0;
     do {
-        if (!(hi->x < q0->x)) break;
-        if (!(q1->x < lo->x)) break;
-        if (!(hi->y < q0->y)) break;
-        if (!(q1->y < lo->y)) break;
-        if (!(hi->z < q0->z)) break;
-        if (!(q1->z < lo->z)) break;
+        if (!(hi->x >= q0->x)) break;
+        if (!(q1->x >= lo->x)) break;
+        if (!(hi->y >= q0->y)) break;
+        if (!(q1->y >= lo->y)) break;
+        if (!(hi->z >= q0->z)) break;
+        if (!(q1->z >= lo->z)) break;
         ok = 1;
     } while (0);
     if (ok == 0) return 0;
     if (lbl_8054DB64 != 0) return 1;
-    if (MTH_b_Vec3InsideAABB(lo, hi, a)) return 1;
-    if (MTH_b_Vec3InsideAABB(lo, hi, b)) return 1;
+    if (MTH_b_Vec3InsideAABB(lo, hi, a) || MTH_b_Vec3InsideAABB(lo, hi, b)) return 1;
     MTH_tt_Vector3 d;
     fn_80010CE0(&d, b, a);
     long r = 0;
-    do {
-        if (!(a->x <= lo->x)) {
-            if (INT_b_SegmentPlaneZ(lo->y, lo->z, hi->y, hi->z, lo->x, a->y, a->z, a->x, d.y, d.z, d.x)) { r = 1; }
-        }
-        if (!(a->x >= hi->x)) {
-            if (INT_b_SegmentPlaneZ(lo->y, lo->z, hi->y, hi->z, hi->x, a->y, a->z, a->x, d.y, d.z, d.x)) { r = 1; }
-        }
-        if (!(a->y <= lo->y)) {
-            if (INT_b_SegmentPlaneZ(lo->z, lo->x, hi->z, hi->x, lo->y, a->z, a->x, a->y, d.z, d.x, d.y)) { r = 1; }
-        }
-        if (!(a->y >= hi->y)) {
-            if (INT_b_SegmentPlaneZ(lo->z, lo->x, hi->z, hi->x, hi->y, a->z, a->x, a->y, d.z, d.x, d.y)) { r = 1; }
-        }
-        if (!(a->z <= lo->z)) {
-            if (INT_b_SegmentPlaneZ(lo->x, lo->y, hi->x, hi->y, lo->z, a->x, a->y, a->z, d.x, d.y, d.z)) { r = 1; }
-        }
-        if (!(a->z >= hi->z)) {
-            if (INT_b_SegmentPlaneZ(lo->x, lo->y, hi->x, hi->y, hi->z, a->x, a->y, a->z, d.x, d.y, d.z)) { r = 1; }
-        }
-    } while (0);
+    if ((a->x <= lo->x && INT_b_SegmentPlaneZ(lo->y, lo->z, hi->y, hi->z, lo->x, a->y, a->z, a->x, d.y, d.z, d.x)) ||
+        (a->x >= hi->x && INT_b_SegmentPlaneZ(lo->y, lo->z, hi->y, hi->z, hi->x, a->y, a->z, a->x, d.y, d.z, d.x)) ||
+        (a->y <= lo->y && INT_b_SegmentPlaneZ(lo->z, lo->x, hi->z, hi->x, lo->y, a->z, a->x, a->y, d.z, d.x, d.y)) ||
+        (a->y >= hi->y && INT_b_SegmentPlaneZ(lo->z, lo->x, hi->z, hi->x, hi->y, a->z, a->x, a->y, d.z, d.x, d.y)) ||
+        (a->z <= lo->z && INT_b_SegmentPlaneZ(lo->x, lo->y, hi->x, hi->y, lo->z, a->x, a->y, a->z, d.x, d.y, d.z)) ||
+        (a->z >= hi->z && INT_b_SegmentPlaneZ(lo->x, lo->y, hi->x, hi->y, hi->z, a->x, a->y, a->z, d.x, d.y, d.z)))
+        r = 1;
     return r;
 }
 
@@ -253,19 +240,19 @@ bool MTH_b_Vec3InsideAABB(const MTH_tt_Vector3* lo, const MTH_tt_Vector3* hi, co
     return r;
 }
 
-// 0x800202D4: segment crossing a plane z = 0 test (11 float arguments; 9-11 on the stack)
-// NONMATCHING: 81% the target returns with bnelr on each failed test; the C form branches to a li
+// 0x800202D4: segment a + t*d crossing the plane (axis 3) = a5, the hit point inside [a1,a3] x [a2,a4]
+// (11 float arguments; 9-11 on the stack)
 long INT_b_SegmentPlaneZ(float a1, float a2, float a3, float a4, float a5, float a6, float a7, float a8,
                          float a9, float a10, float a11) {
     float t = (a5 - a8) / a11;
     float x = t * a9 + a6;
     float y = t * a10 + a7;
     long r = 0;
-    if (x < a1 && x > a3 && y < a2 && y > a4) r = 1;
+    if (x >= a1 && x <= a3 && y >= a2 && y <= a4) r = 1;
     return r;
 }
 
-// NONMATCHING: 97% the return value is compiled as an fcmpo + unordered-bit test (!isnan) in the target; logic verified
+// 0x8002032C: Moller-Trumbore ray/triangle; out = barycentric hit point, *t = ray parameter (returns t >= 0)
 int INT_b_FullRayTriangle(MTH_tt_Vector3* orig, MTH_tt_Vector3* dir, MTH_tt_Vector3* v0, MTH_tt_Vector3* v1,
                           MTH_tt_Vector3* v2, float* t, MTH_tt_Vector3* out) {
     MTH_tt_Vector3 e1, e2, tvec, pvec, qvec, tmp;
@@ -288,27 +275,20 @@ int INT_b_FullRayTriangle(MTH_tt_Vector3* orig, MTH_tt_Vector3* dir, MTH_tt_Vect
     MTH_Vec3AddEqual(out, &tmp);
     float tt = inv * MTH_f32_Vec3DotProduct(&e2, &qvec);
     *t = tt;
-    return !(tt != tt);   // 1 unless t is NaN (target codegen: fcmpo + unordered bit)
+    return !(tt < 0.0f);   // hit only in front of the origin
 }
 
-// NONMATCHING: 67% float loads and the six stack slots are scheduled differently; logic verified
 // 0x80020510: sphere (centre c, radius r) overlaps the box lo..hi. Returns a bit pattern: the sign bits of the six
-// slack values are OR-ed and inverted into bit 31 (0x80000000 = overlap).
+// slack values are OR-ed and inverted into bit 31 (0x80000000 = overlap, 0 = a slack is negative).
 long INT_b_SphereAABBox(MTH_tt_Vector3* c, float r, MTH_tt_Vector3* lo, MTH_tt_Vector3* hi) {
-    float d[6];
-    d[0] = c->x - (lo->x - r);
-    d[1] = c->y - (lo->y - r);
-    d[2] = c->z - (lo->z - r);
-    d[3] = (hi->x + r) - c->x;
-    d[4] = (hi->y + r) - c->y;
-    d[5] = (hi->z + r) - c->z;
-    unsigned long* w = (unsigned long*)d;
-    unsigned long s = w[0] | w[1];
-    s = w[2] | s;
-    unsigned long t = w[4] | w[3];
-    s = t | s;
-    s = w[5] | s;
-    return (long)((s & 0x80000000) ^ 0x80000000);
+    union { float f; unsigned long u; } d[6];
+    d[0].f = c->x - (lo->x - r);
+    d[1].f = c->y - (lo->y - r);
+    d[2].f = c->z - (lo->z - r);
+    d[3].f = (hi->x + r) - c->x;
+    d[4].f = (hi->y + r) - c->y;
+    d[5].f = (hi->z + r) - c->z;
+    return (long)(((d[0].u | d[1].u | d[2].u | d[3].u | d[4].u | d[5].u) & 0x80000000) ^ 0x80000000);
 }
 
 // 0x800205BC: radius sum, then the point-in-sphere test (tail call)
@@ -321,7 +301,9 @@ extern "C" void fn_800205C4() {
     for (unsigned long i = 0; i < 6; i++) fn_800212E4(i);
 }
 
-// NONMATCHING: 81% the target keeps the stream base in one register and reloads the table pointers; register/scheduling only
+// NONMATCHING: 81% register/addressing only; logic verified. In the original lbl_804A0E98 (stream header, 0x20),
+// lbl_804A0EB8 (rows) and lbl_804A0ED0 (tab) are three objects DEFINED in this TU and pooled under one base
+// (pool_data): defining them here with #pragma pool_data on gives 97.7% (memset(&hdr), tab[0] = 0, loop, tab[25..26]).
 // 0x80020600: clear the stream header and the per-slot tables
 extern "C" void fn_80020600() {
     SAV_Str_* s = &lbl_804A0E98;
