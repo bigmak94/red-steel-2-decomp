@@ -514,8 +514,8 @@ long COB_Mesh_FindEdgeABInFollowDirection(const MTH_tt_Vector3* pos, const MTH_t
 struct K3D_GeoMat_ { unsigned short m0; unsigned short m1; };          // per-triangle material ids
 struct K3D_GeoMatList_ { char p0[4]; K3D_GeoMat_* mats; };              // 8 bytes per element
 
-// NONMATCHING: 97.8% register allocation; logic verified. The loop is written with gotos and a second copy of
-// the "next neighbour" latch: the target has that tail duplicated (a for/do loop gives one copy or a ctr loop).
+// NONMATCHING: 99.3% register numbering only (declaration order found by search); logic verified. The loop is written
+// with gotos and a second copy of the "next neighbour" latch: the target has that tail duplicated.
 // Crosses edge `edge` (0 = v0v1, 1 = v0v2, 2 = v1v2) of triangle (*elem, *tri): finds the adjacent triangle
 // sharing both edge vertices and applies the reaper stop rules (element change, material ids, crease angle,
 // slope). Moves *elem/*tri/*it to it and returns 1; returns 1 without moving when a rule stops with a non-zero
@@ -523,16 +523,13 @@ struct K3D_GeoMatList_ { char p0[4]; K3D_GeoMat_* mats; };              // 8 byt
 long COB_b_GetEdgeConnectedTriangle(unsigned long* elem, unsigned long* tri, unsigned long edge, OBJ* obj,
                                     K3D_geometric* shape, unsigned long* nElem, unsigned long* nTri,
                                     K3D_geometric_tt_IT_** it, unsigned long* ea, unsigned long* eb) {
+    K3D_GeoElem_* el;
     MTH_tt_Vector3 wn;
     MTH_tt_Vector3 vz;
     K3D_geometric_tt_IT_* cur;
     K3D_geometric_tt_IT_* nxt;
-    K3D_GeoMat_* matB;
-    MTH_tt_Vector3* n0;
     MTH_tt_Vector3* n1;
-    K3D_GeoMat_* matA;
     K3D_GeoAdj_* adj;
-    K3D_GeoElem_* el;
     K3D_GeoMatList_* ml;
     unsigned long e;
     unsigned long t;
@@ -547,6 +544,9 @@ long COB_b_GetEdgeConnectedTriangle(unsigned long* elem, unsigned long* tri, uns
     long stop;
     long out;
     float d;
+    K3D_GeoMat_* matB;
+    K3D_GeoMat_* matA;
+    MTH_tt_Vector3* n0;
     if (it == 0 || *elem == -1 || *tri == -1) {
         return 0;
     }
@@ -1224,7 +1224,6 @@ void COB::AfterLoading() {
     NavAfterLoading();
 }
 
-// NONMATCHING: 99.8% register of the block-offset accumulator (r30, target r29); logic verified
 // Builds the navigation layer records from the shape and the COB block/group tables.
 void COB::NavAfterLoading() {
     unsigned long size;
@@ -1266,11 +1265,11 @@ void COB::NavAfterLoading() {
         }
     }
     if (p78 != 0) {
-        for (i = 0; i < shape->u5C; i++) {
-            for (unsigned long j = 0; j < ((K3D_GeoElem_*)shape->p60)[i].count; j++) {
+        for (j = 0; j < shape->u5C; j++) {
+            for (i = 0; i < ((K3D_GeoElem_*)shape->p60)[j].count; i++) {
                 for (k = 0; k < p78->count; k++) {
-                    if (((COB_tt_Mat_*)p78->p4 + k)->id == (unsigned short)shape->GMatID(1, i, j)) {
-                        ((K3D_GeoAdjList_*)shape->u6C)[i].adj[j].mat = (unsigned short)k;
+                    if (((COB_tt_Mat_*)p78->p4 + k)->id == (unsigned short)shape->GMatID(1, j, i)) {
+                        ((K3D_GeoAdjList_*)shape->u6C)[j].adj[i].mat = (unsigned short)k;
                     }
                 }
             }
@@ -1611,7 +1610,7 @@ extern "C" void fn_8013D23C(COB* self, COB_tt_Layer* layer, unsigned short* coun
     }
 }
 
-// NONMATCHING: 98.8% register numbering of the vertex temp and the id temp (r4/r0 swapped); logic verified
+// NONMATCHING: 99.4% ids[j] is stored with an indexed stwx in the target (ours add + stw), count/cap load registers r3/r4 swapped; logic verified
 // Chains the border edges collected by fn_8013D23C (vertex pairs v[2e], v[2e+1], edge id per entry) into
 // polylines, in place: each loop is a run of vertices, ids[p] = id of the edge p -> p+1. An edge starting at the
 // chain end is appended; with close != 0 an edge ending at the chain start is prepended; otherwise a new chain
@@ -1634,7 +1633,7 @@ extern "C" void fn_8013D4D8(COB* self, unsigned short n, unsigned short* v, unsi
     for (i = 1; i < n - 2; i = (unsigned short)(i + 2)) {
         for (j = (unsigned short)(i + 1); j < n; j = (unsigned short)(j + 2)) {
             tv = v[j];
-            if (v[w - 1] == tv) {
+            if (v[w - 1] == v[j]) {
                 tv = v[j + 1];
                 v[j] = v[i + 1];
                 v[j + 1] = v[i + 2];
@@ -1703,7 +1702,7 @@ static const float sNL_Pi = 3.1415927f;
 static const float sNL_HalfPi = 1.5707964f;
 static const float sNL_3HalfPi = 4.712389f;
 
-// NONMATCHING: 98.8% sin/cos asm block: target keeps the angle in f1 and the doubled angle in f8 (ours reuses f1), loop counter regs; logic verified block by block
+// NONMATCHING: 99.2% sin/cos block now matches; only the volatile register numbers of the loop counters (r10/r11) and saved layer pointers differ; logic verified block by block
 // Builds (idx == 0xFFFF: finds or creates) the navigation layer for the current slope limit and actor radius:
 // material masks from the ponderation table, walls from the border edges of the walkable triangles grown by an
 // octagon of the radius (Minkowski sum), one pass for all walkable materials then one per weighted material,
@@ -1818,7 +1817,7 @@ extern "C" long fn_8013D7A4(COB* self, unsigned short idx, float radius) {
         register const float* pc = sNL_Lo;
         for (k = 0; k < 8; k++) {
             register float x = (float)k * 0.7853982f;
-            register double hi, lo, pr, xx;
+            register double hi, lo, pr, t, xx;
             float sn, co;
             asm {
                 ps_merge00 xx, x, x
@@ -1830,21 +1829,21 @@ extern "C" long fn_8013D7A4(COB* self, unsigned short idx, float radius) {
                 bgt gt_pi
                 ps_cmpu1 cr1, xx, pr
                 bgt cr1, gt_halfpi
-                ps_mul pr, xx, xx
-                ps_msub hi, hi, pr, lo
-                ps_madd pr, hi, pr, f31
+                ps_mul t, xx, xx
+                ps_msub hi, hi, t, lo
+                ps_madd pr, hi, t, f31
                 ps_mul hi, pr, xx
                 ps_merge01 hi, hi, pr
                 b done
             gt_halfpi:
                 lfs pr, sNL_HalfPi
                 la r7, sNL_Sgn1
-                ps_sub xx, xx, pr
-                ps_sub xx, pr, xx
-                ps_mul pr, xx, xx
-                ps_msub hi, hi, pr, lo
+                ps_sub t, xx, pr
+                ps_sub xx, pr, t
+                ps_mul t, xx, xx
+                ps_msub hi, hi, t, lo
                 psq_l lo, 0(r7), 0, 0
-                ps_madd pr, hi, pr, f31
+                ps_madd pr, hi, t, f31
                 ps_mul hi, pr, xx
                 ps_merge01 hi, hi, pr
                 ps_mul hi, hi, lo
@@ -1855,23 +1854,23 @@ extern "C" long fn_8013D7A4(COB* self, unsigned short idx, float radius) {
                 bgt gt_3halfpi
                 lfs pr, sNL_Pi
                 ps_sub xx, xx, pr
-                ps_mul pr, xx, xx
-                ps_msub hi, hi, pr, lo
+                ps_mul t, xx, xx
+                ps_msub hi, hi, t, lo
                 lfs lo, sNL_MOne
-                ps_madd pr, hi, pr, f31
+                ps_madd pr, hi, t, f31
                 ps_mul hi, pr, xx
                 ps_merge01 hi, hi, pr
                 ps_mul hi, hi, lo
                 b done
             gt_3halfpi:
-                ps_sub xx, xx, pr
+                ps_sub t, xx, pr
                 lfs pr, sNL_HalfPi
                 la r7, sNL_Sgn2
-                ps_sub xx, pr, xx
-                ps_mul pr, xx, xx
-                ps_msub hi, hi, pr, lo
+                ps_sub xx, pr, t
+                ps_mul t, xx, xx
+                ps_msub hi, hi, t, lo
                 psq_l lo, 0(r7), 0, 0
-                ps_madd pr, hi, pr, f31
+                ps_madd pr, hi, t, f31
                 ps_mul hi, pr, xx
                 ps_merge01 hi, hi, pr
                 ps_mul hi, hi, lo
