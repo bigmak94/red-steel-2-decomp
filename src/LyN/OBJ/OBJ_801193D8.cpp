@@ -1,8 +1,11 @@
 // Script API: OBJ scale and rotation natives and their _C helpers (0x801193D8-0x80119E08).
 #include "LyN/lyn.h"
 
-// Vector copy through f1/f0 (the restore paths of the global and local-axis rotations load with f1 first).
-#define OBJ_M_VecCopyF1(d, s) { register MTH_tt_Vector3* _d = (d); register const MTH_tt_Vector3* _s = (s); asm { psq_l f1, 0(_s), 0, 0; psq_l f0, 8(_s), 1, 0; psq_st f1, 0(_d), 0, 0; psq_st f0, 8(_d), 1, 0 } }
+// Vector copy with two compiler-allocated temporaries: the compiler hands out f1 (low half) and f0 (z), loads first.
+#define OBJ_M_VecCopyF1(d, s) { register MTH_tt_Vector3* _d = (d); register const MTH_tt_Vector3* _s = (s); register float _b; register float _a; asm { psq_l _a, 0(_s), 0, 0; psq_l _b, 8(_s), 1, 0; psq_st _a, 0(_d), 0, 0; psq_st _b, 8(_d), 1, 0 } }
+
+// Vector copy with a compiler-allocated temporary (f0), so f0 stays usable for the function's own floats.
+#define OBJ_M_VecCopyT(d, s) { register MTH_tt_Vector3* _d = (d); register const MTH_tt_Vector3* _s = (s); register float _t; asm { psq_l _t, 0(_s), 0, 0; psq_st _t, 0(_d), 0, 0; psq_l _t, 8(_s), 1, 0; psq_st _t, 8(_d), 1, 0 } }
 
 struct BV_BoundingVolume;
 extern long lbl_8054DF80;                                               // scale switch (0 = use 1.0)
@@ -55,17 +58,15 @@ void MTH_Matrix44RotateAroundGlobalYAxis(MTH_tt_Matrix44* m, float a);
 void MTH_Matrix44RotateAroundGlobalZAxis(MTH_tt_Matrix44* m, float a);
 void MTH_Matrix33MulTr(MTH_tt_Matrix44* out, const MTH_tt_Matrix44* a, const MTH_tt_Vector3* b, const MTH_tt_Matrix44* c);
 
-// NONMATCHING: 98.1% branch layout of the identity-skip tests (target ends them with bne + b)
 void OBJ_ScaleSet_C(OBJ* obj, float x, float y, float z) {
     OBJ_Link* link = obj->link;
     unsigned long has = 0;
     MTH_tt_Vector3 saved;
     if (link && !(link->flags & 0x10000)) has = 1;
-    if (has) MTH_M_VecCopy(&saved, &link->mat->pos);
+    if (has) OBJ_M_VecCopyT(&saved, &link->mat->pos);
     MTH_tt_TrMatrix* world = fn_8006D108(obj, 1, 1);
     if (!(world->flags & 1)) {
-        if (x == 0.0f && y == 0.0f && z == 0.0f) return;
-        if (x == 1.0f && y == 1.0f && z == 1.0f) return;
+        if ((x == 0.0f && y == 0.0f && z == 0.0f) || (x == 1.0f && y == 1.0f && z == 1.0f)) return;
     }
     MTH_tt_Matrix44 m;
     MTH_Matrix44SetIdentity(&m);
@@ -112,7 +113,6 @@ extern "C" char* fn_80119648(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 99.3% zero tests load the 0.0f constant into f1 instead of f0 (register only)
 void OBJ_RotateLocal_C(OBJ* obj, float x, float y, float z) {
     float s = fn_80119824();
     x *= s;
@@ -121,13 +121,13 @@ void OBJ_RotateLocal_C(OBJ* obj, float x, float y, float z) {
     OBJ_Link* link = obj->link;
     unsigned long has = link != 0;
     MTH_tt_Vector3 saved;
-    if (has) MTH_M_VecCopy(&saved, &link->mat->pos);
+    if (has) OBJ_M_VecCopyT(&saved, &link->mat->pos);
     MTH_tt_TrMatrix* world = fn_8006D108(obj, 1, 1);
     MTH_tt_Matrix44 m;
     fn_80036CC0(&m, (char*)world + 0x40);
-    if (x != 0.0f) MTH_Matrix44RotateAroundLocalXAxis(&m, fn_800ECD38(x, 6.2831855f));
-    if (y != 0.0f) MTH_Matrix44RotateAroundLocalYAxis(&m, fn_800ECD38(y, 6.2831855f));
-    if (z != 0.0f) MTH_Matrix44RotateAroundLocalZAxis(&m, fn_800ECD38(z, 6.2831855f));
+    if (x) MTH_Matrix44RotateAroundLocalXAxis(&m, fn_800ECD38(x, 6.2831855f));
+    if (y) MTH_Matrix44RotateAroundLocalYAxis(&m, fn_800ECD38(y, 6.2831855f));
+    if (z) MTH_Matrix44RotateAroundLocalZAxis(&m, fn_800ECD38(z, 6.2831855f));
     fn_80033584((MTH_tt_Vector3*)&m.m[0][0], (MTH_tt_Vector3*)&m.m[0][0]);
     fn_80033584((MTH_tt_Vector3*)&m.m[1][0], (MTH_tt_Vector3*)&m.m[1][0]);
     fn_80033584((MTH_tt_Vector3*)&m.m[2][0], (MTH_tt_Vector3*)&m.m[2][0]);
@@ -146,7 +146,6 @@ unsigned long* OBJ_RotateLocal(unsigned long* pc) {
     return pc + 1;
 }
 
-// NONMATCHING: 97.4% restore copy register order (f1/f0) and stack temporaries differ
 extern "C" void fn_801198A8(OBJ* obj, float x, float y, float z) {
     float s = fn_80119824();
     x *= s;
@@ -155,13 +154,13 @@ extern "C" void fn_801198A8(OBJ* obj, float x, float y, float z) {
     OBJ_Link* link = obj->link;
     unsigned long has = link != 0;
     MTH_tt_Vector3 saved;
-    if (has) MTH_M_VecCopy(&saved, &link->mat->pos);
+    if (has) OBJ_M_VecCopyF1(&saved, &link->mat->pos);
     MTH_tt_TrMatrix* world = fn_8006D108(obj, 1, 1);
     MTH_tt_Matrix44 m;
     fn_80036CC0(&m, (char*)world + 0x40);
-    if (x != 0.0f) MTH_Matrix44RotateAroundGlobalXAxis(&m, fn_800ECD38(x, 6.2831855f));
-    if (y != 0.0f) MTH_Matrix44RotateAroundGlobalYAxis(&m, fn_800ECD38(y, 6.2831855f));
-    if (z != 0.0f) MTH_Matrix44RotateAroundGlobalZAxis(&m, fn_800ECD38(z, 6.2831855f));
+    if (x) MTH_Matrix44RotateAroundGlobalXAxis(&m, fn_800ECD38(x, 6.2831855f));
+    if (y) MTH_Matrix44RotateAroundGlobalYAxis(&m, fn_800ECD38(y, 6.2831855f));
+    if (z) MTH_Matrix44RotateAroundGlobalZAxis(&m, fn_800ECD38(z, 6.2831855f));
     fn_80033584((MTH_tt_Vector3*)&m.m[0][0], (MTH_tt_Vector3*)&m.m[0][0]);
     fn_80033584((MTH_tt_Vector3*)&m.m[1][0], (MTH_tt_Vector3*)&m.m[1][0]);
     fn_80033584((MTH_tt_Vector3*)&m.m[2][0], (MTH_tt_Vector3*)&m.m[2][0]);
@@ -234,19 +233,18 @@ extern "C" char* fn_80119CB0(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 96.7% stack temporary placement and matrix-copy load order
 void OBJ_RotateAroundLocalAxis_C(OBJ* obj, MTH_tt_Vector3* axis, float angle) {
     angle *= fn_80119824();
     OBJ_Link* link = obj->link;
     unsigned long has = link != 0;
     MTH_tt_Vector3 saved;
-    if (has) MTH_M_VecCopy(&saved, &link->mat->pos);
+    if (has) OBJ_M_VecCopyF1(&saved, &link->mat->pos);
     MTH_tt_TrMatrix* world = fn_8006D108(obj, 1, 1);
     MTH_tt_Matrix44 rot;
-    fn_800381D8(&rot, axis, fn_800ECD38(angle, 6.2831855f));
-    MTH_tt_Matrix44 m;
-    fn_80036CC0(&m, (char*)world + 0x40);
     MTH_tt_Matrix44 out;
+    MTH_tt_Matrix44 m;
+    fn_800381D8(&rot, axis, fn_800ECD38(angle, 6.2831855f));
+    fn_80036CC0(&m, (char*)world + 0x40);
     MTH_Matrix33MulTr(&out, &rot, (MTH_tt_Vector3*)((char*)&rot + 0x30), &m);
     fn_8010FF28(obj, &out, 1, 1);
     if (has) OBJ_M_VecCopyF1(&obj->link->mat->pos, &saved);

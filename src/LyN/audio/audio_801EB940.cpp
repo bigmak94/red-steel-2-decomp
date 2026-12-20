@@ -29,7 +29,7 @@ extern "C" void** fn_80025A9C(void*, unsigned long, long);
 extern "C" void fn_80025884(void*);
 extern "C" void fn_80025120(void*);
 extern "C" void fn_800258C0(void*, unsigned long, unsigned long, unsigned long);
-extern "C" void fn_80025B18(void*, unsigned long);
+extern "C" void fn_80025B18(void*, unsigned long, void*);   // TOOsarray add: (table, key, entry data pointer)
 extern "C" void* __ct__13SLib_buffer_SFv(void*);
 extern "C" void* __ct__17SLib_smp_instanceFv(void*);
 extern "C" void* __ct__17SLib_smx_instanceFv(void*);
@@ -246,8 +246,8 @@ extern "C" SND_row** fn_801EBD80(void** p) {
 }
 
 // ---- 0x801EBFD0: registers every table value (row +0 and sub +0) in lbl_804C13F4 (fast mode off by the end).
-// NONMATCHING: 93% register allocation of the table loops (logic verified)
 #define SND_TBL(i) (((SND_row**)lbl_8054E060)[i])
+#define SND_TBLO(o) (*(SND_row**)((char*)lbl_8054E060 + (o)))
 
 extern "C" void fn_801EBFD0() {
     if (lbl_8054E060 == 0 || lbl_8054E064 == 0) return;
@@ -256,37 +256,41 @@ extern "C" void fn_801EBFD0() {
     lbl_804C13F4.SetFastMode(1);
     for (unsigned long i = 0; i < lbl_8054E064; i++) {
         SND_TBL(i)->w8 = SND_TBL(i)->w0;
-        fn_80025B18(&lbl_804C13F4, (*(SND_row**)((char*)lbl_8054E060 + i * 4))->w0);
+        SND_row** slot = (SND_row**)((char*)lbl_8054E060 + i * 4);
+        fn_80025B18(&lbl_804C13F4, (*slot)->w0, slot);
         for (unsigned long j = 0; j < SND_TBL(i)->wC; j++) {
             SND_TBL(i)->sub[j]->w8 = SND_TBL(i)->w0;
-            fn_80025B18(&lbl_804C13F4, SND_TBL(i)->sub[j]->w0);
+            SND_row** sslot = SND_TBL(i)->sub + j;
+            fn_80025B18(&lbl_804C13F4, (*sslot)->w0, sslot);
         }
     }
     lbl_804C13F4.SetFastMode(0);
 }
 
 // ---- 0x801EC0EC: frees the table (rows, sub rows and the pointer arrays) and clears lbl_804C13F4.
-// NONMATCHING: 93% register allocation (r24..r31 vs r26..r31, extra zero copies; logic verified)
+// NONMATCHING: 96.8% the target indexes the row table through the compiler's own i*4 induction (idx-first lwzx, one
+// shared zero register); explicit byte offsets give the same code except those forms and one reused table load
 extern "C" void fn_801EC0EC() {
-    for (unsigned long i = 0; i < lbl_8054E064; i++) {
-        unsigned long j = 0;
-        unsigned long joff = 0;
-        while (j < SND_TBL(i)->wC) {
-            if (*(void**)((char*)SND_TBL(i)->sub + joff) != 0) {
-                fn_800403C4(lbl_804A807C, *(void**)((char*)SND_TBL(i)->sub + joff));
+    unsigned long j, joff, i, ioff;
+    for (i = 0, ioff = 0; i < lbl_8054E064; i++, ioff += 4) {
+        j = 0;
+        joff = 0;
+        while (j < SND_TBLO(ioff)->wC) {
+            if (*(void**)((char*)SND_TBLO(ioff)->sub + joff) != 0) {
+                fn_800403C4(lbl_804A807C, *(void**)((char*)SND_TBLO(ioff)->sub + joff));
             }
             j++;
-            *(void**)((char*)SND_TBL(i)->sub + joff) = 0;
+            *(void**)((char*)SND_TBLO(ioff)->sub + joff) = 0;
             joff += 4;
         }
-        if (SND_TBL(i)->sub != 0) {
-            fn_800403C4(lbl_804A807C, SND_TBL(i)->sub);
+        if (SND_TBLO(ioff)->sub != 0) {
+            fn_800403C4(lbl_804A807C, SND_TBLO(ioff)->sub);
         }
-        SND_TBL(i)->sub = 0;
-        if (SND_TBL(i) != 0) {
-            fn_800403C4(lbl_804A807C, SND_TBL(i));
+        SND_TBLO(ioff)->sub = 0;
+        if (SND_TBLO(ioff) != 0) {
+            fn_800403C4(lbl_804A807C, SND_TBLO(ioff));
         }
-        SND_TBL(i) = 0;
+        SND_TBLO(ioff) = 0;
     }
     if (lbl_8054E060 != 0) {
         fn_800403C4(lbl_804A807C, lbl_8054E060);

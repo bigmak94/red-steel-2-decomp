@@ -105,14 +105,12 @@ extern "C" char* fn_8011C088(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 93.9% register allocation of the wake list (target keeps the universe base in r6 and reuses r4 for the count; tried 4 declaration/temporary orders)
+struct OBJ_Universe_ { char pad0[0x9B18]; OBJ* wake[64]; unsigned long wakeCount; };
+
+// Universe wake-up list (0x9B18, 64 entries) and its count (0x9C18).
 void OBJ_WakeUpSet_C(OBJ* obj) {
-    char* u = (char*)lbl_8054DD84;
-    unsigned long* cnt = (unsigned long*)(u + 0x9C18);
-    unsigned long n = *cnt;
-    unsigned long m = n + 1;
-    *(OBJ**)(u + 0x9B18 + n * 4) = obj;
-    *cnt = m;
+    OBJ_Universe_* u = (OBJ_Universe_*)lbl_8054DD84;
+    u->wake[u->wakeCount++] = obj;
 }
 
 extern "C" char* fn_8011C108(char* pc) {

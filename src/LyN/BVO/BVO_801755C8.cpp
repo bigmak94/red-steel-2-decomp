@@ -1,5 +1,6 @@
 // BackgroundVideO (Bink background videos), main.dol 0x801755C8-0x80176688.
-// BVO object (this = BVO*): vptr at 0, u16 0x0A (=0x2E), owner OBJ* at 0x18, Bink player at 0x20 (BVOPl*),
+// BVO object (this = BVO*): vptr at 0, u16 0x08 (data version tested by the load callback),
+// u16 0x0A (=0x2E), owner OBJ* at 0x18, Bink player at 0x20 (BVOPl*),
 // float 0x24/0x28/0x2C/0x30, u8 0x34/0x35, long 0x38/0x3C, float 0x40, void* 0x44, u8 0x48,
 // BVO_Arr a4c (element pointers, stride 4), u8 0x60 (flag), BVO_Arr a64 (8-byte entries), long 0x78, u8 0x7C.
 #include "LyN/lyn.h"
@@ -38,7 +39,7 @@ struct VT_Base {
     virtual void f2();
     virtual void f3();
     virtual void f4();
-    virtual long f5();
+    virtual long f5(long);
     virtual void f6();
     virtual void f7();
     virtual void f8();
@@ -71,7 +72,8 @@ struct BVO_View : VT_Base {
 
 struct BVO {
     void* vt;                                        // 0x00 vptr (stored by hand in the ctor)
-    char p4[0x0a - 4];
+    char p4[4];
+    unsigned short s08;                             // 0x08 (data version, read by the load callback)
     unsigned short s0a;                             // 0x0A
     char p0c[0x18 - 0x0c];
     OBJ* owner;                                     // 0x18
@@ -125,7 +127,7 @@ extern "C" void fn_801217E8(void*, void*);
 extern "C" long fn_80272018(void*, long);
 extern "C" void fn_80272730(void*);
 extern "C" void fn_802725E4(void*, void*);
-extern "C" long fn_80272478();
+extern "C" long fn_80272478(void*);
 extern "C" void* fn_802726B4(void*);
 extern "C" long fn_802724AC(void*);
 extern "C" void fn_802723FC(void*);
@@ -164,14 +166,14 @@ extern "C" long fn_8002CCDC(long*, long, long, long);
 template <class T, class U, int N> struct TOOvector { ~TOOvector(); };
 
 // ---- 0x801755C8: BVO constructor body (returns this)
-// NONMATCHING: 99.5% constant registers f0/f1 swapped (register allocation only)
 extern "C" BVO* fn_801755C8(BVO* self) {
     fn_80120F20(self);
     *(char**)self = lbl_8044E000;
     fn_80025028(&self->a4c);
     fn_80025028(&self->a64);
-    float of = lbl_8054F078;
+    float of;
     float zf = lbl_8054F060;
+    of = lbl_8054F078;
     long zero = 0;
     self->s0a = 0x2e;
     self->player = (BVOPl*)zero;
@@ -263,13 +265,12 @@ BVO::~BVO() {
 }
 
 // ---- 0x80175984: BVO::po_Duplicate(OBJ*, unsigned long, MDF*)
-// NONMATCHING: 98.4% paired-single copy scheduling and player reload order
 extern "C" BVO* fn_80175984(BVO* self, OBJ* obj, unsigned long flag, MDF* mdf) {
     BVO* n = ((BVO_View*)self)->v25(obj, mdf);
     if (self->player && n->player) {
         fn_802725E4(n->player, fn_802726B4(self->player));
+        n->player->b1c = self->player->b1c;
         BVOPl* src = self->player;
-        n->player->b1c = src->b1c;
         n->player->b4c = src->b4c;
         ((long (*)(void*, long, void*))fn_80272018)(n->player, 0, src);
     }
@@ -346,7 +347,6 @@ extern "C" void fn_80175B98(BVO* self) {
 }
 
 // ---- 0x80175D30
-// NONMATCHING: 93.9% register allocation of the float argument
 extern "C" void fn_80175D30(BVO* self, long flag, float f) {
     if (flag != 0) {
         long r = fn_800AE6B0();
@@ -358,8 +358,8 @@ extern "C" void fn_80175D30(BVO* self, long flag, float f) {
         self->f40 = f;
         return;
     }
-    self->f40 = lbl_8054F060;
     self->p44 = 0;
+    self->f40 = 0.0f;
 }
 
 // ---- 0x80175DB4: error print (vararg), its body is empty in the release build
@@ -367,11 +367,10 @@ extern "C" void fn_80175DB4(const char*, ...) {
 }
 
 // ---- 0x80175E04
-// NONMATCHING: 99.4% register allocation of the result flag
 extern "C" long fn_80175E04(BVO* self) {
     long v = 0;
     BVOPl* pl = self->player;
-    if (pl && fn_80272478() != 0) v = 1;
+    if (pl && fn_80272478(pl) != 0) v = 1;
     return v;
 }
 
@@ -436,13 +435,12 @@ extern "C" long fn_8017602C(BVO* self, unsigned long idx) {
 }
 
 // ---- 0x801760A4: index of a sound/handle in the list, or -1
-// NONMATCHING: 99.7% register allocation of the loop counter
 extern "C" long fn_801760A4(BVO* self) {
     if (self->player) {
-        unsigned long t = fn_802701C4();
+        void* t = (void*)fn_802701C4();
         if (t) {
             for (unsigned long i = 0; i < self->a4c.count; i++) {
-                if (*(unsigned long*)(self->a4c.data + i * self->a4c.stride) == t) return (long)i;
+                if (*(void**)(self->a4c.data + i * self->a4c.stride) == t) return (long)i;
             }
         }
     }
@@ -493,13 +491,13 @@ extern "C" unsigned long fn_80176224() {
 }
 
 // ---- 0x8017622C: Bink load callback (parses the BVO data block)
-// NONMATCHING: 98.6% one extra register move after fn_801216E8
 void* BVO::p_Callback_LoadBVO(LOA_tt_Ref* arg0) {
     long sp10;
     long spC;
     long sp8;
     BVO* temp_r31;
     long lp;
+    long n;
 
     sp10 = (long)fn_8003101C(lbl_8054DD80, arg0, &spC, 0, 0, -1);
     if (sp10 == 0) return 0;
@@ -510,27 +508,27 @@ void* BVO::p_Callback_LoadBVO(LOA_tt_Ref* arg0) {
         if (temp_r31) ((BVO_View*)temp_r31)->f0(1);
         return 0;
     }
-    lp = temp_r31->player->f5();
+    lp = temp_r31->player->f5(sp10);
     sp10 = lp;
     temp_r31->f24 = fn_8002CE54(&sp10, 2, 0);
     temp_r31->f28 = fn_8002CE54(&sp10, 2, 0);
     temp_r31->f2c = fn_8002CE54(&sp10, 2, 0);
     temp_r31->f30 = fn_8002CE54(&sp10, 2, 0);
     temp_r31->b34 = fn_8002C964(&sp10, 2, 0);
-    if (temp_r31->s0a < 1) {
+    if (temp_r31->s08 < 1) {
         fn_8002C964(&sp10, 2, 0);
     }
     temp_r31->b35 = fn_8002C964(&sp10, 2, 0);
-    if (temp_r31->s0a >= 1) {
+    if (temp_r31->s08 >= 1) {
         temp_r31->l38 = fn_8002CCDC(&sp10, 2, 0, 0);
         temp_r31->l3c = fn_8002CCDC(&sp10, 2, 0, 0);
     }
-    if (temp_r31->s0a >= 2) {
+    if (temp_r31->s08 >= 2) {
         temp_r31->b48 = fn_8002C964(&sp10, 2, 0);
     } else {
         temp_r31->b48 = 0;
     }
-    if (temp_r31->s0a >= 3) {
+    if (temp_r31->s08 >= 3) {
         spC = fn_8002CCDC(&sp10, 2, 0, 0);
         if (spC != 0) {
             fn_80025120(&temp_r31->a4c);
@@ -548,12 +546,12 @@ void* BVO::p_Callback_LoadBVO(LOA_tt_Ref* arg0) {
         }
     }
     temp_r31->player->u0c = 0;
-    if (temp_r31->s0a >= 4) {
+    if (temp_r31->s08 >= 4) {
         temp_r31->b60 = fn_8002C964(&sp10, 2, 0);
     } else {
         temp_r31->b60 = 0;
     }
-    if (temp_r31->s0a >= 5) {
+    if (temp_r31->s08 >= 5) {
         spC = fn_8002CCDC(&sp10, 2, 0, 0);
         if (spC != 0) {
             fn_80025120(&temp_r31->a64);
@@ -568,24 +566,25 @@ void* BVO::p_Callback_LoadBVO(LOA_tt_Ref* arg0) {
             }
         }
     } else {
-        long n = temp_r31->a4c.count;
+        n = temp_r31->a4c.count;
         fn_80025094(&temp_r31->a64, 8, n, 1);
         temp_r31->a64.count = n;
         memset(temp_r31->a64.data, 0, n * 8);
     }
-    if (temp_r31->s0a >= 6) {
+    if (temp_r31->s08 >= 6) {
         temp_r31->b7c = fn_8002C964(&sp10, 2, 0);
     } else {
         temp_r31->b7c = 0;
     }
-    if (temp_r31->s0a >= 7) {
-        unsigned long var_r29_2 = 0;
-        long temp_r28 = BIG_b_IsBinaryData__Fv();
-        for (; var_r29_2 < temp_r31->a4c.count; var_r29_2++) {
+    if (temp_r31->s08 >= 7) {
+        long temp_r28;
+        unsigned long var_r29_2;
+        temp_r28 = BIG_b_IsBinaryData__Fv();
+        for (var_r29_2 = 0; var_r29_2 < temp_r31->a4c.count; var_r29_2++) {
             fn_8026FCC8(*(void**)(temp_r31->a4c.data + var_r29_2 * temp_r31->a4c.stride), temp_r28);
         }
     }
-    fn_801217E8(temp_r31, arg0->o8);
+    fn_801217E8(temp_r31, (void*)arg0->u4);
     return temp_r31;
 }
 

@@ -93,7 +93,7 @@ extern "C" K3D_BasicCamera* fn_800829C0(void* universe, long id);
 extern "C" void fn_80110254(OBJ* obj, void* ref);
 extern "C" long fn_80112198(void** p, long x);
 extern "C" void fn_8006C02C(void* universe);
-extern "C" void fn_8006FC88(void* universe, void* cb);
+extern "C" ViD_tt_EngCallback_* fn_8006FC88(void* universe, ViD_tt_EngCallback_* node, unsigned long idx);   // push node on bucket idx
 extern "C" void* fn_800400DC(void* heap, unsigned long size, void* pool);
 extern "C" unsigned long* fn_802CC540(long);
 
@@ -127,10 +127,12 @@ extern "C" char* fn_8011B5DC(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 98.6% register allocation of the engine pointer (addis target register); logic verified
+// o is declared before the base pointer so that the base keeps the loaded register (addis r4,r4,2).
 extern "C" char* fn_8011B720(char* pc) {
-    OBJ* o = lbl_8054DDF0->f23804;
-    lbl_8054DDF0->f23804 = lbl_8054DDF0->f23808;
+    OBJ* o;
+    char* s_ = (char*)lbl_8054DDF0 + 0x20000;
+    o = *(OBJ**)(s_ + 0x3804);
+    *(OBJ**)(s_ + 0x3804) = *(OBJ**)(s_ + 0x3808);
     fn_8007E434(OBJ_IsDying_C(o));
     return pc + 4;
 }
@@ -157,13 +159,9 @@ extern "C" char* fn_8011B80C(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 97.7% branch layout of the second ViD_go_Modifiers lookup (target places it out of line); logic verified
 extern "C" MDF* fn_8011B870(OBJ* obj, long x) {
     void** r = fn_80025A9C(ViD_go_Modifiers, (unsigned short)x, 0);
-    if (r != 0) {
-    } else {
-        r = fn_80025A9C(ViD_go_Modifiers, 0x11, 0);
-    }
+    r = (r != 0) ? r : fn_80025A9C(ViD_go_Modifiers, 0x11, 0);
     ModHook_* h = (ModHook_*)r[6];
     MDF* m = h->vf27(obj, 1, 0);
     if (m == 0) return 0;
@@ -216,7 +214,6 @@ extern "C" char* fn_8011BAA4(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 96.1% zero-store register (target keeps 0 in r6, plus one dead li r5,0); logic verified
 extern "C" void fn_8011BAD8(OBJ* obj, long flag) {
     if (obj->b28 == (unsigned char)flag) return;
     unsigned long* cur = fn_802CC540(0);
@@ -235,7 +232,7 @@ extern "C" void fn_8011BAD8(OBJ* obj, long flag) {
     cb->f1c = 0;
     cb->f04 = 3;
     cb->f18 = 0;
-    fn_8006FC88(lbl_8054DD84, cb);
+    fn_8006FC88(lbl_8054DD84, cb, 0);
 }
 
 extern "C" char* fn_8011BB9C(char* pc) {

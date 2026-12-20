@@ -31,6 +31,9 @@ struct ViD {
 };
 
 static inline char* WOR_RenderParams() { return (char*)((ViD*)lbl_8054DD84)->pt_GetActiverRenderParams(1); }
+// Render params: the 0x3C-byte block at +0x38 is saved/restored through the push/pop stack.
+struct WOR_RP_ { char pad0[0x38]; char blk[0x3C]; };
+static inline char* WOR_RenderBlock() { return ((WOR_RP_*)((ViD*)lbl_8054DD84)->pt_GetActiverRenderParams(1))->blk; }
 
 void WOR_Reinit_C() { *(long*)((char*)lbl_8054DD84 + 0x779C) = 1; }
 
@@ -107,17 +110,15 @@ extern "C" char* fn_8011E9BC(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 93% mr of the copy source after the pt call is scheduled differently
 extern "C" char* fn_8011EA00(char* pc) {
     lbl_8054DE20 -= 0x3C;
     unsigned long idx = lbl_8054DE24 - 1;
     lbl_8054DE24 = idx;
     void* src = ((void**)lbl_8054DE1C)[idx];
-    memcpy(WOR_RenderParams() + 0x38, src, 0x3C);
+    memcpy(WOR_RenderBlock(), src, 0x3C);
     return pc + 4;
 }
 
-// NONMATCHING: 94% constant loads and the memcpy argument setup are scheduled differently
 extern "C" char* fn_8011EA6C(char* pc) {
     struct {
         unsigned long w08;
@@ -151,19 +152,20 @@ extern "C" char* fn_8011EA6C(char* pc) {
     rec.w38 = 0xFFB0FFFF;
     rec.f3C = lbl_8054F1D8;
     rec.f40 = lbl_8054F0DC;
-    memcpy(&rec, WOR_RenderParams() + 0x38, 0x3C);
+    memcpy(&rec, WOR_RenderBlock(), 0x3C);
     memcpy((char*)lbl_8054DE18 + lbl_8054DE20, &rec, 0x3C);
-    unsigned long cnt = lbl_8054DE24;
-    ((void**)lbl_8054DE1C)[cnt] = (char*)lbl_8054DE18 + lbl_8054DE20;
-    lbl_8054DE24 = cnt + 1;
-    lbl_8054DE20 = lbl_8054DE20 + 0x3C;
+    ((void**)lbl_8054DE1C)[lbl_8054DE24++] = (char*)lbl_8054DE18 + lbl_8054DE20;
+    lbl_8054DE20 += 0x3C;
     return pc + 4;
 }
 
-// NONMATCHING: 97% register choice for the universe pointer
+// d declared before u: the destination pointer gets r4 and the universe r5, like the target.
 extern "C" void fn_8011EB68(MTH_tt_Vector3* v) {
-    char* u = (char*)lbl_8054DD84;
-    MTH_M_VecCopy((MTH_tt_Vector3*)(u + 0x4BF8), v);
+    MTH_tt_Vector3* d;
+    char* u;
+    u = (char*)lbl_8054DD84;
+    d = (MTH_tt_Vector3*)(u + 0x4BF8);
+    MTH_M_VecCopy(d, v);
     *(unsigned long*)(u + 0x4BF4) = 1;
 }
 
@@ -180,16 +182,12 @@ extern "C" void fn_8011EBE0(MTH_tt_Vector3* out) {
     MTH_M_VecCopy(out, (MTH_tt_Vector3*)((char*)lbl_8054DD84 + 0x4BF8));
 }
 
-// NONMATCHING: 97% load order of the stack pointers
 extern "C" char* fn_8011EBFC(char* pc) {
     MTH_tt_Vector3 tmp;
     fn_8011EBE0(&tmp);
-    MTH_tt_Vector3* dst = (MTH_tt_Vector3*)((char*)lbl_8054DE18 + lbl_8054DE20);
-    MTH_M_VecCopy(dst, &tmp);
-    unsigned long cnt = lbl_8054DE24;
-    ((void**)lbl_8054DE1C)[cnt] = dst;
-    lbl_8054DE24 = cnt + 1;
-    lbl_8054DE20 = lbl_8054DE20 + 0xC;
+    MTH_M_VecCopy((MTH_tt_Vector3*)((char*)lbl_8054DE18 + lbl_8054DE20), &tmp);
+    ((void**)lbl_8054DE1C)[lbl_8054DE24++] = (char*)lbl_8054DE18 + lbl_8054DE20;
+    lbl_8054DE20 += 0xC;
     return pc + 4;
 }
 

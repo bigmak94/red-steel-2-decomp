@@ -266,18 +266,18 @@ void SLib_smp::RandomHistoryReset() {
 }
 
 // ---- 0x801EB12C
-// NONMATCHING: 99% register allocation of the loop counters differs; logic verified
 long SLib_smp::i_RandomPickChild() {
+    unsigned long i;
     long pick;
     if (randomParam == 2) {
-        for (unsigned long i = 0; i < count; i++) {
+        for (i = 0; i < count; i++) {
             if (hist[i] != 0) hist[i] = u_GetChance(i);
         }
-        for (unsigned long i = 0; i < count; i++) {
+        for (i = 0; i < count; i++) {
             if (hist[i] != 0) SetChance(i, 0);
         }
         pick = i_PrivRandomPickChild();
-        for (unsigned long i = 0; i < count; i++) {
+        for (i = 0; i < count; i++) {
             unsigned short h = hist[i];
             if (h != 0) {
                 SetChance(i, h);
@@ -394,8 +394,9 @@ extern "C" void __ct__8SLib_smpFv(char* self) {
 }
 
 // ---- 0x801EB670 (set instance sequence update; unnamed)
-// NONMATCHING: 97% stack slots of local8/local12 are swapped; logic verified
 extern "C" void fn_801EB670(char* self) {
+    unsigned long local12;
+    unsigned long local8;
     if (PF(self, 0x230) == 0) return;
     char* smp = (char*)PF(self, 0x0C);
     smp = (U16F(smp, 4) == 3) ? smp : 0;
@@ -403,7 +404,7 @@ extern "C" void fn_801EB670(char* self) {
     long st = U32F(self, 0x2F8);
     if (st == 1 && PF(self, 0x2FC) != 0) {
         char* buf = (char*)fn_80040290(lbl_804A807C, U32F(self, 0x300) * 8);
-        unsigned long local8 = 0;
+        local8 = 0;
         ClearTimeLine__17SLib_set_instanceFv(self);
         U32F(self, 0x2D0) = ((SLib_handle_vt*)PF(self, 0x230))->f6(1);
         for (unsigned long i = 0; i < U32F(self, 0x300); i++) {
@@ -428,8 +429,8 @@ extern "C" void fn_801EB670(char* self) {
         void* arr;
         unsigned long k;
         unsigned long vfn;
-        unsigned long local12 = 0;
         vfn = U32F(*(void**)PF(smp, 0x18), 8);
+        local12 = 0;
         char* blk = (char*)fn_8001CBD8(lbl_804A807C, 0x20);
         arr = __construct_new_array(blk, 0, 0, 8, 2);
         k = 1;

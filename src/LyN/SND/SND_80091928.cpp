@@ -31,14 +31,14 @@ extern "C" void fn_80015FD4(MTH_tt_Vector3* out, const MTH_tt_Vector3* in, float
 extern "C" void fn_80010CE0(MTH_tt_Vector3* out, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
 extern "C" float PSVECMag(const MTH_tt_Vector3* v);
 extern "C" float fn_80032FAC(float f);                                                    // 1/sqrt
-extern "C" unsigned long fn_802AE468();                                                   // random u32
+extern "C" long fn_802AE468();                                                            // rand(), 0..32767
 extern "C" void* fn_80076DE4(void* vid, void* table, unsigned short type, unsigned long index);
 extern "C" long fn_8010B0FC(void* zde, MTH_tt_Vector3* p);
 extern "C" void fn_8010C0B8(void* zde, MTH_tt_Vector3* p, float a, float b, float c);
 extern "C" long fn_801C828C(SLib* lib, void* inst);
 extern "C" long* fn_80025A9C(void* tbl, unsigned long key, long zero);
 extern "C" void fn_800258C0(void* p, unsigned long size, unsigned long count, unsigned long zero);
-extern "C" void fn_80025884(void* p);
+extern "C" void* fn_80025884(void* p);
 extern "C" void fn_80025B18(void* table, unsigned long key, void* entry);
 extern "C" void fn_80096554(unsigned short id, SLib_instance* p, float v);
 extern "C" void fn_80096B10(long type, SLib_instance* p, MTH_tt_Vector3* out);
@@ -219,11 +219,10 @@ struct SNK {
 
 // 0x80091928  SNK::po_GetZde(unsigned long) const: the id-th modifier of type 0x13 on the owner, read from the
 // owner's table (stride +0x30). Returns 0 for id -1 or when there is no such modifier.
-// NONMATCHING: 95.2% modifier walk: last store/reload order differs
 void* SNK::po_GetZde(unsigned long id) const {
     if (id == 0xFFFFFFFF) return 0;
-    unsigned long idx = owner->u32_ModifierFindByType(0x13, 0xFFFFFFFF);
     unsigned long i = 0;
+    unsigned long idx = owner->u32_ModifierFindByType(0x13, 0xFFFFFFFF);
     while (i != id) {
         if (idx == 0xFFFFFFFF) return 0;
         i++;
@@ -339,11 +338,12 @@ extern "C" long fn_80091E78(const SNK* s) {
 }
 
 // 0x80091ED0  instance activity: 4 if x1C is set, 1 if x194 is nonzero or the state x18 is 1, else virtual 21.
-// NONMATCHING: 94.2% extra blr after the vtable tail call
+// Symbol-table case: the instructions match; the compiler's dead trailing blr after the tail jump is the separate
+// 4-byte symbol fn_80091F20 in the target (80 vs 84 bytes).
 extern "C" long fn_80091ED0(SLib_instance* i) {
     if (i->x1c != 0) return 4;
     float f = i->x194;
-    if (f != 0.0f) return 1;
+    if (f) return 1;
     if (i->x18 == 1) return 1;
     return i->vf21();
 }
@@ -353,8 +353,8 @@ extern "C" void fn_80091F20() {}
 
 // 0x80091F24  SNK::Play(): drops the finished instances of the list, then creates the new ones while
 // w64 < w1c (from the LOA ref p28, or from each file of the sound bank p24).
-// NONMATCHING: 99.7% register allocation in the play loop
 void SNK::Play() {
+    unsigned long i;
     SNK_tt_InstanceRef* prev = 0;
     SNK_tt_InstanceRef* n = d->list60;
     while (n) {
@@ -376,7 +376,7 @@ void SNK::Play() {
         if (p28) {
             fn_80092770(this, p28);
         } else if (p24) {
-            for (unsigned long i = 0; i < p24->count; i++) {
+            for (i = 0; i < p24->count; i++) {
                 if (p24->po_GetFile(i)) fn_80092770(this, p24->po_GetFile(i));
             }
         }
@@ -563,11 +563,10 @@ void SNK::Apply() {
 }
 
 // 0x80092754  SLib_instance::SetPosition-like copy of the vector to x148, clears x144.
-// NONMATCHING: 97.1% paired-single register choice
 extern "C" void fn_80092754(SLib_instance* p, const MTH_tt_Vector3* v) {
     register const MTH_tt_Vector3* s = v;
     register MTH_tt_Vector3* dst = &p->x148;
-    register float a, b;
+    register float b, a;
     asm {
         psq_l a, 0(s), 0, 0
         psq_l b, 8(s), 1, 0
@@ -579,41 +578,38 @@ extern "C" void fn_80092754(SLib_instance* p, const MTH_tt_Vector3* v) {
 
 // 0x80092770  create one instance of the file on the sound library (vs3, callback DestroyInstanceCallback),
 // link it into the list, then place it according to the mode s38.
-// NONMATCHING: 93.8% block order of the kind dispatch
 extern "C" void fn_80092770(SNK* s, void* file) {
     SLib_instance* inst = lbl_8054E004->vs3(file, 0x22, &SNK::DestroyInstanceCallback,
                                             (unsigned long)s, (unsigned long)s);
     if (!inst) return;
-    SNK_tt_PlayerData* dd = s->d;
-    dd->w64++;
+    s->d->w64++;
     SNK_tt_InstanceRef* ref = (SNK_tt_InstanceRef*)fn_80076B78(0x14);
     ref->inst = inst;
-    ref->next = dd->list60;
-    dd->list60 = ref;
+    ref->next = s->d->list60;
+    s->d->list60 = ref;
     inst->vf10(s->owner, s->owner, s->owner);
-    dd = s->d;
-    if (dd->s38 == 2) {
-        MTH_tt_Vector3* v = fn_800919DC(s, dd->i3c, dd->i40, 0);
-        if (v) ref->pos = *v;
+    if (s->d->s38 == 2) {
+        MTH_tt_Vector3* v = fn_800919DC(s, s->d->i3c, s->d->i40, 0);
+        if (v) { MTH_M_VecCopy(&ref->pos, v); }
         else fn_8001594C(&ref->pos);
         inst->vf8(&ref->pos);
-    } else if (dd->s38 == 1) {
+    } else if (s->d->s38 == 1) {
         float rx = f32_RandInter(0.0f, 1.0f);
         float ry = f32_RandInter(0.0f, 1.0f);
         float rz = f32_RandInter(0.0f, 1.0f);
-        void* zde = s->po_GetZde(dd->i3c);
+        void* zde = s->po_GetZde(s->d->i3c);
         fn_8001594C(&ref->pos);
         if (zde) fn_8010C0B8(zde, &ref->pos, rx, ry, rz);
         inst->vf8(&ref->pos);
         MTH_tt_Vector3* tr = s->owner->pt_GetTranslation(1);
         fn_80010CE0(&ref->pos, &ref->pos, tr);
-    } else if (dd->s38 == 3) {
+    } else if (s->d->s38 == 3) {
         s->SetBarycenterPosition(ref, 0);
-    } else if (dd->s38 == 4) {
+    } else if (s->d->s38 == 4) {
         s->SetBarycenterPosition(ref, 1);
-    } else if (dd->s38 == 5) {
+    } else if (s->d->s38 == 5) {
         s->SetOneObjectByChannelPosition(ref);
-    } else if (dd->s38 == 6) {
+    } else if (s->d->s38 == 6) {
         s->SetMultiObjectByChannelPosition(ref);
     }
 }
@@ -625,8 +621,7 @@ extern "C" void fn_800929D8(SLib_instance* p, void* a, void* b, void* c) {
     p->x140 = c;
 }
 
-// 0x800929E8  f32_RandInter(lo, hi): lo + (u32 / 32767) * (hi - lo)
-// NONMATCHING: 90.2% u32 to float conversion and saved registers differ
+// 0x800929E8  f32_RandInter(lo, hi): lo + (rand() / 32767) * (hi - lo); rand() returns a signed long (xoris conversion)
 float f32_RandInter(float lo, float hi) {
     float r = (float)fn_802AE468() / 32767.0f;
     return r * (hi - lo) + lo;
@@ -644,14 +639,15 @@ void SNK::SetOneObjectByChannelPosition(SNK_tt_InstanceRef* r) const {
 }
 
 // 0x80092B2C  per channel: the micro list of the routing mask gives the weighted position (b_ProcessSndPos)
-// NONMATCHING: 99.5% register choice only (loop counter vs the two stack-address temps); logic verified
+// NONMATCHING: 99.5% register numbers only (loop counter vs the two hoisted stack-address pointers); logic verified
 void SNK::SetMultiObjectByChannelPosition(SNK_tt_InstanceRef* r) const {
     MTH_tt_Vector3 v;
     MTH_tt_Vector3 acc;
     MTH_tt_Vector3 tmp;
     long cursor;
     float w;
-    for (unsigned long ch = 0; ch < d->n44; ch++) {
+    unsigned long ch;
+    for (ch = 0; ch < d->n44; ch++) {
         cursor = 0;
         unsigned long routing = lbl_8054E004->GetOutputFromRouting(r->inst->x19c);
         SLib_tt_Micro* micro = lbl_8054E004->GetNextActiveMicro(cursor);
@@ -732,8 +728,8 @@ void MTH_Vec3AddScaleEqual(MTH_tt_Vector3* a, const MTH_tt_Vector3* b, float s) 
 }
 
 // 0x80092D8C  barycenter of the micro list: one weighted position for the whole instance
-// NONMATCHING: 99.5% register allocation in the micro loop
 void SNK::SetBarycenterPosition(SNK_tt_InstanceRef* r, unsigned long flag) const {
+    MTH_tt_Vector3 v;
     long cursor = 0;
     unsigned long routing = lbl_8054E004->GetOutputFromRouting(r->inst->x19c);
     SLib_tt_Micro* micro = lbl_8054E004->GetNextActiveMicro(cursor);
@@ -743,7 +739,6 @@ void SNK::SetBarycenterPosition(SNK_tt_InstanceRef* r, unsigned long flag) const
     float sumW = 0.0f;
     while (micro) {
         if (routing & (1UL << micro->x4)) {
-            MTH_tt_Vector3 v;
             float w;
             cnt = b_ProcessSndPos(d->arr48, (const long*)d->arr4c, d->n44, &v, &w, micro, flag);
             SLib_ApplyMicroBalance(micro, w);
@@ -752,31 +747,38 @@ void SNK::SetBarycenterPosition(SNK_tt_InstanceRef* r, unsigned long flag) const
         }
         micro = lbl_8054E004->GetNextActiveMicro(cursor);
     }
-    if (cnt != 0 && sumW != 0.0f) {
+    if (cnt != 0 && sumW) {
         fn_80015FD4(&acc, &acc, 1.0f / sumW);
         MTH_tt_Vector3* tr = owner->pt_GetTranslation(1);
         fn_80010CE0(&r->pos, &acc, tr);
         r->inst->vf8(&acc);
     } else {
-        MTH_tt_Vector3* tr = owner->pt_GetTranslation(1);
-        MTH_M_VecCopy(&r->pos, tr);
+        register MTH_tt_Vector3* src = owner->pt_GetTranslation(1);
+        register MTH_tt_Vector3* dst = &r->pos;
+        register float x;
+        asm {
+            psq_l x, 0(src), 0, 0
+            psq_st x, 0(dst), 0, 0
+            psq_l x, 8(src), 1, 0
+            psq_st x, 8(dst), 1, 0
+        }
         r->inst->vf8(&r->pos);
         if (cnt == 0) r->inst->x78 -= 0x2710;
     }
 }
 
 // 0x80092F44  weighted sum of the channel positions for one micro: out = orient + (sum of directions); w = 1/|out-orient|
-// NONMATCHING: 92.4% accumulator register/stack layout and mixed fcmp/fsel order
+// NONMATCHING: 99.3% register numbers only (the long-lived fsel result and the dv2 pointer take other callee-saved registers)
 long SNK::b_ProcessSndPos(const unsigned long* a, const long* b, unsigned long n, MTH_tt_Vector3* out, float* w,
                           const SLib_tt_Micro* micro, unsigned long ul) const {
     const float eps = 0.00001f;
     *w = 0.0f;
     fn_8001594C(out);
     MTH_tt_Vector3* orient = lbl_8054E004->pt_GetMicroOrientation(micro->x4);
+    float sumW = 0.0f;
     MTH_tt_Vector3 acc;
     fn_8001594C(&acc);
     MTH_tt_Vector3 dv2;
-    float sumW = 0.0f;
     float minD = 1000000.0f;
     float maxW = 0.0f;
     unsigned long i;
@@ -799,43 +801,54 @@ long SNK::b_ProcessSndPos(const unsigned long* a, const long* b, unsigned long n
         sumW += ww;
         cnt++;
     }
-    if (cnt == 0) return 0;
-    fn_80015FD4(&acc, &acc, 1.0f / sumW);
-    MTH_M_VecCopy(out, &acc);
-    MTH_tt_Vector3 dv;
-    fn_80010CE0(&dv, out, orient);
-    float mag = PSVECMag(&dv);
-    if (mag < eps) *w = 100000.0f;
-    else *w = 1.0f / mag;
-    if (!ul) return 1;
-    if (n <= 1) return 1;
-    float c2 = (float)__fsel(maxW - eps, eps, maxW);
-    float c3 = (float)__fsel(eps - minD, eps, minD);
-    float t = 1.0f / c2;
-    if (t > 0.0f) fn_80032FAC(t);
-    fn_80010CE0(&dv2, out, orient);
-    float l2;
-    {
-        register MTH_tt_Vector3* pv = &dv2;
-        register float xy, t, z, r;
-        asm {
-            psq_l xy, 0(pv), 0, 0
-            ps_mul t, xy, xy
-            lfs z, 8(pv)
-            ps_madd z, z, z, t
-            ps_sum0 r, z, t, t
+    if (cnt != 0) {
+        fn_80015FD4(&acc, &acc, 1.0f / sumW);
+        {
+            register MTH_tt_Vector3* cs = &acc;
+            register MTH_tt_Vector3* cd = out;
+            register float x;
+            asm {
+                psq_l x, 0(cs), 0, 0
+                psq_st x, 0(cd), 0, 0
+                psq_l x, 8(cs), 1, 0
+                psq_st x, 8(cd), 1, 0
+            }
         }
-        l2 = r;
+        MTH_tt_Vector3 dv;
+        fn_80010CE0(&dv, out, orient);
+        float mag = PSVECMag(&dv);
+        if (mag < eps) *w = 100000.0f;
+        else *w = 1.0f / mag;
+        if (ul != 0 && n > 1) {
+            float c3 = (float)__fsel(eps - minD, eps, minD);
+            float c2 = (float)__fsel(maxW - eps, eps, maxW);
+            float t = 1.0f / c2;
+            if (t > 0.0f) fn_80032FAC(t);
+            fn_80010CE0(&dv2, out, orient);
+            float l2;
+            {
+                register MTH_tt_Vector3* pv = &dv2;
+                register float z, xy, t, r;
+                asm {
+                    psq_l xy, 0(pv), 0, 0
+                    ps_mul t, xy, xy
+                    lfs z, 8(pv)
+                    ps_madd z, z, z, t
+                    ps_sum0 r, z, t, t
+                }
+                l2 = r;
+            }
+            if (l2 != 0.0f) fn_80015FD4(&dv2, &dv2, fn_80032FAC(l2));
+            else fn_8001594C(&dv2);
+            fn_80015FD4(&dv2, &dv2, c3);
+            MTH_Vec3Add(out, orient, &dv2);
+        }
+        return 1;
     }
-    if (l2 != 0.0f) fn_80015FD4(&dv2, &dv2, fn_80032FAC(l2));
-    else fn_8001594C(&dv2);
-    fn_80015FD4(&dv2, &dv2, c3);
-    MTH_Vec3Add(out, orient, &dv2);
-    return 1;
+    return 0;
 }
 
 // 0x80093228  SNK::b_CanRegisterPlayEvent(const SNK*) (static): the play count of this key is below the limit s18
-// NONMATCHING: 92.8% counter and table creation branch layout
 long SNK::b_CanRegisterPlayEvent(const SNK* s) {
     if (!s->d) return 0;
     unsigned long cnt = s->d->s74;
@@ -844,74 +857,76 @@ long SNK::b_CanRegisterPlayEvent(const SNK* s) {
         if (e) cnt += *e;
     } else {
         void* tbl = fn_80076B78(0x1c);
-        if (tbl) fn_80025884(tbl);
+        if (tbl) tbl = fn_80025884(tbl);
         lbl_8054DDD0 = tbl;
-        fn_800258C0(lbl_8054DDD0, 4, 10, 1);
+        fn_800258C0(tbl, 4, 10, 1);
     }
     fn_80025B18(lbl_8054DDD0, s->d->w5c, &cnt);
-    return (s->d->s18 >= cnt);
+    return (cnt <= s->d->s18);
 }
 
 // 0x800932F4  SNK::DestroyInstanceCallback(const SLib_instance*, unsigned long) (static): unlink and free the node
 // of this instance from the list of the SNK given as ud.
-// NONMATCHING: 94.0% unlink loop register allocation
 void SNK::DestroyInstanceCallback(const SLib_instance* inst, unsigned long ud) {
     SNK* s = (SNK*)ud;
     SNK_tt_PlayerData* dd = s->d;
     if (!dd) return;
-    SNK_tt_InstanceRef* prev = 0;
     SNK_tt_InstanceRef* n = dd->list60;
+    SNK_tt_InstanceRef* prev = 0;
     while (n) {
         SNK_tt_InstanceRef* freed = 0;
         if (n->inst == inst) {
             if (prev) prev->next = n->next;
-            if (s->d->list60 == n) s->d->list60 = n->next;
             freed = n;
+            if (n == s->d->list60) s->d->list60 = n->next;
         } else {
             prev = n;
         }
-        SNK_tt_InstanceRef* next = n->next;
+        n = n->next;
         if (freed) {
             fn_800403C4(lbl_804A807C, freed);
             s->d->w64--;
         }
-        n = next;
     }
 }
 
 // 0x800933AC  IFVSetv: sets the vector variable id on every instance of the type (id >> 16) of the sound bank
-// NONMATCHING: 91.7% list walk layout
+// The call site passes the id as `unsigned short` (clrlwi at each call, not hoisted): written through a cast of SND_Setv
+// (its symbol says long, the callee compares it with cmpwi).
+// NONMATCHING: 99.0% saved registers of id / v / n in the all-instances walk
 void SNK::IFVSetv(long id, MTH_tt_Vector3* v) {
+    typedef long (*SetvFn)(unsigned short, SLib_instance*, MTH_tt_Vector3*);
     if (!d) return;
-    unsigned long type = (unsigned long)id >> 16;
+    unsigned long type = ((unsigned long)id & 0xffff0000) >> 16;
     if (p24 && type < p24->count) {
-        for (SNK_tt_InstanceRef* n = d->list60; n; n = n->next) {
-            if (n->inst->x0c == p24->files[type]) {
-                SND_Setv((unsigned short)id, n->inst, v);
+        SNK_tt_InstanceRef* n = d->list60;
+        while (n) {
+            SLib_instance* i = n->inst;
+            if (i->x0c == p24->files[type]) {
+                ((SetvFn)SND_Setv)(id, i, v);
                 return;
             }
+            n = n->next;
         }
     } else {
         for (SNK_tt_InstanceRef* n = d->list60; n; n = n->next) {
-            if (n->inst) SND_Setv((unsigned short)id, n->inst, v);
+            if (n->inst) ((SetvFn)SND_Setv)(id, n->inst, v);
         }
     }
 }
 
 // 0x80093478  IFVGetv: the vector variable id of the first instance of the list (0 if there is none)
-// NONMATCHING: 90.9% static buffer address load order
 MTH_tt_Vector3* SNK::IFVGetv(long id) {
-    if (!d) return 0;
-    if (!d->list60) return 0;
+    if (!d || !d->list60) return 0;
     fn_80096B10((unsigned short)id, d->list60->inst, (MTH_tt_Vector3*)lbl_804AC588);
     return (MTH_tt_Vector3*)lbl_804AC588;
 }
 
 // 0x800934D4  IFVSetf: the float variable id, same walk as IFVSetv
-// NONMATCHING: 97.3% list walk layout
+// NONMATCHING: 99.3% saved registers of id / n swapped in the all-instances walk
 void SNK::IFVSetf(long id, float v) {
     if (!d) return;
-    unsigned long type = (unsigned long)id >> 16;
+    unsigned long type = ((unsigned long)id & 0xffff0000) >> 16;
     if (p24 && type < p24->count) {
         for (SNK_tt_InstanceRef* n = d->list60; n; n = n->next) {
             if (n->inst->x0c == p24->files[type]) {
