@@ -147,49 +147,59 @@ d3: if (found) return 1;
     return 0;
 }
 
-// Remove an instance from its list (by file type) and release it.
-// NONMATCHING: 99% index and slot registers swapped
+// Remove an instance from its list (by file type) and release it. Each list search is an inlined member with its
+// own locals (block-scope declarations in the order e, i, n, slot give the target registers).
 extern "C" void fn_801C837C(char* self, SLib_instance* p) {
-    SLib_instance* e;
-    unsigned long n;
     if (p == 0) return;
     if (RD(unsigned short, RD(void*, p, 0xC), 4) == 5) {
+        SLib_instance* e;
+        unsigned long i;
+        unsigned long n;
+        void** slot;
         n = RD(unsigned long, self, 0x914);
-        for (unsigned long i = 0; i < n; i++) {
-            void** slot = (void**)(self + 0x814 + 4 * i);
+        for (i = 0; i < n; i++) {
+            slot = (void**)(self + 4 * i + 0x814);
             e = (SLib_instance*)*slot;
             if (e == p) {
                 fn_802AB9F8(slot, self + 0x814 + 4 * (i + 1), 4 * (n - i - 1));
                 RD(unsigned long, self, 0x914) = RD(unsigned long, self, 0x914) - 1;
-                RD(void*, self, 0x814 + 4 * RD(unsigned long, self, 0x914)) = 0;
+                *(void**)(self + 4 * RD(unsigned long, self, 0x914) + 0x814) = 0;
                 fn_801C6FE8(e, 4);
                 if (e) e->v00(1);
                 return;
             }
         }
     } else if (RD(unsigned short, RD(void*, p, 0xC), 4) == 6) {
+        SLib_instance* e;
+        unsigned long i;
+        unsigned long n;
+        void** slot;
         n = RD(unsigned long, self, 0x99C);
-        for (unsigned long i = 0; i < n; i++) {
-            void** slot = (void**)(self + 0x91C + 4 * i);
+        for (i = 0; i < n; i++) {
+            slot = (void**)(self + 4 * i + 0x91C);
             e = (SLib_instance*)*slot;
             if (e == p) {
                 fn_802AB9F8(slot, self + 0x91C + 4 * (i + 1), 4 * (n - i - 1));
                 RD(unsigned long, self, 0x99C) = RD(unsigned long, self, 0x99C) - 1;
-                RD(void*, self, 0x91C + 4 * RD(unsigned long, self, 0x99C)) = 0;
+                *(void**)(self + 4 * RD(unsigned long, self, 0x99C) + 0x91C) = 0;
                 fn_801C6FE8(e, 4);
                 if (e) e->v00(1);
                 return;
             }
         }
     } else {
+        SLib_instance* e;
+        unsigned long i;
+        unsigned long n;
+        void** slot;
         n = RD(unsigned long, self, 0x80C);
-        for (unsigned long i = 0; i < n; i++) {
-            void** slot = (void**)(self + 0xC + 4 * i);
+        for (i = 0; i < n; i++) {
+            slot = (void**)(self + 4 * i + 0xC);
             e = (SLib_instance*)*slot;
             if (e == p) {
                 fn_802AB9F8(slot, self + 0xC + 4 * (i + 1), 4 * (n - i - 1));
                 RD(unsigned long, self, 0x80C) = RD(unsigned long, self, 0x80C) - 1;
-                RD(void*, self, 0xC + 4 * RD(unsigned long, self, 0x80C)) = 0;
+                *(void**)(self + 4 * RD(unsigned long, self, 0x80C) + 0xC) = 0;
                 fn_801C6FE8(e, 4);
                 if (e) e->v00(1);
                 return;
@@ -248,81 +258,76 @@ extern "C" long fn_801C8648(char* self, SLib_instance* p) {
 }
 
 // Tear down all instances: notify, release and empty the three lists.
-// NONMATCHING: 98% loop index and zero-constant registers differ
+// NONMATCHING: 98% only the numbering of the loop index (r27 vs r28) and the element address (r28 vs r27) differ
 extern "C" void fn_801C86CC(char* self) {
-    SLib_instance* e;
-    unsigned long i;
     fn_801B7610(self, 1);
     lbl_8054E00C = 1;
-    for (i = 0; i < RD(unsigned long, self, 0x80C); i++) ((SLib_instance*)RD(void*, self, 0xC + 4 * i))->v14();
-    for (i = 0; i < RD(unsigned long, self, 0x80C); i++) {
-        e = (SLib_instance*)RD(void*, self, 0xC + 4 * i);
-        e->I_Destroy();
-        fn_801C6FE8(RD(void*, self, 0xC + 4 * i), 4);
-        if (RD(void*, self, 0xC + 4 * i)) ((SLib_instance*)RD(void*, self, 0xC + 4 * i))->v00(1);
-        RD(void*, self, 0xC + 4 * i) = 0;
+    for (unsigned long i = 0; i < RD(unsigned long, self, 0x80C); i++) ((SLib_instance*)RD(void*, self + 4 * i, 0xC))->v14();
+    for (unsigned long i = 0; i < RD(unsigned long, self, 0x80C); i++) {
+        RD(SLib_instance*, self + 4 * i, 0xC)->I_Destroy();
+        fn_801C6FE8(RD(void*, self + 4 * i, 0xC), 4);
+        if (RD(void*, self + 4 * i, 0xC)) RD(SLib_instance*, self + 4 * i, 0xC)->v00(1);
+        RD(void*, self + 4 * i, 0xC) = 0;
     }
     RD(unsigned long, self, 0x80C) = 0;
-    for (i = 0; i < RD(unsigned long, self, 0x99C); i++) ((SLib_instance*)RD(void*, self, 0x91C + 4 * i))->v14();
-    for (i = 0; i < RD(unsigned long, self, 0x99C); i++) {
-        e = (SLib_instance*)RD(void*, self, 0x91C + 4 * i);
-        e->I_Destroy();
-        fn_801C6FE8(RD(void*, self, 0x91C + 4 * i), 4);
-        if (RD(void*, self, 0x91C + 4 * i)) ((SLib_instance*)RD(void*, self, 0x91C + 4 * i))->v00(1);
-        RD(void*, self, 0x91C + 4 * i) = 0;
+    for (unsigned long i = 0; i < RD(unsigned long, self, 0x99C); i++) ((SLib_instance*)RD(void*, self + 4 * i, 0x91C))->v14();
+    for (unsigned long i = 0; i < RD(unsigned long, self, 0x99C); i++) {
+        RD(SLib_instance*, self + 4 * i, 0x91C)->I_Destroy();
+        fn_801C6FE8(RD(void*, self + 4 * i, 0x91C), 4);
+        if (RD(void*, self + 4 * i, 0x91C)) RD(SLib_instance*, self + 4 * i, 0x91C)->v00(1);
+        RD(void*, self + 4 * i, 0x91C) = 0;
     }
     RD(unsigned long, self, 0x99C) = 0;
-    for (i = 0; i < RD(unsigned long, self, 0x914); i++) ((SLib_instance*)RD(void*, self, 0x814 + 4 * i))->v14();
-    for (i = 0; i < RD(unsigned long, self, 0x914); i++) {
-        e = (SLib_instance*)RD(void*, self, 0x814 + 4 * i);
-        e->I_Destroy();
-        fn_801C6FE8(RD(void*, self, 0x814 + 4 * i), 4);
-        if (RD(void*, self, 0x814 + 4 * i)) ((SLib_instance*)RD(void*, self, 0x814 + 4 * i))->v00(1);
-        RD(void*, self, 0x814 + 4 * i) = 0;
+    for (unsigned long i = 0; i < RD(unsigned long, self, 0x914); i++) ((SLib_instance*)RD(void*, self + 4 * i, 0x814))->v14();
+    for (unsigned long i = 0; i < RD(unsigned long, self, 0x914); i++) {
+        RD(SLib_instance*, self + 4 * i, 0x814)->I_Destroy();
+        fn_801C6FE8(RD(void*, self + 4 * i, 0x814), 4);
+        if (RD(void*, self + 4 * i, 0x814)) RD(SLib_instance*, self + 4 * i, 0x814)->v00(1);
+        RD(void*, self + 4 * i, 0x814) = 0;
     }
     RD(unsigned long, self, 0x914) = 0;
     lbl_8054E00C = 0;
 }
 
 // Create an instance for a file: allocate, bind, register, set flags, then queue it.
-// NONMATCHING: 96% b_Create failure block layout differs
 extern "C" SLib_instance* fn_801C88E8(char* self, const SLib_file* f, unsigned long flags, unsigned long a,
                                       unsigned long b, void* c) {
     SLib_instance* obj = 0;
-    if (f == 0) return obj;
-    if (RD(unsigned short, f, 4) == 5) {
-        if (((SLib_list*)(self + 0x810))->v01() >= 0x40) return 0;
-    } else if (RD(unsigned short, f, 4) == 6) {
-        if (((SLib_list*)(self + 0x918))->v01() >= 0x20) return 0;
-    } else {
-        if (((SLib_list*)(self + 8))->v01() >= 0x200) return 0;
-    }
-    obj = fn_801EBAD8(RD(unsigned short, f, 4));
-    if (obj == 0) return 0;
-    RD(void*, obj, 4) = self;
-    if (!obj->b_Create((SLib*)self, f)) {
-        obj = 0;
-    } else {
-        if (fn_801C8648(self, obj) < 0) {
-            if (obj) obj->v00(1);
-            return 0;
+    if (f != 0) {
+        if (RD(unsigned short, f, 4) == 5) {
+            if (((SLib_list*)(self + 0x810))->v01() >= 0x40) return 0;
+        } else if (RD(unsigned short, f, 4) == 6) {
+            if (((SLib_list*)(self + 0x918))->v01() >= 0x20) return 0;
+        } else {
+            if (((SLib_list*)(self + 8))->v01() >= 0x200) return 0;
         }
-        if (flags & 1) RD(long, obj, 0x10) = 1;
-        if (flags & 2) RD(unsigned long, obj, 8) &= ~0x10000000u;
-        if (flags & 8) RD(unsigned long, obj, 8) |= 0x01000000u;
-        RD(unsigned long, obj, 0x228) = a;
-        RD(unsigned long, obj, 0x22C) = b;
-        obj->v19(c);
-        if (!(flags & 0x40)) {
-            unsigned long st = RD(unsigned long, self, 0x9A0);
-            if (c && !(RD(unsigned long, c, 4) & 0x40) && RD(void*, c, 0x18) &&
-                RD(void*, c, 0x18) == RD(void*, self, 0x9A4)) {
-                st &= ~2u;
+        obj = fn_801EBAD8(RD(unsigned short, f, 4));
+        if (obj == 0) return 0;
+        RD(void*, obj, 4) = self;
+        if (obj->b_Create((SLib*)self, f)) {
+            if (fn_801C8648(self, obj) < 0) {
+                if (obj) obj->v00(1);
+                return 0;
             }
-            if (st) obj->Pause(st);
+            if (flags & 1) RD(long, obj, 0x10) = 1;
+            if (flags & 2) RD(unsigned long, obj, 8) &= ~0x10000000u;
+            if (flags & 8) RD(unsigned long, obj, 8) |= 0x01000000u;
+            RD(unsigned long, obj, 0x228) = a;
+            RD(unsigned long, obj, 0x22C) = b;
+            obj->v19(c);
+            if (!(flags & 0x40)) {
+                unsigned long st = RD(unsigned long, self, 0x9A0);
+                if (c && !(RD(unsigned long, c, 4) & 0x40) && RD(void*, c, 0x18) &&
+                    RD(void*, c, 0x18) == RD(void*, self, 0x9A4)) {
+                    st &= ~2u;
+                }
+                if (st) obj->Pause(st);
+            }
+            obj->RqState(SLib_instance::IS_1);
+            if (RD(long, obj, 0x1C) == 0 && !(flags & 0x20)) obj->ResolveRqState();
+        } else {
+            obj = 0;
         }
-        obj->RqState(SLib_instance::IS_1);
-        if (RD(long, obj, 0x1C) == 0 && !(flags & 0x20)) obj->ResolveRqState();
     }
     return obj;
 }

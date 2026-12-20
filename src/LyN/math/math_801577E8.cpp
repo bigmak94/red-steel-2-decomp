@@ -7,10 +7,10 @@ struct MTH_Ctx_ { char pad0[0x23804]; char* p23804; unsigned long pad23808; unsi
 struct MTH_Uni_ { char pad0[0xc]; char* p0c; };
 struct MTH_Sub_;
 struct MTH_Obj_ { char pad0[0x18]; char* p18; char pad1[0x24 - 0x1c]; MTH_Sub_* p24; };
-struct MTH_TrInv_ { char m[0x80]; MTH_tt_Vector3 t; };
+struct MTH_TrInv_ { char m[0x80]; MTH_tt_Vector3 t; char pad[4]; };   // 0x90 bytes: 8-aligned on the stack
 
 struct MTH_tt_TrMatrix;
-struct COB_tt_Vector3 { float x, y, z; };
+struct COB_tt_Vector3 { short x; short y; float z; };   // 8 bytes (compressed layer point: x, y in 0.01 units)
 struct COB_tt_Layer;
 struct K3D_geometric { unsigned long GMatID(unsigned long, unsigned long, unsigned long); };
 struct COB { void NavDynWallDel(COB_tt_Layer* layer, unsigned short idx); };
@@ -41,7 +41,12 @@ extern "C" long fn_80151CC4(void* ctx, void* obj, MTH_tt_Vector3* a, long b, MTH
 extern "C" void fn_80150318(void* ctx, void* obj, unsigned short a, long b, long c);
 extern "C" long fn_8015A32C(COB* self, long layer, long tri, unsigned long p6, unsigned long p7);
 extern "C" void fn_8014872C(MTH_Obj_* self, long b, float f, unsigned short a, unsigned short c,
-                            MTH_tt_Vector3* p, MTH_tt_Vector3* q, void* rec, long z);
+                            COB_tt_Vector3* p, COB_tt_Vector3* q, void* rec, long z);
+// The original passes the two points BY VALUE (the caller makes two stack copies and hands their addresses to the callee).
+inline void fn_8014872C_v(MTH_Obj_* self, long b, float f, unsigned short a, unsigned short c,
+                          COB_tt_Vector3 p, COB_tt_Vector3 q, void* rec, long z) {
+    fn_8014872C(self, b, f, a, c, &p, &q, rec, z);
+}
 extern "C" long fn_8014FBA0(void* ctx, void* obj, long a, MTH_tt_Vector3* p, MTH_tt_Vector3* q, long r, long s, long t, float f);
 extern "C" long fn_80157E0C(void* ctx, long a, long b);
 extern "C" void fn_80157B10(MTH_tt_Vector3* out);
@@ -254,7 +259,7 @@ extern "C" char* fn_80157F64(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 92% stack layout of the two COB vector temporaries (copy slots overlap in the target)
+// The two COB points are 8-byte values (short x, short y, float z) that the original passes BY VALUE to fn_8014872C.
 extern "C" void fn_80157FBC(MTH_Obj_* self, long A, long B, long C, float f, MTH_tt_Vector3* vP, MTH_tt_Vector3* vQ) {
     MTH_CUR_RESOLVE();
     MTH_Obj_* rec;
@@ -265,10 +270,10 @@ extern "C" void fn_80157FBC(MTH_Obj_* self, long A, long B, long C, float f, MTH
     MTH_Vec3AddEqual(vP, &inv.t);
     MTH_Matrix44Vec3Transform(vQ, (const MTH_tt_Matrix44*)&inv, vQ);
     MTH_Vec3AddEqual(vQ, &inv.t);
-    COB_tt_Vector3 t1, t2;
+    COB_tt_Vector3 t2, t1;
     COB_Vec3Copy(&t2, vP);
     COB_Vec3Copy(&t1, vQ);
-    fn_8014872C(self, B, f, (unsigned short)A, (unsigned short)C, (MTH_tt_Vector3*)&t2, (MTH_tt_Vector3*)&t1, rec, 0);
+    fn_8014872C_v(self, B, f, (unsigned short)A, (unsigned short)C, t2, t1, rec, 0);
 }
 
 extern "C" char* fn_80158154(char* pc) {
@@ -304,7 +309,6 @@ extern "C" char* fn_801582C8(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 99% stack slot of the inverse-matrix temporary (target is 4 bytes further up)
 extern "C" long fn_80158218(MTH_Obj_* self, long idx, long a, long b, MTH_tt_Vector3* v, long c) {
     MTH_TrInv_ inv;
     MTH_TrMatrixInvert((MTH_tt_TrMatrix*)&inv, (const MTH_tt_TrMatrix*)fn_8006D108(self->p18, 1, 1));

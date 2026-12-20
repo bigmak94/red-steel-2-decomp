@@ -143,35 +143,31 @@ extern "C" char* fn_800C3300(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 99.4% pop and argument registers swapped (logic verified)
 extern "C" char* fn_800C33D0(char* pc) {
     NET* net;
-    long a, b, c, d;
+    long b, a, c;
     NET_TAKE(net);
     a = fn_8007E2C0();
     b = fn_8007E2C0();
     c = fn_8007E2C0();
-    d = fn_8007E2EC();
-    long r = fn_800C1378(net, d, c, b, a, 0);
+    b = fn_800C1378(net, fn_8007E2EC(), c, b, a, 0);   // the result reuses b (shares its register)
     fn_8006C02C(lbl_8054DD84);
     net->ShortResetParams();
-    fn_8007E434(r);
+    fn_8007E434(b);
     return pc + 4;
 }
 
-// NONMATCHING: 99.4% pop and argument registers swapped (logic verified)
 extern "C" char* fn_800C34EC(char* pc) {
     NET* net;
-    long a, b, c, d;
+    long b, a, c;
     NET_TAKE(net);
     a = fn_8007E2C0();
     b = fn_8007E2C0();
     c = fn_8007E2C0();
-    d = fn_8007E2EC();
-    long r = fn_800C1378(net, d, c, b, a, 1);
+    b = fn_800C1378(net, fn_8007E2EC(), c, b, a, 1);   // the result reuses b (shares its register)
     fn_8006C02C(lbl_8054DD84);
     net->ShortResetParams();
-    fn_8007E434(r);
+    fn_8007E434(b);
     return pc + 4;
 }
 
@@ -235,15 +231,15 @@ extern "C" float fn_800C3AA4(NET* self, long node) {
     return self->Elem(node)->f30;
 }
 
-// NONMATCHING: 96.9% flag update scheduling: target reloads the word into r4 and uses nor (logic verified)
+// Flag update: the pops are signed longs (gives nor + or + and with a reload of the word, not andc).
 extern "C" char* fn_800C3B98(char* pc) {
     NET* net;
-    unsigned long clr, set;
+    long clr, set;
     NET_TAKE(net);
     clr = fn_8007E2C0();
     set = fn_8007E2C0();
-    net->f78 = net->f78 | set;
-    net->f78 = net->f78 & ~clr;
+    net->f78 |= set;
+    net->f78 &= ~clr;
     return pc + 4;
 }
 

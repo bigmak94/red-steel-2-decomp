@@ -102,7 +102,7 @@ extern "C" void* __dt__3LIGFv(void* self, short flag) {
 // 0x66 kind 4 +0xC; 0x67 kind 4 +0x1C; 0x68 kind 4 +0x20; 0x69 kind 4 +0x24; 0x96 kind 3 +0xC;
 // 0x97 kind 3 +0x1C; 0x12E kind 6 +0x18; 0x190 kind 7 +0xC; 0x191 kind 7 +0x1C; 0x192 kind 7 +0x20;
 // 0x1F4 kind 9 +0x0; 0x1F5 kind 9 +0x4; 0x1F6 kind 9 +0x24; 0x258 kind 10 +0x38; 0x259 kind 10 +0x3C.
-// NONMATCHING: 99.8% (not byte-exact, same case table)
+// (The case BODIES follow the target's order: kind 3 before kind 4, which fixes the jump-table layout.)
 void LIG::IFVSetf(long id, float value) {
     switch (id) {
     case 0x1:
@@ -114,6 +114,14 @@ void LIG::IFVSetf(long id, float value) {
         break;
     case 0x65:
         if (kind != 0) return;
+        *LIG_F(sub, 0x1c) = value;
+        break;
+    case 0x96:
+        if (kind != 3) return;
+        *LIG_F(sub, 0xc) = value;
+        break;
+    case 0x97:
+        if (kind != 3) return;
         *LIG_F(sub, 0x1c) = value;
         break;
     case 0x66:
@@ -131,14 +139,6 @@ void LIG::IFVSetf(long id, float value) {
     case 0x69:
         if (kind != 4) return;
         *LIG_F(sub, 0x24) = value;
-        break;
-    case 0x96:
-        if (kind != 3) return;
-        *LIG_F(sub, 0xc) = value;
-        break;
-    case 0x97:
-        if (kind != 3) return;
-        *LIG_F(sub, 0x1c) = value;
         break;
     case 0x12e:
         if (kind != 6) return;
@@ -180,7 +180,6 @@ void LIG::IFVSetf(long id, float value) {
     fn_800B7A34(this);
 }
 
-// NONMATCHING: 99.3% (not byte-exact, same case table)
 float LIG::IFVGetf(long id) {
     switch (id) {
     case 0x1:
@@ -190,6 +189,12 @@ float LIG::IFVGetf(long id) {
         return *LIG_F(sub, 0xc);
     case 0x65:
         if (kind != 0) return 0.0f;
+        return *LIG_F(sub, 0x1c);
+    case 0x96:
+        if (kind != 3) return 0.0f;
+        return *LIG_F(sub, 0xc);
+    case 0x97:
+        if (kind != 3) return 0.0f;
         return *LIG_F(sub, 0x1c);
     case 0x66:
         if (kind != 4) return 0.0f;
@@ -203,12 +208,6 @@ float LIG::IFVGetf(long id) {
     case 0x69:
         if (kind != 4) return 0.0f;
         return *LIG_F(sub, 0x24);
-    case 0x96:
-        if (kind != 3) return 0.0f;
-        return *LIG_F(sub, 0xc);
-    case 0x97:
-        if (kind != 3) return 0.0f;
-        return *LIG_F(sub, 0x1c);
     case 0x12e:
         if (kind != 6) return 0.0f;
         return *LIG_F(sub, 0x18);
@@ -338,15 +337,15 @@ void LIG::CheckParamsMultiDirectAttenuate(K3D_tt_LightMultiDirectAttenuate* p) {
     if (f[3] > f[7]) f[3] = f[7];
 }
 
-// NONMATCHING: 99.4% (not byte-exact, same clamp sequence)
+// Spot light: f[3] <= f[7] (range), f[8] / f[9] (the two cone angles, radians) clamped to [0.01, 1.5607964].
 void LIG::CheckParamsSpot(K3D_tt_LightSpot_* p) {
     float* f = (float*)p;
     if (f[3] > f[7]) f[3] = f[7];
     if (f[8] > f[9]) f[8] = f[9];
     if (f[8] < 0.01f) f[8] = 0.01f;
-    if (f[8] > 0.95f) f[8] = 0.95f;
+    if (f[8] > 1.5607964f) f[8] = 1.5607964f;
     if (f[9] < 0.01f) f[9] = 0.01f;
-    if (f[9] > 0.95f) f[9] = 0.95f;
+    if (f[9] > 1.5607964f) f[9] = 1.5607964f;
 }
 
 void LIG::CheckParamsBoxDir(K3D_tt_LightBoxDir_* p) {
