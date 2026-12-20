@@ -4,6 +4,7 @@
 #include "LyN/lyn.h"
 
 extern "C" void* memset(void* p, int c, unsigned long n);
+extern "C" void* memcpy(void* d, const void* s, unsigned long n);
 
 class K3D;
 class K3D_template_kind;
@@ -73,7 +74,7 @@ public:
     void Reset();
 };
 
-class K3D_GOM {
+class GOM {
 public:
     static void UnRegisterAll();
 };
@@ -128,11 +129,36 @@ extern "C" void fn_80282A6C(class K3D* k);
 extern "C" void fn_80283260(class K3D* k);
 extern "C" void fn_80282494(void* dst, const void* src);
 
-// Virtual calls by byte offset into the vtable (the asm uses the offsets directly).
-typedef void (*K3D_FnVoid)(void*);
-typedef void (*K3D_FnVoidLong)(void*, long);
-static inline void K3D_VCall(void* o, unsigned long off) { ((K3D_FnVoid)((*(void***)o)[off / 4]))(o); }
-static inline void K3D_VCallI(void* o, unsigned long off, long a) { ((K3D_FnVoidLong)((*(void***)o)[off / 4]))(o, a); }
+// Virtual calls by byte offset into the vtable (slot N is at 8 + 4*N; the asm uses the offsets directly). A real
+// class with virtual fillers keeps the vptr load in r12 like the original (a cast function pointer does not).
+class K3D_VObj {
+public:
+    virtual void v0x8(long a);
+    virtual void v0xC();
+    virtual void v0x10();
+    virtual void v0x14();
+    virtual void v0x18();
+    virtual void v0x1C();
+    virtual void v0x20();
+    virtual void v0x24();
+    virtual void v0x28();
+    virtual void v0x2C();
+    virtual void v0x30();
+    virtual void v0x34();
+    virtual void v0x38();
+    virtual void v0x3C();
+    virtual void v0x40();
+    virtual void v0x44(long a);
+    virtual void v0x48();
+    virtual void v0x4C();
+};
+// Object with a virtual destructor (slot 0x8, called with flag 1 by `delete`).
+class K3D_VDel {
+public:
+    virtual ~K3D_VDel();
+};
+#define K3D_VCall(o, off) (((K3D_VObj*)(o))->v##off())
+#define K3D_VCallI(o, off, a) (((K3D_VObj*)(o))->v##off(a))
 
 // Render object (only the fields these functions touch; the rest is padding).
 class K3D {
@@ -228,15 +254,13 @@ public:
                 if (p_ != 0 && p_->used != 0) {                                            \
                     unsigned long head_ = p_->freeHead;                                    \
                     unsigned long i_ = 0;                                                  \
-                    long off_ = 0;                                                         \
                     while (i_ < (unsigned long)p_->count) {                                \
                         if (head_ == 0xFFFFFFFFu || i_ < head_) {                          \
-                            K3D_VCallI(p_->items + off_, 8, -1);                           \
+                            K3D_VCallI(p_->items + i_ * (STRIDE), 0x8, -1);                  \
                         } else {                                                           \
                             head_ = *(unsigned long*)(p_->items + head_ * (STRIDE));       \
                         }                                                                  \
                         i_++;                                                              \
-                        off_ += (STRIDE);                                                  \
                     }                                                                      \
                     p_->freeHead = 0;                                                      \
                     p_->used = 0;                                                          \
@@ -244,7 +268,7 @@ public:
                 fn_800403C4(lbl_804A807C, L_->items[0]);                                   \
                 long n_ = L_->count - 1;                                                   \
                 if (n_ != 0) {                                                             \
-                    L_->items[0] = L_->items[n_];                                          \
+                    memcpy(L_->items, L_->items + n_, 4);                                  \
                 }                                                                          \
                 unsigned long m_ = (unsigned long)(L_->count - 1);                         \
                 if (m_ > L_->cap) {                                                        \
@@ -258,7 +282,6 @@ public:
     }
 
 // ---- 0x80281728: default sub-material set-up (creates the material and its sub-structure at 0x0C).
-// NONMATCHING: 91% constant loads (li r0,-1 / li r4,1) scheduled earlier than the target; logic checked block by block
 extern "C" void fn_80281728(K3D* self) {
     void* info = fn_80007368(lbl_804A807C);
     void* p = fn_800400DC(lbl_804A807C, 0x28, *(unsigned long*)((char*)info + 0x24));
@@ -266,7 +289,7 @@ extern "C" void fn_80281728(K3D* self) {
         p = fn_8022F27C(p);
     }
     self->pD34 = (K3D_material_atomic*)p;
-    self->pD34->f08 = lbl_8054F078;
+    self->pD34->f08 = 1.0f;
     self->pD34->f10 = 0;
     self->pD34->s00 = 0;
     self->pD34->f04 = -1;
@@ -278,13 +301,11 @@ extern "C" void fn_80281728(K3D* self) {
 }
 
 // ---- 0x802817DC: returns the default sub-material, creating its sub-structure on first use.
-// NONMATCHING: 95% register allocation / scheduling differs, logic checked against the asm
 extern "C" K3D_material_atomic* fn_802817DC(K3D* self) {
     K3D_material_atomic* m = self->pD34;
     if (*(void**)m->p0C == 0) {
-        void* heap = lbl_804A807C;
-        void* info = fn_80007368(heap);
-        void* p = fn_800400DC(heap, 0x30, *(unsigned long*)((char*)info + 0x24));
+        void* info = fn_80007368(lbl_804A807C);
+        void* p = fn_800400DC(lbl_804A807C, 0x30, *(unsigned long*)((char*)info + 0x24));
         if (p != 0) {
             p = fn_80229D64(p);
         }
@@ -297,7 +318,7 @@ extern "C" K3D_material_atomic* fn_802817DC(K3D* self) {
 }
 
 // ---- 0x80281880: K3D::Destroy (shuts the render object down and frees its lists).
-// NONMATCHING: 94% register allocation / scheduling differs, logic checked against the asm
+// NONMATCHING: 99.9% only the saved register of the p8E0 temporary differs (r28 here, r25 in the original); logic exact
 void K3D::Destroy() {
     if (p89C != 0) {
         fn_800403C4(lbl_804A807C, p89C);
@@ -327,23 +348,23 @@ void K3D::Destroy() {
     DO_Destroy((K3D_tt_DumObj_*)dumObj, 1);
     Renderer_Destroy();
     if (p19E60 != 0) {
-        K3D_VCallI(p19E60, 8, 1);
+        delete (K3D_VDel*)p19E60;
         p19E60 = 0;
     }
     if (p19E54 != 0) {
-        K3D_VCallI(p19E54, 8, 1);
+        delete (K3D_VDel*)p19E54;
         p19E54 = 0;
     }
     if (p19E74 != 0) {
-        K3D_VCallI(p19E74, 8, 1);
+        delete (K3D_VDel*)p19E74;
         p19E74 = 0;
     }
     if (p19E58 != 0) {
-        K3D_VCallI(p19E58, 8, 1);
+        delete (K3D_VDel*)p19E58;
         p19E58 = 0;
     }
     if (lbl_8054E090 != 0) {
-        K3D_VCallI(lbl_8054E090, 8, 1);
+        delete (K3D_VDel*)lbl_8054E090;
         lbl_8054E090 = 0;
     }
     fn_80025120(&listA);
@@ -360,9 +381,13 @@ void K3D::Destroy() {
     if (pB4 != 0) {
         fn_800403C4(lbl_804A807C, pB4);
     }
-    if (p8E0 != 0) {
-        fn_80276ED0(p8E0, 0);
-        fn_800403C4(lbl_804A807C, p8E0);
+    void* t8E0 = p8E0;
+    if (t8E0 != 0) {
+        // inlined `delete` of an object with a destructor: null test, destructor, heap free
+        if (t8E0 != 0) {
+            fn_80276ED0(t8E0, 0);
+            fn_800403C4(lbl_804A807C, t8E0);
+        }
         p8E0 = 0;
     }
     if (f08E4 != 0) {
@@ -379,26 +404,25 @@ void K3D::Destroy() {
     lbl_8054DE44 = 0;
     K3D_DRAIN_POOL(lbl_8054E0F0, 0xE0, fn_802816A4, fn_80281640);
     lbl_8054E0F0 = 0;
-    K3D_GOM::UnRegisterAll();
+    GOM::UnRegisterAll();
     UniqueNormalArray::DestroyInstance();
 }
 
 // ---- 0x80281FE8: K3D::RegisterTemplateKind (adds to the async list while the flag is set).
-// NONMATCHING: 99% register allocation / scheduling differs, logic checked against the asm
 void K3D::RegisterTemplateKind(K3D_template_kind* k) {
     void* kk = k;
-    if (lbl_8054E17C == 0) {
-        fn_80025230(&listA, &kk);
-    } else {
+    if (lbl_8054E17C != 0) {
         fn_80025230(&listB, &kk);
+    } else {
+        fn_80025230(&listA, &kk);
     }
 }
 
 // ---- 0x80282030: K3D::RegisterAsyncTemplateKind (moves the async list into the main list).
-// NONMATCHING: 98% register allocation / scheduling differs, logic checked against the asm
 void K3D::RegisterAsyncTemplateKind() {
+    unsigned long i;
     unsigned long n = listB.count;
-    unsigned long i = 0;
+    i = 0;
     while (i < n) {
         void* e = *(void**)((char*)listB.data + i * listB.stride);
         fn_80025230(&listA, &e);
@@ -408,14 +432,14 @@ void K3D::RegisterAsyncTemplateKind() {
 }
 
 // ---- 0x80282098: K3D::ReleaseAllTemplateKind.
-// NONMATCHING: 98% register allocation / scheduling differs, logic checked against the asm
 void K3D::ReleaseAllTemplateKind() {
+    unsigned long i;
     unsigned long n = listA.count;
-    unsigned long i = 0;
+    i = 0;
     while (i < n) {
         void* e = *(void**)((char*)listA.data + i * listA.stride);
         if (e != 0) {
-            K3D_VCallI(e, 8, 1);
+            K3D_VCallI(e, 0x8, 1);
         }
         i++;
     }
@@ -423,10 +447,10 @@ void K3D::ReleaseAllTemplateKind() {
 }
 
 // ---- 0x8028210C: K3D::LinkAllTemplateKind (links the entries whose state byte is 0xFF).
-// NONMATCHING: 98% register allocation / scheduling differs, logic checked against the asm
 void K3D::LinkAllTemplateKind() {
+    unsigned long i;
     unsigned long n = listA.count;
-    unsigned long i = 0;
+    i = 0;
     while (i < n) {
         void* e = *(void**)((char*)listA.data + i * listA.stride);
         if (((unsigned char*)e)[4] == 0xFF) {
@@ -461,7 +485,6 @@ extern "C" void fn_802821EC(K3D* self) {
 #define K3D_TICK(f) { void* t_ = (f); if (*(long*)((char*)t_ + 4) == 0) { K3D_VCall(t_, 0x10); } t_ = (f); K3D_VCall(t_, 0x14); }
 
 // ---- 0x802821F0: per-frame set-up of the render sub-objects.
-// NONMATCHING: 97% register allocation / scheduling differs, logic checked against the asm
 extern "C" void fn_802821F0(K3D* self) {
     K3D_TICK(self->p110);
     K3D_TICK(self->p114);
@@ -520,7 +543,6 @@ extern "C" void fn_802824D8(K3D* self) {
 }
 
 // ---- 0x802824DC: K3D::Reinit.
-// NONMATCHING: 93% register allocation / scheduling differs, logic checked against the asm
 void K3D::Reinit() {
     f1AABC = 1;
     K3D_VCall(this, 0x4C);

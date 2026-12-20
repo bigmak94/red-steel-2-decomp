@@ -544,23 +544,12 @@ extern signed char lbl_8054E221;                 // guard of the static VB of Fi
 extern K3D_VertexBuffer_S lbl_804C1F34;          // its static K3D_VertexBuffer_S
 extern "C" float PSVECMag(const MTH_tt_Vector3* v);
 
-// NONMATCHING: 98.7% this/a/base and the vertex-copy pointers get other callee-saved registers, one 4-byte stack gap missing (logic verified)
+// NONMATCHING: 98.8% this/a/base (r30/r31/r29 here, r29/r30/r31 in the original) and the vertex-copy pointers get other callee-saved registers; stack layout exact (logic verified)
 // Same as FillParticuleVertexBuffer with per-vertex normals (vd.pC): n1 = right + up, n2 = right - up, normalised
 // with the reciprocal estimate of |n1|, and the particle colour modulated by the emitter colour +0x70.
 void K3D_PARticule_Elem::FillParticuleVertexBufferLight(unsigned long a) {
     unsigned long* base;
-    MTH_tt_Vector3 n2;
-    MTH_tt_Vector3 n1;
-    MTH_tt_Vector3 nn2;
-    MTH_tt_Vector3 nn1;
-    MTH_tt_Vector3 c3;
-    MTH_tt_Vector3 c2;
-    MTH_tt_Vector3 c1;
-    MTH_tt_Vector3 c0;
-    MTH_tt_Vector3 e3;
-    MTH_tt_Vector3 e2;
-    MTH_tt_Vector3 e1;
-    MTH_tt_Vector3 e0;
+    MTH_tt_Vector3 cv[12];         // e0..e3 = cv[0..3], c0..c3 = cv[4..7] (quad corners), nn1 nn2 n1 n2 = cv[8..11] (normals); one array: 8-byte aligned frame slot like the original
     unsigned long color;
     MTH_tt_Vector3 pos;
     MTH_tt_Vector3 roll;
@@ -639,8 +628,8 @@ void K3D_PARticule_Elem::FillParticuleVertexBufferLight(unsigned long a) {
                 fn_8003B650(&right, &right, &dir, ang);
                 fn_8003B650(&up, &up, &dir, ang);
             }
-            MTH_Vec3Add(&n1, &right, &up);
-            fn_80010CE0(&n2, &right, &up);
+            MTH_Vec3Add(&cv[10], &right, &up);
+            fn_80010CE0(&cv[11], &right, &up);
             if (!MTH_b_Vec3Null(V3(params2C, 0x1BC))) {
                 float sx = F32(p, 0x8C) * f6C;
                 float sy = F32(p, 0x90) * f6C;
@@ -654,38 +643,38 @@ void K3D_PARticule_Elem::FillParticuleVertexBufferLight(unsigned long a) {
                 fn_80015FD4(&up, &up, sy - ky);
                 fn_80015FD4(&nright, &nright, sx + kx);
                 fn_80015FD4(&nup, &nup, sy + ky);
-                MTH_Vec3Add(&e0, &nright, &nup);
-                MTH_Vec3Add(&e1, &nright, &up);
-                MTH_Vec3Add(&e2, &right, &up);
-                MTH_Vec3Add(&e3, &right, &nup);
+                MTH_Vec3Add(&cv[0], &nright, &nup);
+                MTH_Vec3Add(&cv[1], &nright, &up);
+                MTH_Vec3Add(&cv[2], &right, &up);
+                MTH_Vec3Add(&cv[3], &right, &nup);
                 fn_80015FD4(&dir, &dir, F32(params2C, 0x1C4));
                 MTH_Vec3Add(&pos, &pos, &dir);
-                MTH_Vec3Add(&c0, &pos, &e0);
-                MTH_Vec3Add(&c1, &pos, &e1);
-                MTH_Vec3Add(&c2, &pos, &e2);
-                MTH_Vec3Add(&c3, &pos, &e3);
+                MTH_Vec3Add(&cv[4], &pos, &cv[0]);
+                MTH_Vec3Add(&cv[5], &pos, &cv[1]);
+                MTH_Vec3Add(&cv[6], &pos, &cv[2]);
+                MTH_Vec3Add(&cv[7], &pos, &cv[3]);
             } else {
-                c0.x = pos.x - (right.x + up.x);
-                c0.y = pos.y - (right.y + up.y);
-                c0.z = pos.z - (right.z + up.z);
-                c1.x = pos.x - (right.x - up.x);
-                c1.y = pos.y - (right.y - up.y);
-                c1.z = pos.z - (right.z - up.z);
-                c2.x = pos.x + (right.x + up.x);
-                c2.y = pos.y + (right.y + up.y);
-                c2.z = pos.z + (right.z + up.z);
-                c3.x = pos.x + (right.x - up.x);
-                c3.y = pos.y + (right.y - up.y);
-                c3.z = pos.z + (right.z - up.z);
+                cv[4].x = pos.x - (right.x + up.x);
+                cv[4].y = pos.y - (right.y + up.y);
+                cv[4].z = pos.z - (right.z + up.z);
+                cv[5].x = pos.x - (right.x - up.x);
+                cv[5].y = pos.y - (right.y - up.y);
+                cv[5].z = pos.z - (right.z - up.z);
+                cv[6].x = pos.x + (right.x + up.x);
+                cv[6].y = pos.y + (right.y + up.y);
+                cv[6].z = pos.z + (right.z + up.z);
+                cv[7].x = pos.x + (right.x - up.x);
+                cv[7].y = pos.y + (right.y - up.y);
+                cv[7].z = pos.z + (right.z - up.z);
             }
             float inv;
-            float m = PSVECMag(&n1);
+            float m = PSVECMag(&cv[10]);
             if (0.0f == m) inv = 0.0f;
             else inv = __fres(m);
-            fn_80015FD4(&n1, &n1, inv);
-            fn_8003A7FC(&nn1, &n1);
-            fn_80015FD4(&n2, &n2, inv);
-            fn_8003A7FC(&nn2, &n2);
+            fn_80015FD4(&cv[10], &cv[10], inv);
+            fn_8003A7FC(&cv[8], &cv[10]);
+            fn_80015FD4(&cv[11], &cv[11], inv);
+            fn_8003A7FC(&cv[9], &cv[11]);
             color = u32MulColor(U32(p, 0x88), w70);
             unsigned short c = cnt[U16(p, 0)];
             unsigned long v = b + c;
@@ -694,26 +683,26 @@ void K3D_PARticule_Elem::FillParticuleVertexBufferLight(unsigned long a) {
             unsigned long* col = (unsigned long*)(vd.p8 + v * 4);
             MTH_tt_Vector3* nrm = (MTH_tt_Vector3*)(vd.pC + v * 12);
             cnt[U16(p, 0)] = c + 4;
-            PAR_VecCopy(&vp[0], &c1);
+            PAR_VecCopy(&vp[0], &cv[5]);
             uv[0] = F32(p, 0x98);
             uv[1] = F32(p, 0xA4);
             col[0] = color;
-            PAR_VecCopy(&nrm[0], &nn2);
-            PAR_VecCopy(&vp[1], &c0);
+            PAR_VecCopy(&nrm[0], &cv[9]);
+            PAR_VecCopy(&vp[1], &cv[4]);
             uv[2] = F32(p, 0x98);
             uv[3] = F32(p, 0x9C);
             col[1] = color;
-            PAR_VecCopy(&nrm[1], &nn1);
-            PAR_VecCopy(&vp[2], &c3);
+            PAR_VecCopy(&nrm[1], &cv[8]);
+            PAR_VecCopy(&vp[2], &cv[7]);
             uv[4] = F32(p, 0xA0);
             uv[5] = F32(p, 0x9C);
             col[2] = color;
-            PAR_VecCopy(&nrm[2], &n2);
-            PAR_VecCopy(&vp[3], &c2);
+            PAR_VecCopy(&nrm[2], &cv[11]);
+            PAR_VecCopy(&vp[3], &cv[6]);
             uv[6] = F32(p, 0xA0);
             uv[7] = F32(p, 0xA4);
             col[3] = color;
-            PAR_VecCopy(&nrm[3], &n1);
+            PAR_VecCopy(&nrm[3], &cv[10]);
             idx = U16(p, 6);
         }
         fn_8029CBD8(this, &lbl_804C1F34);
@@ -824,19 +813,12 @@ extern signed char lbl_8054E222;                 // guard of the static VB of Fi
 extern K3D_VertexBuffer_S lbl_804C1F68;          // its static K3D_VertexBuffer_S
 extern "C" unsigned long fn_80026B40(unsigned long v);   // 32-bit byte swap
 
-// NONMATCHING: 98.8% this/a and the loop pointers get other callee-saved registers, the two zeroed stream records sit above the corner vectors (logic verified)
+// NONMATCHING: 98.9% this/a/base and the loop pointers get other callee-saved registers (this r19, a r20 here, r30/r31 in the original); stack layout exact (logic verified)
 // Blended-atlas variant: second UV set from ComputeUV2 (next atlas frame) and a per-vertex blend byte
 // (fraction of p+0x84 * params+0x2A4, scaled to 255, byte-swapped) for the cross-fade between the two frames.
 void K3D_PARticule_Elem::FillParticuleVertexBufferBLD(unsigned long a) {
     unsigned long* base;
-    MTH_tt_Vector3 c3;
-    MTH_tt_Vector3 c2;
-    MTH_tt_Vector3 c1;
-    MTH_tt_Vector3 c0;
-    MTH_tt_Vector3 e3;
-    MTH_tt_Vector3 e2;
-    MTH_tt_Vector3 e1;
-    MTH_tt_Vector3 e0;
+    MTH_tt_Vector3 cv[8];          // e0..e3 = cv[0..3], c0..c3 = cv[4..7] (quad corners); one array: 8-byte aligned frame slot like the original
     if (!lbl_8054E222) {
         fn_8024420C(&lbl_804C1F68);
         lbl_8054E222 = 1;
@@ -930,29 +912,29 @@ void K3D_PARticule_Elem::FillParticuleVertexBufferBLD(unsigned long a) {
                 fn_80015FD4(&up, &up, sy - ky);
                 fn_80015FD4(&nright, &nright, sx + kx);
                 fn_80015FD4(&nup, &nup, sy + ky);
-                MTH_Vec3Add(&e0, &nright, &nup);
-                MTH_Vec3Add(&e1, &nright, &up);
-                MTH_Vec3Add(&e2, &right, &up);
-                MTH_Vec3Add(&e3, &right, &nup);
+                MTH_Vec3Add(&cv[0], &nright, &nup);
+                MTH_Vec3Add(&cv[1], &nright, &up);
+                MTH_Vec3Add(&cv[2], &right, &up);
+                MTH_Vec3Add(&cv[3], &right, &nup);
                 fn_80015FD4(&dir, &dir, F32(params2C, 0x1C4));
                 MTH_Vec3Add(&pos, &pos, &dir);
-                MTH_Vec3Add(&c0, &pos, &e0);
-                MTH_Vec3Add(&c1, &pos, &e1);
-                MTH_Vec3Add(&c2, &pos, &e2);
-                MTH_Vec3Add(&c3, &pos, &e3);
+                MTH_Vec3Add(&cv[4], &pos, &cv[0]);
+                MTH_Vec3Add(&cv[5], &pos, &cv[1]);
+                MTH_Vec3Add(&cv[6], &pos, &cv[2]);
+                MTH_Vec3Add(&cv[7], &pos, &cv[3]);
             } else {
-                c0.x = pos.x - (right.x + up.x);
-                c0.y = pos.y - (right.y + up.y);
-                c0.z = pos.z - (right.z + up.z);
-                c1.x = pos.x - (right.x - up.x);
-                c1.y = pos.y - (right.y - up.y);
-                c1.z = pos.z - (right.z - up.z);
-                c2.x = pos.x + (right.x + up.x);
-                c2.y = pos.y + (right.y + up.y);
-                c2.z = pos.z + (right.z + up.z);
-                c3.x = pos.x + (right.x - up.x);
-                c3.y = pos.y + (right.y - up.y);
-                c3.z = pos.z + (right.z - up.z);
+                cv[4].x = pos.x - (right.x + up.x);
+                cv[4].y = pos.y - (right.y + up.y);
+                cv[4].z = pos.z - (right.z + up.z);
+                cv[5].x = pos.x - (right.x - up.x);
+                cv[5].y = pos.y - (right.y - up.y);
+                cv[5].z = pos.z - (right.z - up.z);
+                cv[6].x = pos.x + (right.x + up.x);
+                cv[6].y = pos.y + (right.y + up.y);
+                cv[6].z = pos.z + (right.z + up.z);
+                cv[7].x = pos.x + (right.x - up.x);
+                cv[7].y = pos.y + (right.y - up.y);
+                cv[7].z = pos.z + (right.z - up.z);
             }
             unsigned long color = u32MulColor(U32(p, 0x88), w70);
             b += cnt[U16(p, 0)];
@@ -965,28 +947,28 @@ void K3D_PARticule_Elem::FillParticuleVertexBufferBLD(unsigned long a) {
             cur.p10 = vd.p10 + b * 4;
             cnt[U16(p, 0)] = cnt[U16(p, 0)] + 4;
             ComputeUV2((K3D_tt_Particule*)p, &uv0, &uv1);
-            PAR_VecCopy((MTH_tt_Vector3*)cur.p0, &c1);
+            PAR_VecCopy((MTH_tt_Vector3*)cur.p0, &cv[5]);
             ((float*)cur.p4)[0] = F32(p, 0x98);
             ((float*)cur.p4)[1] = F32(p, 0xA4);
             ((float*)cur.p8)[0] = uv0.u;
             ((float*)cur.p8)[1] = uv1.v;
             ((unsigned long*)cur.pC)[0] = color;
             ((unsigned long*)cur.p10)[0] = blend;
-            PAR_VecCopy((MTH_tt_Vector3*)cur.p0 + 1, &c0);
+            PAR_VecCopy((MTH_tt_Vector3*)cur.p0 + 1, &cv[4]);
             ((float*)cur.p4)[2] = F32(p, 0x98);
             ((float*)cur.p4)[3] = F32(p, 0x9C);
             ((float*)cur.p8)[2] = uv0.u;
             ((float*)cur.p8)[3] = uv0.v;
             ((unsigned long*)cur.pC)[1] = color;
             ((unsigned long*)cur.p10)[1] = blend;
-            PAR_VecCopy((MTH_tt_Vector3*)cur.p0 + 2, &c3);
+            PAR_VecCopy((MTH_tt_Vector3*)cur.p0 + 2, &cv[7]);
             ((float*)cur.p4)[4] = F32(p, 0xA0);
             ((float*)cur.p4)[5] = F32(p, 0x9C);
             ((float*)cur.p8)[4] = uv1.u;
             ((float*)cur.p8)[5] = uv0.v;
             ((unsigned long*)cur.pC)[2] = color;
             ((unsigned long*)cur.p10)[2] = blend;
-            PAR_VecCopy((MTH_tt_Vector3*)cur.p0 + 3, &c2);
+            PAR_VecCopy((MTH_tt_Vector3*)cur.p0 + 3, &cv[6]);
             ((float*)cur.p4)[6] = F32(p, 0xA0);
             ((float*)cur.p4)[7] = F32(p, 0xA4);
             ((float*)cur.p8)[6] = uv1.u;
@@ -1935,7 +1917,6 @@ extern "C" void* fn_800404E8(void* heap, void* p, unsigned long size);     // K3
 extern "C" void* memset(void* p, int c, unsigned long n);
 long INT_b_TriangleAABBox(MTH_tt_Vector3* a, MTH_tt_Vector3* b, MTH_tt_Vector3* c, MTH_tt_Vector3* mn, MTH_tt_Vector3* mx);
 
-// NONMATCHING: 99.6% scratch registers of the three triangle vertex indices (logic verified)
 // Split node i into 2, 4 or 8 children along the axes whose extent is clearly the longest (> 1.5x another axis and
 // larger than the minimal cell size = box extent * 0.00824, clamped to 1.3 / 1.3 / 2.0). Each child gets the
 // triangles of the parent's elements that touch its box (INT_b_TriangleAABBox), its box is shrunk to those
@@ -2040,9 +2021,9 @@ unsigned long K3D_geometric_Octree::SubdivideNode(unsigned short i, MTH_tt_Vecto
             rec->cnt = 0;
             for (j = 0; j < ((K3D_geometric_Rec8*)nodes[i].p8)[e].cnt; j++) {
                 K3D_geometric_Tri* tri = &elems[rec->idx].tris[((K3D_geometric_Rec8*)nodes[i].p8)[e].list[j]];
-                v2 = &pts[tri->v[2]];
                 v0 = &pts[tri->v[0]];
                 v1 = &pts[tri->v[1]];
+                v2 = &pts[tri->v[2]];
                 if (INT_b_TriangleAABBox(v0, v1, v2, &lo, &hi)) {
                     out[cnt++] = ((K3D_geometric_Rec8*)nodes[i].p8)[e].list[j];
                     if (v0->x < bbMin.x) bbMin.x = v0->x;
