@@ -234,14 +234,15 @@ bool SLib_smx_instance::u_PrivIsRunning() const {
     return s == 3;
 }
 
-// NONMATCHING: 95.5% float-compare operand order and one block layout in the fade switch (logic verified)
+// NONMATCHING: 97.4% the target stores f23c right after the morph call in the fade-in and fade-out cases (ours schedules
+// the two f234 reads first, f2 instead of f1); logic verified, ~8 variants (compound +=, volatile, const casts) unchanged
 // 801D0588
 void SLib_smx_instance::UpdateCurrData(const SLib* s) {
-    SLib_smx* smp = this->smp;
-    if (smp->type != 5) smp = 0;
+    SLib_smx* smp = (this->smp->type == 5) ? this->smp : 0;
     fn_801C50C4(this, s);
-    if (this->k14 != 1 && this->k14 != 3) return;
-    if (this->f240 != 0.0f) {
+    // the target reads the kind word again for the second compare (volatile forces the reload)
+    if (this->k14 != 1 && *(volatile long*)&this->k14 != 3) return;
+    if (this->f240) {
         this->f240 = this->f240 - s->dt;
         if (this->f240 <= 0.0f) {
             this->f240 = 0.0f;
@@ -312,13 +313,12 @@ extern "C" long fn_801D0848(void*, unsigned long) {
 extern "C" void fn_801D0850(void*, float) {
 }
 
-// NONMATCHING: 98.4% register allocation of the f28 load and compare
 // 801D0854
 float SLib_smx_instance::f_GetTotalTime() {
     SLib_smx* p = (this->smp->type == 5) ? this->smp : 0;
     if (p == 0) return 0.0f;
     float t = p->f28;
-    if (t != 0.0f) return t;
+    if (t) return t;
     return -1.0f;
 }
 
@@ -337,10 +337,9 @@ void SLib_smx_instance::ActivateInsert(unsigned long a, unsigned long b) {
     }
 }
 
-// NONMATCHING: 98.1% register allocation of the notify loop
 // 801D094C
 void SLib_smx_instance::NotifyAuxInsert(unsigned long a) const {
-    for (long k = 0; k < 4; k++) {
+    for (unsigned long k = 0; k < 4; k++) {
         for (unsigned long j = 0; j < this->ent[k].n; j++) {
             ((SLib_aux_user_instance*)this->ent[k].arr[j])->Notify(
                 (SLib_aux_user_instance::te_Notification)a, this, this->ent[k].aux);
@@ -446,39 +445,41 @@ extern "C" unsigned long fn_801D0C7C(SLib_tt_SoundBank* b, SLib_tt_Entry* e, uns
     return b->n0;
 }
 
-// NONMATCHING: 95.1% block layout of the bit-0 branches and the first-loop counter (logic verified)
 // 801D0D84
 extern "C" long fn_801D0D84(SLib_tt_SoundBank* b, SLib_tt_Src* src, unsigned long flags) {
-    if (b->n0 < src->n) return 0;
-    if (b->arr8 != 0) fn_801D0F34(b);
-    b->arr8 = b->arr4;
-    b->arr4 = (void**)fn_8001CBD8(lbl_804A807C, b->n0 << 2);
-    memcpy(b->arr4, b->arr8, b->n0 << 2);
-    b->f0c = b->f0c | (flags & 7);
-    unsigned long i;
-    if (flags & 1) {
-        for (i = 0; i < src->n; i++) {
-            if (src->items[i] != 0) {
-                b->arr4[i] = src->items[i];
-                LOA_AddRefToAddress(src->items[i], 1);
-            } else if (b->arr8[i] != 0) {
-                LOA_AddRefToAddress(b->arr8[i], 1);
+    if (b->n0 >= src->n) {
+        if (b->arr8 != 0) fn_801D0F34(b);
+        b->arr8 = b->arr4;
+        b->arr4 = (void**)fn_8001CBD8(lbl_804A807C, b->n0 << 2);
+        memcpy(b->arr4, b->arr8, b->n0 << 2);
+        b->f0c = b->f0c | (flags & 7);
+        unsigned long i;
+        if (flags & 1) {
+            for (i = 0; i < src->n; i++) {
+                void** it = src->items;
+                if (it[i] != 0) {
+                    b->arr4[i] = it[i];
+                    LOA_AddRefToAddress(it[i], 1);
+                } else if (b->arr8[i] != 0) {
+                    LOA_AddRefToAddress(b->arr8[i], 1);
+                }
+            }
+        } else {
+            for (i = 0; i < src->n; i++) {
+                if (b->arr4[i] == 0 && src->items[i] != 0) {
+                    b->arr4[i] = src->items[i];
+                    LOA_AddRefToAddress(b->arr4[i], 1);
+                } else if (b->arr8[i] != 0) {
+                    LOA_AddRefToAddress(b->arr8[i], 1);
+                }
             }
         }
-    } else {
-        for (i = 0; i < src->n; i++) {
-            if (b->arr4[i] == 0 && src->items[i] != 0) {
-                b->arr4[i] = src->items[i];
-                LOA_AddRefToAddress(b->arr4[i], 1);
-            } else if (b->arr8[i] != 0) {
-                LOA_AddRefToAddress(b->arr8[i], 1);
-            }
+        for (unsigned long j = i; j < b->n0; j++) {
+            if (b->arr8[j] != 0) LOA_AddRefToAddress(b->arr8[j], 1);
         }
+        return 1;
     }
-    for (unsigned long j = i; j < b->n0; j++) {
-        if (b->arr8[j] != 0) LOA_AddRefToAddress(b->arr8[j], 1);
-    }
-    return 1;
+    return 0;
 }
 
 // 801D0F34
@@ -519,18 +520,19 @@ extern "C" SLib_wave* fn_801D0FE0(SLib_wave* w) {
     return w;
 }
 
-// NONMATCHING: 96.4% duplicated null test of the 0x50 buffer and branch layout (logic verified)
+// The nested repeated null tests are what the target has (the inlined delete of the 0x50 buffer and of the 0x3C object
+// each test their pointer again).
 // 801D1050
 extern "C" SLib_wave* fn_801D1050(SLib_wave* w, short flags) {
     if (w != 0) {
-        if (w->f50 != 0) fn_800403C4(lbl_804A807C, (char*)w->f50 - 0x10);
+        if (w->f50 != 0) { void* b50 = w->f50; if (b50 != 0) fn_800403C4(lbl_804A807C, (char*)b50 - 0x10); }
         void* p54 = w->f54;
         w->f50 = 0;
         w->f4c = 0;
         if (p54 != 0) fn_800403C4(lbl_804A807C, p54);
         w->f54 = 0;
         w->ReleaseDataBuffer();
-        if (w->f3c != 0) w->f3c->d0(1);
+        if (w->f3c != 0) { if (w->f3c != 0) w->f3c->d0(1); }
         w->f3c = 0;
         fn_801D2450(w, -1);
         if (flags > 0) fn_800403C4(lbl_804A807C, w);

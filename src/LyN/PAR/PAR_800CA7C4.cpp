@@ -45,6 +45,11 @@ extern char lbl_804A807C[0x480];       // engine heap
 extern "C" void fn_800403C4(void*, void*);
 
 struct SP_Rec_ { char name[0x40]; unsigned long count; void* entries; };      // 0x48
+// The deleting destructor is the first virtual (vtable + 8); only used to call it through the vptr.
+struct SP_VDtor { virtual void d0(long deleting); };
+struct SP;
+// The vtable slot at +0x6C (index 25: d0, v1..v24, then this) is po_GetNewInstance.
+struct SP_VDup { virtual void d0(long deleting); virtual void v1(); virtual void v2(); virtual void v3(); virtual void v4(); virtual void v5(); virtual void v6(); virtual void v7(); virtual void v8(); virtual void v9(); virtual void v10(); virtual void v11(); virtual void v12(); virtual void v13(); virtual void v14(); virtual void v15(); virtual void v16(); virtual void v17(); virtual void v18(); virtual void v19(); virtual void v20(); virtual void v21(); virtual void v22(); virtual void v23(); virtual void v24(); virtual SP* po_GetNewInstance(OBJ* obj, MDF* mdf); };
 struct SP {
     char* vptr;                    // +0x00
     unsigned long flags;           // +0x04
@@ -91,7 +96,6 @@ extern "C" void fn_80120F5C(void*);
 extern "C" void fn_8012107C(void*, void*, void*, unsigned long);
 extern "C" void* __ct__2SPFv(void*);
 
-// NONMATCHING: 98.8% register allocation and a duplicated li; logic verified
 // ---- 0x800CA7C4: unnamed (R4 hint: ACT::pu32_LoadItemACT); loads one action item, returns the advanced cursor
 extern "C" unsigned long* fn_800CA7C4(ACT_tt_Action* a, ACT_tt_Item* item, unsigned long* pu) {
     unsigned long* cur = pu;
@@ -101,15 +105,13 @@ extern "C" unsigned long* fn_800CA7C4(ACT_tt_Action* a, ACT_tt_Item* item, unsig
         fn_800312A4(id, (void**)item, &EVE::p_Callback_LoadTrl, 0, 0);
     }
     unsigned short n = fn_8002CC1C(&cur, 2, 0);
-    unsigned long i = 0;
-    unsigned long off = 0;
+    unsigned long off, i;
     item->n8 = n;
-    item->p4 = (ACT_tt_Transition*)off;
+    item->p4 = (ACT_tt_Transition*)(off = 0);
     if (n) {
         item->p4 = (ACT_tt_Transition*)fn_8001CBD8(lbl_804A807C, n * 8);
-        for (i = 0; i < item->n8; i++) {
+        for (i = 0; i < item->n8; i++, off += 8) {
             cur = ACT::pu32_LoadItemTransition(a, (ACT_tt_Transition*)((char*)item->p4 + off), cur);
-            off += 8;
         }
     }
     item->nA = fn_8002CC1C(&cur, 2, 0);
@@ -222,17 +224,16 @@ SP::~SP() {
     FreeContent();
 }
 
-// NONMATCHING: 95.4% the target branches to the store path with an extra b; logic verified
 // ---- 0x800CAD90: SP::spo_GetNewSPInstance(OBJ*, MDF*) (static)
 SP* SP::spo_GetNewSPInstance(OBJ* obj, MDF* mdf) {
     SP* sp;
-    if (mdf == 0) {
+    if (mdf != 0) {
+        sp = (SP*)mdf;
+    } else {
         sp = (SP*)fn_8001CBD8(lbl_804A807C, 0x34);
         if (sp) {
             sp = (SP*)__ct__2SPFv(sp);
         }
-    } else {
-        sp = (SP*)mdf;
     }
     sp->owner = obj;
     return sp;
@@ -243,14 +244,13 @@ SP* SP::po_GetNewInstance(OBJ* obj, MDF* mdf) {
     return spo_GetNewSPInstance(obj, mdf);
 }
 
-// NONMATCHING: 92.1% the vtable is loaded earlier than in the target (scheduling); logic verified
 // ---- 0x800CADFC: SP::Destroy(unsigned long, unsigned long)
 void SP::Destroy(unsigned long a, unsigned long b) {
     if (b == 0) {
         fn_80120F5C(this);
         FreeContent();
         if (a && this) {
-            ((void (*)(void*, long))((void**)*(void**)this)[2])(this, 1);
+            ((SP_VDtor*)this)->d0(1);
         }
     }
 }
@@ -267,10 +267,9 @@ void SP::FreeContent() {
     recs = 0;
 }
 
-// NONMATCHING: 99.5% register allocation only; logic verified
 // ---- 0x800CAEF0: SP::po_Duplicate(OBJ*, unsigned long, MDF*)
 SP* SP::po_Duplicate(OBJ* obj, unsigned long ul, MDF* mdf) {
-    SP* dup = ((SP * (*)(void*, OBJ*, MDF*))((void**)*(void**)this)[27])(this, obj, mdf);
+    SP* dup = ((SP_VDup*)this)->po_GetNewInstance(obj, mdf);
     dup->FreeContent();
     fn_8012107C(this, obj, dup, ul);
     dup->count24 = count24;
@@ -284,21 +283,21 @@ SP* SP::po_Duplicate(OBJ* obj, unsigned long ul, MDF* mdf) {
     for (unsigned long i = 0; i < count2C; i++) {
         memcpy(dup->recs[i].name, recs[i].name, 0x40);
         if (recs[i].entries) {
-            unsigned long m = recs[i].count * 0x94;
-            dup->recs[i].entries = fn_8001CBD8(lbl_804A807C, m);
-            memcpy(dup->recs[i].entries, recs[i].entries, m);
+            n = recs[i].count * 0x94;
+            dup->recs[i].entries = fn_8001CBD8(lbl_804A807C, n);
+            memcpy(dup->recs[i].entries, recs[i].entries, n);
         }
     }
     return dup;
 }
 
-// NONMATCHING: 99.6% register allocation only; logic verified
 // ---- 0x800CB044: SP::SetSaveListNumber(unsigned long)
 void SP::SetSaveListNumber(unsigned long n) {
+    unsigned long i;
     if (n != count2C) {
         if (n < count2C) {
             if (recs) {
-                for (unsigned long i = n; i < count2C; i++) {
+                for (i = n; i < count2C; i++) {
                     fn_800403C4(lbl_804A807C, recs[i].entries);
                 }
                 if (n == 0) {
@@ -308,7 +307,7 @@ void SP::SetSaveListNumber(unsigned long n) {
             }
         } else {
             recs = (SP_Rec_*)fn_800404E8(lbl_804A807C, recs, n * 0x48);
-            for (unsigned long i = count2C; i < n; i++) {
+            for (i = count2C; i < n; i++) {
                 sprintf(recs[i].name, "Save List %d", i);
                 recs[i].count = 0;
                 recs[i].entries = 0;

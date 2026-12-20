@@ -92,14 +92,17 @@ void ACT::DestroyAck(ACT_tt_Kit* kit, ACT* act) {
 }
 
 // ---- 0x800CA5F4: unnamed (R4 hint: ACT::pt_FindTransitionAck); finds the transition with key in item idx
-// NONMATCHING: 98.5% register allocation only (item pointer and count swapped); logic verified
+// NONMATCHING: 99.1% register numbering only (count and the j*8 offset temp swap r6/r9); logic verified
 extern "C" ACT_tt_Transition* fn_800CA5F4(ACT_tt_Action* a, unsigned short idx, unsigned short key) {
     if (!a) {
         return 0;
     }
-    unsigned short n = a->items[idx].n8;
+    ACT_tt_Item* it;
+    unsigned short n;
+    it = &a->items[idx];
+    n = it->n8;
     for (unsigned short j = 0; j < n; j++) {
-        if (key == a->items[idx].p4[j].t0) {
+        if (key == it->p4[j].t0) {
             return a->items[idx].p4 + j;
         }
     }
@@ -135,7 +138,6 @@ void ACT::MergeAck(ACT_tt_Kit* dst, ACT_tt_Kit* src, unsigned long ul, ACT* act)
 }
 
 // ---- 0x800CA72C: ACT::MergeKill(ACT_tt_Kit*, ACT*) (static), act unused
-// NONMATCHING: 97.4% the target repeats the kit[i] nonzero test (two beq on one compare); logic verified
 void ACT::MergeKill(ACT_tt_Kit* kit, ACT* act) {
     if (kit) {
         for (unsigned long i = 0; i < 0x200; i++) {
@@ -145,8 +147,10 @@ void ACT::MergeKill(ACT_tt_Kit* kit, ACT* act) {
             }
             if (d) {
                 if (kit->slots[i]) {
-                    DestroyActionAck(kit->slots[i]);
-                    kit->slots[i] = 0;
+                    if (kit->slots[i]) {   // the target tests the slot twice (two beq on one compare)
+                        DestroyActionAck(kit->slots[i]);
+                        kit->slots[i] = 0;
+                    }
                 }
             }
         }
