@@ -48,6 +48,12 @@ struct SLib_tt_Category {
     SLib_category_manager** items;        // 0x14
 };
 
+// View of an SLib_tt_Category through its vtable (vptr at +0xC, first virtual = deleting destructor at vtable +8).
+struct SLib_tt_Category_Base_ { char pad[0xC]; };
+struct SLib_tt_Category_V : SLib_tt_Category_Base_ {
+    virtual void* vf0(long flag);
+};
+
 struct SLib_ref2_ { unsigned long a0; unsigned long a4; };
 
 struct SLib_set_inst_ { char p0[0x9f4]; long x9f4; };
@@ -93,7 +99,7 @@ extern "C" void* fn_801EA024(void* v, void* cur);
 extern "C" long fn_801EA144(void* v);
 extern "C" long fn_801EA150(void* v, unsigned long value);
 extern "C" void fn_801EA224(void* v, unsigned long idx);
-extern "C" unsigned char fn_801EA2D0(void* v);
+extern "C" unsigned long fn_801EA2D0(void* v);
 extern "C" void* fn_801EA5A0(void* self, void* cur);
 extern "C" void fn_801EA700(void* self, unsigned long idx);
 extern "C" void* fn_801EA790(void* defs, unsigned long key);
@@ -135,17 +141,17 @@ extern "C" void* fn_801E9F1C(void* p) {
     return v;
 }
 
-// NONMATCHING: 99.1% register use of the self/flag arguments
 extern "C" void* fn_801E9F34(void* p, long flag) {
     SLib_category_manager* v = (SLib_category_manager*)p;
     if (v) {
         if (v->list) fn_800403C4(lbl_804A807C, v->list);
         if ((short)flag > 0) fn_800403C4(lbl_804A807C, v);
     }
-    return v;
+    return p;
 }
 
-// NONMATCHING: 93.9% key/global stores in the other order (target stores the key first, after both loads)
+// NONMATCHING: 93.9% key/global stores in the other order (target loads key then global, then stores key then global;
+// ~40 variants of statement/declaration order, const and temporaries only move the loads)
 extern "C" void fn_801E9FA0(void* dst, void* src) {
     SLib_category_manager* s = (SLib_category_manager*)src;
     unsigned short k = s->key;
@@ -174,12 +180,11 @@ extern "C" void* fn_801EA024(void* vp, void* cur) {
 }
 
 // Appends value to the byte list (max 255). Returns 0 and undoes the append when the value is already there.
-// NONMATCHING: 92.5% register allocation differs (r3/r4 order of the value and the list pointer)
 extern "C" long fn_801EA150(void* vp, unsigned long value) {
     SLib_category_manager* self = (SLib_category_manager*)vp;
     unsigned char n = self->n8;
     if (n == 0xff) return 0;
-    self->n8 = n + 1;
+    self->n8++;
     if (self->list == 0) self->list = (unsigned char*)fn_8001CBD8(lbl_804A807C, 4);
     else self->list = (unsigned char*)fn_800404E8(lbl_804A807C, self->list, (unsigned char)(n + 1) * 4);
     for (unsigned long i = 0; i < self->n8 - 1; i++) {
@@ -231,23 +236,23 @@ extern "C" void* fn_801EA334(void* vp, long flag) {
     return self;
 }
 
-// NONMATCHING: 96.7% the first dtor call and one register differ
+// Copies category list b into a (b == 0 deletes a through its vtable).
 extern "C" void fn_801EA3E8(void* ap, void* bp) {
     SLib_tt_Category* a = (SLib_tt_Category*)ap;
     SLib_tt_Category* b = (SLib_tt_Category*)bp;
     if (!b) {
-        if (a) {
-            void (*dtor)(void*, long) = *(void (**)(void*, long))((char*)a->vt + 8);
-            dtor(a, 1);
-        }
+        if (a) ((SLib_tt_Category_V*)a)->vf0(1);
         return;
     }
     a->x4 = b->x4;
     a->x6 = b->x6;
     while (a->count != 0) fn_801EA700(a, 0);
     if (b->count != 0) {
-        if (a->items == 0) a->items = (SLib_category_manager**)fn_8001CBD8(lbl_804A807C, b->count * 4);
-        else a->items = (SLib_category_manager**)fn_800404E8(lbl_804A807C, a->items, b->count * 4);
+        if (a->items != 0) {
+            if (b->count != a->count) a->items = (SLib_category_manager**)fn_800404E8(lbl_804A807C, a->items, b->count * 4);
+        } else {
+            a->items = (SLib_category_manager**)fn_8001CBD8(lbl_804A807C, b->count * 4);
+        }
         for (unsigned long i = 0; i < b->count; i++) {
             SLib_category_manager* p = (SLib_category_manager*)fn_8001CBD8(lbl_804A807C, 0x10);
             if (p) p = (SLib_category_manager*)fn_801E9F1C(p);
@@ -288,11 +293,11 @@ extern "C" void* fn_801EA5A0(void* vp, void* cur) {
     return cur;
 }
 
-// NONMATCHING: 98.5% register use in the size loop
 extern "C" long fn_801EA698(void* vp) {
     SLib_tt_Category* self = (SLib_tt_Category*)vp;
+    unsigned long i;
     long size = self->count * 4 + 6;
-    for (unsigned long i = 0; i < self->count; i++) size += fn_801EA144(self->items[i]);
+    for (i = 0; i < self->count; i++) size += fn_801EA144(self->items[i]);
     return size;
 }
 
@@ -303,17 +308,17 @@ extern "C" long fn_801EA144(void* vp) {
 }
 
 // Removes entry idx of the record list.
-// NONMATCHING: 99.4% one register differs in the shift loop
 extern "C" void fn_801EA700(void* vp, unsigned long idx) {
     SLib_tt_Category* self = (SLib_tt_Category*)vp;
     fn_801E9F34(self->items[idx], 1);
     for (unsigned long i = idx; i < self->count - 1; i++) self->items[i] = self->items[i + 1];
-    self->count = self->count - 1;
+    self->count--;
     self->items = (SLib_category_manager**)fn_800404E8(lbl_804A807C, self->items, (unsigned short)self->count * 4);
 }
 
 // Finds the record with this key (u16) in the list.
-// NONMATCHING: 96.8% key and byte offset swapped in registers, li placed after clrlwi
+// NONMATCHING: 96.8% key and byte offset swapped in registers (target: off r5, hoisted key r6, element r4; the in-place
+// hoisted cast gives off r6/key r4, an explicit local gives the right registers but clrlwi before li)
 extern "C" void* fn_801EA790(void* dp, unsigned long key) {
     SLib_tt_Category* defs = (SLib_tt_Category*)dp;
     unsigned long off = 0;
@@ -378,7 +383,7 @@ void SLib_sound_variable_manager::SetValue(void* owner, unsigned long key, unsig
 }
 
 // Defined after its caller SetValue (the target calls it out of line).
-extern "C" unsigned char fn_801EA2D0(void* vp) {
+extern "C" unsigned long fn_801EA2D0(void* vp) {
     SLib_category_manager* v = (SLib_category_manager*)vp;
     return v->list[0];
 }

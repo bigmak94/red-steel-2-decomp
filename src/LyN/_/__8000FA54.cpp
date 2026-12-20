@@ -63,14 +63,13 @@ template<> float Wml::Math<float>::ACos(float v) {
     return lbl_8054DB00;
 }
 
-// NONMATCHING: 94% the compiler folds the negated constant (target: lfs + fneg on the x >= 1 path)
 // 8000FAA8
 template<> float Wml::Math<float>::ASin(float v) {
     if (-1.0f < v) {
         if (v < 1.0f) return (float)fn_802B8444(v);
-        return lbl_8054DB08;
+        return -lbl_8054DB08;
     }
-    return -1.5707964f;
+    return lbl_8054DB08;
 }
 
 // 8000FAF8
@@ -144,7 +143,7 @@ template<> float Wml::Math<float>::UnitRandom(float seed) {
     return (float)fn_802AE468() / 32767.0f;
 }
 
-// NONMATCHING: 99% instruction order or register choice differs (not analysed further; same helper as UnitRandom)
+// EQUIVALENT: runtime helper not yet named (target calls fn_802A61DC = __cvt_fp2unsigned); every other instruction identical
 // 8000FDA8
 template<> float Wml::Math<float>::SymmetricRandom(float seed) {
     if (seed > 0.0f) srand((unsigned int)seed);
