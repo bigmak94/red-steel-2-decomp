@@ -65,8 +65,8 @@ extern "C" void fn_80025044(void*, long);
 extern "C" void fn_80025170(void*);
 extern "C" void fn_80025548(void*, unsigned long);
 extern "C" void fn_80025230(void*, void*);
-extern "C" void fn_80025B18(void*, void*);
-extern "C" void* fn_80076DE4(void*, void*, unsigned long, unsigned long);
+extern "C" void fn_80025B18(void* table, unsigned long key, void* rec);   // register native callback
+extern "C" unsigned long fn_80076DE4(void* universe, void* table, unsigned short type, unsigned long index);
 extern "C" void fn_8007E434(long);
 extern "C" long fn_8007E2C0();
 extern "C" void fn_8007F080(MTH_tt_Vector3*);
@@ -116,20 +116,17 @@ static inline OBJ* GRP_Child(const GRP* g, unsigned long i) {
 // Pop the script-context handle pair: dst = current, then current <- next. A pending (odd) current handle is
 // resolved first through fn_80076DE4 (universe / base chosen by bit 0x10000). Expanded inline like the target.
 #define GRP_POP_BVO(dst) { \
-    unsigned long _c = *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380C); \
-    if (_c & 1) { \
-        if (_c & 0x10000) { \
-            unsigned long _lo = _c & 0xFFFF; unsigned long _hi = _c & 0xFFFF0000; unsigned short _idx = _lo >> 1; \
-            void* _r = fn_80076DE4((char*)lbl_8054DD84, *(char**)((char*)lbl_8054DD84 + 0xC) + 0x18, _hi >> 17, _idx); \
-            *(void**)((char*)lbl_8054DDF0 + 0x2380C) = _r; \
+    char* s_ = (char*)lbl_8054DDF0 + 0x20000; \
+    unsigned long v_ = *(unsigned long*)(s_ + 0x380c); \
+    if (v_ & 1) { \
+        if (v_ & 0x10000) { \
+            *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DD84 + 0xc) + 0x18, (v_ & 0xffff0000) >> 17, (unsigned short)((v_ & 0xffff) >> 1)); \
         } else { \
-            unsigned long _lo = _c & 0xFFFF; unsigned long _hi = _c & 0xFFFF0000; unsigned short _idx = _lo >> 1; \
-            void* _r = fn_80076DE4((char*)lbl_8054DD84, *(char**)((char*)lbl_8054DDF0 + 0x23804) + 0x2C, _hi >> 17, _idx); \
-            *(void**)((char*)lbl_8054DDF0 + 0x2380C) = _r; \
+            *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)(s_ + 0x3804) + 0x2c, (v_ & 0xffff0000) >> 17, (unsigned short)((v_ & 0xffff) >> 1)); \
         } \
     } \
-    dst = *(void**)((char*)lbl_8054DDF0 + 0x2380C); \
-    *(void**)((char*)lbl_8054DDF0 + 0x2380C) = *(void**)((char*)lbl_8054DDF0 + 0x23810); }
+    dst = *(void**)((char*)lbl_8054DDF0 + 0x2380c); \
+    *(void**)((char*)lbl_8054DDF0 + 0x2380c) = *(void**)((char*)lbl_8054DDF0 + 0x23810); }
 
 // ---- 0x800B1290: GRP::AfterLoading()
 void GRP::AfterLoading() {
@@ -177,8 +174,8 @@ void GRP::ComputingPass() {
 // ---- 0x800B1414: registers the 18 script callbacks (key = GRP x0A + k<<16) in lbl_804B2904
 struct GRP_Cb { void* fn; unsigned long key; unsigned long zero; };
 #define GRP_REG(f, k) { GRP_Cb cb; memset(&cb, 0, 12); cb.fn = (void*)(f); \
-    cb.key = (unsigned long)g->x0A + ((unsigned long)(k) << 16); fn_80025B18(lbl_804B2904, &cb); }
-// NONMATCHING: 98.2% 18 callback records: stack slot layout and register use differ
+    unsigned long v = (unsigned long)g->x0A + ((unsigned long)(k) << 16); \
+    cb.key = v; fn_80025B18(lbl_804B2904, v, &cb); }
 extern "C" void fn_800B1414(GRP* g) {
     GRP_REG(fn_800B1B70, 1)
     GRP_REG(fn_800B1C68, 2)
@@ -201,7 +198,6 @@ extern "C" void fn_800B1414(GRP* g) {
 }
 
 // ---- 0x800B187C: pops g; removes the OBJ fn_80090490() returns from g; returns this + 4
-// NONMATCHING: 90.8% pending-handle resolve in GRP_POP_BVO: branch and register order differ
 extern "C" void* fn_800B187C(void* self) {
     void* g;
     GRP_POP_BVO(g);
@@ -223,7 +219,6 @@ extern "C" void fn_800B17E8(GRP* g, OBJ* o) {
 }
 
 // ---- 0x800B19C8: pops g; fn_800B1954(g); returns this + 4
-// NONMATCHING: 90.3% pending-handle resolve in GRP_POP_BVO: branch and register order differ
 extern "C" void* fn_800B19C8(void* self) {
     void* g;
     GRP_POP_BVO(g);
@@ -272,7 +267,6 @@ extern "C" void* fn_800B1A94(OBJ* o) {
 }
 
 // ---- 0x800B1B70: pops g; pops idx; pushes GRP_ObjGetByRank_C(g, idx); returns this + 4
-// NONMATCHING: 91.0% pending-handle resolve in GRP_POP_BVO: branch and register order differ
 extern "C" void* fn_800B1B70(void* self) {
     void* g;
     GRP_POP_BVO(g);
@@ -290,7 +284,6 @@ OBJ* GRP_ObjGetByRank_C(GRP* g, long idx) {
 }
 
 // ---- 0x800B1C68: pops g; pushes its object count; returns this + 4
-// NONMATCHING: 90.5% pending-handle resolve in GRP_POP_BVO: branch and register order differ
 extern "C" void* fn_800B1C68(void* self) {
     void* g;
     GRP_POP_BVO(g);
@@ -307,7 +300,6 @@ long GRP_ObjGetCount_C(GRP* g) {
 }
 
 // ---- 0x800B1E38: pops g; pops flag; fn_800B1D38(g, flag); returns this + 4
-// NONMATCHING: 90.8% pending-handle resolve in GRP_POP_BVO: branch and register order differ
 extern "C" void* fn_800B1E38(void* self) {
     void* g;
     GRP_POP_BVO(g);
@@ -353,7 +345,6 @@ extern "C" void fn_800B1D38(GRP* g, long flag) {
 }
 
 // ---- 0x800B2078: pops g; pops flag; fn_800B1F10(g, flag); returns this + 4
-// NONMATCHING: 90.8% pending-handle resolve in GRP_POP_BVO: branch and register order differ
 extern "C" void* fn_800B2078(void* self) {
     void* g;
     GRP_POP_BVO(g);
@@ -403,7 +394,6 @@ extern "C" void fn_800B1F10(GRP* g, long flag) {
 }
 
 // ---- 0x800B2150: pops g; pushes the position of its owner; returns this + 4
-// NONMATCHING: 91.0% pending-handle resolve in GRP_POP_BVO: branch and register order differ
 extern "C" void* fn_800B2150(void* self) {
     void* g;
     GRP_POP_BVO(g);
@@ -414,9 +404,11 @@ extern "C" void* fn_800B2150(void* self) {
 }
 
 // ---- 0x800B22AC: propagates the world matrices of the group's elements (inverse of the owner's init matrix)
-// NONMATCHING: 98.9% register allocation in the matrix loop
+// The local element list is 0x18 bytes in the original frame (two trailing words after the TOOarr header).
+struct TOOarrL : TOOarr { unsigned long extra[2]; };
 extern "C" void fn_800B22AC(GRP* g) {
-    TOOarr tmp;
+    OBJ* c;
+    TOOarrL tmp;
     fn_80025028(&tmp);
     OBJ* owner = g->owner;
     fn_80025094(&tmp, 4, 10, 0);
@@ -424,7 +416,7 @@ extern "C" void fn_800B22AC(GRP* g) {
     MTH_tt_TrMatrix inv;
     MTH_TrMatrixInvert(&inv, owner->pt_GetMatrixInit());
     for (unsigned long i = 0; i < tmp.count; i++) {
-        OBJ* c = *(OBJ**)((char*)tmp.data + i * tmp.stride);
+        c = *(OBJ**)((char*)tmp.data + i * tmp.stride);
         if (GRP_b_SkipElementDueToHierarchy(c, g)) {
             continue;
         }
