@@ -24,17 +24,16 @@ void MTH_Vec3ProjSegmentOnPlan(MTH_tt_Vector3* out, const MTH_tt_Vector3* p, con
     fn_80010CE0(out, p, &t);
 }
 
-// NONMATCHING: 97.7% temporaries and operand order of the line-projection sequence differ (logic verified)
 // Projection of point p onto the line through a0 (dir a1 - a0): out = a0 + dir * dot(dir, p - a0)
 void MTH_Vec3ProjPointOnLine(MTH_tt_Vector3* out, const MTH_tt_Vector3* p, const MTH_tt_Vector3* a0,
                              const MTH_tt_Vector3* a1) {
-    MTH_tt_Vector3 dir, rel, t;
+    MTH_tt_Vector3 dir, rel;
     fn_80010CE0(&dir, a1, a0);
     fn_80010CE0(&rel, p, a0);
     fn_80033584(&dir, &dir);
     float d = MTH_f32_Vec3DotProduct(&dir, &rel);
-    fn_80015FD4(&t, &dir, d);
-    MTH_Vec3Add(out, &t, a0);
+    fn_80015FD4(&dir, &dir, d);
+    MTH_Vec3Add(out, &dir, a0);
 }
 
 // Plane normal through p, a, b: normalize((p - a) x (p - b))
@@ -121,16 +120,16 @@ long STD_is_memallzero(void* p, unsigned long n) {
     return 1;
 }
 
-// NONMATCHING: 96.3% sign and digit register allocation differs (logic verified)
 void STD_itoa(char* buf, long v, unsigned long base) {
-    long neg = 0;
+    char d;
     char* p = buf;
+    long neg = 0;
     if (v < 0) {
         neg = 1;
         v = -v;
     }
     do {
-        char d = (char)((unsigned long)v % base);
+        d = (char)((unsigned long)v % base);
         v = (long)((unsigned long)v / base);
         if (d > 9) {
             *p++ = (char)(d + 0x37);
@@ -143,18 +142,18 @@ void STD_itoa(char* buf, long v, unsigned long base) {
     }
     *p = 0;
     p--;
-    while ((unsigned long)p > (unsigned long)buf) {
+    do {
         char t = *buf;
         *buf++ = *p;
         *p-- = t;
-    }
+    } while (buf < p);
 }
 
-// NONMATCHING: 93.4% reverse-loop compare and register allocation differ (logic verified)
 void STD_uitoa(char* buf, unsigned long v, unsigned long base) {
+    char d;
     char* p = buf;
     do {
-        char d = (char)(v % base);
+        d = (char)(v % base);
         v = v / base;
         if (d > 9) {
             *p++ = (char)(d + 0x37);
@@ -164,41 +163,38 @@ void STD_uitoa(char* buf, unsigned long v, unsigned long base) {
     } while (v != 0);
     *p = 0;
     p--;
-    while ((unsigned long)p > (unsigned long)buf) {
+    do {
         char t = *buf;
         *buf++ = *p;
         *p-- = t;
-    }
+    } while (buf < p);
 }
 
-// NONMATCHING: 90.7% sign-character register allocation differs (logic verified)
 long STD_atoi(const char* s) {
-    char first = *s;
-    const char* p = s + 1;
-    char c = first;
+    char c = *s++;
+    char sign = c;
     if (c == '-' || c == '+') {
-        c = *p++;
+        c = *s++;
     }
     long acc = 0;
     while ((unsigned char)(c - 0x30) <= 9) {
         acc = acc * 10 + c - 0x30;
-        c = *p++;
+        c = *s++;
     }
-    return first == '-' ? -acc : acc;
+    return sign == '-' ? -acc : acc;
 }
 
-// NONMATCHING: 96.6% loop test/body layout differs; 4 bytes larger (logic verified)
 long STD_atox(const char* s) {
     if (s[0] == '0' && (s[1] == 'x' || s[1] == 'X')) s += 2;
     char c = *s++;
     unsigned long acc = 0;
     while ((unsigned char)(c - 0x30) <= 9 || (unsigned char)(c - 0x61) <= 5 || (unsigned char)(c - 0x41) <= 5) {
-        if ((unsigned char)(c - 0x30) <= 9) {
+        if (c >= '0' && c <= '9') {
             acc = (acc << 4) + c - 0x30;
+        } else if ((unsigned char)(c - 0x61) <= 25) {
+            acc = (acc << 4) + c - 0x57;
         } else {
-            unsigned long t = (acc << 4) + c;
-            acc = t - 0x37;
-            if ((unsigned char)(c - 0x61) <= 25) acc = t - 0x57;
+            acc = (acc << 4) + c - 0x37;
         }
         c = *s++;
     }

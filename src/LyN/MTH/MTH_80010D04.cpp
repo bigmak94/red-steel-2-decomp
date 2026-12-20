@@ -134,7 +134,6 @@ template<int N, class Real> Wml::Vector<N, Real> Wml::Vector<N, Real>::operator*
     return kR;
 }
 
-// NONMATCHING: 99.3% constant pool operands (lfs of 0.0, 1.0, FLT_MAX) differ by label only; logic verified
 // 80010F50 (zero divisor: every component becomes FLT_MAX)
 template<int N, class Real> Wml::Vector<N, Real> Wml::Vector<N, Real>::operator/(Real fScalar) const {
     Vector kR;
@@ -142,7 +141,7 @@ template<int N, class Real> Wml::Vector<N, Real> Wml::Vector<N, Real>::operator/
         Real fInvScalar = (Real)1.0 / fScalar;
         for (int i = 0; i < N; i++) kR.m_afTuple[i] = fInvScalar * m_afTuple[i];
     } else {
-        for (int i = 0; i < N; i++) kR.m_afTuple[i] = (Real)3.4028234e+38f;
+        for (int i = 0; i < N; i++) kR.m_afTuple[i] = (Real)3.402822e+38f; // original constant is 0x7F7FFFF8 (just under FLT_MAX)
     }
     return kR;
 }
@@ -165,14 +164,13 @@ template<int N, class Real> Wml::Vector<N, Real>& Wml::Vector<N, Real>::operator
     return *this;
 }
 
-// NONMATCHING: 99.3% constant pool operands (lfs of 0.0, 1.0, FLT_MAX) differ by label only; logic verified
 // 8001101C (zero divisor: every component becomes FLT_MAX)
 template<int N, class Real> Wml::Vector<N, Real>& Wml::Vector<N, Real>::operator/=(Real fScalar) {
     if (fScalar != (Real)0.0) {
         Real fInvScalar = (Real)1.0 / fScalar;
         for (int i = 0; i < N; i++) m_afTuple[i] *= fInvScalar;
     } else {
-        for (int i = 0; i < N; i++) m_afTuple[i] = (Real)3.4028234e+38f;
+        for (int i = 0; i < N; i++) m_afTuple[i] = (Real)3.402822e+38f; // original constant is 0x7F7FFFF8 (just under FLT_MAX)
     }
     return *this;
 }

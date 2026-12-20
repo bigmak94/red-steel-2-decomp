@@ -259,23 +259,23 @@ inline void OBJ_VecScale(register MTH_tt_Vector3* v, register float k) {
     }
 }
 inline void OBJ_VecSub(register MTH_tt_Vector3* d, register MTH_tt_Vector3* a, register MTH_tt_Vector3* b) {
-    register float bz, az, bxy, axy;
+    register float bz, r, az, bxy, axy;
     asm {
         psq_l axy, 0x0(a), 0, 0
         psq_l bxy, 0x0(b), 0, 0
         psq_l az, 0x8(a), 1, 0
         ps_sub bxy, axy, bxy
         psq_l bz, 0x8(b), 1, 0
-        ps_sub axy, az, bz
+        ps_sub r, az, bz
         psq_st bxy, 0x0(d), 0, 0
-        psq_st axy, 0x8(d), 1, 0
+        psq_st r, 0x8(d), 1, 0
     }
 }
 
 // ---- 0x80114CE0: union of the bounds of the children (and of the modifier chain when flag 0x08000000 is set);
 // allocates the OBJ_AABB record when at least one child reports bounds. Returns 1 when a record was built.
 // Accumulators from the asm: mn1/mx1 give the local centre and the radius, mn2/mx2 the box (mn/mx).
-// NONMATCHING: 99.6% scratch registers of the centre/radius pointers and one FPR of the difference
+// NONMATCHING: 99.7% scratch registers only (centre pointer r4 / mn1 pointer r6 swapped against the target's r6 / r4)
 extern "C" long fn_80114CE0(OBJ* obj) {
     OBJ_V* o = (OBJ_V*)obj;
     unsigned long j;
@@ -345,9 +345,11 @@ extern "C" long fn_80114CE0(OBJ* obj) {
         OBJ_VecCopy1(&a->mn, &mn2);
         OBJ_VecCopy1(&a->mx, &mx2);
         MTH_Vec3Add(&a->lc, &mn1, &mx1);
-        OBJ_VecScale(&((OBJ_AABB*)o->f94)->lc, 0.5f);
         MTH_tt_Vector3 diff;
-        OBJ_VecSub(&diff, &mn1, &mx1);
+        OBJ_VecScale(&((OBJ_AABB*)o->f94)->lc, 0.5f);
+        register MTH_tt_Vector3* pb = &mx1;
+        register MTH_tt_Vector3* pa = &mn1;
+        OBJ_VecSub(&diff, pa, pb);
         ((OBJ_AABB*)o->f94)->r = 0.5f * PSVECMag(&diff);
         ((OBJ_AABB*)o->f94)->f28 = 0;
     }
@@ -357,7 +359,7 @@ extern "C" long fn_80114CE0(OBJ* obj) {
 #pragma pop
 
 // ---- 0x80114FCC: world bounds of the object from its matrix, the local centre and the radius.
-// NONMATCHING: 99.8% register choice of the last ps_add/psq_st pair
+// (the asm block uses register float locals so the compiler's own float temp lands in f0, as in the target)
 extern "C" void fn_80114FCC(OBJ* obj) {
     OBJ_V* o = (OBJ_V*)obj;
     OBJ_AABB* a = (OBJ_AABB*)o->f94;
@@ -366,25 +368,26 @@ extern "C" void fn_80114FCC(OBJ* obj) {
     register char* dd = (char*)d;
     register char* aa = (char*)a;
     register MTH_tt_Vector3* tp = &tmp;
+    register float t0, t1, t2, t3, t4;
     asm {
-        psq_l f4, 0x1c(aa), 0, 0
-        psq_l f1, 0x0(dd), 0, 0
-        psq_l f3, 0x24(aa), 1, 0
-        ps_muls0 f0, f1, f4
-        psq_l f1, 0x10(dd), 0, 0
-        ps_madds1 f2, f1, f4, f0
-        psq_l f1, 0x20(dd), 0, 0
-        ps_madds0 f0, f1, f3, f2
-        psq_st f0, 0x0(tp), 0, 0
-        psq_l f2, 0x8(dd), 1, 0
-        psq_l f0, 0x18(dd), 1, 0
-        ps_merge00 f1, f2, f0
-        psq_l f0, 0x28(dd), 1, 0
-        ps_mul f2, f4, f1
-        ps_mul f1, f3, f0
-        ps_sum0 f0, f2, f0, f2
-        ps_add f0, f1, f0
-        psq_st f0, 0x8(tp), 1, 0
+        psq_l t4, 0x1c(aa), 0, 0
+        psq_l t1, 0x0(dd), 0, 0
+        psq_l t3, 0x24(aa), 1, 0
+        ps_muls0 t0, t1, t4
+        psq_l t1, 0x10(dd), 0, 0
+        ps_madds1 t2, t1, t4, t0
+        psq_l t1, 0x20(dd), 0, 0
+        ps_madds0 t0, t1, t3, t2
+        psq_st t0, 0x0(tp), 0, 0
+        psq_l t2, 0x8(dd), 1, 0
+        psq_l t0, 0x18(dd), 1, 0
+        ps_merge00 t1, t2, t0
+        psq_l t0, 0x28(dd), 1, 0
+        ps_mul t2, t4, t1
+        ps_mul t1, t3, t0
+        ps_sum0 t0, t2, t0, t2
+        ps_add t0, t1, t0
+        psq_st t0, 0x8(tp), 1, 0
     }
     MTH_Vec3Add(&tmp, &tmp, (MTH_tt_Vector3*)((char*)d + 0x80));
     MTH_Vec3Add(&((OBJ_AABB*)o->f94)->mn, &tmp, -((OBJ_AABB*)o->f94)->r);
@@ -445,26 +448,27 @@ void OBJ::SetGizmo(K3D_GizmosArray* g, MDF* m) {
 }
 
 // ---- 0x801151A0: recompute the render state flags of this object and notify the children with flag.
-// NONMATCHING: 99.7% register allocation of the flag tests
 void OBJ::UpdateRenderState(unsigned char flag) {
     OBJ_V* o = (OBJ_V*)this;
+    void* a;
+    unsigned long am8;
     unsigned long f18 = o->f18;
     if (!(f18 & 0x00400000)) {
         if (*(unsigned short*)(lbl_8054E090 + 0x2c0) == 0) {
             return;
         }
     }
-    void* a = o->f8C;
+    a = o->f8C;
     void* fl = o->f80;
     unsigned long v1 = 1;
     unsigned long v2 = 1;
     unsigned long v3 = 0;
     if (a != 0) {
-        unsigned long am = *(unsigned long*)((char*)a + 4);
-        if (!(am & 0x8) || !(*(unsigned long*)((char*)*(void**)((char*)a + 0x18) + 0x18) & 0x1000)) {
+        am8 = *(unsigned long*)((char*)a + 4) & 0x8;
+        if (!am8 || !(*(unsigned long*)((char*)*(void**)((char*)a + 0x18) + 0x18) & 0x1000)) {
             v1 = 0;
         }
-        if (!(am & 0x8) || !(*(unsigned long*)((char*)*(void**)((char*)a + 0x18) + 0x18) & 0x800)) {
+        if (!am8 || !(*(unsigned long*)((char*)*(void**)((char*)a + 0x18) + 0x18) & 0x800)) {
             v2 = 0;
         }
     }
@@ -650,6 +654,7 @@ inline void* OBJ_OOBoxAlloc(BVPool_* pool) {
 // ---- 0x80115454: the bounds of this object changed: rebuild/merge the current BV_OOBox.
 // NONMATCHING: 93.3% logic verified block by block; the original keeps the heap address in r3 for the owner
 // lookup (only `lis` hoisted) and hoists the -1 free-list end instead; pool/index registers swapped
+// (tried without effect: IO-style local heap, direct global, typed heap struct, member inline, ternary/arg forms, named -1)
 void OBJ::UpdateBVChange(BV_BoundingVolume* bv) {
     OBJ_V* o = (OBJ_V*)this;
     BV_BoundingVolume* nb;
@@ -754,7 +759,7 @@ void OBJ::UpdateDisplayMatrix() {
 }
 
 // ---- 0x8011592C: recompute the sector list of this object (point or bounds query on the K3D scene) and propagate it.
-// NONMATCHING: 98.8% register allocation of the sector search loops
+// NONMATCHING: 99.0% scratch/saved register numbering only (k/off/sector pointer/this in the secEdit loop)
 void OBJ::UpdateSecto() {
     unsigned long k;
     OBJ_V* o = (OBJ_V*)this;
@@ -826,8 +831,8 @@ void OBJ::UpdateSecto() {
         memset((char*)o->sec + cnt * 2, 0, (8 - cnt) * 2);
         o->secCount = (unsigned char)cnt;
         o->f1C &= ~0x10000000u;
-        unsigned long n = o->count;
         unsigned long i;
+        unsigned long n = o->count;
         for (i = 0; i < n; i++) {
             OBJ_Child* e = *(OBJ_Child**)(o->items + i * o->stride);
             if (e != 0) {
@@ -994,517 +999,144 @@ extern "C" void fn_8011A97C();
 extern "C" void fn_8011AA10();
 extern "C" void fn_8011A9C0();
 
-// NONMATCHING: 98.5% 127 handler registrations in address order; register and stack slot use of the entries differ
-extern "C" void fn_80115D34(void) {
+// One handler registration: each inlined copy keeps its own 12-byte entry on the stack (127 of them in the target frame).
+inline __attribute__((always_inline)) void OBJ_RegHandler(void (*fn)(), unsigned long id) {
     OBJ_Reg e;
     memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_80117C78;
-    e.id = 0x189CFFFF;
-    fn_80025B18(lbl_804B2904, 0x189CFFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_80117EDC;
-    e.id = 0x189DFFFF;
-    fn_80025B18(lbl_804B2904, 0x189DFFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_80117F20;
-    e.id = 0x189EFFFF;
-    fn_80025B18(lbl_804B2904, 0x189EFFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_801184D4;
-    e.id = 0x189FFFFF;
-    fn_80025B18(lbl_804B2904, 0x189FFFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_80118274;
-    e.id = 0x18A0FFFF;
-    fn_80025B18(lbl_804B2904, 0x18A0FFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_80118368;
-    e.id = 0x18A1FFFF;
-    fn_80025B18(lbl_804B2904, 0x18A1FFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_80118560;
-    e.id = 0x18A2FFFF;
-    fn_80025B18(lbl_804B2904, 0x18A2FFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_801185E4;
-    e.id = 0x18A3FFFF;
-    fn_80025B18(lbl_804B2904, 0x18A3FFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_80118668;
-    e.id = 0x18A4FFFF;
-    fn_80025B18(lbl_804B2904, 0x18A4FFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_801186E4;
-    e.id = 0x18A5FFFF;
-    fn_80025B18(lbl_804B2904, 0x18A5FFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_80118760;
-    e.id = 0x18A6FFFF;
-    fn_80025B18(lbl_804B2904, 0x18A6FFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_801187DC;
-    e.id = 0x18A7FFFF;
-    fn_80025B18(lbl_804B2904, 0x18A7FFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_801188B4;
-    e.id = 0x18A8FFFF;
-    fn_80025B18(lbl_804B2904, 0x18A8FFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_8011899C;
-    e.id = 0x18A9FFFF;
-    fn_80025B18(lbl_804B2904, 0x18A9FFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_80118A84;
-    e.id = 0x18AAFFFF;
-    fn_80025B18(lbl_804B2904, 0x18AAFFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_80118B28;
-    e.id = 0x18ABFFFF;
-    fn_80025B18(lbl_804B2904, 0x18ABFFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_80118BA8;
-    e.id = 0x18ACFFFF;
-    fn_80025B18(lbl_804B2904, 0x18ACFFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_80118C08;
-    e.id = 0x18ADFFFF;
-    fn_80025B18(lbl_804B2904, 0x18ADFFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_80118C94;
-    e.id = 0x18AEFFFF;
-    fn_80025B18(lbl_804B2904, 0x18AEFFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_80118AD4;
-    e.id = 0x18AFFFFF;
-    fn_80025B18(lbl_804B2904, 0x18AFFFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_80118CE0;
-    e.id = 0x18B0FFFF;
-    fn_80025B18(lbl_804B2904, 0x18B0FFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_80118D20;
-    e.id = 0x18B1FFFF;
-    fn_80025B18(lbl_804B2904, 0x18B1FFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_80118D5C;
-    e.id = 0x18B2FFFF;
-    fn_80025B18(lbl_804B2904, 0x18B2FFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_80118DF8;
-    e.id = 0x18CEFFFF;
-    fn_80025B18(lbl_804B2904, 0x18CEFFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_80118ED0;
-    e.id = 0x18CFFFFF;
-    fn_80025B18(lbl_804B2904, 0x18CFFFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_80118FC0;
-    e.id = 0x18D0FFFF;
-    fn_80025B18(lbl_804B2904, 0x18D0FFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_8011A764;
-    e.id = 0x1900FFFF;
-    fn_80025B18(lbl_804B2904, 0x1900FFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_8011A79C;
-    e.id = 0x1901FFFF;
-    fn_80025B18(lbl_804B2904, 0x1901FFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())&OBJ_ControlApplySet;
-    e.id = 0x1902FFFF;
-    fn_80025B18(lbl_804B2904, 0x1902FFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())&OBJ_ControlRenderSet;
-    e.id = 0x1903FFFF;
-    fn_80025B18(lbl_804B2904, 0x1903FFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_8011B1A0;
-    e.id = 0x1904FFFF;
-    fn_80025B18(lbl_804B2904, 0x1904FFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_8011ADD8;
-    e.id = 0x1905FFFF;
-    fn_80025B18(lbl_804B2904, 0x1905FFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_8011AE30;
-    e.id = 0x1906FFFF;
-    fn_80025B18(lbl_804B2904, 0x1906FFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_8011AF58;
-    e.id = 0x1907FFFF;
-    fn_80025B18(lbl_804B2904, 0x1907FFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_8011AFDC;
-    e.id = 0x1908FFFF;
-    fn_80025B18(lbl_804B2904, 0x1908FFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_8011BA44;
-    e.id = 0x1964FFFF;
-    fn_80025B18(lbl_804B2904, 0x1964FFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_8011B258;
-    e.id = 0x19C8FFFF;
-    fn_80025B18(lbl_804B2904, 0x19C8FFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())&OBJ_Destroy;
-    e.id = 0x19C9FFFF;
-    fn_80025B18(lbl_804B2904, 0x19C9FFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_8011B974;
-    e.id = 0x19CAFFFF;
-    fn_80025B18(lbl_804B2904, 0x19CAFFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_8011B9BC;
-    e.id = 0x19CBFFFF;
-    fn_80025B18(lbl_804B2904, 0x19CBFFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_8011BA10;
-    e.id = 0x19CCFFFF;
-    fn_80025B18(lbl_804B2904, 0x19CCFFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_8011B80C;
-    e.id = 0x19CDFFFF;
-    fn_80025B18(lbl_804B2904, 0x19CDFFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_8011B720;
-    e.id = 0x19CEFFFF;
-    fn_80025B18(lbl_804B2904, 0x19CEFFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_8011B774;
-    e.id = 0x19CFFFFF;
-    fn_80025B18(lbl_804B2904, 0x19CFFFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_80117DA0;
-    e.id = 0x19D0FFFF;
-    fn_80025B18(lbl_804B2904, 0x19D0FFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_80117E68;
-    e.id = 0x19D1FFFF;
-    fn_80025B18(lbl_804B2904, 0x19D1FFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_8011A55C;
-    e.id = 0x1B58FFFF;
-    fn_80025B18(lbl_804B2904, 0x1B58FFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_8011A5C0;
-    e.id = 0x1B59FFFF;
-    fn_80025B18(lbl_804B2904, 0x1B59FFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_8011A6D8;
-    e.id = 0x1B5AFFFF;
-    fn_80025B18(lbl_804B2904, 0x1B5AFFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_8011A720;
-    e.id = 0x1B5BFFFF;
-    fn_80025B18(lbl_804B2904, 0x1B5BFFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())&OBJ_RotateLocal;
-    e.id = 0x1BBCFFFF;
-    fn_80025B18(lbl_804B2904, 0x1BBCFFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())&OBJ_RotateGlobal;
-    e.id = 0x1BBDFFFF;
-    fn_80025B18(lbl_804B2904, 0x1BBDFFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_80119E08;
-    e.id = 0x1BBEFFFF;
-    fn_80025B18(lbl_804B2904, 0x1BBEFFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_80119FC0;
-    e.id = 0x1BBFFFFF;
-    fn_80025B18(lbl_804B2904, 0x1BBFFFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_8011A028;
-    e.id = 0x1BC0FFFF;
-    fn_80025B18(lbl_804B2904, 0x1BC0FFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_8011A0CC;
-    e.id = 0x1BC1FFFF;
-    fn_80025B18(lbl_804B2904, 0x1BC1FFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_80119AC8;
-    e.id = 0x1BC2FFFF;
-    fn_80025B18(lbl_804B2904, 0x1BC2FFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_80119B28;
-    e.id = 0x1BC3FFFF;
-    fn_80025B18(lbl_804B2904, 0x1BC3FFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())&OBJ_RotateLocalZ;
-    e.id = 0x1BC4FFFF;
-    fn_80025B18(lbl_804B2904, 0x1BC4FFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_80119BEC;
-    e.id = 0x1BC5FFFF;
-    fn_80025B18(lbl_804B2904, 0x1BC5FFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())&OBJ_RotateGlobalY;
-    e.id = 0x1BC6FFFF;
-    fn_80025B18(lbl_804B2904, 0x1BC6FFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_80119CB0;
-    e.id = 0x1BC7FFFF;
-    fn_80025B18(lbl_804B2904, 0x1BC7FFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())&OBJ_ScaleSet;
-    e.id = 0x1BC8FFFF;
-    fn_80025B18(lbl_804B2904, 0x1BC8FFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_80119594;
-    e.id = 0x1BC9FFFF;
-    fn_80025B18(lbl_804B2904, 0x1BC9FFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_801195DC;
-    e.id = 0x1BCAFFFF;
-    fn_80025B18(lbl_804B2904, 0x1BCAFFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_8011BAA4;
-    e.id = 0x1BCCFFFF;
-    fn_80025B18(lbl_804B2904, 0x1BCCFFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_80119614;
-    e.id = 0x1BCDFFFF;
-    fn_80025B18(lbl_804B2904, 0x1BCDFFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_801178D0;
-    e.id = 0x1BCEFFFF;
-    fn_80025B18(lbl_804B2904, 0x1BCEFFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_80117940;
-    e.id = 0x1BCFFFFF;
-    fn_80025B18(lbl_804B2904, 0x1BCFFFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_80117B2C;
-    e.id = 0x1BD0FFFF;
-    fn_80025B18(lbl_804B2904, 0x1BD0FFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_80117B7C;
-    e.id = 0x1BD1FFFF;
-    fn_80025B18(lbl_804B2904, 0x1BD1FFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_80119648;
-    e.id = 0x1BD2FFFF;
-    fn_80025B18(lbl_804B2904, 0x1BD2FFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_8011A47C;
-    e.id = 0x1BD3FFFF;
-    fn_80025B18(lbl_804B2904, 0x1BD3FFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_8011A4E4;
-    e.id = 0x1BD4FFFF;
-    fn_80025B18(lbl_804B2904, 0x1BD4FFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_80119380;
-    e.id = 0x1BD5FFFF;
-    fn_80025B18(lbl_804B2904, 0x1BD5FFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_8011BB9C;
-    e.id = 0x1BD6FFFF;
-    fn_80025B18(lbl_804B2904, 0x1BD6FFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_8011BC84;
-    e.id = 0x1BD7FFFF;
-    fn_80025B18(lbl_804B2904, 0x1BD7FFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_8011BBE0;
-    e.id = 0x1BD8FFFF;
-    fn_80025B18(lbl_804B2904, 0x1BD8FFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_8011BCC8;
-    e.id = 0x1BD9FFFF;
-    fn_80025B18(lbl_804B2904, 0x1BD9FFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_8011BD20;
-    e.id = 0x1BDAFFFF;
-    fn_80025B18(lbl_804B2904, 0x1BDAFFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_8011AB78;
-    e.id = 0x1BDBFFFF;
-    fn_80025B18(lbl_804B2904, 0x1BDBFFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_8011777C;
-    e.id = 0x1BDCFFFF;
-    fn_80025B18(lbl_804B2904, 0x1BDCFFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_80117CF4;
-    e.id = 0x1BDDFFFF;
-    fn_80025B18(lbl_804B2904, 0x1BDDFFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_8011AA6C;
-    e.id = 0x1BDEFFFF;
-    fn_80025B18(lbl_804B2904, 0x1BDEFFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_8011B92C;
-    e.id = 0x1BDFFFFF;
-    fn_80025B18(lbl_804B2904, 0x1BDFFFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_8011A7E4;
-    e.id = 0x1BE0FFFF;
-    fn_80025B18(lbl_804B2904, 0x1BE0FFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_8011A82C;
-    e.id = 0x1BE1FFFF;
-    fn_80025B18(lbl_804B2904, 0x1BE1FFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_8011BE08;
-    e.id = 0x1BE2FFFF;
-    fn_80025B18(lbl_804B2904, 0x1BE2FFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_8011BEAC;
-    e.id = 0x1BE3FFFF;
-    fn_80025B18(lbl_804B2904, 0x1BE3FFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_8011BF30;
-    e.id = 0x1BE4FFFF;
-    fn_80025B18(lbl_804B2904, 0x1BE4FFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_8011BFB4;
-    e.id = 0x1BE5FFFF;
-    fn_80025B18(lbl_804B2904, 0x1BE5FFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_8011C088;
-    e.id = 0x1BE6FFFF;
-    fn_80025B18(lbl_804B2904, 0x1BE6FFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_8011C108;
-    e.id = 0x1BE7FFFF;
-    fn_80025B18(lbl_804B2904, 0x1BE7FFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_80117BF4;
-    e.id = 0x1BE8FFFF;
-    fn_80025B18(lbl_804B2904, 0x1BE8FFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_801181DC;
-    e.id = 0x1BE9FFFF;
-    fn_80025B18(lbl_804B2904, 0x1BE9FFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_8011B514;
-    e.id = 0x1BEAFFFF;
-    fn_80025B18(lbl_804B2904, 0x1BEAFFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_8011B55C;
-    e.id = 0x1BEBFFFF;
-    fn_80025B18(lbl_804B2904, 0x1BEBFFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_8011B5DC;
-    e.id = 0x1BECFFFF;
-    fn_80025B18(lbl_804B2904, 0x1BECFFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_8011A678;
-    e.id = 0x1BEDFFFF;
-    fn_80025B18(lbl_804B2904, 0x1BEDFFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_8011A628;
-    e.id = 0x1BEEFFFF;
-    fn_80025B18(lbl_804B2904, 0x1BEEFFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_8011AEE4;
-    e.id = 0x1BEFFFFF;
-    fn_80025B18(lbl_804B2904, 0x1BEFFFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_8011C150;
-    e.id = 0x1BF0FFFF;
-    fn_80025B18(lbl_804B2904, 0x1BF0FFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_8011C1BC;
-    e.id = 0x1BF1FFFF;
-    fn_80025B18(lbl_804B2904, 0x1BF1FFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_8011C20C;
-    e.id = 0x1BF2FFFF;
-    fn_80025B18(lbl_804B2904, 0x1BF2FFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_8011C28C;
-    e.id = 0x1BF3FFFF;
-    fn_80025B18(lbl_804B2904, 0x1BF3FFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_80118058;
-    e.id = 0x1BF4FFFF;
-    fn_80025B18(lbl_804B2904, 0x1BF4FFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_80118144;
-    e.id = 0x1BF5FFFF;
-    fn_80025B18(lbl_804B2904, 0x1BF5FFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_8011A870;
-    e.id = 0x1BF6FFFF;
-    fn_80025B18(lbl_804B2904, 0x1BF6FFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_80118C5C;
-    e.id = 0x1BF7FFFF;
-    fn_80025B18(lbl_804B2904, 0x1BF7FFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_8011A8B8;
-    e.id = 0x1BF8FFFF;
-    fn_80025B18(lbl_804B2904, 0x1BF8FFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_8011ABD0;
-    e.id = 0x1BF9FFFF;
-    fn_80025B18(lbl_804B2904, 0x1BF9FFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_8011AC1C;
-    e.id = 0x1BFAFFFF;
-    fn_80025B18(lbl_804B2904, 0x1BFAFFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_8011AC78;
-    e.id = 0x1BFBFFFF;
-    fn_80025B18(lbl_804B2904, 0x1BFBFFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_8011ACD8;
-    e.id = 0x1BFCFFFF;
-    fn_80025B18(lbl_804B2904, 0x1BFCFFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_8011AD80;
-    e.id = 0x1BFDFFFF;
-    fn_80025B18(lbl_804B2904, 0x1BFDFFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_8011783C;
-    e.id = 0x1BFEFFFF;
-    fn_80025B18(lbl_804B2904, 0x1BFEFFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_80117A10;
-    e.id = 0x1BFFFFFF;
-    fn_80025B18(lbl_804B2904, 0x1BFFFFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_80117A94;
-    e.id = 0x1C00FFFF;
-    fn_80025B18(lbl_804B2904, 0x1C00FFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_8011C310;
-    e.id = 0x1C20FFFF;
-    fn_80025B18(lbl_804B2904, 0x1C20FFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_8011C388;
-    e.id = 0x1C21FFFF;
-    fn_80025B18(lbl_804B2904, 0x1C21FFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_8011C3BC;
-    e.id = 0x1C22FFFF;
-    fn_80025B18(lbl_804B2904, 0x1C22FFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_8011B344;
-    e.id = 0x1C23FFFF;
-    fn_80025B18(lbl_804B2904, 0x1C23FFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_8011B448;
-    e.id = 0x1C24FFFF;
-    fn_80025B18(lbl_804B2904, 0x1C24FFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_8011A8F0;
-    e.id = 0x1C2AFFFF;
-    fn_80025B18(lbl_804B2904, 0x1C2AFFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_8011A97C;
-    e.id = 0x1C2BFFFF;
-    fn_80025B18(lbl_804B2904, 0x1C2BFFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_8011AA10;
-    e.id = 0x1C2CFFFF;
-    fn_80025B18(lbl_804B2904, 0x1C2CFFFF, &e);
-    memset(&e, 0, 0xC);
-    e.fn = (void (*)())fn_8011A9C0;
-    e.id = 0x1C2DFFFF;
-    fn_80025B18(lbl_804B2904, 0x1C2DFFFF, &e);
+    e.fn = fn;
+    e.id = id;
+    fn_80025B18(lbl_804B2904, e.id, &e);
+}
+
+// 127 handler registrations in address order.
+extern "C" void fn_80115D34(void) {
+    OBJ_RegHandler((void (*)())fn_80117C78, 0x189CFFFF);
+    OBJ_RegHandler((void (*)())fn_80117EDC, 0x189DFFFF);
+    OBJ_RegHandler((void (*)())fn_80117F20, 0x189EFFFF);
+    OBJ_RegHandler((void (*)())fn_801184D4, 0x189FFFFF);
+    OBJ_RegHandler((void (*)())fn_80118274, 0x18A0FFFF);
+    OBJ_RegHandler((void (*)())fn_80118368, 0x18A1FFFF);
+    OBJ_RegHandler((void (*)())fn_80118560, 0x18A2FFFF);
+    OBJ_RegHandler((void (*)())fn_801185E4, 0x18A3FFFF);
+    OBJ_RegHandler((void (*)())fn_80118668, 0x18A4FFFF);
+    OBJ_RegHandler((void (*)())fn_801186E4, 0x18A5FFFF);
+    OBJ_RegHandler((void (*)())fn_80118760, 0x18A6FFFF);
+    OBJ_RegHandler((void (*)())fn_801187DC, 0x18A7FFFF);
+    OBJ_RegHandler((void (*)())fn_801188B4, 0x18A8FFFF);
+    OBJ_RegHandler((void (*)())fn_8011899C, 0x18A9FFFF);
+    OBJ_RegHandler((void (*)())fn_80118A84, 0x18AAFFFF);
+    OBJ_RegHandler((void (*)())fn_80118B28, 0x18ABFFFF);
+    OBJ_RegHandler((void (*)())fn_80118BA8, 0x18ACFFFF);
+    OBJ_RegHandler((void (*)())fn_80118C08, 0x18ADFFFF);
+    OBJ_RegHandler((void (*)())fn_80118C94, 0x18AEFFFF);
+    OBJ_RegHandler((void (*)())fn_80118AD4, 0x18AFFFFF);
+    OBJ_RegHandler((void (*)())fn_80118CE0, 0x18B0FFFF);
+    OBJ_RegHandler((void (*)())fn_80118D20, 0x18B1FFFF);
+    OBJ_RegHandler((void (*)())fn_80118D5C, 0x18B2FFFF);
+    OBJ_RegHandler((void (*)())fn_80118DF8, 0x18CEFFFF);
+    OBJ_RegHandler((void (*)())fn_80118ED0, 0x18CFFFFF);
+    OBJ_RegHandler((void (*)())fn_80118FC0, 0x18D0FFFF);
+    OBJ_RegHandler((void (*)())fn_8011A764, 0x1900FFFF);
+    OBJ_RegHandler((void (*)())fn_8011A79C, 0x1901FFFF);
+    OBJ_RegHandler((void (*)())&OBJ_ControlApplySet, 0x1902FFFF);
+    OBJ_RegHandler((void (*)())&OBJ_ControlRenderSet, 0x1903FFFF);
+    OBJ_RegHandler((void (*)())fn_8011B1A0, 0x1904FFFF);
+    OBJ_RegHandler((void (*)())fn_8011ADD8, 0x1905FFFF);
+    OBJ_RegHandler((void (*)())fn_8011AE30, 0x1906FFFF);
+    OBJ_RegHandler((void (*)())fn_8011AF58, 0x1907FFFF);
+    OBJ_RegHandler((void (*)())fn_8011AFDC, 0x1908FFFF);
+    OBJ_RegHandler((void (*)())fn_8011BA44, 0x1964FFFF);
+    OBJ_RegHandler((void (*)())fn_8011B258, 0x19C8FFFF);
+    OBJ_RegHandler((void (*)())&OBJ_Destroy, 0x19C9FFFF);
+    OBJ_RegHandler((void (*)())fn_8011B974, 0x19CAFFFF);
+    OBJ_RegHandler((void (*)())fn_8011B9BC, 0x19CBFFFF);
+    OBJ_RegHandler((void (*)())fn_8011BA10, 0x19CCFFFF);
+    OBJ_RegHandler((void (*)())fn_8011B80C, 0x19CDFFFF);
+    OBJ_RegHandler((void (*)())fn_8011B720, 0x19CEFFFF);
+    OBJ_RegHandler((void (*)())fn_8011B774, 0x19CFFFFF);
+    OBJ_RegHandler((void (*)())fn_80117DA0, 0x19D0FFFF);
+    OBJ_RegHandler((void (*)())fn_80117E68, 0x19D1FFFF);
+    OBJ_RegHandler((void (*)())fn_8011A55C, 0x1B58FFFF);
+    OBJ_RegHandler((void (*)())fn_8011A5C0, 0x1B59FFFF);
+    OBJ_RegHandler((void (*)())fn_8011A6D8, 0x1B5AFFFF);
+    OBJ_RegHandler((void (*)())fn_8011A720, 0x1B5BFFFF);
+    OBJ_RegHandler((void (*)())&OBJ_RotateLocal, 0x1BBCFFFF);
+    OBJ_RegHandler((void (*)())&OBJ_RotateGlobal, 0x1BBDFFFF);
+    OBJ_RegHandler((void (*)())fn_80119E08, 0x1BBEFFFF);
+    OBJ_RegHandler((void (*)())fn_80119FC0, 0x1BBFFFFF);
+    OBJ_RegHandler((void (*)())fn_8011A028, 0x1BC0FFFF);
+    OBJ_RegHandler((void (*)())fn_8011A0CC, 0x1BC1FFFF);
+    OBJ_RegHandler((void (*)())fn_80119AC8, 0x1BC2FFFF);
+    OBJ_RegHandler((void (*)())fn_80119B28, 0x1BC3FFFF);
+    OBJ_RegHandler((void (*)())&OBJ_RotateLocalZ, 0x1BC4FFFF);
+    OBJ_RegHandler((void (*)())fn_80119BEC, 0x1BC5FFFF);
+    OBJ_RegHandler((void (*)())&OBJ_RotateGlobalY, 0x1BC6FFFF);
+    OBJ_RegHandler((void (*)())fn_80119CB0, 0x1BC7FFFF);
+    OBJ_RegHandler((void (*)())&OBJ_ScaleSet, 0x1BC8FFFF);
+    OBJ_RegHandler((void (*)())fn_80119594, 0x1BC9FFFF);
+    OBJ_RegHandler((void (*)())fn_801195DC, 0x1BCAFFFF);
+    OBJ_RegHandler((void (*)())fn_8011BAA4, 0x1BCCFFFF);
+    OBJ_RegHandler((void (*)())fn_80119614, 0x1BCDFFFF);
+    OBJ_RegHandler((void (*)())fn_801178D0, 0x1BCEFFFF);
+    OBJ_RegHandler((void (*)())fn_80117940, 0x1BCFFFFF);
+    OBJ_RegHandler((void (*)())fn_80117B2C, 0x1BD0FFFF);
+    OBJ_RegHandler((void (*)())fn_80117B7C, 0x1BD1FFFF);
+    OBJ_RegHandler((void (*)())fn_80119648, 0x1BD2FFFF);
+    OBJ_RegHandler((void (*)())fn_8011A47C, 0x1BD3FFFF);
+    OBJ_RegHandler((void (*)())fn_8011A4E4, 0x1BD4FFFF);
+    OBJ_RegHandler((void (*)())fn_80119380, 0x1BD5FFFF);
+    OBJ_RegHandler((void (*)())fn_8011BB9C, 0x1BD6FFFF);
+    OBJ_RegHandler((void (*)())fn_8011BC84, 0x1BD7FFFF);
+    OBJ_RegHandler((void (*)())fn_8011BBE0, 0x1BD8FFFF);
+    OBJ_RegHandler((void (*)())fn_8011BCC8, 0x1BD9FFFF);
+    OBJ_RegHandler((void (*)())fn_8011BD20, 0x1BDAFFFF);
+    OBJ_RegHandler((void (*)())fn_8011AB78, 0x1BDBFFFF);
+    OBJ_RegHandler((void (*)())fn_8011777C, 0x1BDCFFFF);
+    OBJ_RegHandler((void (*)())fn_80117CF4, 0x1BDDFFFF);
+    OBJ_RegHandler((void (*)())fn_8011AA6C, 0x1BDEFFFF);
+    OBJ_RegHandler((void (*)())fn_8011B92C, 0x1BDFFFFF);
+    OBJ_RegHandler((void (*)())fn_8011A7E4, 0x1BE0FFFF);
+    OBJ_RegHandler((void (*)())fn_8011A82C, 0x1BE1FFFF);
+    OBJ_RegHandler((void (*)())fn_8011BE08, 0x1BE2FFFF);
+    OBJ_RegHandler((void (*)())fn_8011BEAC, 0x1BE3FFFF);
+    OBJ_RegHandler((void (*)())fn_8011BF30, 0x1BE4FFFF);
+    OBJ_RegHandler((void (*)())fn_8011BFB4, 0x1BE5FFFF);
+    OBJ_RegHandler((void (*)())fn_8011C088, 0x1BE6FFFF);
+    OBJ_RegHandler((void (*)())fn_8011C108, 0x1BE7FFFF);
+    OBJ_RegHandler((void (*)())fn_80117BF4, 0x1BE8FFFF);
+    OBJ_RegHandler((void (*)())fn_801181DC, 0x1BE9FFFF);
+    OBJ_RegHandler((void (*)())fn_8011B514, 0x1BEAFFFF);
+    OBJ_RegHandler((void (*)())fn_8011B55C, 0x1BEBFFFF);
+    OBJ_RegHandler((void (*)())fn_8011B5DC, 0x1BECFFFF);
+    OBJ_RegHandler((void (*)())fn_8011A678, 0x1BEDFFFF);
+    OBJ_RegHandler((void (*)())fn_8011A628, 0x1BEEFFFF);
+    OBJ_RegHandler((void (*)())fn_8011AEE4, 0x1BEFFFFF);
+    OBJ_RegHandler((void (*)())fn_8011C150, 0x1BF0FFFF);
+    OBJ_RegHandler((void (*)())fn_8011C1BC, 0x1BF1FFFF);
+    OBJ_RegHandler((void (*)())fn_8011C20C, 0x1BF2FFFF);
+    OBJ_RegHandler((void (*)())fn_8011C28C, 0x1BF3FFFF);
+    OBJ_RegHandler((void (*)())fn_80118058, 0x1BF4FFFF);
+    OBJ_RegHandler((void (*)())fn_80118144, 0x1BF5FFFF);
+    OBJ_RegHandler((void (*)())fn_8011A870, 0x1BF6FFFF);
+    OBJ_RegHandler((void (*)())fn_80118C5C, 0x1BF7FFFF);
+    OBJ_RegHandler((void (*)())fn_8011A8B8, 0x1BF8FFFF);
+    OBJ_RegHandler((void (*)())fn_8011ABD0, 0x1BF9FFFF);
+    OBJ_RegHandler((void (*)())fn_8011AC1C, 0x1BFAFFFF);
+    OBJ_RegHandler((void (*)())fn_8011AC78, 0x1BFBFFFF);
+    OBJ_RegHandler((void (*)())fn_8011ACD8, 0x1BFCFFFF);
+    OBJ_RegHandler((void (*)())fn_8011AD80, 0x1BFDFFFF);
+    OBJ_RegHandler((void (*)())fn_8011783C, 0x1BFEFFFF);
+    OBJ_RegHandler((void (*)())fn_80117A10, 0x1BFFFFFF);
+    OBJ_RegHandler((void (*)())fn_80117A94, 0x1C00FFFF);
+    OBJ_RegHandler((void (*)())fn_8011C310, 0x1C20FFFF);
+    OBJ_RegHandler((void (*)())fn_8011C388, 0x1C21FFFF);
+    OBJ_RegHandler((void (*)())fn_8011C3BC, 0x1C22FFFF);
+    OBJ_RegHandler((void (*)())fn_8011B344, 0x1C23FFFF);
+    OBJ_RegHandler((void (*)())fn_8011B448, 0x1C24FFFF);
+    OBJ_RegHandler((void (*)())fn_8011A8F0, 0x1C2AFFFF);
+    OBJ_RegHandler((void (*)())fn_8011A97C, 0x1C2BFFFF);
+    OBJ_RegHandler((void (*)())fn_8011AA10, 0x1C2CFFFF);
+    OBJ_RegHandler((void (*)())fn_8011A9C0, 0x1C2DFFFF);
 }
 
 // ---- 0x80117728: children of obj into out (at most max); the script native pushes the count.
