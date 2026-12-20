@@ -101,7 +101,7 @@ struct SCR_tt_Signal_ {
 };
 // LOA table header (pointed to by the key search): count at +4, entries at +8, alternate table at +0xC.
 struct SCR_LoaTbl_ { unsigned long w0; unsigned short count; unsigned short w6; char* entries; void* alt; };
-struct SCR_LoaEnt_ { char pad[0xA]; unsigned short flags; char* name; };
+struct SCR_LoaEnt_ { char pad[0xA]; unsigned short flags; char* name; char pad10[4]; };  // 0x14 bytes
 // LOA function record (0x50 bytes): the variable table at +0, a u32 list at +4, a name at +8, flags at +0x48 / +0x4A.
 struct SCR_Fn_ { void* f0; unsigned long* f4; char name[0x40]; unsigned short f48; unsigned short f4a; unsigned long f4c; };
 // Variable header (pointed to by the record's +0): a word at +0x10 holds the variable count.
@@ -127,7 +127,7 @@ struct SCR_RuleList_;
 struct SCR {
     static long b_TypeKeyInfo(unsigned long a, unsigned long b);
     static long b_TypeKey(unsigned long a);
-    static long Load(OBJ* o, unsigned long n, void** pp);
+    long Load(OBJ* o, unsigned long n, void** pp);
     static long ResolveStock(ViD_tt_Stock_* s, unsigned long n, char* c);
     static void ResolveSignal(SCR_tt_Signal_* sig, unsigned long a, char* c);
     static SCR_Inst_* p_Callback_LoadInstance(LOA_tt_Ref* r);
@@ -137,7 +137,7 @@ struct SCR {
     static void DestroyVars(SCR_tt_Var_* v);
     static unsigned long* pu32_NextNode(unsigned long* node);
     static void ResolveOneBuf(SCR_tt_Var_* v, unsigned char* buf);
-    static void ResolveVarsRefs(SCR_tt_Var_* a, void* b, unsigned char* c, unsigned long d);
+    void ResolveVarsRefs(SCR_tt_Var_* v, void* base, unsigned char* end, unsigned long e);
     static SCR_tt_Var_* pt_LoadVars(void** a, unsigned long b, unsigned long c);
     static SCR_Model_* p_Callback_LoadModel(LOA_tt_Ref* r);
     static SCR_Inst_* po_GetNewSCRInstance(OBJ* o, MDF* m);
@@ -164,7 +164,7 @@ extern "C" unsigned long fn_801657A4(unsigned long name);
 // Model record (0x444 bytes): a 12-byte entry list (w0 value, w1 flags, w2 type) is read into typed tables.
 struct SCR_Model_ {
     unsigned long w0;                // +0x00
-    char pad4[0x14];                 // +0x04
+    unsigned long w4[5];             // +0x04 (u32 list read from the stream)
     void* p18;                       // +0x18 (type -1 slots)
     unsigned long c1c;               // +0x1C
     void* p20;                       // +0x20 (type -2 slots)
@@ -196,7 +196,8 @@ struct SCR_RuleEnt_ {
     unsigned long* p18;              // +0x18
     unsigned long* p1C;              // +0x1C
     SCR_RuleList_* p20;              // +0x20
-    unsigned long u24;               // +0x24
+    unsigned short u24;              // +0x24
+    unsigned short pad26;            // +0x26
     unsigned long u28;               // +0x28
     unsigned long u2C;               // +0x2C
     unsigned long u30;               // +0x30
@@ -382,50 +383,45 @@ void SCR::ResolveOneBuf(SCR_tt_Var_* v, unsigned char* buf) {
 }
 
 // Loads one variable table (header, entries, data) from the stream; a sub-table is loaded recursively.
-// NONMATCHING: 96% register allocation of the entry locals; the stream reads and the switch match
+// NONMATCHING: 98.8% register allocation only (the locals are reused across the entry loop as in the original)
 SCR_tt_Var_* SCR::pt_LoadVars(void** arg0, unsigned long arg1, unsigned long arg2) {
     void* sp8 = *arg0;
-    unsigned long r18 = arg1;
-    unsigned long r19 = arg2;
     SCR_tt_Var_* r27 = 0;
-    unsigned long r20 = (unsigned long)-1;
     unsigned long r21 = (unsigned long)-1;
+    unsigned long r20 = (unsigned long)-1;
     unsigned long r22 = (unsigned long)-1;
     unsigned long r23;
     unsigned long r24;
     unsigned long r25;
     unsigned long r26;
-    if (arg1 == 0xFFFFFFFFUL) r18 = fn_8002CCDC(&sp8, 2, 0, 0);
-    unsigned long magic = r18 + 0x3F220000UL;
+    unsigned long idx;
+    if (arg1 == 0xFFFFFFFFUL) arg1 = fn_8002CCDC(&sp8, 2, 0, 0);
+    unsigned long magic = arg1 + 0x3F220000UL;
     r26 = 0;
     if (magic == 0xC0DEUL) {
-        r20 = fn_8002CCDC(&sp8, 2, 0, 0);
-        r22 = r20;
-        r21 = r22;
-        r18 = fn_8002CCDC(&sp8, 2, 0, 0);
+        r21 = r22 = r20 = fn_8002CCDC(&sp8, 2, 0, 0);
+        arg1 = fn_8002CCDC(&sp8, 2, 0, 0);
     } else if (magic == 0xC0DFUL) {
-        r20 = fn_8002CCDC(&sp8, 2, 0, 0);
-        r22 = r20;
-        r21 = r22;
-        r18 = fn_8002CCDC(&sp8, 2, 0, 0);
+        r21 = r22 = r20 = fn_8002CCDC(&sp8, 2, 0, 0);
+        arg1 = fn_8002CCDC(&sp8, 2, 0, 0);
         r26 = fn_8002CCDC(&sp8, 2, 0, 0);
     } else if (magic == 0xC0EFUL) {
         r26 = fn_8002CCDC(&sp8, 2, 0, 0);
-        r18 = fn_8002CCDC(&sp8, 2, 0, 0);
+        arg1 = fn_8002CCDC(&sp8, 2, 0, 0);
         r21 = fn_8002CCDC(&sp8, 2, 0, 0);
         r20 = fn_8002CCDC(&sp8, 2, 0, 0);
         r22 = fn_8002CCDC(&sp8, 2, 0, 0);
     }
-    if (r18 != 0) {
+    if (arg1 != 0) {
         r27 = (SCR_tt_Var_*)fn_800400DC(lbl_804A807C, 0x28, (void*)1);
         r27->fC = r21;
         r27->f4 = r20;
         r27->f8 = r22;
-        r27->count = r18;
+        r27->count = arg1;
         r27->entries = (char*)fn_800400DC(lbl_804A807C, r27->count * 0x2C, (void*)1);
         r25 = 0;
         for (; r25 < r27->count; r25++) {
-            unsigned long idx = fn_8002CCDC(&sp8, 2, 0, 0) * 0x2C;
+            idx = fn_8002CCDC(&sp8, 2, 0, 0) * 0x2C;
             ((SCR_VarEnt_*)(r27->entries + idx))->w0 = fn_8002CCDC(&sp8, 2, 0, 0);
             if (r26 != 0) {
                 ((SCR_VarEnt_*)(r27->entries + idx))->w4 = fn_8002CCDC(&sp8, 2, 0, 0);
@@ -438,58 +434,58 @@ SCR_tt_Var_* SCR::pt_LoadVars(void** arg0, unsigned long arg1, unsigned long arg
             ((SCR_VarEnt_*)(r27->entries + idx))->w10 = fn_8002CCDC(&sp8, 2, 0, 0);
             ((SCR_VarEnt_*)(r27->entries + idx))->w14 = fn_8002CCDC(&sp8, 2, 0, 0);
             ((SCR_VarEnt_*)(r27->entries + idx))->w18 = fn_8002CCDC(&sp8, 2, 0, 0);
-            unsigned long n24 = fn_8002CCDC(&sp8, 2, 0, 0);
-            unsigned long n23 = fn_8002CCDC(&sp8, 2, 0, 0);
-            unsigned long n22 = fn_8002CCDC(&sp8, 2, 0, 0);
-            unsigned long n21 = fn_8002CCDC(&sp8, 2, 0, 0);
+            r24 = fn_8002CCDC(&sp8, 2, 0, 0);
+            r23 = fn_8002CCDC(&sp8, 2, 0, 0);
+            r22 = fn_8002CCDC(&sp8, 2, 0, 0);
+            r21 = fn_8002CCDC(&sp8, 2, 0, 0);
             ((SCR_VarEnt_*)(r27->entries + idx))->u20 = fn_8002CC1C(&sp8, 2, 0);
-            ((SCR_VarEnt_*)(r27->entries + idx))->u22 = ((unsigned char (*)(void**))fn_8002C964)(&sp8);
-            ((SCR_VarEnt_*)(r27->entries + idx))->u23 = ((unsigned char (*)(void**))fn_8002C964)(&sp8);
+            ((SCR_VarEnt_*)(r27->entries + idx))->u22 = fn_8002C964(&sp8, 2, 0);
+            ((SCR_VarEnt_*)(r27->entries + idx))->u23 = fn_8002C964(&sp8, 2, 0);
             if (r26 > 2) ((SCR_VarEnt_*)(r27->entries + idx))->u24 = fn_8002C964(&sp8, 2, 0);
             ((SCR_VarEnt_*)(r27->entries + idx))->sub = (SCR_tt_Var_*)fn_8002CCDC(&sp8, 2, 0, 0);
-            if (n24 != 0) {
-                ((SCR_VarEnt_*)(r27->entries + idx))->p1C = (char*)fn_800400DC(lbl_804A807C, n24 + 1, (void*)1);
-                fn_8002D720(((SCR_VarEnt_*)(r27->entries + idx))->p1C, &sp8, n24, 2, 0);
-                ((SCR_VarEnt_*)(r27->entries + idx))->p1C[n24] = 0;
+            if (r24 != 0) {
+                ((SCR_VarEnt_*)(r27->entries + idx))->p1C = (char*)fn_800400DC(lbl_804A807C, r24 + 1, (void*)1);
+                fn_8002D720(((SCR_VarEnt_*)(r27->entries + idx))->p1C, &sp8, r24, 2, 0);
+                ((SCR_VarEnt_*)(r27->entries + idx))->p1C[r24] = 0;
             }
-            fn_8002D720(0, &sp8, n23, 1, 0);
-            fn_8002D720(0, &sp8, n22, 1, 0);
-            fn_8002D720(0, &sp8, n21, 1, 0);
+            fn_8002D720(0, &sp8, r23, 1, 0);
+            fn_8002D720(0, &sp8, r22, 1, 0);
+            fn_8002D720(0, &sp8, r21, 1, 0);
             unsigned long t = ((SCR_VarEnt_*)(r27->entries + idx))->w0;
             if (t == 0x2F0000UL || (r26 > 1 && t == 0x4D0000UL)) {
                 unsigned long r3 = fn_8002CCDC(&sp8, 2, 0, 0);
                 if (r3 == 0xABCD6666UL) {
                     ((SCR_VarEnt_*)(r27->entries + idx))->sub = 0;
                 } else {
-                    ((SCR_VarEnt_*)(r27->entries + idx))->sub = SCR::pt_LoadVars(&sp8, r3, r19);
+                    ((SCR_VarEnt_*)(r27->entries + idx))->sub = SCR::pt_LoadVars(&sp8, r3, arg2);
                 }
             }
         }
     }
-    unsigned long r22b = fn_8002CCDC(&sp8, 2, 0, 0);
-    unsigned long r21b = fn_8002CCDC(&sp8, 2, 0, 0);
+    r22 = fn_8002CCDC(&sp8, 2, 0, 0);
+    r21 = fn_8002CCDC(&sp8, 2, 0, 0);
     if (r26 > 3) {
         r23 = fn_8002CCDC(&sp8, 2, 0, 0);
         r24 = fn_8002CCDC(&sp8, 2, 0, 0);
     } else {
-        r23 = r22b;
-        r24 = r22b;
+        r23 = r22;
+        r24 = r22;
     }
-    if (r22b != 0 || r21b != 0) {
+    if (r22 != 0 || r21 != 0) {
         if (r27 == 0) {
             r27 = (SCR_tt_Var_*)SCR_LoaAlloc(0x28);
             r27->f4 = r20;
-            r27->count = r18;
+            r27->count = arg1;
             r27->entries = 0;
         }
-        r27->size10 = r22b;
-        r27->f14 = r21b;
+        r27->size10 = r22;
+        r27->f14 = r21;
         r27->f1c = r23;
         r27->f18 = r24;
         r27->buf20 = 0;
         if (r27->f14 != 0) {
-            unsigned long r19 = r27->size10;
-            r27->buf20 = (char*)SCR_LoaAlloc(r19);
+            unsigned long sz = r27->size10;
+            r27->buf20 = (char*)SCR_LoaAlloc(sz);
             fn_8002D9B8(r27->buf20, &sp8, (long)r27->size10 / 4, 2, 0);
         }
     }
@@ -500,10 +496,9 @@ SCR_tt_Var_* SCR::pt_LoadVars(void** arg0, unsigned long arg1, unsigned long arg
 }
 
 // LOA function loader: reads the record header, the variable table and the name list.
-// NONMATCHING: 99% register allocation of the record and the stream reads
 SCR_Fn_* SCR::p_Callback_LoadFunction(LOA_tt_Ref* r) {
-    void* hs;
     unsigned long tag;
+    void* hs;
     void* hs2;
     hs = (void*)fn_8003101C(lbl_8054DD80, r, &tag, 0, 0, -1);
     if (hs == 0) return 0;
@@ -516,7 +511,7 @@ SCR_Fn_* SCR::p_Callback_LoadFunction(LOA_tt_Ref* r) {
         if (b & 4) f->f4a |= 4;
         unsigned long cnt = fn_8002CCDC(&hs, 2, 0, 0);
         fn_8002D720((char*)f + 8, &hs, cnt, 2, 0);
-        ((char*)f)[8 + cnt] = 0;
+        f->name[cnt] = 0;
     }
     f->f4c = 0;
     if (fn_80165678() != 0) f->f4c = fn_801657C4(r->f4);
@@ -626,16 +621,20 @@ SCR_DS_* SCR::p_Callback_LoadDataSetList(LOA_tt_Ref* r) {
 }
 
 // Rule list loader: the rules (with their variable tables and four pointer tables) and the per-rule sub tables.
-// NONMATCHING: 95% register allocation of the rule loops
 SCR_RuleList_* SCR::p_Callback_LoadRuleList(LOA_tt_Ref* arg0) {
     void* spC;
     void* sp8;
+    SCR_RuleList_* t;
+    SCR_RuleEnt_* e;
+    unsigned long j;
+    unsigned long* cur;
+    unsigned short ver;
     sp8 = (void*)fn_8003101C(lbl_8054DD80, arg0, (unsigned long*)&spC, 0, 0, -1);
     if (sp8 == 0) return 0;
     MEM_M_PushExt(1);
-    SCR_RuleList_* t = (SCR_RuleList_*)SCR_LoaAlloc(0x14);
+    t = (SCR_RuleList_*)SCR_LoaAlloc(0x14);
     memset(t, 0, 0x14);
-    unsigned short ver = 0;
+    ver = 0;
     t->u0 = fn_8002CC1C(&sp8, 2, 0);
     if (t->u0 == 0xC0DE) {
         ver = fn_8002CC1C(&sp8, 2, 0);
@@ -644,8 +643,8 @@ SCR_RuleList_* SCR::p_Callback_LoadRuleList(LOA_tt_Ref* arg0) {
     t->p4 = 0;
     if (t->u0 != 0) {
         t->p4 = (SCR_RuleEnt_*)SCR_LoaAlloc(t->u0 * 0x34);
-        SCR_RuleEnt_* e = t->p4;
-        for (unsigned long j = 0; j < t->u0; j++, e = (SCR_RuleEnt_*)((char*)e + 0x34)) {
+        e = t->p4;
+        for (j = 0; j < t->u0; j++, e = (SCR_RuleEnt_*)((char*)e + 0x34)) {
             e->uC = 0xFFFF;
             e->u30 = 0;
             e->u28 = 0;
@@ -713,30 +712,25 @@ SCR_RuleList_* SCR::p_Callback_LoadRuleList(LOA_tt_Ref* arg0) {
         t->u10 = fn_8002CCDC(&sp8, 2, 0, 0);
         if (t->u10 != 0) {
             t->pC = (SCR_RuleSub_*)SCR_LoaAlloc(t->u10 * 0x14);
-            unsigned long off = 0;
-            for (unsigned long j = 0; j < t->u10; j++) {
-                SCR_RuleSub_* sb = (SCR_RuleSub_*)((char*)t->pC + off);
-                sb->u8 = fn_8002CCDC(&sp8, 2, 0, 0);
-                sb->u0 = 0;
-                off += 0x14;
-                sb->p4 = 0;
+            for (j = 0; j < t->u10; j++) {
+                t->pC[j].u8 = fn_8002CCDC(&sp8, 2, 0, 0);
+                t->pC[j].u0 = 0;
+                t->pC[j].p4 = 0;
             }
             SCR_RuleEnt_* e = t->p4;
             for (unsigned long j = 0; j < t->u0; j++, e = (SCR_RuleEnt_*)((char*)e + 0x34)) {
-                if (e->uC != 0xFFFFFFFFUL && e->uC < t->u10) {
+                if (e->uC != 0xFFFF && e->uC < t->u10) {
                     ((SCR_RuleSub_*)((char*)t->pC + e->uC * 0x14))->u0 += 1;
                 }
             }
-            off = 0;
-            for (unsigned long j = 0; j < t->u10; j++, off += 0x14) {
-                unsigned long cnt = ((SCR_RuleSub_*)((char*)t->pC + off))->u0;
-                if (cnt != 0) ((SCR_RuleSub_*)((char*)t->pC + off))->p4 = (unsigned long*)SCR_LoaAlloc(cnt * 4);
+            for (j = 0; j < t->u10; j++) {
+                if (t->pC[j].u0 != 0) t->pC[j].p4 = (unsigned long*)SCR_LoaAlloc(t->pC[j].u0 * 4);
             }
-            unsigned long* cur = (unsigned long*)SCR_LoaAlloc(t->u10 * 4);
+            cur = (unsigned long*)SCR_LoaAlloc(t->u10 * 4);
             memset(cur, 0, t->u10 * 4);
             e = t->p4;
             for (unsigned long j = 0; j < t->u0; j++, e = (SCR_RuleEnt_*)((char*)e + 0x34)) {
-                if (e->uC != 0xFFFFFFFFUL && e->uC < t->u10) {
+                if (e->uC != 0xFFFF && e->uC < t->u10) {
                     ((SCR_RuleSub_*)((char*)t->pC + e->uC * 0x14))->p4[cur[e->uC]] = (unsigned long)e;
                     cur[e->uC] = cur[e->uC] + 1;
                 }
@@ -751,7 +745,7 @@ SCR_RuleList_* SCR::p_Callback_LoadRuleList(LOA_tt_Ref* arg0) {
 
 // Model loader: the model record, its variable table and four slot tables (functions, proc lists, rule lists,
 // data set lists), each filled by a callback.
-// NONMATCHING: 92% register allocation of the record loops
+// NONMATCHING: 99.9% register of the model-list count (TOOvector push) only
 SCR_Model_* SCR::p_Callback_LoadModel(LOA_tt_Ref* arg0) {
     void* spC;
     unsigned long sp8;
@@ -780,9 +774,9 @@ SCR_Model_* SCR::p_Callback_LoadModel(LOA_tt_Ref* arg0) {
     m->w0 = 0;
     if (cv != 0) fn_800312A4((void*)cv, m, (void*)&SCR::p_Callback_LoadModel, 0, 0);
     m->p30 = (void*)SCR::pt_LoadVars((void**)&spC, (unsigned long)-1, 0);
-    memset((char*)m + 4, 0, 0x14);
+    memset(m->w4, 0, 0x14);
     unsigned long n4b = fn_8002CCDC(&spC, 2, 0, 0);
-    fn_8002D9B8((char*)m + 4, &spC, n4b, 2, 0);
+    fn_8002D9B8(m->w4, &spC, n4b, 2, 0);
     fn_8002D720((char*)m + 0x4C, &spC, 0x80, 2, 0);
     fn_8002D720((char*)m + 0xCC, &spC, 0x80, 2, 0);
     fn_8002D720(0, &spC, 0x80, 1, 0);
@@ -798,15 +792,13 @@ SCR_Model_* SCR::p_Callback_LoadModel(LOA_tt_Ref* arg0) {
     m->c44 = 0;
     m->m38 = -1;
     m->m3c = -1;
-    unsigned long i = 0;
-    unsigned long off = 0;
-    for (; i < sp8; i++, off += 0xC) {
-        SCR_ModRec_* r = (SCR_ModRec_*)((char*)arr + off);
-        if (r->w0 != 0 && (r->w1 & 0x10000000UL) == 0) {
-            if (r->w2 == 0xFFFFFFFFUL) m->c1c++;
-            if (r->w2 == 0xFFFFFFFEUL) m->c24++;
-            if (r->w2 == 0xFFFFFFFDUL) m->c2c++;
-            if (r->w2 == 0xFFFFFFFCUL) m->c44++;
+    unsigned long i;
+    for (i = 0; i < sp8; i++) {
+        if (arr[i].w0 != 0 && (arr[i].w1 & 0x10000000UL) == 0) {
+            if (arr[i].w2 == 0xFFFFFFFFUL) m->c1c++;
+            if (arr[i].w2 == 0xFFFFFFFEUL) m->c24++;
+            if (arr[i].w2 == 0xFFFFFFFDUL) m->c2c++;
+            if (arr[i].w2 == 0xFFFFFFFCUL) m->c44++;
         }
     }
     m->p18 = 0;
@@ -818,41 +810,28 @@ SCR_Model_* SCR::p_Callback_LoadModel(LOA_tt_Ref* arg0) {
     m->p48 = 0;
     if (m->c44 != 0) m->p48 = SCR_LoaAlloc(m->c44 * 4);
     unsigned long k;
-    unsigned long j;
     k = 0;
-    off = 0;
-    for (i = 0; i < sp8; i++, off += 0xC) {
-        SCR_ModRec_* r = (SCR_ModRec_*)((char*)arr + off);
-        if (r->w0 != 0 && (r->w1 & 0x10000000UL) == 0 && r->w2 == 0xFFFFFFFFUL) {
-            fn_800312A4((void*)r->w0, (char*)m->p18 + k * 4, (void*)&SCR::p_Callback_LoadFunction, 0, 0);
-            k++;
-        }
-    }
-    j = 0;
-    off = 0;
-    for (i = 0; i < sp8; i++, off += 0xC) {
-        SCR_ModRec_* r = (SCR_ModRec_*)((char*)arr + off);
-        if (r->w0 != 0 && (r->w1 & 0x10000000UL) == 0 && r->w2 == 0xFFFFFFFEUL) {
-            fn_800312A4((void*)r->w0, (char*)m->p20 + j * 4, (void*)&fn_800D87D4, 0, 0);
-            j++;
+    for (i = 0; i < sp8; i++) {
+        if (arr[i].w0 != 0 && (arr[i].w1 & 0x10000000UL) == 0 && arr[i].w2 == 0xFFFFFFFFUL) {
+            fn_800312A4((void*)arr[i].w0, &((void**)m->p18)[k++], (void*)&SCR::p_Callback_LoadFunction, 0, 0);
         }
     }
     k = 0;
-    off = 0;
-    for (i = 0; i < sp8; i++, off += 0xC) {
-        SCR_ModRec_* r = (SCR_ModRec_*)((char*)arr + off);
-        if (r->w0 != 0 && (r->w1 & 0x10000000UL) == 0 && r->w2 == 0xFFFFFFFDUL) {
-            fn_800312A4((void*)r->w0, (char*)m->p28 + k * 4, (void*)&SCR::p_Callback_LoadRuleList, 0, 0);
-            k++;
+    for (i = 0; i < sp8; i++) {
+        if (arr[i].w0 != 0 && (arr[i].w1 & 0x10000000UL) == 0 && arr[i].w2 == 0xFFFFFFFEUL) {
+            fn_800312A4((void*)arr[i].w0, &((void**)m->p20)[k++], (void*)&fn_800D87D4, 0, 0);
         }
     }
-    j = 0;
-    off = 0;
-    for (i = 0; i < sp8; i++, off += 0xC) {
-        SCR_ModRec_* r = (SCR_ModRec_*)((char*)arr + off);
-        if (r->w0 != 0 && (r->w1 & 0x10000000UL) == 0 && r->w2 == 0xFFFFFFFCUL) {
-            fn_800312A4((void*)r->w0, (char*)m->p48 + j * 4, (void*)&SCR::p_Callback_LoadDataSetList, 0, 0);
-            j++;
+    k = 0;
+    for (i = 0; i < sp8; i++) {
+        if (arr[i].w0 != 0 && (arr[i].w1 & 0x10000000UL) == 0 && arr[i].w2 == 0xFFFFFFFDUL) {
+            fn_800312A4((void*)arr[i].w0, &((void**)m->p28)[k++], (void*)&SCR::p_Callback_LoadRuleList, 0, 0);
+        }
+    }
+    k = 0;
+    for (i = 0; i < sp8; i++) {
+        if (arr[i].w0 != 0 && (arr[i].w1 & 0x10000000UL) == 0 && arr[i].w2 == 0xFFFFFFFCUL) {
+            fn_800312A4((void*)arr[i].w0, &((void**)m->p48)[k++], (void*)&SCR::p_Callback_LoadDataSetList, 0, 0);
         }
     }
     m->w40 = arg0->f4;
@@ -889,10 +868,9 @@ SCR_Inst_* SCR::p_Callback_LoadInstance(LOA_tt_Ref* r) {
     return obj;
 }
 
-// NONMATCHING: 87% the 4th argument (r6) is passed through unset, as in the target, but the save of n differs
+// A non-static member (this unused): loads the instance referenced by key n into *pp, with o as the callback context.
 long SCR::Load(OBJ* o, unsigned long n, void** pp) {
-    void* r6;
-    fn_800312A4(pp, (void*)r6, (void*)&SCR::p_Callback_LoadInstance, (void*)n, 0);
+    fn_800312A4((void*)n, pp, (void*)&SCR::p_Callback_LoadInstance, o, 0);
     return 1;
 }
 
@@ -1041,7 +1019,6 @@ long SCR::b_TypeKey(unsigned long a) {
     return (e->flags & 2) != 0;
 }
 
-// NONMATCHING: 99% register allocation of the signal keys and the table loop
 void SCR::ResolveSignal(SCR_tt_Signal_* sig, unsigned long a, char* c) {
     if (fn_80165678() == 0) sig->f50 = 0;
     if (sig->f0 == 0) return;
@@ -1058,14 +1035,11 @@ void SCR::ResolveSignal(SCR_tt_Signal_* sig, unsigned long a, char* c) {
     if (r2 == 0) return;
     SCR_LoaTbl_* t = *(SCR_LoaTbl_**)r2;
     if (fn_80165678() == 0) {
-        unsigned long off = 0;
         for (unsigned long i = 0; i < t->count; i++) {
-            SCR_LoaEnt_* e = (SCR_LoaEnt_*)(t->entries + off);
-            if ((e->flags & 3) != 0 && STD_strcmp(e->name, sig->name) == 0) {
-                sig->f50 = t->entries + off;
+            if ((((SCR_LoaEnt_*)t->entries)[i].flags & 3) != 0 && STD_strcmp(((SCR_LoaEnt_*)t->entries)[i].name, sig->name) == 0) {
+                sig->f50 = &((SCR_LoaEnt_*)t->entries)[i];
                 return;
             }
-            off += 0x14;
         }
     } else {
         void* p = fn_80165808(t->alt, sig->name);
@@ -1077,92 +1051,78 @@ long SCR::ResolveStock(ViD_tt_Stock_* s, unsigned long n, char* c) {
     return ViD::ResolveStock(lbl_8054DD80, s, n, c);
 }
 
-// NONMATCHING: 99% register allocation of the entry offset and the loop counter
+// Name-table entry (0x18 bytes): +4 points to a record whose +4 word is the name.
+struct SCR_NameObj_ { void* f0; char* name; };
+struct SCR_NameEnt_ { void* f0; SCR_NameObj_* obj; char pad[0x10]; };
 extern "C" void fn_800DA418(SCR_NameTbl_* s, SCR_NameRec_* r) {
     if (r->idx != 0) return;
     unsigned long i;
-    unsigned long off = 0;
     for (i = 0; i < s->count; i++) {
-        char* ent = s->ents + off;
-        char* n = *(char**)(*(char**)(ent + 4) + 4);
-        if (STD_strcmpi(n, (const char*)r) == 0) {
+        if (STD_strcmpi(((SCR_NameEnt_*)s->ents)[i].obj->name, (const char*)r) == 0) {
             r->idx = i + 1;
             return;
         }
-        off += 0x18;
     }
 }
 
 // Resolves one record group (type switch) against the instance buffer; the 0x2F sub-tables recurse through ResolveVarsRefs.
-// NONMATCHING: 95% register allocation; the word test is re-addressed by the compiler
-extern "C" void fn_800DA49C(SCR_tt_Var_* a0, SCR_Ctx_* a1, unsigned long a2, unsigned long a3, unsigned char* a4, unsigned long a5, unsigned long a6) {
-    unsigned char* var29 = a4;
+extern "C" void fn_800DA49C(SCR* a0, SCR_Ctx_* a1, unsigned long a2, unsigned long a3, unsigned char* a4, unsigned long a5, unsigned long a6) {
+    unsigned long j;
     if (a2 != 0x210000UL && a2 != 0x4C0000UL && a2 != 0x370000UL && a2 != 0x690000UL) {
         if (a2 == 0x4A0000UL) {
-            unsigned long j = 0;
-            for (; j < (a3 >> 2); j++) {
-                if (*(unsigned long*)var29 != 0) EVE::AfterLoadingTrl((EVE_tt_ListTracks*)*(void**)var29);
+            for (j = 0; j < (a3 >> 2); j++) {
+                if (*(unsigned long*)a4 != 0) EVE::AfterLoadingTrl((EVE_tt_ListTracks*)*(void**)a4);
             }
             return;
         }
         if (SCR::b_TypeKey(a2) != 0) {
-            unsigned long j = 0;
-            unsigned long k = 0;
-            for (; j < (a3 >> 2); j++, k += 4) {
-                unsigned long w = *(unsigned long*)(var29 + k);
-                if ((a2 != 0x190000UL || (w == 0 || w > 5)) && (a2 != 0x1A0000UL || (w & 1) == 0)) {
-                    fn_80137B4C(lbl_8054DD84, lbl_8054DD80, var29 + k, a6, a1->name);
+            for (j = 0; j < (a3 >> 2); j++) {
+                if ((a2 != 0x190000UL || (((unsigned long*)a4)[j] == 0 || ((unsigned long*)a4)[j] > 5)) && (a2 != 0x1A0000UL || (((unsigned long*)a4)[j] & 1) == 0)) {
+                    fn_80137B4C(lbl_8054DD84, lbl_8054DD80, (unsigned char*)&((unsigned long*)a4)[j], a6, a1->name);
                 }
             }
             return;
         }
         if (a2 == 0x310000UL) {
-            unsigned long j = 0;
-            for (; j < a3 / 224UL; j++) {
-                SCR::ResolveSignal((SCR_tt_Signal_*)var29, a6, a1->name);
-                ViD::ResolveStock(lbl_8054DD80, (ViD_tt_Stock_*)(var29 + 0x54), a6, a1->name);
-                var29 += 0xE0;
+            for (j = 0; j < a3 / 224UL; j++) {
+                SCR::ResolveSignal((SCR_tt_Signal_*)a4, a6, a1->name);
+                ViD::ResolveStock(lbl_8054DD80, (ViD_tt_Stock_*)(a4 + 0x54), a6, a1->name);
+                a4 += 0xE0;
             }
             return;
         }
         if (a2 == 0x1D0000UL) {
-            unsigned long j = 0;
-            for (; j < a3 / 140UL; j++) {
-                ViD::ResolveStock(lbl_8054DD80, (ViD_tt_Stock_*)var29, a6, a1->name);
-                var29 += 0x8C;
+            for (j = 0; j < a3 / 140UL; j++) {
+                ViD::ResolveStock(lbl_8054DD80, (ViD_tt_Stock_*)a4, a6, a1->name);
+                a4 += 0x8C;
             }
             return;
         }
         if (a2 == 0x2F0000UL) {
             if (a1->sub != 0 && a1->sub->size10 != 0) {
-                unsigned long j = 0;
-                for (; j < a3 / a1->sub->size10; j++) {
-                    ((void (*)(SCR_tt_Var_*, void*, unsigned char*, unsigned long, unsigned long))SCR::ResolveVarsRefs)(a0, a1->sub, var29 + j * a1->sub->size10, a5, a6);
+                for (j = 0; j < a3 / a1->sub->size10; j++) {
+                    a0->ResolveVarsRefs(a1->sub, a4 + j * a1->sub->size10, (unsigned char*)a5, a6);
                 }
             }
         }
     }
 }
 
-// SCR::ResolveVarsRefs (0x800DA6C0, 196 bytes). The asm takes five arguments (r3-r7; r7 is passed on as r9 to
-// fn_800DA49C) but the config name ResolveVarsRefs__3SCRFP11SCR_tt_Var_PvPUcUl has four parameters: the symbol is
-// defined extern "C" under that exact name so the fifth argument is real and the link name is unchanged.
+// SCR::ResolveVarsRefs (0x800DA6C0, 196 bytes): a non-static member (this = r3, passed on to fn_800DA49C).
+// For every variable entry: base + the entry's offset; a 0x4D0000 entry is an indirect buffer {.., size, ptr}.
 struct SCR_VarRec_ { unsigned long w0; unsigned long w4; unsigned long size; unsigned char* ptr; };  // +0x8 size, +0xC ptr
 extern "C" unsigned long fn_800CECB8(SCR_tt_Var_* v, void* e);
-// NONMATCHING: 83% loop counter registers and the entry reloads after the call; the logic follows the asm
-extern "C" void ResolveVarsRefs__3SCRFP11SCR_tt_Var_PvPUcUl(SCR_tt_Var_* a, SCR_tt_Var_* b, unsigned char* c, unsigned long d, unsigned long e) {
-    unsigned long off = 0;
-    unsigned long i = 0;
-    for (; i < b->count; i++, off += 0x2C) {
-        unsigned char* rv = c + fn_800CECB8(b, b->entries + off);
-        unsigned char* tbl = (unsigned char*)b->entries;
-        if (((SCR_VarEnt_*)(tbl + off))->w0 == 0x4D0000) {
+void SCR::ResolveVarsRefs(SCR_tt_Var_* v, void* base, unsigned char* end, unsigned long e) {
+    unsigned long i;
+    for (i = 0; i < v->count; i++) {
+        unsigned char* rv = (unsigned char*)base + fn_800CECB8(v, &((SCR_VarEnt_*)v->entries)[i]);
+        if (((SCR_VarEnt_*)v->entries)[i].w0 == 0x4D0000) {
             SCR_VarRec_* rec = (SCR_VarRec_*)rv;
             if (rec->size != 0) {
-                fn_800DA49C(a, (SCR_Ctx_*)(tbl + off), ((SCR_VarEnt_*)(tbl + off))->w4, rec->size, rec->ptr, (unsigned long)rec->ptr + rec->size, e);
+                fn_800DA49C(this, (SCR_Ctx_*)&((SCR_VarEnt_*)v->entries)[i], ((SCR_VarEnt_*)v->entries)[i].w4, rec->size, rec->ptr, (unsigned long)(rec->ptr + rec->size), e);
             }
         } else {
-            fn_800DA49C(a, (SCR_Ctx_*)(tbl + off), ((SCR_VarEnt_*)(tbl + off))->w0, ((SCR_VarEnt_*)(tbl + off))->wC, rv, d, e);
+            fn_800DA49C(this, (SCR_Ctx_*)&((SCR_VarEnt_*)v->entries)[i], ((SCR_VarEnt_*)v->entries)[i].w0, ((SCR_VarEnt_*)v->entries)[i].wC, rv, (unsigned long)end, e);
         }
     }
 }
