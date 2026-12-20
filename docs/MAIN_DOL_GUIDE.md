@@ -306,5 +306,21 @@ Try these first on a function whose diff is "same instructions, other registers 
 - **Scratch registers** (r4-r12) are handed out lowest-first in declaration order, like the saved ones.
 - **Pool allocations.** An inlined pool allocation is `new T` with a forced-inline `T::operator new`
   (OBJ pool: `OBJ_8011341C.cpp`, `ACT_801801E4.cpp`).
+- **Heap-owner lookup before `fn_800400DC`** (engine heap `lbl_804A807C`). When the target computes the heap address
+  once and shares it between the `0x388` load and the `+id*0x2C+0x3C` owner load, write it in the `IO_80022608.cpp` form:
+  `unsigned long* t = fn_802CC540(0); char* heap = lbl_804A807C;`
+  `unsigned long k = (t != 0) ? t[*(unsigned long*)(heap + 0x388)] : 0;`
+  `p = fn_800400DC(heap, size, *(void**)(heap + k * 0x2C + 0x3C));`
+  An `if` with the index pre-set to 0, or an inline wrapper, stays at 81-96% (`fn_80190D94` in `EVE_8018EC5C.cpp`).
+- **Float tests and updates.** `if (d)` on a float (not `d != 0.0f`) swaps the `fcmpu` operands; `x += 1.0f` puts the
+  value first in `fadds`, `x = x + 1.0f` put the constant first.
+- **Asm blocks naming f0-f7** push every compiler float of the function above them: use `register float` locals
+  instead (not named v0-v7, which clash with the assembler's vector registers).
+- **Struct locals** are laid out in declaration order, the first declared at the highest stack address.
+- **Loops over records**: index an array of structs (`tab[i].field`) rather than walking a byte offset
+  (`TXG_800FEBA8.cpp`).
+- **Symbol-table cases, not source problems.** A function that already compiles to the target's instructions but is
+  4 bytes longer than its symbol (the next symbol is a 4-byte `blr`), one that differs only by a vtable or data label
+  name, or a static initialiser merged with a following inline constructor: leave the source alone and report it.
 
 Per-packet notes of this sweep: `build/tmp/lead/notes/`.
