@@ -17,6 +17,19 @@ struct SCR {
     char* GlobAdr_(unsigned long o) { return baseD4 + o; }
 };
 
+// Script-VM frame entry (0x238 bytes); lbl_8054DDF0 is an array of them and entry 0's first word is the current index.
+struct SCR_Rec_ {
+    unsigned long idx;       // +0x00 (entry 0: current frame index)
+    char* obj;               // +0x04
+    char** p08;              // +0x08
+    char** p0C;              // +0x0C
+    char** p10;              // +0x10
+    char pad14[0xC];         // +0x14
+    char* base20;            // +0x20
+    char pad24[0x238 - 0x24];
+};
+#define SCR_REC() (&((SCR_Rec_*)lbl_8054DDF0)[((SCR_Rec_*)lbl_8054DDF0)->idx])
+
 // Record of an owner table (stride 0x2C) and of a VarInfo returned by the name search: same layout.
 struct SCR_Var_ {
     char pad0[8];
@@ -79,10 +92,9 @@ unsigned long* SCR_eval_KEYWORD_intdecaffect(unsigned long* pc) {
     return pc + 1;
 }
 
-// NONMATCHING: 99.3% float add operand order / register choice (logic verified)
 unsigned long* SCR_eval_KEYWORD_floatincaffect(unsigned long* pc) {
     float* dst = (float*)lbl_8054DE1C[lbl_8054DE24 - 1];
-    *dst = *dst + 1.0f;
+    *dst += 1.0f;
     SCR_ResetStack();
     return pc + 1;
 }
@@ -94,83 +106,84 @@ unsigned long* SCR_eval_KEYWORD_floatdecaffect(unsigned long* pc) {
     return pc + 1;
 }
 
-// NONMATCHING: 93.9% record field load order and register choice (logic verified)
 unsigned long* SCR_eval_KEYWORD_localvar(unsigned long* pc) {
-    unsigned long idx = pc[1];
-    char* ctx = SCR_CTX();
+    char* ctx;
+    unsigned long idx;
+    ctx = SCR_CTX();
+    idx = pc[1];
     SCR_CTX_TABLE(ctx, tab);
     SCR_Var_* rec = (SCR_Var_*)(tab + idx * 0x2c);
     unsigned short flags = rec->flags;
     unsigned long size = rec->size;
     unsigned long off = rec->off;
     if (flags & 0x2000) {
-        SCR_PushE(*(void**)(PTRAT(ctx, 0x20) + (off + lbl_8054DE10)), size);
+        SCR_PushE(*(void**)(U32AT(ctx, 0x20) + lbl_8054DE10 + off), size);
     } else {
-        SCR_PushE(PTRAT(ctx, 0x20) + (off + lbl_8054DE10), size);
+        SCR_PushE((void*)(U32AT(ctx, 0x20) + lbl_8054DE10 + off), size);
     }
     return pc + 2;
 }
 
-// NONMATCHING: 95.5% count and top-pointer store order (logic verified)
 void SCR_PushE(void* p, unsigned long n) {
-    long count = lbl_8054DE24;
-    lbl_8054DE20 = lbl_8054DE20 + n;
-    lbl_8054DE1C[count] = (char*)p;
-    lbl_8054DE24 = count + 1;
+    lbl_8054DE20 += n;
+    lbl_8054DE1C[lbl_8054DE24++] = (char*)p;
 }
 
-// NONMATCHING: 92.4% load order and register choice in the indirect branch (logic verified)
 unsigned long* SCR_eval_KEYWORD_localvar_intincaffect(unsigned long* pc) {
-    unsigned long idx = pc[1];
-    char* ctx = SCR_CTX();
+    char* ctx;
+    unsigned long idx;
+    ctx = SCR_CTX();
+    idx = pc[1];
     SCR_CTX_TABLE(ctx, tab);
     SCR_Var_* rec = (SCR_Var_*)(tab + idx * 0x2c);
     unsigned short flags = rec->flags;
     unsigned long off = rec->off;
     long* dst;
     if (flags & 0x2000) {
-        dst = *(long**)(PTRAT(ctx, 0x20) + (off + lbl_8054DE10));
+        dst = *(long**)(U32AT(ctx, 0x20) + lbl_8054DE10 + off);
     } else {
-        dst = (long*)(PTRAT(ctx, 0x20) + (off + lbl_8054DE10));
+        dst = (long*)(U32AT(ctx, 0x20) + lbl_8054DE10 + off);
     }
     *dst = *dst + 1;
     return pc + 2;
 }
 
-// NONMATCHING: 92.4% load order and register choice in the indirect branch (logic verified)
 unsigned long* SCR_eval_KEYWORD_localvar_intdecaffect(unsigned long* pc) {
-    unsigned long idx = pc[1];
-    char* ctx = SCR_CTX();
+    char* ctx;
+    unsigned long idx;
+    ctx = SCR_CTX();
+    idx = pc[1];
     SCR_CTX_TABLE(ctx, tab);
     SCR_Var_* rec = (SCR_Var_*)(tab + idx * 0x2c);
     unsigned short flags = rec->flags;
     unsigned long off = rec->off;
     long* dst;
     if (flags & 0x2000) {
-        dst = *(long**)(PTRAT(ctx, 0x20) + (off + lbl_8054DE10));
+        dst = *(long**)(U32AT(ctx, 0x20) + lbl_8054DE10 + off);
     } else {
-        dst = (long*)(PTRAT(ctx, 0x20) + (off + lbl_8054DE10));
+        dst = (long*)(U32AT(ctx, 0x20) + lbl_8054DE10 + off);
     }
     *dst = *dst - 1;
     return pc + 2;
 }
 
-// NONMATCHING: 93.7% per-owner record index and indirect push arithmetic order (logic verified)
+// NONMATCHING: 99.5% only the register numbers of the two address terms in the direct branch differ (logic verified)
 unsigned long* SCR_eval_KEYWORD_localvar_a1(unsigned long* pc) {
     unsigned long idx = fn_8007E2C0();
     char* ctx = SCR_CTX();
     SCR_CTX_REC(ctx, pc[1], rec);
     if (rec->flags & 0x4000) {
-        SCR_PushE(*(char**)(PTRAT(ctx, 0x20) + (rec->off + lbl_8054DE10)) + rec->size * idx, rec->size);
+        SCR_PushE(*(char**)(lbl_8054DE10 + (rec->off + U32AT(ctx, 0x20))) + rec->size * idx, rec->size);
     } else {
-        unsigned long off = rec->off;
         unsigned long elem = rec->size / rec->d0;
-        SCR_PushE((char*)((elem * idx + off) + (unsigned long)PTRAT(ctx, 0x20)) + lbl_8054DE10, elem);
+        unsigned long o = elem * idx;
+        o += rec->off;
+        SCR_PushE(lbl_8054DE10 + (PTRAT(ctx, 0x20) + o), elem);
     }
     return pc + 2;
 }
 
-// NONMATCHING: 95.4% pop register assignment and address arithmetic order (logic verified)
+// NONMATCHING: 95.4% the target re-derives the frame entry after the join (+4 bytes); the form that does (SCR_REC() base) scores 94.1% on register numbers (logic verified)
 unsigned long* SCR_eval_KEYWORD_localvar_a2(unsigned long* pc) {
     unsigned long b;
     unsigned long a;
@@ -186,30 +199,31 @@ unsigned long* SCR_eval_KEYWORD_localvar_a2(unsigned long* pc) {
     return pc + 2;
 }
 
-// NONMATCHING: 92.4% pop register assignment and address arithmetic order (logic verified)
+// NONMATCHING: 94.2% register numbers only (frame entry is re-derived after the join like the target; logic verified)
 unsigned long* SCR_eval_KEYWORD_localvar_a3(unsigned long* pc) {
     unsigned long a = fn_8007E2C0();
     unsigned long b = fn_8007E2C0();
     unsigned long c = fn_8007E2C0();
-    char* ctx = SCR_CTX();
-    SCR_CTX_REC(ctx, pc[1], rec);
+    SCR_Var_* rec;
+    if (PTRAT(SCR_CTX(), 0x8)) { rec = (SCR_Var_*)(PTRAT(PTRAT(PTRAT(SCR_CTX(), 0x8), 0), 0x24) + pc[1] * 0x2c); }
+    else if (PTRAT(SCR_CTX(), 0x10)) { rec = (SCR_Var_*)(PTRAT(PTRAT(PTRAT(SCR_CTX(), 0x10), 0), 0x24) + pc[1] * 0x2c); }
+    else { rec = (SCR_Var_*)(PTRAT(PTRAT(PTRAT(SCR_CTX(), 0xC), 0), 0x24) + pc[1] * 0x2c); }
     unsigned long d1 = rec->d1;
     unsigned long elem = rec->size / (rec->d0 * d1 * rec->d2);
     unsigned long i = rec->d2 * (b + d1 * c);
     i += a;
     unsigned long o = elem * i;
     o += rec->off;
-    SCR_PushE(lbl_8054DE10 + (PTRAT(ctx, 0x20) + o), elem);
+    SCR_PushE(lbl_8054DE10 + (SCR_REC()->base20 + o), elem);
     return pc + 2;
 }
 
-// NONMATCHING: 96.5% register allocation of the array base (logic verified)
 unsigned long* SCR_eval_KEYWORD_fctvar(unsigned long* pc) {
     char* ctx = SCR_CTX();
     char* owner = PTRAT(PTRAT(PTRAT(ctx, 0xC), 0x10), 0);
     char* val = ((char**)PTRAT(PTRAT(ctx, 0x14), 4))[U32AT(ctx, 0x1C)];
-    SCR_Var_* rec = (SCR_Var_*)(PTRAT(owner, 0x24) + pc[1] * 0x2c);
-    SCR_PushE(val + rec->off, rec->size);
+    SCR_Var_* tab = (SCR_Var_*)PTRAT(owner, 0x24);
+    SCR_PushE(val + tab[pc[1]].off, tab[pc[1]].size);
     return pc + 2;
 }
 

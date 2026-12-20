@@ -59,6 +59,26 @@ extern long lbl_8054DE24;                        // VM stack: slot count
         CTX_W(0x2380c) = CTX_W(0x23810);                                                                      \
     }
 
+struct SCR_RecB {
+    unsigned long idx;       // +0x00
+    char* obj;               // +0x04
+    char* p08;               // +0x08
+    char* p0C;               // +0x0C
+    char* p10;               // +0x10
+    char pad14[0xC];         // +0x14
+    unsigned long base20;    // +0x20
+    unsigned long c24;       // +0x24
+    char pad28[0x238 - 0x28];
+};
+struct SCR_PS_B {
+    char pad[0x2C];
+    unsigned long sp;        // +0x2C
+    unsigned long cnt;       // +0x30
+    unsigned long a[64];     // +0x34
+    unsigned long b[64];     // +0x134
+    unsigned long n;         // +0x234
+};
+
 // ---- variable access: element address = base + pc[1] + elemSize * index, pushed with elemSize --------------
 // The offset is built as `off = esize * idx; off += pc[1];` and added to the base last (one expression
 // reassociates to base + pc[1] first).
@@ -329,56 +349,58 @@ extern "C" float fn_800D65D8(float x) {
 // ---- calls ----------------------------------------------------------------------------------------------------
 
 // executecall: pushes a call record for the next script level, runs the function/procedure, then pops the record.
-// NONMATCHING: 98.3% register allocation around the record stores
+// NONMATCHING: 98.4% only register numbers differ (new level record in r7/owner pointer in r6, the target has them swapped); logic verified
 unsigned long SCR_eval_KEYWORD_executecall(SCR_tt_Function_* fn,
                                                                                             SCR_tt_Procedure_* proc,
                                                                                             SCR* scr) {
     lbl_8054DDF0[0] = lbl_8054DDF0[0] + 1;
-    char* rec = (char*)lbl_8054DDF0 + lbl_8054DDF0[0] * 0x238;
+    SCR_RecB* cur = (SCR_RecB*)lbl_8054DDF0 + lbl_8054DDF0[0];
     // copy the parent level's object and its base, then the offset from the parent's table
-    U32AT(rec, 4) = U32AT(rec, -0x234);
-    U32AT(rec, 0x24) = U32AT(rec, -0x214);
-    char* p = (char*)U32AT(rec, -0x230);
+    cur->obj = cur[-1].obj;
+    cur->c24 = cur[-1].c24;
+    char* p = cur[-1].p08;
     if (p) {
-        U32AT(rec, 0x20) = U32AT(rec, -0x218) + U16AT(p, 0x48);
+        cur->base20 = cur[-1].base20 + U16AT(p, 0x48);
     } else {
-        p = (char*)U32AT(rec, -0x228);
+        p = cur[-1].p10;
         if (p) {
-            U32AT(rec, 0x20) = U32AT(rec, -0x218) + U16AT(p, 0x8);
+            cur->base20 = cur[-1].base20 + U16AT(p, 0x8);
         } else {
-            p = (char*)U32AT(rec, -0x22c);
+            p = cur[-1].p0C;
             if (p) {
-                U32AT(rec, 0x20) = U32AT(rec, -0x218) + U16AT(p, 0x8);
+                cur->base20 = cur[-1].base20 + U16AT(p, 0x8);
             } else {
-                U32AT(rec, 0x20) = U32AT(rec, -0x218);
+                cur->base20 = cur[-1].base20;
             }
         }
     }
     unsigned long* outv = (unsigned long*)(fn ? U32AT(fn, 4) : U32AT(proc, 4));
     unsigned long ret = SCR_u32_Run(fn, proc, 0, 0, &outv, 0);
 
-    // pop the level: the counter sits at rec+0x238, the two tables at rec+0x34 / rec+0x134 (indexed by counter)
-    char* r5 = (char*)lbl_8054DDF0 + lbl_8054DDF0[0] * 0x238 + 4;
-    unsigned long n = U32AT(r5, 0x234);
+    // pop the level: depth counter at +0x238 of the record (the next record's first word), saved tops/counts
+    SCR_PS_B* ps = (SCR_PS_B*)((char*)lbl_8054DDF0 + 4) + lbl_8054DDF0[0];
+    unsigned long n = ps->n;
     if (n != 0) {
-        U32AT(r5, 0x234) = n - 1;
+        ps->n = n - 1;
     }
-    n = U32AT(r5, 0x234);
+    n = ps->n;
     if (n != 0) {
-        U32AT(r5, 0x2c) = U32AT(r5 + n * 4, 0x34);
-        U32AT(r5, 0x30) = U32AT(r5 + n * 4, 0x134);
+        ps->sp = ps->a[n];
+        ps->cnt = ps->b[n];
     }
     lbl_8054DDF0[0] = lbl_8054DDF0[0] - 1;
     return ret;
 }
 
 // exectracksuper: finds the function in the current object's tracks, runs it and maps results 3/4/5 to returns.
-// NONMATCHING: 97.1% the target leaves the third executecall argument register unset (leftover from SCR_GetTrack)
+// The third executecall argument (`scr`, never read by executecall) is an uninitialised local in the original: the
+// target sets only r3/r4 and leaves r5 as SCR_GetTrack's third argument left it.
 unsigned long* SCR_eval_KEYWORD_exectracksuper(unsigned long* pc) {
     SCR_tt_Function_* f = (SCR_tt_Function_*)fn_8007E2C0();
     char* rec = (char*)lbl_8054DDF0 + lbl_8054DDF0[0] * 0x238;
     SCR_tt_Function_* track = SCR_GetTrack((SCR*)U32AT(rec, 4), f, pc[1]);
-    unsigned long r = SCR_eval_KEYWORD_executecall(track, 0, 0);
+    SCR* scr_unused;
+    unsigned long r = SCR_eval_KEYWORD_executecall(track, 0, scr_unused);
     if (r == 3) {
         return (unsigned long*)3;
     }
