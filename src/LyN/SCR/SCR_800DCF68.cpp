@@ -61,10 +61,10 @@ extern "C" char* fn_800DCF68(char* pc) {
 
 extern "C" void fn_800DCFA0(char* o, long a, long b);
 
-// NONMATCHING: 98.9% register allocation of the three pops (logic verified)
 extern "C" char* fn_800DCFD8(char* pc) {
-    long b = fn_8007E2C0();
-    long a = fn_8007E2C0();
+    long a, b;
+    b = fn_8007E2C0();
+    a = fn_8007E2C0();
     char* o = (char*)fn_8007E2C0();
     fn_800DCFA0(o, a, b);
     return pc + 4;
@@ -118,22 +118,15 @@ extern "C" char* fn_800DD13C(char* pc) {
 }
 
 // fn_800DD0E4 follows its caller fn_800DD13C (the target calls it out of line).
-// NONMATCHING: 90.0% branch layout of the range checks and store address register (logic verified)
 extern "C" void fn_800DD0E4(char* o, long a, long b, long v) {
     if (!o) return;
-    if (a < 0) return;
-    if (a < FLD(short, o, 0x2C)) {
-        if (b < 0) return;
-        if (b < FLD(short, o, 0x2E)) {
-            char* q = (char*)o + (a << 5);
-            q = q + (b << 2);
-            FLD(long, q, 0x30) = v;
-            FLD(long, o, 0x14) = 1;
-        }
-    }
+    if (a < 0 || a >= FLD(short, o, 0x2C)) return;
+    if (b < 0 || b >= FLD(short, o, 0x2E)) return;
+    long* row = (long*)(o + 0x30 + (a << 5));
+    row[b] = v;
+    FLD(long, o, 0x14) = 1;
 }
 
-// NONMATCHING: 90.8% register allocation and cmp/branch layout in the callback dispatch (logic verified)
 unsigned long SCR_u32_Run(SCR_tt_Function_* fn, SCR_tt_Procedure_* proc, SCR_tt_Rule_* rule, unsigned long mode,
                           unsigned long** outp, unsigned long* flagOut) {
     char* e = SCR_Cur();
@@ -149,7 +142,7 @@ unsigned long SCR_u32_Run(SCR_tt_Function_* fn, SCR_tt_Procedure_* proc, SCR_tt_
             char* scr = FLD(char*, e, 0x4);
             if (scr && FLD(unsigned long, scr, 0xDC)) {
                 FLD(char*, e, 0x14) = scr + 0xD8;
-                unsigned long* p = (unsigned long*)fn_80025A9C(scr + 0xF4, FLD(void*, proc, 0x10), 0);
+                unsigned long* p = (unsigned long*)fn_80025A9C(FLD(char*, e, 0x4) + 0xF4, FLD(void*, FLD(char*, e, 0xC), 0x10), 0);
                 FLD(unsigned long, e, 0x1C) = p ? *p : 0;
             }
         }
@@ -169,9 +162,8 @@ unsigned long SCR_u32_Run(SCR_tt_Function_* fn, SCR_tt_Procedure_* proc, SCR_tt_
     }
     if (flagOut) *flagOut = 0;
     unsigned long* p = *outp;
-    while ((unsigned long)p > 6) {
-        unsigned long idx = *p;
-        if (idx == 0) break;
+    unsigned long idx;
+    while ((unsigned long)p > 6 && (idx = *p) != 0) {
         char* ent = *(char**)lbl_804B2904 + idx * *(unsigned long*)(lbl_804B2904 + 4);
         p = (unsigned long*)((SCR_CbP)FLD(void*, ent, 4))(p);
     }
@@ -203,101 +195,106 @@ extern "C" void fn_800DD464(char* s) {
     ((SCR*)s)->ApplyCommon();
 }
 
-// NONMATCHING: 90.2% float-compare form (cror/bne) and dt global reloads; logic verified
+// NONMATCHING: 99.3% in the second half of each slot pass the slot pointer and the saved entry swap r24/r28 (logic verified)
 void SCR::ApplyCommon() {
+    char* fnB;
+    long r27;
+    unsigned long r3;
     char* self = (char*)this;
+    char* g;
+    char* n4b;
+    char* r24;
+    unsigned long* out;
+    unsigned long i;
+    char* fnp;
+
     if (FLD(unsigned long, self, 0x24) == 0) return;
     ApplyInit(this);
     if (FLD(void*, self, 0x20)) fn_801A65D0(FLD(void*, self, 0x20));
 
-    unsigned long i = 0;
-    while (i < 5) {
-        char* n4 = self + i * 4;
-        char* fnp = FLD(char*, n4, 0x78);
-        if (fnp && fnp != FLD(char*, n4, 0x28) && (FLD(unsigned short, fnp, 0x4A) & 4)) {
+    for (i = 0; i < 5; i++) {
+        fnp = ((char**)(self + 0x78))[i];
+        fnB = ((char**)(self + 0x28))[i];
+        if (fnp && fnp != fnB && (FLD(unsigned short, fnp, 0x4A) & 4)) {
             FLD(unsigned long, lbl_8054DDF0, 0x24) = i;
             FLD(unsigned long, lbl_8054DDF0, 0x28) = 2;
             FLD(long, lbl_8054DDF0, 0x2C) = -1;
             FLD(unsigned long, lbl_8054DDF0, 0x238) = 0;
             lbl_8054DE14 = 0;
-            float t = FLD(float, n4, 0xA0);
+            float t = ((float*)(self + 0xA0))[i];
             if (t > 0.0f) {
                 t = t - lbl_8054DBB8;
-                FLD(float, n4, 0xA0) = t;
-                if (FLD(float, n4, 0xA0) < 0.0f) FLD(float, n4, 0xA0) = 0.0f;
+                ((float*)(self + 0xA0))[i] = t;
+                if (((float*)(self + 0xA0))[i] < 0.0f) ((float*)(self + 0xA0))[i] = 0.0f;
             } else if (t < 0.0f) {
                 t = t + lbl_8054DBB8;
-                FLD(float, n4, 0xA0) = t;
-                if (FLD(float, n4, 0xA0) > 0.0f) FLD(float, n4, 0xA0) = 0.0f;
+                ((float*)(self + 0xA0))[i] = t;
+                if (((float*)(self + 0xA0))[i] > 0.0f) ((float*)(self + 0xA0))[i] = 0.0f;
             }
-            if (FLD(float, n4, 0xA0) > 0.0f) {
+            if (((float*)(self + 0xA0))[i] <= 0.0f) {
                 lbl_8054DDF4 = 0;
-                char* out1 = n4 + 0x8C;
-                unsigned long r3 = SCR_u32_Run((SCR_tt_Function_*)fnp, 0, 0, 0, (unsigned long**)out1, 0);
+                out = &((unsigned long*)(self + 0x8C))[i];
+                r3 = SCR_u32_Run((SCR_tt_Function_*)fnp, 0, 0, 0, (unsigned long**)out, 0);
                 if (r3 != 1) {
-                    char* g = FLD(char*, n4, 0x78);
+                    g = ((char**)(self + 0x78))[i];
                     if (g != fnp) fnp = g;
-                    if (fnp) FLD(void*, out1, 0) = FLD(void*, fnp, 4);
-                    else FLD(void*, out1, 0) = 0;
+                    if (fnp) *out = FLD(unsigned long, fnp, 4);
+                    else *out = 0;
                 }
                 if (r3 == 3) return;
                 if (r3 == 5) {
-                    fnp = FLD(char*, n4, 0x78);
+                    fnp = ((char**)(self + 0x78))[i];
                     i = i - 1;
-                    FLD(void*, out1, 0) = FLD(void*, fnp, 4);
+                    *out = FLD(unsigned long, fnp, 4);
                 }
             }
         }
 
         // second pass for the same slot, using the saved entry at +0x28
-        char* n4b = self + i * 4;
-        char* fnB = FLD(char*, n4b, 0x28);
+        n4b = self + i * 4;
+        fnB = FLD(char*, n4b, 0x28);
         FLD(unsigned long, lbl_8054DDF0, 0x28) = (fnp != fnB) ? 1 : 4;
-        FLD(void*, n4b, 0x78) = fnB;
-        FLD(unsigned long, n4b, 0x8C) = fnB ? FLD(unsigned long, fnB, 4) : 0;
-        FLD(float, n4b, 0xA0) = 0.0f;
-        FLD(unsigned long, n4b, 0xB4) = 0;
+        FLD(char*, n4b, 0x78) = fnB;
+        ((unsigned long*)(self + 0x8C))[i] = fnB ? FLD(unsigned long, fnB, 4) : 0;
+        ((float*)(self + 0xA0))[i] = 0.0f;
+        ((unsigned long*)(self + 0xB4))[i] = 0;
         if (fnB) {
             FLD(unsigned long, lbl_8054DDF0, 0x24) = i;
             FLD(long, lbl_8054DDF0, 0x2C) = -1;
             FLD(unsigned long, lbl_8054DDF0, 0x238) = 0;
             lbl_8054DE14 = 0;
-            float t2 = FLD(float, n4b, 0x50);
-            if (t2 > 0.0f) {
-                t2 = t2 - lbl_8054DBB8;
-                FLD(float, n4b, 0x50) = t2;
-                if (FLD(float, n4b, 0x50) < 0.0f) FLD(float, n4b, 0x50) = 0.0f;
-            } else if (t2 < 0.0f) {
-                t2 = t2 + lbl_8054DBB8;
-                FLD(float, n4b, 0x50) = t2;
-                if (FLD(float, n4b, 0x50) > 0.0f) FLD(float, n4b, 0x50) = 0.0f;
-            }
             if (FLD(float, n4b, 0x50) > 0.0f) {
+                ((float*)(self + 0x50))[i] = ((float*)(self + 0x50))[i] - lbl_8054DBB8;
+                if (((float*)(self + 0x50))[i] < 0.0f) FLD(float, n4b, 0x50) = 0.0f;
+            } else if (FLD(float, n4b, 0x50) < 0.0f) {
+                ((float*)(self + 0x50))[i] += lbl_8054DBB8;
+                if (((float*)(self + 0x50))[i] > 0.0f) FLD(float, n4b, 0x50) = 0.0f;
+            }
+            if (FLD(float, n4b, 0x50) <= 0.0f) {
                 lbl_8054DDF4 = 0;
-                char* out2 = n4b + 0x3C;
-                unsigned long r3b = SCR_u32_Run((SCR_tt_Function_*)fnB, 0, 0, 0, (unsigned long**)out2, 0);
-                if (r3b != 1) {
-                    char* g2 = FLD(char*, n4b, 0x28);
-                    if (g2 != fnB) fnB = g2;
-                    if (fnB) FLD(void*, out2, 0) = FLD(void*, fnB, 4);
-                    else FLD(void*, out2, 0) = 0;
+                out = &((unsigned long*)(self + 0x3C))[i];
+                r3 = SCR_u32_Run((SCR_tt_Function_*)fnB, 0, 0, 0, (unsigned long**)out, 0);
+                if (r3 != 1) {
+                    g = FLD(char*, n4b, 0x28);
+                    if (g != fnB) fnB = g;
+                    if (fnB) *out = FLD(unsigned long, fnB, 4);
+                    else *out = 0;
                 }
-                if (r3b == 3) return;
-                if (r3b == 5) {
-                    fnB = FLD(char*, n4b, 0x28);
+                if (r3 == 3) return;
+                if (r3 == 5) {
+                    char* h = FLD(char*, n4b, 0x28);
                     i = i - 1;
-                    FLD(void*, out2, 0) = FLD(void*, fnB, 4);
+                    *out = FLD(unsigned long, h, 4);
                 }
             }
         }
-        i = i + 1;
     }
 
     ApplyProcessRules();
     ApplyProcessRulesGroups();
 
-    char* r24 = FLD(char*, self, 0xE8);
-    long r27 = -1;
+    r24 = FLD(char*, self, 0xE8);
+    r27 = -1;
     while (r24) {
         FLD(long, lbl_8054DDF0, 0x24) = r27;
         FLD(unsigned long, lbl_8054DDF0, 0x2C) = FLD(unsigned long, r24, 0x10);
@@ -308,7 +305,7 @@ void SCR::ApplyCommon() {
             FLD(float, r24, 0xC) = t3;
             if (FLD(float, r24, 0xC) < 0.0f) FLD(float, r24, 0xC) = 0.0f;
         }
-        if (FLD(float, r24, 0xC) > 0.0f) {
+        if (FLD(float, r24, 0xC) <= 0.0f) {
             lbl_8054DDF4 = 0;
             unsigned long r = SCR_u32_Run(0, 0, (SCR_tt_Rule_*)FLD(char*, r24, 4), 1, (unsigned long**)(r24 + 8), 0);
             if (r != 1) {
@@ -321,7 +318,6 @@ void SCR::ApplyCommon() {
     fn_800F5B0C(this);
 }
 
-// NONMATCHING: 98.0% one extra register move in the cursor setup (logic verified)
 void SCR::ApplyInit(SCR* s) {
     lbl_8054DE20 = 0;
     lbl_8054DE24 = 0;
@@ -336,8 +332,9 @@ void SCR::ApplyInit(SCR* s) {
         FLD(unsigned long, lbl_8054DDF0, 0x23808) = 0;
         FLD(unsigned long, lbl_8054DDF0, 0x23804) = 0;
     } else {
-        FLD(unsigned long, lbl_8054DDF0, 0x23808) = FLD(unsigned long, s, 0x18);
-        FLD(unsigned long, lbl_8054DDF0, 0x23804) = FLD(unsigned long, s, 0x18);
+        unsigned long t = FLD(unsigned long, s, 0x18);
+        FLD(unsigned long, lbl_8054DDF0, 0x23808) = t;
+        FLD(unsigned long, lbl_8054DDF0, 0x23804) = t;
     }
     FLD(void*, lbl_8054DDF0, 0x23810) = s;
     FLD(void*, lbl_8054DDF0, 0x2380C) = s;
@@ -345,27 +342,27 @@ void SCR::ApplyInit(SCR* s) {
     FLD(unsigned long, lbl_8054DDF0, 0x23818) = 0;
 }
 
-// NONMATCHING: 92.7% register allocation and branch order in the rule loops (logic verified)
+// NONMATCHING: 98.8% the target hoists two separate zero registers (one per run site) out of the first loop, so the counters shift one register (logic verified)
 void SCR::ApplyProcessRules() {
-    char* self = (char*)this;
-    char* list = 0;
     unsigned long off = 0;
+    unsigned long idx;
+    unsigned long l12;
+    char* r29;
+    unsigned long r;
+    char* rule;
+    char* g;
+    char* p;
+    char* T;
+    char* t;
     unsigned long i = 0;
     unsigned long l8;
-    unsigned long l12;
-    char* rec;
-    char* rule;
-    char* T;
-    unsigned long idx;
-    char* g;
     unsigned long fl;
-    char* p;
-    unsigned long r;
-    unsigned short id;
-    unsigned long ix;
+    char* list = 0;
+    char* rec;
     char* ent;
-    char* t;
-    char* r29;
+    unsigned short id;
+    char* self = (char*)this;
+
     while (i < FLD(unsigned long, self, 0xE4)) {
         rec = FLD(char*, self, 0xE0) + off;
         FLD(unsigned long, rec, 0) &= ~4ul;
@@ -383,8 +380,7 @@ void SCR::ApplyProcessRules() {
         if (FLD(unsigned long, (char*)lbl_8054DD84 + 0x8A04, 0) == 0) {
             id = FLD(unsigned short, FLD(char*, rec, 4), 0x24);
             if (id != 0 && id < 0x100) {
-                ix = ((unsigned long)id << 2) + 0x8600;
-                ent = *(char**)((char*)lbl_8054DD84 + ix);
+                ent = ((char**)lbl_8054DD84)[0x2180 + id];
                 if (ent) {
                     t = FLD(char*, ent, 0x48) + id * 0x2C8;
                     if (FLD(unsigned long, t, 0x244) == 0) {
@@ -410,23 +406,22 @@ void SCR::ApplyProcessRules() {
             if (r != 0) RuleSetRunningFalse((SCR_tt_RuleExec_*)rec);
             goto next;
         }
-        rule = FLD(char*, rec, 4);
-        p = FLD(char*, rule, 0x18);
+        p = FLD(char*, FLD(char*, rec, 4), 0x18);
         l12 = (unsigned long)p;
-        if (p == 0) goto run9f8a;
-        if (FLD(unsigned long, p, 0) == 0) goto run9f8a;
-        goto run9f8b;
-    run9f8a:
-        if (FLD(void*, FLD(char*, rec, 4), 0x2C) == 0) goto append;
-    run9f8b:
-        lbl_8054DDF4 = 0;
-        r = SCR_u32_Run(0, 0, (SCR_tt_Rule_*)FLD(char*, rec, 4), 3, (unsigned long**)&l12, &l8);
-        if (l8 == 0) r = fn_8007E2C0();
-        if (r != 0) goto next;
-    append:
-        FLD(void*, rec, 0x14) = list;
-        list = rec;
-        FLD(unsigned long, rec, 0) |= 4;
+        if ((p != 0 && FLD(unsigned long, p, 0) != 0) || FLD(void*, FLD(char*, rec, 4), 0x2C) != 0) {
+            lbl_8054DDF4 = 0;
+            r = SCR_u32_Run(0, 0, (SCR_tt_Rule_*)FLD(char*, rec, 4), 3, (unsigned long**)&l12, &l8);
+            if (l8 == 0) r = fn_8007E2C0();
+            if (r == 0) {
+                FLD(void*, rec, 0x14) = list;
+                list = rec;
+                FLD(unsigned long, rec, 0) |= 4;
+            }
+        } else {
+            FLD(void*, rec, 0x14) = list;
+            list = rec;
+            FLD(unsigned long, rec, 0) |= 4;
+        }
     next:
         i = i + 1;
         off += 0x18;
@@ -435,51 +430,46 @@ void SCR::ApplyProcessRules() {
     // second pass: records on the list, mode 2
     r29 = list;
     while (r29) {
-        rule = FLD(char*, r29, 4);
-        p = FLD(char*, rule, 0x14);
+        p = FLD(char*, FLD(char*, r29, 4), 0x14);
         l12 = (unsigned long)p;
-        if (p == 0) goto run2a;
-        if (FLD(unsigned long, p, 0) != 0) goto run2b;
-    run2a:
-        if (FLD(void*, rule, 0x28) == 0) goto flag1;
-    run2b:
-        lbl_8054DDF4 = 0;
-        r = SCR_u32_Run(0, 0, (SCR_tt_Rule_*)rule, 2, (unsigned long**)&l12, &l8);
-        if (l8 == 0) r = fn_8007E2C0();
-        if (r != 0) FLD(unsigned long, r29, 0) |= 1;
-        goto step2;
-    flag1:
-        FLD(unsigned long, r29, 0) |= 1;
-    step2:
+        if ((p != 0 && FLD(unsigned long, p, 0) != 0) || FLD(void*, FLD(char*, r29, 4), 0x28) != 0) {
+            lbl_8054DDF4 = 0;
+            r = SCR_u32_Run(0, 0, (SCR_tt_Rule_*)FLD(char*, r29, 4), 2, (unsigned long**)&l12, &l8);
+            if (l8 == 0) r = fn_8007E2C0();
+            if (r != 0) FLD(unsigned long, r29, 0) |= 1;
+        } else {
+            FLD(unsigned long, r29, 0) |= 1;
+        }
         r29 = FLD(char*, r29, 0x14);
     }
 }
 
-// NONMATCHING: 97.6% one extra zero load in the prologue and one register move in the default group loop (logic verified)
+// NONMATCHING: 99.6% register numbering of the rule/exec/counter locals in the case-1 loop (logic verified)
 void SCR::ApplyProcessRulesGroups() {
-    char* self = (char*)this;
-    char* r27;
     char* l8;
-    unsigned long fl;
-    unsigned long j;
-    unsigned long off;
     long k;
-    unsigned long type;
-    char* T;
-    char* ex;
-    char* g;
     char* rec;
-    char* rule;
-    unsigned long cnt;
-    unsigned long i;
+    unsigned long type;
+    unsigned long off;
     unsigned long idx;
+    unsigned long fl;
     char* list2;
+    char* g;
+    char* ex;
+    unsigned long cnt;
+    unsigned long j;
+    char* self = (char*)this;
+    char* rule;
+    char* r27;
+    char* T;
+    unsigned long i;
 
-    FLD(void*, self, 0xE8) = 0;
+    FLD(void*, self, 0xE8) = (void*)(off = 0);
     list2 = 0;
     i = 0;
-    off = 0;
-    goto cond1;
+    
+
+goto cond1;
 body1:
     rec = FLD(char*, self, 0xE0) + off;
     if ((FLD(unsigned long, rec, 0) & 1) == 0) goto skip1;
@@ -519,11 +509,11 @@ body2:
             r27 = ex;
             continue;
         }
-        if (FLD(unsigned short, FLD(char*, r27, 4), 0xE) >= FLD(unsigned short, FLD(char*, ex, 4), 0xE)) {
+        if (FLD(unsigned short, FLD(char*, r27, 4), 0xE) < FLD(unsigned short, FLD(char*, ex, 4), 0xE)) {
+            RuleSetRunningFalse((SCR_tt_RuleExec_*)ex);
+        } else {
             RuleSetRunningFalse((SCR_tt_RuleExec_*)r27);
             r27 = ex;
-        } else {
-            RuleSetRunningFalse((SCR_tt_RuleExec_*)ex);
         }
     }
     goto endcase;
@@ -645,13 +635,12 @@ void SCR::RuleSetRunningFalse(SCR_tt_RuleExec_* rp) {
 }
 
 // ResetApplyGrpRule follows ApplyProcessRulesGroups (the target calls it out of line).
-// NONMATCHING: 99.0% register choice for the return value (logic verified)
 SCR_tt_RuleExec_* SCR::ResetApplyGrpRule(SCR_tt_RuleGroup_* grpp, SCR_tt_RuleGroupExec_** out) {
     char* self = (char*)this;
     char* grp = (char*)grpp;
-    char* entry = FLD(char*, self, 0xEC) + FLD(unsigned long, grp, 0xC) * 8;
-    *out = (SCR_tt_RuleGroupExec_*)entry;
     char* ret = 0;
+    *out = (SCR_tt_RuleGroupExec_*)(FLD(char*, self, 0xEC) + FLD(unsigned long, grp, 0xC) * 8);
+    char* entry = (char*)*out;
     if ((unsigned long)FLD(long, entry, 4) + 0x10000 != 0xFFFF) {
         char* rule = FLD(char*, FLD(char*, grp, 4), FLD(long, entry, 4) * 4);
         char* rec = FLD(char*, self, 0xE0) + FLD(unsigned long, rule, 0x10) * 0x18;
@@ -714,7 +703,6 @@ unsigned long SCR::CallTrigger(SCR_tt_Trigger_* trig, unsigned long flag) {
     return CallSignal((SCR_tt_Signal_*)trig, (ViD_tt_Stock_*)(t + 0x54), 0);
 }
 
-// NONMATCHING: 94.7% argument register scheduling around the context save (logic verified)
 unsigned long SCR::CallSignal(SCR_tt_Signal_* sig, ViD_tt_Stock_* stock, unsigned long* outp) {
     char* s = (char*)sig;
     unsigned long save[3];
@@ -732,19 +720,21 @@ unsigned long SCR::CallSignal(SCR_tt_Signal_* sig, ViD_tt_Stock_* stock, unsigne
         r31 = 0;
     }
     if (FLD(void*, s, 0x4C)) fn_800DE450(save);
-    if (fn_80165678() != 0) return r31;
-    void* s4c = FLD(void*, s, 0x4C);
-    if (s4c == 0 || s4c == FLD(void*, lbl_8054DDF0, 0x2380C)) {
-        if (r31 == 3) return 3;
-        if (r31 == 4) return 4;
+    if (fn_80165678() == 0) {
+        void* s4c = FLD(void*, s, 0x4C);
+        if (s4c == 0 || s4c == FLD(void*, lbl_8054DDF0, 0x2380C)) {
+            if (r31 == 3) return 3;
+            if (r31 == 4) return 4;
+        }
+        if (outp) return (unsigned long)((char*)outp + 4);
+    } else {
+        return r31;
     }
-    if (outp) return (unsigned long)((char*)outp + 4);
     return 0;
 }
 
 // fn_800DE380 / fn_800DE450 follow CallSignal (the target calls them out of line).
 // fn_800DE380 saves the current context into out[0..2] and switches the current entry to fn (r4).
-// NONMATCHING: 98.1% register allocation of the context save (logic verified)
 extern "C" void fn_800DE380(unsigned long* out, char* fn) {
     out[0] = FLD(unsigned long, lbl_8054DDF0, 0x23808);
     out[1] = FLD(unsigned long, lbl_8054DDF0, 0x23810);
@@ -752,22 +742,25 @@ extern "C" void fn_800DE380(unsigned long* out, char* fn) {
     if (fn == FLD(char*, lbl_8054DDF0, 0x23810)) return;
     if (fn == FLD(char*, SCR_Cur(), 4)) return;
     FLD(void*, SCR_Cur(), 4) = fn;
+    unsigned long t;
     if (FLD(unsigned long, fn, 4) & 0x40) {
         FLD(unsigned long, lbl_8054DDF0, 0x23804) = 0;
         FLD(unsigned long, lbl_8054DDF0, 0x23808) = 0;
     } else {
-        FLD(unsigned long, lbl_8054DDF0, 0x23804) = FLD(unsigned long, fn, 0x18);
-        FLD(unsigned long, lbl_8054DDF0, 0x23808) = FLD(unsigned long, fn, 0x18);
+        t = FLD(unsigned long, fn, 0x18);
+        FLD(unsigned long, lbl_8054DDF0, 0x23804) = t;
+        FLD(unsigned long, lbl_8054DDF0, 0x23808) = t;
     }
     FLD(void*, lbl_8054DDF0, 0x2380C) = fn;
     FLD(void*, lbl_8054DDF0, 0x23810) = fn;
 }
 
-// NONMATCHING: 90.5% per-store reload of the source words (logic verified)
 extern "C" void fn_800DE450(unsigned long* in) {
-    FLD(unsigned long, lbl_8054DDF0, 0x23804) = in[0];
-    FLD(unsigned long, lbl_8054DDF0, 0x23808) = in[0];
-    FLD(unsigned long, lbl_8054DDF0, 0x2380C) = in[1];
-    FLD(unsigned long, lbl_8054DDF0, 0x23810) = in[1];
+    unsigned long a = in[0];
+    FLD(unsigned long, lbl_8054DDF0, 0x23804) = a;
+    FLD(unsigned long, lbl_8054DDF0, 0x23808) = a;
+    unsigned long b = in[1];
+    FLD(unsigned long, lbl_8054DDF0, 0x2380C) = b;
+    FLD(unsigned long, lbl_8054DDF0, 0x23810) = b;
     FLD(unsigned long, SCR_Cur(), 4) = in[2];
 }
