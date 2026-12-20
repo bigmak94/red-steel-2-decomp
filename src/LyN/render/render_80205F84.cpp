@@ -127,17 +127,28 @@ struct K3DSVT_ {
     virtual void r32(); virtual void r33(); virtual void r34(); virtual void r35(); virtual void r36(); virtual void r37();
     virtual void r38(); virtual void SetViewport(long a, long b, long c, long d, long e);
 };
-// NONMATCHING: 98.3% register allocation of the loop variables (this/ctx get higher registers than e/end/first)
+// The locals are declared up front, in this order, because the allocator follows it (98.8% against 98.3% with block-local
+// declarations).
+// NONMATCHING: 98.8% register allocation of the loop variables (target: e, end, first, this, ctx get r31..r27; here this
+// and ctx are above first/end)
 void K3D_renderer_FillShadow::RenderPass(K3D_RenderList* list) {
     if (OFF(long, list, 8) == 0) return;
     OFF(void*, lbl_8054E178, 0x104) = this;
     ComputeShadows(list);
-    K3D_SdwStack_* st = (K3D_SdwStack_*)lbl_8054E078;
+    K3D_SdwStack_* st;
+    void* ctx;
+    long first;
+    long w;
+    K3D_renderer_BasicShadow::DD_tdst_ShadowStackNode_* end;
+    long x;
+    long y;
+    K3D_renderer_BasicShadow::DD_tdst_ShadowStackNode_* e;
+    void* kk;
+    st = (K3D_SdwStack_*)lbl_8054E078;
     if (st != 0 && st->count != 0) {
-        K3D_renderer_BasicShadow::DD_tdst_ShadowStackNode_* e = st->entries;
-        K3D_renderer_BasicShadow::DD_tdst_ShadowStackNode_* end =
-            (K3D_renderer_BasicShadow::DD_tdst_ShadowStackNode_*)((char*)e + st->count * 0x78);
-        long first = 1;
+        e = st->entries;
+        end = (K3D_renderer_BasicShadow::DD_tdst_ShadowStackNode_*)((char*)e + st->count * 0x78);
+        first = 1;
         for (; e < end; e = (K3D_renderer_BasicShadow::DD_tdst_ShadowStackNode_*)((char*)e + 0x78)) {
             if ((OFF(unsigned long, e->obj, 0xd0) & 8) == 0) continue;
             MTH_tt_Matrix44 ortho;
@@ -149,7 +160,7 @@ void K3D_renderer_FillShadow::RenderPass(K3D_RenderList* list) {
                 ((FSRP_*)this)->StartPass();
                 first = 0;
             }
-            void* ctx = fn_80283130(lbl_8054E178);
+            ctx = fn_80283130(lbl_8054E178);
             fn_8028331C(ctx, OFF(long, lbl_8054E178, 0x5c8), OFF(long, lbl_8054E178, 0x5cc), lbl_8054D1E0,
                         lbl_8054D1E0, lbl_8054F060, lbl_8054F078);
             GetShadowTarget__24K3D_renderer_BasicShadowFUlP5K3D_S(e->w74, lbl_8054E178);
@@ -159,13 +170,13 @@ void K3D_renderer_FillShadow::RenderPass(K3D_RenderList* list) {
             ((K3D_RenderContext*)ctx)->SetView(view);
             fn_8028329C(lbl_8054E178);
             ((K3DSVT_*)lbl_8054E178)->SetFlags(0x10, 0);
-            long x = OFF(long, lbl_8054E178, 0x5c8);
-            long y = OFF(long, lbl_8054E178, 0x5cc);
-            long w = lbl_8054D1E0;
+            x = OFF(long, lbl_8054E178, 0x5c8);
+            y = OFF(long, lbl_8054E178, 0x5cc);
+            w = lbl_8054D1E0;
             ((K3DSVT_*)lbl_8054E178)->SetViewport(x + 2, y + 2, x + w - 2, y + w - 2, x);
             fn_8020B098(this, OFF(float, e->obj, 0x134));
             Render__18K3D_ShadowInstanceFv(e->obj);
-            void* kk = lbl_8054E178;
+            kk = lbl_8054E178;
             fn_80283304(kk);
             fn_80283260(kk);
         }
@@ -847,13 +858,12 @@ extern "C" void fn_80207A84(void* self, unsigned long v) {
     OFF(unsigned long, self, 0xb0) = v;
 }
 
-// NONMATCHING: 100% bytes differ, same logic
 extern "C" void* __ct__26K3D_renderer_WiiRefractionFv(void* self) {
     __ct__12K3D_rendererFUl(self, 0xffffffff);
     OFF(void*, self, 0) = (void*)__vt__26K3D_renderer_WiiRefraction;
     OFF(unsigned char, self, 0x45) = 0;
     OFF(unsigned char, self, 0x46) = 0;
-    OFF(unsigned long, self, 0x14) = 0x400010;
+    OFF(unsigned long, self, 0x14) = 0x4000010;
     OFF(long, self, 0x8) = 1;
     OFF(long, self, 0xc) = 1;
     OFF(unsigned long, self, 0x10) = 0x64801002;
@@ -1021,7 +1031,12 @@ extern "C" void fn_80208A24(void* unused, WGL_StaticVB_* s, unsigned long* out);
 // descriptor list, +0xC primitive list, two static vertex buffers) on first use, then call both lists.
 // Locals are declared up front in this order on purpose: the first declared gets the highest saved register. The
 // GX enum ternaries must stay enum-typed (an int ternary 0xB/0xC or 2/3 compiles branch-free).
-// NONMATCHING: 99.4% register allocation of the type-4 bit tests and the strip-loop counters
+// Dead variables are reused as scratch, like the original does (it puts the allocation of the type-4 bit tests and
+// of the strip counters where the target has it): arg0 = type-4 vertex index / non-strip vertex count / display-list
+// tail, isType4 = strip count, hasIdx = vertex count of one strip, bytes = vertex counter of one strip, prim = vertex
+// counter of the non-strip branch (every one of them is dead there: the type-4 branch returns, bytes/hasIdx/isType4/prim
+// are not read after the strip block).
+// NONMATCHING: 99.9% only the type-4 loop counter and its hoisted `var26 & 4` test swap r4/r5
 void WGL_DrawLevel_Generic(unsigned long arg0) {
     long isType4;
     long hasIdx;
@@ -1038,6 +1053,7 @@ void WGL_DrawLevel_Generic(unsigned long arg0) {
     WGL_IndexData d;
     unsigned long listAddr2;
     unsigned long listAddr;
+    unsigned int i;
     K = (char*)lbl_8054E178;
     set = (char*)OFF(void*, K, 0x410);
     if (set == 0) return;
@@ -1100,18 +1116,18 @@ void WGL_DrawLevel_Generic(unsigned long arg0) {
             WGL_SetVtxDesc(GX_VA_TEX0, GX_INDEX16);
             if ((var26 & 4) != 0) WGL_SetVtxDesc(GX_VA_TEX1, GX_INDEX16);
         }
-        unsigned long v = OFF(unsigned short, ent, 4);
+        arg0 = OFF(unsigned short, ent, 4);
         GXBegin(prim, 6, OFF(unsigned short, ent, 6));
         for (int i = 0; i < OFF(unsigned short, ent, 6); i++) {
-            GXPosition1x16(v);
-            if ((var26 & 0x20) != 0) GXPosition1x16(v);
-            if ((var26 & 8) != 0) GXPosition1x16(v);
-            if ((var26 & 0x10) != 0) GXPosition1x16(v);
+            GXPosition1x16(arg0);
+            if ((var26 & 0x20) != 0) GXPosition1x16(arg0);
+            if ((var26 & 8) != 0) GXPosition1x16(arg0);
+            if ((var26 & 0x10) != 0) GXPosition1x16(arg0);
             if ((var26 & 2) != 0) {
-                GXPosition1x16(v);
-                if ((var26 & 4) != 0) GXPosition1x16(v);
+                GXPosition1x16(arg0);
+                if ((var26 & 4) != 0) GXPosition1x16(arg0);
             }
-            v++;
+            arg0++;
         }
         return;
     }
@@ -1144,26 +1160,26 @@ void WGL_DrawLevel_Generic(unsigned long arg0) {
     if (built != 0 || cache == 0) {
         if (hasIdx) WGL_GetIndexData((K3D_S*)K, &d, OFF(unsigned short, ent, 4));
         else DrawLevel_CalcVertexStride(OFF(unsigned long, fn_80276AB8(set, arg0), 4), (const K3D_IndexBufferSet*)set);
-        unsigned short strips = OFF(unsigned short, ent, 8);
-        if (strips != 0) {
-            for (unsigned int i = 0; i < strips; i++) {
+        isType4 = OFF(unsigned short, ent, 8);
+        if (isType4 != 0) {
+            for (i = 0; i < (unsigned long)isType4; i++) {
                 GXBegin(prim, 6, OFF(unsigned short, OFF(char*, ent, 0xC) + i * 4, 2));
-                unsigned short n = OFF(unsigned short, OFF(char*, ent, 0xC) + i * 4, 2);
-                for (unsigned int j = 0; j < n; j++)
+                hasIdx = OFF(unsigned short, OFF(char*, ent, 0xC) + i * 4, 2);
+                for (bytes = 0; (unsigned long)bytes < (unsigned long)hasIdx; bytes++)
                     SendSubStripVtxData__FUiUiUlRC13WGL_IndexDataPC27K3D_IndexBufferElementParam(
-                        i, j, var26, &d, (const K3D_IndexBufferElementParam*)ent, 0);
+                        i, bytes, var26, &d, (const K3D_IndexBufferElementParam*)ent, 0);
             }
         } else {
             GXBegin(prim, 6, OFF(unsigned short, ent, 6));
-            unsigned short n = OFF(unsigned short, ent, 6);
-            for (unsigned int k = 0; k < n; k++) SendIBVtxData__FUiUlRC13WGL_IndexData(k, var26, d);
+            arg0 = OFF(unsigned short, ent, 6);
+            for (prim = 0; (unsigned long)prim < (unsigned long)arg0; prim++) SendIBVtxData__FUiUlRC13WGL_IndexData(prim, var26, d);
         }
     }
     if (built != 0 && cache != 0) {
-        unsigned long tail = GXEndDisplayList();
+        arg0 = GXEndDisplayList();
         OFF(unsigned char, ent, 0xA) = 1;
         fn_80276680(set);
-        fn_80277294(OFF(void*, K, 0x8E0), OFF(void*, cache, 0xC), tail);
+        fn_80277294(OFF(void*, K, 0x8E0), OFF(void*, cache, 0xC), arg0);
         fn_802C38E0(OFF(void*, OFF(void*, cache, 0xC), 0x28), OFF(unsigned long, OFF(void*, cache, 0xC), 0x14));
         *(unsigned long*)lbl_8054E1C8 = saved;
     }
