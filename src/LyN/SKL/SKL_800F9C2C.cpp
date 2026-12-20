@@ -54,8 +54,14 @@ struct SKL_Ent { unsigned short h0; unsigned short h2; void* p4; };             
 struct SKL_Arr { char p0[0x0C]; SKL_Ent* base; unsigned long count; };
 struct SKL_Ref { char p0[0x28]; struct SKL* c28; };
 struct LOA_Ref_ { char p0[4]; unsigned long u4; OBJ* p8; };      // LOA_tt_Ref: +4 u4, +8 object
-struct SKL_Fn { char p0[0x10]; void (*f10)(void* self, void* box); };
-struct SKL_Sub { char p0[4]; SKL_Fn* x4; unsigned long u8; };
+struct SKL_SubBase { long w0; };
+class SKL_Sub : public SKL_SubBase {     // graphic instance bounding volume: vptr at +4, flags at +8; slot 2 (vtable +0x10) takes the box
+public:
+    virtual void vf0();
+    virtual void vf1();
+    virtual void SetBox(void* box);
+    unsigned long u8;
+};
 struct SKL_Wrap { char p0[4]; SKL_Sub* x4; };
 struct MTH_tt_Box;
 struct SKL_PoolSet { SKL_Pool** p0; unsigned long u4; unsigned long u8; unsigned long uC; unsigned long u10; };
@@ -102,7 +108,7 @@ struct SKL {
     void* p9c;                           // 0x9C: per-skeleton data block (matrices)
 
     void AfterLoading();
-    static long Load(OBJ* o, unsigned long u, void** pp);
+    long Load(OBJ* o, unsigned long u, void** pp);
     static void* p_Callback_LoadSKL(LOA_tt_Ref* r);
 };
 
@@ -128,7 +134,7 @@ extern "C" unsigned char* fn_8003101C(void* loader, void* ref, void* out, long b
 extern "C" SKL* fn_800F8644(OBJ* o, long k);
 extern "C" long fn_801216E8(SKL* s, unsigned char* cur, unsigned long u4);
 extern "C" void fn_801217E8(SKL* s, unsigned long u4);
-extern "C" unsigned long fn_8002CCDC(void* cursor, long kind, long a, long b, long c);
+extern "C" unsigned long fn_8002CCDC(void* cursor, long kind, long a, long b);
 extern "C" void* fn_801201B4(LOA_tt_Ref* r);
 extern "C" void* fn_800400DC(void* heap, unsigned long size, long flag);
 extern "C" void* memset(void* p, int c, unsigned long n);
@@ -170,23 +176,25 @@ struct K3D_BasicGraphicInstance { virtual void vdel(long del); };   // 0xB8 pool
 
 // Rebuilds the per-skeleton matrix block (s->p9c): header shorts, copy of the object matrix, its inverse,
 // then one 4x4 transform per visible level (object matrix x inverse, translation row, 0/1 last column).
-// NONMATCHING: 97% register allocation of the loop index, output and block pointers (logic verified)
+// NONMATCHING: 99% saved registers of the block pointer (dv) and the loop bound (n) are swapped (logic verified)
 extern "C" void fn_800F9C2C(SKL* s) {
     ((unsigned short*)s->p9c)[0] = 3;
     ((unsigned short*)s->p9c)[1] = 3;
     void* mat = fn_8006D108(s->p18, 1, 1);
     if ((char*)s->p9c + 8 != mat) memcpy((char*)s->p9c + 8, mat, 0x90);
     MTH_TrMatrixInvert((MTH_tt_TrMatrix*)((char*)s->p9c + 0x98), (const MTH_tt_TrMatrix*)((char*)s->p9c + 8));
-    unsigned long n = i32_Limit(s->u30 - 1, 0, 0x100);
-    float* dv = (float*)s->p9c;
-    float f31 = lbl_8054F078;
-    float f30 = lbl_8054F060;
-    for (unsigned long i = 0; i < n; i++) {
+    float* dv;
+    unsigned long n;
+    float* x;
+    unsigned long i;
+    n = i32_Limit(s->u30 - 1, 0, 0x100);
+    dv = (float*)s->p9c;
+    for (i = 0; i < n; i++) {
         void* o = *(void**)(s->p24 + (i + 1) * s->u28);
         if (o) {
             unsigned char* a = *(unsigned char**)((char*)s->p9c + 0x228);
             char* b = *(char**)((char*)s->p9c + 0x22C);
-            float* x = (float*)(b + (a[i] << 6));
+            x = (float*)(b + (a[i] << 6));
             float* m = (float*)fn_8006D108(o, 1, 1);
             x[0] = m[2] * dv[0x2E] + (m[0] * dv[0x26] + m[1] * dv[0x2A]);
             x[1] = m[2] * dv[0x2F] + (m[0] * dv[0x27] + m[1] * dv[0x2B]);
@@ -200,10 +208,10 @@ extern "C" void fn_800F9C2C(SKL* s) {
             x[12] = dv[0x46] + (dv[0x2E] * m[0x22] + (dv[0x26] * m[0x20] + dv[0x2A] * m[0x21]));
             x[13] = dv[0x47] + (dv[0x2F] * m[0x22] + (dv[0x27] * m[0x20] + dv[0x2B] * m[0x21]));
             x[14] = dv[0x48] + (dv[0x30] * m[0x22] + (dv[0x28] * m[0x20] + dv[0x2C] * m[0x21]));
-            x[3] = f30;
-            x[7] = f30;
-            x[11] = f30;
-            x[15] = f31;
+            x[3] = 0.0f;
+            x[7] = 0.0f;
+            x[11] = 0.0f;
+            x[15] = 1.0f;
         }
     }
 }
@@ -216,31 +224,33 @@ extern "C" void fn_800F9F58(SKL* s) {
     }
 }
 
-// NONMATCHING: 97% target has a second beq on the same CR0 (dead branch) after the p20 test
 extern "C" void fn_800F9FBC(SKL* s) {
     if (!s->p20) return;
-    if (s->u38) fn_80161398(s);
-    fn_800F9C2C(s);
-    unsigned long i = 0;
-    unsigned long n = s->u30;
-    for (; i < n; i++) {
-        OBJ* o = *(OBJ**)(s->p24 + i * s->u28);
-        if (o && (o->flags14 & 0x00400000)) o->ApplyAlways();
+    if (s->p20) {
+        if (s->u38) fn_80161398(s);
+        fn_800F9C2C(s);
+        unsigned long i = 0;
+        unsigned long n = s->u30;
+        for (; i < n; i++) {
+            OBJ* o = *(OBJ**)(s->p24 + i * s->u28);
+            if (o && (o->flags14 & 0x00400000)) o->ApplyAlways();
+        }
     }
 }
 
 // Walks every slot's type-3 modifier records (calls fn_800FA17C for each), then the shadow bookkeeping:
 // fn_800F8FA0 when the shadow has no resource, else shadow->vf1(0), and s->vf17(0) when the shadow was new.
-// NONMATCHING: 99% register allocation of the loop locals (logic verified)
 extern "C" void fn_800FA050(SKL* s, long arg1) {
     void* sh0 = s->p98;
     unsigned long wasNull = (sh0 == 0);
+    OBJ* o;
+    unsigned long i, idx;
     unsigned long n = s->u30;
     if (sh0 != 0) fn_80025170((char*)sh0 + 0xBC);
-    for (unsigned long i = 0; i < n; i++) {
-        OBJ* o = *(OBJ**)(s->p24 + i * s->u28);
+    for (i = 0; i < n; i++) {
+        o = *(OBJ**)(s->p24 + i * s->u28);
         if (o) {
-            unsigned long idx = o->u32_ModifierFindByType(3, 0xFFFFFFFF);
+            idx = o->u32_ModifierFindByType(3, 0xFFFFFFFF);
             while (idx != 0xFFFFFFFF) {
                 fn_800FA17C(s, *(OBJ**)((char*)o->p2c + idx * o->u30), arg1);
                 idx = o->u32_ModifierFindByType(3, idx);
@@ -258,9 +268,64 @@ extern "C" void fn_800FA050(SKL* s, long arg1) {
     }
 }
 
+// Takes a free 0x158-byte record from the pool set (first block with a free record; else a new block is allocated
+// from the engine heap and appended to the set).
+static inline __attribute__((always_inline)) char* K3D_PoolSetAlloc() {
+    SKL_PoolSet* ps;
+    unsigned long hdr, total;
+    unsigned long i;
+    SKL_Pool* blk;
+    unsigned long a;
+    ps = lbl_8054DE44;
+    for (i = 0; i < ps->u4; i++) {
+        char* got = fn_800FA484(ps->p0[i]);
+        if (got != 0) return got;
+    }
+    a = ps->u10;
+    unsigned long r6 = 0x10 - (0x10 / a) * a;
+    unsigned long d = a - r6;
+    unsigned long mask = (unsigned long)(0 - (r6 != 0));
+    unsigned long pad = d & mask;
+    hdr = pad + 0x10;
+    total = hdr + ps->uC * 0x158;
+    blk = (SKL_Pool*)fn_800401B0(lbl_804A807C, total, a,
+                                           *(unsigned long*)(fn_80007368(lbl_804A807C, pad, mask, r6) + 0x24));
+    if (blk != 0) {
+        unsigned long cnt = ps->uC;
+        blk->head = 0;
+        blk->u4 = cnt;
+        blk->count = 0;
+        char* rec = (char*)blk + hdr;
+        if (rec != 0) blk->base = rec;
+        else blk->base = (char*)blk + 0x10;
+        char* q = blk->base;
+        for (unsigned long k = 0; k < cnt - 1; k++) {
+            *(unsigned long*)q = k + 1;
+            q += 0x158;
+        }
+        *(long*)q = -1;
+    }
+    long ok;
+    if (ps->p0 == 0 || ps->u4 == ps->u8) {
+        unsigned long nc = ((ps->u8 * 3) >> 1) + 4;
+        if (nc > ps->u8 * 2) nc = ps->u8 * 2;
+        if (nc < 4) nc = 4;
+        ok = fn_800FA4C4((SKL_Buf*)ps, nc);
+    } else {
+        ok = 1;
+    }
+    if (ok != 0) {
+        ps->p0[ps->u4] = blk;
+        unsigned long n1 = ps->u4 + 1;
+        if (n1 > ps->u8) fn_800FA4C4((SKL_Buf*)ps, n1);
+        ps->u4 = n1;
+    }
+    return fn_800FA484(*(SKL_Pool**)((char*)ps->p0 + ((ps->u4 - 1) << 2)));
+}
+
 // Shadow attach for one object (its sh1A8 shadow): reuses or allocates the skeleton's shadow from the pool set,
 // then sets or clears the pending bit 0x02000000 on the object shadow and notifies the object (vf17) when asked.
-// NONMATCHING: 92% register allocation and branch layout of the pool-record init (logic verified)
+// NONMATCHING: 99% saved registers of the pool set pointer and the block-allocation temporaries (logic verified)
 extern "C" void fn_800FA17C(SKL* s, OBJ* o, long arg2) {
     K3D_ShadowInstance* sh = o->sh1A8;
     if (sh == 0) return;
@@ -272,52 +337,7 @@ extern "C" void fn_800FA17C(SKL* s, OBJ* o, long arg2) {
             if (cur->c8 == 0 || cur->b_IsMergeable(sh)) r28 = 1;
         } else {
             r28 = 1;
-            SKL_PoolSet* ps = lbl_8054DE44;
-            char* got = 0;
-            for (unsigned long i = 0; i < ps->u4; i++) {
-                got = fn_800FA484(ps->p0[i]);
-                if (got != 0) break;
-            }
-            if (got == 0) {
-                unsigned long a = ps->u10;
-                unsigned long r6 = 0x10 - (0x10 / a) * a;
-                unsigned long mask = r6 ? 0xFFFFFFFF : 0;
-                unsigned long pad = (a - r6) & mask;
-                unsigned long hdr = pad + 0x10;
-                unsigned long total = hdr + ps->uC * 0x158;
-                SKL_Pool* blk = (SKL_Pool*)fn_800401B0(lbl_804A807C, total, a,
-                                                       *(unsigned long*)(fn_80007368(lbl_804A807C, pad, mask, r6) + 0x24));
-                if (blk != 0) {
-                    unsigned long cnt = ps->uC;
-                    blk->head = 0;
-                    blk->u4 = cnt;
-                    blk->count = 0;
-                    char* rec = (char*)blk + hdr;
-                    blk->base = rec != 0 ? rec : (char*)blk + 0x10;
-                    char* q = blk->base;
-                    for (unsigned long k = 0; k < cnt - 1; k++) {
-                        *(unsigned long*)q = k + 1;
-                        q += 0x158;
-                    }
-                    *(long*)q = -1;
-                }
-                long ok;
-                if (ps->p0 == 0 || ps->u4 == ps->u8) {
-                    unsigned long nc = ((ps->u8 * 3) >> 1) + 4;
-                    if (nc > ps->u8 * 2) nc = ps->u8 * 2;
-                    if (nc < 4) nc = 4;
-                    ok = fn_800FA4C4((SKL_Buf*)ps, nc);
-                } else {
-                    ok = 1;
-                }
-                if (ok != 0) {
-                    ps->p0[ps->u4] = blk;
-                    unsigned long n1 = ps->u4 + 1;
-                    if (n1 > ps->u8) fn_800FA4C4((SKL_Buf*)ps, n1);
-                    ps->u4 = n1;
-                }
-                got = fn_800FA484(*(SKL_Pool**)((char*)ps->p0 + ((ps->u4 - 1) << 2)));
-            }
+            char* got = K3D_PoolSetAlloc();
             if (got != 0) got = (char*)fn_802656CC(got, 0);
             s->p98 = got;
         }
@@ -355,7 +375,6 @@ extern "C" long fn_800FA4C4(SKL_Buf* b, unsigned long n) {
 
 extern "C" void* fn_8006D108(void* o, long a, long b);
 
-// NONMATCHING: 90% register allocation and branch layout of the shadow-matrix dirty flag
 extern "C" void fn_800FA548(SKL* s, long flag) {
     if (s->p98) {
         K3D_ShadowInstance* x = (K3D_ShadowInstance*)s->p98;
@@ -363,6 +382,7 @@ extern "C" void fn_800FA548(SKL* s, long flag) {
             if (!(x->d0 & 0x10000000)) {
                 x->d0 |= 0x10000000;
                 ((K3D_ShadowInstance*)s->p98)->SetMatrix((const MTH_tt_TrMatrix*)fn_8006D108(s->p18, 1, 1));
+                return;
             }
         }
         if (flag == 0) {
@@ -408,10 +428,10 @@ extern "C" unsigned long fn_800FA6C4(SKL* s) {
     return r;
 }
 
-// NONMATCHING: 97% one extra instruction (register allocation of the loop)
 extern "C" void fn_800FA750(SKL* s, SKL_Arr* p) {
     s->u70 = fn_800FA6C4(s);
-    if (s->u70 == 4 || p == 0) return;
+    if (s->u70 == 4) return;
+    if (p == 0) return;
     for (unsigned long i = 0; i < p->count; i++) {
         SKL_Ent* e = p->base + i;
         if (e->h0 == 0) {
@@ -448,29 +468,28 @@ extern "C" void fn_800FA860(SKL* s) {
 
 // Bit test/set/clear for slot idx in the three per-skeleton byte arrays (flags 1: p3c, 2: p40, 4: p44):
 // mode 1 sets, mode 2 clears, other modes only read. Returns the OR of the tested bits.
-// NONMATCHING: 97% register allocation of the bit/byte temporaries (logic verified)
 extern "C" long fn_800FA8AC(SKL* s, unsigned long idx, long flags, unsigned long mode) {
     if (idx == 0xFFFFFFFF) return 0;
     long r = 0;
-    unsigned long byte = idx >> 3;
     unsigned long bit = idx & 7;
+    unsigned long byte = idx >> 3;
     if (flags & 1) {
         unsigned char* a = (unsigned char*)s->p3c;
-        if (mode == 1) a[byte] = (unsigned char)(a[byte] | (1 << bit));
+        if (mode == 1) { unsigned char c = a[byte]; a[byte] = (unsigned char)(c | (1 << bit)); }
         else if (mode == 2) a[byte] = (unsigned char)(a[byte] & ~(1 << bit));
-        r = a[byte] & (1 << bit);
+        { unsigned char c = a[byte]; r = c & (1 << bit); }
     }
     if (flags & 2) {
         unsigned char* a = (unsigned char*)s->p40;
-        if (mode == 1) a[byte] = (unsigned char)(a[byte] | (1 << bit));
+        if (mode == 1) { unsigned char c = a[byte]; a[byte] = (unsigned char)(c | (1 << bit)); }
         else if (mode == 2) a[byte] = (unsigned char)(a[byte] & ~(1 << bit));
-        r |= a[byte] & (1 << bit);
+        { unsigned char c = a[byte]; r |= c & (1 << bit); }
     }
     if (flags & 4) {
         unsigned char* a = (unsigned char*)s->p44;
-        if (mode == 1) a[byte] = (unsigned char)(a[byte] | (1 << bit));
+        if (mode == 1) { unsigned char c = a[byte]; a[byte] = (unsigned char)(c | (1 << bit)); }
         else if (mode == 2) a[byte] = (unsigned char)(a[byte] & ~(1 << bit));
-        r |= a[byte] & (1 << bit);
+        { unsigned char c = a[byte]; r |= c & (1 << bit); }
     }
     return r;
 }
@@ -478,7 +497,7 @@ extern "C" long fn_800FA8AC(SKL* s, unsigned long idx, long flags, unsigned long
 
 // Recomputes each slot's matrix relative to the key object (key, or the first list entry when 0) and pushes it
 // into the slot with SetMatrixInit / RestoreMatrixFromInit. Entries that carry a link record get the composed matrix.
-// NONMATCHING: 98% register allocation of the loop locals (logic verified)
+// NONMATCHING: 98% saved registers of n/i/key/m are rotated against the target (logic verified)
 extern "C" void fn_800FAA08(SKL* s, MTH_tt_TrMatrix* m, void* key, OBJ* o) {
     unsigned long n = s->u30;
     if (n == 0) return;
@@ -521,69 +540,73 @@ extern "C" void fn_800FAB78() {}
 
 // Deleting destructor of K3D_BasicGraphicInstance: returns the record to its pool (0xB8 records, free list by index),
 // and when the pool empties releases its block (heap free + pool-set removal). Live records of the pool are vdel(-1)ed.
-// NONMATCHING: 92% register allocation and loop-reload layout (logic verified)
+// NONMATCHING: 99% scratch registers of the pool record pointer and the flag/next-link are swapped (logic verified)
+// operator delete body of K3D_BasicGraphicInstance (inlined into the deleting destructor; its `return` leaves the destructor body)
+static inline __attribute__((always_inline)) void K3D_BGI_Free(void* self) {
+    SKL_PoolSet* ps = lbl_8054DE48;
+    for (unsigned long i = 0; i < ps->u4; i++) {
+        unsigned long hd;
+        SKL_Pool* pl;
+        unsigned long idx;
+        long flag;
+        pl = (SKL_Pool*)ps->p0[i];
+        idx = (unsigned long)((char*)self - pl->base) / 0xB8;
+        if (idx < pl->u4) {
+            hd = pl->head;
+            if (hd == 0xFFFFFFFF || idx < hd) {
+                *(unsigned long*)(pl->base + idx * 0xB8) = hd;
+                pl->head = idx;
+            } else {
+                unsigned long cur = hd;
+                unsigned long nxt = *(unsigned long*)(pl->base + cur * 0xB8);
+                while (nxt != 0xFFFFFFFF && nxt < idx) {
+                    cur = nxt;
+                    nxt = *(unsigned long*)(pl->base + cur * 0xB8);
+                }
+                *(unsigned long*)(pl->base + cur * 0xB8) = idx;
+                *(unsigned long*)(pl->base + idx * 0xB8) = nxt;
+            }
+            flag = 1;
+            pl->count = pl->count - 1;
+        } else {
+            flag = 0;
+        }
+        if (flag != 0) {
+            if (pl->count == 0) {
+                SKL_Pool* p24 = (SKL_Pool*)ps->p0[i];
+                if (p24 != 0 && p24->count != 0) {
+                    unsigned long hd = p24->head;
+                    unsigned long k, o2;
+                    for (k = 0, o2 = 0; k < p24->u4; k++, o2 += 0xB8) {
+                        if (hd == 0xFFFFFFFF || k < hd) {
+                            ((K3D_BasicGraphicInstance*)(p24->base + o2))->vdel(-1);
+                        } else {
+                            hd = *(unsigned long*)(p24->base + hd * 0xB8);
+                        }
+                    }
+                    p24->head = 0;
+                    p24->count = 0;
+                }
+                fn_800403C4(lbl_804A807C, ps->p0[i]);
+                unsigned long last = ps->u4 - 1;
+                if (i != last) memcpy(&ps->p0[i], &ps->p0[last], 4);
+                fn_800F8B4C(ps, ps->u4 - 1);
+            }
+            return;
+        }
+    }
+    fn_800068C0(lbl_8044CBB8);
+}
 extern "C" void* __dt__24K3D_BasicGraphicInstanceFv(void* self, short del) {
     if (self != 0) {
         __dt__19K3D_GraphicInstanceFv(self, 0);
-        if (del > 0) {
-            SKL_PoolSet* ps = lbl_8054DE48;
-            for (unsigned long i = 0; i < ps->u4; i++) {
-                SKL_Pool* pl = (SKL_Pool*)ps->p0[i];
-                char* base = pl->base;
-                unsigned long idx = (unsigned long)((char*)self - base) / 0xB8;
-                long flag = 0;
-                if (idx < pl->u4) {
-                    unsigned long hd = pl->head;
-                    if (hd == 0xFFFFFFFF || idx < hd) {
-                        *(unsigned long*)(base + idx * 0xB8) = hd;
-                        pl->head = idx;
-                    } else {
-                        unsigned long cur = hd;
-                        unsigned long nxt = *(unsigned long*)(base + cur * 0xB8);
-                        while (nxt != 0xFFFFFFFF && nxt < idx) {
-                            cur = nxt;
-                            nxt = *(unsigned long*)(base + cur * 0xB8);
-                        }
-                        *(unsigned long*)(base + cur * 0xB8) = idx;
-                        *(unsigned long*)(base + idx * 0xB8) = nxt;
-                    }
-                    flag = 1;
-                    pl->count = pl->count - 1;
-                }
-                if (flag != 0) {
-                    if (pl->count == 0) {
-                        SKL_Pool* p24 = (SKL_Pool*)ps->p0[i];
-                        if (p24 != 0 && p24->count != 0) {
-                            unsigned long hd = p24->head;
-                            unsigned long o2 = 0;
-                            for (unsigned long k = 0; k < p24->u4; k++) {
-                                if (hd == 0xFFFFFFFF || k < hd) {
-                                    ((K3D_BasicGraphicInstance*)(p24->base + o2))->vdel(-1);
-                                } else {
-                                    hd = *(unsigned long*)(p24->base + hd * 0xB8);
-                                }
-                                o2 += 0xB8;
-                            }
-                            p24->head = 0;
-                            p24->count = 0;
-                        }
-                        fn_800403C4(lbl_804A807C, ps->p0[i]);
-                        unsigned long last = ps->u4 - 1;
-                        if (i != last) memcpy(&ps->p0[i], &ps->p0[last], 4);
-                        fn_800F8B4C(ps, ps->u4 - 1);
-                    }
-                    return self;
-                }
-            }
-            fn_800068C0(lbl_8044CBB8);
-        }
+        if (del > 0) K3D_BGI_Free(self);
     }
     return self;
 }
 
 // LOA callback for a skeleton load: reads the skeleton block from the loader cursor, fills the header fields,
 // the box and the per-level bytes; returns the skeleton, or 0 when the load fails.
-// NONMATCHING: 97% three extra li r7,0 (4-arg calls through a 5-arg prototype) and register choice of the hook call
 void* SKL::p_Callback_LoadSKL(LOA_tt_Ref* r) {
     LOA_Ref_* ref = (LOA_Ref_*)r;
     MEM_M_PushExt(1);
@@ -604,7 +627,7 @@ void* SKL::p_Callback_LoadSKL(LOA_tt_Ref* r) {
     unsigned long u4o = r31->u4;
     r31->u4 = (u4o & 0xFFFF & ~0x80000) | (u4o & 0x80000);
     r31->u4 |= 0x20000;
-    unsigned long h = fn_8002CCDC(&spC, 2, 0, 0, u4o);
+    unsigned long h = fn_8002CCDC(&spC, 2, 0, 0);
     if (h != 0) {
         OBJ* p = ref->p8;
         void* v6 = p != 0 ? *(void**)((char*)p + 0x80) : 0;
@@ -616,13 +639,13 @@ void* SKL::p_Callback_LoadSKL(LOA_tt_Ref* r) {
         SKL_Sub* r27 = w->x4;
         spC = MTH_pu8_LoadBoxFromBuffer((MTH_tt_Box*)sp10, spC);
         r27->u8 |= 0x10000;
-        r27->x4->f10(r27, sp10);
+        r27->SetBox(sp10);
     }
     if (r31->h8 > 2) {
-        r31->u6C = fn_8002CCDC(&spC, 2, 0, 0, 0);
-        unsigned long cnt = fn_8002CCDC(&spC, 2, 0, 0, 0);
+        r31->u6C = fn_8002CCDC(&spC, 2, 0, 0);
+        unsigned long cnt = fn_8002CCDC(&spC, 2, 0, 0);
         for (unsigned long i = 0; i < cnt; i++) {
-            r31->b74[i] = (unsigned char)fn_8002CCDC(&spC, 2, 0, 0, 0);
+            r31->b74[i] = (unsigned char)fn_8002CCDC(&spC, 2, 0, 0);
             r31->p7c[i] = 0;
         }
     }
@@ -631,7 +654,6 @@ void* SKL::p_Callback_LoadSKL(LOA_tt_Ref* r) {
     return r31;
 }
 
-// NONMATCHING: 99% register allocation around the MEM_M push/pop calls
 long SKL::Load(OBJ* o, unsigned long u, void** pp) {
     MEM_M_PushExt(1);
     fn_800312A4(u, pp, &SKL::p_Callback_LoadSKL, o, 0);
@@ -640,7 +662,6 @@ long SKL::Load(OBJ* o, unsigned long u, void** pp) {
 }
 
 // Rebuilds the channel tables from the list (p20): p50[channel] = entry object, p54[channel] = matching slot index.
-// NONMATCHING: 99% register allocation of the table loops (logic verified)
 extern "C" void fn_800FAFFC(SKL* s) {
     fn_800403C4(lbl_804A807C, s->p50);
     s->u4c = 0;
@@ -663,9 +684,10 @@ extern "C" void fn_800FAFFC(SKL* s) {
         s->p54 = fn_800400DC(lbl_804A807C, s->u4c * 4, 1);
         memset_generic(s->p54, -1, s->u4c * 4);
         for (unsigned long i = 0; i < s->u4c; i++) {
+            unsigned long k;
             void* r8 = ((void**)s->p50)[i];
             if (r8 != 0) {
-                unsigned long k = 0;
+                k = 0;
                 for (; k < n; k++) {
                     void* o = *(void**)(s->p20->base + k * s->p20->stride);
                     if (o != 0 && o == r8) break;
