@@ -322,5 +322,11 @@ Try these first on a function whose diff is "same instructions, other registers 
 - **Symbol-table cases, not source problems.** A function that already compiles to the target's instructions but is
   4 bytes longer than its symbol (the next symbol is a 4-byte `blr`), one that differs only by a vtable or data label
   name, or a static initialiser merged with a following inline constructor: leave the source alone and report it.
+- **Script-native handle lookup.** Natives stuck at 90-92% on the prologue that reads `lbl_8054DDF0` + 0x2380C and calls
+  `fn_80076DE4` need `extern void* lbl_8054DDF0, lbl_8054DD84` (not `char*`) and
+  `unsigned long fn_80076DE4(void* universe, void* table, unsigned short type, unsigned long index)`; the macro body is in
+  `render_801ABEE8.cpp` and `VIS_8010A178.cpp`. An `unsigned long` type parameter gives the other `addis` register and the
+  other shift/mask order (`VIS_80109354.cpp`: 4 -> 22 of 22 exact from this declaration).
+- **Range tests** that the target keeps as two signed compares: constant on the left (`'A' <= c && 'Z' >= c`).
 
 Per-packet notes of this sweep: `build/tmp/lead/notes/`.
