@@ -18,9 +18,9 @@ struct TBL_LoaRef { unsigned long w0; unsigned long w4; void* p8; };
 
 #define TBL_SND_MGR (*(void**)(lbl_8054E004 + 0x9cc))
 
-extern char* lbl_8054DD84;
+extern void* lbl_8054DD84;
 extern char* lbl_8054DD80;
-extern char* lbl_8054DDF0;
+extern void* lbl_8054DDF0;
 extern char* lbl_8054E004;
 extern void** lbl_8054DE1C;
 extern long lbl_8054DE20;
@@ -32,7 +32,7 @@ extern "C" long fn_8007E2C0(void);
 extern "C" void fn_8007E434(long);
 extern "C" void SetValue__27SLib_sound_variable_managerFPvUlUl(void* self, void* p, unsigned long a, unsigned long b);
 extern "C" unsigned long u_GetValueKey__27SLib_sound_variable_managerFPCvUl(void* self, const void* p, unsigned long k);
-extern "C" unsigned long fn_80076DE4(char* universe, char* p, unsigned long kind, unsigned long id);
+extern "C" unsigned long fn_80076DE4(void* universe, void* table, unsigned short type, unsigned long index);   // ViD::po_ModifierGetByType
 extern "C" void* fn_80097208(void* root, unsigned long i);
 extern "C" void fn_80120F20(void* self);
 extern "C" void fn_80120F5C(void* self, unsigned long a, unsigned long b);
@@ -81,7 +81,6 @@ extern "C" void* fn_80098C90(TBO* self) {
 }
 
 // ---- b_GetAABox__3TBOFP10MTH_tt_BoxUl
-// NONMATCHING: 95.1% pop-of-counters load order and the unused-ptr load order differ (logic verified)
 MTH_tt_Box* TBO::b_GetAABox(MTH_tt_Box* unused, unsigned long unused2) {
     long bytes = lbl_8054DE20 - 4;
     lbl_8054DE20 = bytes;
@@ -90,10 +89,10 @@ MTH_tt_Box* TBO::b_GetAABox(MTH_tt_Box* unused, unsigned long unused2) {
     unsigned long x = *(unsigned long*)lbl_8054DE1C[cnt];
     if (x & 1) {
         if (x & 0x10000) {
-            x = fn_80076DE4(lbl_8054DD84, *(char**)(lbl_8054DD84 + 0xc) + 0x18, (x & 0xffff0000) >> 17,
+            x = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DD84 + 0xc) + 0x18, (x & 0xffff0000) >> 17,
                             (unsigned short)((x & 0xffff) >> 1));
         } else {
-            x = fn_80076DE4(lbl_8054DD84, *(char**)(lbl_8054DDF0 + 0x23804) + 0x2c, (x & 0xffff0000) >> 17,
+            x = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DDF0 + 0x23804) + 0x2c, (x & 0xffff0000) >> 17,
                             (unsigned short)((x & 0xffff) >> 1));
         }
     }
@@ -134,39 +133,13 @@ extern "C" void* fn_80098E98(TBO* self) {
     return (char*)self + 4;
 }
 
-// ---- 80098EC8 (constructor; defined after its caller fn_80098F24 so the caller does not inline it)
+// ---- 80098EC8 / 80098F24 are defined at the end of the file (after their callers, so the callers do not inline them)
 extern "C" void* fn_80098EC8(void* self);
-
-// ---- 80098F24
-// NONMATCHING: 96.1% allocation-path branch layout (beq to alloc block, b to store)
-extern "C" void* fn_80098F24(void* parent, void* obj) {
-    if (obj != 0) {
-    } else {
-        void* st = fn_80007368(lbl_804A807C);
-        obj = fn_800400DC(lbl_804A807C, 0x34, *(void**)((char*)st + 0x24));
-        if (obj != 0) {
-            obj = fn_80098EC8(obj);
-        }
-    }
-    ((TBL_Node*)obj)->parent = parent;
-    return obj;
-}
+extern "C" void* fn_80098F24(void* parent, void* obj);
 
 // ---- 80098F94
 extern "C" void* fn_80098F94(void* self, void* parent, void* obj) {
     return fn_80098F24(parent, obj);
-}
-
-extern "C" void* fn_80098EC8(void* self) {
-    fn_80120F20(self);
-    *(void**)self = (void*)lbl_8044A740;
-    *(unsigned short*)((char*)self + 0xa) = 7;
-    ((TBL_Node*)self)->f28 = 0;
-    ((TBL_Node*)self)->f2c = 0;
-    ((TBL_Node*)self)->map = 0;
-    ((TBL_Node*)self)->shape = 0;
-    ((TBL_Node*)self)->tree = 0;
-    return self;
 }
 
 // ---- 80098FA0 (free a shape model)
@@ -337,11 +310,11 @@ extern "C" void fn_80099458(TBO* self, unsigned long a, unsigned long b, unsigne
 }
 
 // ---- 80099518 (index of key in the map's ushort table, or -1)
-// NONMATCHING: 99.4% compare operand order / register choice (logic verified)
 extern "C" long fn_80099518(TBO* self, unsigned long key) {
     TBL_Map2* map = ((TBL_Node*)self)->map;
     for (unsigned long i = 0; i < map->tableCount; i++) {
-        if (key == map->table[i]) {
+        unsigned long v = map->table[i];
+        if (v == key) {
             return i;
         }
     }
@@ -349,13 +322,13 @@ extern "C" long fn_80099518(TBO* self, unsigned long key) {
 }
 
 // ---- 80099558 (apply the shape group a to the render tree; a == 0 resets all)
-// NONMATCHING: 97.8% loop register assignment in the item loop (logic verified)
 extern "C" void fn_80099558(TBO* self, long a) {
     TBL_Node* n = (TBL_Node*)self;
+    unsigned long j;   // one induction variable for both loops (same register in the target)
     if (n->tree != 0) {
         if (n->shape != 0 && n->shape->groups != 0) {
             if (a == 0 || n->shape->groups[a - 1].kind == 1) {
-                for (unsigned long j = 0; j < n->tree->count; j++) {
+                for (j = 0; j < n->tree->count; j++) {
                     void* o = (void*)*(unsigned long*)(n->tree->arr + j * n->tree->stride);
                     if (o != 0) {
                         fn_800992C0(self, o, 0, 0, 0);
@@ -366,15 +339,15 @@ extern "C" void fn_80099558(TBO* self, long a) {
                 if (n->tree->tab != 0) {
                     memset_generic(n->tree->tab, -1, n->tree->count4c * 4);
                 }
+                j = 0;
                 TBL_GroupM* g = &n->shape->groups[a - 1];
-                unsigned long j2 = 0;
-                for (; j2 < g->count; j2++) {
-                    TBL_ItemM* it = &g->items[j2];
+                for (; j < g->count; j++) {
+                    TBL_ItemM* it = &g->items[j];
                     void* obj = fn_800852EC(n->tree, it->id);
                     if (obj != 0) {
                         unsigned long v = 0;
                         if (it->key != 0xffffffff) {
-                            long idx = fn_80099518(self, it->key);
+                            unsigned long idx = fn_80099518(self, it->key);
                             if (idx != -1) {
                                 v = *(unsigned long*)(n->map->base + idx * n->map->stride);
                             }
@@ -419,7 +392,6 @@ extern "C" void fn_80099774(TBO* self, long b) {
 }
 
 // ---- 800997E8 (load a shape model from the handle; LOA callback)
-// NONMATCHING: 99.5% register allocation in the group/item loops (logic verified)
 extern "C" void* fn_800997E8(unsigned long handle) {
     void* spC;
     unsigned long sp8;
@@ -440,6 +412,7 @@ extern "C" void* fn_800997E8(unsigned long handle) {
     if (p->groupCount != 0) {
         p->groups = (TBL_GroupM*)fn_8001CBD8(lbl_804A807C, p->groupCount * 12);
         for (unsigned long i = 0; i < p->groupCount; i++) {
+            unsigned long k;
             TBL_GroupM* g = &p->groups[i];
             memset(g, 0, 0xc);
             fn_8002D720(0, &spC, 0x40, 3, 0);
@@ -450,7 +423,7 @@ extern "C" void* fn_800997E8(unsigned long handle) {
             g->count = fn_8002CCDC(&spC, 2, 0, 0);
             if (g->count != 0) {
                 g->items = (TBL_ItemM*)fn_8001CBD8(lbl_804A807C, g->count * 12);
-                for (unsigned long k = 0; k < g->count; k++) {
+                for (k = 0; k < g->count; k++) {
                     TBL_ItemM* it = &g->items[k];
                     it->id = (unsigned short)fn_8002CCDC(&spC, 2, 0, 0);
                     it->mode = fn_8002CCDC(&spC, 2, 0, 0);
@@ -490,4 +463,34 @@ extern "C" void* fn_80099A0C(TBL_LoaRef* ref) {
     ((TBL_Node*)o)->f2c = fn_8002CCDC(&spC, 2, 0, 0);
     fn_801217E8(o, ref->w4);
     return o;
+}
+
+// ---- 80098EC8 (constructor)
+extern "C" void* fn_80098EC8(void* self) {
+    fn_80120F20(self);
+    *(void**)self = (void*)lbl_8044A740;
+    *(unsigned short*)((char*)self + 0xa) = 7;
+    ((TBL_Node*)self)->f28 = 0;
+    ((TBL_Node*)self)->f2c = 0;
+    ((TBL_Node*)self)->map = 0;
+    ((TBL_Node*)self)->shape = 0;
+    ((TBL_Node*)self)->tree = 0;
+    return self;
+}
+
+// ---- 80098F24
+// The early return of the allocate-if-null step is inlined in the target (beq over a b to the store): a forced-inline helper.
+inline __attribute__((always_inline)) void* TBL_GetNode(void* obj) {
+    if (obj != 0) return obj;
+    void* st = fn_80007368(lbl_804A807C);
+    obj = fn_800400DC(lbl_804A807C, 0x34, *(void**)((char*)st + 0x24));
+    if (obj != 0) {
+        obj = fn_80098EC8(obj);
+    }
+    return obj;
+}
+extern "C" void* fn_80098F24(void* parent, void* obj) {
+    obj = TBL_GetNode(obj);
+    ((TBL_Node*)obj)->parent = parent;
+    return obj;
 }

@@ -9,6 +9,12 @@
 // Script-VM handle globals as in ACT_8008DB5C.cpp (lbl_8054DDF0 + 0x2380C / 0x23810 / 0x23804).
 #include "LyN/lyn.h"                        // MTH_tt_Vector3, MTH_tt_Matrix44, MTH_M_VecCopy
 
+// Paired-single vector copy through compiler-allocated FPRs (plain C: *d = *s). Unlike MTH_M_VecCopy it does not pin f0,
+// so the surrounding float code keeps f0 like the original.
+#define ZDE_VecCopy(d, s) { register MTH_tt_Vector3* _d = (d); register const MTH_tt_Vector3* _s = (s); register float _a; asm { psq_l _a, 0(_s), 0, 0; psq_st _a, 0(_d), 0, 0; psq_l _a, 8(_s), 1, 0; psq_st _a, 8(_d), 1, 0 } }
+// Same, with a caller-declared temporary (one `register float` per function keeps the copies in order).
+#define ZDE_VecCopyT(t, d, s) { register MTH_tt_Vector3* _d = (d); register const MTH_tt_Vector3* _s = (s); asm { psq_l t, 0(_s), 0, 0; psq_st t, 0(_d), 0, 0; psq_l t, 8(_s), 1, 0; psq_st t, 8(_d), 1, 0 } }
+
 #define ZPTR(p, o)   ((char*)(p) + (o))
 #define ZPTRAT(p, o) (*(char**)((char*)(p) + (o)))
 #define ZU8(p, o)    (*(unsigned char*)((char*)(p) + (o)))
@@ -169,16 +175,15 @@ long ZDE::b_GetOOBox(MTH_tt_Box* out) {
 }
 
 // ---- 0x8010CB34: ZDE::b_GetAABox(MTH_tt_Box*, unsigned long): box from the SnP reference, moved by the owner position
-inline const MTH_tt_Vector3* ZDE_OwnerPos80(char* m) { return (const MTH_tt_Vector3*)(m + 0x80); }
-// NONMATCHING: 93.6% owner-matrix argument: target adds 0x80 straight to the call result, we copy it to a temporary first
+inline const MTH_tt_Vector3* ZDE_OwnerPos80(char* owner) { return (const MTH_tt_Vector3*)(fn_8006D108(owner, 1, 1) + 0x80); }
 long ZDE::b_GetAABox(MTH_tt_Box* out, unsigned long flag) {
     if (flag != 0) return 0;
     if (ZPTRAT((char*)this, 0x20) == 0) return 0;
     fn_8010C9D4(this);
     MTH_M_VecCopy(&out->lo, (const MTH_tt_Vector3*)(ZPTRAT((char*)this, 0x20) + 0x14));
-    MTH_Vec3Add(&out->lo, &out->lo, ZDE_OwnerPos80(fn_8006D108(ZPTRAT((char*)this, 0x18), 1, 1)));
+    MTH_Vec3Add(&out->lo, &out->lo, ZDE_OwnerPos80(ZPTRAT((char*)this, 0x18)));
     MTH_M_VecCopy(&out->hi, (const MTH_tt_Vector3*)(ZPTRAT((char*)this, 0x20) + 0x20));
-    MTH_Vec3Add(&out->hi, &out->hi, ZDE_OwnerPos80(fn_8006D108(ZPTRAT((char*)this, 0x18), 1, 1)));
+    MTH_Vec3Add(&out->hi, &out->hi, ZDE_OwnerPos80(ZPTRAT((char*)this, 0x18)));
     return 1;
 }
 
@@ -200,15 +205,13 @@ extern "C" void fn_8010CBFC(ZDE* self, const MTH_tt_Vector3* v) {
 
 // ---- 0x8010CCB4: center in world space: the stored center, transformed by the owner matrix
 // (the matrix is applied at +0x40 when the flag bit 0 is set and at +0 otherwise)
-// NONMATCHING: 93% register allocation around the matrix/vector calls
 extern "C" void fn_8010CCB4(ZDE* self, MTH_tt_Vector3* v) {
     char* s = (char*)self;
     fn_8010CC58(self, v);
     if (ZU8(s, 0x26) & 1) {
         char* m = fn_8006D108(ZPTRAT(s, 0x18), 1, 1);
         MTH_Matrix44Vec3TransformEqual(v, (const MTH_tt_Matrix44*)(m + 0x40));
-        m = fn_8006D108(ZPTRAT(s, 0x18), 1, 1);
-        MTH_Vec3Add(v, v, (const MTH_tt_Vector3*)(m + 0x80));
+        MTH_Vec3Add(v, v, ZDE_OwnerPos80(ZPTRAT(s, 0x18)));
     } else {
         char* m = fn_8006D108(ZPTRAT(s, 0x18), 1, 1);
         MTH_Matrix44Vec3TransformEqual(v, (const MTH_tt_Matrix44*)m);
@@ -257,51 +260,45 @@ extern "C" void fn_8010CE4C(void) {
 }
 
 // ---- 0x8010CE50: box modes store lo/hi; sphere mode stores the radius (a.x)
-// NONMATCHING: 99.4% register choice for the sphere radius load
 extern "C" void fn_8010CE50(ZDE* self, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b) {
     char* s = (char*)self;
+    register float t;
     unsigned long mode = ZU8(s, 0x25);
     if (mode - 1 > 1) {
         if (mode == 0) ZF32(s, 0x40) = a->x;
     } else {
-        MTH_M_VecCopy((MTH_tt_Vector3*)ZPTR(s, 0x40), a);
-        MTH_M_VecCopy((MTH_tt_Vector3*)ZPTR(s, 0x4c), b);
+        ZDE_VecCopyT(t, (MTH_tt_Vector3*)ZPTR(s, 0x40), a);
+        ZDE_VecCopyT(t, (MTH_tt_Vector3*)ZPTR(s, 0x4c), b);
     }
 }
 
 // ---- 0x8010CE98: out = lo (box modes), or (radius, 0, 0) for the sphere
-// NONMATCHING: 98.7% constant load order in the sphere-radius fill
 extern "C" void fn_8010CE98(ZDE* self, MTH_tt_Vector3* out) {
     char* s = (char*)self;
     unsigned long mode = ZU8(s, 0x25);
     if (mode - 1 > 1) {
         if (mode == 0) {
-            float r = ZF32(s, 0x40);
-            float z = lbl_8054F060;
-            out->x = r;
-            out->z = z;
-            out->y = z;
+            out->x = ZF32(s, 0x40);
+            out->z = 0.0f;
+            out->y = 0.0f;
         }
     } else {
-        MTH_M_VecCopy(out, (const MTH_tt_Vector3*)ZPTR(s, 0x40));
+        ZDE_VecCopy(out, (const MTH_tt_Vector3*)ZPTR(s, 0x40));
     }
 }
 
 // ---- 0x8010CEDC: out = hi (box modes), or (radius, 0, 0) for the sphere
-// NONMATCHING: 98.7% constant load order in the sphere-radius fill
 extern "C" void fn_8010CEDC(ZDE* self, MTH_tt_Vector3* out) {
     char* s = (char*)self;
     unsigned long mode = ZU8(s, 0x25);
     if (mode - 1 > 1) {
         if (mode == 0) {
-            float r = ZF32(s, 0x40);
-            float z = lbl_8054F060;
-            out->x = r;
-            out->z = z;
-            out->y = z;
+            out->x = ZF32(s, 0x40);
+            out->z = 0.0f;
+            out->y = 0.0f;
         }
     } else {
-        MTH_M_VecCopy(out, (const MTH_tt_Vector3*)ZPTR(s, 0x4c));
+        ZDE_VecCopy(out, (const MTH_tt_Vector3*)ZPTR(s, 0x4c));
     }
 }
 
@@ -320,8 +317,9 @@ extern "C" unsigned long fn_8010CF48(void) {
     return 0x10;
 }
 
+inline const MTH_tt_Vector3* ZDE_OldPos80(OBJ* o) { return (const MTH_tt_Vector3*)(o->pt_GetMatrixOld() + 0x80); }
 // ---- 0x8010CF50: ZDE::RegisterToSnPIfApplyable(): registers the zone in the SnP when the owner is applicable
-// NONMATCHING: 93.9% owner pointer in r29 (target r30); b_OBJCanApply gets an unset r5 in the target, passed as an uninitialized argument here
+// Note: the original passes whatever r5 holds to b_OBJCanApply (never set here); 'unset' is an uninitialised argument on purpose.
 long ZDE::RegisterToSnPIfApplyable() {
     char* s = (char*)this;
     char* obj;
@@ -334,10 +332,9 @@ long ZDE::RegisterToSnPIfApplyable() {
         obj = ZPTRAT(s, 0x18);
         if (ZU32(obj, 0x18) & 0x08000000) fn_801109FC(obj, 1, 1);
         ((SnP_Reference*)ZPTRAT(s, 0x20))->SetPosOffset((const MTH_tt_Vector3*)(*(char**)obj + 0x80));
-        ((SnP_Reference*)ZPTRAT(s, 0x20))->SetOldPosOffset((const MTH_tt_Vector3*)(((OBJ*)ZPTRAT(s, 0x18))->pt_GetMatrixOld() + 0x80));
-        char* ref = ZPTRAT(s, 0x20);
-        *(char**)ref = ZPTRAT(s, 0x18);
-        *((char**)ref + 1) = s;
+        ((SnP_Reference*)ZPTRAT(s, 0x20))->SetOldPosOffset(ZDE_OldPos80((OBJ*)ZPTRAT(s, 0x18)));
+        *(char**)ZPTRAT(s, 0x20) = ZPTRAT(s, 0x18);
+        *((char**)ZPTRAT(s, 0x20) + 1) = s;
         result = 1;
     }
     if (!applies) {
@@ -352,7 +349,6 @@ long ZDE::RegisterToSnPIfApplyable() {
 }
 
 // ---- 0x8010D058: mirrors the box (modes 1, 2) or the sphere center (mode 0) by the axis bits of a ^ b
-// NONMATCHING: 95.5% register allocation of the axis-swap temporaries
 extern "C" long fn_8010D058(ZDE* self, unsigned long a, unsigned long b) {
     char* s = (char*)self;
     unsigned long mode = ZU8(s, 0x25);
@@ -362,23 +358,29 @@ extern "C" long fn_8010D058(ZDE* self, unsigned long a, unsigned long b) {
             if ((a ^ (b & 0x20000000)) != 0) ZF32(s, 0x38) = -ZF32(s, 0x38);
             if ((a ^ (b & 0x40000000)) != 0) ZF32(s, 0x3c) = -ZF32(s, 0x3c);
         }
-        return 1;
-    }
-    unsigned long t = a ^ b;
-    if (t & 0x10000000) {
-        float hi = ZF32(s, 0x4c), lo = ZF32(s, 0x40);
-        ZF32(s, 0x40) = -hi;
-        ZF32(s, 0x4c) = -lo;
-    }
-    if (t & 0x20000000) {
-        float hi = ZF32(s, 0x50), lo = ZF32(s, 0x44);
-        ZF32(s, 0x44) = -hi;
-        ZF32(s, 0x50) = -lo;
-    }
-    if (t & 0x40000000) {
-        float hi = ZF32(s, 0x54), lo = ZF32(s, 0x48);
-        ZF32(s, 0x48) = -hi;
-        ZF32(s, 0x54) = -lo;
+    } else {
+        unsigned long t = a ^ b;
+        if (t & 0x10000000) {
+            float hi = ZF32(s, 0x4c), lo = ZF32(s, 0x40);
+            hi = -hi;
+            lo = -lo;
+            ZF32(s, 0x40) = hi;
+            ZF32(s, 0x4c) = lo;
+        }
+        if (t & 0x20000000) {
+            float hi = ZF32(s, 0x50), lo = ZF32(s, 0x44);
+            hi = -hi;
+            lo = -lo;
+            ZF32(s, 0x44) = hi;
+            ZF32(s, 0x50) = lo;
+        }
+        if (t & 0x40000000) {
+            float hi = ZF32(s, 0x54), lo = ZF32(s, 0x48);
+            hi = -hi;
+            lo = -lo;
+            ZF32(s, 0x48) = hi;
+            ZF32(s, 0x54) = lo;
+        }
     }
     return 1;
 }
@@ -389,14 +391,15 @@ extern "C" long fn_8010D140(ZDE* self) {
 }
 
 // ---- 0x8010D144: static load callback: reads one zone record and creates the ZDE (0 on failure)
-// NONMATCHING: 96.6% extra saved register for the cell-byte address (target 2 saved, we 3)
+struct ZDE_CellRec { char pad[0x24]; unsigned char cell; };   // SnP cell index, as a real member so its address is not shared
 ZDE* ZDE::p_Callback_LoadZDE(LOA_tt_Ref* ref) {
     char* r = (char*)ref;
     char* buf;
     unsigned long tmp;
-    buf = (char*)fn_8003101C(lbl_8054DD80, r, &tmp, 0, 0, -1);
+    buf = (char*)fn_8003101C(lbl_8054DD80, ref, &tmp, 0, 0, -1);
     if (buf == 0) return 0;
     ZDE* z = spo_GetNewZDEInstance((OBJ*)ZPTRAT(r, 0x8), 1, 0);
+    ZDE_CellRec* zr = (ZDE_CellRec*)z;
     buf = (char*)fn_801216E8(z, buf, ZU32(r, 0x4));
     if (buf == 0) {
         if (z != 0) z->vfDelete(1);
@@ -407,11 +410,11 @@ ZDE* ZDE::p_Callback_LoadZDE(LOA_tt_Ref* ref) {
         if ((unsigned char)bits != 0) {
             unsigned long i = 0;
             while ((bits & (1UL << i)) == 0) i++;
-            ZU8(z, 0x24) = (unsigned char)i;
+            zr->cell = (unsigned char)i;
         } else {
-            ZU8(z, 0x24) = 0;
+            zr->cell = 0;
         }
-        if (!(ZU8(z, 0x24) < *(unsigned long*)SnP_Manager::po_GetManager())) ZU8(z, 0x24) = 1;
+        if (!(zr->cell < *(unsigned long*)SnP_Manager::po_GetManager())) zr->cell = 1;
     }
     ZU8(z, 0x25) = fn_8002C964(&buf, 2, 0);
     if (ZU16(z, 0x8) == 1) {

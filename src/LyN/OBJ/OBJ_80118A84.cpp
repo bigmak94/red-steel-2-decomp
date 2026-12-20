@@ -191,15 +191,17 @@ float OBJ_SqrHorzDist_C(OBJ* a, OBJ* b) {
     return fn_8001B77C(&d);
 }
 
+// Vector copy through f1/f0 like the original (paired-single copy; plain C: *d = *s).
+#define OBJ_VecCopy(d, s) { register MTH_tt_Vector3* _d = (d); register const MTH_tt_Vector3* _s = (s); register float _b, _a; asm { psq_l _a, 0(_s), 0, 0; psq_l _b, 8(_s), 1, 0; psq_st _a, 0(_d), 0, 0; psq_st _b, 8(_d), 1, 0 } }
+
 // Orientation from a direction v and a blend s (1 = keep the current frame, 0 = orthogonalise fully): builds an
 // orthonormal 3x3 basis (columns) with Gram-Schmidt against the inverse-transformed direction, then sets the object's
 // rotation and keeps its translation (saved from the link's matrix before SetMatrix).
-// NONMATCHING: 96.2% register and scheduling order of the Gram-Schmidt float chain (logic verified, size 888).
 extern "C" void fn_80119008(OBJ* obj, MTH_tt_Vector3* v, float s) {
+    MTH_tt_Vector3 t, n, e, savedPos;
+    float dd;
     long hasLink = obj->link != 0;
-    MTH_tt_Vector3 savedPos;
-    if (hasLink) MTH_M_VecCopy(&savedPos, &obj->link->mat->pos);
-    MTH_tt_Vector3 n;
+    if (hasLink) OBJ_VecCopy(&savedPos, &obj->link->mat->pos);
     fn_80033584(&n, v);
     MTH_tt_TrMatrix m;
     MTH_tt_TrMatrix* w = fn_8006D108(obj, 1, 1);
@@ -208,29 +210,36 @@ extern "C" void fn_80119008(OBJ* obj, MTH_tt_Vector3* v, float s) {
     fn_80036CC0(&m.m0, &m.m1);
     MTH_tt_TrMatrix inv;
     MTH_TrMatrixInvert(&inv, &m);
-    MTH_tt_Vector3 t;
     MTH_Matrix44Vec3Transform(&t, &inv.m1, &n);
     MTH_tt_Matrix44 basis;
     MTH_Matrix44SetIdentity(&basis);
-    MTH_tt_Vector3 e;
 
     fn_80017540(&e, 1.0f, 0.0f, 0.0f);
-    float dd = MTH_f32_Vec3DotProduct(&t, &t);
-    MTH_Vec3AddScaleEqual(&e, &t, (MTH_f32_Vec3DotProduct(&e, &t) / dd) * (s - 1.0f));
+    dd = MTH_f32_Vec3DotProduct(&t, &t);
+    {
+        float q = MTH_f32_Vec3DotProduct(&e, &t) / dd;
+        MTH_Vec3AddScaleEqual(&e, &t, q * (s - 1.0f));
+    }
     basis.m[0][0] = e.x;
     basis.m[1][0] = e.y;
     basis.m[2][0] = e.z;
 
     fn_80017540(&e, 0.0f, 1.0f, 0.0f);
     dd = MTH_f32_Vec3DotProduct(&t, &t);
-    MTH_Vec3AddScaleEqual(&e, &t, (MTH_f32_Vec3DotProduct(&e, &t) / dd) * (s - 1.0f));
+    {
+        float q = MTH_f32_Vec3DotProduct(&e, &t) / dd;
+        MTH_Vec3AddScaleEqual(&e, &t, q * (s - 1.0f));
+    }
     basis.m[0][1] = e.x;
     basis.m[1][1] = e.y;
     basis.m[2][1] = e.z;
 
     fn_80017540(&e, 0.0f, 0.0f, 1.0f);
     dd = MTH_f32_Vec3DotProduct(&t, &t);
-    MTH_Vec3AddScaleEqual(&e, &t, (MTH_f32_Vec3DotProduct(&e, &t) / dd) * (s - 1.0f));
+    {
+        float q = MTH_f32_Vec3DotProduct(&e, &t) / dd;
+        MTH_Vec3AddScaleEqual(&e, &t, q * (s - 1.0f));
+    }
     basis.m[0][2] = e.x;
     basis.m[1][2] = e.y;
     basis.m[2][2] = e.z;
@@ -255,7 +264,7 @@ extern "C" void fn_80119008(OBJ* obj, MTH_tt_Vector3* v, float s) {
     MTH_tt_TrMatrix out;
     MTH_TrMatrixMul(&out, &nm, &m);
     obj->SetMatrix(&out, 1, 1);
-    if (hasLink) MTH_M_VecCopy(&obj->link->mat->pos, &savedPos);
+    if (hasLink) OBJ_VecCopy(&obj->link->mat->pos, &savedPos);
 }
 
 extern "C" char* fn_80119380(char* pc) {

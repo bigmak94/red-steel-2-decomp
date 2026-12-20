@@ -40,6 +40,11 @@ struct GRI_Owner {
     unsigned long flags18;           // 0x18
 };
 
+// Virtual interface of a GRI (slot 0 at vtable+8 = deleting destructor).
+struct GRI_VCall {
+    virtual void Delete(long flag);  // 0x08
+};
+
 // Loader record handed to fn_8017084C by the resource manager.
 struct GRI_Load {
     char pad0[4];
@@ -82,7 +87,7 @@ extern "C" void fn_8016E7A0(GRI* g, unsigned long ix, unsigned long iy);
 extern "C" unsigned long fn_8016B758(GRI* g);
 extern "C" GRI* fn_8016F3C0(long id, long flag);
 extern "C" long fn_8003101C(long loader, void* src, unsigned long* out, long a, long b, long c);
-extern "C" long fn_801216E8(void* node, long h);
+extern "C" long fn_801216E8(void* node, long cur, long h);     // cursor -> object stream (0 = failed)
 extern "C" void fn_801217E8(void* node, long h);
 extern "C" void fn_8002CE84(MTH_tt_Vector3* dst, void* cur, long a, long b);
 extern "C" float fn_8002CE54(void* cur, long a, long b);
@@ -97,9 +102,27 @@ extern "C" void fn_8002D720(void* dst, void* cur, long n, long a, long b);
 #define GRI_ERR_POS   "[GRI]ERR0008: No GRID found on specified position \n"
 #define GRI_ERR_OBJ   "[GRI]ERR0007: No GRID found on object's position \n"
 
+// Undo helpers of the cell walks: re-apply fn_8016FA34 in the opposite direction to the first k cells.
+// They were inlined helpers in the original (the negated-direction parameter copy decides the register
+// allocation of the three walks); signed count for the segment walks, unsigned for the rectangle walk.
+inline __attribute__((always_inline)) void GRI_UndoCellsL(GRI* g, MTH_tt_Vector3* ent, long k, long dir) {
+    long j;
+    dir = -dir;
+    for (j = 0; j < k; j++) {
+        fn_8016FA34(g, &ent[j], (signed char)dir);
+    }
+}
+
+inline __attribute__((always_inline)) void GRI_UndoCells(GRI* g, MTH_tt_Vector3* ent, unsigned long k, long dir) {
+    unsigned long j;
+    dir = -dir;
+    for (j = 0; j < k; j++) {
+        fn_8016FA34(g, &ent[j], (signed char)dir);
+    }
+}
+
 // ---- 0x801704C4: fills the cells of a segment (up to 20), tests each with fn_8016FA34 in direction dir,
 //      then the opposite direction for the cells already passed; returns 1 when every cell passed
-// NONMATCHING: 98.6% loop counter and negated direction take the other registers (logic verified)
 extern "C" long fn_801704C4(GRI* g, MTH_tt_Vector3* a, MTH_tt_Vector3* b, long dir, long c) {
     MTH_tt_Vector3 buf[20];
     long k;
@@ -112,17 +135,13 @@ extern "C" long fn_801704C4(GRI* g, MTH_tt_Vector3* a, MTH_tt_Vector3* b, long d
         k++;
     }
     if (k != n) {
-        long j;
-        for (j = 0; j < k; j++) {
-            fn_8016FA34(g, &buf[j], (signed char)-dir);
-        }
+        GRI_UndoCellsL(g, buf, k, dir);
         return 0;
     }
     return 1;
 }
 
 // ---- 0x8017057C: same walk as fn_801704C4 with the segment cells from fn_80170088
-// NONMATCHING: 98.6% loop counter and negated direction take the other registers (logic verified)
 extern "C" long fn_8017057C(GRI* g, MTH_tt_Vector3* a, MTH_tt_Vector3* b, long dir) {
     MTH_tt_Vector3 buf[20];
     long n = fn_80170088(g, a, b, dir, buf);
@@ -134,92 +153,91 @@ extern "C" long fn_8017057C(GRI* g, MTH_tt_Vector3* a, MTH_tt_Vector3* b, long d
         k++;
     }
     if (k != n) {
-        for (long j = 0; j < k; j++) {
-            fn_8016FA34(g, &buf[j], (signed char)-dir);
-        }
+        GRI_UndoCellsL(g, buf, k, dir);
         return 0;
     }
     return 1;
 }
 
-// ---- 0x80170634: every cell of the rectangle spanned by a and b (at most 200 cells), tested with fn_8016FA34
-// NONMATCHING: 73.1% corner floats marked volatile to force the stack spills of the target (reloads and frame differ); logic verified
+// ---- 0x80170634: every cell of the rectangle spanned by a and b (at most 200 cells), tested with fn_8016FA34;
+//      the corners are the grid cell indices of a and b plus the grid start, swapped into lo/hi order
 extern "C" long fn_80170634(GRI* g, MTH_tt_Vector3* a, MTH_tt_Vector3* b, long dir) {
     MTH_tt_Vector3 ent[200];
-    unsigned long ix0 = 0;
-    unsigned long iy0 = 0;
-    unsigned long ix1 = 0;
-    unsigned long iy1 = 0;
-    unsigned long n = 0;
-    unsigned long k = 0;
-    unsigned long j = 0;
-    volatile float minX;
-    volatile float maxX;
-    volatile float minY;
-    volatile float maxY;
+    MTH_tt_Vector3 lo;
+    MTH_tt_Vector3 hi;
+    unsigned long ix0;
+    unsigned long iy0;
+    unsigned long ix1;
+    unsigned long iy1;
+    unsigned long n;
+    unsigned long k;
     float x;
     float y;
 
     fn_8016B05C(g, a, &ix0, &iy0);
-    minX = (float)ix0 + g->startPos->x;
-    minY = (float)iy0 + g->startPos->y;
+    lo.x = (float)ix0 + g->startPos->x;
+    lo.y = (float)iy0 + g->startPos->y;
     fn_8016B05C(g, b, &ix1, &iy1);
-    maxX = (float)ix1 + g->startPos->x;
-    maxY = (float)iy1 + g->startPos->y;
+    hi.x = (float)ix1 + g->startPos->x;
+    hi.y = (float)iy1 + g->startPos->y;
 
-    if (minX > maxX) {
-        float t = minX;
-        minX = maxX;
-        maxX = t;
+    if (lo.x > hi.x) {
+        float t = hi.x;
+        hi.x = lo.x;
+        lo.x = t;
     }
-    if (minY > maxY) {
-        float t = minY;
-        minY = maxY;
-        maxY = t;
+    if (lo.y > hi.y) {
+        float t = hi.y;
+        hi.y = lo.y;
+        lo.y = t;
     }
 
-    for (x = minX; x <= maxX; x += g->cellSize) {
-        for (y = minY; y <= maxY; y += g->cellSize) {
+    n = 0;
+    for (x = lo.x; x <= hi.x; x += g->cellSize) {
+        for (y = lo.y; y <= hi.y; y += g->cellSize) {
             ent[n].x = x;
             ent[n].y = y;
-            ent[n].z = a->z;
-            n++;
+            ent[n++].z = a->z;
             if (n == 200) {
                 return 0;
             }
         }
     }
 
+    k = 0;
     while (k < n) {
         if (fn_8016FA34(g, &ent[k], (signed char)dir) == 0) {
             break;
         }
         k++;
     }
-    if (k == n) {
-        return 1;
-    }
-    dir = -dir;
-    for (j = 0; j < k; j++) {
-        fn_8016FA34(g, &ent[j], (signed char)dir);
-    }
-    return 0;
-}
-
-// ---- 0x8017084C: grid loader callback (read from the stream into a new GRI; m2c-derived, NONMATCHING)
-// NONMATCHING: 94.5% register allocation and one extra instruction in the record setup (logic verified)
-extern "C" void* fn_8017084C(void* arg0) {
-    GRI_Load* ld = (GRI_Load*)arg0;
-    unsigned long spC = 0;
-    GRI* g = fn_8016F3C0(ld->unk8, 0);
-    if (fn_8003101C(lbl_8054DD80, ld, &spC, 0, 0, -1) == 0) {
+    if (k != n) {
+        GRI_UndoCells(g, ent, k, dir);
         return 0;
     }
-    long st = fn_801216E8(g, ld->unk4);
+    return 1;
+}
+
+// ---- 0x8017084C: grid loader callback: opens the record (fn_8003101C), turns the cursor into the object
+//      stream (fn_801216E8, deletes the GRI on failure), reads the header and cell tables, sizes the buffers
+// NONMATCHING: 99.9% the byte-stream size takes r28 instead of r29 (logic verified)
+extern "C" void* fn_8017084C(void* arg0) {
+    GRI_Load* ld = (GRI_Load*)arg0;
+    unsigned long spC;
+    long st;
+    unsigned long* p;
+    unsigned long n;
+    long sz;
+    unsigned long i;
+    GRI* g = fn_8016F3C0(ld->unk8, 0);
+    st = fn_8003101C(lbl_8054DD80, ld, &spC, 0, 0, -1);
+    if (st == 0) {
+        return 0;
+    }
+    st = fn_801216E8(g, st, ld->unk4);
     if (st == 0) {
         if (g != 0) {
-            void (*vf)(GRI*, long) = *(void (**)(GRI*, long))((char*)g->vptr + 8);
-            vf(g, 1);
+            ((GRI_VCall*)g)->Delete(1);
         }
         return 0;
     }
@@ -241,24 +259,25 @@ extern "C" void* fn_8017084C(void* arg0) {
             g->flags04 |= 0x20;
         }
     }
-    long bytes = g->unitX * g->unitY * 4;
-    g->f24 = (unsigned long*)fn_800404E8(lbl_804A807C, g->f24, bytes);
-    g->f28 = (void**)fn_800404E8(lbl_804A807C, g->f28, bytes);
-    memset(g->f28, 0, bytes);
-    unsigned long cells = g->unitX * g->unitY;
-    for (unsigned long i = 0; i < cells; i++) {
-        g->f24[i] = fn_8002CCDC(&st, 2, 0, 0);
+    sz = g->unitX * g->unitY * 4;
+    g->f24 = (unsigned long*)fn_800404E8(lbl_804A807C, g->f24, sz);
+    g->f28 = (void**)fn_800404E8(lbl_804A807C, g->f28, sz);
+    memset(g->f28, 0, sz);
+    p = g->f24;
+    n = g->unitX * g->unitY;
+    for (i = 0; i < n; i++, p++) {
+        *p = fn_8002CCDC(&st, 2, 0, 0);
     }
-    long nb = fn_8002CCDC(&st, 2, 0, 0);
-    if (nb == 0) {
+    n = fn_8002CCDC(&st, 2, 0, 0);
+    if (n == 0) {
         g->f2c = (unsigned char*)fn_800404E8(lbl_804A807C, g->f2c, 4);
-        *g->f2c = 0;
+        *(unsigned long*)g->f2c = 0;
     } else {
-        g->f2c = (unsigned char*)fn_800404E8(lbl_804A807C, g->f2c, nb);
-        fn_8002D720(g->f2c, &st, nb, 2, 0);
+        g->f2c = (unsigned char*)fn_800404E8(lbl_804A807C, g->f2c, n);
+        fn_8002D720(g->f2c, &st, n, 2, 0);
     }
     g->f30 = (unsigned char*)fn_800404E8(lbl_804A807C, g->f30, fn_8016B758(g));
-    long sz = fn_8016B758(g) * 0xC;
+    sz = fn_8016B758(g) * 0xC;
     g->entries = (char*)fn_800404E8(lbl_804A807C, g->entries, sz);
     memset(g->entries, 0, sz);
     fn_801217E8(g, ld->unk4);
@@ -351,19 +370,24 @@ long GRID_SmoothWay_C(MTH_tt_Vector3* a, long b, long c) {
 }
 
 // ---- 0x80170E90: native, pops the SmoothWay arguments and pushes its result
-// NONMATCHING: 99.0% argument pop order register use (logic verified)
 extern "C" char* fn_80170E90(char* self) {
-    long c = fn_8007E2C0();
-    long b = fn_8007E2C0();
+    long b;
+    long c;
+    c = fn_8007E2C0();
+    b = fn_8007E2C0();
     MTH_tt_Vector3* v = fn_8007E678();
     fn_8007E434(GRID_SmoothWay_C(v, b, c));
     return self + 4;
 }
 
+// Zero test returned as a value (the target materialises it with mfcr / cntlzw before the branch).
+inline long GRI_IsZero(float f) { return !f; }
+
 // ---- 0x80170EE0: offset of a position from the object's translation, clamped to maxLen, normalised,
 //      then moved back to the object's translation and kept only when a grid contains it
-// NONMATCHING: 91.7% paired-single vector ops and the frsqrte Newton step follow CAM_800B4938 (GZone_DirNormalize);
-//      register binding of the operands differs (logic verified)
+//      The paired-single blocks are the engine's inlined MTH vector macros (same pattern as audio_801D64B0):
+//      C equivalent: out = p - t; if (|out| == 0) return; maxLen = min(|out|, maxLen), 1 if 0;
+//      l2 = dot(out, out); out *= (l2 != 0) ? rsqrt(l2) (one Newton step) : clear; out *= maxLen; out += t.
 extern "C" void fn_80170EE0(OBJ* o, MTH_tt_Vector3* p, float maxLen, MTH_tt_Vector3* out) {
     long g = fn_8016C154(p);
     if (g == 0) {
@@ -375,50 +399,53 @@ extern "C" void fn_80170EE0(OBJ* o, MTH_tt_Vector3* p, float maxLen, MTH_tt_Vect
         register MTH_tt_Vector3* _p = p;
         register MTH_tt_Vector3* _t = t;
         register MTH_tt_Vector3* _o = out;
+        register float d;
+        register float s;
         asm {
-            psq_l f1, 0(_p), 0, 0
-            psq_l f0, 0(_t), 0, 0
-            ps_sub f0, f1, f0
-            psq_st f0, 0(_o), 0, 0
-            psq_l f0, 8(_t), 1, 0
-            psq_l f1, 8(_p), 1, 0
-            ps_sub f0, f1, f0
-            psq_st f0, 8(_o), 1, 0
+            psq_l s, 0(_p), 0, 0
+            psq_l d, 0(_t), 0, 0
+            ps_sub d, s, d
+            psq_st d, 0(_o), 0, 0
+            psq_l d, 8(_t), 1, 0
+            psq_l s, 8(_p), 1, 0
+            ps_sub d, s, d
+            psq_st d, 8(_o), 1, 0
         }
     }
     float mag = PSVECMag(out);
-    if (mag == 0.0f) {
+    if (!mag) {
         return;
     }
     if (mag < maxLen) {
         maxLen = mag;
     }
-    if (maxLen == 0.0f) {
+    if (GRI_IsZero(maxLen)) {
         maxLen = 1.0f;
     }
     {
         register MTH_tt_Vector3* _o = out;
         register float sq;
+        register float v;
         asm {
-            psq_l f1, 0(_o), 0, 0
-            ps_mul f1, f1, f1
-            lfs f2, 8(_o)
-            ps_madd f2, f2, f2, f1
-            ps_sum0 sq, f2, f1, f1
+            psq_l sq, 0(_o), 0, 0
+            ps_mul sq, sq, sq
+            lfs v, 8(_o)
+            ps_madd v, v, v, sq
+            ps_sum0 v, v, sq, sq
         }
-        if (0.0f != sq) {
+        if (0.0f != v) {
+            register float three = 3.0f;
+            register float half = 0.5f;
+            register float k;
             register float r;
-            register float c05 = 0.5f;
-            register float c3 = 3.0f;
-            register float s;
             asm {
-                frsqrte r, sq
-                fmuls f2, r, r
-                fmuls f1, r, c05
-                fnmsubs f2, f2, sq, c3
-                fmuls s, f2, f1
+                frsqrte r, v
+                fmuls k, r, r
+                fmuls half, r, half
+                fnmsubs k, k, v, three
+                fmuls v, k, half
             }
-            fn_80015FD4(out, out, s);
+            fn_80015FD4(out, out, v);
         } else {
             out->z = 0.0f;
             out->y = 0.0f;
@@ -430,15 +457,18 @@ extern "C" void fn_80170EE0(OBJ* o, MTH_tt_Vector3* p, float maxLen, MTH_tt_Vect
     {
         register MTH_tt_Vector3* _o = out;
         register MTH_tt_Vector3* _t = t;
+        register float d;
+        register float z;
+        register float xy;
         asm {
-            psq_l f2, 0(_o), 0, 0
-            psq_l f0, 0(_t), 0, 0
-            ps_add f0, f2, f0
-            psq_st f0, 0(_o), 0, 0
-            psq_l f1, 8(_o), 1, 0
-            psq_l f0, 8(_t), 1, 0
-            ps_add f0, f1, f0
-            psq_st f0, 8(_o), 1, 0
+            psq_l xy, 0(_o), 0, 0
+            psq_l d, 0(_t), 0, 0
+            ps_add d, xy, d
+            psq_st d, 0(_o), 0, 0
+            psq_l z, 8(_o), 1, 0
+            psq_l d, 8(_t), 1, 0
+            ps_add d, z, d
+            psq_st d, 8(_o), 1, 0
         }
     }
     if (fn_8016B1F4((GRI*)g, out) == 0) {
@@ -460,18 +490,19 @@ extern "C" char* fn_80171084(char* self) {
 }
 
 // ---- 0x801710DC: marks the grids of every universe entry that contain the point (fn_8016E7A0 per cell)
-// NONMATCHING: 90.2% loop and branch layout differ by a few instructions (logic verified)
 extern "C" void fn_801710DC(MTH_tt_Vector3* p) {
     unsigned long i = 0;
+    unsigned long idx;
+    char* ent;
     while (i < *(unsigned long*)(lbl_8054DD84 + 0x10)) {
-        char* ent = *(char**)(lbl_8054DD84 + 0x18 + 4 * i);
+        ent = *(char**)(lbl_8054DD84 + 0x18 + 4 * i);
         if (ent != 0) {
-            unsigned long idx = u32_ModifierFindByType__3ViDFP8TOOarrayUsUl(lbl_8054DD84, ent + 0x18, 0x2c, 0xFFFFFFFF);
+            idx = u32_ModifierFindByType__3ViDFP8TOOarrayUsUl(lbl_8054DD84, ent + 0x18, 0x2c, 0xFFFFFFFF);
             while (idx != 0xFFFFFFFF) {
                 GRI* g = *(GRI**)(*(char**)(ent + 0x18) + idx * *(unsigned long*)(ent + 0x1c));
                 if (g != 0) {
-                    unsigned long ix = 0;
-                    unsigned long iy = 0;
+                    unsigned long ix;
+                    unsigned long iy;
                     fn_8016B05C(g, p, &ix, &iy);
                     fn_8016E7A0(g, ix, iy);
                 }
