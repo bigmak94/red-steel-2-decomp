@@ -134,16 +134,12 @@ public:
 };
 
 // ---- 0x801954AC ----
-// NONMATCHING: 96.9% branch layout around the 0x10 test (one instruction short)
 unsigned long* EVE::pu32_LoadSpecific(EVE_tt_ListTracks* lt, unsigned long* pu) {
     if (!(lt->flags8 & 0x20)) return pu;
     lt->flags8 &= ~0x20;
     SetSpecific(lt);
     if (lt->flags8 & 8) return pu;
-    if (lt->flags8 & 0x10) {
-    } else {
-        pu = pu32_LoadSpecific_Cinematic(lt, pu);
-    }
+    pu = (lt->flags8 & 0x10) ? pu : pu32_LoadSpecific_Cinematic(lt, pu);
     return pu;
 }
 
@@ -231,16 +227,16 @@ void EVE::AfterLoadingTrl(EVE_tt_ListTracks* lt) {
 }
 
 // ---- 0x80195810 ----
-// NONMATCHING: 99.0% register allocation in the group loops
 void EVE::AfterLoadingSpecific(EVE_tt_ListTracks* lt) {
+    EVE_tt_SignalTrack* st; unsigned long j, i;
     if (lt->flags8 & 2) {
-        for (unsigned long i = 0; i < lt->sig10->count4; i++) {
-            EVE_tt_SignalTrack* st = (EVE_tt_SignalTrack*)((char*)lt->sig10->items8 + i * 0x20);
-            for (unsigned long j = 0; j < st->count12; j++) {
+        for (i = 0; i < lt->sig10->count4; i++) {
+            st = &lt->sig10->items8[i];
+            for (j = 0; j < st->count12; j++) {
                 ResolveTrigger__3SCRFP15SCR_tt_Trigger_UlPc((char*)st->items10 + j * 0xe8, 0, 0);
             }
-            for (unsigned long k = 0; k < st->count14; k++) {
-                ResolveStock__3SCRFP13ViD_tt_Stock_UlPc((char*)st->items18 + k * 0x98, 0, 0);
+            for (j = 0; j < st->count14; j++) {
+                ResolveStock__3SCRFP13ViD_tt_Stock_UlPc((char*)st->items18 + j * 0x98, 0, 0);
             }
         }
     }
@@ -275,10 +271,12 @@ unsigned long* EVE::pu32_LoadListSignalTracks(unsigned long* cur, EVE_tt_ListSig
 }
 
 // ---- 0x80195A4C ----
-// NONMATCHING: 98.4% register allocation in the compaction loop
 unsigned long* EVE::pu32_LoadSignalTrack(unsigned long* cur, EVE_tt_SignalTrack& t) {
     unsigned long mode;
+    unsigned long size;
     unsigned long kept = 0;
+    unsigned long i;
+    unsigned long j;
     t.u0 = fn_8002CCDC(&cur, 2, 0, 0);
     mode = fn_8002CCDC(&cur, 2, 0, 0);
     if (mode >= 1000) {
@@ -294,8 +292,8 @@ unsigned long* EVE::pu32_LoadSignalTrack(unsigned long* cur, EVE_tt_SignalTrack&
         if (mode < 1000) {
             // Compaction: flagged entries are counted, the first `kept` entries are copied to a new block.
             // The asm reads offsets +0x8, +0xA and +0xE, past the 8-byte element: raw accessors.
-            unsigned long off = 0;
-            for (unsigned long i = 0; i < t.count4; i++, off += 8) {
+            unsigned long i, off;
+            for (i = 0, off = 0; i < t.count4; i++, off += 8) {
                 char* p = (char*)t.items8 + off;
                 if (U16AT(p, 6) != 0xFFFF) {
                     if (U16AT(p, 6) & 1) {
@@ -313,9 +311,10 @@ unsigned long* EVE::pu32_LoadSignalTrack(unsigned long* cur, EVE_tt_SignalTrack&
                     kept++;
                 }
             }
+            size = kept << 3;
+            EVE_tt_Signal* fresh = (EVE_tt_Signal*)EVE_Alloc(size);
             EVE_tt_Signal* old = t.items8;
-            EVE_tt_Signal* fresh = (EVE_tt_Signal*)EVE_Alloc(kept << 3);
-            memcpy(fresh, old, kept << 3);
+            memcpy(fresh, old, size);
             t.items8 = fresh;
             t.count4 = kept;
             EVE_Free(old);
@@ -327,8 +326,8 @@ unsigned long* EVE::pu32_LoadSignalTrack(unsigned long* cur, EVE_tt_SignalTrack&
         t.count14 = fn_8002CCDC(&cur, 2, 0, 0);
         if (t.count14 != 0) {
             t.items18 = (EVE_tt_Callback*)EVE_Alloc(t.count14 * 0x98);
-            for (unsigned long k = 0; k < t.count14; k++) {
-                cur = pu32_LoadCallback(cur, *(EVE_tt_Callback*)((char*)t.items18 + k * 0x98), mode);
+            for (i = 0; i < t.count14; i++) {
+                cur = pu32_LoadCallback(cur, *(EVE_tt_Callback*)((char*)t.items18 + i * 0x98), mode);
             }
         } else {
             t.items18 = 0;
@@ -336,7 +335,7 @@ unsigned long* EVE::pu32_LoadSignalTrack(unsigned long* cur, EVE_tt_SignalTrack&
         t.count12 = fn_8002CCDC(&cur, 2, 0, 0);
         if (t.count12 != 0) {
             t.items10 = (EVE_tt_Trigger*)EVE_Alloc(t.count12 * 0xe8);
-            for (unsigned long j = 0; j < t.count12; j++) {
+            for (j = 0; j < t.count12; j++) {
                 cur = pu32_LoadTrigger(cur, *(EVE_tt_Trigger*)((char*)t.items10 + j * 0xe8), mode);
             }
         } else {
@@ -461,72 +460,59 @@ void EVE::DestroySignalTrack(EVE_tt_SignalTrack& t) {
 }
 
 // ---- 0x801961B8 ----
-// NONMATCHING: 96.0% loop register allocation
 EVE_tt_SignalTrack* EVE::pt_FindSignalTrack(const EVE_tt_ListSignalTracks& l, unsigned long key) {
-    unsigned long i;
-    unsigned long off = 0;
-    EVE_tt_SignalTrack* r = 0;
-    i = 0;
-    while (i < l.count4 && key != *(unsigned long*)((char*)l.items8 + off)) {
-        i++;
-        off += 0x20;
-    }
-    if (i < l.count4) {
-        r = (EVE_tt_SignalTrack*)((char*)l.items8 + (i << 5));
-    }
+    EVE_tt_SignalTrack* r;
+    unsigned long i = 0;
+    r = 0;
+    while (i < l.count4 && key != l.items8[i].u0) i++;
+    if (i < l.count4) r = &l.items8[i];
     return r;
 }
 
 // ---- 0x8019620C ----
-// NONMATCHING: 95.7% register allocation in the search loop
 unsigned long EVE::u32_FindSignal(const EVE_tt_SignalTrack& t, unsigned short key, unsigned long idx) {
     unsigned long n = t.count4;
     if (idx >= n) return -1;
-    unsigned short k = key;
-    unsigned long off = idx << 3;
     do {
         idx++;
-        off += 8;
-        if (idx >= n) break;
-    } while (k != *(unsigned short*)((char*)t.items8 + off));
+    } while (idx < n && t.items8[idx].u0 != key);
     if (idx == n) return -1;
     return idx;
 }
 
 // ---- 0x80196260 ----
-// NONMATCHING: 87.8% init store order and register allocation (frame size matches)
+// NONMATCHING: 97.2% register allocation only (the 0/1 constants and the offset induction rank above the locals)
 long EVE::b_GetSignalsAroundFrame(const EVE_tt_SignalTrack& t, unsigned short frame, EVE_tt_SignalInterval& iv) {
+    unsigned long i;
     unsigned short prevStart = 0;
     unsigned short nextBest = 0xFFFF;
     iv.prev.u2 = 0;
     iv.prev.u0 = 0xFFFF;
     iv.next.u0 = 0xFFFF;
     iv.next.u2 = 0;
-    iv.next.u4 = 1;
     iv.prev.u4 = 1;
+    iv.next.u4 = 1;
     if (t.count4 == 0) return 0;
-    unsigned long i = 0;
-    unsigned long off = 0;
-    for (; i < t.count4; i++, off += 8) {
-        EVE_tt_Signal* s = (EVE_tt_Signal*)((char*)t.items8 + off);
-        unsigned short start = s->u2;
-        unsigned short end = (unsigned short)(start + s->u4 - 1);
+    for (i = 0; i < t.count4; i++) {
+        const EVE_tt_Signal& s = t.items8[i];
+        unsigned short start = s.u2;
+        unsigned short end = (unsigned short)(start + s.u4 - 1);
         if (end < frame) continue;
         if (start <= frame) {
             if (start >= prevStart) {
                 prevStart = start;
-                iv.prev = *s;
+                iv.prev = s;
             }
             if (end <= nextBest) {
                 nextBest = end;
-                iv.next = *(EVE_tt_Signal*)((char*)t.items8 + off);
+                iv.next = t.items8[i];
                 iv.next.u2 = end;
                 iv.next.u4 = 1;
             }
         } else {
             if (start <= nextBest) {
                 nextBest = start;
-                iv.next = *s;
+                iv.next = s;
                 iv.next.u2 = start;
                 iv.next.u4 = 1;
             }
@@ -545,33 +531,25 @@ EVE_tt_Signal& EVE_tt_Signal::operator=(const EVE_tt_Signal& o) {
 }
 
 // ---- 0x801963A4 ----
-// NONMATCHING: 97.2% register allocation
 long EVE::b_GetSignalAtFrame(const EVE_tt_SignalTrack& t, unsigned short frame, EVE_tt_Signal*& out) {
     unsigned long n = t.count4;
     if (n == 0) return 0;
-    unsigned long off = 0;
-    for (unsigned long i = 0; i < n; i++, off += 8) {
-        EVE_tt_Signal* s = (EVE_tt_Signal*)((char*)t.items8 + off);
-        unsigned long end = (unsigned long)s->u2 + s->u4 - 1;
-        if (end < frame) continue;
-        if (s->u2 > frame) continue;
-        out = s;
+    for (unsigned long i = 0; i < n; i++) {
+        if ((unsigned long)t.items8[i].u2 + t.items8[i].u4 - 1 < frame) continue;
+        if (t.items8[i].u2 > frame) continue;
+        out = &t.items8[i];
         return 1;
     }
     return 0;
 }
 
 // ---- 0x80196410 ----
-// NONMATCHING: 98.0% register allocation
 long fn_80196410(EVE_tt_SignalTrack* track, unsigned short a, unsigned short b) {
     unsigned long n = track->count4;
     if (n == 0) return 0;
-    unsigned long off = 0;
-    for (unsigned long i = 0; i < n; i++, off += 8) {
-        EVE_tt_Signal* s = (EVE_tt_Signal*)((char*)track->items8 + off);
-        unsigned long end = (unsigned long)s->u2 + s->u4 - 1;
-        if (end < a) continue;
-        if (s->u2 > b) continue;
+    for (unsigned long i = 0; i < n; i++) {
+        if ((unsigned long)track->items8[i].u2 + track->items8[i].u4 - 1 < a) continue;
+        if (track->items8[i].u2 > b) continue;
         return 1;
     }
     return 0;

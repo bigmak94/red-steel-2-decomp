@@ -42,7 +42,6 @@ extern "C" void fn_8016AF30() {
 }
 
 // ---- 0x8016AF48: adds a capacity filter byte (ERR0001 when the table is full)
-// NONMATCHING: 90% register allocation of the count reload (logic and size verified)
 extern "C" void fn_8016AF48(unsigned char x) {
     unsigned char i;
     for (i = 0; i < lbl_804B2FD8.count; i++) {
@@ -51,9 +50,7 @@ extern "C" void fn_8016AF48(unsigned char x) {
         }
     }
     if (lbl_804B2FD8.count < 0x13) {
-        unsigned long n = lbl_804B2FD8.count;
-        lbl_804B2FD8.list[n] = x;
-        lbl_804B2FD8.count = n + 1;
+        lbl_804B2FD8.list[lbl_804B2FD8.count++] = x;
     } else {
         fn_800068C0("[GRI]ERR0001: Capacity filters array overflow, use GRID_ResetCapacityFilters \n");
     }
@@ -172,10 +169,8 @@ extern "C" long fn_8016B1F4(GRI* g, MTH_tt_Vector3* p) {
 }
 
 // ---- 0x8016B460: flag byte of the cell (x, y)
-// NONMATCHING: 96% register assignment of the scaleX/cellFlags loads (logic verified)
 extern "C" unsigned char* fn_8016B460(GRI* g, unsigned long x, unsigned long y) {
-    unsigned long t = (unsigned char)g->scaleX;
-    t = t * y;
+    unsigned long t = (unsigned long)(g->scaleX * y);
     return g->cellFlags + x + t * g->width;
 }
 
@@ -188,7 +183,6 @@ extern "C" long fn_8016B480(GRI* g, MTH_tt_Vector3* p, unsigned long* ix, unsign
 }
 
 // ---- 0x8016B4DC: blend factor (1 or 2) for two cells, 1 when the second grid is missing (wall-stack lookup)
-// NONMATCHING: 99.6% float constant register allocation
 extern "C" long fn_8016B59C(signed char arg);
 extern "C" unsigned char* fn_8016B6E0(GRI* g, long x, long y);
 extern float lbl_8054F078;
@@ -200,17 +194,16 @@ extern "C" float fn_8016B4DC(GRI* g1, unsigned long x1, unsigned long y1, GRI* g
     if (g2 == 0) {
         return lbl_8054F8FC;
     }
-    if (fn_8016B59C((signed char)*fn_8016B6E0(g1, x1, y1)) != 0) {
+    if (fn_8016B59C(*(signed char*)fn_8016B6E0(g1, x1, y1)) != 0) {
         f31 = lbl_8054F07C;
     }
-    if (fn_8016B59C((signed char)*fn_8016B6E0(g2, x2, y2)) != 0) {
+    if (fn_8016B59C(*(signed char*)fn_8016B6E0(g2, x2, y2)) != 0) {
         f31 = lbl_8054F07C;
     }
     return f31 + f30;
 }
 
 // ---- 0x8016B59C: tests a cell flag byte against the capacity filters (mode 0 = match, mode 1 = reject)
-// NONMATCHING: 94.8% branch layout of the mode-1 loop (logic verified)
 // The ERR0009 string is in .data in the target (lbl_8044DDC8, next to the lbl_8044DD88 table), not in the unit's
 // pooled .rodata: compiled with readonly_strings off so the .rodata pool offsets of fn_8016C860 stay right.
 #pragma push
@@ -240,13 +233,13 @@ extern "C" long fn_8016B59C(signed char arg) {
                 continue;
             }
             lo = f & 0xF;
-            if (lo <= 0) {
+            if (lo > 0) {
+                if ((arg & 0xF) != lo) {
+                    return 1;
+                }
+            } else {
                 return 1;
             }
-            if ((arg & 0xF) == lo) {
-                continue;
-            }
-            return 1;
         }
     }
     return 0;
@@ -1228,10 +1221,8 @@ extern "C" char* fn_8016E5F8(GRI* g, long x, long y) {
 }
 
 // ---- 0x8016E680: checks a list of points from last to first (each with its 8 neighbours) against the grid;
-// NONMATCHING: 97.5% register allocation (logic verified)
-// returns 0 when all are free, otherwise (index of the failing point + 1)
+// returns 0 when all are free (the loop ends with i == -1), otherwise (index of the failing point + 1)
 extern "C" long fn_8016E680(GRI* g1, GRI* g2, MTH_tt_Vector3* pts, long n) {
-    GRI* sel = g1;
     long i;
     long k;
     unsigned long ix;
@@ -1240,7 +1231,7 @@ extern "C" long fn_8016E680(GRI* g1, GRI* g2, MTH_tt_Vector3* pts, long n) {
     unsigned long cy;
 
     if (g1 != g2) {
-        sel = g2;
+        g1 = g2;
     }
     for (i = n - 1; i >= 0; i--) {
         if (fn_8016B05C(g2, &pts[i], &ix, &iy) == 0) {
@@ -1253,20 +1244,19 @@ extern "C" long fn_8016E680(GRI* g1, GRI* g2, MTH_tt_Vector3* pts, long n) {
                 return i + 1;
             }
             signed char f = (signed char)*fn_8016B460(g2, cx, cy);
-            if (f != 0 && fn_8016B59C(f) != 0 && g2 == sel) {
+            if (f != 0 && fn_8016B59C(f) != 0 && g2 == g1) {
                 return i + 1;
             }
         }
     }
-    return 0;
+    return i + 1;
 }
 
 // ---- 0x8016E7A0: moves the grid's current cell to the cell of (x, y), clamped to the grid, and updates its position
-// NONMATCHING: 98.4% float position expression schedule (logic verified)
 extern "C" void fn_8016F1FC(GRI* g, long x, long y);
 extern "C" void fn_8016F194(GRI* g);
 extern "C" void fn_8016E7A0(GRI* g, long x, long y) {
-    long px = x / g->scaleX - (g->width >> 1);
+    long px = x / g->scaleX - ((unsigned long)g->width >> 1);
     long py;
 
     if (px < 0) {
@@ -1274,7 +1264,7 @@ extern "C" void fn_8016E7A0(GRI* g, long x, long y) {
     } else if (px >= g->unitX) {
         px = g->unitX - 1;
     }
-    py = y / g->scaleY - (g->length >> 1);
+    py = y / g->scaleY - ((unsigned long)g->length >> 1);
     if (py < 0) {
         py = 0;
     } else if (py >= g->unitY) {
@@ -1292,15 +1282,16 @@ extern "C" void fn_8016E7A0(GRI* g, long x, long y) {
 
 // ---- 0x8016E8D4: sweeps the cells beside a step from p along dir (the minor axis gets the two side cells, the major
 // axis the diagonal cells); returns 1 when blocked cells lie on both sides, 0 otherwise.
-// NONMATCHING: 98.5% register order of the two side counters (logic verified block by block)
 extern "C" long fn_8016FADC(GRI* g, MTH_tt_Vector3* p);     // low 6 cell bits at p, 0 outside
 #define GRID_BLK(xe, ye) ((q.x = (xe)), (q.y = (ye)), (fn_8016FADC(g, &q) & 0x20) != 0)
 extern "C" long fn_8016E8D4(GRI* g, MTH_tt_Vector3* p, MTH_tt_Vector3* dir) {
-    long sideA = 0;
-    long sideB = 0;
+    long sideA;
+    long sideB;
     MTH_tt_Vector3 q;
 
     fn_8016B018();
+    sideB = 0;
+    sideA = 0;
     if (fn_80016250(dir->y) > fn_80016250(dir->x)) {
         if (GRID_BLK(p->x - g->cellSize, p->y)) {
             sideA = 1;
