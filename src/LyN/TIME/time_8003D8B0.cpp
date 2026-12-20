@@ -34,7 +34,7 @@ extern "C" unsigned long OSDisableInterrupts(void);
 extern "C" void OSRestoreInterrupts(unsigned long level);
 extern "C" void* memset(void* dst, int c, unsigned long n);
 extern "C" long fn_8003D820(long);
-extern "C" long fn_8032E730(void* p);
+extern "C" long DVDGetCommandBlockStatus(void* p);
 extern "C" void fn_802CC7B0(unsigned long long t, void* out);
 extern "C" TIM_Heap* fn_80007368(void* mgr);
 extern "C" void* fn_800400DC(void* mgr, unsigned long size, unsigned long flags);
@@ -114,8 +114,9 @@ extern "C" void fn_8003DA24(TIM_Node* t) {
 }
 
 // Creates a timed node for owner r3 (callback r7, arg r8). Returns 1 on success, 0 if no owner.
-// NONMATCHING: 96.6% register allocation in the slow path (node pointer / size temporaries); logic and fast path match
-extern "C" long fn_8003DA60(TIM_Node* a, TIMPair* p, unsigned long flags, long count, TIM_Cb cb, TIM_Ctl* ctl) {
+// The 64-bit position `p` is passed BY VALUE (callers pass an i64_; the callee gets the address of a copy).
+// NONMATCHING: 99.7% only the order of the argument-register copies in the prologue (mr r29,r7 first); registers identical
+extern "C" long fn_8003DA60(TIM_Node* a, const TIMPair p, unsigned long flags, long count, TIM_Cb cb, TIM_Ctl* ctl) {
     if (count == 0) {
         return 1;
     }
@@ -123,7 +124,7 @@ extern "C" long fn_8003DA60(TIM_Node* a, TIMPair* p, unsigned long flags, long c
     if (owner == 0) {
         return 0;
     }
-    TIMPair pair = *p;
+    TIMPair pair = p;
     fn_8003DD08(owner, &pair, 1);
     if ((flags & 31) == 0 && ((unsigned long)count & 31) == 0 && (owner->u4c & 3) == 0 &&
         (unsigned long)count > owner->v54) {
@@ -172,17 +173,18 @@ extern "C" long fn_8003DA60(TIM_Node* a, TIMPair* p, unsigned long flags, long c
         node->cb14 = cb;
         node->ctl18 = ctl;
         unsigned long m = owner->u4c & ~3UL;
-        node->size = (sz < m) ? sz : m;
+        unsigned long s = (sz < m) ? sz : m;
+        node->size = s;
         node->a1c = a;
         node->a1c->link58 = node;
         owner->sub30 = node;
-        fn_8003D088(owner, n, node->size, (void*)fn_8003D8F0);
+        fn_8003D088(owner, n, s, (void*)fn_8003D8F0);
     }
     return 1;
 }
 
 extern "C" void fn_8003DCA8(TIM_Node* t) {
-    while (fn_8032E730(&t->size)) {
+    while (DVDGetCommandBlockStatus(&t->size)) {
     }
 }
 

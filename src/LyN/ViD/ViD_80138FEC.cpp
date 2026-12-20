@@ -79,7 +79,7 @@ extern "C" void fn_80138FEC() {}
 
 extern "C" void* fn_80138FF0() { return 0; }
 
-// NONMATCHING: 94% two extra mr r4 copies of the 0xE4 block pointer around fn_80285840 (source shape not found)
+// NONMATCHING: 94% two extra mr r4 copies of the 0xE4 block pointer around fn_80285840 (plain/ternary/inline-new/class-new shapes tried)
 extern "C" void* fn_80138FF8(ViD_Obj_* self) {
     fn_80120F20(self);
     *(void**)self = lbl_8044D818;
@@ -105,15 +105,17 @@ extern "C" void* fn_80139080(ViD_Obj_* self, long flag) {
     return self;
 }
 
-// NONMATCHING: 95% branch polarity of the allocation test (beq to alloc, b to store); body logic verified
+// obj is copied to `self` so the then-block (already allocated) stays a block of its own, like the target
 extern "C" void* fn_80139100(void* val, ViD_Obj_* obj) {
+    ViD_Obj_* self;
     if (obj != 0) {
+        self = obj;
     } else {
-        obj = (ViD_Obj_*)fn_8001CBD8(lbl_804A807C, 0x28);
-        if (obj != 0) obj = (ViD_Obj_*)fn_80138FF8(obj);
+        self = (ViD_Obj_*)fn_8001CBD8(lbl_804A807C, 0x28);
+        if (self != 0) self = (ViD_Obj_*)fn_80138FF8(self);
     }
-    obj->val18 = val;
-    return obj;
+    self->val18 = val;
+    return self;
 }
 
 extern "C" void* fn_80139160(void* a, void* b, void* c) {
@@ -154,7 +156,6 @@ extern "C" void* fn_80139314(ViD_Obj_* self) {
 
 extern "C" long fn_80139328() { return 0x10; }
 
-// NONMATCHING: 91% r30/r31 swap for the buffer and object, and the table-base copy (mr r5,r3); logic verified
 extern "C" void* fn_80139330(ViD_Req_* req) {
     unsigned long size;
     void* out;
@@ -171,12 +172,10 @@ extern "C" void* fn_80139330(ViD_Req_* req) {
     fn_80137728(lbl_8054DD84, o->f20, r, &out);
     fn_801217E8(o, req->a4);
     if (o->flags & 0x10000) {
-        unsigned long* tab = (unsigned long*)fn_802CC540(0);
-        char* g = lbl_804A807C;
-        unsigned long idx = 0;
-        if (tab != 0) idx = tab[*(unsigned long*)(g + 0x388)];
-        void* q = *(void**)(g + idx * 0x2c + 0x3c);
-        o->f24 = fn_800400DC(g, 0xe4, q);
+        unsigned long* t = (unsigned long*)fn_802CC540(0);
+        char* heap = lbl_804A807C;
+        unsigned long k = (t != 0) ? t[*(unsigned long*)(heap + 0x388)] : 0;
+        o->f24 = fn_800400DC(heap, 0xe4, *(void**)(heap + k * 0x2c + 0x3c));
         memcpy(o->f24, o->f20, 0xe4);
     }
     return o;
@@ -218,7 +217,6 @@ extern "C" char* fn_801394A8(ViD_Ent_* e, char* p) {
     return cur;
 }
 
-// NONMATCHING: 99.8% the two float defaults (1.0f, 0.0f) are loaded in the other order; registers match
 extern "C" ViD_Tab_* fn_801396AC(void* name) {
     unsigned long size;
     char* cur = (char*)fn_8003101C(lbl_8054DD80, name, &size, 0, 0, -1);
@@ -230,8 +228,8 @@ extern "C" ViD_Tab_* fn_801396AC(void* name) {
     t->ents = 0;
     if (t->count != 0) {
         t->ents = (ViD_Ent_*)fn_8001CBD8(lbl_804A807C, t->count * 0x48);
-        float one;
         float zero;
+        float one;
         one = lbl_8054F078;
         zero = lbl_8054F060;
         for (unsigned long i = 0; i < t->count; i++) {

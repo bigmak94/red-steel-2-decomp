@@ -48,7 +48,7 @@ extern long lbl_8054DC04;             // set by IO_WiiPad::StartNunchuckConnecti
 extern char IO_JoyMutex[0x18];        // OSMutex
 extern char lbl_804A807C[];           // heap used by WPADalloc32 / WPADfree32
 extern char lbl_80423F48[0x14];       // "nand/BatteryLow.tpl" style resource name (passed to fn_8038D63C)
-extern float lbl_8054F298;            // 0.0625f
+extern const float lbl_8054F298;            // 0.0625f
 
 // SDK and engine functions
 extern "C" void KPADInit();
@@ -171,33 +171,29 @@ extern "C" long fn_80027EF4(IO_WiiPad* self) {
     return s == 5 ? 2 : 0;
 }
 
-// NONMATCHING: 91% register allocation of the 16-sample sum (constant hoisted into f2/f1 instead of f3)
 extern "C" void fn_80027F60(IO_WiiPad* self, MTH_tt_Vector3* out) {
     long k;
-    float c = lbl_8054F298;
     out->x = 0.0f;
     out->y = 0.0f;
     out->z = 0.0f;
     for (k = 0; k < 16; k++) {
         MTH_tt_Vector3* s = (MTH_tt_Vector3*)((char*)self + 0x258 + k * 0xF0);
-        out->x += s->x * c;
-        out->y += s->y * c;
-        out->z += s->z * c;
+        out->x += s->x * lbl_8054F298;
+        out->y += s->y * lbl_8054F298;
+        out->z += s->z * lbl_8054F298;
     }
 }
 
-// NONMATCHING: 91% register allocation of the 16-sample sum (constant hoisted into f2/f1 instead of f3)
 extern "C" void fn_80027FC0(IO_WiiPad* self, MTH_tt_Vector3* out) {
     long k;
-    float c = lbl_8054F298;
     out->x = 0.0f;
     out->y = 0.0f;
     out->z = 0.0f;
     for (k = 0; k < 16; k++) {
         MTH_tt_Vector3* s = (MTH_tt_Vector3*)((char*)self + 0x264 + k * 0xF0);
-        out->x += s->x * c;
-        out->y += s->y * c;
-        out->z += s->z * c;
+        out->x += s->x * lbl_8054F298;
+        out->y += s->y * lbl_8054F298;
+        out->z += s->z * lbl_8054F298;
     }
 }
 
@@ -229,10 +225,27 @@ void IO_WiiPad::StartNunchuckConnection() {
     lbl_8054DC04 = 1;
 }
 
+struct KStat_ {
+    unsigned long hold;
+    char p04[0x20 - 0x04];
+    Vec2 pos;
+    Vec2 vec;
+    float speed;
+    Vec2 horizon;
+    Vec2 hori_vec;
+    float hori_speed;
+    float dist;
+    float dist_vec;
+    float dist_speed;
+    char p54[0x5E - 0x54];
+    signed char dpd;
+    char p5f[0xF0 - 0x5F];
+};
+
 // Per-frame KPAD read (fn_80028138). Per pad slot: KPADRead into the sample buffer at +0x1A8 (stride 0xF0,
 // up to 16 samples), OR of the buttons, best-sample pick (confidence byte +0x206 vs +0xF6), the MotionPlus
 // alarm / state machine (+0x198/+0x19C, alarm at +0x1520), DPD and extension status, the rumble timer and the
-// extension pointer. Logic follows the asm; the register and branch layout is not matched yet.
+// extension pointer. Logic follows the asm.
 #define IO_AT(T, p, off) (*(T*)((char*)(p) + (off)))
 
 extern "C" long KPADRead(long chan, void* buf, long count);
@@ -282,51 +295,47 @@ extern float lbl_8054F078;
                ResetMPLSCallbackStatusBuf); \
 } while (0)
 
-// NONMATCHING: 91% register allocation and branch layout of the alarm switch; logic verified against the asm
+// NONMATCHING: 96.6% the target copies the best KPAD sample with three extra `mr` pointer copies (r4/r16 from the
+// sample pointer) that no source form reproduced; the saved GPR the copies use also leaves our build one register short
+// (it hoists the constant 5 into r14 instead of `li r0,5` at the store). Logic verified against the asm.
 extern "C" void fn_80028138() {
     long n;
-    long off = 0;
     char* s;
     unsigned long irq;
+    long spC;
     unsigned long probe;
     long probeRet;
-    long spC;
     long m;
     long i;
-    long j;
-    unsigned short v6;
+    unsigned long v6;
     long k;
-    float f26 = 0.0f;
-    float f28 = lbl_8054F29C;
-    float f30 = lbl_8054F218;
-    float f31 = lbl_8054F078;
-    float f29 = lbl_8054F2A0;
     float f27;
 
     if (fn_80024D34() != 0) {
         fn_802C9760(IO_JoyMutex);
     }
-    for (n = 0; n < 4; n++, off += 0x1580) {
-        s = lbl_8054DBF0 + off;
+    for (n = 0; n < 4; n++) {
+        s = lbl_8054DBF0 + n * 0x1580;
         irq = OSDisableInterrupts();
         IO_AT(long, s, 0x94) = KPADRead(IO_AT(long, s, 0x08), s + 0x1A8, 0x10);
         if (IO_AT(long, s, 0x94) != 0) {
             memcpy(s + 0x98, s + 0x1A8, 0xF0);
             if (IO_AT(long, s, 0x94) > 1) {
-                for (i = 0, j = 0; i < IO_AT(long, s, 0x94); i++, j += 0xF0) {
-                    char* sm = s + j;
-                    IO_AT(long, s, 0x98) |= IO_AT(long, sm, 0x1A8);
-                    if ((signed char)IO_AT(unsigned char, sm, 0x206) > (signed char)IO_AT(unsigned char, s, 0xF6)) {
-                        IO_AT(Vec2, s, 0xB8) = IO_AT(Vec2, sm, 0x1C8);
-                        IO_AT(Vec2, s, 0xC0) = IO_AT(Vec2, sm, 0x1D0);
-                        IO_AT(float, s, 0xC8) = IO_AT(float, sm, 0x1D8);
-                        IO_AT(Vec2, s, 0xCC) = IO_AT(Vec2, sm, 0x1DC);
-                        IO_AT(Vec2, s, 0xD4) = IO_AT(Vec2, sm, 0x1E4);
-                        IO_AT(float, s, 0xDC) = IO_AT(float, sm, 0x1EC);
-                        IO_AT(float, s, 0xE0) = IO_AT(float, sm, 0x1F0);
-                        IO_AT(float, s, 0xE4) = IO_AT(float, sm, 0x1F4);
-                        IO_AT(float, s, 0xE8) = IO_AT(float, sm, 0x1F8);
-                        IO_AT(unsigned char, s, 0xF6) = IO_AT(unsigned char, sm, 0x206);
+                KStat_* best = (KStat_*)(s + 0x98);
+                for (i = 0; i < IO_AT(long, s, 0x94); i++) {
+                    KStat_* sm = (KStat_*)(s + 0x1A8) + i;
+                    best->hold |= sm->hold;
+                    if (sm->dpd > best->dpd) {
+                        best->pos = sm->pos;
+                        best->vec = sm->vec;
+                        best->speed = sm->speed;
+                        best->horizon = sm->horizon;
+                        best->hori_vec = sm->hori_vec;
+                        best->hori_speed = sm->hori_speed;
+                        best->dist = sm->dist;
+                        best->dist_vec = sm->dist_vec;
+                        best->dist_speed = sm->dist_speed;
+                        best->dpd = sm->dpd;
                     }
                 }
             }
@@ -335,7 +344,7 @@ extern "C" void fn_80028138() {
         if (IO_AT(unsigned char, s, 0x194) != 0 && IO_AT(long, s, 0x10AC) == 2) {
             if (fn_800279B0() > IO_AT(float, s, 0x10A8)) {
                 IO_AT(long, s, 0x10AC) = 1;
-                IO_AT(float, s, 0x10A8) = f26;
+                IO_AT(float, s, 0x10A8) = 0.0f;
             }
         }
 
@@ -399,7 +408,7 @@ extern "C" void fn_80028138() {
         if (IO_AT(unsigned char, s, 0x194) != 0) {
             f27 = fn_800279B0();
             if (IO_AT(unsigned char, s, 0x10C0) == 0) {
-                if (f27 - IO_AT(float, s, 0x1574) >= f28) {
+                if (f27 - IO_AT(float, s, 0x1574) >= 5.0f) {
                     WPADGetInfoAsync(IO_AT(long, s, 0x08), s + 0x1558, WPADGetInfo_Callback);
                     IO_AT(float, s, 0x1574) = f27;
                 }
@@ -439,13 +448,15 @@ extern "C" void fn_80028138() {
         if (lbl_8054DC00 != 0 && IO_AT(unsigned char, s, 0x1518) != 0) {
             spC = 0;
             KPADGetUnifiedWpadStatus(IO_AT(long, s, 0x08), s + 0x1118, IO_AT(long, s, 0x94));
-            m = IO_AT(long, s, 0x19C);
-            if (m == 4) {
+            switch (IO_AT(long, s, 0x19C)) {
+            case 4:
                 KPADReadEx(IO_AT(long, s, 0x08), s + 0x1A8, IO_AT(long, s, 0x94), &spC);
                 IO_AT(unsigned char, s, 0x1519) = 0;
-            } else if (m == 5) {
+                break;
+            case 5:
                 KPADReadEx(IO_AT(long, s, 0x08), s + 0x1A8, IO_AT(long, s, 0x94), &spC);
                 IO_AT(unsigned char, s, 0x1519) = 0;
+                break;
             }
         }
         OSRestoreInterrupts(irq);
@@ -457,7 +468,8 @@ extern "C" void fn_80028138() {
                     lbl_8054DC08 = fn_800279B0();
                 }
             } else if (IO_AT(unsigned char, s, 0x194) != 0) {
-                if (lbl_8054DC04 == 2) {
+                switch (lbl_8054DC04) {
+                case 2:
                     if (IO_AT(long, s, 0x10AC) == 0) {
                         lbl_8054D0E0 = 2;
                     } else {
@@ -465,7 +477,7 @@ extern "C" void fn_80028138() {
                         if (a < lbl_8054D0E0) lbl_8054D0E0 = a;
                     }
                     if (lbl_8054D0E0 <= 1) {
-                        if (fn_800279B0() - lbl_8054DC08 > f29) {
+                        if (fn_800279B0() - lbl_8054DC08 > 25.0f) {
                             lbl_8054DC08 = fn_800279B0();
                             fn_8038D710(2, 1);
                             lbl_8054DC04 = 3;
@@ -474,15 +486,17 @@ extern "C" void fn_80028138() {
                         lbl_8054DC08 = fn_800279B0();
                         fn_8038D710(2, 0);
                     }
-                } else if (lbl_8054DC04 == 3) {
-                    if (fn_800279B0() - lbl_8054DC08 > f30) {
+                    break;
+                case 3:
+                    if (fn_800279B0() - lbl_8054DC08 > 4.0f) {
                         lbl_8054DC08 = fn_800279B0();
                         lbl_8054D0E0 = 4;
                         lbl_8054DC04 = 2;
                         fn_8038D710(2, 0);
-                    } else if (fn_800279B0() - lbl_8054DC08 > f31) {
+                    } else if (fn_800279B0() - lbl_8054DC08 > 1.0f) {
                         fn_8038D710(2, 0);
                     }
+                    break;
                 }
             }
         }
@@ -508,8 +522,8 @@ extern "C" void fn_80028138() {
         }
 
         IO_AT(long, s, 0x04) = IO_AT(long, s, 0x00);
-        IO_AT(long, s, 0x00) = 0;
         v6 = (unsigned short)IO_AT(long, s, 0x98);
+        IO_AT(long, s, 0x00) = 0;
         k = 0;
         if (IO_AT(long, s, 0x10AC) == 1) {
             while (v6 != 0) {

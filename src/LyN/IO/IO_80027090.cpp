@@ -54,9 +54,10 @@ extern "C" void WPADSendStreamData(long chan, void* buf, unsigned short len);
 extern "C" void WPADControlSpeaker(long chan, long cmd, void (*cb)(long, long));
 extern "C" double fn_802A67C8(unsigned long long v);
 extern "C" void fn_8036AA10(long chan, void (*cb)(long, long));
+extern "C" void fn_802A5A10(void* p);
 extern "C" void fn_8036AAF0(long chan, void (*cb)(long, long));
 extern "C" void KPADSetControlMplsCallback(long chan, void (*cb)(long, long));
-extern "C" long fn_802DC710();
+extern "C" unsigned char fn_802DC710();
 extern "C" void fn_80029C7C(long, long);
 extern "C" void fn_80029C8C(long, long);
 extern "C" void fn_80029728(long, long);
@@ -99,7 +100,9 @@ public:
     long f198;                 // 0x198
     long f19c;                 // 0x19C
     long f1a0;                 // 0x1A0
+    char p2b[0x1A8 - 0x1A4];
     char region1a8[0xF00];     // 0x1A8, zeroed
+    char p2c[0x10AC - 0x10A8];
     long f10ac;                // 0x10AC
     char region10b0[0x14];     // 0x10B0, zeroed
     float f10c4[6];            // 0x10C4..0x10D8
@@ -109,6 +112,7 @@ public:
     char p5[0x1520 - 0x151A];
     OSAlarm alarm;             // 0x1520
     void* userPtr;             // 0x1550
+    char p5b[0x1558 - 0x1554];
     char region1558[0x18];     // 0x1558, zeroed
     unsigned char b1570;       // 0x1570
     char p6[0x1574 - 0x1571];
@@ -117,10 +121,12 @@ public:
 
     void Init(int v);
     ~IO_WiiPad();
+    static void operator delete(void* p) { fn_802A5A10(p); }
 };
 
 // Computes the pointer position for a pad from the DPD basis (useBasis) or the plain sensor vector.
-// NONMATCHING: 90% basis[2] copied with integer loads, the target copies it with paired-single/float loads
+// The x/y copy of basis[2] into `a` is the engine's paired-single vector set (ps_merge00 + psq_st, then a plain
+// store of z); the locals are declared in the target's register order (k, bz, a.z, k2, prevZ, az2).
 void IO_JOystickWiimoteComputeExtensivePointer(stWiimoteDPDExt* out, long pad, unsigned long useBasis) {
     MTH_tt_Vector3 b;
     MTH_tt_Vector3 basis[3];
@@ -128,24 +134,37 @@ void IO_JOystickWiimoteComputeExtensivePointer(stWiimoteDPDExt* out, long pad, u
     fn_80028EB4(pad, &b, 1);
     if (useBasis) {
         fn_80029ED0(pad, basis);
+        float k;
+        float bz;
+        float k2;
+        float prevZ;
+        float az2;
         MTH_tt_Vector3 a;
-        a.x = basis[2].x;
-        a.y = basis[2].y;
-        a.z = basis[2].z;
-        if (ok && b.z > 0.0f && a.z > 0.0f) {
-            out->v0.z = b.z;
-            float k = 8.0f * b.z;
+        {
+            register MTH_tt_Vector3* dp = &a;
+            register float fx, fy;
+            float fz;
+            fy = basis[2].y;
+            fx = basis[2].x;
+            fz = basis[2].z;
+            asm { ps_merge00 fx, fx, fy
+                  psq_st fx, 0(dp), 0, 0 }
+            dp->z = fz;
+        }
+        if (ok && (bz = b.z) > 0.0f && a.z > 0.0f) {
+            out->v0.z = bz;
+            k = 8.0f * bz;
             out->v0.x = b.x + (k * a.x) / a.z;
             out->v0.y = b.y + (k * a.y) / a.z;
             out->v1.x = b.x;
             out->v1.y = b.y;
-            out->v1.z = b.z;
-        } else if (a.z > 0.0f) {
-            float prevZ = out->v0.z;
+            out->v1.z = bz;
+        } else if ((az2 = a.z) > 0.0f) {
+            prevZ = out->v0.z;
             out->v1.z = prevZ;
-            float k = -8.0f * prevZ;
-            out->v1.x = out->v0.x + (k * a.x) / a.z;
-            out->v1.y = out->v0.y + (k * a.y) / a.z;
+            k2 = -8.0f * prevZ;
+            out->v1.x = out->v0.x + (k2 * a.x) / az2;
+            out->v1.y = out->v0.y + (k2 * a.y) / az2;
         } else {
             out->v1.z = -1.0f;
         }
@@ -182,20 +201,20 @@ void Speaker_SignalUser(long i) {
 
 // Per-frame speaker stream pump (OSAlarm handler, every 6.67 ms): pulls 40 PCM samples per remote from
 // the AX remote mixer, ADPCM-encodes and streams them; mutes the speaker when the countdown expires.
-// NONMATCHING: 99.1% register allocation only (`half` gets r17 instead of r22); logic verified block by block
 void SpeakerUpdate(OSAlarm* alarm, OSContext* ctx) {
+    long level;
     unsigned char enc[0x18];
     long i;
     long played = 0;
-    long half;
     long n;
+    long half;
     for (i = 0; i < 4; i++) {
         n = AXRmtGetSamples(i, AudioBuffer + i * 0x50, 0x28);
         if (n > 0) {
             half = (n + 1) / 2;
             played = 1;
             if (info[i].fState > 0) {
-                long level = OSDisableInterrupts();
+                level = OSDisableInterrupts();
                 if (WPADCanSendStreamData(i)) {
                     long flag = 1;
                     switch (info[i].fState) {
@@ -383,7 +402,6 @@ extern "C" float fn_800279B0() {
 }
 
 // Second pad object initialiser step: clears the pad state and returns the object.
-// NONMATCHING: 99.5% one instruction order difference in the field stores
 extern "C" IO_WiiPad* fn_80027908(IO_WiiPad* p) {
     p->f8c = 1;
     p->f19c = 1;
@@ -396,17 +414,16 @@ extern "C" IO_WiiPad* fn_80027908(IO_WiiPad* p) {
     OSCreateAlarm(&p->alarm);
     p->userPtr = &p->f1a0;
     p->f1574 = fn_800279B0();
-    p->f188 = 3;
     p->f18c = 1;
+    p->f188 = 3;
     return p;
 }
 
-// NONMATCHING: 99.8% operator delete path not emitted (flags argument is not visible in C++)
+// The class operator delete is the engine's plain free (fn_802A5A10), called when the flags argument is > 0.
 IO_WiiPad::~IO_WiiPad() {
     fn_8036AA10(chan, 0);
 }
 
-// NONMATCHING: 99% 4-byte difference in the tail (the 0x10C4 float stores and the byte flags are laid out differently)
 void IO_WiiPad::Init(int v) {
     chan = v;
     f00 = 0;
@@ -434,12 +451,12 @@ void IO_WiiPad::Init(int v) {
     f1a0 = 0;
     b1518 = 0;
     b1519 = 0;
+    f10c4[2] = 0.0f;
     f10c4[0] = 0.0f;
     f10c4[1] = 0.0f;
-    f10c4[2] = 0.0f;
     f10c4[3] = 0.0f;
     f10c4[4] = 0.0f;
     f10c4[5] = 0.0f;
-    lbl_8054DC0C = (unsigned char)fn_802DC710();
+    lbl_8054DC0C = fn_802DC710();
     b1578 = 1;
 }

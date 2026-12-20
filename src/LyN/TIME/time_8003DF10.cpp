@@ -192,17 +192,16 @@ long BIG_S_P4::b_ReadFilePriv(BIG_tt_FileHeader_* hdr, void* a, void* b) {
 }
 
 // ---- BIG_S_P4::ReadFileHeader (0x8003E0D8) ----
-// A shortcut file takes its unpacked size (w1) from the target file, then the read position is moved past
-// the 0x20-byte header.
-// NONMATCHING: 99.5% logic verified; the frame is 0x10 smaller and the by-value i64_ copies store lo before hi
-// (same open issue as BIG::ReadFileHeader in IO_8002B8B0.cpp)
-void BIG_S_P4::ReadFileHeader(i64_ pos, BIG_tt_FileHeader_* hdr) {
+// A shortcut file takes its unpacked size (w1) from the header of the target file (vf31 fills a whole
+// 0x20-byte header), then the read position is moved past the 0x20-byte header.
+// `const i64_ pos` keeps the by-value copy stores in the target's order (hi before lo).
+void BIG_S_P4::ReadFileHeader(const i64_ pos, BIG_tt_FileHeader_* hdr) {
     ((BIG*)this)->ReadFileHeader(pos, hdr);
     if (hdr->w3 & 1) {
         char name[0x400];
-        i64_ size;
-        if (((BIG*)this)->b_ReadFileShortcutPathPriv(hdr, name) && this->vf31(name, &size, 0) && size.lo != hdr->w1) {
-            hdr->w1 = size.lo;
+        BIG_tt_FileHeader_ target;
+        if (((BIG*)this)->b_ReadFileShortcutPathPriv(hdr, name) && this->vf31(name, &target, 0) && target.w1 != hdr->w1) {
+            hdr->w1 = target.w1;
         }
         this->vf8(i64_64Add32(pos, 0x20), 1);
     }

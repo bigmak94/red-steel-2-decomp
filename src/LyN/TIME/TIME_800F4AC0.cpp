@@ -124,12 +124,11 @@ extern "C" char* fn_800F4DA4(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 92% target rounds the factor argument with frsp (extra 4 bytes) and loads in another order; logic verified
 void TIME_SetFactor_C(float f) {
     if (f == lbl_8054D0D4) return;
     lbl_8054D0D4 = f;
-    lbl_8054DBC0 = f * (lbl_8054DBBC * lbl_8054D0D8);
-    if (lbl_8054DBB8 == 0.0f) return;
+    lbl_8054DBC0 = lbl_8054D0D4 * (lbl_8054DBBC * lbl_8054D0D8);
+    if (!lbl_8054DBB8) return;
     lbl_8054DBB8 = lbl_8054DBC0;
 }
 

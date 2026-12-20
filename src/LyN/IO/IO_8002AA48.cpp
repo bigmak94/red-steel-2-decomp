@@ -69,6 +69,9 @@ int STD_strncmpi(const char* a, const char* b, int n);
 void BAS_SetLastError(...);
 void LZO1X_Decompress(unsigned char* src, unsigned long srcLen, unsigned char* dst, unsigned long* outLen);
 
+struct BIG_Rec_ { unsigned long w0, w4, w8, wC, w10; };
+struct BIG_SlotTbl_ { char pad[0x18]; unsigned long slot[0x14]; };   // slot allocator: 0x14 in-use flags at +0x18
+
 class BIG {
 public:
     virtual void v0();
@@ -79,7 +82,7 @@ public:
     virtual long v5(void* dst, unsigned long n);                        // slot 0x1C
     virtual void v6();
     virtual void v7();
-    virtual long Seek(i64_* pos, long mode);                            // slot 0x28
+    virtual long Seek(i64_ pos, long mode);                             // slot 0x28
     virtual void v9();
     virtual void v10();
     virtual void v11();
@@ -103,6 +106,7 @@ public:
 
     BIG();
     ~BIG();
+    static void operator delete(void* p) { fn_802A5A10(p); }
     void ReadFatFiles();
     void DestroyFat();
     void Destroy();
@@ -131,7 +135,7 @@ public:
     BIG_tt_TmpBuffer_ f18F4;
     BIG_tt_TmpBuffer_ f1900;
     void* f190C;                       // slot index (4 bytes)
-    char pad1910[0x1974 - 0x1910];
+    BIG_Rec_ f1910[5];                 // table of 0x14-byte records
     unsigned long f1974;
 };
 
@@ -157,7 +161,6 @@ long BIG::b_ReadFileShortcutPathPriv(BIG_tt_FileHeader_* hdr, void* dst) {
     return 1;
 }
 
-// NONMATCHING: 94% the target loads hdr->w0 at entry and builds the Seek position twice (0x10 and 0x18 temps)
 long BIG::b_ReadFilePriv(BIG_tt_FileHeader_* hdr, void* a, void* b) {
     unsigned long tmp;
     if (hdr->w3 & 1) return v16(hdr, a, b);
@@ -165,7 +168,7 @@ long BIG::b_ReadFilePriv(BIG_tt_FileHeader_* hdr, void* a, void* b) {
         i64_ p;
         p.hi = 0;
         p.lo = hdr->w0;
-        Seek(&p, 4);
+        Seek(p, 4);
     } else if (hdr->w0 < hdr->w1) {
         void* buf = fn_80040290(lbl_804A807C, hdr->w0);
         if (!buf) return 0;
@@ -235,29 +238,28 @@ BIG::BIG() {
     f404 = 0;
 }
 
-// NONMATCHING: 98% register allocation; the implicit delete calls __dl__FPv where the target calls fn_802A5A10
+// NONMATCHING: 99.8% only the vtable symbol name differs (__vt__3BIG for lbl_804499F0); the class operator delete is the engine free
 BIG::~BIG() {
     if (f190C) {
-        void* tbl = lbl_8054DD10;
         unsigned long idx = *(unsigned long*)f190C;
+        BIG_SlotTbl_* tbl = (BIG_SlotTbl_*)lbl_8054DD10;
         fn_80024D20(tbl);
-        *(unsigned long*)((char*)tbl + idx * 4 + 0x18) = 0;
+        tbl->slot[idx] = 0;
         fn_80024D24(tbl);
         if (f190C) fn_8006799C(f190C);
         f190C = 0;
     }
 }
 
-// NONMATCHING: 99% register allocation of the slot index and the table pointer
 void BIG::InitBigAccessStructs() {
     unsigned long* slot = (unsigned long*)fn_8006798C(4);
     f190C = slot;
     unsigned long idx = (unsigned long)-1;
-    void* tbl = lbl_8054DD10;
+    BIG_SlotTbl_* tbl = (BIG_SlotTbl_*)lbl_8054DD10;
     fn_80024D20(tbl);
     for (unsigned long i = 0; i < 0x14; i++) {
-        if (*(unsigned long*)((char*)tbl + 0x18 + i * 4) == 0) {
-            *(unsigned long*)((char*)tbl + 0x18 + i * 4) = 1;
+        if (tbl->slot[i] == 0) {
+            tbl->slot[i] = 1;
             idx = i;
             break;
         }
@@ -265,8 +267,8 @@ void BIG::InitBigAccessStructs() {
     fn_80024D24(tbl);
     *slot = idx;
     for (unsigned long k = 0; k < 5; k++) {
-        *(unsigned long*)((char*)this + 0x1910 + k * 0x14) = 0;
-        *(unsigned long*)((char*)this + 0x1914 + k * 0x14) = 0;
+        f1910[k].w0 = 0;
+        f1910[k].w4 = 0;
     }
     if (lbl_8054DC20 == 0) {
         memset_generic(ms_BufRead__3BIG, 0, 0xc);
@@ -406,12 +408,12 @@ static inline void BIG_BeWord(unsigned long* p) {
     unsigned long t = *p;
     *p = __lwbrx(&t, 0);
 }
-// NONMATCHING: 98% the target keeps two zeroed i64 locals (0x80/0x84) that are not reproduced
+// Seek takes the i64_ position BY VALUE (the caller copies it to a second stack slot), hence the two zeroed temps.
 void BIG::ReadHeader() {
     i64_ z;
     z.hi = 0;
     z.lo = 0;
-    Seek(&z, 1);
+    Seek(z, 1);
     v5(&f40C, 0x14d8);
     BIG_BeWord(&f40C);
     BIG_BeWord(&f410);
