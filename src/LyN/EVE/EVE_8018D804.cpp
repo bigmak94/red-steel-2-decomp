@@ -98,15 +98,15 @@ unsigned long* CAMOrder_Shake::Load(unsigned long* p) {
     return cur;
 }
 
-// NONMATCHING: 90% pool lookup and vtable-store order differ (register allocation)
 CAMOrder_Shake* CAMOrder_Shake::po_Duplicate() const {
     unsigned long* t = (unsigned long*)fn_802CC540(0);
-    unsigned long idx = t ? t[*(unsigned long*)(lbl_804A807C + 0x388)] : 0;
-    CAMOrder_Shake* p = (CAMOrder_Shake*)fn_800400DC(lbl_804A807C, 0x78,
-                                                     *(void**)(lbl_804A807C + idx * 0x2c + 0x3c));
+    char* heap = lbl_804A807C;
+    unsigned long k = (t != 0) ? t[*(unsigned long*)(heap + 0x388)] : 0;
+    void* m = fn_800400DC(heap, 0x78, *(void**)(heap + k * 0x2c + 0x3c));
+    CAMOrder_Shake* p = (CAMOrder_Shake*)m;
     if (p) {
-        *(void**)p = __vt__8CAMOrder;
-        *(void**)p = __vt__14CAMOrder_Shake;
+        *(void**)m = __vt__8CAMOrder;
+        *(void**)m = __vt__14CAMOrder_Shake;
     }
     memcpy(&p->f04, &f04, 0x44);
     memcpy(&p->f48, &f48, 0x30);
@@ -149,10 +149,16 @@ extern "C" void fn_8018DAE0() {
 }
 
 // ---- EVE ----
+struct EVE_tt_ModSub {
+    char pad00[0xb8];
+    void* obj;                   // +0xB8 (modifier +0xD8)
+    void* GetObj() { return obj; }
+};
 struct EVE_tt_Modifier {
     char pad00[0x0a];
     unsigned short typeA;        // +0x0A
-    char pad0c[0x20 - 0x0c];     // +0x20 sub-object
+    char pad0c[0x20 - 0x0c];
+    EVE_tt_ModSub sub;           // +0x20 sub-object
 };
 struct EVE_tt_Param {
     float f00;
@@ -240,21 +246,19 @@ unsigned long* EVE::CommentEvent_pu32_Load(EVE_tt_ListTracks* lt, EVE_tt_Track* 
 }
 
 // ---- 8018DB88 ----
-// NONMATCHING: 95% register allocation of the flags word (r31 vs temporaries)
 void EVE::InterpEvent_Destroy(EVE_tt_Track* tr, unsigned short idx) {
     EVE_tt_INTevent* ev = (EVE_tt_INTevent*)fn_80196688(tr, idx);
     unsigned long flags = fn_80088C34(tr, ev);
     if (((unsigned short)flags) & 0x80a0) {
         InterpEvent_DestroyExtended(tr, ev);
     }
-    if (flags & 0x100) {
+    if (((unsigned short)flags) & 0x100) {
         MTH_CurveDestroy((MTH_tt_Curve*)ev->p4);
         ev->p4 = 0;
     }
 }
 
 // ---- 8018DC08 ----
-// NONMATCHING: 92% register allocation (tr/ev kept in other registers, extra stmw/psq prologue)
 void EVE::InterpEvent_DestroyExtended(EVE_tt_Track* tr, EVE_tt_INTevent* ev) {
     unsigned long flags = fn_80088C34(tr, ev);
     if (((unsigned short)flags) & 0x80a0) {
@@ -269,7 +273,8 @@ void EVE::InterpEvent_DestroyExtended(EVE_tt_Track* tr, EVE_tt_INTevent* ev) {
             fn_800403C4(lbl_804A807C, ((EVE_tt_INText*)ev->p4)->p18);
         }
         fn_800403C4(lbl_804A807C, ev->p4);
-        unsigned long nf = ev->flags2 & 0xffff7f5f;
+        unsigned long nf = ev->flags2;
+        nf &= 0xffff7f5f;
         ev->p4 = 0;
         ev->flags2 = (unsigned short)nf;
         InterpEvent_SetCurve(ev, (MTH_tt_Curve*)curve);
@@ -458,12 +463,22 @@ extern "C" unsigned long* fn_8018DCE8(EVE_tt_LoadCtx* ctx, EVE_tt_Track* tr, uns
 extern "C" void fn_80192E28(EVE_tt_Track* tr, unsigned short idx, MTH_tt_Vector3* out);
 extern "C" float fn_80196B88(EVE_tt_ListTracks* lt, unsigned long idx);
 extern "C" float PSVECMag(const MTH_tt_Vector3* v);
-// Dolphin SDK PSVECSubtract (inline paired singles): d = a - b.
-#define EVE_PSVEC_SUB(a, b, d) { register const float* _pa = (const float*)(a); register const float* _pb = (const float*)(b); register float* _pd = (float*)(d); register float qd, qc, qb, qa; asm { psq_l qa, 0(_pa), 0, 0 ; psq_l qb, 0(_pb), 0, 0 ; psq_l qc, 8(_pa), 1, 0 ; ps_sub qb, qa, qb ; psq_l qd, 8(_pb), 1, 0 ; ps_sub qa, qc, qd ; psq_st qb, 0(_pd), 0, 0 ; psq_st qa, 8(_pd), 1, 0 } }
-// NONMATCHING: 92% paired-single register choice in the PSVECSubtract/copy (f1-f3 vs f0-f3 order), same logic
+// Dolphin SDK PSVECSubtract (paired singles with fixed f0-f3): d = a - b.
+#define EVE_PSVEC_SUB(a, b, d) { register const float* _pa = (const float*)(a); register const float* _pb = (const float*)(b); register float* _pd = (float*)(d); asm { psq_l f0, 0(_pa), 0, 0 ; psq_l f1, 0(_pb), 0, 0 ; psq_l f2, 8(_pa), 1, 0 ; ps_sub f1, f0, f1 ; psq_l f3, 8(_pb), 1, 0 ; ps_sub f0, f2, f3 ; psq_st f1, 0(_pd), 0, 0 ; psq_st f0, 8(_pd), 1, 0 } }
+// Vector copy through f2/f0 (x/y pair, then z).
+#define EVE_PSVEC_COPY(d, s) { register const float* _cs = (const float*)(s); register float* _cd = (float*)(d); asm { psq_l f2, 0(_cs), 0, 0 ; psq_l f0, 8(_cs), 1, 0 ; psq_st f2, 0(_cd), 0, 0 ; psq_st f0, 8(_cd), 1, 0 } }
+// NONMATCHING: 98.9% only the GPR numbering differs (the target gives the three asm pointers r31-r29 and the end index r25)
 extern "C" float fn_8018E354(EVE_tt_ListTracks* lt) {
-    unsigned long skipped = 0;
-    EVE_tt_Track* t = 0;
+    register const float* pa;
+    register const float* pb;
+    register float* pd;
+    EVE_tt_Track* t;
+    unsigned long skipped;
+    unsigned short k;
+    unsigned long last;
+    float sum;
+    skipped = 0;
+    t = 0;
     for (unsigned long i = 0; i < lt->count; i++) {
         t = &lt->tracks[i];
         if (t->chanE == 0 && t->kindC == 2) {
@@ -473,19 +488,22 @@ extern "C" float fn_8018E354(EVE_tt_ListTracks* lt) {
     }
     if (skipped < lt->count) {
         if (t->count8 >= 2) {
-            unsigned long last = (unsigned short)(t->count8 - 1);
-            float sum = 0.0f;
+            last = (unsigned short)(t->count8 - 1);
+            sum = 0.0f;
             fn_80196688(t, 0);
             MTH_tt_Vector3 prev;
             fn_80192E28(t, 0, &prev);
-            for (unsigned long k = 1; k < last; k++) {
-                fn_80196688(t, (unsigned short)k);
+            for (k = 1; k < last; k++) {
+                fn_80196688(t, k);
                 MTH_tt_Vector3 cur;
-                fn_80192E28(t, (unsigned short)k, &cur);
+                fn_80192E28(t, k, &cur);
                 MTH_tt_Vector3 d;
-                EVE_PSVEC_SUB(&prev, &cur, &d);
+                pa = (const float*)&prev;
+                pb = (const float*)&cur;
+                pd = (float*)&d;
+                EVE_PSVEC_SUB(pa, pb, pd);
                 sum += PSVECMag(&d);
-                MTH_M_VecCopy(&prev, &cur);
+                EVE_PSVEC_COPY(pa, pb);
             }
             return sum / fn_80196B88(lt, skipped);
         }
@@ -494,9 +512,8 @@ extern "C" float fn_8018E354(EVE_tt_ListTracks* lt) {
 }
 
 // ---- 8018E4B8 ----
-// NONMATCHING: 94% block layout of the 0x200 branch and register allocation
 extern "C" OBJ* fn_8018E4B8(void* ctx, EVE_tt_Track* tr, EVE_tt_ListParams* lp, EVE_tt_INTevent* ev) {
-    unsigned long flags = fn_80088C34(tr, ev);
+    unsigned short flags = fn_80088C34(tr, ev);
     if (flags & 0x8000) {
         if (((EVE_tt_INText*)ev->p4)->u4 == 0xff) {
             return *(OBJ**)ctx;
@@ -510,6 +527,8 @@ extern "C" OBJ* fn_8018E4B8(void* ctx, EVE_tt_Track* tr, EVE_tt_ListParams* lp, 
             void* p = *(void**)((char*)o + 0x84);
             if (p) {
                 return *(OBJ**)p;
+            } else {
+                return 0;
             }
         }
         return 0;
@@ -548,10 +567,10 @@ extern "C" OBJ* fn_8018E620(void* ctx, EVE_tt_Track* tr, EVE_tt_ListParams* lp, 
     if (((unsigned short)flags) & 0x8000) {
         void* o0 = fn_80076DE4(lbl_8054DD84, (char*)*(OBJ**)ctx + 0x2c, 6, 0);
         unsigned long u4 = ((EVE_tt_INText*)ev->p4)->u4;
-        if (u4 != 0xff) {
-            obj = (OBJ*)fn_800852EC(o0, (unsigned short)u4);
-        } else {
+        if (u4 == 0xff) {
             obj = *(OBJ**)ctx;
+        } else {
+            obj = (OBJ*)fn_800852EC(o0, (unsigned short)u4);
         }
         if (obj == 0) {
             obj = fn_800858D8(lp->obj8);
@@ -704,14 +723,12 @@ unsigned long* EVE::MorphingEvent_pu32_Load(EVE_tt_ListTracks* lt, EVE_tt_Track*
 }
 
 // ---- 8018EBB8 ----
-// NONMATCHING: 92% branch layout of the typeA/c==0 early returns and the object-pointer register (no addi r4,r3,0x20)
+// NONMATCHING: 97.4% only the sub-object address: the target keeps `addi r4,r3,0x20; lwz r3,0xb8(r4)`, ours folds it to `lwz r3,0xd8(r3)`
 void* EVE::MorphingEvent_po_GetModifier(EVE_tt_Param* p, EVE_tt_Track* tr) {
     if (p == 0 || tr == 0) return 0;
     EVE_tt_Modifier* c = p->c0c;
-    if (c == 0) return 0;
-    if (c->typeA != 3) return 0;
-    char* sub = (char*)c + 0x20;
-    void* o = *(void**)(sub + 0xb8);
+    if (c == 0 || c->typeA != 3) return 0;
+    void* o = c->sub.obj;
     void* g;
     if (o) {
         g = ((EVE_tt_ObjBase*)o)->f3();

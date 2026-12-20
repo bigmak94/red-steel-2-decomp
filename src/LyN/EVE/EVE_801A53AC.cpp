@@ -299,19 +299,23 @@ void VIF::MeshList_AdaptSize(VIF_tt_Visual_* vis, unsigned long n) {
 }
 
 // ---- 801A597C ----
-// NONMATCHING: 98.8% register allocation (loop pointer and this/vis registers)
+// NONMATCHING: 99.3% only the registers of the two strength-reduced offsets (i * 0xa0 / k * 0x34) are swapped
 void VIF::MeshList_Check(VIF_tt_Visual_* vis) {
+    char* mats;
+    unsigned long i;
+    MeshRec* r;
+    unsigned long k;
     if (!(flags04 & 0x10000)) return;
     if (vis->n == 0) {
         if (vis->list) vis->list->count = 0;
         return;
     }
     MeshList_AdaptSize(vis, vis->n);
-    char* mats = vis->list->matrices;
+    mats = vis->list->matrices;
     if (mats == 0) return;
-    unsigned long k = 0;
-    MeshRec* r = vis->recs;
-    for (unsigned long i = 0; i < vis->n; i++, r++) {
+    k = 0;
+    r = vis->recs;
+    for (i = 0; i < vis->n; i++, r++) {
         if (r->inst) {
             DestroyInstance(r->inst);
             r->inst = 0;
@@ -456,14 +460,15 @@ struct EAOwner_ {                           // OBJ fields used here
     void* p94;                              // 0x94
 };
 
-// NONMATCHING: 97.4% GPR coloring (skl r31 in the target, i/pm share the arg registers) and one 8-byte stack
-// gap at sp+0x90 in the target; logic verified block by block
+// NONMATCHING: 97.6% GPR coloring (skl r31 in the target, i/pm share the arg registers); the target's frame has the
+// 32-byte block at sp+0x90 BELOW the blend item (two dead EAv2 slots), ours sorts that struct above it; logic verified block by block
 extern "C" void fn_801A5DCC(void* arg0, EASkl_* skl, void* arg2, float farg0) {
     char ctx[0x58];
     EAv2 mat[8];                            // rows 0-2 (rotation) and 3 (translation), two pairs per row
     struct { void* p; char pad[0x1c]; } pose;   // the target gives the pose pointer a 0x20 slot (sp+0xC0)
     EABlendItem_ item;
-    EAv2 ta0, t98, t90 /* unused: the target has a slot at sp+0x90, the compiler drops it here */, t88, t80, t78, t70, t68, t60, t58, t50, t48, t40, t38, t30, t28, t20, t18;
+    struct { EAv2 g90, t98, ta0, ga8; } qq;     // the target's 32-byte block at sp+0x90 (only the middle two are written)
+    EAv2 t88, t80, t78, t70, t68, t60, t58, t50, t48, t40, t38, t30, t28, t20, t18;
     EABlob_* blob;
     char* pm;
     long i;
@@ -527,8 +532,8 @@ extern "C" void fn_801A5DCC(void* arg0, EASkl_* skl, void* arg2, float farg0) {
         mat[5] = fn_801A63F0(&t38, &t28);
         {
             EAv2* sc = (EAv2*)(pm + 0x20);
-            *(volatile EAv2*)&ta0 = sc[0];
-            *(volatile EAv2*)&t98 = sc[1];
+            *(volatile EAv2*)&qq.ta0 = sc[0];
+            *(volatile EAv2*)&qq.t98 = sc[1];
         }
 
         EAOwner_* o = *(EAOwner_**)(skl->p24 + i * skl->u28);
