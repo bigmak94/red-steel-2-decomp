@@ -98,84 +98,88 @@ extern long lbl_8054E00C;
 extern void* lbl_8054E008;
 extern long lbl_8054E010;
 extern long lbl_8054D1B8;
-extern unsigned long lbl_8054DFEC;
-extern unsigned long lbl_8054DFE8;
+extern unsigned long long lbl_8054DFE8;   // OSTime of the previous update (two 32-bit halves in the symbol table)
 extern double lbl_8054DBD0;
 extern float lbl_8054DBB8;
 
 // SND instance pass: time delta, per-instance state update over the three tables, then sort, list and free passes.
-// NONMATCHING: 98% fn_802A67C8 is the u64->double helper (we emit __cvt_ull_dbl); loop/branch register order
+// EQUIVALENT: only the u64->double helper differs by name (the target calls fn_802A67C8, we emit __cvt_ull_dbl).
 extern "C" void fn_801B711C(SLib* self, unsigned long mode) {
     unsigned long long t = OSGetTime();
-    unsigned long hi = (unsigned long)(t >> 32);
-    unsigned long lo = (unsigned long)t;
     if (lbl_8054D1B8 != 0) {
         lbl_8054D1B8 = 0;
         self->x9d4 = 0.016666668f;
     } else {
-        unsigned long long prev = ((unsigned long long)lbl_8054DFE8 << 32) | lbl_8054DFEC;
-        unsigned long long diff = t - prev;
+        unsigned long long diff = t - lbl_8054DFE8;
         self->x9d4 = (float)(lbl_8054DBD0 * (double)diff);
     }
-    lbl_8054DFEC = lo;
-    lbl_8054DFE8 = hi;
+    lbl_8054DFE8 = t;
     self->x9d0 = lbl_8054DBB8;
     self->x9d8 = (self->x9d8 & 0xFFFFFFF0) | (mode & 0xF);
     fn_801C9B34(self->xa3c, self);
     float now = fn_800279B0();
-    for (unsigned long i = 0, off = 0; i < self->x99c; i++, off += 4) {
-        SLib_instance* p = *(SLib_instance**)((char*)self + 0x91c + off);
-        if ((p->x1c | (p->x18 == 4)) == 0) {
-            if (0.0f != p->x194 && !(p->x194 <= now)) {
-                p->x194 = 0.0f;
-                p->RqState((SLib_instance::te_InstanceState)1);
-            }
-            if (!(p->x8 & 0x04000000)) {
-                p->vf11(self);
-            }
-            p->ResolveRqState();
-            if (p->x8 & 0x10000000) {
-                if (fn_801B7A9C(p) == 0) {
-                    p->I_Destroy();
+    {
+        SLib_instance* p;
+        for (unsigned long i = 0; i < self->x99c; i++) {
+            p = *(SLib_instance**)((char*)self + 0x91c + i * 4);
+            if (((p->x18 == 4) | p->x1c) == 0) {
+                if (p->x194 && p->x194 <= now) {
+                    p->x194 = 0.0f;
+                    p->RqState((SLib_instance::te_InstanceState)1);
+                }
+                if (!(p->x8 & 0x04000000)) {
+                    p->vf11(self);
+                }
+                p->ResolveRqState();
+                if (p->x8 & 0x10000000) {
+                    if (fn_801B7A9C(p) == 0) {
+                        p->I_Destroy();
+                    }
                 }
             }
         }
     }
     now = fn_800279B0();
-    for (unsigned long i = 0, off = 0; i < self->x914; i++, off += 4) {
-        SLib_instance* p = *(SLib_instance**)((char*)self + 0x814 + off);
-        if ((p->x1c | (p->x18 == 4)) == 0) {
-            if (0.0f != p->x194 && !(p->x194 <= now)) {
-                p->x194 = 0.0f;
-                p->RqState((SLib_instance::te_InstanceState)1);
-            }
-            if (!(p->x8 & 0x04000000)) {
-                p->vf11(self);
-            }
-            p->ResolveRqState();
-            if (p->x8 & 0x10000000) {
-                if (fn_801B7A9C(p) == 0) {
-                    p->I_Destroy();
+    {
+        SLib_instance* p;
+        for (unsigned long i = 0; i < self->x914; i++) {
+            p = *(SLib_instance**)((char*)self + 0x814 + i * 4);
+            if (((p->x18 == 4) | p->x1c) == 0) {
+                if (p->x194 && p->x194 <= now) {
+                    p->x194 = 0.0f;
+                    p->RqState((SLib_instance::te_InstanceState)1);
+                }
+                if (!(p->x8 & 0x04000000)) {
+                    p->vf11(self);
+                }
+                p->ResolveRqState();
+                if (p->x8 & 0x10000000) {
+                    if (fn_801B7A9C(p) == 0) {
+                        p->I_Destroy();
+                    }
                 }
             }
         }
     }
     fn_801CA2DC(self->xa3c, self);
     now = fn_800279B0();
-    for (unsigned long i = 0, off = 0; i < self->x80c; i++, off += 4) {
-        SLib_instance* p = *(SLib_instance**)((char*)self + 0xc + off);
-        if ((p->x1c | (p->x18 == 4)) == 0) {
-            if (0.0f != p->x194 && !(p->x194 <= now)) {
-                p->x194 = 0.0f;
-                p->RqState((SLib_instance::te_InstanceState)1);
-            }
-            if (!(p->x8 & 0x04000000)) {
-                p->vf11(self);
-            }
-            p->ResolveRqState();
-            if (p->x8 & 0x10000000) {
-                if (fn_801B7A9C(p) == 0) {
-                    p->I_Destroy();
+    {
+        SLib_instance* p;
+        for (unsigned long i = 0; i < self->x80c; i++) {
+            p = *(SLib_instance**)((char*)self + 0xc + i * 4);
+            if (((p->x18 == 4) | p->x1c) == 0) {
+                if (p->x194 && p->x194 <= now) {
+                    p->x194 = 0.0f;
+                    p->RqState((SLib_instance::te_InstanceState)1);
+                }
+                if (!(p->x8 & 0x04000000)) {
+                    p->vf11(self);
+                }
+                p->ResolveRqState();
+                if (p->x8 & 0x10000000) {
+                    if (fn_801B7A9C(p) == 0) {
+                        p->I_Destroy();
+                    }
                 }
             }
         }
@@ -198,10 +202,9 @@ extern "C" int fn_801B74BC(const void* pa, const void* pb) {
     return b->x198 - a->x198;
 }
 
-// NONMATCHING: 98.1% register allocation in the sort loops
 extern "C" void fn_801B74E4(SLib* self) {
-    for (unsigned long off = 0, i = 0; i < self->x99c; i++, off += 4) {
-        SLib_instance* p = *(SLib_instance**)((char*)self + 0x91c + off);
+    for (unsigned long i = 0; i < self->x99c; i++) {
+        SLib_instance* p = *(SLib_instance**)((char*)self + 0x91c + i * 4);
         short v = p->x19a;
         if (v != -1) {
             p->x198 = v;
@@ -209,8 +212,8 @@ extern "C" void fn_801B74E4(SLib* self) {
         }
     }
     fn_8003DF10((char*)self + 0x91c, self->x99c, 4, fn_801B74BC);
-    for (unsigned long i = 0, off = 0; i < self->x914; i++, off += 4) {
-        SLib_instance* p = *(SLib_instance**)((char*)self + 0x814 + off);
+    for (unsigned long i = 0; i < self->x914; i++) {
+        SLib_instance* p = *(SLib_instance**)((char*)self + 0x814 + i * 4);
         short v = p->x19a;
         if (v != -1) {
             p->x198 = v;
@@ -218,8 +221,8 @@ extern "C" void fn_801B74E4(SLib* self) {
         }
     }
     fn_8003DF10((char*)self + 0x814, self->x914, 4, fn_801B74BC);
-    for (unsigned long i = 0, off = 0; i < self->x80c; i++, off += 4) {
-        SLib_instance* p = *(SLib_instance**)((char*)self + 0xc + off);
+    for (unsigned long i = 0; i < self->x80c; i++) {
+        SLib_instance* p = *(SLib_instance**)((char*)self + 0xc + i * 4);
         short v = p->x19a;
         if (v != -1) {
             p->x198 = v;
@@ -230,10 +233,9 @@ extern "C" void fn_801B74E4(SLib* self) {
     lbl_8054E010 = 0;
 }
 
-// NONMATCHING: 98.1% register allocation in the free-list walk
 extern "C" void fn_801B7610(SLib* self, long force) {
-    SND_Node* prev = 0;
     SND_Node* node = (SND_Node*)lbl_8054E008;
+    SND_Node* prev = 0;
     while (node != 0) {
         if (force != 0 || ((SLib_instance*)node->obj)->vf20() != 0) {
             if (prev != 0) {
@@ -274,18 +276,22 @@ extern "C" long fn_801B7750(SLib* self, void* v) {
 
 extern "C" void* fn_801B775C(SLib* self) { return self->x9f0; }
 
-// NONMATCHING: 94.3% register allocation and the zero-constant copies; the x140 call site differs by one mr
+// SLib_instance reference sweep: clears every instance's links (x144, x140, x13c) that point at `id`, in the three tables and
+// in the voice records of the mixer (xa3c). The pointer local is declared before the loop counter (register order).
+// NONMATCHING: 99.5% register numbers of the counter/pointer pair in the first loop
+struct SND_Xf { char pad0[0x40]; char v40[0xc]; char pad1[0x80 - 0x4c]; char v80[0xc]; };
+inline char* SND_Xf40(void* o) { return ((SND_Xf*)fn_8006D108(o, 1, 1))->v40; }
 extern "C" void fn_801B7764(SLib* self, void* id) {
     char* b0 = (char*)self + 0x918;
-    for (unsigned long i = 0, off = 0; i < *(unsigned long*)(b0 + 0x84); i++, off += 4) {
-        SLib_instance* p = *(SLib_instance**)(b0 + 4 + off);
+    for (unsigned long i = 0; i < *(unsigned long*)(b0 + 0x84); i++) {
+        SLib_instance* p = *(SLib_instance**)(b0 + 4 + i * 4);
         if (p == 0) continue;
         if (p->x144 == id) {
             MTH_M_VecCopy((MTH_tt_Vector3*)((char*)p + 0x148), (MTH_tt_Vector3*)(fn_8006D108(p->x144, 1, 1) + 0x80));
             p->x144 = 0;
         }
         if (p->x140 == id) {
-            fn_80036CC0((char*)p + 0x154, fn_8006D108(p->x140, 1, 1) + 0x40);
+            fn_80036CC0((char*)p + 0x154, SND_Xf40(p->x140));
             p->x140 = 0;
         }
         if (p->x13c == id) {
@@ -298,50 +304,56 @@ extern "C" void fn_801B7764(SLib* self, void* id) {
         }
     }
     char* b1 = (char*)self + 0x810;
-    for (unsigned long i = 0, off = 0; i < *(unsigned long*)(b1 + 0x104); i++, off += 4) {
-        SLib_instance* p = *(SLib_instance**)(b1 + 4 + off);
-        if (p == 0) continue;
-        if (p->x144 == id) {
-            MTH_M_VecCopy((MTH_tt_Vector3*)((char*)p + 0x148), (MTH_tt_Vector3*)(fn_8006D108(p->x144, 1, 1) + 0x80));
-            p->x144 = 0;
-        }
-        if (p->x140 == id) {
-            fn_80036CC0((char*)p + 0x154, fn_8006D108(p->x140, 1, 1) + 0x40);
-            p->x140 = 0;
-        }
-        if (p->x13c == id) {
-            p->x13c = 0;
-            if (p->x10 != 0 || (p->x0c != 0 && (((SND_0c*)p->x0c)->h6 & 0x100))) {
-                if (!(p->x8 & 0x04000000)) {
-                    p->RqState((SLib_instance::te_InstanceState)2);
+    {
+        SLib_instance* p;
+        for (unsigned long i = 0; i < *(unsigned long*)(b1 + 0x104); i++) {
+            p = *(SLib_instance**)(b1 + 4 + i * 4);
+            if (p == 0) continue;
+            if (p->x144 == id) {
+                MTH_M_VecCopy((MTH_tt_Vector3*)((char*)p + 0x148), (MTH_tt_Vector3*)(fn_8006D108(p->x144, 1, 1) + 0x80));
+                p->x144 = 0;
+            }
+            if (p->x140 == id) {
+                fn_80036CC0((char*)p + 0x154, SND_Xf40(p->x140));
+                p->x140 = 0;
+            }
+            if (p->x13c == id) {
+                p->x13c = 0;
+                if (p->x10 != 0 || (p->x0c != 0 && (((SND_0c*)p->x0c)->h6 & 0x100))) {
+                    if (!(p->x8 & 0x04000000)) {
+                        p->RqState((SLib_instance::te_InstanceState)2);
+                    }
                 }
             }
         }
     }
     char* b2 = (char*)self + 0x8;
-    for (unsigned long i = 0, off = 0; i < *(unsigned long*)(b2 + 0x804); i++, off += 4) {
-        SLib_instance* p = *(SLib_instance**)(b2 + 4 + off);
-        if (p == 0) continue;
-        if (p->x144 == id) {
-            MTH_M_VecCopy((MTH_tt_Vector3*)((char*)p + 0x148), (MTH_tt_Vector3*)(fn_8006D108(p->x144, 1, 1) + 0x80));
-            p->x144 = 0;
-        }
-        if (p->x140 == id) {
-            fn_80036CC0((char*)p + 0x154, fn_8006D108(p->x140, 1, 1) + 0x40);
-            p->x140 = 0;
-        }
-        if (p->x13c == id) {
-            p->x13c = 0;
-            if (p->x10 != 0 || (p->x0c != 0 && (((SND_0c*)p->x0c)->h6 & 0x100))) {
-                if (!(p->x8 & 0x04000000)) {
-                    p->RqState((SLib_instance::te_InstanceState)2);
+    {
+        SLib_instance* p;
+        for (unsigned long i = 0; i < *(unsigned long*)(b2 + 0x804); i++) {
+            p = *(SLib_instance**)(b2 + 4 + i * 4);
+            if (p == 0) continue;
+            if (p->x144 == id) {
+                MTH_M_VecCopy((MTH_tt_Vector3*)((char*)p + 0x148), (MTH_tt_Vector3*)(fn_8006D108(p->x144, 1, 1) + 0x80));
+                p->x144 = 0;
+            }
+            if (p->x140 == id) {
+                fn_80036CC0((char*)p + 0x154, SND_Xf40(p->x140));
+                p->x140 = 0;
+            }
+            if (p->x13c == id) {
+                p->x13c = 0;
+                if (p->x10 != 0 || (p->x0c != 0 && (((SND_0c*)p->x0c)->h6 & 0x100))) {
+                    if (!(p->x8 & 0x04000000)) {
+                        p->RqState((SLib_instance::te_InstanceState)2);
+                    }
                 }
             }
         }
     }
     if (self->xa3c != 0) {
-        for (unsigned long i = 0, off = 0; i < *(unsigned long*)((char*)self->xa3c + 0x2604); i++, off += 4) {
-            unsigned long idx = *(unsigned long*)((char*)self->xa3c + 0x2608 + off);
+        for (unsigned long i = 0; i < *(unsigned long*)((char*)self->xa3c + 0x2604); i++) {
+            unsigned long idx = *(unsigned long*)((char*)self->xa3c + 0x2608 + i * 4);
             char* rec = (char*)self->xa3c + idx * 0xec;
             if (*(void**)(rec + 0x17d8) == id) {
                 *(void**)(rec + 0x17d8) = 0;

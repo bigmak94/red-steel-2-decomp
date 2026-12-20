@@ -62,6 +62,27 @@ template <class T> struct TOOdynpool {
         unsigned long used;         // 0x08
         char* items;                // 0x0C
         T* po_AllocItem();
+        inline __attribute__((always_inline)) long b_FreeItem(void* pv) {
+            unsigned long off = (unsigned long)((char*)pv - items) / 0x28;
+            if (off < capacity) {
+                if (freeHead == 0xFFFFFFFF || off < freeHead) {
+                    *(unsigned long*)(items + off * 0x28) = freeHead;
+                    freeHead = off;
+                } else {
+                    unsigned long prev = freeHead;
+                    unsigned long cur = *(unsigned long*)(items + prev * 0x28);
+                    while (cur != 0xFFFFFFFF && cur < off) {
+                        prev = cur;
+                        cur = *(unsigned long*)(items + cur * 0x28);
+                    }
+                    *(unsigned long*)(items + prev * 0x28) = off;
+                    *(unsigned long*)(items + off * 0x28) = cur;
+                }
+                used = used - 1;
+                return 1;
+            }
+            return 0;
+        }
     };
 };
 
@@ -96,6 +117,13 @@ struct BV_Infinite : BV_BoundingVolume {
     void ToOOBox(MTH_tt_HVecBox& out) const;
 };
 
+// Dummy polymorphic view of a pool item (kind word, then the vptr; slot 0x0C = deleting destructor).
+struct BVOO_VItem {
+    unsigned long kind;
+    virtual void f0();
+    virtual void Delete(short flag);
+};
+
 #pragma always_inline on
 struct BV_OOBox : BV_BoundingVolume {
     MTH_tt_Vector3 center;   // 0x10
@@ -110,27 +138,7 @@ struct BV_OOBox : BV_BoundingVolume {
         unsigned long i = 0;
         while (i < root->count) {
             TOOdynpool<BV_OOBox>::PoolHeader* page = root->pages[i];
-            unsigned long off = (unsigned long)((char*)pv - page->items) / 0x28;
-            int ok;
-            if (off < page->capacity) {
-                ok = 1;
-                if (page->freeHead == 0xFFFFFFFF || off < page->freeHead) {
-                    *(unsigned long*)(page->items + off * 0x28) = page->freeHead;
-                    page->freeHead = off;
-                } else {
-                    unsigned long prev = page->freeHead;
-                    unsigned long cur = *(unsigned long*)(page->items + prev * 0x28);
-                    while (cur != 0xFFFFFFFF && cur < off) {
-                        prev = cur;
-                        cur = *(unsigned long*)(page->items + cur * 0x28);
-                    }
-                    *(unsigned long*)(page->items + prev * 0x28) = off;
-                    *(unsigned long*)(page->items + off * 0x28) = cur;
-                }
-                page->used = page->used - 1;
-            } else {
-                ok = 0;
-            }
+            long ok = page->b_FreeItem(pv);
             if (ok) {
                 if (page->used != 0) return;
                 TOOdynpool<BV_OOBox>::PoolHeader* pg = root->pages[i];
@@ -140,9 +148,7 @@ struct BV_OOBox : BV_BoundingVolume {
                     unsigned long bo = 0;
                     while (j < pg->capacity) {
                         if (fh == 0xFFFFFFFF || j < fh) {
-                            char* item = pg->items + bo;
-                            void* vp = *(void**)(item + 4);
-                            ((void (*)(void*, short))((void**)vp)[3])(item, -1);
+                            ((BVOO_VItem*)(pg->items + bo))->Delete(-1);
                         } else {
                             fh = *(unsigned long*)(pg->items + fh * 0x28);
                         }
@@ -162,6 +168,7 @@ struct BV_OOBox : BV_BoundingVolume {
         }
         fn_800068C0(lbl_80449480);
     }
+    static inline __attribute__((always_inline)) void* operator new(unsigned long);
     void Build(const MTH_tt_Vector3& c, const MTH_tt_Vector3& s);
     void Build(const MTH_tt_Box& b);
     long b_InVisiRegion(const MTH_tt_TrMatrix& tr, const BV_VisibilityRegion& vr, float f1,
@@ -169,11 +176,10 @@ struct BV_OOBox : BV_BoundingVolume {
 };
 #pragma always_inline off
 
-// Infinite extents are the largest float (lbl_8054F158) and its negation (lbl_8054F200).
-// NONMATCHING: 99.6% the FLT_MAX constant sits in its own pool slot (the target shares lbl_8054F158).
+// Infinite extents are the engine's largest float 0x7F7FFFF8 = 3.402822e38f (lbl_8054F158; NOT FLT_MAX) and its negation (lbl_8054F200).
 void BV_Infinite::ToAASphere(const MTH_tt_TrMatrix&, MTH_tt_Sphere& s) const {
     fn_8001594C(&s);
-    s.radius = 3.4028234663852886e38f;
+    s.radius = 3.402822e38f;
 }
 
 // Dummy polymorphic view (vptr at +0x04 after the kind word, slot at 8 + 4*index): real virtual calls
@@ -197,11 +203,10 @@ void BV_Infinite::ToAABox(const MTH_tt_TrMatrix& tr, BV_AABox& out) const {
     ((BVI_VCall*)&out)->FromBox(t);
 }
 
-// NONMATCHING: 99.5% float constants in separate pool slots (logic matches).
 void BV_Infinite::ToAABox(const MTH_tt_TrMatrix&, MTH_tt_Box& out) const {
     fn_8001594C(&out.c);
-    fn_80017540(&out.mn, -3.4028234663852886e38f, -3.4028234663852886e38f, -3.4028234663852886e38f);
-    fn_80017540(&out.mx, 3.4028234663852886e38f, 3.4028234663852886e38f, 3.4028234663852886e38f);
+    fn_80017540(&out.mn, -3.402822e38f, -3.402822e38f, -3.402822e38f);
+    fn_80017540(&out.mx, 3.402822e38f, 3.402822e38f, 3.402822e38f);
 }
 
 // Paired-single body (asm, so CodeWarrior never inlines it into the callers below).
@@ -214,29 +219,25 @@ extern "C" void fn_80017540(MTH_tt_Vector3* v, float x, float y, float z) {
     asm { ps_merge00 _ps, _x, _y; stfs _z, 8(_v); psq_st _ps, 0(_v), 0, 0 }
 }
 
-// NONMATCHING: 99.7% float constant in a separate pool slot (logic matches).
 void BV_Infinite::ToAABox(const MTH_tt_TrMatrix&, MTH_tt_HVecBox& out) const {
     fn_8001594C(&out.a);
-    fn_80017540(&out.b, 3.4028234663852886e38f, 3.4028234663852886e38f, 3.4028234663852886e38f);
+    fn_80017540(&out.b, 3.402822e38f, 3.402822e38f, 3.402822e38f);
 }
 
-// NONMATCHING: 99.7% float constant in a separate pool slot (logic matches).
 void BV_Infinite::ToOOBox(BV_OOBox& out) const {
     fn_8001594C(&out.center);
-    fn_80017540(&out.size, 3.4028234663852886e38f, 3.4028234663852886e38f, 3.4028234663852886e38f);
+    fn_80017540(&out.size, 3.402822e38f, 3.402822e38f, 3.402822e38f);
 }
 
-// NONMATCHING: 99.5% float constants in separate pool slots (logic matches).
 void BV_Infinite::ToOOBox(MTH_tt_Box& out) const {
     fn_8001594C(&out.c);
-    fn_80017540(&out.mn, -3.4028234663852886e38f, -3.4028234663852886e38f, -3.4028234663852886e38f);
-    fn_80017540(&out.mx, 3.4028234663852886e38f, 3.4028234663852886e38f, 3.4028234663852886e38f);
+    fn_80017540(&out.mn, -3.402822e38f, -3.402822e38f, -3.402822e38f);
+    fn_80017540(&out.mx, 3.402822e38f, 3.402822e38f, 3.402822e38f);
 }
 
-// NONMATCHING: 99.7% float constant in a separate pool slot (logic matches).
 void BV_Infinite::ToOOBox(MTH_tt_HVecBox& out) const {
     fn_8001594C(&out.a);
-    fn_80017540(&out.b, 3.4028234663852886e38f, 3.4028234663852886e38f, 3.4028234663852886e38f);
+    fn_80017540(&out.b, 3.402822e38f, 3.402822e38f, 3.402822e38f);
 }
 
 // Default ctor: base ctor (flag 1), vptr, zeroed center and size.
@@ -253,14 +254,12 @@ BV_OOBox::BV_OOBox(const BV_OOBox& o) : BV_BoundingVolume(1) {
 }
 
 // The box is set through the virtual slot 0x10 (Build(const MTH_tt_Box&)) once the vptr is stored.
-// NONMATCHING: 99.3% the vptr is reloaded into another register for the virtual call (logic matches).
 BV_OOBox::BV_OOBox(const MTH_tt_Box& b) : BV_BoundingVolume(1) {
     vptr = __vt__8BV_OOBox;
-    ((BVI_Fn2)BVI_EntryV(this, 0x10))(this, (void*)&b);
+    ((BVI_VCall*)this)->FromBox(b);
 }
 
 // Deleting destructor: base dtor, then the pool free when the flag is > 0.
-// NONMATCHING: 97.3% register allocation in the inlined pool free (logic verified).
 #pragma always_inline on
 BV_OOBox::~BV_OOBox() {
 }
@@ -285,72 +284,80 @@ extern "C" long fn_800179D0(BVOO_PoolRoot* p, unsigned long cap) {
 }
 
 // Allocate a BV_OOBox from the pool (free item in a page, or a new page), then copy-construct it from src.
-// NONMATCHING: 94.1% register allocation in the page setup and the search loop (logic verified).
-extern "C" BV_OOBox* fn_80017A54(const BV_OOBox* src) {
+inline __attribute__((always_inline)) void* BV_OOBox::operator new(unsigned long) {
     BVOO_PoolRoot* root = (BVOO_PoolRoot*)lbl_8054DB48;
-    BV_OOBox* obj = 0;
+    BV_OOBox* obj;
+    unsigned long hdr;
+    unsigned long total;
     unsigned long i;
+    unsigned long pad;
+    unsigned long extra;
+    unsigned long align;
+    TOOdynpool<BV_OOBox>::PoolHeader* page;
     for (i = 0; i < root->count; i++) {
         obj = (BV_OOBox*)root->pages[i]->po_AllocItem();
-        if (obj == 0) continue;
-        goto found;
+        if (obj) return obj;
+    }
+    align = root->align;
+    pad = 0x10 % align;
+    extra = (pad != 0) ? (align - pad) : 0;
+    hdr = extra + 0x10;
+    total = hdr + root->perPage * 0x28;
+    {
+        unsigned long* tab = fn_802CC540(0);
+        char* base = lbl_804A807C;
+        unsigned long heapIdx = tab ? tab[*(unsigned long*)(base + 0x388)] : 0;
+        unsigned long flag = *(unsigned long*)(base + heapIdx * 0x2C + 0x3C);
+        page = (TOOdynpool<BV_OOBox>::PoolHeader*)fn_800401B0(base, total, align, flag);
+    }
+    if (page) {
+        unsigned long perPage;
+        unsigned long k;
+        char* items;
+        char* it;
+        perPage = root->perPage;
+        page->freeHead = 0;
+        page->capacity = perPage;
+        page->used = 0;
+        items = (char*)page + hdr;
+        if (items != 0) page->items = items;
+        else page->items = (char*)page + 0x10;
+        it = page->items;
+        for (k = 0; k < perPage - 1; k++) {
+            *(unsigned long*)it = k + 1;
+            it += 0x28;
+        }
+        *(long*)it = -1;
     }
     {
-        unsigned long align = root->align;
-        unsigned long pad = 0x10 % align;
-        unsigned long extra = (pad != 0) ? (align - pad) : 0;
-        unsigned long hdr = extra + 0x10;
-        unsigned long total = hdr + root->perPage * 0x28;
-        TOOdynpool<BV_OOBox>::PoolHeader* page;
-        {
-            unsigned long* tab = fn_802CC540(0);
-            char* base = lbl_804A807C;
-            unsigned long heapIdx = tab ? tab[*(unsigned long*)(base + 0x388)] : 0;
-            unsigned long flag = *(unsigned long*)(base + heapIdx * 0x2C + 0x3C);
-            page = (TOOdynpool<BV_OOBox>::PoolHeader*)fn_800401B0(base, total, align, flag);
+        long ok;
+        if (root->pages == 0 || root->count == root->capacity) {
+            unsigned long cap = root->capacity;
+            unsigned long n = (cap * 3) / 2 + 4;
+            if (n > cap * 2) n = cap * 2;
+            if (n < 4) n = 4;
+            ok = fn_800179D0(root, n);
+        } else {
+            ok = 1;
         }
-        if (page) {
-            unsigned long perPage = root->perPage;
-            unsigned long ctr = perPage - 1;
-            char* it;
-            unsigned long k;
-            page->freeHead = 0;
-            page->capacity = perPage;
-            page->used = 0;
-            char* items = (char*)page + hdr;
-            if (items != 0) page->items = items;
-            else page->items = (char*)page + 0x10;
-            it = page->items;
-            if (ctr > 0) {
-                for (k = 0; k < ctr; k++) {
-                    *(unsigned long*)it = k + 1;
-                    it += 0x28;
-                }
-            }
-            *(long*)it = -1;
+        if (ok) {
+            root->pages[root->count] = page;
+            fn_80017990(root, root->count + 1);
         }
         {
-            long ok;
-            if (root->pages == 0 || root->count == root->capacity) {
-                unsigned long cap = root->capacity;
-                unsigned long n = (cap * 3) / 2 + 4;
-                if (n > cap * 2) n = cap * 2;
-                if (n < 4) n = 4;
-                ok = fn_800179D0(root, n);
-            } else {
-                ok = 1;
-            }
-            if (ok) {
-                root->pages[root->count] = page;
-                fn_80017990(root, root->count + 1);
-            }
             unsigned long last = root->count - 1;
             obj = (BV_OOBox*)root->pages[last]->po_AllocItem();
         }
     }
-found:
-    if (obj) return (BV_OOBox*)__ct__8BV_OOBoxFRC8BV_OOBox(obj, src);
     return obj;
+}
+
+// Vtable slot 0 of BV_OOBox (po_Duplicate): `src` is the this pointer. Pool allocation is the forced-inline operator new
+// above, then the copy constructor (out of line).
+// NONMATCHING: 97.9% register numbering only: src gets r30 and the page-scan offset / align / new page r29, the target has
+// them the other way round; `addi r3,lbl_804A807C@l` is also scheduled one instruction earlier (logic verified).
+extern "C" BV_OOBox* fn_80017A54(const BV_OOBox* src) {
+    return new BV_OOBox(*src);
 }
 
 template <class T> T* TOOdynpool<T>::PoolHeader::po_AllocItem() {
@@ -383,10 +390,14 @@ void BV_OOBox::Build(const MTH_tt_Box& b) {
 
 // Does the oriented box (transformed by tr) touch the visibility region: every plane group must have a plane
 // that the box does not lie fully behind, the first set is tested with the scale f2, and pl is tested with f1.
-// NONMATCHING: 98.3% register allocation and operand order of the fadds (logic verified).
+// The declaration order of the plane pointers decides the saved registers (pEnd first, then qEnd before q); the dot
+// products take the box axis first and the plane normal second.
 long BV_OOBox::b_InVisiRegion(const MTH_tt_TrMatrix& tr, const BV_VisibilityRegion& vr, float f1,
                               const MTH_tt_Plane& pl, float f2) const {
     MTH_tt_Vector3 c, a0, a1, a2;
+    MTH_tt_Plane *pEnd, *p, *qEnd, *q;
+    long hit;
+    BV_PlaneGroup *g, *gEnd;
     MTH_Matrix44Vec3Transform(&c, &tr.m, &center);
     MTH_Vec3Add(&c, &c, &tr.pos);
     fn_80015FD4(&a0, (const MTH_tt_Vector3*)&tr, size.x);
@@ -394,14 +405,14 @@ long BV_OOBox::b_InVisiRegion(const MTH_tt_TrMatrix& tr, const BV_VisibilityRegi
     fn_80015FD4(&a2, (const MTH_tt_Vector3*)((const char*)&tr + 0x20), size.z);
 
     BV_PlaneSet* sets = vr.sets;
-    MTH_tt_Plane* p = sets->planes;
-    MTH_tt_Plane* pEnd = p + sets->count;
+    p = sets->planes;
+    pEnd = p + sets->count;
     for (; p < pEnd; p++) {
         float d = p->d + MTH_f32_Vec3DotProduct(&p->normal, &c);
         if (d > 0.0f) {
-            float r = fn_80016250(MTH_f32_Vec3DotProduct(&p->normal, &a1)) +
-                      fn_80016250(MTH_f32_Vec3DotProduct(&p->normal, &a0));
-            r = r + fn_80016250(MTH_f32_Vec3DotProduct(&p->normal, &a2));
+            float r = fn_80016250(MTH_f32_Vec3DotProduct(&a2, &p->normal)) +
+                      (fn_80016250(MTH_f32_Vec3DotProduct(&a0, &p->normal)) +
+                       fn_80016250(MTH_f32_Vec3DotProduct(&a1, &p->normal)));
             if (d > f2 * r) return 0;
         }
     }
@@ -409,27 +420,27 @@ long BV_OOBox::b_InVisiRegion(const MTH_tt_TrMatrix& tr, const BV_VisibilityRegi
     float dp = pl.d + MTH_f32_Vec3DotProduct(&pl.normal, &c);
     float dl = dp + f1;
     if (dl < 0.0f) {
-        float r = fn_80016250(MTH_f32_Vec3DotProduct(&pl.normal, &a1)) +
-                  fn_80016250(MTH_f32_Vec3DotProduct(&pl.normal, &a0));
-        r = r + fn_80016250(MTH_f32_Vec3DotProduct(&pl.normal, &a2));
+        float r = fn_80016250(MTH_f32_Vec3DotProduct(&a2, &pl.normal)) +
+                  (fn_80016250(MTH_f32_Vec3DotProduct(&a0, &pl.normal)) +
+                   fn_80016250(MTH_f32_Vec3DotProduct(&a1, &pl.normal)));
         if (dl < -r) return 0;
     }
 
-    BV_PlaneGroup* g = vr.groups;
-    BV_PlaneGroup* gEnd = g + vr.groupCount;
+    g = vr.groups;
+    gEnd = g + vr.groupCount;
     for (; g < gEnd; g++) {
-        long hit = 0;
-        MTH_tt_Plane* q = g->planes;
-        MTH_tt_Plane* qEnd = q + g->count;
+        hit = 0;
+        q = g->planes;
+        qEnd = q + g->count;
         for (; q < qEnd; q++) {
             float d = q->d + MTH_f32_Vec3DotProduct(&q->normal, &c);
             if (d > 0.0f) {
                 hit = 1;
                 break;
             }
-            float r = fn_80016250(MTH_f32_Vec3DotProduct(&q->normal, &a1)) +
-                      fn_80016250(MTH_f32_Vec3DotProduct(&q->normal, &a0));
-            r = r + fn_80016250(MTH_f32_Vec3DotProduct(&q->normal, &a2));
+            float r = fn_80016250(MTH_f32_Vec3DotProduct(&a2, &q->normal)) +
+                      (fn_80016250(MTH_f32_Vec3DotProduct(&a0, &q->normal)) +
+                       fn_80016250(MTH_f32_Vec3DotProduct(&a1, &q->normal)));
             if (d > -r) {
                 hit = 1;
                 break;

@@ -102,6 +102,9 @@ struct TOO_Clr2 {
 struct TOO_ColSrc {
     long count;                     // 0x00
     float r, g, b;                  // 0x04, 0x08, 0x0C
+    float X() const { return r; }   // inline accessors (squish Vec3::X/Y/Z): they change the fmuls operand registers
+    float Y() const { return g; }
+    float Z() const { return b; }
 };
 
 // vector component helpers (dst, src, src2): min, max, add, sub, mul
@@ -416,44 +419,38 @@ extern "C" long fn_800154FC(long max, float v) {
 }
 
 // colour-box ctor: source = a, rgb bytes = clamp(255 * channel), best = INT_MAX
-// NONMATCHING: 98% register allocation only
 extern "C" TOO_Clr2* fn_8001553C(TOO_Clr2* self, void* a, unsigned long b) {
     fn_80013EE8(self, a, b);
     self->vptr = lbl_80449250;
     const TOO_ColSrc* src = (const TOO_ColSrc*)self->src;
-    self->rgb[0] = (unsigned char)fn_800154FC(0xFF, 255.0f * src->r);
-    self->rgb[1] = (unsigned char)fn_800154FC(0xFF, 255.0f * src->g);
-    self->rgb[2] = (unsigned char)fn_800154FC(0xFF, 255.0f * src->b);
+    self->rgb[0] = (unsigned char)fn_800154FC(0xFF, 255.0f * src->X());
+    self->rgb[1] = (unsigned char)fn_800154FC(0xFF, 255.0f * src->Y());
+    self->rgb[2] = (unsigned char)fn_800154FC(0xFF, 255.0f * src->Z());
     self->best = 0x7FFFFFFF;
     return self;
 }
 
-// endpoint fit against lookup tables lbl_80423E58 (3 pointers, 6-byte records per channel value)
-// NONMATCHING: 95% endpoint decode scheduling
+// endpoint fit against lookup tables lbl_80423E58 (3 pointers, 6-byte records per channel value, each two 3-byte
+// source blocks {start, end, error}); squish SingleColourFit::ComputeEndPoints. The block / index offsets are
+// strength-reduced from `index`, the vector temporaries take the ctor's returned pointer.
 extern "C" void fn_80015704(TOO_Clr2* self, const unsigned char* const* tbl) {
     self->err = 0x7FFFFFFF;
-    unsigned long passOff = 0;
-    unsigned long outIdx = 0;
-    for (long pass = 0; pass < 2; pass++) {
+    for (long index = 0; index < 2; index++) {
         long err = 0;
         const unsigned char* v[3];
         for (long i = 0; i < 3; i++) {
             unsigned char byte = self->rgb[i];
-            v[i] = tbl[i] + passOff + 6 * byte;
+            v[i] = tbl[i] + 6 * byte + 3 * index;
             unsigned char t = v[i][2];
             err += t * t;
         }
         if (err < self->err) {
             TOO_Vec3 lo, hi;
-            fn_80014660(&lo, (float)v[0][0] / 31.0f, (float)v[1][0] / 63.0f, (float)v[2][0] / 31.0f);
-            fn_80014FFC(&self->e0, &lo);
-            fn_80014660(&hi, (float)v[0][1] / 31.0f, (float)v[1][1] / 63.0f, (float)v[2][1] / 31.0f);
-            fn_80014FFC(&self->e1, &hi);
-            self->idx = (unsigned char)outIdx;
+            fn_80014FFC(&self->e0, fn_80014660(&lo, (float)v[0][0] / 31.0f, (float)v[1][0] / 63.0f, (float)v[2][0] / 31.0f));
+            fn_80014FFC(&self->e1, fn_80014660(&hi, (float)v[0][1] / 31.0f, (float)v[1][1] / 63.0f, (float)v[2][1] / 31.0f));
+            self->idx = (unsigned char)(2 * index);
             self->err = err;
         }
-        passOff += 3;
-        outIdx += 2;
     }
 }
 
@@ -526,14 +523,19 @@ extern "C" void __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(TOO_Vec3* dst, const T
     dst->z = src->z;
 }
 
-// BV_AABox ctor from an MTH box: base ctor, vtable, then the virtual Build (slot 4) with the box
-// NONMATCHING: 94% vtable call scheduling
+// BV_AABox ctor from an MTH box: base ctor, vtable, then the virtual Build (slot 2, +0x10) with the box. The vptr
+// sits at +4 (after the kind word), so the call goes through a dummy class with a leading non-virtual base.
+struct TOO_BVBase { unsigned long kind; };
+class TOO_BVBox : public TOO_BVBase {
+public:
+    virtual void v0();
+    virtual void v1();
+    virtual void Build(const void* box);
+};
 extern "C" void* __ct__8BV_AABoxFRC10MTH_tt_Box(void* self, const void* box) {
     __ct__17BV_BoundingVolumeFUl(self, 2);
     *(void**)((char*)self + 0x04) = __vt__8BV_AABox;
-    void** vt = *(void***)self;
-    typedef void (*BuildFn)(void*, const void*);
-    ((BuildFn)vt[4])(self, box);
+    ((TOO_BVBox*)self)->Build(box);
     return self;
 }
 
@@ -561,7 +563,6 @@ struct TOO_PoolRoot {
 // find the page that owns this, insert the item into the page's sorted free list (bFree), and when the
 // page is empty run its inlined destructor (destroys still-live items if used != 0, dead here), free it
 // (fn_800403C4) and remove it from the page vector (swap with last, fn_80015C48 = resize).
-// NONMATCHING: 99.1% volatile register choice in the inlined bFree (page/items/cur) - logic verified
 extern "C" void* fn_80015A34(void* self, short flag) {
     if (self != 0) {
         __dt__17BV_BoundingVolumeFv(self, 0);
@@ -569,22 +570,29 @@ extern "C" void* fn_80015A34(void* self, short flag) {
             unsigned long i;
             TOO_PoolRoot* root = (TOO_PoolRoot*)lbl_8054DB38;
             for (i = 0; i < (unsigned long)root->count; i++) {
-                TOO_PoolPage* page = root->pages[i];
+                TOO_PoolPage* page;
+                unsigned long idx;
+                unsigned long cur;
+                unsigned long head;
+                unsigned long prev;
+                char* items;
                 bool freed;
-                unsigned long idx = ((unsigned long)((char*)self - page->items)) / 0x28;
+                page = root->pages[i];
+                items = page->items;
+                idx = ((unsigned long)((char*)self - items)) / 0x28;
                 if (idx < page->cap) {
-                    unsigned long head = page->head;
+                    head = page->head;
                     if (head == 0xFFFFFFFFul || idx < head) {
-                        *(unsigned long*)(page->items + idx * 0x28) = head;
+                        *(unsigned long*)(items + idx * 0x28) = head;
                         page->head = idx;
                     } else {
-                        unsigned long prev = head;
-                        unsigned long cur = *(unsigned long*)(page->items + prev * 0x28);
+                        prev = head;
+                        cur = *(unsigned long*)(items + prev * 0x28);
                         while (cur != 0xFFFFFFFFul && cur < idx) {
                             prev = cur;
-                            cur = *(unsigned long*)(page->items + cur * 0x28);
+                            cur = *(unsigned long*)(items + cur * 0x28);
                         }
-                        *(unsigned long*)(page->items + prev * 0x28) = idx;
+                        *(unsigned long*)(items + prev * 0x28) = idx;
                         *(unsigned long*)(page->items + idx * 0x28) = cur;
                     }
                     page->used--;
