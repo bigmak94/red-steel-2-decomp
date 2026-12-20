@@ -122,13 +122,16 @@ public:
 #define EVE_RESOLVE_DEQUEUE() {         char* s_ = lbl_8054DDF0 + 0x20000;         unsigned long v_ = U32(s_, 0x380C);         if (v_ & 1) {             if (v_ & 0x10000) {                 U32(lbl_8054DDF0, 0x2380C) = (unsigned long)fn_80076DE4(lbl_8054DD84, PTR(lbl_8054DD84, 0xc) + 0x18,                     (v_ & 0xffff0000) >> 17, (unsigned short)((v_ & 0xffff) >> 1));             } else {                 U32(lbl_8054DDF0, 0x2380C) = (unsigned long)fn_80076DE4(lbl_8054DD84, PTR(s_, 0x3804) + 0x2c,                     (v_ & 0xffff0000) >> 17, (unsigned short)((v_ & 0xffff) >> 1));             }         }         U32(lbl_8054DDF0, 0x2380C) = U32(lbl_8054DDF0, 0x23810);     }
 
 // ---- 0x8019647C ----
-// NONMATCHING: 94.8% register allocation of the signal search locals and float tail (logic verified; the target re-reads kindC per division)
+// NONMATCHING: 95.9% GPRs match; left: scheduling of the key load (target: r0 then mr r4), the scratch GPR order of the tail and its float temp registers (logic verified; autoperm +0)
 // Interpolated position inside the signal interval iv (time = f1); 0.0 when no signal matches.
 extern "C" float fn_8019647C(EVE_tt_Track* tr, EVE_tt_SignalTrack* t, EVE_tt_SigInterval* iv, float time) {
+    long found;
     unsigned long i;
-    unsigned long j = 0;
-    long found = 0;
-    unsigned short key = iv->prev.u0;
+    unsigned long j;
+    unsigned short key;
+    key = iv->prev.u0;
+    j = 0;
+    found = 0;
     i = EVE::u32_FindSignal(*t, key, 0);
     while (i < t->count4 && !found) {
         if (iv->prev.u2 == iv->next.u2) {
@@ -146,15 +149,17 @@ extern "C" float fn_8019647C(EVE_tt_Track* tr, EVE_tt_SignalTrack* t, EVE_tt_Sig
         if (!found) i = EVE::u32_FindSignal(*t, iv->prev.u0, i);
     }
     if (found) {
-        if (t->items8[i].u2 != t->items8[j].u2) {
+        unsigned short ui = t->items8[i].u2;
+        unsigned short uj = t->items8[j].u2;
+        if (ui != uj) {
             float a = time - (float)iv->prev.u2 / (float)tr->kindC;
             float b = (float)(unsigned short)(iv->next.u2 - iv->prev.u2) / (float)tr->kindC;
-            float c = (float)(unsigned short)(t->items8[j].u2 - t->items8[i].u2) / (float)tr->kindC;
+            float c = (float)(unsigned short)(uj - ui) / (float)tr->kindC;
             float d = a / b;
             float e = d * c;
-            return e + (float)t->items8[i].u2 / (float)tr->kindC;
+            return e + (float)ui / (float)tr->kindC;
         }
-        return (float)t->items8[i].u2 / (float)tr->kindC;
+        return (float)ui / (float)tr->kindC;
     }
     return 0.0f;
 }
@@ -338,7 +343,7 @@ extern "C" unsigned short fn_80196E1C(EVE_tt_ListTracks* lt, EVE_tt_ListParams* 
 }
 
 // ---- 0x80196F4C ----
-// NONMATCHING: 98.7% float register allocation only (eps/total/conversion constant swap f29/f30); logic and block layout verified
+// NONMATCHING: 99.6% float register allocation only (the hoisted eps and conversion constants take f29/f30 swapped); logic and block layout verified
 extern "C" void fn_80196F4C(EVE_tt_ListTracks* lt, EVE_tt_ListParams* lp, unsigned long idx, long a, long b, float time) {
     EVE_tt_Track* tr = lt->tracks + idx;
     EVE_tt_Param* p = lp->params + idx;
@@ -357,9 +362,9 @@ extern "C" void fn_80196F4C(EVE_tt_ListTracks* lt, EVE_tt_ListParams* lp, unsign
     p->u4 = 0;
     p->f0 = acc = 0.0f;
     if (tr->count8 != 1 && total != 0.0f) {
-        eps = 0.001f;
         for (;;) {
             float w = (float)fn_801880C8(tr, p->u4) / (float)lt->kindC;
+            eps = 0.001f;
             if (acc + w > eps + time) {
                 p->f0 = time - acc;
                 break;
@@ -407,7 +412,6 @@ extern "C" void fn_801972C4(EVE_tt_ListTracks* lt, EVE_tt_ListParams* lp, unsign
 }
 
 // ---- 0x801972F8 ----
-// NONMATCHING: 97.7% the flag store reuses a zero register (ori r0,r3,1) in the target
 // Initialises parameter record p for track tr: f0 = 0, u6 = 1 when the track flags 0x100 are set (fn_80193E28 when u6 bit 8).
 extern "C" void fn_801972F8(void* d, EVE_tt_Track* tr, EVE_tt_Param* p) {
     unsigned short u6 = p->u6;
@@ -415,26 +419,25 @@ extern "C" void fn_801972F8(void* d, EVE_tt_Track* tr, EVE_tt_Param* p) {
     p->u4 = 0;
     if (u6 & 8) fn_80193E28(d, p, tr);
     p->u6 = 0;
-    if (tr->flagsA & 0x100) p->u6 = 1;
+    if (tr->flagsA & 0x100) p->u6 |= 1;
 }
 
 // ---- 0x80197378 ----
-// NONMATCHING: 96% register allocation of the search loop (logic verified)
 // Index of the first item of track tr whose value is >= key (0xFFFF when none); *out receives the distance
 // (key - value of the previous item) or 0 on an exact hit, and 0xFFFF when *out is given and nothing matched.
 extern "C" unsigned long fn_80197378(EVE_tt_Track* tr, unsigned long key, unsigned short* out) {
+    unsigned long j;
+    unsigned long i;
     if (out) *out = 0xFFFF;
-    unsigned long i = 0;
-    unsigned short k = (unsigned short)key;
-    for (; (unsigned short)i < tr->count8; i++) {
+    for (i = 0; (unsigned short)i < tr->count8; i++) {
         unsigned long v = (unsigned short)fn_8018A448(tr, fn_80196688(tr, (unsigned short)i));
-        if (v == k) {
+        if (v == (unsigned short)key) {
             if (out) *out = 0;
             return i;
         }
-        if (v > k) {
+        if (v > (unsigned short)key) {
             if ((unsigned short)i == 0) return 0xFFFF;
-            unsigned long j = (unsigned short)i - 1;
+            j = (unsigned short)i - 1;
             unsigned long v2 = fn_8018A448(tr, fn_80196688(tr, (unsigned short)j));
             if (out) *out = (unsigned short)(key - v2);
             return (unsigned short)j;
@@ -476,7 +479,7 @@ extern "C" void fn_801974F8(MTH_tt_TrMatrix* out, char* obj, MTH_tt_TrMatrix* sr
 }
 
 // ---- 0x801975C4 ----
-// NONMATCHING: 98.6% register allocation only (idx gets r16 instead of r30, shifting the saved GPRs; lerp asm temps f0-f5 permuted); every instruction otherwise identical, logic verified block by block
+// NONMATCHING: 98.6% register allocation only (idx gets r16 instead of r30, shifting the saved GPRs; lerp asm temps f0-f5 permuted); every instruction otherwise identical, logic verified block by block; tried: idx as unsigned long, declaration moves of x/y/i, autoperm (+0)
 // Track/event transform blend: builds the TrMatrix of item idx into out. Simple path (flagA == 0) takes the
 // object or pool matrix; blend path (flagA != 0) looks for the keys carrying each channel flag (4 translation,
 // 8 rotation, 0x10 scale) from idx on and after idx, recurses for their transforms (flagA = 0, t = 0), and
@@ -688,19 +691,20 @@ extern "C" void* fn_800400DC(char* heap, unsigned long size, unsigned long val);
 extern "C" void fn_8002D1D0(void* dst, char** cur, unsigned long n, unsigned long a);
 
 // ---- 0x80198130 ----
-// NONMATCHING: 95.8% the target spills the a argument to the cursor slot and reuses a register for the heap index
 // Loads the item idx of the track (u32 +4, u16 +8, u16 +A, u32 +C) from the stream, and its side buffer when +C bit 0 is set.
 char* EVE::SnapEvent_pu32_Load(EVE_tt_ListTracks* lt, EVE_tt_Track* tr, unsigned short idx, unsigned long* a, unsigned short* b) {
-    char* cur = fn_8018A2FC(tr, idx, a, b);
+    char* cur = (char*)a;
+    cur = fn_8018A2FC(tr, idx, a, b);
     EVE_tt_Item* item = (EVE_tt_Item*)fn_80196688(tr, idx);
     item->u4 = fn_8002CCDC(&cur, 2, 0, 0);
     item->u8 = fn_8002CC1C(&cur, 2, 0);
     item->uA = fn_8002CC1C(&cur, 2, 0);
     item->uC = fn_8002CCDC(&cur, 2, 0, 0);
     if (item->uC & 1) {
-        char* t = fn_802CC540(0);
-        unsigned long r0 = t ? *(unsigned long*)(t + *(unsigned long*)(lbl_804A807C + 0x388) * 4) : 0;
-        item->p10 = fn_800400DC(lbl_804A807C, 0x90, *(unsigned long*)(lbl_804A807C + r0 * 0x2c + 0x3c));
+        unsigned long* t = (unsigned long*)fn_802CC540(0);
+        char* heap = lbl_804A807C;
+        unsigned long k = (t != 0) ? t[*(unsigned long*)(heap + 0x388)] : 0;
+        item->p10 = fn_800400DC(heap, 0x90, *(unsigned long*)(heap + k * 0x2c + 0x3c));
         fn_8002D1D0(item->p10, &cur, 2, 0);
     } else {
         item->p10 = 0;
@@ -719,26 +723,20 @@ void EVE::SnapTrack_Resolve(EVE_tt_ListTracks* lt, EVE_tt_Track* tr) {
 }
 
 // ---- 0x801982C0 ----
-// NONMATCHING: 97.3% register allocation (logic verified; fn_801975C4 takes idx as unsigned short)
 // Plays the event at idx: matrix of the object (or of the second pool entry when item+0xC bit 1 is set) from fn_801975C4.
 extern "C" void fn_801982C0(EVE_tt_ListTracks* lt, EVE_tt_Track* tr, unsigned long idx, EVE_tt_ListParams* lp, EVE_tt_Param* p, float time) {
     EVE_tt_Item* item = (EVE_tt_Item*)fn_80196688(tr, (unsigned short)idx);
     if (!lp->objs1c) return;
     OBJ* o = lp->objs1c->po_GetObjById(tr->u1e);
-    if (!o) return;
-    if (item->u4) {
-        unsigned long x = fn_80197474((char*)item->u4, item->u8);
-        OBJ* y = (OBJ*)fn_80197474((char*)o, item->uA);
-        if (x) {
-            if (y) {
-                MTH_tt_TrMatrix m;
-                float t = (float)__fsel(p->f0 - time, time, p->f0);
-                fn_801975C4(&m, lt, lp, tr, p, (unsigned short)idx, item->uC & 0x20, lp->u4 & 4, t);
-                if (item->uC & 2) y->SetMatrix(&m, 1, 1);
-                else o->SetMatrix(&m, 1, 1);
-            }
-        }
-    }
+    if (!o || !item->u4) return;
+    unsigned long x = fn_80197474((char*)item->u4, item->u8);
+    OBJ* y = (OBJ*)fn_80197474((char*)o, item->uA);
+    if (!x || !y) return;
+    MTH_tt_TrMatrix m;
+    float t = (float)__fsel(p->f0 - time, time, p->f0);
+    fn_801975C4(&m, lt, lp, tr, p, (unsigned short)idx, item->uC & 0x20, lp->u4 & 4, t);
+    if (item->uC & 2) y->SetMatrix(&m, 1, 1);
+    else o->SetMatrix(&m, 1, 1);
 }
 
 // ---- 0x80198404 ----

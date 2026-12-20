@@ -198,7 +198,6 @@ extern "C" unsigned long fn_80188144(EVE_tt_Track* tr, unsigned short idx);
 // ---- 80187614 ----
 // Advances a track cursor over the entries whose time is still reached; returns 0 at the end of the track.
 // The target computes st->f00 + lp->f18 and compares it with 0 without using the result (a dead clamp, kept here).
-// NONMATCHING: 96% the k0 truncation is scheduled before the dead compare instead of after it
 extern "C" long fn_80187614(EVE_tt_ListTracks* lt, EVE_tt_Track* tr, char* item, EVE_tt_ListParams* lp, EVE_tt_Param* st) {
     float acc;
     float tgt;
@@ -207,12 +206,13 @@ extern "C" long fn_80187614(EVE_tt_ListTracks* lt, EVE_tt_Track* tr, char* item,
     char* prev;
     unsigned short idx;
     item = (item != 0) ? item : fn_80196688(tr, st->u4);
-    unsigned short k0 = fn_8018A448(tr, item);
+    unsigned long k0 = fn_8018A448(tr, item);
+    unsigned char kind = lt->kindC;
     float s = st->f00 + lp->f18;
     if (s < 0.0f) {
         s = 0.0f;
     }
-    tgt = lp->f18 + (st->f00 + (float)k0 / (float)lt->kindC);
+    tgt = lp->f18 + (st->f00 + (float)(unsigned short)k0 / (float)kind);
     acc = -st->f00;
     last = 0.0f;
     prev = 0;
@@ -247,7 +247,8 @@ extern "C" long fn_80187614(EVE_tt_ListTracks* lt, EVE_tt_Track* tr, char* item,
 // lbl_8054DF8C and dispatches on the track kind. Restarts while a callee sets p->u6 bit 1; walks to the next (or
 // previous) key while list time remains; loops back to key 0 for looping tracks (flagsA 0x200). Returns lp->f18.
 // NONMATCHING: 99.4% logic and layout match; only the float registers of t / the key start time / the 0.0 and
-// magic constants are permuted (f29/f30/f27/f28 vs f30/f27/f28/f29)
+// magic constants are permuted (f29/f30/f27/f28 vs f30/f27/f28/f29); tried: start/saved merged, start declared in the
+// loop or last, autoperm (+0)
 extern "C" void fn_80193F10(EVE_tt_ListTracks* lt, EVE_tt_ListParams* lp, EVE_tt_Track* tr, EVE_tt_Param* p);
 extern "C" void fn_80191294(void* a, void* it, void* b, EVE_tt_Param* p);
 extern "C" void fn_80192A80(EVE_tt_Track* tr, void* ev, void* ctx, EVE_tt_Param* p, const MTH_tt_TrMatrix* m);
@@ -756,8 +757,9 @@ extern "C" float fn_80188C50(EVE_tt_ListTracks* lt, EVE_tt_ListParams* lp, float
 // the skeleton's channel lists (skl+0x7C, enabled when lbl_8054DE40 is set), resetting the objects whose track is
 // disabled; then rebuilds the local matrices of the skeleton's objects relative to its root. Returns the list time
 // of the last track played.
-// NONMATCHING: 95.4% logic verified block by block; the target re-tests kind & 0x80 inside the loop where our
-// build hoists it into r31 (one more saved GPR, frame 0x1B0 instead of 0x1A0, registers shifted by one)
+// NONMATCHING: 96.7% logic verified block by block; the target re-tests kind & 0x80 inside the loop where our
+// build hoists it into r31 (one more saved GPR, frame 0x1B0 instead of 0x1A0, registers shifted by one); tried: local
+// copies, unsigned long / == 0x80 forms, nested ifs, declaration moves (none stops the loop-invariant hoist)
 struct EVE_tt_Skl {
     char pad00[0x18];
     unsigned long root18;              // +0x18
@@ -826,7 +828,8 @@ extern "C" float fn_80188E6C(EVE_tt_ListTracks* lt, EVE_tt_ListParams* lp, unsig
             if ((((unsigned char)kind & 0x80) && tr->kindC == 2 && tr->subE > 1) || ((tr->u18 & 0x10000) && i != 0)) {
                 if (p->obj8 != 0) {
                     unsigned long f = fn_800858BC(p->obj8);
-                    if (fn_800858D8(p->obj8) != f) {
+                    unsigned long g = fn_800858D8(p->obj8);
+                    if (g != f) {
                         p->obj8->HieSetFather((OBJ*)fn_800858D8(p->obj8));
                     }
                 }
@@ -845,7 +848,8 @@ extern "C" float fn_80188E6C(EVE_tt_ListTracks* lt, EVE_tt_ListParams* lp, unsig
             if (tr->count8 == 0 || (tr->flagsA & 0x1000) || p->obj8 == 0) {
                 if (p->obj8 != 0) {
                     unsigned long f = fn_800858BC(p->obj8);
-                    if (fn_800858D8(p->obj8) != f) {
+                    unsigned long g = fn_800858D8(p->obj8);
+                    if (g != f) {
                         p->obj8->HieSetFather((OBJ*)fn_800858D8(p->obj8));
                     }
                 }
@@ -889,7 +893,8 @@ extern "C" float fn_80188E6C(EVE_tt_ListTracks* lt, EVE_tt_ListParams* lp, unsig
     if (reset != 0) {
         lp->flags4 &= ~1;
     }
-    if (skl != 0 && !(lt->flags8 & 0x10) && !(kind & 0x10)) {
+    unsigned long kb = kind & 0x10;
+    if (skl != 0 && !(lt->flags8 & 0x10) && kb == 0) {
         sub = fn_800852EC(skl, 0);
     }
     if (sub != 0) {
@@ -898,10 +903,13 @@ extern "C" float fn_80188E6C(EVE_tt_ListTracks* lt, EVE_tt_ListParams* lp, unsig
         for (unsigned long n = 0; n < s->nobjs30; n++) {
             if (fn_800FA8AC(skl, n, 7, 0) != 0) {
                 OBJ* o = *(OBJ**)(s->objs24 + n * s->stride28);
-                if ((void*)o != sub && fn_800858BC(o) == s->root18) {
-                    EVE_tt_Sub* q2 = *(EVE_tt_Sub**)((char*)o + 8);
-                    MTH_TrMatrixMul(&m8, q2 != 0 ? q2->m : 0, &m98);
-                    o->SetLocalMatrix(&m8);
+                if ((void*)o != sub) {
+                    unsigned long ro = fn_800858BC(o);
+                    if (ro == s->root18) {
+                        EVE_tt_Sub* q2 = *(EVE_tt_Sub**)((char*)o + 8);
+                        MTH_TrMatrixMul(&m8, q2 != 0 ? q2->m : 0, &m98);
+                        o->SetLocalMatrix(&m8);
+                    }
                 }
             }
         }
@@ -926,10 +934,13 @@ extern "C" void fn_801893B4(EVE_tt_ListTracks* lt, EVE_tt_ListParams* lp, unsign
 }
 
 #define EVE_F(p, off) (*(float*)((char*)(p) + (off)))
+struct EVE_tt_TrM { MTH_tt_Matrix44 m0; MTH_tt_Matrix44 m40; MTH_tt_Vector3 t; unsigned long flags; };
+inline MTH_tt_Matrix44* EVE_ObjRot(void* o) { return &((EVE_tt_TrM*)fn_8006D108(o, 1, 1))->m40; }
 // ---- 80189494 ----
 // Object transform update: copies the object matrix, adds the rotated source translation (doT), sets the rotation
 // part from the source 3x3 (doR) and, when the source 3x3 is the identity, swaps in the second 3x3 (doM).
-// NONMATCHING: 96% paired-single blocks are written as asm (scheduling and stack temp layout differ)
+// The paired-single blocks are inline asm over `register float` locals (hand-written in the original); plain C for the
+// translation: dst.t += src.t * (3x3 part of the object matrix) (row-vector form); the product is also kept in o.
 extern "C" void fn_80189494(MTH_tt_TrMatrix* dst, void* obj, const MTH_tt_TrMatrix* src, long doT, long doR,
                             long doM) {
     MTH_tt_Matrix44 sp;
@@ -943,40 +954,42 @@ extern "C" void fn_80189494(MTH_tt_TrMatrix* dst, void* obj, const MTH_tt_TrMatr
         register char* d = (char*)dst;
         MTH_tt_Vector3 o;
         register MTH_tt_Vector3* ot = &o;
+        register float g0, g1, g2, g3, g4, g5, g6, g7;
         asm {
-            psq_l f0, 0x80(s), 0, 0
-            psq_l f2, 0x40(m), 0, 0
-            psq_l f1, 0x88(s), 1, 0
-            ps_muls0 f3, f2, f0
-            psq_l f2, 0x50(m), 0, 0
-            psq_l f5, 0x58(m), 1, 0
-            psq_l f6, 0x80(d), 0, 0
-            ps_madds1 f4, f2, f0, f3
-            psq_l f2, 0x60(m), 0, 0
-            psq_l f7, 0x88(d), 1, 0
-            ps_madds0 f3, f2, f1, f4
-            psq_l f4, 0x48(m), 1, 0
-            ps_merge00 f2, f4, f5
-            psq_l f5, 0x68(m), 1, 0
-            ps_add f6, f6, f3
-            psq_st f3, 0x0(ot), 0, 0
-            ps_mul f4, f0, f2
-            psq_st f6, 0x80(d), 0, 0
-            ps_mul f2, f1, f5
-            ps_sum0 f0, f4, f5, f4
-            ps_add f0, f2, f0
-            psq_st f0, 0x8(ot), 1, 0
-            ps_add f0, f7, f0
-            psq_st f0, 0x88(d), 1, 0
+            psq_l g0, 0x80(s), 0, 0
+            psq_l g2, 0x40(m), 0, 0
+            psq_l g1, 0x88(s), 1, 0
+            ps_muls0 g3, g2, g0
+            psq_l g2, 0x50(m), 0, 0
+            psq_l g5, 0x58(m), 1, 0
+            psq_l g6, 0x80(d), 0, 0
+            ps_madds1 g4, g2, g0, g3
+            psq_l g2, 0x60(m), 0, 0
+            psq_l g7, 0x88(d), 1, 0
+            ps_madds0 g3, g2, g1, g4
+            psq_l g4, 0x48(m), 1, 0
+            ps_merge00 g2, g4, g5
+            psq_l g5, 0x68(m), 1, 0
+            ps_add g6, g6, g3
+            psq_st g3, 0x0(ot), 0, 0
+            ps_mul g4, g0, g2
+            psq_st g6, 0x80(d), 0, 0
+            ps_mul g2, g1, g5
+            ps_sum0 g0, g4, g5, g4
+            ps_add g0, g2, g0
+            psq_st g0, 0x8(ot), 1, 0
+            ps_add g0, g7, g0
+            psq_st g0, 0x88(d), 1, 0
         }
     }
     if (doR != 0) {
         MTH_Matrix33MulTr(&sp, (const MTH_tt_Matrix44*)((char*)src + 0x40), (const MTH_tt_Vector3*)((char*)src + 0x70),
-                          (const MTH_tt_Matrix44*)((char*)fn_8006D108(obj, 1, 1) + 0x40));
+                          EVE_ObjRot(obj));
         MTH_TrMatrixSetRotation(dst, &sp);
     }
     if (doM != 0) {
         fn_8003A818((float*)&sp, src);
+        MTH_tt_Matrix44* spp = &sp;
         if (fn_80016250(sp.m[0][0] - lbl_8054F078) < lbl_8054F238 &&
             fn_80016250(sp.m[1][1] - lbl_8054F078) < lbl_8054F238 &&
             fn_80016250(sp.m[2][2] - lbl_8054F078) < lbl_8054F238 &&
@@ -985,27 +998,28 @@ extern "C" void fn_80189494(MTH_tt_TrMatrix* dst, void* obj, const MTH_tt_TrMatr
             fn_80016250(sp.m[2][0]) < lbl_8054F238 && fn_80016250(sp.m[2][1]) < lbl_8054F238) {
             unsigned long f = *(unsigned long*)((char*)dst + 0x8C);
             register char* d = (char*)dst;
+            register float c0, c1, c2, c3, c4, c5, c6, c7;
             asm {
-                psq_l f0, 0x40(d), 0, 0
-                psq_l f1, 0x48(d), 0, 0
-                psq_l f2, 0x50(d), 0, 0
-                psq_l f3, 0x58(d), 0, 0
-                psq_l f4, 0x60(d), 0, 0
-                psq_l f5, 0x68(d), 0, 0
-                psq_l f6, 0x70(d), 0, 0
-                psq_l f7, 0x78(d), 0, 0
-                psq_st f0, 0x0(d), 0, 0
-                psq_st f1, 0x8(d), 0, 0
-                psq_st f2, 0x10(d), 0, 0
-                psq_st f3, 0x18(d), 0, 0
-                psq_st f4, 0x20(d), 0, 0
-                psq_st f5, 0x28(d), 0, 0
-                psq_st f6, 0x30(d), 0, 0
-                psq_st f7, 0x38(d), 0, 0
+                psq_l c0, 0x40(d), 0, 0
+                psq_l c1, 0x48(d), 0, 0
+                psq_l c2, 0x50(d), 0, 0
+                psq_l c3, 0x58(d), 0, 0
+                psq_l c4, 0x60(d), 0, 0
+                psq_l c5, 0x68(d), 0, 0
+                psq_l c6, 0x70(d), 0, 0
+                psq_l c7, 0x78(d), 0, 0
+                psq_st c0, 0x0(d), 0, 0
+                psq_st c1, 0x8(d), 0, 0
+                psq_st c2, 0x10(d), 0, 0
+                psq_st c3, 0x18(d), 0, 0
+                psq_st c4, 0x20(d), 0, 0
+                psq_st c5, 0x28(d), 0, 0
+                psq_st c6, 0x30(d), 0, 0
+                psq_st c7, 0x38(d), 0, 0
             }
             *(unsigned long*)((char*)dst + 0x8C) = f & ~1UL;
         } else {
-            MTH_Matrix44Mul33((MTH_tt_Matrix44*)dst, &sp, (const MTH_tt_Matrix44*)((char*)dst + 0x40));
+            MTH_Matrix44Mul33((MTH_tt_Matrix44*)dst, spp, (const MTH_tt_Matrix44*)((char*)dst + 0x40));
             *(unsigned long*)((char*)dst + 0x8C) |= 1UL;
         }
     }
@@ -1015,7 +1029,6 @@ extern "C" void fn_80189494(MTH_tt_TrMatrix* dst, void* obj, const MTH_tt_TrMatr
 // Builds the current local matrix of a list from its first translation track (kind 2) and first rotation track
 // (kind 3): interpolates between key idx and idx + 1 with the cursor ratio p->f00 / segment length.
 struct MTH_tt_Quaternion { float x, y, z, w; };
-struct EVE_tt_TrM { MTH_tt_Matrix44 m0; MTH_tt_Matrix44 m40; MTH_tt_Vector3 t; unsigned long flags; };
 extern "C" void fn_80192E28(EVE_tt_Track* tr, unsigned short idx, MTH_tt_Vector3* out);
 extern "C" MTH_tt_Vector3* fn_80192D84(EVE_tt_Track* tr, unsigned short idx);
 extern "C" void fn_8018F65C(EVE_tt_Track* tr, unsigned short idx, MTH_tt_Quaternion* out);
