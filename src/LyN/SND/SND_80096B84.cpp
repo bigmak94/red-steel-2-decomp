@@ -55,7 +55,7 @@ public:
     char pad0[0x0c - 4];
     SLib_file* f0c;                        // +0x0C: file, its first word is the key
     char pad1[0x18 - 0x10];
-    long i18;
+    unsigned long i18;
     long i1c;
     char pad2[0x13c - 0x20];
     unsigned long i13c;                    // +0x13C: owner
@@ -125,7 +125,7 @@ extern "C" void fn_8007F080(MTH_tt_Vector3* v);                 // VM push (vect
 extern "C" OBJ* fn_80090490();                                  // OBJ from the VM (script object)
 extern "C" void* fn_800817F0();                                 // current object (script context)
 extern "C" char* fn_8006D108(void* desc, long a, long b);
-extern "C" char* fn_80076DE4(void* universe, char* table, unsigned short type, unsigned long index);
+extern "C" unsigned long fn_80076DE4(void* universe, void* table, unsigned short type, unsigned long index);
 extern "C" void fn_801BC4D4(void* mgr, long id, OBJ* obj, void* m1, void* m2);
 extern "C" long fn_801C828C(void* mgr, void* inst);
 extern "C" void fn_800068C0(const char* fmt, ...);
@@ -134,12 +134,9 @@ extern "C" SLib_list* fn_80097208(void* mgr, unsigned long i);
 extern "C" long fn_800976C8(SNK* s, long idx);
 
 long SND_IsValidIndex_C(SNK* s, long idx);
-// NONMATCHING: 90% flags-selector block and fallback layout differ
 long SND_Play_C(SNK* s, long index, OBJ* obj, long flags);
-// NONMATCHING: 91% key-match loop layout
 long SND_Stop_C(SNK* s, long index, OBJ* obj, long flags);
 void SND_InstanceStop_C(long id);
-// NONMATCHING: 94% state-test branch layout
 long SND_InstanceIsPlaying_C(long id);
 
 extern void* lbl_8054DD84;
@@ -148,8 +145,8 @@ extern void* lbl_8054E004;
 
 // Pops the next handle of the queue into dst. A handle with bit 0 set is first resolved through the table it names;
 // the context pointer is reloaded after each call, as the target does.
-#define SND_CTX_() ((SND_Ctx*)((char*)lbl_8054DDF0 + 0x20000))
-#define SND_TAKE(dst) {     unsigned long v_ = SND_CTX_()->cur;     if (v_ & 1) {         unsigned long r_;         if (v_ & 0x10000) {             SND_Uni* u_ = (SND_Uni*)lbl_8054DD84;             r_ = (unsigned long)fn_80076DE4(u_, u_->base0c + 0x18, (v_ & 0xFFFF0000) >> 17, (unsigned short)((v_ & 0xFFFF) >> 1));         } else {             r_ = (unsigned long)fn_80076DE4(lbl_8054DD84, SND_CTX_()->p3804 + 0x2c, (v_ & 0xFFFF0000) >> 17, (unsigned short)((v_ & 0xFFFF) >> 1));         }         SND_CTX_()->cur = r_;     }     (dst) = SND_CTX_()->cur;     SND_CTX_()->cur = SND_CTX_()->next; }
+// Each branch stores its own result back into the handle slot (no merged tail).
+#define SND_TAKE(dst) {     char* s_ = (char*)lbl_8054DDF0 + 0x20000;     unsigned long v_ = *(unsigned long*)(s_ + 0x380c);     if (v_ & 1) {         if (v_ & 0x10000) {             *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DD84 + 0xc) + 0x18, (v_ & 0xffff0000) >> 17, (unsigned short)((v_ & 0xffff) >> 1));         } else {             *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)(s_ + 0x3804) + 0x2c, (v_ & 0xffff0000) >> 17, (unsigned short)((v_ & 0xffff) >> 1));         }     }     (dst) = *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c);     *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = *(unsigned long*)((char*)lbl_8054DDF0 + 0x23810); }
 
 extern "C" void fn_80096B84(long type, unsigned long id, MTH_tt_Vector3* out) {
     SLib_instance* p = SLib_InstanceId::po_GetInstanceFromId(id);
@@ -177,21 +174,19 @@ void SND_MicroMatrixSet_C(long id, OBJ* obj) {
     fn_801BC4D4(lbl_8054E004, id, obj, m2 + 0x80, m1 + 0x40);
 }
 
-// NONMATCHING: 97% return path merged differently (152 vs 156 bytes)
 extern "C" char* fn_80096CB4(char* pc) {
     OBJ* obj = fn_80090490();
     long id = fn_8007E2C0();
     if (obj == 0) {
         fn_800068C0("[Script]ERR5003: Object is null");
-    } else {
-        char* m1 = fn_8006D108(obj, 1, 1);
-        char* m2 = fn_8006D108(obj, 1, 1);
-        fn_801BC4D4(lbl_8054E004, id, obj, m2 + 0x80, m1 + 0x40);
+        return pc + 4;
     }
+    char* m1 = fn_8006D108(obj, 1, 1);
+    char* m2 = fn_8006D108(obj, 1, 1);
+    fn_801BC4D4(lbl_8054E004, id, obj, m2 + 0x80, m1 + 0x40);
     return pc + 4;
 }
 
-// NONMATCHING: 94% queue-take branch layout (208 vs 220 bytes)
 extern "C" char* fn_80096D90(char* pc) {
     unsigned long h;
     SND_TAKE(h);
@@ -211,6 +206,10 @@ long SND_IsValidIndex_C(SNK* s, long idx) {
     return 0;
 }
 
+// opt_propagation off: keeps the (flags & 0xFF000000) >> 24 slot in a register across the modifier lookup call
+// instead of re-deriving it from the mask after the call, as the target does.
+#pragma push
+#pragma opt_propagation off
 long SND_Play_C(SNK* s, long index, OBJ* obj, long flags) {
     SLib_instance* inst;
     if ((((SNK_*)s)->flags & 2) == 0) {
@@ -230,17 +229,15 @@ long SND_Play_C(SNK* s, long index, OBJ* obj, long flags) {
         SLib_file* f = bank->po_GetFile(index);
         inst = ((SLib_mgr*)lbl_8054E004)->vf3(f, flags | 0x20, 0, 0, s);
     } else {
-        inst = 0;
-        if (((SNK_*)s)->f28 != 0) {
-            inst = ((SLib_mgr*)lbl_8054E004)->vf3(((SNK_*)s)->f28, flags | 0x20, 0, 0, s);
-        }
+        inst = (((SNK_*)s)->f28 != 0) ? ((SLib_mgr*)lbl_8054E004)->vf3(((SNK_*)s)->f28, flags | 0x20, 0, 0, s) : 0;
     }
     if (inst != 0) {
         unsigned long sel = (unsigned long)flags & 0xFF000000;
         if (sel != 0) {
+            unsigned long m = sel >> 24;
             SND_Table* t = (SND_Table*)fn_80076DE4(lbl_8054DD84, (char*)obj + 0x2c, 6, 0);
-            unsigned short n = (unsigned short)((sel >> 24) - 1);
-            void* v = (n < t->count) ? t->items[n] : 0;
+            unsigned short n = (unsigned short)(m - 1);
+            void* v = (n >= t->count) ? 0 : t->items[n];
             if (v != 0) {
                 obj = (OBJ*)v;
             }
@@ -249,8 +246,8 @@ long SND_Play_C(SNK* s, long index, OBJ* obj, long flags) {
     }
     return SLib_InstanceId::New(inst);
 }
+#pragma pop
 
-// NONMATCHING: 95% queue-take branch layout
 extern "C" char* fn_8009700C(char* pc) {
     unsigned long h;
     SND_TAKE(h);
@@ -261,23 +258,26 @@ extern "C" char* fn_8009700C(char* pc) {
     return pc + 4;
 }
 
+// NONMATCHING: 99.7% only the saved registers of s/index differ (target: s=r28 shared with the list pointer, index=r31 shared with key)
 long SND_Stop_C(SNK* s, long index, OBJ* obj, long flags) {
     SNK_* k = (SNK_*)s;
     unsigned long key;
+    unsigned long j;
+    unsigned long i;
+    SLib_list* l;
     if (k->f28 != 0) {
         key = *(unsigned long*)k->f28;
-    } else {
-        if (k->bank == 0) {
-            return -1;
-        }
+    } else if (k->bank != 0) {
         if (k->bank->po_GetFile(index) == 0) {
             return 1;
         }
         key = *(unsigned long*)k->bank->po_GetFile(index);
+    } else {
+        return -1;
     }
-    for (unsigned long i = 0; i < 3; i++) {
-        SLib_list* l = fn_80097208(lbl_8054E004, i);
-        for (unsigned long j = 0; j < l->vf1(); j++) {
+    for (i = 0; i < 3; i++) {
+        l = fn_80097208(lbl_8054E004, i);
+        for (j = 0; j < l->vf1(); j++) {
             SLib_instance* it = l->vf2(j);
             if (*(unsigned long*)it->f0c == key) {
                 if (it->i13c == (unsigned long)obj) {
@@ -301,8 +301,6 @@ extern "C" SLib_list* fn_80097208(void* mgr, unsigned long i) {
     return 0;
 }
 
-// NONMATCHING: 93% object-walk loop layout
-// NONMATCHING: 95% queue-take branch layout
 extern "C" char* fn_80097244(char* pc) {
     unsigned long h;
     SND_TAKE(h);
@@ -314,15 +312,12 @@ extern "C" char* fn_80097244(char* pc) {
 }
 
 extern "C" long fn_80097338(OBJ* start, long index, unsigned long flags) {
+    SNK* s = 0;
+    SND_Node* p;
     SND_Node* n = (SND_Node*)start;
-    while (n != 0) {
-        SND_Node* p = n->f8;
-        if (p == 0) {
-            break;
-        }
+    while (n != 0 && (p = n->f8) != 0) {
         n = p->f4;
     }
-    SNK* s = 0;
     if (n != 0) {
         s = (SNK*)fn_80076DE4(lbl_8054DD84, (char*)n + 0x2c, 0x16, 0);
     }
@@ -332,10 +327,11 @@ extern "C" long fn_80097338(OBJ* start, long index, unsigned long flags) {
     return SND_Play_C(s, index, start, flags & 0xFFFFFF);
 }
 
-// NONMATCHING: 99% register allocation
 extern "C" char* fn_800973C8(char* pc) {
-    OBJ* o = (OBJ*)fn_800817F0();
-    unsigned long flags = fn_8007E2C0();
+    unsigned long flags;
+    OBJ* o;
+    o = (OBJ*)fn_800817F0();
+    flags = fn_8007E2C0();
     long index = fn_8007E2C0();
     fn_8007E434(fn_80097338(o, index, flags));
     return pc + 4;
@@ -354,23 +350,24 @@ extern "C" long fn_8009741C(OBJ* o, long nth, long index, unsigned long flags) {
     return SND_Play_C(s, index, o, flags & 0xFFFFFF);
 }
 
-// NONMATCHING: 99% register allocation
 extern "C" char* fn_800974A4(char* pc) {
-    OBJ* o = (OBJ*)fn_800817F0();
-    unsigned long flags = fn_8007E2C0();
-    long index = fn_8007E2C0();
+    long index;
+    unsigned long flags;
+    OBJ* o;
+    o = (OBJ*)fn_800817F0();
+    flags = fn_8007E2C0();
+    index = fn_8007E2C0();
     long nth = fn_8007E2C0();
     fn_8007E434(fn_8009741C(o, nth, index, flags));
     return pc + 4;
 }
 
-// NONMATCHING: 92% object-walk do-while layout
 extern "C" long fn_80097504(OBJ* start, long index, unsigned long flags) {
+    SNK* s = 0;
     SND_Node* n = (SND_Node*)start;
     while (n->f8 != 0) {
         n = n->f8->f4;
     }
-    SNK* s = 0;
     if (n != 0) {
         s = (SNK*)fn_80076DE4(lbl_8054DD84, (char*)n + 0x2c, 0x16, 0);
     }
@@ -380,10 +377,11 @@ extern "C" long fn_80097504(OBJ* start, long index, unsigned long flags) {
     return SND_Stop_C(s, index, start, flags & 0xFFFFFF);
 }
 
-// NONMATCHING: 99% register allocation
 extern "C" char* fn_8009758C(char* pc) {
-    OBJ* o = (OBJ*)fn_800817F0();
-    unsigned long flags = fn_8007E2C0();
+    unsigned long flags;
+    OBJ* o;
+    o = (OBJ*)fn_800817F0();
+    flags = fn_8007E2C0();
     long index = fn_8007E2C0();
     fn_8007E434(fn_80097504(o, index, flags));
     return pc + 4;
@@ -402,11 +400,13 @@ extern "C" long fn_800975E0(OBJ* o, long nth, long index, unsigned long flags) {
     return SND_Stop_C(s, index, o, flags & 0xFFFFFF);
 }
 
-// NONMATCHING: 99% register allocation
 extern "C" char* fn_80097668(char* pc) {
-    OBJ* o = (OBJ*)fn_800817F0();
-    unsigned long flags = fn_8007E2C0();
-    long index = fn_8007E2C0();
+    long index;
+    unsigned long flags;
+    OBJ* o;
+    o = (OBJ*)fn_800817F0();
+    flags = fn_8007E2C0();
+    index = fn_8007E2C0();
     long nth = fn_8007E2C0();
     fn_8007E434(fn_800975E0(o, nth, index, flags));
     return pc + 4;
@@ -425,7 +425,6 @@ extern "C" long fn_800976C8(SNK* s, long idx) {
     return SLib_InstanceId::New(inst);
 }
 
-// NONMATCHING: 94% queue-take branch layout (208 vs 220 bytes)
 extern "C" char* fn_8009778C(char* pc) {
     unsigned long h;
     SND_TAKE(h);
@@ -451,15 +450,7 @@ long SND_InstanceIsPlaying_C(long id) {
     long r = 0;
     SLib_instance* p = SLib_InstanceId::po_GetInstanceFromId(id);
     if (p != 0) {
-        if (p->i1c != 0) {
-            r = 4;
-        } else if (p->f194 != 0.0f) {
-            r = 1;
-        } else if (p->i18 == 1) {
-            r = 1;
-        } else {
-            r = p->vf21();
-        }
+        r = (p->i1c != 0) ? 4 : (p->f194) ? 1 : (p->i18 == 1) ? 1 : p->vf21();
     }
     return r;
 }

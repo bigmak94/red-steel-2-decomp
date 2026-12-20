@@ -70,11 +70,11 @@ struct SLib_ginsert;
 
 // Virtual interface of SLib_ginsert (vtable slots: +0x8 dtor, +0xC Load, +0x10 po_Duplicate, +0x14 Copy, +0x18 u_GetRAMSize).
 struct SLib_ginsert_iface {
-    virtual void f0();
-    virtual void f1();
-    virtual void f2();
+    virtual ~SLib_ginsert_iface();
+    virtual void* Load(void* cur);
+    virtual void* po_Duplicate();
     virtual void Copy(void* src);
-    virtual void f4();
+    virtual unsigned long u_GetRAMSize(unsigned long arg);
 };
 
 struct SLib_ginsert_pan {
@@ -116,12 +116,12 @@ SLib_group::~SLib_group() {
 }
 
 // ---- 0x801D372C: SLib_group::FreeContents()
-// NONMATCHING: 97.6% register allocation differs; logic verified
 void SLib_group::FreeContents() {
-    for (long i = 0; i < count; i++) {
-        void* p = items[i];
+    long i;
+    for (i = 0; i < count; i++) {
+        SLib_ginsert_iface* p = (SLib_ginsert_iface*)items[i];
         if (p) {
-            ((void (*)(void*, short))VSLOT(*(void**)p, 0x8))(p, 1);
+            delete p;
         }
         items[i] = 0;
     }
@@ -130,58 +130,58 @@ void SLib_group::FreeContents() {
         fn_800403C4(lbl_804A807C, items);
     }
     items = 0;
-    for (long k = 0; k < 4; k++) {
-        if (aux[k]) {
-            __dt__13SLib_aux_sendFv(aux[k], 1);
+    for (i = 0; i < 4; i++) {
+        if (aux[i]) {
+            __dt__13SLib_aux_sendFv(aux[i], 1);
         }
-        aux[k] = 0;
+        aux[i] = 0;
     }
 }
 
 // ---- 0x801D3804: SLib_group::Copy(const SLib_group*)
-// NONMATCHING: 92.3% load order of src fields and register allocation differ; logic verified
+// NONMATCHING: 93.6% only the four header copies: the target loads and stores them one by one through r0, ours hoists the loads
 void SLib_group::Copy(const SLib_group* src) {
+    long i;
     x0 = src->x0;
     x4 = src->x4;
     x8 = src->x8;
     x10 = src->x10;
-    for (long i = 0; i < count; i++) {
-        void* p = items[i];
+    for (i = 0; i < count; i++) {
+        SLib_ginsert_iface* p = (SLib_ginsert_iface*)items[i];
         if (p) {
-            ((void (*)(void*, short))VSLOT(*(void**)p, 0x8))(p, 1);
+            delete p;
         }
         items[i] = 0;
     }
     if (src->count != 0) {
         count = src->count;
         items = (void**)fn_800404E8(lbl_804A807C, items, count * 4);
-        for (long i = 0; i < count; i++) {
-            void* p = src->items[i];
+        for (i = 0; i < count; i++) {
+            SLib_ginsert_iface* p = (SLib_ginsert_iface*)src->items[i];
             if (p) {
-                p = ((void* (*)(void*))VSLOT(*(void**)p, 0x10))(p);
-                items[i] = p;
+                items[i] = p->po_Duplicate();
             }
         }
     } else {
         if (items) {
             fn_800403C4(lbl_804A807C, items);
+            items = 0;
+            count = 0;
         }
-        items = 0;
-        count = 0;
     }
-    for (long k = 0; k < 4; k++) {
-        void* s = src->aux[k];
+    for (i = 0; i < 4; i++) {
+        void* s = src->aux[i];
         if (s) {
-            if (aux[k]) {
-                Copy__13SLib_aux_sendFPC13SLib_aux_send(aux[k], s);
+            if (aux[i]) {
+                Copy__13SLib_aux_sendFPC13SLib_aux_send(aux[i], s);
             } else {
-                aux[k] = po_Duplicate__13SLib_aux_sendCFv(s);
+                aux[i] = po_Duplicate__13SLib_aux_sendCFv(s);
             }
         } else {
-            if (aux[k]) {
-                __dt__13SLib_aux_sendFv(aux[k], 1);
+            if (aux[i]) {
+                __dt__13SLib_aux_sendFv(aux[i], 1);
+                aux[i] = 0;
             }
-            aux[k] = 0;
         }
     }
 }
@@ -197,8 +197,8 @@ extern "C" void* fn_801D39B0(const SLib_group* src) {
 }
 
 // ---- 0x801D3A0C: SLib_group::Load(cursor): reads the group header, items and aux slots; returns the cursor
-// NONMATCHING: 97.8% stack slot and register ordering differs; logic verified
 extern "C" void* fn_801D3A0C(SLib_group* self, void* cur) {
+    long i;
     unsigned long tag = fn_8002CCDC(&cur, 2, 0, 0);
     self->x0 = fn_8002CD98(&cur, 2, 0);
     self->x4 = fn_8002CD98(&cur, 2, 0);
@@ -206,27 +206,27 @@ extern "C" void* fn_801D3A0C(SLib_group* self, void* cur) {
     self->count = fn_8002CD98(&cur, 2, 0);
     if (self->count != 0) {
         self->items = (void**)fn_8001CBD8(lbl_804A807C, self->count * 4);
-        for (long i = 0; i < self->count; i++) {
+        for (i = 0; i < self->count; i++) {
             self->items[i] = fn_801D3D18((long)fn_8002CCDC(&cur, 2, 0, 0));
             if (self->items[i]) {
-                cur = ((void* (*)(void*, void*))((void**)*(void**)self->items[i])[3])(self->items[i], cur);
+                cur = ((SLib_ginsert_iface*)self->items[i])->Load(cur);
             }
         }
     }
-    for (long k = 0; k < 4; k++) {
+    for (i = 0; i < 4; i++) {
         if (fn_8002CCDC(&cur, 2, 0, 0)) {
             void* o = fn_8001CBD8(lbl_804A807C, 0xC);
             if (o) {
                 o = __ct__13SLib_aux_sendFv(o);
             }
-            self->aux[k] = o;
-            cur = fn_801BB058(self->aux[k], cur);
+            self->aux[i] = o;
+            cur = fn_801BB058(self->aux[i], cur);
         }
     }
     if (tag < 1) {
-    } else {
-        self->x10 = fn_8002CCDC(&cur, 2, 0, 0);
+        return cur;
     }
+    self->x10 = fn_8002CCDC(&cur, 2, 0, 0);
     return cur;
 }
 
@@ -242,14 +242,13 @@ extern "C" void* fn_801D3BB8(SLib_group* self, long id) {
 }
 
 // ---- 0x801D3BF8: RAM size of a group and all its items and aux slots
-// NONMATCHING: 98.4% loop order of the second pass differs; logic verified
 extern "C" unsigned long fn_801D3BF8(SLib_group* self, unsigned long arg) {
     unsigned long total = self->count * 4 + 0x2C;
     for (long i = 0; i < self->count; i++) {
-        void* p = self->items[i];
-        total += ((unsigned long (*)(void*, unsigned long))VSLOT(*(void**)p, 0x18))(p, arg);
+        SLib_ginsert_iface* p = (SLib_ginsert_iface*)self->items[i];
+        total += p->u_GetRAMSize(arg);
     }
-    for (long k = 0; k < 4; k++) {
+    for (unsigned long k = 0; k < 4; k++) {
         if (self->aux[k]) {
             total += u_GetRAMSize__13SLib_aux_sendCFUl(self->aux[k], arg);
         }
@@ -318,17 +317,17 @@ extern "C" void* fn_801D3E00(void* self, short flags) {
 }
 
 // ---- 0x801D3E5C: SLib_ginsert_pan::Load(cursor): six floats when the tag is >= 1
-// NONMATCHING: 95.9% stack slot ordering differs; logic verified
 extern "C" void* fn_801D3E5C(void* self, void* cur) {
-    if (fn_8002CCDC(&cur, 2, 0, 0) >= 1) {
-        float* f = (float*)((char*)self + 0xC);
-        f[0] = fn_8002CE54(&cur, 2, 0);
-        f[1] = fn_8002CE54(&cur, 2, 0);
-        f[2] = fn_8002CE54(&cur, 2, 0);
-        f[3] = fn_8002CE54(&cur, 2, 0);
-        f[4] = fn_8002CE54(&cur, 2, 0);
-        f[5] = fn_8002CE54(&cur, 2, 0);
+    if (fn_8002CCDC(&cur, 2, 0, 0) < 1) {
+        return cur;
     }
+    float* f = (float*)((char*)self + 0xC);
+    f[0] = fn_8002CE54(&cur, 2, 0);
+    f[1] = fn_8002CE54(&cur, 2, 0);
+    f[2] = fn_8002CE54(&cur, 2, 0);
+    f[3] = fn_8002CE54(&cur, 2, 0);
+    f[4] = fn_8002CE54(&cur, 2, 0);
+    f[5] = fn_8002CE54(&cur, 2, 0);
     return cur;
 }
 

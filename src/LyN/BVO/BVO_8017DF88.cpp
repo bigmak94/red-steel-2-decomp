@@ -69,50 +69,49 @@ struct TRG {
     void XMen_CreateTrail();
     void XMen_Duplicate(TRG* other);
     void XMen_Render();
-    void XMen_LoadFromBuffer(unsigned long* buf, unsigned long n);
+    unsigned long* XMen_LoadFromBuffer(unsigned long* buf, unsigned long n);
     void XMen_GetBonePosFromNum(TRG_tt_XMen_Trail_* h, MTH_tt_Vector3* out0, MTH_tt_Vector3* out1, MTH_tt_Vector3* out2);
     void XMen_IFVSeti(long id, long value);
     long XMen_IFVGeti(long id);
 };
 
-// NONMATCHING: 99% the original keeps a dead reload of the stream slot (lwz r3,8(r1)) before the epilogue
 // Loads the XMen parameters and the trails from a buffer (a stream of big-endian fields read by fn_8002CCDC & co).
-// Nothing is read when fewer than 8 words are available.
-void TRG::XMen_LoadFromBuffer(unsigned long* buf, unsigned long n) {
+// Nothing is read when fewer than 8 words are available. Returns the stream position after the last field read.
+unsigned long* TRG::XMen_LoadFromBuffer(unsigned long* buf, unsigned long n) {
     unsigned long* stream = buf;
-    if (n < 8) {
-        return;
-    }
-    xm->flags04 = fn_8002CCDC(&stream, 2, 0, 0);
-    xm->thr1c = fn_8002CE54(&stream, 2, 0);
-    xm->shift30 = fn_8002CCDC(&stream, 2, 0, 0);
-    xm->count = fn_8002CCDC(&stream, 2, 0, 0);
-    xm->mode = fn_8002CCDC(&stream, 2, 0, 0);
-    xm->neg34 = fn_80026B40(fn_8002CCDC(&stream, 2, 0, 0));
-    unsigned long v = 1;
-    unsigned long sh = xm->shift30;
-    if (sh > 1) {
-        v = sh;
-    }
-    xm->shift30 = v;
-    v = 4;
-    sh = xm->shift30;
-    if (sh <= 4) {
-        v = sh;
-    }
-    xm->shift30 = v;
-    if (xm->count != 0) {
-        XMen_CreateTrail();
-    }
-    for (unsigned long k = 0; k < xm->count; k++) {
-        unsigned long off = k * 0x40;
-        ((TRG_tt_XMen_Trail_*)((char*)xm->hdr3c + off))->a00 = fn_8002CCDC(&stream, 2, 0, 0);
-        ((TRG_tt_XMen_Trail_*)((char*)xm->hdr3c + off))->w04 = fn_8002CE54(&stream, 2, 0);
-        if (n >= 9) {
-            fn_8002CE84((char*)xm->hdr3c + off + 8, &stream, 2, 0);
-            fn_8002CE84((char*)xm->hdr3c + off + 0x14, &stream, 2, 0);
+    if (n >= 8) {
+        xm->flags04 = fn_8002CCDC(&stream, 2, 0, 0);
+        xm->thr1c = fn_8002CE54(&stream, 2, 0);
+        xm->shift30 = fn_8002CCDC(&stream, 2, 0, 0);
+        xm->count = fn_8002CCDC(&stream, 2, 0, 0);
+        xm->mode = fn_8002CCDC(&stream, 2, 0, 0);
+        xm->neg34 = fn_80026B40(fn_8002CCDC(&stream, 2, 0, 0));
+        unsigned long v = 1;
+        unsigned long sh = xm->shift30;
+        if (sh > 1) {
+            v = sh;
+        }
+        xm->shift30 = v;
+        v = 4;
+        sh = xm->shift30;
+        if (sh <= 4) {
+            v = sh;
+        }
+        xm->shift30 = v;
+        if (xm->count != 0) {
+            XMen_CreateTrail();
+        }
+        for (unsigned long k = 0; k < xm->count; k++) {
+            unsigned long off = k * 0x40;
+            ((TRG_tt_XMen_Trail_*)((char*)xm->hdr3c + off))->a00 = fn_8002CCDC(&stream, 2, 0, 0);
+            ((TRG_tt_XMen_Trail_*)((char*)xm->hdr3c + off))->w04 = fn_8002CE54(&stream, 2, 0);
+            if (n >= 9) {
+                fn_8002CE84((char*)xm->hdr3c + off + 8, &stream, 2, 0);
+                fn_8002CE84((char*)xm->hdr3c + off + 0x14, &stream, 2, 0);
+            }
         }
     }
+    return stream;
 }
 
 // Writes one XMen parameter by id (0x1E a00, 0x1F mode, 0x04 neg34 through the byte swap).
