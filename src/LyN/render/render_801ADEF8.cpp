@@ -742,7 +742,7 @@ extern "C" void fn_801AF634(char** h) {
 }
 
 // Base ctor, vptr store, 0xE4-byte sub-object at +0x24, short type 0x41 at +0x0A, flag +0x3C, zeroed +0x2C..0x3B.
-// NONMATCHING: 99.9% (fn_80079810 takes the sub-object as its second argument; one difference left)
+// fn_80079810 takes the sub-object as its second argument; the float at +0x28 starts at 1.0f (lbl_8054F078).
 extern "C" LRP* __ct__3LRPFv(void* self) {
     fn_80120F20(self);
     FLD(void*, self, 0x00) = lbl_8044ECB0;
@@ -754,7 +754,7 @@ extern "C" LRP* __ct__3LRPFv(void* self) {
     fn_80079810(lbl_8054DD84, sub);
     sub = FLD(void*, self, 0x24);
     FLD(unsigned char, sub, 0x01) = 0x10;
-    FLD(float, self, 0x28) = 0.0f;
+    FLD(float, self, 0x28) = 1.0f;
     memset((char*)self + 0x2C, 0, 0x10);
     return (LRP*)self;
 }
