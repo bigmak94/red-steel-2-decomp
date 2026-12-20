@@ -118,18 +118,21 @@ unsigned long SCR_VirtualGetCache(SCR_tt_Model_* m, unsigned long* p) {
 }
 
 // engine heap allocation (lbl_804A807C): owner slots of 0x2C bytes from +0x3C, current slot index at +0x388
-inline void* SCR_HeapAlloc(void* heap, unsigned long n) {
+// (the owner table is indexed as an array of words from +0x3C: the address constant then stays with the call argument)
+inline void* SCR_HeapAlloc(unsigned long n) {
     unsigned long* t = (unsigned long*)fn_802CC540(0);
-    unsigned long sel = t ? t[*(unsigned long*)((char*)heap + 0x388)] : 0;
-    return fn_800400DC(heap, n, *(void**)((char*)heap + sel * 0x2C + 0x3C));
+    unsigned long sel = t ? t[*(unsigned long*)(lbl_804A807C + 0x388)] : 0;
+    return fn_800400DC(lbl_804A807C, n, ((void**)(lbl_804A807C + 0x3C))[sel * 11]);
 }
 
-// NONMATCHING: 95.6% the inlined heap argument is hoisted as a loop invariant (target keeps it in r3); logic verified
+// NONMATCHING: 97.8% register numbering of the loop locals (m, i, size, slot, hoisted constants); logic verified
 #pragma push
 #pragma always_inline on
 void SCR_VirtualReallocCache(SCR_tt_Model_* m) {
     unsigned long tmp[0x40 * 2];
-    for (unsigned long i = 0; i < 0x3F; i++) {
+    unsigned long i;
+    unsigned long n;
+    for (i = 0; i < 0x3F; i++) {
         if (m->slots[i].arr == 0 || m->slots[i].cap == 0) continue;
         if (m->slots[i].count > 0x40) {
             fn_800073FC("[SCR::MemoryDefragmentation] Model=0x08X  max too high= %d\n", m->f40);
@@ -138,7 +141,8 @@ void SCR_VirtualReallocCache(SCR_tt_Model_* m) {
         memcpy(tmp, m->slots[i].arr, m->slots[i].count << 3);
         fn_800403C4(lbl_804A807C, m->slots[i].arr);
         m->slots[i].cap = m->slots[i].count;
-        m->slots[i].arr = (unsigned long*)SCR_HeapAlloc(lbl_804A807C, m->slots[i].cap << 3);
+        n = m->slots[i].cap << 3;
+        m->slots[i].arr = (unsigned long*)SCR_HeapAlloc(n);
         memcpy(m->slots[i].arr, tmp, m->slots[i].count << 3);
     }
 }
@@ -250,10 +254,12 @@ unsigned long* SCR_eval_KEYWORD_csignal(unsigned long* pc) {
     return (unsigned long*)((char*)pc + ((pc[2] & 0xFFFF) << 2) + 0xC);
 }
 
-// NONMATCHING: 98% frame and arg3 register swap; the executecall third argument is an unset local (as in the target)
+// The target leaves r5 unset for executecall's third parameter (the callee never reads it): called as a two-argument function.
 unsigned long* SCR_eval_KEYWORD_callcom(unsigned long* pc, unsigned long mode, unsigned long a, unsigned long b) {
-    SCR_Frame_* fr = *(SCR_Frame_**)((char*)lbl_8054DDF0 + 0x2380C);
     unsigned long tmp[2];
+    unsigned long r;
+    SCR_Frame_* fr;
+    fr = *(SCR_Frame_**)((char*)lbl_8054DDF0 + 0x2380C);
     fn_800DE380(tmp, fr);
     if (mode != 0) {
         unsigned long t = pc[2];
@@ -264,8 +270,7 @@ unsigned long* SCR_eval_KEYWORD_callcom(unsigned long* pc, unsigned long mode, u
         pc[1] = SCR_VirtualGetCache(fr->model, pc);
     }
     if (SCR_ResolveProc(pc, 0, a, b, mode) == 0) fn_800DE450(tmp);
-    SCR* nos2;
-    unsigned long r = SCR_eval_KEYWORD_executecall(0, (SCR_tt_Procedure_*)pc[1], nos2);
+    r = ((unsigned long (*)(SCR_tt_Function_*, SCR_tt_Procedure_*))SCR_eval_KEYWORD_executecall)(0, (SCR_tt_Procedure_*)pc[1]);
     fn_800DE450(tmp);
     if ((unsigned long)fr != tmp[1]) r = 0;
     if (r == 3) return (unsigned long*)3;
@@ -305,71 +310,68 @@ unsigned long* SCR_eval_KEYWORD_dynarray_free(unsigned long* pc) {
     return pc + 1;
 }
 
-// NONMATCHING: 95% register allocation of pc/size/this
-extern "C" unsigned long* fn_800D73D4(unsigned long* pc) {
-    SCR_DynArr_* d;
-    void* src;
-    unsigned long size;
-    size = pc[1];
-    src = fn_800CC538(size);
-    d = (SCR_DynArr_*)lbl_8054DE1C[lbl_8054DE24 - 1];
-    if (d->count == d->cap / size) {
-        unsigned long g = d->gran != 0 ? d->gran : 100;
-        d->cap += g * size;
-        d->data = (char*)fn_800404E8(lbl_804A807C, d->data, d->cap);
-    }
-    memcpy(d->data + d->count * size, src, size);
-    d->count = d->count + 1;
-    SCR_ResetStack();
-    return pc + 2;
-}
+extern "C" unsigned long* fn_800D73D4(unsigned long* pc) {
+    SCR_DynArr_* d;
+    void* src;
+    unsigned long size;
+    size = pc[1];
+    src = fn_800CC538(size);
+    d = (SCR_DynArr_*)lbl_8054DE1C[lbl_8054DE24 - 1];
+    if (d->count == d->cap / size) {
+        unsigned long g = d->gran != 0 ? d->gran : 100;
+        d->cap += g * size;
+        d->data = (char*)fn_800404E8(lbl_804A807C, d->data, d->cap);
+    }
+    memcpy(d->data + d->count * size, src, size);
+    d->count = d->count + 1;
+    SCR_ResetStack();
+    return pc + 2;
+}
 
-// NONMATCHING: 97% register allocation
-extern "C" unsigned long* fn_800D749C(unsigned long* pc) {
-    SCR_DynArr_* d;
-    void* src;
-    unsigned long size;
-    unsigned long index;
-    size = pc[1];
-    src = fn_800CC538(size);
-    index = fn_8007E2C0();
-    d = (SCR_DynArr_*)lbl_8054DE1C[lbl_8054DE24 - 1];
-    if (index >= d->count) {
-        unsigned long g = d->gran != 0 ? d->gran : 100;
-        d->cap = (index + g + 1) * size;
-        d->data = (char*)fn_800404E8(lbl_804A807C, d->data, d->cap);
-        while (d->count <= index) {
-            memcpy(d->data + d->count * size, src, size);
-            d->count = d->count + 1;
-        }
-    } else {
-        memcpy(d->data + index * size, src, size);
-    }
-    SCR_ResetStack();
-    return pc + 2;
-}
+extern "C" unsigned long* fn_800D749C(unsigned long* pc) {
+    SCR_DynArr_* d;
+    void* src;
+    unsigned long size;
+    unsigned long index;
+    size = pc[1];
+    src = fn_800CC538(size);
+    index = fn_8007E2C0();
+    d = (SCR_DynArr_*)lbl_8054DE1C[lbl_8054DE24 - 1];
+    if (index >= d->count) {
+        unsigned long g = d->gran != 0 ? d->gran : 100;
+        d->cap = (index + g + 1) * size;
+        d->data = (char*)fn_800404E8(lbl_804A807C, d->data, d->cap);
+        while (d->count <= index) {
+            memcpy(d->data + d->count * size, src, size);
+            d->count = d->count + 1;
+        }
+    } else {
+        memcpy(d->data + index * size, src, size);
+    }
+    SCR_ResetStack();
+    return pc + 2;
+}
 
-// NONMATCHING: 96% register allocation and the grow path order
-extern "C" unsigned long* fn_800D7590(unsigned long* pc) {
-    SCR_DynArr_* d;
-    void* src;
-    unsigned long size;
-    unsigned long index;
-    size = pc[1];
-    src = fn_800CC538(size);
-    index = fn_8007E2C0();
-    d = (SCR_DynArr_*)lbl_8054DE1C[lbl_8054DE24 - 1];
-    if (d->count == d->cap / size) {
-        unsigned long g = d->gran != 0 ? d->gran : 100;
-        d->cap += g * size;
-        d->data = (char*)fn_800404E8(lbl_804A807C, d->data, d->cap);
-    }
-    fn_802AB9F8(d->data + (index + 1) * size, d->data + index * size, size * (d->count - index));
-    memcpy(d->data + index * size, src, size);
-    d->count = d->count + 1;
-    SCR_ResetStack();
-    return pc + 2;
-}
+extern "C" unsigned long* fn_800D7590(unsigned long* pc) {
+    SCR_DynArr_* d;
+    void* src;
+    unsigned long size;
+    unsigned long index;
+    size = pc[1];
+    src = fn_800CC538(size);
+    index = fn_8007E2C0();
+    d = (SCR_DynArr_*)lbl_8054DE1C[lbl_8054DE24 - 1];
+    if (d->count == d->cap / size) {
+        unsigned long g = d->gran != 0 ? d->gran : 100;
+        d->cap += g * size;
+        d->data = (char*)fn_800404E8(lbl_804A807C, d->data, d->cap);
+    }
+    fn_802AB9F8(d->data + (index + 1) * size, d->data + index * size, size * (d->count - index));
+    memcpy(d->data + index * size, src, size);
+    d->count = d->count + 1;
+    SCR_ResetStack();
+    return pc + 2;
+}
 
 unsigned long* SCR_eval_KEYWORD_dynarray_getnum(unsigned long* pc) {
     SCR_DynArr_* d = (SCR_DynArr_*)fn_800CC538(0x14);
