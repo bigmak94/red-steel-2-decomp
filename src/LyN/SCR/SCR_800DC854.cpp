@@ -133,9 +133,9 @@ extern "C" char* fn_800DCBA4(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 98% and-operand order (mask in r3, address in r0); logic verified
+// &lbl_8054DDE8 when x == 0, else 0 (the select on an integer constant compiles branch-free).
 extern "C" void* fn_800DCB90(long x) {
-    return (void*)((unsigned long)(-(x == 0)) & (unsigned long)&lbl_8054DDE8);
+    return (void*)((x == 0) ? (unsigned long)&lbl_8054DDE8 : 0);
 }
 
 extern "C" char* fn_800DCBDC(char* pc) {

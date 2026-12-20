@@ -142,19 +142,19 @@ extern "C" unsigned long* fn_800D4750(unsigned long* pc) {
     return pc + 1;
 }
 
-// NONMATCHING: 99.4% fcmpu operand order and lfd constant scheduling (logic verified)
 extern "C" unsigned long* fn_800D47AC(unsigned long* pc) {
     float r = fn_8007F238();
-    unsigned long c = (r == fn_8007F238());
+    float q = fn_8007F238();
+    unsigned long c = (q == r);
     r = (float)c;
     SCR_Push_4(&r);
     return pc + 1;
 }
 
-// NONMATCHING: 99.5% int-to-float store order of the xori result (logic verified)
 extern "C" unsigned long* fn_800D4818(unsigned long* pc) {
     float r = fn_8007F238();
-    unsigned long c = (r != fn_8007F238());
+    float q = fn_8007F238();
+    unsigned long c = (q != r);
     r = (float)c;
     SCR_Push_4(&r);
     return pc + 1;

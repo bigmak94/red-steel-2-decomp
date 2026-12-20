@@ -270,9 +270,15 @@ extern "C" char* fn_800F34E8(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 90% register allocation (ds/name in r30/r31 instead of r29/r30) and the hash-hit test layout (logic verified)
 // index of a variable in a data set: hash lookup first, then the variable list (adds it to the hash)
+// The probe loop re-reads vec.data every iteration and e->key after the loop (volatile reads: the original does not
+// keep them in registers); locals are declared in the order hash, idx, e, hit, i to get the target's registers.
 long SCR_DataSetFindVar(SCR_tt_DataSet_* ds, char* name) {
+    SCR_tt_NameHash* hash;
+    unsigned long idx;
+    SCR_tt_NameHash::Element* e;
+    SCR_tt_NameHash::Element* hit;
+    unsigned long i;
     MEM_M_PushExt(1);
     if (ds->hash == 0) {
         SCR_tt_NameHash* h = (SCR_tt_NameHash*)fn_800400DC(lbl_804A807C, 0x1C, *(unsigned long*)((char*)fn_80007368(lbl_804A807C) + 0x24));
@@ -281,25 +287,26 @@ long SCR_DataSetFindVar(SCR_tt_DataSet_* ds, char* name) {
         h->Create(5, 0);
     }
     MEM_M_PopExt();
-    SCR_tt_NameHash* hash = ds->hash;
+    hash = ds->hash;
     if (hash != 0) {
-        unsigned long idx = hash->KeyToIndex(name);
-        SCR_tt_NameHash::Element* e = hash->vec.data + idx;
-        while (e->key != hash->emptyKey && e->key != name) {
+        idx = hash->KeyToIndex(name);
+        char* empty = hash->emptyKey;
+        e = &hash->vec.data[idx];
+        while (e->key != empty && e->key != name) {
             idx = (idx + 1) & hash->mask;
-            e = hash->vec.data + idx;
+            e = &(*(SCR_tt_NameHash::Element* volatile*)&hash->vec.data)[idx];
         }
-        SCR_tt_NameHash::Element* hit = e;
-        if (e->key == hash->emptyKey) hit = 0;
-        unsigned long value = 0;
-        int found = 0;
+        if (*(char* volatile*)&e->key != empty) hit = e; else hit = 0;
+        int found;
         if (hit != 0) {
-            value = hit->value;
+            i = hit->value;
             found = 1;
+        } else {
+            found = 0;
         }
-        if (found) return (long)value;
+        if (found) return (long)i;
     }
-    for (unsigned long i = 0; i < ds->vars->count; i++) {
+    for (i = 0; i < ds->vars->count; i++) {
         if (STD_strcmp(ds->vars->vars[i].name, name) == 0) {
             MEM_M_PushExt(1);
             ds->hash->bAddValue(name, i);
@@ -360,18 +367,16 @@ void TOOhash<K, V, N>::Create(unsigned long bitCount, K key) {
     count = 0;
 }
 
-// NONMATCHING: 94% register allocation in the hash mix (logic verified)
+// Thomas Wang's 32-bit integer hash of the key pointer, masked to the table size.
 template <class K, class V, int N>
 template <class KK>
 unsigned long TOOhash<K, V, N>::KeyToIndex(KK key) const {
-    unsigned long h = ~(unsigned long)key + ((unsigned long)key << 15);
-    h ^= h >> 12;
-    h += h << 2;
-    h ^= h >> 4;
-    unsigned long a = h << 11;
-    unsigned long b = h << 3;
-    a += h;
-    b += a;
-    b ^= b >> 16;
-    return mask & b;
+    unsigned long k = (unsigned long)key;
+    k = ~k + (k << 15);
+    k = k ^ (k >> 12);
+    k = k + (k << 2);
+    k = k ^ (k >> 4);
+    k = k + (k << 3) + (k << 11);
+    k = k ^ (k >> 16);
+    return mask & k;
 }

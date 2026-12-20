@@ -32,18 +32,18 @@ unsigned long* SCR_eval_KEYWORD_floatminus_cst(unsigned long* pc) {
     return pc + 2;
 }
 
-// NONMATCHING: 99.5% fadds/fmuls operand registers swapped (logic verified)
 unsigned long* SCR_eval_KEYWORD_floatplus_cst(unsigned long* pc) {
     float v = *(float*)&pc[1];
-    v = fn_8007F238() + v;
+    float t = fn_8007F238();
+    v = t + v;
     SCR_Push_4(&v);
     return pc + 2;
 }
 
-// NONMATCHING: 99.5% fadds/fmuls operand registers swapped (logic verified)
 unsigned long* SCR_eval_KEYWORD_floatmul_cst(unsigned long* pc) {
     float v = *(float*)&pc[1];
-    v = fn_8007F238() * v;
+    float t = fn_8007F238();
+    v = t * v;
     SCR_Push_4(&v);
     return pc + 2;
 }

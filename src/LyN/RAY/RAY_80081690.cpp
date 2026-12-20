@@ -94,15 +94,13 @@ extern "C" OBJ* fn_800817F0() {
     return head;
 }
 
-// NONMATCHING: 99.6% register allocation of the 3 popped vectors / result (logic verified)
 extern "C" char* fn_80081808(char* pc) {
-    MTH_tt_Vector3* p3;
+    long r;
     MTH_tt_Vector3* p2;
     MTH_tt_Vector3* p1;
     p1 = fn_8007E678();
     p2 = fn_8007E678();
-    p3 = fn_8007E678();
-    long r = fn_800794FC(lbl_8054DD84, p3, p2, p1);
+    r = fn_800794FC(lbl_8054DD84, fn_8007E678(), p2, p1);
     fn_8006C02C(lbl_8054DD84);
     fn_8007E434(r);
     return pc + 4;

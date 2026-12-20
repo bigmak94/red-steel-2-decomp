@@ -84,11 +84,10 @@ extern "C" char* fn_8011A97C(char* pc) {
 }
 
 // Out of address order: fn_8011A97C calls it (bl), so it must not be visible before its callers.
-// NONMATCHING: 98.6% register allocation of the byte compare (lbz/clrlwi order); logic verified
+// The compare reads the field against `(unsigned char)v`; the narrowed copy `nv` is made inside the block.
 extern "C" void fn_8011A928(OBJ* obj, long v) {
-    unsigned char cur = obj->b79;
-    unsigned char nv = v;
-    if (cur != nv) {
+    if (obj->b79 != (unsigned char)v) {
+        unsigned char nv = v;
         obj->b79 = nv;
         obj->s98 = (short*)fn_800404E8(lbl_804A807C, obj->s98, nv * 2);
     }
@@ -122,7 +121,6 @@ long OBJ_ControlTest_C(OBJ* obj, long mask) {
 }
 
 // Out of address order: fn_8011AB78 calls it (bl). Bit 0x10000 toggles the raycast registration.
-// NONMATCHING: 99.8% operand order of the final or (set | ...) in the flag store; logic verified
 void OBJ_ControlSet_C(OBJ* obj, long set, long clear) {
     unsigned long mask = set | clear;
     if (mask & 0x10000) {
@@ -132,7 +130,8 @@ void OBJ_ControlSet_C(OBJ* obj, long set, long clear) {
             if (obj->f14 & 0x10000) ((ViD*)lbl_8054DD84)->AddObjectToRayCastOptim(obj);
         }
     }
-    obj->f14 = set | (obj->f14 & ~clear);
+    obj->f14 &= ~clear;
+    obj->f14 |= set;
     obj->UpdateInheritApplyFlag();
     obj->UpdateInheritRenderFlag();
     if (mask & 0x1000) obj->UpdateRenderState(1);
@@ -198,13 +197,18 @@ extern "C" char* fn_8011AD80(char* pc) {
 }
 
 // Out of address order: fn_8011AD80 calls it (bl). Index of value in the list, or -1.
-// NONMATCHING: 97.2% register allocation of the list cursor and end pointer; logic verified
+// Locals declared in the order rec, count, end, p, items give the target's r3/r5/r6 assignment.
 extern "C" long fn_8011AD1C(long list, unsigned long value) {
-    char* rec = (char*)lbl_8054DD84 + list * 0xc;
-    long count = *(long*)(rec + 0x4c58);
-    unsigned long* items = *(unsigned long**)(rec + 0x4c54);
-    unsigned long* end = items + count;
-    for (unsigned long* p = items; p < end; p++) {
+    char* rec;
+    long count;
+    unsigned long* end;
+    unsigned long* p;
+    unsigned long* items;
+    rec = (char*)lbl_8054DD84 + list * 0xc;
+    count = *(long*)(rec + 0x4c58);
+    items = *(unsigned long**)(rec + 0x4c54);
+    end = items + count;
+    for (p = items; p < end; p++) {
         if (*p == value) return p - items;
     }
     return -1;

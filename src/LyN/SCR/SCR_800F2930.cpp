@@ -119,28 +119,27 @@ extern "C" char* fn_800F2C84(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 90% range checks folded into one unsigned compare (target keeps two signed compares); logic verified
 // Lower-cases the leading run of ASCII letters of a wide string and returns the first two packed.
+// Range tests with the constant on the left keep two signed compares; `c` declared before `out` gets r5.
 extern "C" long fn_800F2CD0(unsigned short* src, long n) {
     unsigned long acc;
     unsigned long pad;
     unsigned short buf[64] = {0};
     memset(buf, 0, 0x80);
     STD_wcsncpy(buf, src, n + 1);
+    long c;
     unsigned short* out = (unsigned short*)&acc;
     for (long i = 0; i < n; i++) {
-        long c = buf[i];
-        if (c >= 0x41) {
-            if (c <= 0x5A) {
-                *out = c + 0x20;
-                out++;
-                continue;
-            }
+        c = buf[i];
+        if (0x41 <= c && 0x5A >= c) {
+            *out = c + 0x20;
+            out++;
+            continue;
         }
-        if (c < 0x61) {
+        if (0x61 > c) {
             break;
         }
-        if (c > 0x7A) {
+        if (0x7A < c) {
             break;
         }
         *out = c;
