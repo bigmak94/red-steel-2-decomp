@@ -10,8 +10,8 @@
 #define PTR(p, o) (*(char**)((char*)(p) + (o)))
 #define FLT(p, o) (*(float*)((char*)(p) + (o)))
 
-extern char* lbl_8054DDF0;                  // mix state (pointer)
-extern char* lbl_8054DD84;                  // ViD singleton
+extern void* lbl_8054DDF0;                  // mix state (pointer)
+extern void* lbl_8054DD84;                  // ViD singleton (universe)
 extern char* lbl_8054DDCC;                  // trigger instigator (pointer, read by ACT_TriggerInstigatorGet_C)
 extern long lbl_8054DDBC;                   // pushed by fn_8009156C
 extern long lbl_8054D13C;                   // pushed by fn_800915A0 (-1)
@@ -28,7 +28,7 @@ extern "C" float fn_8007F238();             // pop float
 extern "C" void fn_8007E434(long);          // push long
 extern "C" void fn_8007F298(float);         // push float
 
-extern "C" void* fn_80076DE4(char*, char*, unsigned long, unsigned long);
+extern "C" unsigned long fn_80076DE4(void*, void*, unsigned short, unsigned long);
 extern "C" void fn_800837F8(ACT*, long, float);
 extern "C" void fn_80083964(ACT*, long, long, float);
 extern "C" void fn_80083A08(ACT*, unsigned long, unsigned char);
@@ -41,19 +41,17 @@ extern "C" float fn_800872F0(char*, float);
 // ACT_8008AFC4.cpp, because the original inlines the block into each native).
 #define ACT_MIX_RESOLVE_PENDING()                                                                 \
     {                                                                                             \
-        char* s_ = lbl_8054DDF0 + 0x20000;                                                        \
-        unsigned long v_ = U32(s_, 0x380C);                                                       \
+        char* s_ = (char*)lbl_8054DDF0 + 0x20000;                                                 \
+        unsigned long v_ = *(unsigned long*)(s_ + 0x380c);                                        \
         if (v_ & 1) {                                                                             \
             if (v_ & 0x10000) {                                                                   \
-                U32(lbl_8054DDF0, 0x2380C) = (unsigned long)fn_80076DE4(                          \
-                    lbl_8054DD84, PTR(lbl_8054DD84, 0xc) + 0x18,                                  \
-                    (v_ & 0xFFFF0000) >> 17,                                                      \
-                    (unsigned short)(((unsigned long)(unsigned short)v_) >> 1));                  \
+                *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(                   \
+                    lbl_8054DD84, *(char**)((char*)lbl_8054DD84 + 0xc) + 0x18,                    \
+                    (v_ & 0xffff0000) >> 17, (unsigned short)((v_ & 0xffff) >> 1));               \
             } else {                                                                              \
-                U32(lbl_8054DDF0, 0x2380C) = (unsigned long)fn_80076DE4(                          \
-                    lbl_8054DD84, PTR(s_, 0x3804) + 0x2c,                                         \
-                    (v_ & 0xFFFF0000) >> 17,                                                      \
-                    (unsigned short)(((unsigned long)(unsigned short)v_) >> 1));                  \
+                *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(                   \
+                    lbl_8054DD84, *(char**)(s_ + 0x3804) + 0x2c,                                  \
+                    (v_ & 0xffff0000) >> 17, (unsigned short)((v_ & 0xffff) >> 1));               \
             }                                                                                     \
         }                                                                                         \
     }
@@ -61,12 +59,11 @@ extern "C" float fn_800872F0(char*, float);
 // Dequeue the current mix target (the next one moves into its place).
 #define ACT_MIX_DEQUEUE(dst)                                                                      \
     {                                                                                             \
-        (dst) = (ACT*)U32(lbl_8054DDF0, 0x2380C);                                                 \
-        U32(lbl_8054DDF0, 0x2380C) = U32(lbl_8054DDF0, 0x23810);                                  \
+        (dst) = (ACT*)*(void**)((char*)lbl_8054DDF0 + 0x2380c);                                   \
+        *(void**)((char*)lbl_8054DDF0 + 0x2380c) = *(void**)((char*)lbl_8054DDF0 + 0x23810);      \
     }
 
 // ---- 0x80090FEC: native, push the result of ACT_xxx(current, 5)
-// NONMATCHING: 90.7% shared resolve-prologue schedule (arg order, addis reg) differs; logic verified
 extern "C" char* fn_80090FEC(char* pc) {
     ACT_MIX_RESOLVE_PENDING();
     ACT* a;
@@ -76,22 +73,20 @@ extern "C" char* fn_80090FEC(char* pc) {
 }
 
 // ---- 0x800910C0: float helper, flag selects the 0x40 (flag != 0) or 0x44 sub-object of the slot 0x44 chain
-// NONMATCHING: 92% conditional-return layout (beqlr) differs; logic verified
 extern "C" float fn_800910C0(ACT* a, long flag) {
     float zero = lbl_8054F060;
     char* o = PTR(a, 0x44);
     if (flag) {
         o = PTR(o, 0x40);
         if (o) return fn_80087278(o, zero);
-        return zero;
+    } else {
+        o = PTR(o, 0x44);
+        if (o) return fn_800872F0(o, zero);
     }
-    o = PTR(o, 0x44);
-    if (o) return fn_800872F0(o, zero);
     return zero;
 }
 
 // ---- 0x800910F4: native, push fn_800910C0(current, pop)
-// NONMATCHING: 91.0% shared resolve-prologue schedule (arg order, addis reg) differs; logic verified
 extern "C" char* fn_800910F4(char* pc) {
     ACT_MIX_RESOLVE_PENDING();
     ACT* a;
@@ -102,7 +97,6 @@ extern "C" char* fn_800910F4(char* pc) {
 }
 
 // ---- 0x800911D0: native, fn_800837F8(current, 5, pop float)
-// NONMATCHING: 90.8% shared resolve-prologue schedule (arg order, addis reg) differs; logic verified
 extern "C" char* fn_800911D0(char* pc) {
     ACT_MIX_RESOLVE_PENDING();
     ACT* a;
@@ -113,7 +107,6 @@ extern "C" char* fn_800911D0(char* pc) {
 }
 
 // ---- 0x800912A8: native, push current->+0x44->+0x4C
-// NONMATCHING: 90.7% shared resolve-prologue schedule (arg order, addis reg) differs; logic verified
 extern "C" char* fn_800912A8(char* pc) {
     ACT_MIX_RESOLVE_PENDING();
     ACT* a;
@@ -123,7 +116,6 @@ extern "C" char* fn_800912A8(char* pc) {
 }
 
 // ---- 0x8009137C: native, fn_80083964(current, 5, pop long, pop float); current->+0x44->+0x1C0 = lbl_8054DBB8
-// NONMATCHING: 92.0% shared resolve-prologue schedule (arg order, addis reg) differs; logic verified
 extern "C" char* fn_8009137C(char* pc) {
     ACT_MIX_RESOLVE_PENDING();
     ACT* a;
@@ -136,7 +128,6 @@ extern "C" char* fn_8009137C(char* pc) {
 }
 
 // ---- 0x80091474: native, fn_80083A08(current, 5, (unsigned char)pop); fn_80083A1C(current, 5, 0.0f)
-// NONMATCHING: 92.0% shared resolve-prologue schedule (arg order, addis reg) differs; logic verified
 extern "C" char* fn_80091474(char* pc) {
     ACT_MIX_RESOLVE_PENDING();
     ACT* a;
@@ -204,7 +195,6 @@ extern "C" char* fn_800916E8(char* pc) {
 // (the original calls fn_80091724 out of line: it is defined after this function on purpose)
 extern "C" void fn_80091724(ACT* a, unsigned long idx, unsigned long set, unsigned long clr);
 
-// NONMATCHING: 91.8% shared resolve-prologue schedule (arg order, addis reg) differs; logic verified; calls fn_80091724 out of line (defined after it on purpose); pop-to-register order fixed
 extern "C" char* fn_80091758(char* pc) {
     ACT_MIX_RESOLVE_PENDING();
     ACT* a;
@@ -218,16 +208,14 @@ extern "C" char* fn_80091758(char* pc) {
 }
 
 // ---- 0x80091724: slot(a, idx) flag byte at +0x17E: |= set & 0xF, then &= ~(clr & 0xF)
-// NONMATCHING: 92% slot address and flag-byte load schedule differ; logic verified
 extern "C" void fn_80091724(ACT* a, unsigned long idx, unsigned long set, unsigned long clr) {
     unsigned long s = set & 0xF;
     char* o = PTR((char*)a + idx * 4, 0x30);
-    U8(o, 0x17E) = U8(o, 0x17E) | s;
+    U8(o, 0x17E) |= s;
     U8(o, 0x17E) = U8(o, 0x17E) & ~(clr & 0xF);
 }
 
 // ---- 0x80091848: native, push slot(current, pop idx) flag byte at +0x17E
-// NONMATCHING: 91.2% shared resolve-prologue schedule (arg order, addis reg) differs; logic verified; slot address operand order differs
 extern "C" char* fn_80091848(char* pc) {
     ACT_MIX_RESOLVE_PENDING();
     ACT* a;

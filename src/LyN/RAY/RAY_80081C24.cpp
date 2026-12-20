@@ -74,17 +74,11 @@ extern "C" float fn_80081D08(long id) {
     return 0.0f;
 }
 
-// NONMATCHING: 91% register allocation of the stack-push sequence (logic verified)
 extern "C" char* fn_80081E20(char* pc) {
     float v = fn_80081D08(fn_8007E2C0());
     *(float*)(lbl_8054DE18 + lbl_8054DE20) = v;
-    long n = lbl_8054DE24;
-    char* base = lbl_8054DE18;
-    long off = lbl_8054DE20;
-    long n1 = n + 1;
-    lbl_8054DE1C[n] = base + off;
-    lbl_8054DE24 = n1;
-    lbl_8054DE20 = lbl_8054DE20 + 4;
+    lbl_8054DE1C[lbl_8054DE24++] = lbl_8054DE18 + lbl_8054DE20;
+    lbl_8054DE20 += 4;
     return pc + 4;
 }
 
@@ -220,11 +214,10 @@ extern "C" void fn_80082624(void* obj, MTH_tt_Vector3* a, MTH_tt_Vector3* b, lon
     lbl_8054DD84->ReinitMeshReaperParams((VID_tt_MeshReaperParams_*)&gs_MeshReaperParams);
 }
 
-// NONMATCHING: 99.9% register allocation around the vector pops (logic verified)
 extern "C" char* fn_80082694(char* pc) {
     OBJ* obj = fn_800817F0();
     long c = fn_8007E2C0();
-    MTH_tt_Vector3 v1, v2, out;
+    MTH_tt_Vector3 out, v2, v1;
     fn_8008059C(&v1);
     fn_8008059C(&v2);
     fn_80082624(obj, &v2, &v1, c, &out);
@@ -232,14 +225,14 @@ extern "C" char* fn_80082694(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 99.6% register allocation around the vector pops (logic verified)
 extern "C" char* fn_80082700(char* pc) {
+    long r;
     OBJ* obj = fn_800817F0();
     long c = fn_8007E2C0();
-    MTH_tt_Vector3 v1, v2, out;
+    MTH_tt_Vector3 v2, v1, out;
     fn_8008059C(&v1);
     fn_8008059C(&v2);
-    long r = fn_8013BFBC(obj, &out, &v2, &v1, c);
+    r = fn_8013BFBC(obj, &out, &v2, &v1, c);
     lbl_8054DD84->ReinitMeshReaperParams((VID_tt_MeshReaperParams_*)&gs_MeshReaperParams);
     fn_8007E434(r);
     return pc + 4;
