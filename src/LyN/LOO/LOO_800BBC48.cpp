@@ -71,18 +71,16 @@ struct MSSG_Elem { char p0[4]; float t; void* ref; };
 // Referenced record: flags at +0x18 (bit 0x2 = flagged for removal).
 struct MSSG_Ref { char p0[0x18]; unsigned long flags; };
 
-// NONMATCHING: 97% the constant 0.0f is loaded into f31 at the top of the function (target loads it after li r31,0); logic verified
 // 0x800BBC48: countdown pass over sub20 (remove when the timer reaches 0, or when the record is flagged 0x2),
 // then apply every sub34 element to sub20 and release sub34.
 void MSSG::Apply() {
     MSSG_Arr* a = (MSSG_Arr*)sub20;
     long i = 0;
-    float zero = lbl_8054F060;
     for (; i < a->count; i++) {
         MSSG_Elem* e = (MSSG_Elem*)(a->base + i * a->stride);
-        if (e->t != zero) {
+        if (e->t) {
             e->t = e->t - lbl_8054DBB8;
-            if (e->t <= zero) {
+            if (e->t <= 0.0f) {
                 fn_800254D8(sub20, i);
                 i--;
                 continue;

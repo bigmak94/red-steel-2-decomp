@@ -19,43 +19,66 @@ extern "C" unsigned long fn_80076DE4(void* universe, void* table, unsigned short
 // base+0x3804 (+0x2C). The queue head is then replaced by the next pointer at base+0x3810.
 #define TBL_QUEUE_POP(dst_, b_)                                                                                    {                                                                                                                  char* s_ = (char*)lbl_8054DDF0 + 0x20000;                                                                      unsigned long v_ = *(unsigned long*)(s_ + 0x380c);                                                             if (v_ & 1) {                                                                                                      if (v_ & 0x10000) {                                                                                                *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DD84 + 0xc) + 0x18,                     (v_ & 0xffff0000) >> 17, (unsigned short)((v_ & 0xffff) >> 1));                                        } else {                                                                                                           *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380c) = fn_80076DE4(lbl_8054DD84, *(char**)(s_ + 0x3804) + 0x2c,                     (v_ & 0xffff0000) >> 17, (unsigned short)((v_ & 0xffff) >> 1));                                        }                                                                                                          }                                                                                                              b_ = (char*)lbl_8054DDF0 + 0x20000;                                                                            dst_ = *(char**)(b_ + 0x380c);                                                                                 *(unsigned long*)(b_ + 0x380c) = *(unsigned long*)(b_ + 0x3810);                                           }
 
-// NONMATCHING: 98.1% second TBO::b_GetAABox argument: target leaves r4 stale, we copy the pool base (logic verified)
+// Variant of TBL_QUEUE_POP for the TBO::b_GetAABox natives: the pool base s_ is recomputed after the resolve call and
+// stays live in r4 up to the b_GetAABox call, whose second argument is that same base (the callee ignores both
+// arguments and pops from the VM stack itself).
+#define TBL_QUEUE_POP_S(dst_, b_, s_) { \
+    unsigned long v_, r_; \
+    s_ = (char*)lbl_8054DDF0 + 0x20000; \
+    v_ = *(unsigned long*)(s_ + 0x380c); \
+    if (v_ & 1) { \
+        if (v_ & 0x10000) { \
+            r_ = fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DD84 + 0xc) + 0x18, (v_ & 0xffff0000) >> 17, (unsigned short)((v_ & 0xffff) >> 1)); \
+            s_ = (char*)lbl_8054DDF0 + 0x20000; \
+            *(unsigned long*)(s_ + 0x380c) = r_; \
+        } else { \
+            r_ = fn_80076DE4(lbl_8054DD84, *(char**)(s_ + 0x3804) + 0x2c, (v_ & 0xffff0000) >> 17, (unsigned short)((v_ & 0xffff) >> 1)); \
+            s_ = (char*)lbl_8054DDF0 + 0x20000; \
+            *(unsigned long*)(s_ + 0x380c) = r_; \
+        } \
+    } \
+    b_ = (char*)lbl_8054DDF0 + 0x20000; \
+    dst_ = *(char**)(b_ + 0x380c); \
+    *(unsigned long*)(b_ + 0x380c) = *(unsigned long*)(b_ + 0x3810); \
+}
+
 // ---- 0x8009D80C: pops an object, stores TBO::b_GetAABox(vm) at +0x60; returns self + 4
 extern "C" char* fn_8009D80C(char* self) {
     char* obj;
     char* base;
-    TBL_QUEUE_POP(obj, base);
-    *(long*)(obj + 0x60) = TBO::b_GetAABox((MTH_tt_Box*)base, (unsigned long)base);
+    char* s_;
+    TBL_QUEUE_POP_S(obj, base, s_);
+    *(long*)(obj + 0x60) = TBO::b_GetAABox((MTH_tt_Box*)base, (unsigned long)s_);
     return self + 4;
 }
 
-// NONMATCHING: 98.1% second TBO::b_GetAABox argument: target leaves r4 stale, we copy the pool base (logic verified)
 // ---- 0x8009D8DC: pops an object, stores TBO::b_GetAABox(vm) at +0x64; returns self + 4
 extern "C" char* fn_8009D8DC(char* self) {
     char* obj;
     char* base;
-    TBL_QUEUE_POP(obj, base);
-    *(long*)(obj + 0x64) = TBO::b_GetAABox((MTH_tt_Box*)base, (unsigned long)base);
+    char* s_;
+    TBL_QUEUE_POP_S(obj, base, s_);
+    *(long*)(obj + 0x64) = TBO::b_GetAABox((MTH_tt_Box*)base, (unsigned long)s_);
     return self + 4;
 }
 
-// NONMATCHING: 98.1% second TBO::b_GetAABox argument: target leaves r4 stale, we copy the pool base (logic verified)
 // ---- 0x8009D9AC: pops an object, stores TBO::b_GetAABox(vm) at +0x68; returns self + 4
 extern "C" char* fn_8009D9AC(char* self) {
     char* obj;
     char* base;
-    TBL_QUEUE_POP(obj, base);
-    *(long*)(obj + 0x68) = TBO::b_GetAABox((MTH_tt_Box*)base, (unsigned long)base);
+    char* s_;
+    TBL_QUEUE_POP_S(obj, base, s_);
+    *(long*)(obj + 0x68) = TBO::b_GetAABox((MTH_tt_Box*)base, (unsigned long)s_);
     return self + 4;
 }
 
-// NONMATCHING: 98.1% second TBO::b_GetAABox argument: target leaves r4 stale, we copy the pool base (logic verified)
 // ---- 0x8009DA7C: pops an object, stores TBO::b_GetAABox(vm) at +0x6C; returns self + 4
 extern "C" char* fn_8009DA7C(char* self) {
     char* obj;
     char* base;
-    TBL_QUEUE_POP(obj, base);
-    *(long*)(obj + 0x6c) = TBO::b_GetAABox((MTH_tt_Box*)base, (unsigned long)base);
+    char* s_;
+    TBL_QUEUE_POP_S(obj, base, s_);
+    *(long*)(obj + 0x6c) = TBO::b_GetAABox((MTH_tt_Box*)base, (unsigned long)s_);
     return self + 4;
 }
 

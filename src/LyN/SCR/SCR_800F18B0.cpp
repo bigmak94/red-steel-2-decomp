@@ -51,6 +51,10 @@ public:
     static void ResetStock(ViD_tt_Stock_* stock);
 };
 
+// Rule table of an SCR: 0x18-byte entries at +0xE0 (flags word first).
+struct SCR_Rule_ { unsigned long flags; char pad[0x14]; };
+struct SCR_Rules_ { char pad[0xe0]; SCR_Rule_* rules; };
+
 struct SCR {
     static unsigned long CallSignal(SCR_tt_Signal_* sig, ViD_tt_Stock_* stock, unsigned long* outp);
 };
@@ -76,27 +80,24 @@ void SCR_AddFilter_C(long a, long b, long c, long d, long e) {
 }
 
 // Native: five popped longs go to SCR_AddFilter_C (last pop = first argument).
-// NONMATCHING: 98.5% pop-to-argument register order differs
 extern "C" char* fn_800F19DC(char* pc) {
-    long e = fn_8007E2C0();
-    long d = fn_8007E2C0();
-    long c = fn_8007E2C0();
-    long b = fn_8007E2C0();
-    long a = fn_8007E2C0();
+    long a, b, c, d, e;
+    e = fn_8007E2C0();
+    d = fn_8007E2C0();
+    c = fn_8007E2C0();
+    b = fn_8007E2C0();
+    a = fn_8007E2C0();
     SCR_AddFilter_C(a, b, c, d, e);
     return pc + 4;
 }
 
 // Unpause: clears the paused bit (0x2) of the rule referenced by rec+0x40 (1-based index).
-// NONMATCHING: 98.8% branch layout of the flag test
 extern "C" void fn_800F1A48(char* scr, char* rec) {
     fn_800DA418(scr, rec);
     unsigned long idx = U32(rec, 0x40);
     if (idx) {
-        char* e = PTR(scr, 0xe0) + idx * 0x18;
-        unsigned long f = U32(e, -0x18);
-        if (f & 2) {
-            U32(e, -0x18) = f & ~2UL;
+        if (((SCR_Rules_*)scr)->rules[idx - 1].flags & 2) {
+            ((SCR_Rules_*)scr)->rules[idx - 1].flags &= ~2UL;
         }
     }
 }
@@ -111,18 +112,14 @@ extern "C" char* fn_800F1AA8(char* pc) {
 }
 
 // Pause a rule: sets the paused bit (0x2) and clears bit 0 of the rule referenced by rule+0x40 (1-based).
-// NONMATCHING: 99.0% one register differs in the flag update
 void SCR_RulePause_C(SCR* scr, SCR_tt_TypeRule_* rule) {
-    char* s = (char*)scr;
     char* r = (char*)rule;
-    fn_800DA418(s, r);
+    fn_800DA418((char*)scr, r);
     unsigned long idx = U32(r, 0x40);
     if (idx) {
-        unsigned long f = U32(PTR(s, 0xe0) + idx * 0x18, -0x18);
-        if (!(f & 2)) {
-            U32(PTR(s, 0xe0) + idx * 0x18, -0x18) = f | 2;
-            idx = U32(r, 0x40);
-            U32(PTR(s, 0xe0) + idx * 0x18, -0x18) = U32(PTR(s, 0xe0) + idx * 0x18, -0x18) & ~1UL;
+        if (!(((SCR_Rules_*)scr)->rules[idx - 1].flags & 2)) {
+            ((SCR_Rules_*)scr)->rules[idx - 1].flags |= 2;
+            ((SCR_Rules_*)scr)->rules[U32(r, 0x40) - 1].flags &= ~1UL;
         }
     }
 }
@@ -138,18 +135,13 @@ extern "C" char* fn_800F1C00(char* pc) {
 }
 
 // Pause the rule of the current context record (word at +0x2C of the record at lbl_8054DDF0[0]).
-// NONMATCHING: 97.0% schedule of the second flag update
 void SCR_RulePauseMe_C(SCR* scr) {
-    char* s = (char*)scr;
     char* rec = lbl_8054DDF0 + U32(lbl_8054DDF0, 0) * 0x238;
-    unsigned long idx = U32(rec, 0x2c);
-    unsigned long f = U32(PTR(s, 0xe0), idx * 0x18);
-    if (f & 2) {
+    if (((SCR_Rules_*)scr)->rules[U32(rec, 0x2c)].flags & 2) {
         return;
     }
-    U32(PTR(s, 0xe0), idx * 0x18) = f | 2;
-    idx = U32(rec, 0x2c);
-    U32(PTR(s, 0xe0), idx * 0x18) = U32(PTR(s, 0xe0), idx * 0x18) & ~1UL;
+    ((SCR_Rules_*)scr)->rules[U32(rec, 0x2c)].flags |= 2;
+    ((SCR_Rules_*)scr)->rules[U32(rec, 0x2c)].flags &= ~1UL;
 }
 
 // Native: pauses the current context's rule, returns the step size 4.

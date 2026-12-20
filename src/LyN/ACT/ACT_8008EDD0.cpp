@@ -213,11 +213,12 @@ extern "C" char* fn_8008F86C(char* pc) {
 }
 
 // ---- 0x8008F960: OR of the signal bits (record +0xA) of the five layer slots; slot 0 always, the others when flag 0x2 is set
-// NONMATCHING: 98.5% slot loop: register allocation only (accumulator r8 / slot r6 / record r5 in the target); logic verified
 extern "C" unsigned long fn_8008F960(char* a) {
+    char* slot;
+    unsigned long i;
     unsigned long m = 0;
-    for (unsigned long i = 0; i < 5; i++) {
-        char* slot = ((ACT_Slots_*)a)->slots[i];
+    for (i = 0; i < 5; i++) {
+        slot = ((ACT_Slots_*)a)->slots[i];
         if (PTRAT(slot, 0x44) == 0) continue;
         if (i >= 1 && !(U8AT(slot, 0x17e) & 0x2)) continue;
         m |= U16AT(PTRAT(slot, 0x44), 0xa);
