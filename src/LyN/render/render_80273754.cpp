@@ -52,32 +52,32 @@ unsigned int swizz_div(unsigned int w) {
     return 1u << (32 - n);
 }
 
-// NONMATCHING: 98% register allocation of the loop temporaries only (logic and block layout verified)
+// NONMATCHING: 98.9% register allocation of the loop temporaries only (logic and block layout verified; declaration order found by search)
 // Builds the swizzled 4-bit-pair index table and copies it into the 32-byte texel blocks at buf; returns the size.
 unsigned int make_swizzler(void* buf, _GXTexObj* obj, unsigned int* out1, unsigned int* out2, unsigned int width) {
-    unsigned long* s;
-    unsigned long* d;
-    unsigned int row;
-    unsigned int by;
-    int y;
-    int u;
-    unsigned int bx;
-    int v;
-    unsigned int dst;
-    unsigned int pitch;
-    unsigned int n;
-    unsigned int size;
-    unsigned int w;
-    unsigned char tbl[0x800];
     unsigned int x;
+    unsigned int size;
+    unsigned int by;
+    int u;
+    int v;
+    unsigned int n;
+    unsigned int dst;
+    unsigned long* d;
+    unsigned int pitch;
+    unsigned int bx;
+    unsigned long* s;
+    unsigned int w;
+    unsigned int row;
+    unsigned char tbl[0x800];
+    int y;
     unsigned char* src;
     w = swizz_div(width);
     *out1 = w;
     *out2 = 4;
     size = ((w * 8) + 0x7F) & ~0x7Fu;
     n = width >> 3;
-    u = 0;
     v = 0;
+    u = 0;
     for (y = 0; y < 4; y++) {
         for (x = 0; x < n; x++) {
             unsigned char* p = tbl + ((x + y * w) * 2);
@@ -267,12 +267,13 @@ extern unsigned long lbl_8054FF7C;
 extern unsigned long lbl_8054FF80;
 extern unsigned long lbl_8054FF84;
 
-// NONMATCHING: 95.5% self/has5/matrix-pointer registers are numbered differently (self r30 vs r29), the GXLoadTexMtxImm(tb + 0) argument is `mr` instead of `addi r3,r31,0`, and the float conversions are scheduled differently
+// NONMATCHING: 96.0% size and block layout match; the target keeps has5 in r30 and self in r29 (here swapped, the allocator ranks self first because it is read again by the float section), the GXLoadTexMtxImm(tb + 0) argument is `mr` instead of `addi r3,r31,0`, and the float conversions are scheduled differently
 extern "C" void SetRenderStatesForBinkTexture(void* selfp) {
     char* tb = (char*)lbl_80470B60;
     char* self = (char*)selfp;
-    long has5 = 0;
-    if (FLD(unsigned long, self, 0x40) != 0) has5 = 1;
+    long has5;
+    long& r5 = has5;   // assigned through a reference: keeps the if/else (a plain local becomes a branchless setcc)
+    if (FLD(unsigned long, self, 0x40) != 0) r5 = 1; else r5 = 0;
     GXLoadTexObj(self + (FLD(unsigned long, self, 0x14) << 7) + 0x78, 0);
     GXLoadTexObj(self + 0x190, 1);
     GXLoadTexObj(self + 0x1b0, 2);
@@ -375,7 +376,7 @@ extern "C" void SetRenderStatesForBinkTexture(void* selfp) {
     GXLoadTexMtxImm(tb + 0x00, 0x27, 1);
 }
 
-// NONMATCHING: 90.8% has5 is set branchless-then-branch (target: if/else with both arms) and the matrix conversions are scheduled differently; logic verified
+// NONMATCHING: 91.1% size and block layout match; the target uses 4 saved GPRs (has5 r31, q r30, self r29), here 5 and in another order, and the matrix conversions are scheduled differently; logic verified
 // Draws one Bink quad: the TEV/indirect setup of SetRenderStatesForBinkTexture with the texture matrices of the
 // frame (texture-space scale from the Bink block sizes, offset from the quad corners), then four GX FIFO vertices.
 extern "C" void GXClearVtxDesc();
@@ -407,8 +408,9 @@ static inline void GXTexCoord2f32_(float s, float t) {
 extern "C" void Draw_Bink_textures(void* selfp, const float* q, float fx, float fy) {
     char* self = (char*)selfp;
     BINKTEXTURES* t = (BINKTEXTURES*)selfp;
-    long has5 = 1;
-    if (t->Frames[0].APlane.Buffer == 0) has5 = 0;
+    long has5;
+    long& r5 = has5;   // assigned through a reference: keeps the if/else (a plain local becomes a branchless setcc)
+    if (t->Frames[0].APlane.Buffer != 0) r5 = 1; else r5 = 0;
     memset((char*)lbl_8054E1C8 + 0x34, 0, 0x50);
     GXClearVtxDesc();
     WGL_SetVtxDesc__F7_GXAttr11_GXAttrType(9, 1);
