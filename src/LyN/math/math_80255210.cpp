@@ -330,7 +330,26 @@ done:
     Play();
 }
 
-// NONMATCHING: 96.7% register allocation only (asm block operands; logic verified)
+// Forced-inline asm helper: its register parameters land in volatile GPRs like the target (parameter order d,t,s,w matters).
+// NONMATCHING: 98.4% register allocation only (Play: s/d share one GPR in the target; asm block operands; logic verified)
+static inline __attribute__((always_inline)) void GOM_morph_AddScaled(register MTH_tt_Vector3* d, register MTH_tt_Vector3* t, register MTH_tt_Vector3* s, register float w) {
+    register float z, xy, dxy, dz;
+    asm {
+        psq_l xy, 0(s), 0, 0
+        psq_l z, 8(s), 1, 0
+        ps_muls0 xy, xy, w
+        ps_muls0 w, z, w
+        psq_st xy, 0(t), 0, 0
+        psq_l dxy, 0(d), 0, 0
+        psq_st w, 8(t), 1, 0
+        ps_add dxy, dxy, xy
+        psq_st dxy, 0(d), 0, 0
+        psq_l dz, 8(d), 1, 0
+        ps_add w, dz, w
+        psq_st w, 8(d), 1, 0
+    }
+}
+
 void GOM_morph::Play() {
     if (activeCount == 0) {
         return;
@@ -343,25 +362,7 @@ void GOM_morph::Play() {
         MTH_tt_Vector3* vec = e->d.vec;
         for (unsigned long i = 0; i < e->d.count; i++) {
             // dst += src * w as paired singles (x,y) + (z), with the scaled copy staged in tmp
-            register MTH_tt_Vector3* s = &vec[i];
-            register MTH_tt_Vector3* d = &vtx[e->d.idx[i]];
-            register MTH_tt_Vector3* t = &tmp;
-            register float w = activeW[j];
-            register float xy, z, dxy, dz;
-            asm {
-                psq_l xy, 0(s), 0, 0
-                psq_l z, 8(s), 1, 0
-                ps_muls0 xy, xy, w
-                ps_muls0 z, z, w
-                psq_st xy, 0(t), 0, 0
-                psq_l dxy, 0(d), 0, 0
-                psq_st z, 8(t), 1, 0
-                ps_add dxy, dxy, xy
-                psq_st dxy, 0(d), 0, 0
-                psq_l dz, 8(d), 1, 0
-                ps_add dz, dz, z
-                psq_st dz, 8(d), 1, 0
-            }
+            GOM_morph_AddScaled(&vtx[e->d.idx[i]], &tmp, &vec[i], activeW[j]);
         }
     }
 }

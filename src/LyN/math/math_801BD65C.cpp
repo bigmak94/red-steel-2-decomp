@@ -172,7 +172,9 @@ struct SLib_Body : SLib_VtHolder {
 // and ignores the result. A placement new would add a null check on the object, which a real constructor does not
 // have; returning SLib_Body by value constructs it in place in the caller's r3 block with no check. The original
 // returns this (final mr r3,r29), which this form cannot produce.
-// NONMATCHING: 98.8% missing final mr r3,r29 (return this) - logic verified block by block
+// NONMATCHING: 98.8% missing final mr r3,r29 (return this) - logic verified block by block. A real
+// constructor (SLib::SLib returns this, no null check) would give it once the symbol is renamed from fn_801BD6A4 to
+// __ct__4SLibFv (untested); a placement new into the caller's object adds a null check (93.8%), the by-value form none.
 #pragma always_inline on
 extern "C" SLib_Body fn_801BD6A4() {
     return SLib_Body();
@@ -198,59 +200,72 @@ extern "C" char* fn_801BD904(char* self, short flag) {
     return self;
 }
 
-// NONMATCHING: 95.7% register allocation (self in r31 not r24) and load scheduling around the 0x9CC delete
+// Virtual-call views for Destroy: slot 0 (+8) is the deleting destructor, slot 2 (+0x10) is a close/stop call.
+struct SLib_DelV { virtual void del(long flag); };
+struct SLib_SlotV { virtual void del(long flag); virtual void v1(); virtual void stop(); };
+struct SLib_DelVt0C { char hdr[0xC]; virtual void del(long flag); };
+
+// SLib fields used by Destroy.
+struct SLib_Dying {
+    char pad0[0x9AC];
+    char sndWork[0x1C];                      // +0x9AC
+    void* p9C8;                              // +0x9C8
+    void* mgr9CC;                            // +0x9CC
+    char pad1[0xA04 - 0x9D0];
+    void* curve[2][2];                       // +0xA04
+    char pad2[0xA3C - 0xA14];
+    void* routing;                           // +0xA3C
+    char pad3[0xA54 - 0xA40];
+    SLib_SlotV* slot[4];                     // +0xA54
+    char pad4[4];
+    SLib_DelV* prefetch;                     // +0xA68
+};
+
+// NONMATCHING: 97.9% loop-1 slot pointer in r28 not r27 and the 0x9CC load scheduled before the 0x9C8 store
 // ---- 0x801BD990: SLib::Destroy()
-extern "C" void Destroy__4SLibFv(char* self) {
-    if (*(char**)(self + 0xA68)) Destroy__13SLib_prefetchFv(*(char**)(self + 0xA68));
-    if (*(char**)(self + 0xA68)) {
-        void** vt = *(void***)*(char**)(self + 0xA68);
-        ((void (*)(void*, long))vt[2])(*(char**)(self + 0xA68), 1);
+extern "C" void Destroy__4SLibFv(SLib_Dying* self) {
+    unsigned long i, j;
+    if (self->prefetch) Destroy__13SLib_prefetchFv(self->prefetch);
+    if (self->prefetch) {
+        self->prefetch->del(1);
     }
-    *(void**)(self + 0xA68) = 0;
+    self->prefetch = 0;
     fn_801C86CC(self);
     void* ts = fn_801CC470();
     DestroyAllTimeStamps__17SLib_set_instanceFv(ts);
     if (lbl_8054E000) {
         if (lbl_8054E000) {
-            void** vt = *(void***)((char*)lbl_8054E000 + 0x0C);
-            ((void (*)(void*, long))vt[2])(lbl_8054E000, 1);
+            ((SLib_DelVt0C*)lbl_8054E000)->del(1);
         }
     }
     lbl_8054E000 = 0;
-    if (*(char**)(self + 0xA3C)) {
-        Destroy__12SLib_routingFP4SLib(*(char**)(self + 0xA3C), self);
-        __dt__12SLib_routingFv(*(char**)(self + 0xA3C), 1);
+    if (self->routing) {
+        Destroy__12SLib_routingFP4SLib(self->routing, self);
+        __dt__12SLib_routingFv(self->routing, 1);
     }
-    *(void**)(self + 0xA3C) = 0;
-    for (unsigned long i = 0; i < 4; i++) {
-        char* slot = self + i * 4;
-        char* obj = *(char**)(slot + 0xA54);
-        if (obj) {
-            void** vt = *(void***)obj;
-            ((void (*)(void*))vt[0x10 / 4])(obj);
+    self->routing = 0;
+    for (i = 0; i < 4; i++) {
+        if (self->slot[i]) {
+            self->slot[i]->stop();
         }
-        obj = *(char**)(slot + 0xA54);
-        if (obj) {
-            void** vt = *(void***)obj;
-            ((void (*)(void*, long))vt[2])(obj, 1);
+        if (self->slot[i]) {
+            self->slot[i]->del(1);
         }
-        *(void**)(slot + 0xA54) = 0;
+        self->slot[i] = 0;
     }
     void* codec = fn_801EC0EC();
     DestroyTemp__10SLib_codecFv(codec);
-    for (unsigned long i = 0; i < 2; i++) {
-        char* base = self + i * 8;
-        for (unsigned long j = 0; j < 2; j++) {
-            char* q = base + j * 4;
-            if (*(char**)(q + 0xA04)) MTH_CurveDestroyFile__FP12MTH_tt_Curve(*(char**)(q + 0xA04));
-            *(void**)(q + 0xA04) = 0;
+    for (i = 0; i < 2; i++) {
+        for (j = 0; j < 2; j++) {
+            if (self->curve[i][j]) MTH_CurveDestroyFile__FP12MTH_tt_Curve(self->curve[i][j]);
+            self->curve[i][j] = 0;
         }
     }
-    if (*(char**)(self + 0x9C8)) fn_801E9C3C(self, *(char**)(self + 0x9C8));
-    *(void**)(self + 0x9C8) = 0;
-    if (*(char**)(self + 0x9CC)) __dt__27SLib_sound_variable_managerFv(*(char**)(self + 0x9CC), 1);
-    *(void**)(self + 0x9CC) = 0;
-    fn_80025120(self + 0x9AC);
+    if (self->p9C8) fn_801E9C3C(self, self->p9C8);
+    self->p9C8 = 0;
+    if (self->mgr9CC) __dt__27SLib_sound_variable_managerFv(self->mgr9CC, 1);
+    self->mgr9CC = 0;
+    fn_80025120(self->sndWork);
     fn_801D0FDC();
 }
 

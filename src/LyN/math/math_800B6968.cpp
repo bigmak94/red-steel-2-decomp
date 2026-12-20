@@ -3,6 +3,9 @@
 // as a tail call. Other ids do nothing.
 #include "LyN/lyn.h"
 
+struct LIG_FlagBits { unsigned long rest : 31; unsigned long toggle : 1; };
+union LIG_FlagWord { unsigned long w; LIG_FlagBits b; };
+
 struct LIG {
     virtual void fv0();  virtual void fv1();  virtual void fv2();  virtual void fv3();  virtual void fv4();
     virtual void fv5();  virtual void fv6();  virtual void fv7();  virtual void fv8();  virtual void fv9();
@@ -15,30 +18,27 @@ struct LIG {
     long value_e0;                                             // 0xE0
 };
 
-// NONMATCHING: 90% the case 2/3 bit compare is xor-folded differently (extra clrlwi, cmplw) and r4/r5 are swapped
+// NONMATCHING: 97.9% registers only (the target keeps the old flags in r6 and the new ones in r4); the toggle bit is a
+// bitfield read, which keeps the two bits separate and compares them with xor like the original
 void LIG::IFVSeti(long id, long value) {
     switch (id) {
     case 1:
         value_e0 = value;
         break;
     case 2: {
-        unsigned long nw, old, ob, nb;
-        old = flags;
-        nw = old | (value & 1);
-        ob = old & 1;
-        nb = nw & 1;
-        flags = nw;
-        if (ob != nb) fv17(0);
+        LIG_FlagWord o, n;
+        o.w = flags;
+        n.w = o.w | (value & 1);
+        flags = n.w;
+        if (o.b.toggle ^ n.b.toggle) fv17(0);
         break;
     }
     case 3: {
-        unsigned long nw, old, ob, nb;
-        old = flags;
-        nw = old & ~(value & 1);
-        ob = old & 1;
-        nb = nw & 1;
-        flags = nw;
-        if (ob != nb) fv17(0);
+        LIG_FlagWord o, n;
+        o.w = flags;
+        n.w = o.w & ~(value & 1);
+        flags = n.w;
+        if (o.b.toggle ^ n.b.toggle) fv17(0);
         break;
     }
     }

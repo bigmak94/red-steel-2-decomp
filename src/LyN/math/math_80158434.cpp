@@ -6,7 +6,8 @@
 #include "LyN/lyn.h"
 
 struct COB_tt_Layer { char p0[0x84]; char* p84; char p88[0x98 - 0x88]; char* p98; };
-struct COB_tt_Vector3;
+struct COB_tt_Vector3 { float v[2]; };                     // compact 2-float vector (8 bytes)
+struct COB_TrMat { MTH_tt_Matrix44 m; MTH_tt_Matrix44 m2; MTH_tt_Vector3 pos; };   // transform: translation at +0x80
 struct MTH_tt_TrMatrix;
 
 class COB {
@@ -27,12 +28,12 @@ extern "C" void fn_8007E434(long v);           // push long
 extern "C" void fn_8007F080(MTH_tt_Vector3* v);   // push vector
 extern "C" void fn_8007F298(float f);          // push float
 extern "C" void fn_8008059C(MTH_tt_Vector3* v);   // zero a vector
-extern "C" void fn_80155A54(MTH_tt_Vector3* v);
+extern "C" void* fn_80155A54(void* dst);        // pop a 0x54-byte record from the VM stack (memcpy)
 extern "C" COB* fn_8010EA98(long id);          // engine object by id (0x14 = COB)
 extern "C" char* fn_8006D108(void* desc, long a, long b);
 extern "C" void* fn_8001CBD8(void* heap, unsigned long size);
 extern "C" void fn_800403C4(void* heap, void* p);
-extern "C" unsigned long fn_80076DE4(void* universe, char* table, unsigned short type, unsigned long index);
+extern "C" unsigned long fn_80076DE4(void* universe, void* table, unsigned short type, unsigned long index);
 extern "C" void fn_80148E8C(COB* self, void* layer, unsigned short idx, unsigned short cc, void* out,
                             long count, void* buf, void* f10, unsigned long old, float f);
 extern "C" void fn_80140014(COB* self, COB_tt_Layer* layer, unsigned long idx);
@@ -49,8 +50,8 @@ void COB_Vec3Copy(MTH_tt_Vector3* dst, const COB_tt_Vector3* src);
 extern char lbl_804A807C[0x480];                // K3D heap
 extern char lbl_804B2AC8[0x28];                 // entry table global
 extern char lbl_804B2AF0[0x14];                 // scratch record of the heap work
-extern char* lbl_8054DDF0;
-extern char* lbl_8054DD84;
+extern void* lbl_8054DDF0;
+extern void* lbl_8054DD84;
 
 extern "C" char* fn_80158434(char* pc) {
     fn_8007E2C0();
@@ -58,87 +59,94 @@ extern "C" char* fn_80158434(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 90.2% register allocation of the table-state branches and the loop; spA0 (r1+0xA0) is read but never written in this function
+// Transforms the points of `arr` (and the vector v7) into the space of the COB's object matrix inverse, then hands the result
+// to fn_80148E8C. The translation added after each transform is the inverse transform's own +0x80 vector (it used to be read
+// from a separate, never written local). Locals are declared up front in this order to get the target's saved registers.
 extern "C" void fn_80158468(COB* self, long a1, void* layer, long a3, MTH_tt_Vector3* v7, long count,
-                            MTH_tt_Vector3* arr, MTH_tt_Vector3* f10, float f) {
-    unsigned long s = *(unsigned long*)(lbl_8054DDF0 + 0x2380C);
+                            MTH_tt_Vector3* arr, void* f10, float f) {
+    long off;
+    MTH_tt_Vector3* d;
+    unsigned long old;
+    long i;
+    MTH_tt_Vector3* buf;
+    char* s_ = (char*)lbl_8054DDF0 + 0x20000;
+    unsigned long s = *(unsigned long*)(s_ + 0x380C);
     if (s & 1) {
         if (s & 0x10000) {
-            char* u = lbl_8054DD84;
-            *(unsigned long*)(lbl_8054DDF0 + 0x2380C) =
-                fn_80076DE4(u, *(char**)(u + 0xC) + 0x18, (s & 0xFFFF0000UL) >> 17, (unsigned short)((unsigned short)s >> 1));
+            *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380C) =
+                fn_80076DE4(lbl_8054DD84, *(char**)((char*)lbl_8054DD84 + 0xC) + 0x18, (s & 0xFFFF0000UL) >> 17,
+                            (unsigned short)((s & 0xFFFF) >> 1));
         } else {
-            char* list = (char*)*(unsigned long*)(lbl_8054DDF0 + 0x23804) + 0x2C;
-            *(unsigned long*)(lbl_8054DDF0 + 0x2380C) =
-                fn_80076DE4(lbl_8054DD84, list, (s & 0xFFFF0000UL) >> 17, (unsigned short)((unsigned short)s >> 1));
+            *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380C) =
+                fn_80076DE4(lbl_8054DD84, *(char**)(s_ + 0x3804) + 0x2C, (s & 0xFFFF0000UL) >> 17,
+                            (unsigned short)((s & 0xFFFF) >> 1));
         }
     }
-    unsigned long old = *(unsigned long*)(lbl_8054DDF0 + 0x2380C);
-    *(unsigned long*)(lbl_8054DDF0 + 0x2380C) = *(unsigned long*)(lbl_8054DDF0 + 0x23810);
+    old = *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380C);
+    *(unsigned long*)((char*)lbl_8054DDF0 + 0x2380C) = *(unsigned long*)((char*)lbl_8054DDF0 + 0x23810);
 
-    MTH_tt_Vector3* buf = (MTH_tt_Vector3*)fn_8001CBD8(lbl_804A807C, count * 12);
-    MTH_tt_Matrix44 inv;
+    buf = (MTH_tt_Vector3*)fn_8001CBD8(lbl_804A807C, count * 12);
+    COB_TrMat inv;                                           // the inverse transform: matrix part + translation at +0x80
     MTH_TrMatrixInvert((MTH_tt_TrMatrix*)&inv, (const MTH_tt_TrMatrix*)fn_8006D108(*(void**)((char*)self + 0x18), 1, 1));
-    MTH_Matrix44Vec3Transform(v7, &inv, v7);
-    MTH_tt_Vector3 spA0;
-    MTH_Vec3AddEqual(v7, &spA0);
-    char v18[12];
-    COB_Vec3Copy((COB_tt_Vector3*)v18, v7);
-    unsigned long v10[2];
-    v10[0] = ((unsigned long*)v18)[0];
-    v10[1] = ((unsigned long*)v18)[1];
+    MTH_Matrix44Vec3Transform(v7, (const MTH_tt_Matrix44*)&inv, v7);
+    MTH_Vec3AddEqual(v7, &inv.pos);
+    COB_tt_Vector3 v18;
+    COB_Vec3Copy(&v18, v7);
+    COB_tt_Vector3 v10;
 
-    long i = 0;
-    long off = 0;
-    for (; i < count; i++) {
-        MTH_tt_Vector3* d = (MTH_tt_Vector3*)((char*)buf + off);
-        MTH_Matrix44Vec3Transform(d, &inv, (MTH_tt_Vector3*)((char*)arr + off));
-        MTH_Vec3AddEqual(d, &spA0);
-        off += 12;
+    i = 0;
+    off = 0;
+    for (; i < count; i++, off += 12) {
+        d = (MTH_tt_Vector3*)((char*)buf + off);
+        MTH_Matrix44Vec3Transform(d, (const MTH_tt_Matrix44*)&inv, (MTH_tt_Vector3*)((char*)arr + off));
+        MTH_Vec3AddEqual(d, &inv.pos);
     }
+    v10 = v18;
 
-    fn_80148E8C(self, layer, (unsigned short)a1, (unsigned short)a3, v10, count, buf, f10, old, f);
+    fn_80148E8C(self, layer, (unsigned short)a1, (unsigned short)a3, &v10, count, buf, f10, old, f);
     *(long*)(lbl_804B2AF0 + 0xC) = -1;
     *(long*)(lbl_804B2AF0 + 0x10) = 0;
     fn_800403C4(lbl_804A807C, buf);
 }
 
-// NONMATCHING: 98.8% register allocation of the pops
 extern "C" char* fn_8015864C(char* pc) {
-    MTH_tt_Vector3 tmp14;
-    fn_80155A54(&tmp14);
-    MTH_tt_Vector3* v27 = fn_8007E678();
-    long v29 = fn_8007E2C0();
+    char tmp14[0x54];                       // navigation request record popped from the VM stack
+    long v31, v30, v29;
+    void* v28;
+    MTH_tt_Vector3* v27;
+    fn_80155A54(tmp14);
+    v27 = fn_8007E678();
+    v29 = fn_8007E2C0();
     float f31 = fn_8007F238();
     MTH_tt_Vector3 v8;
     fn_8008059C(&v8);
-    long v30 = fn_8007E2C0();
-    void* v28 = fn_8007E2EC();
-    long v31 = fn_8007E2C0();
-    fn_80158468(fn_8010EA98(0x14), v31, v28, v30, &v8, v29, v27, &tmp14, f31);
+    v30 = fn_8007E2C0();
+    v28 = fn_8007E2EC();
+    v31 = fn_8007E2C0();
+    fn_80158468(fn_8010EA98(0x14), v31, v28, v30, &v8, v29, v27, tmp14, f31);
     return pc + 4;
 }
 
 extern "C" void fn_801586EC() {}
 
-extern "C" void fn_801586F0(COB* self, long layer, unsigned short idx, MTH_tt_Vector3* out) {
-    char* node = self->NavNodeGet(self->layers[layer], idx);
+extern "C" void fn_801586F0(COB* self, long layer, long idx, MTH_tt_Vector3* out) {
+    char* node = self->NavNodeGet(self->layers[layer], (unsigned short)idx);
     COB_Vec3Copy(out, *(const COB_tt_Vector3**)node);
     char* t = fn_8006D108(*(void**)((char*)self + 0x18), 1, 1);
     MTH_Matrix44Vec3Transform(out, (const MTH_tt_Matrix44*)t, out);
     MTH_Vec3AddEqual(out, (const MTH_tt_Vector3*)(t + 0x80));
 }
 
-// NONMATCHING: 97.3% register allocation (pop registers, NavNodeGet result)
 extern "C" char* fn_80158770(char* pc) {
+    COB* o;
     long layer;
     long idx;
     idx = fn_8007E2C0();
     layer = fn_8007E2C0();
-    COB* o = fn_8010EA98(0x14);
+    o = fn_8010EA98(0x14);
     o->NavNodeGet(o->layers[layer], (unsigned short)idx);
     MTH_tt_Vector3 v8;
-    fn_801586F0(o, layer, (unsigned short)idx, &v8);
+    fn_801586F0(o, layer, idx, &v8);
     fn_8007F080(&v8);
     return pc + 4;
 }
@@ -151,26 +159,25 @@ extern "C" long fn_801587E8(COB* self, long layer, long idx) {
     return !(*(unsigned long*)(node + 0x14) & 2);
 }
 
-// NONMATCHING: 99.0% register allocation
 extern "C" char* fn_80158854(char* pc) {
-    long idx = fn_8007E2C0();
-    long layer = fn_8007E2C0();
+    long layer, idx;
+    idx = fn_8007E2C0();
+    layer = fn_8007E2C0();
     COB* o = fn_8010EA98(0x14);
     fn_8007E434(fn_801587E8(o, layer, idx));
     return pc + 4;
 }
 
-// NONMATCHING: 90% the two transforms are scheduled in the other order
-extern "C" void fn_801588A8(COB* self, long layer, unsigned short idx, MTH_tt_Vector3* a, MTH_tt_Vector3* b) {
-    fn_80140014(self, self->layers[layer], idx);
+extern "C" void fn_801588A8(COB* self, long layer, long idx, MTH_tt_Vector3* a, MTH_tt_Vector3* b) {
+    fn_80140014(self, self->layers[layer], idx & 0xFFFF);
     char* t = fn_8006D108(*(void**)((char*)self + 0x18), 1, 1);
     MTH_Matrix44Vec3Transform(a, (const MTH_tt_Matrix44*)t, a);
     t = fn_8006D108(*(void**)((char*)self + 0x18), 1, 1);
     MTH_Matrix44Vec3Transform(b, (const MTH_tt_Matrix44*)t, b);
 }
 
-// NONMATCHING: 97.0% register allocation of the pops
 extern "C" char* fn_8015892C(char* pc) {
+    COB* o;
     long layer;
     long idx;
     MTH_tt_Vector3* pb;
@@ -179,9 +186,9 @@ extern "C" char* fn_8015892C(char* pc) {
     pb = fn_8007E678();
     idx = fn_8007E2C0();
     layer = fn_8007E2C0();
-    COB* o = fn_8010EA98(0x14);
+    o = fn_8010EA98(0x14);
     o->NavNodeGet(o->layers[layer], (unsigned short)idx);
-    fn_801588A8(o, layer, (unsigned short)idx, pb, pa);
+    fn_801588A8(o, layer, idx, pb, pa);
     return pc + 4;
 }
 
@@ -206,10 +213,10 @@ extern "C" long fn_80158A70(COB* self, long layer, long idx) {
     return !(*(unsigned long*)(rec + 0x13C) & 2);
 }
 
-// NONMATCHING: 99.0% register allocation
 extern "C" char* fn_80158A9C(char* pc) {
-    long idx = fn_8007E2C0();
-    long layer = fn_8007E2C0();
+    long layer, idx;
+    idx = fn_8007E2C0();
+    layer = fn_8007E2C0();
     COB* o = fn_8010EA98(0x14);
     fn_8007E434(fn_80158A70(o, layer, idx));
     return pc + 4;
@@ -264,15 +271,20 @@ extern "C" char* fn_80158CB4(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 98.4% register allocation of the pops
 extern "C" char* fn_80158CF8(char* pc) {
-    MTH_tt_Vector3* v26 = fn_8007E678();
-    void* p27 = fn_8007E2EC();
-    void* p28 = fn_8007E2EC();
-    void* p29 = fn_8007E2EC();
-    void* p30 = fn_8007E2EC();
+    long r31;
+    void* p30;
+    void* p29;
+    void* p28;
+    void* p27;
+    MTH_tt_Vector3* v26;
+    v26 = fn_8007E678();
+    p27 = fn_8007E2EC();
+    p28 = fn_8007E2EC();
+    p29 = fn_8007E2EC();
+    p30 = fn_8007E2EC();
     float f31 = fn_8007F238();
-    long r31 = fn_8007E2C0();
+    r31 = fn_8007E2C0();
     long a8 = fn_8007E2C0();
     fn_8007E434(fn_80145A40(a8, f31, r31, p30, p29, p28, p27, v26));
     return pc + 4;
@@ -291,10 +303,11 @@ extern "C" char* fn_80158DD4(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 99.0% register allocation
 extern "C" char* fn_80158E0C(char* pc) {
-    void* p = fn_8007E2EC();
-    long b = fn_8007E2C0();
+    long b;
+    void* p;
+    p = fn_8007E2EC();
+    b = fn_8007E2C0();
     long a = fn_8007E2C0();
     fn_8007E434(fn_80145F30(a, b, p));
     return pc + 4;
