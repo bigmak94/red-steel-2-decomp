@@ -158,7 +158,9 @@ extern "C" long fn_8016EF64(GRI* g) {
 
 // ---- 0x8016EF84: decodes the run-length cell stream of grid cell (i, j) (the cell's own stream f28[idx], else
 // the shared stream f2c + f24[idx]; none = all zero) into the scaled cell bytes (f30); nonzero values get bit 0x80.
-// NONMATCHING: 97% register coloring of run/g/xx only (logic and block layout verified)
+// NONMATCHING: 97.3% register coloring (logic and block layout verified): the target keeps xx = offX + i in the volatile r9
+// (so the first values of col/row land in their saved registers r22/r23, g in r21, run in r25); ours puts the named xx in a
+// saved register. Tried: xx/yy/idx inlined or declared first, `long run = 0` at the declaration, both inits: none matches.
 extern "C" void fn_8016EF84(GRI* g, long i, long j) {
     unsigned char* p;
     long colEnd;
@@ -296,12 +298,19 @@ extern "C" void fn_8016F1FC(GRI* g, long x, long y) {
 }
 
 // ---- 0x8016F3C0: creates (or initialises the given) grid object and stores the owner in +0x18
-// NONMATCHING: 99.6% allocation result kept in r4 instead of r31 (logic verified)
 extern "C" GRI* fn_8016F3C0(unsigned long owner, GRI* g) {
-    g = g ? g : ((g = (GRI*)fn_8001CBD8(lbl_804A807C, 0x68)) != 0 ? fn_8016EDA8(g) : g);
-    fn_8016EE64(g);
-    g->owner18 = owner;
-    return g;
+    GRI* r;                        // result kept apart from the parameter: the target allocates into r31 directly
+    if (g != 0) {
+        r = g;
+    } else {
+        r = (GRI*)fn_8001CBD8(lbl_804A807C, 0x68);
+        if (r != 0) {
+            r = fn_8016EDA8(r);
+        }
+    }
+    fn_8016EE64(r);
+    r->owner18 = owner;
+    return r;
 }
 
 // Deleting-destructor slot (first virtual, vtable +0x8) of the grid object.
@@ -530,7 +539,8 @@ extern "C" long fn_8016FADC(GRI* g, MTH_tt_Vector3* p) {
 // ---- 0x8016FB5C: the cells touched by a circle of radius r at a: out[0] = centre of the cell of a; when a lies
 // closer than r to a cell border, the neighbour cell centres across that border (out[1]) and, for a corner, the two
 // others (out[2], out[3]) follow. Returns the cell count (1, 2 or 4).
-// NONMATCHING: 96% paired-single scheduling/f-register coloring of the d = a - c / out[0] = c block (logic verified)
+// NONMATCHING: 96.0% paired-single scheduling / f-register coloring of the d = a - c, out[0] = c block (logic verified): the target
+// loads a.z, c.z, a.xy in text order into f4/f3/f7 (limit f8), ours schedules a.xy first and needs one f-register less (limit f7).
 extern "C" long fn_8016FB5C(GRI* g, MTH_tt_Vector3* a, MTH_tt_Vector3* out, float r) {
     unsigned long ix;
     unsigned long iy;
@@ -541,8 +551,10 @@ extern "C" long fn_8016FB5C(GRI* g, MTH_tt_Vector3* a, MTH_tt_Vector3* out, floa
     c.x = g->startPos->x + (lbl_8054F0DC * g->cellSize + (float)ix);
     c.y = g->startPos->y + (lbl_8054F0DC * g->cellSize + (float)iy);
     c.z = lbl_8054F060;
-    GRI_M_VecSub(&d, a, &c);
-    GRI_M_VecCopy(&out[0], &c);
+    MTH_tt_Vector3* pd = &d;       // r5 = &d, r6 = &c as in the target (the macros take their addresses from these)
+    MTH_tt_Vector3* pc = &c;
+    GRI_M_VecSub(pd, a, pc);
+    GRI_M_VecCopy(&out[0], pc);
     float dx = d.x;
     float dy = d.y;
     if (dx > lim) {
@@ -613,7 +625,6 @@ extern "C" long fn_8016FB5C(GRI* g, MTH_tt_Vector3* a, MTH_tt_Vector3* out, floa
 // smaller component of b is cleared first). Returns the cell count.
 extern "C" float fn_80016250(float);
 // Vector copies written with paired singles (asm): load/store xy then load/store z, or both loads first.
-// NONMATCHING: 99.6% r5/r6/r7 rotation of the three address temporaries (logic verified)
 extern "C" long fn_8016FEA4(GRI* g, MTH_tt_Vector3* a, long flag, long unused, MTH_tt_Vector3* b, MTH_tt_Vector3* buf) {
     unsigned long ix;
     unsigned long iy;
@@ -622,12 +633,14 @@ extern "C" long fn_8016FEA4(GRI* g, MTH_tt_Vector3* a, long flag, long unused, M
     MTH_tt_Vector3 t;
     MTH_tt_Vector3 d;
     long n = 1;
+    MTH_tt_Vector3* pt = &t;       // address temporaries declared in the target's register order (r5 = &t, r6 = &d, r7 = start)
+    MTH_tt_Vector3* pd = &d;
     MTH_tt_Vector3* st = g->startPos;
     c.x = (float)ix + st->x;
     c.y = (float)iy + st->y;
-    GRI_M_VecCopy(&t, a);
+    GRI_M_VecCopy(pt, a);
     GRI_M_VecCopy(buf, a);
-    GRI_M_VecCopy(&d, b);
+    GRI_M_VecCopy(pd, b);
     if (fn_80016250(d.x) < fn_80016250(d.y)) {
         d.x = lbl_8054F060;
     } else {

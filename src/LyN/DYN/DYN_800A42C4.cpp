@@ -111,6 +111,8 @@ struct ViD {
     long b_OBJCanApply(OBJ* o, unsigned char* f);
 };
 extern ViD* lbl_8054DD84;                                          // universe
+// ViD::b_OBJCanApply(OBJ*, unsigned char*): the caller in fn_800A5568 never sets r5 (the second argument is unused by the callee).
+extern "C" long b_OBJCanApply__3ViDFP3OBJPUc(ViD* universe, OBJ* o);
 extern char lbl_8044AB20[];                                        // DYN vtable
 // Shape record (0x28 bytes): type at +0, geometry vector at +4 (SetLocalPos / GetLocalPos).
 struct DYN_Shape_ { unsigned char type; unsigned char flags; char pad[2]; MTH_tt_Vector3 pos; float size[6]; };
@@ -629,6 +631,8 @@ extern long lbl_8054D148;                                          // non-zero: 
 extern float lbl_8054F158;                                         // FLT_MAX
 
 // NONMATCHING: 99.8% logic verified; the &sp2C address register of the second and third passes is r27 instead of r28
+// (the target keeps `moved` (r27) live there; `moved = 1` hoisted to the top of the block fixes the register but moves the li;
+// type, declaration place, a named pointer local and a destination-first macro did not help; autoperm found nothing)
 // ---- 0x800A5148: a != 0: move this DYN's reference pair by the relative motion of other (matrix/position passes), then
 // re-run with a = 0. a == 0: collide every shape of this DYN that is not flagged (bit 1) with the triangles of other.
 extern "C" void fn_800A5148(DYN* self, COB* other, long a, unsigned long* out) {
@@ -707,9 +711,9 @@ extern "C" void fn_800A5148(DYN* self, COB* other, long a, unsigned long* out) {
     }
 }
 
-// NONMATCHING: 97% logic verified; the loop index register and the unset r5 argument order differ
 // ---- 0x800A5568: collide this DYN with the overlapping references of its SnP reference (a dirty-list pass first).
-// The b_OBJCanApply call passes the caller's third argument register unchanged (the original does not set r5).
+// The b_OBJCanApply call passes the caller's third argument register unchanged (the original does not set r5): it is
+// called through its mangled symbol with the two real arguments (declared next to lbl_8054DD84).
 extern "C" void fn_800A5568(DYN* self, long a, long b, unsigned long* out) {
     if (self->snpRef != 0) {
         lbl_8054DD84->ManageDirtyList();
@@ -722,8 +726,7 @@ extern "C" void fn_800A5568(DYN* self, long a, long b, unsigned long* out) {
             SnP_Reference* r = self->snpRef->overlaps.data[i];
             if ((r->flags68 & 4) == 0) {
                 COB* d = (COB*)r->dyn;
-                unsigned char* unset;   // the original passes whatever r5 holds (never set)
-                if (lbl_8054DD84->b_OBJCanApply(r->obj, unset) != 0 && d->type == 0x14 &&
+                if (b_OBJCanApply__3ViDFP3OBJPUc(lbl_8054DD84, r->obj) != 0 && d->type == 0x14 &&
                     d->obj != self->obj && (d->f4 & 2) != 0 && d->w3c == 0 &&
                     fn_800A78B8(self, d->obj) == 0) {
                     if ((a == 0 && b != 0) || self->obj->link8 == 0 || (unsigned long)d->obj != self->obj->link8->v4) {
@@ -879,10 +882,10 @@ extern "C" DYN_Report_* fn_800A56C0(DYN* self, long a, long b, long* noHit, unsi
     return r;
 }
 
-// NONMATCHING: 94% logic verified; the switch branch layout and the 0.0f register differ
 // ---- 0x800A5BBC: report query. Zeroes the float and word outputs and the vector, then copies one field of the report
 // pt_GetReport(a, b) chosen by type: vectors at +0x4/+0x10/+0xAC/+0xB8, words at +0xD0/+0xD4, and pointer chains
-// through +0xD8 (+0x0,+0x8,+0xC,+0x10) and +0xDC (+0x4).
+// through +0xD8 (+0x0,+0x8,+0xC,+0x10) and +0xDC (+0x4). The case bodies are in the target's order (0xc8, 0xcf, 0xc9, 0xcb, 0xcc,
+// 0xcd, 0xca, 0xce); the vector copies use the compiler-allocated register macro (MTH_M_VecCopy names f0, which keeps the 0.0f out of f0).
 extern "C" void fn_800A5BBC(DYN* self, long a, long b, long type, MTH_tt_Vector3* v, float* f, unsigned long* u) {
     *f = 0.0f;
     *u = 0;
@@ -895,30 +898,27 @@ extern "C" void fn_800A5BBC(DYN* self, long a, long b, long type, MTH_tt_Vector3
     char* p;
     switch (type) {
     case 0:
-        MTH_M_VecCopy(v, (MTH_tt_Vector3*)(r + 0xac));
+        DYN_M_VecCopyS(v, (MTH_tt_Vector3*)(r + 0xac));
         break;
     case 1:
-        MTH_M_VecCopy(v, (MTH_tt_Vector3*)(r + 0xb8));
+        DYN_M_VecCopyS(v, (MTH_tt_Vector3*)(r + 0xb8));
         break;
     case 3:
-        MTH_M_VecCopy(v, (MTH_tt_Vector3*)(r + 0x4));
+        DYN_M_VecCopyS(v, (MTH_tt_Vector3*)(r + 0x4));
         break;
     case 4:
-        MTH_M_VecCopy(v, (MTH_tt_Vector3*)(r + 0x10));
+        DYN_M_VecCopyS(v, (MTH_tt_Vector3*)(r + 0x10));
         break;
     case 0xc8:
         *u = *(unsigned long*)(r + 0xd0);
+        break;
+    case 0xcf:
+        *u = *(unsigned long*)(r + 0xd4);
         break;
     case 0xc9:
         p = *(char**)(r + 0xd8);
         if (p != 0) {
             *u = *(unsigned long*)(p + 0);
-        }
-        break;
-    case 0xca:
-        p = *(char**)(r + 0xdc);
-        if (p != 0) {
-            *u = *(unsigned long*)(p + 4);
         }
         break;
     case 0xcb:
@@ -939,18 +939,24 @@ extern "C" void fn_800A5BBC(DYN* self, long a, long b, long type, MTH_tt_Vector3
             *u = *(unsigned long*)(p + 0x10);
         }
         break;
+    case 0xca:
+        p = *(char**)(r + 0xdc);
+        if (p != 0) {
+            *u = *(unsigned long*)(p + 4);
+        }
+        break;
     case 0xce:
         *u = *(unsigned long*)r;
-        break;
-    case 0xcf:
-        *u = *(unsigned long*)(r + 0xd4);
         break;
     default:
         break;
     }
 }
 
-// NONMATCHING: 91% logic verified; the Wml member ctor calls get a null check from placement new
+// NONMATCHING: 91.3% logic verified; the Wml member ctor calls get a null check (cmpwi/beq) from placement new, which the
+// target's member initialisation does not have. Needs a real constructor: once this symbol is renamed to __ct__3DYNFv it can be
+// written as DYN::DYN() with Sphere3/Box3 members (placement new with or without throw(), a char& overload, a reference to *self
+// and an explicit constructor call do not remove the check).
 // ---- 0x800A5D88: DYN constructor (unnamed): base ctor, vtable, Sphere3 and Box3 members, default fields. Returns this.
 extern "C" DYN* fn_800A5D88(DYN* self) {
     fn_80120F20(self);
@@ -1001,7 +1007,6 @@ DYN* DYN::po_GetNewInstance(OBJ* o, MDF* m) {
     return spo_GetNewDYNInstance(o, m);
 }
 
-// NONMATCHING: 99% logic verified; the frame layout and the delete-this virtual call order differ
 // ---- 0x800A5EDC: Destroy(a, b). b != 0: detach from the uncol list and the SnP reference (no free). b == 0: base dtor,
 // SnP reference freed with flag 1, report list and uncol/shape blocks freed; the object itself is deleted when a != 0.
 void DYN::Destroy(unsigned long a, unsigned long b) {
@@ -1037,8 +1042,8 @@ void DYN::Destroy(unsigned long a, unsigned long b) {
         shapes = 0;
         nShapes = 0;
     }
-    if (a != 0 && this != 0) {
-        delete this;
+    if (a != 0) {
+        delete this;           // the delete expression carries the this != 0 test itself
     }
 }
 
@@ -1136,6 +1141,7 @@ void DYN::AfterMatrixReAlloc() {
 }
 
 // NONMATCHING: 98.5% logic verified; the b == 0 / flags 0x10000 test branches to the body (beq + b) in the original
+// (tried: early return, nested ifs, !(&&), one combined condition, else return, goto: all compile to a single bne to the end)
 // ---- 0x800A65A8: ChangeControlApply(a, b). With b == 0 (or a moving object), a != 0 attaches the SnP reference when there is
 // none (current and old positions, obj/dyn links); a == 0 detaches it and drops the report list. ABBoxCoords follows an attach.
 void DYN::ChangeControlApply(unsigned long a, unsigned long b) {
@@ -1252,14 +1258,13 @@ void MTH_Matrix44Vec3TransformEqual(MTH_tt_Vector3* v, const MTH_tt_Matrix44* m)
     }
 }
 
-// NONMATCHING: 93% logic verified; the shape base is reloaded per store in the original (layout differs)
 // ---- 0x800A68D8: SetSize(i, v): shape i's size from v. Type 0: the radius at +0x10 (v.x). Type 1: box half-extents, the
 // +0x10 / +0x1C (and +0x14/+0x20, +0x18/+0x24) pair is the centre -/+ 0.5 * v. Type 2: the three floats at +0x10..+0x18.
 void DYN::SetSize(long i, MTH_tt_Vector3* v) {
     if (i >= nShapes) {
         return;
     }
-    switch (*(unsigned char*)((char*)shapes + i * 0x28)) {
+    switch (shapes[i].type) {      // lbzx on the shape base; the case bodies recompute the address
     case 0:
         *(float*)((char*)shapes + i * 0x28 + 0x10) = v->x;
         break;
