@@ -120,21 +120,18 @@ extern "C" unsigned short* fn_80020DB4(long rec, long row) {
 
 #define SAV_BLK(rec, row) (*(char**)(SAV_Rec(rec, row) + 0xBC))
 
-// NONMATCHING: 98.4% block-pointer reloads and a trailing branch layout differ
+// One combined guard (`||` chain) gives the target's `beq body; b end` layout; separate returns do not.
 extern "C" void fn_80020DEC(long rec, long row, const void* src, unsigned long size) {
-    if (size > 0x2014) return;
-    if (lbl_804A0ED0[row + 33] == 0) return;
-    if (size == lbl_804A0ED0[row + 33]) {
-        if (SAV_BLK(rec, row) == 0) {
-            char* nb = (char*)fn_8001CBD8(lbl_804A807C, 0x2020);
-            SAV_BLK(rec, row) = nb;
-        }
-        *(unsigned long*)(SAV_BLK(rec, row) + 0) = 0xFFFFFFFF;
-        *(unsigned long*)(SAV_BLK(rec, row) + 4) = 0xFFFFFFFF;
-        *(unsigned long*)(SAV_BLK(rec, row) + 8) = 0x2014;
-        memset(SAV_BLK(rec, row) + 0xC, 0, 0x2014);
-        if (src != 0) memcpy(SAV_BLK(rec, row) + 0xC, src, size);
+    if (size > 0x2014 || lbl_804A0ED0[row + 33] == 0 || size != lbl_804A0ED0[row + 33]) return;
+    if (SAV_BLK(rec, row) == 0) {
+        char* nb = (char*)fn_8001CBD8(lbl_804A807C, 0x2020);
+        SAV_BLK(rec, row) = nb;
     }
+    *(unsigned long*)(SAV_BLK(rec, row) + 0) = 0xFFFFFFFF;
+    *(unsigned long*)(SAV_BLK(rec, row) + 4) = 0xFFFFFFFF;
+    *(unsigned long*)(SAV_BLK(rec, row) + 8) = 0x2014;
+    memset(SAV_BLK(rec, row) + 0xC, 0, 0x2014);
+    if (src != 0) memcpy(SAV_BLK(rec, row) + 0xC, src, size);
 }
 
 extern "C" void fn_80020F04(long rec, long row, char** buf, unsigned long* pos, char** end) {

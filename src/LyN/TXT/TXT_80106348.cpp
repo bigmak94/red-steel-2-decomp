@@ -1,6 +1,5 @@
 // VIS bounding-volume collision, render/visibility state, shadow and display matrix updates, gizmo link and the
-// VIS entry-list natives, packet D0302: 0x80106348-0x80109354 (18 functions; UpdateBoneBV 0x80106C34 and
-// fn_80107478 are not written yet).
+// VIS entry-list natives, packet D0302: 0x80106348-0x80109354 (18 functions).
 // VIS fields used here: +0x4 flags, +0x18 ref object (its +0x14 is the geometric id, +0x18 its flags, +0x74 a
 // byte, +0x84 a pointer to a pointer), +0x20 K3D_GraphicInstance, +0x24 BV change stamp, +0x30 flags, +0x48 shadow
 // matrix, +0xD8 bone flag, +0xE0 current table, +0xF1 render mode byte, +0x168 vertex format, +0x11C/+0x120/+0x124/
@@ -162,6 +161,8 @@ public:
     void UpdateBoneBV(K3D_VisualInstance&);
     char pad04[0x1c];
     K3D_VisualInstance vis;                 // 0x20
+    char pad24[0x144];
+    K3D_VertexFormat* vfmt;                 // 0x168
 };
 
 #define VIS_U32(p, o) (*(unsigned long*)((char*)(p) + (o)))
@@ -180,7 +181,6 @@ extern "C" long fn_8007E2C0();              // VM pop long
 extern "C" unsigned long fn_8022AC14(void*);
 extern "C" void fn_8022A8A8(void*);
 extern "C" void fn_8021DCF0(void* scene, void* inst);
-// NONMATCHING: 95% loop store order and register allocation
 extern "C" void fn_80109114(char* vis, long value);
 void LOA_AddRefToAddress(void* p, long n);
 void MTH_TrMatrixInvert(MTH_tt_TrMatrix* out, const MTH_tt_TrMatrix* m);
@@ -288,7 +288,6 @@ long VIS::b_RayCast(MTH_tt_Vector3* a, MTH_tt_Vector3* b, ViD_tt_RayCast* ray, f
 }
 
 // VIS::bComputeBV: the geometric's BV from the object's matrix (ref +0x14 is the id).
-// NONMATCHING: 99% register allocation only
 long VIS::bComputeBV(MTH_tt_Vector3* a, MTH_tt_Vector3* b, MTH_tt_Vector3* c, MTH_tt_Vector3* d) {
     if (!this->po_GetGeometric(-1)) {
         return 0;
@@ -299,7 +298,6 @@ long VIS::bComputeBV(MTH_tt_Vector3* a, MTH_tt_Vector3* b, MTH_tt_Vector3* c, MT
     return this->po_GetGeometric(-1)->bComputeBV((MTH_tt_TrMatrix*)m, a, b, c, d, VIS_U32(ref, 0x14));
 }
 
-// NONMATCHING: 99% register allocation only
 long VIS::b_CollisionAgainstTriangle(MTH_tt_Vector3* a, MTH_tt_Vector3* b, MTH_tt_Vector3* c, MTH_tt_TrMatrix* m) {
     if (!this->po_GetGeometric(-1)) {
         return 0;
@@ -319,7 +317,6 @@ long VIS::b_CollisionAgainstTriangle(MTH_tt_Vector3* a, MTH_tt_Vector3* b, MTH_t
     return this->po_GetGeometric(-1)->b_CollisionAgainstTriangle(&ta, &tb, &tc, VIS_U32(VIS_PTR(this, 0x18), 0x14));
 }
 
-// NONMATCHING: 99% register allocation only
 long VIS::b_CollisionAgainstSphere(MTH_tt_Vector3* center, float radius, MTH_tt_TrMatrix* m) {
     if (!this->po_GetGeometric(-1)) {
         return 0;
@@ -350,18 +347,22 @@ long VIS::b_CollisionAgainstBox(MTH_tt_Vector3* a, MTH_tt_Vector3* b, MTH_tt_TrM
     return this->po_GetGeometric(-1)->b_CollisionAgainstBox(a, b, m, VIS_U32(VIS_PTR(this, 0x18), 0x14));
 }
 
-// NONMATCHING: 97% register allocation of the loop counters (target keeps the offset in r27 and the format in r30)
 void VIS::ComputeVertexFormat() {
+    char* geo;
+    unsigned long fmt;
+    char* saved;
+    unsigned long off;
+    unsigned long i;
     if (VIS_U32(this, 0xd8) == 0) {
         K3D_VertexFormatManager* mgr = (K3D_VertexFormatManager*)VIS_PTR(lbl_8054E178 + 0x20000, -0x61a8);
         mgr->ReleaseVertexFormat((K3D_VertexFormat*)VIS_PTR(this, 0x168));
         VIS_PTR(this, 0x168) = 0;
         return;
     }
-    char* saved = VIS_PTR(lbl_8054E178, 0x430);
+    saved = VIS_PTR(lbl_8054E178, 0x430);
     VIS_PTR(lbl_8054E178, 0x430) = 0;
-    unsigned long fmt = ((VIS_FmtSource*)VIS_PTR(this, 0xd8))->Vf6();
-    char* geo = (char*)this->po_GetGeometric(-1);
+    fmt = ((VIS_FmtSource*)VIS_PTR(this, 0xd8))->Vf6();
+    geo = (char*)this->po_GetGeometric(-1);
     long id11c = (long)VIS_U32(this, 0x11c);
     if (id11c == -1 && (long)VIS_U32(this, 0x120) == -2) {
         VIS_U32(this, 0x124) = 0xFFFFFFFE;
@@ -377,7 +378,7 @@ void VIS::ComputeVertexFormat() {
         fmt |= 0x2000;
         VIS_U32(geo, 0x10) |= 0x2000;
     }
-    for (unsigned long i = 0, off = 0; i < VIS_U32(this->po_GetGeometric(-1), 0x44); i++, off += 0x14) {
+    for (i = 0, off = 0; i < VIS_U32(this->po_GetGeometric(-1), 0x44); i++, off += 0x14) {
         unsigned long e = VIS_U32(VIS_PTR(geo, 0x48), off);
         if ((long)VIS_U32(this, 0x11c) == (long)e) {
             fmt |= 0x1000;
@@ -393,10 +394,9 @@ void VIS::ComputeVertexFormat() {
             }
         }
     }
-    char* cur = VIS_PTR(this, 0x168);
-    if (!cur || VIS_U32(cur, 0) != fmt) {
+    if (!this->vfmt || *(unsigned long*)this->vfmt != fmt) {
         K3D_VertexFormatManager* mgr = (K3D_VertexFormatManager*)VIS_PTR(lbl_8054E178 + 0x20000, -0x61a8);
-        mgr->SetVertexFormat((K3D_VertexFormat**)((char*)this + 0x168), fmt);
+        mgr->SetVertexFormat(&this->vfmt, fmt);
     }
     VIS_PTR(lbl_8054E178, 0x430) = saved;
 }
@@ -560,8 +560,8 @@ inline __attribute__((always_inline)) BV_OOBox* VIS_NewOOBox(VIS_BVPool_* pool) 
         } else {
             pg->items = (char*)(pg + 1);
         }
-        char* it = pg->items;
         unsigned long j;
+        char* it = pg->items;
         for (j = 0; j < n - 1; j++) {
             *(unsigned long*)it = j + 1;
             it += 0x28;
@@ -598,6 +598,7 @@ inline __attribute__((always_inline)) BV_OOBox* VIS_NewOOBox(VIS_BVPool_* pool) 
 // object's bone (modifier kind 6, flag 0x80000 at +4); the visual's current BV is converted to a new BV_OOBox whose
 // 8 corners (centre +0x10, half size +0x1C) are moved into the bone space, and the box of the moved corners
 // becomes the visual's BV.
+// NONMATCHING: 99.3% logic verified; only the pool page's alignment and header size swap callee-saved registers
 void VIS::UpdateBoneBV(K3D_VisualInstance& inst) {
     VIS_SkelSrc_* src = *(VIS_SkelSrc_**)((char*)&inst + 0xb8);
     if (!src) {
@@ -629,10 +630,7 @@ void VIS::UpdateBoneBV(K3D_VisualInstance& inst) {
         return;
     }
     unsigned long id = fn_800F9960(mod, VIS_PTR(this, 0x18));
-    if (id == 0xFFFFFFFF) {
-        return;
-    }
-    if (id == 0) {
+    if (id == 0xFFFFFFFF || id == 0) {
         return;
     }
     unsigned long count = node->count;
@@ -646,9 +644,14 @@ void VIS::UpdateBoneBV(K3D_VisualInstance& inst) {
         return;
     }
 
-    VIS_Bone_* bone;
-    BV_OOBox* item = VIS_NewOOBox(lbl_8054DB48);
-    BV_OOBox* bv = item;
+    register MTH_tt_Vector3* pv;
+    BV_OOBox* bv;
+    unsigned long off;
+    register VIS_Bone_* bone;
+    BV_OOBox* item;
+    long c;
+    item = VIS_NewOOBox(lbl_8054DB48);
+    bv = item;
     if (item) {
         bv = (BV_OOBox*)__ct__8BV_OOBoxFv(item);
     }
@@ -658,15 +661,15 @@ void VIS::UpdateBoneBV(K3D_VisualInstance& inst) {
     MTH_tt_Vector3 pts[8];
     MTH_tt_Vector3 lo;
     MTH_tt_Vector3 hi;
+    pv = &pts[0];
     {
-        register MTH_tt_Vector3* d = &pts[0];
         register BV_OOBox* s = bv;
         register float xy, z;
         asm {
             psq_l xy, 0x1c(s), 0, 0
-            psq_st xy, 0x0(d), 0, 0
+            psq_st xy, 0x0(pv), 0, 0
             psq_l z, 0x24(s), 1, 0
-            psq_st z, 0x8(d), 1, 0
+            psq_st z, 0x8(pv), 1, 0
         }
     }
     fn_80017540(&pts[1], -pts[0].x, pts[0].y, pts[0].z);
@@ -676,31 +679,29 @@ void VIS::UpdateBoneBV(K3D_VisualInstance& inst) {
     fn_80017540(&pts[5], -pts[0].x, pts[0].y, -pts[0].z);
     fn_80017540(&pts[6], -pts[0].x, -pts[0].y, -pts[0].z);
     fn_80017540(&pts[7], pts[0].x, -pts[0].y, -pts[0].z);
-    MTH_Vec3AddEqual(&pts[0], &bv->center);
+    MTH_Vec3AddEqual(pv, &bv->center);
     {
         // lo = bone * pts[0] (with translation), hi = lo
-        register char* m = (char*)bone;
-        register MTH_tt_Vector3* v = &pts[0];
         register MTH_tt_Vector3* dl = &lo;
         register MTH_tt_Vector3* dh = &hi;
         register float p0, p1, p2, p3, p4, p5, p6;
         asm {
-            psq_l p6, 0x0(v), 0, 0
-            psq_l p2, 0x4(m), 0, 0
-            psq_l p4, 0x24(m), 0, 0
+            psq_l p6, 0x0(pv), 0, 0
+            psq_l p2, 0x4(bone), 0, 0
+            psq_l p4, 0x24(bone), 0, 0
             ps_muls0 p1, p2, p6
-            psq_l p2, 0x14(m), 0, 0
-            psq_l p5, 0x8(v), 1, 0
-            psq_l p0, 0x34(m), 0, 0
+            psq_l p2, 0x14(bone), 0, 0
+            psq_l p5, 0x8(pv), 1, 0
+            psq_l p0, 0x34(bone), 0, 0
             ps_madds1 p3, p2, p6, p1
             ps_madds0 p1, p4, p5, p3
             ps_add p3, p1, p0
             psq_st p3, 0x0(dl), 0, 0
-            psq_l p3, 0xc(m), 1, 0
-            psq_l p1, 0x1c(m), 1, 0
-            psq_l p0, 0x3c(m), 1, 0
+            psq_l p3, 0xc(bone), 1, 0
+            psq_l p1, 0x1c(bone), 1, 0
+            psq_l p0, 0x3c(bone), 1, 0
             ps_merge00 p2, p3, p1
-            psq_l p1, 0x2c(m), 1, 0
+            psq_l p1, 0x2c(bone), 1, 0
             psq_l p3, 0x0(dl), 0, 0
             psq_st p3, 0x0(dh), 0, 0
             ps_mul p3, p6, p2
@@ -712,54 +713,51 @@ void VIS::UpdateBoneBV(K3D_VisualInstance& inst) {
             psq_st p0, 0x8(dh), 1, 0
         }
     }
-    long c;
-    unsigned long off;
     for (c = 1, off = 0xc; c < 8; c++, off += 0xc) {
-        register MTH_tt_Vector3* q = (MTH_tt_Vector3*)((char*)pts + off);
-        MTH_Vec3AddEqual(q, &bv->center);
+        pv = (MTH_tt_Vector3*)((char*)pts + off);
+        MTH_Vec3AddEqual(pv, &bv->center);
         {
-            // q = rotation(bone) * q
-            register char* m = (char*)bone;
+            // pv = rotation(bone) * pv
             register float t0, mr, t2, vz, vxy;
             asm {
-                psq_l vxy, 0x0(q), 0, 0
-                psq_l mr, 0x4(m), 0, 0
-                psq_l vz, 0x8(q), 1, 0
+                psq_l vxy, 0x0(pv), 0, 0
+                psq_l mr, 0x4(bone), 0, 0
+                psq_l vz, 0x8(pv), 1, 0
                 ps_muls0 t0, mr, vxy
-                psq_l mr, 0x14(m), 0, 0
+                psq_l mr, 0x14(bone), 0, 0
                 ps_madds1 t2, mr, vxy, t0
-                psq_l mr, 0x24(m), 0, 0
+                psq_l mr, 0x24(bone), 0, 0
                 ps_madds0 t0, mr, vz, t2
-                psq_st t0, 0x0(q), 0, 0
-                psq_l t2, 0xc(m), 1, 0
-                psq_l t0, 0x1c(m), 1, 0
+                psq_st t0, 0x0(pv), 0, 0
+                psq_l t2, 0xc(bone), 1, 0
+                psq_l t0, 0x1c(bone), 1, 0
                 ps_merge00 mr, t2, t0
-                psq_l t0, 0x2c(m), 1, 0
+                psq_l t0, 0x2c(bone), 1, 0
                 ps_mul t2, vxy, mr
                 ps_mul mr, vz, t0
                 ps_sum0 t0, t2, t0, t2
                 ps_add t0, mr, t0
-                psq_st t0, 0x8(q), 1, 0
+                psq_st t0, 0x8(pv), 1, 0
             }
         }
-        MTH_Vec3AddEqual(q, &bone->pos);
-        if (q->x < lo.x) {
-            lo.x = q->x;
+        MTH_Vec3AddEqual(pv, &bone->pos);
+        if (pv->x < lo.x) {
+            lo.x = pv->x;
         }
-        if (q->y < lo.y) {
-            lo.y = q->y;
+        if (pv->y < lo.y) {
+            lo.y = pv->y;
         }
-        if (q->z < lo.z) {
-            lo.z = q->z;
+        if (pv->z < lo.z) {
+            lo.z = pv->z;
         }
-        if (q->x > hi.x) {
-            hi.x = q->x;
+        if (pv->x > hi.x) {
+            hi.x = pv->x;
         }
-        if (q->y > hi.y) {
-            hi.y = q->y;
+        if (pv->y > hi.y) {
+            hi.y = pv->y;
         }
-        if (q->z > hi.z) {
-            hi.z = q->z;
+        if (pv->z > hi.z) {
+            hi.z = pv->z;
         }
     }
     bv->Build(lo, hi);
@@ -768,7 +766,6 @@ void VIS::UpdateBoneBV(K3D_VisualInstance& inst) {
 }
 
 // fn_801073AC: refresh the graphic instance and shadow matrices from the object's matrix.
-// NONMATCHING: 99% register allocation only
 extern "C" void fn_801073AC(char* self) {
     void* m = fn_8006D108(VIS_PTR(self, 0x18), 1, 1);
     ((K3D_GraphicInstance*)(self + 0x20))->SetMatrix(*(const MTH_tt_TrMatrix*)m);
@@ -1078,16 +1075,15 @@ extern "C" void fn_80107478(VIS_CbOwner_* self) {
 }
 
 // Entry list refresh: resolves every entry of the table through fn_8010922C, then updates the flag word.
-// NONMATCHING: 95% loop store order and register allocation
 extern "C" void fn_80109114(char* vis, long value) {
     unsigned long saved = VIS_U32(vis, 0xe0);
     unsigned long flags = VIS_U32(vis, 0x30);
     VIS_U32(vis, 0xe0) = (unsigned long)value;
     if (flags & 0x80000000) {
-        for (unsigned long i = 0, off = 0; i < VIS_U32(vis, 0x19c); i++, off += 8) {
-            unsigned long* e = (unsigned long*)(VIS_PTR(vis, 0x198) + off);
-            unsigned short id = (unsigned short)e[1];
-            e[0] = (unsigned long)fn_8010922C((char*)value, id);
+        unsigned long off, i;
+        for (i = 0, off = 0; i < VIS_U32(vis, 0x19c); i++, off += 8) {
+            unsigned short id = (unsigned short)VIS_U32(VIS_PTR(vis, 0x198) + off, 4);
+            VIS_U32(VIS_PTR(vis, 0x198), off) = (unsigned long)fn_8010922C((char*)value, id);
             LOA_AddRefToAddress(fn_8010922C((char*)value, id), 1);
         }
     }
@@ -1116,7 +1112,6 @@ extern "C" void* fn_8010922C(char* tbl, unsigned short id) {
 }
 
 // VM native: pops the object and the value, then refreshes the entry list.
-// NONMATCHING: 92% register allocation around the dequeue
 extern "C" char* fn_80109254(char* pc) {
     VIS_RESOLVE_PENDING();
     char* obj;
