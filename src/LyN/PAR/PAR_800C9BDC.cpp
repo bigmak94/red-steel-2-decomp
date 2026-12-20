@@ -33,11 +33,12 @@ public:
 extern char* lbl_8054E090;              // global pointer: (*lbl + 0x10) = K3D scene
 
 // ---- 0x800C9BDC: PAR::UpdateRenderState(unsigned char)
-// NONMATCHING: 97.1% loop iterator/end and 'on' register allocation swapped; visibility test branch polarity; logic verified
 void PAR::UpdateRenderState(unsigned char c) {
+    void** p;
+    void** end;
     unsigned long on = 0;
-    unsigned long flags = this->u04;
     long vis = 1;
+    unsigned long flags = this->u04;
     if (!(flags & 0x40) && !(*(unsigned long*)((char*)this->owner + 0x18) & 0x800)) {
         vis = 0;
     }
@@ -45,8 +46,8 @@ void PAR::UpdateRenderState(unsigned char c) {
         on = 1;
     }
     if (this->table != 0) {
-        void** p = this->table;
-        void** end = p + this->count;
+        p = this->table;
+        end = p + this->count;
         for (; p < end; p++) {
             if (*p != 0) {
                 ((PAR_subsystem*)*p)->UpdateRenderState(on, c);
@@ -57,7 +58,7 @@ void PAR::UpdateRenderState(unsigned char c) {
             K3D_Scene* scene = *(K3D_Scene**)(lbl_8054E090 + 0x10);
             scene->RegisterInstanceVisibility((K3D_GraphicInstance*)((char*)this + 0x88),
                                               (const unsigned short*)(owner + 0x64),
-                                              (unsigned short)(unsigned char)owner[0x74]);
+                                              (unsigned short)((unsigned char*)owner)[0x74]);
         } else {
             K3D_Scene* scene = *(K3D_Scene**)(lbl_8054E090 + 0x10);
             scene->RegisterInstanceVisibility((K3D_GraphicInstance*)((char*)this + 0x88), 0, 0);

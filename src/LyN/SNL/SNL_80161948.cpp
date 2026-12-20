@@ -166,17 +166,6 @@ extern "C" Flexi_Base* fn_80161994(Flexi_Base* self) {
     return self;
 }
 
-// Creates (or adopts) a Flexi_Base and sets its owner (+0x18 = this).
-// NONMATCHING: 95% null-check branch layout (original branches to the allocation block and jumps back to the store); logic verified
-Flexi_Base* Flexi::SetFlexiEffect(Flexi_Base* e) {
-    if (e == 0) {
-        e = (Flexi_Base*)fn_8001CBD8(lbl_804A807C, 0x30);
-        if (e != 0) e = fn_80161994(e);
-    }
-    e->root = (OBJ*)this;
-    return e;
-}
-
 Flexi_Base* Flexi::po_GetNewInstance(OBJ* obj, MDF* mdf) {
     return ((Flexi*)obj)->SetFlexiEffect((Flexi_Base*)mdf);
 }
@@ -228,12 +217,12 @@ extern "C" Flexi_Base* fn_80161B9C(Flexi_Base* self, void* x, void* y, void* z) 
 }
 
 // Replaces every record object id equal to id with obj.
-// NONMATCHING: 96% loop index and record pointer register allocation (original keeps them in r8/r7); logic verified
 extern "C" void fn_80161CC0(Flexi_Base* self, unsigned long id, unsigned long obj) {
-    unsigned long i = 0;
-    unsigned long off = 0;
-    for (; i < self->n; i++, off += 0x94) {
-        unsigned long* p = (unsigned long*)(self->recs + off + 0x90);
+    unsigned long off;
+    unsigned long* p;
+    unsigned long i;
+    for (i = 0, off = 0; i < self->n; i++, off += 0x94) {
+        p = (unsigned long*)(self->recs + off + 0x90);
         if (*p == id) *p = obj;
     }
 }
@@ -287,13 +276,10 @@ extern "C" void fn_80161E70(Flexi_Base* self) {
 }
 
 // Byte size of the object: 0x90 for kind 1 when aux+0x5C is set, else 0x80.
-// NONMATCHING: 99% li 0x80 / beqlr return ordering; logic verified
 extern "C" long fn_80161EE8(Flexi_Base* self) {
-    long r;
     if (self->kind == 1) {
-        r = 0x80;
-        if (*(long*)(self->aux + 0x5C) == 0) return r;
-        r = 0x90;
+        long r = 0x80;
+        if (*(long*)(self->aux + 0x5C) != 0) r = 0x90;
         return r;
     }
     return 0x80;
@@ -355,38 +341,41 @@ extern "C" void fn_801621B0(Flexi_Base* src, Flexi_Base* dst) {
 }
 
 // Paired-single helpers of fn_801621FC (asm, as in the original): vector difference a - b (xyz), vector copy
-// (xyz) and vector negate (xyz), written with fixed f0/f1 like the original.
-#define FLEX_V_SUB(d, a, b) { register float* _d = (float*)(d); register const float* _a = (const float*)(a); register const float* _b = (const float*)(b);  asm { psq_l f1, 0(_a), 0, 0; psq_l f0, 0(_b), 0, 0; ps_sub f0, f1, f0; psq_st f0, 0(_d), 0, 0; psq_l f1, 8(_a), 1, 0; psq_l f0, 8(_b), 1, 0; ps_sub f0, f1, f0; psq_st f0, 8(_d), 1, 0; } }
-#define FLEX_V_COPY(d, s) { register float* _d = (float*)(d); register const float* _s = (const float*)(s);  asm { psq_l f0, 0(_s), 0, 0; psq_st f0, 0(_d), 0, 0; psq_l f0, 8(_s), 1, 0; psq_st f0, 8(_d), 1, 0; } }
-#define FLEX_V_NEG(v) { register float* _v = (float*)(v);  asm { psq_l f1, 0(_v), 0, 0; ps_neg f1, f1; psq_st f1, 0(_v), 0, 0; lfs f0, 8(_v); fneg f0, f0; stfs f0, 8(_v); } }
+// (xyz), vector negate (the z component is plain C `v[2] = -v[2]`, the original's compiler-scheduled fneg) and the matrix
+// row copy. The temporaries are `register float` locals, never fixed f0/f1: naming f0-f2 in an asm block pushes the
+// compiler's own floats (the z negate) up to f2.
+#define FLEX_V_SUB(d, a, b) { register float* _d = (float*)(d); register const float* _a = (const float*)(a); register const float* _b = (const float*)(b); register float _y; register float _x;  asm { psq_l _x, 0(_a), 0, 0; psq_l _y, 0(_b), 0, 0; ps_sub _y, _x, _y; psq_st _y, 0(_d), 0, 0; psq_l _x, 8(_a), 1, 0; psq_l _y, 8(_b), 1, 0; ps_sub _y, _x, _y; psq_st _y, 8(_d), 1, 0; } }
+#define FLEX_V_COPY(d, s) { register float* _d = (float*)(d); register const float* _s = (const float*)(s); register float _t;  asm { psq_l _t, 0(_s), 0, 0; psq_st _t, 0(_d), 0, 0; psq_l _t, 8(_s), 1, 0; psq_st _t, 8(_d), 1, 0; } }
+#define FLEX_V_NEG(v) { register float* _v = (float*)(v); register float _t;  asm { psq_l _t, 0(_v), 0, 0; ps_neg _t, _t; psq_st _t, 0(_v), 0, 0; } _v[2] = -_v[2]; }
 // 64-byte copy of the matrix rows at s+0x40 into d (paired-single asm, unrolled as in the original).
-#define FLEX_M_CopyRows(d, s) { register char* _d = (char*)(d); register const char* _s = (const char*)(s);     asm { \
-    psq_l f1, 0x40(_s), 0, 0; \
-    psq_l f0, 0x48(_s), 0, 0; \
-    psq_st f0, 0x8(_d), 0, 0; \
-    psq_st f1, 0x0(_d), 0, 0; \
-    psq_l f1, 0x50(_s), 0, 0; \
-    psq_l f0, 0x58(_s), 0, 0; \
-    psq_st f0, 0x18(_d), 0, 0; \
-    psq_st f1, 0x10(_d), 0, 0; \
-    psq_l f1, 0x60(_s), 0, 0; \
-    psq_l f0, 0x68(_s), 0, 0; \
-    psq_st f0, 0x28(_d), 0, 0; \
-    psq_st f1, 0x20(_d), 0, 0; \
-    psq_l f1, 0x70(_s), 0, 0; \
-    psq_l f0, 0x78(_s), 0, 0; \
-    psq_st f0, 0x38(_d), 0, 0; \
-    psq_st f1, 0x30(_d), 0, 0; \
+#define FLEX_M_CopyRows(d, s) { register char* _d = (char*)(d); register const char* _s = (const char*)(s); register float _b; register float _a;     asm { \
+    psq_l _a, 0x40(_s), 0, 0; \
+    psq_l _b, 0x48(_s), 0, 0; \
+    psq_st _b, 0x8(_d), 0, 0; \
+    psq_st _a, 0x0(_d), 0, 0; \
+    psq_l _a, 0x50(_s), 0, 0; \
+    psq_l _b, 0x58(_s), 0, 0; \
+    psq_st _b, 0x18(_d), 0, 0; \
+    psq_st _a, 0x10(_d), 0, 0; \
+    psq_l _a, 0x60(_s), 0, 0; \
+    psq_l _b, 0x68(_s), 0, 0; \
+    psq_st _b, 0x28(_d), 0, 0; \
+    psq_st _a, 0x20(_d), 0, 0; \
+    psq_l _a, 0x70(_s), 0, 0; \
+    psq_l _b, 0x78(_s), 0, 0; \
+    psq_st _b, 0x38(_d), 0, 0; \
+    psq_st _a, 0x30(_d), 0, 0; \
     } }
 
 // Matrix update of the first record's object relative to the root (aux bytes select the axis frame).
-// NONMATCHING: 96% register allocation (one saved GPR more, matrix pointer in r29 not r27) and branch order of the axis switch; the paired-single vector ops match
 extern "C" void fn_801621FC(Flexi_Base* self) {
     OBJ* root = self->root;
     OBJLink* link = root->link8;
+    long hasLink = (link != 0);
     MTH_tt_TrMatrix inv;
+    unsigned long oid;
     MTH_tt_TrMatrix* M;
-    if (link != 0) {
+    if (hasLink) {
         M = *(MTH_tt_TrMatrix**)((char*)link + 0xc);
         MTH_TrMatrixInvert(&inv, (const MTH_tt_TrMatrix*)fn_8006D108(link->p4, 1, 1));
     } else {
@@ -395,11 +384,9 @@ extern "C" void fn_801621FC(Flexi_Base* self) {
     MTH_tt_Matrix44 m;
     FLEX_M_CopyRows(&m, M);
     MTH_tt_TrMatrix* R = (MTH_tt_TrMatrix*)fn_8006D108(self->root, 1, 1);
-    if (self->n == 0) return;
-    if (self->recs == 0) return;
-    unsigned long oid = *(unsigned long*)(self->recs + 0x90);
-    if (oid == 0) return;
-    if (oid == (unsigned long)self->root) return;
+    if (self->n == 0 || self->recs == 0) return;
+    oid = *(unsigned long*)(self->recs + 0x90);
+    if (oid == 0 || oid == (unsigned long)self->root) return;
     MTH_tt_TrMatrix* B = (MTH_tt_TrMatrix*)fn_8006D108((void*)oid, 1, 1);
     MTH_tt_TrMatrix* Bt = (MTH_tt_TrMatrix*)fn_8006D108((void*)oid, 1, 1);
     float* bt = (float*)((char*)Bt + 0x80);
@@ -408,7 +395,7 @@ extern "C" void fn_801621FC(Flexi_Base* self) {
     FLEX_V_SUB(&d, (char*)Bt + 0x80, (char*)R + 0x80);
     MTH_tt_Vector3 v8;
     FLEX_V_COPY(&v8, (char*)B + 0x60);
-    if (link != 0) {
+    if (hasLink) {
         fn_800BAEF0(&d, &inv);
         fn_800BAEF0(&v8, &inv);
     }
@@ -455,7 +442,7 @@ extern "C" void fn_801621FC(Flexi_Base* self) {
         }
         break;
     }
-    if (link != 0) {
+    if (hasLink) {
         self->root->SetLocalMatrixRotation(&m);
     } else {
         fn_8010FF28(self->root, &m, 1, 1);
@@ -496,4 +483,21 @@ extern "C" void fn_80162624(Flexi_Base* src, Flexi_Base* dst) {
     } else {
         *(void**)(dst->aux + 0x4) = 0;
     }
+}
+
+// ---- 0x801619EC (address order: after fn_80161994, before po_GetNewInstance): defined here, AFTER its callers
+// (po_GetNewInstance tail-calls it, fn_80161F18 calls it), because a small function defined earlier gets inlined into them.
+// `new Flexi_Base` (heap alloc of 0x30 bytes + constructor fn_80161994, null-checked), forced inline into SetFlexiEffect.
+static inline __attribute__((always_inline)) Flexi_Base* MakeFlexi() {
+    Flexi_Base* e = (Flexi_Base*)fn_8001CBD8(lbl_804A807C, 0x30);
+    if (e != 0) e = fn_80161994(e);
+    return e;
+}
+
+// Creates (or adopts) a Flexi_Base and sets its owner (+0x18 = this).
+// The ternary form `e = e ? e : new ...` gives the original's `beq alloc; b store` layout (an if (!e) gives `bne store`).
+Flexi_Base* Flexi::SetFlexiEffect(Flexi_Base* e) {
+    e = e ? e : MakeFlexi();
+    e->root = (OBJ*)this;
+    return e;
 }

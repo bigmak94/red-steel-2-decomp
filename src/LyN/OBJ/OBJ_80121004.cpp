@@ -41,7 +41,7 @@ struct MDFGeo {
     virtual void g0();
     virtual void g1();
     virtual void* g2(long a);                      // slot 0x10
-    virtual void* g3();                            // slot 0x14
+    virtual void* g3(MDFNode* n);                  // slot 0x14 (takes the node as its argument)
     virtual void g4();
     virtual void g5();
     virtual void g6();
@@ -164,35 +164,19 @@ extern "C" void fn_8012107C(MDF* src, OBJ* owner, MDF* dst) {
 }
 
 // ---- 0x801210A4: reset the flags, clear the callback list, then re-notify the state changes (slots 0xB0/0xB4).
-// NONMATCHING: 96% register allocation of the flag temporaries (logic verified)
 extern "C" void fn_801210A4(MDF* m) {
     unsigned long orig = m->f4;
     if (orig & 1) m->f4 = orig | 2; else m->f4 = orig & ~2UL;
     unsigned long f = m->f4;
     if (f & 4) m->f4 = f | 8; else m->f4 = f & ~8UL;
-    f = m->f4;
+    m->f4 &= ~0x400UL;
     m->u12 = 0;
-    m->f4 = f & ~0x400UL;
     m->u10 = 0;
     m->DelAllCallback();
-    if (!(orig & 2)) {
-        if (m->f4 & 2) {
-            if ((m->f4 & 0x40) || (m->owner && (m->owner->f14 & 0x400))) m->v42(1, 0);
-        }
-    } else {
-        if (!(m->f4 & 2)) {
-            if ((m->f4 & 0x40) || (m->owner && (m->owner->f14 & 0x400))) m->v42(0, 0);
-        }
-    }
-    if (!(orig & 8)) {
-        if (m->f4 & 8) {
-            if ((m->f4 & 0x40) || (m->owner && (m->owner->f14 & 0x40))) m->v43(1);
-        }
-    } else {
-        if (!(m->f4 & 8)) {
-            if ((m->f4 & 0x40) || (m->owner && (m->owner->f14 & 0x40))) m->v43(0);
-        }
-    }
+    if (!(orig & 2) && (m->f4 & 2) && ((m->f4 & 0x40) || (m->owner && (m->owner->f14 & 0x400)))) m->v42(1, 0);
+    else if ((orig & 2) && !(m->f4 & 2) && ((m->f4 & 0x40) || (m->owner && (m->owner->f14 & 0x400)))) m->v42(0, 0);
+    if (!(orig & 8) && (m->f4 & 8) && ((m->f4 & 0x40) || (m->owner && (m->owner->f14 & 0x40)))) m->v43(1);
+    else if ((orig & 8) && !(m->f4 & 8) && ((m->f4 & 0x40) || (m->owner && (m->owner->f14 & 0x40)))) m->v43(0);
 }
 
 // ---- 0x801212AC: push a callback node (0x24 bytes, pool chosen by the heap context) onto the list head.
@@ -242,8 +226,7 @@ void MDF::DelAllCallback() {
     }
 }
 
-// ---- 0x8012148C: walk the list; remove delete-pending nodes, call the matching ones, flag the two special ids.
-// NONMATCHING: 99.9% branch layout of the else path (logic verified)
+// ---- 0x8012148C: walk the list; remove delete-pending nodes, call the matching ones, flag the two special ids (after the call only).
 void MDF::CallCallback(unsigned long id, void* data) {
     ViD_tt_EngCallback_* nx;
     ViD_tt_EngCallback_* n = this->cbs;
@@ -258,8 +241,10 @@ void MDF::CallCallback(unsigned long id, void* data) {
             n = nx;
             continue;
         }
-        if (n->id == id) n->fn(n, data);
-        if (n->id == 0x001BFFFF || n->id == 0x001CFFFF) n->flags |= 0x10;
+        if (n->id == id) {
+            n->fn(n, data);
+            if (n->id == 0x001BFFFF || n->id == 0x001CFFFF) n->flags |= 0x10;
+        }
         prev = n;
         n = nx;
     }
@@ -294,16 +279,14 @@ void MDF::FullUpdateGraphicInstances() {
     }
 }
 
-// ---- 0x8012164C: geometry object for id (id == -1 selects slot 0x14, else slot 0x10 with the id).
-// NONMATCHING: 91% block layout around the null checks (logic verified)
+// ---- 0x8012164C: geometry object for id (id == -1 selects slot 0x14 with the node, else slot 0x10 with the id).
 void* MDF::po_GetGeometric(long id) {
     MDFNode* n = v24();
     if (n != 0) {
         MDFGeo* g = n->geo;
-        if (g != 0) {
-            if (id == -1) return g->g3();
-            return g->g2(id);
-        }
+        if (g == 0) return 0;
+        if (id == -1) return g->g3(n);
+        return g->g2(id);
     }
     return 0;
 }
@@ -315,13 +298,11 @@ extern "C" long fn_801216DC(MDF* self, OBJ* owner) {
 }
 
 // ---- 0x801216E8: read the flags and the shorts of a load record from the cursor; returns the advanced cursor.
-// NONMATCHING: 95% scheduling of the flag ops and the call arguments (logic verified)
 extern "C" unsigned long* fn_801216E8(MDF* self, unsigned long* cur, unsigned long) {
     unsigned long v = fn_8002CCDC(&cur, 2, 0, 0);
-    unsigned long fl = v | 2;
-    fl |= 8;
-    fl &= ~0x20UL;
-    self->f4 = fl;
+    self->f4 = v | 2;
+    self->f4 |= 8;
+    self->f4 &= ~0x20UL;
     self->u8 = fn_8002CC1C(&cur, 2, 0);
     unsigned short b = fn_8002CC1C(&cur, 2, 0);
     self->ua = b;
@@ -372,7 +353,6 @@ extern "C" char* fn_80123320(char* pc);
 extern "C" char* fn_80123430(char* pc);
 extern "C" char* fn_80123160(char* pc);
 
-// NONMATCHING: 98.8% scheduling of the table address loads (logic verified)
 extern "C" void fn_801217EC(void) {
     SCR_Native e0;
     SCR_Native e1;
@@ -402,59 +382,59 @@ extern "C" void fn_801217EC(void) {
     SCR_Native e25;
     SCR_Native e26;
     memset(&e0, 0, 0xc);
-    e0.fn = fn_801221E4; e0.id = 0x3A9AFFFF; fn_80025B18(lbl_804B2904, 0x3A9AFFFF, &e0);
+    e0.fn = fn_801221E4; e0.id = 0x3A9AFFFF; fn_80025B18(lbl_804B2904, e0.id, &e0);
     memset(&e1, 0, 0xc);
-    e1.fn = fn_8012233C; e1.id = 0x3A9BFFFF; fn_80025B18(lbl_804B2904, 0x3A9BFFFF, &e1);
+    e1.fn = fn_8012233C; e1.id = 0x3A9BFFFF; fn_80025B18(lbl_804B2904, e1.id, &e1);
     memset(&e2, 0, 0xc);
-    e2.fn = fn_8012241C; e2.id = 0x3A9CFFFF; fn_80025B18(lbl_804B2904, 0x3A9CFFFF, &e2);
+    e2.fn = fn_8012241C; e2.id = 0x3A9CFFFF; fn_80025B18(lbl_804B2904, e2.id, &e2);
     memset(&e3, 0, 0xc);
-    e3.fn = fn_80122520; e3.id = 0x3A9DFFFF; fn_80025B18(lbl_804B2904, 0x3A9DFFFF, &e3);
+    e3.fn = fn_80122520; e3.id = 0x3A9DFFFF; fn_80025B18(lbl_804B2904, e3.id, &e3);
     memset(&e4, 0, 0xc);
-    e4.fn = fn_8012261C; e4.id = 0x3A9EFFFF; fn_80025B18(lbl_804B2904, 0x3A9EFFFF, &e4);
+    e4.fn = fn_8012261C; e4.id = 0x3A9EFFFF; fn_80025B18(lbl_804B2904, e4.id, &e4);
     memset(&e5, 0, 0xc);
-    e5.fn = fn_80122744; e5.id = 0x3A9FFFFF; fn_80025B18(lbl_804B2904, 0x3A9FFFFF, &e5);
+    e5.fn = fn_80122744; e5.id = 0x3A9FFFFF; fn_80025B18(lbl_804B2904, e5.id, &e5);
     memset(&e6, 0, 0xc);
-    e6.fn = fn_8012287C; e6.id = 0x3AA0FFFF; fn_80025B18(lbl_804B2904, 0x3AA0FFFF, &e6);
+    e6.fn = fn_8012287C; e6.id = 0x3AA0FFFF; fn_80025B18(lbl_804B2904, e6.id, &e6);
     memset(&e7, 0, 0xc);
-    e7.fn = fn_801229DC; e7.id = 0x3AA1FFFF; fn_80025B18(lbl_804B2904, 0x3AA1FFFF, &e7);
+    e7.fn = fn_801229DC; e7.id = 0x3AA1FFFF; fn_80025B18(lbl_804B2904, e7.id, &e7);
     memset(&e8, 0, 0xc);
-    e8.fn = fn_80122AF8; e8.id = 0x3AA2FFFF; fn_80025B18(lbl_804B2904, 0x3AA2FFFF, &e8);
+    e8.fn = fn_80122AF8; e8.id = 0x3AA2FFFF; fn_80025B18(lbl_804B2904, e8.id, &e8);
     memset(&e9, 0, 0xc);
-    e9.fn = fn_80122BEC; e9.id = 0x3AA3FFFF; fn_80025B18(lbl_804B2904, 0x3AA3FFFF, &e9);
+    e9.fn = fn_80122BEC; e9.id = 0x3AA3FFFF; fn_80025B18(lbl_804B2904, e9.id, &e9);
     memset(&e10, 0, 0xc);
-    e10.fn = fn_80122CB0; e10.id = 0x3AA4FFFF; fn_80025B18(lbl_804B2904, 0x3AA4FFFF, &e10);
+    e10.fn = fn_80122CB0; e10.id = 0x3AA4FFFF; fn_80025B18(lbl_804B2904, e10.id, &e10);
     memset(&e11, 0, 0xc);
-    e11.fn = fn_80122D6C; e11.id = 0x3AA5FFFF; fn_80025B18(lbl_804B2904, 0x3AA5FFFF, &e11);
+    e11.fn = fn_80122D6C; e11.id = 0x3AA5FFFF; fn_80025B18(lbl_804B2904, e11.id, &e11);
     memset(&e12, 0, 0xc);
-    e12.fn = fn_80122E20; e12.id = 0x3AA6FFFF; fn_80025B18(lbl_804B2904, 0x3AA6FFFF, &e12);
+    e12.fn = fn_80122E20; e12.id = 0x3AA6FFFF; fn_80025B18(lbl_804B2904, e12.id, &e12);
     memset(&e13, 0, 0xc);
-    e13.fn = fn_801220F0; e13.id = 0x3AA7FFFF; fn_80025B18(lbl_804B2904, 0x3AA7FFFF, &e13);
+    e13.fn = fn_801220F0; e13.id = 0x3AA7FFFF; fn_80025B18(lbl_804B2904, e13.id, &e13);
     memset(&e14, 0, 0xc);
-    e14.fn = fn_80122EE4; e14.id = 0x3AA8FFFF; fn_80025B18(lbl_804B2904, 0x3AA8FFFF, &e14);
+    e14.fn = fn_80122EE4; e14.id = 0x3AA8FFFF; fn_80025B18(lbl_804B2904, e14.id, &e14);
     memset(&e15, 0, 0xc);
-    e15.fn = fn_80122FC0; e15.id = 0x3AA9FFFF; fn_80025B18(lbl_804B2904, 0x3AA9FFFF, &e15);
+    e15.fn = fn_80122FC0; e15.id = 0x3AA9FFFF; fn_80025B18(lbl_804B2904, e15.id, &e15);
     memset(&e16, 0, 0xc);
-    e16.fn = fn_80121DAC; e16.id = 0x3AAAFFFF; fn_80025B18(lbl_804B2904, 0x3AAAFFFF, &e16);
+    e16.fn = fn_80121DAC; e16.id = 0x3AAAFFFF; fn_80025B18(lbl_804B2904, e16.id, &e16);
     memset(&e17, 0, 0xc);
-    e17.fn = fn_80121E94; e17.id = 0x3AABFFFF; fn_80025B18(lbl_804B2904, 0x3AABFFFF, &e17);
+    e17.fn = fn_80121E94; e17.id = 0x3AABFFFF; fn_80025B18(lbl_804B2904, e17.id, &e17);
     memset(&e18, 0, 0xc);
-    e18.fn = fn_80121F44; e18.id = 0x3AACFFFF; fn_80025B18(lbl_804B2904, 0x3AACFFFF, &e18);
+    e18.fn = fn_80121F44; e18.id = 0x3AACFFFF; fn_80025B18(lbl_804B2904, e18.id, &e18);
     memset(&e19, 0, 0xc);
-    e19.fn = fn_80121E24; e19.id = 0x3AADFFFF; fn_80025B18(lbl_804B2904, 0x3AADFFFF, &e19);
+    e19.fn = fn_80121E24; e19.id = 0x3AADFFFF; fn_80025B18(lbl_804B2904, e19.id, &e19);
     memset(&e20, 0, 0xc);
-    e20.fn = fn_80121EE4; e20.id = 0x3AAEFFFF; fn_80025B18(lbl_804B2904, 0x3AAEFFFF, &e20);
+    e20.fn = fn_80121EE4; e20.id = 0x3AAEFFFF; fn_80025B18(lbl_804B2904, e20.id, &e20);
     memset(&e21, 0, 0xc);
-    e21.fn = fn_8012200C; e21.id = 0x3AAFFFFF; fn_80025B18(lbl_804B2904, 0x3AAFFFFF, &e21);
+    e21.fn = fn_8012200C; e21.id = 0x3AAFFFFF; fn_80025B18(lbl_804B2904, e21.id, &e21);
     memset(&e22, 0, 0xc);
-    e22.fn = fn_80123098; e22.id = 0x3AB0FFFF; fn_80025B18(lbl_804B2904, 0x3AB0FFFF, &e22);
+    e22.fn = fn_80123098; e22.id = 0x3AB0FFFF; fn_80025B18(lbl_804B2904, e22.id, &e22);
     memset(&e23, 0, 0xc);
-    e23.fn = fn_80123250; e23.id = 0x3AB1FFFF; fn_80025B18(lbl_804B2904, 0x3AB1FFFF, &e23);
+    e23.fn = fn_80123250; e23.id = 0x3AB1FFFF; fn_80025B18(lbl_804B2904, e23.id, &e23);
     memset(&e24, 0, 0xc);
-    e24.fn = fn_80123320; e24.id = 0x3AB2FFFF; fn_80025B18(lbl_804B2904, 0x3AB2FFFF, &e24);
+    e24.fn = fn_80123320; e24.id = 0x3AB2FFFF; fn_80025B18(lbl_804B2904, e24.id, &e24);
     memset(&e25, 0, 0xc);
-    e25.fn = fn_80123430; e25.id = 0x3AB3FFFF; fn_80025B18(lbl_804B2904, 0x3AB3FFFF, &e25);
+    e25.fn = fn_80123430; e25.id = 0x3AB3FFFF; fn_80025B18(lbl_804B2904, e25.id, &e25);
     memset(&e26, 0, 0xc);
-    e26.fn = fn_80123160; e26.id = 0x3AB4FFFF; fn_80025B18(lbl_804B2904, 0x3AB4FFFF, &e26);
+    e26.fn = fn_80123160; e26.id = 0x3AB4FFFF; fn_80025B18(lbl_804B2904, e26.id, &e26);
 }
 
 
