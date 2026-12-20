@@ -40,7 +40,14 @@ inline Vec4 SplatW(const Vec4& v) { return fn_8001237C(v.w); }
 inline Vec4 operator*(const Vec4& a, const Vec4& b) { return fn_80012604(a, b); }
 inline Vec4 operator-(const Vec4& a, const Vec4& b) { return fn_80012DF8(a, b); }
 inline Vec4 operator+(const Vec4& a, const Vec4& b) { Vec4 copy(a); return copy += b; }
-inline Vec4 MultiplyAdd(const Vec4& a, const Vec4& b, const Vec4& c) { return fn_80012604(a, b) + c; }
+// a * b + c: the product temporary and the operator+ copy are both locals of the (forced) inline expansion, the copy
+// declared after the product (it gets the higher stack slot, like the original's pair per call site)
+inline __attribute__((always_inline)) Vec4 MultiplyAdd(const Vec4& a, const Vec4& b, const Vec4& c) {
+    Vec4 prod = fn_80012604(a, b);
+    Vec4 copy;
+    fn_8001268C(&copy, &prod);
+    return *fn_800126B0(&copy, &c);
+}
 inline Vec4 NegativeMultiplySubtract(const Vec4& a, const Vec4& b, const Vec4& c) { return fn_80012DF8(c, fn_80012604(a, b)); }
 
 extern "C" double floor(double);
@@ -135,9 +142,6 @@ extern "C" void fn_8001423C(ColourSet* e, const unsigned char* remap, unsigned c
 inline Vec3 GetVec3(const Vec4& v) { Vec3 r; fn_80013168(&r, v); return r; }
 
 // ClusterFit::Compress4(void* block): iterated cluster fit with four colours
-// NONMATCHING: 99.3% logic verified block by block; only the stack slots of the inlined MultiplyAdd/operator+
-// temporaries differ (target interleaves the a*b result and the operator+ copy per call site) and the
-// part2 ternary selects the pointer in r3 (ctor returning this) instead of r4
 extern "C" void fn_80013184(ClusterFit* self, void* block) {
     long const count = self->m_colours->m_count;
     Vec4 const two = fn_8001237C(2.0f);
@@ -164,7 +168,7 @@ extern "C" void fn_80013184(ClusterFit* self, void* block) {
         for (long i = 0; i < count; ++i) {
             Vec4 part1 = fn_8001237C(0.0f);
             for (long j = i;;) {
-                Vec4 part2 = (j == 0) ? self->m_points_weights[0] : fn_8001237C(0.0f);
+                Vec4 part2 = (j == 0) ? self->m_points_weights[0] : *((Vec4* (*)(Vec4*, float))fn_8001237C)(&Vec4(), 0.0f);   // Vec4(0.0f) constructor: the result pointer is the ternary value
                 long kmin = (j == 0) ? 1 : j;
                 for (long k = kmin;;) {
                     Vec4 part3 = self->m_xsum_wsum - part2 - part1 - part0;
@@ -237,11 +241,10 @@ extern "C" void fn_80013184(ClusterFit* self, void* block) {
 }
 
 // clamp(round(v), 0, max)
-// NONMATCHING: 99% rounding add operand/register order
 extern "C" long fn_800139B4(long max, float v) {
     long i = (long)(0.5f + v);
-    if (i < 0) return 0;
-    if (i > max) return max;
+    if (i < 0) i = 0;
+    else if (i > max) i = max;
     return i;
 }
 
@@ -260,30 +263,26 @@ extern "C" long fn_800139F4(const Vec3& c) {
 }
 
 // write a DXT1 block: two 16-bit colours, 16 two-bit indices (one byte per row of 4)
-// NONMATCHING: 99% byte-store order and register choice for the high bytes
 extern "C" void fn_80013A78(long c0, long c1, const unsigned char* src, unsigned char* dst) {
-    unsigned char lo0 = (unsigned char)c0;
-    unsigned char lo1 = (unsigned char)c1;
-    dst[1] = (unsigned char)(c0 >> 8);
-    dst[0] = lo0;
-    dst[2] = lo1;
-    dst[3] = (unsigned char)(c1 >> 8);
+    unsigned char* bytes = dst;
+    bytes[0] = (unsigned char)(c0 & 0xff);
+    bytes[1] = (unsigned char)(c0 >> 8);
+    bytes[2] = (unsigned char)(c1 & 0xff);
+    bytes[3] = (unsigned char)(c1 >> 8);
     for (long i = 0; i < 4; i++) {
-        dst[4 + i] = (unsigned char)(src[4 * i] | (src[4 * i + 1] << 2) | (src[4 * i + 2] << 4) | (src[4 * i + 3] << 6));
+        const unsigned char* ind = src + 4 * i;
+        bytes[4 + i] = (unsigned char)(ind[0] | (ind[1] << 2) | (ind[2] << 4) | (ind[3] << 6));
     }
 }
 
 extern "C" void fn_80013BE4(long* a, long* b);
 
-// NONMATCHING: 98% branch layout and remap-loop register use
 extern "C" void fn_80013AF8(const Vec3& c0, const Vec3& c1, const unsigned char* src, unsigned char* dst) {
     long p0 = fn_800139F4(c0);
     long p1 = fn_800139F4(c1);
     unsigned char tmp[16];
     if (p0 <= p1) {
-        const unsigned char* s = src;
-        unsigned char* d = tmp;
-        for (long i = 0; i < 16; i++) *d++ = *s++;
+        for (long i = 0; i < 16; i++) tmp[i] = src[i];
     } else {
         fn_80013BE4(&p0, &p1);
         for (long i = 0; i < 16; i++) {
@@ -331,7 +330,6 @@ extern "C" long fn_80013CD8(const unsigned char* src, unsigned char* dst) {
 }
 
 // decode a DXT1 block (8 bytes) to 16 RGBA pixels; flag != 0 enables the 3-colour mode
-// NONMATCHING: 98% register allocation in the palette loop
 extern "C" void fn_80013D3C(unsigned char* out, const unsigned char* src, long flag) {
     unsigned char pal[16];
     unsigned char idx[16];
@@ -351,14 +349,16 @@ extern "C" void fn_80013D3C(unsigned char* out, const unsigned char* src, long f
     pal[11] = 0xff;
     pal[15] = (flag != 0 && c0 <= c1) ? 0 : 0xff;
     for (long i = 0; i < 4; i++) {
-        unsigned char b = src[4 + i];
-        idx[4 * i] = b & 3;
-        idx[4 * i + 1] = (b >> 2) & 3;
-        idx[4 * i + 2] = (b >> 4) & 3;
-        idx[4 * i + 3] = (b >> 6) & 3;
+        unsigned char* ind = idx + 4 * i;
+        unsigned char packed = src[4 + i];
+        ind[0] = packed & 0x3;
+        ind[1] = (packed >> 2) & 0x3;
+        ind[2] = (packed >> 4) & 0x3;
+        ind[3] = (packed >> 6) & 0x3;
     }
     for (long p = 0; p < 16; p++) {
-        for (long c = 0; c < 4; c++) out[4 * p + c] = pal[4 * idx[p] + c];
+        unsigned char offset = 4 * idx[p];
+        for (long c = 0; c < 4; c++) out[4 * p + c] = pal[offset + c];
     }
 }
 
@@ -452,42 +452,61 @@ extern float lbl_8054F060;   // 0.0f
 extern float lbl_8054F078;   // 1.0f
 
 // weighted mean and covariance (upper triangle xx,xy,xz,yy,yz,zz) of count points
-// NONMATCHING: 98% register allocation of the accumulators
-extern "C" void fn_8001427C(float* cov, long count, const MTH_tt_Vector3* v, const float* w) {
-    MTH_tt_Vector3 acc;
+// libsquish Vec3 as it is used here: copy constructor and operator*(float, Vec3) are out-of-line functions of this TU
+struct SqVec3 {
+    float x, y, z;
+    SqVec3() {}
+    float X() const { return x; }
+    float Y() const { return y; }
+    float Z() const { return z; }
+    SqVec3(const SqVec3& o) { fn_80014508((MTH_tt_Vector3*)this, (const MTH_tt_Vector3*)&o); }
+    SqVec3& operator+=(const SqVec3& b) {
+        x += b.x;
+        y += b.y;
+        z += b.z;
+        return *this;
+    }
+    SqVec3& operator-=(const SqVec3& b) {
+        x -= b.x;
+        y -= b.y;
+        z -= b.z;
+        return *this;
+    }
+    SqVec3 operator-(const SqVec3& b) const {
+        SqVec3 copy(*this);
+        return copy -= b;
+    }
+};
+inline SqVec3 SqMul(const SqVec3& in, float s) { return ((SqVec3(*)(const SqVec3&, float))fn_80014490)(in, s); }
+
+#pragma push
+#pragma always_inline on
+extern "C" void fn_8001427C(float* cov, long count, const MTH_tt_Vector3* v0, const float* w) {
+    const SqVec3* v = (const SqVec3*)v0;
     float W = lbl_8054F060;
-    fn_80014480(&acc, W);
+    SqVec3 acc;
+    fn_80014480((MTH_tt_Vector3*)&acc, W);
     for (long i = 0; i < count; i++) {
         W = W + w[i];
-        MTH_tt_Vector3 t;
-        fn_80014490(&t, &v[i], w[i]);
-        acc.x = acc.x + t.x;
-        acc.y = acc.y + t.y;
-        acc.z = acc.z + t.z;
+        acc += SqMul(v[i], w[i]);
     }
     float inv = lbl_8054F078 / W;
     acc.x = acc.x * inv;
     acc.y = acc.y * inv;
     acc.z = acc.z * inv;
-    for (long k = 0; k < 6; k++) cov[k] = lbl_8054F060;
+    for (long k = 0; k < 6; k++) cov[k] = 0.0f;
     for (long i = 0; i < count; i++) {
-        MTH_tt_Vector3 d;
-        fn_80014508(&d, &v[i]);
-        d.x = d.x - acc.x;
-        d.y = d.y - acc.y;
-        d.z = d.z - acc.z;
-        MTH_tt_Vector3 e;
-        fn_80014508(&e, &d);
-        MTH_tt_Vector3 t;
-        fn_80014490(&t, &e, w[i]);
-        cov[0] += e.x * t.x;
-        cov[1] += e.x * t.y;
-        cov[2] += e.x * t.z;
-        cov[3] += e.y * t.y;
-        cov[4] += e.y * t.z;
-        cov[5] += e.z * t.z;
+        SqVec3 a = v[i] - acc;
+        SqVec3 b = SqMul(a, w[i]);
+        cov[0] += a.X() * b.X();
+        cov[1] += a.X() * b.Y();
+        cov[2] += a.X() * b.Z();
+        cov[3] += a.Y() * b.Y();
+        cov[4] += a.Y() * b.Z();
+        cov[5] += a.Z() * b.Z();
     }
 }
+#pragma pop
 
 extern "C" void fn_80014480(MTH_tt_Vector3* v, float s) {
     v->x = s;
@@ -531,18 +550,18 @@ extern "C" double __fabs(double);
 extern "C" void fn_80014524(MTH_tt_Vector3* out, const Sym3x3& matrix, float evalue) {
     Sym3x3 m;
     m[0] = matrix[0] - evalue;
-    m[2] = matrix[2];
     m[1] = matrix[1];
+    m[2] = matrix[2];
     m[3] = matrix[3] - evalue;
     m[4] = matrix[4];
     m[5] = matrix[5] - evalue;
 
     Sym3x3 u;
     u[0] = m[3] * m[5] - m[4] * m[4];
-    u[1] = m[2] * m[4] - m[1] * m[5];
+    u[4] = m[1] * m[2] - m[4] * m[0];
     u[2] = m[1] * m[4] - m[2] * m[3];
     u[3] = m[0] * m[5] - m[2] * m[2];
-    u[4] = m[1] * m[2] - m[4] * m[0];
+    u[1] = m[2] * m[4] - m[1] * m[5];
     u[5] = m[0] * m[3] - m[1] * m[1];
 
     float mc = (float)__fabs(u[0]);

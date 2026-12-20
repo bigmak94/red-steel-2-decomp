@@ -47,6 +47,7 @@ struct DynPoolPage_ { unsigned long freeHead; unsigned long capacity; unsigned l
 struct DynPoolList_ { DynPoolPage_** pages; unsigned long count; unsigned long capacity; };
 extern DynPoolList_* lbl_8054DE44;
 
+struct K3D_PoolElem { virtual void Destroy(long flags); };
 struct K3D_S_ { char p0[0x1AAB8]; unsigned long nAAB8; };   // render root (lbl_8054E178), nAAB8 at 0x1AAB8
 extern K3D_S_* lbl_8054E178;
 extern float lbl_8054E0E8;
@@ -113,7 +114,7 @@ extern "C" void* fn_802656CC(void* self, void* vi) {
     return self;
 }
 
-// NONMATCHING: 98% register allocation only (logic verified; dead destroy-loop branch kept as in asm)
+// NONMATCHING: 99.2% scratch register numbering of the inlined pool-page free (logic verified; destroy-loop branch kept as in asm)
 extern "C" void* fn_802657CC(void* arg0, short arg1) {
     K3D_ShadowInstance* self = (K3D_ShadowInstance*)arg0;
     if (self != 0) {
@@ -158,15 +159,19 @@ extern "C" void* fn_802657CC(void* arg0, short arg1) {
                     if (pg->used != 0) {
                         goto done;
                     }
-                    DynPoolPage_* pg2 = list->pages[i];
+                    unsigned long off;
+                    unsigned long cnt;
+                    unsigned long j;
+                    unsigned long fh;
+                    DynPoolPage_* pg2;
+                    pg2 = list->pages[i];
                     if (pg2 != 0 && pg2->used != 0) {
-                        unsigned long fh = pg2->freeHead;
-                        unsigned long j = 0;
-                        unsigned long off = 0;
+                        fh = pg2->freeHead;
+                        j = 0;
+                        off = 0;
                         while (j < pg2->capacity) {
                             if (fh == -1UL || j < fh) {
-                                char* elem = pg2->items + off;
-                                ((void (*)(void*, long))(*(void***)elem)[2])(elem, -1);
+                                ((K3D_PoolElem*)(pg2->items + off))->Destroy(-1);
                             } else {
                                 fh = *(unsigned long*)(pg2->items + fh * 0x158);
                             }
@@ -181,7 +186,7 @@ extern "C" void* fn_802657CC(void* arg0, short arg1) {
                     if (i != last) {
                         memcpy(&list->pages[i], &list->pages[last], 4);
                     }
-                    unsigned long cnt = list->count - 1;
+                    cnt = list->count - 1;
                     if (cnt > list->capacity && cnt != list->capacity) {
                         if (list->count > cnt) {
                             list->count = cnt;
@@ -198,8 +203,7 @@ extern "C" void* fn_802657CC(void* arg0, short arg1) {
                     i++;
                 }
             }
-            fn_800068C0("[TOOdynpool]ERR1002: Pointer not in pools.
-");
+            fn_800068C0("[TOOdynpool]ERR1002: Pointer not in pools.\n");
 done:;
         }
     }

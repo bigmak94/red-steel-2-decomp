@@ -245,7 +245,7 @@ long COB::NavWallRayCast(COB_tt_Layer* layer, COB_tt_Vector3* p1, unsigned long 
     if (tri1 != 0xFFFFFFFF) {
         ta = (unsigned char)tri1;
         tb = tri1 >> 8;
-    } else if (NavTriGet(p1, 3.4028235e38f, ta, tb) == 0) {
+    } else if (NavTriGet(p1, 3.402822e38f, ta, tb) == 0) {
         return 1;
     }
     if (lbl_8054DED0 + 1 > lbl_8054DED2) {
@@ -339,7 +339,7 @@ long COB::NavWallRayCast(COB_tt_Layer* layer, COB_tt_Vector3* p1, unsigned long 
                     }
                 } else {
                     float c = lbl_804B2AF0.f1C[w->u6];
-                    if (c == 0.0f) goto done;
+                    if (!c) goto done;
                     if (dynFlag && c > 1.0) goto done;
                 }
             }
@@ -489,12 +489,12 @@ long COB::NavWallRayCast2(COB_tt_Layer* layer, COB_tt_NavNode_* from, COB_tt_Nav
         lbl_8054DED0++;
         pa = ta;
         pb = tb;
-        NavNextTriGet(ta, tb, 3.4028235e38f, &a, &b, e, &entry);
+        NavNextTriGet(ta, tb, 3.402822e38f, &a, &b, e, &entry);
         if (ta == 0xFFFFFFFF) break;
         if (ta == pa && tb == pb) break;
         if (ta == ppa && tb == ppb) break;
     }
-    best = 3.4028235e38f;
+    best = 3.402822e38f;
     hit = 0;
     side = 0;
     for (i = 0; i < lbl_8054DED0; i++) {
@@ -596,7 +596,7 @@ extern "C" long fn_80151CC4(COB* self, COB_tt_Layer* layer, MTH_tt_Vector3* from
     if (*tri != 0xFFFFFFFF) {
         ta = (unsigned char)*tri;
         tb = *tri >> 8;
-    } else if (self->NavTriGet(&p0, 3.4028235e38f, ta, tb) == 0) {
+    } else if (self->NavTriGet(&p0, 3.402822e38f, ta, tb) == 0) {
         *tri = 0xFFFFFFFF;
         return 1;
     } else {
@@ -683,7 +683,7 @@ extern "C" long fn_80151CC4(COB* self, COB_tt_Layer* layer, MTH_tt_Vector3* from
                 }
             } else {
                 float c = lbl_804B2AF0.f1C[w->u6];
-                if (c == 0.0f) goto record;
+                if (!c) goto record;
                 if (dynFlag == 0 || c <= 1.0f) continue;
             }
         record:
@@ -723,13 +723,12 @@ extern "C" long fn_80151CC4(COB* self, COB_tt_Layer* layer, MTH_tt_Vector3* from
     return hit;
 }
 
-// NONMATCHING: 94% register assignment of the loop counters and the wall/entry temporaries; logic verified
 // 801523D0: read the wall records of a layer (each wall is appended with NavWallAdd).
 void COB::NavWallLoad(unsigned char** s, COB_tt_Layer* layer) {
-    unsigned long n = fn_8002CC1C(s, 2, 0);
+    unsigned short n = fn_8002CC1C(s, 2, 0);
     unsigned short i;
-    for (i = 0; i < (unsigned short)n; i++) {
-        unsigned short idx = NavWallAdd(layer, (unsigned short)n);
+    for (i = 0; i < n; i++) {
+        unsigned short idx = NavWallAdd(layer, n);
         COB_tt_NavWall_* w = layer->walls + idx;
         if (u8 > 4) {
             w->u08 = fn_8002CCDC(s, 2, 0, 0);
@@ -740,9 +739,9 @@ void COB::NavWallLoad(unsigned char** s, COB_tt_Layer* layer) {
         w->u0 = fn_8002CC1C(s, 2, 0);
         if (w->u0 != 0) {
             w->list = (unsigned short*)fn_8001CBD8(lbl_804A807C, w->u0 * 2);
-            unsigned short cnt = w->u0;
-            unsigned short blkWords = (unsigned short)((cnt >> 5) + 1);
-            w->blk = (unsigned long*)fn_8001CBD8(lbl_804A807C, (blkWords + cnt) * 4);
+            unsigned short blkWords = w->u0 >> 5;
+            blkWords++;
+            w->blk = (unsigned long*)fn_8001CBD8(lbl_804A807C, (blkWords + w->u0) * 4);
             w->fl = (float*)(w->blk + blkWords);
             unsigned short k;
             for (k = 0; k < w->u0; k++) {
@@ -766,16 +765,16 @@ void COB::NavWallLoad(unsigned char** s, COB_tt_Layer* layer) {
             }
         }
         if (u8 < 0x13) {
-            unsigned long m = fn_8002CC1C(s, 2, 0);
+            unsigned short m = fn_8002CC1C(s, 2, 0);
             unsigned short j;
-            for (j = 0; j < (unsigned short)m; j++) {
+            for (j = 0; j < m; j++) {
                 fn_8002CC1C(s, 2, 0);
             }
         }
         if (u8 < 0x16) {
-            unsigned long m = fn_8002CC1C(s, 2, 0);
+            unsigned short m = fn_8002CC1C(s, 2, 0);
             unsigned short j;
-            for (j = 0; j < (unsigned short)m; j++) {
+            for (j = 0; j < m; j++) {
                 fn_8002CCDC(s, 2, 0, 0);
             }
         }
@@ -823,20 +822,18 @@ void COB::NavZoneListDestroy() {
     }
 }
 
-// NONMATCHING: 93% register assignment (target keeps the count in r23 and reloads the clrlwi per use); logic verified
 // 80152840: read the zone table from the stream (the zone list is only replaced when the count is non zero).
 void COB::NavZoneListLoad(unsigned char** s) {
-    unsigned long n = fn_8002CC1C(s, 2, 0);
-    unsigned long i, k;
-    if ((unsigned short)n == 0) return;
+    unsigned short n = fn_8002CC1C(s, 2, 0);
+    unsigned long k, i;
+    if (n == 0) return;
     COB_tt_ZoneList_* zl = (COB_tt_ZoneList_*)fn_8001CBD8(lbl_804A807C, 8);
     p78 = zl;
     zl->count = n;
     p78->cap = n;
-    p78->recs = (COB_tt_ZoneRec_*)fn_8001CBD8(lbl_804A807C, (unsigned short)n * 0xE4);
+    p78->recs = (COB_tt_ZoneRec_*)fn_8001CBD8(lbl_804A807C, n * 0xE4);
     memset(p78->recs, 0, 4);
-    float one = lbl_8054F078;
-    for (i = 0; i < (unsigned short)n; i++) {
+    for (i = 0; i < n; i++) {
         p78->recs[i].u0 = fn_8002CC1C(s, 2, 0);
         p78->recs[i].u2 = fn_8002CC1C(s, 2, 0);
         fn_8002CE84(p78->recs[i].p88, s, 2, 0);
@@ -846,7 +843,7 @@ void COB::NavZoneListLoad(unsigned char** s) {
         }
         fn_8003C590(p78->recs[i].name, "Zone %d", i);
         for (unsigned long j = 0; j < 0x20; j++) {
-            p78->recs[i].f8[j] = one;
+            p78->recs[i].f8[j] = 1.0f;
         }
         if (p78->recs[i].u2 != 0) {
             p78->recs[i].pA0 = (unsigned short*)fn_8001CBD8(lbl_804A807C, p78->recs[i].u2 * 2);

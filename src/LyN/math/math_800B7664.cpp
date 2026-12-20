@@ -37,7 +37,8 @@ struct K3D_tt_LightModifier_;
 
 class K3D_GraphicInstance {
 public:
-    void SetBV(BV_BoundingVolume* bv);
+    virtual void vf0();
+    virtual void SetBV(BV_BoundingVolume* bv);       // slot +0x0C
 };
 class K3D_Scene {
 public:
@@ -112,7 +113,7 @@ struct LIG {
     static LIG* p_Callback_LoadLIG(LOA_tt_Ref* loa);
     long Load(OBJ* obj, unsigned long ul, void** pp);
     void AfterLoading();
-    LIG* spo_GetNewLIGInstance(OBJ* obj, MDF* mdf);
+    static LIG* spo_GetNewLIGInstance(OBJ* obj, MDF* mdf);
 };
 
 // ---- 0x800B7664: void LIG::CheckParamsSunLight(K3D_tt_LightSun_*): clamps the sun parameters.
@@ -338,6 +339,74 @@ template <class T> BV_INLINE void* BVPoolAlloc(BVPool_* pool, unsigned long stri
     return ((typename TOOdynpool<T>::PoolHeader*)pool->data[last])->po_AllocItem();
 }
 
+// Same allocation as BVPoolAlloc, compiled as a standalone function (the pool's own operator new, fn_800B8378 and
+// fn_800B8548): the locals are declared up front in the allocator's colouring order (align, i, c, bytes, hdr, mem, it).
+template <class T> BV_INLINE void* BVPoolAllocS(BVPool_* pool, unsigned long stride, long (*grow)(void*, unsigned long)) {
+    unsigned long align;
+    unsigned long i;
+    unsigned long c;
+    unsigned long bytes;
+    unsigned long hdr;
+    char* mem;
+    char* it;
+    for (i = 0; i < pool->count; i++) {
+        void* item = ((typename TOOdynpool<T>::PoolHeader*)pool->data[i])->po_AllocItem();
+        if (item != 0) {
+            return item;
+        }
+    }
+    align = pool->align;
+    unsigned long rem = 0x10 % align;
+    unsigned long pad = (rem != 0) ? align - rem : 0;
+    hdr = pad + 0x10;
+    bytes = hdr + pool->n * stride;
+    char* page = (char*)fn_800401B0(lbl_804A807C, bytes, align, *(void**)((char*)fn_80007368(lbl_804A807C) + 0x24));
+    if (page != 0) {
+        BVPage* ph = (BVPage*)page;
+        unsigned long n = pool->n;
+        mem = page + hdr;
+        ph->freeHead = 0;
+        ph->n = n;
+        ph->used = 0;
+        if (mem != 0) {
+            ph->items = mem;
+        } else {
+            ph->items = (char*)(ph + 1);
+        }
+        unsigned long k;
+        it = ph->items;
+        for (k = 0; k < n - 1; k++) {
+            *(unsigned long*)it = k + 1;
+            it += stride;
+        }
+        *(long*)it = -1;
+    }
+    long ok;
+    if (pool->data == 0 || pool->count == pool->max) {
+        unsigned long mx = pool->max;
+        unsigned long nc = ((mx * 3) >> 1) + 4;
+        if (nc > mx * 2) {
+            nc = mx * 2;
+        }
+        if (nc < 4) {
+            nc = 4;
+        }
+        ok = grow(pool, nc);
+    } else {
+        ok = 1;
+    }
+    if (ok != 0) {
+        pool->data[pool->count] = page;
+        c = pool->count + 1;
+        if (c > pool->max) {
+            grow(pool, c);
+        }
+        pool->count = c;
+    }
+    unsigned long last = pool->count - 1;
+    return ((typename TOOdynpool<T>::PoolHeader*)pool->data[last])->po_AllocItem();
+}
+
 // Bounding volumes: kind word +0x00 (0 sphere, 1 OOBox, 3 pyramid, 4 infinite), vptr +0x04, references +0x0C.
 // CodeWarrior puts the vptr after the first data member, as here. Slot +0x10 takes a MTH_tt_Box.
 class BV_BoundingVolume {
@@ -399,7 +468,7 @@ struct LIG_ {
     bvar = (T*)(self)->bv;                                                  \
     if (bvar == 0 || bvar->type != (typ)) {                                 \
         bvar = new T;                                                       \
-        (self)->inst.SetBV(bvar);                       \
+        (self)->inst.K3D_GraphicInstance::SetBV(bvar);                       \
         bvar->refs--;                                                       \
     }
 
@@ -433,7 +502,7 @@ extern "C" void fn_800B7A34(LIG_* self) {
             break;
         }
         bv = new BV_Infinite;
-        self->inst.SetBV(bv);
+        self->inst.K3D_GraphicInstance::SetBV(bv);
         bv->refs--;
         break;
     }
@@ -443,7 +512,7 @@ extern "C" void fn_800B7A34(LIG_* self) {
         sub = self->params;
         if (bv == 0 || bv->type != 3) {
             bv = new BV_Pyramid;
-            self->inst.SetBV(bv);
+            self->inst.K3D_GraphicInstance::SetBV(bv);
             bv->refs--;
         }
         bv->Build(*(float*)(sub + 0x1C), *(float*)(sub + 0x24));
@@ -563,26 +632,31 @@ extern "C" void fn_800B7A34(LIG_* self) {
 }
 
 // ---- 0x800B8378: BV_OOBox pool allocation (raw item; the caller runs the constructor). Size argument unused.
-// NONMATCHING: 98.8% logic verified, register allocation of the page set-up differs
 extern "C" void* fn_800B8378(unsigned long size) {
-    return BVPoolAlloc<BV_OOBox>(lbl_8054DB48, 0x28, fn_800179D0);
+    return BVPoolAllocS<BV_OOBox>(lbl_8054DB48, 0x28, fn_800179D0);
 }
 
 // ---- 0x800B8548: BV_Sphere pool allocation (raw item; the caller runs the constructor). Size argument unused.
-// NONMATCHING: 98.8% logic verified, register allocation of the page set-up differs
 extern "C" void* fn_800B8548(unsigned long size) {
-    return BVPoolAlloc<BV_Sphere>(lbl_8054DB58, 0x20, fn_8001AD70);
+    return BVPoolAllocS<BV_Sphere>(lbl_8054DB58, 0x20, fn_8001AD70);
 }
 
+// Vtable of the light (vptr at +0): slot +0x5C (index 21) is the refresh called by UpdateRenderState.
+class LIGVirt_ {
+public:
+    virtual ~LIGVirt_();         // +0x08 (deleting destructor)
+    virtual void v1(); virtual void v2(); virtual void v3(); virtual void v4(); virtual void v5(); virtual void v6(); virtual void v7(); virtual void v8(); virtual void v9(); virtual void v10(); virtual void v11(); virtual void v12(); virtual void v13(); virtual void v14(); virtual void v15(); virtual void v16(); virtual void v17(); virtual void v18(); virtual void v19(); virtual void v20();
+    virtual void Refresh();     // +0x5C
+};
+
 // ---- 0x800B8718: void LIG::UpdateRenderState(): visibility registration (the argument is unused).
-// NONMATCHING: 96.0% register allocation of the flag tests
 extern "C" void fn_800B8718(void* self_) {
     LIG* self = (LIG*)self_;
     unsigned long on = 0;
     if ((LW(LP(self, 0x18), 0x18) & 0x1000) != 0 && (LW(self, 0x04) & 0x8) != 0 && (LW(self, 0xDC) & 1) != 0) {
         on = 1;
     }
-    ((void (*)(void*))VT_OF(self)[23])(self);
+    ((LIGVirt_*)self)->Refresh();
     if (LB(self, 0xD9) != 0) {
         on = 0;
     }
@@ -596,11 +670,11 @@ extern "C" void fn_800B8718(void* self_) {
 }
 
 // ---- 0x800B87E4: BV_BoundingVolume* LIG::po_UpdateBVChange(BV_BoundingVolume*): returns the new bounding volume.
-// NONMATCHING: 99.5% register allocation of the call sequence
+// K3D_GraphicInstance::SetBV is virtual (slot +0x0C): called through a pointer here (vtable call), directly on the member
+// object elsewhere (qualified call).
 BV_BoundingVolume* LIG::po_UpdateBVChange(BV_BoundingVolume* bv) {
     fn_800B7A34((LIG_*)this);
-    void* inst = (char*)this + 0x20;
-    ((void (*)(void*, void*))VT_OF(inst)[3])(inst, bv);
+    ((K3D_GraphicInstance*)((char*)this + 0x20))->SetBV(bv);
     return (BV_BoundingVolume*)LP(this, 0x24);
 }
 
@@ -660,31 +734,33 @@ long LIG::b_GetAABox(MTH_tt_Box* box, unsigned long ul) {
 }
 
 // ---- 0x800B8990: void LIG::UpdateVIIIfLightModifierBoundedToOBJ(): links the modifiers of the owner to this instance.
-// NONMATCHING: 98.4% logic verified, loop block layout differs
+// NONMATCHING: 98.7% logic verified, the original has one extra `b` after the type test (beq BODY; b END)
 void LIG::UpdateVIIIfLightModifierBoundedToOBJ() {
-    if (LB(this, 0xD8) == 0x0B && LW(LP(this, 0xF0), 0) == 0x64) {
-        unsigned long idx = ((OBJ*)LP(this, 0x18))->u32_ModifierFindByType(3, 0xFFFFFFFF);
-        while ((long)idx != -1) {
-            void* m = ((OBJ*)LP(this, 0x18))->po_ModifierGetAt(idx);
-            *(void**)((char*)m + 0x194) = (char*)this + 0x20;
-            idx = ((OBJ*)LP(this, 0x18))->u32_ModifierFindByType(3, idx);
-        }
-        idx = ((OBJ*)LP(this, 0x18))->u32_ModifierFindByType(4, 0xFFFFFFFF);
-        while ((long)idx != -1) {
-            void* m = ((OBJ*)LP(this, 0x18))->po_ModifierGetAt(idx);
-            for (unsigned long i = 0; i < LW(m, 0x30); i++) {
-                void* p = *(void**)((char*)LP(m, 0x24) + i * LW(m, 0x28));
-                if (p != 0) {
-                    OBJ* po = (OBJ*)p;
-                    unsigned long j = po->u32_ModifierFindByType(3, 0xFFFFFFFF);
-                    while (j != 0xFFFFFFFF) {
-                        void* q = *(void**)((char*)LP(p, 0x2C) + j * LW(p, 0x30));
-                        *(void**)((char*)q + 0x194) = (char*)this + 0x20;
-                        j = po->u32_ModifierFindByType(3, j);
+    if (LB(this, 0xD8) == 0x0B) {
+        if (LW(LP(this, 0xF0), 0) == 0x64) {
+            unsigned long idx1 = ((OBJ*)LP(this, 0x18))->u32_ModifierFindByType(3, 0xFFFFFFFF);
+            while ((long)idx1 != -1) {
+                void* m = ((OBJ*)LP(this, 0x18))->po_ModifierGetAt(idx1);
+                *(void**)((char*)m + 0x194) = (char*)this + 0x20;
+                idx1 = ((OBJ*)LP(this, 0x18))->u32_ModifierFindByType(3, idx1);
+            }
+            unsigned long idx2 = ((OBJ*)LP(this, 0x18))->u32_ModifierFindByType(4, 0xFFFFFFFF);
+            while ((long)idx2 != -1) {
+                void* m = ((OBJ*)LP(this, 0x18))->po_ModifierGetAt(idx2);
+                for (unsigned long i = 0; i < LW(m, 0x30); i++) {
+                    void* p = *(void**)((char*)LP(m, 0x24) + i * LW(m, 0x28));
+                    if (p != 0) {
+                        OBJ* po = (OBJ*)p;
+                        unsigned long j = po->u32_ModifierFindByType(3, 0xFFFFFFFF);
+                        while (j != 0xFFFFFFFF) {
+                            void* q = *(void**)((char*)LP(p, 0x2C) + j * LW(p, 0x30));
+                            *(void**)((char*)q + 0x194) = (char*)this + 0x20;
+                            j = po->u32_ModifierFindByType(3, j);
+                        }
                     }
                 }
+                idx2 = ((OBJ*)LP(this, 0x18))->u32_ModifierFindByType(4, idx2);
             }
-            idx = ((OBJ*)LP(this, 0x18))->u32_ModifierFindByType(4, idx);
         }
     }
 }
@@ -695,7 +771,6 @@ void* OBJ::po_ModifierGetAt(unsigned long i) {
 }
 
 // ---- 0x800B8AF4: static LIG* LIG::p_Callback_LoadLIG(LOA_tt_Ref*): resource load callback. Returns the new LIG, or 0.
-// NONMATCHING: 93.6% logic verified, register allocation of the failure branch differs
 LIG* LIG::p_Callback_LoadLIG(LOA_tt_Ref* loa) {
     LIG* inst;
     unsigned long tmp;
@@ -703,12 +778,10 @@ LIG* LIG::p_Callback_LoadLIG(LOA_tt_Ref* loa) {
     if (total == 0) {
         return 0;
     }
-    inst = ((LIG*)loa->obj)->spo_GetNewLIGInstance(0, 0);
+    inst = LIG::spo_GetNewLIGInstance(loa->obj, 0);
     long h = fn_801216E8(inst, total, loa->size);
     if (h == 0) {
-        if (inst != 0) {
-            ((void (*)(void*, long))VT_OF(inst)[2])(inst, 1);
-        }
+        delete (LIGVirt_*)inst;
         return 0;
     }
     fn_8026BB98((char*)inst + 0xD8, h);

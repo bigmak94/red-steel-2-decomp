@@ -4,8 +4,9 @@
 
 extern "C" void* memset(void* p, int c, unsigned long n);
 
+struct OBJ_Mat_ { char p0[0x80]; MTH_tt_Vector3 pos; };   // object matrix, position at +0x80
 struct OBJ {                           // OBJ members used here (lyn.h keeps OBJ opaque)
-    char* pt_GetMatrixOld();
+    struct OBJ_Mat_* pt_GetMatrixOld();
     unsigned long u32_ModifierFindByType(unsigned short type, unsigned long index);
     char p00[0x2C];
     void** p2C;                        // +0x2C modifier table
@@ -135,7 +136,8 @@ struct K3D_GeoElem_ {
 struct K3D_GeoAdj_ {                   // 0x1C bytes per triangle
     unsigned long tri[3];              // +0x00 neighbour triangle of edge k (-1 = none)
     unsigned short elem[3];            // +0x0C neighbour element of edge k
-    char p12[0x1C - 0x12];
+    unsigned short mat;                // +0x12 material index
+    char p14[0x1C - 0x14];
 };
 struct K3D_GeoAdjList_ { char p0[4]; K3D_GeoAdj_* adj; };   // 8 bytes per element
 struct COB_tt_Ref_ { char p0[0x20]; unsigned long flags20; };   // +0x20 flags of the l28 record
@@ -167,6 +169,8 @@ struct ViD {
 struct MDF;
 struct K3D_visual { static void* p_Callback_LoadVisual(LOA_tt_Ref* ref); };
 struct COB_virt_ { virtual void vDelete(unsigned long flag); };   // slot 0 (vtable +8)
+
+inline MTH_tt_Vector3* OBJ_OldPos(OBJ* o) { return &o->pt_GetMatrixOld()->pos; }
 
 class COB {
 public:
@@ -359,6 +363,8 @@ inline void NL_ObjLocalToWorld(OBJ* obj, MTH_tt_Vector3* d, const MTH_tt_Vector3
 // Paired-single vector copy through allocated registers (MTH_M_VecCopy uses f0 only).
 #define NL_VecCopy(d, s) { register MTH_tt_Vector3* _d = (d); register const MTH_tt_Vector3* _s = (s);     register float _b, _a; asm { psq_l _a, 0(_s), 0, 0; psq_st _a, 0(_d), 0, 0; psq_l _b, 8(_s), 1, 0;     psq_st _b, 8(_d), 1, 0 } }
 
+// Single compiler-allocated temp (the hard-coded f0 of MTH_M_VecCopy keeps the compiler's own floats out of f0).
+#define NL_VecCopyR(d, s) { register MTH_tt_Vector3* _d = (d); register const MTH_tt_Vector3* _s = (s); register float _t;     asm { psq_l _t, 0(_s), 0, 0; psq_st _t, 0(_d), 0, 0; psq_l _t, 8(_s), 1, 0; psq_st _t, 8(_d), 1, 0 } }
 void MTH_Vec3NormalizeEqual(MTH_tt_Vector3* v);
 void MTH_Vec3Copy(MTH_tt_Vector3* d, const MTH_tt_Vector3* s);
 void COB_Mesh_BarycentricData(const MTH_tt_Vector3* pos, MTH_tt_Vector3* ax, MTH_tt_Vector3* ay, MTH_tt_Vector3* n,
@@ -964,7 +970,6 @@ extern "C" long fn_8013B44C(OBJ* obj, MTH_tt_Vector3* pos, MTH_tt_Vector3* dir, 
 }
 
 
-// NONMATCHING: 99.6% f-register numbering of the radius select (f1/f2 vs f0/f1); logic verified
 // Finds the mesh-reaper modifier of the object, updates the reaper parameters and starts a COB query.
 extern "C" long fn_8013BD20(OBJ* obj, MTH_tt_Vector3* a, MTH_tt_Vector3* b, MTH_tt_Vector3* c, unsigned long mode) {
     DYN* mod;
@@ -1001,7 +1006,7 @@ extern "C" long fn_8013BD20(OBJ* obj, MTH_tt_Vector3* a, MTH_tt_Vector3* b, MTH_
     if (rec == 0 || rec->p0 == 0) {
         return 0;
     }
-    MTH_M_VecCopy(a, &rec->v4);
+    NL_VecCopyR(a, &rec->v4);
     cob = rec->p0;
     owner = cob->obj;
     uC8 = rec->uC8;
@@ -1018,7 +1023,6 @@ extern "C" long fn_8013BD20(OBJ* obj, MTH_tt_Vector3* a, MTH_tt_Vector3* b, MTH_
     return fn_8013B44C(owner, a, b, c, shape, uCC, uC8);
 }
 
-// NONMATCHING: 99.4% f-register numbering of the radius select (f1/f2 vs f0/f1); logic verified
 // Mesh-reaper query for mode 0 (lbl_804AC478) or 4 (gs_MeshReaper); other modes return 0.
 extern "C" long fn_8013BEC4(void* obj, MTH_tt_Vector3* a, MTH_tt_Vector3* b, MTH_tt_Vector3* c, unsigned long mode) {
     MeshReaper_* r;
@@ -1043,7 +1047,7 @@ extern "C" long fn_8013BEC4(void* obj, MTH_tt_Vector3* a, MTH_tt_Vector3* b, MTH
     }
     f = gs_MeshReaperParams.f2C;
     gs_MeshReaperParams.f2C = (-1.0f == f) ? 0.5f : f;
-    MTH_M_VecCopy(a, &r->v0);
+    NL_VecCopyR(a, &r->v0);
     cob = r->p44;
     u34 = r->u34;
     owner = cob->obj;
@@ -1169,7 +1173,7 @@ long COB::Load(OBJ* obj, unsigned long id, void** pp) {
 }
 
 
-// NONMATCHING: 96% register/stack allocation (target saves r28-r31 and keeps this in r28); logic verified
+// NONMATCHING: 98.2% register allocation (target keeps result and obj in separate saved registers r29/r30, 252 bytes vs 256); logic verified
 // Registers the object with the SnP sweep-and-prune manager when it is applyable, otherwise releases its reference.
 long COB::RegisterToSnPIfApplyable() {
     long can;
@@ -1184,7 +1188,7 @@ long COB::RegisterToSnPIfApplyable() {
             fn_801109FC(o, 1, 1);
         }
         ref->SetPosOffset((const MTH_tt_Vector3*)(*(char**)o + 0x80));
-        ref->SetOldPosOffset((const MTH_tt_Vector3*)(obj->pt_GetMatrixOld() + 0x80));
+        ref->SetOldPosOffset(OBJ_OldPos(obj));
         ref->p0 = obj;
         ref->p4 = this;
         result = 1;
@@ -1220,7 +1224,7 @@ void COB::AfterLoading() {
     NavAfterLoading();
 }
 
-// NONMATCHING: 98% heap-index ternary and loop register allocation (616 bytes vs 608)
+// NONMATCHING: 99.8% register of the block-offset accumulator (r30, target r29); logic verified
 // Builds the navigation layer records from the shape and the COB block/group tables.
 void COB::NavAfterLoading() {
     unsigned long size;
@@ -1246,11 +1250,13 @@ void COB::NavAfterLoading() {
     if (p64 != 0) {
         unsigned long* tbl;
         unsigned long idx;
+        char* heap;
         acc = 0;
         size = shape->u5C << 1;
         tbl = fn_802CC540(0);
-        idx = (tbl != 0) ? tbl[*(unsigned long*)(lbl_804A807C + 0x388)] : 0;
-        p64->p4 = fn_800400DC(lbl_804A807C, size, *(void**)(lbl_804A807C + idx * 0x2c + 0x3c));
+        heap = lbl_804A807C;
+        idx = (tbl != 0) ? tbl[*(unsigned long*)(heap + 0x388)] : 0;
+        p64->p4 = fn_800400DC(heap, size, *(void**)(heap + idx * 0x2c + 0x3c));
         for (k = 0; k < shape->u5C; k++) {
             *(unsigned short*)((char*)p64->p4 + k * 2) = acc;
             acc = (unsigned short)(acc + *(unsigned long*)((char*)shape->p60 + k * 0x18));
@@ -1261,10 +1267,10 @@ void COB::NavAfterLoading() {
     }
     if (p78 != 0) {
         for (i = 0; i < shape->u5C; i++) {
-            for (j = 0; j < *(unsigned long*)((char*)shape->p60 + i * 0x18); j++) {
+            for (unsigned long j = 0; j < ((K3D_GeoElem_*)shape->p60)[i].count; j++) {
                 for (k = 0; k < p78->count; k++) {
                     if (((COB_tt_Mat_*)p78->p4 + k)->id == (unsigned short)shape->GMatID(1, i, j)) {
-                        ((unsigned short*)((char*)*(void**)((char*)shape->u6C + i * 8 + 4) + j * 0x1c))[9] = (unsigned short)k;
+                        ((K3D_GeoAdjList_*)shape->u6C)[i].adj[j].mat = (unsigned short)k;
                     }
                 }
             }
@@ -1417,7 +1423,7 @@ extern unsigned short lbl_8054DEEE;   // capacity
 extern unsigned short* lbl_8054DEF0;  // node indices
 extern "C" void fn_801452B8(COB* self, COB_tt_Layer* layer, COB_tt_NavNode_* node, COB_tt_Vector3* pos);
 
-// NONMATCHING: 96.6% register allocation (target keeps 0x80 in r18, one more saved register); logic verified
+// NONMATCHING: 96.9% register allocation (target keeps 0x80 in r18, one more saved register); logic verified
 // Inserts dynamic wall idx of a layer in the navigation graph: links every wall node to the visible nodes
 // (wall ray cast + silhouette tests), adds the nodes to the node buffer, then cuts or deletes the links crossed
 // by the wall in every entry it covers, and checks the paths.
@@ -1449,10 +1455,13 @@ extern "C" void fn_8013CCD0(COB* self, COB_tt_Layer* layer, unsigned short idx) 
         fn_801452B8(self, layer, ni, ni->p0);
         if (lbl_8054DEEC + 2 > lbl_8054DEEE) {
             lbl_8054DEEE = lbl_8054DEEE + 10;
+            unsigned short* np;
             if (lbl_8054DEF0 != 0) {
-                lbl_8054DEF0 = (unsigned short*)fn_800404E8(lbl_804A807C, lbl_8054DEF0, lbl_8054DEEE * 2);
+                np = (unsigned short*)fn_800404E8(lbl_804A807C, lbl_8054DEF0, lbl_8054DEEE * 2);
+                lbl_8054DEF0 = np;
             } else {
-                lbl_8054DEF0 = (unsigned short*)fn_8001CBD8(lbl_804A807C, lbl_8054DEEE * 2);
+                np = (unsigned short*)fn_8001CBD8(lbl_804A807C, lbl_8054DEEE * 2);
+                lbl_8054DEF0 = np;
             }
         }
         lbl_8054DEF0[lbl_8054DEEC++] = wall->u1E4[(i + 1) % wall->u150];
@@ -1586,7 +1595,8 @@ extern "C" void fn_8013D23C(COB* self, COB_tt_Layer* layer, unsigned short* coun
                 if (fn_80142268(self, adj->elem[k], adj->tri[k], &((K3D_GeoElem_*)self->shape->p60)[i].normals[j]) == 0 &&
                     (layer == 0 ||
                      fn_8014232C(self, layer, adj->elem[k], adj->tri[k], &((K3D_GeoElem_*)self->shape->p60)[i].normals[j]) != 0)) {
-                    if (*count + 2 > *cap) {
+                    long need = *count + 2;
+                    if (need > *cap) {
                         *cap = *cap + 400;
                         *verts = (unsigned short*)fn_800404E8(lbl_804A807C, *verts, *cap * 2);
                         *ids = (unsigned long*)fn_800404E8(lbl_804A807C, *ids, *cap * 4);
@@ -1601,18 +1611,18 @@ extern "C" void fn_8013D23C(COB* self, COB_tt_Layer* layer, unsigned short* coun
     }
 }
 
-// NONMATCHING: 98.4% register allocation; logic verified
+// NONMATCHING: 98.8% register numbering of the vertex temp and the id temp (r4/r0 swapped); logic verified
 // Chains the border edges collected by fn_8013D23C (vertex pairs v[2e], v[2e+1], edge id per entry) into
 // polylines, in place: each loop is a run of vertices, ids[p] = id of the edge p -> p+1. An edge starting at the
 // chain end is appended; with close != 0 an edge ending at the chain start is prepended; otherwise a new chain
 // starts. (*loops)[l] = first vertex of chain l, (*loops)[*nLoops] = end; the table grows by 50.
 extern "C" void fn_8013D4D8(COB* self, unsigned short n, unsigned short* v, unsigned long* ids,
                             unsigned short* nLoops, unsigned short* cap, unsigned short** loops, long close) {
-    long i;
-    unsigned short w;
-    unsigned long j;
-    unsigned short k;
     unsigned short tv;
+    long i;
+    unsigned short k;
+    unsigned long j;
+    unsigned short w;
     unsigned long tid;
     if (*cap == 0) {
         *cap = 50;
@@ -1693,7 +1703,7 @@ static const float sNL_Pi = 3.1415927f;
 static const float sNL_HalfPi = 1.5707964f;
 static const float sNL_3HalfPi = 4.712389f;
 
-// NONMATCHING: 98.2% register allocation of the loop counters; logic verified block by block
+// NONMATCHING: 98.8% sin/cos asm block: target keeps the angle in f1 and the doubled angle in f8 (ours reuses f1), loop counter regs; logic verified block by block
 // Builds (idx == 0xFFFF: finds or creates) the navigation layer for the current slope limit and actor radius:
 // material masks from the ponderation table, walls from the border edges of the walkable triangles grown by an
 // octagon of the radius (Minkowski sum), one pass for all walkable materials then one per weighted material,
@@ -1808,7 +1818,7 @@ extern "C" long fn_8013D7A4(COB* self, unsigned short idx, float radius) {
         register const float* pc = sNL_Lo;
         for (k = 0; k < 8; k++) {
             register float x = (float)k * 0.7853982f;
-            register double pr, hi, lo, xx;
+            register double hi, lo, pr, xx;
             float sn, co;
             asm {
                 ps_merge00 xx, x, x

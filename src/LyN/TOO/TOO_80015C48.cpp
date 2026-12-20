@@ -99,38 +99,44 @@ extern "C" long fn_80015C88(BVA_PoolRoot* p, unsigned long cap) {
     return 1;
 }
 
-// NONMATCHING: 94.1% register allocation and branch layout in the page scan and page init (logic verified)
-extern "C" BV_AABox* fn_80015D0C(const BV_AABox* src) {
-    BVA_PoolRoot* root = (BVA_PoolRoot*)lbl_8054DB38;
+// Pool allocation of one BV_AABox slot (an inlined helper in the original: the early `return item` of the page scan
+// jumps to the shared `if (item) ctor` tail). Page init: both branches store page->items separately (the ternary
+// form lost the store of the aligned base).
+inline __attribute__((always_inline)) BV_AABox* BVA_Alloc(BVA_PoolRoot* root) {
+    unsigned long align;
+    unsigned long hdr;
+    unsigned long size;
+    BVA_Page* page;
     BV_AABox* item;
     unsigned long i;
     for (i = 0; i < root->count; i++) {
         item = (BV_AABox*)root->pages[i]->po_AllocItem();
-        if (!item) continue;
-        goto found;
+        if (item) return item;
     }
     {
-        unsigned long align = root->align;
+        align = root->align;
         unsigned long r6 = 16 % align;
         unsigned long pad = r6 ? align - r6 : 0;
-        unsigned long hdr = 16 + pad;
-        unsigned long size = hdr + root->perPage * 0x28;
+        hdr = 16 + pad;
+        size = hdr + root->perPage * 0x28;
         unsigned long* tbl = fn_802CC540(0);
         char* heap = lbl_804A807C;
         unsigned long idx;
         if (tbl) idx = tbl[*(unsigned long*)(heap + 0x388)];
         else idx = 0;
         char* rec = heap + idx * 0x2C;
-        BVA_Page* page = (BVA_Page*)fn_800401B0(heap, size, align, *(long*)(rec + 0x3C));
+        page = (BVA_Page*)fn_800401B0(heap, size, align, *(long*)(rec + 0x3C));
         if (page) {
             unsigned long perPage = root->perPage;
             page->freeHead = 0;
             page->capacity = perPage;
             page->used = 0;
             char* base = (char*)page + hdr;
-            page->items = base ? base : (char*)page + 0x10;
+            if (base) page->items = base;
+            else page->items = (char*)page + 0x10;
+            unsigned long k;
             char* e = page->items;
-            for (unsigned long k = 0; k < perPage - 1; k++) {
+            for (k = 0; k < perPage - 1; k++) {
                 *(unsigned long*)e = k + 1;
                 e += 0x28;
             }
@@ -153,7 +159,12 @@ extern "C" BV_AABox* fn_80015D0C(const BV_AABox* src) {
         unsigned long last = root->count - 1;
         item = (BV_AABox*)root->pages[last]->po_AllocItem();
     }
-found:
+    return item;
+}
+
+// NONMATCHING: 97.9% saved registers: src and the page-scan offset are r30/r29 here, r29/r30 in the target
+extern "C" BV_AABox* fn_80015D0C(const BV_AABox* src) {
+    BV_AABox* item = BVA_Alloc((BVA_PoolRoot*)lbl_8054DB38);
     if (item) item = (BV_AABox*)__ct__8BV_AABoxFRC8BV_AABox(item, src);
     return item;
 }
@@ -331,7 +342,6 @@ bool BV_AABox::b_Intersect(const MTH_tt_TrMatrix&, const MTH_tt_Box& box) const 
     return true;
 }
 
-// NONMATCHING: 99.4% vtable call loads through r6 instead of r12 (logic verified)
 bool BV_AABox::b_Intersect(const MTH_tt_TrMatrix&, const MTH_tt_Sphere& s) const {
     MTH_tt_Box tmp;
     ((const BV_Virt*)this)->ToOOBox(tmp);

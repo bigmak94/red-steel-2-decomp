@@ -136,7 +136,6 @@ public:
 
 // ---- construction / destruction ----
 
-// NONMATCHING: 99.9% register allocation of the container init; logic matches
 extern "C" TXT* __ct__3TXTFv(TXT* self) {
     fn_80120F20(self);
     self->vt = lbl_8044CD88;
@@ -145,8 +144,8 @@ extern "C" TXT* __ct__3TXTFv(TXT* self) {
     self->s0a = 8;
     self->txgCount = 0;
     self->txgs = 0;
-    self->txds = 0;
     self->txdCount = 0;
+    self->txds = 0;
     fn_800258C0(&self->c4c, 4, 10, 0);
     fn_800258C0(&self->c30, 4, 10, 0);
     return self;
@@ -169,15 +168,21 @@ TXT* TXT::po_GetNewInstance(OBJ* owner, MDF* mdf) {
 }
 
 // virtual slot 8 of the object at lbl_8054E004
-static inline void TXT_VCall8(void* obj, unsigned long arg) {
-    ((void (*)(void*, unsigned long))((void**)(*(void**)obj))[8])(obj, arg);
-}
+class TXT_VDelete_ {                                    // first virtual slot (vtable +8): deleting destructor
+public:
+    virtual void Delete(short del);
+};
+class TXT_Releaser_ {
+public:
+    virtual void f0(); virtual void f1(); virtual void f2(); virtual void f3();
+    virtual void f4(); virtual void f5(); virtual void Release(unsigned long id);
+};
 
-// NONMATCHING: 97.1% the handle is reloaded after the vtable load in the target; logic matches
+// (the handle is read again for the call: the volatile read stops the compiler reusing the first load)
 void TXT::DestroySpecId(TXT_tt_TextIDSpec_* s) {
     long ok = 0;
     if (s->h8 != 0 && s->h8 != 0xFFFFFFFF) ok = 1;
-    if (ok) TXT_VCall8(lbl_8054E004, s->h8);
+    if (ok) ((TXT_Releaser_*)lbl_8054E004)->Release(*(volatile unsigned long*)&s->h8);
     void* a = s->p0c;
     s->h8 = 0;
     if (a) fn_80193BA8(a);
@@ -237,7 +242,6 @@ void TXT::DestroyTxd(TXT_tt_DialogDescriptor_* d) {
     }
 }
 
-// NONMATCHING: 98.3% register allocation in the list-removal loop; logic matches
 void TXT::Destroy(unsigned long a, unsigned long b) {
     if (b == 0) {
         if (this->txgs) {
@@ -272,7 +276,7 @@ void TXT::Destroy(unsigned long a, unsigned long b) {
         }
         fn_80120F5C(this, a, b);
         if (a != 0 && this != 0) {
-            ((void (*)(void*, short))((void**)(*(void**)this))[2])(this, 1);
+            ((TXT_VDelete_*)this)->Delete(1);
         }
     }
 }
@@ -288,10 +292,9 @@ extern "C" TXT* __dt__3TXTFv(TXT* self, short del) {
 
 // ---- lookups ----
 
-// NONMATCHING: 93.1% loop index copy scheduled differently; logic matches
 extern "C" long fn_800FE620(TXT_tt_TextLang_* g, unsigned long index) {
-    unsigned long i = 0;
-    lbl_8054DE60 = i;
+    unsigned long i;
+    lbl_8054DE60 = i = 0;
     while (i < g->count) {
         if (i == index) return g->entries[i].id;
         i++;
@@ -335,15 +338,14 @@ TXT_tt_LangEntry_* TXT::pt_IDToTextID(unsigned long id, TXT_tt_TextLang_* lang) 
     return 0;
 }
 
-// NONMATCHING: 95.6% wide-string address and empty-string branch order differ slightly
 wchar_t* TXT::pwz_EvalToWString(TXT_tt_TextEval_* ev) {
     LOA_Rec_* rec = LOA_pt_KeySearchAddress(ev->key, 0);
     if (rec == 0) return 0;
     TXT_tt_TextLang_* lang = rec->lang;
     TXT_tt_TextIDSpec_* spec = pt_IDToTextIDSpec(ev->id, lang);
     if (spec == 0) return 0;
-    long idx = spec->wIndex;
-    if (idx == -1) return &lbl_8054FA38;
+    unsigned long idx = spec->wIndex;
+    if (idx == 0xFFFFFFFF) return &lbl_8054FA38;
     if (lang->txl) return (wchar_t*)(lang->txl->wstr + idx);
     return &lbl_8054FA38;
 }
@@ -390,9 +392,8 @@ extern "C" long fn_800FE9BC() {
     }
 }
 
-// NONMATCHING: 97.8% loop counter register and branch layout; logic matches
 void TXT::SetCurrentLang(char* name) {
-    long i = 0;
+    unsigned long i = 0;
     while (i < 0x20) {
         if (STD_strncmpi(lbl_8044CCE0[i], name, 2) == 0) {
             fn_800FE984(i);
@@ -407,18 +408,18 @@ void TXT::ForceCurrentLang(unsigned long lang) {
     lbl_8054D170 = lang;
 }
 
-// NONMATCHING: 99.1% register allocation in the item loops; logic matches
 void TXT::Reinit() {
+    unsigned long i;
     fn_801210A4(this);
-    for (unsigned long i = 0; i < lbl_8054DE54; i++) {
+    for (i = 0; i < lbl_8054DE54; i++) {
         __dt__Q23TXT12DIAL_ContextFv(lbl_8054DE50[i], 1);
     }
-    for (unsigned long i = 0; i < this->txdCount; i++) {
+    for (i = 0; i < this->txdCount; i++) {
         TXT_tt_DialogDescriptor_* d = this->txds[i];
         if (d) {
             for (unsigned long j = 0; j < d->count4; j++) {
-                TXT_tt_DialogItem_* it = &d->items[j];
-                if ((it->flags & 0x1000) && (it->flags & 0x80000)) HistoryResetItem(it->id);
+                unsigned long fl = d->items[j].flags;
+                if ((fl & 0x1000) && (fl & 0x80000)) HistoryResetItem(d->items[j].id);
             }
         }
     }

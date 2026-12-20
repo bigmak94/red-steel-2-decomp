@@ -83,10 +83,12 @@ extern "C" char* fn_80101C38(char* pc, MTH_tt_Box* box, unsigned long flags) {
     return pc + 4;
 }
 
-// NONMATCHING: 99% b_GetAABox box/flags are read uninitialized (the script does not set them); logic matches
+// Exact match. b_GetAABox gets box/flags uninitialized (the original passes whatever r4/r5 hold: an engine bug, kept on purpose).
 extern "C" char* fn_80101C78(char* pc) {
-    long n = fn_8007E2C0();
-    void* p = fn_8007E2EC();
+    void* p;
+    long n;
+    n = fn_8007E2C0();
+    p = fn_8007E2EC();
     MTH_tt_Box* box;                                     // not set by the script: the target passes what r4/r5 hold
     unsigned long flags;
     void* h = ((TBO*)p)->b_GetAABox(box, flags);
@@ -101,14 +103,16 @@ extern "C" char* fn_80101CC8(char* pc) {
 
 
 // Walks every object in the universe list and its modifiers of type 8; returns the first non-zero result.
-// NONMATCHING: 98% register allocation of the loop variables (logic matches)
 extern "C" long fn_80101CFC(long* self, void* arg2) {
-    long r26 = 0;
     unsigned long i;
+    OBJ* obj;
+    unsigned long m;
+    long r26;
+    r26 = 0;
     for (i = 0; i < ((TXG_UNI2_*)lbl_8054DD84)->count; i++) {
-        OBJ* obj = *(OBJ**)(((TXG_UNI2_*)lbl_8054DD84)->objs + i * ((TXG_UNI2_*)lbl_8054DD84)->stride);
+        obj = *(OBJ**)(((TXG_UNI2_*)lbl_8054DD84)->objs + i * ((TXG_UNI2_*)lbl_8054DD84)->stride);
         if (!obj) continue;
-        unsigned long m = obj->u32_ModifierFindByType(8, 0xFFFFFFFF);
+        m = obj->u32_ModifierFindByType(8, 0xFFFFFFFF);
         while (m != 0xFFFFFFFF) {
             r26 = fn_800FC5D4(*(void**)(obj->arr2c + m * obj->stride30), *self, arg2, 4);
             if (r26) { i = ((TXG_UNI2_*)lbl_8054DD84)->count + 1; break; }
@@ -124,13 +128,13 @@ extern "C" char* fn_80101DDC(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 99.5% register/stack allocation (logic matches)
 extern "C" char* fn_80101E20(char* pc) {
+    void* b;
     TXG_CURSOR_RESOLVE();
     char* rec = (char*)((TXG_CTX_*)lbl_8054DDF0)->cur;
     ((TXG_CTX_*)lbl_8054DDF0)->cur = ((TXG_CTX_*)lbl_8054DDF0)->next;
     long a = fn_8007E2C0();
-    void* b = fn_8007E2EC();
+    b = fn_8007E2EC();
     void* c = fn_8007E2EC();
     fn_8007E434(fn_800FC5D4(rec, *(long*)c, b, a));
     return pc + 4;
@@ -220,13 +224,14 @@ extern "C" void fn_80102340(void* self, long, long a, long b, long* out) {
     }
 }
 
-// NONMATCHING: 99.7% register allocation (logic matches)
 extern "C" char* fn_801023FC(char* pc) {
     TXG_CURSOR_RESOLVE();
     char* rec = (char*)((TXG_CTX_*)lbl_8054DDF0)->cur;
     ((TXG_CTX_*)lbl_8054DDF0)->cur = ((TXG_CTX_*)lbl_8054DDF0)->next;
-    long p1 = fn_8007E2C0();
-    long p2 = fn_8007E2C0();
+    long p2;
+    long p1;
+    p1 = fn_8007E2C0();
+    p2 = fn_8007E2C0();
     long p3 = fn_8007E2C0();
     long tmp[2];
     fn_80102340(rec, p3, p2, p1, tmp);

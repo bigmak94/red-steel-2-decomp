@@ -20,6 +20,18 @@ public:
 
 // SNF layout (raw offsets): 0x00 vptr, 0x08 record count (u16), 0x20 flags, 0x24 ZON_Zon*, 0x28 sound key,
 // 0x2C float, records of stride 0x90 at self + i*0x90: 0x30 handle, 0x34 loader out, 0x4C type (u16), 0x4E value (u16), 0x58 ptr table.
+struct SNF_Slot_ {                       // 0x90 bytes per layer, slots start at the object base (the vptr overlaps slot 0)
+    char p0[0x30];
+    unsigned long handle;                // 0x30
+    char out[0x58 - 0x34];               // 0x34 loader output
+    unsigned long* tbl;                  // 0x58
+    char p5c[0x90 - 0x5c];
+};
+struct SNF_Mem_ { SNF_Slot_ slots[2]; };
+struct ZON_Rec_ { unsigned long nA; void* A; unsigned long nB; void* B; unsigned long bound; };   // 0x14 bytes per layer
+struct ZON_Mem_ { ZON_Rec_ recs[2]; };
+#define SNF_MEM(s) ((SNF_Mem_*)(s))
+#define SNF_ZON(s) (*(ZON_Mem_**)((char*)(s) + 0x24))
 class SNF {
 public:
     virtual void fv0(long flag);         // vtable slot 0 (deleting destructor; called with 1 on load failure)
@@ -65,6 +77,13 @@ extern "C" void fn_8017AF38(unsigned long v);
 extern "C" unsigned long fn_802A61DC(float v);     // float -> unsigned runtime helper
 extern "C" unsigned long fn_80076DE4(void* u, char* list, unsigned short hi, unsigned long lo);
 
+// Engine heap allocation with the owner of the current thread's table (forced inline: the target expands it in the loop).
+static inline __attribute__((always_inline)) void* SNF_HeapAlloc(unsigned long size) {
+    unsigned long* t = fn_802CC540(0);
+    unsigned long k = (t != 0) ? t[*(unsigned long*)(lbl_804A807C + 0x388)] : 0;
+    return fn_800400DC(lbl_804A807C, size, *(void**)(lbl_804A807C + k * 0x2C + 0x3C));
+}
+
 // Packet natives (defined below).
 extern "C" char* fn_80125764(char* pc);
 extern "C" char* fn_80125ABC(char* pc);
@@ -96,15 +115,20 @@ extern "C" char* fn_80126A38(char* pc);
 extern "C" char* fn_80126084(char* pc);
 
 // ---------------------------------------------------------------- SNF loader
-// NONMATCHING: 90% 8 bytes short: register allocation in the loader and the branch layout of the n == 0 test (logic verified)
+// NONMATCHING: 96.8% same instructions; the engine-heap address is hoisted into saved registers (the target keeps only its lis), which shifts the register numbers (logic verified)
 SNF* SNF::p_Callback_LoadSNF(LOA_tt_Ref* ref) {
     unsigned char* cur;
     unsigned long sz8;
+    unsigned long n;
+    unsigned long j;
+    SNF* self;
+    unsigned long i;
+    unsigned long k;
     cur = fn_8003101C(lbl_8054DD80, ref, &sz8, 0, 0, -1);
     if (cur == 0) {
         return 0;
     }
-    SNF* self = spo_GetNewSNFInstance(ref->f8, 0);
+    self = spo_GetNewSNFInstance(ref->f8, 0);
     cur = fn_801216E8(self, cur, ref->f4);
     if (cur == 0) {
         if (self != 0) {
@@ -112,10 +136,8 @@ SNF* SNF::p_Callback_LoadSNF(LOA_tt_Ref* ref) {
         }
         return 0;
     }
-    unsigned long n = *(unsigned short*)((char*)self + 0x8);
-    if (n == 0) {
-        n = fn_8002CCDC(&cur, 2, 0, 0);
-    }
+    n = *(unsigned short*)((char*)self + 0x8);
+    n = n ? n : fn_8002CCDC(&cur, 2, 0, 0);
     cur = ((ZON_Zon*)*(char**)((char*)self + 0x24))->p_LoadFromBuffer(cur);
     if (cur == 0) {
         fn_800403C4(lbl_804A807C, *(void**)((char*)self + 0x24));
@@ -128,44 +150,28 @@ SNF* SNF::p_Callback_LoadSNF(LOA_tt_Ref* ref) {
     if (*(unsigned long*)((char*)self + 0x28) == 0) {
         fn_8006D598(lbl_80427528, 0);
     }
-    unsigned long i = 0;
-    long off = 0;
-    do {
-        char* rec = (char*)self + off;
-        *(unsigned long*)(rec + 0x30) = fn_8002CCDC(&cur, 2, 0, 0);
-        if (*(unsigned long*)(rec + 0x30) != 0) {
-            fn_800312A4((void*)*(unsigned long*)(rec + 0x30), rec + 0x34, (void*)fn_801D0A18, 0, 0);
+    for (i = 0; i < 2; i++) {
+        SNF_MEM(self)->slots[i].handle = fn_8002CCDC(&cur, 2, 0, 0);
+        if (SNF_MEM(self)->slots[i].handle != 0) {
+            fn_800312A4((void*)SNF_MEM(self)->slots[i].handle, SNF_MEM(self)->slots[i].out, (void*)fn_801D0A18, 0, 0);
         }
         if (n < 2) {
             break;
         }
-        i++;
-        off += 0x90;
-    } while (i < 2);
+    }
     if (n >= 1) {
         *(float*)((char*)self + 0x2c) = fn_8002CE54(&cur, 2, 0);
     }
     if (n >= 3) {
-        unsigned long j = 0;
-        long o90 = 0;
-        long o14 = 0;
-        do {
-            char* zr = *(char**)((char*)self + 0x24) + o14;
-            if (*(unsigned long*)(zr + 0x8) != 0) {
-                unsigned long size = *(unsigned long*)(zr + 0x8) * 4;
-                unsigned long* tbl = fn_802CC540(0);
-                unsigned long idx = tbl != 0 ? tbl[*(unsigned long*)(lbl_804A807C + 0x388)] : 0;
-                void* user = *(void**)(lbl_804A807C + idx * 0x2c + 0x3c);
-                char* rec = (char*)self + o90;
-                *(void**)(rec + 0x58) = fn_800400DC(lbl_804A807C, size, user);
-                for (unsigned long k = 0; k < *(unsigned long*)(*(char**)((char*)self + 0x24) + o14 + 0x8); k++) {
-                    ((unsigned long*)*(void**)(rec + 0x58))[k] = fn_8002CCDC(&cur, 2, 0, 0);
+        for (j = 0; j < 2; j++) {
+            if (SNF_ZON(self)->recs[j].nB != 0) {
+                unsigned long size = SNF_ZON(self)->recs[j].nB * 4;
+                SNF_MEM(self)->slots[j].tbl = (unsigned long*)SNF_HeapAlloc(size);
+                for (k = 0; k < SNF_ZON(self)->recs[j].nB; k++) {
+                    SNF_MEM(self)->slots[j].tbl[k] = fn_8002CCDC(&cur, 2, 0, 0);
                 }
             }
-            j++;
-            o90 += 0x90;
-            o14 += 0x14;
-        } while (j < 2);
+        }
     } else {
         self->SortBind();
     }
