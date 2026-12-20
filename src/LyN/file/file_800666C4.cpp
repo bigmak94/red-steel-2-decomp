@@ -10,9 +10,32 @@ extern char lbl_804A807C[0x10];          // engine heap (fn_80007368 / fn_800400
 extern char lbl_8054F4C0;                // NAND directory string (small data)
 extern char lbl_8054F4C8;                // NAND file name format (small data)
 
-// virtual data source at +0x04 of the preloader; its slots are reached with raw offsets (8 + 4 * index)
+// virtual data source at +0x04 of the preloader; slot at byte offset 8 + 4 * index (0x60 = index 22, 0x64 = 23)
 struct LOA_DataSource {
     virtual void v0();
+    virtual void v1();
+    virtual void v2();
+    virtual void v3();
+    virtual void v4();
+    virtual void v5();
+    virtual void v6();
+    virtual void v7();
+    virtual void v8();
+    virtual void v9();
+    virtual void v10();
+    virtual void v11();
+    virtual void v12();
+    virtual void v13();
+    virtual void v14();
+    virtual void v15();
+    virtual void v16();
+    virtual void v17();
+    virtual void v18();
+    virtual void v19();
+    virtual void v20();
+    virtual void v21();
+    virtual long ReadDVD(unsigned long a, char* buf, unsigned long off, unsigned long len, unsigned long arg, unsigned long hdr);
+    virtual long ReadCallback(unsigned long a, char* buf, unsigned long off, unsigned long len, void* cb, unsigned long cbArg, unsigned long hdr);
 };
 
 class LOA_NANDPreloading;
@@ -127,16 +150,11 @@ extern "C" void fn_802CAE60(void* p);
 extern "C" void fn_802CAED0(void* p);
 extern "C" LOA_PreloadFileInfo* fn_80067428(void* self, unsigned long a, unsigned long b);
 
-// the virtual slot at byte offset off of a source object (slot = 8 + 4 * index, vptr at +0)
-inline void* LOA_SourceSlot(void* obj, unsigned long off) {
-    return *(void**)((char*)*(void**)obj + off);
-}
-
 // 800666C4: frees every item of the pending list, last first
-// NONMATCHING: 96% an extra count reload before the free call
+// (the volatile read keeps the count load of the body separate from the loop test, like the original)
 extern "C" void fn_800666C4(LOA_NANDPreloading* self) {
     while (self->list320.count != 0) {
-        unsigned long n = self->list320.count;
+        unsigned long n = *(volatile unsigned long*)&self->list320.count;
         LOA_PreloadFileInfo* p = self->list320.data[n - 1];
         if (n != 0) {
             fn_800661E4(&self->list320, n - 1);
@@ -147,51 +165,50 @@ extern "C" void fn_800666C4(LOA_NANDPreloading* self) {
 
 // 80066734: opens the NAND file of a load item, seeks to e and reads f bytes (rounded up to 32) into c.
 // When g != 0 the first g bytes of c are kept in a heap copy and put back in front of the data.
-// NONMATCHING: 91% argument-to-stack and register copy order around the header buffer
 extern "C" long fn_80066734(void* a, unsigned long b, char* c, unsigned long d, unsigned long e,
                             unsigned long f, unsigned long g) {
     char buf[0x10];
-    char file[0x80];
-    char* tmp = 0;
+    char file[0x8C];
+    char* tmp;
     LOA_PreloadFileInfo* h = fn_80067428(a, b, d);
-    if (h == 0) {
-        return 0;
-    }
-    if (NANDChangeDir(&lbl_8054F4C0) != 0) {
-        return 0;
-    }
-    fn_8003C590(buf, &lbl_8054F4C8, h->key);
-    if (NANDOpen(buf, file, 1) != 0) {
-        return 0;
-    }
-    if (NANDSeek(file, e, 0) != (long)e) {
-        NANDClose(file);
-        return 0;
-    }
-    if (g != 0) {
-        tmp = (char*)fn_80040290(lbl_804A807C, g);
-        memcpy(tmp, c, g);
-    }
-    unsigned long m = f & 31;
-    unsigned long pad = (m != 0) ? 32 - m : 0;
-    if (fn_802BE6A0(file, c, f + pad) < (long)f) {
-        NANDClose(file);
-        if (g != 0 && tmp != 0) {
+    if (h != 0) {
+        if (NANDChangeDir(&lbl_8054F4C0) != 0) {
+            return 0;
+        }
+        fn_8003C590(buf, &lbl_8054F4C8, h->key);
+        if (NANDOpen(buf, file, 1) != 0) {
+            return 0;
+        }
+        unsigned long sk = NANDSeek(file, e, 0);
+        if (sk != e) {
+            NANDClose(file);
+            return 0;
+        }
+        if (g != 0) {
+            tmp = (char*)fn_80040290(lbl_804A807C, g);
+            memcpy(tmp, c, g);
+        }
+        unsigned long m = f & 31;
+        unsigned long pad = (m != 0) ? 32 - m : 0;
+        if ((unsigned long)fn_802BE6A0(file, c, f + pad) < f) {
+            NANDClose(file);
+            if (g != 0 && tmp != 0) {
+                fn_80040488(lbl_804A807C, tmp);
+            }
+            return 0;
+        }
+        if (g != 0) {
+            fn_802AB9F8(c + g, c, f);
+            memcpy(c, tmp, g);
             fn_80040488(lbl_804A807C, tmp);
         }
-        return 0;
+        NANDClose(file);
+        return 1;
     }
-    if (g != 0) {
-        fn_802AB9F8(c + g, c, f);
-        memcpy(c, tmp, g);
-        fn_80040488(lbl_804A807C, tmp);
-    }
-    NANDClose(file);
-    return 1;
+    return 0;
 }
 
 // 800668C0: starts a DVD-backed load (flag 1 selects slot 0x60 when the read is run)
-// NONMATCHING: 91% failure exits are one shared li r3,0 in the target, not separate blocks
 extern "C" long fn_800668C0(LOA_NANDPreloading* self, unsigned long p4, unsigned long p5, char* p6,
                             unsigned long p7, unsigned long p8, unsigned long p9, void* p10, unsigned long s1) {
     if (self->f1A0 == 0) {
@@ -205,19 +222,20 @@ extern "C" long fn_800668C0(LOA_NANDPreloading* self, unsigned long p4, unsigned
             self->f1C0 = p9;
             self->f1C8 = p8;
             self->f1B4 = 1;
-            if (fn_802C0220(&lbl_8054F4C0, Loading_Callback_NANDChangeDir_End, self->block264) == 0) {
-                self->f350 = (unsigned long)p10;
-                fn_802CAE60(p10);
-                return 1;
+            if (fn_802C0220(&lbl_8054F4C0, Loading_Callback_NANDChangeDir_End, self->block264) != 0) {
+                self->f1A0 = 0;
+                return 0;
             }
-            self->f1A0 = 0;
+            self->f350 = (unsigned long)p10;
+            fn_802CAE60(p10);
+            return 1;
         }
+        return 0;
     }
     return 0;
 }
 
 // 80066990: the same start for a non-DVD source (flag 0 selects slot 0x64 when the read is run)
-// NONMATCHING: 90% failure exits are one shared li r3,0 in the target, not separate blocks
 extern "C" long fn_80066990(LOA_NANDPreloading* self, unsigned long p4, unsigned long p5, char* p6,
                             unsigned long p7, unsigned long p8, unsigned long p9, LOA_NANDPreloading::Callback2 p10,
                             unsigned long s1, unsigned long s2) {
@@ -226,7 +244,6 @@ extern "C" long fn_80066990(LOA_NANDPreloading* self, unsigned long p4, unsigned
         if (h != 0) {
             self->f1D4 = h;
             self->f1A0 = 1;
-            self->f1B4 = 0;
             self->f1B8 = p4;
             self->f1D0 = p6;
             self->f354 = p10;
@@ -234,11 +251,14 @@ extern "C" long fn_80066990(LOA_NANDPreloading* self, unsigned long p4, unsigned
             self->f1BC = s2;
             self->f1C0 = p9;
             self->f1C8 = p8;
-            if (fn_802C0220(&lbl_8054F4C0, Loading_Callback_NANDChangeDir_End, self->block264) == 0) {
-                return 1;
+            self->f1B4 = 0;
+            if (fn_802C0220(&lbl_8054F4C0, Loading_Callback_NANDChangeDir_End, self->block264) != 0) {
+                self->f1A0 = 0;
+                return 0;
             }
-            self->f1A0 = 0;
+            return 1;
         }
+        return 0;
     }
     return 0;
 }
@@ -267,22 +287,21 @@ void LOA_NANDPreloading::Loading_NANDOpen_End(long r) {
     }
 }
 
-// NONMATCHING: 99% the seek compare branch layout
 // 80066B48: the seek finished at the stored offset (1B0) or elsewhere (failed, 1A8)
 void LOA_NANDPreloading::Loading_NANDSeek_End(long r) {
-    if ((unsigned long)r != f1C8) {
-        f1A8 = 1;
-    } else {
+    if ((unsigned long)r == f1C8) {
         f1B0 = 1;
+    } else {
+        f1A8 = 1;
     }
 }
 
-// NONMATCHING: 94% register choice for the heap pointer and the read length
 // 80066B6C: allocates the header copy, reads the chunk into the destination buffer
 void LOA_NANDPreloading::Loading_NANDSeek_End_Do() {
-    if (f1BC != 0) {
+    unsigned long n = f1BC;
+    if (n != 0) {
         char* hp = fn_80007368(lbl_804A807C);
-        f1CC = (char*)fn_800400DC(lbl_804A807C, f1BC, *(unsigned long*)(hp + 0x24));
+        f1CC = (char*)fn_800400DC(lbl_804A807C, n, *(unsigned long*)(hp + 0x24));
         memcpy(f1CC, f1D0, f1BC);
     }
     unsigned long m = f1C0 & 31;
@@ -296,13 +315,12 @@ void LOA_NANDPreloading::Loading_NANDSeek_End_Do() {
     }
 }
 
-// NONMATCHING: 99% comparison operand order
 // 80066C24: the read finished: r below the requested length is a failure
 void LOA_NANDPreloading::Loading_End(long r) {
-    if ((unsigned long)r < f1C0) {
-        f1A8 = 1;
-    } else {
+    if ((unsigned long)r >= f1C0) {
         f1AC = 1;
+    } else {
+        f1A8 = 1;
     }
 }
 
@@ -359,15 +377,12 @@ void LOA_NANDPreloading::Loading_OneFrame() {
     }
 }
 
-// NONMATCHING: 99% the two vtable call sites are scheduled in a different order
 // 80066E1C: starts the read through the source (slot 0x60 with the DVD flag, slot 0x64 otherwise)
 void LOA_NANDPreloading::Loading_LaunchDVDRead() {
     if (f1B4 != 0) {
-        ((long (*)(void*, unsigned long, char*, unsigned long, unsigned long, unsigned long, unsigned long))
-            LOA_SourceSlot(src, 0x60))(src, f1B8, f1D0, f1C8, f1C0, f350, f1BC);
+        src->ReadDVD(f1B8, f1D0, f1C8, f1C0, f350, f1BC);
     } else {
-        ((long (*)(void*, unsigned long, char*, unsigned long, unsigned long, void*, unsigned long, unsigned long))
-            LOA_SourceSlot(src, 0x64))(src, f1B8, f1D0, f1C8, f1C0, (void*)f354, f358, f1BC);
+        src->ReadCallback(f1B8, f1D0, f1C8, f1C0, (void*)f354, f358, f1BC);
     }
     f1D4 = 0;
     f1A0 = 0;
@@ -440,13 +455,12 @@ void TOOvector<T, U, N>::RemoveAt(U i) {
     fn_800661E4(this, count - 1);
 }
 
-// NONMATCHING: 99% branch layout of the state choice
 // 80067140: state 5 when the make-space delete failed, 1 otherwise
 void LOA_NANDPreloading::Preloading_NANDMakeSpace_End(long r) {
-    if (r != 0) {
-        state = 1;
-    } else {
+    if (r == 0) {
         state = 5;
+    } else {
+        state = 1;
     }
 }
 
@@ -463,7 +477,6 @@ void LOA_NANDPreloading::DeleteAskFor(LOA_PreloadFileInfo* p) {
     fn_80066EBC(this, rec);
 }
 
-// NONMATCHING: 92% loop structure and register allocation of the list scan
 // 800671E0: deletes the preloaded file of the current item when it is in one of the lists; 1 when started
 long LOA_NANDPreloading::b_DeletePreloadedFile() {
     for (unsigned long k = 0; k < 3; k++) {
@@ -472,11 +485,11 @@ long LOA_NANDPreloading::b_DeletePreloadedFile() {
             if (e->key == cur->key) {
                 char buf[0x10];
                 fn_8003C590(buf, &lbl_8054F4C8, cur->key);
-                if (fn_802BE500(buf, Preloading_Callback_NANDDelete_End, pad_C4) == 0) {
-                    return 1;
+                if (fn_802BE500(buf, Preloading_Callback_NANDDelete_End, pad_C4) != 0) {
+                    cur = 0;
+                    return 0;
                 }
-                cur = 0;
-                return 0;
+                return 1;
             }
         }
     }

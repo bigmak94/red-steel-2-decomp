@@ -122,7 +122,15 @@ public:
     unsigned long flags40;   // +0x40 (visual instance +0x14 render flags)
     char p44[0x10];
     MTH_tt_TrMatrix mtx;     // +0x54 (rotation at +0x94)
-    char pE4[0x164];         // +0xE4..0x247
+    void* selfE4;            // +0xE4 (points back at the veg)
+    char pE8[0x4];
+    void* ecEC;              // +0xEC
+    char pF0[0xA];
+    unsigned char bFA;       // +0xFA
+    char pFB[0x141];
+    void* o23C;              // +0x23C root object
+    void* u240;              // +0x240
+    long l244;               // +0x244 (-1: none)
     float time;              // +0x248
     float f24C, f250, f254, f258, f25C, f260, f264, f268, f26C, f270, f274, f278, f27C, f280, f284;
     char p288[0x4];          // +0x288
@@ -133,6 +141,10 @@ public:
     char p29C[0xC];
     MTH_tt_Vector3 v2A8;     // +0x2A8
     MTH_tt_Vector3 v2B4;     // +0x2B4
+    unsigned long u2C0;
+    unsigned long u2C4;
+    unsigned long u2C8;
+    unsigned long u2CC;
     void SPGRender(K3D_VegUnit* unit);
     static void VGCallbackGEO(K3D_VegUnit* unit, void* user);
     static void VGCallbackSPG(K3D_VegUnit* unit, void* user);
@@ -153,7 +165,7 @@ extern float lbl_8054DBB8;
 void K3D_veg::UpdateVeg(unsigned long flag)
 {
     if (flag != 0) {
-        float y, z;
+        float z, y;
         time = time + lbl_8054DBB8;
         f24C = f270 * fn_8018D758(time * f26C);
         y = f270 * fn_8018D758(time * f26C);
@@ -200,7 +212,7 @@ static const float sCS_SgnQ2[2] = {1.0f, -1.0f};
 static const float sCS_SgnQ4[2] = {-1.0f, 1.0f};
 
 // Vector copy (x/y pair + z) through an allocated register (MTH_M_VecCopy names f0, which reserves it).
-#define VEG_M_VecCopy2(d, s) { register const float* _s = (const float*)(s); register float* _d = (float*)(d); register float _u, _t; asm { psq_l _t, 0(_s), 0, 0 ; psq_l _u, 8(_s), 1, 0 ; psq_st _t, 0(_d), 0, 0 ; psq_st _u, 8(_d), 1, 0 } }
+#define VEG_M_VecCopy2(d, s) { register float* _d = (float*)(d); register const float* _s = (const float*)(s); register float _u, _t; asm { psq_l _t, 0(_s), 0, 0 ; psq_l _u, 8(_s), 1, 0 ; psq_st _t, 0(_d), 0, 0 ; psq_st _u, 8(_d), 1, 0 } }
 #define VEG_M_VecCopy(d, s) { register const float* _s = (const float*)(s); register float* _d = (float*)(d); register float _t; asm { psq_l _t, 0(_s), 0, 0 ; psq_st _t, 0(_d), 0, 0 ; psq_l _t, 8(_s), 1, 0 ; psq_st _t, 8(_d), 1, 0 } }
 extern MTH_tt_Vector3 lbl_80424200;                                   // (0, 0, 1)
 extern "C" float fn_80016250(float x);                                // fabsf
@@ -382,7 +394,8 @@ void MTH_Matrix33MulTr(MTH_tt_Matrix44* d, const MTH_tt_Matrix44* a, const MTH_t
 // four quad strips (flag bits 0x40/0x400 blade along b, 0x80/0x4000 blade along c, 0x100 twisted blade, 0x200
 // camera-facing sprite). Flag 0x200 uses the camera matrix (fn_802A2B1C of K3D+0x5DC) in the veg's local frame:
 // a VR port must feed the eye/head camera here.
-// NONMATCHING: 97.7% logic verified block by block; GPR/FPR numbering differs (1/255 constant and the int->float magic swap registers)
+// NONMATCHING: 98.9% logic verified block by block; the target keeps nz = 0 in its own `li` (ours shares it with the count = 0 store, 8 bytes
+// shorter) and numbers the loop-invariant 1/255 / int->float magic constants and the asm pointer registers differently
 void K3D_VegUnit::SPGUpdate(K3D_veg* veg, unsigned long flag)
 {
     unsigned long nz;
@@ -423,8 +436,9 @@ void K3D_VegUnit::SPGUpdate(K3D_veg* veg, unsigned long flag)
         MTH_Matrix33MulTr(&cam, m, (MTH_tt_Vector3*)((char*)m + 0x30), &inv);
     }
 
-    float k = 0.003921569f;
     for (unsigned long i = 0; i < nGizmos; i++) {
+        float k = 0.003921569f;
+        float twist;
         K3D_VertexGizmo* gz = &gizmos[i];
         float size = fE4;
         if (flags & 0x8) size *= (float)gz->size * k;
@@ -432,7 +446,7 @@ void K3D_VegUnit::SPGUpdate(K3D_veg* veg, unsigned long flag)
         if (gz->bend != 0 && (flags & 0x4)) size = bend * f100 + size;
         MTH_Vec3UncompressNormal(&n, gz->normal);
         MTH_Vec3NormalizeEqual(&n);
-        float twist = SPG_ComputePointVectors(veg, this, gz, n, B, C, D, E, F, bend, nz, zones);
+        twist = SPG_ComputePointVectors(veg, this, gz, n, B, C, D, E, F, bend, nz, zones);
 
         if (flags & 0x40) {
             MTH_Vec3AddScale(&p0, &gz->pos, &F, size * fEC + fE8);
@@ -541,12 +555,11 @@ extern "C" void fn_80245AD0(unsigned long* src, SPGRange_* r, unsigned long* out
 }
 
 // Decodes a packed normal (three 8-bit components) into floats in [-1, 1).
-// NONMATCHING: 98.4% fmsubs operand order differs
 void MTH_Vec3UncompressNormal(MTH_tt_Vector3* v, unsigned long n)
 {
-    v->x = (float)(n & 0xFF) * 0.0078125f - 1.0f;
-    v->y = (float)((n >> 8) & 0xFF) * 0.0078125f - 1.0f;
-    v->z = (float)((n >> 16) & 0xFF) * 0.0078125f - 1.0f;
+    v->x = (float)(n & 0xFF) / 128.0f - 1.0f;
+    v->y = (float)((n >> 8) & 0xFF) / 128.0f - 1.0f;
+    v->z = (float)((n >> 16) & 0xFF) / 128.0f - 1.0f;
 }
 
 // NONMATCHING: 93.1% scheduling and register allocation differ
@@ -578,6 +591,25 @@ public:
     virtual void v5();
     virtual void v6();               // +0x20
     virtual void v7();               // +0x24 release
+    virtual void v8();
+    virtual void v9(void* vi, long z);   // +0x2C
+};
+// Same slots, called through a volatile object (the vptr is re-read from memory after being stored).
+class VegVolObj_ {
+public:
+    virtual void v0() volatile;
+    virtual void v1() volatile;
+    virtual void v2() volatile;
+    virtual void v3() volatile;
+    virtual void v4() volatile;
+    virtual void v5() volatile;
+    virtual void v6() volatile;
+    virtual void v7() volatile;      // +0x24 release
+};
+// Object released with `delete` (virtual deleting destructor in slot 0x08).
+class VegDel_ {
+public:
+    virtual ~VegDel_();
 };
 
 extern "C" void* memcpy(void* d, const void* s, unsigned long n);
@@ -671,7 +703,7 @@ void MTH_Matrix44RotateAroundGlobalZAxis(MTH_tt_Matrix44* m, float a);
 // Vegetation drawn as geometry instances: render state from the veg's visual instance, then one K3D_MeshList
 // instance (3x4 matrix scaled by the point size, plus a color) per point. The point frame is the identity, or
 // built from the packed normal (flag 0x10), twisted around Z by the random twist angle (flag 1).
-// NONMATCHING: 96.5% logic verified block by block; GPR/FPR numbering differs
+// NONMATCHING: 98.3% logic verified block by block; GPR/FPR numbering differs (1/255 constant vs int->float magic, asm pointer registers)
 void K3D_veg::VGCallbackGEO(K3D_VegUnit* unit, void* user)
 {
     MTH_tt_Vector3 n;          // 0x08
@@ -703,8 +735,9 @@ void K3D_veg::VGCallbackGEO(K3D_VegUnit* unit, void* user)
         unit->u20 = 0;
     }
     unsigned long* tbl = fn_802CC540(0);
-    void* mem = fn_800400DC(lbl_804A807C, 0x44,
-                            *(void**)(lbl_804A807C + (tbl ? tbl[*(unsigned long*)(lbl_804A807C + 0x388)] : 0) * 0x2C + 0x3C));
+    char* heap = lbl_804A807C;
+    unsigned long own = (tbl != 0) ? tbl[*(unsigned long*)(heap + 0x388)] : 0;
+    void* mem = fn_800400DC(heap, 0x44, *(void**)(heap + own * 0x2C + 0x3C));
     if (mem != 0) mem = __ct__12K3D_MeshListFv(mem);
     unit->u20 = mem;
     ((K3D_MeshList*)mem)->Init(unit->nGizmos,
@@ -714,8 +747,8 @@ void K3D_veg::VGCallbackGEO(K3D_VegUnit* unit, void* user)
     if (ml == 0) return;
     K3D_VegInstance_* inst = *(K3D_VegInstance_**)(ml + 0x28);
     if (inst == 0) return;
-    float k = 0.003921569f;
     for (unsigned long i = 0; i < unit->nGizmos; i++, inst++) {
+        float k = 0.003921569f;
         K3D_VertexGizmo* gz = &unit->gizmos[i];
         float size = unit->fE4;
         if (unit->flags & 0x8) size *= (float)gz->size * k;
@@ -811,19 +844,17 @@ void SPGAddVertex(K3D_VegUnit* unit, MTH_tt_Vector3* v1, MTH_tt_Vector3* v2, MTH
 }
 
 // Index buffer set element refs: 4 (index, vertex) pairs, 16-byte stride, the refs are 16-bit.
-struct K3D_IndexBufferSet { char p0[0x8]; char* elements; };
-// NONMATCHING: 93.7% loop body scheduling differs
+struct K3D_IndexBufferElem { char p0[4]; unsigned short ref0; unsigned short ref1; char p8[8]; };
+struct K3D_IndexBufferSet { char p0[0x8]; K3D_IndexBufferElem* elements; };
 void SPGSetElementRefData(K3D_IndexBufferSet* set, unsigned long* refs, unsigned long scale)
 {
     unsigned long acc = 0;
-    unsigned long dst = 0;
     for (int i = 0; i < 4; i++) {
-        unsigned long w = refs[i] * scale;
-        char* e = set->elements + dst;
-        *(unsigned short*)(e + 4) = (unsigned short)acc;
-        dst += 0x10;
+        unsigned long w = scale * refs[i];
+        K3D_IndexBufferElem* e = &set->elements[i];
+        e->ref0 = (unsigned short)acc;
         w <<= 2;
-        *(unsigned short*)(e + 6) = (unsigned short)w;
+        e->ref1 = (unsigned short)w;
         acc += w;
     }
 }
@@ -849,10 +880,11 @@ extern "C" void fn_800D196C(const char* fmt, ...);             // error report
 // blade, sprite), index buffers (8-bit indices below 255 vertices, else 16-bit; position, UV, normal and color
 // sets), the static vertex buffer (positions, 4 UVs, then one normal per point) and the index data.
 // Returns 0 when there is nothing to draw or more than 40000 vertices.
-// NONMATCHING: 96.1% logic verified block by block; GPR numbering of the index-fill loops differs
+// NONMATCHING: 96.2% logic verified block by block; GPR numbering of the index-fill loops differs (target keeps the four index pointers in r7-r10)
 extern "C" long fn_802465FC(K3D_VegUnit* unit, char* gen, K3D_VertexFormat* fmtv)
 {
     unsigned long counts[4];
+    unsigned long *d0, *d1, *d2, *d3;
     unsigned long n = *(unsigned long*)(gen + 0xB0);
     if (n == 0) return 0;
     lbl_804C1650.count = 0;
@@ -912,18 +944,20 @@ extern "C" long fn_802465FC(K3D_VegUnit* unit, char* gen, K3D_VertexFormat* fmtv
     uv[7] = 0.0f;
     if (ok != 0) {
         K3D_IndexBuf_** b = ((K3D_IndexBufferSetD_*)unit->u4)->bufs;
-        unsigned long* d0 = b[0]->data;
-        unsigned long* d1 = b[1]->data;
-        unsigned long* d2 = b[2]->data;
-        unsigned long* d3 = b[3]->data;
+        d0 = b[0]->data;
+        d1 = b[1]->data;
+        d2 = b[2]->data;
+        d3 = b[3]->data;
         if (fmt == 1) {
             // 8-bit indices, one word per quad: positions 4k..4k+3, UVs 0..3, normals 2k,2k+1,2k+1,2k, color = point
-            unsigned long* e = (unsigned long*)((char*)d0 + (verts & ~3));
-            unsigned long a = 0x00010203;
-            unsigned long u = a;
-            unsigned long c = 0x00010100;
-            unsigned long x = 0;
-            unsigned long left = total;
+            unsigned long u, left, a, c, x;
+            unsigned long* e;
+            e = (unsigned long*)((char*)d0 + (verts & ~3));
+            a = 0x00010203;
+            u = a;
+            c = 0x00010100;
+            x = 0;
+            left = total;
             while (d0 < e) {
                 *d0++ = a;
                 left--;
@@ -991,7 +1025,7 @@ public:
     virtual void v7();
     virtual void v8();
     virtual void v9();
-    virtual void v10();
+    virtual void v10(void* bv);          // +0x30
     virtual void GetBox(void* box);      // +0x34
 };
 struct VegBox_ { MTH_tt_Vector3 a, b, c; };
@@ -1004,10 +1038,9 @@ void SPGAddVertex(K3D_VegUnit* unit, MTH_tt_Vector3* v1, MTH_tt_Vector3* v2, MTH
 // get two more bent copies), point normals in the stream's normal area, then closes the vertex buffer.
 // Camera-facing sprites (flag 0x200) use the camera matrix (fn_802A2B1C of K3D+0x5DC) in the veg's local frame:
 // a VR port must feed the eye/head camera here.
-// NONMATCHING: 98.7% logic verified block by block; GPR/FPR numbering differs
+// NONMATCHING: 99.5% logic verified block by block; GPR/FPR numbering differs (1/255 constant vs int->float magic, asm pointer registers)
 void K3D_veg::SPGRender(K3D_VegUnit* unit)
 {
-    float k;
     unsigned long nz;
     MTH_tt_Matrix44 camL;      // 0x150
     MTH_tt_Matrix44 inv;       // 0x110
@@ -1048,8 +1081,8 @@ void K3D_veg::SPGRender(K3D_VegUnit* unit)
     MTH_Matrix33MulTr(&camL, m, (MTH_tt_Vector3*)((char*)m + 0x30), &inv);
     if (fn_802465FC(unit, (char*)unit + 0x24, *(K3D_VertexFormat**)((char*)this + 0x28)) == 0) return;
 
-    k = 0.003921569f;
     for (unsigned long i = 0; i < unit->nGizmos; i++) {
+        float k = 0.003921569f;
         K3D_VertexGizmo* gz = &unit->gizmos[i];
         float size = unit->fE4;
         if (unit->flags & 0x8) size *= (float)gz->size * k;
@@ -1185,39 +1218,39 @@ extern "C" void* fn_80007368(void* heap);
 extern "C" void* fn_800401B0(void* heap, unsigned long size, unsigned long align, void* owner);
 extern "C" long fn_800179D0(void* pool, unsigned long n);
 
-// NONMATCHING: 97.4% logic verified; GPR numbering differs (target keeps self in r29)
+// NONMATCHING: 97.7% logic verified; GPR numbering differs (target keeps self in r29, the -1 / loop counter in r30)
 // K3D_veg constructor: base constructors, vtable, default fields and parameters, then one BV_OOBox from the pool.
-extern "C" void* __ct__7K3D_vegFv(void* self)
+extern "C" void* __ct__7K3D_vegFv(K3D_veg* self)
 {
     __ct__10K3D_visualFv(self);
     *(void**)self = __vt__7K3D_veg;
-    __ct__18K3D_VisualInstanceFv((char*)self + 0x2C);
-    *(void**)((char*)self + 0xE4) = self;
-    *(void**)((char*)self + 0x20) = 0;
-    *(unsigned long*)((char*)self + 0x24) = 0;
-    *(unsigned long*)((char*)self + 0x28) = 0;
-    *(void**)((char*)self + 0x23C) = 0;
-    *(void**)((char*)self + 0x240) = 0;
-    *(long*)((char*)self + 0x244) = -1;
-    ((K3D_veg*)self)->flags40 = 0xC42F5;
-    ((K3D_veg*)self)->flags40 &= ~0x4UL;
-    *(float*)((char*)self + 0x248) = 0.0f;
-    fn_8001594C((char*)self + 0x24C);
-    fn_8001594C((char*)self + 0x258);
-    *(long*)((char*)self + 0x290) = -1;
-    *(long*)((char*)self + 0x294) = -1;
-    *(unsigned long*)((char*)self + 0x298) = 0;
-    *(float*)((char*)self + 0x268) = 0.1f;
-    *(float*)((char*)self + 0x264) = 2.0f;
-    *(float*)((char*)self + 0x26C) = 0.0f;
-    *(float*)((char*)self + 0x270) = 0.0f;
-    *(float*)((char*)self + 0x27C) = 0.0f;
-    *(unsigned long*)((char*)self + 0x2C8) = 1;
-    *(float*)((char*)self + 0x274) = 0.0f;
-    *(float*)((char*)self + 0x278) = 0.0f;
-    *(float*)((char*)self + 0x280) = 100000.0f;
-    *(float*)((char*)self + 0x284) = 200000.0f;
-    memset((char*)self + 0x29C, 0, 0x24);
+    __ct__18K3D_VisualInstanceFv(self->vi);
+    self->selfE4 = self;
+    self->units = 0;
+    self->count = 0;
+    self->u28 = 0;
+    self->o23C = 0;
+    self->u240 = 0;
+    self->l244 = -1;
+    self->flags40 = 0xC42F5;
+    self->flags40 &= ~0x4UL;
+    self->time = 0.0f;
+    fn_8001594C(&self->f24C);
+    fn_8001594C(&self->f258);
+    self->zoneA = -1;
+    self->zoneB = -1;
+    self->zoneC = 0;
+    self->f268 = 0.1f;
+    self->f264 = 2.0f;
+    self->f26C = 0.0f;
+    self->f270 = 0.0f;
+    self->f27C = 0.0f;
+    self->u2C8 = 1;
+    self->f274 = 0.0f;
+    self->f278 = 0.0f;
+    self->f280 = 100000.0f;
+    self->f284 = 200000.0f;
+    memset(self->p29C, 0, 0x24);
 
     BVPool_* pool = lbl_8054DB48;
     void* item;
@@ -1229,19 +1262,21 @@ extern "C" void* __ct__7K3D_vegFv(void* self)
         }
     }
     {
-        unsigned long align = pool->align;
+        unsigned long size, hdr, align;
+        align = pool->align;
         unsigned long rem = 0x10 % align;
         unsigned long pad = (rem != 0) ? align - rem : 0;
-        unsigned long hdr = pad + 0x10;
-        unsigned long size = hdr + pool->n * 0x28;
+        hdr = pad + 0x10;
+        size = hdr + pool->n * 0x28;
         char* page = (char*)fn_800401B0(lbl_804A807C, size, align, *(void**)((char*)fn_80007368(lbl_804A807C) + 0x24));
         if (page != 0) {
             TOOdynpool<BV_OOBox>::PoolHeader* ph = (TOOdynpool<BV_OOBox>::PoolHeader*)page;
+            char* items;
             unsigned long pn = pool->n;
             ph->freeHead = 0;
             ph->n = pn;
             ph->used = 0;
-            char* items = page + hdr;
+            items = page + hdr;
             if (items != 0) {
                 ph->items = items;
             } else {
@@ -1285,22 +1320,20 @@ found:
     if (item != 0) {
         item = __ct__8BV_OOBoxFv(item);
     }
-    *(void**)((char*)self + 0x14) = item;
-    ((K3D_GraphicInstance*)((K3D_veg*)self)->vi)->SetBV((BV_BoundingVolume*)item);
-    *(unsigned char*)((char*)self + 0xFA) = 1;
-    *(unsigned long*)((char*)self + 0x2C0) = 0;
-    *(unsigned long*)((char*)self + 0x2C4) = 0;
+    self->bv = (BV_BoundingVolume*)item;
+    ((K3D_GraphicInstance*)self->vi)->SetBV((BV_BoundingVolume*)item);
+    self->bFA = 1;
+    self->u2C0 = 0;
+    self->u2C4 = 0;
     return self;
 }
 
 // K3D_veg destructor (deleting form): restores the vtable, runs the virtual slot 0x24, then the base destructors.
-// NONMATCHING: 99.7% scheduling differs
 extern "C" void* __dt__7K3D_vegFv(void* self, short flag)
 {
     if (self) {
         *(void**)self = __vt__7K3D_veg;
-        void** vt = (void**)*(void* volatile*)self;
-        ((void (*)(void*))vt[9])(self);
+        ((volatile VegVolObj_*)self)->v7();
         __dt__18K3D_VisualInstanceFv((char*)self + 0x2C, -1);
         __dt__10K3D_visualFv(self, 0);
         if (flag > 0) fn_800403C4(lbl_804A807C, self);
@@ -1320,7 +1353,6 @@ void K3D_veg::CreateUnits(unsigned long n)
     this->units = (K3D_VegUnit*)__construct_new_array(mem, (void*)__ct__11K3D_VegUnitFv, (void*)__dt__11K3D_VegUnitFv, 0x144, n);
 }
 
-// NONMATCHING: 95.7% one extra instruction; scheduling differs
 void K3D_veg::Destroy()
 {
     void* mgr = *(void**)(lbl_8054E178 + 0x19E58);
@@ -1336,18 +1368,14 @@ void K3D_veg::Destroy()
         fn_8022A8A8(ec);
         *(void**)((char*)this + 0xEC) = 0;
     }
-    void* o = *(void**)((char*)this + 0x23C);
-    if (o) {
-        void** vt = *(void***)o;
-        ((void (*)(void*, void*, long))vt[11])(o, (char*)this + 0x2C, 0);
-        o = *(void**)((char*)this + 0x23C);
-        vt = *(void***)o;
-        ((void (*)(void*))vt[9])(o);
+    if (*(void**)((char*)this + 0x23C)) {
+        ((VegVObj_*)*(void**)((char*)this + 0x23C))->v9(this->vi, 0);
+        ((VegVObj_*)*(void**)((char*)this + 0x23C))->v7();
         *(void**)((char*)this + 0x23C) = 0;
     }
-    ((K3D_GraphicInstance*)((char*)this + 0x2C))->SetBV(0);
+    ((K3D_GraphicInstance*)this->vi)->SetBV(0);
     for (unsigned long i = 0; i < this->count; i++) {
-        ((K3D_VegUnit*)((char*)this->units + i * 0x144))->ReleaseContent((K3D_VisualInstance*)((char*)this + 0x2C));
+        ((K3D_VegUnit*)((char*)this->units + i * 0x144))->ReleaseContent((K3D_VisualInstance*)this->vi);
     }
     if (this->units) {
         __destroy_new_array3(this->units, (void*)__dt__11K3D_VegUnitFv, (void*)__dla__15MEM_Allocator_SFPv, 0);
@@ -1363,19 +1391,13 @@ unsigned long K3D_veg::UpdateVertexFormat()
     return 0x1b;
 }
 
-// NONMATCHING: 99.2% scheduling and register allocation differ
 void K3D_veg::OnChangeRootVisual()
 {
-    void* a = *(void**)((char*)this + 0x23C);
+    char* a = *(char**)((char*)this + 0x23C);
     if (a) {
-        void* o = *(void**)((char*)a + 0x14);
-        void* arg = *(void**)((char*)this + 0x14);
-        void** vt = *(void***)((char*)o + 4);
-        ((void (*)(void*, void*))vt[12])(o, arg);
+        (*(VegRootObj_**)(a + 0x14))->v10(*(void**)((char*)this + 0x14));
     }
-    void* o2 = *(void**)((char*)this + 0x14);
-    void** vt2 = *(void***)((char*)o2 + 4);
-    ((void (*)(void*, void*))vt2[13])(o2, (char*)this + 0x29C);
+    (*(VegRootObj_**)((char*)this + 0x14))->GetBox((char*)this + 0x29C);
 }
 
 // K3D_VegUnit constructor: zeroes the header fields, builds the generator, the default parameters and a helper object.
@@ -1408,7 +1430,7 @@ extern "C" void* __dt__11K3D_VegUnitFv(void* self, short flag)
 extern "C" void fn_80275464(void* root_obj, void* p);
 extern "C" void fn_8024AA1C(void* generator);
 
-// NONMATCHING: 90.4% target tests the u4 pointer with a second redundant branch; register allocation differs
+// Releases the SPG stream, the index buffer set (`delete`), the geometry visual and the mesh list of a unit.
 void K3D_VegUnit::ReleaseContent(K3D_VisualInstance* vi)
 {
     vClearPoints();
@@ -1417,32 +1439,22 @@ void K3D_VegUnit::ReleaseContent(K3D_VisualInstance* vi)
         fn_80275464(*(void**)(lbl_8054E178 + 0x8E0), a);
         this->u0 = 0;
     }
-    void* b = this->u4;
-    if (b) {
-        void** vt = *(void***)b;
-        ((void (*)(void*, long))vt[2])(b, 1);
+    if (this->u4) {
+        delete (VegDel_*)this->u4;
+        this->u4 = 0;
     }
-    this->u4 = 0;
-    void* c = this->u18;
-    if (c) {
-        void** vt = *(void***)c;
-        ((void (*)(void*, void*, long))vt[11])(c, vi, 0);
-        c = this->u18;
-        vt = *(void***)c;
-        ((void (*)(void*))vt[9])(c);
+    if (this->u18) {
+        ((VegVObj_*)this->u18)->v9(vi, 0);
+        ((VegVObj_*)this->u18)->v7();
         this->u18 = 0;
-        void* d = this->u20;
-        if (d) {
-            void** vt2 = *(void***)d;
-            ((void (*)(void*))vt2[9])(d);
+        if (this->u20) {
+            ((VegVObj_*)this->u20)->v7();
             this->u20 = 0;
         }
-        void* e = this->u1C;
-        if (e) {
-            void** vt3 = *(void***)e;
-            ((void (*)(void*, long))vt3[2])(e, 1);
+        if (this->u1C) {
+            delete (VegDel_*)this->u1C;
+            this->u1C = 0;
         }
-        this->u1C = 0;
     }
     fn_8024AA1C((char*)this + 0x24);
 }

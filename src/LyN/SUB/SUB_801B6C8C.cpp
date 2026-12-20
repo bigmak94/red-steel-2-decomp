@@ -26,7 +26,8 @@ extern "C" void fn_801B63B4(SUB* s, float f);
 extern "C" void* fn_801B653C(SUB* s, long line);
 extern "C" long fn_801B6698(SUB* s);
 extern "C" void fn_801B66C8(SUB* s, float f);
-void BAS_TraceWarningOnce(...);
+// symbol BAS_TraceWarningOnce__Fe is really SUB::SetDisplayMode(long) (see SUB_801B5298.cpp): a plain call, no varargs
+extern "C" void BAS_TraceWarningOnce__Fe(void* s, long mode);
 extern "C" int fn_8003C908(char* buf, unsigned long size, const char* fmt, ...);
 extern "C" void fn_800D196C(const char* fmt, ...);      // error report
 
@@ -51,10 +52,9 @@ extern "C" char* fn_801B6D44(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 95% missing crclr cr1eq before BAS_TraceWarningOnce (a (...) callee gets it, the target call has none)
 extern "C" void fn_801B6D80(unsigned long e) {
     if (e <= 3) {
-        BAS_TraceWarningOnce(lbl_8054DD84->x9cc0, e);
+        BAS_TraceWarningOnce__Fe(lbl_8054DD84->x9cc0, e);
     } else {
         char buf[0x100];
         fn_8003C908(buf, 0x100, "[SUB]ERR1004: Bad display mode given in parameter to the script function SUB_SetDisplayMode. (it must be lower than %i)\n", 4);
