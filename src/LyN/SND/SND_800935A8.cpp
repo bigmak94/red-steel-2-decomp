@@ -16,7 +16,7 @@ extern "C" void fn_800403C4(void* heap, void* p);
 extern "C" void* memcpy(void* d, const void* s, unsigned long n);
 extern "C" void* memset(void* d, int c, unsigned long n);
 
-struct MTH_tt_TrMatrix { char pad[0x40]; };
+struct MTH_tt_TrMatrix { char pad[0x40]; MTH_tt_Matrix44 m; char pad80[0x10]; };   // 0x90; +0x40 = the matrix fn_801BC55C takes
 struct SCR_tt_Trigger_ { char pad[0xe0]; };
 struct SCR {
     static void ResetTrigger(SCR_tt_Trigger_* t);
@@ -47,6 +47,14 @@ struct SLib_tt_SoundBank { void Reinit(); };
 struct SNK_tt_Node { unsigned long w0; char pad[0xc]; SNK_tt_Node* next; };   // next at +0x10
 struct SNK_tt_Entry { unsigned long n; unsigned long* a4; unsigned long* a8; };  // 12 bytes
 
+// Byte setters of the two activation-test words (+0x00 play, +0x20 stop): low byte = test mode (0..7),
+// byte 1 = flag set by fn_800944F8, byte 2 = re-arm state (0..3) read by the Reinit functions.
+inline void SNK_SetByte0(unsigned long* w, unsigned long v) { *w = (*w & 0xffffff00) | v; }
+inline void SNK_SetByte1(unsigned long* w, unsigned long v) { *w = (*w & 0xffff00ff) | (v << 8); }
+inline void SNK_SetByte2(unsigned long* w, unsigned long v) { *w = (*w & 0xff00ffff) | (v << 16); }
+inline void SNK_SetByte3(unsigned long* w, unsigned long v) { *w = (*w & 0x00ffffff) | (v << 24); }
+inline void SNK_OrByte0(unsigned long* w, unsigned long v) { *w &= 0xffffff00; *w |= v; }
+inline void SNK_OrByte1(unsigned long* w, unsigned long v) { *w &= 0xffff00ff; *w |= v << 8; }
 // Per-instance data hanging off SNK +0x2c.
 struct SNK_tt_PlayerData {
     unsigned long w00;        // +0x00 low byte = mode (0..7), bits 0 and 8 set by fn_800944F8
@@ -167,12 +175,12 @@ extern "C" void fn_801217E8(SNK* s, unsigned long size);
 extern "C" long fn_801C828C(SLib* lib);
 extern "C" void fn_80036CC0(void* m, const void* owner);
 extern "C" void fn_80085184(void* m);
-extern "C" void fn_801BC55C(SLib* lib, long id, void* out);
+extern "C" void fn_801BC55C(SLib* lib, long id, const MTH_tt_Matrix44* m);   // sets micro id's matrix
 extern "C" void fn_80137B4C(void* a, void* b, unsigned long* key, unsigned long c, unsigned long d);
 extern "C" void fn_800312A4(unsigned long id, void* out, void* cb, unsigned long ctx, unsigned long flags);
 extern "C" long fn_8003101C(void* res, LOA_tt_Ref* ref, unsigned long* out, unsigned long a, unsigned long b, long c);
 extern "C" unsigned long fn_8002CCDC(unsigned long* st, long bits, long a, long b);
-extern "C" unsigned long fn_8002CC1C(unsigned long* st, long bits, long a);
+extern "C" unsigned short fn_8002CC1C(unsigned long* st, long bits, long a);
 extern "C" unsigned long fn_8002CD98(unsigned long* st, long bits, long a);
 extern "C" long fn_8002C964(unsigned long* st, long bits, long a);
 extern "C" float fn_8002CE54(unsigned long* st, long bits, long a);
@@ -261,6 +269,7 @@ long SNK::IFVGeti(long id) {
 }
 
 // 0x80093604  SNK::SNK()
+// NONMATCHING: 99.5% code identical; the vtable is still lbl_8044A648 in the symbol file (not __vt__3SNK)
 SNK::SNK() {
     type0a = 0x16;
     w20 = 0;
@@ -270,30 +279,30 @@ SNK::SNK() {
 }
 
 // 0x8009365C  SNK_tt_PlayerData::SNK_tt_PlayerData()
-// The two flag words are read back and masked (clrrwi / rlwinm chains, no peephole folding) before the stores.
-// NONMATCHING: 60% the constant mask chains fold to one op (no peephole in the original); stored values verified (w00 -> 0, w20 -> 0x100)
+// The two flag words are set byte by byte through inline setters (clrrwi / rlwinm chains); the store order of
+// the body follows the original (w5c first, w1c / w64 / w54 / w58 last).
 SNK_tt_PlayerData::SNK_tt_PlayerData() {
-    w20 = (w20 & ~0xffUL) & 0xffff00ffUL | 0x100;
-    w20 &= 0xff00ffffUL;
-    w20 &= 0x00ffffffUL;
-    w00 &= ~0xffUL;
-    w00 &= 0xffff00ffUL;
-    w00 &= 0xff00ffffUL;
-    w00 &= 0x00ffffffUL;
     w5c = 0;
     f04 = 0;
     f08 = 0;
+    SNK_SetByte0(&w00, 0);
+    SNK_SetByte1(&w00, 0);
+    SNK_SetByte2(&w00, 0);
+    SNK_SetByte3(&w00, 0);
     blk0c = 0;
-    f10 = 0.0f;
     blk14 = 0;
+    f10 = 0.0f;
     s18 = 0;
-    s1a = 0;
-    w1c = 1;
+    SNK_SetByte0(&w20, 0);
+    SNK_SetByte1(&w20, 1);
+    SNK_SetByte2(&w20, 0);
+    SNK_SetByte3(&w20, 0);
     f24 = 0;
     f28 = 0;
     blk2c = 0;
-    f30 = 0.0f;
     blk34 = 0;
+    f30 = 0.0f;
+    s1a = 0;
     s38 = 0;
     s3a = 0;
     i3c = -1;
@@ -302,37 +311,35 @@ SNK_tt_PlayerData::SNK_tt_PlayerData() {
     arr48 = 0;
     arr4c = 0;
     arr50 = 0;
-    w54 = 1;
-    w58 = 0;
     list60 = 0;
-    w64 = 0;
     w68 = 0;
     f6c = 0.0f;
     f70 = 0.0f;
     s74 = 0;
     s76 = 0;
+    w1c = 1;
+    w64 = 0;
+    w54 = 1;
+    w58 = 0;
 }
 
 // 0x80093720  SNK::Reinit()
-// NONMATCHING: 95% register allocation and branch layout
 void SNK::Reinit() {
     fn_801210A4(this);
     if (d) d->Reinit();
     if (p24) ((SLib_tt_SoundBank*)p24)->Reinit();
-    SNK_tt_PlayerData* p = d;
-    if (p && p->w68 == 0 && (p->w00 & 0xff) == 3 && p->f10 < 0.0f) {
-        p->w68 = 1;
-        unsigned long st = (p->w00 >> 16) & 0xff;
+    if (d && d->w68 == 0 && (d->w00 & 0xff) == 3 && d->f10 < 0.0f) {
+        d->w68 = 1;
+        unsigned long st = (d->w00 & 0xff0000) >> 16;
         if (st == 2) {
             if (!b_CanRegisterPlayEvent(this)) d->w68 = 7;
         } else if (st == 1 || st == 3) {
-            if (p->s74 >= p->s18) p->w68 = 7;
+            if (d->s74 >= d->s18) d->w68 = 7;
         }
     }
 }
 
 // 0x8009380C  SNK_tt_PlayerData::Reinit()
-// NONMATCHING: 92% state-byte tests scheduled differently
 void SNK_tt_PlayerData::Reinit() {
     w54 = 1;
     SNK_tt_Node* node;
@@ -342,7 +349,7 @@ void SNK_tt_PlayerData::Reinit() {
     }
     w64 = 0;
     list60 = 0;
-    unsigned long st = (w00 >> 16) & 0xff;
+    unsigned long st = (w00 & 0xff0000) >> 16;
     if (st == 3) {
         w68 = 0;
     } else if (w68 != 7) {
@@ -350,9 +357,9 @@ void SNK_tt_PlayerData::Reinit() {
     }
     f6c = 0.0f;
     f70 = 0.0f;
-    st = (w00 >> 16) & 0xff;
+    st = (w00 & 0xff0000) >> 16;
     if (st == 0 || st == 3) s74 = 0;
-    st = (w20 >> 16) & 0xff;
+    st = (w20 & 0xff0000) >> 16;
     if (st == 0 || st == 3) s76 = 0;
     if (blk0c) memcpy(blk0c, blk0c + 0xe0, 0xe0);
     if (blk14) memcpy(blk14, blk14 + 0xe0, 0xe0);
@@ -379,7 +386,6 @@ SNK* SNK::po_GetNewInstance(OBJ* o, MDF* m) {
 }
 
 // 0x800939C0  SNK::Destroy(unsigned long, unsigned long)
-// NONMATCHING: 95% register allocation and branch layout
 void SNK::Destroy(unsigned long a, unsigned long b) {
     if (b != 0) return;
     if (d) {
@@ -387,38 +393,39 @@ void SNK::Destroy(unsigned long a, unsigned long b) {
         fn_800403C4(lbl_804A807C, d);
         d = 0;
     }
-    if (p24) lbl_8054E004->vs7(p24);
-    p24 = 0;
+    if (p24) {
+        lbl_8054E004->vs7(p24);
+        p24 = 0;
+    }
     if (p28) lbl_8054E004->vs6(p28);
     p28 = 0;
     fn_80120F5C(this, a, b);
-    if (a && this) delete this;
+    if (a) delete this;
 }
 
 // 0x80093AAC  SNK::~SNK() (deleting)
 // Body is the virtual destructor declared in the class: `if (this && flag > 0) operator delete(this)`.
 
 // 0x80093AFC  SNK_tt_PlayerData::Destroy(SNK*)
-// NONMATCHING: 91% free order and reloads of the array fields
+// NONMATCHING: 99.9% node->w0 test loads into r4 instead of r0
 void SNK_tt_PlayerData::Destroy(SNK* s) {
     SNK_tt_Node* node;
     while ((node = list60) != 0) {
-        if (node->w0 != 0 && fn_801C828C(lbl_8054E004)) lbl_8054E004->vs4(node->w0);
-        list60 = node->next;
+        if (node->w0 != 0 && fn_801C828C(lbl_8054E004)) lbl_8054E004->vs4(list60->w0);
+        list60 = list60->next;
         fn_800403C4(lbl_804A807C, node);
     }
     w64 = 0;
     list60 = 0;
     if (arr50) {
         for (unsigned long j = 0; j < n44; j++) {
-            SNK_tt_Entry* e = &arr50[j];
-            if (e->a4) {
-                fn_800403C4(lbl_804A807C, e->a4);
-                e->a4 = 0;
+            if (arr50[j].a4) {
+                fn_800403C4(lbl_804A807C, arr50[j].a4);
+                arr50[j].a4 = 0;
             }
-            if (e->a8) {
-                fn_800403C4(lbl_804A807C, e->a8);
-                e->a8 = 0;
+            if (arr50[j].a8) {
+                fn_800403C4(lbl_804A807C, arr50[j].a8);
+                arr50[j].a8 = 0;
             }
         }
         fn_800403C4(lbl_804A807C, arr50);
@@ -439,7 +446,6 @@ void SNK_tt_PlayerData::Destroy(SNK* s) {
 }
 
 // 0x80093CEC  SNK::po_Duplicate(OBJ*, unsigned long, MDF*)
-// NONMATCHING: 97% register allocation
 SNK* SNK::po_Duplicate(OBJ* o, unsigned long ul, MDF* m) {
     SNK* n = vf25(o, m);
     fn_8012107C(this, o, n, ul);
@@ -454,15 +460,14 @@ SNK* SNK::po_Duplicate(OBJ* o, unsigned long ul, MDF* m) {
     n->w20 = w20;
     if (d) {
         SNK_tt_PlayerData* nd = (SNK_tt_PlayerData*)fn_8001CBD8(lbl_804A807C, 0x78);
-        if (nd) __ct__17SNK_tt_PlayerDataFv(nd);
+        if (nd) nd = (SNK_tt_PlayerData*)__ct__17SNK_tt_PlayerDataFv(nd);
         n->d = nd;
-        nd->Copy(d);
+        n->d->Copy(d);
     }
     return n;
 }
 
-// 0x800939B4 region: SNK_tt_PlayerData::Copy(const SNK_tt_PlayerData*)  0x80093DC4
-// NONMATCHING: 98% register allocation (this/s/loop index order)
+// 0x80093DC4  SNK_tt_PlayerData::Copy(const SNK_tt_PlayerData*): deep copy (trigger blocks, key arrays, entries)
 void SNK_tt_PlayerData::Copy(const SNK_tt_PlayerData* s) {
     w00 = s->w00;
     f04 = s->f04;
@@ -497,29 +502,25 @@ void SNK_tt_PlayerData::Copy(const SNK_tt_PlayerData* s) {
     n44 = s->n44;
     if (n44 != 0) {
         if (s->arr48) {
-            arr48 = (unsigned long*)fn_8001CBD8(lbl_804A807C, n44 * 4);
-            memcpy(arr48, s->arr48, n44 * 4);
+            arr48 = (unsigned long*)fn_8001CBD8(lbl_804A807C, s->n44 * 4);
+            memcpy(arr48, s->arr48, s->n44 * 4);
         }
         if (s->arr4c) {
-            arr4c = (unsigned long*)fn_8001CBD8(lbl_804A807C, n44 * 4);
-            memcpy(arr4c, s->arr4c, n44 * 4);
+            arr4c = (unsigned long*)fn_8001CBD8(lbl_804A807C, s->n44 * 4);
+            memcpy(arr4c, s->arr4c, s->n44 * 4);
         }
         if (s->arr50) {
-            arr50 = (SNK_tt_Entry*)fn_8001CBD8(lbl_804A807C, n44 * 12);
-            unsigned long off = 0;
-            for (unsigned long j = 0; j < n44; j++, off += 12) {
-                // Entries are re-addressed from the base + byte offset at each use (no pointer locals).
-#define SND_ENT(base) ((SNK_tt_Entry*)((char*)(base) + off))
-                SND_ENT(arr50)->n = SND_ENT(s->arr50)->n;
-                if (SND_ENT(s->arr50)->a4) {
-                    SND_ENT(arr50)->a4 = (unsigned long*)fn_8001CBD8(lbl_804A807C, SND_ENT(s->arr50)->n * 4);
-                    memcpy(SND_ENT(arr50)->a4, SND_ENT(s->arr50)->a4, SND_ENT(s->arr50)->n * 4);
+            arr50 = (SNK_tt_Entry*)fn_8001CBD8(lbl_804A807C, s->n44 * 12);
+            for (unsigned long j = 0; j < s->n44; j++) {
+                arr50[j].n = s->arr50[j].n;
+                if (s->arr50[j].a4) {
+                    arr50[j].a4 = (unsigned long*)fn_8001CBD8(lbl_804A807C, s->arr50[j].n * 4);
+                    memcpy(arr50[j].a4, s->arr50[j].a4, s->arr50[j].n * 4);
                 }
-                if (SND_ENT(s->arr50)->a8) {
-                    SND_ENT(arr50)->a8 = (unsigned long*)fn_8001CBD8(lbl_804A807C, SND_ENT(s->arr50)->n * 4);
-                    memcpy(SND_ENT(arr50)->a8, SND_ENT(s->arr50)->a8, SND_ENT(s->arr50)->n * 4);
+                if (s->arr50[j].a8) {
+                    arr50[j].a8 = (unsigned long*)fn_8001CBD8(lbl_804A807C, s->arr50[j].n * 4);
+                    memcpy(arr50[j].a8, s->arr50[j].a8, s->arr50[j].n * 4);
                 }
-#undef SND_ENT
             }
         }
     } else {
@@ -531,16 +532,17 @@ void SNK_tt_PlayerData::Copy(const SNK_tt_PlayerData* s) {
 
 // 0x80094098  key remap: every stored key equal to oldk becomes newk (player data arrays, the 0xE0 trigger
 // blocks' object fields at +0x7C..+0x8C, and the scalar key fields).
-// NONMATCHING: 98% register allocation
+// NONMATCHING: 98.1% entry has an extra dead `b; blr` after beqlr; the trigger-field compares put oldk first
 extern "C" void fn_80094098(SNK* s, unsigned long oldk, unsigned long newk) {
     SNK_tt_PlayerData* p = s->d;
+    unsigned long i, j;
     if (!p) return;
-    for (unsigned long i = 0; i < p->n44; i++) {
+    for (i = 0; i < p->n44; i++) {
         if (p->arr48[i] == oldk) p->arr48[i] = newk;
     }
     if (p->arr50) {
-        for (unsigned long j = 0; j < p->n44; j++) {
-            for (unsigned long i = 0; i < p->arr50[j].n; i++) {
+        for (j = 0; j < p->n44; j++) {
+            for (i = 0; i < p->arr50[j].n; i++) {
                 if (p->arr50[j].a4[i] == oldk) p->arr50[j].a4[i] = newk;
             }
         }
@@ -571,15 +573,12 @@ extern "C" void fn_80094098(SNK* s, unsigned long oldk, unsigned long newk) {
 }
 
 // 0x800943DC  SNK::ChangeControlApply(unsigned long, unsigned long)
-// NONMATCHING: 96% do-while loop shape
+// NONMATCHING: 98.5% the b == 0 owner test branches out (beq + b) where ours uses one bne
 void SNK::ChangeControlApply(unsigned long a, unsigned long b) {
     SNK_tt_PlayerData* p = d;
     if (!p) return;
-    if (b != 0) {
-        if ((*(unsigned long*)((char*)owner + 0x14) & 0x400) == 0) return;
-    } else {
-        if (*(unsigned long*)((char*)owner + 0x18) & 0x10000) return;
-    }
+    if (b != 0 && (*(unsigned long*)((char*)owner + 0x14) & 0x400) == 0) return;
+    if (b == 0 && (*(unsigned long*)((char*)owner + 0x18) & 0x10000)) return;
     if (a != 0) {
         p->w54 = 1;
         return;
@@ -602,15 +601,15 @@ void SNK::ChangeControlApply(unsigned long a, unsigned long b) {
 
 // 0x800944F8  bit-stream loader of the SNK state: reads the mode words and the PlayerData fields.
 // Returns the (advanced) stream value.
-// NONMATCHING: 91% reload pattern of s->d and the compare arms match, register order of this/state differs
+// The 16-bit reads stay unsigned short locals (clrlwi at each use); every field goes through s->d.
 extern "C" unsigned long fn_800944F8(SNK* s, unsigned long stream) {
     unsigned long st = stream;
     unsigned long a = fn_8002CCDC(&st, 2, 0, 0);
-    unsigned long bb = fn_8002CC1C(&st, 2, 0);
-    unsigned long cc = fn_8002CC1C(&st, 2, 0);
-    unsigned long dd = fn_8002CC1C(&st, 2, 0);
-    unsigned long ee = fn_8002CC1C(&st, 2, 0);
-    unsigned long ff = fn_8002CC1C(&st, 2, 0);
+    unsigned short bb = fn_8002CC1C(&st, 2, 0);
+    unsigned short cc = fn_8002CC1C(&st, 2, 0);
+    unsigned short dd = fn_8002CC1C(&st, 2, 0);
+    unsigned short ee = fn_8002CC1C(&st, 2, 0);
+    unsigned short ff = fn_8002CC1C(&st, 2, 0);
     unsigned long g = fn_8002CCDC(&st, 2, 0, 0);
     unsigned long h = fn_8002CCDC(&st, 2, 0, 0);
     unsigned long t = fn_8002CCDC(&st, 2, 0, 0);
@@ -624,65 +623,75 @@ extern "C" unsigned long fn_800944F8(SNK* s, unsigned long stream) {
     SNK_tt_PlayerData* p = (SNK_tt_PlayerData*)fn_8001CBD8(lbl_804A807C, 0x78);
     if (p) p = (SNK_tt_PlayerData*)__ct__17SNK_tt_PlayerDataFv(p);
     s->d = p;
-    // flag words are stored and re-read in place; s->d is reloaded per block (compare arms reload it too)
     if (a & 1) {
-        p->w00 &= ~0xffUL;
-        p->w00 |= 1;
+        SNK_OrByte0(&s->d->w00, 1);
         if (a & 2) {
-            p->w00 &= 0xffff00ffUL;
-            p->w00 |= 0x100;
+            SNK_OrByte1(&s->d->w00, 1);
         }
-        p->f04 = (unsigned short)cc;
-        if ((unsigned short)bb < 100) s->d->f08 = (unsigned short)bb;
-        else s->d->f08 = (unsigned short)bb;   // both compare arms store the same value
+        s->d->f04 = cc;
+        // Both arms store the same value (an id below 100, an object key above; the compiler keeps both).
+        if (bb >= 100) s->d->f08 = bb;
+        else s->d->f08 = (long)bb;
     }
     if (a & 4) {
-        SNK_tt_PlayerData* q = s->d;
-        q->w20 &= ~0xffUL;
-        q->w20 |= 1;
+        SNK_OrByte0(&s->d->w20, 1);
         if (a & 8) {
-            q->w20 &= 0xffff00ffUL;
-            q->w20 |= 0x100;
+            SNK_OrByte1(&s->d->w20, 1);
         }
-        q->f24 = (unsigned short)ee;
-        if ((unsigned short)dd < 100) s->d->f28 = (unsigned short)dd;
-        else s->d->f28 = (unsigned short)dd;   // same as above
+        s->d->f24 = ee;
+        // Both arms store the same value (an id below 100, an object key above; the compiler keeps both).
+        if (dd >= 100) s->d->f28 = dd;
+        else s->d->f28 = (long)dd;
     }
     if (a & 16) {
         s->d->s38 = 1;
-        s->d->i3c = (long)(unsigned short)ff;
+        s->d->i3c = ff;
     }
-    p = s->d;
-    if (p && (p->w00 & 0xff) == 0) {
-        fn_800403C4(lbl_804A807C, p);
+    if (s->d && (s->d->w00 & 0xff) == 0) {
+        fn_800403C4(lbl_804A807C, s->d);
         s->d = 0;
     }
     return st;
 }
 
 // 0x800947BC  SNK::p_Callback_LoadSNK(LOA_tt_Ref*) (static: passed as a function pointer to fn_800312A4)
-// NONMATCHING: 75% stack layout (tmp8 at +8 uninitialised, res in its own slot), 9 saved regs vs 11, branch senses; block structure matches, not every sub-block verified
+// Locals declared up front in the original's register order; every field goes through s->d (reloaded after
+// each call); the activation-test mode is `if (m == 1) ... else switch`.
 SNK* SNK::p_Callback_LoadSNK(LOA_tt_Ref* ref) {
+    unsigned long res;
     unsigned long tmp8;
-    unsigned long res = (unsigned long)fn_8003101C(lbl_8054DD80, ref, &tmp8, 0, 0, -1);
+    SCR_tt_Trigger_ tr;
+    SCR_tt_Trigger_ tr2;
+SNK* s;
+ unsigned long n;
+ unsigned long a;
+ unsigned long b;
+ unsigned long t;
+ unsigned long v;
+ SNK_tt_PlayerData* p;
+ unsigned long m;
+ unsigned long j;
+ unsigned long k;
+ SNK_tt_Entry* e;
+
+    res = (unsigned long)fn_8003101C(lbl_8054DD80, ref, &tmp8, 0, 0, -1);
     if (!res) return 0;
-    SNK* s = spo_GetNewSNKInstance(ref->obj, 0);
+    s = spo_GetNewSNKInstance(ref->obj, 0);
     res = fn_801216E8(s, res, ref->size);
     if (!res) {
         delete s;
         return 0;
     }
-    unsigned long n = s->s08;
-    if (n == 0) n = fn_8002CCDC(&res, 2, 0, 0);
+    n = s->s08 ? s->s08 : fn_8002CCDC(&res, 2, 0, 0);
     if (n < 4) {
         res = fn_800944F8(s, res);
         if (s->d) s->d->w5c = ref->size;
         fn_801217E8(s, ref->size);
         return s;
     }
-    unsigned long a = fn_8002CCDC(&res, 2, 0, 0);
-    unsigned long b = fn_8002CCDC(&res, 2, 0, 0);
-    unsigned long t = fn_8002CCDC(&res, 2, 0, 0);
+    a = fn_8002CCDC(&res, 2, 0, 0);
+    b = fn_8002CCDC(&res, 2, 0, 0);
+    t = fn_8002CCDC(&res, 2, 0, 0);
     if ((t - 1) <= 2 || (t - 5) <= 2) {
         s->w20 = b;
         if (b) fn_800312A4(b, &s->p28, (void*)fn_801E98B0, t, 0);
@@ -690,118 +699,124 @@ SNK* SNK::p_Callback_LoadSNK(LOA_tt_Ref* ref) {
         s->w20 = a;
         if (a) fn_800312A4(a, &s->p24, (void*)fn_801D0A18, 0, 0);
     }
-    unsigned long v = fn_8002CCDC(&res, 2, 0, 0);
-    if (!((v & 0xff) == 0 && n >= 8)) {
-        SNK_tt_PlayerData* p = (SNK_tt_PlayerData*)fn_8001CBD8(lbl_804A807C, 0x78);
-        if (p) __ct__17SNK_tt_PlayerDataFv(p);
+    v = fn_8002CCDC(&res, 2, 0, 0);
+    if ((v & 0xff) != 0 || n < 8) {
+        p = (SNK_tt_PlayerData*)fn_8001CBD8(lbl_804A807C, 0x78);
+        if (p) p = (SNK_tt_PlayerData*)__ct__17SNK_tt_PlayerDataFv(p);
         s->d = p;
-        p->w00 = v;
-        p->w5c = ref->size;
-        unsigned long st = p->w00 & 0xff;
-        if (st == 1) {
-            p->f04 = fn_8002CCDC(&res, 2, 0, 0);
-            p->f08 = fn_8002CCDC(&res, 2, 0, 0);
-        } else if (st >= 3 && st <= 6) {
-            // nothing to read
-        } else if (st == 7) {
-            p->f04 = fn_8002CD98(&res, 2, 0);
-        } else if (st == 2) {
-            char* blk = (char*)fn_8001CBD8(lbl_804A807C, 0x1c0);
-            p->blk0c = blk;
-            SCR::ResetTrigger((SCR_tt_Trigger_*)blk);
-            SCR::ResetTrigger((SCR_tt_Trigger_*)(blk + 0xe0));
-            res = SCR::LoadTrigger((SCR_tt_Trigger_*)(blk + 0xe0), (void*)res);
-        } else if (st != 0) {
+        s->d->w00 = v;
+        s->d->w5c = ref->size;
+        m = s->d->w00 & 0xff;
+        if (m == 1) {
+            s->d->f04 = fn_8002CCDC(&res, 2, 0, 0);
+            s->d->f08 = fn_8002CCDC(&res, 2, 0, 0);
+        } else switch (m) {
+        case 3:
+        case 4:
+        case 5:
+        case 6:
+            break;
+        case 7:
+            s->d->f04 = fn_8002CD98(&res, 2, 0);
+            break;
+        case 2:
+            s->d->blk0c = (char*)fn_8001CBD8(lbl_804A807C, 0x1c0);
+            SCR::ResetTrigger((SCR_tt_Trigger_*)s->d->blk0c);
+            SCR::ResetTrigger((SCR_tt_Trigger_*)(s->d->blk0c + 0xe0));
+            res = SCR::LoadTrigger((SCR_tt_Trigger_*)(s->d->blk0c + 0xe0), (void*)res);
+            break;
+        case 0:
+            break;
+        default:
             fn_800068C0("[SNK]ERR5007: Unknown \"Play Activation Test\" value.\n");
         }
         if (n < 8) {
-            SCR_tt_Trigger_ tr;
             SCR::ResetTrigger(&tr);
             res = SCR::LoadTrigger(&tr, (void*)res);
             if (SCR_IsValidTrigger_C(&tr)) {
-                char* blk = (char*)fn_8001CBD8(lbl_804A807C, 0x1c0);
-                p->blk14 = blk;
-                memcpy(blk + 0xe0, &tr, 0xe0);
+                s->d->blk14 = (char*)fn_8001CBD8(lbl_804A807C, 0x1c0);
+                memcpy(s->d->blk14 + 0xe0, &tr, 0xe0);
             }
         } else if (fn_8002C964(&res, 2, 0) & 0xff) {
-            char* blk = (char*)fn_8001CBD8(lbl_804A807C, 0x1c0);
-            p->blk14 = blk;
-            SCR::ResetTrigger((SCR_tt_Trigger_*)(blk + 0xe0));
-            res = SCR::LoadTrigger((SCR_tt_Trigger_*)(blk + 0xe0), (void*)res);
+            s->d->blk14 = (char*)fn_8001CBD8(lbl_804A807C, 0x1c0);
+            SCR::ResetTrigger((SCR_tt_Trigger_*)(s->d->blk14 + 0xe0));
+            res = SCR::LoadTrigger((SCR_tt_Trigger_*)(s->d->blk14 + 0xe0), (void*)res);
         }
-        p->f10 = fn_8002CE54(&res, 2, 0);
-        p->s18 = (unsigned short)fn_8002CC1C(&res, 2, 0);
-        p->s1a = (unsigned short)fn_8002CC1C(&res, 2, 0);
-        p->w20 = fn_8002CCDC(&res, 2, 0, 0);
-        st = p->w20 & 0xff;
-        if (st == 1) {
-            p->f24 = fn_8002CCDC(&res, 2, 0, 0);
-            p->f28 = fn_8002CCDC(&res, 2, 0, 0);
-        } else if (st >= 3 && st <= 6) {
-            // nothing to read
-        } else if (st == 7) {
-            p->f24 = fn_8002CD98(&res, 2, 0);
-        } else if (st == 2) {
-            char* blk = (char*)fn_8001CBD8(lbl_804A807C, 0x1c0);
-            p->blk2c = blk;
-            SCR::ResetTrigger((SCR_tt_Trigger_*)blk);
-            SCR::ResetTrigger((SCR_tt_Trigger_*)(blk + 0xe0));
-            res = SCR::LoadTrigger((SCR_tt_Trigger_*)(blk + 0xe0), (void*)res);
-        } else if (st != 0) {
+        s->d->f10 = fn_8002CE54(&res, 2, 0);
+        s->d->s18 = fn_8002CC1C(&res, 2, 0);
+        s->d->s1a = fn_8002CC1C(&res, 2, 0);
+        s->d->w20 = fn_8002CCDC(&res, 2, 0, 0);
+        m = s->d->w20 & 0xff;
+        if (m == 1) {
+            s->d->f24 = fn_8002CCDC(&res, 2, 0, 0);
+            s->d->f28 = fn_8002CCDC(&res, 2, 0, 0);
+        } else switch (m) {
+        case 3:
+        case 4:
+        case 5:
+        case 6:
+            break;
+        case 7:
+            s->d->f24 = fn_8002CD98(&res, 2, 0);
+            break;
+        case 2:
+            s->d->blk2c = (char*)fn_8001CBD8(lbl_804A807C, 0x1c0);
+            SCR::ResetTrigger((SCR_tt_Trigger_*)s->d->blk2c);
+            SCR::ResetTrigger((SCR_tt_Trigger_*)(s->d->blk2c + 0xe0));
+            res = SCR::LoadTrigger((SCR_tt_Trigger_*)(s->d->blk2c + 0xe0), (void*)res);
+            break;
+        case 0:
+            break;
+        default:
             fn_800068C0("[SNK]ERR5008: Unknown \"Stop Activation Test\" value.\n");
         }
         if (n < 8) {
-            SCR_tt_Trigger_ tr2;
             SCR::ResetTrigger(&tr2);
             res = SCR::LoadTrigger(&tr2, (void*)res);
             if (SCR_IsValidTrigger_C(&tr2)) {
-                char* blk = (char*)fn_8001CBD8(lbl_804A807C, 0x1c0);
-                p->blk34 = blk;
-                memcpy(blk + 0xe0, &tr2, 0xe0);
+                s->d->blk34 = (char*)fn_8001CBD8(lbl_804A807C, 0x1c0);
+                memcpy(s->d->blk34 + 0xe0, &tr2, 0xe0);
             }
         } else if (fn_8002C964(&res, 2, 0) & 0xff) {
-            char* blk = (char*)fn_8001CBD8(lbl_804A807C, 0x1c0);
-            p->blk34 = blk;
-            SCR::ResetTrigger((SCR_tt_Trigger_*)(blk + 0xe0));
-            res = SCR::LoadTrigger((SCR_tt_Trigger_*)(blk + 0xe0), (void*)res);
+            s->d->blk34 = (char*)fn_8001CBD8(lbl_804A807C, 0x1c0);
+            SCR::ResetTrigger((SCR_tt_Trigger_*)(s->d->blk34 + 0xe0));
+            res = SCR::LoadTrigger((SCR_tt_Trigger_*)(s->d->blk34 + 0xe0), (void*)res);
         }
-        p->f30 = fn_8002CE54(&res, 2, 0);
-        if (n < 0xc) {
-            p->s38 = (unsigned short)fn_8002CCDC(&res, 2, 0, 0);
-            p->s3a = 0;
+        s->d->f30 = fn_8002CE54(&res, 2, 0);
+        if (n >= 0xc) {
+            s->d->s38 = fn_8002CC1C(&res, 2, 0);
+            s->d->s3a = fn_8002CC1C(&res, 2, 0);
         } else {
-            p->s38 = (unsigned short)fn_8002CC1C(&res, 2, 0);
-            p->s3a = (unsigned short)fn_8002CC1C(&res, 2, 0);
+            s->d->s38 = (unsigned short)fn_8002CCDC(&res, 2, 0, 0);
+            s->d->s3a = 0;
         }
-        p->i3c = fn_8002CCDC(&res, 2, 0, 0);
-        p->i40 = fn_8002CCDC(&res, 2, 0, 0);
-        if (n >= 5) p->w1c = fn_8002CCDC(&res, 2, 0, 0);
+        s->d->i3c = fn_8002CCDC(&res, 2, 0, 0);
+        s->d->i40 = fn_8002CCDC(&res, 2, 0, 0);
+        if (n >= 5) s->d->w1c = fn_8002CCDC(&res, 2, 0, 0);
         if (n >= 6) {
-            unsigned long n44 = fn_8002CCDC(&res, 2, 0, 0);
-            p->n44 = n44;
-            if (n44 != 0) {
-                unsigned short s38 = p->s38;
-                if ((unsigned short)(s38 - 3) <= 2) {
-                    p->arr48 = (unsigned long*)fn_8001CBD8(lbl_804A807C, n44 * 4);
-                    memset(p->arr48, 0, n44 * 4);
-                    p->arr4c = (unsigned long*)fn_8001CBD8(lbl_804A807C, n44 * 4);
-                    memset(p->arr4c, 0, n44 * 4);
-                    for (unsigned long k = 0; k < n44; k++) {
-                        p->arr48[k] = fn_8002CCDC(&res, 2, 0, 0);
-                        p->arr4c[k] = fn_8002CD98(&res, 2, 0);
+            s->d->n44 = fn_8002CCDC(&res, 2, 0, 0);
+            if (s->d->n44 != 0) {
+                if (s->d->s38 == 3 || s->d->s38 == 4 || s->d->s38 == 5) {
+                    s->d->arr48 = (unsigned long*)fn_8001CBD8(lbl_804A807C, s->d->n44 * 4);
+                    memset(s->d->arr48, 0, s->d->n44 * 4);
+                    s->d->arr4c = (unsigned long*)fn_8001CBD8(lbl_804A807C, s->d->n44 * 4);
+                    memset(s->d->arr4c, 0, s->d->n44 * 4);
+                    for (k = 0; k < s->d->n44; k++) {
+                        s->d->arr48[k] = fn_8002CCDC(&res, 2, 0, 0);
+                        s->d->arr4c[k] = fn_8002CD98(&res, 2, 0);
                     }
-                } else if (s38 == 6) {
-                    p->arr4c = (unsigned long*)fn_8001CBD8(lbl_804A807C, n44 * 4);
-                    p->arr50 = (SNK_tt_Entry*)fn_8001CBD8(lbl_804A807C, n44 * 12);
-                    for (unsigned long j = 0; j < n44; j++) {
-                        p->arr4c[j] = fn_8002CD98(&res, 2, 0);
-                        SNK_tt_Entry* e = &p->arr50[j];
+                } else if (s->d->s38 == 6) {
+                    s->d->arr4c = (unsigned long*)fn_8001CBD8(lbl_804A807C, s->d->n44 * 4);
+                    s->d->arr50 = (SNK_tt_Entry*)fn_8001CBD8(lbl_804A807C, s->d->n44 * 12);
+                    for (j = 0; j < s->d->n44; j++) {
+                        s->d->arr4c[j] = fn_8002CD98(&res, 2, 0);
+                        e = &s->d->arr50[j];
                         e->n = fn_8002CCDC(&res, 2, 0, 0);
                         e->a4 = (unsigned long*)fn_8001CBD8(lbl_804A807C, e->n * 4);
                         memset(e->a4, 0, e->n * 4);
                         e->a8 = (unsigned long*)fn_8001CBD8(lbl_804A807C, e->n * 4);
                         memset(e->a8, 0, e->n * 4);
-                        for (unsigned long k = 0; k < e->n; k++) {
+                        for (k = 0; k < e->n; k++) {
                             e->a4[k] = fn_8002CCDC(&res, 2, 0, 0);
                             e->a8[k] = fn_8002CD98(&res, 2, 0);
                         }
@@ -825,7 +840,7 @@ long SNK::Load(OBJ* o, unsigned long id, void** pp) {
 }
 
 // 0x80095168  SNK::AfterLoading(): resolve the trigger blocks and the object keys stored in the loaded data.
-// NONMATCHING: 83% s38 dispatch block layout (target tests 2 and 6 then branches out of line) and register order
+// The s38 dispatch is an if-chain that the compiler turns into a switch (range 3..5 tested first).
 void SNK::AfterLoading() {
     if (!d) return;
     if ((d->w00 & 0xff) == 2) {
@@ -850,17 +865,15 @@ void SNK::AfterLoading() {
     if ((d->w20 & 0xff) == 1) {
         if (d->f28 > 0xc7) d->f28 = po_ResolveKeyForObj(d->f28);
     }
-    unsigned short s38 = d->s38;
-    if ((unsigned short)(s38 - 3) <= 2) {
+    if (d->s38 == 2) {
+        if ((unsigned long)d->i3c > 0xc7) d->i3c = (long)po_ResolveKeyForObj((unsigned long)d->i3c);
+    } else if (d->s38 == 3 || d->s38 == 4 || d->s38 == 5) {
         for (unsigned long i = 0; i < d->n44; i++) {
             if (d->arr48[i] > 0xc7) d->arr48[i] = po_ResolveKeyForObj(d->arr48[i]);
         }
-    } else if (s38 == 2) {
-        if ((unsigned long)d->i3c > 0xc7) d->i3c = (long)po_ResolveKeyForObj((unsigned long)d->i3c);
-    } else if (s38 == 6) {
-        unsigned long off = 0;
-        for (unsigned long j = 0; j < d->n44; j++, off += 12) {
-            SNK_tt_Entry* e = (SNK_tt_Entry*)((char*)d->arr50 + off);
+    } else if (d->s38 == 6) {
+        for (unsigned long j = 0; j < d->n44; j++) {
+            SNK_tt_Entry* e = &d->arr50[j];
             for (unsigned long i = 0; i < e->n; i++) {
                 if (e->a4[i] > 0xc7) e->a4[i] = po_ResolveKeyForObj(e->a4[i]);
             }
@@ -948,27 +961,26 @@ extern "C" void fn_80095448(SNK* s) {
     SNK_REG(fn_80098C58, 0xb5);
 }
 
-// 0x80095F38  places the micro owner's matrix and a rotation about X (native helper for fn_80095FC4)
-// NONMATCHING: 99.7% stack slot order of the locals
+// 0x80095F38  places micro `id`: its owner's rotation, re-aimed along X from a to b, is written back as the
+// micro matrix (the +0x40 matrix of the 0x90-byte TrMatrix; native helper for fn_80095FC4)
 extern "C" void fn_80095F38(long id, MTH_tt_Vector3* a, MTH_tt_Vector3* b) {
-    MTH_tt_Matrix44 m8;
-    MTH_tt_TrMatrix t48;
-    MTH_tt_TrMatrix out88;
-    MTH_Matrix44SetIdentity(&m8);
+    MTH_tt_TrMatrix tr;
+    MTH_tt_Matrix44 rot;
+    MTH_Matrix44SetIdentity(&rot);
     void* owner = lbl_8054E004->pt_GetMicroOwner(id);
-    if (owner) fn_80036CC0(&m8, owner);
-    fn_80085184(&t48);
-    MTH_TrMatrixSetRotation(&t48, &m8);
-    MTH_TrMatrixMakeRotUsingX(&t48, a, b);
-    fn_801BC55C(lbl_8054E004, id, &out88);
+    if (owner) fn_80036CC0(&rot, owner);
+    fn_80085184(&tr);
+    MTH_TrMatrixSetRotation(&tr, &rot);
+    MTH_TrMatrixMakeRotUsingX(&tr, a, b);
+    fn_801BC55C(lbl_8054E004, id, &tr.m);
 }
 
 // 0x80095FC4  script native: pops two vectors and an id, returns pc + 4
-// NONMATCHING: 99% pop order into registers
 extern "C" char* fn_80095FC4(char* pc) {
-    MTH_tt_Vector3* v30 = fn_8007E678();
-    MTH_tt_Vector3* v31 = fn_8007E678();
-    long id = (long)fn_8007E2C0();
-    fn_80095F38(id, v31, v30);
+    MTH_tt_Vector3* a;
+    MTH_tt_Vector3* b;
+    b = fn_8007E678();
+    a = fn_8007E678();
+    fn_80095F38((long)fn_8007E2C0(), a, b);
     return pc + 4;
 }
