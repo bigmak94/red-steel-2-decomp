@@ -275,11 +275,12 @@ extern "C" void fn_801B9AB8(char* p) {
 template <class T> void SLib_Clamp(T& v, T lo, T hi);
 extern "C" double fn_802B845C(double base, double exponent);
 
-// NONMATCHING: 98.4% logic exact; two independent leading float loads (in+0x18 and the 100.0f constant) are scheduled in the other order
 // Converts the eax-style reverb record to the wii layout (0x7C-byte output); dB-like curves use base 10 with 0.25 steps.
 extern "C" void fn_801B9B38(char* out, const char* in) {
+    float a18;
     *(long*)out = *(const long*)in;
-    *(float*)(out + 0x10) = 100.0f * *(const float*)(in + 0x18);
+    a18 = *(const float*)(in + 0x18);
+    *(float*)(out + 0x10) = 100.0f * a18;
     *(float*)(out + 0x14) = 100.0f * *(const float*)(in + 0x1C);
     unsigned long sel = *(const unsigned char*)(in + 0x10);
     if (sel < 8) {
