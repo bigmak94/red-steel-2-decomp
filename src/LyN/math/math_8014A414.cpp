@@ -122,7 +122,6 @@ inline void* COB_Realloc(void* p, unsigned long n) { return fn_800404E8(lbl_804A
 inline void* COB_Alloc(unsigned long n) { return fn_8001CBD8(lbl_804A807C, n); }
 
 // Quad-vs-triangle 2D overlap test of the COB Q3 nav code: tests the triangle p1 p2 p3 against the edge p4 p5.
-// NONMATCHING: 100% size-exact, the two early-reject ANDs are in a different operand order
 long COB::b_2DQ3TriangleTB(MTH_tt_Vector3* p1, MTH_tt_Vector3* p2, MTH_tt_Vector3* p3, MTH_tt_Vector3* p4, MTH_tt_Vector3* p5) {
     long r24 = FacePlane2D(p1, p4, p5);
     if (r24 == 0) return 1;
@@ -130,7 +129,7 @@ long COB::b_2DQ3TriangleTB(MTH_tt_Vector3* p1, MTH_tt_Vector3* p2, MTH_tt_Vector
     if (r25 == 0) return 1;
     long r26 = FacePlane2D(p3, p4, p5);
     if (r26 == 0) return 1;
-    if ((r26 & r24 & r25) != 0) return 0;
+    if ((r24 & r25 & r26) != 0) return 0;
 
     r24 |= Bevel2D2D(p1, p4, p5) << 8;
     r25 |= Bevel2D2D(p2, p4, p5) << 8;
@@ -286,7 +285,6 @@ extern "C" long fn_8014B248(MTH_tt_Vector3* a, MTH_tt_Vector3* b, long flags, MT
 }
 
 // 3D version of b_2DQ3TriangleTB (the first argument is the unused this pointer, r3).
-// NONMATCHING: 99.9% same code, AND operand order in the early-reject tests
 extern "C" long fn_8014B45C(void* self, MTH_tt_Vector3* p1, MTH_tt_Vector3* p2, MTH_tt_Vector3* p3, MTH_tt_Vector3* p4, MTH_tt_Vector3* p5) {
     long q1 = fn_8014ACAC(p1, p4, p5);
     if (q1 == 0) return 1;
@@ -294,12 +292,12 @@ extern "C" long fn_8014B45C(void* self, MTH_tt_Vector3* p1, MTH_tt_Vector3* p2, 
     if (q2 == 0) return 1;
     long q3 = fn_8014ACAC(p3, p4, p5);
     if (q3 == 0) return 1;
-    if ((q3 & q1 & q2) != 0) return 0;
+    if ((q1 & q2 & q3) != 0) return 0;
 
     q1 |= fn_8014AD30(p1, p4, p5) << 8;
     q2 |= fn_8014AD30(p2, p4, p5) << 8;
     q3 |= fn_8014AD30(p3, p4, p5) << 8;
-    if ((q3 & q1 & q2) != 0) return 0;
+    if ((q1 & q2 & q3) != 0) return 0;
 
     q1 |= fn_8014AF84(p1, p4, p5) << 24;
     q2 |= fn_8014AF84(p2, p4, p5) << 24;
@@ -372,23 +370,22 @@ struct COB_tt_NavLevel { char p0[8]; COB_tt_NavTri* tris; char p1[0xc]; };      
 struct COB_tt_NavData { char p0[0x28]; char* base; char p1[0x60 - 0x2c]; COB_tt_NavLevel* levels; };
 
 // Three vertex pointers of triangle j of level i (vertex records of stride 0x0c at the data base).
-// NONMATCHING: 98.3% register allocation of the three loads
 extern "C" void fn_8014B9A4(void* self, unsigned long i, unsigned long j, char** o1, char** o2, char** o3) {
-    COB_tt_NavData* d = *(COB_tt_NavData**)((char*)self + 0x24);
-    *o1 = d->base + (d->levels[i].tris)[j].a * 12;
-    d = *(COB_tt_NavData**)((char*)self + 0x24);
-    *o2 = d->base + (d->levels[i].tris)[j].b * 12;
-    d = *(COB_tt_NavData**)((char*)self + 0x24);
-    *o3 = d->base + (d->levels[i].tris)[j].c * 12;
+    // the nav data pointer is re-read (no local copy) for each of the three vertices
+#define NAVD (*(COB_tt_NavData**)((char*)self + 0x24))
+    *o1 = NAVD->base + (NAVD->levels[i].tris)[j].a * 12;
+    *o2 = NAVD->base + (NAVD->levels[i].tris)[j].b * 12;
+    *o3 = NAVD->base + (NAVD->levels[i].tris)[j].c * 12;
+#undef NAVD
 }
 
 // Paired-single vector copy through two allocated float registers (the compiler schedules it with the code around).
-#define COB_M_VecCopy2(d, s) { register MTH_tt_Vector3* _d = (d); register const MTH_tt_Vector3* _s = (s); register float _t, _u;     asm { psq_l _t, 0(_s), 0, 0; psq_l _u, 8(_s), 1, 0; psq_st _t, 0(_d), 0, 0; psq_st _u, 8(_d), 1, 0 } }
+#define COB_M_VecCopy2(d, s) { register MTH_tt_Vector3* _d = (d); register const MTH_tt_Vector3* _s = (s); register float _u, _t;     asm { psq_l _t, 0(_s), 0, 0; psq_l _u, 8(_s), 1, 0; psq_st _t, 0(_d), 0, 0; psq_st _u, 8(_d), 1, 0 } }
 
 #define COB_M_VecCopy1(d, s) { register MTH_tt_Vector3* _d = (d); register const MTH_tt_Vector3* _s = (s); register float _t;     asm { psq_l _t, 0(_s), 0, 0; psq_st _t, 0(_d), 0, 0; psq_l _t, 8(_s), 1, 0; psq_st _t, 8(_d), 1, 0 } }
 
 // Recomputes the box (leaf a, b) of a Q3 node from the leaves of its p4 child and of the p0 chain after it.
-// NONMATCHING: 97.8% same code and order, register allocation of the loop (float temps f1/f0 vs f2/f1)
+// NONMATCHING: 99.0% same code and order, only the GPR numbers of the loop (q/s vs the hoisted &as/&bs pointers)
 extern "C" void fn_8014BA24(void* self, COB_tt_Q3node_* n) {
     if (n->p4 && n->p4->p8) fn_8014BA24(self, n->p4);
     if (n->p0 && n->p0->p8) fn_8014BA24(self, n->p0);
@@ -399,11 +396,11 @@ extern "C" void fn_8014BA24(void* self, COB_tt_Q3node_* n) {
     if (s == 0) return;
     MTH_tt_Vector3 as, bs;
     COB_tt_Q3leaf_* d = n->p8;
-    MTH_M_VecCopy(&d->a, &s->a);
-    MTH_M_VecCopy(&d->b, &s->b);
+    COB_M_VecCopy1(&d->a, &s->a);
+    COB_M_VecCopy1(&d->b, &s->b);
     while ((q = q->p0) != 0 && (s = q->p8) != 0) {
         COB_M_VecCopy2(&as, &s->a);
-        MTH_M_VecCopy(&bs, &s->b);
+        COB_M_VecCopy1(&bs, &s->b);
         if (bs.x > n->p8->b.x) n->p8->b.x = bs.x;
         if (bs.y > n->p8->b.y) n->p8->b.y = bs.y;
         if (as.x < n->p8->a.x) n->p8->a.x = as.x;
@@ -419,8 +416,9 @@ extern "C" void fn_8014BB98(void* self, COB_tt_Q3leaf_* leaf) {
     fn_80017540(&mn, 1000000.0f, 1000000.0f, 1000000.0f);
     fn_80017540(&mx, -1000000.0f, -1000000.0f, -1000000.0f);
     for (unsigned long i = 0; i < leaf->n18; i++) {
+        unsigned long k;
         COB_tt_Q3Ent* e = leaf->list + i;
-        for (unsigned long k = 0; k < e->v2; k++) {
+        for (k = 0; k < e->v2; k++) {
             char* p1;
             char* p2;
             char* p3;
@@ -532,7 +530,7 @@ extern "C" long fn_8014C014(void* self, COB_tt_Q3node_* n) {
 
 struct COB_tt_Q3List { char p0[0x18]; unsigned short count; char p1[0x1c - 0x1a]; COB_tt_Q3Ent* ents; };
 
-extern "C" long fn_8014CAFC(void* self, COB_tt_Q3List* q);
+extern "C" unsigned long fn_8014CAFC(void* self, COB_tt_Q3List* q);
 
 extern float lbl_8054DF00;                                                          // minimum split extent (set by the Q3 build)
 extern "C" void* fn_80040290(void* heap, unsigned long size);                       // temporary (stack) allocation
@@ -712,7 +710,6 @@ extern "C" long fn_8014C148(void* self, COB_tt_Q3_* q, COB_tt_Q3node_* n, unsign
 }
 
 // Q3 tree walk: leaves with more than 10 entries are split (fn_8014C148), then both children are visited.
-// NONMATCHING: 98.5% same calls and branches, register allocation differs
 extern "C" void fn_8014CA58(void* self, COB_tt_Q3_* a, COB_tt_Q3node_* n, unsigned long* b) {
     if (n) {
         fn_8014BB98(self, n->p8);
@@ -725,8 +722,8 @@ extern "C" void fn_8014CA58(void* self, COB_tt_Q3_* a, COB_tt_Q3node_* n, unsign
 }
 
 // Sum of the u16 field at +2 of every entry of a list.
-extern "C" long fn_8014CAFC(void* self, COB_tt_Q3List* q) {
-    long sum = 0;
+extern "C" unsigned long fn_8014CAFC(void* self, COB_tt_Q3List* q) {
+    unsigned long sum = 0;
     unsigned long n = q->count;
     for (unsigned long k = 0; k < n; k++) {
         sum += q->ents[k].v2;
@@ -879,12 +876,12 @@ void COB::Q3NavNodeDel(COB_tt_Q3_* q3, unsigned short layer, unsigned short node
 }
 
 // Frees the list of every Q3 leaf (list entries at stride 8, pointer at +4) and clears the leaf.
-// NONMATCHING: 98.6% register allocation of the leaf loop
 extern "C" void fn_8014D2E4(void* self, COB_tt_Q3_* q) {
     for (unsigned long i = 0; i < (unsigned long)q->count; i++) {
+        unsigned long k;
         COB_tt_Q3leaf_* leaf = q->arr + i;
         if (leaf->n18 != 0) {
-            for (unsigned long k = 0; k < leaf->n18; k++) {
+            for (k = 0; k < leaf->n18; k++) {
                 fn_800403C4(lbl_804A807C, *(void**)((char*)leaf->list + k * 8 + 4));
             }
             fn_800403C4(lbl_804A807C, leaf->list);

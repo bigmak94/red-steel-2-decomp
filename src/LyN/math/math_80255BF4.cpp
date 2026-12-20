@@ -149,11 +149,36 @@ public:
     void SetTargetListEx(MORPH_tt_Instance* m, unsigned long* targets, float* weights, unsigned long n);
 };
 
+// The legacy block of the stream: `extra` records, each read and discarded (one float, a skipped 0x40 block, then
+// four (6 indices, 6 weights, one float, one Priv_ReadDOEf32) groups). Forced inline: written as a helper, the
+// register order of buffer / version / record count matches the original (inline body with RdU32/RdF32 calls
+// written out, a forced-inline helper does not inline another inline).
+static inline __attribute__((always_inline)) void GOM_ReadLegacy(unsigned long** buf, unsigned long extra) {
+    unsigned long i;
+    for (i = 0; i < extra; i++) {
+        struct {
+            unsigned long a[4][12];
+            float b[4][12];
+            float c[4];
+            float x;
+            float d[4];
+        } s;
+        s.x = fn_8002CE54((void**)buf, 2, 0);
+        fn_8002D720(0, (void**)buf, 0x40, 3, 0);
+        for (unsigned long k = 0; k < 4; k++) {
+            fn_8002D9B8(s.a[k], (void**)buf, 6, 2, 0);
+            fn_8002DA90(s.b[k], (void**)buf, 6, 2, 0);
+            s.c[k] = fn_8002CE54((void**)buf, 2, 0);
+            Priv_ReadDOEf32(0, (void**)buf, 1, 0);
+        }
+    }
+}
+
 // ---- GOM_morph::po_CreateFromBuffer (slot 1, const): reads one morph target list from the stream ----
 // Format: version, flags, f18, entry count, [extra count if version <= 1]; per entry an a00 word (0 = direct
 // target: count, skip 0x40, index list and vector list; else six (index, weight) sub-targets); then the
 // `extra` records of the legacy block, which are read and discarded.
-// NONMATCHING: 98% register allocation (buffer/loop counters in r31/r25 instead of r30/r26) and a 16-byte smaller frame
+// NONMATCHING: 99.2% register allocation only (the new GOM_morph and the entry pointer swap r26/r24)
 GOM_morph* GOM_morph::po_CreateFromBuffer(unsigned long** buf) const {
     GOM_morph* p = new GOM_morph();
     unsigned long ver = RdU32(buf);
@@ -168,7 +193,7 @@ GOM_morph* GOM_morph::po_CreateFromBuffer(unsigned long** buf) const {
     p->entries = (GOM_entry*)(bytes != 0 ? fn_8001CBD8(lbl_804A807C, bytes) : 0);
     unsigned long i = 0;
     GOM_entry* e = p->entries;
-    for (; i < p->numEntries; i++) {
+    for (; i < p->numEntries; i++, e++) {
         if (ver >= 3) {
             fn_8002DD9C(0, (void**)buf, 3, 0);
         }
@@ -194,32 +219,14 @@ GOM_morph* GOM_morph::po_CreateFromBuffer(unsigned long** buf) const {
             fn_8002DA90(e->g.w, (void**)buf, 6, 2, 0);
             fn_8002D720(0, (void**)buf, 0x40, 3, 0);
         }
-        e++;
     }
-    i = 0;
-    for (; i < extra; i++) {
-        struct {
-            unsigned long a[4][12];
-            float b[4][12];
-            float c[4];
-            float x;
-            float d[4];
-        } s;
-        s.x = RdF32(buf);
-        fn_8002D720(0, (void**)buf, 0x40, 3, 0);
-        for (unsigned long k = 0; k < 4; k++) {
-            fn_8002D9B8(s.a[k], (void**)buf, 6, 2, 0);
-            fn_8002DA90(s.b[k], (void**)buf, 6, 2, 0);
-            s.c[k] = RdF32(buf);
-            Priv_ReadDOEf32(0, (void**)buf, 1, 0);
-        }
-    }
+    GOM_ReadLegacy(buf, extra);
     return p;
 }
 
 // Recomputes the morph target list after loading: entries that point past the geometric's vertex count
 // (geo+0x24) are removed (swap with the last index), and f18 takes the new vertex count.
-// NONMATCHING: 96% loop register numbering (entry pointer r9 vs r8) and the f18 == v test (target: bne + blr, ours beqlr)
+// NONMATCHING: 97.4% scratch register numbering in the prune loop (vec/src temporaries) and the f18 == v test (target: bne + blr, ours beqlr)
 void GOM_morph::AfterLoading() {
     if (geo != 0) {
         unsigned long old = f18;
@@ -230,9 +237,10 @@ void GOM_morph::AfterLoading() {
             } else {
                 f18 = v;
                 GOM_entry* end = entries + numEntries;
+                unsigned long k;
                 for (GOM_entry* e = entries; e < end; e++) {
                     if (e->a00 == 0) {
-                        unsigned long k = 0;
+                        k = 0;
                         while (k < e->d.count) {
                             if (e->d.idx[k] >= f18) {
                                 unsigned long n = --e->d.count;
