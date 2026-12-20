@@ -12,7 +12,14 @@ struct LIP_Table { char p0[0x24]; char* base; unsigned long stride; char p2C[4];
 
 // Geometry list of a model: list head at +0x64, node next pointer at +0x08 of the node, vtable of the node
 // with slot 6 (test, returns a type) and slot 7 (action on the MDF's +0x20 block).
-struct LIP_Node { void* vtbl; char p4[4]; LIP_Node* next; };
+class LIP_Node {
+public:
+    virtual void f0(); virtual void f1(); virtual void f2(); virtual void f3();
+    virtual long f4();                          // vtable word at +0x18: test, returns a type
+    virtual void f5(void* block);               // vtable word at +0x1C: action on the MDF's +0x20 block
+    char p4[4];
+    LIP_Node* next;                             // +0x08
+};
 struct LIP_Geo { char p0[0x64]; LIP_Node* head; };
 
 class MDF {
@@ -24,7 +31,12 @@ public:
 struct LIP_Elem { char* recs; };
 
 // Modifier of an OBJ: instance block at +0x20, visual pointer at +0xD8.
-struct LIP_Mod { char p0[0x20]; char p20[0xB8]; void* vis; };
+class LIP_Vis {
+public:
+    virtual void f0(); virtual void f1();
+    virtual void* f2(long a);                   // vtable word at +0x10: geometry of the visual
+};
+struct LIP_Mod { char p0[0x20]; char p20[0xB8]; LIP_Vis* vis; };
 
 struct TOOarray;
 class K3D_VisualInstance;
@@ -119,8 +131,17 @@ extern void* lbl_8054DD80;                 // resource loader
 extern "C" void fn_801944E0(void* owner, void* list, void* elem, long flag);
 
 // Virtual slot 2 (vtable word at +8) of a LIP, called with a long argument.
+class LIP_V {
+public:
+    virtual void f0(long arg);
+    virtual void f1(); virtual void f2(); virtual void f3(); virtual void f4(); virtual void f5(); virtual void f6();
+    virtual void f7(); virtual void f8(); virtual void f9(); virtual void f10(); virtual void f11(); virtual void f12();
+    virtual void f13(); virtual void f14(); virtual void f15(); virtual void f16(); virtual void f17(); virtual void f18();
+    virtual void f19(); virtual void f20(); virtual void f21(); virtual void f22(); virtual void f23(); virtual void f24();
+    virtual LIP* f25(OBJ* owner, MDF* mdf);   // vtable word at +0x6C: duplicate
+};
 static inline void LIP_VCall0(LIP* self, long arg) {
-    ((void (*)(LIP*, long))(*(void***)self)[2])(self, arg);
+    ((LIP_V*)self)->f0(arg);
 }
 
 // ---- LIP construction, lookup, destruction ----
@@ -159,7 +180,6 @@ LIP* LIP::po_GetNewInstance(OBJ* owner, MDF* mdf) {
     return spo_GetNewLIPInstance(owner, mdf);
 }
 
-// NONMATCHING: 95.3% vtable load is scheduled before the argument setup of the slot-2 call
 void LIP::Destroy(unsigned long a, unsigned long b) {
     if (b == 0) {
         fn_80120F5C(this);
@@ -184,9 +204,8 @@ extern "C" LIP* __dt__3LIPFv(LIP* self, short del) {
     return self;
 }
 
-// NONMATCHING: 99.6% scheduling of the argument moves around the virtual call
 LIP* LIP::po_Duplicate(OBJ* owner, unsigned long a, MDF* mdf) {
-    LIP* node = (LIP*)((void* (*)(LIP*, OBJ*, MDF*))(*(void***)this)[27])(this, owner, mdf);
+    LIP* node = ((LIP_V*)this)->f25(owner, mdf);
     fn_8012107C(this, owner, node, a);
     return node;
 }
@@ -201,22 +220,25 @@ extern "C" void fn_800B8ECC(LIP* self) {
     self->ReinitExpr();
 }
 
-// NONMATCHING: 92.5% loop variables get different registers and the vtable is reloaded per call
 void LIP::ReinitMorph() {
+    OBJ* obj;
+    unsigned long i, m, k;
+    MDF* mdf;
+    LIP_Node* node;
     if (table != 0) {
-        for (unsigned long i = 0; i < table->count; i++) {
-            OBJ* obj = *(OBJ**)(table->base + i * table->stride);
+        for (i = 0; i < table->count; i++) {
+            obj = *(OBJ**)(table->base + i * table->stride);
             if (obj != 0) {
-                unsigned long m = obj->u32_ModifierFindByType(3, 0xFFFFFFFF);
+                m = obj->u32_ModifierFindByType(3, 0xFFFFFFFF);
                 while (m != 0xFFFFFFFF) {
-                    MDF* mdf = *(MDF**)(*(char**)((char*)obj + 0x2C) + m * *(unsigned long*)((char*)obj + 0x30));
-                    for (unsigned long k = 0; k < 6; k++) {
+                    mdf = *(MDF**)(*(char**)((char*)obj + 0x2C) + m * *(unsigned long*)((char*)obj + 0x30));
+                    for (k = 0; k < 6; k++) {
                         LIP_Geo* geo = mdf->po_GetGeometric(k);
                         if (geo != 0) {
-                            LIP_Node* node = geo->head;
+                            node = geo->head;
                             while (node != 0) {
-                                if (((long (*)(LIP_Node*))(*(void***)node)[6])(node) == 3) {
-                                    ((void (*)(LIP_Node*, void*))(*(void***)node)[7])(node, (char*)mdf + 0x20);
+                                if (node->f4() == 3) {
+                                    node->f5((char*)mdf + 0x20);
                                 }
                                 node = node->next;
                             }
@@ -251,13 +273,12 @@ extern "C" void fn_800B90E4(LIP* self) {
     self->table = (LIP_Table*)fn_80076DE4(lbl_8054DD84, (char*)self->owner + 0x2c, 6, 0);
 }
 
-// NONMATCHING: 99.8% vtable slot-4 call result kept in a different register
 void* LIP::GetGomInstance(GOM_morph** out, OBJ* obj, unsigned long idx) {
     LIP_Mod* mod = ((ViD*)lbl_8054DD84)->po_ModifierFindByID((TOOarray*)((char*)obj + 0x2C), 3, idx);
     if (mod == 0) return 0;
     void* geo;
     if (mod->vis != 0) {
-        geo = ((void* (*)(void*, long))(*(void***)mod->vis)[4])(mod->vis, 0);
+        geo = mod->vis->f2(0);
     } else {
         geo = 0;
     }
@@ -327,7 +348,6 @@ extern "C" long fn_800B93E8(void* self) {
 }
 
 // LOA load callback: creates the LIP for a loaded resource (called through the LOA callback slot).
-// NONMATCHING: 95.4% register and store order of the handle and node locals
 LIP* LIP::p_Callback_LoadLIP(LOA_tt_Ref* ref) {
     unsigned long out;
     LIP* node;

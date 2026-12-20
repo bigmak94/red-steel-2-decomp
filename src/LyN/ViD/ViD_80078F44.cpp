@@ -267,7 +267,9 @@ extern "C" void fn_800791FC(ViD* self, const MTH_tt_Vector3* min, const MTH_tt_V
     }
 }
 
-// NONMATCHING: 99.4% omin/omax swap r3/r4 (the bounds pointer is loaded into r4 first, target r3)
+// NONMATCHING: 99.7% register numbering only: the object pointer reloaded from its stack slot lands in r3 (target r5)
+// and the bounds temporary in r5 (target r3). Bounds record: min at +0, max at +0x10 (omin/omax below are the
+// record's max/min, in the target's evaluation order).
 // kd-tree walk: leaves test each object once per frame (counter), interior nodes recurse into the children
 // whose half-space overlaps [min,max]
 extern "C" void fn_80079328(OBJKdTree* tree, TOOkdNode* node, TOOvector<OBJ*, unsigned long, 0>* out,
@@ -282,8 +284,8 @@ extern "C" void fn_80079328(OBJKdTree* tree, TOOkdNode* node, TOOvector<OBJ*, un
             if (GetCounter__3OBJFv(obj) != tree->counter) {
                 SetCounter__3OBJFUl(obj, tree->counter);
                 MTH_tt_Vector3* omin = ((OBJ_*)obj)->f94 ? (MTH_tt_Vector3*)(((OBJ_*)obj)->f94 + 0x10) : 0;
-                // the target re-reads the bounds pointer in the taken branch (a different access form keeps the reload)
-                MTH_tt_Vector3* omax = ((OBJ_*)obj)->f94 ? (MTH_tt_Vector3*)(*(char**)((char*)obj + 0x94)) : 0;
+                // the target re-reads the bounds pointer in the taken branch (a volatile read keeps the reload)
+                MTH_tt_Vector3* omax = ((OBJ_*)obj)->f94 ? (MTH_tt_Vector3*)(*(char* volatile*)&((OBJ_*)obj)->f94) : 0;
                 long inside = 0;
                 if (omin->x >= min->x && max->x >= omax->x
                     && omin->y >= min->y && max->y >= omax->y
