@@ -13,10 +13,6 @@ extern char lbl_8044F8D4[];                      // vtable of SLib_category_file
 extern char __vt__17SLib_smx_instance[];         // vtable of SLib_smx_instance
 extern void* lbl_8054DD80;                       // loader object (small data)
 
-// Vtable call: the vptr is the first word of the object, slot N is at vptr + N (asm offset 0x8 = first virtual).
-#define VS(o, off)  ((*(void***)(o))[(off) / 4])
-#define VSC(o, off) ((*(void***)((char*)(o) + 0xC))[(off) / 4])   // category objects keep their vptr at +0xC
-
 extern "C" void* fn_8001CBD8(void* heap, unsigned long size);
 extern "C" void fn_800403C4(void* heap, void* p);
 extern "C" void* memset(void* p, int c, unsigned long n);
@@ -49,8 +45,6 @@ extern "C" void fn_8002D720(long a, void* cur, long b, long c, long d);
 extern "C" void fn_8002DD9C(void* dst, void* cur, long mode, long name);
 extern "C" void* fn_8003101C(void* h, void* self, unsigned long* cnt, long a, long b, long c);
 extern "C" long fn_800312A4(unsigned long id, void** out, void* cb, void* obj, long z);
-extern "C" void* __ct__10SLib_groupFv(void* g);
-extern "C" void __dt__10SLib_groupFv(void* g, long flag);
 extern "C" void* __ct__13SLib_aux_sendFv(void* s);
 extern "C" void* __ct__22SLib_aux_user_instanceFPC13SLib_aux_user(void* o, const void* u);
 
@@ -92,6 +86,10 @@ struct SLib_group {                              // 0x2C bytes (ctor/dtor in aud
     void* aux[4];                                // +0x14 SLib_aux_send*
     void** items;                                // +0x24
     long x28;                                    // +0x28
+    SLib_group();
+    ~SLib_group();
+    static void* operator new(unsigned long sz) { return fn_8001CBD8(lbl_804A807C, sz); }
+    static void operator delete(void* p) { fn_800403C4(lbl_804A807C, p); }
 };
 
 struct SLib_aux_send_w {                         // 0x0C bytes, ctor __ct__13SLib_aux_sendFv
@@ -101,11 +99,55 @@ struct SLib_aux_send_w {                         // 0x0C bytes, ctor __ct__13SLi
 };
 
 // SLib_aux_base layout (aux factory fn_801B7AF0): vptr, type id at +4, child array at +8, child count at +0xC.
-struct SLib_aux_base {
-    void* vptr;
+class SLib_aux_base {
+public:
+    virtual ~SLib_aux_base();                    // +0x08 deleting destructor
+    virtual void* Load(void* cur);               // +0x0C
+    virtual void v10();
+    virtual void Copy(const SLib_aux_base* src); // +0x14
+    virtual void v18();
+    virtual void v1c();
+    virtual void v20();
+    virtual void v24();
+    virtual void v28();
+    virtual unsigned long u_GetRAMSize(unsigned long flag);   // +0x2C
     unsigned long type;
     void** arr;
     unsigned long count;
+};
+
+// Virtual calls through the category vptr at +0xC: a non-virtual head of 0xC bytes, then the virtual slots.
+struct SLib_cat_head_ { char pad[0xC]; };
+class SLib_cat_vi : public SLib_cat_head_ {
+public:
+    virtual void v8(long flag);                  // +0x08 deleting destructor
+    virtual void vC();
+    virtual void Clear();                        // +0x10 (fn_801CFAE8)
+    virtual void Free();                         // +0x14 (fn_801CF9D8)
+    virtual void Copy(void* src);                // +0x18 (fn_801CFAF8)
+    virtual void v1c();
+    virtual void v20();
+    virtual void v24();
+    virtual unsigned long u_GetVersion();        // +0x28 (fn_801CF9D0)
+};
+
+// Object created by fn_801BDF28 (chunk reader): virtual deleting destructor at +0x08, Load at +0x14.
+class SLib_chunk_vi {
+public:
+    virtual ~SLib_chunk_vi();
+    virtual void vC();
+    virtual void v10();
+    virtual void Load(void* cur, unsigned long flags);
+};
+
+class SLib_smx_instance_vi {
+public:
+    virtual void v8();  virtual void vC();  virtual void v10(); virtual void v14(); virtual void v18();
+    virtual void v1c(); virtual void v20(); virtual void v24(); virtual void v28(); virtual void v2c();
+    virtual void v30(); virtual void v34(); virtual void v38(); virtual void v3c(); virtual void v40();
+    virtual void v44(); virtual void v48(); virtual void v4c(); virtual void v50(); virtual void v54();
+    virtual void v58(); virtual void v5c();
+    virtual bool u_PrivIsPlaying();              // +0x60
 };
 
 class SLib_smx {
@@ -150,7 +192,7 @@ public:
     struct tt_AuxInsert {
         unsigned long n;                         // +0x00
         void** arr;                              // +0x04
-        void* obj;                               // +0x08 (virtual deleting dtor at slot 0x8)
+        SLib_aux_base* obj;                      // +0x08 (virtual deleting dtor at slot 0x8)
         void Free();
     };
 
@@ -181,12 +223,9 @@ public:
 
 // ---------------------------------------------------------------------------------------------------------------
 // 801CF2F4
-// NONMATCHING: 99.7% block layout of the null/delete branch
 SLib_category_file::~SLib_category_file() {
     vptr_c = lbl_8044F8D4;
-    void* volatile* pvt = (void* volatile*)((char*)this + 0xC);
-    void** vt = (void**)*pvt;
-    ((void (*)(void*))vt[0x10 / 4])(this);
+    ((SLib_cat_vi*)this)->Clear();
     fn_801BCF34(this, 0);
 }
 
@@ -202,13 +241,15 @@ extern "C" long fn_801CF370(SLib_category_file* self, void* src) {
 }
 
 // 801CF3F0
-// NONMATCHING: 98.1% one ori pair folded into one, vtable temp register
+// NONMATCHING: 99.8% register numbering in case 1 only (group index r26/slot index r25, the target has them the other way round)
 extern "C" void* fn_801CF3F0(SLib_category_file* self, void* cur) {
     void* cur8 = cur;
     SLib_category_file* me = self;
     unsigned short ver;
     unsigned long keep;
     unsigned long op;
+    SLib_chunk_vi* o;
+    unsigned long cnt, g, i, s, val;
 
     self->n10 = (long)(unsigned short)fn_8002CC1C(&cur8, 2, 0);
     ver = (unsigned short)fn_8002CC1C(&cur8, 2, 0);
@@ -222,10 +263,9 @@ extern "C" void* fn_801CF3F0(SLib_category_file* self, void* cur) {
         op = fn_8002CCDC(&cur8, 2, 0, 0);
         switch (op) {
         case 8: {
-            unsigned long g = fn_8002CCDC(&cur8, 2, 0, 0);
-            void* grp = fn_8001CBD8(lbl_804A807C, 0x2c);
-            if (grp) grp = __ct__10SLib_groupFv(grp);
-            self->arr14[g] = (SLib_group*)grp;
+            g = fn_8002CCDC(&cur8, 2, 0, 0);
+            SLib_group* grp = new SLib_group;
+            self->arr14[g] = grp;
             cur8 = fn_801D3A0C(self->arr14[g], cur8);
             break;
         }
@@ -233,7 +273,7 @@ extern "C" void* fn_801CF3F0(SLib_category_file* self, void* cur) {
             unsigned long a = fn_8002CCDC(&cur8, 2, 0, 0);
             unsigned long type = fn_8002CCDC(&cur8, 2, 0, 0);
             SLib_aux_base* obj = (SLib_aux_base*)fn_801B7AF0(type);
-            if (obj) cur8 = ((void* (*)(void*, void*))VS(obj, 0xC))(obj, cur8);
+            if (obj) cur8 = obj->Load(cur8);
             self->a34[a] = obj;
             break;
         }
@@ -261,15 +301,13 @@ extern "C" void* fn_801CF3F0(SLib_category_file* self, void* cur) {
             self->f28 = fn_8002CE54(&cur8, 2, 0);
             break;
         case 10: {
-            unsigned long cnt = fn_8002CCDC(&cur8, 2, 0, 0);
-            unsigned long val = fn_8002CCDC(&cur8, 2, 0, 0);
-            unsigned long i;
+            cnt = fn_8002CCDC(&cur8, 2, 0, 0);
+            val = fn_8002CCDC(&cur8, 2, 0, 0);
             for (i = 0; i < cnt; i++) fn_8002D720(0, &cur8, val, 1, 0);
             break;
         }
         case 11: {
-            unsigned long cnt = fn_8002CCDC(&cur8, 2, 0, 0);
-            unsigned long i;
+            cnt = fn_8002CCDC(&cur8, 2, 0, 0);
             for (i = 0; i < cnt; i++) fn_8002DD9C(0, &cur8, 1, 0);
             break;
         }
@@ -281,8 +319,8 @@ extern "C" void* fn_801CF3F0(SLib_category_file* self, void* cur) {
             break;
         }
         case 1: {
-            unsigned long g = fn_8002CCDC(&cur8, 2, 0, 0);
-            unsigned long s = fn_8002CCDC(&cur8, 2, 0, 0);
+            g = fn_8002CCDC(&cur8, 2, 0, 0);
+            s = fn_8002CCDC(&cur8, 2, 0, 0);
             void* aux = fn_8001CBD8(lbl_804A807C, 0xc);
             if (aux) aux = __ct__13SLib_aux_sendFv(aux);
             self->arr14[g]->aux[s] = aux;
@@ -298,23 +336,19 @@ extern "C" void* fn_801CF3F0(SLib_category_file* self, void* cur) {
             unsigned long a0 = fn_8002CCDC(&cur8, 2, 0, 0);
             unsigned long a1 = fn_8002CCDC(&cur8, 2, 0, 0);
             unsigned long c = fn_8002CCDC(&cur8, 2, 0, 0);
-            void* o = fn_801BDF28(c & 0xFFFF);
+            o = (SLib_chunk_vi*)fn_801BDF28(c & 0xFFFF);
             (void)a0;
             (void)a1;
             if (o) {
-                ((void (*)(void*, void*, unsigned long))VS(o, 0x14))(o, (void*)&cur8, c & 0xFFFF0000);
-                if (o) {
-                    void** vt2 = *(void***)o;
-                    ((void (*)(void*, long))vt2[8 / 4])(o, 1);
-                }
+                o->Load((void*)&cur8, c & 0xFFFF0000);
+                delete o;
             }
             break;
         }
         case 0: {
-            unsigned long g = fn_8002CCDC(&cur8, 2, 0, 0);
-            void* grp = fn_8001CBD8(lbl_804A807C, 0x2c);
-            if (grp) grp = __ct__10SLib_groupFv(grp);
-            self->arr14[g] = (SLib_group*)grp;
+            g = fn_8002CCDC(&cur8, 2, 0, 0);
+            SLib_group* grp = new SLib_group;
+            self->arr14[g] = grp;
             self->arr14[g]->x0 = fn_8002CD98(&cur8, 2, 0);
             self->arr14[g]->x4 = fn_8002CD98(&cur8, 2, 0);
             self->arr14[g]->x8 = fn_8002CD98(&cur8, 2, 0);
@@ -328,14 +362,11 @@ extern "C" void* fn_801CF3F0(SLib_category_file* self, void* cur) {
 
     } while (op != 0xFFFFFFFF);
     if (ver < 0x1003) {
-        unsigned long fl = me->flags;
-        fl = fl | 0x8;
-        fl = fl | 0x10;
-        me->flags = (unsigned short)fl;
+        me->flags |= 0x8;
+        me->flags |= 0x10;
     }
     {
-        void** vt = *(void***)((char*)me + 0xC);
-        unsigned long r = ((unsigned long (*)(void*))vt[0x28 / 4])(me);
+        unsigned long r = ((SLib_cat_vi*)me)->u_GetVersion();
         if (ver < r) me->flags = (unsigned short)(me->flags | 0x40);
     }
     return cur8;
@@ -347,19 +378,18 @@ extern "C" long fn_801CF9D0() {
 }
 
 // 801CF9D8
-// NONMATCHING: 98.4% register allocation, one instruction short
 extern "C" void fn_801CF9D8(SLib_category_file* self) {
     long i;
     for (i = 0; i < self->n10; i++) {
         SLib_group* g = self->arr14[i];
-        if (g) __dt__10SLib_groupFv(g, 1);
+        if (g) delete g;
     }
     if (self->arr14) fn_800403C4(lbl_804A807C, self->arr14);
     self->arr14 = 0;
     self->n10 = 0;
     for (i = 0; i < 4; i++) {
         SLib_aux_base* o = self->a34[i];
-        if (o) ((void (*)(void*, long))VS(o, 8))(o, 1);
+        if (o) delete o;
         self->a34[i] = 0;
     }
     if (self->curve18) MTH_CurveDestroyFile__FP12MTH_tt_Curve(self->curve18);
@@ -371,16 +401,14 @@ extern "C" void fn_801CF9D8(SLib_category_file* self) {
 }
 
 // 801CFAE8
-// NONMATCHING: 97.5% register allocation
-extern "C" unsigned long fn_801CFAE8(void* self) {
-    return ((unsigned long (*)(void*))VSC(self, 0x14))(self);
+extern "C" void fn_801CFAE8(void* self) {
+    ((SLib_cat_vi*)self)->Free();
 }
 
 // 801CFAF8
-// NONMATCHING: 94.3% register allocation in the copy loops
-extern "C" void fn_801CFAF8(SLib_category_file* self, SLib_category_file* src) {
+extern "C" void fn_801CFAF8(SLib_category_file* self, const SLib_category_file* src) {
     long i;
-    ((void (*)(void*))VSC(self, 0x14))(self);
+    ((SLib_cat_vi*)self)->Free();
     long n10 = src->n10;
     self->n10 = n10;
     if (n10 != 0) {
@@ -392,7 +420,7 @@ extern "C" void fn_801CFAF8(SLib_category_file* self, SLib_category_file* src) {
     for (i = 0; i < 4; i++) {
         if (src->a34[i]) {
             self->a34[i] = (SLib_aux_base*)fn_801B7AF0(src->a34[i]->type);
-            ((void (*)(void*, void*))VS(self->a34[i], 0x14))(self->a34[i], src->a34[i]);
+            self->a34[i]->Copy(src->a34[i]);
         }
     }
     void* c18 = src->curve18;
@@ -404,19 +432,15 @@ extern "C" void fn_801CFAF8(SLib_category_file* self, SLib_category_file* src) {
     void* c20 = src->curve20;
     self->curve20 = c20;
     if (c20) LOA_AddRefToAddress__FPvl(c20, 1);
-    unsigned long n24 = src->n24;
-    unsigned short fl = src->flags;
-    self->n24 = n24;
-    self->flags = fl;
+    self->n24 = src->n24;
+    self->flags = src->flags;
 }
 
 // 801CFC40
-// NONMATCHING: 92.1% vtable load register
 extern "C" void* fn_801CFC40(void* mgr) {
     void* p = fn_8001CBD8(lbl_804A807C, 0x44);
     if (p) p = fn_801CF26C(p);
-    void** vt = *(void***)((char*)p + 0xC);
-    ((void (*)(void*, void*))vt[0x18 / 4])(p, mgr);
+    ((SLib_cat_vi*)p)->Copy(mgr);
     return p;
 }
 
@@ -439,13 +463,14 @@ extern "C" void* fn_801CF26C(void* self) {
 }
 
 // 801CFCA8
-// NONMATCHING: 97.4% register allocation
 unsigned long SLib_smx::u_GetRAMSize(unsigned long flag) const {
-    unsigned long total = n10 * 4 + 0x70;
+    unsigned long total;
+    unsigned long j;
     long i;
+    total = n10 * 4 + 0x70;
     for (i = 0; i < n10; i++) total += fn_801D3BF8(arr14[i], flag);
-    for (i = 0; i < 4; i++) {
-        if (a34[i]) total += ((unsigned long (*)(void*, unsigned long))VS(a34[i], 0x2C))(a34[i], flag);
+    for (j = 0; j < 4; j++) {
+        if (a34[j]) total += a34[j]->u_GetRAMSize(flag);
     }
     if (flag != 0) {
         if (curve18) total += fn_801D3548(curve18, 1);
@@ -464,11 +489,10 @@ void* SLib_smx::pt_GetMorphInCurveRq() const {
 }
 
 // 801CFDC8
-// NONMATCHING: 98.6% register allocation
 float SLib_smx::f_GetMorphInTimeRq() const {
     if (curve18 != 0 && curve20 != 0) {
         float t = f2c;
-        if (t != 0.0f) return t;
+        if (t) return t;
         return *(float*)((char*)curve18 + 4);
     }
     return 0.0f;
@@ -515,7 +539,6 @@ float SLib_smx::f_GetMorphOut(float f) const {
 }
 
 // 801CFF84
-// NONMATCHING: 97.8% one instruction short
 void SLib_smx_instance::tt_AuxInsert::Free() {
     unsigned long i;
     for (i = 0; i < n; i++) {
@@ -525,34 +548,32 @@ void SLib_smx_instance::tt_AuxInsert::Free() {
     n = 0;
     if (arr) fn_800403C4(lbl_804A807C, arr);
     arr = 0;
-    if (obj != 0) ((void (*)(void*, long))VS(obj, 8))(obj, 1);
+    if (obj != 0) delete obj;
     obj = 0;
 }
 
 // 801D0048
-// NONMATCHING: 93.2% register for the zeroing loop end pointer
 SLib_smx_instance::SLib_smx_instance() {
     fn_801C4968(this);
     vptr = __vt__17SLib_smx_instance;
-    char* p = (char*)this + 0x244;
+    tt_AuxInsert* p;
     state = 0;
     f234 = 0.0f;
     i238 = -10000;
     f23c = 0.0f;
     f240 = 0.0f;
-    char* end = (char*)this + 0x274;
+    p = ins;
     do {
-        ((tt_AuxInsert*)p)->n = 0;
-        ((tt_AuxInsert*)p)->arr = 0;
-        ((tt_AuxInsert*)p)->obj = 0;
-        p += 0xC;
-    } while ((unsigned long)p < (unsigned long)end);
+        p->n = 0;
+        p->arr = 0;
+        p->obj = 0;
+        p++;
+    } while (p < ins + 4);
 }
 
 // 801D00C4
-// NONMATCHING: 98.6% register allocation
 SLib_smx_instance::~SLib_smx_instance() {
-    long i;
+    unsigned long i;
     vptr = __vt__17SLib_smx_instance;
     for (i = 0; i < 4; i++) {
         mgr->slot[i]->DelRequest(this);
@@ -562,14 +583,15 @@ SLib_smx_instance::~SLib_smx_instance() {
 }
 
 // 801D0170
-// NONMATCHING: 99.0% branch layout of the clamp
 extern "C" long fn_801D0170(SLib_smx_instance* self) {
+    long a;
+    short x1;
     SLib_smx* sp = self->smp;
     SLib_smx* s = (sp->type == 5) ? sp : (SLib_smx*)0;
-    long a = (short)s->n24;
+    a = (short)s->n24;
     self->h19a = -1;
     unsigned short m1 = (unsigned short)(a >> 16);
-    short x1 = (short)(a & ~m1);
+    x1 = (short)(a & ~m1);
     long d = (short)(0x100 - x1);
     unsigned short m2 = (unsigned short)(d >> 16);
     long lo = (m2 & 0x100) | (x1 & ~m2);
@@ -589,29 +611,30 @@ void SLib_smx_instance::Destroy() {
 }
 
 // 801D0268
-// NONMATCHING: 94.6% register allocation in the count loops
 void SLib_smx_instance::CreateAuxInsert() {
+    SLib_aux_base* obj;
     SLib_smx* sp = smp;
     SLib_smx* s = (sp->type == 5) ? sp : (SLib_smx*)0;
     long i;
     for (i = 0; i < 4; i++) {
-        SLib_aux_base* obj = s->a34[i];
+        tt_AuxInsert* ai = &ins[i];
+        obj = s->a34[i];
         unsigned long j;
         if (obj != 0 && obj->count != 0) {
-            ins[i].n = 0;
+            ai->n = 0;
             for (j = 0; j < obj->count; j++) {
-                if (((SLib_aux_user*)obj->arr[j])->b_IsSupported()) ins[i].n++;
+                if (((SLib_aux_user*)obj->arr[j])->b_IsSupported()) ai->n++;
             }
-            if (ins[i].n != 0) {
-                ins[i].obj = fn_801B7F34(obj);
-                fn_801B7F80(ins[i].obj);
-                ins[i].arr = (void**)fn_8001CBD8(lbl_804A807C, ins[i].n << 2);
-                unsigned long k = 0;
-                for (j = 0; j < obj->count; j++) {
+            if (ai->n != 0) {
+                ai->obj = (SLib_aux_base*)fn_801B7F34(obj);
+                fn_801B7F80(ai->obj);
+                ai->arr = (void**)fn_8001CBD8(lbl_804A807C, ai->n << 2);
+                unsigned long k;
+                for (j = 0, k = 0; j < obj->count; j++) {
                     if (((SLib_aux_user*)obj->arr[j])->b_IsSupported()) {
                         void* o = fn_8001CBD8(lbl_804A807C, 0x10);
                         if (o) o = __ct__22SLib_aux_user_instanceFPC13SLib_aux_user(o, obj->arr[j]);
-                        ins[i].arr[k++] = o;
+                        ai->arr[k++] = o;
                     }
                 }
             }
@@ -628,23 +651,13 @@ void SLib_smx_instance::Play(unsigned long a) {
 }
 
 // 801D041C
-// NONMATCHING: 98.3% one instruction short
 void SLib_smx_instance::Stop() {
-    char grp[0x2C];
+    SLib_group grp;
     long i;
-    __ct__10SLib_groupFv(grp);
-    long kind = k14;
-    if (kind == 3) {
-        __dt__10SLib_groupFv(grp, -1);
-        return;
-    }
-    if (kind == 2) {
-        __dt__10SLib_groupFv(grp, -1);
-        return;
-    }
+    if (k14 == 3) return;
+    if (*(volatile long*)&k14 == 2) return;
     for (i = 0; i < 4; i++) mgr->slot[i]->DelRequest(this);
-    SLib_smx* sp = smp;
-    SLib_smx* s = (sp->type == 5) ? sp : (SLib_smx*)0;
+    SLib_smx* s = (smp->type == 5) ? smp : (SLib_smx*)0;
     NotifyAuxInsert(2);
     if (s->curve1c != 0) {
         state = 3;
@@ -655,11 +668,9 @@ void SLib_smx_instance::Stop() {
     }
     f234 = 0.0f;
     f240 = (smp->type == 5 ? smp : (SLib_smx*)0)->f28;
-    __dt__10SLib_groupFv(grp, -1);
 }
 
 // 801D0544
-// NONMATCHING: 97.5% register allocation
 bool SLib_smx_instance::u_PrivIsPlaying() {
-    return ((bool (*)(void*))VS(this, 0x60))(this);
+    return ((SLib_smx_instance_vi*)this)->u_PrivIsPlaying();
 }
