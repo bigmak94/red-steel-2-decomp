@@ -151,7 +151,7 @@ extern "C" void fn_800BAEF0(MTH_tt_Vector3* dst, const void* src);
 extern "C" void fn_80015FD4(MTH_tt_Vector3* out, const MTH_tt_Vector3* in, float s);
 extern "C" void fn_80010CE0(void* a, void* b, void* c);
 extern "C" unsigned long fn_802A61DC(float f);
-extern "C" void fn_8024420C(void* p);
+extern "C" void* fn_8024420C(void* p);
 extern "C" void fn_8022AC14(void* p);
 extern "C" void fn_8022A8A8(void* p);
 extern "C" void fn_8022ABB4(void* p);

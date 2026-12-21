@@ -119,7 +119,7 @@ struct K3D_geometric_tt_UV_ {
     K3D_geometric_tt_UV_& operator=(const K3D_geometric_tt_UV_& s);
 };
 extern "C" void fn_802448A4(K3D_EFFects* self);
-extern "C" void fn_8024420C(void* p);
+extern "C" void* fn_8024420C(void* p);
 extern "C" bool fn_80244A7C(K3D_EFFects* self);
 extern "C" bool fn_80244248(K3D_EFFects* self, EFF_p_VBdata* data);
 
@@ -860,7 +860,7 @@ bool K3D_EFFects::Flare_FillVertexBuffer() {
 }
 
 // 0x8024420C K3D_VertexBuffer_S::K3D_VertexBuffer_S (inferred): zero the 0x34-byte descriptor.
-extern "C" void fn_8024420C(void* p) {
+extern "C" void* fn_8024420C(void* p) {
     EF_U32(p, 0x0) = 0;
     EF_U32(p, 0x4) = 0;
     EF_U32(p, 0x8) = 0;
@@ -874,6 +874,7 @@ extern "C" void fn_8024420C(void* p) {
     EF_U32(p, 0x28) = 0;
     EF_U32(p, 0x2c) = 0;
     EF_U32(p, 0x30) = 0;
+    return p;
 }
 
 // Curve description (K3D_EFFects::seg1d4 for primitive kind 3).

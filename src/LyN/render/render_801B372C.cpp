@@ -90,8 +90,15 @@ extern "C" void* fn_800829C0(void* universe, long id);
 // Camera 3D -> 2D projection (defined in render_802A282C.cpp as (view, out, in, flag, vx, vy, vw, vh)). The PPC ABI
 // assigns r3-r6 / f1-f4 per register class, so this order is call-compatible; the call-site evaluation order in
 // ROPeSystem::Render shows the original prototype lists the four viewport floats before `in` and `flag`.
+// The definition takes (view, out, in, flag, 4 floats). Same registers on the Wii; a PC build needs the real order.
+#ifdef RS2_NATIVE
+extern "C" void fn_802A2B94(void* view, MTH_tt_Vector3* out, const MTH_tt_Vector3* in, unsigned long flag, float vx, float vy, float vw, float vh);
+#define ROPE_PROJECT(out, f, in) fn_802A2B94(lbl_8054E194, out, in, 1, (f)[0], (f)[1], (f)[2], (f)[3])
+#else
 extern "C" void fn_802A2B94(void* view, MTH_tt_Vector3* out, float vx, float vy, float vw, float vh, const MTH_tt_Vector3* in,
                             unsigned long flag);
+#define ROPE_PROJECT(out, f, in) fn_802A2B94(lbl_8054E194, out, (f)[0], (f)[1], (f)[2], (f)[3], in, 1)
+#endif
 extern "C" double cos(double);
 extern "C" double sin(double);
 void MTH_Vec3Add(MTH_tt_Vector3* out, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
@@ -985,8 +992,8 @@ void ROPeSystem::Render() {
             while (seg != 0) {
                 MTH_tt_Vector3 p2;
                 MTH_tt_Vector3 p1;
-                fn_802A2B94(lbl_8054E194, &p1, cam->fa[0], cam->fa[1], cam->fa[2], cam->fa[3], seg->a, 1);
-                fn_802A2B94(lbl_8054E194, &p2, cam->fa[0], cam->fa[1], cam->fa[2], cam->fa[3], seg->b, 1);
+                ROPE_PROJECT(&p1, cam->fa, seg->a);
+                ROPE_PROJECT(&p2, cam->fa, seg->b);
                 Graphics_DrawLine(lbl_8054E178, &p1, &p2, 0, lbl_8054F320);
                 seg = seg->next;
             }

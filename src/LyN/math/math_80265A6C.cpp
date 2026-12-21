@@ -157,7 +157,7 @@ extern "C" void fn_80277034(void* mgr, void* vb);
 extern "C" void* fn_80040610(void* heap, void* p, unsigned long size, unsigned long tag);
 extern "C" void* fn_800400DC(void* heap, unsigned long size, unsigned long tag);
 extern "C" void* fn_802CC540(long v);
-extern "C" void fn_8001594C();
+extern "C" void fn_8001594C(void* v);   // zero a vector
 extern "C" unsigned long fn_8028259C(void* k3d);
 extern "C" void fn_800068C0(const char* fmt, ...);
 extern "C" void fn_80264780(void* inst, unsigned long v);
@@ -582,7 +582,7 @@ void K3D_VisualInstance::CreateSortingPlane(K3D_geometric_tt_SortingPlane_* src)
         if (src != 0) {
             memcpy(sortPlane, src, 0x1C);
         } else {
-            fn_8001594C();
+            fn_8001594C(sortPlane);
             register float* pz = (float*)((char*)sortPlane + 0x0C);
             register float z = 0.0f;
             asm {

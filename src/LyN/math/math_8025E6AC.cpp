@@ -1343,7 +1343,7 @@ struct K3D_geometric_tt_UV_ {
     float u, v;
     K3D_geometric_tt_UV_& operator=(const K3D_geometric_tt_UV_& o);
 };
-extern "C" void fn_8024420C(K3D_VertexBuffer_S* vb);         // K3D_VertexBuffer_S constructor
+extern "C" void* fn_8024420C(K3D_VertexBuffer_S* vb);         // K3D_VertexBuffer_S constructor
 extern "C" void fn_8003A7FC(void* d, const void* s);         // d = -s
 extern "C" void fn_80015FD4(MTH_tt_Vector3* d, const MTH_tt_Vector3* s, float k);   // d = s * k
 extern "C" void MTH_Vec3Add__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(MTH_tt_Vector3* d, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);

@@ -221,7 +221,7 @@ extern "C" float fn_8018D758(float x);                                // sin
 extern "C" float fn_8001B77C(const MTH_tt_Vector3* v);                // |v|^2
 extern "C" float fn_80032FAC(float x);                                // sqrt
 extern "C" void fn_80015FD4(MTH_tt_Vector3* out, const MTH_tt_Vector3* in, float s);   // out = in * s
-extern "C" void fn_8003B650(MTH_tt_Vector3* out, const MTH_tt_Vector3* in, const MTH_tt_Vector3* axis, float angle);
+extern "C" void fn_8003B650(MTH_tt_Vector3* out, const MTH_tt_Vector3* in, float angle, const MTH_tt_Vector3* axis);
 void MTH_Vec3CrossProduct(MTH_tt_Vector3* out, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
 void MTH_Vec3NormalizeEqual(MTH_tt_Vector3* v);
 void MTH_Vec3AddScale(MTH_tt_Vector3* out, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b, float s);
@@ -374,7 +374,7 @@ float SPG_ComputePointVectors(K3D_veg* veg, K3D_VegUnit* unit, K3D_VertexGizmo* 
     }
 
     if (twist) {
-        fn_8003B650(&b, &d, &e, twist);
+        fn_8003B650(&b, &d, twist, &e);
     } else {
         VEG_M_VecCopy(&b, &d);
     }
@@ -490,7 +490,7 @@ void K3D_VegUnit::SPGUpdate(K3D_veg* veg, unsigned long flag)
         if (flags & 0x100) {
             float h = fE8 + f12C + bend * f134;
             if (twist) {
-                fn_8003B650(&dRot, &D, &F, twist);
+                fn_8003B650(&dRot, &D, twist, &F);
             } else {
                 VEG_M_VecCopy2(&dRot, &D);
             }
@@ -1097,7 +1097,7 @@ void K3D_veg::SPGRender(K3D_VegUnit* unit)
         VEG_M_VecCopy((MTH_tt_Vector3*)(lbl_804C1650.base + lbl_804C1650.u10 + i * 12), &n);
         float twist = SPG_ComputePointVectors(this, unit, gz, n, B, C, D, E, F, bend, nz, zones);
         if (twist) {
-            fn_8003B650(&dRot, &D, &F, twist);
+            fn_8003B650(&dRot, &D, twist, &F);
         } else {
             VEG_M_VecCopy2(&dRot, &D);
         }
