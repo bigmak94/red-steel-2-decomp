@@ -34,7 +34,7 @@ extern char lbl_8044FDA0[0x38];            // vtable of the 0x38-byte class at f
 extern char lbl_804A807C[0x480];           // engine heap (fn_800403C4 = free)
 extern "C" void fn_801BCF10(void*, unsigned short);
 extern "C" void fn_801BCF34(void*, long);
-extern "C" long fn_801BD030(void*);
+extern "C" long fn_801BD030(void* self, void* data);
 extern "C" void fn_800403C4(void*, void*);
 extern "C" void AXFreeVoice(void*);
 
@@ -267,8 +267,8 @@ public:
 
 struct SLib_ch_ { char pad[0x3c]; SLib_vt2_* obj; };
 
-extern "C" long fn_801E03DC(char* self) {
-    if (fn_801BD030(self) != 0 && *(unsigned short*)(self + 4) == 2) {
+extern "C" long fn_801E03DC(char* self, void* data) {
+    if (fn_801BD030(self, data) != 0 && *(unsigned short*)(self + 4) == 2) {
         SLib_ch_* ch = *(SLib_ch_**)(self + 8);
         ch->obj->f8(2, 0);
     }

@@ -57,8 +57,8 @@ extern "C" void LOA_Resolve__FP3BIGUl(char* big, unsigned long a);
 extern "C" long BIG_b_IsBinaryData__Fv();
 extern "C" void fn_8002C4E8(char* big, unsigned long id, long kind);
 extern "C" void fn_8002C690(char* big);
-extern "C" void fn_8039E710();
-extern "C" void fn_8039E914();
+extern "C" void* fn_8039E710();
+extern "C" void fn_8039E914(void* mgr);
 
 struct K3D_S {
     virtual void d0(); virtual void d1(); virtual void d2(); virtual void d3(); virtual void d4();
@@ -191,8 +191,7 @@ void ViD::LoadList_Thread() {
     lbl_8054E178->v12();
     fn_80074A34(&arr18[n10], cnt4060, 0);
     fn_80074AF0(&arr18[n10], cnt4060, 0);
-    fn_8039E710();
-    fn_8039E914();
+    fn_8039E914(fn_8039E710());
     ((SLib*)lbl_8054E004)->AfterLoading();
     cbA = &ViD::LoadList_ActionEnd;
     LoadList_SwitchContext();

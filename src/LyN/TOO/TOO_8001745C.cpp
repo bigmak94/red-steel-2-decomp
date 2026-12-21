@@ -45,7 +45,7 @@ extern char __vt__8BV_OOBox[];
 extern "C" void* __ct__8BV_OOBoxFRC8BV_OOBox(void* self, const BV_OOBox* src);   // copy ctor (defined below)
 
 // Vector set: out = (x, y, z).
-extern "C" void fn_80017540(MTH_tt_Vector3* v, float x, float y, float z);
+extern "C" MTH_tt_Vector3* fn_80017540(MTH_tt_Vector3* v, float x, float y, float z);
 
 // Virtual dispatch by slot offset (vtable slot = vptr + 8 + 4*index; offsets used here: 0x10, 0x40 and 0x0C).
 typedef void (*BVI_Fn2)(const void* self, void* out);
@@ -210,13 +210,14 @@ void BV_Infinite::ToAABox(const MTH_tt_TrMatrix&, MTH_tt_Box& out) const {
 }
 
 // Paired-single body (asm, so CodeWarrior never inlines it into the callers below).
-extern "C" void fn_80017540(MTH_tt_Vector3* v, float x, float y, float z) {
+extern "C" MTH_tt_Vector3* fn_80017540(MTH_tt_Vector3* v, float x, float y, float z) {
     register MTH_tt_Vector3* _v = v;
     register float _x = x;
     register float _y = y;
     register float _z = z;
     register float _ps;
     asm { ps_merge00 _ps, _x, _y; stfs _z, 8(_v); psq_st _ps, 0(_v), 0, 0 }
+    return v;
 }
 
 void BV_Infinite::ToAABox(const MTH_tt_TrMatrix&, MTH_tt_HVecBox& out) const {

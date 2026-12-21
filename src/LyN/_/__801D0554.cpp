@@ -25,7 +25,7 @@ extern "C" void* fn_8001CBD8(void* heap, unsigned long size);
 extern "C" void fn_800403C4(void* heap, void* p);
 extern "C" long fn_80031E0C(void* p);
 extern "C" void fn_801C50C4(SLib_smx_instance* self, const SLib* s);
-extern "C" void fn_801C9E50(void* mixer, float f, SLib_container* c, unsigned long n, SLib_smx_instance* self);
+extern "C" void fn_801C9E50(void* mixer, SLib_container* c, float f, unsigned long n, SLib_smx_instance* self);
 extern "C" void* fn_8003101C(void* h, void* self, unsigned long* cnt, long a, long b, long c);
 extern "C" void fn_800312A4(void* a, void** out, void* cb, void* ctx, long flags);
 extern "C" void fn_801E98B0();            // callback passed to fn_800312A4
@@ -291,7 +291,7 @@ void SLib_smx_instance::UpdateCurrData(const SLib* s) {
     for (long j = 0; j < smp->n10; j++) {
         SLib_container* c = smp->arr14[j];
         for (long i = 0; i < c->n0c; i++) c->arr24[i]->f08 = f31;
-        fn_801C9E50(s->mixer, f31, c, smp->n24, this);
+        fn_801C9E50(s->mixer, c, f31, smp->n24, this);
     }
     this->NotifyAuxInsert(3);
     for (long k = 0; k < 4; k++) {

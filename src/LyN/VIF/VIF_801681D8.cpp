@@ -44,10 +44,10 @@ extern void* lbl_8054E090;           // K3D engine (scene at +0x10)
 
 extern "C" long fn_8007E2C0();
 extern "C" void fn_8007E434(long v);
-extern "C" void* fn_80169760(void* obj);
+extern "C" void* fn_80169760(void* obj, unsigned long vi, unsigned long ii);
 extern "C" void fn_80105190(void* inst, long v);
 extern "C" long fn_80267530(void* inst, long c);
-extern "C" void fn_8022F514();
+extern "C" unsigned long fn_8022F514(void* mat);
 extern "C" void* spo_Copy__19K3D_material_atomicFP19K3D_material_atomic(void* m);
 extern "C" void* fn_800404E8(void* heap, void* p, unsigned long size);
 extern "C" unsigned long fn_80076DE4(void* universe, void* table, unsigned short type, unsigned long index);   // ViD::po_ModifierGetByType
@@ -107,7 +107,7 @@ struct VIF {
 
 // ---- 801681D8: add a material copy to an instance's table (script native helper) ----
 extern "C" long fn_801681D8(void* obj, long a, long b, long c) {
-    void* rec = fn_80169760(obj);
+    void* rec = fn_80169760(obj, a, b);
     if (rec == 0) return 0;
     void* inst = AT(void*, rec, 0x94);
     if (inst == 0) return 0;
@@ -118,7 +118,7 @@ extern "C" long fn_801681D8(void* obj, long a, long b, long c) {
     long r = fn_80267530(inst, c);
     if (r != 0) return r;
     cp = spo_Copy__19K3D_material_atomicFP19K3D_material_atomic(((void**)AT(void*, m, 4))[c]);
-    fn_8022F514();
+    fn_8022F514(cp);
     AT(void*, cp, 0x10) = ((void**)AT(void*, m, 4))[c];
     AT(void*, cp, 0x14) = inst;
     unsigned long cnt = AT(unsigned long, inst, 0x17C);

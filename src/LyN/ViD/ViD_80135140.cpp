@@ -13,7 +13,7 @@ extern "C" float fn_8002CE54(void* cur, long kind, long flags);                 
 extern "C" void fn_8002CE84(MTH_tt_Vector3* d, void* cur, long kind, long flags);  // read vector
 extern "C" void fn_8002CF88(MTH_tt_Vector3* d, void* cur, long kind, long flags);  // read vector (2nd kind)
 extern "C" short fn_8002CC1C(void* cur, long kind, long flags);                    // read s16
-extern "C" long fn_80026B40();
+extern "C" long fn_80026B40(unsigned long raw);
 extern "C" void fn_80134D0C(struct TRG* t);
 
 extern char lbl_804A807C[0x480];      // skidmark/profiler heap
@@ -529,10 +529,8 @@ unsigned long* TRG::Profiler_LoadFromBuffer(unsigned long* buf, unsigned long co
                 fn_8002CE84(&skid->pF4[j].v18, &sp8, 2, 0);
                 fn_8002CE84(&skid->pF4[j].v30, &sp8, 2, 0);
                 skid->pF4[j].f3c = fn_8002CE54(&sp8, 2, 0);
-                fn_8002CCDC(&sp8, 2, 0, 0);
-                skid->pF4[j].i40 = fn_80026B40();
-                fn_8002CCDC(&sp8, 2, 0, 0);
-                skid->pF4[j].i44 = fn_80026B40();
+                skid->pF4[j].i40 = fn_80026B40(fn_8002CCDC(&sp8, 2, 0, 0));
+                skid->pF4[j].i44 = fn_80026B40(fn_8002CCDC(&sp8, 2, 0, 0));
             }
             unsigned long k;
             for (k = 0; k < skid->uEC; k++) {
@@ -555,7 +553,7 @@ extern "C" void fn_80083024(const char* fmt, ...);                             /
 extern "C" long BIG_b_IsBinaryData__Fv();
 extern "C" void fn_80079810(void* self, void* p);                              // render-params defaults
 extern "C" unsigned char fn_8002C964(void* cur, long kind, long flags);        // read u8
-extern "C" long fn_80026B40();                                                 // read s32 (no cursor)
+extern "C" long fn_80026B40(unsigned long raw);                                                 // read s32 (no cursor)
 extern char* lbl_8054DD80;                                                     // global (+0x404 flags)
 
 struct K3D_tt_CullingParams {
@@ -690,8 +688,7 @@ unsigned long* ViD::pu32_LoadRenderParams_Fog(K3D_tt_Fog_* p, unsigned long* cur
         return 0;
     }
     p->w00 = fn_8002CCDC(&sp8, 2, 0, 0);
-    fn_8002CCDC(&sp8, 2, 0, 0);
-    p->color0C = fn_80026B40();
+    p->color0C = fn_80026B40(fn_8002CCDC(&sp8, 2, 0, 0));
     p->f04 = fn_8002CE54(&sp8, 2, 0);
     p->f08 = fn_8002CE54(&sp8, 2, 0);
     p->f10 = fn_8002CE54(&sp8, 2, 0);
@@ -1025,15 +1022,11 @@ extern "C" unsigned long* fn_80137728(ViD* self, K3D_tt_RenderParams* p, unsigne
     p->b1 = fn_8002C964(&sp8, 2, 0);
     p->b2 = fn_8002C964(&sp8, 2, 0);
     p->b3 = fn_8002C964(&sp8, 2, 0);
-    fn_8002CCDC(&sp8, 2, 0, 0);
-    p->bgColor = fn_80026B40();
-    fn_8002CCDC(&sp8, 2, 0, 0);
-    p->ambient = fn_80026B40();
-    fn_8002CCDC(&sp8, 2, 0, 0);
-    p->ambient2 = fn_80026B40();
+    p->bgColor = fn_80026B40(fn_8002CCDC(&sp8, 2, 0, 0));
+    p->ambient = fn_80026B40(fn_8002CCDC(&sp8, 2, 0, 0));
+    p->ambient2 = fn_80026B40(fn_8002CCDC(&sp8, 2, 0, 0));
     if (*ver > 5 && *ver != 7 && (*ver != 6 || (*(unsigned long*)(lbl_8054DD80 + 0x404) & 1) == 0)) {
-        fn_8002CCDC(&sp8, 2, 0, 0);
-        p->color10 = fn_80026B40();
+        p->color10 = fn_80026B40(fn_8002CCDC(&sp8, 2, 0, 0));
     }
     unsigned long v2 = *ver;
     if (v2 >= 5 && (v2 != 6 || (*(unsigned long*)(lbl_8054DD80 + 0x404) & 1) == 0)) {

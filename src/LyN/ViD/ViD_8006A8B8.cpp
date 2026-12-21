@@ -161,18 +161,18 @@ void IO_Update();
 extern "C" void fn_80024DF4();
 extern "C" void fn_800FEC14();
 extern "C" void fn_801B7008(void* p, unsigned long n);
-extern "C" void fn_801A7D8C();
-extern "C" void fn_801A7D28();
-extern "C" void fn_801B0F9C();
-extern "C" void fn_801B1080();
+extern "C" void* fn_801A7D8C();
+extern "C" void fn_801A7D28(void* obj);
+extern "C" void* fn_801B0F9C();
+extern "C" void fn_801B1080(void* mgr);
 void SCR_ComUpdate();
 extern "C" void* fn_8038FAE0();
 extern "C" void fn_800798D4(void* o, unsigned long a, unsigned long b);
 extern "C" void fn_8006E08C(void* o, unsigned long n);
 extern "C" void fn_802821EC(void* p);
 extern "C" void fn_80024EBC();
-extern "C" void fn_8003E6DC();
-extern "C" void fn_80067790();
+extern "C" void* fn_8003E6DC();
+extern "C" void fn_80067790(void* preloader);
 extern "C" int fn_80270184();
 extern "C" int DVDGetDriveStatus();
 extern "C" int fn_801114D4(void* e);
@@ -652,10 +652,8 @@ extern "C" void fn_8006CD08(void* vself) {
     fn_800FEC14();
     ((K3D_Vt*)lbl_8054E178)->FrameEnd();
     fn_801B7008(lbl_8054E004, 1);
-    fn_801A7D8C();
-    fn_801A7D28();
-    fn_801B0F9C();
-    fn_801B1080();
+    fn_801A7D28(fn_801A7D8C());
+    fn_801B1080(fn_801B0F9C());
     SCR_ComUpdate();
     if (v->m_CbPending1) {
         ((ViD*)self)->CallCallbackOnObjects(0x1BFFFF);
@@ -722,8 +720,7 @@ extern "C" void fn_8006CD08(void* vself) {
     if (lbl_8054DC34 == 0 && !((ViD*)lbl_8054DD84)->b_LoadList_HasAsync() && DVDGetDriveStatus() == 0) {
         unsigned long st = ((SND_Vt*)lbl_8054E004)->GetState();
         if (st <= 0x19 && fn_80270184() == 0) {
-            fn_8003E6DC();
-            fn_80067790();
+            fn_80067790(fn_8003E6DC());
         }
     }
     fn_8003E6DC();

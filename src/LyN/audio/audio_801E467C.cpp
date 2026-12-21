@@ -94,8 +94,8 @@ extern float lbl_8054FCB0;
 extern float lbl_8054FCB4;
 extern float lbl_8054FCB8;
 
-extern "C" void fn_801C50C4();
-extern "C" void fn_801C4968();
+extern "C" void fn_801C50C4(void* self, const void* snd);
+extern "C" void* fn_801C4968(void* self);
 extern "C" void fn_801C4B94(void*, long);
 extern "C" void fn_800403C4(void*, void*);
 extern "C" void* fn_8001CBD8(void*, long);
@@ -333,7 +333,7 @@ void SLib_instance_S::StreamUnregister() {
 
 // ---- 0x801E483C
 extern "C" void* __ct__15SLib_instance_SFv(void* arg0) {
-    fn_801C4968();
+    fn_801C4968(arg0);
     *(void**)arg0 = lbl_8044FFD0;
     ((SLib_instance_S*)arg0)->unk230 = 0;
     ((SLib_instance_S*)arg0)->unk234 = 0;
@@ -774,7 +774,7 @@ void SLib_instance_S::SetFrequency(long arg1) const {
 // ---- 0x801E59C4
 // NONMATCHING: 99.7% register allocation only (dop/baseVol/att/resource offset get r22/r21/r24/r23 instead of r24/r23/r22/r21; one r3/r4 swap in the stream countdown); logic verified
 void SLib_instance_S::UpdateCurrData(const SLib* arg1) {
-    fn_801C50C4();
+    fn_801C50C4((void*)this, arg1);
     UpdateOutput(arg1);
     ((SLib*)arg1)->v_48();
     if (unk230 != 0) {

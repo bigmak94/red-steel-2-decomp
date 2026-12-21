@@ -52,7 +52,7 @@ extern "C" void fn_800403C4(void* heap, void* p);
 extern "C" void fn_80015C48(void* pool, long idx);
 extern "C" void* memcpy(void* d, const void* s, unsigned long n);
 extern "C" void fn_8001594C(TOO_Vec3* v);
-extern "C" void __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(TOO_Vec3* dst, const TOO_Vec3* src);
+extern "C" TOO_Vec3* __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(TOO_Vec3* dst, const TOO_Vec3* src);
 extern "C" double sqrt(double);
 extern "C" double sin(double);
 extern "C" double cos(double);
@@ -517,10 +517,11 @@ extern "C" void* __ct__8BV_AABoxFRC8BV_AABox(void* self, const void* src) {
 }
 
 // vector assignment
-extern "C" void __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(TOO_Vec3* dst, const TOO_Vec3* src) {
+extern "C" TOO_Vec3* __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(TOO_Vec3* dst, const TOO_Vec3* src) {
     dst->x = src->x;
     dst->y = src->y;
     dst->z = src->z;
+    return dst;
 }
 
 // BV_AABox ctor from an MTH box: base ctor, vtable, then the virtual Build (slot 2, +0x10) with the box. The vptr

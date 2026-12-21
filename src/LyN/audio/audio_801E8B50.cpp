@@ -26,7 +26,7 @@ extern "C" void* fn_801CAF9C(void*);
 extern "C" void* fn_801DA710(void*);
 extern "C" void* __ct__8SLib_micFv(void*);
 extern "C" void* fn_801EA2DC(void*);
-extern "C" void fn_801C88E8(void*, void*);
+extern "C" void* fn_801C88E8(void* lib, void* file, unsigned long flags, unsigned long a, unsigned long b, void* c);
 extern "C" void fn_801C8C1C(void*, void*);
 extern "C" void fn_801B7610(void*, long);
 extern "C" void fn_801E8EE8(void*, unsigned long, unsigned long);
@@ -229,8 +229,8 @@ extern "C" void fn_801E8CB8(void*, SLib_instance* o) {
     o->v70();
 }
 
-extern "C" void fn_801E8CD8(void* a, void* b) {
-    fn_801C88E8(a, b);
+extern "C" void* fn_801E8CD8(void* lib, void* file, unsigned long flags, unsigned long a, unsigned long b, void* c) {
+    return fn_801C88E8(lib, file, flags, a, b, c);
 }
 
 extern "C" void fn_801E8CDC(void* a, void* b) {

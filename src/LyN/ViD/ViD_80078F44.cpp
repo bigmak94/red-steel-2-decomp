@@ -55,7 +55,7 @@ extern "C" MTH_tt_Matrix44* fn_802A2B1C(void* view);
 extern "C" void fn_80114C68(OBJ* o);
 extern "C" long fn_80114A30(OBJ* o, void* a, void* b, void* c);
 extern "C" long fn_80114BB0(OBJ* o, void* a, void* b);
-extern "C" long fn_80114AF0(OBJ* o, void* a, float t);
+extern "C" long fn_80114AF0(OBJ* o, float t, void* a);
 extern "C" VT_Obj* fn_8038FAE0();
 extern "C" void AssignViewport__3K3DFffff(void* self, float a, float b, float c, float d);
 extern "C" void SetSpecialCamera__21K3D_VisibilityManagerFPC15MTH_tt_Matrix44(void* self, const MTH_tt_Matrix44* m);
@@ -332,7 +332,7 @@ extern "C" long fn_800795B8(ViD* self, void* a, float t) {
     for (unsigned long i = 0; i < n; i++) {
         OBJ* obj = *(OBJ**)(self->objBase + i * self->objStride);
         if (obj != 0 && ((OBJ_*)obj)->f38 != 0 && (((OBJ_*)obj)->f14 & 0x01000000) == 0) {
-            if (self->b_TestFilterObject(obj) && fn_80114AF0(obj, a, t)) {
+            if (self->b_TestFilterObject(obj) && fn_80114AF0(obj, t, a)) {
                 return 1;
             }
         }

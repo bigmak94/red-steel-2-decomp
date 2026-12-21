@@ -27,7 +27,7 @@ extern "C" void* fn_800CC538(long n);                    // VM pop of an n-byte 
 extern "C" unsigned long fn_80076DE4(void* universe, char* table, unsigned short type, unsigned long index);
 extern "C" unsigned long fn_8003C100(const unsigned short* s);
 extern "C" void fn_800FCB38(long v);
-extern "C" void* fn_800FC5B0(void* a);
+extern "C" void* fn_800FC5B0(void* a, unsigned long idx);
 extern "C" void* fn_800FD6C4(void* p, char* self, void* a);
 extern "C" long fn_800FC5D4(void* a, long b, void* c, long d);
 extern "C" long fn_80101B48(void* a, long b, void* c, long d);
@@ -150,10 +150,10 @@ extern "C" char* fn_80101F18(char* pc) {
     return pc + 4;
 }
 
-extern "C" void fn_80101F88(void* a, long, long* out) {
+extern "C" void fn_80101F88(void* a, long idx, long* out) {
     out[1] = 0;
     out[0] = 0;
-    TXG_REC_* r = (TXG_REC_*)fn_800FC5B0(a);
+    TXG_REC_* r = (TXG_REC_*)fn_800FC5B0(a, idx);
     if (r) {
         out[1] = r->v1c;
         if (r->n4) out[0] = *(long*)r->p8;
@@ -208,10 +208,10 @@ extern "C" char* fn_80102260(char* pc) {
 struct TXG_Item_ { long id; char d[0x9c]; };                 // 0xA0-byte dialog item (TXT_tt_DialogItem_)
 
 // Looks up item b of index entry a; writes {item b+1's first word (0 when b is the last item), r->v1c} through out.
-extern "C" void fn_80102340(void* self, long, long a, long b, long* out) {
+extern "C" void fn_80102340(void* self, long idx, long a, long b, long* out) {
     out[1] = 0;
     out[0] = 0;
-    TXG_REC_* r = (TXG_REC_*)fn_800FC5B0(self);
+    TXG_REC_* r = (TXG_REC_*)fn_800FC5B0(self, idx);
     if (!r) return;
     if (a == -1) return;
     if ((unsigned long)a >= r->n0c) return;

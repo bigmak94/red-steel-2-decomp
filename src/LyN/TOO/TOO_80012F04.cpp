@@ -27,16 +27,27 @@ struct Vec4 {
     Vec4& operator+=(const Vec4& v) { return *fn_800126B0(this, &v); }
 };
 
+// fn_8001237C / fn_80012390 take the result pointer explicitly (see TOO_80011680.cpp). The by-value form is the same code
+// on PowerPC, but other ABIs return Vec4 differently (registers, or x8 on ARM64).
+#ifdef RS2_NATIVE
+extern "C" Vec4* fn_8001237C(Vec4* self, float s);                             // Vec4(float)
+extern "C" Vec4* fn_80012390(Vec4* self, float x, float y, float z, float w);   // Vec4(x, y, z, w)
+inline Vec4 VEC4_SPLAT(float s) { Vec4 r; fn_8001237C(&r, s); return r; }
+inline Vec4 VEC4_SET(float x, float y, float z, float w) { Vec4 r; fn_80012390(&r, x, y, z, w); return r; }
+#else
 extern "C" Vec4 fn_8001237C(float s);                                          // Vec4(float)
 extern "C" Vec4 fn_80012390(float x, float y, float z, float w);                // Vec4(x, y, z, w)
+#define VEC4_SPLAT fn_8001237C
+#define VEC4_SET fn_80012390
+#endif
 extern "C" Vec4 fn_80012604(const Vec4& a, const Vec4& b);                     // operator*
 extern "C" Vec4 fn_80012DF8(const Vec4& a, const Vec4& b);                     // operator-
 extern "C" Vec4 fn_80012E80(const Vec4& v);                                    // Reciprocal
 
-inline Vec4 SplatX(const Vec4& v) { return fn_8001237C(v.x); }
-inline Vec4 SplatY(const Vec4& v) { return fn_8001237C(v.y); }
-inline Vec4 SplatZ(const Vec4& v) { return fn_8001237C(v.z); }
-inline Vec4 SplatW(const Vec4& v) { return fn_8001237C(v.w); }
+inline Vec4 SplatX(const Vec4& v) { return VEC4_SPLAT(v.x); }
+inline Vec4 SplatY(const Vec4& v) { return VEC4_SPLAT(v.y); }
+inline Vec4 SplatZ(const Vec4& v) { return VEC4_SPLAT(v.z); }
+inline Vec4 SplatW(const Vec4& v) { return VEC4_SPLAT(v.w); }
 inline Vec4 operator*(const Vec4& a, const Vec4& b) { return fn_80012604(a, b); }
 inline Vec4 operator-(const Vec4& a, const Vec4& b) { return fn_80012DF8(a, b); }
 inline Vec4 operator+(const Vec4& a, const Vec4& b) { Vec4 copy(a); return copy += b; }
@@ -94,7 +105,7 @@ extern "C" Vec4 fn_80012F04(const Vec4& a0, const Vec4& b0) {
     const float* pz = (b->z < a->z) ? &b->z : &a->z;
     const float* py = (b->y < a->y) ? &b->y : &a->y;
     const float* px = (b->x < a->x) ? &b->x : &a->x;
-    return fn_80012390(*px, *py, *pz, *pw);
+    return VEC4_SET(*px, *py, *pz, *pw);
 }
 
 extern "C" Vec4 fn_80012F84(const Vec4& a0, const Vec4& b0) {
@@ -104,7 +115,7 @@ extern "C" Vec4 fn_80012F84(const Vec4& a0, const Vec4& b0) {
     const float* pz = (a->z < b->z) ? &b->z : &a->z;
     const float* py = (a->y < b->y) ? &b->y : &a->y;
     const float* px = (a->x < b->x) ? &b->x : &a->x;
-    return fn_80012390(*px, *py, *pz, *pw);
+    return VEC4_SET(*px, *py, *pz, *pw);
 }
 
 extern "C" Vec4 fn_80013004(const Vec4& v0) {
@@ -113,7 +124,7 @@ extern "C" Vec4 fn_80013004(const Vec4& v0) {
     float z = (v->z > 0.0f) ? (float)floor(v->z) : (float)ceil(v->z);
     float y = (v->y > 0.0f) ? (float)floor(v->y) : (float)ceil(v->y);
     float x = (v->x > 0.0f) ? (float)floor(v->x) : (float)ceil(v->x);
-    return fn_80012390(x, y, z, w);
+    return VEC4_SET(x, y, z, w);
 }
 
 extern "C" long fn_80013118(const Vec4& a0, const Vec4& b0) {
@@ -144,29 +155,29 @@ inline Vec3 GetVec3(const Vec4& v) { Vec3 r; fn_80013168(&r, v); return r; }
 // ClusterFit::Compress4(void* block): iterated cluster fit with four colours
 extern "C" void fn_80013184(ClusterFit* self, void* block) {
     long const count = self->m_colours->m_count;
-    Vec4 const two = fn_8001237C(2.0f);
-    Vec4 const one = fn_8001237C(1.0f);
-    Vec4 const onethird_onethird2 = fn_80012390(1.0f / 3.0f, 1.0f / 3.0f, 1.0f / 3.0f, 1.0f / 9.0f);
-    Vec4 const twothirds_twothirds2 = fn_80012390(2.0f / 3.0f, 2.0f / 3.0f, 2.0f / 3.0f, 4.0f / 9.0f);
-    Vec4 const twonineths = fn_8001237C(2.0f / 9.0f);
-    Vec4 const zero = fn_8001237C(0.0f);
-    Vec4 const half = fn_8001237C(0.5f);
-    Vec4 const grid = fn_80012390(31.0f, 63.0f, 31.0f, 0.0f);
-    Vec4 const gridrcp = fn_80012390(1.0f / 31.0f, 1.0f / 63.0f, 1.0f / 31.0f, 0.0f);
+    Vec4 const two = VEC4_SPLAT(2.0f);
+    Vec4 const one = VEC4_SPLAT(1.0f);
+    Vec4 const onethird_onethird2 = VEC4_SET(1.0f / 3.0f, 1.0f / 3.0f, 1.0f / 3.0f, 1.0f / 9.0f);
+    Vec4 const twothirds_twothirds2 = VEC4_SET(2.0f / 3.0f, 2.0f / 3.0f, 2.0f / 3.0f, 4.0f / 9.0f);
+    Vec4 const twonineths = VEC4_SPLAT(2.0f / 9.0f);
+    Vec4 const zero = VEC4_SPLAT(0.0f);
+    Vec4 const half = VEC4_SPLAT(0.5f);
+    Vec4 const grid = VEC4_SET(31.0f, 63.0f, 31.0f, 0.0f);
+    Vec4 const gridrcp = VEC4_SET(1.0f / 31.0f, 1.0f / 63.0f, 1.0f / 31.0f, 0.0f);
 
     fn_800123C8(self, self->m_principle, 0);
 
-    Vec4 beststart = fn_8001237C(0.0f);
-    Vec4 bestend = fn_8001237C(0.0f);
+    Vec4 beststart = VEC4_SPLAT(0.0f);
+    Vec4 bestend = VEC4_SPLAT(0.0f);
     Vec4 besterror = self->m_besterror;
     unsigned char bestindices[16];
     long bestiteration = 0;
     long besti = 0, bestj = 0, bestk = 0;
 
     for (long iterationIndex = 0;;) {
-        Vec4 part0 = fn_8001237C(0.0f);
+        Vec4 part0 = VEC4_SPLAT(0.0f);
         for (long i = 0; i < count; ++i) {
-            Vec4 part1 = fn_8001237C(0.0f);
+            Vec4 part1 = VEC4_SPLAT(0.0f);
             for (long j = i;;) {
                 Vec4 part2 = (j == 0) ? self->m_points_weights[0] : *((Vec4* (*)(Vec4*, float))fn_8001237C)(&Vec4(), 0.0f);   // Vec4(0.0f) constructor: the result pointer is the ternary value
                 long kmin = (j == 0) ? 1 : j;
@@ -444,7 +455,7 @@ extern "C" void fn_8001423C(ColourSet* e, const unsigned char* remap, unsigned c
     }
 }
 
-extern "C" void fn_80014480(MTH_tt_Vector3* v, float s);
+extern "C" MTH_tt_Vector3* fn_80014480(MTH_tt_Vector3* v, float s);
 extern "C" void fn_80014490(MTH_tt_Vector3* out, const MTH_tt_Vector3* in, float s);
 extern "C" void fn_80014508(MTH_tt_Vector3* dst, const MTH_tt_Vector3* src);
 
@@ -508,10 +519,11 @@ extern "C" void fn_8001427C(float* cov, long count, const MTH_tt_Vector3* v0, co
 }
 #pragma pop
 
-extern "C" void fn_80014480(MTH_tt_Vector3* v, float s) {
+extern "C" MTH_tt_Vector3* fn_80014480(MTH_tt_Vector3* v, float s) {
     v->x = s;
     v->y = s;
     v->z = s;
+    return v;
 }
 
 extern "C" void fn_80014490(MTH_tt_Vector3* out, const MTH_tt_Vector3* in, float s) {
@@ -529,7 +541,7 @@ extern "C" void fn_80014508(MTH_tt_Vector3* dst, const MTH_tt_Vector3* src) {
     dst->z = src->z;
 }
 
-extern "C" void fn_80014660(MTH_tt_Vector3* out, float x, float y, float z);
+extern "C" MTH_tt_Vector3* fn_80014660(MTH_tt_Vector3* out, float x, float y, float z);
 
 // maths.cpp Sym3x3: upper triangle xx, xy, xz, yy, yz, zz
 class Sym3x3 {
@@ -589,8 +601,9 @@ extern "C" void fn_80014524(MTH_tt_Vector3* out, const Sym3x3& matrix, float eva
     }
 }
 
-extern "C" void fn_80014660(MTH_tt_Vector3* out, float x, float y, float z) {
+extern "C" MTH_tt_Vector3* fn_80014660(MTH_tt_Vector3* out, float x, float y, float z) {
     out->x = x;
     out->y = y;
     out->z = z;
+    return out;
 }

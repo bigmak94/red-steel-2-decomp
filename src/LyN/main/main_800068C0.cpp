@@ -60,8 +60,8 @@ void fn_8006F45C(void*);
 long fn_80165678();
 void fn_8006CD08(void*);
 void fn_8006A95C(const char*);
-void fn_800FE9BC();
-void fn_800FE984();
+long fn_800FE9BC();
+void fn_800FE984(unsigned long lang);
 void fn_800073C0(const char*);
 void fn_80385F80();
 long fn_800068B8();
@@ -395,8 +395,7 @@ int main(int argc, char** argv) {
 
     lbl_8054DC30 = lbl_8054D12C;
     if (lbl_8054DD7C == 0) {
-        fn_800FE9BC();
-        fn_800FE984();
+        fn_800FE984(fn_800FE9BC());
     } else {
         TXT::SetCurrentLang((char*)&lbl_8054DD7C);
     }

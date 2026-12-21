@@ -43,7 +43,7 @@ extern "C" Vec4 fn_80012F04(const Vec4& a, const Vec4& b);                     /
 extern "C" Vec4 fn_80012F84(const Vec4& a, const Vec4& b);                     // Max
 extern "C" Vec4 fn_80013004(const Vec4& v);                                    // Truncate
 extern "C" long fn_80013118(const Vec4& a, const Vec4& b);                     // CompareAnyLessThan
-extern "C" Vec3 fn_80013168(const Vec4& v);                                   // GetVec3
+extern "C" void fn_80013168(Vec3* out, const Vec4& v);                        // GetVec3
 
 inline Vec4 SplatX(const Vec4& v) { return Vec4(v.x); }
 inline Vec4 SplatY(const Vec4& v) { return Vec4(v.y); }
@@ -59,7 +59,7 @@ template <class T> inline __attribute__((always_inline)) void Swap(T& a, T& b) {
 template <class T> inline const T& Min(const T& a, const T& b) { return (b < a) ? b : a; }
 template <class T> inline const T& Max(const T& a, const T& b) { return (a < b) ? b : a; }
 inline Vec4* TempAddr(const Vec4& v) { return (Vec4*)&v; }
-inline Vec3 GetVec3(const Vec4& v) { return fn_80013168(v); }
+inline Vec3 GetVec3(const Vec4& v) { Vec3 r; fn_80013168(&r, v); return r; }
 
 // ColourSet: unique colours of a 4x4 block, their weights and the pixel -> colour remap
 struct ColourSet {
@@ -570,7 +570,8 @@ extern "C" void fn_800126F4(ClusterFit* self, void* block) {
         if (bestiteration != iterationIndex) break;
         ++iterationIndex;
         if (iterationIndex == self->m_iterationCount) break;
-        Vec3 axis = fn_80013168(bestend - beststart);
+        Vec3 axis;
+        fn_80013168(&axis, bestend - beststart);
         if (!fn_800123C8(self, axis, iterationIndex)) break;
     }
 

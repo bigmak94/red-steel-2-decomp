@@ -151,7 +151,7 @@ extern "C" void* fn_800400DC(char* heap, unsigned long size, unsigned long align
 extern "C" void fn_800403C4(char* heap, void* p);
 extern "C" void* fn_800401B0(char* heap, unsigned long n, unsigned long size, unsigned long align);
 extern "C" void* fn_800404E8(char* heap, void* p, unsigned long size);
-extern "C" void fn_80040748(char* heap, void* p);
+extern "C" void* fn_80040748(char* heap, unsigned long size);
 extern "C" void fn_8003C134(char* dst, const char* src);
 extern "C" unsigned long fn_8003C0FC(const char* s);
 extern "C" long NANDCloseAsync(void* file, void (*cb)(long, NANDCommandBlock*), void* blk);
@@ -435,9 +435,9 @@ extern "C" void fn_80067790(LOA_NANDPreloading* self) {
     }
 }
 
-// 8006798C: heap free of a block (tail call)
-extern "C" void fn_8006798C(void* p) {
-    fn_80040748(lbl_804A807C, p);
+// 8006798C: heap allocation of a block (tail call)
+extern "C" void* fn_8006798C(unsigned long size) {
+    return fn_80040748(lbl_804A807C, size);
 }
 
 // 8006799C: free through the MEM_Manager_Concrete_WII heap object (tail call)
