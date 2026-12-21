@@ -88,7 +88,7 @@ void** fn_803A0C58(MgmPtrVec* a, void** pos, unsigned char* flag);
 void* fn_803A0DE0(MgmPtrVec* self, short del);     // vector destructor
 void fn_803D973C(void* self, long del);            // owned object: deleting destructor
 void fn_803E3E2C(void* g, long v);
-void fn_804044E4(void* out);
+void fn_804044E4(void* out, void* name);
 void* fn_80405A98(void* dst, void* src);           // base copy
 long fn_80400FC8(void* pool, void* obj);           // pool: nonzero if obj is in the pool
 void fn_80400E64(void* pool, void* obj);           // pool: erase
@@ -368,9 +368,9 @@ extern "C" void* fn_803D9310(Wdg* self, unsigned long* key) {
 }
 
 // 0x803D9354: same search with the key produced by fn_804044E4
-extern "C" void* fn_803D9354(Wdg* self) {
+extern "C" void* fn_803D9354(Wdg* self, void* name) {
     unsigned long key;
-    fn_804044E4(&key);
+    fn_804044E4(&key, name);
     long n = (long)self->vec.count;
     for (long i = 0; i < n; i++) {
         Elem* e = (Elem*)self->vec.data[i];

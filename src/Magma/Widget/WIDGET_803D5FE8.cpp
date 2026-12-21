@@ -39,7 +39,7 @@ void fn_803D14E4(void*);
 void fn_803D1558(void*, void*, void*);
 void fn_803D1CD4(void*, void*, void*);
 void fn_803A0DE0(void*, long);
-void fn_803D3944();
+void fn_803D3944(void*, long);
 void fn_803D59A8(void*, long);
 void fn_803DA28C(void*, void*);
 void fn_802A5A10(void*);
@@ -55,7 +55,7 @@ void fn_803C9168(void*, long);
 void fn_803A0930(void*, long);
 long fn_80400FC8(void*, void*);
 void fn_80400E64(void*, void*);
-void* fn_80400B98();
+void* fn_80400B98(void*);
 void fn_803A12E0();
 void* memmove(void*, const void*, unsigned long);
 extern void* (*lbl_8054DA18)(unsigned long, unsigned long);
@@ -140,7 +140,7 @@ extern "C" void fn_803D6198(W* self, PmfBlock* src, void* arg) {
 
 // 0x803D62A4: fn_803D3944 when b is null, then fn_803DA28C(a,b), then reset via fn_803D59A8 when b is set
 extern "C" void fn_803D62A4(W* self, void* a, void* b) {
-    if (b == 0) fn_803D3944();
+    if (b == 0) fn_803D3944(self, (long)a);
     fn_803DA28C(a, b);
     if (b != 0) fn_803D59A8(self, 0);
 }
@@ -171,7 +171,7 @@ extern "C" void* fn_803D6394() { return lbl_80543AB0; }
 // 0x803D63A0: creates a ref-counted object (vtable chain, refs at +4, flag at +8) into *dst
 extern "C" void fn_803D63A0(void** dst, W* src) {
     Cnt* o;
-    if (lbl_8053F428[8]) o = (Cnt*)fn_80400B98();
+    if (lbl_8053F428[8]) o = (Cnt*)fn_80400B98(lbl_8053F428);
     else o = (Cnt*)lbl_8054DA18(0xc, 0);
     if (o) {
         unsigned char fl = src->fb.a6;
@@ -192,7 +192,7 @@ extern "C" void fn_803D645C(void** out, W* a, Slots* it) {
     unsigned char f;
     void* p = it->v8();
     if (p) f = *(unsigned char*)p; else f = lbl_8054EE90;
-    if (lbl_80540388[8]) o = (Cnt*)fn_80400B98();
+    if (lbl_80540388[8]) o = (Cnt*)fn_80400B98(lbl_80540388);
     else o = (Cnt*)lbl_8054DA18(0xc, 0);
     if (o) {
         unsigned char n = (f == 0xff) ? 8 : f;

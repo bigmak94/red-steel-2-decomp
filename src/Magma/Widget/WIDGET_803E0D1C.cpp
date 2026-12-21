@@ -80,7 +80,7 @@ void fn_803D05EC(void* self);                    // base constructor
 void fn_803A1D40(void* member);                  // member constructor
 void fn_803A0DE0(void* member, long del);        // member destructor
 void fn_803D0608(void* self, long del);          // base destructor
-void fn_804044E4(void* local);                   // constructs a 4-byte key local
+void fn_804044E4(void* local, void* name);                   // constructs a 4-byte key local
 void fn_803A0C0C(void* arr, void* elem, void* flag);   // grow-and-insert helper of the array
 void fn_804012AC(void* reg);                     // registrar base constructor
 void fn_80402030(void* reg);                     // per-level registration step
@@ -158,9 +158,9 @@ extern "C" void* fn_803E0E5C(char* self, unsigned long* key) {
 
 // 0x803E0E98: same search with a local key constructed by fn_804044E4
 // NONMATCHING: 91.1% the found element is reloaded from the array in the original (CSE here); logic exact
-extern "C" void* fn_803E0E98(char* self) {
+extern "C" void* fn_803E0E98(char* self, void* name) {
     unsigned long key;
-    fn_804044E4(&key);
+    fn_804044E4(&key, name);
     void** p = *(void***)(self + 0xc);
     void** end = p + *(unsigned long*)(self + 0x10);
     for (; p != end; ++p) {

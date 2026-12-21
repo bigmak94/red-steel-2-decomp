@@ -235,7 +235,7 @@ extern "C" void fn_803D7BA8(void* self, PMF_Target* obj, long a, long b) {
 struct Key4 { unsigned char b; char pad[3]; };
 extern "C" void* fn_803D7BE0(unsigned char* a, void* b, long c) {
     Key4 k0; k0.b = *a;
-    void* r31 = ((void* (*)(void*, unsigned char*))fn_803DC74C)(b, &k0.b);
+    void* r31 = fn_803DC74C(b, &k0.b, c);
     void* r30 = r31;
     while (r30 != 0) {
         Key4 k12; k12.b = *a;

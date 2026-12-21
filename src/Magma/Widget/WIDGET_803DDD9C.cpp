@@ -77,10 +77,10 @@ long fn_803D11C0(void*, void*, long);
 long fn_803D1558(void*, void*, long);
 long fn_803D18B4(void*, void*, long);
 long fn_803D1CD4(void*, void*, long);
-void fn_803DADA0(void*);
-void fn_803DAC44(void*);
-void fn_803DAEFC(void*);
-void fn_803DB078(void*);
+long fn_803DADA0(void*, void*);
+long fn_803DAC44(void*, void*);
+long fn_803DAEFC(void*, void*);
+long fn_803DB078(void*, void*);
 void fn_803DEC08(void*, void*);
 }
 extern char lbl_8049B8A8[];
@@ -311,7 +311,7 @@ extern "C" void* fn_803DE554(void* self) {
 
 // 0x803DE55C: flag test, record test, then fn_803B780C + fn_803D11C0
 extern "C" long fn_803DE55C(void* self, unsigned char* rec, long a2) {
-    fn_803DADA0(self);
+    fn_803DADA0(self, rec);
     long found = 0;
     WidD* d = (WidD*)((WidObj*)self)->d14;
     if (((d->flags >> 7) & 1) != 0) {
@@ -327,7 +327,7 @@ extern "C" long fn_803DE55C(void* self, unsigned char* rec, long a2) {
 
 // 0x803DE604: as 0x803DE55C with fn_803DAC44 and fn_803D1558
 extern "C" long fn_803DE604(void* self, unsigned char* rec, long a2) {
-    fn_803DAC44(self);
+    fn_803DAC44(self, rec);
     long found = 0;
     WidD* d = (WidD*)((WidObj*)self)->d14;
     if (((d->flags >> 7) & 1) != 0) {
@@ -343,7 +343,7 @@ extern "C" long fn_803DE604(void* self, unsigned char* rec, long a2) {
 
 // 0x803DE6AC: as 0x803DE604 with record byte 8, fn_803DAEFC, fn_803D18B4 (record copy by member)
 extern "C" long fn_803DE6AC(void* self, unsigned char* rec, long a2) {
-    fn_803DAEFC(self);
+    fn_803DAEFC(self, rec);
     long found = 0;
     WidD* d = (WidD*)((WidObj*)self)->d14;
     if (((d->flags >> 7) & 1) != 0) {
@@ -366,7 +366,7 @@ extern "C" long fn_803DE6AC(void* self, unsigned char* rec, long a2) {
 
 // 0x803DE790: as 0x803DE6AC with fn_803DB078 and fn_803D1CD4
 extern "C" long fn_803DE790(void* self, unsigned char* rec, long a2) {
-    fn_803DB078(self);
+    fn_803DB078(self, rec);
     long found = 0;
     WidD* d = (WidD*)((WidObj*)self)->d14;
     if (((d->flags >> 7) & 1) != 0) {

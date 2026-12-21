@@ -53,7 +53,7 @@ void fn_80400E64(void* table, void* obj);
 void* fn_803D4C30(void* obj, unsigned char* v);
 void fn_803D4BE4(void* obj, unsigned char* v, void* self, long flag);
 void fn_803D62A4(void* obj, void* self, void* p);
-void fn_803DC940(void* self, unsigned char* flag, unsigned char* v);
+long fn_803DC940(void* self, unsigned char* flag, unsigned char* v);
 void fn_803DC980(void* self, unsigned char* flag, unsigned char* v, long x);
 }
 
@@ -183,9 +183,9 @@ extern "C" void fn_803DA28C(WIDG_D690* self, unsigned long v) {
 #pragma pop
 
 // 0x803DA2C4: flag byte 0x3D through fn_803DC940
-extern "C" void fn_803DA2C4(WIDG_D690* self, unsigned char* p) {
+extern "C" long fn_803DA2C4(WIDG_D690* self, unsigned char* p) {
     unsigned char b = *p;
-    fn_803DC940(self, &self->b3d, &b);
+    return fn_803DC940(self, &self->b3d, &b);
 }
 
 // 0x803DA2F4: flag byte 0x3D through fn_803DC980
@@ -209,9 +209,9 @@ extern "C" long fn_803DA328(WIDG_D690* self) {
 }
 
 // 0x803DA3FC: flag byte 0x3E through fn_803DC940
-extern "C" void fn_803DA3FC(WIDG_D690* self, unsigned char* p) {
+extern "C" long fn_803DA3FC(WIDG_D690* self, unsigned char* p) {
     unsigned char b = *p;
-    fn_803DC940(self, &self->b3e, &b);
+    return fn_803DC940(self, &self->b3e, &b);
 }
 
 // 0x803DA42C: flag byte 0x3E through fn_803DC980
@@ -235,9 +235,9 @@ extern "C" long fn_803DA460(WIDG_D690* self) {
 }
 
 // 0x803DA534: flag byte 0x3F through fn_803DC940
-extern "C" void fn_803DA534(WIDG_D690* self, unsigned char* p) {
+extern "C" long fn_803DA534(WIDG_D690* self, unsigned char* p) {
     unsigned char b = *p;
-    fn_803DC940(self, &self->b3f, &b);
+    return fn_803DC940(self, &self->b3f, &b);
 }
 
 // 0x803DA564: flag byte 0x3F through fn_803DC980

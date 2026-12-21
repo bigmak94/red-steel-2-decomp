@@ -48,10 +48,10 @@ extern ClassDesc lbl_805445E0;                     // static class descriptor
 extern char lbl_805445F8[], lbl_80544604[], lbl_80544610[];
 
 extern "C" {
-void fn_803DB370(void* self);
-void fn_803DB1F4(void* self);
-void fn_803DB4EC(void* self);
-void fn_803DB668(void* self);
+long fn_803DB370(void* self, void* rec);
+long fn_803DB1F4(void* self, void* rec);
+long fn_803DB4EC(void* self, void* rec);
+long fn_803DB668(void* self, void* rec);
 long fn_803D7C98(void* v, unsigned char* key);
 void* fn_803B780C(void* h);
 void fn_803DEC08(Self* self, Key* k);
@@ -90,7 +90,7 @@ void* fn_803DF46C(void* self, short del);
 // 0x803DE874: keyed lookup, flag bit 0x80 on the holder; then fn_803D2074 on the resolved object
 extern "C" long fn_803DE874(Self* self, Key* k, long arg) {
     long found;
-    fn_803DB370(self);
+    fn_803DB370(self, k);
     found = 0;
     if ((self->h->flags >> 7) & 1) {
         unsigned char c = k->b8;
@@ -109,7 +109,7 @@ extern "C" long fn_803DE874(Self* self, Key* k, long arg) {
 // 0x803DE958: same shape, calls fn_803D23CC with a fourth argument of 1
 extern "C" long fn_803DE958(Self* self, Key* k, long arg) {
     long found;
-    fn_803DB1F4(self);
+    fn_803DB1F4(self, k);
     found = 0;
     if ((self->h->flags >> 7) & 1) {
         unsigned char c = k->b8;
@@ -128,7 +128,7 @@ extern "C" long fn_803DE958(Self* self, Key* k, long arg) {
 // 0x803DEA40: same shape, calls fn_803D2778
 extern "C" long fn_803DEA40(Self* self, Key* k, long arg) {
     long found;
-    fn_803DB4EC(self);
+    fn_803DB4EC(self, k);
     found = 0;
     if ((self->h->flags >> 7) & 1) {
         unsigned char c = k->b8;
@@ -147,7 +147,7 @@ extern "C" long fn_803DEA40(Self* self, Key* k, long arg) {
 // 0x803DEB24: same shape, calls fn_803D2964
 extern "C" long fn_803DEB24(Self* self, Key* k, long arg) {
     long found;
-    fn_803DB668(self);
+    fn_803DB668(self, k);
     found = 0;
     if ((self->h->flags >> 7) & 1) {
         unsigned char c = k->b8;

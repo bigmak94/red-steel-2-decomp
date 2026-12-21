@@ -15,7 +15,7 @@ struct Cls;
 extern "C" {
 long fn_803A00FC(void* self, long id, void* ev);
 long fn_803D7C98(void* self, unsigned char* b);
-void fn_803D93F0(void* self);
+void fn_803D93F0(void* self, void* src);
 void* fn_803D3C58(void* x, unsigned char* b);
 void* fn_80400B98(void* pool);
 void fn_802A5A10(void* p);
@@ -256,7 +256,7 @@ extern "C" void fn_803DC740(Widget* self, unsigned char* p);
 // 0x803DC684: copy the flag bytes of a2 into self, then sync flag 0x80 of self->b40 with a2's virtual query
 // NONMATCHING: 97.6% extra clrlwi before the rlwimi that stores the flag bit; logic verified
 extern "C" void fn_803DC684(Widget* self, Widget* a2) {
-    fn_803D93F0(self);
+    fn_803D93F0(self, a2);
     unsigned char t = (unsigned char)(fn_803DC734(a2) >> 24);
     fn_803DC740(self, &t);
     self->b3d = a2->b3d;
@@ -280,10 +280,10 @@ extern "C" void fn_803DC740(Widget* self, unsigned char* p) {
 }
 
 // 0x803DC74C: index table entry (0xff -> 8, stride 5) passed to a container lookup
-extern "C" void fn_803DC74C(Widget* self, unsigned char* idxp, char* base) {
+extern "C" void* fn_803DC74C(Widget* self, unsigned char* idxp, char* base) {
     unsigned char idx = *idxp;
     unsigned long key = EncKey(idx, (unsigned long)base);
-    fn_803B7A84(self->p34, &key);
+    return fn_803B7A84(self->p34, &key);
 }
 
 // 0x803DC798: same index as fn_803DC74C, plus a stored value
