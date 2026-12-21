@@ -252,14 +252,14 @@ extern "C" long fn_803C938C(void* a, void* b) {
 // 0x803C93A8: empty virtual body
 extern "C" void fn_803C93A8() {}
 
-extern "C" void fn_803C93B4(Obj* self, long flag);
+extern "C" void fn_803C93B4(Obj* self, void* owner);
 // 0x803C93AC: tail call of the update with flag 0
 extern "C" void fn_803C93AC(Obj* self) { fn_803C93B4(self, 0); }
 
 // NONMATCHING: 91.5% walk iterators are not all spilled like the original (0xa0 vs 0x90 frame, register names); logic verified
 // 0x803C93B4: the update walk (large). Runs the list walk with lbl_8049A910, then a state test, then the walk
 // with lbl_8049A91C. A walk stops early when the member function pointer returns nonzero.
-extern "C" void fn_803C93B4(Obj* self, long flag) {
+extern "C" void fn_803C93B4(Obj* self, void* owner) {
     fn_803A00FC(self, 1, 0);
     PmfBlock pm1 = lbl_8049A910;
     if (self->p50) {
@@ -277,7 +277,7 @@ extern "C" void fn_803C93B4(Obj* self, long flag) {
         long flagB = 0;
         if (!fn_803CA070(self)) {
             long flagC = 1;
-            if (flag == 0) {
+            if (owner == 0) {
                 void* x = ((VT*)self)->s0();
                 if (fn_8040132C(x, lbl_80551158)) flagC = 0;
             }
@@ -289,9 +289,9 @@ extern "C" void fn_803C93B4(Obj* self, long flag) {
         }
         for (void** p = self->items.data; p != self->items.data + self->items.size; ++p) {
             void* it = *p;
-            if (flag) fn_803B1F64((void*)flag, it);
+            if (owner) fn_803B1F64(owner, it);
             fn_803D8FE0(it);
-            if (flag) fn_803B2118((void*)flag);
+            if (owner) fn_803B2118(owner);
         }
         if (flagB) ((VTB*)lbl_8054EB38)->s4();
     }

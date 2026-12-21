@@ -48,7 +48,7 @@ extern "C" void fn_803961F8(void* p, long a);
 extern "C" void fn_803933D8(void* p);
 extern "C" void fn_8039A55C(void* p, long a);
 extern "C" void fn_80393778(void* p, long a, long b, char* c, char* d, unsigned char* e);
-extern "C" void fn_803E1308(void* p, long a);
+extern "C" void fn_803E1308(void* p, const char* a);
 extern "C" void fn_80397854(void* a, void* b, void* c);
 extern "C" unsigned long strlen(const char* s);
 extern "C" void* fn_80397B24(void* self, long a);
@@ -120,7 +120,7 @@ extern "C" void* fn_8039790C(void* self, long del) {
 
 // message/string dispatch on the request kind (a2 = 1 or 0x15, else error log)
 // NONMATCHING: 90.6% stack layout of the locals and the unused tag byte copy (0x8/0xC) differ; logic verified
-extern "C" void fn_803979A8(long a0, long a1, long a2, long a3, long a4) {
+extern "C" void fn_803979A8(void* a0, long a1, long a2, long a3, const char* a4) {
     char sC8[0x10];
     char s60[0x80];
     char s4C[0x14];
@@ -133,7 +133,7 @@ extern "C" void fn_803979A8(long a0, long a1, long a2, long a3, long a4) {
         if (a2 == 1) {
             fn_80396190(s30, a2, -1, lbl_8054EE20, 0);
             fn_803933D8(s20);
-            long len = (long)strlen((const char*)a4);
+            long len = (long)strlen(a4);
             fn_8039A55C(s20, len);
             unsigned char c = (unsigned char)sC8[0];
             fn_80393778(s20, 0, 0, (char*)a4, (char*)a4 + len, &c);

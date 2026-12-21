@@ -4,7 +4,7 @@
 extern "C" {
 void fn_803E5514(void* self, long del);                 // base destructor
 void fn_803E5504(void* self);                           // base constructor
-void fn_803F9DD8(void* self, void* a, long b);                         // base constructor
+void fn_803F9DD8(void* self, void* a, void* b);                        // base constructor
 void fn_804009EC(void* self, long a, long b);
 void fn_8038FF70(void* self);
 void* fn_803F9F10(void* self, void* arg2);
@@ -96,7 +96,7 @@ extern "C" long fn_8038FCA0(void* self, unsigned long kind, long* v) {
 }
 
 // 0x8038FE70: constructor, base ctor then vtable store
-extern "C" void* fn_8038FE70(void* self, void* a, long b) {
+extern "C" void* fn_8038FE70(void* self, void* a, void* b) {
     fn_803F9DD8(self, a, b);
     *(char**)self = lbl_80496268;
     return self;

@@ -77,7 +77,7 @@ extern "C" void fn_803F33EC(void* p) {
 // slot 5 (vtable offset 0x1c) of the chosen object). Table entry idx (32-byte entries at lbl_8054EE40) has two child
 // pointers at +0x18/+0x1c; obj itself is used when idx or the first child is 0 or obj's v1() differs from the tag;
 // otherwise obj is used when a child's v1() equals the tag, else the first child whose v1() differs from the tag.
-struct H4 { unsigned long v; H4() {} H4(const H4& o) { v = o.v; } };      // non-trivial: returned through a hidden pointer
+struct H4 { void* v; H4() {} H4(const H4& o) { v = o.v; } };      // non-trivial: returned through a hidden pointer
 struct FD {
     virtual void v0(); virtual void* v1(); virtual void v2(); virtual void v3(); virtual void v4();
     virtual H4 v5();

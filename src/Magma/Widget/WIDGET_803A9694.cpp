@@ -27,7 +27,7 @@ struct C7  { virtual void p0(); virtual void p1(); virtual void p2(); virtual vo
 struct C8  { virtual void p0(); virtual void p1(); virtual void p2(); virtual void p3(); virtual void p4(); virtual void p5();
              virtual void p6(); virtual void p7(); virtual void* s8(); };
 struct C9  { virtual void p0(); virtual void p1(); virtual void p2(); virtual void p3(); virtual void p4(); virtual void p5();
-             virtual void p6(); virtual void p7(); virtual void p8(); virtual void* s9(long, void*); };
+             virtual void p6(); virtual void p7(); virtual void p8(); virtual void* s9(void*, void*); };
 struct C10 { virtual void p0(); virtual void p1(); virtual void p2(); virtual void p3(); virtual void p4(); virtual void p5();
              virtual void p6(); virtual void p7(); virtual void p8(); virtual void p9(); virtual long s10(void*); };
 
@@ -75,7 +75,7 @@ extern "C" void fn_803A985C(void* self, long arg1) {
 }
 
 // 0x803A98B8: x = self->v6(); y = x->v9(arg1, self); return y ? y->v2() | 1 : 0
-extern "C" long fn_803A98B8(void* self, long arg1) {
+extern "C" long fn_803A98B8(void* self, void* arg1) {
     void* x = ((C6P*)self)->s6();
     void* y = ((C9*)x)->s9(arg1, self);
     if (!y) return 0;

@@ -25,7 +25,7 @@ void* fn_8038FF70();
 void fn_803941A4(void* self);
 void* fn_80395258(void* a, void* b);
 void* fn_80391700(void* a, void* b);
-void fn_8038FE70(void* self, void* a, long b);
+void fn_8038FE70(void* self, void* a, void* b);
 void* fn_8038F8CC(void* self, long del);
 void fn_80392CE0(void* p);
 void* fn_80400B98(void* gl);
@@ -114,7 +114,7 @@ extern "C" void fn_8038F6D4() {
 }
 
 // 0x8038F72C: allocates 0x134 bytes and constructs the object from (a, b)
-extern "C" void fn_8038F72C(long unused, void* a, long b) {
+extern "C" void fn_8038F72C(long unused, void* a, void* b) {
     void* p = lbl_8054DA18(0x134, 0);
     if (p) fn_8038FE70(p, a, b);
 }

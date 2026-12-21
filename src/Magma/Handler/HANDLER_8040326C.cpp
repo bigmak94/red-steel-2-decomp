@@ -45,7 +45,7 @@ void fn_80405A98(void* self, void* other);         // base class copy-assign
 void fn_803CBA48(void* vec, void* first, void* last, void* tmp);   // vector<4-byte> assign
 void fn_803A0DE0(void* p, short del);              // vector<4-byte> destructor
 void fn_803AA6B8(void* p, short del);              // vector<8-byte> destructor
-long fn_803A98B8(void* item, long arg);            // predicate on a pointer item
+long fn_803A98B8(void* item, void* arg);            // predicate on a pointer item
 void fn_802A5A10(void* p);                         // runtime delete
 }
 
@@ -214,8 +214,8 @@ struct VI_ {
     virtual void v1(); virtual void v2(); virtual void v3();
     virtual long v4(VI_* best);
     virtual void v5(); virtual void v6(); virtual void v7(); virtual void v8(); virtual void v9(); virtual void v10();
-    virtual long v11(long a, long b, long c);
-    virtual VIRef_ v12(long arg);                  // returns a smart pointer through a hidden r3 pointer
+    virtual long v11(void* a, long b, long c);
+    virtual VIRef_ v12(void* arg);                  // returns a smart pointer through a hidden r3 pointer
     virtual long v13(long arg);
     virtual long v14(long arg);
     long rc;                                       // reference count at 0x4
@@ -242,7 +242,7 @@ struct Cont_ {
     unsigned long count;                           // 0x14
 };
 
-extern "C" long fn_80403BE4(Cont_* self, long a, long b, long c) {
+extern "C" long fn_80403BE4(Cont_* self, void* a, long b, long c) {
     VI_** it;
     long sum = 0;
     for (it = self->items; it != self->items + self->count; ++it) {
@@ -258,7 +258,7 @@ extern "C" long fn_80403BE4(Cont_* self, long a, long b, long c) {
 // got->v4(best) or the result is a null smart pointer)
 // the compare result is materialised as a bool (cntlzw/srwi) before the test: an inline helper reproduces it
 static inline bool VI_NotV4(VI_* g, VI_* b) { return !g->v4(b); }
-extern "C" VIRef_ fn_80403C98(Cont_* c, long arg) {
+extern "C" VIRef_ fn_80403C98(Cont_* c, void* arg) {
     VIRef_ best(0);
     for (VI_** it = c->items; it != c->items + c->count; ++it) {
         VI_* item = *it;

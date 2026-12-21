@@ -71,7 +71,7 @@ extern char lbl_80540A68[], lbl_80540A98[], lbl_80540A80[], lbl_80540A8C[];
 extern "C" {
 void* fn_803B08EC(void*);                  // base constructor
 void fn_803A8FF4(void*, void*);            // sub-object constructor (this+0x24)
-void* fn_803B0CF4(void*, long);            // tail-call target of fn_803B3CE4
+void fn_803B0CF4(void*, void*);            // tail-call target of fn_803B3CE4
 void fn_803B15D8(void*);
 void fn_803C9874(void*, long, long, long);
 void fn_803C7C58(void*, void*);
@@ -105,7 +105,7 @@ extern "C" void* fn_803B3C84(void* self) {
 }
 
 // ---- 0x803B3CE4: tail call
-extern "C" void* fn_803B3CE4(void* a, long b) { return fn_803B0CF4(a, b); }
+extern "C" void fn_803B3CE4(void* a, void* b) { fn_803B0CF4(a, b); }
 
 // ---- 0x803B3CE8 / 0x803B3D08: virtual call of slot 0x40 on the second argument, first argument passed on
 extern "C" long fn_803B3CE8(void* a, void* b) { return ((VX*)b)->v14(a); }
