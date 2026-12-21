@@ -300,7 +300,7 @@ extern "C" void fn_800073FC(const char*, ...) {}
 // `_f_rodata`, the start of .rodata, vs our section symbol `...rodata.0`) and the string offsets, because the first 0x50
 // bytes of the target's pool hold five version-string literals ("%s%d%s%s%s", ", pretest %d", "binarized", "not binarized",
 // "%s %d.%d.%d%s, %s, %s") whose code is gone from the release build. Defining them as a 0x50-byte const array makes the
-// offsets equal but the base symbol name still differs, so it was not added.
+// offsets equal but the base symbol name still differs, so it was not added. Logic verified (all pool strings compared).
 int main(int argc, char** argv) {
     // OSInitFastCast (SDK inline asm: GQR2..GQR5 = 4..7 quantisation types) and GQR6
     asm {

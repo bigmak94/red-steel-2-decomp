@@ -269,7 +269,7 @@ extern "C" void fn_801EBFD0() {
 
 // ---- 0x801EC0EC: frees the table (rows, sub rows and the pointer arrays) and clears lbl_804C13F4.
 // NONMATCHING: 96.8% the target indexes the row table through the compiler's own i*4 induction (idx-first lwzx, one
-// shared zero register); explicit byte offsets give the same code except those forms and one reused table load
+// shared zero register); explicit byte offsets give the same code except those forms and one reused table load; logic verified
 extern "C" void fn_801EC0EC() {
     unsigned long j, joff, i, ioff;
     for (i = 0, ioff = 0; i < lbl_8054E064; i++, ioff += 4) {

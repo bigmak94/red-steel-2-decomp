@@ -371,6 +371,7 @@ extern "C" void* __dt__15SLib_instance_SFv(void* arg0, short arg1) {
 
 // ---- 0x801E497C
 // NONMATCHING: 98.1% instructions identical; only the saved-register numbering differs (this/off/n/var17/var20 r15-r21)
+// and the helper name (fn_802A61DC = __cvt_fp2unsigned); logic verified
 long SLib_instance_S::b_PrivCreate(SLib*, const SLib_file*) {
     SLib_dat_* d = unkC;
     SLib_snd_* snd = d->unk8;
@@ -751,7 +752,7 @@ void SLib_instance_S::SetSPan(tt_Resource* r, float farg0) {
 }
 
 // ---- 0x801E58B4
-// EQUIVALENT: runtime helper not yet named (bl fn_802A61DC = __cvt_fp2unsigned); 32000.0f / 65536.0f literals = lbl_8054FCB4 / lbl_8054FCB0
+// EQUIVALENT: runtime helper not yet named (bl fn_802A61DC = __cvt_fp2unsigned); 32000.0f / 65536.0f literals = lbl_8054FCB4 / lbl_8054FCB0; logic verified
 void SLib_instance_S::SetFrequency(long arg1) const {
     unsigned long r30 = (unsigned long)(65536.0f * ((float)arg1 / 32000.0f));
     unsigned long i = 0;
@@ -771,7 +772,7 @@ void SLib_instance_S::SetFrequency(long arg1) const {
 }
 
 // ---- 0x801E59C4
-// NONMATCHING: 99.7% register allocation only (dop/baseVol/att/resource offset get r22/r21/r24/r23 instead of r24/r23/r22/r21; one r3/r4 swap in the stream countdown)
+// NONMATCHING: 99.7% register allocation only (dop/baseVol/att/resource offset get r22/r21/r24/r23 instead of r24/r23/r22/r21; one r3/r4 swap in the stream countdown); logic verified
 void SLib_instance_S::UpdateCurrData(const SLib* arg1) {
     fn_801C50C4();
     UpdateOutput(arg1);

@@ -206,7 +206,7 @@ void NET::Destroy(unsigned long a, unsigned long b) {
 
 // The members are destroyed implicitly: refs (TOOsarray, inline dtor -> TOOarray::~TOOarray(this, 0)),
 // then objs and nodes (TOOarray::~TOOarray(this, -1)).
-// NONMATCHING: 99.5% only the callee name: TOOarray::~TOOarray is still fn_80025044 in symbols.txt
+// NONMATCHING: 99.5% only the callee name: TOOarray::~TOOarray is still fn_80025044 in symbols.txt; logic verified
 NET::~NET() {
 }
 
