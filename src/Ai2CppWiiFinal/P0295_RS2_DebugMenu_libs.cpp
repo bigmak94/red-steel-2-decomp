@@ -429,9 +429,9 @@ inline unsigned short* DBG_OnOff(long b) { return b ? SCR_string2wstring_C((char
 #define DBG_VALUE(s) STR_InsText_W_C(h, -1, (unsigned short*)(s))
 #define DBG_PRESSED() (IO_JoystickButtonJustPressed_C(0, 4) || IO_JoystickButtonJustPressed_C(0, 0x20))
 
-// NONMATCHING: 96.7% logic, constants and block layout verified against the asm (all 53 options + default);
-// remaining diff is register allocation only: the original hoists the help-text string addresses of the
-// last cases into r25-r31 and keeps pad360/padPS2/i/n/zdm/objective in stack slots.
+// NONMATCHING: 96.7% register allocation, spill slots and string-address hoisting only (the original hoists the
+// help-text addresses of the last cases into r25-r31 and keeps pad360/padPS2/i/n/zdm/objective on the stack,
+// hence its 0x20 bigger frame); logic verified (data flow, branches, both jump tables, calls, constants)
 void RS2_DebugMenu_libs::DebugMenu_Display(long line, float y) {
     SCR2CPP_Context ctx(m_scr);
     vector sight;
