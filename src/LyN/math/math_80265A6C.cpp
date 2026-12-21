@@ -144,6 +144,7 @@ struct K3D_VisualInstance {
 struct K3D_VIRec_ { void* p; unsigned long x; };               // +0x178 record
 struct K3D_DynPoolBlock_ { unsigned long freeHead; unsigned long cap; unsigned long used; char* base; };   // 0x180-byte slots
 struct K3D_DynPoolDir_ { K3D_DynPoolBlock_** blocks; unsigned long count; unsigned long capacity; };        // "[TOOdynpool]"
+struct K3D_PoolElem_ { virtual void Destroy(long flags); };                                                  // pooled element: deleting destructor in vtable slot +0x08
 
 extern "C" void ReleaseVertexFormat__23K3D_VertexFormatManagerFP16K3D_VertexFormat(void* mgr, void* fmt);
 extern "C" void UnlinkClientInstance__15K3D_GizmosArrayFP18K3D_VisualInstance(void* gizmos, void* vis);
@@ -179,8 +180,7 @@ void K3D_ShadowInstance::Duplicate(const K3D_ShadowInstance& src) {
     DuplicateShadow(src);
 }
 
-// NONMATCHING: 91.3% field-copy scheduling and register allocation differ
-// 0x80265AC8
+// 0x80265AC8 (the Vector3 copy is a two-register psq_l/psq_l/psq_st/psq_st block, scheduled with the field copies)
 void K3D_ShadowInstance::DuplicateShadow(const K3D_ShadowInstance& src) {
     d0 = src.d0 | 0x02000000;
     if (n118 != src.n118) {
@@ -196,7 +196,17 @@ void K3D_ShadowInstance::DuplicateShadow(const K3D_ShadowInstance& src) {
     f130 = src.f130;
     f134 = src.f134;
     n138 = src.n138;
-    MTH_M_VecCopy(&v13C, &src.v13C);
+    {
+        register const MTH_tt_Vector3* vs = &src.v13C;
+        register MTH_tt_Vector3* vd = &v13C;
+        register float vb, va;
+        asm {
+            psq_l va, 0(vs), 0, 0
+            psq_l vb, 8(vs), 1, 0
+            psq_st va, 0(vd), 0, 0
+            psq_st vb, 8(vd), 1, 0
+        }
+    }
     n148 = src.n148;
     b14C = src.b14C;
     b14D = src.b14D;
@@ -204,11 +214,16 @@ void K3D_ShadowInstance::DuplicateShadow(const K3D_ShadowInstance& src) {
     n154 = src.n154;
 }
 
-// NONMATCHING: 97.0% flag chain uses extra stack (548 vs 540 bytes)
 // 0x80265BA4
+// Compares the render state field by field: every stage is its own flag variable (named by the register it lives in),
+// all cleared first. The flag declaration order (r6 first, assigned after the others) fixes the register numbering.
 long K3D_ShadowInstance::b_IsMergeable(const K3D_ShadowInstance* o) const {
-    long r25 = 0, r26 = 0, r27 = 0, r28 = 0, r6 = 0, r29 = 0, r30 = 0, r31 = 0, r12 = 0, r11 = 0, r10 = 0, r9 = 0, r8 = 0, r7 = 0;
-    if ((d0 & ~0x02000000UL) == (o->d0 & ~0x02000000UL)) {
+    long r6;
+    long r7 = 0, r8 = 0, r9 = 0, r10 = 0, r11 = 0, r12 = 0, r31 = 0, r30 = 0, r29 = 0;
+    r6 = 0;
+    long r28 = 0, r27 = 0, r26 = 0, r25 = 0;
+    unsigned long dd = d0;
+    if ((dd & ~0x02000000UL) == (o->d0 & ~0x02000000UL)) {
         if (n118 == o->n118) r25 = 1;
     }
     if (r25 && f120 == o->f120) r26 = 1;
@@ -217,10 +232,9 @@ long K3D_ShadowInstance::b_IsMergeable(const K3D_ShadowInstance* o) const {
     if (r28 && f134 == o->f134) r6 = 1;
     if (r6) {
         r6 = 0;
-        if (!(d0 & 0x01000000UL)) r6 = 1;
-        else if (n138 == o->n138) r6 = 1;
+        if (!(dd & 0x01000000UL) || n138 == o->n138) r6 = 1;
+        if (r6) r29 = 1;
     }
-    if (r6) r29 = 1;
     if (r29 && f12C == o->f12C) r30 = 1;
     if (r30 && v13C.x == o->v13C.x) r31 = 1;
     if (r31 && v13C.y == o->v13C.y) r12 = 1;
@@ -241,7 +255,7 @@ void K3D_ShadowInstance::ReleaseTexture() {
     }
 }
 
-// NONMATCHING: 93.5% paired-single extent add scheduling differs
+// NONMATCHING: 99.1% only the float register numbering of the extent add differs (asm block with fixed f0/f1/f4; compiler-allocated registers give 98.5%)
 // 0x80265E0C
 void K3D_ShadowInstance::SetBox(BV_OOBox* b) {
     if ((BV_OOBox*)bv != b) {
@@ -261,6 +275,7 @@ void K3D_ShadowInstance::SetBox(BV_OOBox* b) {
         float s = f12C + f130;
         register float* pe = &me->e[0];
         register float rs = s;
+        float e2 = me->e[2];
         asm {
             lfs f1, 0x4(pe)
             lfs f0, 0x0(pe)
@@ -269,7 +284,7 @@ void K3D_ShadowInstance::SetBox(BV_OOBox* b) {
             ps_merge00 f0, f0, f4
             psq_st f0, 0(pe), 0, 0
         }
-        me->e[2] = me->e[2] + s;
+        me->e[2] = e2 + s;
         ((BV_V_*)me)->Update();
     } else {
         SetBV__19K3D_GraphicInstanceFP17BV_BoundingVolume(this, 0);
@@ -361,7 +376,6 @@ void MTH_Vec4Lerp(MTH_tt_Vector4* out, const MTH_tt_Vector4* a, const MTH_tt_Vec
     }
 }
 
-// NONMATCHING: 92.6% the min/max asm block is rescheduled in ours (the target keeps its text order; #pragma scheduling off makes the block exact but moves the C code)
 // 0x80266108 (R4 exact: K3D_ShadowInstance::UpdateBVChange(BV_BoundingVolume*); the argument is unused)
 void K3D_ShadowInstance::UpdateBVChange(BV_BoundingVolume* unused) {
     MTH_tt_Box tmp;
@@ -370,6 +384,7 @@ void K3D_ShadowInstance::UpdateBVChange(BV_BoundingVolume* unused) {
     register char* pl2;
     register char* ph;
     register char* ph2;
+    BV_OOBox* nb;
     unsigned long first;
     unsigned long i;
     first = 1;
@@ -396,34 +411,37 @@ void K3D_ShadowInstance::UpdateBVChange(BV_BoundingVolume* unused) {
                     pl = (char*)&acc + 0xC;
                     ph2 = (char*)&tmp + 0x18;
                     ph = (char*)&acc + 0x18;
+                    // register variables (not fixed f-registers) so the compiler schedules the block like the original;
+                    // the declaration order below gives the original f-register numbering. 1/3 = x,y pairs, 2/4 = z.
+                    register float c2, b2, a2, c1, b1, a1, b4, a4, c3, b3, a3, c4;
                     asm {
-                        psq_l f5, 0(pl), 0, 0
-                        psq_l f4, 0(pl2), 0, 0
-                        psq_l f2, 8(pl), 1, 0
-                        psq_l f1, 8(pl2), 1, 0
-                        ps_sub f3, f5, f4
-                        psq_l f8, 0(ph), 0, 0
-                        ps_sub f0, f2, f1
-                        psq_l f7, 0(ph2), 0, 0
-                        ps_sel f3, f3, f4, f5
-                        psq_l f5, 8(ph), 1, 0
-                        ps_sub f6, f8, f7
-                        psq_l f4, 8(ph2), 1, 0
-                        ps_sel f0, f0, f1, f2
-                        psq_st f3, 0(pl), 0, 0
-                        ps_sub f1, f5, f4
-                        ps_sel f6, f6, f8, f7
-                        psq_st f0, 8(pl), 1, 0
-                        ps_sel f1, f1, f5, f4
-                        psq_st f6, 0(ph), 0, 0
-                        psq_st f1, 8(ph), 1, 0
+                        psq_l a1, 0(pl), 0, 0
+                        psq_l b1, 0(pl2), 0, 0
+                        ps_sub c1, a1, b1
+                        ps_sel c1, c1, b1, a1
+                        psq_st c1, 0(pl), 0, 0
+                        psq_l a2, 8(pl), 1, 0
+                        psq_l b2, 8(pl2), 1, 0
+                        ps_sub c2, a2, b2
+                        ps_sel c2, c2, b2, a2
+                        psq_st c2, 8(pl), 1, 0
+                        psq_l a3, 0(ph), 0, 0
+                        psq_l b3, 0(ph2), 0, 0
+                        ps_sub c3, a3, b3
+                        ps_sel c3, c3, a3, b3
+                        psq_st c3, 0(ph), 0, 0
+                        psq_l a4, 8(ph), 1, 0
+                        psq_l b4, 8(ph2), 1, 0
+                        ps_sub c4, a4, b4
+                        ps_sel c4, c4, a4, b4
+                        psq_st c4, 8(ph), 1, 0
                     }
                 }
             }
         }
     }
     if (first != 0) MTH_SetDefaultBox(&acc);
-    BV_OOBox* nb = (BV_OOBox*)fn_800B8378(0x28);
+    nb = (BV_OOBox*)fn_800B8378(0x28);
     if (nb) nb = (BV_OOBox*)__ct__8BV_OOBoxFRC10MTH_tt_Box(nb, &acc);
     SetBox(nb);
     ((BV_BoundingVolume*)nb)->Release();
@@ -613,7 +631,7 @@ void K3D_VisualInstance::DestroyAllDynamicVB() {
     }
 }
 
-// NONMATCHING: 93.6% pool-loop register allocation and shrink tail (864 vs 884 bytes)
+// NONMATCHING: 98.9% same code (884 bytes); only the callee-saved / scratch register numbering differs (recs loop, pool-page free)
 // 0x80266868 (R4 near: K3D_VisualInstance::~K3D_VisualInstance(), deleting flag in r4)
 extern "C" void* __dt__18K3D_VisualInstanceFv(void* self, short flag) {
     K3D_VisualInstance* v = (K3D_VisualInstance*)self;
@@ -647,60 +665,83 @@ extern "C" void* __dt__18K3D_VisualInstanceFv(void* self, short flag) {
     __dt__19K3D_GraphicInstanceFv(self, 0);
     if (flag > 0) {
         unsigned long i = 0;
-        K3D_DynPoolDir_* P = lbl_8054DF60;
-        for (; i < P->count; i++) {
-            K3D_DynPoolBlock_* B = P->blocks[i];
-            char* base = B->base;
-            unsigned long idx = ((unsigned long)self - (unsigned long)base) / 0x180;
-            unsigned char removed = 0;
-            if (idx < B->cap) {
-                unsigned long head = B->freeHead;
-                if (head == 0xFFFFFFFFUL || idx < head) {
-                    *(unsigned long*)(base + idx * 0x180) = head;
-                    B->freeHead = idx;
+        K3D_DynPoolDir_* list = lbl_8054DF60;
+        while (i < list->count) {
+            unsigned long cur;
+            unsigned long idx;
+            unsigned long head, prev;
+            K3D_DynPoolBlock_* pg;
+            bool freed;
+            pg = list->blocks[i];
+            idx = (unsigned long)((char*)self - pg->base) / 0x180u;
+            freed = false;
+            if (idx < pg->cap) {
+                head = pg->freeHead;
+                if (head == -1UL || idx < head) {
+                    *(unsigned long*)(pg->base + idx * 0x180) = head;
+                    pg->freeHead = idx;
                 } else {
-                    unsigned long prev = head;
-                    unsigned long cur = *(unsigned long*)(base + head * 0x180);
-                    while (cur != 0xFFFFFFFFUL && cur < idx) {
+                    prev = head;
+                    cur = *(unsigned long*)(pg->base + head * 0x180);
+                    while (cur != -1UL && cur < idx) {
                         prev = cur;
-                        cur = *(unsigned long*)(base + cur * 0x180);
+                        cur = *(unsigned long*)(pg->base + cur * 0x180);
                     }
-                    *(unsigned long*)(base + prev * 0x180) = idx;
-                    *(unsigned long*)(base + idx * 0x180) = cur;
+                    *(unsigned long*)(pg->base + prev * 0x180) = idx;
+                    *(unsigned long*)(pg->base + idx * 0x180) = cur;
                 }
-                B->used -= 1;
-                removed = 1;
+                pg->used = pg->used - 1;
+                freed = true;
+            } else {
+                freed = false;
             }
-            if (removed == 0) continue;
-            if (B->used != 0) goto done;
-            K3D_DynPoolBlock_* b24 = P->blocks[i];
-            if (b24 != 0 && b24->used != 0) {
-                unsigned long head = b24->freeHead;
-                for (unsigned long j = 0; j < b24->cap; j++) {
-                    if (head == 0xFFFFFFFFUL || j < head) {
-                        char* el = b24->base + j * 0x180;
-                        K3D_VFuncL_* vt = *(K3D_VFuncL_**)el;
-                        vt[2](el, -1);
-                    } else {
-                        head = *(unsigned long*)(b24->base + head * 0x180);
+            if (freed) {
+                if (pg->used != 0) {
+                    goto done;
+                }
+                unsigned long j;
+                unsigned long off;
+                unsigned long cnt;
+                unsigned long fh;
+                K3D_DynPoolBlock_* pg2;
+                pg2 = list->blocks[i];
+                if (pg2 != 0 && pg2->used != 0) {
+                    fh = pg2->freeHead;
+                    j = 0;
+                    off = 0;
+                    while (j < pg2->cap) {
+                        if (fh == -1UL || j < fh) {
+                            ((K3D_PoolElem_*)(pg2->base + off))->Destroy(-1);
+                        } else {
+                            fh = *(unsigned long*)(pg2->base + fh * 0x180);
+                        }
+                        j++;
+                        off += 0x180;
+                    }
+                    pg2->freeHead = 0;
+                    pg2->used = 0;
+                }
+                fn_800403C4(lbl_804A807C, list->blocks[i]);
+                unsigned long last = list->count - 1;
+                if (i != last) {
+                    memcpy(&list->blocks[i], &list->blocks[last], 4);
+                }
+                cnt = list->count - 1;
+                if (cnt > list->capacity && cnt != list->capacity) {
+                    if (list->count > cnt) {
+                        list->count = cnt;
+                    }
+                    void* np = fn_80040610(lbl_804A807C, list->blocks, cnt * 4, 0x10);
+                    if (cnt == 0 || np != 0) {
+                        list->blocks = (K3D_DynPoolBlock_**)np;
+                        list->capacity = cnt;
                     }
                 }
-                b24->freeHead = 0;
-                b24->used = 0;
+                list->count = cnt;
+                goto done;
+            } else {
+                i++;
             }
-            fn_800403C4(lbl_804A807C, P->blocks[i]);
-            if (i != P->count - 1) memcpy(&P->blocks[i], &P->blocks[P->count - 1], 4);
-            unsigned long nc = P->count - 1;
-            if (nc > P->capacity) {
-                P->count = nc;
-                void* na = fn_80040610(lbl_804A807C, P->blocks, nc * 4, 0x10);
-                if (nc == 0 || na != 0) {
-                    P->blocks = (K3D_DynPoolBlock_**)na;
-                    P->capacity = nc;
-                }
-            }
-            P->count = nc;
-            goto done;
         }
         fn_800068C0("[TOOdynpool]ERR1002: Pointer not in pools.\n");
     }
