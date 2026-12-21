@@ -387,7 +387,7 @@ extern "C" long fn_80180EF0(void* p1, unsigned long p2, void* p3, void* p4) {
 }
 
 // Loads a holder from a cursor: reads the per-slot counts and arrays, creates the instances, and wires them.
-// NONMATCHING: 98.9% kind range test lacks the target's addis +0x10000 (the forms that produce it shift the saved registers)
+// NONMATCHING: 98.9% kind range test lacks the target's addis +0x10000 (the forms that produce it shift the saved registers); logic verified
 // (no inlining: the target calls fn_80180378)
 #pragma push
 #pragma dont_inline on

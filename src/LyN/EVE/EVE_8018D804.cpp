@@ -723,7 +723,7 @@ unsigned long* EVE::MorphingEvent_pu32_Load(EVE_tt_ListTracks* lt, EVE_tt_Track*
 }
 
 // ---- 8018EBB8 ----
-// NONMATCHING: 97.4% only the sub-object address: the target keeps `addi r4,r3,0x20; lwz r3,0xb8(r4)`, ours folds it to `lwz r3,0xd8(r3)`
+// NONMATCHING: 97.4% only the sub-object address: the target keeps `addi r4,r3,0x20; lwz r3,0xb8(r4)`, ours folds it to `lwz r3,0xd8(r3)`; logic verified
 void* EVE::MorphingEvent_po_GetModifier(EVE_tt_Param* p, EVE_tt_Track* tr) {
     if (p == 0 || tr == 0) return 0;
     EVE_tt_Modifier* c = p->c0c;

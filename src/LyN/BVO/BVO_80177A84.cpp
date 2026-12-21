@@ -1169,6 +1169,8 @@ extern unsigned long lbl_8054D180;
 extern unsigned long lbl_8054D184;
 template unsigned long SLib_Blend<unsigned long>(unsigned long a, unsigned long b, float t);
 
+// NONMATCHING: 98.4% register / stack slot numbering, and the target recomputes the slot address in the two second-material
+// (m48) branches where ours keeps it (2 adds); logic verified
 unsigned long SNF::Occluder_u_GetFrequencyFromGlobalPosition(const SLib_instance* inst) {
     ViD_tt_RayCast ray;
     SNF_Ent ent;

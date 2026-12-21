@@ -5,6 +5,7 @@
 // bits +0x14, mask +0x18). Open addressing, linear probing, grow when count * 4 > slots * 3.
 // The static initializer (__sinit_\LOAding_cpp, 0x8003241C) is generated from the three global definitions
 // below (original unit LOAding.cpp, pooled .bss lbl_804A65D0: dtor chain, table, chain, table, chain, sarray).
+// NONMATCHING: 97.8% (the sinit) constructor call names and pooled .bss base label only; logic verified
 // The compiler names it after this file (__sinit_\CFG_800317FC_cpp); `check` scores it against __sinit_\LOAding_cpp
 // through tools/sinit_map.json: 97.8%, identical code; only symbol NAMES differ: the three constructors it calls
 // (the out-of-line fn_80031B4C, fn_80031D28 and fn_80025884, see the ctor note below) and the pooled .bss base
@@ -106,7 +107,7 @@ LOA_tt_KeyAdr* LOA_pt_KeySearchAddress(unsigned long key, unsigned long);
 
 // ---- LOA_AddAddress(key, addr): store {addr, 1} under key, and addr -> key in the reverse table --------------
 // NONMATCHING: 99.9% only the names of the temporaries' constructor calls differ (__ct__... here, the same
-// out-of-line ctors fn_80031B4C / fn_80031D28 in the target); code identical
+// out-of-line ctors fn_80031B4C / fn_80031D28 in the target); code identical; logic verified
 void LOA_AddAddress(unsigned long key, void* addr) {
     LOA_tt_KeyAdr value;
     value.addr = (unsigned long)addr;

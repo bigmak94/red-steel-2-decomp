@@ -83,7 +83,7 @@ extern "C" void fn_80081254(long v) {
     lbl_8054E178->f08DC = v;
 }
 
-// NONMATCHING: 99.5% only the float -> unsigned helper name differs (fn_802A61DC = __cvt_fp2unsigned); EQUIVALENT
+// NONMATCHING: 99.5% only the float -> unsigned helper name differs (fn_802A61DC = __cvt_fp2unsigned); logic verified
 extern "C" void fn_80081260(float* p) {
     unsigned long x = p[0] * (float)K3D_WidthGet_C();
     unsigned long y = p[1] * (float)K3D_HeightGet_C();

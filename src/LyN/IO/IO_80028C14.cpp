@@ -174,7 +174,7 @@ extern "C" void fn_80029114(long pad, MTH_tt_Vector3* out) {
     fn_80017540(out, IO_SlotF(s, 0xcc), IO_SlotF(s, 0xd0), IO_SlotF(s, 0xe0));
 }
 
-// EQUIVALENT: runtime helper not yet named (the original calls fn_802A61DC = __cvt_fp2unsigned)
+// NONMATCHING: 99.7% runtime helper not yet named (the original calls fn_802A61DC = __cvt_fp2unsigned); logic verified
 extern "C" void fn_80029180(long pad, float a, long flag, float b) {
     long p = pad;
     if (!fn_80028A94(&p) || flag) return;
