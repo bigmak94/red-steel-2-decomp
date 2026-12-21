@@ -2,7 +2,12 @@
 // occluder planes, traversal into the sector behind it), K3D_VisibilityManager::pt_ComputePolygonGraphRegion,
 // the K3D_SectorBV family (AABox / OOBox / Convex bounding volumes: distance queries, ToAABox, ctors) and
 // the K3D_Sector constructor.
-#include "LyN/lyn.h"
+// MTH_tt_Vector3 / MTH_tt_Matrix44 are declared here instead of including LyN/lyn.h because the engine's
+// MTH_tt_Matrix44 has a user-declared copy assignment (Rabbids 4 symbol __as__15MTH_tt_Matrix44FRC15MTH_tt_Matrix44).
+// Through a const reference to a class without one (or without a mutable member), CodeWarrior lets the asm
+// reads of the matrix move above earlier stores; with it, the oriented-box asm keeps the original schedule.
+struct MTH_tt_Vector3 { float x, y, z; };
+struct MTH_tt_Matrix44 { float m[4][4]; MTH_tt_Matrix44& operator=(const MTH_tt_Matrix44&); };
 
 struct MTH_tt_Plane { MTH_tt_Vector3 n; float d; };     // 16 bytes: normal + distance
 struct MTH_tt_HVecBox { MTH_tt_Vector3 c; MTH_tt_Vector3 h; };   // center + half extents
@@ -481,12 +486,6 @@ void K3D_SectorBV::GetDistFromBV(const BV_BoundingVolume* bv, const MTH_tt_TrMat
         psq_l f1, 0x30(_s), 0, 0; psq_l f0, 0x38(_s), 0, 0; psq_st f0, 0x38(_d), 0, 0; psq_st f1, 0x30(_d), 0, 0  \
     } }
 
-// NONMATCHING: 80.5% logic and every asm instruction match; the target interleaves the vptr/type stores, the
-// saved-register moves and the ext.x load into the asm sequence (asm kept in order, C scheduled around it), which
-// neither optimizewithasm on (asm reordered) nor off (C not interleaved) reproduces. Also tried (D0074 follow-up):
-// register-float operands, one asm block per instruction, GCC-style __asm__ (volatile or not), #pragma volatileasm,
-// always_inline wrappers, scheduling pragmas, stores moved after the transform: none keeps the asm order AND interleaves C.
-#pragma optimizewithasm off
 // Oriented box from a placement matrix, a local center and half extents: world center, scaled axes, matrix copy.
 K3D_SectorBV_OOBox::K3D_SectorBV_OOBox(const MTH_tt_Matrix44& m, const MTH_tt_Vector3& center,
                                        const MTH_tt_Vector3& ext) {
@@ -499,7 +498,6 @@ K3D_SectorBV_OOBox::K3D_SectorBV_OOBox(const MTH_tt_Matrix44& m, const MTH_tt_Ve
     MTH_M_Matrix44Copy(&mat, &m);
     __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&v78, &ext);
 }
-#pragma optimizewithasm reset
 
 // Distance range of the oriented box to a plane: center distance +- projected half extents.
 void K3D_SectorBV_OOBox::GetDistFromPlane(const MTH_tt_Plane& pl, float& a, float& b) {

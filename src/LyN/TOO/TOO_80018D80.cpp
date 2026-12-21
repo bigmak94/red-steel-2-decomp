@@ -11,8 +11,18 @@ struct MTH_tt_Box { MTH_tt_Vector3 center; MTH_tt_Vector3 lo; MTH_tt_Vector3 hi;
 struct MTH_tt_HVecBox { MTH_tt_Vector3 a; MTH_tt_Vector3 b; };                 // a 0x00, b 0x0C
 struct BV_Sphere { char pad[0x10]; MTH_tt_Vector3 center; float radius; };     // center 0x10, radius 0x1C
 struct BV_AABox { char pad[0x10]; MTH_tt_Vector3 center; MTH_tt_Vector3 size; };
-struct BV_OOBox {
-    char pad[0x10];
+struct BV_BoundingVolume {
+    unsigned long kind;
+    void* vptr;
+    unsigned long flags;
+    unsigned long refs;
+    BV_BoundingVolume(unsigned long k);
+    ~BV_BoundingVolume();
+    void AfterBuild();
+};
+// The OOBox derives from BV_BoundingVolume (non-trivial class: user-declared ctor/dtor). Without that base, a
+// const BV_OOBox counts as read-only memory and ToOOBox(MTH_tt_Box&) schedules its asm copy differently.
+struct BV_OOBox : BV_BoundingVolume {
     MTH_tt_Vector3 center;                                                     // 0x10
     MTH_tt_Vector3 size;                                                       // 0x1C
     void ToAASphere(const MTH_tt_TrMatrix&, BV_Sphere&) const;
@@ -30,15 +40,6 @@ struct BV_PlaneSet { unsigned char count; char pad1[3]; MTH_tt_Plane* planes; };
 struct BV_PlaneGroup { unsigned char count; char pad1[3]; MTH_tt_Plane* planes; unsigned long x8; };   // 12 bytes
 struct BV_VisibilityRegion { BV_PlaneSet* sets; BV_PlaneGroup* groups; unsigned char groupCount; };
 
-struct BV_BoundingVolume {
-    unsigned long kind;
-    void* vptr;
-    unsigned long flags;
-    unsigned long refs;
-    BV_BoundingVolume(unsigned long k);
-    ~BV_BoundingVolume();
-    void AfterBuild();
-};
 
 template <class T> struct TOOdynpool {
     struct PoolHeader {
@@ -150,7 +151,6 @@ void BV_OOBox::ToOOBox(BV_OOBox& out) const {
 }
 
 // 0x80018F50: min/max box from centre and size.
-// NONMATCHING: 92.3% the target schedules the second psq_l after the call-argument setup, ours before it (logic verified)
 void BV_OOBox::ToOOBox(MTH_tt_Box& out) const {
     MTH_M_VecCopy(&out.center, &center);
     MTH_Vec3Add(&out.hi, &center, &size);

@@ -2,7 +2,12 @@
 // sector links (TOOvector<K3D_Sector_Link> at +0x14), BSP node ownership, polygon and plane construction,
 // region/occluder clipping, plus K3D_VisibilityManager::ComputeBestBSPDirPlane.
 // Containers: TOOvector {data, count, maxSize} at +0/+4/+8; K3D_Sector: bv at +0x10, flags at +0x0E/+0x0F.
-#include "LyN/lyn.h"
+// MTH_tt_Vector3 / MTH_tt_Matrix44 are declared here instead of including LyN/lyn.h because the engine's
+// MTH_tt_Matrix44 has a user-declared copy assignment (Rabbids 4 symbol __as__15MTH_tt_Matrix44FRC15MTH_tt_Matrix44).
+// Through a const reference to a class without one (or without a mutable member), CodeWarrior lets the asm
+// reads of the matrix move above earlier stores; with it, the oriented-box asm keeps the original schedule.
+struct MTH_tt_Vector3 { float x, y, z; };
+struct MTH_tt_Matrix44 { float m[4][4]; MTH_tt_Matrix44& operator=(const MTH_tt_Matrix44&); };
 
 struct MTH_tt_Plane { MTH_tt_Vector3 n; float d; };     // 16 bytes: normal + distance
 struct MTH_tt_HVecBox { MTH_tt_Vector3 c; MTH_tt_Vector3 h; };
@@ -188,8 +193,6 @@ K3D_Sector::~K3D_Sector() {
     if (bv) delete bv;
 }
 
-// NONMATCHING: 91.6% scheduling only: the target finishes the h *= scale stores before the paired-single
-// matrix copy loads (and so reuses f0/f2-f4 for it); logic verified block by block
 void K3D_Sector::SetSectorBV_OOBox(const MTH_tt_Matrix44& m, const MTH_tt_Vector3& mn, const MTH_tt_Vector3& mx) {
     MEM_M_PushExt(1);
     if (bv) delete bv;
