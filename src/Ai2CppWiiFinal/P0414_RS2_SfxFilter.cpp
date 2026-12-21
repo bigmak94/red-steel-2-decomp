@@ -64,7 +64,7 @@ struct SfxFilterVars {
 
 #define VARS ((SfxFilterVars*)m_vars)
 
-// NONMATCHING: 97.2% m_vars reload after ObjMe() in the first call block (target keeps the top-level pointer in r4, reloads into r30)
+// NONMATCHING: 97.2% m_vars reload after ObjMe() in the first call block (target keeps the top-level pointer in r4, reloads into r30); logic verified
 // _SfxFilter_Init__13RS2_SfxFilterFv
 long RS2_SfxFilter::_SfxFilter_Init() {
     if (VARS->f30 != 0) {

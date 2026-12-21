@@ -433,13 +433,15 @@ void RS2_CrossDoor_PullLat_libs::CrossDoor_CloseDoor() {
     CrossDoor_PullLat_PlayAnim(3, 1, 1.0f);
 }
 
-// NONMATCHING: 88% stack frame 0x190 vs 0x180 and vector argument temp copies (same as the PullBack sibling)
+inline vector PL_Normed(const vector& a) { vector r; MTH_VecNormalize_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&r); return r; }
 void RS2_CrossDoor_PullLat_libs::Actor_TakeDamage(S_DamageContext dc) {
     SCR_tt_MemoContext_ mc;
     SCR2CPP_PushContext(mc, m_scr);
     SCR_MainActorGet_C(0);
     MDF* cam = ((RS2_PlayerController_libs*)SCR_go_GetNativeObject(UNIV_SCR(0x13e70)))->PC_GetCamera();
     OBJ* own = MDF_OwnerGet_C(cam);
+    vector v150;
+    vector v144;
     vector v138;
     OBJ_SightGet_C(own, &v138);
     vector v12c;
@@ -447,7 +449,6 @@ void RS2_CrossDoor_PullLat_libs::Actor_TakeDamage(S_DamageContext dc) {
     long fx = ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(UNIV_SCR(0x13e90)))->SfxManager_Fx_GetImpactSfxType(dc.w08, 2);
     switch (dc.w08) {
     case 1: {
-        vector v144;
         v144 = dc.v4C;
         if (MTH_VecNullEpsilon_C(&v144) != 0) {
             SCR2CPP_PopContext(mc);
@@ -455,33 +456,17 @@ void RS2_CrossDoor_PullLat_libs::Actor_TakeDamage(S_DamageContext dc) {
         }
         vector v120;
         OBJ_PosGet_C(m_obj, &v120);
-        vector v150;
         v150 = v120;
         v150.z = v12c.z;
-        vector vf0 = v144 * 0.2f;
-        vector vfc = v138 * 0.5f;
-        vector v108 = v150 - vfc;
-        vector v114 = v108 - vf0;
-        v150 = v114;
-        vector ve4;
-        MTH_VecNormalize_C(&v144, &ve4);
-        v144 = ve4;
-        vector a8(vector(0.0f, 0.0f, 0.0f));
-        vector c0(-v138);
-        ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(UNIV_SCR(0x13e90)))->SfxManager_Fx_Launch(ObjMe(), fx, object(), -1, object(), v150, v144, c0, a8, 0, 1.0f, 1.0f, 0);
+        v150 = v150 - v138 * 0.5f - v144 * 0.2f;
+        v144 = PL_Normed(v144);
+        ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(UNIV_SCR(0x13e90)))->SfxManager_Fx_Launch(ObjMe(), fx, object(), -1, object(), v150, v144, -v138, vector(0.0f, 0.0f, 0.0f), 0, 1.0f, 1.0f, 0);
     } break;
     case 4:
     case 2: {
-        vector v150;
         v150 = dc.v40;
-        vector v84 = v12c - dc.v40;
-        vector v90;
-        MTH_VecNormalize_C(&v84, &v90);
-        vector v144;
-        v144 = v90;
-        vector v3c(vector(0.0f, 0.0f, 0.0f));
-        vector v60(-vector(0.0f, 0.0f, 0.0f));
-        ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(UNIV_SCR(0x13e90)))->SfxManager_Fx_Launch(ObjMe(), fx, object(), -1, object(), v150, v144, v60, v3c, 0, 1.0f, 1.0f, 0);
+        v144 = PL_Normed(v12c - dc.v40);
+        ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(UNIV_SCR(0x13e90)))->SfxManager_Fx_Launch(ObjMe(), fx, object(), -1, object(), v150, v144, -vector(0.0f, 0.0f, 0.0f), vector(0.0f, 0.0f, 0.0f), 0, 1.0f, 1.0f, 0);
     } break;
     }
     SCR2CPP_PopContext(mc);

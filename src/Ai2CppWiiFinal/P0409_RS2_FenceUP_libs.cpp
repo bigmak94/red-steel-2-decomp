@@ -258,7 +258,7 @@ long RS2_FenceUP_libs::FenceUP_ComputeFall() {
     return ret;
 }
 
-// NONMATCHING: 91.8% target keeps the 0.0f address (lis) in r29 from entry for the else branch (+savegpr_29); m_initVars register r4/r5
+// NONMATCHING: 91.8% target keeps the 0.0f address (lis) in r29 from entry for the else branch (+savegpr_29); m_initVars register r4/r5; logic verified
 long RS2_FenceUP_libs::FenceUP_ComputeVFall() {
     SCR2CPP_Context ctx(m_scr);
     long ret = 0;
