@@ -268,7 +268,7 @@ extern "C" char* fn_8012A728(char* pc) {
 // corners and barycentric weights of the point; writes the interpolated point into *arg2 (x, y) and the weights.
 // NONMATCHING: 97.2% saved-GPR numbering of the locals (target: matrix pointer in r31, geo r30, record r29, j r28) and the
 // position of two stfs; stack layout matches (the two lengths are a float[2] in memory, uvp has four slots; the
-// asm block uses register float locals; sp138 is the matrix translation at spB8+0x80)
+// asm block uses register float locals; sp138 is the matrix translation at spB8+0x80); logic verified
 extern "C" long fn_8012A788(MDF* arg0, MTH_tt_Vector3* arg1, STR_Args* arg2) {
     char mtx[0x90];
     MTH_tt_Vector3 tri[3];

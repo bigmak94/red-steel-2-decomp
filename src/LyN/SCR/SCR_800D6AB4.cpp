@@ -161,7 +161,7 @@ unsigned long* SCR_eval_KEYWORD_exectrack(unsigned long* pc) {
     return pc + 1;
 }
 
-// NONMATCHING: 98.7% register allocation of the loop indices (logic follows the target block by block)
+// NONMATCHING: 98.7% register allocation of the loop indices; logic verified
 long SCR_ResolveProc(unsigned long* pc, SCR_tt_Signal_* sig, unsigned long a, unsigned long b, unsigned long c) {
     SCR_Frame_* fr = *(SCR_Frame_**)((char*)lbl_8054DDF0 + 0x2380C);
     if (fr != 0) {
@@ -222,10 +222,11 @@ third:
             for (unsigned long j = 0; j < L->count; j++) {
                 if (STD_strcmp(L->ents[j].name, (const char*)pc + 0xC) == 0) {
                     pc[1] = (unsigned long)&L->ents[j];
-                    break;
+                    goto done;
                 }
             }
         }
+done:
         if (c != 0 && fr != 0) SCR_VirtualSetCache(fr->model, pc);
     }
     if (sig != 0 && pc[1] != 0xFFFFFFFF) {

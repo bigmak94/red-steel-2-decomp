@@ -526,7 +526,7 @@ void BIG_Throttle() {
     }
 }
 
-// NONMATCHING: 99.4% register allocation (r7/r8 for the buffer base and offset)
+// NONMATCHING: 99.4% register allocation (r7/r8 for the buffer base and offset); logic verified
 extern "C" void fn_8002C710(unsigned long n) {
     unsigned long limit = (lbl_8054DC60 != 0) ? lbl_8054DC6C : lbl_8054D0E8;
     unsigned long off = (unsigned long)(lbl_8054DC54 - lbl_8054DC50);

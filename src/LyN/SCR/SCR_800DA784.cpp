@@ -537,7 +537,7 @@ SCR_tt_VarInfo_* SCR::pt_SearchVarInfoVarByName(char* name) {
     return (SCR_tt_VarInfo_*)-1;
 }
 
-// NONMATCHING: 98.8% element pointer / offset register swap in the second loop (logic verified)
+// NONMATCHING: 98.9% element pointer / offset register swap in the second loop; logic verified
 // ---- 0x800DB484: SCR::CheckVarRefs(SCR_tt_Model_*) ----
 void SCR::CheckVarRefs(SCR_tt_Model_* m) {
     SCR_tt_Var_* v;
@@ -562,7 +562,7 @@ void SCR::CheckVarRefs(SCR_tt_Model_* m) {
     }
     sum7 = 0;
     sum8 = 0;
-    for (q = m; q != 0; q = q->child) {
+    for (q = m; (q = q->child) != 0;) {          // the parents only, not m itself
         qv = q->vars;
         if (qv != 0) {
             sum7 += qv->f1C;

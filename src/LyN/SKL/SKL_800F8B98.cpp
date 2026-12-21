@@ -54,7 +54,7 @@ struct OBJ {
     void PropagateSecto(unsigned short* p, unsigned char v);
     void GetOOBox(MTH_tt_Box* b);
     void GetAABox(MTH_tt_Box* b, unsigned long a);
-    static void ChangeReference(OBJ* a, OBJ* b);
+    void ChangeReference(OBJ* oldo, OBJ* newo);
 };
 
 struct SKL_List { char* base; unsigned long stride; char p8[4]; unsigned long count; };   // list at SKL+0x20
@@ -275,7 +275,7 @@ extern "C" void fn_800F901C(SKL* s) {
     fn_800FAA08(s, fn_8006D108(s->p18, 1, 1), v, w);
 }
 
-// NONMATCHING: 99.2% register allocation of the inner-loop list reads (logic verified; target keeps the list base in r6 and the slot in r5, ours r5 and r0; no declaration/statement order changes it)
+// NONMATCHING: 99.2% register allocation of the inner-loop list reads; logic verified
 extern "C" void fn_800F9098(SKL* s) {
     unsigned long n;
     unsigned long i;
@@ -295,7 +295,7 @@ extern "C" void fn_800F9098(SKL* s) {
             unsigned long off = j * stride;
             if (b == 0) {
             } else {
-                OBJ::ChangeReference(a, *(OBJ**)(base + off));
+                a->ChangeReference(*(OBJ**)(base + off), b);
             }
         }
     }

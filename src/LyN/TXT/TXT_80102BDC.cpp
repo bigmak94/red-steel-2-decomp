@@ -20,7 +20,7 @@ extern "C" unsigned long* fn_801216E8(void* node, unsigned long* cur, long n);
 extern "C" void* fn_8003101C(void* loader, void* src, unsigned long* out, long x, long y, long z);
 extern "C" void fn_800312A4(unsigned long id, void* slot, void (*cb)(), void* a, long b);
 extern "C" void fn_801109FC(void* o, long a, long b);
-extern "C" void* fn_80076DE4(void* universe, void* key, long kind);
+extern "C" void* fn_80076DE4(void* universe, void* key, unsigned short type, unsigned long index);
 extern "C" int fn_8006D598(const char* fmt, ...);
 extern void* lbl_8054DD80;                       // loader
 extern void* lbl_8054DD84;                       // universe
@@ -255,10 +255,9 @@ void VEG::Reinit() {
     fn_801210A4(this);
 }
 
-// NONMATCHING: 99.6% h264 is loaded into r4 (target r6); instructions identical, tried local copies and split ifs
 void VEG::OnChangeVisGizmo() {
     if (h264 != 0xFFFFFFFF && desc != 0) {
-        void* r = fn_80076DE4(lbl_8054DD84, desc->key2c, 3);
+        void* r = fn_80076DE4(lbl_8054DD84, desc->key2c, 3, h264);
         if (r != 0) p260 = (char*)r + 0x20;
     }
 }

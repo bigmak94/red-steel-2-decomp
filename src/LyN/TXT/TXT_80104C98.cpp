@@ -463,7 +463,7 @@ void VIS::CleanIfOld(unsigned long a) {
 
 struct LOA_tt_Ref { char pad0[4]; unsigned long size; OBJ* obj; };   // +4 size, +8 OBJ*
 extern "C" long fn_8003101C(void* loader, void* src, unsigned long* out, long x, long y, long z);
-extern "C" long fn_801216E8(long h, unsigned long size);
+extern "C" long fn_801216E8(void* self, long h, unsigned long size);
 extern "C" void fn_801217E8(void* self, unsigned long size);
 extern "C" void fn_8006D598(const char* fmt, ...);
 extern "C" void fn_800068C0(const char* fmt, ...);
@@ -485,7 +485,7 @@ extern "C" void fn_8026EA58();
 extern "C" void p_Callback_LoadVisual__10K3D_visualFP10LOA_tt_Ref(LOA_tt_Ref* ref);
 extern "C" void p_Callback_LoadMaterial__12K3D_materialFP10LOA_tt_Ref(LOA_tt_Ref* ref);
 
-// NONMATCHING: 98.6% register numbering only (arg/self/temps in other saved registers); logic follows the asm
+// NONMATCHING: 98.9% register numbering only (arg/self/temps in other saved registers); logic verified
 // Load callback of a VIS (R4: VIS::p_Callback_LoadVIS): reads the VIS record from the loader stream.
 extern "C" void* fn_80105674(LOA_tt_Ref* arg0) {
     long spC;
@@ -495,7 +495,7 @@ extern "C" void* fn_80105674(LOA_tt_Ref* arg0) {
         return 0;
     }
     char* s = (char*)VIS::spo_GetNewVISInstance(arg0->obj, 0);
-    spC = fn_801216E8(spC, arg0->size);
+    spC = fn_801216E8(s, spC, arg0->size);
     if (spC == 0) {
         if (s != 0) ((VIS_Self*)s)->f0(1);
         return 0;

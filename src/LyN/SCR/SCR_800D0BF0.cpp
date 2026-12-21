@@ -578,7 +578,7 @@ extern "C" void fn_800D1B40(SCR* self, SCR_Buf_* out, long id) {
 // writes 12-byte records (size word + payload pointer), 0x2F0000 recurses into the sub-descriptor, anything else
 // writes its raw bytes.
 // NONMATCHING: 99.8% register numbering only: the 0x6A record address base2 + (off2 + p) comes out with base2 and
-// the index in swapped scratch registers (r4/r5 instead of r5/r4)
+// the index in swapped scratch registers (r4/r5 instead of r5/r4); logic verified
 extern "C" void fn_800D1BF0(SCR* self, SCR_Buf_* out, SCR_DescElem_* e, unsigned long base) {
     unsigned long p = e->off + base;
     unsigned long ptr;
