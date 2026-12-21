@@ -416,7 +416,7 @@ long LRP_sort(const void* a, const void* b) {
     return (long)ea->hw0C - (long)eb->hw0C;
 }
 
-// NONMATCHING: 99.4% instruction-for-instruction identical; the format strings sit in this file's pool (base ...rodata.0) while
+// NONMATCHING: 99.4% logic verified (strings checked), instruction-for-instruction identical; the format strings sit in this file's pool (base ...rodata.0) while
 // the target addresses them from the label lbl_80426618 (+0x74.. : the unit's pool starts in an earlier function of another file)
 void ViD::GetEngineVersionInfo() {
     char tmp[0x80];

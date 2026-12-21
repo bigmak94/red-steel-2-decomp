@@ -176,6 +176,12 @@ extern void* lbl_8054DE70;                  // current ray record
 extern char lbl_804271D8[];                 // assert/trace record
 extern "C" void* fn_8006D108(void* obj, long a, long b);       // -> MTH_tt_TrMatrix* of an object
 extern "C" unsigned long fn_80076DE4(void* vid, void* table, unsigned short type, unsigned long index);   // ViD::po_ModifierGetByType
+// The non-virtual member at 0x80076D8C (fn_80076DE4 is a second, out-of-line variant with the same result).
+class TOOarray;
+class ViD {
+public:
+    void* po_ModifierGetByType(TOOarray* arr, unsigned short type, unsigned long index);
+};
 extern "C" void fn_8006D598(void*, ...);
 extern "C" long fn_8007E2C0();              // VM pop long
 extern "C" unsigned long fn_8022AC14(void*);
@@ -622,7 +628,7 @@ void VIS::UpdateBoneBV(K3D_VisualInstance& inst) {
     if (!base) {
         return;
     }
-    char* mod = (char*)fn_80076DE4(lbl_8054DD84, base + 0x2c, 6, 0);
+    char* mod = (char*)((ViD*)lbl_8054DD84)->po_ModifierGetByType((TOOarray*)(base + 0x2c), 6, 0);
     if (!mod) {
         return;
     }

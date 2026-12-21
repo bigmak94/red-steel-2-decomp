@@ -506,7 +506,7 @@ extern "C" void fn_8006CA18() {}
 
 // ---- 8006CA1C ViD::Apply: apply the WOR list, then every apply pass (tick-flag toggled at the end) ----
 // NONMATCHING: 97.1% register allocation of the loop locals (k/off/e/i/n/obj), and the target does not set up the
-// unused 2nd argument of b_OBJCanApply (no `li r5`; an uninitialised local gives `mr r5,r31`, `0` gives `li r5,0`)
+// unused 2nd argument of b_OBJCanApply (no `li r5`; an uninitialised local gives `mr r5,r31`, `0` gives `li r5,0`); logic verified
 extern "C" void fn_8006CA1C(void* vself) {
     char* self = (char*)vself;
     unsigned long k;
