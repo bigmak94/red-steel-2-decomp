@@ -190,7 +190,7 @@ extern "C" double fn_802B8440(double d);
 
 struct SNF_Node { MTH_tt_Box box; SNF_Node* kid[2]; unsigned short* x2c; };   // 0x34 bytes: box, two children, u16 table
 // ---- 0x80177DB4 ----
-// NONMATCHING: 98.3% logic verified; the slot pointers kept across fn_80128430 go through a scratch register in the target
+// NONMATCHING: 99.5% logic verified; the slot pointers kept across fn_80128430 go through a scratch register in the target (add r4; addi r28,r4), ours adds in place in r28
 float SNF::GetDoorProgression(ZON_ASlot_SNDFxBind* bind) {
     MTH_tt_Vector3 pos;
     MTH_tt_Vector3 e;
@@ -242,7 +242,7 @@ float SNF::GetDoorProgression(ZON_ASlot_SNDFxBind* bind) {
         fn_80015FD4(&SlotAt(cur1b8)->v9c, &P0, 1.0f - f31);
         MTH_Vec3AddScaleEqual(&SlotAt(cur1b8)->v9c, &P1, f31);
         MTH_tt_Vector3 o;
-        MTH_tt_Vector3* in = &SlotAt(cur1b8)->v9c;
+        MTH_tt_Vector3* in = (MTH_tt_Vector3*)((char*)this + cur1b8 * 0x90 + 0x9c);
         MTH_tt_TrMatrix* m = fn_80128430(zon);
         MTH_TrMatrixVec3Transform(&o, m, in);
         MTH_Vec3Add(&o, &o, &m->t);
@@ -278,7 +278,7 @@ float SNF::GetDoorProgression(ZON_ASlot_SNDFxBind* bind) {
         fn_80015FD4(&SlotAt(cur1b8)->v90, &P3, 1.0f - f31);
         MTH_Vec3AddScaleEqual(&SlotAt(cur1b8)->v90, &P2, f31);
         MTH_tt_Vector3 o;
-        MTH_tt_Vector3* in = &SlotAt(cur1b8)->v90;
+        MTH_tt_Vector3* in = (MTH_tt_Vector3*)((char*)this + cur1b8 * 0x90 + 0x90);
         MTH_tt_TrMatrix* m = fn_80128430(zon);
         MTH_TrMatrixVec3Transform(&o, m, in);
         MTH_Vec3Add(&o, &o, &m->t);
@@ -301,7 +301,7 @@ float SNF::GetDoorProgression(ZON_ASlot_SNDFxBind* bind) {
             MTH_tt_Vector3 d;
             fn_80010CE0(&d, &P0, &pos);
             f31 = 0.5f * (1.0f - PSVECMag(&d) / bind->f34[0]);
-            MTH_tt_Vector3* out = &SlotAt(cur1b8)->v9c;
+            MTH_tt_Vector3* out = (MTH_tt_Vector3*)((char*)this + cur1b8 * 0x90 + 0x9c);
             MTH_tt_TrMatrix* m = fn_80128430(zon);
             MTH_TrMatrixVec3Transform(out, m, &P0);
             MTH_Vec3Add(out, out, &m->t);
@@ -312,7 +312,7 @@ float SNF::GetDoorProgression(ZON_ASlot_SNDFxBind* bind) {
         MTH_tt_Vector3 d;
         fn_80010CE0(&d, &P1, &pos);
         f31 = 0.5f * (1.0f - PSVECMag(&d) / bind->f34[1]);
-        MTH_tt_Vector3* out = &SlotAt(cur1b8)->v9c;
+        MTH_tt_Vector3* out = (MTH_tt_Vector3*)((char*)this + cur1b8 * 0x90 + 0x9c);
         MTH_tt_TrMatrix* m = fn_80128430(zon);
         MTH_TrMatrixVec3Transform(out, m, &P1);
         MTH_Vec3Add(out, out, &m->t);
@@ -322,7 +322,7 @@ float SNF::GetDoorProgression(ZON_ASlot_SNDFxBind* bind) {
         MTH_tt_Vector3 d;
         fn_80010CE0(&d, &P2, &pos);
         f31 = 0.5f * (PSVECMag(&d) / bind->f34[2]) + 0.5f;
-        MTH_tt_Vector3* out = &SlotAt(cur1b8)->v90;
+        MTH_tt_Vector3* out = (MTH_tt_Vector3*)((char*)this + cur1b8 * 0x90 + 0x90);
         MTH_tt_TrMatrix* m = fn_80128430(zon);
         MTH_TrMatrixVec3Transform(out, m, &P2);
         MTH_Vec3Add(out, out, &m->t);
@@ -334,7 +334,7 @@ float SNF::GetDoorProgression(ZON_ASlot_SNDFxBind* bind) {
             MTH_tt_Vector3 d;
             fn_80010CE0(&d, &P3, &pos);
             f31 = 0.5f * (PSVECMag(&d) / bind->f34[3]) + 0.5f;
-            MTH_tt_Vector3* out = &SlotAt(cur1b8)->v90;
+            MTH_tt_Vector3* out = (MTH_tt_Vector3*)((char*)this + cur1b8 * 0x90 + 0x90);
             MTH_tt_TrMatrix* m = fn_80128430(zon);
             MTH_TrMatrixVec3Transform(out, m, &P3);
             MTH_Vec3Add(out, out, &m->t);
@@ -436,7 +436,6 @@ float SNF::GetOccluderDoorProgression(ZON_ASlot_SNDFxBind* bind) {
 }
 
 // ---- 0x80178914 ----
-// NONMATCHING: 99.2% logic verified; float register choice (w/dv) and fcmpu operand order
 float SNF::GetOccluder(MTH_tt_Vector3* p, MTH_tt_Vector3* a, MTH_tt_Vector3* b, float* outA, float* outB, MTH_tt_Vector3* out) {
     MTH_tt_Vector3 e;
     MTH_tt_Vector3 f;
@@ -444,9 +443,10 @@ float SNF::GetOccluder(MTH_tt_Vector3* p, MTH_tt_Vector3* a, MTH_tt_Vector3* b, 
     MTH_tt_Vector3 v;
     MTH_tt_Vector3 m;
     float t;
+    float w, dv, span, len, ang1;
     fn_80010CE0(&d, b, a);
-    float len = PSVECMag(&d);
-    if (len != 0.0f) {
+    len = PSVECMag(&d);
+    if (len) {
         fn_80015FD4(&d, &d, fn_800D65D8(len));
     } else {
         fn_80017540(&d, 0.0f, 0.0f, 0.0f);
@@ -456,15 +456,14 @@ float SNF::GetOccluder(MTH_tt_Vector3* p, MTH_tt_Vector3* a, MTH_tt_Vector3* b, 
     SLib_Clamp<float>(t, 0.0f, len);
     MTH_Vec3AddScale(out, a, &d, t);
     fn_80033584(&e, &e);
-    float ang1 = (float)fn_802B8440((double)MTH_f32_Vec3DotProduct(&d, &e));
+    ang1 = (float)fn_802B8440((double)MTH_f32_Vec3DotProduct(&d, &e));
     fn_80010CE0(&f, p, b);
     fn_80033584(&f, &f);
-    float span = fn_80016250((float)fn_802B8440((double)MTH_f32_Vec3DotProduct(&d, &f)) - ang1) / 3.1415927f;
+    span = fn_80016250((float)fn_802B8440((double)MTH_f32_Vec3DotProduct(&d, &f)) - ang1) / 3.1415927f;
     MTH_Vec3Add(&m, a, b);
     fn_80015FD4(&m, &m, 0.5f);
     fn_80010CE0(&v, p, &m);
     float len2 = PSVECMag(&v);
-    float w;
     if (len2 <= outA[0]) {
         w = 1.0f;
     } else if (len2 < outA[1]) {
@@ -473,12 +472,13 @@ float SNF::GetOccluder(MTH_tt_Vector3* p, MTH_tt_Vector3* a, MTH_tt_Vector3* b, 
         w = 0.0f;
     }
     fn_80033584(&v, &v);
-    float dv = fn_80016250(MTH_f32_Vec3DotProduct(&d, &v));
+    dv = fn_80016250(MTH_f32_Vec3DotProduct(&d, &v));
     float s;
     if (dv <= fn_80038310(0.5f * outB[0])) {
         s = 1.0f;
     } else if (dv < fn_80038310(0.5f * outB[1])) {
-        s = (dv - fn_80038310(0.5f * outB[1])) / (fn_80038310(0.5f * outB[0]) - fn_80038310(0.5f * outB[1]));
+        float den = fn_80038310(0.5f * outB[0]) - fn_80038310(0.5f * outB[1]);
+        s = (dv - fn_80038310(0.5f * outB[1])) / den;
     } else {
         s = 0.0f;
     }
@@ -1154,8 +1154,9 @@ void SNF::ClearCurrentResult(unsigned long k) {
 
 
 // ---- 0x8017AA1C ----
-// NONMATCHING: 97.0% logic verified; register numbers of the loop temporaries and slot-address recomputation differ
+// NONMATCHING: 98.4% logic verified; callee-saved numbering of the locals (freq/first/i/&best/&ray) and the target recomputes the slot address in the type 2/3 else branches (ours keeps it)
 // static: the instance arrives in r3 (no this pointer)
+struct SNF_Slot { char p0[0x38]; float blend; const SLib_instance* i3c; const SLib_instance* i40; unsigned long* m44; unsigned long* m48; unsigned short t4c; unsigned short m4e; };   // per-slot record, stride 0x90 from the object start
 struct SNF_Rec { void* p; long a; unsigned long b; unsigned long c; };          // lookup record (count at +0xC)
 struct SNF_Ent { void* p; long idx; unsigned long mat; unsigned long cnt; };     // 16-byte result on the stack
 struct SNF_Tab { char* base; unsigned long stride; char p8[4]; unsigned long count; };   // table: base, stride, count (+0xC)
@@ -1206,8 +1207,9 @@ unsigned long SNF::Occluder_u_GetFrequencyFromGlobalPosition(const SLib_instance
             } else {
                 continue;
             }
-#define SNF_E_SLOT ((char*)e + idx * 0x90)
-            if (*(const SLib_instance**)(SNF_E_SLOT + 0x3c) != inst && *(const SLib_instance**)(SNF_E_SLOT + 0x40) != inst) {
+            unsigned long off = idx * 0x90;
+            SNF_Slot* s1 = (SNF_Slot*)((char*)e + off);
+            if (s1->i3c != inst && s1->i40 != inst) {
                 ((ViD*)lbl_8054DD84)->InitRayCast(&ray, 0, &from, 1);
                 long hit = ((SNF_VT*)e)->RayCast((MTH_tt_Vector3*)((char*)inst + 0xd8), &dir, &ray);
                 fn_8006C02C(lbl_8054DD84);
@@ -1222,42 +1224,45 @@ unsigned long SNF::Occluder_u_GetFrequencyFromGlobalPosition(const SLib_instance
             }
             ent.p = e;
             ent.idx = idx;
-            if (*(unsigned short*)(SNF_E_SLOT + 0x4c) == 1) {
-                ent.mat = *(unsigned short*)(SNF_E_SLOT + 0x4e);
-            } else if (*(const SLib_instance**)(SNF_E_SLOT + 0x3c) == inst) {
-                ent.mat = **(unsigned long**)(SNF_E_SLOT + 0x44);
+#define SNF_ES ((SNF_Slot*)((char*)ent.p + off))
+            if (SNF_ES->t4c == 1) {
+                ent.mat = SNF_ES->m4e;
+            } else if (s1->i3c == inst) {
+                ent.mat = *SNF_ES->m44;
             } else {
-                ent.mat = **(unsigned long**)(SNF_E_SLOT + 0x48);
+                ent.mat = *SNF_ES->m48;
             }
             break;
-#undef SNF_E_SLOT
+#undef SNF_ES
         }
     }
-#define SNF_ENT_SLOT ((char*)ent.p + ent.idx * 0x90)
-    if (ent.p != 0) {
-        if (*(unsigned short*)(SNF_ENT_SLOT + 0x4c) != 0 && ent.mat != *(unsigned short*)(SNF_ENT_SLOT + 0x4e)) {
-            if (*(unsigned short*)(SNF_ENT_SLOT + 0x4c) == 1) {
+    SNF* ep = (SNF*)ent.p;
+    if (ep != 0) {
+        long ei = ent.idx;
+        unsigned long em = ent.mat;
+        SNF_Slot* sl = (SNF_Slot*)((char*)ep + ei * 0x90);
+        if (sl->t4c != 0 && em != sl->m4e) {
+            if (sl->t4c == 1) {
                 freq = lbl_8054D180;
-            } else if (*(unsigned short*)(SNF_ENT_SLOT + 0x4c) == 2) {
-                if (*(unsigned long**)(SNF_ENT_SLOT + 0x44) != 0 && ent.mat == **(unsigned long**)(SNF_ENT_SLOT + 0x44)) {
-                    freq = SLib_Blend<unsigned long>(lbl_8054D180, 0x4E20UL, 1.0f - *(float*)(SNF_ENT_SLOT + 0x38));
-                } else if (*(unsigned long**)(SNF_ENT_SLOT + 0x48) != 0 && ent.mat == **(unsigned long**)(SNF_ENT_SLOT + 0x48)) {
-                    freq = SLib_Blend<unsigned long>(lbl_8054D180, 0x4E20UL, *(float*)(SNF_ENT_SLOT + 0x38));
+            } else if (sl->t4c == 2) {
+                if (sl->m44 != 0 && em == *sl->m44) {
+                    freq = SLib_Blend<unsigned long>(lbl_8054D180, 0x4E20UL, 1.0f - sl->blend);
+                } else if (sl->m48 != 0 && em == *sl->m48) {
+                    freq = SLib_Blend<unsigned long>(lbl_8054D180, 0x4E20UL, sl->blend);
                 } else {
                     freq = lbl_8054D180;
                 }
-            } else if (*(unsigned short*)(SNF_ENT_SLOT + 0x4c) == 3) {
-                if (*(unsigned long**)(SNF_ENT_SLOT + 0x44) != 0 && ent.mat == **(unsigned long**)(SNF_ENT_SLOT + 0x44)) {
-                    freq = SLib_Blend<unsigned long>(lbl_8054D180, 0x4E20UL, 1.0f - *(float*)(SNF_ENT_SLOT + 0x38));
-                } else if (*(unsigned long**)(SNF_ENT_SLOT + 0x48) != 0 && ent.mat == **(unsigned long**)(SNF_ENT_SLOT + 0x48)) {
-                    freq = SLib_Blend<unsigned long>(lbl_8054D180, 0x4E20UL, *(float*)(SNF_ENT_SLOT + 0x38));
+            } else if (sl->t4c == 3) {
+                if (sl->m44 != 0 && em == *sl->m44) {
+                    freq = SLib_Blend<unsigned long>(lbl_8054D180, 0x4E20UL, 1.0f - sl->blend);
+                } else if (sl->m48 != 0 && em == *sl->m48) {
+                    freq = SLib_Blend<unsigned long>(lbl_8054D180, 0x4E20UL, sl->blend);
                 } else {
                     freq = lbl_8054D180;
                 }
             }
         }
     }
-#undef SNF_ENT_SLOT
     fn_80025B18(lbl_804B2AAC, (void*)inst, &ent);
     return freq;
 }

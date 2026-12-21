@@ -172,7 +172,7 @@ extern "C" void fn_801210A4(SNK* s);
 extern "C" void fn_8012107C(SNK* s, OBJ* o, SNK* n, unsigned long ul);
 extern "C" unsigned long fn_801216E8(SNK* s, unsigned long res, unsigned long size);
 extern "C" void fn_801217E8(SNK* s, unsigned long size);
-extern "C" long fn_801C828C(SLib* lib);
+extern "C" long fn_801C828C(SLib* lib, void* inst);
 extern "C" void fn_80036CC0(void* m, const void* owner);
 extern "C" void fn_80085184(void* m);
 extern "C" void fn_801BC55C(SLib* lib, long id, const MTH_tt_Matrix44* m);   // sets micro id's matrix
@@ -248,7 +248,7 @@ extern "C" MTH_tt_Vector3* fn_8007E678();                               // VM po
 
 // ---------------------------------------------------------------------------------------------------------------
 // 0x800935A8  SNK::IFVGetf(long): float variable lookup through the player data node list.
-// NONMATCHING: 92% tail call to fn_800966F8 keeps an extra blr
+// NONMATCHING: 91.9% symbol-table case: code identical, the dead blr after the tail call is the separate 4-byte symbol fn_800935DC
 float SNK::IFVGetf(long id) {
     SNK_tt_PlayerData* p = d;
     if (!p) return 0.0f;
@@ -407,11 +407,10 @@ void SNK::Destroy(unsigned long a, unsigned long b) {
 // Body is the virtual destructor declared in the class: `if (this && flag > 0) operator delete(this)`.
 
 // 0x80093AFC  SNK_tt_PlayerData::Destroy(SNK*)
-// NONMATCHING: 99.9% node->w0 test loads into r4 instead of r0
 void SNK_tt_PlayerData::Destroy(SNK* s) {
     SNK_tt_Node* node;
     while ((node = list60) != 0) {
-        if (node->w0 != 0 && fn_801C828C(lbl_8054E004)) lbl_8054E004->vs4(list60->w0);
+        if (node->w0 != 0 && fn_801C828C(lbl_8054E004, (void*)node->w0)) lbl_8054E004->vs4(list60->w0);
         list60 = list60->next;
         fn_800403C4(lbl_804A807C, node);
     }
@@ -532,7 +531,9 @@ void SNK_tt_PlayerData::Copy(const SNK_tt_PlayerData* s) {
 
 // 0x80094098  key remap: every stored key equal to oldk becomes newk (player data arrays, the 0xE0 trigger
 // blocks' object fields at +0x7C..+0x8C, and the scalar key fields).
-// NONMATCHING: 98.1% entry has an extra dead `b; blr` after beqlr; the trigger-field compares put oldk first
+// NONMATCHING: 99.0% symbol-table case: in the target this is a 20-byte wrapper (p = s->d; if (!p) return; tail call `b +8` to a 816-byte helper
+// SNK_tt_PlayerData::<helper>(oldk, newk) placed right after it, then the dead blr) that the symbol file merged into one symbol; the code below is the
+// helper body and is byte-identical to it (checked with a two-function build: only the `b` offset differs). Split the symbol at 0x800940AC to match.
 extern "C" void fn_80094098(SNK* s, unsigned long oldk, unsigned long newk) {
     SNK_tt_PlayerData* p = s->d;
     unsigned long i, j;
@@ -550,10 +551,9 @@ extern "C" void fn_80094098(SNK* s, unsigned long oldk, unsigned long newk) {
     if (p->f08 == oldk) p->f08 = newk;
     if (p->f28 == oldk) p->f28 = newk;
     if (p->i3c == oldk) p->i3c = newk;
-    // Each block field is re-read through p (the stores may alias), so the field access is spelled out.
 #define SNK_REMAP_FIELD(fld, off)                                                                   \
-    if (*(unsigned long*)((char*)p->fld + k * 0xe0 + (off)) == oldk)                                \
-        *(unsigned long*)((char*)p->fld + k * 0xe0 + (off)) = newk;
+    { unsigned long* q = (unsigned long*)((char*)p->fld + k * 0xe0 + (off));                        \
+      if (*q == oldk) *q = newk; }
 #define SNK_REMAP_BLOCK(fld)                                                                        \
     if (p->fld) {                                                                                   \
         for (int k = 0; k < 2; k++) {                                                               \

@@ -451,14 +451,14 @@ extern float lbl_8054F060;
 // per-update sync of this object with its source (+0xF4): the fields flagged in +0xF8 are copied, the child tables
 // (+0x4C entries keyed by their u16 at +6, +0xCC slots for the four aux senders, +0x13C/+0x13E masks) are rebuilt,
 // the float sum of the samples is taken, then fn_801DC434 runs and bit 0 of +6 marks the object done
-// NONMATCHING: 99.6% the +6 flag merge (bits 0x198 from the source) emits one extra clrlwi and swaps the or operands
+// NONMATCHING: 99.8% the +6 flag merge temporaries (bits 0x198 from the source) get r4/r5 swapped
 extern "C" void fn_801DC5B8(void* self_) {
     unsigned long i;
     SLib_gfilter* self = (SLib_gfilter*)self_;
     if (self->flags6 & 1) return;
     if (self->xf4 != 0) {
         unsigned long nf = ~self->used;
-        if (nf & 0x400000) self->flags6 = (self->xf4->flags6 & 0x198) | (unsigned short)(self->flags6 & ~0x19c);
+        if (nf & 0x400000) { unsigned short f = (unsigned short)(self->flags6 & ~0x19c); f |= self->xf4->flags6 & 0x198; self->flags6 = f; }
         if (nf & 0x80) self->mode = self->xf4->mode;
         if (nf & 0x100) self->x20 = self->xf4->x20;
         if (nf & 0x200) self->x24 = self->xf4->x24;
