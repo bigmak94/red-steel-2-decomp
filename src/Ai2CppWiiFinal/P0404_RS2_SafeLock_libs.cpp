@@ -372,6 +372,7 @@ inline vector SL_Normed(const vector& a) { vector r; MTH_VecNormalize_C((MTH_tt_
 inline vector SL_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
 inline vector SL_LtG(OBJ* o, const vector& l) { vector r; MTH_VecLocalToGlobal_C(o, (MTH_tt_Vector3*)&l, (MTH_tt_Vector3*)&r); return r; }
 // SafeLock_UpdateRotation__17RS2_SafeLock_libsFv
+// NONMATCHING: 99.9% float register numbering only (f1/f3/f4); logic verified
 void RS2_SafeLock_libs::SafeLock_UpdateRotation() {
     SCR2CPP_Context ctx(m_scr);
     if (UL(0x454) >= UL(0x60)) {

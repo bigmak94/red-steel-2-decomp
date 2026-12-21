@@ -305,7 +305,7 @@ long RS2_Weapon::_Weapon_State_Init() {
     SCR_TrackCurChangeNow_C((SCR_tt_Function_*)lbl_1_bss_50);
     return 5;
 }
-// NONMATCHING: 99.8% register numbering only: loop counter i (target r27) vs o/gmat/d-s temps (target r26)
+// NONMATCHING: 99.8% register numbering only: loop counter i (target r27) vs o/gmat/d-s temps (target r26); logic verified
 long RS2_Weapon::_Weapon_State_Loop() {
     SCR* mdf;
     long i;

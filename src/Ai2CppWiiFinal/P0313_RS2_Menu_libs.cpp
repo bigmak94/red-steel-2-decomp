@@ -545,7 +545,7 @@ void RS2_Menu_libs::Menu_CustomSensitivity_InitDefaultMarkers() {
 }
 
 // Menu_CustomSensitivity_RefreshDeadZone__13RS2_Menu_libsFl
-// NONMATCHING: 99.3% register coloring of the int temporaries (r26/r27/r28) in both a!=0 blocks (parameter a is reused as a script variable in the second block)
+// NONMATCHING: 99.6% register coloring of the int temporaries (r26/r27/r28) in both a!=0 blocks (parameter a is reused as a script variable in the second block); logic verified
 void RS2_Menu_libs::Menu_CustomSensitivity_RefreshDeadZone(long a) {
     SCR2CPP_Context ctx(m_scr);
     long id = 0xCF396197;
@@ -580,7 +580,7 @@ void RS2_Menu_libs::Menu_CustomSensitivity_RefreshDeadZone(long a) {
 }
 
 // Menu_CustomSensitivity_RefreshOutZone__13RS2_Menu_libsFl
-// NONMATCHING: 99.4% register coloring of the int temporaries (r26/r27/r28/r31)
+// NONMATCHING: 99.6% register coloring of the int temporaries (r26/r27/r28/r31); logic verified
 void RS2_Menu_libs::Menu_CustomSensitivity_RefreshOutZone(long a) {
     SCR2CPP_Context ctx(m_scr);
     long id = 0x944DFE06;

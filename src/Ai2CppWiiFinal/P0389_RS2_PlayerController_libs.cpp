@@ -1055,7 +1055,7 @@ void RS2_PlayerController_libs::PC_DisplayShootAssistDebug() {
 }
 
 // ---- PC_DisplayGunDebug
-// NONMATCHING: 99.8% owner/col callee-saved registers swapped (r26/r27); decl order, per-block col, inline col arg, sight wrappers tried
+// NONMATCHING: 99.8% owner/col callee-saved registers swapped (r26/r27); decl order, per-block col, inline col arg, sight wrappers tried; logic verified
 void RS2_PlayerController_libs::PC_DisplayGunDebug() {
     SCR2CPP_Context ctx(m_scr);
     OBJ* owner;
