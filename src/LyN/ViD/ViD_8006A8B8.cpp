@@ -192,7 +192,10 @@ void STR2_Update(float f);
 // ---- 8006A8B8: release a 0xC-byte record (freed when the flag is positive) ----
 struct ViD_Rec_ { void* p0; unsigned long p4; unsigned long p8; };
 // NONMATCHING: 92.0% the target saves r30/r31 with two stw (not stmw): it is a compiler-generated destructor
-// (this, short delete-flag) of a 0xC-byte buffer class; logic matches
+// (this, short delete-flag) of a 0xC-byte buffer class; logic matches. It belongs to the LOA file-layer unit
+// (file/file_800683C4.cpp registers it with __register_global_object), which is compiled for speed: with
+// `#pragma optimize_for_size off` around it this is [OK] (164 bytes). Left without the pragma here; the real fix is to
+// move it into file_800683C4.cpp.
 extern "C" ViD_Rec_* fn_8006A8B8(ViD_Rec_* p, long flags) {
     if (p) {
         if (p->p8) {
@@ -502,7 +505,8 @@ void ViD::ApplyOnePass(TOOarray& arr) {
 extern "C" void fn_8006CA18() {}
 
 // ---- 8006CA1C ViD::Apply: apply the WOR list, then every apply pass (tick-flag toggled at the end) ----
-// NONMATCHING: 97.1% register allocation; the target does not load the unused 2nd argument of b_OBJCanApply
+// NONMATCHING: 97.1% register allocation of the loop locals (k/off/e/i/n/obj), and the target does not set up the
+// unused 2nd argument of b_OBJCanApply (no `li r5`; an uninitialised local gives `mr r5,r31`, `0` gives `li r5,0`)
 extern "C" void fn_8006CA1C(void* vself) {
     char* self = (char*)vself;
     unsigned long k;
@@ -626,7 +630,8 @@ public:
 };
 
 // ---- 8006CD08: per-frame ViD update (callbacks, apply passes, render params, deferred object refresh) ----
-// NONMATCHING: 96.9% register allocation (e, old-flag and loop temporaries)
+// NONMATCHING: 99.0% register numbering only: self/flag are r31/r30 (target r30/r31), the two globals tested at the end
+// are loaded r3/r4 (target r4/r3)
 extern "C" void fn_8006CD08(void* vself) {
     unsigned long flag;
     char* self = (char*)vself;
@@ -959,8 +964,10 @@ extern char* lbl_8054DD28;
     while (A95_ISDIGIT(*sp8)) num[k++] = *sp8++;                           \
     num[k] = 0;
 
-// NONMATCHING: 98.1% register allocation of the hoisted buffer pointers (the target keeps the token buffer apart
-// from the base, so the constant 5 is not hoisted); logic verified block by block
+// NONMATCHING: 98.1% register allocation of the hoisted buffer pointers; logic verified block by block.
+// The target addresses tok/def/undef/tgt/rec as separate pooled objects (`addi r18,r17,0` for the token buffer, so the
+// constant 5 is not hoisted and the size is 3988); with five separate static arrays instead of lbl_804AAED8 the size
+// matches but the register numbering does not (and lbl_804AAED8 is also used by main_800068C0.cpp).
 extern "C" void fn_8006A95C(char* arg0) {
     char* sp8 = arg0;
     char num[0x400];
