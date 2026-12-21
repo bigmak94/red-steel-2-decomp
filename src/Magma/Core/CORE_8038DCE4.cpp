@@ -235,7 +235,7 @@ extern "C" void fn_8038E288(void) {
     ((AsyncCallback*)o)->slot7(0);
 }
 
-// NONMATCHING: 93.7% loop bound caching and register assignment in the 4 loops
+// NONMATCHING: 98.0% register assignment in the loops; logic verified
 extern "C" void fn_8038E2A0(void* self) {
     if (!fn_80031E0C()) return;
     void* o = fn_8038FAE0();
@@ -265,11 +265,12 @@ extern "C" void fn_8038E2A0(void* self) {
     long n5c = AT(long, self, 0x5c);
     for (long i = 0; i < n5c; i++) {
         char* el = AT(char*, self, 0x50) + i * AT(long, self, 0x54);
+        char* fl = AT(char*, self, 0x3c) + i * AT(long, self, 0x40);    // read before the calls
         void* p = AT(void*, el, 4);
         long key = AT(long, el, 0);
         if (p) {
             if (AT(void*, p, 0)) fn_8027DA78((char*)lbl_8054E178 + 0x498, AT(void*, p, 0));
-            if (AT(long, AT(char*, self, 0x3c) + i * AT(long, self, 0x40), 0) == 0) {
+            if (AT(long, fl, 0) == 0) {
                 o = fn_8038FAE0();
                 ((void (*)(void*, long))VSLOT(o, 0x54))(o, key);
             }
@@ -289,15 +290,15 @@ extern "C" void fn_8038E2A0(void* self) {
     if (self) ((void (*)(void*, long))VSLOT(self, 8))(self, 1);
 }
 
-// NONMATCHING: 89.8% stream read order and local variable allocation in the loader
+// NONMATCHING: 92.4% container member addresses kept in registers, register choice; logic verified
 extern "C" void* fn_8038E500(void* self) {
     unsigned long hu;
     char buf[0x40];
     long h = fn_8003101C(lbl_8054DD80, self, &hu, 0, 0, -1);
     if (!h) return 0;
     unsigned long ver = fn_8002CC1C(&h, 2, 0);
-    unsigned long r29 = fn_8002CCDC(&h, 2, 0, 0);
-    unsigned long r28 = fn_8002CCDC(&h, 2, 0, 0);
+    long r29 = fn_8002CCDC(&h, 2, 0, 0);
+    long r28 = fn_8002CCDC(&h, 2, 0, 0);
     void* q = fn_802CC540(0);
     long idx = q ? AT(long, q, ((long*)lbl_804A807C)[0x388 / 4] * 4) : 0;
     void* p = AT(void*, lbl_804A807C, idx * 0x2c + 0x3c);
@@ -310,38 +311,38 @@ extern "C" void* fn_8038E500(void* self) {
     fn_80025120(SUB(n, 0x10));
     fn_80025094(SUB(n, 0x24), 0x18, r29, 1);
     fn_80025094(SUB(n, 0x10), 0x18, r28, 1);
-    for (unsigned long i = 0; i < r29; i++) {
+    for (long i = 0; i < r29; i++) {
         AT(long, n, 0x30) = AT(long, n, 0x30) + 1;
         char* el = AT(char*, n, 0x24) + i * AT(long, n, 0x28);
         unsigned long r26 = fn_8002CD98(&h, 2, 0);
         unsigned long r4v = fn_8002CCDC(&h, 2, 0, 0);
         if (el) fn_8038EB94(el, r4v, r26, 0);
     }
-    for (unsigned long i = 0; i < r28; i++) {
+    for (long i = 0; i < r28; i++) {
         AT(long, n, 0x1c) = AT(long, n, 0x1c) + 1;
         char* el = AT(char*, n, 0x10) + i * AT(long, n, 0x14);
         unsigned long r27 = fn_8002CD98(&h, 2, 0);
         unsigned long r4v = fn_8002CCDC(&h, 2, 0, 0);
         if (el) fn_8038EB94(el, r4v, r27, 0);
     }
-    for (unsigned long i = 0; i < r29; i++) {
-        for (unsigned long j = 0; j < r28; j++) {
+    for (long i = 0; i < r29; i++) {
+        for (long j = 0; j < r28; j++) {
             unsigned long v = fn_8002CCDC(&h, 2, 0, 0);
             ((unsigned long*)AT(void**, n, 0x38)[i])[j] = v;
         }
     }
-    unsigned long r28b = fn_8002CCDC(&h, 2, 0, 0);
+    long r28b = fn_8002CCDC(&h, 2, 0, 0);
     fn_80025120(SUB(n, 0x3c));
     fn_80025094(SUB(n, 0x3c), 0x50, r28b, 1);
-    for (unsigned long i = 0; i < r28b; i++) {
+    for (long i = 0; i < r28b; i++) {
         AT(long, n, 0x48) = AT(long, n, 0x48) + 1;
         char* el = AT(char*, n, 0x3c) + i * AT(long, n, 0x40);
         unsigned long r29b = fn_8002CCDC(&h, 2, 0, 0);
         fn_8002D720(buf, &h, 0x40, 2, 0);
         if (el) fn_8038EC20(el);
         AT(unsigned long, el, 0) = r29b;
-        fn_8003C164(el + 8, buf, 0x40);
         AT(long, el, 4) = 0;
+        fn_8003C164(el + 8, buf, 0x40);
         if (r29b) {
             void* o = fn_8038FAE0();
             void* v = ((void* (*)(void*, unsigned long, long))VSLOT(o, 0x50))(o, r29b, 0);
@@ -349,20 +350,20 @@ extern "C" void* fn_8038E500(void* self) {
             fn_800312A4((void*)r29b, v, (void*)fn_8026EA58, 0, 0);
         }
     }
-    unsigned long r27c = fn_8002CCDC(&h, 2, 0, 0);
+    long r27c = fn_8002CCDC(&h, 2, 0, 0);
     fn_80025120(SUB(n, 0x78));
     fn_80025094(SUB(n, 0x78), 0x50, r27c, 1);
-    for (unsigned long i = 0; i < r27c; i++) {
+    for (long i = 0; i < r27c; i++) {
         AT(long, n, 0x84) = AT(long, n, 0x84) + 1;
         char* el = AT(char*, n, 0x78) + i * AT(long, n, 0x7c);
         unsigned long r25 = fn_8002CCDC(&h, 2, 0, 0);
         fn_8002D720(buf, &h, 0x40, 2, 0);
         if (el) fn_8038EC44(el, r25, buf);
     }
-    unsigned long r26c = fn_8002CCDC(&h, 2, 0, 0);
+    long r26c = fn_8002CCDC(&h, 2, 0, 0);
     fn_80025120(SUB(n, 0x64));
     fn_80025094(SUB(n, 0x64), 0x50, r26c, 1);
-    for (unsigned long i = 0; i < r26c; i++) {
+    for (long i = 0; i < r26c; i++) {
         AT(long, n, 0x70) = AT(long, n, 0x70) + 1;
         char* el = AT(char*, n, 0x64) + i * AT(long, n, 0x68);
         unsigned long r25 = fn_8002CCDC(&h, 2, 0, 0);
@@ -371,10 +372,10 @@ extern "C" void* fn_8038E500(void* self) {
         fn_800312A4((void*)r25, el + 4, (void*)fn_8038E500, 0, 0);
     }
     if ((unsigned short)ver > 2) {
-        unsigned long r28c = fn_8002CCDC(&h, 2, 0, 0);
+        long r28c = fn_8002CCDC(&h, 2, 0, 0);
         fn_80025120(SUB(n, 0x50));
         fn_80025094(SUB(n, 0x50), 0x50, r28c, 1);
-        for (unsigned long i = 0; i < r28c; i++) {
+        for (long i = 0; i < r28c; i++) {
             AT(long, n, 0x5c) = AT(long, n, 0x5c) + 1;
             char* el = AT(char*, n, 0x50) + i * AT(long, n, 0x54);
             unsigned long r25 = fn_8002CCDC(&h, 2, 0, 0);
@@ -384,11 +385,13 @@ extern "C" void* fn_8038E500(void* self) {
             fn_8003C164(el + 8, buf, 0x40);
             if (r25) {
                 long r23 = AT(long, AT(char*, n, 0x3c) + i * AT(long, n, 0x40), 0);
-                void* o = fn_8038FAE0();
+                void* o;
                 void* v;
                 if (r23) {
+                    o = fn_8038FAE0();
                     v = ((void* (*)(void*, long))VSLOT(o, 0x5c))(o, r23);
                 } else {
+                    o = fn_8038FAE0();
                     v = ((void* (*)(void*, unsigned long, long))VSLOT(o, 0x50))(o, r25, 1);
                 }
                 AT(void*, el, 4) = v;
@@ -539,22 +542,23 @@ extern "C" void* fn_8038EC44(void* self, long a4, const char* name) {
 }
 #pragma pop
 
-// NONMATCHING: 95.7% loop body order (size 464 vs 468)
+// NONMATCHING: 98.5% register choice; logic verified
 extern "C" void fn_8038ECD0(void* self) {
     if (AT(long, self, 0x90) != 0) return;
     AT(long, self, 0x90) = 1;
+    char buf[0x40];
     long n1 = AT(long, self, 0x48);
     for (long i = 0; i < n1; i++) {
         char* e = AT(char*, self, 0x3c) + i * AT(long, self, 0x40);
         void* v = AT(void*, e, 4);
+        long key = AT(long, e, 0);
         if (v) {
             void* d = AT(void*, v, 0);
-            char buf[0x40];
             fn_8003C164(buf, e + 8, 0x40);
             char* dot = fn_8003C0BC(buf, 0x2e);
             if (dot) *dot = 0;
             void* o = fn_8038FAE0();
-            ((void (*)(void*, void*, char*))VSLOT(o, 0x58))(o, AT(void*, e, 0), buf);
+            ((void (*)(void*, long, char*))VSLOT(o, 0x58))(o, key, buf);
             if (d) fn_8027D944((char*)lbl_8054E178 + 0x498, lbl_8054DD80, d);
         }
     }
@@ -567,7 +571,6 @@ extern "C" void fn_8038ECD0(void* self) {
             void* d = AT(void*, e, 0);
             char* fl = AT(char*, self, 0x3c) + i * AT(long, self, 0x40);
             if (AT(long, fl, 4) == 0) {
-                char buf[0x40];
                 fn_8003C164(buf, fl + 8, 0x40);
                 char* dot = fn_8003C0BC(buf, 0x2e);
                 if (dot) *dot = 0;
@@ -584,7 +587,7 @@ extern "C" void fn_8038ECD0(void* self) {
     }
 }
 
-// NONMATCHING: 94.5% loader state machine: frame 0xb0 vs 0x130 and regalloc of loop temporaries
+// NONMATCHING: 96.3% &self->resource kept in a register, register choice; logic verified
 extern "C" void fn_8038EEA4(void* self) {
     char* fmt = (char*)lbl_80446FF8;
     if (AT(long, self, 0x94) != 0) return;
@@ -602,37 +605,36 @@ extern "C" void fn_8038EEA4(void* self) {
     for (;;) {
         long r24 = fn_8038F25C(self, 1, r29);
         if (r24 == 0) {
-            char buf[0x80];
-            char spare[0x80];
+            char buf[0x100];
             fn_8003C590(buf, fmt, (char*)self + 0x98, AT(long, self, 0xd8), 1, lbl_8044CCE0[r29]);
             fn_800068C0(buf);
             break;
         }
         fn_8002C4E8(lbl_8054DD80, r24, 5);
-        for (long j = 0; j < AT(long, self, 0x84); j++) {
+        for (unsigned long j = 0; j < AT(unsigned long, self, 0x84); j++) {
             char* el = AT(char*, self, 0x78) + j * AT(long, self, 0x7c);
             fn_800312A4(AT(void*, el, 0), el + 4, (void*)fn_8038DE54, 2, 0);
             LOA_Resolve__FP3BIGUl(lbl_8054DD80, 0);
             o = fn_8038FAE0();
             ((void (*)(void*, void*, char*))VSLOT(o, 0x68))(o, AT(void*, el, 0), el + 8);
         }
-        fn_800312A4((void*)r24, AT(char*, self, 4), (void*)fn_8038DE54, 1, 0);
+        fn_800312A4((void*)r24, SUB(self, 4), (void*)fn_8038DE54, 1, 0);
         LOA_Resolve__FP3BIGUl(lbl_8054DD80, 0);
         fn_8002C690(lbl_8054DD80);
         void* r25 = AT(void*, self, 4);
         if (r25 == 0) {
-            for (long j = 0; j < AT(long, self, 0x84); j++) {
+            for (unsigned long j = 0; j < AT(unsigned long, self, 0x84); j++) {
                 char* el = AT(char*, self, 0x78) + j * AT(long, self, 0x7c);
                 fn_8038DDF0((Buf*)AT(void*, el, 4));
                 AT(long, el, 4) = 0;
             }
-            if (r29 == 1) {
-                fn_8006D598(fmt + 0x16c, (char*)self + 0x98, r29);
-                break;
+            if (r29 != 1) {
+                fn_8006D598(fmt + 0xe0, (char*)self + 0x98, r29, 1);
+                r29 = 1;
+                continue;
             }
-            fn_8006D598(fmt + 0xe0, (char*)self + 0x98, r29, 1);
-            r29 = 1;
-            continue;
+            fn_8006D598(fmt + 0x16c, (char*)self + 0x98, r29);
+            break;
         }
         o = fn_8038FAE0();
         ((void (*)(void*, long, void*))VSLOT(o, 0x44))(o, r24, r25);
@@ -643,7 +645,7 @@ extern "C" void fn_8038EEA4(void* self) {
         fn_8038DDA0((Buf*)AT(void*, self, 4));
         break;
     }
-    for (long j = 0; j < AT(long, self, 0x84); j++) {
+    for (unsigned long j = 0; j < AT(unsigned long, self, 0x84); j++) {
         fn_8038DDA0((Buf*)AT(void*, AT(char*, self, 0x78) + j * AT(long, self, 0x7c), 4));
     }
     o = fn_8038FAE0();

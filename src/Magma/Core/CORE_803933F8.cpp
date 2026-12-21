@@ -21,6 +21,10 @@ extern char __files[];
 extern char lbl_804477AC[];
 extern unsigned long lbl_80551150, lbl_80550FC0, lbl_80550FA8;
 
+struct StrLong { unsigned long heap : 1; unsigned long cap : 31; unsigned long len; char* data; };
+struct StrShort { unsigned char heap : 1; unsigned char len : 7; char buf[11]; };
+union Str { StrLong l; StrShort s; };
+
 extern "C" {
 void* fn_803933F8(void* self, long del) {
     if (self) {
@@ -38,14 +42,15 @@ void* fn_80393444(void* self, unsigned long id) {
 
 // string assign-at-front: reserve max(len, cur)+1 (new heap buffer when the capacity changes), move the old text,
 // then fn_80393778 inserts the new text. Word 0 bit 31 = heap flag, short length in byte 0 bits 0-6.
-// NONMATCHING: 94.3% register allocation (the target keeps self/len in r29-r31 and reloads word 0 once; frame 456 vs 444 bytes); the logic is verified
+// NONMATCHING: 97.9% register choice and argument order of the fprintf call; logic verified
 void* fn_80393470(void* self, const char* s) {
-    long fl;
-    unsigned long newcap, cap, cur, heap, req, w0, n;
+    unsigned long newcap, cap, cur, heap, req, n;
+    Str* str = (Str*)self;
     char* dst;
     char* src;
-    volatile unsigned char spC;
-    unsigned char sp8;
+    struct Tag { unsigned char c; };
+    volatile Tag spC;
+    Tag sp8;
 
     fn_803933D8(self, s);
     n = strlen(s);
@@ -53,14 +58,13 @@ void* fn_80393470(void* self, const char* s) {
         fprintf((void*)(__files + 0xA0), lbl_804477AC);
         abort();
     }
-    w0 = ((unsigned long*)self)[0];
-    heap = w0 >> 31;
+    heap = str->l.heap;
     if (heap == 0) {
-        cur = ((unsigned char*)self)[0] & 0x7F;
+        cur = str->s.len;
         cap = 0xB;
     } else {
-        cur = ((unsigned long*)self)[1];
-        cap = w0 & 0x7FFFFFFF;
+        cur = str->l.len;
+        cap = str->l.cap;
     }
     if (n < cur) req = cur;
     if (req + 1 > 0xB) {
@@ -70,9 +74,9 @@ void* fn_80393470(void* self, const char* s) {
     }
     if (newcap != cap) {
         if (newcap == 0xB) {
-            src = (char*)((unsigned long*)self)[2];
-            dst = (char*)self + 1;
-            fl = 0;
+            src = str->l.data;
+            dst = str->s.buf;
+            req = 0;
         } else {
             if (newcap > cap) {
                 dst = (char*)lbl_8054DA18(newcap, 0);
@@ -80,30 +84,28 @@ void* fn_80393470(void* self, const char* s) {
                 dst = (char*)lbl_8054DA18(newcap, 0);
                 if (dst == 0) goto done;
             }
-            fl = 1;
+            req = 1;
             if (heap != 0) {
-                src = (char*)((unsigned long*)self)[2];
+                src = str->l.data;
             } else {
-                src = (char*)self + 1;
+                src = str->s.buf;
             }
         }
         memmove(dst, src, cur);
         dst[cur] = 0;
         if (heap != 0) lbl_8054DA1C(src);
-        w0 = (((unsigned long*)self)[0] & 0x7FFFFFFF) | (fl << 31);
-        ((unsigned long*)self)[0] = w0;
-        if (fl == 0) {
-            ((unsigned char*)self)[0] = (unsigned char)((((unsigned char*)self)[0] & 0x80) | (cur & 0x7F));
+        str->l.heap = req;
+        if (req == 0) {
+            str->s.len = cur;
         } else {
-            ((unsigned long*)self)[2] = (unsigned long)dst;
-            ((unsigned long*)self)[1] = cur;
-            w0 = (w0 & 0x80000000) | (newcap & 0x7FFFFFFF);
-            ((unsigned long*)self)[0] = w0;
+            str->l.data = dst;
+            str->l.len = cur;
+            str->l.cap = newcap;
         }
     }
 done:
-    sp8 = spC;
-    fn_80393778(self, 0, 0, s, s + n, &sp8);
+    sp8.c = spC.c;
+    fn_80393778(self, 0, 0, s, s + n, &sp8.c);
     return self;
 }
 

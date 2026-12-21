@@ -190,17 +190,27 @@ extern "C" void fn_803947E4(Mgr* m, unsigned long idx, long v) {
     }
 }
 
-// NONMATCHING: 97.3% the two products are fmul (double operand) where the original has fmuls: the clamped values are kept
-// as double (fsel), the rounding to single precision of the product is missing
+// Single-precision fsel (t >= 0 ? a : b): the __fsel intrinsic is double-typed, and the original multiplies with fmuls
+#ifndef RS2_NATIVE
+inline float FSelF(register float t, register float a, register float b) {
+    register float r;
+    asm { fsel r, t, a, b }
+    return r;
+}
+#else
+inline float FSelF(float t, float a, float b) { return t >= 0.0f ? a : b; }
+#endif
+
+// NONMATCHING: 98.5% float register choice; logic verified
 // 0x80394900: viewport clamp of slot idx from the current viewport record (x, y in shorts at +0x9c / +0x9e)
 extern float lbl_8054F078;
 extern float lbl_8054F060;
 extern "C" void fn_80394900(Mgr* m, unsigned long idx, float a, float b) {
     if (idx > 7) { fn_80175DB4(lbl_80447DA4, lbl_80447DD4, idx); return; }
-    double fa = __fsel(lbl_8054F078 - a, a, lbl_8054F078);
-    fa = __fsel(fa, fa, lbl_8054F060);
-    double fb = __fsel(lbl_8054F078 - b, b, lbl_8054F078);
-    fb = __fsel(fb, fb, lbl_8054F060);
+    float fa = FSelF(lbl_8054F078 - a, a, lbl_8054F078);
+    float fb = FSelF(lbl_8054F078 - b, b, lbl_8054F078);
+    fa = FSelF(fa, fa, lbl_8054F060);
+    fb = FSelF(fb, fb, lbl_8054F060);
     short x = *(short*)((char*)lbl_8054EB28 + 0x9c);
     m->xy[idx * 2] = (short)(fa * (float)x);
     short y = *(short*)((char*)lbl_8054EB28 + 0x9e);

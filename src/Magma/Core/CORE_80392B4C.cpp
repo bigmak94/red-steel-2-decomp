@@ -40,15 +40,15 @@ extern "C" void fn_80405C9C(void** self, void* a, void* b);
 extern "C" void fn_80405A9C(void** self, void* a, long* out);
 extern "C" void fn_80405DA4(void** self, void* a, void** out);
 extern "C" void fn_803C9874(void* obj, long a, long b, long c);
-extern "C" long fn_803C9EE4(void* obj);
+extern "C" long fn_803C9EE4(void* obj, void* value);   // index of value in obj, -1 if absent
 extern "C" void* fn_8038FF70();
-extern "C" char* fn_80395258(char* name);
-extern "C" long fn_8039136C(char* name);
+extern "C" char* fn_80395258(void* obj, char* path);   // file-name part of a path
+extern "C" long fn_8039136C(void* obj, const char* name);  // find a resource by name
 extern "C" int fn_8003C0FC(char* s);
 extern "C" char* fn_8003C0F4(char* s, long c);
 extern "C" char* fn_8003C164(char* dst, const char* src, unsigned long n);
 extern "C" int fn_8003C590(char* dst, const char* fmt, ...);
-extern "C" void fn_800068C0(char* msg);
+extern "C" void fn_800068C0(char* msg, ...);
 extern "C" void CallCallback__3ViDFUlPv(void* self, unsigned long id, void* data);
 extern "C" void __register_global_object(void* obj, void* dtor, void* chain);
 extern "C" void* memset(void* p, long c, unsigned long n);
@@ -145,21 +145,20 @@ extern "C" void* fn_80392D24(void* self, long del) {
     return self;
 }
 
-// NONMATCHING: 91% register allocation of the arg1 vtable load and the == 3 branch layout
+// NONMATCHING: 92% register allocation and the == 3 branch layout; logic verified
 // 0x80392DAC: error report: name of a resource (virtual lookup) into a 0x40 buffer, then lookup or ERR1124
 extern "C" void fn_80392DAC(char* self, void** arg1) {
     char buf[0x40];
-    char msg[0x40c];
+    char msg[0x400];
     char* p = buf;
     void* t = ((void* (*)(void*))(((void**)*arg1)[5]))(arg1);
     char* var;
-    if ((*(unsigned long*)t & 0x80000000) == 0) {
+    if ((*(unsigned long*)t >> 31) == 0) {
         var = (char*)t + 1;
     } else {
         var = *(char**)((char*)t + 8);
     }
-    fn_8038FF70();
-    fn_8003C164(p, fn_80395258(var), 0x40);
+    fn_8003C164(p, fn_80395258(fn_8038FF70(), var), 0x40);
     char* dot = fn_8003C0F4(p, 0x2e);
     if (dot) {
         *dot = 0;
@@ -168,8 +167,7 @@ extern "C" void fn_80392DAC(char* self, void** arg1) {
         if (*(unsigned long*)((char*)fn_8038FF70() + 4) == 3) {
             return;
         }
-        fn_8038FF70();
-        long r = fn_8039136C(p);
+        long r = fn_8039136C(fn_8038FF70(), p);
         if (r == 0) {
             fn_8003C590(msg, lbl_80447728, p);
             fn_800068C0(msg);
@@ -269,7 +267,7 @@ extern "C" void* fn_80393134(void* self, long del) {
     return self;
 }
 
-// NONMATCHING: 91.5% stack slot order of the locals and reloads of sp14 across calls
+// NONMATCHING: 93.8% register choice and the position of the string-base load; logic verified
 // 0x80393194: builds five named lookups ("CheckGo..." class names) into 12-byte holders, runs the callback,
 // then sets the value of the found object
 extern "C" long fn_80393194(void** self, char* arg1) {
@@ -280,7 +278,7 @@ extern "C" long fn_80393194(void** self, char* arg1) {
         long f70;
         char rest[0x8c - 0x10];
     };
-    long sp8;
+    CbBlock sp64;
     char sp58[12];
     char sp4c[12];
     char sp40[12];
@@ -291,7 +289,7 @@ extern "C" long fn_80393194(void** self, char* arg1) {
     void* sp14 = 0;
     long sp10 = -1;
     long spC = -1;
-    CbBlock sp64;
+    long sp8;
     memset(&sp64, 0, 0x8c);
     fn_803933D8(sp58);
     fn_80393470(sp4c, lbl_80447768);
@@ -319,11 +317,13 @@ extern "C" long fn_80393194(void** self, char* arg1) {
         long var = sp64.res > 0 ? sp10 : spC;
         if (arg1 != 0 && var == *(long*)(arg1 + 0x14) / (long)*(unsigned short*)((char*)sp14 + 0x18)) {
             void* t = ((void* (*)(void*))(((void**)*self)[10]))(self);
-            void* r4 = 0;
+            void* r4;
             if (t != 0) {
                 r4 = ((void* (*)(void*, void*))(((void**)*(void**)t)[3]))(t, lbl_80551178);
+            } else {
+                r4 = 0;
             }
-            if (r4 != 0 && fn_803C9EE4(sp14) >= 0) {
+            if (r4 != 0 && fn_803C9EE4(sp14, r4) >= 0) {
                 ((void (*)(void*, long, long))(((void**)*(void**)sp14)[17]))(sp14, 0, 0);
             }
         }

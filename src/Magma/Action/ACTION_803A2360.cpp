@@ -217,30 +217,32 @@ extern "C" unsigned char* fn_803A2A6C(Vec* v, unsigned char* pos, unsigned char*
 }
 
 // 0x803A2AD0: insert the byte *val at pos (grows through fn_803A2C94 when the vector is full)
-// NONMATCHING: 91.5% extsb of the else-path byte copy missing, end-pos folded; the else path returns the memmove result as in the asm (logic verified)
+// NONMATCHING: 93.0% extsb of the else-path byte copy missing, (end+1)-cnt scheduling, register choice; logic verified
 extern "C" unsigned char* fn_803A2AD0(Vec* v, unsigned char* pos, unsigned char* val) {
+    unsigned char* data;
+    unsigned long cap, off, newcap;
+    unsigned char sp8;
     if (v->size >= v->cap) {
         fn_803A2F08(v, 1);
     } else {
         unsigned char* end = v->data + v->size;
-        signed char* vp = (signed char*)val;
-        if (pos <= val && val < end) vp += 1;
+        if (pos <= val && val < end) val += 1;
         v->size = v->size + 1;
         unsigned long cnt = end - pos;
-        unsigned char* ret = (unsigned char*)memmove((end + 1) - cnt, pos, cnt);
-        { char c = *(char*)vp; *pos = c; }
-        return ret;
+        memmove((end + 1) - cnt, pos, cnt);
+        { signed char c = *(signed char*)val; *(signed char*)pos = c; }
+        goto done;
     }
-    unsigned char* data = v->data;
-    unsigned long cap = v->cap;
-    unsigned long off = pos - data;
-    unsigned long newcap = fn_803A2F08(v, 1);
-    unsigned char sp8 = 0;
+    data = v->data;
+    cap = v->cap;
+    off = pos - data;
+    newcap = fn_803A2F08(v, 1);
+    sp8 = 0;
     fn_803A2FD4(v, newcap, &sp8);
-    signed char* sv = (signed char*)val;
-    { char c2 = *(char*)val; ((signed char*)v->data)[off] = c2; }
-    unsigned char* res = fn_803A2C94(v, data, off, 1, cap);
-    return res;
+    { signed char c2 = *(signed char*)val; ((signed char*)v->data)[off] = c2; }
+    pos = fn_803A2C94(v, data, off, 1, cap);
+done:
+    return pos;
 }
 
 // 0x803A2BD0: scalar deleting destructor of the byte vector
@@ -290,9 +292,9 @@ extern "C" unsigned char* fn_803A2C94(Vec* v, unsigned char* old, unsigned long 
 }
 
 // 0x803A2D24: append n copies of *value at the end (reallocates through a temporary vector)
-// NONMATCHING: 92.5% two extra stack words of the target (&self->cap, 0) and register choice (logic verified)
+// NONMATCHING: 95.9% the pointer difference end-data is folded by the optimizer; register and stack slot choice; logic verified
 extern "C" void fn_803A2D24(Vec* self, unsigned long n, unsigned char* value) {
-    Vec tmp = {0, 0, 0};
+    struct Grow { Vec v; unsigned long* pcap; unsigned long start; } g = {{0, 0, 0}, &self->cap, 0};
     unsigned long cap = self->cap;
     unsigned long need = (self->size + n) - cap;
     unsigned long newcap;
@@ -311,24 +313,26 @@ extern "C" void fn_803A2D24(Vec* self, unsigned long n, unsigned char* value) {
         newcap = (unsigned long)-1;
     }
     unsigned char flag = 0;
-    fn_803A30A8(&tmp, newcap, &flag);
-    memset(tmp.data + tmp.size + self->size, *value, n);
-    tmp.size = tmp.size + n;
+    fn_803A30A8(&g.v, newcap, &flag);
+    g.start = self->size;
+    memset(g.v.data + g.v.size + g.start, *value, n);
+    g.v.size = g.v.size + n;
     unsigned char* od = self->data;
     unsigned long cnt = (od + self->size) - od;
-    memcpy(tmp.data + (self->size - cnt), od, cnt);
+    g.start -= cnt;
+    memcpy(g.v.data + g.start, od, cnt);
     memset(od, 0, cnt);
-    tmp.size = tmp.size + cnt;
+    g.v.size = g.v.size + cnt;
     self->size = 0;
     unsigned long oc = self->cap;
-    self->cap = tmp.cap;
-    tmp.cap = oc;
+    self->cap = g.v.cap;
+    g.v.cap = oc;
     unsigned char* nd = self->data;
-    self->data = tmp.data;
-    tmp.data = nd;
-    self->size = tmp.size;
-    tmp.size = 0;
-    fn_803A3028(&tmp, -1);
+    self->data = g.v.data;
+    g.v.data = nd;
+    self->size = g.v.size;
+    g.v.size = 0;
+    fn_803A3028(&g.v, -1);
 }
 
 // 0x803A2F08: capacity growth policy: returns cap + max(grow, n) (the new capacity for n more elements)

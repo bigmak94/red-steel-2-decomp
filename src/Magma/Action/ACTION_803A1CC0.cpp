@@ -257,7 +257,7 @@ extern "C" unsigned long fn_803A21CC(ActionGroup* self, unsigned long arg, Actio
 #pragma push
 #pragma opt_loop_invariants off
 // Append when c is at least as large as every index. Otherwise insert at the front.
-// NONMATCHING: 99.1% slot offset and iterator registers are swapped, as are the final add operands.
+// NONMATCHING: 99.1% slot offset and iterator registers are swapped, as are the final add operands; logic verified
 extern "C" void fn_803A2220(ActionGroup* self, unsigned long k, unsigned long c) {
     unsigned char appended, inserted;
     struct Flag { unsigned char f; } insertFlag, appendFlag;

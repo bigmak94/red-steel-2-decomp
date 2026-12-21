@@ -58,7 +58,11 @@ void* fn_8039436C(void* self);
 void* fn_803943A8(void* self, unsigned long v);
 }
 
-// NONMATCHING: 94.4% register allocation of the locals (one callee-saved register fewer, r19 pointer temp) differs
+struct StrLong { unsigned long heap : 1; unsigned long cap : 31; unsigned long len; char* data; };
+struct StrShort { unsigned char heap : 1; unsigned char len : 7; char buf[11]; };
+union Str { StrLong l; StrShort s; };
+
+// NONMATCHING: 96.8% register allocation (one callee-saved register fewer); logic verified
 // 0x80393778: basic_string replace worker (pos, n1, [first,last)); the copy of a range that overlaps the string
 // goes through a temporary string and a recursive call. Layout: word 0 bit 31 = heap flag, capacity in bits 0-30,
 // word 1 = length, word 2 = heap pointer; inline form: byte 0 bits 0-6 = length, data at +1, capacity 0xB.
@@ -76,27 +80,26 @@ void* memmove(void* d, const void* s, unsigned long n);
 void fn_8038F8CC(void* s, long del);
 }
 extern "C" void* fn_80393778(void* self, long pos, unsigned long cnt, const char* first, const char* last, unsigned char* c) {
-    unsigned long* w = (unsigned long*)self;
-    unsigned char* b = (unsigned char*)self;
+    Str* str = (Str*)self;
     unsigned long tail;
     unsigned long newlen;
     char* data;
     unsigned long cur;
     unsigned long cap;
     unsigned long n2;
-    unsigned long heap = w[0] >> 31;
+    unsigned long heap = str->l.heap;
     unsigned long n1;
     unsigned long rem;
     unsigned long tw;
     unsigned long lw;
     if (heap == 0) {
-        data = (char*)self + 1;
+        data = str->s.buf;
         cap = 0xB;
-        cur = b[0] & 0x7F;
+        cur = str->s.len;
     } else {
-        data = (char*)w[2];
-        cap = w[0] & 0x7FFFFFFF;
-        cur = w[1];
+        data = str->l.data;
+        cap = str->l.cap;
+        cur = str->l.len;
     }
     if ((unsigned long)pos > cur) {
         fprintf((char*)__files + 0xA0, lbl_804477D0);
@@ -106,11 +109,11 @@ extern "C" void* fn_80393778(void* self, long pos, unsigned long cnt, const char
     const unsigned long& mn = (rem < cnt) ? rem : cnt;
     n2 = (unsigned long)(last - first);
     n1 = mn;
-    if (n2 > 0x7FFFFFFE || cur - n1 > 0x7FFFFFFE - n2) {
+    if (n2 > 0x7FFFFFFE || (newlen = cur - n1) > 0x7FFFFFFE - n2) {
         fprintf((char*)__files + 0xA0, lbl_804477EC);
         abort();
     }
-    newlen = cur - n1 + n2;
+    newlen = n2 + newlen;
     tail = cur - (pos + n1);
     if (newlen >= cap) {
         unsigned long newcap = (cap + 15) & ~15UL;
@@ -122,10 +125,10 @@ extern "C" void* fn_80393778(void* self, long pos, unsigned long cnt, const char
         if (tail != 0) memcpy(p + pos + n2, data + pos + n1, tail);
         p[newlen] = (char)lbl_8054D7D0;
         if (heap != 0) lbl_8054DA1C(data);
-        else w[0] |= 0x80000000;
-        w[2] = (unsigned long)p;
-        w[1] = newlen;
-        w[0] = (w[0] & 0x80000000) | (newcap & 0x7FFFFFFF);
+        else str->l.heap = 1;
+        str->l.data = p;
+        str->l.len = newlen;
+        str->l.cap = newcap;
         return self;
     }
     {
@@ -144,9 +147,9 @@ extern "C" void* fn_80393778(void* self, long pos, unsigned long cnt, const char
         memmove(data + pos, first, n2);
         data[newlen] = (char)lbl_8054D7D1;
         if (heap == 0) {
-            b[0] = (unsigned char)((b[0] & 0x80) | (newlen & 0x7F));
+            str->s.len = newlen;
         } else {
-            w[1] = newlen;
+            str->l.len = newlen;
         }
         fn_8038F8CC(tmp, -1);
     }
