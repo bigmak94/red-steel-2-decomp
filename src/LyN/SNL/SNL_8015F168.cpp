@@ -833,7 +833,7 @@ extern "C" char* fn_8015FF68(char* self, unsigned long key) {
 // binary search over the u16 index table.
 inline __attribute__((always_inline)) long SLib_TrkFind(SLib_Trk* t, unsigned long cur) {
     long k = -1;
-    unsigned long n = t->count;
+    unsigned long n = ((volatile SLib_Trk*)t)->count;  // the target re-reads the count here (a plain read is CSE'd with the loop bound)
     if (n != 0) {
         if (cur <= SLIB_REC(t, 0)->time) {
             k = 0;
@@ -853,8 +853,7 @@ inline __attribute__((always_inline)) long SLib_TrkFind(SLib_Trk* t, unsigned lo
     return k;
 }
 
-// NONMATCHING: 97.1% logic verified; the target reloads the track count after the binary search (ours keeps it),
-// which shifts the scratch registers of the search
+// NONMATCHING: 99.3% logic verified; only register numbers differ (count/records base swapped in the binary search)
 float SNL::f_InitTriggerClock(void* arg) {
     char* self = (char*)this;
     SNL_Trig* tr = (SNL_Trig*)arg;
@@ -1086,8 +1085,7 @@ struct SKL_ {
     OBJ** bones;
 };
 
-// NONMATCHING: 99.7% logic verified; two callee-saved registers swapped (pass-1 entry / bones base, pass-2 def /
-// vector base)
+// NONMATCHING: 99.8% logic verified; two callee-saved registers swapped (pass-1 entry / bones base)
 void SKL::ApplyMorph() {
     SKL_* s = (SKL_*)this;
     MTH_tt_TrMatrix acc[0xff];
@@ -1152,6 +1150,7 @@ void SKL::ApplyMorph() {
             fl = e2->flags;
             MTH_tt_TrMatrix* a = &acc[b];
             if (fl & 1) {
+                register float sr = w / (float)nt[b];
                 register const MTH_tt_Vector3* ra = &a->t;
                 register const MTH_tt_Vector3* rb = &e2->t;
                 register MTH_tt_Vector3* rd = &v;
@@ -1159,7 +1158,6 @@ void SKL::ApplyMorph() {
                 register float az;
                 register float bxy;
                 register float axy;
-                register float sr = w / (float)nt[b];
                 asm {
                     psq_l axy, 0(ra), 0, 0
                     psq_l bxy, 0(rb), 0, 0

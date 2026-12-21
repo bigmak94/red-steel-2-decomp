@@ -189,7 +189,6 @@ extern "C" BV_Sphere* __ct__9BV_SphereFRC9BV_Sphere(BV_Sphere* self, const BV_Sp
 // Destructor with the deleting flag: flag > 0 releases the item to its pool (free-list insert, the header is freed
 // when its last item goes). The "destroy live items" loop is only reachable through a header whose used count is
 // nonzero, which the earlier test already returned on, so it never runs; it is kept as in the original.
-// NONMATCHING: 99.1% scratch-register allocation of the free-list insert differs, logic verified
 extern "C" BV_Sphere* __dt__9BV_SphereFv(BV_Sphere* self, short flag) {
     if (self != 0) {
         __dt__17BV_BoundingVolumeFv(self, 0);
@@ -197,21 +196,27 @@ extern "C" BV_Sphere* __dt__9BV_SphereFv(BV_Sphere* self, short flag) {
             unsigned long i = 0;
             TOOdynpool<BV_Sphere>* P = lbl_8054DB58;
             for (; i < P->count; i++) {
-                TOOdynpool<BV_Sphere>::PoolHeader* H = P->headers[i];
-                unsigned long idx = (unsigned long)((char*)self - H->items) >> 5;
+                TOOdynpool<BV_Sphere>::PoolHeader* H;
+                unsigned long cur;
+                unsigned long prev;
                 bool ok;
+                unsigned long idx;
+                char* items;
+                H = P->headers[i];
+                items = H->items;
+                idx = (unsigned long)((char*)self - items) >> 5;
                 if (idx < H->cap) {
                     if (H->head == 0xFFFFFFFFul || idx < H->head) {
-                        *(unsigned long*)(H->items + idx * 0x20) = H->head;
+                        *(unsigned long*)(items + idx * 0x20) = H->head;
                         H->head = idx;
                     } else {
-                        unsigned long prev = H->head;
-                        unsigned long cur = *(unsigned long*)(H->items + prev * 0x20);
+                        prev = H->head;
+                        cur = *(unsigned long*)(items + prev * 0x20);
                         while (cur != 0xFFFFFFFFul && cur < idx) {
                             prev = cur;
-                            cur = *(unsigned long*)(H->items + prev * 0x20);
+                            cur = *(unsigned long*)(items + prev * 0x20);
                         }
-                        *(unsigned long*)(H->items + prev * 0x20) = idx;
+                        *(unsigned long*)(items + prev * 0x20) = idx;
                         *(unsigned long*)(H->items + idx * 0x20) = cur;
                     }
                     ok = true;
@@ -398,8 +403,10 @@ void BV_Sphere::Build(const MTH_tt_Box& b) {
 
 // Sphere against a visibility region: the scaled radius (second matrix diagonal, max) gates the region's
 // first plane list and the box plane; each entry of the list needs one plane that keeps the center within radius.
-// NONMATCHING: 99.0% f-register choice around the fsel max and the entry-loop pointer registers differ, logic verified
+// The max is written as nested selects (the inner one is evaluated twice in the expansion and CSE'd): a named `mx`
+// temporary gives other f-registers.
 #define TRM_F(off) (*(const float*)((const char*)&m + (off)))
+#define FMAX_SEL(a, b) ((float)__fsel((a) - (b), (a), (b)))
 bool BV_Sphere::b_InVisiRegion(const MTH_tt_TrMatrix& m, const BV_VisibilityRegion& vr, float f1,
                                const MTH_tt_Plane& pl, float f2) const {
     float rad = radius;
@@ -410,12 +417,16 @@ bool BV_Sphere::b_InVisiRegion(const MTH_tt_TrMatrix& m, const BV_VisibilityRegi
         sc.x = TRM_F(0x8) * TRM_F(0x48) + (TRM_F(0x0) * TRM_F(0x40) + TRM_F(0x4) * TRM_F(0x44));
         sc.y = TRM_F(0x18) * TRM_F(0x58) + (TRM_F(0x10) * TRM_F(0x50) + TRM_F(0x14) * TRM_F(0x54));
         sc.z = TRM_F(0x28) * TRM_F(0x68) + (TRM_F(0x20) * TRM_F(0x60) + TRM_F(0x24) * TRM_F(0x64));
-        float mx = (float)__fsel(sc.x - sc.y, sc.x, sc.y);
-        rad = rad * (float)__fsel(mx - sc.z, mx, sc.z);
+        rad = rad * FMAX_SEL(FMAX_SEL(sc.x, sc.y), sc.z);
     }
     const BV_VisPlaneSet* set = vr.set;
     const MTH_tt_Plane* pe;
     const MTH_tt_Plane* p;
+    const MTH_tt_Plane* qe;
+    const MTH_tt_Plane* q;
+    bool any;
+    const BV_VisEntry* e;
+    const BV_VisEntry* ee;
     p = set->planes;
     pe = p + set->count;
     for (; p < pe; p++) {
@@ -423,15 +434,17 @@ bool BV_Sphere::b_InVisiRegion(const MTH_tt_TrMatrix& m, const BV_VisibilityRegi
             return false;
         }
     }
-    if (pl.d + MTH_f32_Vec3DotProduct(&pl.n, &c) + f1 < -rad) {
+    float pd = pl.d + MTH_f32_Vec3DotProduct(&pl.n, &c);
+    pd += f1;
+    if (pd < -rad) {
         return false;
     }
-    const BV_VisEntry* e = vr.entries;
-    const BV_VisEntry* ee = e + vr.nEntries;
+    e = vr.entries;
+    ee = e + vr.nEntries;
     for (; e < ee; e++) {
-        bool any = false;
-        const MTH_tt_Plane* q = e->planes;
-        const MTH_tt_Plane* qe = q + e->count;
+        any = false;
+        q = e->planes;
+        qe = q + e->count;
         for (; q < qe; q++) {
             if (q->d + MTH_f32_Vec3DotProduct(&q->n, &c) > -radius) {
                 any = true;
@@ -494,18 +507,18 @@ extern "C" long fn_8001B3A0(const BV_Sphere* self) {
 }
 
 // Bounding sphere of a point cloud: center = (min + max) / 2 over the axis extremes, radius = max distance.
-// NONMATCHING: 99.6% only the frame is 0x10 smaller (the original reserves one more unused 12-byte local at
-// sp+0x20, below min/max); instructions and logic identical
 void BV_Sphere::ComputeFromPoints(const MTH_tt_Vector3* pts, unsigned int n) {
-    MTH_tt_Vector3 mx, mn, sum, tmp;
+    // box[0] is unused: the original's frame keeps a 12-byte slot below the min / max pair (a plain extra local is
+    // dropped by the compiler, an array element is not).
+    MTH_tt_Vector3 box[3], sum, tmp;
     if (n == 0) {
-        fn_80017540(&mn, 0.0f, 0.0f, 0.0f);
-        fn_80017540(&mx, 0.0f, 0.0f, 0.0f);
+        fn_80017540(&box[1], 0.0f, 0.0f, 0.0f);
+        fn_80017540(&box[2], 0.0f, 0.0f, 0.0f);
     } else {
-        {   // paired-single copy, C: mn = pts[0]; mx = pts[0];
+        {   // paired-single copy, C: box[1] = pts[0]; box[2] = pts[0];
             register const MTH_tt_Vector3* s = pts;
-            register MTH_tt_Vector3* a = &mn;
-            register MTH_tt_Vector3* b = &mx;
+            register MTH_tt_Vector3* a = &box[1];
+            register MTH_tt_Vector3* b = &box[2];
             register float z, xy;
             asm {
                 psq_l xy, 0(s), 0, 0
@@ -518,27 +531,27 @@ void BV_Sphere::ComputeFromPoints(const MTH_tt_Vector3* pts, unsigned int n) {
         }
         for (unsigned int i = 1; i < n; i++) {
             const MTH_tt_Vector3* p = &pts[i];
-            if (p->x < mn.x) {
-                mn.x = p->x;
+            if (p->x < box[1].x) {
+                box[1].x = p->x;
             }
-            if (p->x > mx.x) {
-                mx.x = p->x;
+            if (p->x > box[2].x) {
+                box[2].x = p->x;
             }
-            if (p->y < mn.y) {
-                mn.y = p->y;
+            if (p->y < box[1].y) {
+                box[1].y = p->y;
             }
-            if (p->y > mx.y) {
-                mx.y = p->y;
+            if (p->y > box[2].y) {
+                box[2].y = p->y;
             }
-            if (p->z < mn.z) {
-                mn.z = p->z;
+            if (p->z < box[1].z) {
+                box[1].z = p->z;
             }
-            if (p->z > mx.z) {
-                mx.z = p->z;
+            if (p->z > box[2].z) {
+                box[2].z = p->z;
             }
         }
     }
-    MTH_Vec3Add(&sum, &mn, &mx);
+    MTH_Vec3Add(&sum, &box[1], &box[2]);
     {   // paired-single scale, C: center = sum * 0.5f;
         register MTH_tt_Vector3* s = &sum;
         register BV_Sphere* d = this;
