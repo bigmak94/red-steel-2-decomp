@@ -95,15 +95,15 @@ extern "C" float fn_80404684(IVirt22* self, float f) {
     return r;
 }
 
-// NONMATCHING: 95.8% the original keeps the second float-to-int temporary at 0x10(r1) (frame 0x20); not reproduced
+// NONMATCHING: 99.9% the original keeps the second float-to-int temporary at 0x10(r1) (frame 0x20); logic verified
 // 0x8040472C: short result selected by mode (0 and 3 give 0; 1 gives half the difference)
-extern "C" short fn_8040472C(long mode, short v, float f) {
+extern "C" short fn_8040472C(long mode, long v, float f) {
     if (mode == 0 || mode == 3) return 0;
     if (mode == 1) {
         int d = (short)v - (short)(int)f;
         return (short)(d / 2);
     }
-    return (short)(v - (int)f);
+    return (short)((short)v - (int)f);
 }
 
 // NONMATCHING: 99.5% stack-slot/register assignment of the conversion temporaries

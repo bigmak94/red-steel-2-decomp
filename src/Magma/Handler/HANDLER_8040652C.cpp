@@ -14,7 +14,7 @@ extern char lbl_8049E7C8[], lbl_8049CAC8[], lbl_80540388[], lbl_80499158[], lbl_
 extern char lbl_80499168[], lbl_8054AA88[], lbl_8054A848[];
 extern void* lbl_8054EF54;
 extern void* lbl_8054EC94;
-extern unsigned char lbl_8054EC9C, lbl_8054EC9E;
+extern signed char lbl_8054EC9C, lbl_8054EC9E;
 extern void* lbl_80551280;
 extern void* lbl_805511A8;
 extern void* lbl_8054ECB0;
@@ -280,7 +280,7 @@ extern "C" void* fn_80406998(void* self, unsigned long id) {
     return 0;
 }
 
-// NONMATCHING: 90.6% register/base choice for the 0x8054A848 object (the target stores the vptr through lis+lo before computing the value), the counted loop is a do/while (target bdnz), arg 5 of fn_8040085C
+// NONMATCHING: 91.6% register/base choice for the 0x8054A848 object, the zero loop is a do/while (target bdnz); logic verified
 // 0x804069C4: static initialiser of the TU (class descriptors, registrar objects, three table copies)
 extern "C" void fn_804069C4() {
     P(lbl_8054A7F8, 0) = (char*)lbl_8049E810 + 0x14;

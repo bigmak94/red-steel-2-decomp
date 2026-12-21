@@ -620,7 +620,7 @@ extern "C" void* fn_803F4B4C(void* self, short n) {
 }
 
 // NONMATCHING: 95.7% the original is the class constructor itself (no null test); the placement new needed to get the
-// compiler's array value-initialisation loop adds `cmpwi r3,0 / beq` (8 bytes); everything else is identical
+// compiler's array value-initialisation loop adds `cmpwi r3,0 / beq` (8 bytes); everything else is identical; logic verified
 // 0x803F4BE0: constructor of the 256-record pointer-to-member table (0xC00 bytes): record 0 = the empty record
 // lbl_8042DF28, the other 255 records zeroed, then `c` is stored into every record equal to record 0 (fn_803F52D0) and
 // the `b` entries `a` (16 bytes each: class object + record) are inserted (fn_803F5254)
@@ -631,7 +631,7 @@ extern "C" void* fn_803F4BE0(void* self, void* a, long b, Tri c) {
     return self;
 }
 
-// NONMATCHING: 95.7% same as fn_803F4BE0 (placement new adds the null test): initialisers fn_803F5400 and fn_803F5384
+// NONMATCHING: 95.7% same as fn_803F4BE0 (placement new adds the null test): initialisers fn_803F5400 and fn_803F5384; logic verified
 // 0x803F4C98: the second instantiation of the table constructor
 extern "C" void* fn_803F4C98(void* self, void* a, long b, Tri c) {
     new (self) PmfTbl();

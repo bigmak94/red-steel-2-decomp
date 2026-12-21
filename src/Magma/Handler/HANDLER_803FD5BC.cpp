@@ -172,29 +172,24 @@ extern "C" void fn_803FD9EC(Ifc* self, void* p) {
     }
 }
 
+struct Rec38 { char pad[0x38]; long v38[4]; };
+
 // 0x803FDBD8: byte p+0x30, word p+0x34, four words p+0x38.., word p+0x48, bytes p+0x4c/0x4d
-// NONMATCHING: 95.5% stack slot order of the byte locals
 extern "C" void fn_803FDBD8(Ifc* self, void* p) {
     long w;
     long t;
-    char* q;
-    long i;
     unsigned long c;
-    unsigned char c9, c8;
-    unsigned char s;
+    unsigned char s, c9, c8;
+    long i;
     self->v31(p);
     RD(self)->v6(&s)->v2(&w);
     FLD(unsigned char, p, 0x30) = s;
     FLD(long, p, 0x34) = w;
-    q = (char*)p + 0x38;
     for (i = 0; i < 4; i++) {
         RD(self)->v2(&t);
-        *(long*)q = t;
-        q += 4;
+        ((Rec38*)p)->v38[i] = t;
     }
-    RD(self)->v2(&c);
-    RD(self)->v5(&c9);
-    RD(self)->v5(&c8);
+    RD(self)->v2(&c)->v5(&c9)->v5(&c8);
     FLD(long, p, 0x48) = c;
     FLD(unsigned char, p, 0x4c) = c9;
     FLD(unsigned char, p, 0x4d) = c8;

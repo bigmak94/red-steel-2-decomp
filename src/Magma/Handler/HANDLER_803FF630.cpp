@@ -204,7 +204,7 @@ extern "C" void fn_803FFB64(Str* out, const char* s, Str* t) {
 
 // 0x803FFC30: extension code of the name: mgm 1, mgb 2, dds 3, tga 4, mft 6, else 0
 // NONMATCHING: 97.1% the original passes (e, literal) to stricmp but materialises the literal before the copy of e
-// (R-to-L); written here as stricmp(literal, e) (same result, the test is symmetric), which swaps the two registers
+// (R-to-L); written here as stricmp(literal, e) (same result, the test is symmetric), which swaps the two registers; logic verified
 extern "C" long fn_803FFC30(NameObj* self) {
     long r = 0;
     const char* e = fn_803E128C(&self->name);

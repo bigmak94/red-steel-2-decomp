@@ -28,7 +28,7 @@ struct MgmTextObj {
     virtual void v5(); virtual void v6(); virtual void v7(); virtual void v8(); virtual void v9();
     virtual void v10(); virtual void v11(); virtual void v12(); virtual void v13(); virtual void v14();
     virtual void v15(); virtual void v16(); virtual void v17(); virtual void v18(); virtual void v19();
-    virtual long Width(unsigned char* s);
+    virtual long Width(unsigned char* s, long i);   // width of character i
     virtual long Width2(void* s);
 };
 
@@ -134,7 +134,6 @@ extern "C" long fn_80404BE8(unsigned char* s, short a, long b, long c, short d, 
 
 // 0x80404CF0: scan a run of glyphs: accumulates the object's width callback (slot 0x58) and stops at a
 // wrap point (writes a marker through fn_803B32AC); returns 1
-// NONMATCHING: 99.9% same instructions; the loop-head load of *cursor uses r0 instead of r5
 extern "C" long fn_80404CF0(unsigned char* self, MgmTextObj* obj, float f1, float f2, long a5, short* cursor, short limit) {
     unsigned char tmp20[12], tmp14[12];
     long acc = 0;
@@ -147,7 +146,7 @@ extern "C" long fn_80404CF0(unsigned char* self, MgmTextObj* obj, float f1, floa
     fn_8039A7C4(tmp14, 0);
     fn_8039A7C4(tmp20, 0);
     while (*cursor < limit) {
-        acc += obj->Width(self);
+        acc += obj->Width(self, *cursor);
         long len = WS_LEN(self);
         short c = *cursor;
         if (c == len - 1) x0 = a5;
@@ -187,7 +186,7 @@ extern "C" long fn_80404F70(unsigned char* self, Brk* rec, MgmTextObj* obj, floa
             return 0;
         }
         if ((long)WS_DATA(self)[*cursor] != 0x0d) {
-            acc += obj->Width(self);
+            acc += obj->Width(self, *cursor);
             short cur = *cursor;
             float p = (float)acc * f1;
             float q = f2 * (float)(cur - start);

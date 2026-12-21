@@ -71,10 +71,11 @@ extern "C" void* fn_803EF4F0(void* self, short del) {
     return self;
 }
 
-// 0x803EF604: recursive walk over the font tree. Four container levels (kid[0] / kid[1] at each level) end in
-// items; an item's children are walked again with this function, then the item is released through the hook.
-// Containers are released by the same three calls (DD0, DCC(c+4), hook). The recursion is written out level by
-// level because the original unrolls it (the compiler inlined the recursive call into itself).
+// 0x803EF604: recursive walk over the font tree (deletes the node `n` and everything below it). Four container levels
+// (kid[0] / kid[1] at each level) end in items; an item's children are walked again with this function, then the item
+// is released through the hook. The third container level runs the (empty) destructor calls DD0, DCC(c+4) before the
+// hook, the other levels and the node `n` itself only the hook. The recursion is written out level by level because the
+// original unrolls it (the compiler inlined the recursive call into itself).
 #define FT_RELEASE(c, q) { fn_803EFDD0(c); fn_803EFDCC((char*)(c) + 4); lbl_8054DA1C((void*)(q)); }
 #define FT_ITEM(c, x) { FTNode* it_ = (x); \
     if (it_->kid[0]) fn_803EF604(c, it_->kid[0]); \
@@ -88,15 +89,15 @@ extern "C" void* fn_803EF4F0(void* self, short del) {
 #define FT_CONT2(c, x) { FTNode* q2 = (x); \
     if (q2->kid[0]) FT_CONT3(c, q2->kid[0]) \
     if (q2->kid[1]) FT_CONT3(c, q2->kid[1]) \
-    FT_RELEASE(c, q2) }
+    lbl_8054DA1C((void*)q2); }
 #define FT_CONT1(c, x) { FTNode* q1 = (x); \
     if (q1->kid[0]) FT_CONT2(c, q1->kid[0]) \
     if (q1->kid[1]) FT_CONT2(c, q1->kid[1]) \
-    FT_RELEASE(c, q1) }
-// NONMATCHING: 93% the original shares some release tails (DD0/DCC/hook) that the unrolled macros repeat (+80 bytes); register assignment of ctx/node differs
+    lbl_8054DA1C((void*)q1); }
 extern "C" void fn_803EF604(void* c, FTNode* n) {
     if (n->kid[0]) FT_CONT1(c, n->kid[0])
     if (n->kid[1]) FT_CONT1(c, n->kid[1])
+    lbl_8054DA1C((void*)n);
 }
 
 // Release helpers of the walk (empty in the original; defined after their callers, as in the address order)

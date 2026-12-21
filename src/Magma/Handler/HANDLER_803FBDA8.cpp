@@ -63,6 +63,7 @@ struct Gn {
 
 struct ByteKey { unsigned char value; };
 struct Pair2s { short a, b; };
+struct LPair { long a, b; };
 struct B8 { bool b7 : 1, b6 : 1, b5 : 1, b4 : 1, b3 : 1, b2 : 1, b1 : 1, b0 : 1; };
 struct W2C { unsigned long hi : 12; unsigned long m : 3; unsigned long lo : 17; };
 struct Top8 { unsigned long a : 8; unsigned long rest : 24; };
@@ -85,7 +86,7 @@ void fn_803CA050(void*, long);
 void fn_803CA0DC(void*, short*);
 void* fn_803EA0CC();
 void* fn_803EA6CC(void*, unsigned long);
-Ob* fn_803EBCD8(long);
+Ob* fn_803EBCD8(void*, long);
 void fn_803B30B0(void*, void*);
 void fn_803E13AC(void*, void*);
 void fn_8039A7C4(void*, long);
@@ -148,19 +149,20 @@ extern "C" void fn_803FBDA8(void* arg0, void* arg1) {
 extern "C" void* fn_803FBFC4(unsigned char i) { return fn_80402018(i); }
 
 // 0x803FBFCC: read the handler's text/layout (fields +0x24..+0x2C) and push the record into arg1
-// NONMATCHING: 92.4% stack-slot layout of the locals (sp20/sp24, sp30) and two byte stores
 extern "C" void fn_803FBFCC(void* arg0, void* arg1) {
     ((Hn*)arg0)->s5();
     unsigned char spD;
     RD(arg0)->s8(&spD);
     if ((signed char)spD == 1) {
-        long sp28 = 0, sp2C = 0;
+        LPair pos;
+        pos.a = 0;
+        pos.b = 0;
         long sp24, sp20;
         RD(arg0)->s2(&sp24);
         RD(arg0)->s2(&sp20);
-        sp28 = sp24;
-        sp2C = sp20;
-        ((Wr*)arg1)->s40(&sp28, 0);
+        pos.a = sp24;
+        pos.b = sp20;
+        ((Wr*)arg1)->s40(&pos, 0);
     } else {
         long sp1C;
         RD(arg0)->s2(&sp1C);
@@ -171,7 +173,7 @@ extern "C" void fn_803FBFCC(void* arg0, void* arg1) {
             FLD(arg0, void*, 0x24) = lbl_8054DA18(var_r31, 0);
             FLD(arg0, long, 0x28) = var_r31;
         }
-        FLD(arg0, long, 0x2C) = 0;
+        FLD(arg0, unsigned char, 0x2C) = 0;
         long temp_r31 = FLD(arg0, long, 0x24);
         *(short*)(temp_r31 + sp1C * 2) = 0;
         RD(arg0)->s10((void*)temp_r31, sp1C);
@@ -184,7 +186,7 @@ extern "C" void fn_803FBFCC(void* arg0, void* arg1) {
         FLD(arg1, short, 0x3E) = -1;
         fn_803C5BD0(arg1, 0, 1);
         fn_8039A7C4(&sp30, 0);
-        FLD(arg0, long, 0x2C) = 1;
+        FLD(arg0, unsigned char, 0x2C) = 1;
     }
     long sp18, sp14;
     RD(arg0)->s1(&sp18)->s1(&sp14);
@@ -193,25 +195,22 @@ extern "C" void fn_803FBFCC(void* arg0, void* arg1) {
     FLD(arg1, short, 0x3C) = -1;
     FLD(arg1, short, 0x3E) = -1;
     FLD(arg1, long, 0x28) = sp14;
-    unsigned char spB, spA, sp9, spC;
+    unsigned char spC, spB, spA, sp9;
     RD(arg0)->s8(&spB)->s8(&spA)->s8(&sp9)->s8(&spC);
-    unsigned char t38 = FLD(arg1, unsigned char, 0x38);
-    t38 = (t38 & ~0x80) | ((((signed char)spB - 1) == 0) << 7);
-    FLD(arg1, unsigned char, 0x38) = t38;
+    B8* f38 = (B8*)((char*)arg1 + 0x38);
+    f38->b7 = ((signed char)spB == 1);
     FLD(arg1, short, 0x3A) = -1;
     FLD(arg1, short, 0x3C) = -1;
     FLD(arg1, short, 0x3E) = -1;
-    t38 = (t38 & ~0x40) | ((((signed char)spA - 1) == 0) << 6);
-    FLD(arg1, unsigned char, 0x38) = t38;
+    f38->b6 = ((signed char)spA == 1);
     FLD(arg1, short, 0x3A) = -1;
     FLD(arg1, short, 0x3C) = -1;
     FLD(arg1, short, 0x3E) = -1;
-    t38 = (t38 & ~0x20) | ((((signed char)sp9 - 1) == 0) << 5);
-    FLD(arg1, unsigned char, 0x38) = t38;
+    f38->b5 = ((signed char)sp9 == 1);
     FLD(arg1, short, 0x3A) = -1;
     FLD(arg1, short, 0x3C) = -1;
     FLD(arg1, short, 0x3E) = -1;
-    FLD(arg1, unsigned char, 0x38) = (unsigned char)((t38 & ~0x10) | ((((signed char)spC - 1) == 0) << 4));
+    f38->b4 = ((signed char)spC == 1);
     FLD(arg1, short, 0x3A) = -1;
     FLD(arg1, short, 0x3C) = -1;
     FLD(arg1, short, 0x3E) = -1;
@@ -246,9 +245,9 @@ extern "C" void fn_803FC350(void* arg0, void* arg1) {
 }
 
 // 0x803FC4C0: copy the flags and the packed fields of a handler record into arg1
-struct Bits18 { unsigned long a : 8; unsigned long b : 4; unsigned long c : 4; unsigned long rest : 16; };
+struct Bits18 { unsigned long a : 8; unsigned long b : 4; unsigned long c : 4; unsigned long rest : 16;
+    void setBC(long x, long y) { b = x; c = y; } };
 struct Bits1A { unsigned char f : 1; unsigned char rest : 7; };
-// NONMATCHING: 94.0% order of the two rlwimi into the packed word
 extern "C" void fn_803FC4C0(void* arg0, void* arg1) {
     FLD(arg1, long, 0x1C) = fn_803FF2C0(arg0);
     long sp14;
@@ -259,8 +258,7 @@ extern "C" void fn_803FC4C0(void* arg0, void* arg1) {
     ((Bits1A*)((char*)arg1 + 0x1A))->f = (signed char)sp8 != 0;
     long sp10, spC;
     RD(arg0)->s1(&sp10)->s1(&spC);
-    ((Bits18*)((char*)arg1 + 0x18))->b = sp10;
-    ((Bits18*)((char*)arg1 + 0x18))->c = spC;
+    ((Bits18*)((char*)arg1 + 0x18))->setBC(sp10, spC);
 }
 
 // 0x803FC5A0: two flags (bits 7 and 6 of +0x19) and a byte (+0x18)
@@ -353,19 +351,20 @@ extern "C" void fn_803FCB24(void* arg0, long arg1) {
 }
 
 // 0x803FCC80: string/list record: either two pointers or a counted array built from the reader
-// NONMATCHING: 96.9% frame size 0x50 in the original (extra locals)
 extern "C" void fn_803FCC80(void* arg0, void* arg1) {
     ((Hn*)arg0)->s5();
     unsigned char sp9;
     RD(arg0)->s8(&sp9);
     if ((signed char)sp9 == 1) {
-        long sp20 = 0, sp24 = 0;
+        LPair pos;
+        pos.a = 0;
+        pos.b = 0;
         long sp18, sp14;
         RD(arg0)->s2(&sp18);
         RD(arg0)->s2(&sp14);
-        sp20 = sp18;
-        sp24 = sp14;
-        fn_803B114C(arg1, &sp20, 0);
+        pos.a = sp18;
+        pos.b = sp14;
+        fn_803B114C(arg1, &pos, 0);
     } else {
         long sp10;
         RD(arg0)->s2(&sp10);
@@ -376,7 +375,7 @@ extern "C" void fn_803FCC80(void* arg0, void* arg1) {
             FLD(arg0, void*, 0x24) = lbl_8054DA18(var_r29, 0);
             FLD(arg0, long, 0x28) = var_r29;
         }
-        FLD(arg0, long, 0x2C) = 0;
+        FLD(arg0, unsigned char, 0x2C) = 0;
         long temp_r28 = FLD(arg0, long, 0x24);
         *(short*)(temp_r28 + sp10 * 2) = 0;
         RD(arg0)->s10((void*)temp_r28, sp10);
@@ -388,7 +387,7 @@ extern "C" void fn_803FCC80(void* arg0, void* arg1) {
         FLD(arg1, short, 0x48) = -1;
         FLD(arg1, long, 0x54) = 0;
         fn_8039A7C4(&sp28, 0);
-        FLD(arg0, long, 0x2C) = 1;
+        FLD(arg0, unsigned char, 0x2C) = 1;
     }
     FLD(arg1, long, 0x40) = fn_803FF2C0(arg0);
     unsigned char sp8;
@@ -492,7 +491,6 @@ extern "C" void fn_803FD200(void* arg0, void* arg1) {
 }
 
 // 0x803FD2B4: load an object record: flags, a counted list of items, then close it (fn_803F9980)
-// NONMATCHING: 98.6% loop counter register and reader reload order
 extern "C" void fn_803FD2B4(void* arg0, void* arg1) {
     fn_803F997C();
     ((Hn*)arg0)->s56(arg1);
@@ -506,16 +504,16 @@ extern "C" void fn_803FD2B4(void* arg0, void* arg1) {
     long spC;
     RD(arg0)->s1(&spC);
     fn_803D93C0(arg1, spC);
+    long temp_r29;
     for (long var_r28 = 0; var_r28 < spC; var_r28++) {
         Ob* temp_r3_3 = FLD(arg1, Ob*, 0x14);
-        long temp_r29 = temp_r3_3->s0();
-        fn_803EA0CC();
-        Ob* temp_r3_4 = fn_803EBCD8(temp_r29);
+        temp_r29 = temp_r3_3->s0();
+        Ob* temp_r3_4 = fn_803EBCD8(fn_803EA0CC(), temp_r29);
         temp_r3_4->s4(arg0);
         fn_803D91D8(arg1, temp_r3_4);
     }
     Ob* temp_r3_5 = FLD(FLD(arg1, Ob*, 0x14), Ob*, 0x8);
-    temp_r3_5->s7((void*)*(long*)(*(char**)((char*)arg1 + 0x18) + 0x14));
+    temp_r3_5->s7((void*)*(long*)(**(char***)((char*)arg1 + 0x18) + 0x14));
     Ob* temp_r3_6 = FLD(FLD(arg1, Ob*, 0x14), Ob*, 0x8);
     temp_r3_6->s15();
     Ob* temp_r3_7 = FLD(arg1, Ob*, 0x14);
