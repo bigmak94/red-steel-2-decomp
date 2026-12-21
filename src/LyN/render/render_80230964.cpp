@@ -335,7 +335,7 @@ long K3D_material_template::BlendModeUsesZWriteByDefault(K3D_RS_AlphaBlend m) {
     return r;
 }
 
-// NONMATCHING: 99% register allocation (target keeps nfo in r31 and the constant 1 in r30)
+// NONMATCHING: 99% register allocation (target keeps nfo in r31 and the constant 1 in r30); logic verified
 void WGL_material_StartLevelChanels(WGL_material_MultiLevelNfo& nfo) {
     long flag = 0;
     if (nfo.f14 != 0) {
@@ -483,7 +483,7 @@ void WGL_material_StartLevelTEVDiffuseLighting(const K3D_material_template_WiiBa
     WGL_VTXColorTEVSetting(nfo, *(enum _GXChannelID*)&nfo.f2c, *(enum _GXTevColorArg*)&nfo.f30, *(enum _GXTevAlphaArg*)&nfo.f34);
 }
 
-// NONMATCHING: 96% only the instruction scheduling of the prologue (flag temps) differs; size, registers and calls match
+// NONMATCHING: 96% only the instruction scheduling of the prologue (flag temps) differs; size, registers and calls match; logic verified
 extern "C" void fn_8023101C(const void* a, void* b, const void* c, unsigned long mode) {
     K3D_material_template_WiiBasicLevelDesc_* D = (K3D_material_template_WiiBasicLevelDesc_*)a;
     WGL_material_MultiLevelNfo* N = (WGL_material_MultiLevelNfo*)b;
@@ -840,7 +840,7 @@ void WGL_material_ApplyIndirectTexture(const K3D_material_template_WiiBasicLevel
     nfo.f0c = nfo.f0c + 1;
 }
 
-// NONMATCHING: 96% register allocation and block layout of the per-blend-mode stage calls (logic checked against the asm: same 148 calls in order, same arguments)
+// NONMATCHING: 98.4% prologue load order, two d.f04 reloads and the place of the A/B/stage constants; logic verified
 void WGL_material_StartLevelTEVBlendDesc(const K3D_material_template_WiiBasicLevelDesc_& d, WGL_material_MultiLevelNfo& nfo, const K3D_material_template_WiiBasicLevelDesc_* base, unsigned long stage) {
     unsigned long f04 = d.f04;
     if ((((f04 >> 31) & 1)) == 0) {
@@ -909,17 +909,8 @@ void WGL_material_StartLevelTEVBlendDesc(const K3D_material_template_WiiBasicLev
         nfo.f3c = nfo.f08;
         nfo.f08 = nfo.f08 + 1;
     }
-    bool p1 = false;
-    bool p2 = false;
-    if ((((d.f04 >> 21) & 1)) && !r30) {
+    if ((d.f4c != 0 || ((d.f04 >> 22) & 1)) && ((d.f04 >> 21) & 1) && !r30) {
         if (d.f4c != 0) {
-            p1 = true;
-        } else if (((d.f04 >> 22) & 1)) {
-            p2 = true;
-        }
-    }
-    if (p1 || p2) {
-        if (p1) {
             if (!(((d.f04 >> 30) & 1)) || d.f48 == 0) {
                 nfo.f38 = r29;
                 float z = 0.0f;
@@ -933,7 +924,7 @@ void WGL_material_StartLevelTEVBlendDesc(const K3D_material_template_WiiBasicLev
                 nfo.f10 |= u;
                 nfo.f04 = nfo.f04 + 1;
             }
-            unsigned long mode = (d.f04 >> 16) & 3;
+            long mode = (d.f04 >> 16) & 3;
             if (d.f4c->b10 == 0x1b) {
                 mode = 2;
             }
@@ -961,36 +952,33 @@ void WGL_material_StartLevelTEVBlendDesc(const K3D_material_template_WiiBasicLev
             }
         }
         // block H
-        bool h480 = false;
-        if (((d.f04 >> 23) & 1)) {
-            fn_8033FCC0(s, nfo.f38, nfo.f3c, 0xff);
-            h480 = true;
-        } else if (((d.f04 >> 22) & 1)) {
-            fn_8033FCC0(s, r26, r27, 0xff);
-            if (nfo.f4c != 0) {
-                long chan;
-                switch (nfo.f4c) {
-                case 3:
-                    chan = 0;
-                    break;
-                case 2:
-                    chan = 1;
-                    break;
-                default:
-                    chan = 2;
-                    break;
+        if (((d.f04 >> 23) & 1) || ((d.f04 >> 22) & 1)) {
+            if (((d.f04 >> 23) & 1)) {
+                fn_8033FCC0(s, nfo.f38, nfo.f3c, 0xff);
+            } else if (((d.f04 >> 22) & 1)) {
+                fn_8033FCC0(s, r26, r27, 0xff);
+                if (nfo.f4c != 0) {
+                    long chan;
+                    switch ((long)nfo.f4c) {
+                    case 3:
+                        chan = 0;
+                        break;
+                    case 2:
+                        chan = 1;
+                        break;
+                    default:
+                        chan = 2;
+                        break;
+                    }
+                    long idx = nfo.GetSwapModeTable((enum _GXTevColorChan)chan, 1);
+                    fn_80231C6C(s, 0, idx);
+                    unsigned long m = lbl_8054E080;
+                    if (m < s + 1) {
+                        m = s + 1;
+                    }
+                    lbl_8054E080 = m;
                 }
-                long idx = nfo.GetSwapModeTable((enum _GXTevColorChan)chan, 1);
-                fn_80231C6C(s, 0, idx);
-                unsigned long m = lbl_8054E080;
-                if (m < s + 1) {
-                    m = s + 1;
-                }
-                lbl_8054E080 = m;
             }
-            h480 = true;
-        }
-        if (h480) {
             fn_8033F820(s, 0xf, 0xe, 0xc, 0xf);
             if (((d.f04 >> 26) & 1)) {
                 fn_8033F860(s, 6, 7, 4, 7);
@@ -1017,7 +1005,7 @@ void WGL_material_StartLevelTEVBlendDesc(const K3D_material_template_WiiBasicLev
         if (d.f30 != 0) {
             WGL_material_ApplyIndirectTexture(d, nfo, base);
         }
-        unsigned long m2 = (d.f04 >> 12) & 3;
+        long m2 = (d.f04 >> 12) & 3;
         if (m2 != 0) {
             long chan;
             switch (m2) {
@@ -1108,7 +1096,7 @@ void WGL_material_StartLevelTEVBlendDesc(const K3D_material_template_WiiBasicLev
         }
     }
     // L802329B0
-    if (B == 0xe) {
+    if ((long)B == 0xe) {
         fn_8033FCC0(s, 0xff, 0xff, 0xff);
         fn_8033F820(s, 0xf, 0xf, 0xc, A);
         fn_8033F860(s, 7, 7, 7, stage);
@@ -1582,7 +1570,7 @@ void K3D_material_WiiMultiTex::EndLevel() {
     }
 }
 
-// NONMATCHING: 98.8% register allocation only (target keeps the constants 4/1 in r31 and the fog colour in r28; ours swaps them) and the fog argument load order
+// NONMATCHING: 98.8% register allocation only (target keeps the constants 4/1 in r31 and the fog colour in r28; ours swaps them) and the fog argument load order; logic verified
 // Inline helper (no symbol of its own): GX TEV stage count cache at WGL state +0xAA.
 inline __attribute__((always_inline)) void WGL_SetNumTevStages_(unsigned char n) {
     char* R = (char*)lbl_8054E1C8;
