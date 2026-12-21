@@ -67,7 +67,7 @@ void fn_802A5A10(void* p);                           // operator delete
 void fn_804008CC(void* self, long del);              // base destructor of the 0x10-byte object
 void fn_8040085C(void* obj, long size, long a, long b, void* c);
 void fn_803F0E08(void* a, void* b);
-void* fn_80400B98(void);
+void* fn_80400B98(void* pool);
 long __ptmf_test(void* p);
 void* __register_global_object(void* obj, void* dtor, void* chain);
 void fn_803AFBFC();
@@ -86,7 +86,7 @@ extern "C" void* fn_803B0070() { return (void*)&lbl_805404E0; }
 extern "C" void fn_803B007C(RcObj** out, IW* o) {
     RcObj* r;
     if (o->k18()) {
-        if (lbl_805403B0.b8 != 0) r = (RcObj*)fn_80400B98();
+        if (lbl_805403B0.b8 != 0) r = (RcObj*)fn_80400B98(&lbl_805403B0);
         else r = (RcObj*)lbl_8054DA18(0xc, 0);
         if (r) {
             long v30 = o->k17();
@@ -101,7 +101,7 @@ extern "C" void fn_803B007C(RcObj** out, IW* o) {
         *out = r;
         if (r) r->rc++;
     } else {
-        if (lbl_805403B0.b8 != 0) r = (RcObj*)fn_80400B98();
+        if (lbl_805403B0.b8 != 0) r = (RcObj*)fn_80400B98(&lbl_805403B0);
         else r = (RcObj*)lbl_8054DA18(0xc, 0);
         if (r) {
             r->vt = lbl_80497488;
@@ -119,7 +119,7 @@ extern "C" void fn_803B007C(RcObj** out, IW* o) {
 // 0x803B0230: refcounted object factory with a byte at +8 (the value of the object's virtual word)
 extern "C" void fn_803B0230(RcObj** out, IWB* o) {
     RcObj* r;
-    if (lbl_8053F428.b8 != 0) r = (RcObj*)fn_80400B98();
+    if (lbl_8053F428.b8 != 0) r = (RcObj*)fn_80400B98(&lbl_8053F428);
     else r = (RcObj*)lbl_8054DA18(0xc, 0);
     if (r) {
         unsigned char v = o->k18();

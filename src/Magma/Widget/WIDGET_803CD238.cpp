@@ -21,7 +21,7 @@ extern void* (*lbl_8054DA18)(unsigned long, unsigned long);   // allocator hook 
 extern void (*lbl_8054DA1C)(void*);                   // delete hook
 
 extern "C" {
-void fn_803C92AC(void* self);                         // base-class step (no return used)
+void fn_803C92AC(void* self, void* src);                     // base-class step (no return used)
 void fn_803C93AC(void* self);                         // widget refresh
 void fn_803C9168(void* self, long del);               // base destructor
 void* fn_80400B98(void* pool);                        // pool allocator
@@ -76,7 +76,7 @@ extern "C" void fn_803CD31C() {}
 
 // 0x803CD320: self refreshed by a double negation of the source position
 extern "C" void fn_803CD320(MgmWidget* self, MgmWidget* src) {
-    fn_803C92AC(self);
+    fn_803C92AC(self, src);
     struct { PackedPosition restored, negated, result, copy; } tmp;
     tmp.negated.value.x = -src->pos.x;
     tmp.negated.value.y = -src->pos.y;

@@ -44,7 +44,7 @@ void fn_803B7D50(void* p);                         // member ctor (+0x68)
 void fn_803B7DD8(void* p);                         // member ctor (+0x6c)
 void fn_803B7D5C(void* p);                         // member dtor
 void fn_803B7CD4(void* p);                         // member dtor: destroy the tree/node at *p, then *p = 0
-void fn_803B0CF4(void* self);
+void fn_803B0CF4(void* self, void* src);
 void* fn_803B0A14(void* self, long del);           // base-class destructor
 void fn_802A5A10(void* p);                         // operator delete
 long fn_803B7EFC(void* map);
@@ -68,7 +68,7 @@ void fn_803B8120(void* map, unsigned long n, unsigned long flag);
 long fn_803B8544(void* map, unsigned long* key, long* out);
 long fn_803B85DC(void* map, unsigned char* byte, unsigned long n, long* out);
 void fn_803B8058(void* map, long del);
-void* fn_80400B98(void);
+void* fn_80400B98(void* pool);
 void fn_804012E8(void* self, long del);
 void fn_80400E64(void* pool, void* obj);
 long fn_80400FC8(void* pool, void* obj);
@@ -129,7 +129,7 @@ extern "C" W* fn_803B73AC(W* self, short del) {
 
 // 0x803B747C: copy the map of b into a (both maps at +0x68; the iterator loop copies entries)
 extern "C" void fn_803B747C(W* a, W* b) {
-    fn_803B0CF4(a);
+    fn_803B0CF4(a, b);
     if (fn_803B7EFC(b->m68)) {
         fn_803B7EF0(a->m68, b->m68);
         return;
@@ -257,7 +257,7 @@ extern "C" void fn_803B7878(void** out, W* owner, VSrc* src) {
     unsigned long r30 = *p;
     Node8* n;
     unsigned char* g = (unsigned char*)lbl_80540388;
-    if (g[8] != 0) n = (Node8*)fn_80400B98();
+    if (g[8] != 0) n = (Node8*)fn_80400B98(g);
     else n = (Node8*)(*lbl_8054DA18)(0xc, 0);
     if (n) {
         long key = r30;

@@ -27,7 +27,7 @@ extern void (*lbl_8054DA1C)(void*);                // operator delete hook of Ma
 extern "C" {
 void* fn_803C7B8C(void*);                          // base constructor
 void fn_803C7BBC(void*, long);                     // base destructor
-void* fn_803C811C(void*);                          // tail-called helper
+void* fn_803C811C(void*, void*);                          // tail-called helper
 long fn_80400FC8(void*, void*);                    // registry lookup (nonzero = found)
 void fn_80400E64(void*, void*);                    // registry erase
 void fn_804008CC(void*, long);                     // base destructor of the registry object
@@ -49,7 +49,7 @@ extern "C" void* fn_803BA7B4(void* self) {
 }
 
 // 0x803BA7F0: thunk (tail call)
-extern "C" void* fn_803BA7F0(void* a) { return fn_803C811C(a); }
+extern "C" void* fn_803BA7F0(void* a, void* b) { return fn_803C811C(a, b); }
 
 // 0x803BA7F4 / 0x803BA810: virtual forwarding, b->v10(a) (identical code)
 extern "C" void* fn_803BA7F4(void* a, MgmVirt* b) { return b->v10(a); }

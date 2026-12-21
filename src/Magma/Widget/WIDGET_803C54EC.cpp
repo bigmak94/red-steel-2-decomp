@@ -19,7 +19,7 @@ void fn_803B30B0(void* dst, void* src);            // sub-object copy
 void fn_8039A7C4(void* obj, long del);             // owned object destructor
 int fn_80400FC8(void* reg, void* obj);             // registry lookup (nonzero if registered)
 void fn_80400E64(void* reg, void* obj);            // registry removal
-void* fn_803EA060(void* arg);                      // allocation/lookup helper (returns a pointer)
+void* fn_803EA060(void* arg, void* pair);                    // allocation/lookup helper (returns a pointer)
 void fn_803C5BD0(void* self, void* arg1, long arg2);  // widget layout (shared tail, arg1 = override record, arg2 = flag)
 void fn_803D8ABC(void* a, void* b, unsigned short c, signed char* d);
 typedef long (*VFL)(void*);
@@ -129,8 +129,8 @@ extern "C" void fn_803C5708(void* self, void* src) {
 }
 
 // ---- 0x803C57D4: reset (allocator result stored; state word decides which pointer is cleared)
-extern "C" void fn_803C57D4(void* self) {
-    FLD(self, 0x2c, void*) = fn_803EA060(lbl_8054ECB0);
+extern "C" void fn_803C57D4(void* self, void* pair) {
+    FLD(self, 0x2c, void*) = fn_803EA060(lbl_8054ECB0, pair);
     if (!(FLD(self, 0x18, unsigned long) >> 31)) {
         short z = 0;
         FLD(self, 0x1a, short) = z;

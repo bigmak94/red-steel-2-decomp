@@ -83,7 +83,7 @@ extern "C" void fn_803D69A8(void*, long, signed char*);
 extern "C" long fn_803D3C6C(void*, void*, const K&, unsigned char*, long, K&);
 extern "C" void fn_803D3F7C(void*, long);
 extern "C" void fn_803D4084(void*, long);
-extern "C" long fn_803D614C(void);
+extern "C" long fn_803D614C(void* self);
 extern "C" void fn_803D4588(unsigned long*);
 extern "C" long fn_803D7CE8(void*);
 extern "C" unsigned long fn_803DC734(void*);
@@ -96,7 +96,7 @@ extern "C" void fn_803D14E4(void*);
 extern "C" void fn_803D14F0(void*);
 extern "C" void fn_803D6C38(void*);
 extern "C" void fn_803D6BD4(void*);
-extern "C" long fn_803B7814(void);
+extern "C" long fn_803B7814(void* self);
 extern "C" long fn_803D6BF4(void*);
 extern "C" long fn_803D6C0C(void*);
 extern "C" void fn_803D6C4C(void*, void*);
@@ -175,9 +175,9 @@ extern "C" long fn_803D4C30(char*, const K&);
 extern "C" long fn_803D4148(void*, const K&, long);
 extern "C" void fn_803D1558(void*, void*, void*);
 extern "C" void* fn_803D5B5C(void*);
-extern "C" long fn_803CA070(void);
+extern "C" long fn_803CA070(void* self);
 extern "C" void* fn_803CA0D4(void*);
-extern "C" void fn_803B7B5C(void*, long*);
+extern "C" void fn_803B7B5C(void*, long*, void*, long);
 extern "C" long fn_803B7A84(void*, long*);
 extern "C" void fn_803B7F80(void*, long*, long*);
 extern "C" long fn_803D5C30(void*, unsigned long);
@@ -212,8 +212,8 @@ extern "C" long fn_803D4334(void* arg0v, unsigned char* arg1, long arg2, unsigne
             long* it = rng.b;
             while (it != rng.b + rng.n) {
                 VW* tmp = (VW*)*it;
-                tmp->w8();
-                if (fn_803D614C() != 0) {
+                VW* par = tmp->w8();
+                if (fn_803D614C(par) != 0) {
                     if (fn_803D7CE8(tmp) != 0) var_r22 = 1;
                     break;
                 }
@@ -367,12 +367,12 @@ static inline long FindIt(char* self, unsigned long key0) {
 }
 
 // 0x803D49D8: r = fn_803D4C30(self, key); if fn_803D7C98 does not accept r, search the list (FindIt); then fn_803D4148(self, key, r)
-extern "C" void fn_803D49D8(char* self, unsigned char* arg) {
+extern "C" long fn_803D49D8(char* self, unsigned char* arg) {
     long r30 = fn_803D4C30(self, K(*arg));
     if (fn_803D7C98((void*)r30, K(*arg)) == 0) {
         r30 = FindIt(self, *arg);
     }
-    fn_803D4148(self, K(*arg), r30);
+    return fn_803D4148(self, K(*arg), r30);
 }
 
 // 0x803D4AB4: bit loop over the byte at arg: for each set bit i, r = fn_803D4C30(self, i), FindIt when fn_803D7C98 rejects it,
@@ -403,12 +403,12 @@ extern "C" unsigned long fn_803D4AB4(char* self, unsigned char* arg) {
 #pragma dont_inline on
 
 // 0x803D4BE4 / 0x803D4C30: clamp a byte (0xFF -> 8), key = v*5+4, forward to a sub-object call
-extern "C" void fn_803D4BE4(char* self, const K& arg) {
+extern "C" void fn_803D4BE4(char* self, const K& arg, void* p5, long flag) {
     unsigned char v = arg.v;
     unsigned char w = v;
     if (w == 0xFF) w = 8;
     long key = (unsigned char)w * 5 + 4;
-    fn_803B7B5C(self + 0x23C, &key);
+    fn_803B7B5C(self + 0x23C, &key, p5, flag);
 }
 extern "C" long fn_803D4C30(char* self, const K& arg) {
     unsigned char v = arg.v;
@@ -505,7 +505,7 @@ extern "C" void* fn_803D4E00(void* self0, short* arg1, const K& arg2) {
                 VQ* x2 = *(VQ**)(t + 0x14);
                 long v = (x2 != 0) ? x2->f1(r31) : 0;
                 if (v != 0) {
-                    long r28 = fn_803B7814();
+                    long r28 = fn_803B7814((void*)v);
                     P2 p;
                     p.x = 0;
                     p.y = 0;
@@ -531,7 +531,7 @@ extern "C" void* fn_803D4E00(void* self0, short* arg1, const K& arg2) {
 
 // 0x803D4FA4: if (fn_803CA070() == 0 && self->byte+0x58 == 0) add a 2-short offset from fn_803CA0D4(self) into out
 extern "C" void fn_803D4FA4(char* self, short* out) {
-    if (fn_803CA070() == 0 && *(unsigned char*)(self + 0x58) == 0) {
+    if (fn_803CA070(self) == 0 && *(unsigned char*)(self + 0x58) == 0) {
         short* t = (short*)fn_803CA0D4(self);
         short ty = t[2];
         out[0] = (short)(out[0] + t[0]);

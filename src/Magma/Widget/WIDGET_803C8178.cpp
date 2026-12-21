@@ -35,7 +35,7 @@ extern void (*lbl_8054DA1C)(void*);                // operator delete hook
 
 extern "C" {
 void fn_802A5A10(void* p);                         // operator delete
-void* fn_80400B98();                               // singleton object getter
+void* fn_80400B98(void* pool);                           // singleton object getter
 unsigned long fn_8040326C(unsigned long, unsigned long);
 void fn_803EFF80(void* self, long a);
 long fn_80400FC8(void* self, void* obj);
@@ -65,7 +65,7 @@ extern "C" void* fn_803C81D8() { return lbl_80542300; }
 extern "C" void fn_803C81E4(void** out, unsigned char* src) {
     void* o;
     if (lbl_8053F428[8] != 0) {
-        o = fn_80400B98();
+        o = fn_80400B98(lbl_8053F428);
     } else {
         o = lbl_8054DA18(0xc, 0);
     }
@@ -92,7 +92,7 @@ extern "C" void fn_803C82A0(void** out, IRectSrc* src) {
     src->GetRect(tmp);
     void* o;
     if (lbl_805424F0[8] != 0) {
-        o = fn_80400B98();
+        o = fn_80400B98(lbl_805424F0);
     } else {
         o = lbl_8054DA18(0x10, 0);
     }
@@ -196,7 +196,7 @@ extern "C" void fn_803C8608(void* self, void* src) {
 extern "C" void fn_803C8638(void** out, short* src) {
     void* o;
     if (lbl_805424F0[8] != 0) {
-        o = fn_80400B98();
+        o = fn_80400B98(lbl_805424F0);
     } else {
         o = lbl_8054DA18(0x10, 0);
     }

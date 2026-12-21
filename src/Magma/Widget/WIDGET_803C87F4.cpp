@@ -53,7 +53,7 @@ void fn_804008CC(void* self, long del);            // base destructor of the fn_
 void fn_80402030(void*);                           // per-level registration step
 void fn_802A5A10(void* p);                         // operator delete
 void fn_8040085C(void* obj, long a, long b, long c, char* name);
-void* fn_80400B98();
+void* fn_80400B98(void* pool);
 void fn_803F0E08(void* table, void* entry);
 int __ptmf_test(void*);
 void* __register_global_object(void* obj, void* dtor, void* chain);
@@ -263,7 +263,7 @@ extern "C" void* fn_803C8F20() { return 0; }
 extern "C" void fn_803C8F28() {
     void* o;
     if (lbl_805424F0[8] != 0) {
-        o = fn_80400B98();
+        o = fn_80400B98(lbl_805424F0);
     } else {
         o = lbl_8054DA18(0x10, 0);
     }

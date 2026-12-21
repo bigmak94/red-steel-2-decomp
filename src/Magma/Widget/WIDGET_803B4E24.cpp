@@ -56,7 +56,7 @@ extern char lbl_80540B38[0x78];                   // static manager object (cons
 extern void* lbl_8054ECD4;                        // registrar object (vptr only), static
 
 extern "C" {
-void fn_803B44C0();
+void fn_803B44C0(void* self, void* src);
 void fn_803B0A14(void* self, long del);            // base-class deleting destructor
 void fn_804008CC(void* self, long del);            // base-class deleting destructor
 long fn_80400FC8(void* obj, void* self);
@@ -77,7 +77,7 @@ void* fn_803B523C(void* self, short del);
 extern "C" unsigned long fn_803B4E24() { return lbl_80551020; }
 
 // 0x803B4E2C: tail call to the base class function
-extern "C" void fn_803B4E2C() { fn_803B44C0(); }
+extern "C" void fn_803B4E2C(void* self, void* src) { fn_803B44C0(self, src); }
 
 // 0x803B4E30 / 0x803B4E50: virtual dispatch on the second argument (slot 16), first argument passed through
 extern "C" void fn_803B4E30(void* a, MgmObj* b) { b->v16(a); }

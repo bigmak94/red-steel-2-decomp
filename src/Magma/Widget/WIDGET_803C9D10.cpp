@@ -43,7 +43,7 @@ void fn_803AE0CC(void* p);
 void fn_803CAC54(void* p, long n);
 void fn_803D93E0(Obj* item, long n);
 long fn_803D9310(Obj* item, Key* key);
-void fn_804044E4(Key* key);
+void fn_804044E4(Key* key, char* name);
 void fn_803C9A00(Obj* src, short* rect, long n);
 void* fn_80400B98(void* singleton);
 void fn_803A283C(void* items, long n);
@@ -119,9 +119,9 @@ extern "C" Obj* fn_803C9F28(Obj* self, Key* key) {
 // 0x803C9F64: first item whose id equals a Key built by fn_804044E4, or 0
 #pragma push
 #pragma function_align 4
-extern "C" Obj* fn_803C9F64(Obj* self) {
+extern "C" Obj* fn_803C9F64(Obj* self, char* name) {
     Key k;
-    fn_804044E4(&k);
+    fn_804044E4(&k, name);
     Obj** end;
     unsigned long id;
     Obj** p;
@@ -136,9 +136,9 @@ extern "C" Obj* fn_803C9F64(Obj* self) {
 #pragma pop
 
 // 0x803C9FD0: first item for which fn_803D9310(item, key) is nonzero (returns that value), else 0
-extern "C" long fn_803C9FD0(Obj* self) {
+extern "C" long fn_803C9FD0(Obj* self, char* name) {
     Key k;
-    fn_804044E4(&k);
+    fn_804044E4(&k, name);
     for (Obj** p = self->items; p != self->items + self->count; p++) {
         Key t = k;
         long r = fn_803D9310(*p, &t);

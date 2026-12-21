@@ -103,7 +103,7 @@ extern long lbl_80551190;
 extern Vt* lbl_8054EB10;
 
 extern "C" {
-long fn_803C9DA0();
+long fn_803C9DA0(void* self, void* x);
 void fn_803A0DE0(void* self, long del);                  // base destructor (5-level chain inlined by the callers)
 void fn_802A5A10(void* p);                               // operator delete
 void fn_803A1278(void* v, long n, unsigned char* al);
@@ -115,7 +115,7 @@ void fn_803D14F0(void* p);
 void fn_803D6810(void* list, void* src, unsigned char* al);
 void fn_803D6AB4(void* sub, long v);
 void fn_803D6A10(void* p, long del);
-void* fn_803D5B5C();
+void* fn_803D5B5C(void* self);
 unsigned long fn_803DC734(void* p);
 long fn_803E812C(void* mgr, K* key);
 long fn_803D49D8(void* owner, K* key);
@@ -190,7 +190,7 @@ extern "C" long fn_803D3874(long a) {
 
 // 0x803D38AC: sets the sub-object and runs the entry update for the key
 extern "C" long fn_803D38AC(Owner* self, Vt* p) {
-    if (fn_803C9DA0() != 0) {
+    if (fn_803C9DA0(self, p) != 0) {
         p = p ? (Vt*)p->v1(lbl_80551190) : 0;
         if (p) {
             fn_803D6AB4((char*)self + 0x23C, (long)p);
@@ -203,7 +203,7 @@ extern "C" long fn_803D38AC(Owner* self, Vt* p) {
 
 // 0x803D3944: updates the entries that match the key
 extern "C" void fn_803D3944(Owner* self, long key) {
-    void* r30 = fn_803D5B5C();
+    void* r30 = fn_803D5B5C(self);
     void* r29 = lbl_8054EB10->v9();
     for (unsigned long i = 0; i < 8; i++) {
         K k;

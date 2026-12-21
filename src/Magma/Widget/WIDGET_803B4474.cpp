@@ -69,7 +69,7 @@ struct MgmRes {                                     // result of the p2C lookup
 
 extern "C" {
 void fn_803B3C84(void* self);                       // base constructor
-void fn_803B3CE4(void* self);                       // base method (tail-called by fn_803B44C0)
+void fn_803B3CE4(void* self, void* src);                   // base method (tail-called by fn_803B44C0)
 long fn_803B3FCC(void* self, long start, long count, long flags);
 void fn_803C7FE8(void* self);
 void fn_803C7FF0(void* self);
@@ -96,7 +96,7 @@ extern "C" MgmWidget* fn_803B447C(MgmWidget* self) {
 }
 
 // 0x803B44C0: tail call of the base method
-extern "C" void fn_803B44C0(void* self) { fn_803B3CE4(self); }
+extern "C" void fn_803B44C0(void* self, void* src) { fn_803B3CE4(self, src); }
 
 // 0x803B44C4: (a, b) -> b->v15(a)
 extern "C" void fn_803B44C4(void* a, Iface* b) { b->v15(a); }

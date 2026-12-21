@@ -24,7 +24,7 @@ void fn_8039A7C4(MgmStr* s, long del);
 void fn_803C5648(void* self, long del);
 long fn_80400FC8(void* table, void* obj);
 void fn_80400E64(void* table, void* obj);
-void fn_803C5708(void* self);
+void fn_803C5708(void* self, void* src);
 }
 extern void* lbl_805510C0;
 extern char lbl_8049A408[], lbl_8049A250[], lbl_8049A340[];
@@ -38,12 +38,22 @@ struct Owner { char pad0[0x10]; unsigned long mgr; };
 #define MGR_OF(w) ((void*)((Owner*)(w)->owner)->mgr)
 struct Callee { virtual void v0(); virtual void v1(void* a, void* b); };
 extern "C" {
+// defined as (font, size): the matching build keeps the float first (same registers on PowerPC)
+#ifdef RS2_NATIVE
+float fn_80404684(void* mgr, float f);
+float fn_8040479C(void* mgr, float f, short s);
+#define FONT_SCALE(mgr, f) fn_80404684(mgr, f)
+#define FONT_SPACE(mgr, f, s) fn_8040479C(mgr, f, s)
+#else
 float fn_80404684(float f, void* mgr);
 float fn_8040479C(float f, void* mgr, short s);
+#define FONT_SCALE(mgr, f) fn_80404684(f, mgr)
+#define FONT_SPACE(mgr, f, s) fn_8040479C(f, mgr, s)
+#endif
 void fn_80404918(void* p);
 void fn_80404890(void* p);
 void fn_803C3020(Widget* self, OutRec* out, WidgetData* z);
-long fn_803C3F04(Widget* self, MgmStr* out, void* mgr, float f);
+long fn_803C3F04(Widget* self, MgmStr* out, void* mgr, float f, float f2);
 void fn_80404CF0(MgmStr* out, void* mgr, float f1, float f2, short a, short* p, short b);
 long fn_80405708(void* mgr, short s);
 long fn_804058C8(long n);
@@ -92,7 +102,7 @@ extern "C" Widget* fn_803C2CB8(Widget* self, short del) {
 extern "C" void fn_803C2D4C(Widget* d, Widget* s) {
     Widget* dst; Widget* src;
     dst = d; src = s;
-    fn_803C5708(dst);
+    fn_803C5708(dst, src);
     dst->owner = src->owner;
     dst->f50.a = src->f50.a;
     dst->f50.b = src->f50.b;
@@ -122,8 +132,8 @@ extern "C" void fn_803C2E2C(Widget* self, MgmStr* arg1, short arg2) {
     Color spC, sp8;
     void* mgr = *(void**)((char*)self->owner + 0x10);
     WidgetData* d = self->data;
-    float f31 = fn_80404684(d->f40, mgr);
-    float f30 = fn_8040479C(d->f40, mgr, d->s3E);
+    float f31 = FONT_SCALE(mgr, d->f40);
+    float f30 = FONT_SPACE(mgr, d->f40, d->s3E);
     spC.v = d->w10;
     fn_80404918(&spC);
     sp8.v = (unsigned long)-1;
@@ -169,7 +179,7 @@ extern "C" short fn_803C30AC(Widget* self, long n, void* z) {
 
 struct Out2 { unsigned long w0, w4; };
 extern "C" {
-void fn_8039A714(void* s);
+void fn_8039A714(void* s, const void* src);
 void fn_804049E4(void* a, void* mgr, void* o, void* va, void* vb, long wx, long bit, short r10, short x9, long sp1a, long i, short sum);
 short fn_80404B90(void* tab, short a, short b, long c);
 long fn_80404BE8(void* s, short a, long b, long c, short d, short e, short f, long g, unsigned char* flag);
@@ -193,8 +203,8 @@ inline long MgmLen(MgmStr* s) {
 extern "C" short fn_803C3158(Widget* self, MgmStr* out) {
     WidgetData* d = self->data;
     long r31 = WLineH(self, d->f40);
-    float f31 = fn_80404684(d->f40, MGR_OF(self));
-    float f30 = fn_8040479C(d->f40, MGR_OF(self), d->s3E);
+    float f31 = FONT_SCALE(MGR_OF(self), d->f40);
+    float f30 = FONT_SPACE(MGR_OF(self), d->f40, d->s3E);
     short r27 = (short)(d->s3C - (long)d->f40);
     long fc = self->f38.fc;
     short sp8 = 0;
@@ -203,7 +213,7 @@ extern "C" short fn_803C3158(Widget* self, MgmStr* out) {
         fn_80404CF0(out, MGR_OF(self), f31, f30, (short)(d->s26 - d->s24), &sp8, len);
         return (short)(r31 + r27);
     }
-    long t = fn_803C3F04(self, out, MGR_OF(self), f31);
+    long t = fn_803C3F04(self, out, MGR_OF(self), f31, f30);
     return (short)(t * (r31 + r27));
 }
 extern "C" long fn_803C32A4(Widget* self) {
@@ -218,8 +228,8 @@ extern "C" void fn_803C32CC(Widget* self, MgmStr* arg1) {
     Color spC, sp8;
     void* mgr = *(void**)((char*)self->owner + 0x10);
     WidgetData* d = self->data;
-    float f31 = fn_80404684(d->f40, mgr);
-    float f30 = fn_8040479C(d->f40, mgr, d->s3E);
+    float f31 = FONT_SCALE(mgr, d->f40);
+    float f30 = FONT_SPACE(mgr, d->f40, d->s3E);
     spC.v = d->w10;
     fn_80404918(&spC);
     sp8.v = (unsigned long)-1;
@@ -244,7 +254,7 @@ extern "C" void fn_803C35F8(Widget* self, MgmStr* a, void* o0, void* mgr, float 
     WidgetData* d = self->data;
     MgmStr s;
     Q24 q;
-    fn_8039A714(&s);
+    fn_8039A714(&s, a);
     q.a = -1; q.b = -1; q.c = 0; q.d = 0; q.e = 0;
     short len = (short)MgmLen(a);
     short sp20 = 0;
@@ -288,7 +298,7 @@ extern "C" void fn_803C35F8(Widget* self, MgmStr* a, void* o0, void* mgr, float 
 extern "C" void fn_803C3968(Widget* self, MgmStr* a, void* o0, void* mgr, float f1, float f2, void* va, void* vb, short a9) {
     WidgetData* d = self->data;
     MgmStr s;
-    fn_8039A714(&s);
+    fn_8039A714(&s, a);
     short sp20 = 0;
     short len = (short)MgmLen(a);
     short sp1E = 0, sp1C = 0, sp1A = 0;

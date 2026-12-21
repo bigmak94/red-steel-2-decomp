@@ -31,7 +31,7 @@ struct VPt {
 
 
 struct RefObj { void* vptr; long count; long value; };
-extern "C" void* fn_80400B98();
+extern "C" void* fn_80400B98(void* pool);
 extern char lbl_8053F310[], lbl_8053F2F4[], lbl_8053F444[], lbl_8053F428[];
 extern char lbl_804971F8[], lbl_804971C4[], lbl_80497434[], lbl_80497400[];
 extern char lbl_80497488[], lbl_8049C9E0[];
@@ -471,7 +471,7 @@ extern "C" void* fn_803C098C() { return lbl_80541820; }
 // 0x803C0998: lbl_8053F310-pool ref object with vtable lbl_804971F8, value from arg1+0x10C
 extern "C" void fn_803C0998(void** out, void* arg1) {
     RefObj* r;
-    if (*(unsigned char*)(lbl_8053F310 + 8) != 0) r = (RefObj*)fn_80400B98();
+    if (*(unsigned char*)(lbl_8053F310 + 8) != 0) r = (RefObj*)fn_80400B98(lbl_8053F310);
     else r = (RefObj*)lbl_8054DA18(0xC, 0);
     if (r) {
         long v_ = W_L(arg1, 0x10C);
@@ -488,7 +488,7 @@ extern "C" void fn_803C0998(void** out, void* arg1) {
 // 0x803C0A50: lbl_8053F2F4-pool ref object with vtable lbl_804971C4, value from arg1+0x18
 extern "C" void fn_803C0A50(void** out, void* arg1) {
     RefObj* r;
-    if (*(unsigned char*)(lbl_8053F2F4 + 8) != 0) r = (RefObj*)fn_80400B98();
+    if (*(unsigned char*)(lbl_8053F2F4 + 8) != 0) r = (RefObj*)fn_80400B98(lbl_8053F2F4);
     else r = (RefObj*)lbl_8054DA18(0xC, 0);
     if (r) {
         long v_ = W_L(arg1, 0x18);
@@ -505,7 +505,7 @@ extern "C" void fn_803C0A50(void** out, void* arg1) {
 // 0x803C0B08: lbl_8053F444-pool ref object with vtable lbl_80497434, value from arg1+0x20
 extern "C" void fn_803C0B08(void** out, void* arg1) {
     RefObj* r;
-    if (*(unsigned char*)(lbl_8053F444 + 8) != 0) r = (RefObj*)fn_80400B98();
+    if (*(unsigned char*)(lbl_8053F444 + 8) != 0) r = (RefObj*)fn_80400B98(lbl_8053F444);
     else r = (RefObj*)lbl_8054DA18(0xC, 0);
     if (r) {
         long v_ = W_L(arg1, 0x20);
@@ -522,7 +522,7 @@ extern "C" void fn_803C0B08(void** out, void* arg1) {
 // 0x803C0BC0: lbl_8053F444-pool ref object with vtable lbl_80497434, value from arg1+0xD0
 extern "C" void fn_803C0BC0(void** out, void* arg1) {
     RefObj* r;
-    if (*(unsigned char*)(lbl_8053F444 + 8) != 0) r = (RefObj*)fn_80400B98();
+    if (*(unsigned char*)(lbl_8053F444 + 8) != 0) r = (RefObj*)fn_80400B98(lbl_8053F444);
     else r = (RefObj*)lbl_8054DA18(0xC, 0);
     if (r) {
         long v_ = W_L(arg1, 0xD0);
@@ -539,7 +539,7 @@ extern "C" void fn_803C0BC0(void** out, void* arg1) {
 // 0x803C0C78: lbl_8053F444-pool ref object with vtable lbl_80497434, value from arg1+0xD4
 extern "C" void fn_803C0C78(void** out, void* arg1) {
     RefObj* r;
-    if (*(unsigned char*)(lbl_8053F444 + 8) != 0) r = (RefObj*)fn_80400B98();
+    if (*(unsigned char*)(lbl_8053F444 + 8) != 0) r = (RefObj*)fn_80400B98(lbl_8053F444);
     else r = (RefObj*)lbl_8054DA18(0xC, 0);
     if (r) {
         long v_ = W_L(arg1, 0xD4);
@@ -556,7 +556,7 @@ extern "C" void fn_803C0C78(void** out, void* arg1) {
 // 0x803C0D30: lbl_8053F428-pool ref object with vtable lbl_80497400, value from arg1+0x1C
 extern "C" void fn_803C0D30(void** out, void* arg1) {
     RefObj* r;
-    if (*(unsigned char*)(lbl_8053F428 + 8) != 0) r = (RefObj*)fn_80400B98();
+    if (*(unsigned char*)(lbl_8053F428 + 8) != 0) r = (RefObj*)fn_80400B98(lbl_8053F428);
     else r = (RefObj*)lbl_8054DA18(0xC, 0);
     if (r) {
         unsigned char v_ = (unsigned char)((W_UC(arg1, 0x1C) >> 7) & 1);

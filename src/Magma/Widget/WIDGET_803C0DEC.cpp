@@ -30,7 +30,7 @@ extern F8 lbl_805510A0;                                         // float at +4 i
 }
 
 extern "C" {
-void* fn_80400B98(void);                        // alternative allocator (gate on)
+void* fn_80400B98(void* pool);                       // alternative allocator (gate on)
 void fn_803BCB04(void* self, void* a, void* b);
 void fn_803BCE34(void* self, float v);
 void fn_803A8F74(void* self, void* a, void* b);
@@ -40,7 +40,7 @@ void fn_803A8FF4(void* self, void* a);
 // 0x803C0DEC: refcounted object, float field computed from src+0xD8
 extern "C" void fn_803C0DEC(void** out, void* src) {
     void* obj;
-    if (lbl_8053F2A0.on) obj = fn_80400B98();
+    if (lbl_8053F2A0.on) obj = fn_80400B98(&lbl_8053F2A0);
     else obj = lbl_8054DA18(0xc, 0);
     if (obj) {
         float f = (float)(int)(lbl_805510A0.b + AT(float, src, 0xd8));
@@ -57,7 +57,7 @@ extern "C" void fn_803C0DEC(void** out, void* src) {
 // 0x803C0ED8: refcounted object, field 8 = src+0x5C
 extern "C" void fn_803C0ED8(void** out, void* src) {
     void* obj;
-    if (lbl_80540388.on) obj = fn_80400B98();
+    if (lbl_80540388.on) obj = fn_80400B98(&lbl_80540388);
     else obj = lbl_8054DA18(0xc, 0);
     if (obj) {
         void* p8 = AT(void*, src, 0x5c);
@@ -74,7 +74,7 @@ extern "C" void fn_803C0ED8(void** out, void* src) {
 // 0x803C0F90: refcounted object, field 8 = virtual slot 0 of src+0x58
 extern "C" void fn_803C0F90(void** out, void* src) {
     void* obj;
-    if (lbl_8053F3B8.on) obj = fn_80400B98();
+    if (lbl_8053F3B8.on) obj = fn_80400B98(&lbl_8053F3B8);
     else obj = lbl_8054DA18(0xc, 0);
     if (obj) {
         void* sub = AT(void*, src, 0x58);
@@ -92,7 +92,7 @@ extern "C" void fn_803C0F90(void** out, void* src) {
 // 0x803C1068: refcounted object, field 8 = src+0x78
 extern "C" void fn_803C1068(void** out, void* src) {
     void* obj;
-    if (lbl_80540388.on) obj = fn_80400B98();
+    if (lbl_80540388.on) obj = fn_80400B98(&lbl_80540388);
     else obj = lbl_8054DA18(0xc, 0);
     if (obj) {
         void* p8 = AT(void*, src, 0x78);
@@ -109,7 +109,7 @@ extern "C" void fn_803C1068(void** out, void* src) {
 // 0x803C1120: refcounted object, field 8 = virtual slot 0 of src+0x74
 extern "C" void fn_803C1120(void** out, void* src) {
     void* obj;
-    if (lbl_8053F3B8.on) obj = fn_80400B98();
+    if (lbl_8053F3B8.on) obj = fn_80400B98(&lbl_8053F3B8);
     else obj = lbl_8054DA18(0xc, 0);
     if (obj) {
         void* sub = AT(void*, src, 0x74);
@@ -127,7 +127,7 @@ extern "C" void fn_803C1120(void** out, void* src) {
 // 0x803C11F8: refcounted object, field 8 = src+0x94
 extern "C" void fn_803C11F8(void** out, void* src) {
     void* obj;
-    if (lbl_80540388.on) obj = fn_80400B98();
+    if (lbl_80540388.on) obj = fn_80400B98(&lbl_80540388);
     else obj = lbl_8054DA18(0xc, 0);
     if (obj) {
         void* p8 = AT(void*, src, 0x94);
@@ -144,7 +144,7 @@ extern "C" void fn_803C11F8(void** out, void* src) {
 // 0x803C12B0: refcounted object, field 8 = virtual slot 0 of src+0x90
 extern "C" void fn_803C12B0(void** out, void* src) {
     void* obj;
-    if (lbl_8053F3B8.on) obj = fn_80400B98();
+    if (lbl_8053F3B8.on) obj = fn_80400B98(&lbl_8053F3B8);
     else obj = lbl_8054DA18(0xc, 0);
     if (obj) {
         void* sub = AT(void*, src, 0x90);
@@ -162,7 +162,7 @@ extern "C" void fn_803C12B0(void** out, void* src) {
 // 0x803C1388: refcounted object, field 8 = src+0xB0
 extern "C" void fn_803C1388(void** out, void* src) {
     void* obj;
-    if (lbl_80540388.on) obj = fn_80400B98();
+    if (lbl_80540388.on) obj = fn_80400B98(&lbl_80540388);
     else obj = lbl_8054DA18(0xc, 0);
     if (obj) {
         void* p8 = AT(void*, src, 0xb0);
@@ -179,7 +179,7 @@ extern "C" void fn_803C1388(void** out, void* src) {
 // 0x803C1440: refcounted object, field 8 = virtual slot 0 of src+0xAC
 extern "C" void fn_803C1440(void** out, void* src) {
     void* obj;
-    if (lbl_8053F3B8.on) obj = fn_80400B98();
+    if (lbl_8053F3B8.on) obj = fn_80400B98(&lbl_8053F3B8);
     else obj = lbl_8054DA18(0xc, 0);
     if (obj) {
         void* sub = AT(void*, src, 0xac);

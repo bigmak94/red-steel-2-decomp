@@ -89,7 +89,7 @@ extern void* (*lbl_8054DA18)(unsigned long, long);   // Magma new hook
 
 extern "C" {
 void fn_803C9040(void*);
-void fn_803C92AC(void*);
+void fn_803C92AC(void*, void*);
 void fn_803A0C0C(void*, void*, unsigned char*);
 void fn_803A0DE0(void*, long);
 void fn_803C97D8(void*, unsigned long, unsigned long);
@@ -174,7 +174,7 @@ extern "C" void fn_803CB9DC() {}
 extern "C" void fn_803CB9E0(void* self, void* other) {
     MgmW* a = (MgmW*)self;
     MgmW* b = (MgmW*)other;
-    fn_803C92AC(self);
+    fn_803C92AC(self, other);
     if (&a->vec != &b->vec) {
         unsigned long* first = b->vec.data;
         unsigned long* last = b->vec.data + b->vec.size;
