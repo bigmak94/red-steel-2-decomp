@@ -256,7 +256,7 @@ extern "C" void MTH_Matrix44Vec3Transform__FP14MTH_tt_Vector3PC15MTH_tt_Matrix44
 extern "C" void MTH_Vec3AddScale__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3f(
     MTH_tt_Vector3* d, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b, float s);
 
-// NONMATCHING: 95.8% register allocation of the record loop pointers (logic verified)
+// NONMATCHING: 97.7% scheduling of the first pow() call's argument setup and the placement of the hoisted &sp8 (logic verified)
 // Profiler_UpdateMecanic(dt): per-frame motion of the profiler mesh points. The three per-axis decay factors
 // are pow(1 - v30.axis, dt * 60); gravity (skid+0x2C) is added to vel.z; the list at skid+0x88 says which
 // records are live (non-zero entries walk the point block at skid+0x74 with 0x48 stride).
@@ -565,7 +565,7 @@ void TRG::Profiler_CopyVarsToEditProfils(unsigned long which) {
     Profiler_SendtoGenerator();
 }
 
-// NONMATCHING: 98.8% register allocation (the kind parameter gets r25 instead of r31; logic verified)
+// NONMATCHING: 98.9% register allocation (the kind parameter gets r25 instead of r31; logic verified)
 // Ring of profiler points (16-byte records at skid+0x134): index, next index, and the ring's running parameter.
 struct TRG_Ring_ { long a; long b; float c; float d; };
 extern "C" void MTH_Vec3Add__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(
@@ -754,7 +754,7 @@ done:
 extern "C" void fn_80015FD4(MTH_tt_Vector3* d, const MTH_tt_Vector3* s, float k);     // d = s * k
 extern "C" void fn_80010CE0(MTH_tt_Vector3* d, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);   // d = a - b
 
-// NONMATCHING: 98.3% register allocation (size temporaries and the kind parameter; logic verified)
+// NONMATCHING: 98.3% register allocation (the oldN*0x48 temporary and the kind parameter get other saved registers; logic verified)
 // Profiler_CreateLineProfil(kind): a straight profile of u18 points along the mode direction (skid+0x2C
 // or the matrix rows at +0x40/+0x50/+0x60), spaced by skid+0x10 * index and centred by skid+0x10 * uEC / 2.
 // The point records are appended to the edit profile when kind != 0, as in CreateCircleProfil.
