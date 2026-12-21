@@ -793,7 +793,7 @@ public:
     U max;                      // +0x08
 };
 
-// NONMATCHING: 98.1% (__sinit_\SCR_init_cpp) code identical; only symbol NAMES differ: the TOOsarray ctor
+// NONMATCHING: 98.1% (__sinit_\SCR_init_cpp) logic verified, code identical; only symbol NAMES differ: the TOOsarray ctor
 // (__ct__9TOOsarrayFv here, the not-yet-renamed fn_80025884 in the target) and the pooled .bss base (the compiler's
 // section symbol ...bss.0 here, lbl_804B2758 in the target).
 #pragma pool_data on

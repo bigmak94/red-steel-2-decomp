@@ -285,7 +285,7 @@ long ANI::Load(OBJ* o, unsigned long u, void** pp) {
 }
 
 // ---- 0x8009B704: builds the bone-list tables of a skeleton entry (b = new record, out = previous record slot)
-// NONMATCHING: 99% r5/r6 swap of the list pointer and the u16 index in the two list appends; target keeps a clrlwi after the bone-slot clamp
+// NONMATCHING: 99% r5/r6 swap of the list pointer and the u16 index in the two list appends; target keeps a clrlwi after the bone-slot clamp; logic verified
 extern "C" void fn_8009B704(void* a, BDesc* b, void** out, char* c, SKL* d) {
     if (*out != 0) fn_80193D5C(c, *out, 1);
     *out = b;

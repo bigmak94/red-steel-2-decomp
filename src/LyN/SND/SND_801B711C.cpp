@@ -92,25 +92,25 @@ extern "C" void fn_801B7610(SLib* self, long force);
 extern "C" void fn_801B74E4(SLib* self);
 extern "C" void fn_801E94E4(SLib* self);
 extern "C" float fn_800279B0();
-extern "C" unsigned long long OSGetTime();
+extern "C" long long OSGetTime();
 extern char lbl_804A807C[0x480];
 extern long lbl_8054E00C;
 extern void* lbl_8054E008;
 extern long lbl_8054E010;
 extern long lbl_8054D1B8;
-extern unsigned long long lbl_8054DFE8;   // OSTime of the previous update (two 32-bit halves in the symbol table)
+extern long long lbl_8054DFE8;            // OSTime of the previous update (two 32-bit halves in the symbol table)
 extern double lbl_8054DBD0;
 extern float lbl_8054DBB8;
 
 // SND instance pass: time delta, per-instance state update over the three tables, then sort, list and free passes.
-// EQUIVALENT: only the u64->double helper differs by name (the target calls fn_802A67C8, we emit __cvt_ull_dbl).
+// EQUIVALENT: only the s64->double helper differs by name (the target calls fn_802A67C8, we emit __cvt_sll_dbl).
 extern "C" void fn_801B711C(SLib* self, unsigned long mode) {
-    unsigned long long t = OSGetTime();
+    long long t = OSGetTime();
     if (lbl_8054D1B8 != 0) {
         lbl_8054D1B8 = 0;
         self->x9d4 = 0.016666668f;
     } else {
-        unsigned long long diff = t - lbl_8054DFE8;
+        long long diff = t - lbl_8054DFE8;
         self->x9d4 = (float)(lbl_8054DBD0 * (double)diff);
     }
     lbl_8054DFE8 = t;

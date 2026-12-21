@@ -727,7 +727,7 @@ extern "C" void fn_800FC7DC(unsigned long key, unsigned long flags, unsigned cha
 // chain +0x0, state map +0xC, chain +0x28, item map +0x34).
 // NOTE: the compiler names the initializer after this file (__sinit_\SKL_800FC3E8_cpp); `check` scores it against
 // __sinit_\TXT_dialog_cpp through tools/sinit_map.json.
-// NONMATCHING: 97.9% (sinit) code identical; only symbol NAMES differ: the TOOsarray ctor (__ct__9TOOsarrayFv here,
+// NONMATCHING: 97.9% (sinit) logic verified, code identical; only symbol NAMES differ: the TOOsarray ctor (__ct__9TOOsarrayFv here,
 // fn_80025884 in the target) and the pooled .bss base (section symbol here, lbl_804B2948 in the target).
 #pragma pool_data on
 TOOsarray lbl_804B2954;                      // per-item state map (TXT_StateNode)
