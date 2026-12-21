@@ -396,10 +396,15 @@ void PAR::K3D_LinkElementSubsystem() {
     }
 }
 
-// NONMATCHING: 96.8% the u8 id parameter is compared in r0 and copied to r29 (target: clrlwi r29 then beq/b around the free-id search); logic verified
 // ---- 0x800C5E38: PAR::po_SubSystem_Create(unsigned long, unsigned char)
+// id 0xFF = pick the lowest free id (1..0xFE) among the existing subsystems. The (redundant looking) masked copy of
+// the parameter into `v` on both paths is what gives the target's `clrlwi r29,r5,24` + beq/b block layout.
 PAR_subsystem* PAR::po_SubSystem_Create(unsigned long idx, unsigned char id) {
-    if (id == 0xff) {
+    unsigned char v;
+    v = id & 0xff;
+    if (v != 0xff) {
+        v = id & 0xff;
+    } else {
         char used[0x100];
         memset(used, 0, 0x100);
         for (unsigned long i = 0; i < count; i++) {
@@ -407,8 +412,8 @@ PAR_subsystem* PAR::po_SubSystem_Create(unsigned long idx, unsigned char id) {
                 used[((PAR_subsystem*)table[i])->id1B4] = 1;
             }
         }
-        for (id = 1; id < 0xff; id++) {
-            if (used[id] == 0) {
+        for (v = 1; v < 0xff; v++) {
+            if (used[v] == 0) {
                 break;
             }
         }
@@ -418,7 +423,7 @@ PAR_subsystem* PAR::po_SubSystem_Create(unsigned long idx, unsigned char id) {
         s = (PAR_subsystem*)__ct__13PAR_subsystemFP3PAR(s, this);
     }
     table[idx] = s;
-    ((PAR_subsystem*)table[idx])->id1B4 = id;
+    ((PAR_subsystem*)table[idx])->id1B4 = v;
     ((PAR_V_*)this)->v64();
     FullUpdateGraphicInstances__3MDFFv(this);
     return (PAR_subsystem*)table[idx];

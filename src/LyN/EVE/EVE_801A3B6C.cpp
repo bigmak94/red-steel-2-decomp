@@ -546,7 +546,6 @@ void SetOrientSpeed(unsigned long mode, MTH_tt_Vector3* v, MTH_tt_Matrix44* m) {
 }
 
 // ---- 0x801A48E4: SetRotateAngle(unsigned long, float, float, float, float, float, float, MTH_tt_Matrix44*)
-// NONMATCHING: 92.8% instruction scheduling of the 3x3 products differs (same operations; logic verified)
 // Three rotation angles A, B, C (f1..f3, scaled by 2*pi and reduced by OptCosSin_0_2pi) with a mode bit each
 // (0x200, 0x400, 0x800; unset = identity cos 1 / sin 0); D, E, F (f4..f6) are the scale factors of the 3x3 part.
 extern "C" float fn_800ECD38(float x, float two_pi);
@@ -567,15 +566,15 @@ void SetRotateAngle(unsigned long mode, float fa, float fb, float fc, float fd, 
     cC = (mode & 0x800) ? o1 : lbl_8054F078;
     sC = (mode & 0x800) ? o2 : lbl_8054F060;
     float* f = (float*)m;
-    f[4] = fd * (cB * sC);
     f[0] = fd * (cB * cC);
+    f[4] = fd * (cB * sC);
+    f[8] = sB * fd;
     f[1] = fe * (cC * (-sA * sB) - cA * sC);
     f[5] = fe * (sC * (-sA * sB) + cA * cC);
     f[9] = fe * (sA * cB);
-    f[10] = ff * (cA * cB);
-    f[8] = sB * fd;
     f[2] = ff * (cC * (-cA * sB) + sA * sC);
     f[6] = ff * (sC * (-cA * sB) - sA * cC);
+    f[10] = ff * (cA * cB);
 }
 
 // ---- 0x801A4B1C: fn_801A4B1C (unnamed) per-subsystem record writer: 3x4 matrices per particle (stride 0x34),

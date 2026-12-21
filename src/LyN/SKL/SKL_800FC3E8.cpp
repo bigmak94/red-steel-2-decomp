@@ -274,7 +274,6 @@ void TXT::HistoryResetItem(unsigned long key) {
     }
 }
 
-// NONMATCHING: 99% register allocation of the global context reloads
 TXT_DialogCtx* TXT::CreateDialogContext(TXT* src, unsigned long* ids, unsigned long n) {
     if (src == NULL && lbl_8054DE54 != 0) {
         return lbl_8054DE50[0];
@@ -302,10 +301,11 @@ TXT_DialogCtx* TXT::CreateDialogContext(TXT* src, unsigned long* ids, unsigned l
             lbl_8054DE50[lbl_8054DE54]->flag = 1;
         } else {
             unsigned long m = 0;
+            TXT_Group_* g;
             lbl_8054DE50[lbl_8054DE54]->items = (TXT_Group_**)fn_8001CBD8(lbl_804A807C, n * 4);
             for (unsigned long i = 0; i < n; i++) {
                 for (unsigned long j = 0; j < src->gcount; j++) {
-                    TXT_Group_* g = src->groups[j];
+                    g = src->groups[j];
                     if (g->id == ids[i]) {
                         lbl_8054DE50[lbl_8054DE54]->items[m++] = g;
                         break;
@@ -315,17 +315,16 @@ TXT_DialogCtx* TXT::CreateDialogContext(TXT* src, unsigned long* ids, unsigned l
             lbl_8054DE50[lbl_8054DE54]->count = m;
         }
     }
-    long idx = lbl_8054DE54;
-    lbl_8054DE54 = idx + 1;
-    return lbl_8054DE50[idx];
+    return lbl_8054DE50[lbl_8054DE54++];
 }
 
 // fn_800FCB38: release the context that is this pointer (swap-remove from the list).
-// NONMATCHING: 99% list-slot and loop register allocation
 extern "C" void fn_800FCB38(TXT_DialogCtx* ctx) {
     if (ctx->owner != NULL) {
+        TXT_DialogCtx* t;
+        TXT_DialogCtx** list = lbl_8054DE50;
         for (unsigned long i = 0; i < (unsigned long)lbl_8054DE54; i++) {
-            TXT_DialogCtx* t = lbl_8054DE50[i];
+            t = list[i];
             if (t == ctx) {
                 if (t->flag == 0) {
                     fn_800403C4(lbl_804A807C, t->items);
@@ -357,97 +356,114 @@ extern "C" void fn_800FCC00(long idx) {
 }
 
 // fn_800FCCA4: expand n u32 keys (packed at stride 4) into {key, value} pairs (stride 8).
-// NONMATCHING: 99% expansion loop register allocation
 extern "C" unsigned long fn_800FCCA4(TXT* self, void* a1, unsigned long a2, unsigned long* out, unsigned long max) {
-    unsigned long n = fn_800FD4D0(self, a1, a2, out, max);
-    for (unsigned long k = 0; k < n; k++) {
-        unsigned long idx = n - 1 - k;
+    unsigned long* e;
+    unsigned long k;
+    unsigned long* v;
+    unsigned long n;
+    n = fn_800FD4D0(self, a1, a2, out, max);
+    for (unsigned long k1 = 0; k1 < n; k1++) {
+        unsigned long idx = n - 1 - k1;
         out[idx * 2] = out[idx];
     }
-    for (unsigned long k = 0; k < n; k++) {
-        unsigned long* e = out + k * 2;
-        unsigned long* v = (unsigned long*)fn_80025A9C((char*)self + 0x30, e[0], 0);
+    for (k = 0; k < n; k++) {
+        e = out + k * 2;
+        v = (unsigned long*)fn_80025A9C((char*)self + 0x30, e[0], 0);
         e[1] = (v != NULL) ? *v : 0;
     }
     return n;
 }
 
 // fn_800FCD54: choose one of the item's candidate entries (by mode bits) and return its key via out.
-// NONMATCHING: 99.3% register allocation only (result r29 vs r27, loop/type registers permuted); logic verified
+// NONMATCHING: 99.9% register allocation only: the target keeps each branch's loop variables in their own registers (one
+// variable per branch below, found by search); in the 0x400 branch the shared constant 1 and the list count are swapped
 extern "C" long fn_800FCD54(TXT* self, void* ctx, TXT_tt_DialogItem_* it, unsigned long arg3, unsigned long* out) {
-    long r27;
-    void** list;
     unsigned long fl;
-    TXT_State* st;
-    unsigned long i;
-    long cnt;
-    unsigned long cur;
-    unsigned long bit;
-    unsigned char type;
-    unsigned long next;
+    unsigned long i2;
+    long cnt2;
+    TXT_State* st5;
+    unsigned long i1;
+    TXT_State* st4;
+    TXT_State* st3;
+    unsigned long cur5;
+    unsigned long i3;
+    unsigned long i4;
+    long cnt1;
+    unsigned char type6;
+    long cnt4;
+    long cnt3;
+    unsigned long next5;
+    unsigned long cur2;
+    unsigned long i6;
+    unsigned long cur3;
+    TXT_State* st2;
+    unsigned long bit2;
+    unsigned long cur4;
+    void** list;
+    long r27;
     list = NULL;
     r27 = 0;
     fl = it->flags;
     if (fl & 0x20) {
         list = (void**)fn_80040290(lbl_804A807C, it->c9B * 4);
-        for (i = 0, cnt = 0; i < it->c9B; i++) {
-            if (fn_800FD9F0(self, ctx, (TXT_tt_DialogItem_*)it->l2C[i], 1) != 0) {
-                list[cnt++] = it->l2C[i];
+        for (i1 = 0, cnt1 = 0; i1 < it->c9B; i1++) {
+            if (fn_800FD9F0(self, ctx, (TXT_tt_DialogItem_*)it->l2C[i1], 1) != 0) {
+                list[cnt1++] = it->l2C[i1];
             }
         }
-        *out = FIRST_WORD(list[fn_80035C10(0, cnt)]);
+        *out = FIRST_WORD(list[fn_80035C10(0, cnt1)]);
         r27 = 1;
     } else if (fl & 0x40) {
         list = (void**)fn_80040290(lbl_804A807C, it->c9B * 4);
-        st = (TXT_State*)fn_80025A9C(&lbl_804B2954, it->key, 0);
-        cur = (st != NULL) ? st->flags : (unsigned long)-1;
-        for (i = 0, cnt = 0, bit = 1; i < it->c9B; i++, bit *= 2) {
-            if (cur != bit && fn_800FD9F0(self, ctx, (TXT_tt_DialogItem_*)it->l2C[i], 1) != 0) {
-                list[cnt++] = it->l2C[i];
+        st2 = (TXT_State*)fn_80025A9C(&lbl_804B2954, it->key, 0);
+        cur2 = (st2 != NULL) ? st2->flags : (unsigned long)-1;
+        for (i2 = 0, cnt2 = 0, bit2 = 1; i2 < it->c9B; i2++, bit2 *= 2) {
+            if (cur2 != bit2 && fn_800FD9F0(self, ctx, (TXT_tt_DialogItem_*)it->l2C[i2], 1) != 0) {
+                list[cnt2++] = it->l2C[i2];
             }
         }
-        *out = FIRST_WORD(list[fn_80035C10(0, cnt)]);
+        *out = FIRST_WORD(list[fn_80035C10(0, cnt2)]);
         r27 = 1;
     } else if (fl & 0x80) {
         list = (void**)fn_80040290(lbl_804A807C, it->c9B * 4);
-        st = (TXT_State*)fn_80025A9C(&lbl_804B2954, it->key, 0);
-        cur = (st != NULL) ? st->flags : (unsigned long)-1;
-        if (cur == (unsigned long)-1) cur = 0;
-        if (cur == (unsigned long)((1 << it->c9B) - 1)) cur = 0;
-        for (i = 0, cnt = 0; i < it->c9B; i++) {
-            if (((cur & (1 << i)) == 0) && fn_800FD9F0(self, ctx, (TXT_tt_DialogItem_*)it->l2C[i], 1) != 0) {
-                list[cnt++] = it->l2C[i];
+        st3 = (TXT_State*)fn_80025A9C(&lbl_804B2954, it->key, 0);
+        cur3 = (st3 != NULL) ? st3->flags : (unsigned long)-1;
+        if (cur3 == (unsigned long)-1) cur3 = 0;
+        if (cur3 == (unsigned long)((1 << it->c9B) - 1)) cur3 = 0;
+        for (i3 = 0, cnt3 = 0; i3 < it->c9B; i3++) {
+            if (((cur3 & (1 << i3)) == 0) && fn_800FD9F0(self, ctx, (TXT_tt_DialogItem_*)it->l2C[i3], 1) != 0) {
+                list[cnt3++] = it->l2C[i3];
             }
         }
-        *out = FIRST_WORD(list[fn_80035C10(0, cnt)]);
+        *out = FIRST_WORD(list[fn_80035C10(0, cnt3)]);
         r27 = 1;
     } else if (fl & 0x400) {
         list = (void**)fn_80040290(lbl_804A807C, it->c9B * 4);
-        st = (TXT_State*)fn_80025A9C(&lbl_804B2954, it->key, 0);
-        cur = (st != NULL) ? st->flags : (unsigned long)-1;
-        if (cur == (unsigned long)-1) cur = 0;
-        if (cur == (unsigned long)((1 << it->c9B) - 1)) return 0;
-        for (i = 0, cnt = 0; i < it->c9B; i++) {
-            if (((cur & (1 << i)) == 0) && fn_800FD9F0(self, ctx, (TXT_tt_DialogItem_*)it->l2C[i], 1) != 0) {
-                list[cnt++] = it->l2C[i];
+        st4 = (TXT_State*)fn_80025A9C(&lbl_804B2954, it->key, 0);
+        cur4 = (st4 != NULL) ? st4->flags : (unsigned long)-1;
+        if (cur4 == (unsigned long)-1) cur4 = 0;
+        if (cur4 == (unsigned long)((1 << it->c9B) - 1)) return 0;
+        for (i4 = 0, cnt4 = 0; i4 < it->c9B; i4++) {
+            if (((cur4 & (1 << i4)) == 0) && fn_800FD9F0(self, ctx, (TXT_tt_DialogItem_*)it->l2C[i4], 1) != 0) {
+                list[cnt4++] = it->l2C[i4];
             }
         }
-        *out = FIRST_WORD(list[fn_80035C10(0, cnt)]);
+        *out = FIRST_WORD(list[fn_80035C10(0, cnt4)]);
         r27 = 1;
     } else if (fl & 0x10) {
-        st = (TXT_State*)fn_80025A9C(&lbl_804B2954, it->key, 0);
-        cur = (st != NULL) ? st->flags : (unsigned long)-1;
-        next = (cur + 1) % it->c9B;
-        if (fn_800FD9F0(self, ctx, (TXT_tt_DialogItem_*)it->l2C[next], 1) != 0) {
+        st5 = (TXT_State*)fn_80025A9C(&lbl_804B2954, it->key, 0);
+        cur5 = (st5 != NULL) ? st5->flags : (unsigned long)-1;
+        next5 = (cur5 + 1) % it->c9B;
+        if (fn_800FD9F0(self, ctx, (TXT_tt_DialogItem_*)it->l2C[next5], 1) != 0) {
             r27 = 1;
-            *out = FIRST_WORD(it->l2C[next]);
+            *out = FIRST_WORD(it->l2C[next5]);
         }
     } else {
-        type = (unsigned char)arg3;
-        for (i = 0; i < it->c9B; i++) {
-            if ((arg3 == (unsigned long)-1 || type == ((TXT_tt_DialogItem_*)it->l2C[i])->type98) &&
-                fn_800FD9F0(self, ctx, (TXT_tt_DialogItem_*)it->l2C[i], 1) != 0) {
-                out[r27++] = FIRST_WORD(it->l2C[i]);
+        type6 = (unsigned char)arg3;
+        for (i6 = 0; i6 < it->c9B; i6++) {
+            if ((arg3 == (unsigned long)-1 || type6 == ((TXT_tt_DialogItem_*)it->l2C[i6])->type98) &&
+                fn_800FD9F0(self, ctx, (TXT_tt_DialogItem_*)it->l2C[i6], 1) != 0) {
+                out[r27++] = FIRST_WORD(it->l2C[i6]);
             }
         }
     }
@@ -550,7 +566,6 @@ extern "C" unsigned long fn_800FD4D0(TXT* self, void* ctx, unsigned long mode, u
 }
 
 // fn_800FD6C4: apply a ref (key, group) to the dialog context; returns 1 when the item was applied.
-// NONMATCHING: 99.0% scheduling only: the target loads it->key before the flags test of the time select
 extern "C" long fn_800FD6C4(TXT* self, TXT_DialogCtx* ctx, TXT_Ref* ref) {
     unsigned long k;
     TXT_tt_DialogItem_* it;
@@ -592,8 +607,9 @@ extern "C" long fn_800FD6C4(TXT* self, TXT_DialogCtx* ctx, TXT_Ref* ref) {
             fn_800FC7DC(prev->key, sel, k, f1);
         }
     }
+    unsigned long ik = it->key;     // read before the time select (the target loads it ahead of the flags test)
     tf = (it->flags & 2) ? lbl_8054F080 : it->defTime;
-    fn_800FC7DC(it->key, 0, 0xFF, tf);
+    fn_800FC7DC(ik, 0, 0xFF, tf);
     for (i = 0; i < 8; i++) {
         if (it->k48[i] == (unsigned long)-1) break;
         fn_800F50D0();

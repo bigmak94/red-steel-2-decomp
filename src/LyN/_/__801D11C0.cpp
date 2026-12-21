@@ -75,7 +75,7 @@ public:
     virtual unsigned long d3();            // vtable offset 0x14: data size
     virtual long d4(long a, void* buf, long size, long c);   // offset 0x18
     virtual void* d5(void* h);             // offset 0x1C: open the stream
-    virtual void d6(void* dst, void* src, unsigned long n);  // offset 0x20: copy one chunk
+    virtual void d6(void* dst, void* src, unsigned long n, unsigned long idx);  // offset 0x20: copy one chunk (idx = chunk/channel index)
     virtual void d7();
     virtual void d8(long a, long b);       // offset 0x28
     virtual void d9();                     // offset 0x2C
@@ -217,7 +217,8 @@ inline void* WLD_Alloc(unsigned long size) {
     return fn_800400DC(lbl_804A807C, size, *(void**)((char*)fn_80007368(lbl_804A807C) + 0x24));
 }
 
-// NONMATCHING: 99.5% prologue scheduling only (lis of the GUID pool vs the parameter copies); logic verified block by block
+// NONMATCHING: 100.0% instructions identical; only the NAME of the pooled GUID block differs (the target calls it lbl_804BFDB0,
+// ours is the compiler's section symbol), the same symbol-table case as __sinit_\SLib_wave_load_cpp below. Logic verified block by block.
 // 801D11C0 (3488 bytes): the wave file loader. RIFF/WAVE chunk walk: fmt (+ extensible GUID -> format tag),
 // fact, cue, LIST/adtl labl/ltxt, data. Reads go through fn_8002CCDC (u32 LE), fn_8002CC1C (u16 LE),
 // fn_8002C964 (u8) on the stream handle; DD9C / Priv_ReadDOEu16 / Priv_ReadDOEu8 with dst 0 skip 4 / 2 / 1 bytes.
@@ -230,7 +231,7 @@ extern "C" long fn_801D11C0(SLib_wave* arg0, void* arg1, long arg2, unsigned lon
     SLib_aux_pitchshifter hdr;           // sp28: sub-format GUID
     struct { void* a; long b; unsigned long c, d, e; } ref;   // sp38
     unsigned long dg[4];                 // sp18: label digits
-    WLD_Wave* w = (WLD_Wave*)arg0;
+    WLD_Wave* w;
     unsigned long pos;
     unsigned long sz;
     long loop;
@@ -253,6 +254,7 @@ extern "C" long fn_801D11C0(SLib_wave* arg0, void* arg1, long arg2, unsigned lon
     hdr.bF = 0;
     unsigned char buf[0x400] = {0};      // sp70: label scratch
     fn_80025884(sa);
+    w = (WLD_Wave*)arg0;                 // assigned here (not at the declaration) to get the target's prologue order
     sizeOut = 0;
     ref.b = arg2;
     ref.e = 0;
@@ -535,7 +537,6 @@ extern "C" void* fn_801D2068(SLib_wave* w, unsigned long* out) {
     return w->f6c;
 }
 
-// NONMATCHING: 99.8% loop index register (clrlwi/mullw on r0 instead of r7)
 // 801D2180
 void SLib_wave::DemuxDataBuffer() {
     if (this->f6c == 0) return;
@@ -544,7 +545,7 @@ void SLib_wave::DemuxDataBuffer() {
     char* buf = (char*)fn_800401B0(lbl_804A807C, n, 0x20, *(void**)((char*)fn_80007368(lbl_804A807C) + 0x24));
     unsigned long chunk = this->f68 / this->h42;
     for (unsigned short i = 0; i < this->h42; i++) {
-        this->f3c->d6(buf + i * chunk, this->f6c, chunk);
+        this->f3c->d6(buf + i * chunk, this->f6c, chunk, i);
     }
     this->ReleaseDataBuffer();
     this->f6c = buf;
@@ -750,21 +751,20 @@ extern "C" unsigned long fn_801D2914(SLib_io_file* self, void* dst, unsigned lon
     return 0;
 }
 
-// NONMATCHING: 93.0% register allocation only: the target gives off/dst/this the top saved registers and len the lowest (logic verified)
-// 801D2A04
+// 801D2A04: read len bytes at off (prefetch cache first, then the device). The tail clear uses the device read's return value
+// (`wait`) as the offset, exactly as the original does (possible engine bug: it is not the copied byte count).
 unsigned long SLib_io_file::uReadAsyncWait(void* dst, unsigned long off, unsigned long len) {
-    unsigned long n;
     unsigned long wait;
     unsigned long copied;
-    unsigned long total = 0;
+    unsigned long total;
+    total = 0;
     if (this->f1c != 1) return 0;
     if (dst == 0 || len == 0) return -1;
     if (this->f1c != 1) return -1;
     if (off > this->f10) return -1;
-    n = len;
-    if (off + len > this->f10) n = this->f10 - off;
     copied = 0;
     wait = 0;
+    unsigned long n = (off + len > this->f10) ? this->f10 - off : len;
     SLib_prefetch_tt_Desc* d = this->pt_PrefetchLock();
     if (d != 0) {
         char* p = (char*)d;
