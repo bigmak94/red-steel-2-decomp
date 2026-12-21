@@ -56,7 +56,7 @@ struct VBig {
     virtual void s18();
     virtual void s19(void*, long);
     virtual void s20(); virtual void s21(); virtual void s22();
-    virtual long s23(void*);
+    virtual unsigned char s23(void*);
     virtual void s24();
     virtual void s25(void*, long);
 };
@@ -177,7 +177,7 @@ extern "C" void fn_803BCAE4() {}
 extern "C" void* fn_803BCAE8(void* a, void* b) { return ((VSlots*)b)->s12(a); }
 
 // 0x803BCB04: range/value setter: keeps the value inside [lo, hi] (two bounds at +0xD0/+0xD4), updates the state
-// NONMATCHING: 95.6% float compare operand order and extrwi/rlwinm bit extraction and load order differ; logic verified against asm
+// NONMATCHING: 96.2% address/register choice for the float loads differs; logic verified
 extern "C" void fn_803BCB04(void* self, long lo, long hi) {
     unsigned char mode = ((Bits8*)((char*)self + 0x1C))->b7;
     long r31;
@@ -193,7 +193,7 @@ extern "C" void fn_803BCB04(void* self, long lo, long hi) {
     if (W_F(self, 0xD8) > (float)hi) fn_803BD0E8(self, hi);
     else if (W_F(self, 0xD8) < (float)lo) fn_803BD0E8(self, lo);
     long cur;
-    if (W_UC(self, 0x1C) & 0x80) cur = (long)(lbl_805510A0[1] + W_F(self, 0xD8)) < W_L(self, 0xD4);
+    if (((Bits8*)((char*)self + 0x1C))->b7) cur = (long)(lbl_805510A0[1] + W_F(self, 0xD8)) < W_L(self, 0xD4);
     else cur = W_F(self, 0xD8) < (float)W_L(self, 0xD4);
     if (!(cur && r31)) {
         long st = W_L(self, 0x10C);
@@ -201,7 +201,7 @@ extern "C" void fn_803BCB04(void* self, long lo, long hi) {
         else fn_803C0450(self, 1);
     }
     long cur2;
-    if (W_UC(self, 0x1C) & 0x80) cur2 = W_L(self, 0xD0) < (long)(W_F(self, 0xD8) + lbl_805510A0[1]);
+    if (((Bits8*)((char*)self + 0x1C))->b7) cur2 = W_L(self, 0xD0) < (long)(W_F(self, 0xD8) + lbl_805510A0[1]);
     else cur2 = W_F(self, 0xD8) > (float)W_L(self, 0xD0);
     if (!(cur2 && r30)) {
         long st = W_L(self, 0x10C);
@@ -212,10 +212,10 @@ extern "C" void fn_803BCB04(void* self, long lo, long hi) {
 }
 
 // 0x803BCE34: value setter (returns early when unchanged), updates the state flags
-// NONMATCHING: 94% stack temporaries (frame 0x40 vs 0x30) and CSE of float loads differ; logic verified
+// NONMATCHING: 95.7% register choice and stack slot of the fctiwz temporary differ; logic verified
 extern "C" void fn_803BCE34(void* self, float v) {
     if (W_F(self, 0xD8) == v) return;
-    unsigned char mode = W_UC(self, 0x1C) & 0x80;
+    unsigned char mode = ((Bits8*)((char*)self + 0x1C))->b7;
     long r6;
     long r31;
     if (mode) r6 = (long)(W_F(self, 0xD8) + lbl_805510A0[1]) < W_L(self, 0xD4);
@@ -224,15 +224,15 @@ extern "C" void fn_803BCE34(void* self, float v) {
     else r31 = W_F(self, 0xD8) > (float)W_L(self, 0xD0);
     W_F(self, 0xD8) = v;
     long cur;
-    if (WX_UC(self, 0x1C) & 0x80) cur = (long)(lbl_805510A0[1] + (float)v) < WX_L(self, 0xD4);
-    else cur = (float)v < (float)WX_L(self, 0xD4);
+    if (((Bits8*)((char*)self + 0x1C))->b7) cur = (long)(lbl_805510A0[1] + W_F(self, 0xD8)) < W_L(self, 0xD4);
+    else cur = W_F(self, 0xD8) < (float)W_L(self, 0xD4);
     if (!(cur && r6)) {
         long st = WX_L(self, 0x10C);
         if ((st == 1 && WX_L(self, 0x18) == 0) || (st == 0 && WX_L(self, 0x18) == 1)) fn_803C0228(self, 1);
         else fn_803C0450(self, 1);
     }
     long cur2;
-    if (WX_UC(self, 0x1C) & 0x80) cur2 = WX_L(self, 0xD0) < (long)(WX_F(self, 0xD8) + lbl_805510A0[1]);
+    if (((Bits8*)((char*)self + 0x1C))->b7) cur2 = WX_L(self, 0xD0) < (long)(WX_F(self, 0xD8) + lbl_805510A0[1]);
     else cur2 = WX_F(self, 0xD8) > (float)WX_L(self, 0xD0);
     if (!(cur2 && r31)) {
         long st = WX_L(self, 0x10C);
@@ -247,7 +247,7 @@ extern "C" void fn_803BD0E8(void* self, long v) { fn_803BCE34(self, (float)v); }
 // 0x803BE89C: checks the pointer/shape event at a2 against the widget state and forwards it (sets 0x12 bit 4 on change)
 struct VMisc {
     virtual void m0(); virtual void m1(); virtual void m2(); virtual void m3(); virtual void m4();
-    virtual void m5(); virtual void m6(); virtual long m7(void*, long, long, long); virtual void* m8();
+    virtual void m5(); virtual void m6(); virtual long m7(void*, void*, long, long, long); virtual void* m8();
     virtual void m9(); virtual void m10(); virtual void m11(); virtual void m12(); virtual void m13();
     virtual void m14(); virtual void m15(); virtual void m16(); virtual void m17(); virtual void m18();
     virtual void m19(); virtual void m20(); virtual void m21(); virtual void m22(); virtual void m23();
@@ -317,14 +317,13 @@ extern "C" void fn_803BEAA8(void* self) {
 }
 
 // 0x803BEAFC: refreshes the 0x80/0x40 flags of the widget from the other object and dispatches state changes
-// NONMATCHING: 96.8% register assignment of self, other and flag temporaries differs.
 extern "C" void fn_803BEAFC(void* self, void* other) {
     unsigned long old80 = ((Bits8*)((char*)self + 0x130))->b7;
     unsigned long old40 = ((Bits8*)((char*)self + 0x130))->b6;
     long r28 = 0;
     unsigned char tmp = 0xFF;
-    long r3 = ((VBig*)other)->s23(&tmp);
-    ((Bits8*)((char*)self + 0x130))->b7 = r3 & 1;
+    unsigned char r3 = ((VBig*)other)->s23(&tmp);
+    ((Bits8*)((char*)self + 0x130))->b7 = r3;
     long r31 = 0;
     if (((VBig*)other)->s17() != 0) {
         if (W_L(self, 0xD4) - W_L(self, 0xD0) > 0) r31 = 1;
@@ -497,20 +496,19 @@ extern "C" long fn_803BE268(void* self, void* a1, void* a2, void* a3) {
 }
 
 // 0x803BD6F8: ORs the results of up to four sub-object visits (vslot 7), returns 0/1
-// NONMATCHING: 94.4% or-chain of the four sub-object visits laid out differently
 extern "C" long fn_803BD6F8(void* self, long a1, long a2, long a3) {
     long r31 = 1;
     if (W_P(self, 0x5C) != 0) {
-        r31 = (((VMisc*)W_P(self, 0x58))->m7(self, a1, a2, a3) | 1) != 0;
+        r31 = (((VMisc*)W_P(self, 0x58))->m7((char*)self + 0x24, W_P(self, 0x5C), a1, a2, a3) | 1) != 0;
     }
     if (W_P(self, 0xB0) != 0) {
-        r31 = (r31 | ((VMisc*)W_P(self, 0xAC))->m7((char*)self + 0x48, a1, a2, a3)) != 0;
+        r31 = (r31 | ((VMisc*)W_P(self, 0xAC))->m7((char*)self + 0x48, W_P(self, 0xB0), a1, a2, a3)) != 0;
     }
     if (W_P(self, 0x94) != 0) {
-        r31 = (r31 | ((VMisc*)W_P(self, 0x90))->m7((char*)self + 0x3C, a1, a2, a3)) != 0;
+        r31 = (r31 | ((VMisc*)W_P(self, 0x90))->m7((char*)self + 0x3C, W_P(self, 0x94), a1, a2, a3)) != 0;
     }
     if (W_P(self, 0x78) != 0) {
-        r31 = (r31 | ((VMisc*)W_P(self, 0x74))->m7((char*)self + 0x30, a1, a2, a3)) != 0;
+        r31 = (r31 | ((VMisc*)W_P(self, 0x74))->m7((char*)self + 0x30, W_P(self, 0x78), a1, a2, a3)) != 0;
     }
     return r31;
 }
@@ -522,20 +520,19 @@ struct VPt2 {
     virtual void s15(); virtual void s16(); virtual void s17();
     virtual void s18(short*);
     virtual void s19(); virtual void s20();
-    virtual void s21(short*, long);
+    virtual void s21(short*);
 };
 
 // 0x803BEDB8: maps the pointer position (pt, two shorts) to a value between +0xD0 and +0xD4 (mode 0x10C selects the axis)
-// NONMATCHING: 88.2% register allocation and float operation order differ in the axis mapping; logic matches the asm block by block
+// NONMATCHING: 93.6% register allocation and order of the gap load differ; logic verified
 extern "C" float fn_803BEDB8(void* self, void* pt) {
     VPt2* sub = (VPt2*)W_P(self, 8);
-    long d0 = W_L(self, 0xD0);
-    long len = W_L(self, 0xD4) - d0;
+    long len = W_L(self, 0xD4) - W_L(self, 0xD0);
     short p[2];
     short q[2];
     p[0] = W_S(pt, 0);
     p[1] = W_S(pt, 2);
-    sub->s21(p, d0);
+    sub->s21(p);
     q[0] = 0;
     q[1] = 0;
     sub->s18(q);
@@ -547,30 +544,30 @@ extern "C" float fn_803BEDB8(void* self, void* pt) {
         long half = W_L(self, 0x20) + (u1 >> 1);
         short r7 = W_S(self, 0x128);
         if (p[0] < (long)(r7 + half)) {
-            return W_L(self, 0x18) == 0 ? (float)d0 : (float)W_L(self, 0xD4);
+            return W_L(self, 0x18) == 0 ? (float)W_L(self, 0xD0) : (float)W_L(self, 0xD4);
         }
         short r5 = W_S(self, 0x12A);
         if (p[0] > (long)(r5 - half)) {
-            return W_L(self, 0x18) == 0 ? (float)W_L(self, 0xD4) : (float)d0;
+            return W_L(self, 0x18) == 0 ? (float)W_L(self, 0xD4) : (float)W_L(self, 0xD0);
         }
         float f1 = ((float)((p[0] - r7) - half) * (float)len) / (float)((short)(r5 - r7) - (half * 2));
-        if (W_L(self, 0x18) == 1) return (float)d0 + ((float)len - f1);
-        return f1 + (float)d0;
+        if (W_L(self, 0x18) == 1) return (float)W_L(self, 0xD0) + ((float)len - f1);
+        return f1 + (float)W_L(self, 0xD0);
     }
     short t2 = (short)(W_S(self, 0x126) - W_S(self, 0x124));
     long u2 = (long)((unsigned long)(long)t2 >> 31) + t2;
     long half2 = W_L(self, 0x20) + (u2 >> 1);
     short r7b = W_S(self, 0x12C);
     if (p[1] < (long)(r7b + half2)) {
-        return W_L(self, 0x18) == 0 ? (float)W_L(self, 0xD4) : (float)d0;
+        return W_L(self, 0x18) == 0 ? (float)W_L(self, 0xD4) : (float)W_L(self, 0xD0);
     }
     short r6 = W_S(self, 0x12E);
     if (p[1] > (long)(r6 - half2)) {
-        return W_L(self, 0x18) == 0 ? (float)d0 : (float)W_L(self, 0xD4);
+        return W_L(self, 0x18) == 0 ? (float)W_L(self, 0xD0) : (float)W_L(self, 0xD4);
     }
     float f2 = ((float)((p[1] - r7b) - half2) * (float)len) / (float)((short)(r6 - r7b) - (half2 * 2));
-    if (W_L(self, 0x18) == 0) return (float)d0 + ((float)len - f2);
-    return f2 + (float)d0;
+    if (W_L(self, 0x18) == 0) return (float)W_L(self, 0xD0) + ((float)len - f2);
+    return f2 + (float)W_L(self, 0xD0);
 }
 
 

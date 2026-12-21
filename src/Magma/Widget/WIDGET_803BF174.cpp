@@ -39,8 +39,8 @@ extern void* (*lbl_8054DA18)(unsigned long, unsigned long);
 struct Result44 { char pad[0x44]; long f44; long f48; unsigned char f4C; };
 
 extern "C" {
-void fn_803BEDB8();
-void fn_803BCE34(void*);
+float fn_803BEDB8(void*, void*);
+void fn_803BCE34(void*, float);
 void fn_803BF1BC(void*);
 long fn_803C1BCC(void*, long);
 void fn_802A5A10(void*);
@@ -62,17 +62,31 @@ extern "C" void fn_803BF174(void* self, short* out) {
     out[1] = W_S(self, 0x26);
 }
 
-// 0x803BF188: fn_803BEDB8(); fn_803BCE34(self)
-extern "C" void fn_803BF188(void* self) {
-    fn_803BEDB8();
-    fn_803BCE34(self);
+// 0x803BF188: sets the slider value from the pointer position pt
+extern "C" void fn_803BF188(void* self, void* pt) {
+    fn_803BCE34(self, fn_803BEDB8(self, pt));
 }
 
-// NONMATCHING: 81.5% the max-of-four-widths chains use a different branch layout (empty then-block kept as `b` in the original); register and stack layout differ; logic follows the asm
-// 0x803BF1BC: layout of the four item rectangles (+0x5C, +0x78, +0x94, +0xB0 objects) in the widget's own rects
+// Layout helpers: rectangles are {x0, x1, y0, y1}.
+#define RC_W(r)      ((short)((r)[1] - (r)[0]))
+#define RC_H(r)      ((short)((r)[3] - (r)[2]))
+#define RC_MAX(a, b) ((a) > (b) ? (a) : (b))
+
+static inline __attribute__((always_inline)) long rc_equal(void* self, long off, short* r) {
+    long eq = 0;
+    if (W_S(self, off) == r[0] && W_S(self, off + 2) == r[1] && W_S(self, off + 4) == r[2] && W_S(self, off + 6) == r[3]) eq = 1;
+    return eq;
+}
+#define RC_UPDATE(off, r) \
+    if (!rc_equal(self, off, r)) { \
+        W_S(self, off) = r[0]; W_S(self, off + 2) = r[1]; W_S(self, off + 4) = r[2]; W_S(self, off + 6) = r[3]; \
+    }
+
+// NONMATCHING: 96.0% register allocation and one conversion stack slot differ; logic verified
+// 0x803BF1BC: slider layout. A (+0x5C) and B (+0xB0) are placed at the two ends of the chain A, C, B; C (+0x78)
+// follows B; D (+0x94, the thumb) is placed inside B according to the value (+0xD8 in [+0xD0, +0xD4]).
 extern "C" void fn_803C9A00(long obj, short* bounds, long c);
-extern "C" float fn_803C1CC0(short*, short*, ...);
-extern double lbl_80551098;
+extern "C" void fn_803C1CC0(short*, short*);
 extern "C" void fn_803BF1BC(void* self) {
     short A[4], B[4], C[4], D[4], P[2];
     A[0] = 0; A[1] = 0; A[2] = 0; A[3] = 0;
@@ -88,141 +102,54 @@ extern "C" void fn_803BF1BC(void* self) {
     P[0] = 0;
     P[1] = 0;
     if (W_L(self, 0x10C) == 0) {
-        short e7 = B[3] - B[2];
-        short e6 = D[3] - D[2];
-        short var_r4 = e7;
-        if (e6 > var_r4) var_r4 = e6;
-        short e8 = C[3] - C[2];
-        short var_r5 = e8;
-        if (var_r5 > var_r4) {
-        } else {
-            var_r5 = e7;
-            if (e6 > var_r5) var_r5 = e6;
-        }
-        short e9 = A[3] - A[2];
-        short var_r3 = e9;
-        if (var_r3 > var_r5) {
-        } else {
-            short t2 = e7;
-            if (e6 > t2) t2 = e6;
-            if (e8 > t2) var_r3 = e8;
-            else {
-                var_r3 = e7;
-                if (e6 > var_r3) var_r3 = e6;
-            }
-        }
+        long m = RC_MAX(RC_H(A), RC_MAX(RC_H(C), RC_MAX(RC_H(D), RC_H(B))));
         P[0] = W_S(o, 0x24);
-        long t3 = (short)(var_r3 - e9);
-        P[1] = (short)(W_S(o, 0x26) + ((t3 + ((unsigned long)t3 >> 31)) >> 1));
+        P[1] = (short)(W_S(o, 0x26) + (m - RC_H(A)) / 2);
         fn_803C1CC0(A, P);
         P[0] = A[1];
-        long t3b = (short)(var_r3 - (short)(B[3] - B[2]));
-        P[1] = (short)(W_S(o, 0x26) + ((t3b + ((unsigned long)t3b >> 31)) >> 1));
+        P[1] = (short)(W_S(o, 0x26) + (m - RC_H(B)) / 2);
         fn_803C1CC0(B, P);
         P[0] = B[1];
-        long t3c = (short)(var_r3 - (short)(C[3] - C[2]));
-        P[1] = (short)(W_S(o, 0x26) + ((t3c + ((unsigned long)t3c >> 31)) >> 1));
-        float f1 = fn_803C1CC0(C, P);
-        long r6_2 = W_L(self, 0x20);
-        long r4 = (long)((short)(B[1] - B[0]) - (short)(D[1] - D[0])) - r6_2 * 2;
-        long r5_2 = 0;
-        float f3 = W_F(self, 0xD8);
-        if ((W_UC(self, 0x1C) >> 7) & 1) {
-            f1 = (float)lbl_80551098;
-            f3 = (float)(long)((*(float*)((char*)&lbl_805510A0 + 4)) + W_F(self, 0xD8));
-        }
-        if (f3 < lbl_805510A0) f3 = lbl_805510A0;
-        if (span > 0) {
-            f1 = (float)r4 * (f3 - (float)W_L(self, 0xD0));
-            r5_2 = (long)(f1 / (float)span);
-        }
-        if (W_L(self, 0x18) == 1) r5_2 = r4 - r5_2;
-        P[0] = (short)(B[0] + (r6_2 + r5_2));
-        long t3d = (short)(var_r3 - (short)(D[3] - D[2]));
-        P[1] = (short)(W_S(o, 0x26) + ((t3d + ((unsigned long)t3d >> 31)) >> 1));
-        fn_803C1CC0(D, P, f1);
+        P[1] = (short)(W_S(o, 0x26) + (m - RC_H(C)) / 2);
+        fn_803C1CC0(C, P);
+        long gap = W_L(self, 0x20);
+        long range = (long)(RC_W(B) - RC_W(D)) - gap * 2;
+        long off = 0;
+        float v = W_F(self, 0xD8);
+        if ((W_UC(self, 0x1C) >> 7) & 1) v = (float)(long)(0.5f + W_F(self, 0xD8));
+        if (v < 0.0f) v = 0.0f;
+        if (span > 0) off = (long)((float)range * (v - (float)W_L(self, 0xD0)) / (float)span);
+        if (W_L(self, 0x18) == 1) off = range - off;
+        P[0] = (short)(B[0] + (gap + off));
+        P[1] = (short)(W_S(o, 0x26) + (m - RC_H(D)) / 2);
+        fn_803C1CC0(D, P);
     }
     else {
-        short e7 = (short)(B[1] - B[0]);
-        short e6 = (short)(D[1] - D[0]);
-        short var_r4 = e7;
-        if (e6 > var_r4) var_r4 = e6;
-        short e8 = (short)(C[1] - C[0]);
-        short var_r5 = e8;
-        if (var_r5 > var_r4) {
-        } else {
-            var_r5 = e7;
-            if (e6 > var_r5) var_r5 = e6;
-        }
-        short e9 = (short)(A[1] - A[0]);
-        short var_r3 = e9;
-        if (var_r3 > var_r5) {
-        } else {
-            short t2 = e7;
-            if (e6 > t2) t2 = e6;
-            if (e8 > t2) var_r3 = e8;
-            else {
-                var_r3 = e7;
-                if (e6 > var_r3) var_r3 = e6;
-            }
-        }
-        long t5 = (short)(var_r3 - e9);
-        P[0] = (short)(W_S(o, 0x24) + ((t5 + ((unsigned long)t5 >> 31)) >> 1));
+        long m = RC_MAX(RC_W(A), RC_MAX(RC_W(C), RC_MAX(RC_W(D), RC_W(B))));
+        P[0] = (short)(W_S(o, 0x24) + (m - RC_W(A)) / 2);
         P[1] = W_S(o, 0x26);
         fn_803C1CC0(A, P);
-        long t6 = (short)(var_r3 - (short)(B[1] - B[0]));
-        P[0] = (short)(W_S(o, 0x24) + ((t6 + ((unsigned long)t6 >> 31)) >> 1));
+        P[0] = (short)(W_S(o, 0x24) + (m - RC_W(B)) / 2);
         P[1] = A[3];
         fn_803C1CC0(B, P);
-        long t7 = (short)(var_r3 - (short)(C[1] - C[0]));
-        P[0] = (short)(W_S(o, 0x24) + ((t7 + ((unsigned long)t7 >> 31)) >> 1));
+        P[0] = (short)(W_S(o, 0x24) + (m - RC_W(C)) / 2);
         P[1] = B[3];
-        float f1 = fn_803C1CC0(C, P);
-        long r4 = (long)((short)(B[3] - B[2]) - (short)(D[3] - D[2])) - W_L(self, 0x20) * 2;
-        long r5_2 = 0;
-        float f3 = W_F(self, 0xD8);
-        if ((W_UC(self, 0x1C) >> 7) & 1) {
-            f1 = (float)lbl_80551098;
-            f3 = (float)(long)((*(float*)((char*)&lbl_805510A0 + 4)) + W_F(self, 0xD8));
-        }
-        if (f3 < lbl_805510A0) f3 = lbl_805510A0;
-        if (span > 0) {
-            f1 = (float)r4 * (f3 - (float)W_L(self, 0xD0));
-            r5_2 = (long)(f1 / (float)span);
-        }
-        if (W_L(self, 0x18) == 0) r5_2 = r4 - r5_2;
-        long t8 = (short)(var_r3 - (short)(D[1] - D[0]));
-        P[0] = (short)(W_S(o, 0x24) + ((t8 + ((unsigned long)t8 >> 31)) >> 1));
-        P[1] = (short)(B[2] + (W_L(self, 0x20) + r5_2));
-        fn_803C1CC0(D, P, f1);
+        fn_803C1CC0(C, P);
+        long range = (long)(RC_H(B) - RC_H(D)) - W_L(self, 0x20) * 2;
+        long off = 0;
+        float v = W_F(self, 0xD8);
+        if ((W_UC(self, 0x1C) >> 7) & 1) v = (float)(long)(0.5f + W_F(self, 0xD8));
+        if (v < 0.0f) v = 0.0f;
+        if (span > 0) off = (long)((float)range * (v - (float)W_L(self, 0xD0)) / (float)span);
+        if (W_L(self, 0x18) == 0) off = range - off;
+        P[0] = (short)(W_S(o, 0x24) + (m - RC_W(D)) / 2);
+        P[1] = (short)(B[2] + (W_L(self, 0x20) + off));
+        fn_803C1CC0(D, P);
     }
-    {
-        short* a = A;
-        if (!(W_S(self, 0x110) == a[0] && W_S(self, 0x112) == a[1] && W_S(self, 0x114) == a[2] && W_S(self, 0x116) == a[3])) {
-            W_S(self, 0x110) = a[0];
-            W_S(self, 0x112) = a[1];
-            W_S(self, 0x114) = a[2];
-            W_S(self, 0x116) = a[3];
-        }
-        if (!(W_S(self, 0x128) == B[0] && W_S(self, 0x12A) == B[1] && W_S(self, 0x12C) == B[2] && W_S(self, 0x12E) == B[3])) {
-            W_S(self, 0x128) = B[0];
-            W_S(self, 0x12A) = B[1];
-            W_S(self, 0x12C) = B[2];
-            W_S(self, 0x12E) = B[3];
-        }
-        if (!(W_S(self, 0x118) == C[0] && W_S(self, 0x11A) == C[1] && W_S(self, 0x11C) == C[2] && W_S(self, 0x11E) == C[3])) {
-            W_S(self, 0x118) = C[0];
-            W_S(self, 0x11A) = C[1];
-            W_S(self, 0x11C) = C[2];
-            W_S(self, 0x11E) = C[3];
-        }
-        if (!(W_S(self, 0x120) == D[0] && W_S(self, 0x122) == D[1] && W_S(self, 0x124) == D[2] && W_S(self, 0x126) == D[3])) {
-            W_S(self, 0x120) = D[0];
-            W_S(self, 0x122) = D[1];
-            W_S(self, 0x124) = D[2];
-            W_S(self, 0x126) = D[3];
-        }
-    }
+    RC_UPDATE(0x110, A);
+    RC_UPDATE(0x128, B);
+    RC_UPDATE(0x118, C);
+    RC_UPDATE(0x120, D);
 }
 // NONMATCHING: 90%: rectangle-test branch layout and register choice of the flags differ
 // 0x803BFA84: hit test returning the point relative to the rectangle centre (packed x:y word), or (-1,-1)
