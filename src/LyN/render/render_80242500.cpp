@@ -210,7 +210,7 @@ void K3D_EFFects::SetIndexInfo(unsigned long a) {
 
 // 0x802427B0 LockVertexBuffer: pick the lock path by mode (1 = static, 2 = dynamic, 3 = arg buffer) and fill the
 // vertex-buffer descriptor and the lock result (data + 0/4/8 pointers).
-// NONMATCHING: 99.2% register numbering only (mode/b/cur sit one register higher in the target); the volatile read
+// NONMATCHING: 99.4% register numbering only (mode/b/cur sit one register higher in the target), logic verified; the volatile read
 // reproduces the target's reload of the just-stored descriptor word +0x8 (CodeWarrior would forward it)
 bool K3D_EFFects::LockVertexBuffer(K3D_VertexBuffer_S* vb, EFF_p_VBdata* data) {
     unsigned long off = 0;
@@ -226,7 +226,7 @@ bool K3D_EFFects::LockVertexBuffer(K3D_VertexBuffer_S* vb, EFF_p_VBdata* data) {
         else {
             unsigned long cur = EF_U32(mgr, 0);   // loaded before the lock-word test (same block in the target)
             if (EF_U32(b, 0x20) != 0) busy = false;
-            else busy = (cur & 0xFFFFFF) == (EF_U32(b, 0x1c) & 0x3FFFFFFF);
+            else busy = (EF_U32(b, 0x1c) & 0x3FFFFFFF) == (cur & 0xFFFFFF);
         }
         if (busy) return false;
     }

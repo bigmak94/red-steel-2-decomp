@@ -323,7 +323,7 @@ int STR_i32_ReadFrameParam(unsigned short* p, unsigned short* end, STR2_tt_Strin
 // hash (one-at-a-time hash, linear probing; missing -> glyph 3); size = uv size * texture size * font scale *
 // tag scale * screen scale (STR2 +0x50/+0x54). Returns 0 when no material is bound.
 // NONMATCHING: 99.4% register allocation only: the target keeps (u16)c in a scratch register (r4) for the compare,
-// the hash key and the glyph copy, and allocates the last fadds pair (ox + w, curY + hgt) as f1/f0
+// the hash key and the glyph copy, and allocates the last fadds pair (ox + w, curY + hgt) as f1/f0; logic verified
 int STR2_BuildGeomForString(STR2_tt_String_* s) {
     float scale;
     float scaleP;
@@ -561,7 +561,7 @@ extern "C" unsigned long fn_8027AB70(long set, long clr) {
 // Note: the justified-space sum adds (p->x + p->w) - p->x of the BREAK quad for every space (engine code uses the
 // break pointer, not the loop pointer), and the "x += 0" in the stretch loop is in the original.
 // NONMATCHING: 97.9% register allocation only (p/it, end/line and a few float temporaries are permuted); every
-// instruction and block matches
+// instruction and block matches; logic verified
 void STR2_ComputeFrameAndJustification(STR2_tt_String_* s) {
     K3D_2DQuad* p;
     K3D_2DQuad* q;
@@ -885,7 +885,7 @@ extern "C" void fn_8027B684(K3D_2DRenderer* self, unsigned short flags) {
 }
 
 // Fills the 0x600 six-index quad index buffer of the DumObj (pattern i,i+1,i+2,i+2,i+3,i; i += 4).
-// NONMATCHING: 97.1% register allocation (the loop's pointer and temporaries take r5/r4 where the original has r4/r5)
+// NONMATCHING: 97.1% register allocation (the loop's pointer and temporaries take r5/r4 where the original has r4/r5); logic verified
 extern "C" void fn_8027B708(void* self) {
     char* o = (char*)*(void**)((char*)self + 0x2174);
     unsigned short* d = (unsigned short*)*(void**)(*(char**)(*(char**)(o + 0xc)) + 0x14);

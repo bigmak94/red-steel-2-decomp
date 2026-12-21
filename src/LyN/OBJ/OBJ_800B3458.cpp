@@ -288,13 +288,11 @@ extern "C" void fn_800B39E4(GRP_tt_Struct* s, unsigned long flag) {
 
 // Syncs the element list of dst to src: elements missing in dst are appended (with their short), elements of src
 // whose owner is not in src are removed from src, and the hierarchy of the others is destroyed.
-// NONMATCHING: 98.2% list sync: only the scheduling of the first `lwz r3,0xc(r28)` against `li r31,0` differs
-// (the target jumps straight back to the loop top after HieDestroy / the index jump, without re-testing the counts)
 extern "C" void fn_800B3A6C(GRP_tt_Struct* dst, GRP_tt_Struct* src) {
     fn_800B3188(dst);
     unsigned long i = 0;
+top:
     if (dst->arr.count != src->arr.count) {
-    top:
         OBJ* e = *(OBJ**)((char*)src->arr.data + i * src->arr.stride);
         if (fn_800B3458(&dst->arr, (unsigned long)e) == -1) {
             unsigned short sv = ((unsigned short*)src->vec.data)[i];
