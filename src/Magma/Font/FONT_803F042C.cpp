@@ -251,13 +251,21 @@ extern "C" void* fn_803F0B20(char* self, long arg1, void* arg2) {
 extern char lbl_8054EE20;
 extern "C" long fn_803F0DB4(char* self, void* obj);
 extern "C" void fn_803F0E08(char* self, SH* obj);
+#ifdef RS2_NATIVE
+extern "C" void fn_803F3404(ValueRef* out, long id, void* lbl); // writes a counted reference to *out
+#else
 extern "C" ValueRef fn_803F3404(long id, void* lbl);
+#endif
 inline bool PropIdValid(const long& id) { long i = id; bool ok = false; if ((unsigned long)(i - 1) <= 0x72) ok = true; return ok; }
 struct SBM { virtual void v0(); virtual void v1(); virtual void v2(); virtual void v3(); virtual void v4(); virtual void v5(); virtual void v6(); virtual void v7(); virtual void* v8(void*); virtual void v9(); virtual void v10(); virtual void v11(); virtual long v12(long); };
 // a query for one property: starts with the property's default value
 struct PropQuery {
     ValueRef value; long id; long index; unsigned char flag;
+#ifdef RS2_NATIVE
+    PropQuery(long i) : value((void*)0), id(i), index(-1), flag(0) { fn_803F3404(&value, i, &lbl_8054EE20); }
+#else
     PropQuery(long i) : value(fn_803F3404(i, &lbl_8054EE20)), id(i), index(-1), flag(0) {}
+#endif
 };
 inline void* PropObject(char* b, long id) { PropQuery q(id); return ((SBM*)b)->v8(&q); }
 extern "C" void fn_803F0BE0(char* a, char* b) {

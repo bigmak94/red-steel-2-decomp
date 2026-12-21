@@ -58,7 +58,7 @@ extern "C" void fn_80396190(void* out, long kind, long idx, void* str, long flag
 extern "C" void fn_800D196C(const char* fmt, ...);
 extern "C" void fn_8003C590(char* d, const char* fmt, ...);
 extern "C" float fn_803989C8(void* self, void* arg);
-extern "C" void* fn_803F8444(long a);
+extern "C" void* fn_803F8444(long a, char* name);
 extern "C" void fn_80025170(void* p);
 extern "C" void fn_800403C4(void* heap, void* p);
 extern "C" void fn_804012E8(void* p, long a);
@@ -487,8 +487,8 @@ extern "C" float fn_803989C8(void* self, void* arg) {
     return r;
 }
 
-extern "C" long fn_80398A6C(void) {
-    char* p = (char*)fn_803F8444(lbl_8054EB40);
+extern "C" long fn_80398A6C(void* unused, char* name) {
+    char* p = (char*)fn_803F8444(lbl_8054EB40, name);
     if (p != 0) {
         return *(long*)(p + 8);
     }
