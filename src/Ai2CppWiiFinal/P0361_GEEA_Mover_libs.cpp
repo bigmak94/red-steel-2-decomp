@@ -893,7 +893,8 @@ void GEEA_Mover_libs::GEEA_Mover_Functions_RefreshPosition() {
 // static bss handles written by the *StaticInit functions of this file
 static void* lbl_1_bss_D40;
 static void* lbl_1_bss_D48;
-static void* lbl_1_bss_D50;
+static object lbl_1_bss_D50;   // constructed by the static initializer fn_1_22405C
+#define lbl_1_bss_D50 (*(void**)&lbl_1_bss_D50)
 
 // NONMATCHING: 99.0% logic verified; float registers ang/cap (f31/f29) swapped
 float GEEA_Mover_libs::GEEA_Mover_Functions_GetPercentOfBlendRotation(float f, MTH_tt_Matrix44 m) {

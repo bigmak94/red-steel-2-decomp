@@ -1,3 +1,4 @@
+#pragma pool_data on
 #include "ai2cpp/interfaces.h"
 #include "ai2cpp/vector_ops.h"
 struct MDF;
@@ -28,7 +29,6 @@ void* MDF_OwnerGet_C(MDF* m);
 long SCR_ObjMe_C();
 long SCR_IsModel_C(SCR* s, unsigned long k);
 void* SCR_go_GetNativeObject(SCR* scr);
-extern unsigned long lbl_1_bss_D70;
 struct SCR_tt_Signal_ { long a, b, c; char pad[0x54 - 12]; };
 struct ObjFromHandle : object { ObjFromHandle(long h) { m_handle = (void*)h; } };
 inline object ObjMe() { return ObjFromHandle(SCR_ObjMe_C()); }
@@ -62,8 +62,10 @@ public:
     void Geea_Spawner_RemoveEntity(object o);
 };
 static char geea_strings_C748[0x50] = {0x47, 0x45, 0x45, 0x41, 0x5f, 0x4d, 0x6f, 0x76, 0x65, 0x72, 0x5f, 0x4f, 0x6e, 0x44, 0x65, 0x73, 0x74, 0x72, 0x6f, 0x79, 0x00, 0x00, 0x00, 0x00, 0x64, 0x62, 0x67, 0x20, 0x00, 0x00, 0x00, 0x00, 0x64, 0x74, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x6d, 0x5f, 0x76, 0x4f, 0x6c, 0x64, 0x50, 0x6f, 0x73, 0x69, 0x74, 0x69, 0x6f, 0x6e, 0x20, 0x00, 0x6d, 0x5f, 0x76, 0x50, 0x6f, 0x73, 0x69, 0x74, 0x69, 0x6f, 0x6e, 0x43, 0x61, 0x63, 0x68, 0x65, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
-extern unsigned long lbl_1_bss_D6C;
-static unsigned long lbl_1_bss_D68[3];
+static object lbl_1_bss_D68;   // constructed by the static initializer fn_1_22B2DC
+#define lbl_1_bss_D68 (*(unsigned long*)&lbl_1_bss_D68)
+static unsigned long lbl_1_bss_D6C;
+static unsigned long lbl_1_bss_D70;
 void* OBJ_GetModifier(SCR* scr, object a, object b, unsigned long k);
 void* SCR_go_GetUniverseInit();
 unsigned long LOA_pt_KeySearchRealAddress(unsigned long a, unsigned long b);
@@ -867,10 +869,9 @@ void GEEA_Mover_libs::Geea_EmptyLifeBar() {
 #pragma push
 #pragma opt_propagation off
 void GEEA_Mover_libs::GEEA_Mover_Functions_Targetting_StaticInit() {
-    unsigned long* p = lbl_1_bss_D68;
-    p[2] = 0xa930001a;
-    p[1] = 0x100004cd;
-    p[0] = LOA_pt_KeySearchRealAddress(0x0830030c, 0);
+    lbl_1_bss_D70 = 0xa930001a;
+    lbl_1_bss_D6C = 0x100004cd;
+    lbl_1_bss_D68 = LOA_pt_KeySearchRealAddress(0x0830030c, 0);
 }
 #pragma pop
 long GEEA_Mover_libs::GEEA_Mover_Functions_Targetting_Init(SCR* scr) {
@@ -967,6 +968,8 @@ inline void SubV_UHA(vector& a, const vector& b) { SubX_UHA(a, b); SubY_UHA(a, b
 inline __attribute__((always_inline)) vector MulF_UHA2(const vector& v, float k) { return vector(v.x * k, v.y * k, v.z * k); }
 inline __attribute__((always_inline)) vector AddV_UHA2(const vector& a, const vector& b) { return vector(a.x + b.x, a.y + b.y, a.z + b.z); }
 inline __attribute__((always_inline)) vector DivF_UHA2(const vector& v, float k) { return vector(v.x / k, v.y / k, v.z / k); }
+#pragma push
+#pragma pool_data off
 void GEEA_Mover_libs::GEEA_Mover_Functions_UpdateHitAnim() {
     SCR2CPP_Context ctx(m_scr);
     if (VRL(0x34) != 0) {
@@ -1018,7 +1021,10 @@ void GEEA_Mover_libs::GEEA_Mover_Functions_UpdateHitAnim() {
         IVF(0xb74) += TIME_GetDT_C();
     }
 }
+#pragma pop
 
+#pragma push
+#pragma pool_data off
 void GEEA_Mover_libs::GEEA_Mover_Functions_UpdateFireAnim() {
     SCR2CPP_Context ctx(m_scr);
     vector prev;
@@ -1066,6 +1072,7 @@ void GEEA_Mover_libs::GEEA_Mover_Functions_UpdateFireAnim() {
         GEEA_Mover_Functions_SetCurrentPosition(IVV(0xb64));
     }
 }
+#pragma pop
 
 void GEEA_Mover_libs::GEEA_Mover_Function_CleanAttackAnim() {
     SCR2CPP_Context ctx(m_scr);
@@ -1200,6 +1207,8 @@ void GEEA_Mover_libs::GEEA_Mover_CleanUp() {
     GEEA_Mover_Functions_StopSound_OnExplode();
 }
 
+#pragma push
+#pragma pool_data off
 void GEEA_Mover_libs::GEEA_Mover_Reinit() {
     SCR2CPP_Context ctx(m_scr);
     IVV(0x194) = GEEA_Mover_Functions_GetCurrentPosition();
@@ -1362,3 +1371,4 @@ void GEEA_Mover_libs::GEEA_Mover_Reinit() {
     IVL(0xc40) = 0;
     IVF(0x9c8) = 0.0f;
 }
+#pragma pop

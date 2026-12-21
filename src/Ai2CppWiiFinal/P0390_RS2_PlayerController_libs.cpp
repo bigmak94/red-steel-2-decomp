@@ -375,7 +375,8 @@ public:
 
 // ---- statics (labels used by this packet's functions) ----
 static unsigned long lbl_1_bss_E58[6];
-static void* lbl_1_bss_E70;
+static object lbl_1_bss_E70;   // constructed by the static initializer fn_1_256D2C
+#define lbl_1_bss_E70 (*(void**)&lbl_1_bss_E70)
 static unsigned long lbl_1_bss_E78;
 
 // ---------- PC_Debug / camera section ----------

@@ -137,9 +137,10 @@ public:
 
 struct ObjFromHandle : object { ObjFromHandle(long h) { m_handle = (void*)h; } };
 
-// Statics of this script: lbl_1_bss_3E8 (4 words), lbl_1_bss_3F8 and lbl_1_bss_404 (single words)
+// Statics of this script: lbl_1_bss_3E8 (4 words), lbl_1_bss_3F8 (script object) and lbl_1_bss_404 (word)
 static unsigned long lbl_1_bss_3E8[4];
-static unsigned long hudStaticK10;
+static object lbl_1_bss_3F8;   // constructed by the static initializer fn_1_A0F44
+#define lbl_1_bss_3F8 (*(unsigned long*)&lbl_1_bss_3F8)
 static unsigned long lbl_1_bss_404;
 
 #define HUD_L(off) (*(long*)((char*)m_initVars + (off)))
@@ -464,20 +465,18 @@ long RS2_Hud_libs::TExec_StartDialogs(ViD_tt_Stock_& stk) {
 }
 
 // TExec_DisplayTextOnHUD_ON__12RS2_Hud_libsFR13ViD_tt_Stock_
-// NONMATCHING: 99.7% static symbol name lbl_1_bss_3F8 differs
 long RS2_Hud_libs::TExec_DisplayTextOnHUD_ON(ViD_tt_Stock_& stk) {
     SCR2CPP_Context ctx(m_scr);
     long* w = (long*)&stk;
-    SCR* o = OBJ_MDFGet_C((OBJ*)hudStaticK10, 0, 0);
+    SCR* o = OBJ_MDFGet_C((OBJ*)lbl_1_bss_3F8, 0, 0);
     ((RS2_Dialog_libs*)SCR_go_GetNativeObject(o))->Dialog_Functions_Start(w[1], *(float*)&w[6], ObjFromHandle(w[10]), ObjFromHandle(w[11]), 0);
     return 0;
 }
 
 // TExec_DisplayTextOnHUD_OFF__12RS2_Hud_libsFR13ViD_tt_Stock_
-// NONMATCHING: 99.5% static symbol name lbl_1_bss_3F8 differs
 long RS2_Hud_libs::TExec_DisplayTextOnHUD_OFF(ViD_tt_Stock_& stk) {
     SCR2CPP_Context ctx(m_scr);
-    void* nat = SCR_go_GetNativeObject(OBJ_MDFGet_C((OBJ*)hudStaticK10, 0, 0));
+    void* nat = SCR_go_GetNativeObject(OBJ_MDFGet_C((OBJ*)lbl_1_bss_3F8, 0, 0));
     ((RS2_Dialog_libs*)nat)->Dialog_Functions_Stop();
     return 0;
 }
@@ -563,9 +562,8 @@ long RS2_Hud_libs::TRIGGER_TExec_LaunchMessageScreen(void* self, ViD_tt_Stock_& 
 }
 
 // Hud_Callbacks_StaticInit__12RS2_Hud_libsFv
-// NONMATCHING: 99.2% static symbol name lbl_1_bss_3F8 differs
 void RS2_Hud_libs::Hud_Callbacks_StaticInit() {
-    hudStaticK10 = LOA_pt_KeySearchRealAddress(0x113085cd, 0);
+    lbl_1_bss_3F8 = LOA_pt_KeySearchRealAddress(0x113085cd, 0);
 }
 
 // Hud_Callbacks_Init__12RS2_Hud_libsFP3SCR

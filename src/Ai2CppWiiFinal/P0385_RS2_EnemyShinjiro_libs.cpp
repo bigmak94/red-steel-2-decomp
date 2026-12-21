@@ -1,3 +1,4 @@
+#pragma pool_data on
 #include "ai2cpp/interfaces.h"
 struct MDF;
 struct Root;
@@ -1332,6 +1333,13 @@ void SCR_TrackChange_C(long t, SCR_tt_Function_* f);
 inline long Shinj_PCAction() {
     return ((RS2_PlayerController_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e70)))->PC_GetAction();
 }
+// Behaviour track keys 0xE38..0xE44; E40 is the script object constructed by the static initializer fn_1_24D53C.
+static SCR_tt_Function_* lbl_1_bss_E38;
+static SCR_tt_Function_* lbl_1_bss_E3C;
+static object lbl_1_bss_E40;
+#define lbl_1_bss_E40 (*(OBJ**)&lbl_1_bss_E40)
+static SCR_tt_Function_* lbl_1_bss_E44;
+// (declared after the block above, so that the pooled base of the Behaviour unit is lbl_1_bss_E38)
 static void* lbl_1_bss_E28[3];
 
 void OBJ_PosSet_C(OBJ* o, MTH_tt_Vector3* p);
@@ -1347,6 +1355,8 @@ void RS2_EnemyShinjiro_libs::Enemy_FinishKill_Initialize() {
     SCR2CPP_Context ctx(m_scr);
 }
 
+#pragma push
+#pragma pool_data off
 void RS2_EnemyShinjiro_libs::Enemy_AttachWeapons() {
     SCR2CPP_Context ctx(m_scr);
     RS2_Enemy_libs::Enemy_AttachWeapons();
@@ -1366,6 +1376,7 @@ void RS2_EnemyShinjiro_libs::Enemy_AttachWeapons() {
         }
     }
 }
+#pragma pop
 
 void RS2_EnemyShinjiro_libs::Enemy_Display(long arg) {
     SCR2CPP_Context ctx(m_scr);
@@ -1508,7 +1519,6 @@ void RS2_EnemyShinjiro_libs::Enemy_OrderDelayAttack() {
     RS2_Enemy_libs::Enemy_OrderDelayAttack();
 }
 
-extern SCR_tt_Function_* lbl_1_bss_E3C;
 void RS2_EnemyShinjiro_libs::Enemy_GotoState_Wait() {
     SCR2CPP_Context ctx(m_scr);
     *(long*)((char*)m_vars + 0xa20) = 1;
@@ -1517,7 +1527,6 @@ void RS2_EnemyShinjiro_libs::Enemy_GotoState_Wait() {
     OBJ_ControlRenderSet_C(*(OBJ**)((char*)m_vars + 0x3c0), 0);
 }
 
-extern SCR_tt_Function_* lbl_1_bss_E44;
 void RS2_EnemyShinjiro_libs::Enemy_GotoState_Impact() {
     SCR2CPP_Context ctx(m_scr);
     Enemy_ChangeStateSettings(0x8, 1);
@@ -1525,7 +1534,6 @@ void RS2_EnemyShinjiro_libs::Enemy_GotoState_Impact() {
     *(float*)((char*)m_initVars + 0x2e84) = 3.0f;
 }
 
-extern SCR_tt_Function_* lbl_1_bss_E38;
 void RS2_EnemyShinjiro_libs::Enemy_GotoState_Protect() {
     SCR2CPP_Context ctx(m_scr);
     unsigned long t = *(long*)((char*)m_vars + 0x20) - 0x11;
@@ -1572,7 +1580,6 @@ void RS2_EnemyShinjiro_libs::Enemy_DeathVanishBegin() {
     Enemy_PlayVideo(t);
 }
 
-extern OBJ* lbl_1_bss_E40;
 long RS2_EnemyShinjiro_libs::Enemy_DeathVanishUpdate() {
     SCR2CPP_Context ctx(m_scr);
     if (((RS2_WiideoMgr_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(lbl_1_bss_E40, 0, 0)))->WiideoMgr_GetRunningVideoState() == 1) {
@@ -1592,11 +1599,10 @@ long RS2_EnemyShinjiro_libs::Enemy_DeathVanishUpdate() {
 #pragma push
 #pragma opt_propagation off
 void RS2_EnemyShinjiro_libs::EnemyShinjiro_Behaviour_StaticInit() {
-    unsigned long* p = (unsigned long*)&lbl_1_bss_E38;
-    p[3] = (unsigned long)LOA_pt_KeySearchRealAddress(0x07300280, 0);
-    p[2] = (unsigned long)LOA_pt_KeySearchRealAddress(0x4d315097, 0);
-    p[1] = (unsigned long)LOA_pt_KeySearchRealAddress(0x100004e1, 0);
-    p[0] = (unsigned long)LOA_pt_KeySearchRealAddress(0x0b30ca15, 0);
+    lbl_1_bss_E44 = (SCR_tt_Function_*)LOA_pt_KeySearchRealAddress(0x07300280, 0);
+    lbl_1_bss_E40 = (OBJ*)LOA_pt_KeySearchRealAddress(0x4d315097, 0);
+    lbl_1_bss_E3C = (SCR_tt_Function_*)LOA_pt_KeySearchRealAddress(0x100004e1, 0);
+    lbl_1_bss_E38 = (SCR_tt_Function_*)LOA_pt_KeySearchRealAddress(0x0b30ca15, 0);
 }
 #pragma pop
 
@@ -1630,6 +1636,8 @@ long RS2_EnemyShinjiro_libs::Enemy_ShouldMoveInAttack() {
 inline vector SE_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
 inline vector SE_SightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
 inline void SE_SightSet(OBJ* o, const vector& s, const vector& u) { OBJ_SightSet_C(o, (MTH_tt_Vector3*)&s, (MTH_tt_Vector3*)&u); }
+#pragma push
+#pragma pool_data off
 long RS2_EnemyShinjiro_libs::Enemy_ProcessCombo_StartElement(long unused) {
     SCR2CPP_Context ctx(m_scr);
     long sel;
@@ -1726,6 +1734,7 @@ long RS2_EnemyShinjiro_libs::Enemy_ProcessCombo_StartElement(long unused) {
     *(long*)((char*)m_initVars + 0x2e1c) = 0;
     return r31;
 }
+#pragma pop
 
 long RS2_EnemyShinjiro_libs::Enemy_ProcessCombo_EndElement() {
     SCR2CPP_Context ctx(m_scr);
@@ -1745,6 +1754,8 @@ vector operator*(const vector& v, float f);
 inline vector SS_SightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
 inline __attribute__((always_inline)) vector SS_Add(const vector& a, const vector& b) { return vector(a.x + b.x, a.y + b.y, a.z + b.z); }
 // NONMATCHING: 83.6% only the inline S_DamageContext by-value copy (open problem) differs; logic verified
+#pragma push
+#pragma pool_data off
 void RS2_EnemyShinjiro_libs::Enemy_ProcessCombo_StartSection(long s) {
     SCR2CPP_Context ctx(m_scr);
     switch (*(long*)((char*)m_vars + 0x870)) {
@@ -1828,6 +1839,7 @@ void RS2_EnemyShinjiro_libs::Enemy_ProcessCombo_StartSection(long s) {
         break;
     }
 }
+#pragma pop
 
 struct ACT;
 void* ACT_ItemCurGet_C(ACT* a);
@@ -2004,6 +2016,8 @@ struct sAttackDescriptor { char pad[4]; sAttackDescriptor& operator=(const sAtta
 #define CA_IV(T, o) (*(T*)((char*)m_initVars + (o)))
 #define CA_R16() do { CA_MV(long, 0x870) = MTH_IntRand_C(0, 0x10); if (CA_MV(long, 0x870) == CA_MV(long, 0x874)) CA_MV(long, 0x870) = MTH_IntModulo_C(CA_MV(long, 0x870) + 1, 0x10); } while (0)
 
+#pragma push
+#pragma pool_data off
 void RS2_EnemyShinjiro_libs::Enemy_ChooseAttack() {
     SCR2CPP_Context ctx(m_scr);
     vector v8;
@@ -2163,6 +2177,7 @@ void RS2_EnemyShinjiro_libs::Enemy_ChooseAttack() {
     OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&v8);
     CA_MV(float, 0x5e0) = MTH_VecDistance_C((MTH_tt_Vector3*)((char*)m_vars + 0x5d4), (MTH_tt_Vector3*)&v8);
 }
+#pragma pop
 
 struct ACT;
 long ACT_LoopItemGet_C(ACT* a, long idx);
@@ -2256,6 +2271,8 @@ public:
     virtual void v54_pad53();
     virtual void v54(object, vector, vector, long);
 };
+#pragma push
+#pragma pool_data off
 void RS2_EnemyShinjiro_libs::Enemy_UpdateRafale() {
     SCR2CPP_Context ctx(m_scr);
     char* vars = (char*)m_vars;
@@ -2305,6 +2322,7 @@ void RS2_EnemyShinjiro_libs::Enemy_UpdateRafale() {
         *(long*)((char*)m_vars + 0x998) = *(long*)((char*)m_vars + 0x998) - 1;
     }
 }
+#pragma pop
 
 struct ACT;
 void* ACT_CurGet_C(ACT* a);
@@ -2319,6 +2337,8 @@ inline vector UmMBMove(ACT* a) { vector r; ACT_MBMoveGet_C(a, (MTH_tt_Vector3*)&
 inline vector UmL2G(OBJ* o, const vector& v) { vector r; MTH_VecLocalToGlobal_C(o, (MTH_tt_Vector3*)&v, (MTH_tt_Vector3*)&r); return r; }
 inline vector UmSightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
 inline __attribute__((always_inline)) void UmStore(char* d, const vector& v) { *(float*)(d + 0x1f44) = v.x; *(float*)(d + 0x1f48) = v.y; *(float*)(d + 0x1f4c) = v.z; }
+#pragma push
+#pragma pool_data off
 void RS2_EnemyShinjiro_libs::Enemy_UpdateMoveDuringSlash(float unused) {
     SCR2CPP_Context ctx(m_scr);
     ACT_CurGet_C(*(ACT**)((char*)m_vars + 0x18));
@@ -2337,4 +2357,5 @@ void RS2_EnemyShinjiro_libs::Enemy_UpdateMoveDuringSlash(float unused) {
         UmStore((char*)m_vars, UmSightOf(m_obj) * f31);
     }
 }
+#pragma pop
 

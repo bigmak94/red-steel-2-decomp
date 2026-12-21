@@ -637,7 +637,8 @@ class RS2_PlayerController_libs { public: long PC_GetAction(); };
 class RS2_Pawn_Player_libs { public: long PawnPlr_CanParryDir(long); long PawnPlr_GetAttackPower(); };
 class RS2_InputManager_libs { public: long InputManager_GetSlashDir(); long InputManager_SpecialMoveDetected(); };
 struct ObjFromHandle : object { ObjFromHandle(void* h) { m_handle = h; } };
-static void* lbl_1_bss_D5C;
+static object lbl_1_bss_D5C;   // constructed by the static initializer fn_1_225474
+#define lbl_1_bss_D5C (*(void**)&lbl_1_bss_D5C)
 static unsigned long lbl_1_bss_D58;
 
 // ---- function bodies (address order) ----

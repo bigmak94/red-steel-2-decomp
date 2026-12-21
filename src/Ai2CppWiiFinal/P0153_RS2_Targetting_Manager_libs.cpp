@@ -813,6 +813,11 @@ void RS2_Targetting_Manager_libs::TargetMgr_Functions_StaticInit() {
     p[2] = LOA_pt_KeySearchRealAddress(0x0830030c, 0);
     p[1] = LOA_pt_KeySearchRealAddress(0x100004e7, 0);
     p[0] = 0x0e304b09;
+#ifdef RS2_NATIVE
+    // Words 3 and 4 of the block are also read by name; a PC compiler gives those names their own storage.
+    lbl_1_bss_564 = p[3];
+    lbl_1_bss_568 = p[4];
+#endif
 }
 #pragma pop
 

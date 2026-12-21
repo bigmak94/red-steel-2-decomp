@@ -1,6 +1,18 @@
+#pragma pool_data on
 #include "ai2cpp/interfaces.h"
 
-extern char lbl_1_bss_228[];
+// The unit's .bss block: seven key words, then three script objects (0x244..0x24C) constructed by the
+// static initializer fn_1_5304C.
+void* lbl_1_bss_228;
+void* lbl_1_bss_22C;
+void* lbl_1_bss_230;
+void* lbl_1_bss_234;
+void* lbl_1_bss_238;
+void* lbl_1_bss_23C;
+void* lbl_1_bss_240;
+object lbl_1_bss_244;
+object lbl_1_bss_248;
+object lbl_1_bss_24C;
 void* LOA_pt_KeySearchRealAddress(unsigned long key, unsigned long idx);
 
 // Non-virtual part of RS2_Enemy_libs: data from 0xC to 0xB4 (vbptr of Damage_LIB at +0x8).
@@ -512,21 +524,20 @@ RS2_Enemy::~RS2_Enemy() {}
 RS2_Enemy* RS2_Enemy::Create(SCR* scr) { return new RS2_Enemy(scr); }
 
 void RS2_Enemy::StaticInit() {
-    void** p = (void**)lbl_1_bss_228;
     RS2_Enemy_libs::StaticInit();
     unsigned long hi_b30 = 0x0B300000;
-    p[9] = LOA_pt_KeySearchRealAddress(hi_b30 + 0x3A07, 0);
+    lbl_1_bss_24C.m_handle = LOA_pt_KeySearchRealAddress(hi_b30 + 0x3A07, 0);
     unsigned long hi_1000 = 0x10000000;
-    p[8] = LOA_pt_KeySearchRealAddress(hi_1000 + 0x14E, 0);
-    p[7] = LOA_pt_KeySearchRealAddress(0xAA302788, 0);
+    lbl_1_bss_248.m_handle = LOA_pt_KeySearchRealAddress(hi_1000 + 0x14E, 0);
+    lbl_1_bss_244.m_handle = LOA_pt_KeySearchRealAddress(0xAA302788, 0);
     unsigned long hi_730 = 0x07300000;
-    p[6] = (void*)(0x1D302300);
-    p[5] = (void*)(hi_730 + 0x1D0);
-    p[4] = (void*)(hi_1000 + 0x4CD);
-    p[3] = LOA_pt_KeySearchRealAddress(hi_730 + 0x1E1, 0);
-    p[2] = LOA_pt_KeySearchRealAddress(hi_730 + 0xA8C, 0);
-    p[1] = (void*)0x0830136F;
-    p[0] = LOA_pt_KeySearchRealAddress(hi_b30 + 0x5139, 0);
+    lbl_1_bss_240 = (void*)(0x1D302300);
+    lbl_1_bss_23C = (void*)(hi_730 + 0x1D0);
+    lbl_1_bss_238 = (void*)(hi_1000 + 0x4CD);
+    lbl_1_bss_234 = LOA_pt_KeySearchRealAddress(hi_730 + 0x1E1, 0);
+    lbl_1_bss_230 = LOA_pt_KeySearchRealAddress(hi_730 + 0xA8C, 0);
+    lbl_1_bss_22C = (void*)0x0830136F;
+    lbl_1_bss_228 = LOA_pt_KeySearchRealAddress(hi_b30 + 0x5139, 0);
 }
 void RS2_Enemy::Init(SCR* scr) {}
 
