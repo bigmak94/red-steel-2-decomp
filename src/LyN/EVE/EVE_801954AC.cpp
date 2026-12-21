@@ -481,11 +481,12 @@ unsigned long EVE::u32_FindSignal(const EVE_tt_SignalTrack& t, unsigned short ke
 }
 
 // ---- 0x80196260 ----
-// NONMATCHING: 97.2% register allocation only (the 0/1 constants and the offset induction rank above the locals)
+// NONMATCHING: 97.6% register allocation only (the 0/1 constants and the offset induction rank above the locals; the
+// target ranks them below the parameters: r24 = offset/0, r25 = 1, r26 = frame, r27 = t, r28 = iv, r29..r31 = nextBest, prevStart, i)
 long EVE::b_GetSignalsAroundFrame(const EVE_tt_SignalTrack& t, unsigned short frame, EVE_tt_SignalInterval& iv) {
-    unsigned long i;
-    unsigned short prevStart = 0;
     unsigned short nextBest = 0xFFFF;
+    unsigned short prevStart = 0;
+    unsigned long i;
     iv.prev.u2 = 0;
     iv.prev.u0 = 0xFFFF;
     iv.next.u0 = 0xFFFF;

@@ -197,7 +197,7 @@ void MTH_Vec3AbsEqual(MTH_tt_Vector3* v) {
 // dont_inline: the target calls MTH_Vec3AbsEqual (defined just above) out of line.
 #pragma push
 #pragma dont_inline on
-// NONMATCHING: 98.3% FPR allocation of the inlined paired-single code (same instructions; logic verified). The
+// NONMATCHING: 98.5% FPR allocation of the inlined paired-single code (same instructions; logic verified). The
 // register-variable declaration order was found by search (it also steers the scheduling of the two asm blocks,
 // which the compiler interleaves); a few FPRs are still swapped (x7/vJ, x4/q2, vE/one/x3) and no single swap fixes it.
 // T = orthonormal inverse of the OOBox frame m (rows = transposed 3x3, translation row = -t * R^T, column 3 =
@@ -216,7 +216,7 @@ void BV_AABox::GetDistFromOOBox(const MTH_tt_TrMatrix&, const MTH_tt_Matrix44& m
         register float* t = (float*)&T + 12;
         register float x3;
         register float z = 0.0f;
-        register float p2;
+        register float vE;
         register float vB;
         register float p4;
         register float x4;
@@ -236,7 +236,7 @@ void BV_AABox::GetDistFromOOBox(const MTH_tt_TrMatrix&, const MTH_tt_Matrix44& m
         register float vF;
         register float one = 1.0f;
         register float q2;
-        register float vE;
+        register float p2;
         register float x6;
         register float vJ;
         register float x5;
@@ -258,10 +258,10 @@ void BV_AABox::GetDistFromOOBox(const MTH_tt_TrMatrix&, const MTH_tt_Matrix44& m
             psq_st vD, 0x0(o), 0, 0
             ps_merge00 vD, vJ, vK
             psq_l vJ, 0x28(i), 0, 0
-            stfs one, 0x3c(o)
             stfs z, 0xc(o)
             stfs z, 0x1c(o)
             stfs z, 0x2c(o)
+            stfs one, 0x3c(o)
             psq_st vD, 0x20(o), 0, 0
             stfs vA, 0x8(o)
             stfs vF, 0x18(o)

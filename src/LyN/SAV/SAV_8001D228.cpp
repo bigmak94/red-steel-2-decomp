@@ -432,7 +432,6 @@ extern "C" long fn_8001DA6C(MTH_tt_Vector3* p0, MTH_tt_Vector3* p1, MTH_tt_Vecto
 // closest points between segment p1..q1 and segment p2..q2 (unclamped line parameters, Ericson style):
 // *ps / *pt receive the parameters, c1 / c2 the points. Returns 0 for a degenerate segment or parallel lines.
 extern "C" float fn_80016250(float x);
-// NONMATCHING: 98.4% scratch float register allocation of the dot products
 extern "C" long fn_8001DDA8(const MTH_tt_Vector3* p1, const MTH_tt_Vector3* q1, const MTH_tt_Vector3* p2, const MTH_tt_Vector3* q2, MTH_tt_Vector3* c1, MTH_tt_Vector3* c2, float* ps, float* pt) {
     MTH_tt_Vector3 r;
     MTH_tt_Vector3 v;
@@ -462,8 +461,8 @@ extern "C" long fn_8001DDA8(const MTH_tt_Vector3* p1, const MTH_tt_Vector3* q1, 
     }
     f = r.x * v.x + r.y * v.y + r.z * v.z;
     b = v.x * u.x + v.y * u.y + v.z * u.z;
-    e = v.x * v.x + v.y * v.y + v.z * v.z;
     c = r.x * u.x + r.y * u.y + r.z * u.z;
+    e = v.x * v.x + v.y * v.y + v.z * v.z;
     a = u.x * u.x + u.y * u.y + u.z * u.z;
     D = a * e - b * b;
     if (fn_80016250(D) < 0.0001f) {
