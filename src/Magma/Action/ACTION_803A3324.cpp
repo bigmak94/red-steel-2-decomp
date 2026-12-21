@@ -95,7 +95,7 @@ void fn_80402030(void*);                          // per-level registration step
 void* fn_803A1A80(void* self, short del);         // registrar destructor (outside this packet)
 void* fn_803A3578(void* self, short del);         // deleting destructor of the second object
 void fn_8040085C(void*, long, long, long, long);  // constructor of the second static object
-long fn_803A3628(void* a, void* obj, unsigned long code);   // jump-table dispatcher (outside this packet)
+long fn_803A3628(void* a, void* obj, unsigned long code, void* data);   // jump-table dispatcher (outside this packet)
 void* __register_global_object(void* obj, void* dtor, void* chain);
 }
 
@@ -116,13 +116,13 @@ extern "C" long fn_803A334C(void* a, void* b) {
 }
 
 // 0x803A3368: dispatch on the code (11..14) to four virtual calls, others go to fn_803A3628
-extern "C" long fn_803A3368(void* a, void* obj, unsigned long code) {
+extern "C" long fn_803A3368(void* a, void* obj, unsigned long code, void* data) {
     switch (code) {
     case 0xb: return ((VObj*)obj)->v33(obj, code);
     case 0xc: return ((VObj*)obj)->v34(obj, code);
     case 0xd: return ((VObj*)obj)->v35(obj, code);
     case 0xe: return ((VObj*)obj)->v36(obj, code);
-    default:  return fn_803A3628(a, obj, code);
+    default:  return fn_803A3628(a, obj, code, data);
     }
 }
 

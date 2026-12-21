@@ -4,10 +4,10 @@
 extern "C" {
 void fn_803E5514(void* self, long del);                 // base destructor
 void fn_803E5504(void* self);                           // base constructor
-void fn_803F9DD8(void* self);                           // base constructor
+void fn_803F9DD8(void* self, void* a, long b);                         // base constructor
 void fn_804009EC(void* self, long a, long b);
 void fn_8038FF70(void* self);
-void fn_803F9F10(void* self);
+void* fn_803F9F10(void* self, void* arg2);
 }
 extern void (*lbl_8054DA1C)(void*);                    // operator delete hook of Magma
 extern char lbl_80496250[];                             // vtable of the class ctor at 8038FAE4
@@ -96,8 +96,8 @@ extern "C" long fn_8038FCA0(void* self, unsigned long kind, long* v) {
 }
 
 // 0x8038FE70: constructor, base ctor then vtable store
-extern "C" void* fn_8038FE70(void* self) {
-    fn_803F9DD8(self);
+extern "C" void* fn_8038FE70(void* self, void* a, long b) {
+    fn_803F9DD8(self, a, b);
     *(char**)self = lbl_80496268;
     return self;
 }
@@ -113,8 +113,8 @@ extern "C" void fn_8038FEBC(void* unused, unsigned char v) {
 }
 
 // 0x8038FECC: tail call
-extern "C" void fn_8038FECC(void* self) {
-    fn_803F9F10(self);
+extern "C" void* fn_8038FECC(void* self, void* arg2) {
+    return fn_803F9F10(self, arg2);
 }
 
 // 0x8038FED0-0x8038FF0C: empty virtual methods (blr)

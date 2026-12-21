@@ -15,14 +15,14 @@ extern unsigned char lbl_8053F09C[0x1c];             // global record, flag byte
 extern "C" {
 void* fn_800400DC(void* heap, unsigned long size, long flag);   // heap new (size, flag)
 void fn_800403C4(void* heap, void* p);                          // heap free
-void fn_803E3E9C(void* self);                                   // base ctor A
+void fn_803E3E9C(void* self, long arg);                                   // base ctor A
 void fn_803E3F7C(void* self, long del);                         // base dtor A
-void* fn_803E4760(void* self, long del);
+void* fn_803E4760(void* self, void* a, void* b, void* c);
 void fn_803E4B40(void* self, long del);
 void fn_803EA120(void* self);                                   // base ctor B
 void fn_803EA130(void* self, long del);                         // base dtor B
 void* fn_8038FF70();
-void fn_803941A4();
+void fn_803941A4(void* self);
 void* fn_80395258(void* a, void* b);
 void* fn_80391700(void* a, void* b);
 void fn_8038FE70(void* self, void* a, long b);
@@ -53,8 +53,8 @@ extern "C" void fn_8038F538(void* p) {
 }
 
 // 0x8038F548: ctor of class A
-extern "C" void* fn_8038F548(void* self) {
-    fn_803E3E9C(self);
+extern "C" void* fn_8038F548(void* self, long arg) {
+    fn_803E3E9C(self, arg);
     *(void**)self = lbl_804960C8;
     return self;
 }
@@ -69,7 +69,7 @@ extern "C" void* fn_8038F584(void* self, long del) {
 }
 
 // 0x8038F5E4 / 0x8038F5E8: virtual slots forwarding to base implementations (tail calls)
-extern "C" void fn_8038F5E4(void* self, long del) { fn_803E4760(self, del); }
+extern "C" void* fn_8038F5E4(void* self, void* a, void* b, void* c) { return fn_803E4760(self, a, b, c); }
 extern "C" void fn_8038F5E8(void* self, long del) { fn_803E4B40(self, del); }
 
 // 0x8038F5EC: installs the new/delete hooks
@@ -86,8 +86,7 @@ extern "C" void fn_8038F610() {}
 
 // 0x8038F614: virtual slot calling two helpers
 extern "C" void fn_8038F614() {
-    fn_8038FF70();
-    fn_803941A4();
+    fn_803941A4(fn_8038FF70());
 }
 
 // 0x8038F638: ctor of class B

@@ -53,7 +53,7 @@ extern "C" void fn_80397854(void* a, void* b, void* c);
 extern "C" unsigned long strlen(const char* s);
 extern "C" void* fn_80397B24(void* self, long a);
 extern "C" void* fn_80397B70(void* self, long del);
-extern "C" void* fn_803953B0(void);
+extern "C" void* fn_803953B0(void* self, long key);
 extern "C" void fn_80396190(void* out, long kind, long idx, void* str, long flag);
 extern "C" void fn_800D196C(const char* fmt, ...);
 extern "C" void fn_8003C590(char* d, const char* fmt, ...);
@@ -128,7 +128,7 @@ extern "C" void fn_803979A8(long a0, long a1, long a2, long a3, long a4) {
     char s30[0x10];
     char s20[0x10];
     char s10[0x10];
-    void* temp = fn_803953B0();
+    void* temp = fn_803953B0((void*)a0, a1);
     if (temp != 0) {
         if (a2 == 1) {
             fn_80396190(s30, a2, -1, lbl_8054EE20, 0);
@@ -225,7 +225,7 @@ extern "C" long fn_80397C0C(void* a0, long a1, long a2, long a3) {
     char s208[0x80];
     char s188[0x80];
     char* base = lbl_80448058;
-    void* temp = fn_803953B0();
+    void* temp = fn_803953B0(a0, a1);
     if (temp == 0) {
         return 0;
     }
@@ -426,7 +426,7 @@ extern "C" float fn_803987EC(long a0, long a1, long a2, long a3) {
     char s18[0x10];
     char s8[0x10];
     char* base = lbl_80448058;
-    void* temp = fn_803953B0();
+    void* temp = fn_803953B0((void*)a0, a1);
     if (temp != 0) {
         switch (a2) {
         case 0x1f:

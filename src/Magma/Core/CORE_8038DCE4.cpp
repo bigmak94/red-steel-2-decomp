@@ -24,7 +24,7 @@ extern "C" void* fn_80040290(void* heap, long n);
 extern "C" void fn_80040488(void* heap, void* p);
 extern "C" void fn_800403C4(void* heap, void* p);
 extern "C" void* fn_8001CBD8(void* heap, long n);
-extern "C" long fn_80031E0C(void);
+extern "C" long fn_80031E0C(void* p);
 extern "C" long fn_8003101C(void* a, void* b, unsigned long* c, long d, long e, long f);
 extern "C" void* fn_802CC540(long);
 extern "C" void* fn_800400DC(void* heap, long n, void* p);
@@ -45,7 +45,7 @@ extern "C" void fn_800068C0(char* s, ...);
 extern "C" void fn_8027D944(void* a, void* b, void* c);
 extern "C" void fn_8027DA78(void* a, void* b);
 extern "C" void* fn_8038FAE0(void);
-extern "C" void* fn_8038FAE4(void);
+extern "C" void* fn_8038FAE4(void* self);
 extern "C" void* fn_8038F638(void* p);
 extern "C" void* fn_803924BC(void* p);
 extern "C" void* fn_8039215C(void* p);
@@ -128,7 +128,7 @@ extern "C" void fn_8038DDA0(Buf* self) {
 }
 
 extern "C" void fn_8038DDF0(Buf* self) {
-    if (fn_80031E0C()) {
+    if (fn_80031E0C(self)) {
         if ((unsigned long)self->pad == 2) {
             void* o = fn_8038FAE0();
             ((BufferManager*)o)->slot23((void*)self->a);
@@ -237,7 +237,7 @@ extern "C" void fn_8038E288(void) {
 
 // NONMATCHING: 98.0% register assignment in the loops; logic verified
 extern "C" void fn_8038E2A0(void* self) {
-    if (!fn_80031E0C()) return;
+    if (!fn_80031E0C(self)) return;
     void* o = fn_8038FAE0();
     void* r28 = ((void* (*)(void*))VSLOT(o, 0x2c))(o);
     o = fn_8038FAE0();
@@ -496,7 +496,7 @@ extern "C" void fn_8038F3F0(void* unused, void** a, void** b, void** c, void** d
     }
     if (!*d) {
         void* m = ((void* (*)(long, long))lbl_8054DA18)(4, 0);
-        if (m) m = fn_8038FAE4();
+        if (m) m = fn_8038FAE4(m);
         *d = m;
     }
 }

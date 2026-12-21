@@ -51,10 +51,10 @@ extern "C" {
 void* fn_8039F97C(void* self);
 void* fn_8039F9C0(void* self, short del);
 void fn_800D196C(const char*, ...);
-void fn_803E5EB0(void* obj, long a4, signed char a5);
-void fn_80404504(unsigned long* out);
+void fn_803E5EB0(void* obj, long a4, signed char a5, long a6);
+void fn_80404504(unsigned long* out, char* s);
 unsigned long fn_80394094(void* self, unsigned long key);
-void* fn_8039436C(void* self);
+void* fn_8039436C(void* self, char* name);
 void* fn_803943A8(void* self, unsigned long v);
 }
 
@@ -317,7 +317,7 @@ extern "C" void fn_803941B8(void* self, unsigned long a4, unsigned long a5, sign
     if (*(unsigned long*)((char*)self + 0x148) != 0) {
         fn_800D196C(base + 0x70);
     } else {
-        void* obj = fn_8039436C(self);
+        void* obj = fn_8039436C(self, (char*)a4);
         if (obj != 0) {
             if (*(unsigned char*)((char*)obj + 0x58) != 0) {
                 fn_80175DB4(base + 0x104, a4);
@@ -354,7 +354,7 @@ extern "C" void fn_80394270(void* self, unsigned long a4, unsigned long a5, sign
 }
 
 // 0x80394328: if the flag at 0x148 is set, report via fn_800D196C; else forward to the item's method
-extern "C" void fn_80394328(void* self, long a4, signed char a5) {
+extern "C" void fn_80394328(void* self, long a4, signed char a5, long a6) {
     if (*(unsigned long*)((char*)self + 0x148) != 0) {
         fn_800D196C(lbl_80447AB0);
         return;
@@ -363,15 +363,15 @@ extern "C" void fn_80394328(void* self, long a4, signed char a5) {
         unsigned long idx = *(unsigned long*)((char*)self + 0x1f0);
         void* obj = *(void**)((char*)self + (idx << 2) + 0x1c8);
         if (*(unsigned long*)((char*)obj + 4) == 0) return;
-        fn_803E5EB0(obj, a4, a5);
+        fn_803E5EB0(obj, a4, a5, a6);
     }
 }
 
 // 0x8039436C: fetches a value through fn_80404504 and passes it to fn_803943A8
 extern "C" void* fn_803943A8(void* self, unsigned long v);
-extern "C" void* fn_8039436C(void* self) {
+extern "C" void* fn_8039436C(void* self, char* name) {
     unsigned long v;
-    fn_80404504(&v);
+    fn_80404504(&v, name);
     return fn_803943A8(self, v);
 }
 

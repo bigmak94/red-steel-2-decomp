@@ -65,9 +65,9 @@ extern "C" {
 void fn_800D196C(const char*, ...);
 void fn_80175DB4(const char*, ...);
 void fn_8003C590(char*, const char*, ...);
-long fn_8039436C();
+long fn_8039436C(void* m, long name);
 void fn_803D2B80(long, long, long);
-void fn_803D2C30();
+void fn_803D2C30(void* page);
 void fn_803944D8(Mgr* m, void* o);
 void* fn_80394678(Mgr* m, long id);
 void* fn_803AE11C(void* a, long* key);
@@ -113,7 +113,7 @@ extern "C" void fn_803944D8(Mgr* m, void* o) {
 extern "C" void fn_80394550(Mgr* m, long a, long b) {
     char* base = lbl_80447A40;
     if (m->locked != 0) { fn_800D196C(base + 0x70); return; }
-    long r30 = fn_8039436C();
+    long r30 = fn_8039436C(m, a);
     void* r = fn_80394678(m, b);
     if (r30 != 0 && r != 0) { fn_803D2B80(r30, (long)r, 1); return; }
     if (r30 != 0) fn_80175DB4(base + 0x268, b);
@@ -123,7 +123,7 @@ extern "C" void fn_80394550(Mgr* m, long a, long b) {
 // 0x80394608: 'Unable to find page' error path (verified 100% in _examples/core_mgm_manager_a.cpp)
 extern "C" void fn_80394608(Mgr* m, long a) {
     if (m->locked != 0) { fn_800D196C(lbl_80447AB0); return; }
-    if (fn_8039436C()) { fn_803D2C30(); return; }
+    if (long r = fn_8039436C(m, a)) { fn_803D2C30((void*)r); return; }
     fn_80175DB4(lbl_80447CE4, a);
 }
 

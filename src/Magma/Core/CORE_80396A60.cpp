@@ -8,7 +8,7 @@ void* fn_803965B0(void* self);                 // base constructor (sets vptr, z
 void* fn_803EFF80(void* self, long del);       // base destructor
 void* fn_80400FC8(void* registry, void* obj);  // registry lookup (nonzero = registered)
 void fn_80400E64(void* registry, void* obj);   // registry remove
-void* fn_803953B0();
+void* fn_803953B0(void* self, long key);
 void* fn_80396190(void* self, long a, long b, void* c, long d);
 void fn_803961F8(void* self, long n);
 void fn_8003C590(void* out, const void* fmt, ...);
@@ -225,7 +225,7 @@ struct Buf80 { unsigned char b[0x80]; };
 extern "C" void fn_803971B0(long a0, long arg1, long arg2, long arg3, long arg4, float farg0) {
     float sp8 = farg0;
     char* base = lbl_80448058;
-    void* obj = fn_803953B0();
+    void* obj = fn_803953B0((void*)a0, arg1);
     Buf80 s1, s2, s3;
     unsigned char f1[0x10], f2[0x10], f3[0x10], f4[0x10];
     Temp16 t1, t2, t3, t4, t5, t6, t7, t9, t10;
@@ -347,7 +347,7 @@ extern "C" void fn_803976F8(long a0, long arg1, long arg2, long a3, const unsign
     unsigned long spCw;
     volatile unsigned char sp8;
     unsigned long len;
-    void* obj = fn_803953B0();
+    void* obj = fn_803953B0((void*)a0, arg1);
     if (obj != 0) {
         if (arg2 == 0x15) {
             fn_8039A7A4(sp20);

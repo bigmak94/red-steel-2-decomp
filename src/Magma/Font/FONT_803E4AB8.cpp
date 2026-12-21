@@ -111,9 +111,10 @@ extern "C" void fn_803E4BE4(char* self) {
 }
 
 // 0x803E4C54: constructor of a 0x24-byte object (vtable + eight zero words)
-extern "C" void fn_803E4C54(void** self) {
+extern "C" void* fn_803E4C54(void** self) {
     self[0] = lbl_8049C510;
     for (int i = 1; i <= 8; i++) self[i] = 0;
+    return self;
 }
 
 // 0x803E4C88: scalar deleting destructor: vtable, then six owned pointers (when the first is set), then delete

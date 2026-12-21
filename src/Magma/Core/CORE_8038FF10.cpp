@@ -75,14 +75,14 @@ void fn_803917F0(void* self, long del);
 void fn_80391860(void* self, long del);
 void fn_802A5A10(void* p);                                // delete (null-checked)
 void fn_800403C4(void* heap, void* p);                    // heap free
-void fn_80394D08();
+void fn_80394D08(void* self);
 void fn_803E6348(void* self);
 void fn_803E71C4(void* self, unsigned long v);
 void* fn_803E5A70(void* obj, long a, long b);
 void* fn_803941A4(void* self);                            // current sub-object (ptr[f1f0])
 void* fn_8038F548(void* obj, void* ref);
 void fn_8038F5EC();
-void* fn_80391178(void* self);
+void* fn_80391178(void* self, void* id);
 MgmCore* fn_8038FFB4(MgmCore* self);
 void fn_8039050C(MgmCore* self);
 struct MgmNode;
@@ -351,7 +351,7 @@ extern "C" unsigned char fn_80390678(MgmCore* self) {
 extern "C" void fn_8039069C(MgmCore* self, float dt) {
     if (self->p144 && !self->f148) {
         self->fl1c4 = lbl_8054F8F8 * dt + self->fl1c4;
-        fn_80394D08();
+        fn_80394D08(self);
         char* hw = K3D_HW();
         if (!*(long*)(hw + 0x21a4) || *(long*)(hw + 0x21a0) || self->f154) {
             unsigned long u = fn_802A61DC(self->fl1c4);
@@ -468,7 +468,7 @@ extern "C" void fn_80390A34(MgmCore* self, const char* p) {
 // 0x80390B60: finds (or creates) a node for the pair (a, b), bumps its count, and returns 1
 extern "C" long fn_80390B60(MgmCore* self, void* a, void* b) {
     self->f148 = 1;
-    MgmNode* node = (MgmNode*)fn_80391178(self);
+    MgmNode* node = (MgmNode*)fn_80391178(self, a);
     if (node) {
         node->n50 = node->n50 + 1;
         self->f148 = 0;

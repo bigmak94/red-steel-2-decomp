@@ -32,7 +32,7 @@ void* fn_8039F9C0(void* self, short del);         // base-class deleting destruc
 void* fn_804061E4(void* self, long index);        // component accessor
 void* fn_803AA90C(void* p);
 void fn_803E5B94(void* self, void* a, unsigned char b, signed char c);   // member: this = v9() result
-unsigned long fn_803E8188();
+unsigned long fn_803E8188(void* self);
 void fn_803D4AB4(void* a, unsigned char* p);
 void fn_804012AC(void*);                          // registrar base constructor
 void fn_80402030(void*);                          // per-level registration step
@@ -72,8 +72,7 @@ extern "C" void* fn_803A5534(void* self) {
         void* p = fn_804061E4(self, 2);
         fn_803E5B94(lbl_8054EB10->v9(), r30, b, (signed char)*(long*)((char*)p + 0x10));
         if (*(unsigned char*)((char*)fn_804061E4(self, 3) + 0x10)) {
-            lbl_8054EB10->v9();
-            unsigned char t = (unsigned char)(fn_803E8188() >> 24);
+            unsigned char t = (unsigned char)(fn_803E8188(lbl_8054EB10->v9()) >> 24);
             fn_803D4AB4(r30, &t);
         }
     }

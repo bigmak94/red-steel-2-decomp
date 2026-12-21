@@ -37,7 +37,7 @@ struct ClassDesc {
 };
 
 extern "C" {
-void fn_803A0A6C(Owner* self);
+void fn_803A0A6C(Owner* self, unsigned long item, void* list, long index);
 void fn_803A0B10(Owner* self, unsigned long id);
 void fn_803A0B74(Owner* self, unsigned long a, unsigned long b);
 void fn_803A1278(void* tmp, unsigned long n, unsigned char* flag);
@@ -76,9 +76,9 @@ extern "C" void fn_803A2360(Owner* self, long idx, long delta) {
 
 // 0x803A23A0: remove an id from the id list, shift the counters of the entries, drop it from the list
 // NONMATCHING: 96.5% register choice of the loop counters and two nops from the goto label (logic verified)
-extern "C" void fn_803A23A0(Owner* self, unsigned long id, IdList* list) {
+extern "C" void fn_803A23A0(Owner* self, unsigned long id, IdList* list, long index) {
     long found;
-    fn_803A0A6C(self);
+    fn_803A0A6C(self, id, list, index);
     unsigned char cnt = (unsigned char)self->count;
     for (unsigned char i = 0; i < cnt; i++) {
         if (self->ids[i] == id) { found = i; goto have_found; }
