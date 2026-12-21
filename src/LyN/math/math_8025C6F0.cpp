@@ -554,11 +554,12 @@ template <> inline TOOdynpool<BV_AABox>::PoolHeader::PoolHeader(BV_AABox* buf, u
 template <> inline BV_AABox* TOOdynpool<BV_AABox>::po_Alloc() {
     unsigned long al;
     unsigned long hdr;
-    unsigned long c;
-    unsigned long i;
     void* page;
     unsigned long size;
+    unsigned long c;
+    unsigned long i;
     unsigned long rem;
+    BV_AABox* buf;
     PoolHeader* ph;
     unsigned long last;
     for (i = 0; i < count; i++) {
@@ -572,7 +573,7 @@ template <> inline BV_AABox* TOOdynpool<BV_AABox>::po_Alloc() {
     hdr = ((rem != 0) ? al - rem : 0) + 0x10;
     size = hdr + perPage * 0x28;
     page = K3D_HeapAlloc(lbl_804A807C, size, al);
-    ph = new (page) PoolHeader((BV_AABox*)((char*)page + hdr), perPage);
+    ph = new (page) PoolHeader(buf = (BV_AABox*)((char*)page + hdr), perPage);
     long ok;
     if (pages == 0 || count == capacity) {
         unsigned long want = (capacity * 3) / 2 + 4;
@@ -605,8 +606,6 @@ struct BV_AABox {
     }
 };
 
-// NONMATCHING: 99.6% only the scratch registers of the PoolHeader constructor's arguments differ (perPage r4 / items r5,
-// target r5 / r4), as in ComputeBV (math_80250F54.cpp). Logic verified.
 K3D_MeshList::K3D_MeshList() {
     __ct__10K3D_visualFv(this);
     vt = (void**)__vt__12K3D_MeshList;

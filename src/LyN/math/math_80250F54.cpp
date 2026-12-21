@@ -509,11 +509,12 @@ template <> inline TOOdynpool<BV_OOBox>::PoolHeader::PoolHeader(BV_OOBox* buf, u
 template <> inline BV_OOBox* TOOdynpool<BV_OOBox>::po_Alloc() {
     unsigned long al;
     unsigned long hdr;
-    unsigned long c;
-    unsigned long i;
     void* page;
     unsigned long size;
+    unsigned long c;
+    unsigned long i;
     unsigned long rem;
+    BV_OOBox* buf;
     PoolHeader* ph;
     unsigned long last;
     for (i = 0; i < count; i++) {
@@ -527,7 +528,7 @@ template <> inline BV_OOBox* TOOdynpool<BV_OOBox>::po_Alloc() {
     hdr = ((rem != 0) ? al - rem : 0) + 0x10;
     size = hdr + n * sizeof(BV_OOBox);
     page = K3D_HeapAlloc(lbl_804A807C, size, al);
-    ph = new (page) PoolHeader((BV_OOBox*)((char*)page + hdr), n);
+    ph = new (page) PoolHeader(buf = (BV_OOBox*)((char*)page + hdr), n);
     long ok;
     if (data == 0 || count == max) {
         unsigned long want = (max * 3) / 2 + 4;
@@ -553,8 +554,6 @@ template <> inline BV_OOBox* TOOdynpool<BV_OOBox>::po_Alloc() {
     return data[last]->po_AllocItem();
 }
 // 0x80251480: bounding box of the geometry (created from the BV pool on first use).
-// NONMATCHING: 99.6% only the scratch registers of the PoolHeader constructor's arguments differ (n r4 / items r5,
-// target r5 / r4); `this` and the pool locals now have the original registers. Logic verified.
 void K3D_geometric::ComputeBV(MTH_tt_Vector3* a, MTH_tt_TrMatrix* b) {
     (void)a;
     (void)b;
