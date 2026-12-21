@@ -15,16 +15,16 @@ or verify anything.
 ## Status
 
 <!-- progress:start -->
-Measured 2026-12-19 at commit `ed63d5c`:
+Measured 2026-12-21 at commit `173af67`:
 
 | Part | Functions | Written | Exact | Exact, by code size |
 |---|--:|--:|--:|--:|
-| Game scripts (Ai2CppWiiFinal.rso) | 16,173 | 99.9% | 98.5% | 91.6% |
-| LyN engine + game core (main.dol) | 11,914 | 99.7% | 77.7% | 50.8% |
-| Magma UI, Wii system layer, edgeAnim (main.dol) | 4,723 | 99.9% | 83.8% | 51.4% |
+| Game scripts (Ai2CppWiiFinal.rso) | 16,173 | 99.9% | 98.6% | 91.9% |
+| LyN engine + game core (main.dol) | 11,914 | 100.0% | 94.7% | 77.0% |
+| Magma UI, Wii system layer, edgeAnim (main.dol) | 4,723 | 100.0% | 93.2% | 65.3% |
 | Nintendo SDK, MSL, runtime, libjpeg (main.dol) | 3,509 | 52.7% | 31.6% | 26.4% |
 | Bink 1 video (main.dol) | 126 | 0.0% | 0.0% | 0.0% |
-| **Total** | **36,445** | **94.9%** | **83.0%** | **62.5%** |
+| **Total** | **36,445** | **95.1%** | **89.9%** | **73.7%** |
 <!-- progress:end -->
 
 A function is *exact* when the code compiled from this repository is identical to the original, instruction for

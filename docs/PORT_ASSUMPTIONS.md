@@ -822,3 +822,18 @@ finished port.
     count above; the scan does not know which files they are.
 15. **The SDK surface.** Calls into GX, OS, AX, KPAD, DVD and NAND are the platform layer of roadmap stage 4
     and are not part of this inventory, apart from the literal addresses of `hw-address`.
+
+
+## Found while verifying the logic (2026-12-21)
+
+- Magma strings: the long flag is tested as bit 31 of the first word, the short length lives in byte 0. These do not line up on little-endian: one shared definition needed.
+- __builtin_va_info / CodeWarrior va_list in WIDGET_803E11DC, BVO_80176688, MTH_8003C1EC, time_8003CE48: need va_start versions.
+- fn_80388720 busy-waits on a non-volatile global; fn_80387F30 (disc error screen) is a blocking loop that renders by itself.
+- edgeAnim key table is a big-endian bit stream (do not swap); header, index arrays, floats, 6-byte rotation keys must be swapped.
+- edgeAnim context: edgeAnimSpuInitialize keeps pointers in unsigned long, fn_801A5DCC reserves 0x58 bytes for it.
+- HUD coordinate space: shorts at lbl_8054EB28 +0x9C/+0x9E (640x480 by default); frame-part depth at +0x13C/+0x140.
+- 32-bit assumptions: much of the source stores pointers in `long`/`unsigned long` and uses fixed byte offsets into objects (Wii layout). A 64-bit build
+  needs either a 32-bit address arrangement or a systematic pass; only the sites reported during the declaration audit were given pointer types.
+- Per-eye rendering: do not run fn_8006CA1C, fn_80245C48 (wind) or SPGUpdate twice per frame, they advance state.
+- Engine maths: row-major matrices, row vectors, translation in row 3; `Mul(out, a, b)` applies `a` first. sin/cos helpers are only valid for |angle| < 2*pi.
+- Assembly-only routines have a C++ version under `#ifdef RS2_NATIVE`; use it for any non-PowerPC build.
