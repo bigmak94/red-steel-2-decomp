@@ -249,8 +249,18 @@ extern "C" void fn_80031D28(LOA_HashPtr* self) {
 // deletion, so the probe chains stay intact.
 // The move test is (a && b && c) || (!a && b) || (!a && !b && c) with a = home <= j, b = hole <= j,
 // c = home <= hole (the original's branch chain), and the entry is moved as a whole element.
-// NONMATCHING: 98.7% register allocation only (hole/j/hole-pointer registers rotated; logic verified)
+// NONMATCHING: 99.7% register allocation only (the first table's walk is exact; in the second walk the slot pointer and
+// the base-address temporary of the search sit in other saved registers; logic verified)
 extern "C" long fn_80031E0C(void* ptr) {
+    // one set of walk variables per table (a: lbl_804A65DC, b: lbl_804A6604); the declaration order decides the registers
+    unsigned long ja;
+    LOA_HashAdr::Element* sja;
+    unsigned long holea;
+    unsigned long jb;
+    unsigned long holeb;
+    LOA_HashPtr::Element* slotb;
+    LOA_HashAdr::Element* slota;
+    LOA_HashPtr::Element* sjb;
     LOA_HashPtr::Element* pe = lbl_804A6604.getPtrValue(ptr);
     if (pe == 0) {
         return 1;
@@ -264,64 +274,62 @@ extern "C" long fn_80031E0C(void* ptr) {
     unsigned long key = pe->value;
     unsigned long i = lbl_804A65DC.KeyToIndex(key);
     unsigned long emptyA = lbl_804A65DC.emptyKey;
-    LOA_HashAdr::Element* slot = &lbl_804A65DC.vec.data[i];
-    while (key != slot->key && emptyA != slot->key) {
+    slota = &lbl_804A65DC.vec.data[i];
+    while (key != slota->key && emptyA != slota->key) {
         i = (i + 1) & lbl_804A65DC.mask;
-        slot = &lbl_804A65DC.vec.data[i];
+        slota = &lbl_804A65DC.vec.data[i];
     }
-    if (slot->key != emptyA) {
-        slot->key = lbl_804A65DC.emptyKey;
-        unsigned long hole = i;
-        LOA_HashAdr::Element* hp = slot;
-        unsigned long j = (hole + 1) & lbl_804A65DC.mask;
-        LOA_HashAdr::Element* sj = &lbl_804A65DC.vec.data[j];
-        while (sj->key != lbl_804A65DC.emptyKey) {
-            unsigned long home = lbl_804A65DC.KeyToIndex(sj->key);
-            if (home != j) {
-                int b = hole <= j;
-                int a = home <= j;
-                int c = home <= hole;
+    if (slota->key != emptyA) {
+        slota->key = lbl_804A65DC.emptyKey;
+        holea = i;
+        ja = (holea + 1) & lbl_804A65DC.mask;
+        sja = &lbl_804A65DC.vec.data[ja];
+        while (sja->key != lbl_804A65DC.emptyKey) {
+            unsigned long home = lbl_804A65DC.KeyToIndex(sja->key);
+            if (home != ja) {
+                int b = holea <= ja;
+                int a = home <= ja;
+                int c = home <= holea;
                 if ((a && b && c) || (!a && b) || (!a && !b && c)) {
-                    *hp = *sj;
-                    hole = j;
-                    hp = sj;
-                    sj->key = lbl_804A65DC.emptyKey;
+                    *slota = *sja;
+                    holea = ja;
+                    slota = sja;
+                    sja->key = lbl_804A65DC.emptyKey;
                 }
             }
-            j = (j + 1) & lbl_804A65DC.mask;
-            sj = &lbl_804A65DC.vec.data[j];
+            ja = (ja + 1) & lbl_804A65DC.mask;
+            sja = &lbl_804A65DC.vec.data[ja];
         }
         lbl_804A65DC.count--;
     }
 
     // remove ptr from lbl_804A6604
     i = lbl_804A6604.KeyToIndex((const void*)ptr);
-    LOA_HashPtr::Element* bslot = &lbl_804A6604.vec.data[i];
-    while ((const void*)ptr != bslot->key && lbl_804A6604.emptyKey != bslot->key) {
+    slotb = &lbl_804A6604.vec.data[i];
+    while ((const void*)ptr != slotb->key && lbl_804A6604.emptyKey != slotb->key) {
         i = (i + 1) & lbl_804A6604.mask;
-        bslot = &lbl_804A6604.vec.data[i];
+        slotb = &lbl_804A6604.vec.data[i];
     }
-    if (bslot->key != lbl_804A6604.emptyKey) {
-        bslot->key = lbl_804A6604.emptyKey;
-        unsigned long hole = i;
-        LOA_HashPtr::Element* hp = bslot;
-        unsigned long j = (hole + 1) & lbl_804A6604.mask;
-        LOA_HashPtr::Element* sj = &lbl_804A6604.vec.data[j];
-        while (sj->key != lbl_804A6604.emptyKey) {
-            unsigned long home = lbl_804A6604.KeyToIndex(sj->key);
-            if (home != j) {
-                int b = hole <= j;
-                int a = home <= j;
-                int c = home <= hole;
+    if (slotb->key != lbl_804A6604.emptyKey) {
+        slotb->key = lbl_804A6604.emptyKey;
+        holeb = i;
+        jb = (holeb + 1) & lbl_804A6604.mask;
+        sjb = &lbl_804A6604.vec.data[jb];
+        while (sjb->key != lbl_804A6604.emptyKey) {
+            unsigned long home = lbl_804A6604.KeyToIndex(sjb->key);
+            if (home != jb) {
+                int b = holeb <= jb;
+                int a = home <= jb;
+                int c = home <= holeb;
                 if ((a && b && c) || (!a && b) || (!a && !b && c)) {
-                    *hp = *sj;
-                    hole = j;
-                    hp = sj;
-                    sj->key = lbl_804A6604.emptyKey;
+                    *slotb = *sjb;
+                    holeb = jb;
+                    slotb = sjb;
+                    sjb->key = lbl_804A6604.emptyKey;
                 }
             }
-            j = (j + 1) & lbl_804A6604.mask;
-            sj = &lbl_804A6604.vec.data[j];
+            jb = (jb + 1) & lbl_804A6604.mask;
+            sjb = &lbl_804A6604.vec.data[jb];
         }
         lbl_804A6604.count--;
     }

@@ -21,7 +21,6 @@ class ZON_Zon;
 extern "C" void* fn_8001CBD8(void* heap, unsigned long size);
 extern "C" void* memcpy(void* d, const void* s, unsigned long n);
 extern "C" void LOA_AddRefToAddress__FPvl(void* p, long n);
-extern "C" void* __ct__7ZON_ZonFUlUlP3OBJPv(void* self, unsigned long a, unsigned long b, OBJ* o, void* p);
 
 struct ZON_Item {                        // object pointed to by ZON_tt_Area::objs8
     virtual void fv0();
@@ -68,6 +67,8 @@ class ZON_Zon {
 public:
     void Destroy();
     static void Delete(ZON_tt_Area* a);
+    ZON_Zon(unsigned long a, unsigned long b, OBJ* o, void* p);
+    void* operator new(unsigned long n) { return fn_8001CBD8(lbl_804A807C, n); }
     ZON_tt_Area* pt_GetArea(unsigned long key, unsigned long layer);
     ZON_tt_Area* pt_GetBind(unsigned long key, unsigned long layer);
     void AfterLoading();
@@ -84,26 +85,27 @@ public:
     MTH_tt_Matrix44 m34;                 // 0x34 (copy of m74 after loading)
     MTH_tt_Matrix44 m74;                 // 0x74 (loaded, orthonormalized)
     MTH_tt_Vector3 vb4;                  // 0xB4..0xBF
+    char padC0[4];                       // 0xC0..0xC3 (the object is 0xC4 bytes: the allocation size of `new ZON_Zon`)
 };
 
-// NONMATCHING: 98% the free calls of each record are ordered differently (register allocation)
+// (matches: no record pointer local, the CSE'd &recs[i] and the two loop counters declared at function scope)
 void ZON_Zon::Destroy() {
-    for (unsigned long i = 0; i < 2; i++) {
-        ZON_Rec* r = &recs[i];
-        for (unsigned long k = 0; k < r->nA; k++) {
-            Delete(&r->A[k]);
+    unsigned long i, k;
+    for (i = 0; i < 2; i++) {
+        for (k = 0; k < recs[i].nA; k++) {
+            Delete(&recs[i].A[k]);
         }
-        if (r->A != 0) {
-            fn_800403C4(lbl_804A807C, r->A);
+        if (recs[i].A != 0) {
+            fn_800403C4(lbl_804A807C, recs[i].A);
         }
-        r->A = 0;
-        for (unsigned long k = 0; k < r->nB; k++) {
-            Delete(&r->B[k]);
+        recs[i].A = 0;
+        for (k = 0; k < recs[i].nB; k++) {
+            Delete(&recs[i].B[k]);
         }
-        if (r->B != 0) {
-            fn_800403C4(lbl_804A807C, r->B);
+        if (recs[i].B != 0) {
+            fn_800403C4(lbl_804A807C, recs[i].B);
         }
-        r->B = 0;
+        recs[i].B = 0;
     }
     if (sub30 != 0) {
         sub30->fv7();
@@ -145,26 +147,28 @@ void ZON_Zon::AfterLoading() {
 extern "C" void fn_80127F68(void* self) {
 }
 
-// NONMATCHING: 98% the last store of each record copy is scheduled differently
+// A real `new ZON_Zon(...)` (class operator new + the ctor `__ct__7ZON_ZonFUlUlP3OBJPv`, defined elsewhere) gives the target's
+// register order for dst and the two record addresses; the hand-written alloc-then-ctor form stayed at 98.5%.
 ZON_Zon* ZON_Zon::po_Duplicate(unsigned long a, OBJ* o, void* p) {
-    ZON_Zon* dst = (ZON_Zon*)fn_8001CBD8(lbl_804A807C, 0xC4);
-    if (dst != 0) {
-        dst = (ZON_Zon*)__ct__7ZON_ZonFUlUlP3OBJPv(dst, f2c, f28, o, p);
-    }
+    ZON_Zon* dst;
+    unsigned long k;
+    unsigned long j;
+    unsigned long i;
+    dst = new ZON_Zon(f2c, f28, o, p);
     dst->sub30 = sub30;
     LOA_AddRefToAddress__FPvl(sub30, 1);
     Unbind();
-    for (unsigned long i = 0; i < 2; i++) {
+    for (i = 0; i < 2; i++) {
         dst->recs[i].nB = recs[i].nB;
         if (recs[i].nB != 0) {
             dst->recs[i].B = (ZON_tt_Area*)fn_8001CBD8(lbl_804A807C, recs[i].nB * 0x18);
             memcpy(dst->recs[i].B, recs[i].B, recs[i].nB * 0x18);
-            for (unsigned long k = 0; k < recs[i].nB; k++) {
+            for (k = 0; k < recs[i].nB; k++) {
                 dst->recs[i].B[k].arr = 0;
                 dst->recs[i].B[k].n = 0;
                 if (recs[i].B[k].cnt6 != 0) {
                     dst->recs[i].B[k].objs8 = (void**)fn_8001CBD8(lbl_804A807C, recs[i].B[k].cnt6 * 4);
-                    for (unsigned long j = 0; j < recs[i].B[k].cnt6; j++) {
+                    for (j = 0; j < recs[i].B[k].cnt6; j++) {
                         dst->recs[i].B[k].objs8[j] = ((ZON_Item*)recs[i].B[k].objs8[j])->fv3(a);
                     }
                 }
@@ -181,36 +185,44 @@ ZON_Zon* ZON_Zon::po_Duplicate(unsigned long a, OBJ* o, void* p) {
     return dst;
 }
 
-// NONMATCHING: 98% register allocation of the two count/pointer loops differs
+// Matches only with a separate set of counters per list (A then B): the two loops get different saved registers
 void ZON_Zon::Bind() {
-    for (unsigned long layer = 0; layer < 2; layer++) {
-        ZON_Rec* r = &recs[layer];
-        if (r->bound != 0) {
+    unsigned long ja;
+    unsigned long kb;
+    unsigned long ka;
+    unsigned long jb;
+    unsigned long layer;
+    unsigned long cnta;
+    unsigned long mb;
+    unsigned long ma;
+    unsigned long cntb;
+    for (layer = 0; layer < 2; layer++) {
+        if (recs[layer].bound != 0) {
             continue;
         }
-        for (unsigned long k = 0; k < r->nA; k++) {
-            unsigned long cnt = (r->B != 0) ? r->A[k].n : 0;
-            unsigned long m = 0;
-            for (unsigned long j = 0; j < cnt; j++) {
-                r->A[k].arr[m] = (unsigned long)pt_GetBind(r->A[k].arr[j], layer);
-                if (r->A[k].arr[m] != 0) {
-                    m++;
+        for (ka = 0; ka < recs[layer].nA; ka++) {
+            cnta = (recs[layer].B != 0) ? recs[layer].A[ka].n : 0;
+            ma = 0;
+            for (ja = 0; ja < cnta; ja++) {
+                recs[layer].A[ka].arr[ma] = (unsigned long)pt_GetBind(recs[layer].A[ka].arr[ja], layer);
+                if (recs[layer].A[ka].arr[ma] != 0) {
+                    ma++;
                 }
             }
-            r->A[k].n = m;
+            recs[layer].A[ka].n = ma;
         }
-        for (unsigned long k = 0; k < r->nB; k++) {
-            unsigned long cnt = (r->A != 0) ? r->B[k].n : 0;
-            unsigned long m = 0;
-            for (unsigned long j = 0; j < cnt; j++) {
-                r->B[k].arr[m] = (unsigned long)pt_GetArea(r->B[k].arr[j], layer);
-                if (r->B[k].arr[m] != 0) {
-                    m++;
+        for (kb = 0; kb < recs[layer].nB; kb++) {
+            cntb = (recs[layer].A != 0) ? recs[layer].B[kb].n : 0;
+            mb = 0;
+            for (jb = 0; jb < cntb; jb++) {
+                recs[layer].B[kb].arr[mb] = (unsigned long)pt_GetArea(recs[layer].B[kb].arr[jb], layer);
+                if (recs[layer].B[kb].arr[mb] != 0) {
+                    mb++;
                 }
             }
-            r->B[k].n = m;
+            recs[layer].B[kb].n = mb;
         }
-        r->bound = 1;
+        recs[layer].bound = 1;
     }
 }
 
@@ -548,13 +560,11 @@ CON* CON::po_Duplicate(OBJ* o, unsigned long flags, MDF* m) {
     return dst;
 }
 
-// NONMATCHING: 94.5% logic verified; the second test's return is laid out as `beq skip; blr` in the target
-// (ours: bnelr). The body is empty in this build: only the tests remain (the work was compiled out).
+// The body is empty in this build: only the tests remain (the work was compiled out). The two early-out tests must be
+// ONE condition (two separate `if (...) return;` give `bnelr` for the second instead of `beq skip; blr`).
 void CON::ChangeControlApply(unsigned long a, unsigned long b) {
-    if (b != 0 && (*(unsigned long*)((char*)obj18 + 0x14) & 0x400) == 0) {
-        return;
-    }
-    if (b == 0 && (*(unsigned long*)((char*)obj18 + 0x18) & 0x10000) != 0) {
+    if ((b != 0 && (*(unsigned long*)((char*)obj18 + 0x14) & 0x400) == 0) ||
+        (b == 0 && (*(unsigned long*)((char*)obj18 + 0x18) & 0x10000) != 0)) {
         return;
     }
     if ((flags4 & 0x40000000) == 0) {
