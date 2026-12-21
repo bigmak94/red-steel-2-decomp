@@ -9,7 +9,7 @@ void fn_8040C4EC(char* self);                       // base class constructor (s
 void fn_8040C53C(char* self, char* src);            // base class copy
 void fn_8040C620(char* self, char* src);            // base class merge (part of 0x8040AC50)
 unsigned char fn_80408330(void* ctx, unsigned char a, unsigned char b, char* src);   // byte combine
-unsigned char fn_80408440(void* ctx, signed char a, signed char b, char* src);         // signed byte combine
+signed char fn_80408440(void* ctx, signed char a, signed char b, char* src);           // signed byte combine
 void* fn_80400B98(void);                            // node factory (flag set)
 void fn_802A5A10(void* p);                          // runtime delete
 void fn_8040AAD8(char* self);                       // defaults (defined below)
@@ -151,16 +151,60 @@ union Word4 { unsigned long w; unsigned char b[4]; };
 // Bits 0x10000 .. 0x20000000 of node+0x10 select a field that is NOT taken from the base copy (the mask word is
 // read again for every field); the flag word of the second object decides between a combine (fn_80408330 per
 // byte, fn_80408440 for signed bytes) and a plain copy of the first object.
-// NONMATCHING: 91.3% register allocation and the stack slots of the word temporaries differ (logic as in the asm)
-#define MERGE_BYTE(BIT, OFF)                                                       if (~*(unsigned long*)(src + 0x10) & (BIT)) {                                      unsigned char yb = y[OFF];                                                     unsigned char xb = x[OFF];                                                     if (yf & (BIT)) out[OFF] = fn_80408330(lbl_8054EDE0, xb, yb, src);             else out[OFF] = xb;                                                        }
-#define MERGE_SBYTE(BIT, OFF)                                                      if (~*(unsigned long*)(src + 0x10) & (BIT)) {                                      signed char yb = y[OFF];                                                       signed char xb = x[OFF];                                                       if (yf & (BIT)) out[OFF] = fn_80408440(lbl_8054EDE0, xb, yb, src);             else out[OFF] = xb;                                                        }
-#define MERGE_WORD(BIT, OFF)                                                       if (~*(unsigned long*)(src + 0x10) & (BIT)) {                                      Word4 xw, yw, rw;                                                              yw.w = *(unsigned long*)(y + (OFF));                                           xw.w = *(unsigned long*)(x + (OFF));                                           if (yf & (BIT)) {                                                                  unsigned char c0 = fn_80408330(lbl_8054EDE0, xw.b[0], yw.b[0], src);             unsigned char c1 = fn_80408330(lbl_8054EDE0, xw.b[1], yw.b[1], src);             unsigned char c2 = fn_80408330(lbl_8054EDE0, xw.b[2], yw.b[2], src);             unsigned char c3 = fn_80408330(lbl_8054EDE0, xw.b[3], yw.b[3], src);             rw.b[3] = c3;                                                                  rw.b[2] = c2;                                                                  rw.b[1] = c1;                                                                  rw.b[0] = c0;                                                                  *(unsigned long*)(out + (OFF)) = rw.w;                                     } else {                                                                           *(unsigned long*)(out + (OFF)) = xw.w;                                     }                                                                          }
+// NONMATCHING: 99.0% only the register save form differs (target _savegpr_24, ours stmw; byte match with
+// use_lmw_stmw off); logic verified
+#define MERGE_BYTE(BIT, OFF)                                         \
+    if (~*(unsigned long*)(src + 0x10) & (BIT)) {                    \
+        unsigned char yb = y[OFF];                                   \
+        unsigned char xb = x[OFF];                                   \
+        unsigned char rb;                                            \
+        if (yf & (BIT)) rb = fn_80408330(lbl_8054EDE0, xb, yb, src); \
+        else rb = xb;                                                \
+        ((unsigned char*)out)[OFF] = rb;                             \
+    }
+#define MERGE_SBYTE(BIT, OFF)                                        \
+    if (~*(unsigned long*)(src + 0x10) & (BIT)) {                    \
+        signed char yb = y[OFF];                                     \
+        signed char xb = x[OFF];                                     \
+        signed char rb;                                              \
+        if (yf & (BIT)) rb = fn_80408440(lbl_8054EDE0, xb, yb, src); \
+        else rb = xb;                                                \
+        ((signed char*)out)[OFF] = rb;                               \
+    }
+// packs the four combined bytes back into a word (b0 = most significant)
+inline unsigned long MergePack(unsigned char c0, unsigned char c1, unsigned char c2, unsigned char c3) {
+    Word4 rw;
+    rw.b[3] = c3;
+    rw.b[2] = c2;
+    rw.b[1] = c1;
+    rw.b[0] = c0;
+    return rw.w;
+}
+#define MERGE_WORD(BIT, OFF)                                                     \
+    if (~*(unsigned long*)(src + 0x10) & (BIT)) {                                \
+        Word4 xw, yw;                                                            \
+        unsigned long r;                                                         \
+        yw.w = *(unsigned long*)(y + (OFF));                                     \
+        xw.w = *(unsigned long*)(x + (OFF));                                     \
+        r = xw.w;                                                                \
+        if (yf & (BIT)) {                                                        \
+            unsigned char c0 = fn_80408330(lbl_8054EDE0, xw.b[0], yw.b[0], src); \
+            unsigned char c1 = fn_80408330(lbl_8054EDE0, xw.b[1], yw.b[1], src); \
+            unsigned char c2 = fn_80408330(lbl_8054EDE0, xw.b[2], yw.b[2], src); \
+            unsigned char c3 = fn_80408330(lbl_8054EDE0, xw.b[3], yw.b[3], src); \
+            r = MergePack(c0, c1, c2, c3);                                       \
+        }                                                                        \
+        *(unsigned long*)(out + (OFF)) = r;                                      \
+    }
 
 extern "C" void fn_8040AC50(char* out, char* src) {
     fn_8040C620(out, src);
-    char* x = *(char**)(src + 8);
-    unsigned long yf = *(unsigned long*)(*(char**)(src + 0xc) + 8);
-    char* y = *(char**)(src + 0xc);
+    char* x;
+    unsigned long yf;
+    char* y;
+    x = *(char**)(src + 8);
+    y = *(char**)(src + 0xc);
+    yf = *(unsigned long*)(y + 8);
     MERGE_BYTE(0x10000, 0x30)
     MERGE_WORD(0x20000, 0x34)
     MERGE_WORD(0x800000, 0x38)

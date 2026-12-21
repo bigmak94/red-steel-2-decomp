@@ -19,12 +19,12 @@ struct HObj {                                            // handler object (floa
     void* vptr2; float fx; float fy;
 };
 struct Blend { float w; long mode; HObj* a; HObj* b; unsigned long flags; };   // arg of fn_8040DEF0
-struct Curves { long pad0; long n; float* arr[64]; };                          // lbl_8054EDE0: arr at +8
+struct Curves { long pad0; unsigned long n; float* arr[64]; };                          // lbl_8054EDE0: arr at +8
 struct Key { Ref* p; long id; long n; char flag; };                            // 0x14-byte temp (ptr, id, count)
 
 extern char lbl_8049F010[], lbl_8049F088[];              // vtables of the handler (primary, secondary base)
 extern char lbl_8049C9E0[], lbl_8049B0A8[], lbl_80497488[], lbl_80499054[];   // vtables of the 16/12-byte handles
-extern float lbl_80551410[2];                            // {0.0f, epsilon}
+extern float lbl_80551410[2];                            // {1.0f, epsilon, 0.0f}
 extern float lbl_8054EE80[2];                            // default position pair
 extern unsigned long lbl_805513A8;
 extern unsigned long lbl_80551178;
@@ -46,7 +46,7 @@ void fn_8040DE60(HObj*);
 void fn_80409EFC(HObj*);
 void fn_80409F3C(HObj*);
 void fn_8040A010();
-long fn_802A61DC(long, float);
+unsigned long fn_802A61DC(float);        // float -> unsigned
 void fn_802A5A10(void*);
 void fn_80409F84(void*, short*);
 void fn_80409FE4(void*, short*);
@@ -99,25 +99,28 @@ extern "C" void fn_8040DEA8(HObj* self, HObj* o) {
 }
 
 // 0x8040DEF0: blend the x and y positions of dst between two handler objects (linear or curve by mode)
-// NONMATCHING: 90% register allocation and the literal of the (float)(n-1) conversion (lbl_80551400)
+// NONMATCHING: 97.9% 'bne body; b end' layout of the two mode == 0 tests; logic verified
 extern "C" void fn_8040DEF0(HObj* dst, Blend* b) {
     fn_8040A010();
-    HObj* a = b->a;
-    HObj* bb = b->b;
-    unsigned long bflags = bb->flags;
+    HObj* a;
+    unsigned long bflags;
+    HObj* bb;
+    a = b->a;
+    bb = b->b;
+    bflags = bb->flags;
     if (~b->flags & 0x8) {
         float bx = bb->fx;
         float ax = a->fx;
         if (bflags & 0x8) {
+            Curves* c = lbl_8054EDE0;
             if (b->mode != 0) {
                 float d = bx - ax;
                 if (b->mode == 1) {
                     float t = d * b->w;
                     ax += t;
                 } else {
-                    Curves* c = lbl_8054EDE0;
-                    long n = c->n;
-                    long idx = fn_802A61DC(n, b->w * (float)(n - 1));
+                    unsigned long n = c->n;
+                    unsigned long idx = fn_802A61DC(b->w * (float)(n - 1));
                     float* arr = c->arr[b->mode];
                     float t = d * arr[idx];
                     ax += t;
@@ -130,15 +133,15 @@ extern "C" void fn_8040DEF0(HObj* dst, Blend* b) {
         float by = bb->fy;
         float ay = a->fy;
         if (bflags & 0x10) {
+            Curves* c = lbl_8054EDE0;
             if (b->mode != 0) {
                 float d = by - ay;
                 if (b->mode == 1) {
                     float t = d * b->w;
                     ay += t;
                 } else {
-                    Curves* c = lbl_8054EDE0;
-                    long n = c->n;
-                    long idx = fn_802A61DC(n, b->w * (float)(n - 1));
+                    unsigned long n = c->n;
+                    unsigned long idx = fn_802A61DC(b->w * (float)(n - 1));
                     float* arr = c->arr[b->mode];
                     float t = d * arr[idx];
                     ay += t;
@@ -209,7 +212,8 @@ extern "C" void fn_8040E2C8(Ref** out, HObj* src) {
 }
 
 // 0x8040E390: build a 12-byte handle with a position from src (two virtual lookups through the key tables)
-// NONMATCHING: 97% vtable register (r5/r6 instead of r12/r4), Key dtor this-check dropped, x/y register swap, lbl_80551408 as a literal
+// NONMATCHING: 97.1% vtable register, the Key destructor's test of its own stack address (never null) is dropped, x/y
+// register swap, conversion constant as a literal; logic verified
 extern "C" void fn_8040E390(Ref** dst, HObj* src) {
     void* p1 = fn_8040E77C(src);
     Key k1;

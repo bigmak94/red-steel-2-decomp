@@ -283,7 +283,7 @@ extern "C" void fn_80407B38(HdlObj* self, HdlObj* src) {
         dst->FIELD = sr_;                                                         \
     }
 
-// NONMATCHING: 94.6% word blocks: stack slot order of wb/wa/wr differs; float blocks: 'bne body; b end' layout and B/flags register order; the 2^52 constant is a literal (lbl_80551388 is named in the original, a union-based conversion costs more)
+// NONMATCHING: 94.6% word blocks: stack slot order of wb/wa/wr; float blocks: 'bne body; b end' layout and register order; logic verified
 extern "C" void fn_80407C0C(HdlObj* dst, BlendDesc* d) {
     fn_8040C620(dst, d);
     HdlObj* A = d->a;

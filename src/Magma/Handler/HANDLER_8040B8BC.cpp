@@ -182,7 +182,8 @@ extern "C" void* fn_8040BB98(void* self, unsigned long id) {
     return 0;
 }
 
-// NONMATCHING: 93.9% Vec3 copies load the x/y words in the other register order (r5/r6), the 0x3a zeroing loop is unrolled 2x (original is a CTR loop), the 3 string-argument setups of the later calls are scheduled differently
+// NONMATCHING: 93.3% x/y register order of the Vec3 copies, form of the 0x3a x 8-byte zeroing loop (0x10..0x1e0, original
+// bdnz) and scheduling of the string-argument setups; logic verified
 // 0x8040BBE8: static initialiser of the TU (class descriptor, registrars, the 9-entry table, byte-flagged registrations)
 extern "C" void fn_8040BBE8() {
     lbl_8054B1C8.name = lbl_8049ED50;
@@ -274,12 +275,12 @@ extern "C" void fn_8040BBE8() {
     o->fc = 0;
     o->vptr = lbl_8049CAC8;
     {
-        unsigned char* p = (unsigned char*)o + 0xC;
-        *(long*)(p + 4) = 0;
-        long n = 0x3A;
-        while (n-- > 0) {
-            p += 8;
-            *(long*)p = 0;
+        long* q = (long*)((char*)o + 0xC);
+        long* end = q + 2 * 0x3A;
+        while (q != end) {
+            q[1] = 0;
+            q += 2;
+            q[0] = 0;
         }
     }
     o->b1e0 = 0;

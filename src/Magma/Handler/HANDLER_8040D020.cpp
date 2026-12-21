@@ -98,7 +98,7 @@ extern "C" void fn_8040D0A4(HNode* self) {
 }
 
 #pragma dont_inline on
-// NONMATCHING: 94.7% register allocation of dx/dy/sin/cos temporaries and frame layout (logic exact)
+// NONMATCHING: 94.7% register allocation of dx/dy/sin/cos temporaries and frame layout; logic verified
 // 0x8040D138: rotate point p about the pivot (self->s1c, self->s1e) by angle a (radians)
 extern "C" void fn_8040D138(HNode* self, Vec2s* p, float a) {
     short px = self->s1c;
@@ -109,8 +109,8 @@ extern "C" void fn_8040D138(HNode* self, Vec2s* p, float a) {
     float t1 = dx * ca;
     float t2 = dy * sa;
     float x = t1 - t2;
-    float sa2 = sin(a);
     float ca2 = cos(a);
+    float sa2 = sin(a);
     float t3 = dx * sa2;
     float t4 = dy * ca2;
     float y = t3 + t4;

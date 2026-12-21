@@ -76,7 +76,7 @@ extern unsigned char lbl_805403B0[];                            // object: vptr 
 extern char lbl_8054B678[0x1E4];                                // handler object (vptr at 0)
 extern ClassDesc lbl_8054B5B0;                                  // static class descriptor
 extern Pt lbl_8054EE74;                                         // default point (returned when a virtual call gives 0)
-extern unsigned char lbl_8054EC9D, lbl_8054EC9F;                // one-time registration flags
+extern signed char lbl_8054EC9D, lbl_8054EC9F;                  // one-time registration flags
 extern void* lbl_8054EF94;                                      // registrar objects (vptr-like word)
 extern void* lbl_8054EC98;
 extern short lbl_8054EF98[4];
@@ -246,7 +246,7 @@ extern "C" void* fn_8040CAE8(void* self, unsigned long id) {
     return 0;
 }
 
-// NONMATCHING: 88% register allocation in the table copies and the block/zero-loop prologue (logic checked block by block)
+// NONMATCHING: 89.2% register allocation in the table copies and the form of the block/zero-loop prologue; logic verified
 // 0x8040CB2C: static initialiser of the handler TU (class descriptor, registration chains, the 0x78-byte handler block at lbl_8054B600, the handler object at lbl_8054B678)
 extern "C" void fn_8040CB2C() {
     lbl_8054B5B0.name = (const char*)lbl_8049EE88;
@@ -301,16 +301,19 @@ extern "C" void fn_8040CB2C() {
     *(unsigned long*)(h + 0xC) = 0;
     *(void**)h = lbl_8049CAC8;
     unsigned long* q = (unsigned long*)(h + 0xC);
-    q[1] = 0;
-    unsigned long n = 58;
-    while (n--) { q += 2; q[0] = 0; }
+    unsigned long* qend = q + 2 * 0x3A;
+    while (q != qend) {
+        q[1] = 0;
+        q += 2;
+        q[0] = 0;
+    }
     h[0x1E0] = 0;
     h[0x1E1] = 0;
     h[0x1E2] = 0;
 
     char* e = lbl_8054B600;
     char* f = lbl_8054B600;
-    for (int i = 0; i < 3; i++) {
+    for (unsigned long i = 0; i < 3; i++) {
         if (*(unsigned long*)(e + 4)) fn_803F0E08(lbl_8054B678, f);
         e += 0x28;
         f += 0x28;

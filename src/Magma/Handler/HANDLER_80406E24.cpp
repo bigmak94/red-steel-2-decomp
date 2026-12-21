@@ -408,19 +408,16 @@ extern "C" void fn_8040741C() {
 }
 
 // 0x80407420: find the element with this key and assign the variant, or append a new element
-// NONMATCHING: 99.4% register allocation of the search loop (k in r7, data in r6)
 extern "C" void fn_80407420(MgmList* self, unsigned long* key, MgmVar* val) {
-    unsigned long k = *key;
-    if (k == 0) return;
+    if (*key == 0) return;
     unsigned long idx = 0;
     unsigned long i = 0;
-    for (; i < self->vec.count; i++) {
+    for (; i < self->vec.count; i++, idx++) {
         MgmElem* e = (MgmElem*)self->vec.data[i];
-        if (e->key == k) {
+        if (e->key == *key) {
             fn_80406E24(&((MgmElem*)self->vec.data[idx])->var, val);
             return;
         }
-        idx++;
     }
     MgmElem* e;
     if (lbl_8054A828[8]) {
