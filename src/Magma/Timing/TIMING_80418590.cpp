@@ -150,12 +150,15 @@ void fn_80418604(VObj* self, void* arg1) {
     }
 }
 
-// NONMATCHING: 93.3% loop over the long array at +0x18 (count at +0x1C) then one key at +0x14; the target keeps the key address and the loop index in different registers and uses a 0x60 frame
+// NONMATCHING: 93.3% loop over the long array at +0x18 (count at +0x1C) then one key at +0x14; loop shape, frame size
+// (0x60), register allocation and _savegpr instead of stmw; logic verified
 void fn_804189F8(VObj* self, void* arg1) {
     char* base = (char*)arg1;
     long i;
     Key k;
+    Key k2;
     RefObj* t;
+    RefObj* t2;
     self->s56(arg1);
     for (i = 0; i < *(long*)(base + 0x1c); i++) {
         long key = ((long*)*(char**)(base + 0x18))[i];
@@ -166,12 +169,12 @@ void fn_804189F8(VObj* self, void* arg1) {
         self->s73((void*)key, &k);
         if (&k.ref != 0) rc_dec(k.ref);
     }
-    fn_803F3404(&t, 0, &lbl_8054EE20);
-    k.ref = t; rc_inc(k.ref);
-    rc_dec(t);
-    k.a = 0; k.b = -1; k.c = 0;
-    self->s73((void*)*(long*)(base + 0x14), &k);
-    if (&k.ref != 0) rc_dec(k.ref);
+    fn_803F3404(&t2, 0, &lbl_8054EE20);
+    k2.ref = t2; rc_inc(k2.ref);
+    rc_dec(t2);
+    k2.a = 0; k2.b = -1; k2.c = 0;
+    self->s73((void*)*(long*)(base + 0x14), &k2);
+    if (&k2.ref != 0) rc_dec(k2.ref);
 }
 
 void fn_80418C74(VObj* self, void* arg1) {

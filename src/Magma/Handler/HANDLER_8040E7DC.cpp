@@ -73,7 +73,8 @@ extern MgmTrip lbl_8042DF28, lbl_8049F0A0, lbl_8049F094, lbl_8049F0B8, lbl_8049F
 extern signed char lbl_8054EC9D, lbl_8054EFB8, lbl_8054EC9F, lbl_8054ED84, lbl_8054EBA0;
 
 // 0x8040E7DC: two keyed lookups (id 0x4a) through a virtual call; stores two derived floats into self
-// NONMATCHING: 97.5% stack slot placement and the vtable slot load (r6 instead of r12 from r4)
+// NONMATCHING: 97.5% stack slot placement, the vtable slot load and the dropped test of the keys' stack addresses
+// (never null); logic verified
 extern "C" void fn_8040E7DC(void* self, VObj* arg) {
     MgmPair* p = (MgmPair*)arg->v8();
     if (!p) p = &lbl_8054EE74;
@@ -186,7 +187,8 @@ extern "C" void* fn_8040ED70(void* self, unsigned long id) {
 }
 
 // 0x8040EDC0: static initialiser of the TU (registry objects, tables, registrations, guarded registrars)
-// NONMATCHING: 87.8% register allocation of the 12-byte table copies and the lis/store order of the BBA8 table; the zero fill is a bdnz loop (do-while form)
+// NONMATCHING: 88.9% register allocation of the 12-byte table copies, lis/store order of the BBA8 table and the zero
+// loop instruction form (original bdnz); logic verified
 extern "C" void fn_8040EDC0() {
     lbl_8054BB58.vptr = lbl_8049F100;
     lbl_8054BB58.p4 = &lbl_8054DA70;
@@ -247,12 +249,12 @@ extern "C" void fn_8040EDC0() {
     PUT_LONG(lbl_8054BC20, 0xc, 0);
     PUT_PTR(lbl_8054BC20, 0, lbl_8049CAC8);
     {
-        char* w = lbl_8054BC20 + 0xc;
-        PUT_LONG(w, 4, 0);
-        long n = 0x3a;
+        unsigned long* p = (unsigned long*)(lbl_8054BC20 + 0xc);
+        unsigned long n = 0x3a;
         do {
-            w += 8;
-            PUT_LONG(w, 0, 0);
+            p[1] = 0;
+            p += 2;
+            p[0] = 0;
         } while (--n);
     }
     PUT_BYTE(lbl_8054BC20, 0x1e0, 0);
@@ -260,9 +262,11 @@ extern "C" void fn_8040EDC0() {
     PUT_BYTE(lbl_8054BC20, 0x1e2, 0);
     {
         char* e = lbl_8054BBA8;
+        char* g = lbl_8054BBA8;
         for (unsigned long i = 0; i < 3; i++) {
-            if (*(long*)(e + 4)) fn_803F0E08(lbl_8054BC20, e);
+            if (*(long*)(e + 4)) fn_803F0E08(lbl_8054BC20, g);
             e += 0x28;
+            g += 0x28;
         }
     }
 

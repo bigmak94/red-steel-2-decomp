@@ -90,12 +90,15 @@ extern "C" void fn_8040F4BC(Node* dst, Node* src) {
 
 // 0x8040F4D0: if bit 0 of src->f10 is clear, blends the two packed 4-byte colours src->f8->f10 and src->f0c->f10
 // channel by channel through fn_80408330 (bit 0 of src->f0c->f8 selects the blend); else copies src->f8->f10
-// NONMATCHING: 93.5% five saved registers: the original uses _savegpr_27, this build uses stmw (profile flag)
+// NONMATCHING: 94.4% five saved registers: the original uses _savegpr_27, this build uses stmw (byte match with
+// use_lmw_stmw off); logic verified
 extern "C" void fn_8040F4D0(Node* self, Node* src) {
     if (~src->f10 & 1) {
         Node* p5 = (Node*)src->f0c;
-        unsigned long w0c = p5->f10;
-        unsigned long w10 = ((Node*)src->f8)->f10;
+        unsigned long w10;
+        unsigned long w0c;
+        w0c = p5->f10;
+        unsigned long r = w10 = ((Node*)src->f8)->f10;
         if (p5->f8 & 1) {
             unsigned long packed;
             unsigned char* ca = (unsigned char*)&w10;
@@ -109,9 +112,9 @@ extern "C" void fn_8040F4D0(Node* self, Node* src) {
             out[2] = c2;
             out[1] = c1;
             out[0] = c0;
-            w10 = packed;
+            r = packed;
         }
-        self->f10 = w10;
+        self->f10 = r;
     }
 }
 
@@ -168,7 +171,8 @@ extern "C" void* fn_8040F770(void* self, unsigned long id) {
     return 0;
 }
 
-// NONMATCHING: 89.8% the 0x3a zeroing loop is a while(n--) that the build unrolls 2x (original: mtctr/bdnz, not unrolled); register allocation of the element copies and the 0xc..0x1e0 block differs
+// NONMATCHING: 88.8% form of the 0x3a x 8-byte zeroing loop (original bdnz), register allocation of the element copies
+// and of the 0xc..0x1e0 block; logic verified
 // 0x8040F79C: module initialiser of this TU (object lbl_8054BE40, the registrar lbl_8054EFC4, the two-element table
 // lbl_8054BE68, the big object lbl_8054BEB8 with a zeroed block, then two guarded registrations)
 extern "C" void fn_8040F79C() {
@@ -220,12 +224,12 @@ extern "C" void fn_8040F79C() {
     *(void**)obj = lbl_8049CAC8;
     {
         unsigned long* p = (unsigned long*)(obj + 0xc);
-        p[1] = 0;
         unsigned long n = 0x3a;
-        while (n--) {
+        do {
+            p[1] = 0;
             p += 2;
             p[0] = 0;
-        }
+        } while (--n);
     }
     lbl_8054BEB8[0x1e0] = 0;
     lbl_8054BEB8[0x1e1] = 0;

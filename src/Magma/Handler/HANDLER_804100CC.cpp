@@ -21,7 +21,7 @@ extern Ent28 lbl_8054C108[3];                      // entry table: three 0x28-by
 
 struct Cls;
 typedef long (Cls::*PMF2)(long, long);
-int __ptmf_test(void*);
+extern "C" int __ptmf_test(void*);
 
 struct Obj18 {                                     // static object lbl_8054C0B8 (0x18 bytes)
     void* vptr;                                    // 0x00
@@ -240,7 +240,6 @@ extern "C" void* fn_80410688(void* self, short del) {
 // 0x804106F4: the pointer at +4
 extern "C" void* fn_804106F4(void* self) { return P(self, 4); }
 
-// NONMATCHING: 99.6% flag masks scheduled differently (same shape as fn_8040C380)
 // 0x804106FC: flags word: field +8 | 0x8 if the ptmf at +0xc is set | 0x10 if the ptmf at +0x18 is set
 extern "C" unsigned long fn_804106FC(void* self) {
     unsigned long r31 = __ptmf_test((char*)self + 0x18) ? 0x10 : 0;

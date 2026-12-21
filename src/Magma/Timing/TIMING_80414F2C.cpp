@@ -5,7 +5,7 @@
 struct PtrVec { void** data; unsigned long size; unsigned long cap; };   // 12 bytes
 struct Node16 { unsigned long w0; PtrVec list; };                        // 16 bytes, list at +4
 struct NodeVec { Node16* data; unsigned long size; unsigned long cap; };
-struct TimingItem { char pad0[8]; void* p8; void* pC; char pad10[8]; unsigned char b18; };
+struct TimingItem { char pad0[8]; void* p8; void* pC; char pad10[8]; unsigned char b80 : 1, b40 : 1, b20 : 1; };
 
 struct Timing {
     virtual void v0(); virtual void* v1(void*, void*, void*); virtual void v2(); virtual void v3(); virtual void v4(void* o);
@@ -74,32 +74,32 @@ extern "C" void fn_80414FA4(Timing* self) { self->v16(); }
 
 extern "C" void fn_80414FB4(Timing* self) { self->v13(); }
 
-// NONMATCHING: 90.9% register allocation differs (self/a/b/res in r28-r31) and the 4 extra `beq` after the tmp dtor guard are not reproduced
 extern "C" void fn_80414FC4(Timing* self, TimingItem* item) {
-    TimingItem* it = item;
     long sel = 0;
-    if (it->b18 & 0x80) {
-        if (!(it->b18 & 0x40)) sel = 1;
+    if (item->b80) {
+        if (!item->b40) sel = 1;
     }
     if (sel) {
-        void* a = it->pC;
-        void* b = it->p8;
+        void* a = item->pC;
+        void* b = item->p8;
         if (a && b) {
             PtrVec tmp;
             fn_803A1D40(&tmp);
             if (tmp.size < tmp.cap) {
-                unsigned long n = tmp.size;
-                tmp.size = n + 1;
-                tmp.data[n] = it;
+                unsigned long n = tmp.size + 1;
+                tmp.size = n;
+                unsigned long j = n - 1;
+                tmp.data[j] = item;
             } else {
                 unsigned char f = 0;
-                fn_803A0C0C(&tmp, &it, &f);
+                fn_803A0C0C(&tmp, &item, &f);
             }
             void* r28 = ((Timing*)self->nodes.data)->v75();
-            ((Timing*)self->nodes.data)->v74((it->b18 >> 5) & 1);
+            ((Timing*)self->nodes.data)->v74(item->b20);
             ((Timing*)self->nodes.data)->v73(a, b, &tmp);
             ((Timing*)self->nodes.data)->v74((long)r28);
-            if (&tmp) fn_803A0DE0(&tmp, 0);
+            PtrVec* pt = &tmp;
+            if (pt) { if (pt) { if (pt) { if (pt) { if (pt) fn_803A0DE0(pt, 0); } } } }
         }
     }
 }
@@ -166,44 +166,49 @@ extern "C" void fn_804151EC(Timing* self, void* a, void* b, void* c) {
 }
 #pragma use_lmw_stmw on
 
-// NONMATCHING: 88.2% stack slots of the address-taken locals (it, key, f, the else-branch temporaries) and the t40/t50 guards (folded to register tests) differ
+// NONMATCHING: 98.8% stack slots of the address-taken locals and one reload of p->size in the last push; logic verified
 extern "C" void fn_80415328(Timing* self, TimingItem* item) {
-    TimingItem* it = item;
-    void* key = it->p8;
+    void* key;
+    void* end1c;
+    void* iter18;
+    void* it14;
+    key = item->p8;
     if (!key) return;
     long sel = 0;
-    if (it->b18 & 0x80) {
-        if (!(it->b18 & 0x40)) sel = 1;
+    unsigned char t50[0x16];
+    PtrVec t40;
+    Node16 t30;
+    PtrVec t24;
+    if (item->b80) {
+        if (!item->b40) sel = 1;
     }
     if (sel) {
-        PtrVec t40;
         fn_803A1D40(&t40);
         if (t40.size < t40.cap) {
-            unsigned long n = t40.size;
-            t40.size = n + 1;
-            t40.data[n] = it;
+            unsigned long n = t40.size + 1;
+            t40.size = n;
+            unsigned long j = n - 1;
+            t40.data[j] = item;
         } else {
             unsigned char f = 0;
-            fn_803A0C0C(&t40, &it, &f);
+            fn_803A0C0C(&t40, &item, &f);
         }
-        unsigned char t50[0x16];
         fn_8041513C((Timing*)t50, self->f10);
-        ((Timing*)t50)->b15 = (it->b18 >> 5) & 1;
-        fn_804151EC((Timing*)t50, it->pC, it->p8, &t40);
-        if (&t50[4]) fn_80415AD4(&t50[4], 0);
-        if (&t40) fn_803A0DE0(&t40, 0);
+        ((Timing*)t50)->b15 = item->b20;
+        fn_804151EC((Timing*)t50, item->pC, item->p8, &t40);
+        unsigned char* p4 = &t50[4];
+        if (p4) { if (p4) { if (p4) { if (p4) fn_80415AD4(p4, 0); } } }
+        PtrVec* p40 = &t40;
+        if (p40) { if (p40) { if (p40) { if (p40) { if (p40) fn_803A0DE0(p40, 0); } } } }
     } else {
-        void* iter18 = fn_8041574C(&self->nodes, &key);
-        void* it14;
+        iter18 = fn_8041574C(&self->nodes, &key);
         fn_80415740(&it14, &iter18);
-        void* end1c = fn_8041572C(&self->nodes);
+        end1c = fn_8041572C(&self->nodes);
         PtrVec* p;
         if (fn_80415710(&it14, &end1c)) {
             p = (PtrVec*)((char*)fn_80415708(&it14) + 4);
         } else {
-            PtrVec t24;
             fn_804156F4(&t24);
-            Node16 t30;
             fn_804156B4(&t30, &key, &t24);
             fn_804155C0(&self->nodes, &t30);
             fn_80415548(&t30, -1);
@@ -211,12 +216,13 @@ extern "C" void fn_80415328(Timing* self, TimingItem* item) {
             p = (PtrVec*)((char*)fn_80415530(&self->nodes) + 4);
         }
         if (p->size < p->cap) {
-            unsigned long n = p->size;
-            p->size = n + 1;
-            p->data[n] = it;
+            unsigned long n = p->size + 1;
+            p->size = n;
+            unsigned long j = n - 1;
+            p->data[j] = item;
         } else {
             unsigned char f = 0;
-            fn_803A0C0C(p, &it, &f);
+            fn_803A0C0C(p, &item, &f);
         }
     }
 }

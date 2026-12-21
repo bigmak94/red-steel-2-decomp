@@ -23,7 +23,7 @@ extern Ent28 lbl_8054C3E8[6];                      // entry table: six 0x28-byte
 
 struct Cls;
 typedef long (Cls::*PMF2)(long, long);
-int __ptmf_test(void*);
+extern "C" int __ptmf_test(void*);
 
 struct HPmf {                                      // handler object with two member function pointers
     void* f0;                                      // 0x00
@@ -350,7 +350,6 @@ extern "C" void* fn_80411B94(void* self, short del) {
 // 0x80411C00: the word at +4
 extern "C" void* fn_80411C00(void* self) { return P(self, 4); }
 
-// NONMATCHING: 99.6% flag masks scheduled differently (same shape as fn_804106FC)
 // 0x80411C08: flags word: field +8 | 0x10 if the ptmf at +0x18 is set | 0x8 if the ptmf at +0xc is set
 extern "C" unsigned long fn_80411C08(void* self) {
     unsigned long r31 = __ptmf_test((char*)self + 0x18) ? 0x10 : 0;

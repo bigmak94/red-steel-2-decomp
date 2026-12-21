@@ -260,6 +260,7 @@ extern "C" void fn_80417B24(Obj* self, void* arg) {
 
 // 0x80417C64: six loops over lists of arg, each with v73(item, &pair) (pattern of 0x80417B24) and ref handling; seventh pair at +0x58
 // (loop F at +0x54 and G at +0x58 are single items). Seven separate pair slots at function scope (the original keeps them apart).
+// NONMATCHING: 95.8% register allocation (one saved register more in the original) and loop register order; logic verified
 extern "C" void fn_80417C64(Obj* self, char* arg) {
     Pair pA, pB, pC, pD, pE, pF, pG;
     Pair* pp; long i, zero, neg; Obj* item;
@@ -280,8 +281,28 @@ extern "C" void fn_80417C64(Obj* self, char* arg) {
     { int n = fn_803ADA3C(arg);
       for (i = 0; i < n; i++) PAIR_CALL(pD, (Obj*)fn_803ADA44(arg, (int)i)); }
     for (i = 0; i < *(long*)(arg + 0x14); i++) PAIR_CALL(pE, (*(Obj***)(arg + 0x10))[i]);
-    if (*(Obj**)(arg + 0x54)) PAIR_CALL(pF, *(Obj**)(arg + 0x54));
-    if (*(Obj**)(arg + 0x58)) PAIR_CALL(pG, *(Obj**)(arg + 0x58));
+    if (*(Obj**)(arg + 0x54)) {
+        Obj* tmp;
+        fn_803F3404((void**)&tmp, 0, &lbl_8054EE20);
+        pp = &pF;
+        pp->obj = tmp;
+        MGM_ADDREF(tmp);
+        MGM_RELEASE(tmp);
+        pp->a = zero; pp->b = neg; pp->c = (unsigned char)zero;
+        self->v73(*(Obj**)(arg + 0x54), pp);
+        if (pp) MGM_RELEASE(pp->obj);
+    }
+    if (*(Obj**)(arg + 0x58)) {
+        Obj* tmp;
+        fn_803F3404((void**)&tmp, 0, &lbl_8054EE20);
+        pp = &pG;
+        pp->obj = tmp;
+        MGM_ADDREF(tmp);
+        MGM_RELEASE(tmp);
+        pp->a = zero; pp->b = neg; pp->c = (unsigned char)zero;
+        self->v73(*(Obj**)(arg + 0x58), pp);
+        if (pp) MGM_RELEASE(pp->obj);
+    }
 }
 
 // 0x80418434: v56 on self, then for each item of arg+0x24 (count arg+0x28): v73(item, &pair)

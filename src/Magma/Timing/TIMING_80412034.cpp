@@ -102,7 +102,8 @@ void* fn_80412204(void* self, short del);
 // 0x80412034: returns 0
 extern "C" long fn_80412034() { return 0; }
 
-// NONMATCHING: 96.8% the target keeps a no-op `ori r3,r3,0` after the call (a 16-bit callee result); clrlwi is emitted instead
+// NONMATCHING: 96.8% the target keeps a no-op `ori r3,r3,0` after the call where clrlwi is emitted (harmless: the callee
+// returns 0 or 1); logic verified
 // 0x8041203C: if (e == 0) return 0; return fn_803C9874(b, c, d, e) != 0;
 extern "C" long fn_8041203C(void* a, void* b, unsigned long c, void* d, long e) {
     long r = 0;

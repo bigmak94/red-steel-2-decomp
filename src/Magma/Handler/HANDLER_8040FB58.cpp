@@ -90,12 +90,15 @@ extern "C" void fn_8040FC48(Hnd* self, Hnd* src) {
 }
 
 // 0x8040FC90: interpolates the position of self between X and Y (Ctx block c; base call first)
-// NONMATCHING: 96% register allocation of Y/Z and the float temporaries (logic verified)
+// NONMATCHING: 98.1% float register allocation and the 'bne body; b end' layout of the mode == 0 test; logic verified
 extern "C" void fn_8040FC90(Hnd* self, Ctx* c) {
     fn_8040C620(self);
-    Hnd* X = c->X;
-    Hnd* Y = c->Y;
-    unsigned long Z = (unsigned long)Y->p8;
+    Hnd* X;
+    unsigned long Z;
+    Hnd* Y;
+    X = c->X;
+    Y = c->Y;
+    Z = (unsigned long)Y->p8;
     if (~c->flags & 0x80000) {
         float yf = Y->f30;
         float xf = X->f30;
@@ -122,8 +125,9 @@ extern "C" void fn_8040FC90(Hnd* self, Ctx* c) {
     if (~c->flags & 0x40000) {
         short b = Y->s34;
         short a = X->s34;
-        short t = a;
+        short t;
         if (Z & 0x40000) t = fn_8040A0D4(lbl_8054EDE0, a, b, c);
+        else t = a;
         self->s34 = t;
     }
 }
