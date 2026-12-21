@@ -42,9 +42,9 @@ extern "C" long fn_802CB270(void* thread);
 extern "C" long fn_802CB860(void* thread, long a, void* o, char* end, long size, long kind, unsigned short flag);
 extern "C" void fn_802CBEF0(void* thread);
 extern "C" void fn_802CBDA0(void* thread, long* out);
-extern "C" void fn_802C9720();
-extern "C" void fn_802C9760();
-extern "C" void fn_802C9840();
+extern "C" void fn_802C9720(void* mutex);
+extern "C" void fn_802C9760(void* mutex);
+extern "C" void fn_802C9840(void* mutex);
 extern "C" long fn_802CAE00(void* a, long b);
 extern "C" long fn_802CB260();
 extern "C" float fn_8002FA0C(void* obj, long* out, float dflt);
@@ -160,10 +160,10 @@ extern "C" long fn_80024CEC(IO_Worker_* o) {
     return out;
 }
 
-extern "C" void fn_80024D18() { fn_802C9720(); }
+extern "C" void fn_80024D18(void* mutex) { fn_802C9720(mutex); }
 extern "C" void fn_80024D1C() {}
-extern "C" void fn_80024D20() { fn_802C9760(); }
-extern "C" void fn_80024D24() { fn_802C9840(); }
+extern "C" void fn_80024D20(void* mutex) { fn_802C9760(mutex); }
+extern "C" void fn_80024D24(void* mutex) { fn_802C9840(mutex); }
 extern "C" long fn_80024D28(void* a, long unused, long c) { return fn_802CAE00(a, c); }
 extern "C" void fn_80024D30() {}
 
@@ -279,12 +279,13 @@ extern "C" void fn_80024FEC() {
     lbl_8054DBD0 = 1.0 / x;
 }
 
-extern "C" void fn_80025028(IO_Buf_* o) {
+extern "C" IO_Buf_* fn_80025028(IO_Buf_* o) {
     o->data = 0;
     o->stride = 0;
     o->cap = 0;
     o->count = 0;
     o->allocCap = 0;
+    return o;
 }
 
 extern "C" void* fn_80025044(void* p, short n) {

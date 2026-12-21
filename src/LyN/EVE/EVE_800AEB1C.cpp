@@ -12,10 +12,8 @@ extern "C" long fn_8007E2C0();                       // VM pop long
 extern "C" float fn_8007F238();                      // VM pop float
 extern "C" void fn_8007E434(long v);                 // VM push long
 extern "C" void fn_80025B18(void* table, unsigned long id, void* rec);   // callback registry
-extern "C" void fn_80196B88(void* data, unsigned long i);
-extern "C" void fn_80196F4C(void* data, void* sub, unsigned long i, long a, long b);
-typedef void (*EVE_Fn6)(void*, void*, unsigned long, long, long, float);   // fn_80196F4C with a float tail
-#define EVE_CALL_F6 ((EVE_Fn6)fn_80196F4C)
+extern "C" float fn_80196B88(void* data, unsigned long i);
+extern "C" void fn_80196F4C(void* data, void* sub, unsigned long i, long a, long b, float time);
 
 extern char lbl_804A807C[0x480];           // engine heap (free fn_800403C4, realloc fn_800404E8)
 extern char lbl_804B2904[0x28];            // callback registry object
@@ -323,7 +321,7 @@ extern "C" char* fn_800AF2D4(char* pc) {
 extern "C" void fn_800AF3B0(EVE* eve, long all) {
     EVE_* e = (EVE_*)eve;
     for (unsigned long i = 0; i < e->data->trackCount; i++) {
-        if (!all || (e->tracks[i].flags & 1)) EVE_CALL_F6(e->data, e->x28, i, 1, 0, 0.0f);
+        if (!all || (e->tracks[i].flags & 1)) fn_80196F4C(e->data, e->x28, i, 1, 0, 0.0f);
     }
 }
 
@@ -340,8 +338,8 @@ void EVE_SetEndAll_C(EVE* eve, long all) {
     EVE_* e = (EVE_*)eve;
     for (unsigned long i = 0; i < e->data->trackCount; i++) {
         if (!all || (e->tracks[i].flags & 1)) {
-            fn_80196B88(e->data, i);
-            fn_80196F4C(e->data, e->x28, i, 1, 0);
+            float t = fn_80196B88(e->data, i);
+            fn_80196F4C(e->data, e->x28, i, 1, 0, t);
         }
     }
 }
@@ -361,7 +359,7 @@ extern "C" void fn_800AF680(EVE* eve, long all, float t) {
         EVE_Track* tr = &e->tracks[i];
         if (!all || (tr->flags & 1)) {
             tr->flags |= 2;
-            EVE_CALL_F6(e->data, e->x28, i, 1, 0, t);
+            fn_80196F4C(e->data, e->x28, i, 1, 0, t);
         }
     }
 }
@@ -384,7 +382,7 @@ extern "C" void fn_800AF804(EVE* eve, unsigned long label, long all) {
         EVE_Track* tr = &e->tracks[i];
         if (!all || (tr->flags & 1)) {
             tr->flags |= 2;
-            EVE_CALL_F6(e->data, e->x28, i, 1, 0, t);
+            fn_80196F4C(e->data, e->x28, i, 1, 0, t);
         }
     }
 }

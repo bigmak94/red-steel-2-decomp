@@ -19,7 +19,7 @@ extern char lbl_8044AE08[];                       // CAM node vtable
 extern char lbl_804A807C[0x480];                  // heap manager
 
 extern "C" void fn_80120F20(CAM_Node_* self);     // base constructor
-extern "C" void fn_80120F5C(CAM_Node_* self);
+extern "C" void fn_80120F5C(CAM_Node_* self, long on);
 extern "C" void fn_8012107C(CAM_Node_* self, long a, CAM_Node_* node, long b);
 extern "C" void fn_801217E8(CAM_Node_* node, void* cur);
 extern "C" long fn_801216E8(CAM_Node_* node, long h, void* cur);
@@ -62,7 +62,7 @@ extern "C" CAM_Node_* fn_800B0574(void* unused, void* value, CAM_Node_* node) {
 
 extern "C" void fn_800B0580(CAM_Node_* self, long on, long gate) {
     if (gate == 0) {
-        fn_80120F5C(self);
+        fn_80120F5C(self, on);
         if (on != 0 && self != 0) {
             ((CAM_VNode_*)self)->Destroy(1);
         }

@@ -78,8 +78,8 @@ extern "C" long fn_8016B1F4(GRI* g, MTH_tt_Vector3* p);
 extern "C" long fn_8016FA34(GRI* g, MTH_tt_Vector3* p, signed char dir);
 extern "C" long fn_8016FEA4(GRI* g, MTH_tt_Vector3* a, MTH_tt_Vector3* b, long dir, long c, MTH_tt_Vector3* buf);
 extern "C" long fn_80170088(GRI* g, MTH_tt_Vector3* a, MTH_tt_Vector3* b, long dir, MTH_tt_Vector3* buf);
-extern "C" long fn_8016D3E4(OBJ* o, long ia, long ib, float fa, float fb, MTH_tt_Vector3* a, MTH_tt_Vector3* b,
-                            MTH_tt_Vector3* v1, signed char c1, long c2, long c3, long c4, long c5);
+extern "C" long fn_8016D3E4(OBJ* o, long ia, long ib, MTH_tt_Vector3* a, MTH_tt_Vector3* b, MTH_tt_Vector3* v1,
+                            signed char c1, long c2, float fa, float fb, long c3, long c4, long c5);
 extern "C" long fn_8016E680(GRI* g1, GRI* g2, MTH_tt_Vector3* pts, long n, long c);
 extern "C" long fn_8016FADC(GRI* g, MTH_tt_Vector3* p);
 extern "C" void fn_8016F994(GRI* g, MTH_tt_Vector3* p, signed char c);
@@ -322,7 +322,7 @@ long GRID_ShortWay_C(
         fn_8006D598(GRI_WAR_DEST);
         return 0;
     }
-    return fn_8016D3E4(o, ia, ib, fa, fb, a, b, v1, (signed char)c1, c2, c3, c4, c5);
+    return fn_8016D3E4(o, ia, ib, a, b, v1, (signed char)c1, c2, fa, fb, c3, c4, c5);
 }
 
 // ---- 0x80170D30: native, pops the ShortWay arguments and pushes its result

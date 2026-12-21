@@ -125,7 +125,7 @@ template<class Real> class Box3 { public: Box3(); };         // Wml ctor (Box3<f
 }
 inline void* operator new(unsigned long, void* p) throw() { return p; }   // placement new for the member ctors
 extern "C" void fn_80120F20(void* self);                           // base ctor
-extern "C" void fn_80120F5C(void* self);                           // base dtor
+extern "C" void fn_80120F5C(void* self, unsigned long a);          // base dtor
 extern "C" void* memset_generic(void* p, int c, unsigned long n);
 extern "C" void* fn_800404E8(void* heap, void* p, unsigned long size);
 extern "C" void fn_8012107C(DYN* self, OBJ* o, DYN* n, unsigned long u);
@@ -133,7 +133,7 @@ extern "C" unsigned long fn_80076DE4(void* vid, void* table, unsigned short type
 extern "C" void fn_80036E38(void* rec, MTH_tt_Matrix44* out);      // copy the matrix of a record
 extern "C" long fn_80036ED0(void* rec);
 extern "C" void fn_80033584(MTH_tt_Vector3* d, const MTH_tt_Vector3* s);                         // d = normalized s
-extern "C" void fn_800A2040();
+extern "C" void fn_800A2040(DYN* self, COB* other);
 extern "C" void fn_8001594C(MTH_tt_Vector3* v);                                                     // v = 0
 extern "C" void fn_80010CE0(MTH_tt_Vector3* d, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);   // d = a - b
 extern "C" void fn_80015FD4(MTH_tt_Vector3* d, const MTH_tt_Vector3* s, float k);                  // d = s * k
@@ -698,7 +698,7 @@ extern "C" void fn_800A5148(DYN* self, COB* other, long a, unsigned long* out) {
         }
         return;
     }
-    fn_800A2040();
+    fn_800A2040(self, other);
     unsigned long i = 0;
     for (; i < (unsigned long)self->nShapes; i++) {
         if ((self->shapes[i].flags & 2) == 0) {
@@ -1027,7 +1027,7 @@ void DYN::Destroy(unsigned long a, unsigned long b) {
         }
         return;
     }
-    fn_80120F5C(this);
+    fn_80120F5C(this, a);
     if (snpRef != 0) {
         SnP_Manager::po_GetManager()->po_GetSnP(0)->DestroyRef(snpRef, 1);
         snpRef = 0;

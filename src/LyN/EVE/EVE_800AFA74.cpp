@@ -6,13 +6,11 @@ extern "C" void fn_8007E434(long v);                 // VM push long
 extern "C" long fn_8007E2C0();                       // VM pop long
 extern "C" float fn_8007F238();                      // VM pop float
 extern "C" unsigned long fn_80076DE4(void* universe, void* table, unsigned short type, unsigned long index);  // ViD::po_ModifierGetByType
-extern "C" void fn_80196B88(void* data, unsigned long i);
-extern "C" void fn_80196F4C(void* data, void* sub, unsigned long i, long a, long b);
+extern "C" float fn_80196B88(void* data, unsigned long i);
+extern "C" void fn_80196F4C(void* data, void* sub, unsigned long i, long a, long b, float time);
 extern "C" void fn_801972F8(void* data, char* item, void* track);
 extern "C" long fn_800AE500(long owner, void* src);
 extern "C" void fn_800AE5F8(unsigned long idx, unsigned long item, long v);
-typedef void (*EVE_Fn6)(void*, void*, unsigned long, long, long, float);   // fn_80196F4C with a float tail
-#define EVE_CALL_F6 ((EVE_Fn6)fn_80196F4C)
 
 extern char* lbl_8054DD84;                 // ViD singleton (+0x0c = pool base)
 extern char* lbl_8054DDF0;                 // engine state pointer; slot pair at +0x2380C / +0x23810
@@ -105,7 +103,7 @@ extern "C" char* fn_800AFF50(char* pc) {
 // ---- 0x800B0034: sets flags bit 1 of track idx, then fn_80196F4C with a 0.0f time
 extern "C" void fn_800B0034(EVE* eve, unsigned long idx) {
     eve->tracks[idx].flags |= 2;
-    EVE_CALL_F6(eve->data, (char*)eve + 0x28, idx, 1, 0, 0.0f);
+    fn_80196F4C(eve->data, (char*)eve + 0x28, idx, 1, 0, 0.0f);
 }
 
 // ---- 0x800B0068: native, pops idx, then fn_800B0034 on the popped EVE
@@ -115,11 +113,11 @@ extern "C" char* fn_800B0068(char* pc) {
     return pc + 4;
 }
 
-// ---- 0x800B0140: sets flags bit 1 of track idx, fn_80196B88, then fn_80196F4C (no float)
+// ---- 0x800B0140: sets flags bit 1 of track idx, fn_80196B88, then fn_80196F4C with its result
 extern "C" void fn_800B0140(EVE* eve, unsigned long idx) {
     eve->tracks[idx].flags |= 2;
-    fn_80196B88(eve->data, idx);
-    fn_80196F4C(eve->data, (char*)eve + 0x28, idx, 1, 0);
+    float t = fn_80196B88(eve->data, idx);
+    fn_80196F4C(eve->data, (char*)eve + 0x28, idx, 1, 0, t);
 }
 
 // ---- 0x800B01A4: native, pops idx, then fn_800B0140 on the popped EVE
@@ -132,7 +130,7 @@ extern "C" char* fn_800B01A4(char* pc) {
 // ---- 0x800B027C: sets flags bit 1 of track idx, then fn_80196F4C with the incoming float (tail call)
 extern "C" void fn_800B027C(EVE* eve, unsigned long idx, float t) {
     eve->tracks[idx].flags |= 2;
-    EVE_CALL_F6(eve->data, (char*)eve + 0x28, idx, 1, 0, t);
+    fn_80196F4C(eve->data, (char*)eve + 0x28, idx, 1, 0, t);
 }
 
 // ---- 0x800B02AC: native, pops a float then idx, then fn_800B027C

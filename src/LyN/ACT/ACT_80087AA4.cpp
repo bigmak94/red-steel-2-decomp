@@ -31,7 +31,7 @@ extern float lbl_8054F8D8;                  // default blend threshold
 
 extern "C" void fn_80193D5C(char*, unsigned long, long);
 extern "C" void fn_80193734(char*, char*);
-extern "C" void fn_80120F5C();
+extern "C" void fn_80120F5C(void* self, unsigned long freeSelf);
 extern "C" void* fn_8001CBD8(void*, unsigned long);
 extern "C" void fn_800403C4(void*, void*);
 extern "C" void* fn_800404E8(void*, void*, unsigned long);
@@ -126,7 +126,7 @@ extern "C" void fn_80087BA0(char* self, unsigned long freeSelf, unsigned long sk
     unsigned long i;
     unsigned long k;
     if (skip == 0) {
-        fn_80120F5C();
+        fn_80120F5C(self, freeSelf);
         for (i = 0; i < 5; i++) {
             S = ((char**)(self + 0x30))[i];
             if (U32(S, 0x34) != 0) {

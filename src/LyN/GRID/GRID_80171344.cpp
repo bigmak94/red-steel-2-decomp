@@ -45,12 +45,12 @@ extern "C" void fn_8007F080(MTH_tt_Vector3*);                  // push vector
         *(void**)(lbl_8054DDF0 + 0x2380C) = *(void**)(lbl_8054DDF0 + 0x23810);                            \
     }
 
-extern "C" long fn_8016C154();
+extern "C" long fn_8016C154(MTH_tt_Vector3* p);
 extern "C" void fn_8016FA34(long, MTH_tt_Vector3*, signed char);
 
 // ---- 0x80171344: error-checked dispatch to fn_8016FA34 (prints ERR0008 when no grid is found)
 extern "C" void fn_80171344(MTH_tt_Vector3* p, long c) {
-    long r = fn_8016C154();
+    long r = fn_8016C154(p);
     if (r == 0) {
         fn_8006D598("[GRI]ERR0008: No GRID found on specified position \n");
     } else {
@@ -77,7 +77,7 @@ extern "C" char* fn_801713DC(char* self) {
     return self + 4;
 }
 
-extern "C" long fn_8016C534(GRI* g, float f, MTH_tt_Vector3* a, MTH_tt_Vector3* b, void* p, long n);
+extern "C" long fn_8016C534(GRI* g, MTH_tt_Vector3* a, MTH_tt_Vector3* b, void* p, long n, float f);
 
 // ---- 0x801714B8: native, pops a grid, a pointer-stack entry, two vectors, a float and a long
 extern "C" char* fn_801714B8(char* self) {
@@ -97,7 +97,7 @@ extern "C" char* fn_801714B8(char* self) {
     b = fn_8007E678();
     a = fn_8007E678();
     float f = fn_8007F238();
-    fn_8007E434(fn_8016C534(g, f, a, b, p, n));
+    fn_8007E434(fn_8016C534(g, a, b, p, n, f));
     return self + 4;
 }
 
@@ -222,8 +222,7 @@ extern "C" long fn_8016E8D4(long r, MTH_tt_Vector3* p, MTH_tt_Vector3* s);
 
 // ---- 0x80171C98: object-based grid lookup (ERR0007 when the object has no grid)
 extern "C" long fn_80171C98(OBJ* o) {
-    pt_GetTranslation__3OBJFUl(o, 1);
-    long r = fn_8016C154();
+    long r = fn_8016C154(pt_GetTranslation__3OBJFUl(o, 1));
     if (r == 0) {
         fn_8006D598("[GRI]ERR0007: No GRID found on object's position \n");
         return 0;
@@ -241,7 +240,7 @@ extern "C" char* fn_80171D18(char* self) {
     return self + 4;
 }
 
-extern "C" void fn_8016C860(GRI* g, long n, MTH_tt_Vector3* v, MTH_tt_Vector3* out, float f);
+extern "C" void fn_8016C860(GRI* g, float f, long n, MTH_tt_Vector3* v, MTH_tt_Vector3* out);
 
 // ---- 0x80171D50: native, pops a grid, a vector, a long and a float, pushes the result vector
 extern "C" char* fn_80171D50(char* self) {
@@ -253,7 +252,7 @@ extern "C" char* fn_80171D50(char* self) {
     n = fn_8007E2C0();
     float f = fn_8007F238();
     MTH_tt_Vector3 out;
-    fn_8016C860(g, n, v, &out, f);
+    fn_8016C860(g, f, n, v, &out);
     fn_8007F080(&out);
     return self + 4;
 }

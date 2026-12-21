@@ -42,7 +42,7 @@ float MTH_f32_Vec3DotProduct(const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
 void MTH_Vec3AddScale(MTH_tt_Vector3* out, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b, float k);
 long INT_b_FullRayTriangle(MTH_tt_Vector3* o, MTH_tt_Vector3* d, MTH_tt_Vector3* v0,
                            MTH_tt_Vector3* v1, MTH_tt_Vector3* v2, float* t, MTH_tt_Vector3* n);
-extern "C" void fn_8003B650(MTH_tt_Vector3* out, const MTH_tt_Vector3* in, const MTH_tt_Vector3* axis, float angle);
+extern "C" void fn_8003B650(MTH_tt_Vector3* out, const MTH_tt_Vector3* in, float angle, const MTH_tt_Vector3* axis);
 extern "C" void fn_800BAF3C(MTH_tt_Vector3* v);
 extern "C" float fn_80016250(float x);                        // fabs
 extern "C" MTH_tt_Matrix44* fn_802A2B1C(void* universe);
@@ -676,7 +676,7 @@ void PAR_subsystem::SetTransfertConstraintContact(unsigned long ul, K3D_tt_Parti
         FrictionOnContact(p);
     }
     if (PS_CFG(this)->f1a4 != lbl_8054F060) {
-        fn_8003B650(&p->vel, &p->vel, &lbl_80424200, f32_RandInter(-PS_CFG(this)->f1a4, PS_CFG(this)->f1a4));
+        fn_8003B650(&p->vel, &p->vel, f32_RandInter(-PS_CFG(this)->f1a4, PS_CFG(this)->f1a4), &lbl_80424200);
     }
     switch (PS_CFG(this)->mode5c) {
     case 2:
@@ -1483,15 +1483,15 @@ void PAR_subsystem::UpdateSpeedUp(PAR_subsystem_UpdateParams& pr, MTH_tt_Vector3
             RotateAxis(&a20, &a14, &a8, &p->pos, *(unsigned short*)(em + 0xd0));
             if (*(void**)(em + 0x98) != 0) {
                 float ang = lbl_8054F350 * MTH_f32_CurveInterpolate(*(MTH_tt_Curve**)(em + 0x98), t) / lbl_8054F230;
-                fn_8003B650(o, o, &a20, ang);
+                fn_8003B650(o, o, ang, &a20);
             }
             if (*(void**)(em + 0x9c) != 0) {
                 float ang = lbl_8054F350 * MTH_f32_CurveInterpolate(*(MTH_tt_Curve**)(em + 0x9c), t) / lbl_8054F230;
-                fn_8003B650(o, o, &a14, ang);
+                fn_8003B650(o, o, ang, &a14);
             }
             if (*(void**)(em + 0xa0) != 0) {
                 float ang = lbl_8054F350 * MTH_f32_CurveInterpolate(*(MTH_tt_Curve**)(em + 0xa0), t) / lbl_8054F230;
-                fn_8003B650(o, o, &a8, ang);
+                fn_8003B650(o, o, ang, &a8);
             }
             fn_80033584(o, o);
             fn_80015FD4(o, o, mag);
@@ -1517,15 +1517,15 @@ void PAR_subsystem::UpdateSpeed(PAR_subsystem_UpdateParams& pr, MTH_tt_Vector3& 
             RotateAxis(&a20, &a14, &a8, &p->pos, *(unsigned short*)(em + 0xce));
             if (*(void**)(em + 0x88) != 0) {
                 float ang = lbl_8054F350 * MTH_f32_CurveInterpolate(*(MTH_tt_Curve**)(em + 0x88), t) / lbl_8054F230;
-                fn_8003B650(o, o, &a20, ang);
+                fn_8003B650(o, o, ang, &a20);
             }
             if (*(void**)(em + 0x8c) != 0) {
                 float ang = lbl_8054F350 * MTH_f32_CurveInterpolate(*(MTH_tt_Curve**)(em + 0x8c), t) / lbl_8054F230;
-                fn_8003B650(o, o, &a14, ang);
+                fn_8003B650(o, o, ang, &a14);
             }
             if (*(void**)(em + 0x90) != 0) {
                 float ang = lbl_8054F350 * MTH_f32_CurveInterpolate(*(MTH_tt_Curve**)(em + 0x90), t) / lbl_8054F230;
-                fn_8003B650(o, o, &a8, ang);
+                fn_8003B650(o, o, ang, &a8);
             }
             fn_80033584(o, o);
             fn_80015FD4(o, o, mag);

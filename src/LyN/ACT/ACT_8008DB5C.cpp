@@ -40,7 +40,7 @@ extern "C" unsigned long fn_80196E1C(void* owner, void* seq, long mode);
 extern "C" float fn_80196C68(void* owner, void* seq, long mode);
 extern "C" float fn_80196B88(void* owner, long mode);
 extern "C" long fn_80196410(void* track, unsigned short a, unsigned short b);
-extern "C" unsigned short fn_80085200(unsigned short v, long mode);
+extern "C" unsigned short fn_80085200(unsigned short v, long mode, float t);
 extern "C" long fn_8008B5DC(void* self, long mode);
 extern "C" float fn_80083F60(void* self, long mode);
 extern "C" void fn_80083964(void* self, long mode, long l, float f);
@@ -107,7 +107,7 @@ extern "C" long fn_8008DEAC(ACT* self, unsigned long key, long* outA, long* outB
     void* track = pt_FindSignalTrack__3EVEFRC23EVE_tt_ListSignalTracksUl(PTRAT(owner, 0x10), key);
     if (track == 0) return 0;
     float t = fn_80196C68(owner, PTRAT(self, 0x30) + 4, 0);
-    unsigned short frame = fn_80085200((unsigned short)U8AT(owner, 0xc), 1);
+    unsigned short frame = fn_80085200((unsigned short)U8AT(owner, 0xc), 1, t);
     EVE_SignalInterval_ iv;
     if (!b_GetSignalsAroundFrame__3EVEFRC18EVE_tt_SignalTrackUsR21EVE_tt_SignalInterval(track, frame, &iv)) return 0;
     a = iv.a4 < 0xffff ? iv.a4 : -1;

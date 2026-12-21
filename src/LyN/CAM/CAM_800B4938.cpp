@@ -81,7 +81,7 @@ extern K3D* lbl_8054E178;                  // K3D state object
 extern float lbl_8054DBB8;                 // frame step (time delta)
 
 extern "C" void fn_80120F20(void* self);                                  // base constructor
-extern "C" void fn_80120F5C(void* self);                                  // base destroy
+extern "C" void fn_80120F5C(void* self, unsigned long a);                              // base destroy
 extern "C" void fn_8012107C(void* self, void* owner, void* node, unsigned long a);
 extern "C" void fn_801217E8(void* node, void* cur);
 extern "C" long fn_801216E8(void* node, long h, void* cur);
@@ -161,7 +161,7 @@ GZ* GZ::po_GetNewInstance(OBJ* owner, MDF* mdf) {
 
 void GZ::Destroy(unsigned long a, unsigned long b) {
     if (b == 0) {
-        fn_80120F5C(this);
+        fn_80120F5C(this, a);
         if (a != 0 && this != 0) {
             GZ_VCall0(this, 1);
         }

@@ -183,7 +183,7 @@ extern "C" void* fn_80192D84(EVE_tt_Track* tr, unsigned short idx);
 extern "C" void* fn_80192EC4(EVE_tt_Track* tr, unsigned short idx);
 extern "C" void fn_80017540(MTH_tt_Vector3* v, float x, float y, float z);
 extern "C" void fn_8001594C(void* v);
-extern "C" unsigned long fn_8018DCE8(void* lt, void* tr, unsigned short idx);
+extern "C" unsigned long fn_8018DCE8(void* lt, void* tr, unsigned short idx, unsigned long* cur, unsigned short* ps);
 short Priv_Readi16(void** cur, unsigned char k, const char* s);
 extern MTH_tt_Vector3 lbl_804BEB78;      // constant triple (default value)
 extern "C" unsigned long fn_80026B40(unsigned long v);
@@ -411,7 +411,7 @@ extern void* lbl_8054DD84;             // ViD singleton
 extern "C" float fn_80196B88(void* a, unsigned long b);
 extern "C" float fn_80196C68(void* a, void* b, unsigned long c);
 extern "C" unsigned short fn_80188144(void* tr, unsigned short idx);
-extern "C" float fn_80188C50(void* a, void* b, unsigned char f, void* c, void* d, void* e, float g);
+extern "C" float fn_80188C50(void* a, void* b, float g, unsigned char f, void* c, void* d, void* e);
 extern "C" double fabs(double x);
 extern "C" void* fn_8006D108(void* o, long a, long b);
 extern "C" void* fn_80076DE4(void* vid, void* table, unsigned short type, unsigned long index);
@@ -545,7 +545,7 @@ void EVE::AnimationEvent_PlayAnimation(OBJ* o, EVE_tt_Track* tr, EVE_tt_Param* p
         }
         startT = f31;
     }
-    fn_80188C50(item->p8, pl->c, (unsigned char)mode, md, 0, mat, startT);
+    fn_80188C50(item->p8, pl->c, startT, (unsigned char)mode, md, 0, mat);
     if ((item->u4 & 0x2) != 0 && (item->u4 & 0x4) != 0) {
         void* qm = *(void**)((char*)q + 8);
         MTH_TrMatrixMul(&m98, qm != 0 ? (const MTH_tt_TrMatrix*)*(void**)((char*)qm + 0xc) : 0, &m2d8);
@@ -833,7 +833,7 @@ extern "C" void* fn_80076DE4(void* vid, void* table, unsigned short type, unsign
 extern "C" void fn_800851DC(void* a, long idx);
 extern "C" void fn_80086DD0(void* a, float t);
 extern "C" unsigned short fn_80188144(void* tr, unsigned short idx);
-extern "C" float fn_80188C50(void* a, void* b, unsigned char f, void* c, void* d, void* e, float g);
+extern "C" float fn_80188C50(void* a, void* b, float g, unsigned char f, void* c, void* d, void* e);
 extern "C" float fn_80196C68(void* a, void* b, unsigned long c);
 extern "C" float fn_80196B88(void* a, unsigned long b);
 
@@ -900,9 +900,9 @@ extern "C" void fn_8019277C(EVE_tt_ListTracks* lt, EVE_tt_Track* tr, EVE_tt_Slot
     mc->SetBlend(1, 0);
     if (d < lbl_8054F060 || d >= var) {
         EVE::SetCurTimeTrl(sl->lt8, (EVE_tt_ListParams*)pl->c, lbl_8054F060, 1, 0, 0, 1, 1);
-        fn_80188C50(sl->lt8, pl->c, 0, 0, 0, 0, var);
+        fn_80188C50(sl->lt8, pl->c, var, 0, 0, 0, 0);
     } else {
-        fn_80188C50(sl->lt8, pl->c, 0, 0, 0, 0, d);
+        fn_80188C50(sl->lt8, pl->c, d, 0, 0, 0, 0);
     }
     mc->ApplyExpressions(lbl_8054F060);
     fn_80086DD0(md, lbl_8054F060);
@@ -1132,7 +1132,7 @@ extern "C" unsigned long* fn_801930C4(EVE_tt_ListTracks* lt, EVE_tt_Track* tr, u
     if ((lt->flags8 & 0x8) != 0 && (int)idx == (int)tr->count8 - 1) {
         v28 = 1;
     }
-    sp8 = (unsigned long*)fn_8018DCE8(lt, tr, idx);
+    sp8 = (unsigned long*)fn_8018DCE8(lt, tr, idx, cur, ps);
     if (v28 != 0 && (*(unsigned long*)((char*)lt + 0x14)) >= 0xd) {
         return sp8;
     }

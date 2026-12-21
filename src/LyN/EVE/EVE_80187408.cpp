@@ -100,8 +100,8 @@ struct EVE {
 
 extern "C" void fn_801972F8(EVE_tt_ListTracks* lt, EVE_tt_Track* tr, EVE_tt_Param* p);
 extern "C" void fn_801972C4(const EVE_tt_ListTracks* lt, EVE_tt_ListParams* lp, unsigned long i);
-extern "C" void fn_80196F4C(const EVE_tt_ListTracks* lt, EVE_tt_ListParams* lp, unsigned long i, float t,
-                            unsigned long d, long flag);
+extern "C" void fn_80196F4C(const EVE_tt_ListTracks* lt, EVE_tt_ListParams* lp, unsigned long i, unsigned long d,
+                            long flag, float t);
 extern "C" char* fn_80196688(EVE_tt_Track* tr, unsigned short idx);
 extern "C" unsigned long fn_8018A448(const void* tr, const void* item);
 extern "C" float fn_80187828(EVE_tt_ListTracks* lt, EVE_tt_ListParams* lp, EVE_tt_Track* tr, EVE_tt_Param* p, float t,
@@ -171,7 +171,13 @@ void EVE::SetCurTimeTrl(const EVE_tt_ListTracks* lt, EVE_tt_ListParams* lp, floa
         if (b != 0) {
             fn_801972C4(lt, lp, i);
         } else {
-            fn_80196F4C(lt, lp, i, f, d, (e != 0 || c != 0));
+#ifdef RS2_NATIVE
+            fn_80196F4C(lt, lp, i, d, (e != 0 || c != 0), f);
+#else
+            // the original loads f1 before the integer arguments here, which needs the float listed fourth
+            typedef void (*EVE_FnTimeFirst)(const EVE_tt_ListTracks*, EVE_tt_ListParams*, unsigned long, float, unsigned long, long);
+            ((EVE_FnTimeFirst)fn_80196F4C)(lt, lp, i, f, d, (e != 0 || c != 0));
+#endif
         }
     }
 }
@@ -677,7 +683,7 @@ void EVE::PlayTreEvts(EVE_tt_ListTracks* lt, EVE_tt_ListParams* lp, float t) {
             if (f30 - f29 < 0.0f) {
                 if (f29 >= fn_80196B88(lt, i)) {
                     f29 = 0.0f;
-                    fn_80196F4C(lt, lp, i, f29, 1, 0);
+                    fn_80196F4C(lt, lp, i, 1, 0, f29);
                 }
             }
             fn_80187828(lt, lp, tr, p, f30 - f29, 0);
@@ -842,7 +848,7 @@ extern "C" float fn_80188E6C(EVE_tt_ListTracks* lt, EVE_tt_ListParams* lp, unsig
                 continue;
             }
             if (reset != 0 && tr->subE != 0) {
-                fn_80196F4C(lt, lp, i, cur, 1, 0);
+                fn_80196F4C(lt, lp, i, 1, 0, cur);
             }
             tr->flagsA = tr->flagsA & ~0x200;
             if (tr->count8 == 0 || (tr->flagsA & 0x1000) || p->obj8 == 0) {
