@@ -122,9 +122,9 @@ extern "C" long fn_80035C10(long lo, unsigned long hi);
 extern "C" void* __ct__Q23TXT12DIAL_ContextFv(void* self);
 extern "C" void __dt__Q23TXT12DIAL_ContextFv(void* self, long flags);
 extern "C" unsigned long CallTrigger__3SCRFP15SCR_tt_Trigger_Ul(void* trig, unsigned long flag);
-extern "C" void fn_800F50C4();
-extern "C" void fn_800F50D0();
-extern "C" long fn_800F50DC();
+extern "C" void fn_800F50C4(long a);
+extern "C" void fn_800F50D0(long a);
+extern "C" long fn_800F50DC(long a);
 extern "C" long fn_800FC36C(void* ctx, unsigned long key);
 extern "C" void fn_800FC7DC(unsigned long key, unsigned long flags, unsigned char mode, float time);
 extern "C" float __fabsf(float);
@@ -612,11 +612,11 @@ extern "C" long fn_800FD6C4(TXT* self, TXT_DialogCtx* ctx, TXT_Ref* ref) {
     fn_800FC7DC(ik, 0, 0xFF, tf);
     for (i = 0; i < 8; i++) {
         if (it->k48[i] == (unsigned long)-1) break;
-        fn_800F50D0();
+        fn_800F50D0(it->k48[i]);
     }
     for (i = 0; i < 8; i++) {
         if (it->k68[i] == (unsigned long)-1) break;
-        fn_800F50C4();
+        fn_800F50C4(it->k68[i]);
     }
     if (it->u90 != 0) CallTrigger__3SCRFP15SCR_tt_Trigger_Ul((void*)it->u90, 0);
     val = 1;
@@ -652,8 +652,8 @@ extern "C" long fn_800FD9F0(TXT* self, void* ctx, TXT_tt_DialogItem_* it, long f
     } else {
         if ((it->flags & 4) == 0) return 0;
     }
-    if (it->m44 != (unsigned long)-1 && fn_800F50DC() == 0) return 0;
-    if (it->m40 != (unsigned long)-1 && fn_800F50DC() != 0) return 0;
+    if (it->m44 != (unsigned long)-1 && fn_800F50DC(it->m44) == 0) return 0;
+    if (it->m40 != (unsigned long)-1 && fn_800F50DC(it->m40) != 0) return 0;
     if (it->hook8C != NULL && CallTrigger__3SCRFP15SCR_tt_Trigger_Ul(it->hook8C, 0) == 0) return 0;
     if (it->c9B != 0 && flag != 0) {
         unsigned long fl = it->flags;

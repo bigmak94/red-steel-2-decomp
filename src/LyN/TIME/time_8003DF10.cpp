@@ -117,7 +117,7 @@ extern "C" void* fn_800400DC(void* heap, unsigned long size, unsigned long heapI
 extern "C" void fn_800403C4(void* heap, void* p);
 extern "C" void* fn_800404E8(void* heap, void* p, unsigned long size);
 extern "C" void fn_80040488(void* heap, void* p);
-extern "C" void fn_8002E548();
+extern "C" void fn_8002E548(void* self);
 extern "C" unsigned long* fn_802CC540(long key);
 extern "C" void __construct_array(void* p, void* ctor, void* dtor, unsigned long size, unsigned long n);
 int LZO1X_Decompress(unsigned char* src, unsigned long srclen, unsigned char* dst, unsigned long* dstlen);
@@ -209,7 +209,7 @@ void BIG_S_P4::ReadFileHeader(const i64_ pos, BIG_tt_FileHeader_* hdr) {
 
 // ---- BIG_S_P4::Destroy (0x8003E1C4) ----
 void BIG_S_P4::Destroy() {
-    fn_8002E548();
+    fn_8002E548(this);
     for (unsigned long i = 0; i < count; i++) {
         if (shadow[i]) {
             shadow[i]->vf1();                           // close

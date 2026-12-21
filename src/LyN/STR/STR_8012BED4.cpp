@@ -38,10 +38,10 @@ extern "C" void* fn_8012CD10(void* obj, const char* cls);
 extern "C" void* fn_8022952C(void* t, void* sub, long a);
 extern "C" void fn_8022027C(void* t, K3D_geometric* g, void* a);
 extern "C" long fn_802247E4(void* t, long* p, void* e);
-extern "C" long fn_8021F354();
-extern "C" long fn_8021F428();
+extern "C" long fn_8021F354(void* self);
+extern "C" long fn_8021F428(void* self);
 extern "C" long fn_8022441C(void* t, long a);
-extern "C" long fn_802244C4();
+extern "C" long fn_802244C4(void* self);
 extern "C" long fn_80224538(void* t, unsigned long a);
 extern "C" long fn_80224644(void* t, unsigned long a);
 extern "C" long fn_8022477C(void* t, unsigned long a, unsigned long b);
@@ -219,18 +219,20 @@ extern "C" void fn_8012C934(STR_Tmp* t) {
 }
 
 extern "C" long fn_8012C94C(void* obj) {
-    if (fn_8012CD10(obj, K3D_material_WiiBrush::spstr_GetClassName()) == 0) {
+    void* t = fn_8012CD10(obj, K3D_material_WiiBrush::spstr_GetClassName());
+    if (t == 0) {
         return -2;
     }
-    fn_8021F354();
+    fn_8021F354(t);
     return 0;
 }
 
 extern "C" long fn_8012C99C(void* obj) {
-    if (fn_8012CD10(obj, K3D_material_WiiBrush::spstr_GetClassName()) == 0) {
+    void* t = fn_8012CD10(obj, K3D_material_WiiBrush::spstr_GetClassName());
+    if (t == 0) {
         return -2;
     }
-    fn_8021F428();
+    fn_8021F428(t);
     return 0;
 }
 
@@ -251,7 +253,7 @@ extern "C" long fn_8012CA44(void* obj) {
     if (*(unsigned long*)((char*)t + 0x38) == 0) {
         return -5;
     }
-    fn_802244C4();
+    fn_802244C4(t);
     return 0;
 }
 

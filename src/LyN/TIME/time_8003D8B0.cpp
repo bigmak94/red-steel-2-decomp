@@ -38,7 +38,7 @@ extern "C" long DVDGetCommandBlockStatus(void* p);
 extern "C" void fn_802CC7B0(unsigned long long t, void* out);
 extern "C" TIM_Heap* fn_80007368(void* mgr);
 extern "C" void* fn_800400DC(void* mgr, unsigned long size, unsigned long flags);
-extern "C" TIM_Node* fn_8003D3BC(void);
+extern "C" TIM_Node* fn_8003D3BC(TIM_Node* src);
 extern "C" void fn_8003D370(TIM_Node* n);
 extern "C" void fn_8003D04C(TIM_Node* n);
 extern "C" void fn_8003D088(TIM_Node* own, unsigned long n, unsigned long size, void* cb);
@@ -120,7 +120,7 @@ extern "C" long fn_8003DA60(TIM_Node* a, const TIMPair p, unsigned long flags, l
     if (count == 0) {
         return 1;
     }
-    TIM_Node* owner = fn_8003D3BC();
+    TIM_Node* owner = fn_8003D3BC(a);
     if (owner == 0) {
         return 0;
     }

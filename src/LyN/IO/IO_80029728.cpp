@@ -19,7 +19,7 @@ extern "C" void fn_8036ABE0(long handle);
 extern "C" void fn_80027EA0(char* s);
 extern "C" void fn_8002772C(long pad, long idx);
 extern "C" void fn_80027DAC(char* s);
-extern "C" long fn_80027E18(char* s);
+extern "C" void fn_80027E18(char* s, long mode);
 extern "C" long fn_80027C64(char* s);
 extern "C" long fn_80027EF4(char* s);
 extern "C" void fn_80027E60(char* s, unsigned char v);
@@ -166,7 +166,7 @@ extern "C" void fn_80029C54() {
     }
 }
 
-extern "C" long fn_80029C7C(long pad) { return fn_80027E18(IO_Slot(pad)); }
+extern "C" void fn_80029C7C(long pad, long mode) { fn_80027E18(IO_Slot(pad), mode); }
 
 extern "C" void fn_80029C8C(long pad, long flag) {
     char* s = IO_Slot(pad);

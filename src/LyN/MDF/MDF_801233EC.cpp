@@ -21,7 +21,7 @@ public:
     char pad0004[0x8];
     char* sub0C;                                      // +0x0C
     void RegRefAdd(OBJ* o);
-    void b_Create(unsigned long);
+    long b_Create(unsigned long);
     long b_LoadList_HasAsync();
 };
 
@@ -153,8 +153,8 @@ ViD_S::ViD_S() {
 }
 
 // ---- 0x80123568  tail call to ViD::b_Create
-extern "C" void fn_80123568(ViD* self, unsigned long x) {
-    self->b_Create(x);
+extern "C" long fn_80123568(ViD* self, unsigned long x) {
+    return self->b_Create(x);
 }
 
 // ---- 0x8012356C  LoadListAsync_IOIdle: ViD::LoadList_RunYield()

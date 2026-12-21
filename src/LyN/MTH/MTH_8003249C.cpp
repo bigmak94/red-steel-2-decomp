@@ -309,7 +309,11 @@ float MTH_f32_Vec3DotProduct(const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
 void MTH_Vec3CrossProduct(MTH_tt_Vector3* d, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
 struct MTH_tt_Plane { MTH_tt_Vector3 n; float d; };     // 0x10: normal at +0, d at +0xC (as PlaneSetFrom3Points writes it)
 void MTH_PlaneSetFrom3Points(MTH_tt_Plane* pl, const MTH_tt_Vector3* c, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
+#ifdef RS2_NATIVE
+extern "C" float fn_80033584(MTH_tt_Vector3* d, const MTH_tt_Vector3* s);
+#else
 extern "C" void fn_80033584(MTH_tt_Vector3* d, const MTH_tt_Vector3* s);
+#endif
 extern "C" float PSVECMag(const MTH_tt_Vector3* v);
 extern "C" void* fn_8001CBD8(void* heap, unsigned long size);
 extern "C" void fn_8003DF10(void* base, unsigned long n, unsigned long size, long (*cmp)(const void*, const void*));
@@ -437,6 +441,19 @@ void MTH_ConvertPointListToPolygon(MTH_tt_Vector3* arg0, unsigned short* arg1, c
 }
 
 // 80033584: d = normalize(s), zero if |s| == 0
+#ifdef RS2_NATIVE
+// The original leaves 1/length (0 for a zero vector) in f1, and fn_8019C2F8 (EVE) passes it on to b_RayCast.
+extern "C" float fn_80033584(MTH_tt_Vector3* d, const MTH_tt_Vector3* s) {
+    float r = fn_8001B77C((MTH_tt_Vector3*)s);
+    if (0.0f != r) {
+        r = fn_80032FAC(r);
+        fn_80015FD4(d, s, r);
+    } else {
+        fn_8001594C(d);
+    }
+    return r;
+}
+#else
 extern "C" void fn_80033584(MTH_tt_Vector3* d, const MTH_tt_Vector3* s) {
     float l2 = fn_8001B77C((MTH_tt_Vector3*)s);
     if (0.0f != l2) {
@@ -445,6 +462,7 @@ extern "C" void fn_80033584(MTH_tt_Vector3* d, const MTH_tt_Vector3* s) {
         fn_8001594C(d);
     }
 }
+#endif
 
 // TOOvector<T,U,N> element list (data, count, max) and the 32-byte PolyEdge element (packet D0288)
 template <class T, class U, int N>

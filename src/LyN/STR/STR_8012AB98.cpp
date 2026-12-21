@@ -69,8 +69,8 @@ extern "C" void fn_80103C44(void* rec, MTH_tt_Vector3* out, MTH_tt_Vector3* in, 
 extern "C" void fn_80103978(void* rec, MTH_tt_Vector3* out, char* p, long sp);
 extern "C" void fn_802294A8(void* t, void* sub, unsigned long* count, long* arr);
 extern "C" void fn_8012CEA0(void* rec, MTH_tt_Vector3* out, long key, long sp10, void* mtx);
-extern "C" long fn_80228FDC(void* t, void* sub, void* a, STR_Args* s, void* vp, float e);
-extern "C" long fn_80229148(void* t, void* sub, long a, void* b, STR_Args* s, void* vp, float e);
+extern "C" long fn_80228FDC(void* t, void* sub, float e, void* a, STR_Args* s, void* vp);
+extern "C" long fn_80229148(void* t, void* sub, float e, long a, void* b, STR_Args* s, void* vp);
 extern "C" long fn_80229214(void* t, void* sub, long a, long b, long c);
 extern "C" long fn_802292A4(void* t, void* sub, long a, long b);
 extern "C" void fn_8022931C(void* t, void* sub);
@@ -98,7 +98,7 @@ extern "C" long fn_8012AB98(void* rec, long key, STR_Args* s, void* vp, float e)
     }
     long a = LOA_pt_KeySearchRealAddress__FUlUl(key, 0);
     if (a != 0) {
-        return fn_80228FDC(t, (char*)rec + 0x20, (void*)a, s, vp, e);
+        return fn_80228FDC(t, (char*)rec + 0x20, e, (void*)a, s, vp);
     }
     return -2;
 }
@@ -112,7 +112,7 @@ extern "C" long fn_8012AC34(void* rec, long p2, long key, STR_Args* s, void* vp,
     if (a == 0) {
         return -2;
     }
-    return fn_80229148(t, (char*)rec + 0x20, p2, (void*)a, s, vp, e) ? 0 : -3;
+    return fn_80229148(t, (char*)rec + 0x20, e, p2, (void*)a, s, vp) ? 0 : -3;
 }
 
 extern "C" long fn_8012ACE8(void* rec, long a, long b, long c) {

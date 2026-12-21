@@ -85,7 +85,7 @@ extern "C" void fn_80025044(void*, long);       // TOOarr dtor (delete flag)
 extern "C" void fn_80025094(void*, unsigned long, unsigned long, unsigned long);   // TOOarr init
 extern "C" void fn_80025120(void*);             // TOOarr clear
 extern "C" void fn_80025170(void*);             // TOOarr free contents
-extern "C" long fn_80031E0C();
+extern "C" long fn_80031E0C(void* p);
 extern "C" void fn_801117E4(void*, unsigned long, unsigned long);
 extern "C" void* fn_8006D108(OBJ* obj, long, long);     // world matrix of an object
 extern "C" void fn_800B22AC(void* bvo, void* ctx);
@@ -389,7 +389,7 @@ void GRP::DestroyContentGrpRefs(GRP_tt_Struct* s) {
 }
 
 extern "C" void fn_800B32DC(GRP_tt_Struct* s) {
-    if (s != 0 && fn_80031E0C() != 0) {
+    if (s != 0 && fn_80031E0C(s) != 0) {
         GRP::DestroyContentGrpRefs(s);
         fn_80025120(s);
         s->vec.Destroy();
@@ -419,7 +419,7 @@ extern "C" GRP_tt_Struct* fn_800B33A8(TOOvector<unsigned short, unsigned long, 0
 }
 
 extern "C" void fn_800B3400(GRP_tt_Struct* s) {
-    if (fn_80031E0C() != 0) {
+    if (fn_80031E0C(s) != 0) {
         fn_80025170(s);
         fn_80025120(s);
         s->vec.Destroy();

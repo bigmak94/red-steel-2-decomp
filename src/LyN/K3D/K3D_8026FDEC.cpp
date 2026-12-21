@@ -11,7 +11,7 @@ extern "C" void fn_802723FC(void* o);
 extern "C" long fn_802724AC(void* o);
 extern "C" void fn_802725E4(void* o, long b);
 extern "C" long fn_80272018(void* o, long flag);
-extern "C" long fn_80272450();
+extern "C" long fn_80272450(void* o);
 extern "C" void fn_802720B0(void* o);
 extern "C" void fn_80272184(void* o);
 extern "C" void fn_80272398(void* o);
@@ -19,7 +19,7 @@ extern "C" float fn_8027287C(void* o);
 extern "C" long fn_80272478(void* o);
 extern "C" long fn_80272D6C(void* o, long b);
 extern "C" long fn_8026F590(long a, long b);
-extern "C" void fn_802702D8();
+extern "C" void fn_802702D8(void* self);
 
 extern void* lbl_8054E128;
 extern void* lbl_8054E120;
@@ -65,7 +65,7 @@ extern "C" long fn_8026FE80() {
 extern "C" long fn_8026FEA0(long key) {
     void* o = fn_8026FDEC(key);
     if (lbl_8054E128 == o) {
-        if (fn_80272450() != 0) {
+        if (fn_80272450(o) != 0) {
             fn_80272018(o, 0);
             return 1;
         }
@@ -211,6 +211,6 @@ extern "C" void fn_802702C4(void* self, void* g, long v) {
     *(long*)((char*)self + 4) = v;
 }
 
-extern "C" void fn_802702D0() {
-    fn_802702D8();
+extern "C" void fn_802702D0(void* self) {
+    fn_802702D8(self);
 }

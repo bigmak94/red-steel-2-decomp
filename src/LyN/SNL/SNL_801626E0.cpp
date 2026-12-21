@@ -61,7 +61,7 @@ extern float lbl_8054F060;
 extern float lbl_8054F078;
 extern float lbl_8054F238;
 extern "C" float fn_80085FD0(float, float, float);
-extern "C" void fn_800381D8(void*, float, void*);
+extern "C" void fn_800381D8(void*, void*, float);
 extern "C" void fn_80038654(void*, const void*, const void*);
 void MTH_Matrix44MakeRotUsingX(MTH_tt_Matrix44* m, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
 void MTH_Matrix44MakeRotUsingZ(MTH_tt_Matrix44* m, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
@@ -557,7 +557,7 @@ extern "C" void fn_801636BC(Flexi_Base* self) {
             }
             break;
         case 3:
-            fn_800381D8(&sp20, lbl_8054F060, self->aux + 0x48);
+            fn_800381D8(&sp20, self->aux + 0x48, lbl_8054F060);
             break;
         }
         MTH_TrMatrixSetRotation((MTH_tt_TrMatrix*)FLEXI_BLKRAW(self, i), &sp20);

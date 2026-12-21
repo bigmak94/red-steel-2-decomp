@@ -519,7 +519,11 @@ void MTH_Vec3Rotate(MTH_tt_Vector3* out, const MTH_tt_Vector3* v, float angle, c
 }
 
 // Trig pair of the angle: fn_80037CE0 takes and returns the paired-single pair (ps0/ps1) in f1.
+#ifdef RS2_NATIVE
+void fn_80037CE0(float x, float* s, float* c);                                   // MTH_80037498.cpp: two pointers
+#else
 extern "C" double fn_80037CE0(double pair);                                      // trig pair of the angle (ps0/ps1)
+#endif
 extern double lbl_8054F370;                                                      // the pair (-1, -1)
 
 // Rotates v about axis by the angle s (Rodrigues): out = v*cos + axis*(axis.v/|axis|^2)*(1 - cos) + (v x axis)*sin*|axis|^-1.
@@ -529,6 +533,16 @@ extern double lbl_8054F370;                                                     
 // as in the original (that keeps the two ps_mr copies).
 // NONMATCHING: 99.7% operand registers of the (1 - cos) subtraction (logic verified block by block)
 extern "C" void fn_8003B650(MTH_tt_Vector3* out, const MTH_tt_Vector3* v, float s, const MTH_tt_Vector3* axis) {
+#ifdef RS2_NATIVE
+    // the paired-single block below in C: (sin |s|, cos |s|) clamped to [-1, 1], the sine negated for s < 0
+    float h31, h30;
+    fn_80037CE0((s >= 0.0f) ? s : -s, &h31, &h30);
+    h31 = (h31 >= -1.0f) ? h31 : -1.0f;
+    h31 = (h31 - 1.0f >= 0.0f) ? 1.0f : h31;
+    h30 = (h30 >= -1.0f) ? h30 : -1.0f;
+    h30 = (h30 - 1.0f >= 0.0f) ? 1.0f : h30;
+    if (!(s >= 0.0f)) h31 = -h31;
+#else
     register float sf = s;
     register const double* kp = &lbl_8054F370;
     register double h31, h30;
@@ -564,6 +578,7 @@ extern "C" void fn_8003B650(MTH_tt_Vector3* out, const MTH_tt_Vector3* v, float 
             ps_mr h30, x
         }
     }
+#endif
     MTH_tt_Vector3 t14, t8;
     fn_80015FD4(&t14, v, (float)h30);
     float len2 = fn_8001B77C((MTH_tt_Vector3*)axis);

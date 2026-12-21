@@ -86,7 +86,7 @@ extern "C" void* memcpy(void*, const void*, unsigned long);
 extern "C" void* memset(void*, int, unsigned long);
 extern "C" void* fn_8006D108(void*, long, long);
 extern "C" void fn_80120F20(void*);
-extern "C" void fn_80120F5C(void*);
+extern "C" void fn_80120F5C(void*, long);
 extern "C" void fn_801210A4(void*);
 extern "C" void fn_8012107C(void*, void*, void*, void*);
 extern "C" void fn_801217E8(void*, void*);
@@ -173,7 +173,7 @@ Flexi_Base* Flexi::po_GetNewInstance(OBJ* obj, MDF* mdf) {
 // Virtual destructor body (vtable slot 0): tears down the records, the kind's aux block, and deletes via slot 0.
 extern "C" void fn_80161A58(Flexi_Base* self, long del, long skip) {
     if (skip != 0) return;
-    fn_80120F5C(self);
+    fn_80120F5C(self, del);
     if (self->recs != 0) fn_800403C4(lbl_804A807C, self->recs);
     switch (self->kind) {
     case 0: fn_80164230(self); break;

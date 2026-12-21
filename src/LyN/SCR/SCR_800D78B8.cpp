@@ -62,7 +62,7 @@ long STD_strcmp(const char* a, const char* b);
 long STD_strcmpi(const char* a, const char* b);
 void MEM_M_PushExt(unsigned long n);
 void MEM_M_PopExt();
-extern "C" long fn_800CE3C0();                                     // current rank id
+extern "C" long fn_800CE3C0(unsigned long id);                                     // current rank id
 extern "C" long fn_80165678();                                     // (signal support check, nonzero = alternate lookup)
 extern "C" void* fn_80165808(void* tbl, char* name);               // alternate table lookup by name
 extern "C" unsigned long fn_80076DE4(void* vid, void* table, unsigned short type, unsigned long index);
@@ -1004,7 +1004,7 @@ unsigned long* SCR::pu32_NextNode(unsigned long* node) {
 }
 
 long SCR::b_TypeKeyInfo(unsigned long a, unsigned long b) {
-    long id = fn_800CE3C0();
+    long id = fn_800CE3C0(a);
     char* base = *(char**)lbl_804B2904;
     unsigned long stride = *(unsigned long*)(lbl_804B2904 + 4);
     SCR_RankEnt_* e = (SCR_RankEnt_*)(base + id * stride);

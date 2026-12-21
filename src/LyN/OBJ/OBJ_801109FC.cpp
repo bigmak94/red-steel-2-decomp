@@ -22,7 +22,7 @@ extern "C" void fn_80025120(void* p);
 extern "C" void fn_80025230(void* stack, void* value);
 extern "C" void fn_80085184(void* m);
 extern "C" void fn_80137B4C(void* vid, long a, void* h, long b, const char* s);
-extern "C" void fn_8006F374();
+extern "C" long fn_8006F374(void* p, unsigned long n);
 extern "C" void fn_8006D598(const char* fmt, ...);
 extern "C" long fn_80031E0C(void* p);
 extern "C" void fn_80073898(struct OBJ* o, long v);
@@ -525,7 +525,7 @@ extern "C" void fn_801117E4(OBJ* o, unsigned long a, unsigned long b) {
 struct MarkF_ { char pad0[4]; unsigned long f4; unsigned long f8; };
 
 extern "C" void fn_80111A7C(MarkF_* s, unsigned long v) {
-    if (v > s->f8) fn_8006F374();
+    if (v > s->f8) fn_8006F374(s, v);
     s->f4 = v;
 }
 

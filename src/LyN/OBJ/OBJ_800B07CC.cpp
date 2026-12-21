@@ -56,7 +56,7 @@ extern "C" void fn_8002DD9C(void*, void*, unsigned long, unsigned long);
 extern "C" void fn_800312A4(unsigned long, void*, void*, void*, unsigned long);
 extern "C" void fn_80113E74();
 extern "C" void fn_800B3784();
-extern "C" long fn_800B465C(void*, void*);
+extern "C" long fn_800B465C(void*, void*, long);
 extern "C" long fn_800B3DCC(void*, void*, void*);
 extern "C" void* __ct__3GRPFv(void*);
 
@@ -357,8 +357,8 @@ void GRP::UpdateWorld(WOR* w) {
 }
 
 // ---- 0x800B1040: b_GetOOBox tail call into the engine box helper on the children array
-extern "C" long fn_800B1040(GRP* self, void* box) {
-    return fn_800B465C((char*)self + 0x24, box);
+extern "C" long fn_800B1040(GRP* self, void* box, long flag) {
+    return fn_800B465C((char*)self + 0x24, box, flag);
 }
 
 // ---- 0x800B1048: b_GetOOBoxFromObjList tail call into the engine helper on the children array

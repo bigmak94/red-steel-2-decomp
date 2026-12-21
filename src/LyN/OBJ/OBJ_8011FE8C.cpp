@@ -589,7 +589,7 @@ extern "C" void fn_80120EA8(MDF* self, OBJ* owner) {
 }
 
 // ---- 0x80120F20: MDF base constructor (vtable, flags 0xF, cleared fields).
-extern "C" void fn_80120F20(MDF* self) {
+extern "C" MDF* fn_80120F20(MDF* self) {
     self->vt = lbl_8044D260;
     self->f4 = 0xf;
     self->u8 = 0;
@@ -600,6 +600,7 @@ extern "C" void fn_80120F20(MDF* self) {
     self->u12 = 0;
     self->f14 = 0;
     self->owner = 0;
+    return self;
 }
 
 // ---- 0x80120F5C: MDF base destructor (optional free, unregister from the ViD, delete callbacks).

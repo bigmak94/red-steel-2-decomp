@@ -68,7 +68,7 @@ extern float lbl_8054F060;                                  // 0.0f
 extern float lbl_8054F078;                                  // 1.0f
 
 extern "C" void fn_80120F20(LOO_Obj* self);
-extern "C" void fn_80120F5C(LOO_Obj* self);
+extern "C" void fn_80120F5C(LOO_Obj* self, long flag);
 extern "C" void fn_8001594C(MTH_tt_Vector3* v);
 extern "C" unsigned long* fn_802CC540(long);
 extern "C" void* fn_800400DC(void* heap, unsigned long size, void* user);
@@ -144,7 +144,7 @@ extern "C" LOO_Obj* fn_800BAA58(void* x, OBJ* owner, LOO_Obj* obj) {
 
 extern "C" void fn_800BAA64(LOO_Obj* self, void* p, unsigned long flag) {
     if (flag == 0) {
-        fn_80120F5C(self);
+        fn_80120F5C(self, (long)p);
         if (p && self) self->vf0(1);
     }
 }

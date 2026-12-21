@@ -92,7 +92,7 @@ extern "C" void* memset(void* p, int c, unsigned long n);
 extern "C" void* memcpy(void* d, const void* s, unsigned long n);
 extern "C" int sprintf(char*, const char*, ...);
 extern "C" void fn_80120F20(void*);
-extern "C" void fn_80120F5C(void*);
+extern "C" void fn_80120F5C(void*, long);
 extern "C" void fn_8012107C(void*, void*, void*, unsigned long);
 extern "C" void* __ct__2SPFv(void*);
 
@@ -247,7 +247,7 @@ SP* SP::po_GetNewInstance(OBJ* obj, MDF* mdf) {
 // ---- 0x800CADFC: SP::Destroy(unsigned long, unsigned long)
 void SP::Destroy(unsigned long a, unsigned long b) {
     if (b == 0) {
-        fn_80120F5C(this);
+        fn_80120F5C(this, a);
         FreeContent();
         if (a && this) {
             ((SP_VDtor*)this)->d0(1);
