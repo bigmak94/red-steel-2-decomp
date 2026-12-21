@@ -45,7 +45,7 @@ struct Vec { void** b; u32 n; };                 // vector: begin pointer, eleme
 
 struct Obj {                                     // only the vtable slots used here are named (slot = (off-8)/4)
     virtual void* v0();
-    virtual void* v1(...);
+    virtual u32 v1();                            // slot +0xc: class id
     virtual void v2();
     virtual void v3();
     virtual void v4();
@@ -53,6 +53,11 @@ struct Obj {                                     // only the vtable slots used h
     virtual void v6();
     virtual void v7();
     virtual void* v8();
+};
+
+struct ObjQ {                                    // same slot +0xc with an argument (interface query)
+    virtual void* v0();
+    virtual void* query(u32 id);
 };
 
 struct RefObj {                                  // ref-counted object: vptr, refcount, owner
@@ -189,8 +194,9 @@ extern "C" void fn_803B2480(void** out, char* arg) {
 
 // 0x803B2558: create a 0x14-byte object (sub-object from arg+0x54 or arg+0x18) for the class at lbl_8055122C,
 // or a 0x14-byte object built from the key lookup otherwise
+// NONMATCHING: 97.3% the first branch keeps the new object in r29 instead of r3; logic verified
 extern "C" void fn_803B2558(void** out, char* arg, Obj* b) {
-    if ((u32)b->v1() == lbl_8055122C) {
+    if (lbl_8055122C == b->v1()) {
         void* q;
         if (lbl_8053F284[8]) q = fn_80400B98();
         else q = lbl_8054DA18(0x14, 0);
@@ -232,9 +238,10 @@ extern "C" unsigned long fn_803B2738() { return lbl_80551228; }
 
 // 0x803B2740: create a 0xc-byte object whose owner is fn_803EA060(ctx, pair) with the pair from arg+0x58 or the
 // vector at +0x50 looked up by the key of b->v8()
+// NONMATCHING: 98.4% register choice in the lookup loop; logic verified
 extern "C" void fn_803B2740(void** out, char* arg, Obj* b) {
     u32 key = 0;
-    if ((u32)b->v1() != lbl_8055122C) {
+    if (lbl_8055122C != b->v1()) {
         u32* kp = (u32*)b->v8();
         if (!kp) kp = (u32*)&lbl_8054EE70;
         key = *kp;
@@ -280,7 +287,7 @@ extern "C" void fn_803B2740(void** out, char* arg, Obj* b) {
 // 0x803B28DC: like fn_803B2740 with owner arg+0x40 (class match) or the value from the vector at +0x60
 extern "C" void fn_803B28DC(void** out, char* arg, Obj* b) {
     void* p;
-    if ((u32)b->v1() == lbl_8055122C) {
+    if (lbl_8055122C == b->v1()) {
         if (lbl_80540388[8]) p = fn_80400B98();
         else p = lbl_8054DA18(12, 0);
         if (p) {
@@ -348,7 +355,7 @@ extern "C" void fn_803B2B50(char* self, Obj* b) {
 
 // 0x803B2BAC: store a value into self+0x18 (class match) or insert the key into the map at self
 extern "C" void fn_803B2BAC(char* self, Obj* a, Obj* b) {
-    if ((u32)b->v1() == lbl_8055122C) {
+    if (lbl_8055122C == b->v1()) {
         void* r4 = a->v8();
         if (!r4) r4 = lbl_80549184;
         fn_803B30B0(self + 0x18, r4);
@@ -370,11 +377,12 @@ extern "C" void fn_803B2BAC(char* self, Obj* a, Obj* b) {
 }
 
 // 0x803B2CD0: look up a record for a and fill self+0x54/+0x58/+0x5c or the vector at +0x50
+// NONMATCHING: 98.9% register choice for the two pair words, one branch form; logic verified
 extern "C" void fn_803B2CD0(char* self, Obj* a, Obj* b) {
     void* ret = a->v8();
-    u32* pv = (u32*)(ret ? ret : &lbl_80551280);
-    void* o = (void*)*pv;
-    void* r30 = o ? ((Obj*)o)->v1(lbl_805511A8) : 0;
+    if (!ret) ret = &lbl_80551280;
+    void* o = (void*)*(u32*)ret;
+    void* r30 = o ? ((ObjQ*)o)->query(lbl_805511A8) : 0;
     Pair loc;
     loc.a = 0;
     loc.b = 0;
@@ -382,10 +390,14 @@ extern "C" void fn_803B2CD0(char* self, Obj* a, Obj* b) {
         loc.a = *(u32*)((char*)((Obj*)r30)->v8() + 8);
         loc.b = *(u32*)((char*)r30 + 8);
     }
-    if ((u32)b->v1() == lbl_8055122C) {
-        *(u32*)(self + 0x58) = loc.a;
-        *(u32*)(self + 0x5c) = loc.b;
-        if (loc.a != 0 && loc.b != 0) *(void**)(self + 0x54) = fn_803EA060(lbl_8054ECB0, &loc.a);
+    if (lbl_8055122C == b->v1()) {
+        u32 a0 = loc.a;
+        *(u32*)(self + 0x58) = a0;
+        u32 a1 = loc.b;
+        *(u32*)(self + 0x5c) = a1;
+        int empty = 0;
+        if (a0 == 0 || a1 == 0) empty = 1;
+        if (!empty) *(void**)(self + 0x54) = fn_803EA060(lbl_8054ECB0, &loc.a);
         else *(void**)(self + 0x54) = 0;
         *(short*)(self + 0x44) = -1;
         *(short*)(self + 0x46) = -1;
@@ -420,7 +432,7 @@ extern "C" void fn_803B2CD0(char* self, Obj* a, Obj* b) {
 
 // 0x803B2EC8: store a value (class match) or call fn_803B13E4 with key and value
 extern "C" void fn_803B2EC8(char* self, Obj* a, Obj* b) {
-    if ((u32)b->v1() == lbl_8055122C) {
+    if (lbl_8055122C == b->v1()) {
         void* r = a->v8();
         *(u32*)(self + 0x40) = (r == 0) ? lbl_80551280 : *(u32*)r;
     } else {

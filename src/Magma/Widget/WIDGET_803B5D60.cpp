@@ -54,7 +54,7 @@ struct FacArg { char p0[0x18]; long w18; long w1c; };   // argument of the ref-c
 struct RefObj { void* vt; long rc; long val; };         // ref-counted object: vptr, count, value
 
 extern "C" {
-void fn_803B5770(MgmW* self, MgmD* d, long id, long a, long b, short* rc, long* cols, float f);
+void fn_803B5770(MgmW* self, MgmD* d, long id, long a, long b, short* rc, long* cols);
 void fn_802A5A10(void* p);                         // operator delete
 void fn_803C7BBC(void* self, long del);            // widget base destructor
 void fn_804012E8(void* self, long del);            // base destructor (object of the static initialiser)
@@ -75,18 +75,18 @@ extern char lbl_80497488[], lbl_8049C9E0[], lbl_80499020[], lbl_80497190[], lbl_
 extern void (*lbl_8054DA1C)(void*);                // Magma delete hook (called through a pointer)
 extern void* (*lbl_8054DA18)(unsigned long, long); // Magma new hook
 extern char* lbl_8054EB28;                         // colour stack state record
-extern float lbl_80551040[];                       // 0.0f, epsilon, pi/180 ...
+extern float lbl_80551040[2];                      // 0.0f, epsilon; [2] (next word) = pi/180
 extern long lbl_80551280, lbl_80551254, lbl_8055126C;   // default words
 extern unsigned char lbl_8055128C;                 // default byte
 extern "C" double sin(double);
 extern "C" double cos(double);
 
 // 0x803B5D60: draws the widget's rectangle, rotated by the angle of its data record (sin/cos), through fn_803B5770
-// NONMATCHING: 93.5% float register allocation of the sin/cos rotation (f-register order), the 7-argument call of fn_803B5770 is made through a cast
+// NONMATCHING: 98% float register numbering only; logic verified
 extern "C" void fn_803B5D60(MgmW* self) {
     MgmD* d = (MgmD*)self->d8;
     long raw = *(long*)(lbl_8054EB28 + 0x6c + (*(unsigned char*)(lbl_8054EB28 + 0x68)) * 4);
-    long id = (raw == 0) ? self->id1c : raw;
+    long id = (raw != 0) ? raw : self->id1c;
     if (id == 0) return;
     long cols[4];
     cols[0] = -1; cols[1] = -1; cols[2] = -1; cols[3] = -1;
@@ -97,22 +97,32 @@ extern "C" void fn_803B5D60(MgmW* self) {
         }
         short rc[4];
         rc[0] = d->rc[0]; rc[1] = d->rc[1]; rc[2] = d->rc[2]; rc[3] = d->rc[3];
-        float f30 = d->f18 * lbl_80551040[2];
+        float f30 = lbl_80551040[2] * d->f18;
+        // (x, y) = the offset (b58, b59) rotated by the angle; the products are rounded to float before
+        // the sum (no fused multiply-add in the original)
         float f31 = (float)sin((double)f30);
-        float f29 = ((float)cos((double)f30) * (float)d->b58) - (f31 * (float)d->b59);
-        float f31b = (float)cos((double)f30);
-        float f1 = ((float)sin((double)f30) * (float)d->b58) + (f31b * (float)d->b59);
+        float c1 = (float)cos((double)f30);
+        signed char by = d->b59;
+        signed char bx = d->b58;
+        c1 *= bx;
+        f31 *= by;
+        float f29 = c1 - f31;
+        float c2 = (float)cos((double)f30);
+        float f1 = (float)sin((double)f30);
+        f1 *= bx;
+        c2 *= by;
+        f1 += c2;
         rc[0] = (short)(rc[0] + (long)f29);
         rc[1] = (short)(rc[1] + (long)f29);
         rc[2] = (short)(rc[2] + (long)f1);
         rc[3] = (short)(rc[3] + (long)f1);
-        fn_803B5770(self, d, id, 0x16, 0, rc, cols, f1);
+        fn_803B5770(self, d, id, 0x16, 0, rc, cols);
     }
     for (long i = 0; i < 4; i++) {
         long t = d->c44[i];
         cols[i] = fn_803B6080(self, (unsigned char*)&t);
     }
-    ((void (*)(MgmW*, MgmD*, long, long, long, short*, long*))fn_803B5770)(
+    fn_803B5770(
         self, d, id, (long)self->w18.w >> 24, (self->w18.by[2] >> 7) & 1, d->rc, cols);
 }
 

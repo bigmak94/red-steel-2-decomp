@@ -170,7 +170,8 @@ extern "C" void* fn_803B5754(void* a, MgmV* b) {
 }
 
 // 0x803B5770: draws one quad of a widget through the GX object
-// NONMATCHING: 96% float register allocation of the quad corner temporaries differs; compare chain order
+// NONMATCHING: 98.1% float register allocation only; logic verified. The corner products must not be fused
+// with the following add (two separate roundings in the original).
 #define MGM_GX ((MgmGx*)lbl_8054ECE0)
 #define MGM_FX ((MgmFx*)lbl_8054EB38)
 #define MGM_EB (lbl_8054EB28)
@@ -207,11 +208,15 @@ extern "C" void fn_803B5770(MgmW* arg0, Spr* arg1, long arg2, long arg3, long ar
         }
         MGM_GX->v11(arg2);
         long temp_r0 = *(long*)(MGM_EB + *(unsigned char*)(MGM_EB + 0xD8) * 4 + 0xDC);
-        if (temp_r0 == 0 || temp_r0 == 1) {
-            var_f31 = *(float*)(MGM_EB + 0x13C);
-        } else {
-            var_f31 = *(float*)(MGM_EB + 0x140);
-        }
+        // modes 0 and 1 use +0x13C, anything else +0x140 (written with jumps: the original compares twice)
+        if (temp_r0 == 0) goto use13C;
+        if (temp_r0 != 1) goto use140;
+    use13C:
+        var_f31 = *(float*)(MGM_EB + 0x13C);
+        goto gotz;
+    use140:
+        var_f31 = *(float*)(MGM_EB + 0x140);
+    gotz:;
         MGM_GX->v14(0, lbl_80551040.a, lbl_80551040.a, var_f31);
         MGM_GX->v14(1, var_f30, lbl_80551040.a, var_f31);
         MGM_GX->v14(2, var_f30, var_f29, var_f31);
@@ -220,16 +225,18 @@ extern "C" void fn_803B5770(MgmW* arg0, Spr* arg1, long arg2, long arg3, long ar
         MGM_GX->v15(1, (unsigned long*)(arg6 + 4));
         MGM_GX->v15(2, (unsigned long*)(arg6 + 8));
         MGM_GX->v15(3, (unsigned long*)(arg6 + 12));
-        float temp_f31_3 = arg1->f30;
-        float temp_f31_4 = temp_f31_3 * fn_803CE74C(arg2)->f8;
-        var_f29_2 = fn_803CE74C(arg2)->f0 + temp_f31_4;
-        float temp_f31_5 = arg1->f34;
-        float temp_f31_6 = temp_f31_5 * fn_803CE74C(arg2)->fc;
-        var_f30_2 = fn_803CE74C(arg2)->f4 + temp_f31_6;
-        float temp_f31_7 = arg1->f38;
-        var_f28 = var_f29_2 + (temp_f31_7 * fn_803CE74C(arg2)->f8);
-        float temp_f31_8 = arg1->f3c;
-        var_f31_2 = var_f30_2 + (temp_f31_8 * fn_803CE74C(arg2)->fc);
+        var_f29_2 = arg1->f30;
+        var_f29_2 *= fn_803CE74C(arg2)->f8;
+        var_f29_2 = fn_803CE74C(arg2)->f0 + var_f29_2;
+        var_f30_2 = arg1->f34;
+        var_f30_2 *= fn_803CE74C(arg2)->fc;
+        var_f30_2 = fn_803CE74C(arg2)->f4 + var_f30_2;
+        var_f28 = arg1->f38;
+        var_f28 *= fn_803CE74C(arg2)->f8;
+        var_f28 = var_f29_2 + var_f28;
+        var_f31_2 = arg1->f3c;
+        var_f31_2 *= fn_803CE74C(arg2)->fc;
+        var_f31_2 = var_f30_2 + var_f31_2;
         if (arg1->b40.fA) {
             temp_f0 = var_f28;
             var_f28 = var_f29_2;

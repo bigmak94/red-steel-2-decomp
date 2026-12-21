@@ -80,12 +80,20 @@ extern "C" void fn_803AD1AC(void* self, void** value) {
 }
 
 // 0x803AD1F8: insert n copies of *value at the end of the pointer vector (always reallocates, see notes)
-// NONMATCHING: 90.8% copy-down counter is a plain register (original uses mtctr/bdnz) and the dead stack slots at 0x24/0x28 are not reproduced; `s` is volatile to get the original's stack spill; logic verified
+// the temporary buffer of the reallocation: new storage + a reference to the old capacity word + insert position
+struct MgmPVecBuf {
+    void** data; unsigned long size; unsigned long cap;
+    unsigned long* oldCap;
+    unsigned long pos;
+};
+// NONMATCHING: 97.9% register choice for the two copy pointers, two alignment nops before the loops; logic verified
 extern "C" void fn_803AD1F8(MgmPVec* v, long n, void** value) {
-    MgmPVec tmp;
+    MgmPVecBuf tmp;
     tmp.data = 0;
     tmp.size = 0;
     tmp.cap = 0;
+    tmp.oldCap = &v->cap;
+    tmp.pos = 0;
     unsigned long cap = v->cap;
     unsigned long extra = v->size + n - cap;
     if (extra > 0x3FFFFFFF - cap) fn_803A12E0();
@@ -93,23 +101,19 @@ extern "C" void fn_803AD1F8(MgmPVec* v, long n, void** value) {
     unsigned long newcap;
     if (cap < 0x15555555) {
         g = (cap + 1) * 3 / 5;
-        unsigned long* pm = &g;
-        if (g < extra) pm = &extra;
-        newcap = cap + *pm;
+        newcap = cap + *(g < extra ? &extra : &g);
     } else if (cap < 0x2AAAAAAA) {
         g2 = (cap + 1) / 2;
-        unsigned long* pm = &g2;
-        if (g2 < extra) pm = &extra;
-        newcap = cap + *pm;
+        newcap = cap + *(g2 < extra ? &extra : &g2);
     } else {
         newcap = 0x3FFFFFFF;
     }
     unsigned char flag = 0;
-    fn_803AD458(&tmp, newcap, &flag);
+    fn_803AD458((MgmPVec*)&tmp, newcap, &flag);
 
-    volatile unsigned long s = v->size;
-    void** p = tmp.data + s + tmp.size;
-    for (long i = 0; i != n; i++) {
+    tmp.pos = v->size;
+    void** p = tmp.data + tmp.pos + tmp.size;
+    for (; n != 0; n--) {
         if (p) {
             *p = *value;
             if (*p) ((unsigned long*)*p)[1]++;
@@ -118,21 +122,18 @@ extern "C" void fn_803AD1F8(MgmPVec* v, long n, void** value) {
         tmp.size++;
     }
 
-    void** src = v->data + s;
-    void** dst = tmp.data + s;
-    unsigned long cnt = ((unsigned long)(src + 0) + 3 - (unsigned long)v->data) >> 2;
-    if (src > v->data) {
-        unsigned long c = cnt;
-        do {
-            src--;
-            dst--;
-            if (dst) {
-                *dst = *src;
-                if (*dst) ((unsigned long*)*dst)[1]++;
-            }
-            s--;
-            tmp.size++;
-        } while (--c != 0);
+    void** begin = v->data;
+    void** src = begin + v->size;
+    void** dst = tmp.data + tmp.pos;
+    while (src > begin) {
+        src--;
+        dst--;
+        if (dst) {
+            *dst = *src;
+            if (*dst) ((unsigned long*)*dst)[1]++;
+        }
+        tmp.pos--;
+        tmp.size++;
     }
 
     unsigned long tc = v->cap; v->cap = tmp.cap; tmp.cap = tc;
@@ -308,19 +309,17 @@ extern "C" unsigned long fn_803ADA3C(W803* self) { return self->v5c.size; }
 extern "C" void* fn_803ADA44(W803* self, unsigned long idx) { return self->v5c.data[idx]; }
 
 // 0x803ADA54: append an object to the +0x5c vector, then the object's virtual calls and a registration
-// NONMATCHING: 96.9% stack slots of the object and the flag are swapped; the append index is computed from the old size
 extern "C" void fn_803ADA54(W803* self, void* obj) {
-    void* o = obj;
     if (self->v5c.size < self->v5c.cap) {
-        unsigned long old = self->v5c.size;
-        self->v5c.size = old + 1;
-        self->v5c.data[old] = o;
+        unsigned long n = self->v5c.size + 1;
+        self->v5c.size = n;
+        *(void**)((char*)self->v5c.data + (n - 1) * 4) = obj;
     } else {
         unsigned char flag = 0;
-        fn_803A0C0C(&self->v5c, &o, &flag);
+        fn_803A0C0C(&self->v5c, &obj, &flag);
     }
-    ((VI*)o)->s9(self);
-    void* r = ((VI0*)o)->s0();
+    ((VI*)obj)->s9(self);
+    void* r = ((VI0*)obj)->s0();
     fn_80402454(self->m6c, r, 1);
 }
 
@@ -335,7 +334,6 @@ extern "C" void fn_803ADB0C(void** out, W803* src, unsigned long idx) {
 }
 
 // 0x803ADB34: append *src to the +0x28 vector, then the object's virtual calls and a registration
-// NONMATCHING: 0% not yet compared
 extern "C" void fn_803ADB34(W803* self, void** src) {
     if (self->v28.size < self->v28.cap) {
         void** p = self->v28.data + self->v28.size;

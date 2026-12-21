@@ -90,24 +90,21 @@ extern "C" void* fn_803AF054(void* self, unsigned long id) {
 
 // 0x803AF0A4: insert n copies of *src at the end (build a new buffer: new elements, then old ones
 // copied backwards, then swap with self, then release the old storage through fn_803AF47C)
-// NONMATCHING: 94.6% register allocation of the growth temporaries and the copy-back loop (stack slots, r4/r5 order)
+// NONMATCHING: 97.7% register choice for the two copy pointers, two alignment nops before the loops; logic verified
 extern "C" void fn_803AF0A4(Buf* self, long n, Elem** src) {
-    unsigned long ga, gb;
     Buf t;
-    unsigned long extra;
-    unsigned long cap = self->cap;
-    unsigned long newcap;
     t.data = 0; t.size = 0; t.cap = 0; t.link = &self->cap; t.begin = 0;
-    extra = self->size + n - cap;
+    unsigned long cap = self->cap;
+    unsigned long extra = self->size + n - cap;
+    unsigned long newcap;
+    unsigned long gb, ga;
     if (extra > 0x3FFFFFFFUL - cap) fn_803A12E0();
     if (cap < 0x15555555UL) {
         ga = ((cap + 1) * 3) / 5;
-        unsigned long* m = ga >= extra ? &ga : &extra;
-        newcap = cap + *m;
+        newcap = cap + *(ga < extra ? &extra : &ga);
     } else if (cap < 0x2AAAAAAAUL) {
         gb = (cap + 1) >> 1;
-        unsigned long* m = gb >= extra ? &gb : &extra;
-        newcap = cap + *m;
+        newcap = cap + *(gb < extra ? &extra : &gb);
     } else {
         newcap = 0x3FFFFFFFUL;
     }
@@ -123,21 +120,18 @@ extern "C" void fn_803AF0A4(Buf* self, long n, Elem** src) {
         dst++;
         t.size++;
     }
-    Elem** send = (Elem**)((char*)self->data + self->size * 4);
     Elem** sbeg = self->data;
-    dst = (Elem**)((char*)t.data + t.begin * 4);
-    if ((unsigned long)send > (unsigned long)sbeg) {
-        unsigned long cnt = ((unsigned long)send + 3 - (unsigned long)sbeg) >> 2;
-        while (cnt--) {
-            send--;
-            dst--;
-            if (dst) {
-                *dst = *send;
-                if (*dst) (*dst)->obj.rc++;
-            }
-            t.begin--;
-            t.size++;
+    Elem** send = sbeg + self->size;
+    dst = t.data + t.begin;
+    while (send > sbeg) {
+        send--;
+        dst--;
+        if (dst) {
+            *dst = *send;
+            if (*dst) (*dst)->obj.rc++;
         }
+        t.begin--;
+        t.size++;
     }
     long c = self->cap; self->cap = t.cap; t.cap = c;
     Elem** d = self->data; self->data = t.data; t.data = d;

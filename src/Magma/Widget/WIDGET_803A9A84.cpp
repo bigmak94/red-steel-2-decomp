@@ -4,10 +4,13 @@
 
 #include "mgm_property_getter.h"
 
-#define VSLOT(obj, off) ((*(void***)(obj))[(off) / 4])
-#define VCALLP(obj, off) (((void*(*)(void*))VSLOT(obj, off))(obj))   // virtual call returning an object pointer
 
-struct WidgetNode { virtual void* descriptor(); };
+
+
+struct WidgetNode {      // slot offset = 8 + 4 * index: descriptor() = +0x8, next() = +0x28
+    virtual void* descriptor(); virtual void v1(); virtual void v2(); virtual void v3(); virtual void v4();
+    virtual void v5(); virtual void v6(); virtual void v7(); virtual WidgetNode* next();
+};
 struct Obj18 { void* vptr; void* p4; void* p8; void* pC; unsigned char b10, b11, b12, b13, b14; };
 extern Obj18 lbl_8053FB40;                        // static object (0x18 bytes), its own vtable
 extern unsigned long lbl_80550FC0, lbl_80550FA8;  // class ids
@@ -33,124 +36,27 @@ void* __register_global_object(void* obj, void* dtor, void* chain);
 void fn_803F0E08();
 }
 
-// 0x803A9A84: depth-first search of the sibling chain (v8() = next): unrolled 8 times by the inliner
-// NONMATCHING: 87% logic verified; original keeps self in r31 and arg in r30 and returns found nodes early (mr r3,r31; b epilogue) per step, our join is shared
-extern "C" void* fn_803A9A84(void* self, void* arg) {
-    void* n = self;
-    void* a = arg;
-    void* r;
-    if (fn_8040132C(VCALLP(n, 0x8), a)) r = n;
-    else {
-        n = VCALLP(n, 0x28);
-        if (n) {
-            if (fn_8040132C(VCALLP(n, 0x8), a)) r = n;
-            else {
-                n = VCALLP(n, 0x28);
-                if (n) {
-                    if (fn_8040132C(VCALLP(n, 0x8), a)) r = n;
-                    else {
-                        n = VCALLP(n, 0x28);
-                        if (n) {
-                            if (fn_8040132C(VCALLP(n, 0x8), a)) r = n;
-                            else {
-                                n = VCALLP(n, 0x28);
-                                if (n) {
-                                    if (fn_8040132C(VCALLP(n, 0x8), a)) r = n;
-                                    else {
-                                        n = VCALLP(n, 0x28);
-                                        if (n) {
-                                            if (fn_8040132C(VCALLP(n, 0x8), a)) r = n;
-                                            else {
-                                                n = VCALLP(n, 0x28);
-                                                if (n) {
-                                                    if (fn_8040132C(VCALLP(n, 0x8), a)) r = n;
-                                                    else {
-                                                        n = VCALLP(n, 0x28);
-                                                        if (n) {
-                                                            if (fn_803A9D64(n, a)) r = n;
-                                                            else {
-                                                                n = VCALLP(n, 0x28);
-                                                                if (n) r = fn_803A9A84(n, a); else r = 0;
-                                                            }
-                                                        } else r = 0;
-                                                    }
-                                                } else r = 0;
-                                            }
-                                        } else r = 0;
-                                    }
-                                } else r = 0;
-                            }
-                        } else r = 0;
-                    }
-                } else r = 0;
-            }
-        } else r = 0;
-    }
-    return r;
-}
-
-// 0x803A9D64: test of one node (out of line in the original: not inlined into the search above)
+// 0x803A9D64: test of one node. Defined first so that the inliner can put it in the search below
+// (the original calls it out of line only at the last inlined level).
 extern "C" long fn_803A9D64(void* self, void* arg) {
     return fn_8040132C(((WidgetNode*)self)->descriptor(), arg);
+}
+
+// 0x803A9A84: depth-first search of the sibling chain (v28() = next): the inliner unrolls the recursion
+extern "C" void* fn_803A9A84(void* self, void* arg) {
+    if (fn_803A9D64(self, arg)) return self;
+    void* n = ((WidgetNode*)self)->next();
+    return n ? fn_803A9A84(n, arg) : 0;
 }
 
 // 0x803A9DA4: class id getter
 extern "C" unsigned long fn_803A9DA4() { return lbl_80550FC0; }
 
 // 0x803A9DAC: the same sibling-chain search for a second class (recursion on itself)
-// NONMATCHING: 89% same unrolled search as fn_803A9A84 (register assignment of self/arg differs)
 extern "C" void* fn_803A9DAC(void* self, void* arg) {
-    void* n = self;
-    void* a = arg;
-    void* r;
-    if (fn_8040132C(VCALLP(n, 0x8), a)) r = n;
-    else {
-        n = VCALLP(n, 0x28);
-        if (n) {
-            if (fn_8040132C(VCALLP(n, 0x8), a)) r = n;
-            else {
-                n = VCALLP(n, 0x28);
-                if (n) {
-                    if (fn_8040132C(VCALLP(n, 0x8), a)) r = n;
-                    else {
-                        n = VCALLP(n, 0x28);
-                        if (n) {
-                            if (fn_8040132C(VCALLP(n, 0x8), a)) r = n;
-                            else {
-                                n = VCALLP(n, 0x28);
-                                if (n) {
-                                    if (fn_8040132C(VCALLP(n, 0x8), a)) r = n;
-                                    else {
-                                        n = VCALLP(n, 0x28);
-                                        if (n) {
-                                            if (fn_8040132C(VCALLP(n, 0x8), a)) r = n;
-                                            else {
-                                                n = VCALLP(n, 0x28);
-                                                if (n) {
-                                                    if (fn_8040132C(VCALLP(n, 0x8), a)) r = n;
-                                                    else {
-                                                        n = VCALLP(n, 0x28);
-                                                        if (n) {
-                                                            if (fn_803A9D64(n, a)) r = n;
-                                                            else {
-                                                                n = VCALLP(n, 0x28);
-                                                                if (n) r = fn_803A9DAC(n, a); else r = 0;
-                                                            }
-                                                        } else r = 0;
-                                                    }
-                                                } else r = 0;
-                                            }
-                                        } else r = 0;
-                                    }
-                                } else r = 0;
-                            }
-                        } else r = 0;
-                    }
-                } else r = 0;
-            }
-        } else r = 0;
-    }
-    return r;
+    if (fn_803A9D64(self, arg)) return self;
+    void* n = ((WidgetNode*)self)->next();
+    return n ? fn_803A9DAC(n, arg) : 0;
 }
 
 // 0x803AA08C / 0x803AA098: address of the static object
@@ -170,7 +76,7 @@ extern "C" void* fn_803AA0C4(void* self, unsigned long id) {
 }
 
 // 0x803AA0E4: static initialiser of this TU (static object, registrar, a 0x1d0-byte zeroing loop)
-// NONMATCHING: 88% logic verified; registration order is exact; the compiler unrolls the zeroing loop 2x (original does not), lbl_8053FB68 base register differs
+// NONMATCHING: 88% logic verified; registration order is exact; the compiler unrolls the zeroing loop 2x (original: 58 iterations of 2 words), lbl_8053FB68 base register differs
 struct Tri { unsigned long w0, w1, w2; };
 extern "C" void fn_803AA0E4() {
     lbl_8053FB40.vptr = lbl_80498E20 + 0x14;

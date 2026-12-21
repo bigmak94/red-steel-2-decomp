@@ -167,9 +167,9 @@ extern "C" void* fn_803B80BC(void* self, short del) {
     return self;
 }
 
-// NONMATCHING: 90.3% register choice for hit/code (target: hit in r4, code in r5) and a reload of it.node before ->right
 // 0x803B8120: walk the in-order entries from the tree root; entries whose code matches `kind` (code < 0x28,
 // code % 5 == kind) are passed to fn_803B9DE8 when `mode` allows, the others are skipped
+// NONMATCHING: 90.3% a reload of it.node before ->right and the block order of the parent walk; logic verified
 extern "C" void fn_803B8120(void* self, long kind, long mode) {
     MIt it;
     fn_803B8978(&it, *(void**)self, mode);
