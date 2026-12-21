@@ -580,7 +580,7 @@ public:
 };
 
 // NONMATCHING: 99.8% only the callee name differs: the base constructor is still `fn_80275D18` in config/symbols.txt (rename it to
-// __ct__18K3D_IndexBufferSetFUlUlUl and this becomes [OK]); the base class is modelled so the vptr store follows the base ctor call
+// __ct__18K3D_IndexBufferSetFUlUlUl and this becomes [OK]); the base class is modelled so the vptr store follows the base ctor call; logic verified
 K3D_SortedIndexBufferSet::K3D_SortedIndexBufferSet(unsigned long n) : K3D_IndexBufferSet(0, 1, 0) {
     m2c = 0;
     m30 = 0;

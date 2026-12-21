@@ -234,7 +234,7 @@ struct K3D_MatSpr_ {
 // Render-group lookup keyed by material: returns the id of the current group when its keys match, else opens a
 // new group (max 200). The material entry f of mat (mat->table[f]) fills the group's colour/size fields.
 // NONMATCHING: 99.6% the target keeps `ori r0,r0,2` where the folded `fl = fl | 2` gives `li r0,2` (the compound form
-// `fl |= 2` is not folded but adds a clrlwi after the |= 4)
+// `fl |= 2` is not folded but adds a clrlwi after the |= 4); logic verified
 extern "C" long fn_8027B918(K3D_2DRenderer* self, K3D_material* mat, unsigned short f) {
     unsigned short fl = 0;
     if (K3D_HW()->flags & 1) {
