@@ -244,7 +244,8 @@ void SNF::Local_OneFrame() {
     }
 }
 
-// NONMATCHING: 99.4% register allocation (s and the &lists base swap r26/r27; r4/r5 for the counter address); logic verified
+// NONMATCHING: 99.5% register allocation (s and the &lists base swap r26/r27); logic verified. The two counters are
+// cleared in the order +0, +4 (the compiler schedules the +4 store first and then keeps the address in r5).
 // ---- 0x801243B4: static per-frame update over the global active list. The two SNF* lists are stack
 // allocations of count*4 bytes (alloca); list 1 is a copy of list 0 taken before the zone update.
 void SNF::Global_OneFrame() {
@@ -253,8 +254,8 @@ void SNF::Global_OneFrame() {
     SNF* s;
     unsigned long active;
     unsigned long i;
-    *(unsigned long*)(lbl_8054DE88 + 4) = 0;
     *(unsigned long*)lbl_8054DE88 = 0;
+    *(unsigned long*)(lbl_8054DE88 + 4) = 0;
     memset(lbl_804B2A28, 0, 0x30);
     unsigned long n = lbl_804B2A64.count;
     if (n == 0) return;
@@ -307,8 +308,9 @@ struct SNF_Rec_ {
 struct SNF_Data_ { char p0[0x30]; SNF_Rec_ rec[2]; };
 
 // ---- 0x8012455C: constructor.
-// NONMATCHING: 98.2% float register allocation: the squared length lands in f4 (target f6), so the Newton-step
-// registers shift (logic verified; the set + normalise is paired-single asm, z reloaded from +0x158)
+// The normalise is hand-written paired-single asm (inline asm in the original). Register variables are coloured per
+// VARIABLE (all uses of one variable get one register): a = 0.0 then frsqrte result, b = -500.0 then the Newton factor,
+// c = squared length then 0.5, d = z*z+.. then 3.0. Sharing them like this is what puts l2 in f6.
 SNF::SNF() {
     fn_80120F20(this);
     *(void**)this = lbl_8044D480;
@@ -317,38 +319,36 @@ SNF::SNF() {
     *(unsigned long*)((char*)this + 0x28) = 0;
     *(float*)((char*)this + 0x2c) = 1.0f;
     {
-        register SNF* d = this;
-        register float x = 0.0f;
-        register float z = -500.0f;
+        register SNF* self = this;
+        register float a = 0.0f;
+        register float b = -500.0f;
         register float xy;
-        register float sq;
-        register float s;
+        register float c;
+        register float d;
         register float l2;
+        register float t;
         asm {
-            ps_merge00 xy, x, x
-            psq_st xy, 0x150(d), 0, 0
-            stfs z, 0x158(d)
-            ps_mul sq, xy, xy
-            ps_madd s, z, z, sq
-            ps_sum0 l2, s, sq, sq
+            ps_merge00 xy, a, a
+            psq_st xy, 0x150(self), 0, 0
+            stfs b, 0x158(self)
+            ps_mul c, xy, xy
+            ps_madd d, b, b, c
+            ps_sum0 l2, d, c, c
         }
-        register MTH_tt_Vector3* n = (MTH_tt_Vector3*)((char*)d + 0x15c);
+        register MTH_tt_Vector3* n = (MTH_tt_Vector3*)((char*)self + 0x15c);
         if (0.0f != l2) {
-            register float c05 = 0.5f;
-            register float c3 = 3.0f;
-            register float t;
-            register float e;
-            register float q;
+            c = 0.5f;
+            d = 3.0f;
             asm {
-                frsqrte e, l2
-                fmuls q, e, e
-                fmuls e, e, c05
-                fnmsubs q, q, l2, c3
-                fmuls q, q, e
-                psq_l t, 0x158(d), 1, 0
-                ps_muls0 e, xy, q
-                ps_muls0 t, t, q
-                psq_st e, 0(n), 0, 0
+                frsqrte a, l2
+                fmuls b, a, a
+                fmuls a, a, c
+                fnmsubs b, b, l2, d
+                fmuls b, b, a
+                psq_l t, 0x158(self), 1, 0
+                ps_muls0 a, xy, b
+                ps_muls0 t, t, b
+                psq_st a, 0(n), 0, 0
                 psq_st t, 8(n), 1, 0
             }
         } else {

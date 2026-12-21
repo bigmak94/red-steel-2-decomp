@@ -24,7 +24,6 @@ extern void* lbl_8054DF4C;
 extern void* lbl_8054DF50;
 extern void* lbl_8054DF54;
 extern void* lbl_8054DF58;
-extern char lbl_80427978[0x100];                // symbol names: SCR2CPP_InitializeGame, WorCompiled, ...
 extern char lbl_804B2768[0x200];                // universe init block
 extern char lbl_804B2904[0x40];                 // registration table (fn_80025B18)
 
@@ -39,11 +38,13 @@ extern "C" long SCR2CPP_InitializeGame();
 extern "C" long SCR2CPP_WorCompiled();
 extern "C" void fn_80025B18(void* tbl, long key, void* entry);
 
-// NONMATCHING: 99% first call uses mr instead of addi r4,r31,0 (the table base)
+// The module symbol names are string literals pooled in .rodata at lbl_80427978 (0x110 bytes): pool_data on makes the
+// compiler address them all from one base register (r31) like the original.
+#pragma push
+#pragma pool_data on
 extern "C" long fn_801654B8() {
     char sp408[0x400];
     char sp8[0x400];
-    char* names = lbl_80427978;
     if (lbl_8054DF30 != 0) return 1;
     SCR2CPP_GetModuleFileName(sp8);
     if (sp8[0] == 0) return 0;
@@ -53,15 +54,15 @@ extern "C" long fn_801654B8() {
     void* h = fn_8019A040(sp408);
     lbl_8054DF34 = h;
     if (h != 0) {
-        lbl_8054DF38 = fn_8019A048(h, names);
-        lbl_8054DF3C = fn_8019A048(lbl_8054DF34, names + 0x18);
-        lbl_8054DF40 = fn_8019A048(lbl_8054DF34, names + 0x2C);
-        lbl_8054DF44 = fn_8019A048(lbl_8054DF34, names + 0x48);
-        lbl_8054DF48 = fn_8019A048(lbl_8054DF34, names + 0x68);
-        lbl_8054DF4C = fn_8019A048(lbl_8054DF34, names + 0x80);
-        lbl_8054DF50 = fn_8019A048(lbl_8054DF34, names + 0xA4);
-        lbl_8054DF54 = fn_8019A048(lbl_8054DF34, names + 0xC8);
-        void* t = fn_8019A048(lbl_8054DF34, names + 0xEC);
+        lbl_8054DF38 = fn_8019A048(h, "SCR2CPP_InitializeGame");
+        lbl_8054DF3C = fn_8019A048(lbl_8054DF34, "SCR2CPP_WorCompiled");
+        lbl_8054DF40 = fn_8019A048(lbl_8054DF34, "SCR2CPP_InitializeModels");
+        lbl_8054DF44 = fn_8019A048(lbl_8054DF34, "SCR2CPP_InitializeGlobalLibrary");
+        lbl_8054DF48 = fn_8019A048(lbl_8054DF34, "SCR2CPP_DestroyModel");
+        lbl_8054DF4C = fn_8019A048(lbl_8054DF34, "SCR2CPP_pfn_GetCreateModelFunction");
+        lbl_8054DF50 = fn_8019A048(lbl_8054DF34, "SCR2CPP_pfn_GetModelTrackFunction");
+        lbl_8054DF54 = fn_8019A048(lbl_8054DF34, "SCR2CPP_pfn_GetModelRuleFunctions");
+        void* t = fn_8019A048(lbl_8054DF34, "SCR2CPP_pfn_GetTriggerFunction");
         lbl_8054DF58 = t;
         if (lbl_8054DF38 && lbl_8054DF3C && lbl_8054DF40 && lbl_8054DF44 && lbl_8054DF4C && lbl_8054DF48 &&
             lbl_8054DF50 && lbl_8054DF54 && t) {
@@ -74,6 +75,7 @@ extern "C" long fn_801654B8() {
     }
     return lbl_8054DF30;
 }
+#pragma pop
 
 extern "C" long fn_80165678() { return lbl_8054DF30; }
 
