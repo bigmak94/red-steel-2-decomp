@@ -1390,13 +1390,13 @@ long RS2_EnemyNinjaSupport_libs::Enemy_IsMyTargetCantTouchMe() {
     return 0;
 }
 
-// NONMATCHING: 99.8% only the NOTB block swaps r3/r4 for m_initVars/m_vars; the volatile m_vars reload in L3C4 stands in for an unknown CSE barrier of the original
+// NONMATCHING: 99.8% only the NOTB block swaps r3/r4 for m_initVars/m_vars; the volatile m_vars reload in L3C4 stands in for an unknown CSE barrier of the original; logic verified
 long RS2_EnemyNinjaSupport_libs::Enemy_ProcessProtectOnTakeDamage(long l) {
     SCR2CPP_Context ctx(m_scr);
     if (LNG(m_initVars, 0x2E7C) == 0) FLT(m_initVars, 0x2E5C) = 0.0f;
     if (LNG(m_initVars, 0x2E54) == 0) LNG(m_initVars, 0x2E2C) = 0;
     long r31 = 1;
-    long a8, a7;
+    long a7, a8;
     long anim = Enemy_GetAnim();
     if (LNG(m_initVars, 0xA0) != 0xB) goto NOTB;
     if (Enemy_IsAnimStanceJumping()) return 1;

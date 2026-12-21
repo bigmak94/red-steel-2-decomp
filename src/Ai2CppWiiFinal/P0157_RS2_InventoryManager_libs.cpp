@@ -581,7 +581,7 @@ long RS2_InventoryManager_libs::InventoryManager_FirstInit(ViD_tt_Stock_& stk) {
     IV(0x60) = SCR_DataSetIdGet_C(m_scr, lbl_1_rodata_64FC);
     ((CheckPoint_LIB*)this)->Actor_UpdateDataFromLastCheckpoint(ObjFromHandle(SCR_ObjMe_C()));
     return 0;
-}
+}
 #pragma pop
 
 void RS2_InventoryManager_libs::InventoryManager_CapabilitiesInit() {
@@ -601,7 +601,6 @@ void RS2_InventoryManager_libs::InventoryManager_CapabilitiesInit() {
     ((RS2_Hud_libs*)SCR_go_GetNativeObject((SCR*)UNIV_PTR(0x13e84)))->Hud_ExtraLife_Set(k);
 }
 
-// NONMATCHING: 93.9% stack frame layout of the object temps (0x40 frame in original, data local at 0x20)
 long RS2_InventoryManager_libs::InventoryManager_LastInit(ViD_tt_Stock_& stk) {
     SCR2CPP_Context ctx(m_scr);
     InventoryManager_CapabilitiesInit();
@@ -621,11 +620,12 @@ long RS2_InventoryManager_libs::InventoryManager_LastInit(ViD_tt_Stock_& stk) {
         }
     }
     {
-        long data;
-        Global_ResetCheckstock(m_scr, *(object*)&m_obj, &data);
-        ((CheckPoint_LIB*)this)->Actor_CheckpointExchange(&data, 0);
-        long key = OBJ_KeyGet_C((OBJ*)m_obj);
-        ((CheckPoint_LIB*)this)->ChkPt_SaveCheckPointInfosForObject(key, &data);
+        long data[6];  // Global_ResetCheckstock clears six words
+        Global_ResetCheckstock(m_scr, *(object*)&m_obj, data);
+        ((CheckPoint_LIB*)this)->Actor_CheckpointExchange(data, 0);
+        OBJ* obj = (OBJ*)m_obj;
+        CheckPoint_LIB* cp = this;
+        cp->ChkPt_SaveCheckPointInfosForObject(OBJ_KeyGet_C(obj), data);
     }
 END:
     return 0;

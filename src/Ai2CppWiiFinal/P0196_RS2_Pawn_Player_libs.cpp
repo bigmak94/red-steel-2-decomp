@@ -1520,9 +1520,9 @@ void RS2_Pawn_Player_libs::PawnPlr_TrainRumble(float f) {
     }
 }
 
-// NONMATCHING: 98.3% blend result v8 is a named local here (top slot) but the lowest slot in the target
 inline vector TMC_Hor(OBJ* o) { vector r; OBJ_HorizonGet_C(o, &r); return r; }
 inline vector TMC_Sight(OBJ* o) { vector r; OBJ_SightGet_C(o, &r); return r; }
+inline vector TMC_Blend(void* a, void* b, float t) { vector r; MTH_VecBlendRotate_C((MTH_tt_Vector3*)a, (MTH_tt_Vector3*)b, t, &r); return r; }
 void RS2_Pawn_Player_libs::PawnPlr_TrainMoveCompute(vector v) {
     SCR2CPP_Context ctx(m_scr);
     if (IVL(0x1f10) != -1 && IVP(0x1ef8) != 0) {
@@ -1557,23 +1557,21 @@ void RS2_Pawn_Player_libs::PawnPlr_TrainMoveCompute(vector v) {
                 if (MTH_FloatRand_C(0.0f, 1.0f) < 0.6f) {
                     PawnPlr_TrainRumble(0.8f);
                     *(vector*)((char*)m_initVars + 0x1efc) += (MTH_FloatRand_C(0.85f, 1.15f) * (float)(MTH_IntRand_C(0, 2) * 2 - 1)) * TMC_Hor((OBJ*)IVP(0x1ef8));
-                } else {
-                    PawnPlr_TrainRumble(0.25f);
-                    if (IVL(0x1f10) == 0) {
-                        *(vector*)((char*)m_initVars + 0x1efc) += MTH_FloatRand_C(-1.0f, 1.0f) * TMC_Hor((OBJ*)IVP(0x1ef8));
-                    } else {
-                        *(vector*)((char*)m_initVars + 0x1efc) += MTH_FloatRand_C(-0.5f, 0.5f) * TMC_Hor((OBJ*)IVP(0x1ef8));
-                    }
                 }
-                *(vector*)((char*)m_initVars + 0x1efc) *= IVF(0x1f08);
+            } else {
+                PawnPlr_TrainRumble(0.25f);
+                if (IVL(0x1f10) == 0) {
+                    *(vector*)((char*)m_initVars + 0x1efc) += MTH_FloatRand_C(-1.0f, 1.0f) * TMC_Hor((OBJ*)IVP(0x1ef8));
+                } else {
+                    *(vector*)((char*)m_initVars + 0x1efc) += MTH_FloatRand_C(-0.5f, 0.5f) * TMC_Hor((OBJ*)IVP(0x1ef8));
+                }
             }
+            *(vector*)((char*)m_initVars + 0x1efc) *= IVF(0x1f08);
         } else {
             IVF(0x1f0c) -= MTH_FloatMin_C(TIME_GetDT_C(), *(float*)(iv + 0x1f0c));
         }
         float dt2 = TIME_GetDT_C();
-        vector v8;
-        MTH_VecBlendRotate_C((MTH_tt_Vector3*)((char*)m_initVars + 0x1eec), (MTH_tt_Vector3*)((char*)m_initVars + 0x1efc), 10.0f * dt2, &v8);
-        *(vector*)((char*)m_initVars + 0x1eec) = v8;
+        *(vector*)((char*)m_initVars + 0x1eec) = TMC_Blend((char*)m_initVars + 0x1eec, (char*)m_initVars + 0x1efc, 10.0f * dt2);
     }
 }
 
