@@ -132,13 +132,14 @@ extern "C" void fn_800D1ADC(SCR_Buf_* b, unsigned long n, unsigned long unused);
 // Walks one descriptor, patching every reference equal to oldo into newo. Pointer arrays (tag 0x190000) are
 // patched at both bases; sub-descriptors recurse; ViD stock tables (tag 0x310000) are patched through
 // ViD::ChangeReferenceStock and their signal re-resolved. aux is passed through untouched.
-// NONMATCHING: 94% register allocation and frame size (0x50 vs 0x40); logic verified
+// NONMATCHING: 95.9% register numbering (target keeps the element offset in r18, flags in r25) and the unused 7th
+// argument of the recursive call (the target does not copy anything into r9); logic verified
 extern "C" void fn_800D0BF0(SCR* self, OBJ* oldo, OBJ* newo, SCR_Desc_* desc, char* b1, char* b2,
                             unsigned long aux, unsigned long flags) {
     unsigned long unused;
-    unsigned long off = 0;
-    for (unsigned long idx = 0; idx < desc->count; idx++, off += 0x2C) {
-        SCR_DescElem_* e = (SCR_DescElem_*)((char*)desc->elems + off);
+#define E (&desc->elems[idx])
+    for (unsigned long idx = 0; idx < desc->count; idx++) {
+        SCR_DescElem_* e = E;
         unsigned long fl = (flags | e->flags) & 0xFF;
         if (fl & 0x50) {
             continue;
@@ -153,7 +154,7 @@ extern "C" void fn_800D0BF0(SCR* self, OBJ* oldo, OBJ* newo, SCR_Desc_* desc, ch
             r27 = (char*)((unsigned long)b1 + e->off + (desc->f4 - desc->f8));
         }
         if (e->tag == 0x190000) {
-            for (unsigned long i = 0; i < (((SCR_DescElem_*)((char*)desc->elems + off))->size >> 2); i++) {
+            for (unsigned long i = 0; i < (E->size >> 2); i++) {
                 unsigned long* a = (unsigned long*)(r27 + i * 4);
                 if (*a == (unsigned long)oldo) {
                     *a = (unsigned long)newo;
@@ -163,13 +164,12 @@ extern "C" void fn_800D0BF0(SCR* self, OBJ* oldo, OBJ* newo, SCR_Desc_* desc, ch
         } else if (e->tag == 0x2F0000) {
             SCR_Desc_* sub = e->sub;
             if (sub && sub->f10) {
-                for (unsigned long i = 0; i < ((SCR_DescElem_*)((char*)desc->elems + off))->size / e->sub->f10; i++) {
-                    SCR_DescElem_* ee = (SCR_DescElem_*)((char*)desc->elems + off);
-                    fn_800D0BF0(self, oldo, newo, ee->sub, r27 + i * ee->sub->f10, r28 + i * ee->sub->f10, unused, fl);
+                for (unsigned long i = 0; i < E->size / E->sub->f10; i++) {
+                    fn_800D0BF0(self, oldo, newo, E->sub, r27 + i * E->sub->f10, r28 + i * E->sub->f10, unused, fl);
                 }
             }
         } else if (e->tag == 0x310000) {
-            for (unsigned long i = 0; i < ((SCR_DescElem_*)((char*)desc->elems + off))->size / 0xE0; i++) {
+            for (unsigned long i = 0; i < E->size / 0xE0; i++) {
                 char* rec = r27 + i * 0xE0;
                 ViD::ChangeReferenceStock((ViD_tt_Stock_*)(rec + 0x54), oldo, newo);
                 if (oldo && newo && *(unsigned long*)(rec + 0x44) == ((OBJ_Ref_*)oldo)->id) {
@@ -179,6 +179,7 @@ extern "C" void fn_800D0BF0(SCR* self, OBJ* oldo, OBJ* newo, SCR_Desc_* desc, ch
             }
         }
     }
+#undef E
 }
 
 // SCR::ChangeReference(OBJ* oldo, OBJ* newo): re-point every reference from oldo to newo in the script's
@@ -409,10 +410,11 @@ extern "C" long fn_800D1550(SCR* self, unsigned long a, long flag) {
 }
 
 // Writes src (n bytes) at the element whose offset is off, searching the descriptor list of self for the handle h.
-// The descriptor's element count is re-read every iteration (the !found test in the loop condition keeps CW from
-// hoisting it, as in the target); each branch still breaks out explicitly once an element is found.
-// NONMATCHING: 94.6% logic verified block by block; the element address (elems + k) stays CSE'd across the base
-// if-chain (target recomputes it and reloads e->off for foff) and the !found loop test adds one cmpwi/bne
+// The descriptor's element count is re-read every iteration like the target (written as a volatile read: without
+// it CW hoists the load into a register and the frame grows; a `!found &&` loop test also stops the hoist but adds
+// a cmpwi/bne the target lacks); each branch breaks out explicitly once an element is found.
+// NONMATCHING: 96.0% logic verified block by block; the target recomputes the element address (elems + k) after the
+// base if-chain and for foff (2 x `add r3,r7,r12`, 8 bytes) where ours keeps it CSE'd, plus register numbering
 extern "C" void fn_800D162C(SCR* self, unsigned long h, unsigned long off, unsigned long n, char* src) {
     SCR_RefNode_* node;
     unsigned long foff = 0;
@@ -435,30 +437,31 @@ extern "C" void fn_800D162C(SCR* self, unsigned long h, unsigned long off, unsig
                 continue;
             }
             SCR_DescElem_* elems = d->elems;
-            for (unsigned long i = 0; !found && i < d->count; i++) {
-                if (elems[i].flags & 0x10) {
+            unsigned long k = 0;
+            for (unsigned long i = 0; i < *(volatile unsigned long*)&d->count; i++, k += 0x2C) {
+                if ((&elems[i])->flags & 0x10) {
                     base = (char*)(d->f20 + off - d->fC);
-                } else if (elems[i].flags & 0x60) {
+                } else if ((&elems[i])->flags & 0x60) {
                     base = self->base1 + off;
                 } else {
                     base = self->base2 + off;
                 }
-                if (elems[i].tag == 0x2F0000) {
-                    SCR_Desc_* sub = elems[i].sub;
+                if ((&elems[i])->tag == 0x2F0000) {
+                    SCR_Desc_* sub = (&elems[i])->sub;
                     unsigned long cnt = sub->count;
                     for (unsigned long j = 0; j < cnt; j++) {
                         SCR_DescElem_* e2 = &sub->elems[j];
-                        if (elems[i].e10 == 0) {
-                            if (off == e2->off + elems[i].off) {
+                        if ((&elems[i])->e10 == 0) {
+                            if (off == e2->off + (&elems[i])->off) {
                                 found = e2;
-                                foff = elems[i].off;
+                                foff = (&elems[i])->off;
                                 break;
                             }
                         } else {
                             unsigned long stride = sub->f10;
-                            unsigned long c2 = elems[i].size / stride;
+                            unsigned long c2 = (&elems[i])->size / stride;
                             for (unsigned long i2 = 0; i2 < c2; i2++) {
-                                unsigned long o = elems[i].off + i2 * stride;
+                                unsigned long o = (&elems[i])->off + i2 * stride;
                                 if (off == e2->off + o) {
                                     found = e2;
                                     foff = o;
@@ -473,16 +476,16 @@ extern "C" void fn_800D162C(SCR* self, unsigned long h, unsigned long off, unsig
                     if (found) {
                         break;
                     }
-                } else if (elems[i].e10 == 0) {
-                    if (off == elems[i].off) {
-                        found = &elems[i];
+                } else if ((&elems[i])->e10 == 0) {
+                    if (off == (&elems[i])->off) {
+                        found = (&elems[i]);
                         break;
                     }
-                } else if (elems[i].tag == 0x6A0000) {
-                    unsigned long c3 = elems[i].size / 12;
+                } else if ((&elems[i])->tag == 0x6A0000) {
+                    unsigned long c3 = (&elems[i])->size / 12;
                     for (unsigned long k2 = 0; k2 < c3; k2++) {
-                        if (off == elems[i].off + k2 * 12) {
-                            found = &elems[i];
+                        if (off == (&elems[i])->off + k2 * 12) {
+                            found = (&elems[i]);
                             foff = k2;
                             break;
                         }
@@ -497,7 +500,6 @@ extern "C" void fn_800D162C(SCR* self, unsigned long h, unsigned long off, unsig
     }
 }
 
-// NONMATCHING: 99% register allocation of the store helper
 extern "C" void fn_800D1894(SCR* self, SCR_DescElem_* e, unsigned long unused, char* base, unsigned long n,
                             char* src, unsigned long off) {
     if (e != 0 && e->tag == 0x640000) {
@@ -575,7 +577,8 @@ extern "C" void fn_800D1B40(SCR* self, SCR_Buf_* out, long id) {
 // Serialises one descriptor element into an SCR_Buf_ (the save-side counterpart of fn_800D0BF0). Tag 0x6A0000
 // writes 12-byte records (size word + payload pointer), 0x2F0000 recurses into the sub-descriptor, anything else
 // writes its raw bytes.
-// NONMATCHING: 99% register allocation of the 0x2F sub-loop (j/jo registers swapped)
+// NONMATCHING: 99.8% register numbering only: the 0x6A record address base2 + (off2 + p) comes out with base2 and
+// the index in swapped scratch registers (r4/r5 instead of r5/r4)
 extern "C" void fn_800D1BF0(SCR* self, SCR_Buf_* out, SCR_DescElem_* e, unsigned long base) {
     unsigned long p = e->off + base;
     unsigned long ptr;
@@ -678,6 +681,7 @@ extern "C" long fn_800D1DD4(SCR* self, char** cursor, long id, unsigned long add
 
 // Load side of one element: reads the element's bytes from the stream at *cursor (advancing it) into base + off.
 // The target leaves whatever the last call returned in r3, so the result is not a value: void.
+// NONMATCHING: 99.7% register numbering only (n/rsz in r22/r23 swapped, the raw-path length lives in r26 in the target)
 extern "C" void fn_800D1EB0(SCR* self, void* unused, SCR_DescElem_* e, char** cursor, unsigned long off) {
     unsigned long p = e->off + off;
     unsigned long off2 = 0;
