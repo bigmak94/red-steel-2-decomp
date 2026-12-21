@@ -10,7 +10,7 @@ struct TPLPalette { unsigned long versionNumber, numDescriptors; TPLDescriptor* 
 struct BnrBuf { char pad0[8]; unsigned short flags8; char rest[0xF0A0 - 0x0A]; };   // lbl_8052FDA0 (0xF0A0 bytes)
 
 extern "C" {
-void fn_803886E4(long, long, long, long);
+long fn_803886E4(long, long, long, long);
 long fn_80388720(long, long, long, long);
 TPLDescriptor* TPLGet(TPLPalette*, unsigned long);
 long NANDInitBanner(void*, long, long, long);
@@ -41,7 +41,7 @@ extern unsigned char lbl_8054EACC;
 extern long lbl_8054EAD0;
 extern void (*lbl_8054EAD4)(long);
 extern "C" void fn_803893E4(long);
-extern "C" long fn_802C02F0();
+extern "C" long fn_802C02F0(char*);
 extern long lbl_8054D7C8;
 extern char lbl_8052FCFC[];
 extern long lbl_8054EAE4, lbl_8054EAE8, lbl_8054EAEC, lbl_8054EAF0, lbl_8054EAF4;
@@ -146,7 +146,7 @@ void* memset(void*, long, unsigned long);
 
 
 // NAND banner load: TPL palette -> banner buffer (banner image + up to 8 extra frames with 2-bit flags)
-extern "C" void fn_80388460(TPLPalette* pal, long arg1, long arg2, long arg3) {
+extern "C" long fn_80388460(TPLPalette* pal, long arg1, long arg2, long arg3) {
     char name[256];
     BnrBuf* b;
     unsigned long i;
@@ -161,7 +161,7 @@ extern "C" void fn_80388460(TPLPalette* pal, long arg1, long arg2, long arg3) {
         b->flags8 = (b->flags8 & ~(3 << ((i - 1) * 2))) | (2 << ((i - 1) * 2));
     }
     sprintf(name, lbl_80446CF8, lbl_8052FC00);
-    fn_803886E4((long)name, (long)&lbl_8052FDA0, 0xF0A0, 0);
+    return fn_803886E4((long)name, (long)&lbl_8052FDA0, 0xF0A0, 0);
 }
 
 // NAND open of a file (retry on busy), async completion through fn_803893E4; *outFlag = 1 if the file exists
@@ -220,11 +220,12 @@ extern "C" long fn_80388584(const char* path, long* outFlag) {
 }
 
 // run the state machine until it reports done (r3 != 0) or reaches state 10
-extern "C" void fn_803886E4(long a, long b, long c, long d) {
+extern "C" long fn_803886E4(long a, long b, long c, long d) {
     long r = fn_80388720(a, b, c, d);
     while (r == 0 && lbl_8054D7C8 != 0xA) {
         r = fn_8038874C();
     }
+    return r;
 }
 
 // state machine: queue a request (state 10 = idle), then run the state machine
@@ -634,8 +635,8 @@ extern "C" long fn_803890A8(long a, long b, long* outFlag) {
 }
 
 // NAND status query (fn_802C02F0): 3 if it fails
-extern "C" long fn_803891BC() {
-    long r = fn_802C02F0();
+extern "C" long fn_803891BC(char* buf) {
+    long r = fn_802C02F0(buf);
     long v = 0;
     if (r != 0) {
         v = 3;
@@ -943,11 +944,11 @@ extern "C" void fn_80389A9C(NcdReqV* p, long a, long b, long c) {
 }
 
 // NCD request clear of the three counters, then the state step
-extern "C" void fn_80389AB0(NcdReq* p) {
+extern "C" long fn_80389AB0(NcdReq* p) {
     p->unkB4 = 0;
     p->unkB8 = 0;
     p->unkBC = 0;
-    fn_80389AC4(p);
+    return fn_80389AC4(p);
 }
 
 // NCD request command processor: runs the step of p->unkB4 (0..6) and returns 1 while busy, 0 when done or failed.
