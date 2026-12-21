@@ -796,8 +796,8 @@ void* VIF::po_UpdateBVChange(BV_BoundingVolume* bv) {
     MTH_tt_Box sb;                     // at 0x38: box of the graphic instance
     MTH_tt_Box acc;                    // at 0x14: lo/hi = running extent (center unused)
     MTH_tt_Vector3 p;                  // at 0x08: current corner
-    acc.lo.x = acc.lo.y = acc.lo.z = 3.402823466e+38f;
-    acc.hi.x = acc.hi.y = acc.hi.z = -3.402823466e+38f;
+    acc.lo.x = acc.lo.y = acc.lo.z = 3.402822e38f;    // 0x7F7FFFF8 (lbl_8054F158), the engine's largest float, not FLT_MAX
+    acc.hi.x = acc.hi.y = acc.hi.z = -3.402822e38f;   // lbl_8054F200
     for (unsigned long i = 0; i < count20; i++) {
         ((VIFVV_*)vis24[i].src)->v1(bv);
         for (unsigned long j = 0; j < vis24[i].n; j++) {
