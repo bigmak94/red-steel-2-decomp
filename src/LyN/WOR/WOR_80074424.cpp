@@ -19,9 +19,6 @@ extern "C" void memcpy(void* d, const void* s, unsigned long n);
 extern "C" long __ptmf_cmpr(void* a, void* b);
 extern "C" void __ptmf_scall();
 extern char lbl_8044A4C4[];                      // ptmf constant (LoadList_ActionEnd)
-extern void (ViD::*lbl_8042DF28)();              // ptmf constant (async callback, copied into cbA)
-extern unsigned long lbl_8044A4D0[3];            // ptmf constant (v1 argument)
-extern void (ViD::*lbl_8044A470[])();           // LoadList state table (ptmf stride 12)
 extern unsigned long lbl_8054EA7C;
 extern unsigned long lbl_8054EA84;
 extern long (*lbl_8054DD98)();                   // pending-load poll callback
@@ -97,7 +94,7 @@ struct WOL {
 class ViD {
 public:
     virtual void v0();                           // +0x08
-    virtual void v1(void* ptmf, unsigned long a, unsigned long b, void* c);   // +0x0C
+    virtual void v1(void (ViD::*f)());           // +0x0C start the async worker f (ptmf passed by value)
     virtual void v2();                           // +0x10
     virtual void v3();                           // +0x14
     virtual void v4();                           // +0x18
@@ -139,6 +136,9 @@ public:
     unsigned long f40A8;                         // +0x40A8
 
     void LoadList_Thread();
+    void LoadList_ActionPrepare();
+    void LoadList_ActionEnd();
+    void LoadList_MemoryDefragmentation();
     void LoadList_SwitchContext();
     void LoadList_AsyncPost();
     void* b_LoadList_Preload(unsigned long id, WOL_Base** out);
@@ -162,9 +162,11 @@ public:
 };
 
 // ---- 0x80074424 LoadList_Thread (async worker: runs the state machine of the load) ----
-// NONMATCHING: 90.8% register allocation of the state-table copies and frame of the async worker
+// NONMATCHING: 99.3% only the pool offsets: the three member-function-pointer constants are compiler-pooled data
+// (lbl_8044A470 + 0x30 / 0x3C / 0x48 in the target, after the constants of the TU's earlier functions in
+// WOR_80072B30.cpp); here they start at +0x0. Exact once both files are one translation unit.
+#pragma pool_data on
 void ViD::LoadList_Thread() {
-    void (ViD::* const* tbl)() = lbl_8044A470;
     b_LoadList_Preload(n4068, &p4064);
     if (n202C != 0) {
         b_LoadList_Preload(n202C, &p2028);
@@ -172,13 +174,13 @@ void ViD::LoadList_Thread() {
     if (n2034 != 0) {
         b_LoadList_Preload(n2034, &p2030);
     }
-    cbA = tbl[4];
+    cbA = &ViD::LoadList_ActionPrepare;
     LoadList_SwitchContext();
     while (state2048 != 2) {
         v5();
     }
     lbl_8054DD84->LoadList_DoDestroyWorlds();
-    cbA = tbl[5];
+    cbA = &ViD::LoadList_MemoryDefragmentation;
     LoadList_SwitchContext();
     while (state2048 != 2) {
         v5();
@@ -192,9 +194,10 @@ void ViD::LoadList_Thread() {
     fn_8039E710();
     fn_8039E914();
     ((SLib*)lbl_8054E004)->AfterLoading();
-    cbA = tbl[6];
+    cbA = &ViD::LoadList_ActionEnd;
     LoadList_SwitchContext();
 }
+#pragma pool_data reset
 
 // ---- 0x800745CC LoadList_AsyncPost ----
 void ViD::LoadList_AsyncPost() {
@@ -505,7 +508,8 @@ extern "C" void fn_80074F14(ViD* self, long flag) {
 }
 
 // ---- 0x80074FDC b_LoadGeneric ----
-// NONMATCHING: 97.0% ptmf copy scheduling; the target's always-true lang/ready test (cmp/li chain) is not reproduced
+// NONMATCHING: 97.5% the target's always-true ready test keeps its branches (cmpwi/li/beq/li chain); `ok = ok && ok`
+// reproduces it (99.7%, rest = __ptmf_null label name) but is a no-op device, so the plain form is kept
 long ViD::b_LoadGeneric(unsigned long a, unsigned long b, unsigned long c, unsigned long d,
                         unsigned long* e, unsigned long f, void* (*cb)(LOA_tt_Ref*)) {
     long r30 = 0;
@@ -537,13 +541,9 @@ long ViD::b_LoadGeneric(unsigned long a, unsigned long b, unsigned long c, unsig
             if (f40A8 != 0) {
                 ((SLib*)lbl_8054E004)->v8(4, 0);
             }
-            cbA = lbl_8042DF28;
+            cbA = 0;                             // null ptmf (__ptmf_null, lbl_8042DF28 in the target)
             state2048 = 2;
-            unsigned long sp8[3];
-            sp8[0] = lbl_8044A4D0[0];
-            sp8[1] = lbl_8044A4D0[1];
-            sp8[2] = lbl_8044A4D0[2];
-            v1(sp8, lbl_8044A4D0[1], lbl_8044A4D0[0], lbl_8044A4D0);
+            v1(&ViD::LoadList_Thread);           // ptmf constant lbl_8044A4D0
             v4();
             r30 = 1;
         }

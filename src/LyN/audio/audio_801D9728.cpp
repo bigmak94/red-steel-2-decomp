@@ -731,8 +731,8 @@ extern "C" void fn_801DAC40(void* self) {
 }
 
 // ---- 0x801DACAC
-// NONMATCHING: 99.9% r0/r4 of the mode/count header loads are swapped; instructions identical, logic verified
-extern "C" void fn_801DACAC(void* self, void* src) {
+// SLib_smp copy from src (a pointer to const: CodeWarrior hoists the three header loads above the stores).
+extern "C" void fn_801DACAC(void* self, const void* src) {
     unsigned long k = U32F(src, 0x10);
     if (U32F(self, 0x10) != k) {
         if (k < U32F(self, 0x10)) {
@@ -751,13 +751,10 @@ extern "C" void fn_801DACAC(void* self, void* src) {
             memset((char*)PF(self, 0x14) + (old << 2), 0, (n2 - old) << 2);
         }
     }
-    long m = (long)U32F(src, 0x1C);
-    unsigned long t = U32F(src, 0x18);
-    unsigned long c = U32F(src, 0x10);
-    U32F(self, 0x10) = c;
-    U32F(self, 0x1C) = m;
-    U32F(self, 0x18) = t;
-    if (m == 1) {
+    U32F(self, 0x10) = U32F(src, 0x10);
+    U32F(self, 0x1C) = U32F(src, 0x1C);
+    U32F(self, 0x18) = U32F(src, 0x18);
+    if ((long)U32F(src, 0x1C) == 1) {
         ((SLib_smp*)self)->RandomMode_Alloc();
         memcpy(PF(self, 0x20), PF(src, 0x20), U32F(src, 0x10) << 1);
         ((SLib_smp*)self)->RandomHistoryAlloc();
@@ -793,10 +790,15 @@ extern "C" void* fn_801DAE48(void* arg) {
 }
 
 // ---- 0x801DAEB0: memory size of a smp (header + tables, plus every distinct entry when flag is set)
-// NONMATCHING: 95% `tmp[uniq++] = e` copies the old count first; the target computes the slot before the increment
-extern "C" unsigned long fn_801DAEB0(void* self_, long flag) {
-    SLib_smp* self = (SLib_smp*)self_;
-    unsigned long sz = self->count * 4 + 0x38;
+// A const query (self is a pointer to const: the entries pointer load is hoisted above the tmp store).
+extern "C" unsigned long fn_801DAEB0(const void* self_, long flag) {
+    const SLib_smp* self;
+    void** tmp;
+    unsigned long sz;
+    unsigned long uniq;
+    unsigned long i;
+    self = (const SLib_smp*)self_;
+    sz = self->count * 4 + 0x38;
     long mode = self->mode;
     if (mode == 1) {
         unsigned long k = self->rndParam;
@@ -810,10 +812,10 @@ extern "C" unsigned long fn_801DAEB0(void* self_, long flag) {
         sz += self->count;
     }
     if (flag != 0) {
-        void** tmp = (void**)fn_80040290(lbl_804A807C, self->count * 4);
+        tmp = (void**)fn_80040290(lbl_804A807C, self->count * 4);
         memset(tmp, 0, self->count * 4);
-        unsigned long uniq = 0;
-        for (unsigned long i = 0; i < self->count; i++) {
+        uniq = 0;
+        for (i = 0; i < self->count; i++) {
             if (self->entries[i]) {
                 unsigned long j;
                 for (j = 0; j < uniq; j++) {

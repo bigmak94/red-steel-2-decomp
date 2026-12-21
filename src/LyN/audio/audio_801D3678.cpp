@@ -50,12 +50,15 @@ extern "C" void* fn_801D41D8(void*, void*);
 // Vtable slots: the vptr is the address of the vtable symbol; slot N is at vptr + 0x8 + 4*index.
 #define VSLOT(vt, off) (*(void**)((char*)(vt) + (off)))
 
+// The four u32 params are `mutable`: Copy() reads them through a pointer to const, and CodeWarrior hoists loads
+// from a const parameter above the stores to `this`; the target copies them one by one (lwz r0 / stw r0), which
+// is what it does for members that a const object may still change. (Only Copy() depends on this.)
 struct SLib_group {
-    long x0;
-    long x4;
-    long x8;
+    mutable long x0;
+    mutable long x4;
+    mutable long x8;
     long count;                   // 0x0C
-    long x10;
+    mutable long x10;
     void* aux[4];                 // 0x14: SLib_aux_send*
     void** items;                 // 0x24: SLib_ginsert*
     long x28;
@@ -139,7 +142,6 @@ void SLib_group::FreeContents() {
 }
 
 // ---- 0x801D3804: SLib_group::Copy(const SLib_group*)
-// NONMATCHING: 93.6% only the four header copies: the target loads and stores them one by one through r0, ours hoists the loads
 void SLib_group::Copy(const SLib_group* src) {
     long i;
     x0 = src->x0;

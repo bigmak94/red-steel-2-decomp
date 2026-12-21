@@ -94,7 +94,7 @@ public:
 // Engine functions of this packet (names kept as in the symbol table).
 extern "C" void* fn_801E9F1C(void* p);
 extern "C" void* fn_801E9F34(void* p, long flag);
-extern "C" void fn_801E9FA0(void* dst, void* src);
+extern "C" void fn_801E9FA0(void* dst, const void* src);
 extern "C" void* fn_801EA024(void* v, void* cur);
 extern "C" long fn_801EA144(void* v);
 extern "C" long fn_801EA150(void* v, unsigned long value);
@@ -150,14 +150,13 @@ extern "C" void* fn_801E9F34(void* p, long flag) {
     return p;
 }
 
-// NONMATCHING: 93.9% key/global stores in the other order (target loads key then global, then stores key then global;
-// ~40 variants of statement/declaration order, const and temporaries only move the loads)
-extern "C" void fn_801E9FA0(void* dst, void* src) {
-    SLib_category_manager* s = (SLib_category_manager*)src;
-    unsigned short k = s->key;
+// SLib_category_manager copy (key, global flag, list). The source is a pointer to const: CodeWarrior then
+// hoists its loads above the stores to dst (with a non-const source the copies stay serialised).
+extern "C" void fn_801E9FA0(void* dst, const void* src) {
+    const SLib_category_manager* s = (const SLib_category_manager*)src;
     SLib_category_manager* d = (SLib_category_manager*)dst;
+    d->key = s->key;
     d->global = s->global;
-    d->key = k;
     while (d->n8 != 0) fn_801EA224(d, 0);
     for (unsigned long i = 0; i < s->n8; i++) fn_801EA150(d, s->list[i]);
     d->n8 = s->n8;

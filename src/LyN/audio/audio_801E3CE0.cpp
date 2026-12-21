@@ -133,7 +133,8 @@ public:
 };
 
 // Channel buffer: fills each channel's voice with its share of the data, then mixes the channels into dst.
-// NONMATCHING: 94.8% register numbering only (target ranks i/produced/chan/buf above the parameters; same instructions)
+// NONMATCHING: 97.8% register numbering only (target ranks i/produced/chan/buf above the parameters and keeps step in
+// size's register; same instructions). chan = buf comes before the memset (target `mr r29,r28` before the call).
 extern "C" unsigned long fn_801E3CE0(SLib_buf_* self, short* dst, unsigned long size) {
     unsigned long step;
     char* buf;
@@ -144,10 +145,10 @@ extern "C" unsigned long fn_801E3CE0(SLib_buf_* self, short* dst, unsigned long 
         return 0;
     }
     buf = (char*)fn_8001CBD8(lbl_804A807C, size);
+    chan = buf;
     memset(buf, 0, size);
     step = size / self->count;
     produced = 0;
-    chan = buf;
     for (i = 0; i < self->count; i++) {
         if (self->ents[i].flag18 != 0) {
             self->ents[i].flag18 = 0;

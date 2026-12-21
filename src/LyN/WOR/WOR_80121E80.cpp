@@ -17,12 +17,12 @@ void* WOR_MDFGetByID_C(long id, long modifier) {
     return ((ViD*)lbl_8054DD84)->po_ModifierFindByWorldID((unsigned short)id, modifier);
 }
 
-// NONMATCHING: 90% the target loads the universe before the world-id clrlwi (argument order)
+// The world id is masked with `& 0xFFFF` (not an (unsigned short) cast): the mask is computed before the
+// argument moves, which gives the target's clrlwi / mr order.
 extern "C" char* fn_80121E94(char* pc) {
     long modifier = fn_8007E2C0();
     long id = fn_8007E2C0();
-    ViD* universe = (ViD*)lbl_8054DD84;
-    fn_8007E434((long)universe->po_ModifierFindByWorldID((unsigned short)id, modifier));
+    fn_8007E434((long)((ViD*)lbl_8054DD84)->po_ModifierFindByWorldID(id & 0xFFFF, modifier));
     return pc + 4;
 }
 
