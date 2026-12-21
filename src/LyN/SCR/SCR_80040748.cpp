@@ -178,19 +178,22 @@ void MEM_Heap::FreeInPools(void* p) {
 
 // MEM_Heap::MovePool: unlink pool idx from the list headed by *b (when it is the head) or from its neighbours,
 // then push it on the front of the list headed by *a.
-// NONMATCHING: 98.6% logic exact; scratch registers differ in two neighbour-update blocks (r6/r8, r8/r9 swapped)
 void MEM_Heap::MovePool(unsigned long idx, unsigned long* a, unsigned long* b) {
     MEM_Pool* pl = MEM_POOL_AT(m_end, idx);
     if (*b == idx) {
         *b = pl->next.idx;
         unsigned long nx = pl->next.idx;
         if (nx != MEM_NIL) {
-            MEM_POOL_AT(m_end, nx)->prev.idx = MEM_NIL;
+            unsigned long t = nx + 1;
+            t = m_end - t * MEM_POOL_SIZE;
+            ((MEM_Pool*)t)->prev.idx = MEM_NIL;
         }
     } else {
         MEM_POOL_AT(m_end, pl->prev.idx)->next.idx = pl->next.idx;
         if (pl->next.idx != MEM_NIL) {
-            MEM_POOL_AT(m_end, pl->next.idx)->prev.idx = pl->prev.idx;
+            unsigned long t = pl->next.idx + 1;
+            t = m_end - t * MEM_POOL_SIZE;
+            ((MEM_Pool*)t)->prev.idx = pl->prev.idx;
         }
     }
     unsigned long h = *a;
@@ -204,9 +207,10 @@ void MEM_Heap::MovePool(unsigned long idx, unsigned long* a, unsigned long* b) {
 }
 
 // MEM_Pool::GetEmptyFlag: mask of the valid slots of bitmap word idx (-1 for words before the last one).
-// NONMATCHING: 98.1% logic exact; only the registers of the first 5 instructions differ (target reuses r3 for the field, r0 for 0x2D0)
 unsigned long MEM_Pool::GetEmptyFlag(unsigned long idx) {
-    unsigned long cnt = 0x2D0 / ((next.low << 2) + 4);
+    unsigned long sz = next.low;
+    sz = (sz << 2) + 4;
+    unsigned long cnt = 0x2D0 / sz;
     unsigned long w = cnt >> 5;
     if (idx < w) {
         return 0xFFFFFFFF;
@@ -385,7 +389,6 @@ unsigned long MEM_Heap::uGetUserSizeFromUserAddress(void* p) {
 }
 
 // MEM_Heap::p_AllocAlign: find a free block with room for the alignment, split off the head and the tail.
-// NONMATCHING: 92.3% logic exact; scratch registers and scheduling of the aligned-header computation differ
 void* MEM_Heap::p_AllocAlign(unsigned long size, unsigned long align) {
     unsigned long hpv;
     unsigned long us;
@@ -400,7 +403,9 @@ void* MEM_Heap::p_AllocAlign(unsigned long size, unsigned long align) {
         return 0;
     }
     unsigned long bs = (blk->hdr & 0x7FFFFFFF) << 2;
-    hpv = (((unsigned long)blk + align + 0x10) & ~(align - 1)) - 4;
+    unsigned long t = (unsigned long)blk + align + 0x10;
+    t = t & ~(align - 1);
+    hpv = t - 4;
     off = hpv - (unsigned long)blk;
     unsigned long rem = bs - off - us;
     if (rem >= 0x10) {

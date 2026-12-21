@@ -276,7 +276,6 @@ extern "C" void fn_80010CE0(MTH_tt_Vector3* out, MTH_tt_Vector3* a, MTH_tt_Vecto
 extern "C" float fn_8001B77C(MTH_tt_Vector3* v);     // dot(v, v)
 extern "C" long fn_8016D3E4(OBJ* o, GRI* g1, GRI* g2, MTH_tt_Vector3* from, MTH_tt_Vector3* to, MTH_tt_Vector3* buf,
                             signed char c1, long c2, float fa, float fb, long c3, long c4, long c5);
-// NONMATCHING: 99.1% saved-register assignment of the loop counters/door pointers (logic verified block by block)
 extern "C" long fn_8016B778(OBJ* o, GRI* g1, GRI* g2, MTH_tt_Vector3* from, MTH_tt_Vector3* to, MTH_tt_Vector3* buf,
                             signed char c1, long c2, float fa, float fb, long c3, long c4, long c5) {
     GRID_Door d1[10];
@@ -293,21 +292,25 @@ extern "C" long fn_8016B778(OBJ* o, GRI* g1, GRI* g2, MTH_tt_Vector3* from, MTH_
     unsigned char k1;
     unsigned short x;
     unsigned short y;
+    unsigned short x2;
+    unsigned short y2;
     GRID_Door* p1;
+    unsigned short y3;
+    unsigned short x3;
     long r1;
     GRID_Door* pr;
     long n1;
     long n2;
     long np;
     long best;
-    long bestLen;
-    long last;
-    long up;
+    unsigned long w2;
     unsigned char k2;
-    unsigned short k;
+    long bestLen;
     unsigned long w1;
     unsigned long h1;
-    unsigned long w2;
+    long last;
+    long up;
+    unsigned short k;
     unsigned long h2;
     GRID_Door* p2;
     long r2;
@@ -345,41 +348,42 @@ extern "C" long fn_8016B778(OBJ* o, GRI* g1, GRI* g2, MTH_tt_Vector3* from, MTH_
     }
     w2 = g2->width * g2->scaleX;
     h2 = g2->length * g2->scaleY;
-    for (y = 0; y < h2; y++) {
+    for (y2 = 0; y2 < h2; y2++) {
         if (n2 >= 10) {
             break;
         }
-        for (x = 0; x < w2; x++) {
+        for (x2 = 0; x2 < w2; x2++) {
             if (n2 >= 10) {
                 break;
             }
-            if (((signed char)*fn_8016B6E0(g2, x, y) & 0x80) != 0 && k2 == ((signed char)*fn_8016B6E0(g2, x, y) & 0xF)) {
-                d2[n2].x = x;
-                d2[n2].y = y;
+            if (((signed char)*fn_8016B6E0(g2, x2, y2) & 0x80) != 0 && k2 == ((signed char)*fn_8016B6E0(g2, x2, y2) & 0xF)) {
+                d2[n2].x = x2;
+                d2[n2].y = y2;
                 n2++;
             }
         }
     }
-    for (y = 0; y < n1; y++) {
+    for (y3 = 0; y3 < n1; y3++) {
         if (np >= 10) {
             break;
         }
-        p1 = &d1[y];
-        for (x = 0; x < n2; x++) {
+        p1 = &d1[y3];
+        for (x3 = 0; x3 < n2; x3++) {
             if (np >= 10) {
                 break;
             }
-            p2 = &d2[x];
             a.x = g1->startPos->x + (0.5f * g1->cellSize + ((float)p1->x + (float)(unsigned long)(g1->offX * g1->scaleX)));
             a.y = g1->startPos->y + (0.5f * g1->cellSize + ((float)p1->y + (float)(unsigned long)(g1->offY * g1->scaleY)));
             a.z = 0.0f;
+            p2 = &d2[x3];
             b.x = g2->startPos->x + (0.5f * g2->cellSize + ((float)p2->x + (float)(unsigned long)(g2->offX * g2->scaleX)));
+            // the target uses offX * scaleX for the y component too (kept as in the binary; looks like an original bug)
             b.y = g2->startPos->y + (0.5f * g2->cellSize + ((float)p2->y + (float)(unsigned long)(g2->offX * g2->scaleX)));
             b.z = 0.0f;
             fn_80010CE0(&d, &a, &b);
             if (fn_8001B77C(&d) < 9.0f) {
-                pairs[np].x = y;
-                pairs[np].y = x;
+                pairs[np].x = y3;
+                pairs[np].y = x3;
                 np++;
             }
         }
@@ -559,7 +563,6 @@ extern "C" long fn_8016C7E8(float a, float b, float c, float d, float e, float f
 // ---- 0x8016C860: GRID_ValidatePosition: pushes the disc (pos, radius) out of the blocked cells around it and writes
 // the corrected position to out (0 vector when even the corrected position is blocked, or when two opposite pushes
 // cannot be reconciled). Uses the inlined GRID_TwoCirclesIntersectionPoints (pooled WAR0002/WAR0003 strings).
-// NONMATCHING: 96.4% saved-register assignment of the four cell-range bounds and one float temp; logic verified
 extern "C" void fn_8001594C(MTH_tt_Vector3* v);                                     // v = 0
 extern "C" float PSVECMag(const MTH_tt_Vector3* v);
 extern "C" void fn_80033584(MTH_tt_Vector3* out, const MTH_tt_Vector3* in);          // normalize
@@ -633,15 +636,16 @@ extern "C" void fn_8016C860(GRI* g, float radius, long n, MTH_tt_Vector3* pos, M
     float dd;
     unsigned long ix;
     unsigned long iy;
-    long xlo;
-    long xhi;
     long ylo;
     long yhi;
+    long xhi;
+    long xlo;
     unsigned long x;
     unsigned long y;
     float dist;
     float lim;
     float k;
+    float k2;
     long ok;
     long res;
 
@@ -651,8 +655,10 @@ extern "C" void fn_8016C860(GRI* g, float radius, long n, MTH_tt_Vector3* pos, M
     fn_8001594C(&up);
     up.z = 1.0f;
     fn_8016B480(g, pos, &ix, &iy);
-    d.x = pos->x - (g->startPos->x + (0.5f * g->cellSize + ((float)ix + (float)(unsigned long)(g->offX * g->scaleX))));
-    d.y = pos->y - (g->startPos->y + (0.5f * g->cellSize + ((float)iy + (float)(unsigned long)(g->offY * g->scaleY))));
+    float cx0 = g->startPos->x + (0.5f * g->cellSize + ((float)ix + (float)(unsigned long)(g->offX * g->scaleX)));
+    float cy0 = g->startPos->y + (0.5f * g->cellSize + ((float)iy + (float)(unsigned long)(g->offY * g->scaleY)));
+    d.x = pos->x - cx0;
+    d.y = pos->y - cy0;
     d.z = 0.0f;
     ylo = (long)(radius - d.y + 0.5f * g->cellSize);
     yhi = (long)(radius + d.y + 0.5f * g->cellSize);
@@ -664,8 +670,6 @@ extern "C" void fn_8016C860(GRI* g, float radius, long n, MTH_tt_Vector3* pos, M
     if (iy - ylo > iy + yhi) {
         fn_8006D598("[GRI]WAR0001: GRID_ValidatePosition: Something's wrong with the indexes \n");
     }
-    ps = &push2;
-    pd = &push;
     for (x = ix - xlo; x <= ix + xhi; x++) {
         for (y = iy - ylo; y <= iy + yhi; y++) {
             if (x < g->width * g->scaleX && y < g->length * g->scaleY) {
@@ -698,9 +702,9 @@ extern "C" void fn_8016C860(GRI* g, float radius, long n, MTH_tt_Vector3* pos, M
                             k = 0.70710677f;
                         }
                         lim = (0.5f * g->cellSize + radius) / k;
-                        k = 0.70710677f * g->cellSize;
-                        if (lim > radius + k) {
-                            lim = radius + k;
+                        k2 = 0.70710677f * g->cellSize;
+                        if (lim > radius + k2) {
+                            lim = radius + k2;
                         }
                         if (dist > lim) {
                             dist = lim;
@@ -728,6 +732,8 @@ extern "C" void fn_8016C860(GRI* g, float radius, long n, MTH_tt_Vector3* pos, M
                                     return;
                                 }
                                 if (r1 < r2) {
+                                    ps = &push2;
+                                    pd = &push;
                                     register float _b;
                                     register float _a;
                                     asm {
@@ -923,7 +929,8 @@ extern "C" long fn_8016D3E4(OBJ* o, GRI* g1, GRI* g2, MTH_tt_Vector3* from, MTH_
         fn_8016B480(g1, &lim, &ex, &ey);
     }
     dy = fn_802AAD7C(ey - sy);
-    d = fn_802AAD7C(ex - sx) + dy;
+    d = fn_802AAD7C(ex - sx);
+    d += dy;
     if (ex == sx && ey == sy) {
         buf->x = g1->startPos->x + (0.5f * g1->cellSize + ((float)sx + (float)(unsigned long)(g1->offX * g1->scaleX)));
         buf->y = g1->startPos->y + (0.5f * g1->cellSize + ((float)sy + (float)(unsigned long)(g1->offY * g1->scaleY)));
@@ -1052,7 +1059,7 @@ extern "C" long fn_8016D3E4(OBJ* o, GRI* g1, GRI* g2, MTH_tt_Vector3* from, MTH_
         }
         fn_80033584(&dir, &dir);
         while (nOpen != 0 && found == 0) {
-            float bestCost = 3.4028235e38f;
+            float bestCost = 3.402822e38f;          // 0x7F7FFFF8, the engine's largest float (lbl_8054F158), not FLT_MAX
             long bi = -1;
             long i;
             for (i = 0; i < nOpen; i++) {
