@@ -345,7 +345,7 @@ extern "C" K3D_S* fn_80295754(K3D_S* self) {
 }
 
 // 0x802958DC: the three static vertex buffers of the global geometry (quad index buffers), and the 1000-quad index array.
-// NONMATCHING: 98% index loop: the original clips the quad base to u16 once more (clrlwi) and copies the running value
+// NONMATCHING: 98% index loop: the original clips the quad base to u16 once more (clrlwi) and copies the running value; logic verified
 extern "C" void fn_802958DC(K3D_S* self) {
     void* ptr;
     self->vbGeomA = CreateStatic__27K3D_VertexBufferManager_WIIFUlUl(self->vbMgr, 4, 0);
@@ -580,7 +580,7 @@ extern "C" void fn_802961C4() {
 
 // Cartoon ramp: a 0x20 x 0x20 RGBA8 texture (4x4 texel blocks of 0x40 bytes: AR plane then GB plane). Each texel column
 // takes the colour of colors[count-1], blended with colors[j] for every threshold levels[j] the column is below.
-// NONMATCHING: 98.8% the original has no entry test before the innermost (texel column) loop; fn_8020A71C is the _GXColor copy
+// NONMATCHING: 98.8% the original has no entry test before the innermost (texel column) loop (logic verified); fn_8020A71C is the _GXColor copy
 void K3D_S::CreateCartoonTexture(unsigned short us, float* floats, unsigned long* colors, unsigned long count,
                                  unsigned long, unsigned char) {
     unsigned long size = GXGetTexBufferSize(0x20, 0x20, 6, 1, 0xFF);
@@ -750,7 +750,7 @@ extern "C" void fn_802969A8() {
 }
 
 // Ratio viewport: picks the 0x870..0x87C word pairs from the screen aspect (SCGetAspectRatio) and the ratio mode.
-// NONMATCHING: 98% register allocation only
+// NONMATCHING: 98.4% saved register allocation (and the runtime helper fn_802A61DC name); logic verified
 void K3D_S::BeforeNonEngineFrame() {
     unsigned long old87C = this->u87C;
     unsigned long old878 = this->u878;
