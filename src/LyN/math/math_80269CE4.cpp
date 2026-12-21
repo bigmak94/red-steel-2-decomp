@@ -394,55 +394,56 @@ K3D_LightInstance* K3D::LIG_EnumBy_(const K3D_RenderList& rl, unsigned long* idx
 }
 
 extern "C" void fn_80010CE0(MTH_tt_Vector3* out, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);  // out = a - b
-extern "C" double PSVECMag(const MTH_tt_Vector3* v);
+extern "C" float PSVECMag(const MTH_tt_Vector3* v);   // SDK: f32 PSVECMag(const Vec*)
 float MTH_f32_Vec3DotProduct(const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
 
-// NONMATCHING: 90.1% switch layout and fsel/float register allocation (logic verified block by block)
+// NONMATCHING: 93.6% the target stores *out straight from the call result (stfs) and rounds a separate copy (frsp) for the
+// division; here the two share one value. Also the FPR numbers of s/q/cap differ (logic verified block by block)
 // 0x8026A940 (light score by the kind in +0xB8; writes the distance to *out; returns the score, FLT_MAX = none).
 // Kind 0/7: distance / type radius / scale; 4: radial with a dot-product falloff; 5: distance offset by a
 // radius; 6: largest of three extents; 10/11: distance over a stored radius; default: 1/scale, *out = 1.
 float f32_ComputeLightScore(K3D_LightInstance* L, const MTH_tt_Vector3* v, float* out) {
-    float res = 3.402823466e+38f;
+    float res = 3.402822e38f;
     MTH_tt_Vector3 d;
     switch (L->b8) {
     case 0: {
-        float s = L->c8 * (float)(L->c3 + L->c1 + L->c2);
-        if (0.0f != s) {
+        float s = L->c8 * (float)(L->c1 + L->c2 + L->c3);
+        if (s) {
             fn_80010CE0(&d, (const MTH_tt_Vector3*)((char*)L + 0xA8), v);
-            double dist = PSVECMag(&d);
+            float dist = PSVECMag(&d);
             *out = dist;
             float den = *(float*)((char*)L->d0 + 0x1C);
             if (0.0f != den) {
                 res = ((float)dist / den) / s;
             } else {
-                *out = 3.402823466e+38f;
+                *out = 3.402822e38f;
             }
         }
     break;
     }
     case 4: {
-        float s = L->c8 * (float)(L->c3 + L->c1 + L->c2);
-        if (0.0f != s) {
+        float s = L->c8 * (float)(L->c1 + L->c2 + L->c3);
+        if (s) {
             fn_80010CE0(&d, (const MTH_tt_Vector3*)((char*)L + 0xA8), v);
-            double dist = PSVECMag(&d);
+            float dist = PSVECMag(&d);
             *out = dist;
             float den = *(float*)((char*)L->d0 + 0x1C);
-            if (0.0f != den) {
+            if (den) {
                 float q = (float)dist / den;
                 float dot = MTH_f32_Vec3DotProduct((const MTH_tt_Vector3*)((char*)L + 0x78), &d);
                 float m = (float)__fsel(-dot, 0.0, dot);
                 res = (q / s) * (1.0f - m);
             } else {
-                *out = 3.402823466e+38f;
+                *out = 3.402822e38f;
             }
         }
     break;
     }
     case 5: {
-        float s = L->c8 * (float)(L->c3 + L->c1 + L->c2);
-        if (0.0f != s) {
+        float s = L->c8 * (float)(L->c1 + L->c2 + L->c3);
+        if (s) {
             fn_80010CE0(&d, (const MTH_tt_Vector3*)((char*)L + 0xA8), v);
-            double dist = PSVECMag(&d);
+            float dist = PSVECMag(&d);
             *out = dist;
             float q = (float)dist - *(float*)((char*)L->d0 + 0x10);
             float dot = MTH_f32_Vec3DotProduct((const MTH_tt_Vector3*)((char*)L + 0x78), &d);
@@ -450,29 +451,29 @@ float f32_ComputeLightScore(K3D_LightInstance* L, const MTH_tt_Vector3* v, float
                 float m = (float)__fsel(-dot, 0.0, dot);
                 res = (q / s) * (1.0f - m);
             } else {
-                *out = 3.402823466e+38f;
+                *out = 3.402822e38f;
             }
         }
     break;
     }
     case 7: {
-        float s = L->c8 * (float)(L->c3 + L->c1 + L->c2);
-        if (0.0f != s) {
+        float s = L->c8 * (float)(L->c1 + L->c2 + L->c3);
+        if (s) {
             fn_80010CE0(&d, (const MTH_tt_Vector3*)((char*)L + 0xA8), v);
-            double dist = PSVECMag(&d);
+            float dist = PSVECMag(&d);
             *out = dist;
             float den = *(float*)((char*)L->d0 + 0x1C);
-            if (0.0f != den) {
+            if (den) {
                 res = ((float)dist / den) / s;
             } else {
-                *out = 3.402823466e+38f;
+                *out = 3.402822e38f;
             }
         }
     break;
     }
     case 6: {
-        float s = L->c8 * (float)(L->c3 + L->c1 + L->c2);
-        if (0.0f != s) {
+        float s = L->c8 * (float)(L->c1 + L->c2 + L->c3);
+        if (s) {
             char* D = (char*)L->d0;
             fn_80010CE0(&d, (const MTH_tt_Vector3*)((char*)L + 0xA8), v);
             float a = *(float*)(D + 0xC);
@@ -480,12 +481,12 @@ float f32_ComputeLightScore(K3D_LightInstance* L, const MTH_tt_Vector3* v, float
             float c = *(float*)(D + 0x14);
             float mx = (float)__fsel(a - b, a, b);
             float ext = (float)__fsel(mx - c, mx, c);
-            double dist = PSVECMag(&d);
+            float dist = PSVECMag(&d);
             *out = dist;
-            if (0.0f != ext) {
+            if (ext) {
                 res = ((float)dist / ext) / s;
             } else {
-                *out = 3.402823466e+38f;
+                *out = 3.402822e38f;
             }
         }
     break;
@@ -496,15 +497,15 @@ float f32_ComputeLightScore(K3D_LightInstance* L, const MTH_tt_Vector3* v, float
         if (*(unsigned long*)D == 0) {
             cap = *(float*)(D + 0x10);
         } else {
-            cap = (float)PSVECMag((const MTH_tt_Vector3*)(D + 0x3C));
+            cap = PSVECMag((const MTH_tt_Vector3*)(D + 0x3C));
         }
-        if (0.0f != cap) {
+        if (cap) {
             fn_80010CE0(&d, (const MTH_tt_Vector3*)((char*)L + 0xA8), v);
-            double dist = PSVECMag(&d);
+            float dist = PSVECMag(&d);
             *out = dist;
             res = (float)dist / cap;
         } else {
-            *out = 3.402823466e+38f;
+            *out = 3.402822e38f;
         }
     break;
     }
@@ -514,22 +515,22 @@ float f32_ComputeLightScore(K3D_LightInstance* L, const MTH_tt_Vector3* v, float
         if (*(unsigned long*)D == 0) {
             cap = *(float*)(D + 0x10);
         } else {
-            cap = (float)PSVECMag((const MTH_tt_Vector3*)(D + 0x2C));
+            cap = PSVECMag((const MTH_tt_Vector3*)(D + 0x2C));
         }
-        if (0.0f != cap) {
+        if (cap) {
             fn_80010CE0(&d, (const MTH_tt_Vector3*)((char*)L + 0xA8), v);
-            double dist = PSVECMag(&d);
+            float dist = PSVECMag(&d);
             *out = dist;
             res = (float)dist / cap;
         } else {
-            *out = 3.402823466e+38f;
+            *out = 3.402822e38f;
         }
     break;
     }
     default: {
-        float s = L->c8 * (float)(L->c3 + L->c1 + L->c2);
-        if (0.0f != s) {
-            res = (float)__fres(s);
+        float s = L->c8 * (float)(L->c1 + L->c2 + L->c3);
+        if (s) {
+            res = (s != 0.0f) ? (float)__fres(s) : 0.0f;
         }
         *out = 1.0f;
     }
@@ -537,7 +538,8 @@ float f32_ComputeLightScore(K3D_LightInstance* L, const MTH_tt_Vector3* v, float
     return res;
 }
 
-// NONMATCHING: 98.5% float compare form (logic verified)
+// NONMATCHING: 98.5% register numbers only: the target keeps n in r9 (the register of the loaded *cnt) and the two offset
+// temps in r10/r11; here n lands in r11 and the temps in r9/r10 (logic verified)
 // 0x8026AE34 (sorted insert by key a into three parallel arrays, capped at max)
 void LIG_InsertLight(K3D_LightInstance* L, float a, float b, unsigned long* cnt, K3D_LightInstance** arr, float* fa,
                      float* fb, unsigned long max) {
@@ -586,8 +588,8 @@ unsigned long K3D::LIG_u32_FindMostInfluentLights(const K3D_RenderList& rl, unsi
             B = (float*)__alloca(e * 4);
         }
         for (unsigned long i = 0; i < e; i++) {
-            A[i] = 3.402823466e+38f;
-            B[i] = 3.402823466e+38f;
+            A[i] = 3.402822e38f;
+            B[i] = 3.402822e38f;
         }
         if (a & 0x800) {
             K3D_LightInstance* top = *(K3D_LightInstance**)((char*)lbl_8054E178->r430 + 0x174);
@@ -635,8 +637,8 @@ unsigned long K3D::LIG_u32_FindMostInfluentLights(const K3D_RenderList& rl, unsi
             B = (float*)__alloca(e * 4);
         }
         for (unsigned long i = 0; i < e; i++) {
-            A[i] = 3.402823466e+38f;
-            B[i] = 3.402823466e+38f;
+            A[i] = 3.402822e38f;
+            B[i] = 3.402822e38f;
         }
         for (; L != 0; L = LIG_EnumBy_(rl, &idx, a, (unsigned char)b, c, d)) {
             if (L->obj != 0) {
