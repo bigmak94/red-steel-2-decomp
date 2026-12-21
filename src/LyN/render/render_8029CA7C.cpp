@@ -2160,7 +2160,7 @@ public:
     void Set(const K3D_BasicCamera* cam);
     char m00[0x40];                      // +0x00
     char m40[0x40];                      // +0x40
-    unsigned long flags80;               // +0x80
+    mutable unsigned long flags80;       // +0x80
     float f84;                           // +0x84
     float f88;                           // +0x88
 };
@@ -2189,7 +2189,7 @@ extern "C" void fn_802A2770(K3D_BasicCamera* self) {
     self->SetPerspective(1);
 }
 
-// NONMATCHING: 92.0% the flag load is scheduled before the f88 store (logic verified)
+// The flags word is `mutable`: a load of a mutable member through a const pointer may not move above the f88 store.
 // Copy the camera state from another camera (R4: K3D_BasicCamera::Set(const K3D_BasicCamera*)).
 void K3D_BasicCamera::Set(const K3D_BasicCamera* cam) {
     fn_80036CC0(this, cam);

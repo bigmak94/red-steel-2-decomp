@@ -42,7 +42,7 @@ public:
                           MTH_tt_Vector3* lo, MTH_tt_Vector3* hi) const;
     MTH_tt_Matrix44 mat;            // +0x00
     MTH_tt_Matrix44 inv;            // +0x40
-    unsigned long flags80;          // +0x80
+    mutable unsigned long flags80;  // +0x80 (mutable: see ComputeTrMatrix and render_8029CA7C.cpp Set)
     float f84;                      // +0x84 field of vision
     float f88;                      // +0x88 iso zoom
 };
@@ -131,8 +131,8 @@ void K3D_BasicCamera::SetPerspective(unsigned long p) {
 // R4 exact: K3D_BasicCamera::ComputeTrMatrix(MTH_tt_TrMatrix&) const. Builds the transform record: 4x4 rows 0..2
 // from the camera matrix, a set of 1.0 entries, the translation at +0x80, then the rotation part.
 // One register variable t carries every paired-single copy and the 1.0 stores: MTH_M_VecCopy's hard-coded f0 would
-// keep the allocator off f0 (1.0 in f1) and free the scheduler.
-// NONMATCHING: 91.2% first row copy gets r4 instead of r6 for its destination (scheduling only; logic verified)
+// keep the allocator off f0 (1.0 in f1) and free the scheduler. The class has a mutable member (flags80): without it
+// the asm loads through the const this are scheduled differently (first row copy dest in r4 instead of r6).
 void K3D_BasicCamera::ComputeTrMatrix(MTH_tt_TrMatrix& out) const {
     // m is the rotation matrix built from rows: row 0 = X axis, row 1 = this+0x20, row 2 = Y axis (+0x10).
     MTH_tt_Matrix44 m;

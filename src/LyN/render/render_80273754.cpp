@@ -267,7 +267,7 @@ extern unsigned long lbl_8054FF7C;
 extern unsigned long lbl_8054FF80;
 extern unsigned long lbl_8054FF84;
 
-// NONMATCHING: 96.0% size and block layout match; the target keeps has5 in r30 and self in r29 (here swapped, the allocator ranks self first because it is read again by the float section), the GXLoadTexMtxImm(tb + 0) argument is `mr` instead of `addi r3,r31,0`, and the float conversions are scheduled differently
+// NONMATCHING: 98.5% the target keeps has5 in r30 and self in r29 (here swapped), the GXLoadTexMtxImm(tb + 0) argument is `mr` instead of `addi r3,r31,0`, and the colour-register copy loads into r5 instead of r3; the four scale quotients are computed into locals before the stores (as in the target's conversion order); logic verified
 extern "C" void SetRenderStatesForBinkTexture(void* selfp) {
     char* tb = (char*)lbl_80470B60;
     char* self = (char*)selfp;
@@ -351,20 +351,16 @@ extern "C" void SetRenderStatesForBinkTexture(void* selfp) {
     GXSetTevKColor(3, &k3);
     GXSetIndTexMtx(1, lbl_8042CA88, 4);
 
-    float A = (float)(FLD(unsigned long, self, 0x04) >> 3);
-    float B = (float)FLD(unsigned long, self, 0x08);
-    float C = (float)FLD(unsigned long, self, 0x184);
-    float D = (float)FLD(unsigned long, self, 0x180);
-    float E = (float)(FLD(unsigned long, self, 0x0c) >> 3);
-    float F = (float)FLD(unsigned long, self, 0x188);
-    float G = (float)FLD(unsigned long, self, 0x10);
-    float H = (float)FLD(unsigned long, self, 0x18c);
+    float sx = (float)(FLD(unsigned long, self, 0x04) >> 3) / (float)FLD(unsigned long, self, 0x180);
+    float sy = (float)FLD(unsigned long, self, 0x08) / (float)FLD(unsigned long, self, 0x184);
+    float csx = (float)(FLD(unsigned long, self, 0x0c) >> 3) / (float)FLD(unsigned long, self, 0x188);
+    float csy = (float)FLD(unsigned long, self, 0x10) / (float)FLD(unsigned long, self, 0x18c);
     float* m1 = (float*)(tb + 0x20);
     float* m2 = (float*)(tb + 0x40);
-    *(float*)(tb + 0x20) = A / D;
-    m1[5] = -(B / C);
-    *(float*)(tb + 0x40) = E / F;
-    m2[5] = -(G / H);
+    *(float*)(tb + 0x20) = sx;
+    m1[5] = -sy;
+    *(float*)(tb + 0x40) = csx;
+    m2[5] = -csy;
 
     GXSetTexCoordGen2(0, 1, 4, 0x1e, 0, 0x7d);
     GXSetTexCoordGen2(1, 1, 4, 0x21, 0, 0x7d);
@@ -376,7 +372,9 @@ extern "C" void SetRenderStatesForBinkTexture(void* selfp) {
     GXLoadTexMtxImm(tb + 0x00, 0x27, 1);
 }
 
-// NONMATCHING: 91.1% size and block layout match; the target uses 4 saved GPRs (has5 r31, q r30, self r29), here 5 and in another order, and the matrix conversions are scheduled differently; logic verified
+// NONMATCHING: 99.0% instruction schedule matches; left: the target uses 4 saved GPRs (has5 r31, q r30, self r29), here 5 and in another order
+// (the has5 reference keeps the if/else diamond but changes the allocation), and the colour-register copy loads into r5 instead of r3. The
+// offsets (cdx, cdy, dx, dy) and then the scale quotients (sx, sy) are computed into locals before each matrix's stores; logic verified
 // Draws one Bink quad: the TEV/indirect setup of SetRenderStatesForBinkTexture with the texture matrices of the
 // frame (texture-space scale from the Bink block sizes, offset from the quad corners), then four GX FIFO vertices.
 extern "C" void GXClearVtxDesc();
@@ -491,23 +489,22 @@ extern "C" void Draw_Bink_textures(void* selfp, const float* q, float fx, float 
     GXSetTevKColor(2, &k2);
     GXSetIndTexMtx(1, lbl_8042CAA0, 4);
 
-    // statement order chosen for the target's instruction schedule (the values are independent)
-    unsigned long yh = t->YABufferHeight;
-    unsigned long yw = t->YABufferWidth;
-    unsigned long ch = t->cRcBBufferHeight;
-    float dx = fx - (float)yw;
-    float cdy = fy * lbl_8054F0DC - (float)ch;
-    float dy = fy - (float)yh;
-    lbl_804C1980[0] = (float)(yw >> 3) / (float)t->swz_w0 + dx / (float)t->swz_w0;
-    unsigned long cw = t->cRcBBufferWidth;
-    lbl_804C1980[5] = (float)yh / (float)t->swz_h0 + dy / (float)t->swz_h0;
-    float cdx = fx * lbl_8054F0DC - (float)cw;
-    lbl_804C19A0[0] = (float)(cw >> 3) / (float)t->swz_w1 + cdx / (float)t->swz_w1;
-    lbl_804C19A0[5] = (float)ch / (float)t->swz_h1 + cdy / (float)t->swz_h1;
-    lbl_80470BE0[0] = lbl_8054F078 + cdx / (float)cw;
-    lbl_80470BE0[5] = lbl_8054F078 + cdy / (float)ch;
-    lbl_80470BC0[0] = lbl_8054F078 + dx / (float)yw;
-    lbl_80470BC0[5] = lbl_8054F078 + dy / (float)yh;
+    float cdx = fx * lbl_8054F0DC - (float)t->cRcBBufferWidth;
+    float cdy = fy * lbl_8054F0DC - (float)t->cRcBBufferHeight;
+    float dx = fx - (float)t->YABufferWidth;
+    float dy = fy - (float)t->YABufferHeight;
+    float sx = (float)(t->YABufferWidth >> 3) / (float)t->swz_w0;
+    float sy = (float)t->YABufferHeight / (float)t->swz_h0;
+    lbl_804C1980[0] = sx + dx / (float)t->swz_w0;
+    lbl_804C1980[5] = sy + dy / (float)t->swz_h0;
+    float csx = (float)(t->cRcBBufferWidth >> 3) / (float)t->swz_w1;
+    float csy = (float)t->cRcBBufferHeight / (float)t->swz_h1;
+    lbl_804C19A0[0] = csx + cdx / (float)t->swz_w1;
+    lbl_804C19A0[5] = csy + cdy / (float)t->swz_h1;
+    lbl_80470BE0[0] = lbl_8054F078 + cdx / (float)t->cRcBBufferWidth;
+    lbl_80470BE0[5] = lbl_8054F078 + cdy / (float)t->cRcBBufferHeight;
+    lbl_80470BC0[0] = lbl_8054F078 + dx / (float)t->YABufferWidth;
+    lbl_80470BC0[5] = lbl_8054F078 + dy / (float)t->YABufferHeight;
 
     GXLoadTexMtxImm(lbl_80470BE0, 0x1e, 1);
     GXLoadTexMtxImm(lbl_804C1980, 0x21, 1);

@@ -67,9 +67,9 @@ extern void* lbl_8054E1D8;                // front frame buffer
 extern void* lbl_8054E1DC;                // back frame buffer (copy)
 extern void* lbl_8054E1E0;                // displayed buffer
 extern void* lbl_8054E1E4;                // buffer to show
-extern unsigned char lbl_8054E1E8;
-extern unsigned char lbl_8054E1E9;
-extern unsigned char lbl_8054E1EA;
+extern volatile unsigned char lbl_8054E1E8;   // render-thread / GX-interrupt flags (volatile)
+extern volatile unsigned char lbl_8054E1E9;
+extern volatile unsigned char lbl_8054E1EA;
 
 extern "C" void GXEnableBreakPt(void* p);
 extern "C" void GXSetVtxAttrFmt(long vtxfmt, long attr, long cnt, long type, long frac);
@@ -247,14 +247,14 @@ extern "C" void fn_802974AC(K3D_Video* k, long keepBlack) {
     k->x86c = *(float*)((char*)k + 0x1AE88);
 }
 
-// NONMATCHING: 91.5% schedule of the five byte/halfword stores around the InitGXWithRenderMode argument setup
-// (all 120 orders of the stores tried: best 91.6%); logic verified
+// The three byte flags are volatile (shared with the GX break-point / draw-done callbacks), which keeps their stores
+// in source order while the two queue resets (tail = 5 = empty) are scheduled around them.
 void K3D_S::BaseGXInit() {
     *(void**)((char*)this + 0x1AE94) = GXInit(*(void**)((char*)this + 0x1AE90), *(unsigned long*)((char*)this + 0x1AE8C));
     GXDisableBreakPt();
     lbl_8054E1E8 = 0;
-    *(unsigned short*)(RenderQ + 0x3c) = 5;
     lbl_8054E1E9 = 0;
+    *(unsigned short*)(RenderQ + 0x3c) = 5;
     *(unsigned short*)(DoneQ + 0x3c) = 5;
     lbl_8054E1EA = 0;
     InitGXWithRenderMode((_GXRenderModeObj*)((char*)this + 0x1AE40), 0);
@@ -573,8 +573,8 @@ void K3D_S::UpdateWorldMatrixInternal() {
 
 // View-projection matrix: concatenates view and projection, transposes both and rebuilds the projection
 // parameters of +0x1AF50..+0x1AF44 (a perspective or orthographic case depending on the value at +0x1AF50).
-// NONMATCHING: 96.4% projection type select: the target keeps a branch diamond (beq; li 0; b; li 1), CW turns
-// every if/else / ?: of 0/1 on a float == into mfcr+extrwi (many source shapes tried); logic verified
+// Projection type select: the GX matrix pointer is taken first, and the type is set through a reference, which keeps
+// the target's branch diamond (a plain local becomes mfcr+extrwi).
 void K3D_S::UpdateViewProjMatrixInternal() {
     char* s = (char*)this;
     MTH_Matrix44RealMul__FP15MTH_tt_Matrix44PC15MTH_tt_Matrix44PC15MTH_tt_Matrix44(
@@ -602,10 +602,12 @@ void K3D_S::UpdateViewProjMatrixInternal() {
         *(float*)(s + 0x1AF40) = *(float*)(s + 0x1AF40) * lbl_8054F080;
         *(float*)(s + 0x1AF44) = f3 / (f30 - f3);
     }
+    float (*m)[4] = projGX;
     unsigned long type;
-    if (*(float*)(s + 0x1AF50) == lbl_8054F060) type = 1;
-    else type = 0;
-    GXSetProjection(s + 0x1AF18, type);
+    unsigned long& t = type;
+    if (projGX[3][2] != lbl_8054F060) t = 0;
+    else t = 1;
+    GXSetProjection(m, type);
 }
 
 // View matrix: copies the input to +0x210, stores its rigid inverse at +0x250 (inlined MTH_Matrix44InvertOrtho:
@@ -750,21 +752,12 @@ void K3D_S::SetWorldMatrix(const MTH_tt_TrMatrix* m) {
 
 // Copies a 4x4 matrix into the world block at +0x2D0 (first 16 bytes with indexed paired-single loads/stores,
 // the other three rows with fn_801A6374, the paired-single 16-byte copy) and rebuilds the GX world matrices.
-// NONMATCHING: 91.0% scheduling of the li r0,0x2d8 / mr r30 / mr r31 around the second psq_lx; logic verified
-// (declaration order of the register variables has no effect on it)
-extern "C" void fn_80298524(K3D_S* self, const MTH_tt_Matrix44* m) {
-    register char* _d = (char*)self;
-    register const char* _s = (const char*)m;
-    register double a;
-    register unsigned long o1 = 0x2d0;
-    register unsigned long o2 = 8;
-    register unsigned long o3 = 0x2d8;
-    asm {
-        psq_lx a, 0, _s, 0, 0
-        psq_stx a, _d, o1, 0, 0
-        psq_lx a, _s, o2, 0, 0
-        psq_stx a, _d, o3, 0, 0
-    }
+// The first row is copied as two compiler paired-single values (__vec2x32float__ loads/stores give the indexed
+// psq_lx/psq_stx with li-loaded offsets; plain C equivalent: copy the 4 floats m[0..3] to self+0x2D0). The source
+// pointer is non-const: through a const pointer the second load moves above the first store.
+extern "C" void fn_80298524(K3D_S* self, MTH_tt_Matrix44* m) {
+    *(__vec2x32float__*)((char*)self + 0x2d0) = *(__vec2x32float__*)m;
+    *(__vec2x32float__*)((char*)self + 0x2d8) = *(__vec2x32float__*)((char*)m + 8);
     fn_801A6374((char*)self + 0x2e0, (const char*)m + 0x10);
     fn_801A6374((char*)self + 0x2f0, (const char*)m + 0x20);
     fn_801A6374((char*)self + 0x300, (const char*)m + 0x30);
@@ -813,7 +806,7 @@ extern unsigned short lbl_8054D27E;   // token of the frame on screen
 extern void* lbl_8054E1DC;            // external frame buffers (double/triple buffering)
 extern void* lbl_8054E1D8;
 extern void* lbl_8054E1E4;            // frame buffer to show
-extern unsigned char lbl_8054E1EA;    // "swapped" flag
+extern volatile unsigned char lbl_8054E1EA;    // "swapped" flag
 
 // VI post-retrace callback: show the newly finished frame buffer.
 extern "C" void fn_802986F0(unsigned long retraceCount) {
