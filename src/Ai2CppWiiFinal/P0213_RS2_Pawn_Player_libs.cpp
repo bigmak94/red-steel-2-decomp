@@ -1222,7 +1222,7 @@ long RS2_Pawn_Player_libs::PawnPlr_FirstInit(ViD_tt_Stock_& stk) {
 // ---- PawnPlr_LastInit ----
 // NONMATCHING: 96% stack layout (frame 0x80 vs 0xa0) and m_obj load order before this-adjust
 long RS2_Pawn_Player_libs::PawnPlr_LastInit(ViD_tt_Stock_& stk) {
-    long v;
+    long v[6];  // Global_ResetCheckstock clears six words
     SCR2CPP_Context ctx(m_scr);
     SCR_tt_Signal_ sig;
     ((long (*)(SCR_tt_Signal_*, SCR*, char*, long (*)(void*, ViD_tt_Stock_&)))SCR_CreateSignal)(&sig, m_scr, (char*)lbl_1_rodata_7340, &RS2_Pawn_Player_libs::TRIGGER_PawnPlr_CB_ApplyTransformations);
@@ -1230,9 +1230,9 @@ long RS2_Pawn_Player_libs::PawnPlr_LastInit(ViD_tt_Stock_& stk) {
     if (*(long*)((char*)SCR_go_GetUniverseInit() + 0x13e68) != 0) {
         if (!Global_IsLoadingCheckPoint(m_scr, ObjFromPtr(m_obj)) && !Global_IsTransitingMaps(m_scr, ObjFromPtr(m_obj))) {
             PawnPlr_SetUseBaseKatana(((RS2_Spawner_Player_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e68)))->Spawner_GetUseBaseKatana());
-            Global_ResetCheckstock(m_scr, ObjFromPtr(m_obj), &v);
-            Actor_CheckpointExchange(&v, 0);
-            ((CheckPoint_LIB*)this)->ChkPt_SaveCheckPointInfosForObject(OBJ_KeyGet_C((OBJ*)m_obj), &v);
+            Global_ResetCheckstock(m_scr, ObjFromPtr(m_obj), v);
+            Actor_CheckpointExchange(v, 0);
+            ((CheckPoint_LIB*)this)->ChkPt_SaveCheckPointInfosForObject(OBJ_KeyGet_C((OBJ*)m_obj), v);
         }
     }
     PawnPlr_SetDifficultyLevel(*(long*)((char*)SCR_go_GetUniverseInit() + 0x30));

@@ -501,7 +501,7 @@ long RS2_LoadingManager_libs::LoadingManager_FirstInit(ViD_tt_Stock_& s) {
 
 long RS2_LoadingManager_libs::LoadingManager_LastInit(ViD_tt_Stock_& s) {
     SCR2CPP_Context ctx(m_scr);
-    long chk[5];
+    long chk[6];
     {
         ObjFromHandle so((long)m_obj);
         if (Universe_ReloadNeeded(m_scr, so, IVL(0x290))) {

@@ -126,7 +126,7 @@ long RS2_InventoryManager_libs::InventoryManager_Public_Init(SCR* scr) {
 
 void RS2_InventoryManager_libs::InventoryManager_Save() {
     SCR2CPP_Context ctx(m_scr);
-    long data[5];
+    long data[6];  // Global_ResetCheckstock clears six words
     object o;
     o.m_handle = m_obj;
     Global_ResetCheckstock(m_scr, o, data);
