@@ -127,7 +127,7 @@ void fn_803CA1E4(void*);
 void fn_80402454(void*, void*, long);
 void fn_804023B0(void*, long, long, long, long);
 void fn_80403580(void*, void*);
-void fn_80405A98(void*);
+void fn_80405A98(void* self, void* other);
 long fn_8040132C(void*, unsigned long);
 long fn_80400FC8(void*, void*);
 void fn_80400E64(void*, void*);
@@ -227,7 +227,7 @@ extern "C" Obj* fn_803C9168(Obj* self, short del) {
 
 // 0x803C92AC: copy the state of src into self
 extern "C" void fn_803C92AC(Obj* self, Obj* src) {
-    fn_80405A98(self);
+    fn_80405A98(self, src);
     ((VT*)self)->s15(src->b4c, 0);
     fn_803CA184(self, src->s18);
     fn_803C9874(self, src->n44, 0, 0);

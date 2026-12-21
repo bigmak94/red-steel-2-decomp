@@ -24,7 +24,7 @@ struct Vt { virtual void v0(); virtual void v1(); virtual void v2(); virtual voi
 extern "C" {
 void fn_8040593C(void* self);
 void fn_804071E8(void* self);
-void fn_80405A98(void* self);
+void fn_80405A98(void* self, void* other);
 void fn_80405980(void* self, long del);
 void fn_80393470(void* out, const char* name);
 void fn_803933D8(void* p);
@@ -142,7 +142,7 @@ extern "C" void fn_8039FA68() {}
 
 // 0x8039FA6C: base constructor call, then copies the flag byte at +0x10 from src
 extern "C" void fn_8039FA6C(void* self, void* src) {
-    fn_80405A98(self);
+    fn_80405A98(self, src);
     *((unsigned char*)self + 0x10) = *((unsigned char*)src + 0x10);
 }
 
