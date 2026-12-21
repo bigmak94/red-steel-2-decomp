@@ -310,7 +310,7 @@ long RS2_Hud_libs::Hud_GetTextOnHUD_StackSize() {
 }
 
 // Hud_CleanTextOnHUD__12RS2_Hud_libsFv
-// NONMATCHING: 95.2% loop index and zero register allocation
+// NONMATCHING: 95.2% loop index and zero register allocation; logic verified
 void RS2_Hud_libs::Hud_CleanTextOnHUD() {
     SCR2CPP_Context ctx(m_scr);
     long z = 0;
@@ -360,7 +360,7 @@ void RS2_Hud_libs::Hud_SetTextOnHUD_ON(unsigned short* text, float a, float b, l
 }
 
 // Hud_MessagesStack_Shift__12RS2_Hud_libsFv
-// NONMATCHING: 96.6% loop address/register allocation
+// NONMATCHING: 96.6% loop address/register allocation; logic verified
 void RS2_Hud_libs::Hud_MessagesStack_Shift() {
     SCR2CPP_Context ctx(m_scr);
     long i = 0;

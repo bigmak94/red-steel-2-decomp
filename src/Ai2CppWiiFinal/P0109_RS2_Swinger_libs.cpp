@@ -199,7 +199,10 @@ void RS2_Swinger_libs::Swinger_WindSet(vector v) {
     SCR_TrackChange_C(0, lbl_1_bss_3C0);
 }
 
-// NONMATCHING: 84% stack-slot layout and by-value vector temporaries (copy/evaluation order) differ
+inline vector Swinger_Pos(OBJ* o) { vector v; OBJ_PosGet_C(o, &v); return v; }
+inline vector Swinger_Bank(OBJ* o) { vector v; OBJ_BankingGet_C(o, &v); return v; }
+
+// NONMATCHING: 93.5% stack-slot layout; the fx position product is not inlined like the original; logic verified
 void RS2_Swinger_libs::Actor_TakeDamage(S_DamageContext ctx) {
     SCR2CPP_Context g(m_scr);
     vector dir;
@@ -239,7 +242,10 @@ void RS2_Swinger_libs::Actor_TakeDamage(S_DamageContext ctx) {
     vector nd;
     MTH_VecNormalize_C(&dir, &nd);
     dir = nd;
-    dir *= 10.0f * IVF(0x14);
+    float k10 = 10.0f * IVF(0x14);
+    dir.x *= k10;
+    dir.y *= k10;
+    dir.z *= k10;
     vector pc;
     OBJ_PosGet_C(m_obj, &pc);
     vector dd = CTXV(0x40) - pc;
@@ -261,21 +267,7 @@ void RS2_Swinger_libs::Actor_TakeDamage(S_DamageContext ctx) {
         SND_InstanceParamSet_C(IVL(0x24), 0x6e, 0.0f);
     }
     if (IVL(0x18) != 0) {
-        vector t24(0.0f, 0.0f, 0.0f);
-        vector t30 = t24;
-        vector a3c;
-        OBJ_BankingGet_C(m_obj, &a3c);
-        vector t48 = a3c;
-        vector t54 = dz;
-        float k = IVF(0x1c);
-        vector a60;
-        OBJ_BankingGet_C(m_obj, &a60);
-        vector a6c(a60.x * k, a60.y * k, a60.z * k);
-        vector a78;
-        OBJ_PosGet_C(m_obj, &a78);
-        vector a84 = a78 + a6c;
-        vector t90 = a84;
-        ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Launch(ObjMe(), IVL(0x18), object(), -1, object(), t90, t54, t48, t30, 1, 1.0f, 1.0f, 0);
+        ((RS2_SfxManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e90)))->SfxManager_Fx_Launch(ObjMe(), IVL(0x18), object(), -1, object(), Swinger_Pos(m_obj) + Swinger_Bank(m_obj) * IVF(0x1c), dz, Swinger_Bank(m_obj), vector(0.0f, 0.0f, 0.0f), 1, 1.0f, 1.0f, 0);
     }
     float len = MTH_VecNorm_C((MTH_tt_Vector3*)&IVV(0x40)) / 20.0f;
     Swinger_Snd_Start(30.0f * MTH_FloatMin_C(len, 1.0f));

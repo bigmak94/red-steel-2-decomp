@@ -95,14 +95,14 @@ public:
 
 static void* lbl_1_bss_628;
 
-// NONMATCHING: 99% vector locals stack slots reversed vs original (in-place init order)
+// NONMATCHING: 99.4% vector locals stack slots reversed vs original (in-place init order); logic verified
 void RS2_SwingerZ_libs::Actor_TakeDamage(S_DamageContext ctx) {
     SCR2CPP_Context guard(m_scr);
 
     *(float*)((char*)m_initVars + 0x1C) = 3.14159274f * (*(float*)((char*)m_initVars + 0x10) / 180.0f);
     vector v38;
     OBJ_PosGet_C(m_obj, &v38);
-    vector v44 = v38 - *(vector*)&(*(long*)((char*)&ctx + 0x40));
+    vector v44 = v38 - ctx.v40;
     vector v50;
     MTH_VecGlobalToLocal_C(m_obj, &v44, &v50);
     vector v5c;
@@ -115,10 +115,10 @@ void RS2_SwingerZ_libs::Actor_TakeDamage(S_DamageContext ctx) {
     OBJ_BankingGet_C(m_obj, &v8);
     vector v14;
     OBJ_PosGet_C(m_obj, &v14);
-    vector v20 = v14 - *(vector*)&(*(long*)((char*)&ctx + 0x40));
+    vector v20 = v14 - ctx.v40;
     vector v2c;
     MTH_VecRotate_C(&v20, 1.5707964f, &v8, &v2c);
-    if (MTH_VecDotProduct_C(&v2c, (MTH_tt_Vector3*)&(*(long*)((char*)&ctx + 0x4C))) < 0.0f) f31 = -f31;
+    if (MTH_VecDotProduct_C(&v2c, &ctx.v4C) < 0.0f) f31 = -f31;
     *(float*)((char*)m_initVars + 0x14) += f31;
     MDF_ControlApplySet_C((MDF*)m_scr, 1);
     SCR_TrackChange_C(0, (SCR_tt_Function_*)lbl_1_bss_628);

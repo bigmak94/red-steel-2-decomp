@@ -441,44 +441,43 @@ vector RS2_Pawn_libs::Pawn_GetSlashImpactAreaSize(long i) {
     return *(vector*)((char*)m_vars + 0x328 + i * 12);
 }
 
-// NONMATCHING: 82.8% MDF-fallback register allocation (mdf kept in r0 instead of r3) and staging loads
+// NONMATCHING: 88.2% MDF-fallback register allocation (mdf kept in r0 instead of r3) and staging loads; logic verified
 void RS2_Pawn_libs::Pawn_Component_Add(const S_PawnComponent s) {
     SCR2CPP_Context ctx(m_scr);
     if ((unsigned long)s.idx > 4) {
         return;
     }
-    if (!s.o0) {
-        return;
+    if (s.o0) {
+        OBJ* mdf = OBJ_MDFGet_C((OBJ*)s.o0, 0x16, 0);
+        if (s.o1 && !mdf) {
+            mdf = OBJ_MDFGet_C((OBJ*)s.o1, 0x16, 0);
+        }
+        long idx = s.idx;
+        void* o0 = s.o0;
+        void* o1 = s.o1;
+        long f8 = s.f8;
+        long f18 = s.f18;
+        char* b = (char*)m_vars + idx * 0x2c;
+        *(long*)((char*)m_vars + 0x104 + VL(0x1e0) * 0x2c + 0x00) = (long)o0;
+        *(long*)((char*)m_vars + 0x104 + VL(0x1e0) * 0x2c + 0x04) = (long)o1;
+        *(long*)((char*)m_vars + 0x104 + VL(0x1e0) * 0x2c + 0x08) = f8;
+        *(long*)((char*)m_vars + 0x104 + VL(0x1e0) * 0x2c + 0x0c) = 0;
+        *(long*)((char*)m_vars + 0x104 + VL(0x1e0) * 0x2c + 0x10) = (long)mdf;
+        *(long*)((char*)m_vars + 0x104 + VL(0x1e0) * 0x2c + 0x14) = idx;
+        *(long*)((char*)m_vars + 0x104 + VL(0x1e0) * 0x2c + 0x18) = f18;
+        *(long*)((char*)m_vars + 0x104 + VL(0x1e0) * 0x2c + 0x1c) = f18;
+        char* e = (char*)m_vars + 0x104 + VL(0x1e0) * 0x2c;
+        *(long*)(b + 0x28) = *(long*)(e + 0x00);
+        *(long*)(b + 0x2c) = *(long*)(e + 0x04);
+        *(long*)(b + 0x30) = *(long*)(e + 0x08);
+        *(long*)(b + 0x34) = *(long*)(e + 0x0c);
+        *(long*)(b + 0x38) = *(long*)(e + 0x10);
+        *(long*)(b + 0x3c) = *(long*)(e + 0x14);
+        *(long*)(b + 0x40) = *(long*)(e + 0x18);
+        *(long*)(b + 0x44) = *(long*)(e + 0x1c);
+        *(vector*)(b + 0x48) = *(vector*)(e + 0x20);
+        VL(0x1e0) = VL(0x1e0) + 1;
     }
-    OBJ* mdf = OBJ_MDFGet_C((OBJ*)s.o0, 0x16, 0);
-    if (s.o1 && !mdf) {
-        mdf = OBJ_MDFGet_C((OBJ*)s.o1, 0x16, 0);
-    }
-    long idx = s.idx;
-    void* o0 = s.o0;
-    void* o1 = s.o1;
-    long f8 = s.f8;
-    long f18 = s.f18;
-    char* b = (char*)m_vars + idx * 0x2c;
-    *(long*)((char*)m_vars + 0x104 + VL(0x1e0) * 0x2c + 0x00) = (long)o0;
-    *(long*)((char*)m_vars + 0x104 + VL(0x1e0) * 0x2c + 0x04) = (long)o1;
-    *(long*)((char*)m_vars + 0x104 + VL(0x1e0) * 0x2c + 0x08) = f8;
-    *(long*)((char*)m_vars + 0x104 + VL(0x1e0) * 0x2c + 0x0c) = 0;
-    *(long*)((char*)m_vars + 0x104 + VL(0x1e0) * 0x2c + 0x10) = (long)mdf;
-    *(long*)((char*)m_vars + 0x104 + VL(0x1e0) * 0x2c + 0x14) = idx;
-    *(long*)((char*)m_vars + 0x104 + VL(0x1e0) * 0x2c + 0x18) = f18;
-    *(long*)((char*)m_vars + 0x104 + VL(0x1e0) * 0x2c + 0x1c) = f18;
-    char* e = (char*)m_vars + 0x104 + VL(0x1e0) * 0x2c;
-    *(long*)(b + 0x28) = *(long*)(e + 0x00);
-    *(long*)(b + 0x2c) = *(long*)(e + 0x04);
-    *(long*)(b + 0x30) = *(long*)(e + 0x08);
-    *(long*)(b + 0x34) = *(long*)(e + 0x0c);
-    *(long*)(b + 0x38) = *(long*)(e + 0x10);
-    *(long*)(b + 0x3c) = *(long*)(e + 0x14);
-    *(long*)(b + 0x40) = *(long*)(e + 0x18);
-    *(long*)(b + 0x44) = *(long*)(e + 0x1c);
-    *(vector*)(b + 0x48) = *(vector*)(e + 0x20);
-    VL(0x1e0) = VL(0x1e0) + 1;
 }
 
 // NONMATCHING: 99.5% obj/offset registers r4/r5 swapped; logic verified

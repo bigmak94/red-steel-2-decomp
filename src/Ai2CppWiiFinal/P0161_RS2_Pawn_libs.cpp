@@ -385,22 +385,17 @@ float RS2_Pawn_libs::Actor_GetTimeOfDeath() {
     SCR2CPP_Context ctx(m_scr);
     return Pawn_GetTimeOfDeath();
 }
-// NONMATCHING: 80% temp object (ObjFromHandle) placement and frame offsets differ; extra 4 bytes
+inline vector PawnPosOfObj2(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
+inline vector PawnToGlobal(OBJ* o, MTH_tt_Vector3* v) { vector r; MTH_VecLocalToGlobal_C(o, v, &r); return r; }
 vector RS2_Pawn_libs::Pawn_GetLookAtPos() {
     SCR2CPP_Context ctx(m_scr);
     if (*(long*)((char*)m_vars + 0x23C) != 0) {
-        vector l44;
-        MTH_VecLocalToGlobal_C(m_obj, (MTH_tt_Vector3*)((char*)m_vars + 0x224), &l44);
-        vector l50;
-        OBJ_PosGet_C(m_obj, &l50);
-        vector l5c = l50 + l44;
+        vector l5c = PawnPosOfObj2(m_obj) + PawnToGlobal(m_obj, (MTH_tt_Vector3*)((char*)m_vars + 0x224));
         if (*(long*)((char*)m_vars + 0x24C) == 0) {
             vAvgInit(m_scr, ObjFromHandle(m_obj), *(MTH_tt_Matrix44*)((char*)m_vars + 0x250), l5c);
             *(long*)((char*)m_vars + 0x24C) = 1;
         }
-        float dt = SlowMotion_GetRealDT(m_scr, ObjFromHandle(m_obj));
-        vector l2c = vAvgUpdate(m_scr, ObjFromHandle(m_obj), *(MTH_tt_Matrix44*)((char*)m_vars + 0x250), l5c, *(vector*)((char*)m_vars + 0x230), dt);
-        *(vector*)((char*)m_vars + 0x240) = l2c;
+        *(vector*)((char*)m_vars + 0x240) = vAvgUpdate(m_scr, ObjFromHandle(m_obj), *(MTH_tt_Matrix44*)((char*)m_vars + 0x250), l5c, *(vector*)((char*)m_vars + 0x230), SlowMotion_GetRealDT(m_scr, ObjFromHandle(m_obj)));
     }
     return *(vector*)((char*)m_vars + 0x240);
 }
@@ -409,7 +404,7 @@ vector RS2_Pawn_libs::Actor_GetLookAtPos() {
     SCR2CPP_Context ctx(m_scr);
     return Pawn_GetLookAtPos();
 }
-// NONMATCHING: 90% return slot copy form and local offsets differ (first branch matches, else branch stack order)
+// NONMATCHING: 90% return slot is copied as words in the original, as floats here; logic verified
 inline vector PawnPosOfObj(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }
 vector RS2_Pawn_libs::Pawn_GetPointingZoneCenter() {
     SCR2CPP_Context ctx(m_scr);

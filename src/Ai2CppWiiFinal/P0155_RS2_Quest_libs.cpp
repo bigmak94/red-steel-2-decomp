@@ -201,7 +201,7 @@ void RS2_Quest_libs::Quest_UnlockSpecialChallenge() {
     SCR2CPP_Context ctx(m_scr);
 }
 
-// NONMATCHING: 93.0% register allocation of loop vars and zero/msg slots differs (target has an extra mr of the zero)
+// NONMATCHING: 93.0% register allocation of loop vars and zero/msg slots differs (target has an extra mr of the zero); logic verified
 void RS2_Quest_libs::Quest_RemoveChallengeMsgID() {
     SCR2CPP_Context ctx(m_scr);
     long off = 0;
@@ -331,7 +331,7 @@ long RS2_Quest_libs::Quest_AreAllParentsValidated() {
 }
 
 // ---- ChangeStateTo ----
-// NONMATCHING: 93.6% stack slot and register allocation differ in the state 4/5 loops and the trigger copy
+// NONMATCHING: 98.2% stack slot and register allocation; one m_initVars reload after TXT_cwstr_C; logic verified
 void RS2_Quest_libs::Quest_ChangeStateTo(long st, long unused) {
     SCR2CPP_Context ctx(m_scr);
     if (*(long*)m_initVars != st) {
@@ -363,8 +363,7 @@ void RS2_Quest_libs::Quest_ChangeStateTo(long st, long unused) {
             *(long*)((char*)m_initVars + 0xb0c) = 0;
             if (*(long*)((char*)m_initVars + 0xc) == 0) {
                 ((RS2_ShopManager_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e98)))->RS2_ShopManager_RewardUnLock(0x1e, *(long*)((char*)m_initVars + 0x24));
-                unsigned short* txt = TXT_cwstr_C((TXT_tt_TextEval_*)((char*)m_initVars + 0x2c));
-                ((RS2_Hud_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e84)))->RS2_Hud_Quests_AddToDisplayCompleteStack(*(long*)((char*)m_initVars + 0x14), *(float*)((char*)m_initVars + 0x28), txt, 0x1e, *(long*)((char*)m_initVars + 0x24), *(SCR_tt_Trigger_*)((char*)m_initVars + 0x974));
+                ((RS2_Hud_libs*)SCR_go_GetNativeObject((SCR*)*(void**)((char*)SCR_go_GetUniverseInit() + 0x13e84)))->RS2_Hud_Quests_AddToDisplayCompleteStack(*(long*)((char*)m_initVars + 0x14), *(float*)((char*)m_initVars + 0x28), TXT_cwstr_C((TXT_tt_TextEval_*)((char*)m_initVars + 0x2c)), 0x1e, *(long*)((char*)m_initVars + 0x24), *(SCR_tt_Trigger_*)((char*)m_initVars + 0x978));
             }
             long off = 0;
             int i = 0;

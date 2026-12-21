@@ -214,7 +214,7 @@ A64C:
     return;
 }
 
-// NONMATCHING: 88.7% register allocation of the locals (this lives in r25, original r27); also 24 bytes short (inner loop address form)
+// NONMATCHING: 88.7% register allocation of the locals and inner loop address form (24 bytes short); logic verified
 void _RS2_Univers_SCR_libs::U_UpdateMasks() {
     SCR2CPP_Context ctx(m_scr);
     {

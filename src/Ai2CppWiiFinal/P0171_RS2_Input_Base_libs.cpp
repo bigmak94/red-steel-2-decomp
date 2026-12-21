@@ -92,16 +92,13 @@ long RS2_Input_Base_libs::InputBase_IsConnectedAndWorking() {
     SCR2CPP_Context ctx(m_scr);
     return IBV(long, 0x20) != -1;
 }
-// NONMATCHING: 85% original writes the stick result straight into the return slot and pops before each return
+inline vector PadStickGet(long pad, long stick) { vector r; IO_JoystickStickGet_C(pad, stick, &r); return r; }
 vector RS2_Input_Base_libs::InputBase_GetPadPosition(long idx) {
-    vector r;
     SCR2CPP_Context ctx(m_scr);
     if (InputBase_IsConnectedAndWorking()) {
-        IO_JoystickStickGet_C(IBV(long, 0x20), idx, &r);
-    } else {
-        r = vector(0.0f, 0.0f, 0.0f);
+        return PadStickGet(IBV(long, 0x20), idx);
     }
-    return r;
+    return vector(0.0f, 0.0f, 0.0f);
 }
 inline float AngleVsAxisX(vector& v) {
     vector c(0.0f, 0.0f, 1.0f);
