@@ -849,7 +849,8 @@ extern "C" void fn_8007EC30();
 extern "C" void fn_8007EC60();
 extern "C" void fn_8007EB74();
 extern "C" void fn_8007EAF4();
-// NONMATCHING: 98% the 33 keys built as lis+addis+subi in the original (here folded to one constant); store order matches
+// NONMATCHING: 98% the 33 keys built as lis+addis+subi in the original (here folded to one constant); store order matches;
+// logic verified (all 273 registrations emulated on both sides: same function, key and order)
 extern "C" void fn_8007A9A0() {
     ViD_NReg_ n0, n1, n2, n3, n4, n5, n6, n7;
     ViD_NReg_ n8, n9, n10, n11, n12, n13, n14, n15;
