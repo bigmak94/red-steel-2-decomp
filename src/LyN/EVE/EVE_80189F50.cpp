@@ -96,8 +96,9 @@ extern "C" void fn_800975E0(void* obj, unsigned short id, unsigned long v, long 
 extern "C" void fn_8009741C(void* obj, unsigned short id, unsigned long v, long n);
 extern "C" void fn_800403C4(void* heap, void* p);
 extern "C" void fn_80083A44(void* obj, unsigned long slot, unsigned short id, unsigned long flags);
-extern "C" void fn_80083464(void* obj, unsigned short id, unsigned char a, unsigned char b, unsigned char c,
-                            unsigned long d, void* e, float f);
+extern "C" void fn_80083464(void* obj, unsigned short id, float f, unsigned char a, unsigned char b, unsigned char c,
+                            unsigned long d, void* e);
+
 extern "C" void fn_80083370(void* obj, unsigned long k);
 extern "C" void fn_8002D9B8(void* dst, unsigned long** cur, long n, long type, long flags);
 extern "C" float fn_8002CE54(unsigned long** cur, long type, long mode);
@@ -234,14 +235,13 @@ extern "C" void fn_8018A50C() {}
 // Action event record (0x38 bytes in the track, see ActionEvent_pu32_Load): id, flags, speed, kind, 3 bytes, float, data from 0x18.
 struct EVE_ActionRec { char pad0[8]; unsigned short id8; unsigned short idA; float fC; unsigned char k10; unsigned char b11; unsigned char b12; unsigned char b13; float f14; char pad18[1]; };
 // Action event play: applies the event to the object slot selected by its id (kind 0xF objects only).
-// NONMATCHING: 94.1% the type test compiles to bne END; the target has beq BODY + b END (4 bytes); lfs of the last argument is scheduled earlier
+// NONMATCHING: 95.9% only the lfs of the speed argument is scheduled one slot before `mr r3, obj` (logic verified).
+// `obj == 0 || type != 0xf` as one || chain gives the target's `beq BODY; b END` on the last test;
+// fn_80083464 takes the speed as its third argument (as declared in ACT_80088E04.cpp), not the last.
 void EVE::ActionEvent_Play(EVE_tt_Track* tr, EVE_tt_BaseEvent* ev, EVE_tt_ListParams* lp, EVE_tt_Param* p,
                            float t) {
     char* obj = (char*)p->c;
-    if (obj == 0) {
-        return;
-    }
-    if (*(unsigned short*)(obj + 0xa) != 0xf) {
+    if (obj == 0 || *(unsigned short*)(obj + 0xa) != 0xf) {
         return;
     }
     void** arr = *(void***)(obj + 0x20);
@@ -267,10 +267,8 @@ void EVE::ActionEvent_Play(EVE_tt_Track* tr, EVE_tt_BaseEvent* ev, EVE_tt_ListPa
         float v2;
         if ((long)p->u4 < (long)tr->count8 - 2 ||
             (v2 = (float)((EVE_ActionRec*)ev)->b13 / 60.0f, p->f0 <= p->f18 - v2)) {
-            float sp = ((EVE_ActionRec*)ev)->f14;
-            fn_80083464(obj, ((EVE_ActionRec*)ev)->id8, ((EVE_ActionRec*)ev)->b11,
-                        ((EVE_ActionRec*)ev)->b12, ((EVE_ActionRec*)ev)->b13, 0, &((EVE_ActionRec*)ev)->pad18,
-                        sp);
+            fn_80083464(obj, ((EVE_ActionRec*)ev)->id8, ((EVE_ActionRec*)ev)->f14, ((EVE_ActionRec*)ev)->b11,
+                        ((EVE_ActionRec*)ev)->b12, ((EVE_ActionRec*)ev)->b13, 0, &((EVE_ActionRec*)ev)->pad18);
         } else {
             fn_80083370(obj, ((EVE_ActionRec*)ev)->k10);
         }

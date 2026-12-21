@@ -251,11 +251,16 @@ inline MTH_tt_Vector3* OBJ_WorldPos(char* o) { return &((OBJ_Mat_*)fn_8006D108(o
 #define OBJ_FLAGS(o) (*(unsigned long*)((o) + 0x18))
 
 
-#define PAR_SPRITE_UV_CELL V0 = (float)row * invNy; V1 = V0 + invNy; U0 = (float)col * invNx; U1 = U0 + invNx; float one = 1.0f;
-// NONMATCHING: 92.0% logic verified case by case; FPR/GPR assignment of the cell values differs
+// Cell UV bounds; each case converts first the coordinate its first store uses (V-first / U-first), which gives the
+// target's pairing of the int->float conversion slots (row shares ny's slot when col is converted first, and vice versa).
+#define PAR_SPRITE_UV_CELL V0 = (float)row * invNy; V1 = V0 + invNy; U0 = (float)col * invNx; U1 = U0 + invNx;
+#define PAR_SPRITE_UV_CELL_U U0 = (float)col * invNx; U1 = U0 + invNx; V0 = (float)row * invNy; V1 = V0 + invNy;
+// NONMATCHING: 92.2% logic verified case by case; the conversion slots and one/invNx/invNy FPRs now match; the magic
+// constant (f5, target f6), the case temporaries and the GPRs of the wrap/row/col code differ
 // ---- 0x8019A838: UpdateUVForSpriteTex(K3D_tt_Particule*)
 void PAR_subsystem::UpdateUVForSpriteTex(K3D_tt_Particule* p0) {
     K3D_tt_Particule* p = (K3D_tt_Particule*)p0;
+    float one;
     float invNx, invNy;
     float U0, U1, V0, V1;
     PAR_cfg_* cfg = PS_CFG(this);
@@ -291,12 +296,13 @@ void PAR_subsystem::UpdateUVForSpriteTex(K3D_tt_Particule* p0) {
 
     unsigned long row = total / PS_CFG(this)->nx2a8;
     unsigned long col = total - row * PS_CFG(this)->nx2a8;
+    one = 1.0f;
     invNx = 1.0f / (float)PS_CFG(this)->nx2a8;
     invNy = 1.0f / (float)PS_CFG(this)->ny2aa;
 
     switch (PS_CFG(this)->flip29c) {
     case 0: {
-        PAR_SPRITE_UV_CELL
+        PAR_SPRITE_UV_CELL_U
         p->uv[0] = U0;
         p->uv[1] = one - V1;
         p->uv[2] = U1;
@@ -320,7 +326,7 @@ void PAR_subsystem::UpdateUVForSpriteTex(K3D_tt_Particule* p0) {
         break;
     }
     case 3: {
-        PAR_SPRITE_UV_CELL
+        PAR_SPRITE_UV_CELL_U
         p->uv[0] = one - U1;
         p->uv[1] = V0;
         p->uv[2] = one - U0;
@@ -328,7 +334,7 @@ void PAR_subsystem::UpdateUVForSpriteTex(K3D_tt_Particule* p0) {
         break;
     }
     case 4: {
-        PAR_SPRITE_UV_CELL
+        PAR_SPRITE_UV_CELL_U
         p->uv[0] = U0;
         p->uv[1] = V0;
         p->uv[2] = U1;
@@ -336,7 +342,7 @@ void PAR_subsystem::UpdateUVForSpriteTex(K3D_tt_Particule* p0) {
         break;
     }
     case 5: {
-        PAR_SPRITE_UV_CELL
+        PAR_SPRITE_UV_CELL_U
         p->uv[0] = one - U1;
         p->uv[1] = one - V1;
         p->uv[2] = one - U0;
@@ -347,6 +353,7 @@ void PAR_subsystem::UpdateUVForSpriteTex(K3D_tt_Particule* p0) {
         break;
     }
 }
+
 
 // NONMATCHING: 96.9% logic verified; int-to-float temp slots match, remaining: register numbers of t and of the phase halfword loads
 // ---- 0x8019AB28: UpdateUVPhaseAnimation(K3D_tt_Particule*, PAR_tt_Phase*)

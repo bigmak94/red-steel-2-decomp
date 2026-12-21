@@ -93,39 +93,28 @@ void ABGR_Init() {
     }
 }
 
-// NONMATCHING: 92.4% register allocation of the per-bit mask temporaries
+// Blend c1 -> c2 by t on all four bytes: the 8-bit fraction of t (bits of 49152 + t) selects per bit which colour
+// contributes its (c >> n) share; t >= 0.98 gives c2, t <= 0.02 gives c1. Each step is one ?: of the two shifted terms.
 unsigned long ABGR_u32_Interpol2Colors(unsigned long c1, unsigned long c2, float t) {
     if (t >= 0.98f) return c2;
     if (t <= 0.02f) return c1;
     float v = 16384.0f + (32768.0f + t);
     unsigned long bits = *(unsigned long*)&v;
     unsigned long s;
-    unsigned long w;
-    w = (c1 & 0xFEFEFEFE) >> 1;
-    if (bits & 0x80) w = (c2 & 0xFEFEFEFE) >> 1;
-    s = w;
-    w = (c1 & 0xFCFCFCFC) >> 2;
-    if (bits & 0x40) w = (c2 & 0xFCFCFCFC) >> 2;
-    s += w;
-    w = (c1 & 0xF8F8F8F8) >> 3;
-    if (bits & 0x20) w = (c2 & 0xF8F8F8F8) >> 3;
-    s += w;
-    w = (c1 & 0xF0F0F0F0) >> 4;
-    if (bits & 0x10) w = (c2 & 0xF0F0F0F0) >> 4;
-    s += w;
-    w = (c1 & 0xE0E0E0E0) >> 5;
-    if (bits & 0x08) w = (c2 & 0xE0E0E0E0) >> 5;
-    s += w;
-    w = (c1 & 0xC0C0C0C0) >> 6;
-    if (bits & 0x04) w = (c2 & 0xC0C0C0C0) >> 6;
-    s += w;
-    w = (c1 & 0x80808080) >> 7;
-    if (bits & 0x02) w = (c2 & 0x80808080) >> 7;
-    s += w;
+    s = (bits & 0x80) ? ((c2 & 0xFEFEFEFE) >> 1) : ((c1 & 0xFEFEFEFE) >> 1);
+    s += (bits & 0x40) ? ((c2 & 0xFCFCFCFC) >> 2) : ((c1 & 0xFCFCFCFC) >> 2);
+    s += (bits & 0x20) ? ((c2 & 0xF8F8F8F8) >> 3) : ((c1 & 0xF8F8F8F8) >> 3);
+    s += (bits & 0x10) ? ((c2 & 0xF0F0F0F0) >> 4) : ((c1 & 0xF0F0F0F0) >> 4);
+    s += (bits & 0x08) ? ((c2 & 0xE0E0E0E0) >> 5) : ((c1 & 0xE0E0E0E0) >> 5);
+    s += (bits & 0x04) ? ((c2 & 0xC0C0C0C0) >> 6) : ((c1 & 0xC0C0C0C0) >> 6);
+    s += (bits & 0x02) ? ((c2 & 0x80808080) >> 7) : ((c1 & 0x80808080) >> 7);
     return s;
 }
 
-// NONMATCHING: 94.2% register numbers of the loop temporaries and the hoisted weights (logic verified)
+
+// NONMATCHING: 98.8% only the registers of the saved dst pointer and the dst alpha differ (r8/r5, target r6/r8); logic verified.
+// The weight w is the bit pattern of 49152 + t (low byte = t * 256); its high bits only reach bits >= 20 of the products,
+// which the >> 8 << 24 discards, so (da * (0xff - w) + sa * w) >> 8 is the 8-bit alpha lerp.
 void ABGR_ArrayBlendAlpha(unsigned long* dst, unsigned long* src, unsigned long n, float t) {
     if (t >= 0.98f) {
         while (n--) {
@@ -139,19 +128,25 @@ void ABGR_ArrayBlendAlpha(unsigned long* dst, unsigned long* src, unsigned long 
         return;
     }
     if (t <= 0.02f) return;
+    unsigned long sa;
+    unsigned long* p;
+    unsigned long da;
+    unsigned long w;
+    unsigned long iw;
     float v = 16384.0f + (32768.0f + t);
-    unsigned long w = *(unsigned long*)&v;
+    w = *(unsigned long*)&v;
+    iw = 0xff - w;
     while (n--) {
-        unsigned long* p = dst;
-        unsigned long sv = *src;
-        unsigned long dv = *dst;
-        *dst = dv & 0xFFFFFF;
+        p = dst;
+        sa = *src >> 24;
+        da = *dst >> 24;
+        *dst = *dst & 0xFFFFFF;
         dst++;
         src++;
-        unsigned long a = ((dv >> 24) * (0xff - w) + (sv >> 24) * w) >> 8;
-        *p = *p | (a << 24);
+        *p = *p | (((da * iw + sa * w) >> 8) << 24);
     }
 }
+
 
 // One channel: c1 byte + (long)(t * (signed) byte difference).
 #define ABGR_M_CH(c, s) (((c) >> (s)) & 0xFF)

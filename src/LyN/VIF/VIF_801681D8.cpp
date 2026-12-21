@@ -251,54 +251,91 @@ VIF* VIF::po_Duplicate(OBJ* obj, unsigned long n, MDF* mdf) {
 }
 
 // ---- 80168748: allocate a K3D_VisualInstance (0x180 bytes) from the dynamic pool ----
-// NONMATCHING: 90.0% 12 bytes short; pool append and block init layout
-extern "C" void* fn_80168748(unsigned long size) {
-    DynPool_* pool = (DynPool_*)lbl_8054DF60;
-    for (unsigned long i = 0; i < pool->count; i++) {
-        void* item = fn_80168918(pool->data[i]);
-        if (item) return item;
-    }
-    unsigned long align = pool->align;
-    unsigned long r6 = 0x10 % align;
-    unsigned long hdr = 0x10 + (r6 ? align - r6 : 0);
-    void* blk = 0;
-    {
-        unsigned long size2 = hdr + pool->perChunk * 0x180;
-        blk = fn_800401B0(lbl_804A807C, size2, align, fn_80007368(lbl_804A807C)->pool);
-    }
-    if (blk != 0) {
-        PoolBlk_* b = (PoolBlk_*)blk;
-        b->link = 0;
-        b->perChunk = pool->perChunk;
-        b->used = 0;
-        char* items = (char*)blk + hdr;
-        if (items == 0) items = (char*)blk + 0x10;
-        b->items = items;
-        unsigned long n = pool->perChunk - 1;
-        char* it = items;
-        for (unsigned long k = 0; k < n; k++) {
+// = TOOdynpool<K3D_VisualInstance>::po_Alloc (operator new of K3D_VisualInstance; size unused).
+// The original nests inline functions (heap wrapper, PoolHeader constructor and page-vector append inside
+// TOOdynpool<K3D_VisualInstance>::po_Alloc); CodeWarrior only inlines nested functions with branches/loops inside an
+// always_inline region (same form as math_8025C6F0.cpp / math_80250F54.cpp, see notes/fix239.md).
+#pragma push
+#pragma always_inline on
+inline void* VIF_HeapAlloc(void* heap, unsigned long size, unsigned long align) {
+    return fn_800401B0(heap, size, align, fn_80007368(heap)->pool);
+}
+struct VIF_PoolHeader_ {
+    unsigned long freeHead;   // 0x00
+    unsigned long capacity;   // 0x04
+    unsigned long used;       // 0x08
+    char* items;              // 0x0C
+    static void* operator new(unsigned long, void* p) { return p; }
+    inline VIF_PoolHeader_(void* buf, unsigned long cnt) {
+        char* it;
+        unsigned long k;
+        freeHead = 0;
+        capacity = cnt;
+        used = 0;
+        if (buf != 0) {
+            items = (char*)buf;
+        } else {
+            items = (char*)(this + 1);
+        }
+        it = items;
+        for (k = 0; k < cnt - 1; k++) {
             *(unsigned long*)it = k + 1;
             it += 0x180;
         }
         *(long*)it = -1;
     }
-    long ok = 1;
-    if (pool->data == 0 || pool->count == pool->cap) {
-        unsigned long nc = (pool->cap * 3) >> 1;
-        nc += 4;
-        if (nc > pool->cap * 2) nc = pool->cap * 2;
-        if (nc < 4) nc = 4;
-        ok = fn_80168958(pool, nc);
+};
+inline void* VIF_PoolAlloc(DynPool_* pool) {
+    unsigned long al;
+    unsigned long c;
+    unsigned long i;
+    unsigned long size;
+    void* page;
+    unsigned long hdr;
+    unsigned long rem;
+    VIF_PoolHeader_* ph;
+    unsigned long last;
+    for (i = 0; i < pool->count; i++) {
+        void* p = fn_80168918(pool->data[i]);
+        if (p != 0) {
+            return p;
+        }
     }
-    if (ok) {
-        pool->data[pool->count] = blk;
-        unsigned long c = pool->count + 1;
-        if (c > pool->cap) fn_80168958(pool, c);
+    al = pool->align;
+    rem = 0x10 % al;
+    hdr = ((rem != 0) ? al - rem : 0) + 0x10;
+    size = hdr + pool->perChunk * 0x180;
+    page = VIF_HeapAlloc(lbl_804A807C, size, al);
+    ph = new (page) VIF_PoolHeader_((char*)page + hdr, pool->perChunk);
+    long ok;
+    if (pool->data == 0 || pool->count == pool->cap) {
+        unsigned long want = (pool->cap * 3) / 2 + 4;
+        if (want > pool->cap * 2) {
+            want = pool->cap * 2;
+        }
+        if (want < 4) {
+            want = 4;
+        }
+        ok = fn_80168958(pool, want);
+    } else {
+        ok = 1;
+    }
+    if (ok != 0) {
+        pool->data[pool->count] = ph;
+        c = pool->count + 1;
+        if (c > pool->cap) {
+            fn_80168958(pool, c);
+        }
         pool->count = c;
     }
-    unsigned long last = pool->count - 1;
+    last = pool->count - 1;
     return fn_80168918(pool->data[last]);
 }
+extern "C" void* fn_80168748(unsigned long size) {
+    return VIF_PoolAlloc((DynPool_*)lbl_8054DF60);
+}
+#pragma pop
+
 
 // ---- 80168918: pop the first free item of a block ----
 extern "C" void* fn_80168918(void* p) {
