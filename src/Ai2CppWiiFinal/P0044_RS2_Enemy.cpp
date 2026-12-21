@@ -1711,7 +1711,7 @@ inline vector GM_Normed(vector& a) { vector r; MTH_VecNormalize_C((MTH_tt_Vector
 inline vector GM_Rotated(vector& a, float ang, const vector& ax) { vector r; MTH_VecRotate_C((MTH_tt_Vector3*)&a, ang, (MTH_tt_Vector3*)&ax, (MTH_tt_Vector3*)&r); return r; }
 // _Enemy_Action_GridMove__9RS2_EnemyFv
 #define GM_V(off) (*(vector*)((char*)m_vars + (off)))
-// NONMATCHING: 98.5% saved-register numbering only (this r23 vs r24, loop vars); instructions, stack slots and layout identical. Insensitive to declaration order / variable naming / autoperm
+// NONMATCHING: 98.5% saved-register numbering only (this r23 vs r24, loop vars); instructions, stack slots and layout identical. Insensitive to declaration order / variable naming / autoperm; logic verified
 long RS2_Enemy::_Enemy_Action_GridMove() {
     GRIP* g;
     long n;

@@ -1240,7 +1240,7 @@ void P0040_DCUse(S_DamageContext);
 static void P0040_DCEmit(S_DamageContext* d) { P0040_DCUse(*d); }
 
 // Actor_TakeDamage__14RS2_Enemy_libsF15S_DamageContext
-// NONMATCHING: 95.7% register allocation: crit gets r23 instead of r31 (rotates crit/K/stop/this/dc), spill choice in the inline argument copy
+// NONMATCHING: 95.7% register allocation: crit gets r23 instead of r31 (rotates crit/K/stop/this/dc), spill choice in the inline argument copy; logic verified
 void RS2_Enemy_libs::Actor_TakeDamage(S_DamageContext dc) {
     SCR2CPP_Context ctx(m_scr);
     long stop = 0;

@@ -165,28 +165,27 @@ void RS2_SlowMotionBullet_libs::Init(SCR* scr) {
 }
 
 #pragma dont_inline on
-// NONMATCHING: 96.5% register and stack slot allocation of locals differs
+// NONMATCHING: 99.4% stack slot order of vector locals; logic verified
 long RS2_SlowMotionBullet_libs::UpdateMove(float speed, float rate) {
     SCR_tt_MemoContext_ ctx;
     SCR2CPP_PushContext(ctx, m_scr);
     MTH_tt_Vector3 sight;
     OBJ_SightGet_C(m_obj, &sight);
     float dt = TIME_GetDT_C();
-    vector step(sight.x * (rate * dt), sight.y * (rate * dt), sight.z * (rate * dt));
+    vector step(sight.x * (speed * dt), sight.y * (speed * dt), sight.z * (speed * dt));
     MTH_tt_Vector3 pos;
     OBJ_PosGet_C(m_obj, &pos);
     vector np = (*(vector*)&pos) + step;
     OBJ_PosSet_C(m_obj, &np);
     MTH_tt_Vector3 tgt;
     OBJ_PosGet_C((OBJ*)((void**)m_vars)[1], &tgt);
-    vector off(0.0f, 0.0f, 1.5f);
-    vector t68 = (*(vector*)&tgt) + off;
-    float dt2 = TIME_GetDT_C();
+    vector t68 = (*(vector*)&tgt) + vector(0.0f, 0.0f, 1.5f);
+    rate *= TIME_GetDT_C();
     vector dir(t68.x - np.x, t68.y - np.y, t68.z - np.z);
     MTH_tt_Vector3 nd;
     MTH_VecNormalize_C(&dir, &nd);
     MTH_tt_Vector3 blended;
-    MTH_VecBlend_C(&sight, &nd, speed * dt2, &blended);
+    MTH_VecBlend_C(&sight, &nd, rate, &blended);
     vector up(0.0f, 0.0f, 1.0f);
     OBJ_SightSet_C(m_obj, &blended, &up);
     float d = MTH_VecSqrDistance_C(&np, &t68);

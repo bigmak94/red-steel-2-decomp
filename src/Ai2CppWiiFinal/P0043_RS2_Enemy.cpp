@@ -1200,7 +1200,7 @@ inline long IdIsSet(const object& o) { return (long)o.m_handle != 0; }
 struct IdleView { char pad[0xb4]; void* v; };
 #define IDLV() (((IdleView*)this)->v)
 struct IdleObjH : object { IdleObjH(long h) { m_handle = (void*)h; } };
-// NONMATCHING: 99.6% one missing reload of o10 before the 0x1d50 store. opt_common_subs off is a workaround:
+// NONMATCHING: 99.6% one missing reload of o10 before the 0x1d50 store; logic verified. opt_common_subs off is a workaround:
 // with CSE on our compiler hoists this+0xb4 into r31 (the original does not).
 #pragma push
 #pragma opt_common_subs off
