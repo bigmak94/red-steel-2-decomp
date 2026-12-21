@@ -110,7 +110,7 @@ struct OBJMat { char pad[0x80]; MTH_tt_Vector3 pos; };         // object matrix 
 
 struct OBJ {
     OBJ();
-    static inline __attribute__((always_inline)) void* operator new(unsigned long size);
+    static inline void* operator new(unsigned long size);   // TOOdynpool<OBJ>::po_Alloc (lbl_8054DD94)
     char* mat0;                                             // 0x00 matrix block
     char p04[4];
     OBJHie* hie8;                                           // 0x08
@@ -379,13 +379,26 @@ void OBJ::UpdateWorld(WOR* w) {
 // Loader callback (R4: OBJ::p_Callback_LoadObject): reads one object record from the loader ref, takes a node
 // from the OBJ pool, fills the ability/flags words, the read cursor fields, the modifier list and the matrix.
 struct LOA_tt_Ref { char p0[4]; unsigned long size; OBJ* obj; };    // +4 size, +8 OBJ*
-struct OBJPool {                                        // lbl_8054DD94: block table of OBJ nodes
-    unsigned long** blocks;                             // +0x00
-    unsigned long count;                                // +0x04
-    unsigned long cap;                                  // +0x08
-    unsigned long perBlock;                             // +0x0C entries per block (0x9C bytes each)
-    unsigned long align;                                // +0x10
+template <class T> struct TOOdynpool {
+    struct PoolHeader {
+        unsigned long freeHead;   // 0x00
+        unsigned long capacity;   // 0x04
+        unsigned long used;       // 0x08
+        char* items;              // 0x0C
+        T* po_AllocItem();
+        inline PoolHeader(T* buf, unsigned long cnt);       // builds the free list 0, 1, .., cnt-1, -1
+        static void* operator new(unsigned long, void* p) { return p; }
+        inline bool b_FreeItem(T* p);                       // false when p is not in this page
+    };
+    PoolHeader** pages;       // 0x00
+    unsigned long count;      // 0x04
+    unsigned long capacity;   // 0x08
+    unsigned long perPage;    // 0x0C
+    unsigned long align;      // 0x10
+    inline T* po_Alloc();     // operator new of the pooled class
+    inline void FreeItem(T* p);   // operator delete of the pooled class
 };
+typedef TOOdynpool<OBJ> OBJPool;                        // lbl_8054DD94: OBJ nodes, 0x9C bytes each
 struct OBJHeapHdr { unsigned long slot[8]; long top; unsigned long pool; };   // heap header: +0x20 top, +0x24 pool id
 #define U8AT(p, o) (*(unsigned char*)((char*)(p) + (o)))
 #define U16AT(p, o) (*(unsigned short*)((char*)(p) + (o)))
@@ -394,7 +407,7 @@ struct OBJHeapHdr { unsigned long slot[8]; long top; unsigned long pool; };   //
 
 extern char lbl_804A807C[0x480];                        // engine heap
 extern void* lbl_8054DD80;                              // loader
-extern void* lbl_8054DD94;                              // OBJ pool
+extern OBJPool* lbl_8054DD94;                           // OBJ pool
 extern char ViD_go_Modifiers[];                         // modifier class registry
 extern "C" void* fn_80007368(void* heap);               // heap header (+0x24 = pool id)
 extern "C" void* fn_800400DC(void* heap, unsigned long size, unsigned long pool);
@@ -419,69 +432,90 @@ extern "C" void* memset(void* d, long c, unsigned long n);
 
 struct LoaderEnt { void* data; unsigned long flags; unsigned long key; };   // loader table entry (0xC bytes)
 
-struct OBJPoolBlock {                                   // pool block header, records follow (free list through word 0)
-    unsigned long head;                                 // +0x00 first free record
-    unsigned long count;                                // +0x04
-    unsigned long used;                                 // +0x08
-    char* recs;                                         // +0x0C
-};
-
-// OBJ records (0x9C bytes) come from a block pool; the allocation is inlined into the loader.
-inline __attribute__((always_inline)) void* OBJ::operator new(unsigned long) {
-    OBJPool* pool = (OBJPool*)lbl_8054DD94;
-    for (unsigned long k = 0; k < pool->count; k++) {
-        void* r = fn_8011326C(pool->blocks[k]);
-        if (r != 0) {
-            return r;
-        }
-    }
-    unsigned long al = pool->align;
-    unsigned long rem = 0x10 % al;
-    unsigned long pad = (rem != 0) ? (al - rem) : 0;
-    unsigned long hdr = pad + 0x10;                     // block header, padded to the alignment
-    unsigned long size = hdr + pool->perBlock * 0x9C;
-    OBJPoolBlock* blk = (OBJPoolBlock*)fn_800401B0(lbl_804A807C, size, al, U32AT(fn_80007368(lbl_804A807C), 0x24));
-    if (blk != 0) {
-        unsigned long n = pool->perBlock;
-        char* recs = (char*)blk + hdr;
-        blk->head = 0;
-        blk->count = n;
-        blk->used = 0;
-        if (recs != 0) {
-            blk->recs = recs;
-        } else {
-            blk->recs = (char*)blk + 0x10;
-        }
-        unsigned long m;
-        char* w = blk->recs;
-        for (m = 0; m < n - 1; m++) {
-            *(long*)w = m + 1;
-            w += 0x9C;
-        }
-        *(long*)w = -1;
-    }
-    long grow;
-    if (pool->blocks == 0 || pool->count == pool->cap) {
-        unsigned long nc = ((pool->cap * 3) >> 1) + 4;
-        if (nc > pool->cap * 2) nc = pool->cap * 2;
-        if (nc < 4) nc = 4;
-        grow = fn_8006F374(pool, nc);
+// TOOdynpool<T>::po_Alloc (the pooled class's operator new): an item from the first page with a free one, otherwise
+// a new page (header padded to the pool alignment + perPage items) on the K3D heap, its PoolHeader constructed in
+// place (free list 0, 1, .., n-1, -1) and appended to the page vector (grow x1.5+4, at most x2, at least 4).
+// The original nests inline functions (heap wrapper, PoolHeader constructor in po_Alloc, po_Alloc in operator new);
+// CodeWarrior inlines nested functions with branches/loops only inside an always_inline region, which covers the
+// helpers and their caller. Locals are declared up front in the order the allocator needs; the constructor's
+// first argument is the named local `buf` (an argument held in a named local of po_Alloc gives the original
+// argument registers, r4 = buf / r5 = n). Same text in every unit (math_8025C6F0.cpp form): shared-header material.
+#pragma push
+#pragma always_inline on
+inline void* K3D_HeapAlloc(void* heap, unsigned long size, unsigned long align) {
+    return fn_800401B0(heap, size, align, *(unsigned long*)((char*)fn_80007368(heap) + 0x24));
+}
+template <> inline TOOdynpool<OBJ>::PoolHeader::PoolHeader(OBJ* buf, unsigned long cnt) {
+    unsigned long k;
+    char* it;
+    freeHead = 0;
+    capacity = cnt;
+    used = 0;
+    if (buf != 0) {
+        items = (char*)buf;
     } else {
-        grow = 1;
+        items = (char*)(this + 1);
     }
-    if (grow != 0) {
-        pool->blocks[pool->count] = (unsigned long*)blk;
-        unsigned long c3 = pool->count + 1;
-        if (c3 > pool->cap) {
-            fn_8006F374(pool, c3);
+    it = items;
+    for (k = 0; k < cnt - 1; k++) {
+        *(unsigned long*)it = k + 1;
+        it += 0x9C;
+    }
+    *(long*)it = -1;
+}
+template <> inline OBJ* TOOdynpool<OBJ>::po_Alloc() {
+    unsigned long al;
+    unsigned long hdr;
+    void* page;
+    unsigned long size;
+    unsigned long c;
+    unsigned long i;
+    unsigned long rem;
+    OBJ* buf;
+    PoolHeader* ph;
+    unsigned long last;
+    for (i = 0; i < count; i++) {
+        OBJ* p = (OBJ*)fn_8011326C(pages[i]);
+        if (p != 0) {
+            return p;
         }
-        pool->count = c3;
     }
-    unsigned long last = pool->count - 1;
-    return fn_8011326C(pool->blocks[last]);
+    al = align;
+    rem = 0x10 % al;
+    hdr = ((rem != 0) ? al - rem : 0) + 0x10;
+    size = hdr + perPage * 0x9C;
+    page = K3D_HeapAlloc(lbl_804A807C, size, al);
+    ph = new (page) PoolHeader(buf = (OBJ*)((char*)page + hdr), perPage);
+    long ok;
+    if (pages == 0 || count == capacity) {
+        unsigned long want = (capacity * 3) / 2 + 4;
+        if (want > capacity * 2) {
+            want = capacity * 2;
+        }
+        if (want < 4) {
+            want = 4;
+        }
+        ok = fn_8006F374(this, want);
+    } else {
+        ok = 1;
+    }
+    if (ok != 0) {
+        pages[count] = ph;
+        c = count + 1;
+        if (c > capacity) {
+            fn_8006F374(this, c);
+        }
+        count = c;
+    }
+    last = count - 1;
+    return (OBJ*)fn_8011326C(pages[last]);
+}
+inline void* OBJ::operator new(unsigned long) {
+    return lbl_8054DD94->po_Alloc();
 }
 
-// NONMATCHING: 99.0% saved-register numbering only (ref/obj/pool and the loop offset registers); same instruction stream, logic verified
+// NONMATCHING: 99.9% pool part now exact (nested po_Alloc); only the saved register of the hie-index loop counter j
+// and the modifier count cnt differ (r25 here, r24 in the target); logic verified
 extern "C" void* fn_80113E74(LOA_tt_Ref* ref) {
     unsigned long version;
     OBJ* obj;
@@ -605,6 +639,7 @@ extern "C" void* fn_80113E74(LOA_tt_Ref* ref) {
     U32AT(obj, 0x60) = ref->size;
     return obj;
 }
+#pragma pop
 
 extern "C" long fn_801145C8(OBJ*, unsigned long, void**) {
     return 1;

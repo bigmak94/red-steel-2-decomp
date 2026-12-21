@@ -65,6 +65,25 @@ public:
 struct SKL_Wrap { char p0[4]; SKL_Sub* x4; };
 struct MTH_tt_Box;
 struct SKL_PoolSet { SKL_Pool** p0; unsigned long u4; unsigned long u8; unsigned long uC; unsigned long u10; };
+template <class T> struct TOOdynpool {
+    struct PoolHeader {
+        unsigned long freeHead;   // 0x00
+        unsigned long capacity;   // 0x04
+        unsigned long used;       // 0x08
+        char* items;              // 0x0C
+        T* po_AllocItem();
+        inline PoolHeader(T* buf, unsigned long cnt);       // builds the free list 0, 1, .., cnt-1, -1
+        static void* operator new(unsigned long, void* p) { return p; }
+        inline bool b_FreeItem(T* p);                       // false when p is not in this page
+    };
+    PoolHeader** pages;       // 0x00
+    unsigned long count;      // 0x04
+    unsigned long capacity;   // 0x08
+    unsigned long perPage;    // 0x0C
+    unsigned long align;      // 0x10
+    inline T* po_Alloc();     // operator new of the pooled class
+    inline void FreeItem(T* p);   // operator delete of the pooled class
+};
 
 struct SKL {
     virtual void vdel(long del);         // slot 0x08
@@ -161,7 +180,7 @@ extern "C" void fn_800F8FA0(SKL* s);
 extern "C" void fn_800FA17C(SKL* s, OBJ* o, long a);
 extern "C" char* fn_800FA484(SKL_Pool* p);
 extern "C" long fn_800FA4C4(SKL_Buf* b, unsigned long n);
-extern "C" char* fn_80007368(void* heap, unsigned long a, unsigned long b, unsigned long c);
+extern "C" char* fn_80007368(void* heap);
 extern "C" void* fn_800401B0(void* heap, unsigned long size, unsigned long align, unsigned long off);
 extern "C" void fn_80025230(void* p, void** pp);
 extern "C" void* fn_802656CC(void* p, long flag);
@@ -268,64 +287,91 @@ extern "C" void fn_800FA050(SKL* s, long arg1) {
     }
 }
 
-// Takes a free 0x158-byte record from the pool set (first block with a free record; else a new block is allocated
-// from the engine heap and appended to the set).
-static inline __attribute__((always_inline)) char* K3D_PoolSetAlloc() {
-    SKL_PoolSet* ps;
-    unsigned long hdr, total;
+// TOOdynpool<T>::po_Alloc (the pooled class's operator new): an item from the first page with a free one, otherwise
+// a new page (header padded to the pool alignment + perPage items) on the K3D heap, its PoolHeader constructed in
+// place (free list 0, 1, .., n-1, -1) and appended to the page vector (grow x1.5+4, at most x2, at least 4).
+// The original nests inline functions (heap wrapper, PoolHeader constructor in po_Alloc, po_Alloc in operator new);
+// CodeWarrior inlines nested functions with branches/loops only inside an always_inline region, which covers the
+// helpers and their caller. Locals are declared up front in the order the allocator needs; the constructor's
+// first argument is the named local `buf` (an argument held in a named local of po_Alloc gives the original
+// argument registers, r4 = buf / r5 = n). Same text in every unit (math_8025C6F0.cpp form): shared-header material.
+#pragma push
+#pragma always_inline on
+inline void* K3D_HeapAlloc(void* heap, unsigned long size, unsigned long align) {
+    return fn_800401B0(heap, size, align, *(unsigned long*)((char*)fn_80007368(heap) + 0x24));
+}
+template <> inline TOOdynpool<K3D_ShadowInstance>::PoolHeader::PoolHeader(K3D_ShadowInstance* buf, unsigned long cnt) {
+    unsigned long k;
+    char* it;
+    freeHead = 0;
+    capacity = cnt;
+    used = 0;
+    if (buf != 0) {
+        items = (char*)buf;
+    } else {
+        items = (char*)(this + 1);
+    }
+    it = items;
+    for (k = 0; k < cnt - 1; k++) {
+        *(unsigned long*)it = k + 1;
+        it += 0x158;
+    }
+    *(long*)it = -1;
+}
+template <> inline K3D_ShadowInstance* TOOdynpool<K3D_ShadowInstance>::po_Alloc() {
+    unsigned long al;
+    unsigned long hdr;
+    void* page;
+    unsigned long size;
+    unsigned long c;
     unsigned long i;
-    SKL_Pool* blk;
-    unsigned long a;
-    ps = lbl_8054DE44;
-    for (i = 0; i < ps->u4; i++) {
-        char* got = fn_800FA484(ps->p0[i]);
-        if (got != 0) return got;
-    }
-    a = ps->u10;
-    unsigned long r6 = 0x10 - (0x10 / a) * a;
-    unsigned long d = a - r6;
-    unsigned long mask = (unsigned long)(0 - (r6 != 0));
-    unsigned long pad = d & mask;
-    hdr = pad + 0x10;
-    total = hdr + ps->uC * 0x158;
-    blk = (SKL_Pool*)fn_800401B0(lbl_804A807C, total, a,
-                                           *(unsigned long*)(fn_80007368(lbl_804A807C, pad, mask, r6) + 0x24));
-    if (blk != 0) {
-        unsigned long cnt = ps->uC;
-        blk->head = 0;
-        blk->u4 = cnt;
-        blk->count = 0;
-        char* rec = (char*)blk + hdr;
-        if (rec != 0) blk->base = rec;
-        else blk->base = (char*)blk + 0x10;
-        char* q = blk->base;
-        for (unsigned long k = 0; k < cnt - 1; k++) {
-            *(unsigned long*)q = k + 1;
-            q += 0x158;
+    unsigned long rem;
+    K3D_ShadowInstance* buf;
+    PoolHeader* ph;
+    unsigned long last;
+    for (i = 0; i < count; i++) {
+        K3D_ShadowInstance* p = (K3D_ShadowInstance*)fn_800FA484((SKL_Pool*)pages[i]);
+        if (p != 0) {
+            return p;
         }
-        *(long*)q = -1;
     }
+    al = align;
+    rem = 0x10 % al;
+    hdr = ((rem != 0) ? al - rem : 0) + 0x10;
+    size = hdr + perPage * 0x158;
+    page = K3D_HeapAlloc(lbl_804A807C, size, al);
+    ph = new (page) PoolHeader(buf = (K3D_ShadowInstance*)((char*)page + hdr), perPage);
     long ok;
-    if (ps->p0 == 0 || ps->u4 == ps->u8) {
-        unsigned long nc = ((ps->u8 * 3) >> 1) + 4;
-        if (nc > ps->u8 * 2) nc = ps->u8 * 2;
-        if (nc < 4) nc = 4;
-        ok = fn_800FA4C4((SKL_Buf*)ps, nc);
+    if (pages == 0 || count == capacity) {
+        unsigned long want = (capacity * 3) / 2 + 4;
+        if (want > capacity * 2) {
+            want = capacity * 2;
+        }
+        if (want < 4) {
+            want = 4;
+        }
+        ok = fn_800FA4C4((SKL_Buf*)this, want);
     } else {
         ok = 1;
     }
     if (ok != 0) {
-        ps->p0[ps->u4] = blk;
-        unsigned long n1 = ps->u4 + 1;
-        if (n1 > ps->u8) fn_800FA4C4((SKL_Buf*)ps, n1);
-        ps->u4 = n1;
+        pages[count] = ph;
+        c = count + 1;
+        if (c > capacity) {
+            fn_800FA4C4((SKL_Buf*)this, c);
+        }
+        count = c;
     }
-    return fn_800FA484(*(SKL_Pool**)((char*)ps->p0 + ((ps->u4 - 1) << 2)));
+    last = count - 1;
+    return (K3D_ShadowInstance*)fn_800FA484((SKL_Pool*)pages[last]);
+}
+// K3D_ShadowInstance::operator new: the shadow pool at lbl_8054DE44 (0x158-byte records).
+inline char* K3D_NewShadowInstance() {
+    return (char*)((TOOdynpool<K3D_ShadowInstance>*)lbl_8054DE44)->po_Alloc();
 }
 
 // Shadow attach for one object (its sh1A8 shadow): reuses or allocates the skeleton's shadow from the pool set,
 // then sets or clears the pending bit 0x02000000 on the object shadow and notifies the object (vf17) when asked.
-// NONMATCHING: 99% saved registers of the pool set pointer and the block-allocation temporaries (logic verified)
 extern "C" void fn_800FA17C(SKL* s, OBJ* o, long arg2) {
     K3D_ShadowInstance* sh = o->sh1A8;
     if (sh == 0) return;
@@ -337,7 +383,7 @@ extern "C" void fn_800FA17C(SKL* s, OBJ* o, long arg2) {
             if (cur->c8 == 0 || cur->b_IsMergeable(sh)) r28 = 1;
         } else {
             r28 = 1;
-            char* got = K3D_PoolSetAlloc();
+            char* got = K3D_NewShadowInstance();
             if (got != 0) got = (char*)fn_802656CC(got, 0);
             s->p98 = got;
         }
@@ -353,6 +399,7 @@ extern "C" void fn_800FA17C(SKL* s, OBJ* o, long arg2) {
         if (arg2 != 0) o->vf17(0);
     }
 }
+#pragma pop
 
 extern "C" char* fn_800FA484(SKL_Pool* p) {
     if (p->head == 0xFFFFFFFF) return 0;
@@ -538,61 +585,84 @@ extern "C" void fn_800FAB74() {}
 
 extern "C" void fn_800FAB78() {}
 
-// Deleting destructor of K3D_BasicGraphicInstance: returns the record to its pool (0xB8 records, free list by index),
-// and when the pool empties releases its block (heap free + pool-set removal). Live records of the pool are vdel(-1)ed.
-// NONMATCHING: 99% scratch registers of the pool record pointer and the flag/next-link are swapped (logic verified)
-// operator delete body of K3D_BasicGraphicInstance (inlined into the deleting destructor; its `return` leaves the destructor body)
-static inline __attribute__((always_inline)) void K3D_BGI_Free(void* self) {
-    SKL_PoolSet* ps = lbl_8054DE48;
-    for (unsigned long i = 0; i < ps->u4; i++) {
-        unsigned long hd;
-        SKL_Pool* pl;
-        unsigned long idx;
-        long flag;
-        pl = (SKL_Pool*)ps->p0[i];
-        idx = (unsigned long)((char*)self - pl->base) / 0xB8;
-        if (idx < pl->u4) {
-            hd = pl->head;
-            if (hd == 0xFFFFFFFF || idx < hd) {
-                *(unsigned long*)(pl->base + idx * 0xB8) = hd;
-                pl->head = idx;
-            } else {
-                unsigned long cur = hd;
-                unsigned long nxt = *(unsigned long*)(pl->base + cur * 0xB8);
-                while (nxt != 0xFFFFFFFF && nxt < idx) {
-                    cur = nxt;
-                    nxt = *(unsigned long*)(pl->base + cur * 0xB8);
-                }
-                *(unsigned long*)(pl->base + cur * 0xB8) = idx;
-                *(unsigned long*)(pl->base + idx * 0xB8) = nxt;
-            }
-            flag = 1;
-            pl->count = pl->count - 1;
+// Deleting destructor of K3D_BasicGraphicInstance: returns the record to its pool (lbl_8054DE48, 0xB8 records):
+// K3D_BasicGraphicInstance::operator delete = TOOdynpool<K3D_BasicGraphicInstance>::FreeItem.
+// TOOdynpool<T>::FreeItem (the pool's free, "[TOOdynpool]ERR1002" when the pointer is in no page) calls the page's
+// own free (PoolHeader::b_FreeItem: sorted index free-list insert): two nested inline member functions, inlined only
+// inside an always_inline region (as in TOO_80265660.cpp). Locals are declared up front in the allocator's order.
+#pragma push
+#pragma always_inline on
+template <> inline bool TOOdynpool<K3D_BasicGraphicInstance>::PoolHeader::b_FreeItem(K3D_BasicGraphicInstance* p) {
+    unsigned long head;
+    unsigned long prev;
+    unsigned long cur;
+    unsigned long idx;
+    idx = (unsigned long)((char*)p - items) / 0xB8u;
+    if (idx < capacity) {
+        head = freeHead;
+        if (head == -1UL || idx < head) {
+            *(unsigned long*)(items + idx * 0xB8) = head;
+            freeHead = idx;
         } else {
-            flag = 0;
-        }
-        if (flag != 0) {
-            if (pl->count == 0) {
-                SKL_Pool* p24 = (SKL_Pool*)ps->p0[i];
-                if (p24 != 0 && p24->count != 0) {
-                    unsigned long hd = p24->head;
-                    unsigned long k, o2;
-                    for (k = 0, o2 = 0; k < p24->u4; k++, o2 += 0xB8) {
-                        if (hd == 0xFFFFFFFF || k < hd) {
-                            ((K3D_BasicGraphicInstance*)(p24->base + o2))->vdel(-1);
-                        } else {
-                            hd = *(unsigned long*)(p24->base + hd * 0xB8);
-                        }
-                    }
-                    p24->head = 0;
-                    p24->count = 0;
-                }
-                fn_800403C4(lbl_804A807C, ps->p0[i]);
-                unsigned long last = ps->u4 - 1;
-                if (i != last) memcpy(&ps->p0[i], &ps->p0[last], 4);
-                fn_800F8B4C(ps, ps->u4 - 1);
+            prev = head;
+            cur = *(unsigned long*)(items + head * 0xB8);
+            while (cur != -1UL && cur < idx) {
+                prev = cur;
+                cur = *(unsigned long*)(items + cur * 0xB8);
             }
+            *(unsigned long*)(items + prev * 0xB8) = idx;
+            *(unsigned long*)(items + idx * 0xB8) = cur;
+        }
+        used = used - 1;
+        return true;
+    }
+    return false;
+}
+template <> inline void TOOdynpool<K3D_BasicGraphicInstance>::FreeItem(K3D_BasicGraphicInstance* p) {
+    TOOdynpool<K3D_BasicGraphicInstance>* list;
+    unsigned long i;
+    PoolHeader* pg2;
+    unsigned long fh;
+    unsigned long j;
+    unsigned long off;
+    unsigned long last;
+    PoolHeader* pg;
+    bool freed;
+    i = 0;
+    list = this;
+    while (i < list->count) {
+        pg = list->pages[i];
+        freed = pg->b_FreeItem(p);
+        if (freed) {
+            if (pg->used != 0) {
+                return;
+            }
+            pg2 = list->pages[i];
+            if (pg2 != 0 && pg2->used != 0) {
+                fh = pg2->freeHead;
+                j = 0;
+                off = 0;
+                while (j < pg2->capacity) {
+                    if (fh == -1UL || j < fh) {
+                        ((K3D_BasicGraphicInstance*)(pg2->items + off))->vdel(-1);
+                    } else {
+                        fh = *(unsigned long*)(pg2->items + fh * 0xB8);
+                    }
+                    j++;
+                    off += 0xB8;
+                }
+                pg2->freeHead = 0;
+                pg2->used = 0;
+            }
+            fn_800403C4(lbl_804A807C, list->pages[i]);
+            last = list->count - 1;
+            if (i != last) {
+                memcpy(&list->pages[i], &list->pages[last], 4);
+            }
+            fn_800F8B4C(list, list->count - 1);
             return;
+        } else {
+            i++;
         }
     }
     fn_800068C0(lbl_8044CBB8);
@@ -600,10 +670,14 @@ static inline __attribute__((always_inline)) void K3D_BGI_Free(void* self) {
 extern "C" void* __dt__24K3D_BasicGraphicInstanceFv(void* self, short del) {
     if (self != 0) {
         __dt__19K3D_GraphicInstanceFv(self, 0);
-        if (del > 0) K3D_BGI_Free(self);
+        if (del > 0) {
+            TOOdynpool<K3D_BasicGraphicInstance>* pool = (TOOdynpool<K3D_BasicGraphicInstance>*)lbl_8054DE48;
+            pool->FreeItem((K3D_BasicGraphicInstance*)self);
+        }
     }
     return self;
 }
+#pragma pop
 
 // LOA callback for a skeleton load: reads the skeleton block from the loader cursor, fills the header fields,
 // the box and the per-level bytes; returns the skeleton, or 0 when the load fails.

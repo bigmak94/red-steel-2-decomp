@@ -1188,25 +1188,29 @@ void K3D_veg::SPGRender(K3D_VegUnit* unit)
     fn_80245BF4(*(void**)(lbl_8054E178 + 0x8E0), (SPGRange_*)unit->u0, 0);
 }
 
-// Pool of BV_OOBox pages (TOOdynpool<BV_OOBox>::PoolHeader is one page; BVPool_ is the page vector).
-struct BV_OOBox;
+// Pool of BV_OOBox pages (TOOdynpool<BV_OOBox>::PoolHeader is one page, TOOdynpool<BV_OOBox> the page vector).
+struct BV_OOBox {
+    BV_OOBox();
+    static inline void* operator new(unsigned long);   // TOOdynpool<BV_OOBox>::po_Alloc (lbl_8054DB48)
+};
 template <class T> struct TOOdynpool {
     struct PoolHeader {
         unsigned long freeHead;   // 0x00
-        unsigned long n;          // 0x04
+        unsigned long capacity;   // 0x04
         unsigned long used;       // 0x08
         char* items;              // 0x0C
         T* po_AllocItem();
+        inline PoolHeader(T* buf, unsigned long cnt);       // builds the free list 0, 1, .., cnt-1, -1
+        static void* operator new(unsigned long, void* p) { return p; }
     };
+    PoolHeader** pages;       // 0x00
+    unsigned long count;      // 0x04
+    unsigned long capacity;   // 0x08
+    unsigned long perPage;    // 0x0C
+    unsigned long align;      // 0x10
+    inline T* po_Alloc();     // operator new of the pooled class
 };
-struct BVPool_ {
-    void** data;                  // 0x00
-    unsigned long count;          // 0x04
-    unsigned long max;            // 0x08
-    unsigned long n;              // 0x0C items per new page
-    unsigned long align;          // 0x10
-};
-extern BVPool_* lbl_8054DB48;     // BV_OOBox pool
+extern TOOdynpool<BV_OOBox>* lbl_8054DB48;     // BV_OOBox pool
 extern float lbl_8054F07C;        // 2.0f
 extern float lbl_8054F320;        // 0.1f
 extern float lbl_8054F574;        // 100000.0f
@@ -1220,10 +1224,92 @@ extern "C" void* fn_80007368(void* heap);
 extern "C" void* fn_800401B0(void* heap, unsigned long size, unsigned long align, void* owner);
 extern "C" long fn_800179D0(void* pool, unsigned long n);
 
-// NONMATCHING: 97.7% logic verified; GPR numbering differs (target keeps self in r29, the -1 / loop counter in r30)
+// TOOdynpool<T>::po_Alloc (the pooled class's operator new): an item from the first page with a free one, otherwise
+// a new page (header padded to the pool alignment + perPage items) on the K3D heap, its PoolHeader constructed in
+// place (free list 0, 1, .., n-1, -1) and appended to the page vector (grow x1.5+4, at most x2, at least 4).
+// The original nests inline functions (heap wrapper, PoolHeader constructor in po_Alloc, po_Alloc in operator new);
+// CodeWarrior inlines nested functions with branches/loops only inside an always_inline region, which covers the
+// helpers and their caller. Locals are declared up front in the order the allocator needs; the constructor's
+// first argument is the named local `buf` (an argument held in a named local of po_Alloc gives the original
+// argument registers, r4 = buf / r5 = n). Same text in every unit (math_8025C6F0.cpp form): shared-header material.
+#pragma push
+#pragma always_inline on
+inline void* K3D_HeapAlloc(void* heap, unsigned long size, unsigned long align) {
+    return fn_800401B0(heap, size, align, *(void**)((char*)fn_80007368(heap) + 0x24));
+}
+template <> inline TOOdynpool<BV_OOBox>::PoolHeader::PoolHeader(BV_OOBox* buf, unsigned long cnt) {
+    unsigned long k;
+    char* it;
+    freeHead = 0;
+    capacity = cnt;
+    used = 0;
+    if (buf != 0) {
+        items = (char*)buf;
+    } else {
+        items = (char*)(this + 1);
+    }
+    it = items;
+    for (k = 0; k < cnt - 1; k++) {
+        *(unsigned long*)it = k + 1;
+        it += 0x28;
+    }
+    *(long*)it = -1;
+}
+template <> inline BV_OOBox* TOOdynpool<BV_OOBox>::po_Alloc() {
+    unsigned long al;
+    unsigned long hdr;
+    void* page;
+    unsigned long size;
+    unsigned long c;
+    unsigned long i;
+    unsigned long rem;
+    BV_OOBox* buf;
+    PoolHeader* ph;
+    unsigned long last;
+    for (i = 0; i < count; i++) {
+        BV_OOBox* p = pages[i]->po_AllocItem();
+        if (p != 0) {
+            return p;
+        }
+    }
+    al = align;
+    rem = 0x10 % al;
+    hdr = ((rem != 0) ? al - rem : 0) + 0x10;
+    size = hdr + perPage * 0x28;
+    page = K3D_HeapAlloc(lbl_804A807C, size, al);
+    ph = new (page) PoolHeader(buf = (BV_OOBox*)((char*)page + hdr), perPage);
+    long ok;
+    if (pages == 0 || count == capacity) {
+        unsigned long want = (capacity * 3) / 2 + 4;
+        if (want > capacity * 2) {
+            want = capacity * 2;
+        }
+        if (want < 4) {
+            want = 4;
+        }
+        ok = fn_800179D0(this, want);
+    } else {
+        ok = 1;
+    }
+    if (ok != 0) {
+        pages[count] = ph;
+        c = count + 1;
+        if (c > capacity) {
+            fn_800179D0(this, c);
+        }
+        count = c;
+    }
+    last = count - 1;
+    return pages[last]->po_AllocItem();
+}
+inline void* BV_OOBox::operator new(unsigned long) {
+    return lbl_8054DB48->po_Alloc();
+}
+
 // K3D_veg constructor: base constructors, vtable, default fields and parameters, then one BV_OOBox from the pool.
 extern "C" void* __ct__7K3D_vegFv(K3D_veg* self)
 {
+    BV_OOBox* item;
     __ct__10K3D_visualFv(self);
     *(void**)self = __vt__7K3D_veg;
     __ct__18K3D_VisualInstanceFv(self->vi);
@@ -1254,74 +1340,7 @@ extern "C" void* __ct__7K3D_vegFv(K3D_veg* self)
     self->f284 = 200000.0f;
     memset(self->p29C, 0, 0x24);
 
-    BVPool_* pool = lbl_8054DB48;
-    void* item;
-    for (unsigned long i = 0; i < pool->count; i++) {
-        void* p = ((TOOdynpool<BV_OOBox>::PoolHeader*)pool->data[i])->po_AllocItem();
-        if (p != 0) {
-            item = p;
-            goto found;
-        }
-    }
-    {
-        unsigned long size, hdr, align;
-        align = pool->align;
-        unsigned long rem = 0x10 % align;
-        unsigned long pad = (rem != 0) ? align - rem : 0;
-        hdr = pad + 0x10;
-        size = hdr + pool->n * 0x28;
-        char* page = (char*)fn_800401B0(lbl_804A807C, size, align, *(void**)((char*)fn_80007368(lbl_804A807C) + 0x24));
-        if (page != 0) {
-            TOOdynpool<BV_OOBox>::PoolHeader* ph = (TOOdynpool<BV_OOBox>::PoolHeader*)page;
-            char* items;
-            unsigned long pn = pool->n;
-            ph->freeHead = 0;
-            ph->n = pn;
-            ph->used = 0;
-            items = page + hdr;
-            if (items != 0) {
-                ph->items = items;
-            } else {
-                ph->items = page + 0x10;
-            }
-            char* it = ph->items;
-            unsigned long k;
-            unsigned long cnt = pn - 1;
-            for (k = 0; k < cnt; k++) {
-                *(unsigned long*)it = k + 1;
-                it += 0x28;
-            }
-            *(long*)it = -1;
-        }
-        long ok;
-        if (pool->data == 0 || pool->count == pool->max) {
-            unsigned long mx = pool->max;
-            unsigned long nc = ((mx * 3) >> 1) + 4;
-            if (nc > mx * 2) {
-                nc = mx * 2;
-            }
-            if (nc < 4) {
-                nc = 4;
-            }
-            ok = fn_800179D0(pool, nc);
-        } else {
-            ok = 1;
-        }
-        if (ok != 0) {
-            pool->data[pool->count] = page;
-            unsigned long c = pool->count + 1;
-            if (c > pool->max) {
-                fn_800179D0(pool, c);
-            }
-            pool->count = c;
-        }
-        unsigned long last = pool->count - 1;
-        item = ((TOOdynpool<BV_OOBox>::PoolHeader*)pool->data[last])->po_AllocItem();
-    }
-found:
-    if (item != 0) {
-        item = __ct__8BV_OOBoxFv(item);
-    }
+    item = new BV_OOBox;
     self->bv = (BV_BoundingVolume*)item;
     ((K3D_GraphicInstance*)self->vi)->SetBV((BV_BoundingVolume*)item);
     self->bFA = 1;
@@ -1329,6 +1348,7 @@ found:
     self->u2C4 = 0;
     return self;
 }
+#pragma pop
 
 // K3D_veg destructor (deleting form): restores the vtable, runs the virtual slot 0x24, then the base destructors.
 extern "C" void* __dt__7K3D_vegFv(void* self, short flag)

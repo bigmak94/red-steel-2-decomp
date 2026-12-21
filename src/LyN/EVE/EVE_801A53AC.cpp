@@ -79,8 +79,6 @@ extern "C" void* fn_801A5D38(void** p);
 
 // ---- 801A53AC ----
 
-struct DynPool_ { void** data; unsigned long count; unsigned long cap; unsigned long perChunk; unsigned long align; };
-struct PoolBlk_ { unsigned long link; unsigned long perChunk; unsigned long used; char* items; };
 
 extern "C" void* __ct__12K3D_MeshListFv(void* p);
 extern "C" void* __ct__18K3D_VisualInstanceFv(void* p);
@@ -95,7 +93,25 @@ extern "C" void fn_8021DCF0(void* scene, void* inst);
 extern "C" void RegisterInstanceVisibility__9K3D_SceneFP19K3D_GraphicInstancePCUsUs(void* scene, void* inst, const unsigned short* p, unsigned short f);
 extern "C" void LOA_AddRefToAddress__FPvl(void* p, long n);
 extern "C" void* fn_80168918(void* blk);
-template<class T> struct TOOdynpool { struct PoolHeader { void* po_AllocItem(); }; };
+template <class T> struct TOOdynpool {
+    struct PoolHeader {
+        unsigned long freeHead;   // 0x00
+        unsigned long capacity;   // 0x04
+        unsigned long used;       // 0x08
+        char* items;              // 0x0C
+        T* po_AllocItem();
+        inline PoolHeader(T* buf, unsigned long cnt);       // builds the free list 0, 1, .., cnt-1, -1
+        static void* operator new(unsigned long, void* p) { return p; }
+        inline bool b_FreeItem(T* p);                       // false when p is not in this page
+    };
+    PoolHeader** pages;       // 0x00
+    unsigned long count;      // 0x04
+    unsigned long capacity;   // 0x08
+    unsigned long perPage;    // 0x0C
+    unsigned long align;      // 0x10
+    inline T* po_Alloc();     // operator new of the pooled class
+    inline void FreeItem(T* p);   // operator delete of the pooled class
+};
 struct BV_Infinite;
 extern "C" long fn_80168958(void* pool, unsigned long newcap);
 extern "C" long fn_8001707C(void* pool, unsigned long newcap);
@@ -107,11 +123,163 @@ inline void* K3D_MeshList::operator new(unsigned long size) {
     return fn_800400DC(lbl_804A807C, size, fn_80007368(lbl_804A807C)->pool);
 }
 
-// NONMATCHING: 98.9% register allocation only (this/vis vs the heap-address/zero/index web); logic verified
+// TOOdynpool<T>::po_Alloc (the pooled class's operator new): an item from the first page with a free one, otherwise
+// a new page (header padded to the pool alignment + perPage items) on the K3D heap, its PoolHeader constructed in
+// place (free list 0, 1, .., n-1, -1) and appended to the page vector (grow x1.5+4, at most x2, at least 4).
+// The original nests inline functions (heap wrapper, PoolHeader constructor in po_Alloc, po_Alloc in operator new);
+// CodeWarrior inlines nested functions with branches/loops only inside an always_inline region, which covers the
+// helpers and their caller. Locals are declared up front in the order the allocator needs; the constructor's
+// first argument is the named local `buf` (an argument held in a named local of po_Alloc gives the original
+// argument registers, r4 = buf / r5 = n). Same text in every unit (math_8025C6F0.cpp form): shared-header material.
+#pragma push
+#pragma always_inline on
+inline void* K3D_HeapAlloc(void* heap, unsigned long size, unsigned long align) {
+    return fn_800401B0(heap, size, align, *(unsigned long*)((char*)fn_80007368(heap) + 0x24));
+}
+template <> inline TOOdynpool<K3D_VisualInstance>::PoolHeader::PoolHeader(K3D_VisualInstance* buf, unsigned long cnt) {
+    unsigned long k;
+    char* it;
+    freeHead = 0;
+    capacity = cnt;
+    used = 0;
+    if (buf != 0) {
+        items = (char*)buf;
+    } else {
+        items = (char*)(this + 1);
+    }
+    it = items;
+    for (k = 0; k < cnt - 1; k++) {
+        *(unsigned long*)it = k + 1;
+        it += 0x180;
+    }
+    *(long*)it = -1;
+}
+template <> inline K3D_VisualInstance* TOOdynpool<K3D_VisualInstance>::po_Alloc() {
+    unsigned long al;
+    unsigned long hdr;
+    void* page;
+    unsigned long size;
+    unsigned long c;
+    unsigned long i;
+    unsigned long rem;
+    K3D_VisualInstance* buf;
+    PoolHeader* ph;
+    unsigned long last;
+    for (i = 0; i < count; i++) {
+        K3D_VisualInstance* p = (K3D_VisualInstance*)fn_80168918(pages[i]);
+        if (p != 0) {
+            return p;
+        }
+    }
+    al = align;
+    rem = 0x10 % al;
+    hdr = ((rem != 0) ? al - rem : 0) + 0x10;
+    size = hdr + perPage * 0x180;
+    page = K3D_HeapAlloc(lbl_804A807C, size, al);
+    ph = new (page) PoolHeader(buf = (K3D_VisualInstance*)((char*)page + hdr), perPage);
+    long ok;
+    if (pages == 0 || count == capacity) {
+        unsigned long want = (capacity * 3) / 2 + 4;
+        if (want > capacity * 2) {
+            want = capacity * 2;
+        }
+        if (want < 4) {
+            want = 4;
+        }
+        ok = fn_80168958(this, want);
+    } else {
+        ok = 1;
+    }
+    if (ok != 0) {
+        pages[count] = ph;
+        c = count + 1;
+        if (c > capacity) {
+            fn_80168958(this, c);
+        }
+        count = c;
+    }
+    last = count - 1;
+    return (K3D_VisualInstance*)fn_80168918(pages[last]);
+}
+template <> inline TOOdynpool<BV_Infinite>::PoolHeader::PoolHeader(BV_Infinite* buf, unsigned long cnt) {
+    unsigned long k;
+    char* it;
+    freeHead = 0;
+    capacity = cnt;
+    used = 0;
+    if (buf != 0) {
+        items = (char*)buf;
+    } else {
+        items = (char*)(this + 1);
+    }
+    it = items;
+    for (k = 0; k < cnt - 1; k++) {
+        *(unsigned long*)it = k + 1;
+        it += 0x10;
+    }
+    *(long*)it = -1;
+}
+template <> inline BV_Infinite* TOOdynpool<BV_Infinite>::po_Alloc() {
+    unsigned long al;
+    unsigned long hdr;
+    void* page;
+    unsigned long size;
+    unsigned long c;
+    unsigned long i;
+    unsigned long rem;
+    BV_Infinite* buf;
+    PoolHeader* ph;
+    unsigned long last;
+    for (i = 0; i < count; i++) {
+        BV_Infinite* p = pages[i]->po_AllocItem();
+        if (p != 0) {
+            return p;
+        }
+    }
+    al = align;
+    rem = 0x10 % al;
+    hdr = ((rem != 0) ? al - rem : 0) + 0x10;
+    size = hdr + perPage * 0x10;
+    page = K3D_HeapAlloc(lbl_804A807C, size, al);
+    ph = new (page) PoolHeader(buf = (BV_Infinite*)((char*)page + hdr), perPage);
+    long ok;
+    if (pages == 0 || count == capacity) {
+        unsigned long want = (capacity * 3) / 2 + 4;
+        if (want > capacity * 2) {
+            want = capacity * 2;
+        }
+        if (want < 4) {
+            want = 4;
+        }
+        ok = fn_8001707C(this, want);
+    } else {
+        ok = 1;
+    }
+    if (ok != 0) {
+        pages[count] = ph;
+        c = count + 1;
+        if (c > capacity) {
+            fn_8001707C(this, c);
+        }
+        count = c;
+    }
+    last = count - 1;
+    return pages[last]->po_AllocItem();
+}
+// K3D_VisualInstance::operator new: the visual-instance pool at lbl_8054DF60.
+inline void* K3D_NewVisualInstance() {
+    return ((TOOdynpool<K3D_VisualInstance>*)lbl_8054DF60)->po_Alloc();
+}
+// BV_Infinite::operator new: the pool at lbl_8054DB40.
+inline void* K3D_NewBVInfinite() {
+    return ((TOOdynpool<BV_Infinite>*)lbl_8054DB40)->po_Alloc();
+}
+
+// NONMATCHING: 99.6% register numbering only: in the K3D_VisualInstance pool allocation the page-scan index / size /
+// count share r26 and align r25, hdr r27 in the target (r25 / r27 / r26 here); local orders tried; logic verified
 void VIF::MeshList_Create(VIF_tt_Visual_* vis, unsigned long n) {
     void* item;
     void* bvItem;
-    DynPool_* pool;
     if (vis->list != 0) return;
     vis->list = new K3D_MeshList;
     Init__12K3D_MeshListFUlQ212K3D_MeshList19eInstanceColorUsageUlUl(vis->list, n, 0, 0, 1);
@@ -121,71 +289,7 @@ void VIF::MeshList_Create(VIF_tt_Visual_* vis, unsigned long n) {
     l->unk34 = x;
     l->vf6();
 
-    // ---- inlined TOOdynpool<K3D_VisualInstance>::po_AllocItem (pages of 0x180-byte items) ----
-    {
-        pool = (DynPool_*)lbl_8054DF60;
-        unsigned long k;
-        for (k = 0; k < pool->count; k++) {
-            void* it = fn_80168918(pool->data[k]);
-            if (it != 0) {
-                item = it;
-                goto got1;
-            }
-        }
-        {
-            unsigned long align = pool->align;
-            unsigned long rem = 0x10 % align;
-            unsigned long pad = (rem != 0) ? align - rem : 0;
-            unsigned long hdr = pad + 0x10;
-            unsigned long size = hdr + pool->perChunk * 0x180;
-            char* page = (char*)fn_800401B0(lbl_804A807C, size, align, fn_80007368(lbl_804A807C)->pool);
-            if (page != 0) {
-                PoolBlk_* ph = (PoolBlk_*)page;
-                char* items;
-                unsigned long cnt = pool->perChunk;
-                ph->link = 0;
-                ph->perChunk = cnt;
-                ph->used = 0;
-                items = page + hdr;
-                if (items != 0) {
-                    ph->items = items;
-                } else {
-                    ph->items = page + 0x10;
-                }
-                char* it = ph->items;
-                for (unsigned long j = 0; j < cnt - 1; j++) {
-                    *(unsigned long*)it = j + 1;
-                    it += 0x180;
-                }
-                *(long*)it = -1;
-            }
-            long ok;
-            if (pool->data == 0 || pool->count == pool->cap) {
-                unsigned long mx = pool->cap;
-                unsigned long nc = ((mx * 3) >> 1) + 4;
-                if (nc > mx * 2) {
-                    nc = mx * 2;
-                }
-                if (nc < 4) {
-                    nc = 4;
-                }
-                ok = fn_80168958(pool, nc);
-            } else {
-                ok = 1;
-            }
-            if (ok != 0) {
-                pool->data[pool->count] = page;
-                unsigned long c = pool->count + 1;
-                if (c > pool->cap) {
-                    fn_80168958(pool, c);
-                }
-                pool->count = c;
-            }
-            unsigned long last = pool->count - 1;
-            item = fn_80168918(pool->data[last]);
-        }
-    got1:;
-    }
+    item = K3D_NewVisualInstance();
     if (item) item = __ct__18K3D_VisualInstanceFv(item);
     vis->inst = (K3D_VisualInstance*)item;
 
@@ -201,71 +305,7 @@ void VIF::MeshList_Create(VIF_tt_Visual_* vis, unsigned long n) {
         LOA_AddRefToAddress__FPvl(*(void**)((char*)vis->inst + 0xc0), 1);
     }
 
-    // ---- inlined TOOdynpool<BV_Infinite>::po_AllocItem (pages of 0x10-byte items) ----
-    {
-        pool = (DynPool_*)lbl_8054DB40;
-        unsigned long k;
-        for (k = 0; k < pool->count; k++) {
-            void* it = ((TOOdynpool<BV_Infinite>::PoolHeader*)pool->data[k])->po_AllocItem();
-            if (it != 0) {
-                bvItem = it;
-                goto got2;
-            }
-        }
-        {
-            unsigned long align = pool->align;
-            unsigned long rem = 0x10 % align;
-            unsigned long pad = (rem != 0) ? align - rem : 0;
-            unsigned long hdr = pad + 0x10;
-            unsigned long size = hdr + pool->perChunk * 0x10;
-            char* page = (char*)fn_800401B0(lbl_804A807C, size, align, fn_80007368(lbl_804A807C)->pool);
-            if (page != 0) {
-                PoolBlk_* ph = (PoolBlk_*)page;
-                char* items;
-                unsigned long cnt = pool->perChunk;
-                ph->link = 0;
-                ph->perChunk = cnt;
-                ph->used = 0;
-                items = page + hdr;
-                if (items != 0) {
-                    ph->items = items;
-                } else {
-                    ph->items = page + 0x10;
-                }
-                char* it = ph->items;
-                for (unsigned long j = 0; j < cnt - 1; j++) {
-                    *(unsigned long*)it = j + 1;
-                    it += 0x10;
-                }
-                *(long*)it = -1;
-            }
-            long ok;
-            if (pool->data == 0 || pool->count == pool->cap) {
-                unsigned long mx = pool->cap;
-                unsigned long nc = ((mx * 3) >> 1) + 4;
-                if (nc > mx * 2) {
-                    nc = mx * 2;
-                }
-                if (nc < 4) {
-                    nc = 4;
-                }
-                ok = fn_8001707C(pool, nc);
-            } else {
-                ok = 1;
-            }
-            if (ok != 0) {
-                pool->data[pool->count] = page;
-                unsigned long c = pool->count + 1;
-                if (c > pool->cap) {
-                    fn_8001707C(pool, c);
-                }
-                pool->count = c;
-            }
-            unsigned long last = pool->count - 1;
-            bvItem = ((TOOdynpool<BV_Infinite>::PoolHeader*)pool->data[last])->po_AllocItem();
-        }
-    got2:;
-    }
+    bvItem = K3D_NewBVInfinite();
     void* bv = bvItem;
     if (bvItem) bv = __ct__11BV_InfiniteFv(bvItem);
     SetBV__19K3D_GraphicInstanceFP17BV_BoundingVolume(vis->inst, bv);
@@ -287,6 +327,7 @@ void VIF::MeshList_Create(VIF_tt_Visual_* vis, unsigned long n) {
         RegisterInstanceVisibility__9K3D_SceneFP19K3D_GraphicInstancePCUsUs(*(void**)((char*)lbl_8054E090 + 0x10), vis->inst, (const unsigned short*)((char*)src18 + 0x64), (unsigned short)*((unsigned char*)((char*)src18 + 0x74)));
     }
 }
+#pragma pop
 
 // ---- 801A5950 ----
 void VIF::MeshList_AdaptSize(VIF_tt_Visual_* vis, unsigned long n) {

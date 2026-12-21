@@ -1673,11 +1673,109 @@ extern "C" void* fn_80168918(void* blk);
 extern "C" long fn_80168958(void* pool, unsigned long newcap);
 extern "C" void* fn_800401B0(void* heap, unsigned long size, unsigned long align, void* pool);
 extern "C" void Init__12K3D_MeshListFUlQ212K3D_MeshList19eInstanceColorUsageUlUl(void* list, unsigned long n, long usage, unsigned long a, unsigned long b);
-struct DynPool_ { void** data; unsigned long count; unsigned long cap; unsigned long perChunk; unsigned long align; };
-struct PoolBlk_ { unsigned long link; unsigned long perChunk; unsigned long used; char* items; };
-extern void* lbl_8054DF60;                  // K3D_VisualInstance pool (DynPool_)
+template <class T> struct TOOdynpool {
+    struct PoolHeader {
+        unsigned long freeHead;   // 0x00
+        unsigned long capacity;   // 0x04
+        unsigned long used;       // 0x08
+        char* items;              // 0x0C
+        T* po_AllocItem();
+        inline PoolHeader(T* buf, unsigned long cnt);       // builds the free list 0, 1, .., cnt-1, -1
+        static void* operator new(unsigned long, void* p) { return p; }
+        inline bool b_FreeItem(T* p);                       // false when p is not in this page
+    };
+    PoolHeader** pages;       // 0x00
+    unsigned long count;      // 0x04
+    unsigned long capacity;   // 0x08
+    unsigned long perPage;    // 0x0C
+    unsigned long align;      // 0x10
+    inline T* po_Alloc();     // operator new of the pooled class
+    inline void FreeItem(T* p);   // operator delete of the pooled class
+};
+extern void* lbl_8054DF60;                  // K3D_VisualInstance pool (TOOdynpool<K3D_VisualInstance>, 0x180-byte items)
+// TOOdynpool<T>::po_Alloc (the pooled class's operator new): an item from the first page with a free one, otherwise
+// a new page (header padded to the pool alignment + perPage items) on the K3D heap, its PoolHeader constructed in
+// place (free list 0, 1, .., n-1, -1) and appended to the page vector (grow x1.5+4, at most x2, at least 4).
+// The original nests inline functions (heap wrapper, PoolHeader constructor in po_Alloc, po_Alloc in operator new);
+// CodeWarrior inlines nested functions with branches/loops only inside an always_inline region, which covers the
+// helpers and their caller. Locals are declared up front in the order the allocator needs; the constructor's
+// first argument is the named local `buf` (an argument held in a named local of po_Alloc gives the original
+// argument registers, r4 = buf / r5 = n). Same text in every unit (math_8025C6F0.cpp form): shared-header material.
+#pragma push
+#pragma always_inline on
+inline void* K3D_HeapAlloc(void* heap, unsigned long size, unsigned long align) {
+    return fn_800401B0(heap, size, align, *(void**)((char*)fn_80007368(heap) + 0x24));
+}
+template <> inline TOOdynpool<K3D_VisualInstance>::PoolHeader::PoolHeader(K3D_VisualInstance* buf, unsigned long cnt) {
+    unsigned long k;
+    char* it;
+    freeHead = 0;
+    capacity = cnt;
+    used = 0;
+    if (buf != 0) {
+        items = (char*)buf;
+    } else {
+        items = (char*)(this + 1);
+    }
+    it = items;
+    for (k = 0; k < cnt - 1; k++) {
+        *(unsigned long*)it = k + 1;
+        it += 0x180;
+    }
+    *(long*)it = -1;
+}
+template <> inline K3D_VisualInstance* TOOdynpool<K3D_VisualInstance>::po_Alloc() {
+    unsigned long al;
+    unsigned long hdr;
+    void* page;
+    unsigned long size;
+    unsigned long c;
+    unsigned long i;
+    unsigned long rem;
+    K3D_VisualInstance* buf;
+    PoolHeader* ph;
+    unsigned long last;
+    for (i = 0; i < count; i++) {
+        K3D_VisualInstance* p = (K3D_VisualInstance*)fn_80168918(pages[i]);
+        if (p != 0) {
+            return p;
+        }
+    }
+    al = align;
+    rem = 0x10 % al;
+    hdr = ((rem != 0) ? al - rem : 0) + 0x10;
+    size = hdr + perPage * 0x180;
+    page = K3D_HeapAlloc(lbl_804A807C, size, al);
+    ph = new (page) PoolHeader(buf = (K3D_VisualInstance*)((char*)page + hdr), perPage);
+    long ok;
+    if (pages == 0 || count == capacity) {
+        unsigned long want = (capacity * 3) / 2 + 4;
+        if (want > capacity * 2) {
+            want = capacity * 2;
+        }
+        if (want < 4) {
+            want = 4;
+        }
+        ok = fn_80168958(this, want);
+    } else {
+        ok = 1;
+    }
+    if (ok != 0) {
+        pages[count] = ph;
+        c = count + 1;
+        if (c > capacity) {
+            fn_80168958(this, c);
+        }
+        count = c;
+    }
+    last = count - 1;
+    return (K3D_VisualInstance*)fn_80168918(pages[last]);
+}
+// K3D_VisualInstance::operator new: the visual-instance pool at lbl_8054DF60.
+inline void* K3D_NewVisualInstance() {
+    return ((TOOdynpool<K3D_VisualInstance>*)lbl_8054DF60)->po_Alloc();
+}
 
-// NONMATCHING: 99.2% saved-register numbering of the inlined pool allocator: this is r30 (target r29) against the loop offset / heap base / page (logic verified)
 // ---- 0x801A2460: CheckGeomVisualInstance()
 void PAR_subsystem::CheckGeomVisualInstance() {
     if (!(cfg214 != 0 && cfg214->src14 != 0) || (cfg214 != 0 && cfg214->f54 != 2 && p3F8 != 0)) {
@@ -1706,73 +1804,7 @@ void PAR_subsystem::CheckGeomVisualInstance() {
         list->unk34 = x;
         list->vf6();
         if (p3F8 == 0) {
-            // inlined TOOdynpool<K3D_VisualInstance>::po_AllocItem (pages of 0x180-byte items)
-            DynPool_* pool = (DynPool_*)lbl_8054DF60;
-            void* item = 0;
-            unsigned long k;
-            for (k = 0; k < pool->count; k++) {
-                void* it = fn_80168918(pool->data[k]);
-                if (it != 0) {
-                    item = it;
-                    goto got1;
-                }
-            }
-            {
-                unsigned long c;
-                unsigned long size;
-                unsigned long hdr;
-                unsigned long align = pool->align;
-                unsigned long rem = 0x10 % align;
-                unsigned long pad = (rem != 0) ? align - rem : 0;
-                hdr = pad + 0x10;
-                size = hdr + pool->perChunk * 0x180;
-                char* page = (char*)fn_800401B0(lbl_804A807C, size, align, *(void**)(fn_80007368(lbl_804A807C) + 0x24));
-                if (page != 0) {
-                    PoolBlk_* ph = (PoolBlk_*)page;
-                    char* items;
-                    unsigned long cnt = pool->perChunk;
-                    ph->link = 0;
-                    ph->perChunk = cnt;
-                    ph->used = 0;
-                    items = page + hdr;
-                    if (items != 0) {
-                        ph->items = items;
-                    } else {
-                        ph->items = page + 0x10;
-                    }
-                    char* it = ph->items;
-                    for (unsigned long j = 0; j < cnt - 1; j++) {
-                        *(unsigned long*)it = j + 1;
-                        it += 0x180;
-                    }
-                    *(long*)it = -1;
-                }
-                long ok;
-                if (pool->data == 0 || pool->count == pool->cap) {
-                    unsigned long mx = pool->cap;
-                    unsigned long nc = ((mx * 3) >> 1) + 4;
-                    if (nc > mx * 2) {
-                        nc = mx * 2;
-                    }
-                    if (nc < 4) {
-                        nc = 4;
-                    }
-                    ok = fn_80168958(pool, nc);
-                } else {
-                    ok = 1;
-                }
-                if (ok != 0) {
-                    pool->data[pool->count] = page;
-                    c = pool->count + 1;
-                    if (c > pool->cap) {
-                        fn_80168958(pool, c);
-                    }
-                    pool->count = c;
-                }
-                unsigned long last = pool->count - 1;
-                item = fn_80168918(pool->data[last]);
-            }
-        got1:
+            void* item = K3D_NewVisualInstance();
             if (item != 0) {
                 item = __ct__18K3D_VisualInstanceFv(item);
             }
@@ -1790,6 +1822,7 @@ void PAR_subsystem::CheckGeomVisualInstance() {
         ((K3D_GraphicInstance*)p3F8)->p10 = p1C0->vf17(0, cfg214->w00);
     }
 }
+#pragma pop
 
 // ---- 0x801A2864: __dt__12K3D_MeshListFv (deleting destructor)
 extern "C" void fn_8022A8A8(void* p);
