@@ -67,7 +67,7 @@ extern "C" unsigned long fn_80076DE4(void* universe, void* table, unsigned short
 extern "C" unsigned long fn_8013ED3C(COB* self, COB_tt_Layer* layer, unsigned short a5, unsigned short a6,
                                      unsigned long a7, unsigned long old, float f);
 extern "C" void fn_801586EC(COB* self, long layer, unsigned short idx);
-extern "C" long fn_80145844(COB* o, MTH_tt_Vector3* p, float f, void* b, MTH_tt_Vector3* a);
+extern "C" long fn_80145844(COB* o, MTH_tt_Vector3* p, void* b, MTH_tt_Vector3* a, float f);
 extern "C" void fn_80010CE0(MTH_tt_Vector3* out, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
 extern "C" void fn_80015FD4(MTH_tt_Vector3* out, const MTH_tt_Vector3* v, float s);
 extern "C" float fn_8001B77C(MTH_tt_Vector3* v);
@@ -298,7 +298,7 @@ extern "C" char* fn_8015A14C(char* pc) {
     MTH_TrMatrixInvert(&inv, (const MTH_tt_TrMatrix*)fn_8006D108(o->desc18, 1, 1));
     MTH_Matrix44Vec3Transform(&p, (const MTH_tt_Matrix44*)&inv, c);
     MTH_Vec3AddEqual(&p, &inv.t);
-    fn_8007E434(fn_80145844(o, &p, f, b, a));
+    fn_8007E434(fn_80145844(o, &p, b, a, f));
     return pc + 4;
 }
 

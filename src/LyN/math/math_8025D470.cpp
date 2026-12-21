@@ -40,7 +40,7 @@ extern "C" void* fn_800404E8(void* heap, void* p, unsigned long size);
 extern "C" void fn_800403C4(void* heap, void* p);
 // K3D heap free for every delete (the deleting destructor calls this).
 inline void operator delete(void* p) { fn_800403C4(lbl_804A807C, p); }
-extern "C" int fn_80031E0C();
+extern "C" int fn_80031E0C(void* ptr);
 extern "C" void* fn_800B8378(unsigned long size);
 extern "C" void* __ct__8BV_OOBoxFv(void* p);
 extern "C" void* fn_8022A7F8(void* p);
@@ -302,7 +302,7 @@ void K3D_MeshList::ReleaseContent() {
 
 // K3D_MeshList::Destroy
 void K3D_MeshList::Destroy() {
-    if (fn_80031E0C()) {
+    if (fn_80031E0C(this)) {
         ReleaseContent();
         bv14->Release();
         if (this) vf0(1);
@@ -734,7 +734,7 @@ void K3D_PARticule::ReleaseContent() {
 
 // K3D_PARticule::Destroy
 void K3D_PARticule::Destroy() {
-    if (fn_80031E0C()) {
+    if (fn_80031E0C(this)) {
         ReleaseContent();
         delete this;
     }

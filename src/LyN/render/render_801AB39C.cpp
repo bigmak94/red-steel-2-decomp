@@ -20,7 +20,7 @@ extern "C" void* fn_8001CBD8(void* heap, unsigned long size);
 extern "C" void fn_800403C4(void* heap, void* p);
 extern "C" void* fn_800404E8(void* heap, void* p, unsigned long size);
 extern "C" void fn_80031C30(void* a, void* b);
-extern "C" void fn_80120F5C();
+extern "C" void fn_80120F5C(void* self, long flag);
 extern "C" void fn_80120F20(void* o);
 extern "C" void fn_8012107C(void* a, void* b, void* c, void* d);
 extern "C" float fn_802A2B3C(void* p);          // view: get float at +0x84
@@ -62,7 +62,7 @@ struct RND_Del { virtual void Dtor(long flag); };
 
 extern "C" void fn_801AB39C(void* a, void* b, long flag) {
     if (flag == 0) {
-        fn_80120F5C();
+        fn_80120F5C(a, (long)b);
         if (b && a) {
             ((RND_Del*)a)->Dtor(1);
         }

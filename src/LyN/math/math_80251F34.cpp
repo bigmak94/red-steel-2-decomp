@@ -25,7 +25,7 @@ extern "C" void* fn_80007368(void* heap);                                 // hea
 extern "C" void* fn_8001CBD8(void* heap, unsigned long size);
 extern "C" void* memcpy(void* d, const void* s, unsigned long n);
 extern "C" void* memset(void* p, int c, unsigned long n);
-extern "C" long fn_80031E0C();
+extern "C" long fn_80031E0C(void* ptr);
 extern "C" void fn_802A14F4(void* octree);
 extern "C" void __dt__20K3D_geometric_OctreeFv(void* octree, long flag);
 extern "C" void fn_80264408(void* self);
@@ -882,7 +882,7 @@ void K3D_geometric::DestroyContent(K3D_geometric* g) {
 
 // ---- K3D_geometric::Destroy (0x80253468, 92 bytes) ----
 void K3D_geometric::Destroy() {
-    if (fn_80031E0C()) {
+    if (fn_80031E0C(this)) {
         DestroyContent(this);
         delete this;
     }

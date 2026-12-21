@@ -389,7 +389,11 @@ extern "C" float fGetfVolFromiVol__4SLibFl(long iv);
 extern "C" long iGetiVolFromfVol__4SLibFf(float v);
 extern "C" void RqState__13SLib_instanceFQ213SLib_instance16te_InstanceState(char* self, long state);
 extern "C" void fn_801C50C4(char* self, char* slib);
+#ifdef RS2_NATIVE
+extern "C" void fn_801CAD44(void* routing, char* rec, unsigned long flags, float vol);
+#else   // same registers on PowerPC; this order gives the original load order
 extern "C" void fn_801CAD44(void* routing, char* rec, float vol, unsigned long flags);
+#endif
 
 // Per-frame update of a mic instance: fade state machine (0 fade-in, 1 hold, 2 fade-out, 3 release) driven by
 // the mic's curves, then the volume is pushed to every record of the mic through the routing object.
@@ -460,7 +464,11 @@ extern "C" void UpdateCurrData__17SLib_mic_instanceFPC4SLib(char* self, char* sl
     }
     if (ret) {
         for (i = 0, off = 0; i < *(long*)(sm + 0x10); i++, off += 0x20) {
+#ifdef RS2_NATIVE
+            fn_801CAD44(*(void**)(slib + 0xA3C), *(char**)(sm + 0x14) + off, *(unsigned long*)(sm + 0x18), *(float*)(self + 0x238));
+#else
             fn_801CAD44(*(void**)(slib + 0xA3C), *(char**)(sm + 0x14) + off, *(float*)(self + 0x238), *(unsigned long*)(sm + 0x18));
+#endif
         }
     }
 }

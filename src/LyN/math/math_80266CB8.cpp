@@ -188,7 +188,7 @@ struct K3D_VisualInstance {
 extern "C" void fn_8022F37C(void* obj);
 extern "C" void fn_800403C4(void* heap, void* p);
 extern "C" void GXLoadLightObjImm(void* obj, unsigned long mask);
-extern "C" void fn_8026954C();
+extern "C" void fn_8026954C(void* k3d);
 extern "C" void fn_80010CE0(MTH_tt_Vector3* out, void* m, MTH_tt_Vector3* v);
 extern "C" void fn_800BAF3C(void* p);
 extern "C" void fn_80033584(void* out, void* in);
@@ -760,8 +760,8 @@ void ApplyHWLight() {
 }
 
 // 0x80267E68 (unnamed)
-extern "C" void fn_80267E68() {
-    fn_8026954C();
+extern "C" void fn_80267E68(void* k3d) {   // callers hold lbl_8054E178 in r3
+    fn_8026954C(k3d);
     ApplyHWLight();
 }
 

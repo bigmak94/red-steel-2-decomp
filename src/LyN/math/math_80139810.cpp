@@ -144,9 +144,9 @@ extern "C" void* fn_802CC540(long a);
 extern "C" void* fn_800400DC(void* heap, unsigned long size, unsigned long flags);
 extern "C" void fn_800403C4(void* heap, void* p);
 extern "C" void* fn_80025A9C(void* p, unsigned long a, unsigned long zero);
-extern "C" void fn_80025B18(void* p);
+extern "C" void* fn_80025B18(void* p, unsigned long key, void* payload);
 extern "C" char* fn_8006D108(void* desc, long a, long b);
-extern "C" unsigned long fn_80036ED0();
+extern "C" unsigned long fn_80036ED0(char* m);
 void LOA_AddRefToAddress(void* p, long n);
 extern "C" void* memcpy(void* d, const void* s, unsigned long n);
 extern char lbl_804A807C[0x480];                 // K3D heap
@@ -319,8 +319,8 @@ void COB::DirtyPos() {
 }
 
 // fn_80139D84: the sub-table of this COB is released with the 0x7C sub-table helper (tail call).
-extern "C" void fn_80139D84(COB* self) {
-    fn_80025B18(&self->sub7c);
+extern "C" void* fn_80139D84(COB* self, unsigned long key, void* payload) {
+    return fn_80025B18(&self->sub7c, key, payload);
 }
 
 // fn_80139D8C: copies the 0x8C-byte record of the sub-table into out; returns 1 when a record exists.
@@ -430,8 +430,7 @@ void COB::ABBoxCoords() {
     if (shape == 0 && l60 == 0) return;
     MTH_tt_Box boxA, boxB, boxC, boxD;
     MTH_tt_Box* r30 = 0;
-    fn_8006D108(obj, 1, 1);
-    unsigned long r29 = fn_80036ED0();
+    unsigned long r29 = fn_80036ED0(fn_8006D108(obj, 1, 1));
     if (shape) {
         K3D_BoxProvider* sub = *(K3D_BoxProvider**)((char*)shape + 0x14);
         sub->GetBox(&boxA);

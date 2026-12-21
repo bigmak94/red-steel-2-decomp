@@ -48,7 +48,7 @@ extern char __vt__13K3D_PARticule[];
 #define R_PV(off) (*(void**)(lbl_8054E178 + (off)))
 #define PH_CURVE(p, off) (*(MTH_tt_Curve**)((char*)(p) + (off)))
 
-extern "C" int fn_80031E0C();
+extern "C" int fn_80031E0C(void* ptr);
 extern "C" void fn_800403C4(void* heap, void* p);
 extern "C" void* fn_800404E8(void* heap, void* p, unsigned long size);
 extern "C" void fn_8022A8A8(void* p);
@@ -526,7 +526,7 @@ void K3D_PArticleModel::DestroyPhaseContent(PAR_tt_Phase* ph) {
 
 // K3D_PArticleModel::Destroy
 void K3D_PArticleModel::Destroy(unsigned long del) {
-    if (fn_80031E0C()) {
+    if (fn_80031E0C(this)) {
         ClearParticleModel();
         if (del && this) fn_800403C4(lbl_804A807C, this);
     }

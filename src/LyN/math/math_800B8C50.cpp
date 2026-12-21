@@ -100,7 +100,7 @@ extern char lbl_804A807C[0x480];           // heap manager
 extern void* lbl_8054DD84;                 // universe (ViD singleton)
 
 extern "C" void fn_80120F20(void* self);                                   // base constructor
-extern "C" void fn_80120F5C(void* self);                                   // base destroy
+extern "C" void fn_80120F5C(void* self, unsigned long flag);                // base destroy
 extern "C" void fn_8012107C(void* self, void* o, void* dst, unsigned long flags);
 extern "C" void fn_801210A4(void* self);
 extern "C" void fn_80193D5C(void* list, void* elem, long flag);
@@ -182,7 +182,7 @@ LIP* LIP::po_GetNewInstance(OBJ* owner, MDF* mdf) {
 
 void LIP::Destroy(unsigned long a, unsigned long b) {
     if (b == 0) {
-        fn_80120F5C(this);
+        fn_80120F5C(this, a);
         if (f24 != 0) {
             fn_80193D5C(&f28, f24, 1);
             fn_80193BA8(f24);

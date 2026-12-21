@@ -217,14 +217,14 @@ extern "C" void fn_80024D1C(void* lock);
 extern "C" void fn_80024D20(void* lock);
 extern "C" void fn_80024D24(void* lock);
 extern "C" unsigned long fn_80024D34();
-extern "C" void fn_801D2914(void* w, void* a, unsigned long b, unsigned long c);
-extern "C" void fn_801D2788(void* w, void* a, unsigned long b, unsigned long c);
+extern "C" unsigned long fn_801D2914(void* w, void* a, unsigned long b, unsigned long c);
+extern "C" unsigned long fn_801D2788(void* w, void* a, unsigned long b, unsigned long c);
 extern void SLib_pcmDemuxChannel(short* a, short* b, unsigned long c, unsigned long d, unsigned long e);
 extern void SLib_pcmMux(short* a, unsigned long b, short* c, unsigned long d, unsigned long e);
 
 class SLib_io_file {
 public:
-    void uReadAsyncWait(void* p, unsigned long a, unsigned long b);
+    unsigned long uReadAsyncWait(void* p, unsigned long a, unsigned long b);
 };
 
 class SLib_codec {
@@ -316,7 +316,7 @@ void SLib_codec::Mux(unsigned char* a, unsigned long b, unsigned char* c) {
 }
 
 // Read dispatch on the codec flags: bit 4 -> fn_801D2914, bit 2 -> async wait, else fn_801D2788.
-extern "C" void fn_801BCE94(SLib_codec* self, void* a, unsigned long b, unsigned long c) {
+extern "C" unsigned long fn_801BCE94(SLib_codec* self, void* a, unsigned long b, unsigned long c) {
     unsigned long f = self->flags;
     if (f & 4) return fn_801D2914(self->wave, a, b, c);
     if (f & 2) return ((SLib_io_file*)self->wave)->uReadAsyncWait(a, b, c);

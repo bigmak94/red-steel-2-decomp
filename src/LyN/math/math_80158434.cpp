@@ -35,12 +35,12 @@ extern "C" void* fn_8001CBD8(void* heap, unsigned long size);
 extern "C" void fn_800403C4(void* heap, void* p);
 extern "C" unsigned long fn_80076DE4(void* universe, void* table, unsigned short type, unsigned long index);
 extern "C" void fn_80148E8C(COB* self, void* layer, unsigned short idx, unsigned short cc, void* out,
-                            long count, void* buf, void* f10, unsigned long old, float f);
-extern "C" void fn_80140014(COB* self, COB_tt_Layer* layer, unsigned long idx);
+                            long count, void* buf, void* f10, float f, unsigned long old);
+extern "C" void fn_80140014(COB* self, COB_tt_Layer* layer, unsigned long idx, MTH_tt_Vector3* a, MTH_tt_Vector3* b);
 extern "C" void fn_80150274(COB* self, COB_tt_Layer* layer, unsigned short idx, unsigned long a, unsigned long b);
 extern "C" void fn_801477F4(unsigned short id);
 extern "C" long fn_801459BC(long a, void* b);
-extern "C" long fn_80145A40(long a0, float f, long a1, void* a2, void* a3, void* a4, void* a5, void* a6);
+extern "C" long fn_80145A40(long a0, long a1, void* a2, void* a3, void* a4, void* a5, void* a6, float f);
 extern "C" long fn_80145F30(long a, long b, void* c);
 void MTH_TrMatrixInvert(MTH_tt_TrMatrix* out, const MTH_tt_TrMatrix* in);
 void MTH_Matrix44Vec3Transform(MTH_tt_Vector3* out, const MTH_tt_Matrix44* m, const MTH_tt_Vector3* in);
@@ -103,7 +103,7 @@ extern "C" void fn_80158468(COB* self, long a1, void* layer, long a3, MTH_tt_Vec
     }
     v10 = v18;
 
-    fn_80148E8C(self, layer, (unsigned short)a1, (unsigned short)a3, &v10, count, buf, f10, old, f);
+    fn_80148E8C(self, layer, (unsigned short)a1, (unsigned short)a3, &v10, count, buf, f10, f, old);
     *(long*)(lbl_804B2AF0 + 0xC) = -1;
     *(long*)(lbl_804B2AF0 + 0x10) = 0;
     fn_800403C4(lbl_804A807C, buf);
@@ -169,7 +169,7 @@ extern "C" char* fn_80158854(char* pc) {
 }
 
 extern "C" void fn_801588A8(COB* self, long layer, long idx, MTH_tt_Vector3* a, MTH_tt_Vector3* b) {
-    fn_80140014(self, self->layers[layer], idx & 0xFFFF);
+    fn_80140014(self, self->layers[layer], idx & 0xFFFF, a, b);
     char* t = fn_8006D108(*(void**)((char*)self + 0x18), 1, 1);
     MTH_Matrix44Vec3Transform(a, (const MTH_tt_Matrix44*)t, a);
     t = fn_8006D108(*(void**)((char*)self + 0x18), 1, 1);
@@ -286,7 +286,7 @@ extern "C" char* fn_80158CF8(char* pc) {
     float f31 = fn_8007F238();
     r31 = fn_8007E2C0();
     long a8 = fn_8007E2C0();
-    fn_8007E434(fn_80145A40(a8, f31, r31, p30, p29, p28, p27, v26));
+    fn_8007E434(fn_80145A40(a8, r31, p30, p29, p28, p27, v26, f31));
     return pc + 4;
 }
 

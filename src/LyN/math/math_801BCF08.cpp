@@ -15,11 +15,11 @@ extern "C" void* fn_801D0FE0(void* p);
 extern "C" long fn_801D11C0(void* p, unsigned long a, unsigned long b, unsigned short c);
 extern "C" void fn_801D1050(void* p, long n);
 extern "C" void* fn_801D1130(void* p, long n);
-extern "C" unsigned long fn_801D2300(void* p);
+extern "C" unsigned long fn_801D2300(void* p, void* buf, unsigned long a5, unsigned long a6, long a7, unsigned long a8);
 extern "C" char* fn_801D2068(void* p, long n);
 extern "C" void fn_801C4968(void* self);
 extern "C" void fn_801C4B94(void* self, long flag);
-extern "C" void fn_801C50C4(void* self);
+extern "C" void fn_801C50C4(void* self, const void* snd);
 extern "C" unsigned long fn_8002CCDC(void* pp, long a, long b, long c);
 extern "C" unsigned long fn_8002BE14();
 extern "C" void fn_8002C82C(unsigned long v);
@@ -161,8 +161,8 @@ struct SLib_stream_ {
 struct SLib_data_ { char pad[0x3C]; SLib_stream_* stream; char pad40[2]; unsigned short stride; char pad44[0x1C]; unsigned long flags; };
 
 #define SLIB_DATA(self) (*(SLib_data_**)((self) + 0x08))
-extern "C" long fn_801BD22C(char* self, char* a, unsigned long b, unsigned long c, long flag) {
-    if (*(unsigned short*)(self + 0x04) == 2) return fn_801D2300(SLIB_DATA(self));
+extern "C" long fn_801BD22C(char* self, char* a, unsigned long b, unsigned long c, long flag, unsigned long r8) {
+    if (*(unsigned short*)(self + 0x04) == 2) return fn_801D2300(SLIB_DATA(self), a, b, c, flag, r8);
     if (flag != 0) {
         if (SLIB_DATA(self)->flags & 2) {
             unsigned short stride = SLIB_DATA(self)->stride;
@@ -260,7 +260,7 @@ extern "C" long u_PrivIsRunning__18SLib_hole_instanceCFv(char* self) {
 }
 
 extern "C" void UpdateCurrData__18SLib_hole_instanceFPC4SLib(char* self, char* slib) {
-    fn_801C50C4(self);
+    fn_801C50C4(self, slib);
     if (*(long*)(self + 0x234) != 0) {
         float rem = *(float*)(self + 0x230) - *(float*)(slib + 0x9D0);
         *(float*)(self + 0x230) = rem;

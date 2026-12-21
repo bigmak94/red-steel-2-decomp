@@ -30,8 +30,8 @@ extern "C" unsigned long fn_8002CCDC(char** pp, unsigned long n, unsigned long a
 extern "C" void fn_80083024(const char* fmt, const char* name, unsigned long version, unsigned long max, ...);
 extern "C" void fn_80239D88(void* self, void* buf, void* data, unsigned long w, unsigned long h);
 extern "C" void fn_80239D98(void* self, void* layer, void* buf, unsigned long level, unsigned long w, unsigned long h);
-extern "C" void fn_8001D228(float t, unsigned short flags, unsigned long level, unsigned long* w, unsigned long* h,
-                            void* src, void* dst, void* p28);
+extern "C" void fn_8001D228(unsigned short flags, unsigned long level, unsigned long* w, unsigned long* h,
+                            void* src, void* dst, void* p28, float t);
 
 void MTH_Vec3AddScaleEqual(MTH_tt_Vector3* dst, const MTH_tt_Vector3* v, float s);
 
@@ -338,7 +338,7 @@ extern "C" void fn_8021F428(K3D_material_WiiBrush* self) {
             fn_80239D88(self, buf, x->v00.data, w, h);
             for (unsigned long i = 1; i < nmip; i++) {
                 float t = (float)i / (float)(nmip - 1);
-                fn_8001D228(t, fl, i, &w, &h, buf, buf, x->v00.tex->p28);
+                fn_8001D228(fl, i, &w, &h, buf, buf, x->v00.tex->p28, t);
                 fn_80239D98(self, x, buf, i, w, h);
             }
             fn_80040488(lbl_804A807C, buf);

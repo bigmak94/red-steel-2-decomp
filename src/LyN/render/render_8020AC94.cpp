@@ -19,7 +19,7 @@ extern char lbl_8045ECD0[0x20];
 extern char lbl_804A807C[0x480];
 
 extern "C" void fn_8033D240(long);
-extern "C" void fn_80267E68();
+extern "C" void fn_80267E68(void* k3d);
 extern "C" float fn_8027FF98(void*);
 extern "C" float fn_8027FF90(void*);
 extern "C" void fn_80006778(long, float, float, float, float);
@@ -48,7 +48,11 @@ extern "C" void fn_80340370(long);
 extern "C" void fn_803403A0(long);
 extern "C" void fn_8020B7C8(void*);
 extern "C" void fn_8020B588(char*);
+#ifdef RS2_NATIVE
+extern "C" long fn_8020AD6C(long);   // the original leaves the argument in r3 (fn_8033D240 keeps it)
+#else
 extern "C" void fn_8020AD6C(long);
+#endif
 extern "C" void fn_8020B190(long, unsigned char, long, long, unsigned char);
 extern "C" void fn_8020B248(unsigned char);
 
@@ -89,12 +93,22 @@ extern "C" void fn_8020AD18() {
     FLD(long, K, 0x1AE28) = 1;
 }
 
+#ifdef RS2_NATIVE
+extern "C" long fn_8020AD6C(long v) {
+    char* R = (char*)lbl_8054E1C8;
+    if (FLD(long, R, 0xac) == v && FLD(long, R, 0) == 0) return v;
+    FLD(long, R, 0xac) = v;
+    fn_8033D240(v);
+    return v;
+}
+#else
 extern "C" void fn_8020AD6C(long v) {
     char* R = (char*)lbl_8054E1C8;
     if (FLD(long, R, 0xac) == v && FLD(long, R, 0) == 0) return;
     FLD(long, R, 0xac) = v;
     return fn_8033D240(v);
 }
+#endif
 
 // GXSetZTexture state cache in the render state block (+0x1E8 op, +0x1EC fmt, +0x1F0 bias).
 // The original inlines a cached setter whose arguments are read back from the cache itself, which leaves
@@ -135,7 +149,7 @@ extern "C" void fn_8020AD94() {
         WGL_SetZTextureCached(z);
     }
     FLD(long, lbl_8054E178, 0x4d8) = 0;
-    if (FLD(long, lbl_8054E178, 0x430) != 0) fn_80267E68();
+    if (FLD(long, lbl_8054E178, 0x430) != 0) fn_80267E68((void*)lbl_8054E178);
 }
 
 extern "C" void fn_8020AEE8() {

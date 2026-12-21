@@ -24,8 +24,8 @@ extern "C" long fn_801216E8(void* o, long h, void* cur);
 extern "C" void fn_801217E8(void* o, void* cur);
 extern "C" short fn_8002CC1C(long* h, long n, long f);
 extern "C" float fn_8002CE54(long* h, long n, long f);
-extern "C" void fn_8002CCDC(long* h, long n, long f, long g);
-extern "C" void* fn_80026B40();
+extern "C" unsigned long fn_8002CCDC(long* h, long n, long f, long g);
+extern "C" unsigned long fn_80026B40(unsigned long c);
 extern "C" void fn_800312A4(void* a, void* b, void* fn, long c, long d);
 extern "C" long fn_8003C0FC(const char* s);
 extern "C" long fn_8003C100(const unsigned short* s);
@@ -53,8 +53,7 @@ extern "C" void* fn_801B24FC(RND_Stream* a) {
     o->f28 = fn_8002CE54(&h, 2, 0);
     o->f2c = fn_8002CE54(&h, 2, 0);
     if (o->f08 != 0) {
-        fn_8002CCDC(&h, 2, 0, 0);
-        o->f30 = fn_80026B40();
+        o->f30 = (void*)fn_80026B40(fn_8002CCDC(&h, 2, 0, 0));
     }
     fn_801217E8(o, a->cur);
     return o;

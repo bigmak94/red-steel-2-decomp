@@ -39,7 +39,7 @@ extern "C" void fn_801CCDFC(void* self, void* child);
 extern "C" unsigned long fn_801CF12C(const void* self);
 extern "C" long fn_801CD610(void* self, void* arr, long zero, unsigned long n);
 extern "C" void fn_801CBED0(void* self, long zero, const void* s);
-extern "C" void* fn_801BE098(unsigned short t);
+extern "C" void* fn_801BE098(unsigned long t, void* ins);
 extern "C" void* po_Duplicate__13SLib_aux_sendCFv(const void* self);
 extern "C" void __dt__13SLib_aux_sendFv(void* self, short flag);
 extern "C" void LOA_AddRefToAddress__FPvl(void* p, long n);
@@ -691,7 +691,7 @@ bool SLib_set_instance::b_PrivCreate(SLib* s, const SLib_file* f) {
     for (unsigned long i = 0; i < 0x20; i++) {
         void* ins = *(void**)(d + i * 4 + 0x4C);
         if (!ins) break;
-        *(void**)(self + i * 4 + 0x238) = fn_801BE098(RD(unsigned short, ins, 0x6));
+        *(void**)(self + i * 4 + 0x238) = fn_801BE098(RD(unsigned short, ins, 0x6), ins);
     }
     if (RD(unsigned short, self, 0x1E0) > 1) {
         AllocateChannelTable__13SLib_instanceFUl(self, RD(unsigned short, self, 0x1E0));

@@ -60,7 +60,7 @@ extern float lbl_8054F338;                     // dot threshold
 extern float lbl_8054F914;                     // zero threshold
 
 extern "C" void fn_80120F20(char* self);
-extern "C" void fn_80120F5C(char* self);
+extern "C" void fn_80120F5C(char* self, long flag);
 extern "C" void fn_801210A4(char* self);
 extern "C" void fn_8012107C(char* self, char* a, char* r, char* b);
 extern "C" void fn_801109FC(char* o, long a, long b);
@@ -131,7 +131,7 @@ extern "C" char* fn_800B5C68(char* unused, char* owner, char* obj) {
 
 extern "C" void fn_800B5C74(char* self, char* arg, long flag) {
     if (flag == 0) {
-        fn_80120F5C(self);
+        fn_80120F5C(self, (long)arg);
         if (arg && self) {
             ((VTab*)self)->v0(1);
         }

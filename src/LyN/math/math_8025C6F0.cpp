@@ -36,7 +36,7 @@ inline BV_BoundingVolume*& GeomBV(void* g) { return *(BV_BoundingVolume**)((char
 extern "C" void* fn_80076B78(unsigned long size);
 extern "C" void* fn_800404E8(void* heap, void* p, unsigned long size);
 extern "C" void fn_800403C4(void* heap, void* p);
-extern "C" int fn_80031E0C();
+extern "C" int fn_80031E0C(void* ptr);
 extern "C" void fn_80264408(void* self);
 extern "C" void* memset(void* d, int c, unsigned long n);
 extern "C" void fn_8006D598(const char* fmt, ...);
@@ -299,7 +299,7 @@ extern "C" void* __dt__7K3D_lodFv(K3D_lod* self, short flags) {
 }
 
 void K3D_lod::Destroy() {
-    if (fn_80031E0C()) {
+    if (fn_80031E0C(this)) {
         for (unsigned long i = 0; i < 6; i++) {
             if (geom[i] != 0) {
                 geom[i]->vf7();

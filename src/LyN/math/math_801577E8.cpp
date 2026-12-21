@@ -36,18 +36,18 @@ extern "C" long fn_8010EA98(long a);                           // engine context
 extern "C" char* fn_8006D108(void* self, long a, long b);      // record matrix lookup
 extern "C" void fn_8001594C(MTH_tt_Vector3* v);
 extern "C" void fn_80157734(MTH_Obj_* self, long A, MTH_tt_Vector3* v, MTH_tt_Vector3* out);
-extern "C" long fn_8013D7A4(long a, float f, unsigned short b);
+extern "C" long fn_8013D7A4(long a, unsigned short b, float f);
 extern "C" long fn_80151CC4(void* ctx, void* obj, MTH_tt_Vector3* a, long b, MTH_tt_Vector3* c, long d);
 extern "C" void fn_80150318(void* ctx, void* obj, unsigned short a, long b, long c);
 extern "C" long fn_8015A32C(COB* self, long layer, long tri, unsigned long p6, unsigned long p7);
-extern "C" void fn_8014872C(MTH_Obj_* self, long b, float f, unsigned short a, unsigned short c,
-                            COB_tt_Vector3* p, COB_tt_Vector3* q, void* rec, long z);
+extern "C" void fn_8014872C(MTH_Obj_* self, long b, unsigned short a, unsigned short c,
+                            COB_tt_Vector3* p, COB_tt_Vector3* q, void* rec, long z, float f);
 // The original passes the two points BY VALUE (the caller makes two stack copies and hands their addresses to the callee).
 inline void fn_8014872C_v(MTH_Obj_* self, long b, float f, unsigned short a, unsigned short c,
                           COB_tt_Vector3 p, COB_tt_Vector3 q, void* rec, long z) {
-    fn_8014872C(self, b, f, a, c, &p, &q, rec, z);
+    fn_8014872C(self, b, a, c, &p, &q, rec, z, f);
 }
-extern "C" long fn_8014FBA0(void* ctx, void* obj, long a, MTH_tt_Vector3* p, MTH_tt_Vector3* q, long r, long s, long t, float f);
+extern "C" long fn_8014FBA0(void* ctx, void* obj, float f, long a, MTH_tt_Vector3* p, MTH_tt_Vector3* q, long r, long s, long t);
 extern "C" long fn_80157E0C(void* ctx, long a, long b);
 extern "C" void fn_80157B10(MTH_tt_Vector3* out);
 extern "C" long fn_80157BC8(void* self, long a, long b);
@@ -113,7 +113,7 @@ extern "C" char* fn_801579C4(char* pc) {
 
 extern "C" char* fn_801579FC(char* pc) {
     float f = fn_8007F238();
-    fn_8007E434(fn_8013D7A4(fn_8010EA98(0x14), f, (unsigned short)-1));
+    fn_8007E434(fn_8013D7A4(fn_8010EA98(0x14), (unsigned short)-1, f));
     return pc + 4;
 }
 
@@ -190,7 +190,7 @@ extern "C" char* fn_80157CC8(char* pc) {
     long idx = fn_8007E2C0();
     char* ctx = (char*)fn_8010EA98(0x14);
     void** tbl = *(void***)(ctx + 0x70);
-    fn_8007E434((unsigned short)fn_8014FBA0(ctx, tbl[idx], p30, (MTH_tt_Vector3*)p26, (MTH_tt_Vector3*)p25, p29, p28, ctxA, f));
+    fn_8007E434((unsigned short)fn_8014FBA0(ctx, tbl[idx], f, p30, (MTH_tt_Vector3*)p26, (MTH_tt_Vector3*)p25, p29, p28, ctxA));
     return pc + 4;
 }
 

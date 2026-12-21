@@ -32,7 +32,7 @@ extern "C" float fn_80016250(float f);           // fabs
 extern "C" int fn_802AAD6C(int x);               // abs
 extern "C" void fn_8003BBF0(MTH_tt_Vector3* out, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b, const MTH_tt_Vector3* c);
 extern "C" void fn_80015FD4(MTH_tt_Vector3* out, const MTH_tt_Vector3* a, float s);
-extern "C" void fn_8021E970();
+extern "C" void fn_8021E970(void* self, void* obj);
 extern "C" void fn_80033584(MTH_tt_Vector3* dst, const MTH_tt_Vector3* src);          // dst = normalised src
 extern "C" void fn_800381D8(MTH_tt_Matrix44* m, const MTH_tt_Vector3* axis, float angle);  // rotation about axis
 extern "C" double fn_802B8440(double x);                                               // acos
@@ -665,7 +665,7 @@ extern "C" void fn_802232B4(void* ctx, void* rec) {
     unsigned short b = 0;
     unsigned short e = 0;
     if (FLD(long, ctx, 0xB8) != 0) {
-        fn_8021E970();
+        fn_8021E970(ctx, rec);
         return;
     }
     Drawer_* d = ((FLD(unsigned char, rec, 0) & 1) != 0) ? (Drawer_*)((char*)ctx + 0xBC) : (Drawer_*)((char*)ctx + 0xC8);

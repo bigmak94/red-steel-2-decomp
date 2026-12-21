@@ -176,9 +176,21 @@ struct SLib_Body : SLib_VtHolder {
 // constructor (SLib::SLib returns this, no null check) would give it once the symbol is renamed from fn_801BD6A4 to
 // __ct__4SLibFv (untested); a placement new into the caller's object adds a null check (93.8%), the by-value form none.
 #pragma always_inline on
+#ifdef RS2_NATIVE
+// PC: a by-value return takes the hidden result pointer in x8 on ARM64, not as the first argument: construct in
+// place in the caller's object and return it.
+struct SLib_BodyPlace : SLib_Body {
+    void* operator new(__SIZE_TYPE__, void* p) { return p; }
+};
+extern "C" char* fn_801BD6A4(char* self) {
+    new (self) SLib_BodyPlace;
+    return self;
+}
+#else
 extern "C" SLib_Body fn_801BD6A4() {
     return SLib_Body();
 }
+#endif
 
 #pragma always_inline reset
 // ---- 0x801BD834: empty
