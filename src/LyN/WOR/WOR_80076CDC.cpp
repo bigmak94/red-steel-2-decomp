@@ -83,7 +83,6 @@ struct ViD {
     void ModifierApply(TOOarray* arr, OBJ* o);
     void ModifierApply(TOOarray* arr, WOR* w);
     void ModifierApplyAlways(TOOarray* arr, WOR* w);
-    long b_OBJCanApply(OBJ* o, unsigned char* bind);
     void AddModifierToApplyPass(MDF* m);
 };
 
@@ -92,6 +91,8 @@ extern "C" void fn_800254D8(void* v, unsigned long idx);
 extern "C" void** fn_80025A9C(void*, unsigned long, long);
 extern "C" void fn_80085524(void* m);
 extern "C" void fn_801109FC(void* obj, long, long);
+// ViD::b_OBJCanApply(OBJ*, unsigned char*): the callers here never set r5 (the callee ignores its second argument).
+extern "C" long b_OBJCanApply__3ViDFP3OBJPUc(ViD* universe, OBJ* o);
 
 // The modifier list: a TOOsarray (0x1C bytes, same layout as TOOarray above) with constructor and destructor
 // (the ctor is still the unnamed fn_80025884 in the target, the dtor is __dt__9TOOsarrayFv). Defining it makes the
@@ -112,11 +113,11 @@ public:
 
 TOOsarray ViD_go_Modifiers;
 
-// ---- 0x80076CDC: ViD list lookup for id (fallback lookup of key 0x11).
-// NONMATCHING: 94.8% early-return branch: target keeps an extra b to the epilogue
-extern "C" void fn_80076CDC(unsigned long id) {
-    if (fn_80025A9C(&ViD_go_Modifiers, id, 0)) return;
-    fn_80025A9C(&ViD_go_Modifiers, 0x11, 0);
+// ---- 0x80076CDC: modifier-list lookup for id, falling back to key 0x11; returns the entry (0 if neither exists).
+extern "C" void** fn_80076CDC(unsigned long id) {
+    void** r = fn_80025A9C(&ViD_go_Modifiers, id, 0);
+    if (r) return r;
+    return fn_80025A9C(&ViD_go_Modifiers, 0x11, 0);
 }
 
 // ---- 0x80076D30: ViD::ModifierListRemoveAt(TOOarray*, unsigned long)
@@ -125,23 +126,21 @@ void ViD::ModifierListRemoveAt(TOOarray* arr, unsigned long idx) {
 }
 
 // ---- 0x80076D3C: first index after start whose modifier type matches, -1 if none.
-// NONMATCHING: 99.5% register allocation of the loop
 unsigned long ViD::u32_ModifierFindByType(TOOarray* arr, unsigned short type, unsigned long start) {
     unsigned long n = arr->count;
     for (unsigned long i = start + 1; i < n; i++) {
         MDF* e = (MDF*)TOO_AT(arr, i);
-        if (e && e->type == type) return i;
+        if (e && type == e->type) return i;
     }
     return -1;
 }
 
 // ---- 0x80076D8C: n-th (0-based) modifier of the given type, 0 if none.
-// NONMATCHING: 97.5% register allocation of the loop
 void* ViD::po_ModifierGetByType(TOOarray* arr, unsigned short type, unsigned long n) {
     unsigned long cnt = arr->count;
     for (unsigned long i = 0; i < cnt; i++) {
         MDF* e = (MDF*)TOO_AT(arr, i);
-        if (e && e->type == type) {
+        if (e && type == e->type) {
             if (n == 0) return e;
             n--;
         }
@@ -166,13 +165,11 @@ extern "C" void* fn_80076DE4(ViD* self, TOOarray* arr, unsigned short type, unsi
 }
 
 // ---- 0x80076E78: modifier of the given type and id, 0 if none.
-// NONMATCHING: 94.7% register allocation and loop scheduling
 void* ViD::po_ModifierFindByID(TOOarray* arr, unsigned short type, unsigned long id) {
     unsigned long idx = u32_ModifierFindByType(arr, type, -1);
-    unsigned short key = (unsigned short)id;
     while (idx != 0xFFFFFFFF) {
         MDF* e = (MDF*)TOO_AT(arr, idx);
-        if (e && e->id == key) return e;
+        if (e && e->id == (unsigned short)id) return e;
         idx = u32_ModifierFindByType(arr, type, idx);
     }
     return 0;
@@ -206,36 +203,42 @@ unsigned long ViD::u32_ModifierFind(TOOarray* arr, MDF* key, unsigned long* out)
 }
 
 // ---- 0x80077010: apply one modifier to object o (range test against the apply-pass objects).
-// NONMATCHING: 90% the squared distance is paired-single asm (ps_sub/ps_mul/ps_madd/ps_sum0, difference staged on
-// the stack); scheduling, register allocation and frame layout differ. Radii are SIGNED int products (w*w as int, the
-// target converts them with xoris + lbl_8054F068): a radius above 46340 wraps negative, as in the original.
+// The squared distance between the two translations is hand-written paired-single code in the original (an inlined
+// vector subtract + squared magnitude, ps_sub/ps_mul/ps_madd/ps_sum0, the difference staged on the stack); kept as
+// asm blocks on register floats so that the compiler schedules and allocates them like the original (the order of the
+// register declarations below is what selects the f-registers). Plain C equivalent for the PC port:
+//     float dx = pt->x - po->x, dy = pt->y - po->y, dz = pt->z - po->z;  dist2 = dx * dx + dy * dy + dz * dz;
+// Radii are SIGNED int products (w*w as int, the target converts them with xoris + lbl_8054F068): a radius above
+// 46340 wraps negative, as in the original.
 void ViD::ModifierApply(MDF* mdf, OBJ* o) {
     mdf->w10 = (unsigned short)(mdf->w10 & ~0x400);
     unsigned long ra = mdf->w10;
     if (VID_U32(lbl_8054DD84, 0x9C18) != 0 && ra != 0) {
+        MTH_tt_Vector3 d;
+        register MTH_tt_Vector3* _d;
         long found = 0;
-        for (unsigned long i = 0; i < VID_U32(lbl_8054DD84, 0x9C18); i++) {
-            OBJ* other = (OBJ*)VID_PTR(lbl_8054DD84, 0x9B18 + i * 4);
+        unsigned long i;
+        for (i = 0; i < VID_U32(lbl_8054DD84, 0x9C18); i++) {
+            OBJ* other = (OBJ*)((void**)lbl_8054DD84)[0x26C6 + i];
             MTH_tt_Vector3* po = o->pt_GetTranslation(1);
             MTH_tt_Vector3* pt = other->pt_GetTranslation(1);
             long b2 = mdf->w12 * mdf->w12;
-            MTH_tt_Vector3 d;
+            _d = &d;
             register const MTH_tt_Vector3* _p = pt;
             register const MTH_tt_Vector3* _o = po;
-            register MTH_tt_Vector3* _d = &d;
-            register float xy, oxy, z, oz, dz, sq, sqz, dist2;
+            register float dist2, sqz, oxy, z, oz, zd, xy, sq, dz;
             asm {
                 psq_l xy, 0(_p), 0, 0
                 psq_l oxy, 0(_o), 0, 0
                 psq_l z, 8(_p), 1, 0
                 psq_l oz, 8(_o), 1, 0
                 ps_sub xy, xy, oxy
-                ps_sub z, z, oz
+                ps_sub zd, z, oz
             }
             asm {
                 ps_mul sq, xy, xy
                 psq_st xy, 0(_d), 0, 0
-                psq_st z, 8(_d), 1, 0
+                psq_st zd, 8(_d), 1, 0
             }
             asm {
                 lfs dz, 8(_d)
@@ -244,20 +247,21 @@ void ViD::ModifierApply(MDF* mdf, OBJ* o) {
             }
             if (dist2 > (float)b2) {
                 mdf->flags |= 0x400;
-                continue;
-            }
-            float rA = (float)(mdf->w10 * mdf->w10);
-            if (dist2 < rA) {
-                found = 1;
-                break;
-            }
-            if ((mdf->flags & 0x400) && dist2 < (float)b2) {
-                found = 1;
-                break;
+            } else {
+                float rA = (float)(mdf->w10 * mdf->w10);
+                if (dist2 < rA) {
+                    found = 1;
+                } else if ((mdf->flags & 0x400) && dist2 < (float)b2) {
+                    found = 1;
+                }
+                if (found) break;
             }
         }
-        if (!found) return;
-        mdf->flags &= ~0x400;
+        if (found) {
+            mdf->flags &= ~0x400;
+        } else {
+            return;
+        }
     }
     mdf->owner = o;
     if (mdf->flags & 0x800) {
@@ -277,10 +281,10 @@ MTH_tt_Vector3* OBJ::pt_GetTranslation(unsigned long withUpdate) {
 }
 
 // ---- 0x800772B4: apply every active modifier of the list to o.
-// NONMATCHING: 99.1% register allocation
 void ViD::ModifierApply(TOOarray* arr, OBJ* o) {
+    unsigned long i;
     unsigned long n = arr->count;
-    for (unsigned long i = 0; i < n; i++) {
+    for (i = 0; i < n; i++) {
         MDF* m = (MDF*)TOO_AT(arr, i);
         if (m) {
             if (o && !(((OBJ_*)o)->f14 & 0x400)) return;
@@ -290,10 +294,10 @@ void ViD::ModifierApply(TOOarray* arr, OBJ* o) {
 }
 
 // ---- 0x80077348: apply every active modifier of the list with owner w (callbacks around the virtual apply).
-// NONMATCHING: 99.3% register allocation
 void ViD::ModifierApply(TOOarray* arr, WOR* w) {
+    unsigned long i;
     unsigned long n = arr->count;
-    for (unsigned long i = 0; i < n; i++) {
+    for (i = 0; i < n; i++) {
         MDF* m = (MDF*)TOO_AT(arr, i);
         if (m && (m->flags & 0x2)) {
             if (m->callback) m->CallCallback(0x1FFFF, 0);
@@ -305,13 +309,13 @@ void ViD::ModifierApply(TOOarray* arr, WOR* w) {
 }
 
 // ---- 0x8007741C: ModifierApplyAlways check pass for object o (returns early when the object cannot apply).
-// NONMATCHING: 96.6% one extra 4 bytes in the object check (register allocation)
 extern "C" void fn_8007741C(void* self, TOOarray* arr, OBJ* o) {
+    unsigned long i;
     unsigned long n = arr->count;
-    for (unsigned long i = 0; i < n; i++) {
+    for (i = 0; i < n; i++) {
         MDF* m = (MDF*)TOO_AT(arr, i);
         if (m) {
-            if (o && !((ViD*)lbl_8054DD84)->b_OBJCanApply(o, (unsigned char*)o)) return;
+            if (o && !b_OBJCanApply__3ViDFP3OBJPUc((ViD*)lbl_8054DD84, o)) return;
             if (m->flags & 0x2) {
                 m->owner = o;
                 m->vf15();
@@ -325,10 +329,10 @@ extern "C" void fn_800774BC() {
 }
 
 // ---- 0x800774C0: ViD::ModifierApplyAlways(TOOarray*, WOR*)
-// NONMATCHING: 98.9% register allocation
 void ViD::ModifierApplyAlways(TOOarray* arr, WOR* w) {
+    unsigned long i;
     unsigned long n = arr->count;
-    for (unsigned long i = 0; i < n; i++) {
+    for (i = 0; i < n; i++) {
         MDF* m = (MDF*)TOO_AT(arr, i);
         if (m && (m->flags & 0x2)) {
             m->owner = w;
@@ -338,13 +342,13 @@ void ViD::ModifierApplyAlways(TOOarray* arr, WOR* w) {
 }
 
 // ---- 0x80077540: ViD::ModifierRenderVP(TOOarray*, OBJ*) (same shape as fn_8007741C, virtual slot 0x60).
-// NONMATCHING: 96.6% one extra 4 bytes in the object check (register allocation)
 extern "C" void fn_80077540(void* self, TOOarray* arr, OBJ* o) {
+    unsigned long i;
     unsigned long n = arr->count;
-    for (unsigned long i = 0; i < n; i++) {
+    for (i = 0; i < n; i++) {
         MDF* m = (MDF*)TOO_AT(arr, i);
         if (m) {
-            if (o && !((ViD*)lbl_8054DD84)->b_OBJCanApply(o, (unsigned char*)o)) return;
+            if (o && !b_OBJCanApply__3ViDFP3OBJPUc((ViD*)lbl_8054DD84, o)) return;
             if (m->flags & 0x2) {
                 m->owner = o;
                 m->vf22();
