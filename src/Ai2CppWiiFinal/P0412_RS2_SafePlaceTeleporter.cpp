@@ -92,16 +92,15 @@ public:
     long _SafePlaceTeleporter_Loop();
 };
 
-// NONMATCHING: 96.6% the original materialises the 0 for the 0x270 clear after reloading m_initVars (after the 0x3e38 store); ours hoists li r0,0 above that store
 long RS2_SafePlaceTeleporter::_SafePlaceTeleporter_Loop() {
     if (*(long*)((char*)m_initVars + 0x270) != 0) {
         if (((RS2_LoadingManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e88)))->RS2_LoadingManager_IsLoadingfinished()) {
             void* mdf = OBJ_MDFGet_C((OBJ*)lbl_1_bss_1060, 0, 0);
             if (mdf) {
                 ((RS2_WiideoMgr_libs*)SCR_go_GetNativeObject((SCR*)mdf))->WiideoMgr_EndSpecificWiideo(1);
+                ((RS2_InputManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e78)))->InputManager_PopContext(5);
+                *(long*)((char*)SCR_go_GetUniverseInit() + 0x13e38) = 1;
             }
-            ((RS2_InputManager_libs*)SCR_go_GetNativeObject(*(SCR**)((char*)SCR_go_GetUniverseInit() + 0x13e78)))->InputManager_PopContext(5);
-            *(long*)((char*)SCR_go_GetUniverseInit() + 0x13e38) = 1;
             *(long*)((char*)m_initVars + 0x270) = 0;
         }
     }

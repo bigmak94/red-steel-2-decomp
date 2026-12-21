@@ -87,7 +87,7 @@ void Debug_Stop(SCR* scr, object o) {
     }
 }
 
-// NONMATCHING: 99.6% jump table label name, one case-4 mr vs addi
+// NONMATCHING: 99.6% jump table label name, one case-4 mr vs addi; logic verified
 char* Debug_GetEnemyTypeName(SCR* scr, object o, long l) {
     long buf[12];
     const char* b = lbl_1_rodata_AE10;

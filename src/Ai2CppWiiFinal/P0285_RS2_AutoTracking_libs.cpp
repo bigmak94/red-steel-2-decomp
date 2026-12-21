@@ -469,24 +469,24 @@ void RS2_AutoTracking_libs::RS2_AutoTracking_Log_FightSituation() {
             RS2_AutoTracking_SetCombatRecording(1);
             RS2_AutoTracking_Record(0xc, f, a);
         }
-    }
-    object fs = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)ATL(SCR_go_GetUniverseInit(), 0x13E7C)))->EnemyManager_GetCurrentFightSituation();
-    long fc = (long)fs.m_handle;
-    long fh = *(volatile long*)&fs.m_handle;
-    if (fc != 0 && ATL(m_vars, 0x20) == 0) {
-        float h = PlayerNative()->PawnPlr_GetHealth();
-        ATF(m_vars, 0x28) = h;
-        long k = OBJ_KeyGet_C((OBJ*)fh);
-        ATL(m_vars, 0x18) = k;
-        MDF* md = OBJ_MDFGet_C((OBJ*)fh, 0, 0);
-        ATL(m_vars, 0x20) = 1;
-        float f = *(float*)m_vars;
-        a[0] = 0;
-        a[1] = ATL(m_vars, 0x18);
-        a[2] = (long)ATF(m_vars, 0x28);
-        a[3] = ((FightSituation_libs*)SCR_go_GetNativeObject((SCR*)md))->FightSituation_IsCritical();
-        RS2_AutoTracking_SetCombatRecording(1);
-        RS2_AutoTracking_Record(3, f, a);
+        object fs = ((RS2_EnemyManager_libs*)SCR_go_GetNativeObject((SCR*)ATL(SCR_go_GetUniverseInit(), 0x13E7C)))->EnemyManager_GetCurrentFightSituation();
+        long fc = (long)fs.m_handle;
+        long fh = *(volatile long*)&fs.m_handle;
+        if (fc != 0 && ATL(m_vars, 0x20) == 0) {
+            float h = PlayerNative()->PawnPlr_GetHealth();
+            ATF(m_vars, 0x28) = h;
+            long k = OBJ_KeyGet_C((OBJ*)fh);
+            ATL(m_vars, 0x18) = k;
+            MDF* md = OBJ_MDFGet_C((OBJ*)fh, 0, 0);
+            ATL(m_vars, 0x20) = 1;
+            float f = *(float*)m_vars;
+            a[0] = 0;
+            a[1] = ATL(m_vars, 0x18);
+            a[2] = (long)ATF(m_vars, 0x28);
+            a[3] = ((FightSituation_libs*)SCR_go_GetNativeObject((SCR*)md))->FightSituation_IsCritical();
+            RS2_AutoTracking_SetCombatRecording(1);
+            RS2_AutoTracking_Record(3, f, a);
+        }
     }
     if (ATL(m_vars, 0x24) != 0 || ATL(m_vars, 0x20) != 0) {
         if (count == 0 && ATL(m_vars, 0x24) != 0) {
@@ -510,10 +510,10 @@ void RS2_AutoTracking_libs::RS2_AutoTracking_Log_FightSituation() {
             a[2] = (long)ATF(m_vars, 0x30);
             RS2_AutoTracking_Record(3, f, a);
         }
-    }
-    if (ATL(m_vars, 0x24) == 0 && ATL(m_vars, 0x20) == 0) {
-        RS2_AutoTracking_Log_Combat_Actions();
-        RS2_AutoTracking_SetCombatRecording(0);
+        if (ATL(m_vars, 0x24) == 0 && ATL(m_vars, 0x20) == 0) {
+            RS2_AutoTracking_Log_Combat_Actions();
+            RS2_AutoTracking_SetCombatRecording(0);
+        }
     }
 }
 

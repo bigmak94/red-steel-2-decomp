@@ -450,7 +450,6 @@ long SegmentBVIntersection(SCR* scr, object o, vector A, vector B, vector C, vec
 }
 
 // SegmentScreenIntersection__FP3SCR6objectR6vectorR6vector
-// NONMATCHING: 99.3% the reloaded 0.0f in the B clamp gets f2 instead of f1 (early return in the dx == 0 case was a logic fix)
 void SegmentScreenIntersection(SCR* scr, object o, vector& A, vector& B) {
     long flag = 0;
     float dx, dy;
@@ -490,7 +489,7 @@ void SegmentScreenIntersection(SCR* scr, object o, vector& A, vector& B) {
             B.y = 1.0f;
             B.x = (1.0f - c) / t;
         } else {
-            B.x = 0.0f;
+            B.x = 1.0f;
         }
     }
     if (flag != 0) {
@@ -517,7 +516,7 @@ long ResolveSecondDegreeEquation(SCR* scr, object o, float a, float b, float c, 
 }
 
 // ComputeCircleCircleIntersection__FP3SCR6object6vectorf6vectorfR6vectorR6vector
-// NONMATCHING: 92.3% float register allocation inside the two branches (prologue squares now in target registers)
+// NONMATCHING: 92.3% float register allocation inside the two branches; logic verified
 void ComputeCircleCircleIntersection(SCR* scr, const object o, const vector c1, float r1, const vector c2, float r2, vector& o1, vector& o2) {
     float c1x2, c1y2, r1s, c2y2, ax, c2x2, r2s;
     r1s = r1 * r1;

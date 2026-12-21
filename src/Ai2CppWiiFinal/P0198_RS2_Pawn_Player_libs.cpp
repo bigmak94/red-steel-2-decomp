@@ -1705,13 +1705,12 @@ void RS2_Pawn_Player_libs::PawnPlr_Play_StabAttack() {
 }
 
 // PawnPlr_UpdateStabBlend__20RS2_Pawn_Player_libsFv
-// NONMATCHING: 96.1% float register allocation and divide operand order
 struct MTH_tt_Curve;
 float MTH_FloatCurve_C(MTH_tt_Curve* c, float v);
 float MTH_FloatLimit_C(float v, float lo, float hi);
 float ACT_ItemCurTimeRatioGet_C(ACT* act);
 void ACT_MixValueSet_C(ACT* act, long mix, float v);
-inline float PSB_Lim(float v) { return MTH_FloatLimit_C(v, 0.01f, 1.0f); }
+#define PSB_Lim(v) MTH_FloatLimit_C((v), 0.01f, 1.0f)
 #define PSB_L(off) (*(long*)(*(char**)((char*)this + 0x80) + (off)))
 void RS2_Pawn_Player_libs::PawnPlr_UpdateStabBlend() {
     SCR2CPP_Context ctx(m_scr);

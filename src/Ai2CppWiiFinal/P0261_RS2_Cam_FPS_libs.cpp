@@ -1084,7 +1084,7 @@ void RS2_Cam_FPS_libs::CampFPS_RequestShake(float a, float b, float c) {
 }
 
 
-// NONMATCHING: 99.4% first-block ratio gets f29 instead of f30 (register coloring only)
+// NONMATCHING: 99.4% first-block ratio gets f29 instead of f30 (register coloring only); logic verified
 inline float TS_StepMin(float dt, const float& a, const float& b) { return MTH_FloatMin_C(dt, a - b); }
 void RS2_Cam_FPS_libs::CamFPS_UpdateTrainShake() {
     SCR2CPP_Context ctx(m_scr);

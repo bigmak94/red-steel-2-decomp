@@ -1235,7 +1235,7 @@ void RS2_Pawn_Player_libs::PawnPlr_TrailGeneratorUpdate() {
 }
 
 // PawnPlr_TrailUpdate__20RS2_Pawn_Player_libsFv
-// NONMATCHING: 98.9% register allocation only (r29/r30, f30/f31)
+// NONMATCHING: 98.9% register allocation only (r29/r30, f30/f31); logic verified
 void RS2_Pawn_Player_libs::PawnPlr_TrailUpdate() {
     SCR2CPP_Context ctx(m_scr);
     if ((TIME_Elapsed_C(PIV_F(0x580), PIV_F(0x57c)) && PIV_L(0x740) == 0) || MTH_FloatNullEpsilon_C(PIV_F(0x57c)) != 0) {

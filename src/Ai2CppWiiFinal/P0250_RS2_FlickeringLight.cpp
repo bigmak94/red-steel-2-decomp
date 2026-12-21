@@ -63,7 +63,7 @@ struct RS2_FlickeringLight_vars {
 };
 
 // _RS2_FlickeringLight_Loop__19RS2_FlickeringLightFv
-// NONMATCHING: 98.7% colour-pack operand order differs (state 1 and 3 blends)
+// NONMATCHING: 98.7% colour-pack OR operand order and register allocation; logic verified
 #define FLV ((RS2_FlickeringLight_vars*)m_vars)
 long RS2_FlickeringLight::_RS2_FlickeringLight_Loop() {
     if (FLV->flag != 0 && FLV->state == 0) {

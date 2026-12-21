@@ -81,7 +81,7 @@ object Global_DuplicateInGlobal(SCR* scr, const object a, const object b) {
     return r;
 }
 
-// NONMATCHING: 95.6% handle reload order before the GetCurrentGlobalWorld call
+inline OBJ* Global_ObjOf(const object& o) { return (OBJ*)o.m_handle; }
 object Global_DuplicateInMostSwitableWorld(SCR* scr, object a, object b) {
     object r = ObjH(OBJ_Duplicate_C((OBJ*)b.m_handle));
     long k = OBJ_WorldKeyGet_C((OBJ*)b.m_handle);
@@ -102,7 +102,7 @@ object Global_DuplicateInMostSwitableWorld(SCR* scr, object a, object b) {
         break;
     }
     if (hit) {
-        OBJ_WorldAssign_C((OBJ*)r.m_handle, Global_GetCurrentGlobalWorld(scr, a));
+        OBJ_WorldAssign_C(Global_ObjOf(r), Global_GetCurrentGlobalWorld(scr, a));
     }
     return r;
 }

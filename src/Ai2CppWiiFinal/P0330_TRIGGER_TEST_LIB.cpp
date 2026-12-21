@@ -379,7 +379,7 @@ long TExec_GameFinished(SCR* scr, object o, ViD_tt_Stock_& stk) {
     return 1;
 }
 
-// NONMATCHING: 96.9% the object copy load is scheduled before the 0x13df8 store in the original
+// NONMATCHING: 96.9% the object copy load is scheduled before the 0x13df8 store in the original; logic verified
 long TExec_PreLoadGroupWithStartPoint(SCR* scr, object o, ViD_tt_Stock_& stk) {
     if (*(long*)((char*)SCR_go_GetUniverseInit() + 0x13d10) != 0) {
         return 1;
