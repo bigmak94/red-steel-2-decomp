@@ -1210,7 +1210,7 @@ extern "C" long fn_80249A1C(void* buf, unsigned long n) {
 // the barycentric table lbl_8045FF20 (4096 entries, density-weighted when there is a density channel), packs
 // the face normal and interpolates the two colour channels (+0x38, +0x3C) and the alpha. Then cb(self, arg).
 // nrm, count and pass are not used.
-// NONMATCHING: 98.6% logic verified (instruction-for-instruction, consistent register renaming); register allocation only
+// NONMATCHING: 98.8% logic verified (instruction-for-instruction, consistent register renaming); register allocation only
 extern "C" void fn_80249A9C(void* self, void* geom, void* buf, long a3, long a4, void (*cb)(), long a6, long a7) {
     MTH_tt_Vector3 cr;
     MTH_tt_Vector3 e2;

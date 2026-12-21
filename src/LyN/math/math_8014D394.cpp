@@ -1442,7 +1442,7 @@ extern long lbl_8054DF10;              // side of the last NavWallIntersection h
 // crossing point, ta its parameter along the edge and tb its parameter along a-b. flags: 1 = ignore one side,
 // 0x40 = no hit at the far edge vertex, 0x100 = clip to the edge end, 0x20 = vertex hits only when the polygon
 // really passes through. out->z uses the height of vertex idx on both ends of the interpolation (as the asm does).
-// NONMATCHING: 98.0% register assignment only (logic and block layout verified)
+// NONMATCHING: 98.5% register assignment only; logic verified
 int COB::NavWallIntersection(COB_tt_NavWall_* wall, unsigned short idx, COB_tt_Vector3* a, COB_tt_Vector3* b,
                              unsigned long flags, float& ta, float& tb, COB_tt_Vector3* out) {
     COB_tt_Vector3* pts = (COB_tt_Vector3*)wall->p1C;
@@ -1542,7 +1542,7 @@ int COB::NavWallIntersection(COB_tt_NavWall_* wall, unsigned short idx, COB_tt_V
             }
             unsigned short n = wall->u0;
             COB_tt_Vector3* pts = (COB_tt_Vector3*)wall->p1C;
-            unsigned short k = nxt % n;
+            unsigned short k = (idx + 1) % n;
             COB_tt_Vector3* p = &pts[k];
             COB_tt_Vector3* q = &pts[(unsigned short)((k + 1) % n)];
             if (-dx * (q->x - p->x) - dy * (q->y - p->y) > 0 && -dy * (p->x - b->x) + dx * (p->y - b->y) >= 0) {
