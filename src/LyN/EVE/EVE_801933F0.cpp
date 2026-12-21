@@ -150,7 +150,7 @@ extern "C" void* memset(void* p, int c, unsigned long n);
 extern "C" void* memcpy(void* d, const void* s, unsigned long n);
 extern "C" void* fn_8001CBD8(void* heap, unsigned long size);
 extern "C" void fn_800403C4(void* heap, void* p);
-extern "C" long fn_80031E0C();
+extern "C" long fn_80031E0C(void* ptr);
 extern "C" void* fn_800404E8(void* heap, void* p, unsigned long size);
 extern "C" void* fn_800400DC(void* heap, unsigned long size, void* user);
 extern "C" long fn_80196A5C(EVE_tt_Track* tr);
@@ -421,7 +421,7 @@ extern "C" void fn_80193BA8(EVE_tt_ListTracks* lt) { fn_80193BB0(lt, 0); }
 extern "C" void fn_80193BB0(EVE_tt_ListTracks* lt, long keep) {
     if (lt == 0) return;
     if (keep == 0) {
-        if (fn_80031E0C() == 0) return;
+        if (fn_80031E0C(lt) == 0) return;
     }
     if (lt->arr1c != 0) {
         for (unsigned long i = 0; i < lt->count20; i++) {

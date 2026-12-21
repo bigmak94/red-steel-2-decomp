@@ -31,7 +31,7 @@ extern "C" void* memset(void* p, int c, unsigned long n);
 extern "C" void fn_800312A4(unsigned long id, void* slot, void* cb, void* a, unsigned long b);
 extern "C" void fn_8026EA58();                                                        // resource resolve callback
 extern "C" void fn_8027DA78(void* pool, void* p);
-extern "C" long fn_80031E0C();
+extern "C" long fn_80031E0C(void* ptr);
 extern "C" void fn_80083024(const char* fmt, const char* name, unsigned long ver, long max, ...);
 extern "C" void fn_8006D598(const char* fmt, ...);
 extern "C" void fn_802A5A10(void* p);                                                 // operator delete
@@ -193,7 +193,7 @@ struct K3D_HLSLlist {
 };
 
 void K3D_HLSL::Destroy() {
-    if (fn_80031E0C() && lbl_8054E178) {
+    if (fn_80031E0C(this) && lbl_8054E178) {
         ((K3D_HLSLlist*)((char*)lbl_8054E178 + 0x4D0))->DelHLSL(this);
         FreeVars();
         FreeTechniques();

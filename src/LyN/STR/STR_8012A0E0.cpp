@@ -19,14 +19,14 @@ extern "C" void fn_8007E434(long v);                           // VM push (long)
 extern "C" unsigned long fn_8027AB40(unsigned long set, unsigned long clr);
 extern "C" unsigned long fn_8027AB70(unsigned long set, unsigned long clr);
 extern "C" long fn_802793DC(long a, long b);
-extern "C" long fn_8027880C(long, void*, void*, long, long, long, long, long, long, float, float);
+extern "C" long fn_8027880C(long, void*, void*, long, long, long, long, long, float, float, long);
 extern "C" unsigned short* fn_8027A07C(long idx);
 extern "C" void* memset_generic(void* p, int c, unsigned long n);
 extern "C" void* memcpy(void* d, const void* s, unsigned long n);
 extern "C" void* fn_8006D108(void* p, long a, long b);
 extern "C" long fn_8001DDA8(void* a, void* b, void* c, void* d, void* e, void* f, float* g, float* h);
 extern "C" void fn_80010CE0(MTH_tt_Vector3* out, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
-extern "C" double PSVECMag(const MTH_tt_Vector3* v);
+extern "C" float PSVECMag(const MTH_tt_Vector3* v);
 extern "C" void fn_8012AB60(MTH_tt_Vector3* v, float s);
 void MTH_Vec3Add(MTH_tt_Vector3* o, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
 struct MTH_tt_TrMatrix;
@@ -223,7 +223,7 @@ extern "C" char* fn_8012A5D0(char* pc) {
     f31 = fn_8007F238();
     vB = fn_8007E678();
     vA = fn_8007E678();
-    long r = fn_8027880C(-1, vA, vB, c4, c3, c2, 0, -1, 0, f31, f30);
+    long r = fn_8027880C(-1, vA, vB, c4, c3, c2, 0, -1, f31, f30, 0);
     fn_8007E434(r);
     return pc + 4;
 }
@@ -245,7 +245,7 @@ extern "C" char* fn_8012A678(char* pc) {
     f31 = fn_8007F238();
     vB = fn_8007E678();
     vA = fn_8007E678();
-    long r = fn_8027880C(-1, vA, vB, c5, c4, c3, c1, -1, 0, f31, f30);
+    long r = fn_8027880C(-1, vA, vB, c5, c4, c3, c1, -1, f31, f30, 0);
     fn_8007E434(r);
     return pc + 4;
 }
@@ -350,13 +350,13 @@ extern "C" long fn_8012A788(MDF* arg0, MTH_tt_Vector3* arg1, STR_Args* arg2) {
     }
     fn_80010CE0(&e1, &tri[1], &tri[0]);
     {
-        double m1 = PSVECMag(&e1);
+        float m1 = PSVECMag(&e1);
         len[0] = m1;
         fn_8012AB60(&e1, m1);
     }
     fn_80010CE0(&e2, &tri[2], &tri[0]);
     {
-        double m2 = PSVECMag(&e2);
+        float m2 = PSVECMag(&e2);
         len[1] = m2;
         fn_8012AB60(&e2, m2);
     }

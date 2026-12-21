@@ -376,7 +376,7 @@ extern K3D_VertexBuffer_S lbl_804C1F00;          // static K3D_VertexBuffer_S (l
 extern "C" void* fn_8024420C(void* vb);          // K3D_VertexBuffer_S constructor
 extern "C" float fn_80016250(float x);           // fabsf
 extern "C" float fn_800ECD38(float x, float period);   // wrap x into [0, period)
-extern "C" void fn_8003B650(MTH_tt_Vector3* out, const MTH_tt_Vector3* in, const MTH_tt_Vector3* axis, float angle);
+extern "C" void fn_8003B650(MTH_tt_Vector3* out, const MTH_tt_Vector3* in, float angle, const MTH_tt_Vector3* axis);
 extern "C" void fn_8003A7FC(MTH_tt_Vector3* out, const MTH_tt_Vector3* in);   // out = -in
 long MTH_b_Vec3Null(const MTH_tt_Vector3* v);
 struct PAR_Particule { unsigned short group; unsigned short flags; unsigned short w4; unsigned short next; MTH_tt_Vector3 pos; };
@@ -463,14 +463,14 @@ extern "C" void fn_8029D4B4(K3D_PARticule_Elem* self, unsigned long a) {
                 float s;
                 float ang = fn_800ECD38(F32(p, 0xE8), 6.2831855f);
                 if (a != 0 && F32(self->params2C, 0x1B8) > 0.01f) {
-                    fn_8003B650(&roll, &up, &dir, -ang);
+                    fn_8003B650(&roll, &up, -ang, &dir);
                     s = F32(self->params2C, 0x1B8);
                     fn_80033584(&roll, &roll);
                     fn_80015FD4(&roll, &roll, s);
                     MTH_Vec3Add(&pos, &pos, &roll);
                 }
-                fn_8003B650(&right, &right, &dir, ang);
-                fn_8003B650(&up, &up, &dir, ang);
+                fn_8003B650(&right, &right, ang, &dir);
+                fn_8003B650(&up, &up, ang, &dir);
             }
             if (!MTH_b_Vec3Null(V3(self->params2C, 0x1BC))) {
                 float sx = F32(p, 0x8C) * self->f6C;
@@ -619,14 +619,14 @@ void K3D_PARticule_Elem::FillParticuleVertexBufferLight(unsigned long a) {
                 float s;
                 float ang = fn_800ECD38(F32(p, 0xE8), 6.2831855f);
                 if (a != 0 && F32(params2C, 0x1B8) > 0.01f) {
-                    fn_8003B650(&roll, &up, &dir, -ang);
+                    fn_8003B650(&roll, &up, -ang, &dir);
                     s = F32(params2C, 0x1B8);
                     fn_80033584(&roll, &roll);
                     fn_80015FD4(&roll, &roll, s);
                     MTH_Vec3Add(&pos, &pos, &roll);
                 }
-                fn_8003B650(&right, &right, &dir, ang);
-                fn_8003B650(&up, &up, &dir, ang);
+                fn_8003B650(&right, &right, ang, &dir);
+                fn_8003B650(&up, &up, ang, &dir);
             }
             MTH_Vec3Add(&cv[10], &right, &up);
             fn_80010CE0(&cv[11], &right, &up);
@@ -890,14 +890,14 @@ void K3D_PARticule_Elem::FillParticuleVertexBufferBLD(unsigned long a) {
                 float s;
                 float ang = fn_800ECD38(F32(p, 0xE8), 6.2831855f);
                 if (a != 0 && F32(params2C, 0x1B8) > 0.01f) {
-                    fn_8003B650(&roll, &up, &dir, -ang);
+                    fn_8003B650(&roll, &up, -ang, &dir);
                     s = F32(params2C, 0x1B8);
                     fn_80033584(&roll, &roll);
                     fn_80015FD4(&roll, &roll, s);
                     MTH_Vec3Add(&pos, &pos, &roll);
                 }
-                fn_8003B650(&right, &right, &dir, ang);
-                fn_8003B650(&up, &up, &dir, ang);
+                fn_8003B650(&right, &right, ang, &dir);
+                fn_8003B650(&up, &up, ang, &dir);
             }
             if (!MTH_b_Vec3Null(V3(params2C, 0x1BC))) {
                 float sx = F32(p, 0x8C) * f6C;

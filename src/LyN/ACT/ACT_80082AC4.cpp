@@ -65,8 +65,8 @@ extern "C" void fn_8002D1D0(void* dst, void* cur, unsigned char mode, const char
 extern "C" void fn_8002D2B8(void* dst, void* cur, unsigned char mode, const char* name);
 extern "C" void fn_8002DD9C(void* dst, void* cur, unsigned char mode, const char* name);
 extern "C" void fn_802A2770(void* view);
-extern "C" void fn_802A2B78(void* view);
-extern "C" void fn_802A2B44(void* view);
+extern "C" void fn_802A2B78(void* view, float f);
+extern "C" void fn_802A2B44(void* view, float f);
 extern "C" void fn_80083024(...);
 struct K3D_BasicCamera { void SetMatrix(const MTH_tt_Matrix44* m); void SetPerspective(unsigned long on); };
 extern "C" void* memset(void* p, int c, unsigned long n);
@@ -190,10 +190,8 @@ unsigned char* ViD::pu8_ViewLoad(ViD_tt_View* view, unsigned char* data) {
     MTH_tt_Matrix44 m;
     fn_8002D2B8(&m, &p, 2, 0);
     ((K3D_BasicCamera*)view)->SetMatrix(&m);
-    fn_8002CE54(&p, 2, 0);
-    fn_802A2B78(view);
-    fn_8002CE54(&p, 2, 0);
-    fn_802A2B44(view);
+    fn_802A2B78(view, fn_8002CE54(&p, 2, 0));
+    fn_802A2B44(view, fn_8002CE54(&p, 2, 0));
     if (ver == 1) {
         fn_8002CE54(&p, 2, 0);
         fn_8002CE54(&p, 2, 0);

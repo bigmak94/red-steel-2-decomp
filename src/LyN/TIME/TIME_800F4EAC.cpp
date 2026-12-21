@@ -78,7 +78,7 @@ extern "C" void fn_800F50C4(long a) { fn_800257D8(&lbl_8054DE08, a); }
 
 extern "C" void fn_800F50D0(long a) { fn_8002580C(&lbl_8054DE08, a); }
 
-extern "C" void fn_800F50DC(long a) { fn_80025844(&lbl_8054DE08, a); }
+extern "C" long fn_800F50DC(long a) { return fn_80025844(&lbl_8054DE08, a); }
 
 extern "C" char* fn_800F50E8(char* pc) {
     fn_800257D8(&lbl_8054DE08, fn_8007E2C0());

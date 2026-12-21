@@ -23,7 +23,7 @@ extern "C" void* fn_800401B0(void* heap, unsigned long size, unsigned long align
 extern "C" void* fn_800404E8(void* heap, void* p, unsigned long size);     // realloc
 extern "C" void fn_800403C4(void* heap, void* p);                          // free
 extern "C" void fn_80120F20(void* self);                                   // base ctor
-extern "C" void fn_80120F5C(void* self);                                   // base dtor
+extern "C" void fn_80120F5C(void* self, long flag);                        // base dtor
 extern "C" void* fn_80168748(unsigned long size);                          // node alloc
 extern "C" long fn_8006F374(void* pool, unsigned long newcap);             // pool grow
 extern "C" void* fn_8011326C(void* block);                                 // take a free entry of a block
@@ -204,7 +204,7 @@ extern "C" void* fn_801803E8(void* a, void* value, void* obj) {
 // Virtual deleting-dtor helper: unless flagged, runs the base dtor, then (with an owner) the vtable dtor of self.
 extern "C" void fn_801803F4(void* self, void* owner, long flag) {
     if (flag == 0) {
-        fn_80120F5C(self);
+        fn_80120F5C(self, (long)owner);
         if (owner && self) ((ACT_VCall*)self)->s0(1);
     }
 }

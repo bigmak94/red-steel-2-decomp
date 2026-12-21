@@ -435,13 +435,13 @@ extern "C" long __ct__11SLib_insertFv(void* self, unsigned long id) {
 }
 
 // ---- 0x801C9DFC: insert a (key, value, float, info) record into a 0x1C-byte slot (keeps two entries)
-extern "C" void fn_801C9DFC(void* self, long* info, unsigned long key, long val, float f) {
+extern "C" void fn_801C9DFC(void* self, long* info, unsigned long key, void* val, float f) {
     char* g = (char*)self + info[0] * 0x1C;
     if (RD(unsigned long, g, 0x100) < key) {
         RD(float, g, 0x118) = RD(float, g, 0x10C);
         RD(long, g, 0x114) = RD(long, g, 0x108);
         RD(unsigned long, g, 0x100) = key;
-        RD(long, g, 0x104) = val;
+        RD(void*, g, 0x104) = val;
         RD(float, g, 0x10C) = f;
         RD(long*, g, 0x108) = info;
         return;
@@ -453,7 +453,7 @@ extern "C" void fn_801C9DFC(void* self, long* info, unsigned long key, long val,
 
 // ---- 0x801C9E50: apply one control change (group amount, keyed child list and send slots of group info->id)
 extern "C" void* po_Duplicate__13SLib_aux_sendCFv(const void* self);
-extern "C" void fn_801C9E50(char* self, SLib_group_* info, float f, unsigned long key, long val) {
+extern "C" void fn_801C9E50(char* self, SLib_group_* info, float f, unsigned long key, void* val) {
     if (info->id > 0x3F) return;
     SLib_aux_send_ tmp;
     __ct__13SLib_aux_sendFv(&tmp);
