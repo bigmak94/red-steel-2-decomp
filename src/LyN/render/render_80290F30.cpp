@@ -25,7 +25,7 @@ struct AFX_Param_ {
 extern "C" long fn_8003C4D4(const char* a, const char* b);      // string compare: nonzero on match
 extern "C" void fn_800403C4(void* mgr, void* p);                // heap free (mgr = lbl_804A807C)
 extern "C" void* memset_generic(void* p, int c, unsigned long n);
-extern "C" void fn_8028797C(void* buffers);                     // called before a buffer slot is cleared
+extern "C" void fn_8028797C(void* buffers, unsigned long idx);                     // called before a buffer slot is cleared
 
 extern char lbl_804A807C[];
 extern char* lbl_8054E178;                                      // global render object (+0x870/+0x874 used)
@@ -150,7 +150,7 @@ struct AFX_S_Glow {
 // ---- AFX_S_External ----
 
 void AFX_S_External::UnlockBuffer(unsigned long i) {
-    fn_8028797C(buffers);
+    fn_8028797C(buffers, i);
     slot[i] = 0;
 }
 

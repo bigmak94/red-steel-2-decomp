@@ -51,7 +51,7 @@ extern "C" void fn_80025094(void* p, unsigned long a, unsigned long b, unsigned 
 extern "C" void fn_80285840(void* p);
 extern "C" void fn_802A2720(void* p, int flag);
 extern "C" void fn_8026EFFC(void);
-extern "C" long fn_80282F9C(void);
+extern "C" void* fn_80282F9C(void* self);
 extern "C" void fn_80281728(void* self);
 extern "C" void fn_80276E80(void* p);
 extern "C" void fn_800F8AC8(void* p, int arg);
@@ -608,9 +608,9 @@ extern "C" long fn_80281188(K3D* self) {
 
     rec = fn_80007368(lbl_804A807C);
     void* a = fn_800400DC(lbl_804A807C, 4, F<unsigned long>(rec, 0x24));
-    long r0 = (long)a;
-    if (a) r0 = fn_80282F9C();
-    F<long>(self, 0x19E60) = r0;
+    void* r0 = a;
+    if (a) r0 = fn_80282F9C(a);
+    F<void*>(self, 0x19E60) = r0;
     fn_80281728(self);
     LIG_SetNoLight__5K3D_SFv(lbl_8054E178);
 

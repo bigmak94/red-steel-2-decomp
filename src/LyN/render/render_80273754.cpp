@@ -544,7 +544,7 @@ extern "C" void* memset_generic(void* p, int c, unsigned long n);
 extern "C" void* memcpy(void* d, const void* s, unsigned long n);
 extern "C" void* fn_80275D18(void* self, unsigned long a, unsigned long b, unsigned long c);
 extern "C" void fn_80275DD8(void* self, long flag);
-extern "C" void fn_80276264(void* self);
+extern "C" void fn_80276264(void* self, unsigned long idx, const void* src);
 extern "C" void fn_80276DE8(void* self, unsigned long idx, unsigned long v);
 extern "C" void* fn_802774B4(void* obj, unsigned long a, unsigned long b, unsigned long c, unsigned long d);
 
@@ -595,7 +595,7 @@ K3D_SortedIndexBufferSet::~K3D_SortedIndexBufferSet() {
 }
 
 void K3D_SortedIndexBufferSet::SetIBElementParam(unsigned long idx, K3D_IndexBufferElementParam& p) {
-    fn_80276264(this);
+    fn_80276264(this, idx, &p);
     m34[idx] = p.v4;
 }
 

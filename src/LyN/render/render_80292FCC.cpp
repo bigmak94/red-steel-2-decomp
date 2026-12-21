@@ -184,7 +184,7 @@ extern "C" void* memset(void* p, long c, unsigned long n);
 extern "C" void* memset_generic(void* p, long c, unsigned long n);
 extern "C" void fn_800403C4(void* heap, void* p);
 extern "C" void fn_802873EC(void* buffers, long del);   // AFX_S_Buffers deleting destructor
-extern "C" void fn_80287458();
+extern "C" void fn_80287458(void* buffers);
 extern "C" void fn_802AB9F8(void* dst, void* src, unsigned long n);
 extern "C" void fn_802940BC(void* self);
 extern "C" void* fn_800404E8(void* heap, void* p, long size);
@@ -749,7 +749,7 @@ void K3D_S::AFX_Init() {
         void* b = fn_8001CBD8(lbl_804A807C, 0x160);
         if (b != 0) b = __ct__13AFX_S_BuffersFv(b);
         *(void**)(self + 0x1AFA8) = b;
-        fn_80287458();
+        fn_80287458(b);
         memset(self + 0x1AFBC, 0, 0x10);
         memset(self + 0x1AFCC, 0, 4);
     }

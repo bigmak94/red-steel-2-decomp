@@ -11,9 +11,9 @@ extern float lbl_8054F060;              // 0.0f
 extern float lbl_8054F078;              // 1.0f
 extern float lbl_8054F1F8;              // 0.2f
 
-extern "C" void fn_80227A78(void* self);
-extern "C" void fn_80227A94(void* self);
-extern "C" void fn_80227AAC(void* self);
+extern "C" void fn_80227A78(void* self, unsigned long key, float value);
+extern "C" float fn_80227A94(void* self, unsigned long key);
+extern "C" void fn_80227AAC(void* self, unsigned long key, float a, float b);
 extern "C" void fn_80227AC8(void* self, void* p20, void* a, void* b);
 extern "C" void* fn_80229D64(void* p);
 extern "C" void fn_8022BA00(void* self);
@@ -72,11 +72,11 @@ extern "C" const char* fn_80229EA4() { return lbl_8042BD80; }
 
 extern "C" long fn_80229EB0() { return 0x30; }
 
-extern "C" void fn_80229EB8(void* self) { fn_80227A78(self); }
+extern "C" void fn_80229EB8(void* self, unsigned long key, float value) { fn_80227A78(self, key, value); }
 
-extern "C" void fn_80229EBC(void* self) { fn_80227AAC(self); }
+extern "C" void fn_80229EBC(void* self, unsigned long key, float a, float b) { fn_80227AAC(self, key, a, b); }
 
-extern "C" void fn_80229EC0(void* self) { fn_80227A94(self); }
+extern "C" float fn_80229EC0(void* self, unsigned long key) { return fn_80227A94(self, key); }
 
 extern "C" void fn_80229EC4(void* self, void* a, void* b)
 {

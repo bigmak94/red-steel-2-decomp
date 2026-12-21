@@ -75,7 +75,7 @@ extern "C" void Render_BeginScene__3K3DFv(void* self);
 extern "C" void Render_EndScene__3K3DFv(void* self);
 extern "C" void Renderer_b_Create__3K3DFv(void* self);
 
-extern "C" long fn_80281188();
+extern "C" long fn_80281188(void* self);
 extern "C" void fn_80024D18(void* p);
 extern "C" void fn_80024D1C(void* p);
 extern "C" void fn_80024D20(void* p);
@@ -400,7 +400,7 @@ void K3D_S::DestroyGlobalGeomBuffer() {
 }
 
 long K3D_S::b_Create(unsigned long a, unsigned long) {
-    if (fn_80281188() == 0) {
+    if (fn_80281188(this) == 0) {
         return 0;
     }
     fn_80024D18(this->lock1ADD4);

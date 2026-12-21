@@ -31,7 +31,8 @@ extern "C" void fn_80282F8C() {}
 extern "C" void fn_80282F90() {}
 extern "C" long fn_80282F94() { return 0; }
 
-extern "C" void fn_80282F9C(void** self) { *self = lbl_80470FD8; }
+// constructor: sets the vtable, returns self
+extern "C" void* fn_80282F9C(void** self) { *self = lbl_80470FD8; return self; }
 
 extern "C" void* fn_80282FAC(void* p, short n) {
     if (p != 0 && n > 0) fn_800403C4(lbl_804A807C, p);

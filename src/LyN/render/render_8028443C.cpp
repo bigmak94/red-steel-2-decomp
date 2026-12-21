@@ -910,7 +910,7 @@ extern "C" float fn_8002CE54(unsigned long** cur, long a, long b);
 extern "C" void fn_8002CE84(void* dst, unsigned long** cur, long a, long b);
 extern "C" void fn_8002CC1C(unsigned long** cur, long a, long b);
 extern "C" signed char fn_8002C964(unsigned long** cur, long a, long b);
-extern "C" unsigned long fn_80026B40();
+extern "C" unsigned long fn_80026B40(unsigned long v);
 extern "C" void fn_800312A4(unsigned long ref, void* out, void* cb, void* obj, long flag);
 extern "C" void fn_80083024(void* a, void* b, unsigned long n, ...);
 extern "C" void fn_8026EA58();
@@ -965,8 +965,7 @@ unsigned long* K3D::SDW_pu32_LoadFromBuffer(K3D_ShadowInstance* inst, unsigned l
             FLD(unsigned long, inst, 0xD0) = FLD(unsigned long, inst, 0xD0) | 0x80000;
         }
         FLD(unsigned long, inst, 0x148) = fn_8002CCDC(&cur, 2, 0, 0);
-        fn_8002CCDC(&cur, 2, 0, 0);
-        FLD(unsigned long, inst, 0x138) = fn_80026B40();
+        FLD(unsigned long, inst, 0x138) = fn_80026B40(fn_8002CCDC(&cur, 2, 0, 0));
         FLD(signed char, inst, 0x14C) = fn_8002C964(&cur, 2, 0);
         if (n < 8) {
             FLD(signed char, inst, 0x14C) = 0;

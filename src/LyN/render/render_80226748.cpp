@@ -21,7 +21,7 @@ extern "C" void* fn_800400DC(void* mgr, unsigned long size, void* heap);   // al
 extern "C" void* fn_802CC540(long which);                      // heap table lookup
 extern "C" void fn_80083024(const char* fmt, const char* name, ...);       // K3D message printer
 extern "C" void fn_800312A4(unsigned long id, void* slot, void* cb, long a, long b);   // resource bind
-extern "C" unsigned long fn_80026B40(void);
+extern "C" unsigned long fn_80026B40(unsigned long v);
 extern "C" long fn_802272C4(void* self, void* data);           // read block, bytes consumed
 extern "C" long fn_8022C824(void* data, void* dst);            // read record, bytes consumed
 extern "C" unsigned long fn_80226EA4(unsigned long word);      // flag word transform
@@ -276,8 +276,7 @@ extern "C" long fn_80226C60(char* cur, K3D_Mat* self) {
     if (!fl->b21) id2 = 0;
     if (id2) fn_800312A4(id2, &self->x4c, (void*)fn_8026EA58, 0, 0);
 
-    fn_8002CCDC(&cur, 2, 0, 0);
-    self->vtbl = (void*)fn_80026B40();
+    self->vtbl = (void*)fn_80026B40(fn_8002CCDC(&cur, 2, 0, 0));
 
     long n = fn_8022C824(cur, self->x08);
     if (!n) return 0;

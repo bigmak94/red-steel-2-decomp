@@ -83,13 +83,14 @@ extern "C" void fn_80291BA4(R18_Obj_* o) {
     o->x30 = v;
 }
 
-extern "C" void fn_80291BD0(R18_Obj_* o) {
+extern "C" R18_Obj_* fn_80291BD0(R18_Obj_* o) {
     o->x08 = 0;
     o->vt = lbl_804711F8;
     o->f18 = 1.0f;
     o->f1c = 1.0f;
     o->b2c = 0;
     o->x30 = -1;
+    return o;
 }
 
 extern "C" void* fn_80291C00(void* p, short flags) {
@@ -239,7 +240,7 @@ extern "C" void fn_802920F8(R18_Obj_* o) {
     o->x30 = 1;
 }
 
-extern "C" void fn_80292104(R18_Obj_* o) {
+extern "C" R18_Obj_* fn_80292104(R18_Obj_* o) {
     o->x08 = 0;
     o->vt = lbl_804711D4;
     o->w18 = 4;
@@ -258,6 +259,7 @@ extern "C" void fn_80292104(R18_Obj_* o) {
     FL(o, 0x5c) = 0.5f;
     FL(o, 0x60) = 1.0f;
     FL(o, 0x64) = 1.0f;
+    return o;
 }
 
 extern "C" void* fn_80292178(void* p, short flags) {

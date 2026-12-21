@@ -88,7 +88,7 @@ extern "C" void fn_800403C4(void* heap, void* p);
 
 // Record entry helpers.
 extern "C" void fn_80228BA8(void* e, long flag);
-extern "C" void fn_80228C40(void* e, float f, long a, long b, long c, long d, long e2);
+extern "C" void fn_80228C40(void* e, long a, long b, long c, long d, long e2, float f);
 extern "C" void fn_80228B58(void* self);
 extern "C" void* fn_80228618(void* o);
 
@@ -136,7 +136,7 @@ extern "C" long fn_80228FDC(void* self, unsigned long key, float f, long a, long
     } else {
         rec.count = 0;
     }
-    fn_80228C40(&rec.e[rec.count], f, a, b, c, -1, -1);
+    fn_80228C40(&rec.e[rec.count], a, b, c, -1, -1, f);
     rec.count = rec.count + 1;
     fn_80025B18(o->set, key, &rec);
     return (long)rec.count - 1;
@@ -149,7 +149,7 @@ extern "C" long fn_80229148(void* self, unsigned long key, float f, long a, long
     if (p != 0) {
         if ((unsigned long)a >= p->count) return 0;
         fn_8027DA78((char*)lbl_8054E178 + 0x498, p->e[a].handle);
-        fn_80228C40(&p->e[a], f, b, c, d, -1, -1);
+        fn_80228C40(&p->e[a], b, c, d, -1, -1, f);
         fn_80025B18(o->set, key, p);
         fn_80228B58(self);
     }

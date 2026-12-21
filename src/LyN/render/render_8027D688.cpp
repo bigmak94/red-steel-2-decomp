@@ -141,7 +141,7 @@ extern "C" void fn_8026EEA4();
 extern "C" float fn_800279B0();
 extern "C" unsigned short fn_8002CC1C(char** cur, long kind, long a);   // stream read u16
 extern "C" unsigned long fn_8002CCDC(char** cur, long kind, long a, long b);   // stream read u32
-extern "C" void fn_8002C82C();
+extern "C" void fn_8002C82C(long n);
 extern "C" void fn_802702D8(void* p);
 extern "C" void fn_8027E180(K3D_texturelist* self);
 void LOA_Resolve(BIG* b, unsigned long flags);
@@ -392,8 +392,7 @@ extern "C" long fn_8027DDF4(K3D_texturelist* self, unsigned long big) {
             }
         } else {
             h = fn_8002CCDC(&pH, 2, 0, 0);
-            fn_8002CCDC(&pH, 2, 0, 0);
-            fn_8002C82C();
+            fn_8002C82C(fn_8002CCDC(&pH, 2, 0, 0));
         }
         if (t != 0) {
             if (t->u3C == &req) {

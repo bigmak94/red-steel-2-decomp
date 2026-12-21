@@ -16,7 +16,7 @@ extern "C" void* fn_800400DC(void* heap, unsigned long size, void* user);   // a
 extern "C" void fn_800403C4(void* heap, void* p);                           // free
 extern "C" unsigned long* fn_802CC540(long which);                          // heap table lookup
 extern "C" void* fn_802296B0(void* self);                                   // material ctor wrapper, returns self
-extern "C" long fn_8022BA84(void* self, void* src);
+extern "C" long fn_8022BA84(void* self, void* src, unsigned long flags);
 extern "C" void fn_8022CA10(void* dst, void* src);
 extern "C" void fn_8022BC2C(void* self, unsigned long id, float v);         // base SetFloat (tail target)
 extern "C" float fn_8022BC40(const void* self, unsigned long id);           // base GetFloat (tail target)
@@ -100,7 +100,7 @@ K3D_material_WiiRefraction* K3D_material_WiiRefraction::po_Duplicate(unsigned lo
 }
 
 long K3D_material_WiiRefraction::b_Copy(K3D_material_template* src, unsigned long flags) {
-    if (fn_8022BA84(this, src) == 0) return 0;
+    if (fn_8022BA84(this, src, flags) == 0) return 0;
     fn_8022CA10((char*)this + 0xc4, (char*)src + 0xc4);
     return 1;
 }

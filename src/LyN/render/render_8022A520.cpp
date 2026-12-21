@@ -12,7 +12,7 @@ extern "C" void* fn_8001CBD8(void* heap, unsigned long size);               // a
 extern "C" void* fn_800400DC(void* heap, unsigned long size, unsigned long user);
 extern "C" unsigned long* fn_802CC540(long);
 extern "C" void* fn_80229FE4(void* obj);                                    // constructor, returns the object
-extern "C" long fn_8022BA84(void* self, void* arg);
+extern "C" long fn_8022BA84(void* self, void* arg, unsigned long flags);
 extern "C" void fn_8022CA10(void* dst, void* src);
 extern "C" void fn_8027D944(void* obj, void* arg, void* handle);
 extern "C" void fn_80025230(void* ctx, void* slot);                         // release a handle slot
@@ -23,7 +23,7 @@ extern "C" void* fn_8022F27C(void* p);
 extern "C" void fn_8022F498(void* p);
 extern "C" unsigned long fn_8022F514(void* p);
 extern "C" void fn_8022AD44(void* sub, void* self);
-extern "C" void fn_8022C26C(void* p);
+extern "C" void* fn_8022C26C(void* p);
 
 struct K3D_Water_ {                    // K3D_material_WiiWater, 0x118 bytes
     void** vtbl;                       // 0x00
@@ -125,15 +125,15 @@ extern "C" void* fn_8022A6EC(K3D_Water_* self, void* arg) {
     return o;
 }
 
-extern "C" long fn_8022A790(K3D_Water_* self, K3D_Water_* arg) {
-    if (fn_8022BA84(self, arg) == 0) return 0;
+extern "C" long fn_8022A790(K3D_Water_* self, K3D_Water_* arg, unsigned long flags) {
+    if (fn_8022BA84(self, arg, flags) == 0) return 0;
     fn_8022CA10((char*)self + 0x1c, (char*)arg + 0x1c);
     fn_8022CA10((char*)self + 0x58, (char*)arg + 0x58);
     fn_8022CA10((char*)self + 0xa4, (char*)arg + 0xa4);
     return 1;
 }
 
-extern "C" void fn_8022A7F8(K3D_Pool_* p) {
+extern "C" K3D_Pool_* fn_8022A7F8(K3D_Pool_* p) {
     p->w10 = 0;
     p->w14 = 0;
     p->a0 = 0;
@@ -141,6 +141,7 @@ extern "C" void fn_8022A7F8(K3D_Pool_* p) {
     p->items = 0;
     p->gen = 1;
     p->flag = 1;
+    return p;
 }
 
 extern "C" void fn_8022A820(K3D_Pool_* p) {
@@ -236,7 +237,7 @@ extern "C" unsigned long fn_8022AC14(K3D_Pool_* self) {
     return acc;
 }
 
-extern "C" void fn_8022AC90(void* p) { fn_8022C26C(p); }
+extern "C" void* fn_8022AC90(void* p) { return fn_8022C26C(p); }
 
 extern "C" long fn_8022AC94(K3D_Flag_* o) {
     long r = 0;
