@@ -298,7 +298,7 @@ ViD_tt_View::~ViD_tt_View() {
 
 // ---- 8006ED60 __dt__3ViDFv: member arrays and objects destroyed in reverse declaration order ----
 // NONMATCHING: 99.9% element dtor of the OBJ* leaf vector is passed as ViD_DtorThunk (the target passes the TOOvector<OBJ*,Ul,0> dtor symbol;
-// a destructor address cannot be taken in C++, and a real array member / wrapper class changes the instruction order)
+// a destructor address cannot be taken in C++, and a real array member / wrapper class changes the instruction order); logic verified
 ViD::~ViD() {
     __destroy_arr((char*)this + 0x77b4, __dt__11ViD_tt_ViewFv, 0xa4, 5);
     ((VID_RayCastManager*)((char*)this + 0x6d28))->~VID_RayCastManager();

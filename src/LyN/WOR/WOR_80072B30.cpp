@@ -479,7 +479,7 @@ long ViD::b_LoadList_FlushWorlds(unsigned long a, unsigned long* b, unsigned lon
 }
 #pragma pool_data reset
 
-// NONMATCHING: 98.3% register numbering (the target keeps the id in r31 and the parameters in r27-r29; ours the id in r27)
+// NONMATCHING: 98.3% register numbering (the target keeps the id in r31 and the parameters in r27-r29; ours the id in r27); logic verified
 long ViD::b_LoadList_RegisterWorlds(unsigned long a, unsigned long* b, unsigned long c, WOL_Base* d) {
     WOL_Base* it;
     unsigned long id;
@@ -720,7 +720,7 @@ void ViD::LoadList_ActionDestroy() {
     }
 }
 
-// NONMATCHING: 95.9% scheduling of the f203C / f2018 / lbl_8054E17C / r29 / r30 block before fn_8027E3AC; __ptmf_null is lbl_8042DF28 in the target (label name)
+// NONMATCHING: 95.9% scheduling of the f203C / f2018 / lbl_8054E17C / r29 / r30 block before fn_8027E3AC; __ptmf_null is lbl_8042DF28 in the target (label name); logic verified
 void ViD::LoadList_ActionEnd() {
     if (f203C == 0 && f2038 == 0) return;
     if (f40A8 != 0) lbl_8054E004->v8(5, 0);
@@ -802,7 +802,7 @@ void ViD::LoadList_MemoryDefragmentation() {
 
 #pragma dont_inline on
 // fn_80073898 (DYN pool): unlink a dyn element from its pool block; frees the block when empty
-// NONMATCHING: 99.1% scratch register numbering in the free-list insert (block pointer r6 vs target r5, its base r5 vs r8); string label name
+// NONMATCHING: 99.1% scratch register numbering in the free-list insert (block pointer r6 vs target r5, its base r5 vs r8); string label name; logic verified
 extern "C" void* fn_80073898(void* self, short flag) {
     if (self != 0) {
         fn_80025044((char*)self + 0x2C, -1);

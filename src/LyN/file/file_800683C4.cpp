@@ -410,7 +410,7 @@ extern "C" void fn_800687E0(LOA_RefObj* p) {
 // Constructor of the resource cache: three 64-slot hash maps; the empty-key marker of each map is a zeroed key
 // with one marker bit set (bit 0 of KeyA, bit 20 of KeyB, byte 7 of KeyC).
 // NONMATCHING: 99.5% register numbering of the constants and key words in the Init expansions of A and B (the constant
-// 1 of the marker bit is shared with the 1 << shift in r0 of the target); every call, store, stack slot and loop matches
+// 1 of the marker bit is shared with the 1 << shift in r0 of the target); every call, store, stack slot and loop matches; logic verified
 extern "C" LOA_ResCache* fn_80068814(LOA_ResCache* self) {
     LOA_HashMap<LOA_KeyB, LOA_Res*>* pb;
     LOA_HashMap<LOA_KeyC, LOA_Res*>* pc;

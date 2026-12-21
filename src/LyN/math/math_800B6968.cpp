@@ -19,7 +19,7 @@ struct LIG {
 };
 
 // NONMATCHING: 97.9% registers only (the target keeps the old flags in r6 and the new ones in r4); the toggle bit is a
-// bitfield read, which keeps the two bits separate and compares them with xor like the original
+// bitfield read, which keeps the two bits separate and compares them with xor like the original; logic verified
 void LIG::IFVSeti(long id, long value) {
     switch (id) {
     case 1:
