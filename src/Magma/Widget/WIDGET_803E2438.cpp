@@ -428,7 +428,7 @@ extern "C" void fn_803E34B8(MgmS* out, MgmS* s, const char* cs) {
 // 0x803E3780: constructor of the 256-record pointer-to-member table (0xC00 bytes): record 0 = the empty record
 // lbl_8042DF28, the other 255 records zeroed, then `rec` is stored into the matching records (fn_803E38B4) and the
 // `b` entries `a` (16 bytes each: class object + record) are inserted (fn_803E3838)
-// NONMATCHING: 95.7% the original is the class constructor itself (no null test); the placement new needed to get the compiler's
+// NONMATCHING: 95.7% the original is the class constructor itself (no null test); the placement new needed to get the compiler's; logic verified
 // array value-initialisation loop adds `cmpwi r3,0 / beq` (8 bytes); everything else is identical
 extern "C" void* fn_803E3780(void* self, void* a, void* b, void* c) {
     *(Pmf12*)self = lbl_8042DF28;

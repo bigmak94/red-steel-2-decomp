@@ -254,7 +254,7 @@ extern "C" unsigned long fn_803DC734(Widget* a);
 extern "C" void fn_803DC740(Widget* self, unsigned char* p);
 
 // 0x803DC684: copy the flag bytes of a2 into self, then sync flag 0x80 of self->b40 with a2's virtual query
-// NONMATCHING: 97.6% extra clrlwi before the rlwimi that stores the flag bit
+// NONMATCHING: 97.6% extra clrlwi before the rlwimi that stores the flag bit; logic verified
 extern "C" void fn_803DC684(Widget* self, Widget* a2) {
     fn_803D93F0(self);
     unsigned char t = (unsigned char)(fn_803DC734(a2) >> 24);

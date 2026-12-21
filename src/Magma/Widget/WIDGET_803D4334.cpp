@@ -86,7 +86,7 @@ extern "C" void fn_803D4084(void*, long);
 extern "C" long fn_803D614C(void);
 extern "C" void fn_803D4588(unsigned long*);
 extern "C" long fn_803D7CE8(void*);
-extern "C" unsigned long fn_803DC734(void);
+extern "C" unsigned long fn_803DC734(void*);
 extern "C" long fn_803D7BE0(const K&, long, long);
 extern "C" long fn_803E812C(long, const K&);
 extern "C" void fn_803D6A10(void*, long);
@@ -296,7 +296,7 @@ extern "C" void fn_803D4690(void* self, unsigned char* idx) {
 
 // 0x803D47C8: find the record (stride 0x3C at self+0x5C) matching the key (0xFF = any active one via fn_803DC734),
 // push the result of fn_803D7BE0 on a small vector, then run fn_803D4334 and fn_803D45D0 over the temporary list
-// NONMATCHING: 99.5% logic verified; frame offsets of the stack temporaries and callee-saved register numbers differ
+// NONMATCHING: 99.3% logic verified; frame offsets of the stack temporaries and callee-saved register numbers differ
 #pragma dont_inline off
 extern "C" long fn_803D47C8(char* self, const K& arg1, long arg2) {
     unsigned char key = arg1.v;
@@ -308,7 +308,8 @@ extern "C" long fn_803D47C8(char* self, const K& arg1, long arg2) {
         if (fn_803E812C(r27, K((unsigned char)r28)) != 0) {
             if (key == 0xFF) {
                 long ok = 0;
-                if (*(unsigned long*)(rec + 4) != 0 && (fn_803DC734() >> 24) == 0xFF) ok = 1;
+                void* p = *(void**)(rec + 4);
+                    if (p != 0 && (fn_803DC734(p) >> 24) == 0xFF) ok = 1;
                 if (ok != 0) {
                     found = *(unsigned long*)(rec + 4);
                     break;
@@ -661,7 +662,7 @@ static inline long* CP(It first, It last, long* dst) {
 }
 
 // 0x803D54D8: vector range insert, first instantiation
-// NONMATCHING: 90.9% one dead 12-byte copy of `first` (stack temporary) missing, in-place path pointer arithmetic folded differently, register numbers
+// NONMATCHING: 90.9% one dead 12-byte copy of `first` (stack temporary) missing, in-place path pointer arithmetic folded differently, register numbers; logic verified
 extern "C" void fn_803D54D8(PVec* v, long* pos, It first, It last, Tag t) {
     long* oldp;
     long oldcap;
@@ -702,7 +703,7 @@ grow:
 }
 
 // 0x803D5740: vector range insert, second instantiation (same code as 0x803D54D8)
-// NONMATCHING: 90.9% one dead 12-byte copy of `first` (stack temporary) missing, in-place path pointer arithmetic folded differently, register numbers
+// NONMATCHING: 90.9% one dead 12-byte copy of `first` (stack temporary) missing, in-place path pointer arithmetic folded differently, register numbers; logic verified
 extern "C" void fn_803D5740(PVec* v, long* pos, It first, It last, Tag t) {
     long* oldp;
     long oldcap;

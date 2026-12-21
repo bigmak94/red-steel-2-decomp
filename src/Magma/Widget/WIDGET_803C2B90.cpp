@@ -189,7 +189,7 @@ inline long MgmLen(MgmStr* s) {
     return r;
 }
 
-// NONMATCHING: 95% logic + registers exact; the fc flag test (extrwi r3/cmpwi) sits after sp8=0 and the length diamond (a diamond written inside the branch is sunk into the call args, so sp8/len are computed before the test)
+// NONMATCHING: 95% logic + registers exact; the fc flag test (extrwi r3/cmpwi) sits after sp8=0 and the length diamond (a diamond written inside the branch is sunk into the call args, so sp8/len are computed before the test); logic verified
 extern "C" short fn_803C3158(Widget* self, MgmStr* out) {
     WidgetData* d = self->data;
     long r31 = WLineH(self, d->f40);

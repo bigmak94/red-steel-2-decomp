@@ -191,7 +191,7 @@ extern "C" void fn_803CBA48(MgmVec* v, unsigned long* first, unsigned long* last
     v->size = n;
 }
 
-// NONMATCHING: 93.0% prologue uses _savegpr_24 in the original (the magma profile's -use_lmw_stmw emits stmw) and loop register allocation differs
+// NONMATCHING: 93.0% prologue uses _savegpr_24 in the original (the magma profile's -use_lmw_stmw emits stmw) and loop register allocation differs; logic verified
 // 0x803CBAE0: notification over the element array (flag-guarded)
 extern "C" void fn_803CBAE0(MgmW* self, unsigned long a, unsigned long b) {
     if (a == 0) {

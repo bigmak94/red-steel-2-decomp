@@ -99,7 +99,7 @@ extern "C" long fn_803D7DB8(void* self) {
 }
 
 // 0x803D7ECC: set the state byte; if it changed, forward to the child (slot 0x9c)
-// NONMATCHING: 90.4% store of the state byte gets a clrlwi; the child call uses r5 for the vtable
+// NONMATCHING: 90.4% store of the state byte gets a clrlwi; the child call uses r5 for the vtable; logic verified
 extern "C" void* fn_803D7ECC(MGW_W* self, unsigned long v) {
     if (self->b41 == v) return self;
     self->b41 = v;

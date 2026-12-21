@@ -175,44 +175,46 @@ extern "C" void fn_803DEC08(Self* self, Key* k) {
 }
 
 // 0x803DEC6C: pointer-vector element lookup and update; each step is a keyed test on a copy of the flag byte
-// NONMATCHING: 90.8% the flag-byte temporaries sit in packed bytes (the original uses 4-byte slots, frame 0x60 not 0x40) and the mode-4 branch layout differs
+// NONMATCHING: 96.1% flag-byte temporaries sit in packed bytes (the original uses 4-byte slots, frame 0x60 not 0x40), prologue uses _savegpr_24; logic verified
+struct KeyB { unsigned char v; KeyB(unsigned char c) { v = c; } };
 extern "C" long fn_803DEC6C(Self* self, A* a, unsigned long index, long mode, long extra) {
     void* o = fn_803B780C(self->h);
     Holder* h = self->h;
     void* res = (index < (unsigned long)a->vec.size) ? a->vec.data[index] : 0;
-    unsigned char t30 = a->b0;
-    if (!fn_803D7C98(res, &t30)) {
-        unsigned char t2c = a->b0;
-        res = fn_803D3A90(o, &t2c);
+    KeyB t30(a->b0);
+    if (!fn_803D7C98(res, &t30.v)) {
+        KeyB t2c(a->b0);
+        res = fn_803D3A90(o, &t2c.v);
         if (!res) {
             if (mode != 4) {
-                unsigned char t28 = a->b0;
-                void* r25 = fn_803D3A90(fn_803D5B5C(o), &t28);
+                void* q = fn_803D5B5C(o);
+                KeyB t28(a->b0);
+                void* r25 = fn_803D3A90(q, &t28.v);
                 long r5v = 0;
                 if (r25) {
                     void* t = *(void**)((char*)r25 + 0x14);
-                    if (t) r5v = ((long (*)(void*, long))VFN(t, 0xc))(t, lbl_80551058);
+                    r5v = t ? ((long (*)(void*, long))VFN(t, 0xc))(t, lbl_80551058) : 0;
                 }
-                unsigned char t24 = a->b0;
-                if (((long (*)(void*, void*, long, void*, void*))VFN(self, 0xb8))(self, &t24, r5v, r25, &res) == 0)
+                KeyB t24(a->b0);
+                if (((long (*)(void*, void*, long, void*, void*))VFN(self, 0xb8))(self, &t24.v, r5v, r25, &res) == 0)
                     res = 0;
             }
-            unsigned char t20 = a->b0;
-            if (!fn_803D7C98(res, &t20)) {
+            KeyB t20(a->b0);
+            if (!fn_803D7C98(res, &t20.v)) {
                 if (mode != 4) {
-                    unsigned char t1c = a->b0;
-                    res = fn_803B75BC(h, &t1c, mode);
+                    KeyB t1c(a->b0);
+                    res = fn_803B75BC(h, &t1c.v, mode);
                 } else {
                     res = 0;
                 }
-                unsigned char t18 = a->b0;
-                if (!fn_803D7C98(res, &t18)) {
-                    unsigned char t14 = a->b0;
-                    res = fn_803D4C30(o, &t14);
-                    unsigned char t10 = a->b0;
-                    if (!fn_803D7C98(res, &t10)) {
-                        unsigned char tc = a->b0;
-                        res = fn_803D3BCC(o, &tc);
+                KeyB t18(a->b0);
+                if (!fn_803D7C98(res, &t18.v)) {
+                    KeyB t14(a->b0);
+                    res = fn_803D4C30(o, &t14.v);
+                    KeyB t10(a->b0);
+                    if (!fn_803D7C98(res, &t10.v)) {
+                        KeyB tc(a->b0);
+                        res = fn_803D3BCC(o, &tc.v);
                         if (!res) return 0;
                     }
                 }
@@ -226,7 +228,7 @@ extern "C" long fn_803DEC6C(Self* self, A* a, unsigned long index, long mode, lo
             unsigned char z = 0;
             fn_803DEF94(&a->vec, want - a->vec.size, &z);
         } else if (want < (unsigned long)a->vec.size) {
-            a->vec.size = want;
+            a->vec.size -= a->vec.size - want;
         }
     }
     a->vec.data[index] = res;

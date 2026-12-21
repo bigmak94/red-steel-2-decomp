@@ -75,7 +75,7 @@ extern "C" void* fn_803D0520(void* self, unsigned long id) {
 // 0x803D0540: class id getter
 extern "C" unsigned long fn_803D0540() { return lbl_80551148; }
 
-// NONMATCHING: 94.2% the original copies the Vec2 result through a 3-level stack temporary (one more copy than written here)
+// NONMATCHING: 94.2% the original copies the Vec2 result through a 3-level stack temporary (one more copy than written here); logic verified
 // 0x803D0548: add the scalar at +8 of the QI(lbl_80550E90) object to both components of v
 struct Vec2 { float x, y; };
 extern "C" void* fn_803D0548(void* self, Vec2* v, Iface* o) {

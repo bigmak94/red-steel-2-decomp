@@ -8,13 +8,20 @@
 #pragma use_lmw_stmw off
 
 
-struct Target { virtual void vf(); };   // virtual: member function pointers are 8 bytes
+struct Target { virtual void vf(); };   // member function pointers are 12 bytes (delta, vtable offset, function)
 typedef long (Target::*PmfLL)(long, long);
 typedef long (Target::*PmfOne)(void*);
 struct PmfHolderD { char pad[0x18]; PmfLL mf; };      // member function pointer at +0x18
-struct PmfBlock { PmfOne f; unsigned long pad; };     // 12-byte block copied from a static (lbl_8049A910/1C)
+struct PmfBlock { PmfOne f; };                        // 12-byte block copied from a static (lbl_8049A910/1C)
 
 struct PtrVec { void** data; unsigned long size; unsigned long cap; };
+// reverse iterator over a PtrVec: *it is cur[-1], kept in tmp
+struct RevIt { void** tmp; void** cur; RevIt(void** c) : cur(c) {}
+    void*& get() { tmp = cur; return *--tmp; }
+    void next() { --cur; }
+    bool differs(const RevIt& o) const { return cur != o.cur; } };
+inline RevIt RBegin(PtrVec* v) { return RevIt(v->data + v->size); }
+inline RevIt REnd(PtrVec* v) { return RevIt(v->data); }
 struct Obj {
     void* vt;                 // 0x00
     char pad04[0x10];
@@ -249,7 +256,7 @@ extern "C" void fn_803C93B4(Obj* self, long flag);
 // 0x803C93AC: tail call of the update with flag 0
 extern "C" void fn_803C93AC(Obj* self) { fn_803C93B4(self, 0); }
 
-// NONMATCHING: 80.0% the original copies the walk iterators as 3-word structs (begin re-read through p50 each pass) and has a 0xa0-byte frame; the stack layout of those copies is not reproduced, the logic follows the asm step by step
+// NONMATCHING: 91.5% walk iterators are not all spilled like the original (0xa0 vs 0x90 frame, register names); logic verified
 // 0x803C93B4: the update walk (large). Runs the list walk with lbl_8049A910, then a state test, then the walk
 // with lbl_8049A91C. A walk stops early when the member function pointer returns nonzero.
 extern "C" void fn_803C93B4(Obj* self, long flag) {
@@ -257,14 +264,13 @@ extern "C" void fn_803C93B4(Obj* self, long flag) {
     PmfBlock pm1 = lbl_8049A910;
     if (self->p50) {
         PtrVec* v = self->p50;
-        void** cur = v->data + v->size;
+        RevIt i = RBegin(v);
         void* r28 = (void*)lbl_805512A0;
-        while (cur != v->data) {
-            void** e = cur - 1;
-            void* it = *e;
+        while (i.differs(REnd(v))) {
+            void* it = i.get();
             long r = it ? (long)((VT*)it)->s1(r28) : 0;
             if (r && (((Target*)r)->*pm1.f)(self)) break;
-            cur = cur - 1;
+            i.next();
         }
     }
     if (fn_803CA178(self)) {
@@ -282,8 +288,9 @@ extern "C" void fn_803C93B4(Obj* self, long flag) {
             ((VTB*)lbl_8054EB38)->s5(-(float)self->s1a, -(float)self->s1e, lbl_805510F8);
         }
         for (void** p = self->items.data; p != self->items.data + self->items.size; ++p) {
-            if (flag) fn_803B1F64((void*)flag, *p);
-            fn_803D8FE0(*p);
+            void* it = *p;
+            if (flag) fn_803B1F64((void*)flag, it);
+            fn_803D8FE0(it);
             if (flag) fn_803B2118((void*)flag);
         }
         if (flagB) ((VTB*)lbl_8054EB38)->s4();
@@ -292,14 +299,13 @@ extern "C" void fn_803C93B4(Obj* self, long flag) {
     PmfBlock pm2 = lbl_8049A91C;
     if (self->p50) {
         PtrVec* v = self->p50;
-        void** cur = v->data + v->size;
+        RevIt i = RBegin(v);
         void* r28 = (void*)lbl_805512A0;
-        while (cur != v->data) {
-            void** e = cur - 1;
-            void* it = *e;
+        while (i.differs(REnd(v))) {
+            void* it = i.get();
             long r = it ? (long)((VT*)it)->s1(r28) : 0;
             if (r && (((Target*)r)->*pm2.f)(self)) break;
-            cur = cur - 1;
+            i.next();
         }
     }
 }

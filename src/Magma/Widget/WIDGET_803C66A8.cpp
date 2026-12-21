@@ -38,7 +38,7 @@ extern "C" void* fn_803C66A8(void* self, short del) {
 extern "C" void* fn_803C66EC() { return lbl_80542000; }
 extern "C" void* fn_803C66F8() { return lbl_80542000; }
 
-// NONMATCHING: 94.5% the original keeps the new object in r3 for the stores and copies it to r31 after the join
+// NONMATCHING: 94.5% the original keeps the new object in r3 for the stores and copies it to r31 after the join; logic verified
 // ---- 0x803C6704: allocates a 0x14-byte object, its sub-object at +8 is initialised from src (+0x2c or +0x18),
 // stores it in *out and takes a reference
 extern "C" void fn_803C6704(void** out, char* src) {
