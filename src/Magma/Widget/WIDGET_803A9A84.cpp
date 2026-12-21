@@ -33,7 +33,7 @@ void fn_804012AC(void*);                          // registrar base constructor
 void fn_80402030(void*);                          // per-level registration step
 void fn_8039FE30(void*);                          // registrar destructor
 void* __register_global_object(void* obj, void* dtor, void* chain);
-void fn_803F0E08();
+void fn_803F0E08(void*, void*);
 }
 
 // 0x803A9D64: test of one node. Defined first so that the inliner can put it in the search below
@@ -114,7 +114,7 @@ extern "C" void fn_803AA0E4() {
         *(unsigned long*)p = 0;
     }
     lbl_8053FB90[0x1e0] = 0; lbl_8053FB90[0x1e1] = 0; lbl_8053FB90[0x1e2] = 0;
-    if (*(unsigned long*)(lbl_8053FB68 + 0x4)) fn_803F0E08();
+    if (*(unsigned long*)(lbl_8053FB68 + 0x4)) fn_803F0E08(lbl_8053FB90, lbl_8053FB68);
 }
 
 // 0x803AA24C: field at +4 of the object

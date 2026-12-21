@@ -44,13 +44,13 @@ extern "C" {
 void fn_80409E38(HObj*);
 void fn_8040DE60(HObj*);
 void fn_80409EFC(HObj*);
-void fn_80409F3C(HObj*);
-void fn_8040A010();
+void fn_80409F3C(HObj*, HObj*);
+void fn_8040A010(void*, void*);
 unsigned long fn_802A61DC(float);        // float -> unsigned
 void fn_802A5A10(void*);
 void fn_80409F84(void*, short*);
 void fn_80409FE4(void*, short*);
-void* fn_80400B98();
+void* fn_80400B98(void* pool);
 void fn_803F3404(Ref**, long, void*);
 void* fn_803A9DAC(void*, unsigned long);
 void* fn_8040E77C(void*);
@@ -93,7 +93,7 @@ extern "C" void fn_8040DE70(HObj* self) {
 
 // 0x8040DEA8: base call, then copy position from the other object
 extern "C" void fn_8040DEA8(HObj* self, HObj* o) {
-    fn_80409F3C(self);
+    fn_80409F3C(self, o);
     self->fx = o->fx;
     self->fy = o->fy;
 }
@@ -101,7 +101,7 @@ extern "C" void fn_8040DEA8(HObj* self, HObj* o) {
 // 0x8040DEF0: blend the x and y positions of dst between two handler objects (linear or curve by mode)
 // NONMATCHING: 97.9% 'bne body; b end' layout of the two mode == 0 tests; logic verified
 extern "C" void fn_8040DEF0(HObj* dst, Blend* b) {
-    fn_8040A010();
+    fn_8040A010(dst, b);
     HObj* a;
     unsigned long bflags;
     HObj* bb;
@@ -191,7 +191,7 @@ extern "C" void* fn_8040E2BC() { return lbl_8054BC20; }
 // 0x8040E2C8: make a 16-byte ref-counted handle copying the position of src; store into *out (addref)
 extern "C" void fn_8040E2C8(Ref** out, HObj* src) {
     Ref* p;
-    if (lbl_80543720[8]) p = (Ref*)fn_80400B98();
+    if (lbl_80543720[8]) p = (Ref*)fn_80400B98(lbl_80543720);
     else p = (Ref*)lbl_8054DA18(16, 0);
     if (p) {
         float tmp[2];
@@ -251,7 +251,7 @@ extern "C" void fn_8040E390(Ref** dst, HObj* src) {
     REL(k2.p);
 
     Ref* p;
-    if (lbl_805403B0[8] != 0) p = (Ref*)fn_80400B98();
+    if (lbl_805403B0[8] != 0) p = (Ref*)fn_80400B98(lbl_805403B0);
     else p = (Ref*)lbl_8054DA18(12, 0);
     if (p) {
         long y = (long)(src->fy * f30);

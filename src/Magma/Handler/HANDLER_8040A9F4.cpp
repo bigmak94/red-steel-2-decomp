@@ -10,7 +10,7 @@ void fn_8040C53C(char* self, char* src);            // base class copy
 void fn_8040C620(char* self, char* src);            // base class merge (part of 0x8040AC50)
 unsigned char fn_80408330(void* ctx, unsigned char a, unsigned char b, char* src);   // byte combine
 signed char fn_80408440(void* ctx, signed char a, signed char b, char* src);           // signed byte combine
-void* fn_80400B98(void);                            // node factory (flag set)
+void* fn_80400B98(void* pool);                            // node factory (flag set)
 void fn_802A5A10(void* p);                          // runtime delete
 void fn_8040AAD8(char* self);                       // defaults (defined below)
 }
@@ -234,7 +234,7 @@ extern "C" void* fn_8040B18C() { return lbl_8054B380; }
 // Node: vptr, refcount at +4, the byte of src+0x30 at +8.
 extern "C" void fn_8040B198(void** out, char* src) {
     char* o;
-    if (lbl_8053F444[8]) o = (char*)fn_80400B98();
+    if (lbl_8053F444[8]) o = (char*)fn_80400B98(lbl_8053F444);
     else o = (char*)lbl_8054DA18(12, 0);
     if (o) {
         unsigned long tag = (unsigned char)src[0x30];
@@ -251,7 +251,7 @@ extern "C" void fn_8040B198(void** out, char* src) {
 // ---- 0x8040B250: the same node with the word of src+0x34 (flag at +8 of 0x8053F40C) -------------------------
 extern "C" void fn_8040B250(void** out, char* src) {
     char* o;
-    if (lbl_8053F40C[8]) o = (char*)fn_80400B98();
+    if (lbl_8053F40C[8]) o = (char*)fn_80400B98(lbl_8053F40C);
     else o = (char*)lbl_8054DA18(12, 0);
     if (o) {
         unsigned long tag = *(unsigned long*)(src + 0x34);
@@ -268,7 +268,7 @@ extern "C" void fn_8040B250(void** out, char* src) {
 // ---- 0x8040B308 / 0x8040B3C0 / 0x8040B478 / 0x8040B530 / 0x8040B5E8: the same node, word of src+0x38/3c/40/44/48
 extern "C" void fn_8040B308(void** out, char* src) {
     char* o;
-    if (lbl_8053F40C[8]) o = (char*)fn_80400B98();
+    if (lbl_8053F40C[8]) o = (char*)fn_80400B98(lbl_8053F40C);
     else o = (char*)lbl_8054DA18(12, 0);
     if (o) {
         *(void**)o = (void*)lbl_80497488;
@@ -283,7 +283,7 @@ extern "C" void fn_8040B308(void** out, char* src) {
 
 extern "C" void fn_8040B3C0(void** out, char* src) {
     char* o;
-    if (lbl_8053F40C[8]) o = (char*)fn_80400B98();
+    if (lbl_8053F40C[8]) o = (char*)fn_80400B98(lbl_8053F40C);
     else o = (char*)lbl_8054DA18(12, 0);
     if (o) {
         *(void**)o = (void*)lbl_80497488;
@@ -298,7 +298,7 @@ extern "C" void fn_8040B3C0(void** out, char* src) {
 
 extern "C" void fn_8040B478(void** out, char* src) {
     char* o;
-    if (lbl_8053F40C[8]) o = (char*)fn_80400B98();
+    if (lbl_8053F40C[8]) o = (char*)fn_80400B98(lbl_8053F40C);
     else o = (char*)lbl_8054DA18(12, 0);
     if (o) {
         *(void**)o = (void*)lbl_80497488;
@@ -313,7 +313,7 @@ extern "C" void fn_8040B478(void** out, char* src) {
 
 extern "C" void fn_8040B530(void** out, char* src) {
     char* o;
-    if (lbl_8053F40C[8]) o = (char*)fn_80400B98();
+    if (lbl_8053F40C[8]) o = (char*)fn_80400B98(lbl_8053F40C);
     else o = (char*)lbl_8054DA18(12, 0);
     if (o) {
         *(void**)o = (void*)lbl_80497488;
@@ -328,7 +328,7 @@ extern "C" void fn_8040B530(void** out, char* src) {
 
 extern "C" void fn_8040B5E8(void** out, char* src) {
     char* o;
-    if (lbl_8053F40C[8]) o = (char*)fn_80400B98();
+    if (lbl_8053F40C[8]) o = (char*)fn_80400B98(lbl_8053F40C);
     else o = (char*)lbl_8054DA18(12, 0);
     if (o) {
         *(void**)o = (void*)lbl_80497488;
@@ -344,7 +344,7 @@ extern "C" void fn_8040B5E8(void** out, char* src) {
 // ---- 0x8040B6A0: the node with two halfwords (signed bytes of src+0x4c / +0x4d) (flag of 0x805403B0) ---------
 extern "C" void fn_8040B6A0(void** out, char* src) {
     char* o;
-    if (lbl_805403B0[8]) o = (char*)fn_80400B98();
+    if (lbl_805403B0[8]) o = (char*)fn_80400B98(lbl_805403B0);
     else o = (char*)lbl_8054DA18(12, 0);
     if (o) {
         short a = (signed char)src[0x4c];

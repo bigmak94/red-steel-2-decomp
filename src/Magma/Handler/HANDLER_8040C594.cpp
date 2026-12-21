@@ -48,13 +48,13 @@ struct Blk {
 };
 
 extern "C" {
-void fn_8040D0EC(void* self);
-void fn_8040D374(void* self);
+void fn_8040D0EC(void* self, void* other);
+void fn_8040D374(void* self, void* other);
 void fn_8040D110(void* self, void* pos);
 short fn_8040A0D4(void* obj, short a, short b, Obj* arg);
 void fn_802A5A10(void* p);                          // operator delete
 void fn_803C1CC0(void* dst, void* src);
-void* fn_80400B98();                                // alternative allocator (flag set in lbl_805403B0)
+void* fn_80400B98(void* pool);                                // alternative allocator (flag set in lbl_805403B0)
 void fn_8040085C(void* obj, long a, long b, long c, long d);
 void fn_804012AC(void* obj);                        // registrar base constructor
 void fn_80402030(void* obj);                        // registration step
@@ -92,7 +92,7 @@ extern char lbl_8042DF28[];                                     // 12-byte table
 
 // 0x8040C594: add the node offset (0x24/0x28) to a point
 extern "C" void fn_8040C594(Obj* self, Pt* pos) {
-    fn_8040D0EC(self);
+    fn_8040D0EC(self, pos);
     pos->x = pos->x + self->s24;
     pos->y = pos->y + self->s28;
 }
@@ -109,7 +109,7 @@ extern "C" void fn_8040C5F4(Obj* self, Pt* pos) {
 #pragma push
 #pragma use_lmw_stmw off
 extern "C" void fn_8040C620(Obj* self, Obj* arg) {
-    fn_8040D374(self);
+    fn_8040D374(self, arg);
     Obj* a;
     unsigned long bf;
     Obj* b;
@@ -171,7 +171,7 @@ static inline Pt makePoint(short x, short y) {
 // 0x8040C7F8: create a 12-byte record from the node offsets (x = s24, y = s28) and store it in *out
 extern "C" void fn_8040C7F8(void** out, Obj* src) {
     Rec* r;
-    if (lbl_805403B0[8]) r = (Rec*)fn_80400B98();
+    if (lbl_805403B0[8]) r = (Rec*)fn_80400B98(lbl_805403B0);
     else r = (Rec*)lbl_8054DA18(12, 0);
     if (r) {
         Pt u = makePoint(src->s24, src->s28);
@@ -189,7 +189,7 @@ extern "C" void fn_8040C7F8(void** out, Obj* src) {
 // 0x8040C8D0: the same record with the differences of the second pair (x = s26 - s24, y = s2a - s28)
 extern "C" void fn_8040C8D0(void** out, Obj* src) {
     Rec* r;
-    if (lbl_805403B0[8]) r = (Rec*)fn_80400B98();
+    if (lbl_805403B0[8]) r = (Rec*)fn_80400B98(lbl_805403B0);
     else r = (Rec*)lbl_8054DA18(12, 0);
     if (r) {
         Pt u = makePoint((short)(src->s26 - src->s24), (short)(src->s2a - src->s28));

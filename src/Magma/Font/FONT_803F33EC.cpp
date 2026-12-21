@@ -17,7 +17,7 @@ typedef void* (Acc::*PmfR)(void*, long);             // 12-byte pointer-to-membe
 
 extern "C" {
 void* fn_803F4BE0(void* self, void* a, long b, Tri c);   // constructs the dispatch object (see 0x803F4BE0)
-void* fn_80400B98();                                             // pool allocator for 12-byte nodes
+void* fn_80400B98(void* pool);                                             // pool allocator for 12-byte nodes
 int __ptmf_cmpr(void*, void*);
 int __ptmf_test(void*);
 void* __ptmf_scall(void*, void*, void*, void*);                      // runtime: pointer-to-member compare
@@ -84,7 +84,14 @@ struct FD {
 };
 struct TEnt { char pad[0x18]; FD* c[2]; };           // 32-byte table entry: two child objects at +0x18 / +0x1c
 // NONMATCHING: 99.3% only the callee-saved registers of the table entry and the loop pointer are swapped (r31/r30)
+#ifdef RS2_NATIVE
+// Other files call this with an explicit result pointer; ARM64 passes a hidden one in x8, so spell it out here.
+static H4 fn_803F3404_value(long idx, FD* obj);
+extern "C" void fn_803F3404(H4* out, long idx, FD* obj) { *out = fn_803F3404_value(idx, obj); }
+static H4 fn_803F3404_value(long idx, FD* obj) {
+#else
 extern "C" H4 fn_803F3404(long idx, FD* obj) {
+#endif
     if (idx == 0) return obj->v5();
     TEnt* e = (TEnt*)((char*)lbl_8054EE40 + idx * 32);
     if (e->c[0] == 0) return obj->v5();
@@ -278,7 +285,7 @@ extern "C" void* fn_803F3C1C() {
     return lbl_80547690;
 }
 
-#define NODE_NEW(n)     Node* n;     if (lbl_8053F444.f) n = (Node*)fn_80400B98();     else n = (Node*)lbl_8054DA18(12, 0);     if (n) { n->vptr = lbl_80497488; n->w4 = 0; n->vptr = lbl_8049C9E0; n->vptr = lbl_80497434; }
+#define NODE_NEW(n)     Node* n;     if (lbl_8053F444.f) n = (Node*)fn_80400B98(&lbl_8053F444);     else n = (Node*)lbl_8054DA18(12, 0);     if (n) { n->vptr = lbl_80497488; n->w4 = 0; n->vptr = lbl_8049C9E0; n->vptr = lbl_80497434; }
 
 // 0x803F3CE4: x->v8() gives a short pair (default lbl_8054EE74); kind 11/4 takes the first, 12/5 the second;
 // returns a new node (class vptr chain, value at +8) or 0
@@ -289,7 +296,7 @@ extern "C" void* fn_803F3CE4(void* self, FI* x, long kind) {
     case 0xb:
     case 4: {
         Node* n;
-        if (lbl_8053F444.f) n = (Node*)fn_80400B98();
+        if (lbl_8053F444.f) n = (Node*)fn_80400B98(&lbl_8053F444);
         else n = (Node*)lbl_8054DA18(12, 0);
         if (n) {
             long v = p->a;
@@ -304,7 +311,7 @@ extern "C" void* fn_803F3CE4(void* self, FI* x, long kind) {
     case 0xc:
     case 5: {
         Node* n;
-        if (lbl_8053F444.f) n = (Node*)fn_80400B98();
+        if (lbl_8053F444.f) n = (Node*)fn_80400B98(&lbl_8053F444);
         else n = (Node*)lbl_8054DA18(12, 0);
         if (n) {
             long v = p->b;
@@ -332,7 +339,7 @@ extern "C" void* fn_803F3E40(void* self, FI* x, long kind) {
     switch (kind) {
     case 6: {
         Node* n;
-        if (lbl_8053F444.f) n = (Node*)fn_80400B98();
+        if (lbl_8053F444.f) n = (Node*)fn_80400B98(&lbl_8053F444);
         else n = (Node*)lbl_8054DA18(12, 0);
         if (n) {
             n->vptr = lbl_80497488;
@@ -345,7 +352,7 @@ extern "C" void* fn_803F3E40(void* self, FI* x, long kind) {
     }
     case 7: {
         Node* n;
-        if (lbl_8053F444.f) n = (Node*)fn_80400B98();
+        if (lbl_8053F444.f) n = (Node*)fn_80400B98(&lbl_8053F444);
         else n = (Node*)lbl_8054DA18(12, 0);
         if (n) {
             n->vptr = lbl_80497488;
@@ -358,7 +365,7 @@ extern "C" void* fn_803F3E40(void* self, FI* x, long kind) {
     }
     case 8: {
         Node* n;
-        if (lbl_8053F444.f) n = (Node*)fn_80400B98();
+        if (lbl_8053F444.f) n = (Node*)fn_80400B98(&lbl_8053F444);
         else n = (Node*)lbl_8054DA18(12, 0);
         if (n) {
             n->vptr = lbl_80497488;
@@ -371,7 +378,7 @@ extern "C" void* fn_803F3E40(void* self, FI* x, long kind) {
     }
     case 9: {
         Node* n;
-        if (lbl_8053F444.f) n = (Node*)fn_80400B98();
+        if (lbl_8053F444.f) n = (Node*)fn_80400B98(&lbl_8053F444);
         else n = (Node*)lbl_8054DA18(12, 0);
         if (n) {
             n->vptr = lbl_80497488;
@@ -385,7 +392,7 @@ extern "C" void* fn_803F3E40(void* self, FI* x, long kind) {
     case 10: {
         bb[0] = 0;
         Node* n;
-        if (lbl_8053F444.f) n = (Node*)fn_80400B98();
+        if (lbl_8053F444.f) n = (Node*)fn_80400B98(&lbl_8053F444);
         else n = (Node*)lbl_8054DA18(12, 0);
         if (n) {
             n->vptr = lbl_80497488;
@@ -409,7 +416,7 @@ extern "C" void* fn_803F40F8(void* self, FI* x, long kind) {
     case 11:
     case 13: {
         Node* n;
-        if (lbl_8053F2A0.f) n = (Node*)fn_80400B98();
+        if (lbl_8053F2A0.f) n = (Node*)fn_80400B98(&lbl_8053F2A0);
         else n = (Node*)lbl_8054DA18(12, 0);
         if (n) {
             n->vptr = lbl_80497488;
@@ -423,7 +430,7 @@ extern "C" void* fn_803F40F8(void* self, FI* x, long kind) {
     case 12:
     case 14: {
         Node* n;
-        if (lbl_8053F2A0.f) n = (Node*)fn_80400B98();
+        if (lbl_8053F2A0.f) n = (Node*)fn_80400B98(&lbl_8053F2A0);
         else n = (Node*)lbl_8054DA18(12, 0);
         if (n) {
             n->vptr = lbl_80497488;
@@ -436,7 +443,7 @@ extern "C" void* fn_803F40F8(void* self, FI* x, long kind) {
     }
     case 15: {
         Node* n;
-        if (lbl_8053F2A0.f) n = (Node*)fn_80400B98();
+        if (lbl_8053F2A0.f) n = (Node*)fn_80400B98(&lbl_8053F2A0);
         else n = (Node*)lbl_8054DA18(12, 0);
         if (n) {
             n->vptr = lbl_80497488;
@@ -449,7 +456,7 @@ extern "C" void* fn_803F40F8(void* self, FI* x, long kind) {
     }
     case 16: {
         Node* n;
-        if (lbl_8053F2A0.f) n = (Node*)fn_80400B98();
+        if (lbl_8053F2A0.f) n = (Node*)fn_80400B98(&lbl_8053F2A0);
         else n = (Node*)lbl_8054DA18(12, 0);
         if (n) {
             n->vptr = lbl_80497488;
@@ -464,7 +471,7 @@ extern "C" void* fn_803F40F8(void* self, FI* x, long kind) {
     return 0;
 }
 
-#define NODE_ALLOC(n)     Node* n;     if (lbl_8053F444.f) n = (Node*)fn_80400B98();     else n = (Node*)lbl_8054DA18(12, 0);
+#define NODE_ALLOC(n)     Node* n;     if (lbl_8053F444.f) n = (Node*)fn_80400B98(&lbl_8053F444);     else n = (Node*)lbl_8054DA18(12, 0);
 #define NODE_SET(n, val)     n->vptr = lbl_80497488; n->w4 = 0; n->vptr = lbl_8049C9E0; n->vptr = lbl_80497434; n->v8 = (val);
 
 // 0x803F4348: x->v8() gives 4 shorts (default lbl_8054EE68); kind 0/11 takes s[0], 1/12 s[2], 2 s[1], 3 s[3],
@@ -493,7 +500,7 @@ extern "C" void* fn_803F4678(void* self, FI* x, long kind) {
     switch (kind) {
     case 11: {
         Node* n;
-        if (lbl_8053F2A0.f) n = (Node*)fn_80400B98();
+        if (lbl_8053F2A0.f) n = (Node*)fn_80400B98(&lbl_8053F2A0);
         else n = (Node*)lbl_8054DA18(12, 0);
         if (n) {
             n->vptr = lbl_80497488;
@@ -506,7 +513,7 @@ extern "C" void* fn_803F4678(void* self, FI* x, long kind) {
     }
     case 12: {
         Node* n;
-        if (lbl_8053F2A0.f) n = (Node*)fn_80400B98();
+        if (lbl_8053F2A0.f) n = (Node*)fn_80400B98(&lbl_8053F2A0);
         else n = (Node*)lbl_8054DA18(12, 0);
         if (n) {
             n->vptr = lbl_80497488;

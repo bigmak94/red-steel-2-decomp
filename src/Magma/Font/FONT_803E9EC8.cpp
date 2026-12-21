@@ -15,7 +15,7 @@ void* fn_803D8888(void* obj);
 void fn_803D9484(void* obj, unsigned long arg);
 void* fn_803D9E40(void* obj);
 void* fn_803DDD9C(void* obj);
-void* fn_80400B98();
+void* fn_80400B98(void* pool);
 void fn_80407718(void* obj);
 void fn_804107E4(void* obj);
 void fn_8040A9F4(void* obj);
@@ -265,7 +265,7 @@ extern "C" long fn_803EA3D4(Dispatch* self, unsigned long arg) {
 extern "C" void fn_803EA514() {
     void* p;
     if (lbl_8054AB04.flag) {
-        p = fn_80400B98();
+        p = fn_80400B98(&lbl_8054AB04);
     } else {
         p = lbl_8054DA18(0x5C, 0);
     }
@@ -277,7 +277,7 @@ extern "C" void fn_803EA514() {
 extern "C" void fn_803EA56C() {
     void* p;
     if (lbl_8054C3C8.flag) {
-        p = fn_80400B98();
+        p = fn_80400B98(&lbl_8054C3C8);
     } else {
         p = lbl_8054DA18(0x4C, 0);
     }
@@ -289,7 +289,7 @@ extern "C" void fn_803EA56C() {
 extern "C" void fn_803EA5C4() {
     void* p;
     if (lbl_8054B1F8.flag) {
-        p = fn_80400B98();
+        p = fn_80400B98(&lbl_8054B1F8);
     } else {
         p = lbl_8054DA18(0x50, 0);
     }
@@ -301,7 +301,7 @@ extern "C" void fn_803EA5C4() {
 extern "C" void fn_803EA61C() {
     void* p;
     if (lbl_8054BB88.flag) {
-        p = fn_80400B98();
+        p = fn_80400B98(&lbl_8054BB88);
     } else {
         p = lbl_8054DA18(0x34, 0);
     }
@@ -313,7 +313,7 @@ extern "C" void fn_803EA61C() {
 extern "C" void fn_803EA674() {
     void* p;
     if (lbl_8054B5E0.flag) {
-        p = fn_80400B98();
+        p = fn_80400B98(&lbl_8054B5E0);
     } else {
         p = lbl_8054DA18(0x2C, 0);
     }
@@ -386,7 +386,7 @@ extern "C" long fn_803EA6CC(Dispatch* self, unsigned long arg) {
 extern "C" void* fn_803EA908(void*, unsigned long arg) {
     void* p;
     if (lbl_80543F98.flag) {
-        p = fn_80400B98();
+        p = fn_80400B98(&lbl_80543F98);
     } else {
         p = lbl_8054DA18(0x30, 0);
     }
@@ -401,7 +401,7 @@ extern "C" void* fn_803EA908(void*, unsigned long arg) {
 extern "C" void* fn_803EA98C(void*, unsigned long arg) {
     void* p;
     if (lbl_80544278.flag) {
-        p = fn_80400B98();
+        p = fn_80400B98(&lbl_80544278);
     } else {
         p = lbl_8054DA18(0x44, 0);
     }
@@ -416,7 +416,7 @@ extern "C" void* fn_803EA98C(void*, unsigned long arg) {
 extern "C" void* fn_803EAA10(void*, unsigned long arg) {
     void* p;
     if (lbl_80544610.flag) {
-        p = fn_80400B98();
+        p = fn_80400B98(&lbl_80544610);
     } else {
         p = lbl_8054DA18(0x44, 0);
     }

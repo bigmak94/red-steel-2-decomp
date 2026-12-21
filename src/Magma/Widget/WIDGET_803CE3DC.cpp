@@ -58,14 +58,14 @@ void fn_803D0608(void*, long);
 void* fn_803EA0CC(void*);
 void* fn_803E568C(void*, void*, void*);
 void* fn_80403578(void*);
-void* fn_8040350C(void*, void*);
+void fn_8040350C(void*, void*);
 void fn_803D06B4(void*, void*);
 long fn_80400FC8(void*, void*);
 void fn_80400E64(void*, void*);
 void* fn_80400B98(void*);
 void fn_802A5A10(void*);
 void* fn_803CE87C(void*);
-void* fn_803CE884(void*, void*);
+void fn_803CE884(void*, void*);
 void* fn_803CE74C(void*);
 void fn_803CE754(void*, const void*);
 void* fn_803CE568(void*, const char*, void*);
@@ -179,7 +179,7 @@ extern "C" ShortPair fn_803CE778(void* self) {
 extern "C" void* fn_803CE87C(void* self) { return fn_80403578((char*)self + 0xc); }
 
 // 0x803CE884: store into the sub-object
-extern "C" void* fn_803CE884(void* self, void* p) { return fn_8040350C((char*)self + 0xc, p); }
+extern "C" void fn_803CE884(void* self, void* p) { fn_8040350C((char*)self + 0xc, p); }
 
 // 0x803CE88C: empty virtual
 extern "C" void fn_803CE88C() {}

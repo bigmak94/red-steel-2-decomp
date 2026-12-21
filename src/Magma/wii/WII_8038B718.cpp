@@ -57,7 +57,7 @@ long fn_8038B710(void*);
 void fn_8038B708(void*, long);
 void fn_8038B748(void*, long);
 void fn_8038D710(long, long);
-long fn_8038D920(long);
+void fn_8038D920(long);
 void fn_80389658();
 void fn_80073E84(long);
 void fn_80024D20(void*);
@@ -531,5 +531,5 @@ extern "C" void fn_8038C4F0(WII_Task* t) {
 
 // 0x8038B740 / 0x8038B748: tail calls to the state helpers (the object argument is ignored). Defined here, after
 // their callers, so the callers keep the out-of-line call (CodeWarrior inlines a function defined earlier).
-extern "C" long fn_8038B740() { return fn_8038D920(1); }
+extern "C" void fn_8038B740() { fn_8038D920(1); }
 extern "C" void fn_8038B748(void* m, long v) { fn_8038D710(1, v); }

@@ -5,13 +5,13 @@ struct Rd; struct Hn; struct Wr; struct Ob; struct Gn;
 
 // Handler object (arg0): slot k at 8+4k; reader pointer at +0x20
 struct Hn {
-    virtual void s0(); virtual void s1(); virtual void s2(); virtual void s3(); virtual void s4(); virtual void s5();
-    virtual void s6(); virtual void s7(); virtual void s8(); virtual void s9(); virtual void s10(); virtual void s11();
-    virtual void s12(); virtual void s13(); virtual void s14(); virtual void s15(); virtual void s16();
-    virtual void s17(); virtual void s18(); virtual void s19(); virtual void s20(); virtual void s21();
-    virtual void s22(); virtual void s23(); virtual void s24(); virtual void s25(); virtual void s26();
+    virtual void s0(); virtual void s1(); virtual void s2(); virtual void s3(); virtual void s4(); virtual void s5(void*);
+    virtual void s6(void*); virtual void s7(); virtual void s8(); virtual void s9(); virtual void s10(); virtual void s11();
+    virtual void s12(); virtual void s13(void*); virtual void s14(void*); virtual void s15(void*); virtual void s16(void*);
+    virtual void s17(); virtual void s18(); virtual void s19(void*); virtual void s20(); virtual void s21();
+    virtual void s22(); virtual void s23(); virtual void s24(); virtual void s25(void*); virtual void s26();
     virtual void s27(); virtual void s28(); virtual void s29(); virtual void s30(); virtual void s31();
-    virtual void s32(); virtual void s33(); virtual void s34(); virtual void s35(); virtual void s36();
+    virtual void s32(); virtual void s33(); virtual void s34(); virtual void s35(); virtual void s36(void*);
     virtual void s37(); virtual void s38(); virtual void s39(); virtual void s40(); virtual void s41();
     virtual void s42(); virtual void s43(); virtual void s44(); virtual void s45(); virtual void s46();
     virtual void s47(); virtual void s48(); virtual void s49(); virtual void s50(); virtual void s51();
@@ -50,11 +50,11 @@ struct Ob {
 struct Gn {
     virtual void s0(); virtual void s1(); virtual void s2(); virtual void s3(); virtual void s4(); virtual void s5();
     virtual void s6(); virtual void s7(); virtual void s8(); virtual void s9(); virtual void s10(); virtual void s11();
-    virtual void s12(); virtual void s13(); virtual void s14(); virtual void s15(); virtual void s16();
+    virtual void s12(); virtual void s13(void*); virtual void s14(void*); virtual void s15(void*); virtual void s16(void*);
     virtual void s17(); virtual void s18(); virtual void s19(); virtual void s20(); virtual void s21();
     virtual void s22(); virtual void s23(); virtual void s24(); virtual void s25(); virtual void s26();
     virtual void s27(); virtual void s28(); virtual void s29(); virtual void s30(); virtual void s31();
-    virtual void s32(); virtual void s33(); virtual void s34(); virtual void s35(); virtual void s36();
+    virtual void s32(); virtual void s33(); virtual void s34(); virtual void s35(); virtual void s36(void*);
 };
 
 // ---- helpers ----
@@ -103,12 +103,12 @@ void fn_8041B148(long, long);
 void fn_8041B164(long, long);
 void fn_8041A910(long, long);
 long fn_8041C720(void*, long);
-void fn_803D4DA8(long, unsigned char*, long*);
-void fn_803D613C(long, long);
-void fn_803E1E30(long);
-void fn_803B7608(long, unsigned char*, unsigned char, long*);
-void fn_803DC740(long, unsigned char*);
-void fn_803DC798(long, unsigned char*, unsigned char, long*);
+void fn_803D4DA8(void*, unsigned char*, long*);
+void fn_803D613C(void*, long);
+void fn_803E1E30(void*);
+void fn_803B7608(void*, unsigned char*, unsigned char, long*);
+void fn_803DC740(void*, unsigned char*);
+void fn_803DC798(void*, unsigned char*, unsigned char, long*);
 void fn_803D93E0(void*, long);
 void fn_803D93C0(void*, long);
 void fn_803D91D8(void*, Ob*);
@@ -150,7 +150,7 @@ extern "C" void* fn_803FBFC4(unsigned char i) { return fn_80402018(i); }
 
 // 0x803FBFCC: read the handler's text/layout (fields +0x24..+0x2C) and push the record into arg1
 extern "C" void fn_803FBFCC(void* arg0, void* arg1) {
-    ((Hn*)arg0)->s5();
+    ((Hn*)arg0)->s5(arg1);
     unsigned char spD;
     RD(arg0)->s8(&spD);
     if ((signed char)spD == 1) {
@@ -225,7 +225,7 @@ extern "C" void fn_803FBFCC(void* arg0, void* arg1) {
 
 // 0x803FC350: copy the flags of a handler record (arg0) into arg1
 extern "C" void fn_803FC350(void* arg0, void* arg1) {
-    ((Hn*)arg0)->s6();
+    ((Hn*)arg0)->s6(arg1);
     FLD(arg1, long, 0x40) = fn_803FF0C4(arg0);
     FLD(arg1, short, 0x3A) = -1;
     FLD(arg1, short, 0x3C) = -1;
@@ -274,7 +274,7 @@ extern "C" void fn_803FC5A0(void* arg0, void* arg1) {
 
 // 0x803FC668: copy the reader values into arg1 and forward to the four sub-objects
 extern "C" void fn_803FC668(void* arg0, void* arg1) {
-    ((Hn*)arg0)->s5();
+    ((Hn*)arg0)->s5(arg1);
     long sp20, sp1C, sp18, sp14, sp10;
     unsigned char spC;
     RD(arg0)->s1(&sp20)->s1(&sp1C)->s1(&sp18)->s1(&sp14)->s1(&sp10)->s8(&spC);
@@ -296,7 +296,7 @@ extern "C" void fn_803FC668(void* arg0, void* arg1) {
 
 // 0x803FC870: copy two flags and forward nine slots to the setters
 extern "C" void fn_803FC870(void* arg0, void* arg1) {
-    ((Hn*)arg0)->s5();
+    ((Hn*)arg0)->s5(arg1);
     unsigned char sp9, sp8;
     RD(arg0)->s8(&sp9);
     FLD(arg1, unsigned char, 0x100) = (unsigned char)((signed char)sp9 != 0);
@@ -352,7 +352,7 @@ extern "C" void fn_803FCB24(void* arg0, long arg1) {
 
 // 0x803FCC80: string/list record: either two pointers or a counted array built from the reader
 extern "C" void fn_803FCC80(void* arg0, void* arg1) {
-    ((Hn*)arg0)->s5();
+    ((Hn*)arg0)->s5(arg1);
     unsigned char sp9;
     RD(arg0)->s8(&sp9);
     if ((signed char)sp9 == 1) {
@@ -399,11 +399,11 @@ extern "C" void fn_803FCC80(void* arg0, void* arg1) {
 }
 
 // 0x803FCEBC: forward to a fixed slot (tail call)
-extern "C" void fn_803FCEBC(Gn* self) { self->s13(); }
+extern "C" void fn_803FCEBC(Gn* self, void* record) { self->s13(record); }
 
 // 0x803FCECC: counted list of (kind, flag, value) entries read from the reader
-extern "C" void fn_803FCECC(void* handler, long record) {
-    ((Hn*)handler)->s13();
+extern "C" void fn_803FCECC(void* handler, void* record) {
+    ((Hn*)handler)->s13(record);
     long count;
     RD(handler)->s2(&count);
     for (unsigned long i = 0; i < (unsigned long)count; i++) {
@@ -419,13 +419,13 @@ extern "C" void fn_803FCECC(void* handler, long record) {
 }
 
 // 0x803FCFAC / 0x803FCFBC / 0x803FCFCC: forward to a fixed slot (tail calls)
-extern "C" void fn_803FCFAC(Gn* self) { self->s14(); }
-extern "C" void fn_803FCFBC(Gn* self) { self->s15(); }
-extern "C" void fn_803FCFCC(Gn* self) { self->s16(); }
+extern "C" void fn_803FCFAC(Gn* self, void* record) { self->s14(record); }
+extern "C" void fn_803FCFBC(Gn* self, void* record) { self->s15(record); }
+extern "C" void fn_803FCFCC(Gn* self, void* record) { self->s16(record); }
 
 // 0x803FCFDC: list of entries from the reader, then one flag
-extern "C" void fn_803FCFDC(void* handler, long record) {
-    ((Hn*)handler)->s19();
+extern "C" void fn_803FCFDC(void* handler, void* record) {
+    ((Hn*)handler)->s19(record);
     unsigned char keyByte, enabled;
     long count;
     RD(handler)->s2(&count);
@@ -445,7 +445,7 @@ extern "C" void fn_803FCFDC(void* handler, long record) {
 
 // 0x803FD0E0: read six 32-bit values into arg1's table at +0x54
 extern "C" void fn_803FD0E0(void* handler, void* record) {
-    ((Hn*)handler)->s19();
+    ((Hn*)handler)->s19(record);
     long offset;
     long i = 0;
     offset = 0;
@@ -460,7 +460,7 @@ extern "C" void fn_803FD0E0(void* handler, void* record) {
 
 // 0x803FD170: read twelve 32-bit values into arg1's table at +0x54
 extern "C" void fn_803FD170(void* handler, void* record) {
-    ((Hn*)handler)->s19();
+    ((Hn*)handler)->s19(record);
     long offset;
     long i = 0;
     offset = 0;
@@ -480,7 +480,7 @@ static inline Pair2s makePoint(short x, short y) {
 
 // 0x803FD200: two negated shorts from the reader into arg1 (+0x58, +0x5A)
 extern "C" void fn_803FD200(void* arg0, void* arg1) {
-    ((Hn*)arg0)->s19();
+    ((Hn*)arg0)->s19(arg1);
     Pair2s input;
     input.a = 0;
     input.b = 0;
@@ -522,8 +522,8 @@ extern "C" void fn_803FD2B4(void* arg0, void* arg1) {
 }
 
 // 0x803FD488: counted list of (key, value) pairs then one byte (fn_803DC740)
-extern "C" void fn_803FD488(void* handler, long record) {
-    ((Hn*)handler)->s25();
+extern "C" void fn_803FD488(void* handler, void* record) {
+    ((Hn*)handler)->s25(record);
     unsigned char keyByte, kind;
     unsigned char finalByte;
     long count;
@@ -543,5 +543,5 @@ extern "C" void fn_803FD488(void* handler, long record) {
 }
 
 // 0x803FD59C / 0x803FD5AC: forward to a fixed slot (tail calls)
-extern "C" void fn_803FD59C(Gn* self) { self->s36(); }
-extern "C" void fn_803FD5AC(Gn* self) { self->s36(); }
+extern "C" void fn_803FD59C(Gn* self, void* record) { self->s36(record); }
+extern "C" void fn_803FD5AC(Gn* self, void* record) { self->s36(record); }

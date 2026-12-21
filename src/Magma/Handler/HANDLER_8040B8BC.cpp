@@ -78,7 +78,7 @@ void fn_8040085C(void*, long, long, long, void*);
 void fn_803F0E08(void*, void*);
 void fn_8040D028(void*);
 void fn_8040D0A4(void*);
-void fn_8040D324(void*);
+void fn_8040D324(void*, void*);
 void fn_8040C4C4(void*);
 int __ptmf_test(void*);
 void* __register_global_object(void* obj, void* dtor, void* chain);
@@ -402,7 +402,7 @@ extern "C" void fn_8040C4EC(void* self) {
 
 // 0x8040C53C: copy of the four shorts at +0x24..+0x2a from arg2 to arg1 (after fn_8040D324 on arg1)
 extern "C" void fn_8040C53C(void* self, void* other) {
-    fn_8040D324(self);
+    fn_8040D324(self, other);
     H(self, 0x24) = H(other, 0x24);
     H(self, 0x26) = H(other, 0x26);
     H(self, 0x28) = H(other, 0x28);

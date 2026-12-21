@@ -23,7 +23,7 @@ void fn_804012AC(void*);                            // registrar base constructo
 void fn_80402030(void*);                            // per-level registration step
 void fn_804012E8(void* self, long del);             // registrar base destructor
 void fn_802A5A10(void* p);                          // operator delete
-void* fn_803ED93C(void* p);
+void* fn_803ED93C(void* p, long del);   // (the definition takes short: long keeps the thunk free of extsh)
 void* __register_global_object(void* obj, void* dtor, void* chain);
 void fn_803EFDD0(void* c);                          // container release (empty)
 void fn_803EFDCC(void* c);                          // container release (empty)
@@ -150,4 +150,4 @@ extern "C" void* fn_803EFF60() { return &lbl_805475F0; }
 extern "C" void* fn_803EFF6C() { return &lbl_805475F0; }
 
 // 0x803EFF78: this-adjustor thunk (-0xc) into 0x803ED93C
-extern "C" void* fn_803EFF78(void* self) { return fn_803ED93C((char*)self - 0xc); }
+extern "C" void* fn_803EFF78(void* self, long del) { return fn_803ED93C((char*)self - 0xc, del); }

@@ -1,7 +1,7 @@
 // Magma handler/serializer group (packet D0731, 0x803F99AC-0x803FBDA0). Speed mode = default "magma" profile.
 
 extern "C" {
-void fn_803F96C8(void* self);                      // base constructor
+void fn_803F96C8(void* self, void* a, void* b);    // base constructor
 void fn_803F96F0(void* self, long del);            // base destructor
 void* fn_804007E8(void* self);                     // base constructor (ser)
 void* fn_80400800(void* self, long del);           // base destructor (ser)
@@ -165,8 +165,8 @@ extern "C" void fn_803F9D58(Vb4* self, unsigned char* p, unsigned long n) {
 
 // NONMATCHING: 82% the original clears with a store-with-update (stwu) bdnz loop; the C loop compiles to mtctr with a different register assignment
 // 0x803F9DD8: constructor (base ctor, vtable, cleared fields, flag at +0x2C)
-extern "C" void* fn_803F9DD8(void* self) {
-    fn_803F96C8(self);
+extern "C" void* fn_803F9DD8(void* self, void* a1, void* a2) {
+    fn_803F96C8(self, a1, a2);
     *(void**)self = lbl_8049E130;
     char* b = (char*)self;
     unsigned long z = 0;
@@ -432,7 +432,7 @@ void fn_80407154(void* value, void* pair);         // set from a pair (type 0x13
 void* fn_80400B98(void* pool);                     // take an object from a class pool
 void fn_8039FB8C(void* self, const char* s);       // string constructor
 void* fn_8038F8CC(void* self, long del);           // string destructor
-void* fn_8039FB20(void* self, void* s);            // string assignment
+void fn_8039FB20(void* self, void* s);            // string assignment
 void* fn_8039A4D0(void* self, void* s);            // string copy constructor
 }
 extern char lbl_80497E64[];                        // property value vtable

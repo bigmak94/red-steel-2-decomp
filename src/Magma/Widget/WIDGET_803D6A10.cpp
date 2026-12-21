@@ -14,19 +14,19 @@ extern char __files[];
 extern "C" {
 void fn_802A5A10(void* p);
 void fn_803D6A88(void* self, long idx);
-void* fn_803D6D58(Ref* self);
+void fn_803D6D58(Ref* self);
 void fn_803D6FD4(Deq* self, unsigned long n, void* val, unsigned char* flag);
 void fn_803D6F34(Deq* self, void* begin, void* end, unsigned char* flag);
 void fn_803D69A8(void* self, long idx, unsigned char* flag);
 void* fn_803D69A0(unsigned long size, void* p);
 void fn_803D685C(void* q, void* src);
 void fn_803D7168(void* it, void* self);
-void* fn_803D7184(void* self);
+void fn_803D7184(void* self);
 void fn_803B9DE8(void* it, long flag);
 void fn_803A763C(void* it);
-void* fn_803D7228(void* self);
-void* fn_803D72D4(void* self);
-void* fn_803D73B0(void* self);
+void fn_803D7228(void* self);
+void fn_803D72D4(void* self);
+void fn_803D73B0(void* self);
 void fn_803D7454(void* self, long flag);
 void fn_803D7530(void* it, unsigned long cap, unsigned char* flag);
 int fprintf(void* f, const char* fmt, ...);
@@ -79,9 +79,9 @@ cond:
 #pragma pop
 
 // 0x803D6B4C: ++index, then the tail call
-extern "C" void* fn_803D6B4C(Ref* self) {
+extern "C" void fn_803D6B4C(Ref* self) {
     self->idx = self->idx + 1;
-    return fn_803D7184(self);
+    fn_803D7184(self);
 }
 
 // 0x803D6B5C: element at the current index of the block table
@@ -105,15 +105,15 @@ extern "C" void* fn_803D6BA0(Ref* self, Tbl* t) {
 }
 
 // 0x803D6BD4: --index, then the tail call
-extern "C" void* fn_803D6BD4(Ref* self) {
+extern "C" void fn_803D6BD4(Ref* self) {
     self->idx = self->idx - 1;
-    return fn_803D72D4(self);
+    fn_803D72D4(self);
 }
 
 // 0x803D6BE4: ++index, then the tail call
-extern "C" void* fn_803D6BE4(Ref* self) {
+extern "C" void fn_803D6BE4(Ref* self) {
     self->idx = self->idx + 1;
-    return fn_803D73B0(self);
+    fn_803D73B0(self);
 }
 
 // 0x803D6BF4: same as fn_803D6B5C
@@ -130,9 +130,9 @@ extern "C" long fn_803D6C0C(Ref* self) {
 }
 
 // 0x803D6C38: index = count - 1, then the tail call
-extern "C" void* fn_803D6C38(Ref* self) {
+extern "C" void fn_803D6C38(Ref* self) {
     self->idx = self->tbl->count - 1;
-    return fn_803D72D4(self);
+    fn_803D72D4(self);
 }
 
 // 0x803D6C4C: set the table, reset through fn_803D6D58; returns self
@@ -174,9 +174,9 @@ extern "C" void* fn_803D6CFC(void* self, unsigned long id) {
 }
 
 // 0x803D6D58: index = 0, then the tail call
-extern "C" void* fn_803D6D58(Ref* self) {
+extern "C" void fn_803D6D58(Ref* self) {
     self->idx = 0;
-    return fn_803D73B0(self);
+    fn_803D73B0(self);
 }
 
 // 0x803D6D64: insert n copies of val at the back of the container (grow into a temporary, swap, destroy)

@@ -299,7 +299,7 @@ extern "C" long fn_80400000(Str* self, const char* pat, unsigned long pos, unsig
 }
 
 // 0x8040009C: Stream constructor
-extern "C" void fn_8040009C(Stream* self, Ifc* sub) {
+extern "C" Stream* fn_8040009C(Stream* self, Ifc* sub) {
     *(void**)self = lbl_8049E4B0;
     self->f4 = 0;
     self->b8 = 0;
@@ -307,6 +307,7 @@ extern "C" void fn_8040009C(Stream* self, Ifc* sub) {
     self->fC = 0;
     self->f10 = 0;
     self->sub = sub;
+    return self;
 }
 
 // 0x804000C8: Stream scalar deleting destructor

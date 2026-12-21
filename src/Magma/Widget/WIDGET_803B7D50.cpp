@@ -10,7 +10,7 @@ extern char lbl_80540F08[0x18];                    // static descriptor object (
 extern void (*lbl_8054DA1C)(void*);                // Magma delete hook (called through a pointer)
 
 extern "C" {
-void* fn_803A763C(void* self);                     // tail-call target of the +4 accessors
+void fn_803A763C(void* self);                     // tail-call target of the +4 accessors
 void* fn_803B868C(void* a, void* b);
 void* fn_803B8768(void* a);
 void fn_803B8784(void* a, void* b, void* c);
@@ -44,7 +44,7 @@ extern "C" void fn_803B7DD8(void** self) { *self = 0; }
 extern "C" void* fn_803B7DE4(void* self) { return (char*)*(void**)((char*)self + 4) + 0xc; }
 
 // 0x803B7DF0: tail call with the +4 sub-object
-extern "C" void* fn_803B7DF0(void* self) { return fn_803A763C((char*)self + 4); }
+extern "C" void fn_803B7DF0(void* self) { fn_803A763C((char*)self + 4); }
 
 // 0x803B7DF8: word at +0x10 of the object at +4
 extern "C" void* fn_803B7DF8(void* self) { return *(void**)(*(char**)((char*)self + 4) + 0x10); }
@@ -73,7 +73,7 @@ extern "C" void* fn_803B7E30(void* self, void** src) {
 extern "C" void* fn_803B7E68(void* self) { return (char*)*(void**)((char*)self + 4) + 0xc; }
 
 // 0x803B7E74: tail call with the +4 sub-object (same as fn_803B7DF0)
-extern "C" void* fn_803B7E74(void* self) { return fn_803A763C((char*)self + 4); }
+extern "C" void fn_803B7E74(void* self) { fn_803A763C((char*)self + 4); }
 
 // 0x803B7E7C: store the word at +0x10 of the object at +4 of src
 extern "C" void fn_803B7E7C(void** dst, char* src) { *dst = *(void**)(*(char**)(src + 4) + 0x10); }

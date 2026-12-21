@@ -59,7 +59,7 @@ long fn_80400FC8(void* pool, void* obj);
 void fn_80400E64(void* pool, void* obj);
 void fn_804008CC(void* obj, long del);
 void fn_8040085C(void* obj, long size, long a, long b, long c);
-void* fn_80400B98();
+void* fn_80400B98(void* pool);
 void __register_global_object(void* obj, void* dtor, void* chain);
 void fn_804071E8(MgmVar* self);
 void fn_80407154(MgmVar* dst, MgmPair* src);
@@ -421,7 +421,7 @@ extern "C" void fn_80407420(MgmList* self, unsigned long* key, MgmVar* val) {
     }
     MgmElem* e;
     if (lbl_8054A828[8]) {
-        e = (MgmElem*)fn_80400B98();
+        e = (MgmElem*)fn_80400B98(lbl_8054A828);
     } else {
         e = (MgmElem*)lbl_8054DA18(0x14, 0);
     }

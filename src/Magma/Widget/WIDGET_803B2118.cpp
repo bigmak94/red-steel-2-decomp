@@ -22,7 +22,7 @@ extern unsigned long lbl_80551284;               // default word (value)
 extern unsigned long lbl_805511A8;               // argument value for v1
 
 extern "C" {
-void* fn_80400B98();                             // allocator used when the flag is set
+void* fn_80400B98(void* pool);                             // allocator used when the flag is set
 void fn_802A5A10(void* p);                       // operator delete
 void fn_804012E8(void* self, long del);          // registrar base destructor
 void fn_8039A7C4(void* self, long del);          // member destructor
@@ -36,7 +36,7 @@ void fn_803B11E0(void* self, u32* key, void* out);
 void fn_803B13E4(void* self, u32* key, u32 val);
 u32 fn_803B1524(void* self, u32* a, u32* b);
 void fn_803B3304(void* self, long zero, unsigned long len, void* src);
-void* fn_803B32AC(void* self, long zero, unsigned long len, void* src);
+void fn_803B32AC(void* self, long zero, unsigned long len, void* src);
 void fn_803B30B0(void* self, void* src);
 void fn_803B2194(void* self, void* src);
 }
@@ -139,8 +139,9 @@ extern "C" void fn_803B22A0(void* self, u32* key) {
 }
 
 // 0x803B2344: self->+0x64 = value / (unsigned short) self->+0x2c->+0x18
-extern "C" void fn_803B2344(void* self, long val) {
+extern "C" void* fn_803B2344(void* self, long val) {
     *(long*)((char*)self + 0x64) = val / (long)*(unsigned short*)(*(char**)((char*)self + 0x2c) + 0x18);
+    return self;
 }
 
 // 0x803B2358: self->+0x64 * (unsigned short) self->+0x2c->+0x18
@@ -161,7 +162,7 @@ extern "C" void* fn_803B23BC() { return lbl_80540838; }
 // 0x803B23C8: *out = new RefObj(owner = arg->+0x2c), refcount++
 extern "C" void fn_803B23C8(void** out, char* arg) {
     RefObj* p;
-    if (lbl_80540388[8]) p = (RefObj*)fn_80400B98();
+    if (lbl_80540388[8]) p = (RefObj*)fn_80400B98(lbl_80540388);
     else p = (RefObj*)lbl_8054DA18(12, 0);
     if (p) {
         void* owner = *(void**)(arg + 0x2c);
@@ -178,7 +179,7 @@ extern "C" void fn_803B23C8(void** out, char* arg) {
 // 0x803B2480: like fn_803B23C8 with owner = arg->+0x28->v0()
 extern "C" void fn_803B2480(void** out, char* arg) {
     RefObj* p;
-    if (lbl_8053F3B8[8]) p = (RefObj*)fn_80400B98();
+    if (lbl_8053F3B8[8]) p = (RefObj*)fn_80400B98(lbl_8053F3B8);
     else p = (RefObj*)lbl_8054DA18(12, 0);
     if (p) {
         void* owner = ((Obj*)*(void**)(arg + 0x28))->v0();
@@ -198,7 +199,7 @@ extern "C" void fn_803B2480(void** out, char* arg) {
 extern "C" void fn_803B2558(void** out, char* arg, Obj* b) {
     if (lbl_8055122C == b->v1()) {
         void* q;
-        if (lbl_8053F284[8]) q = fn_80400B98();
+        if (lbl_8053F284[8]) q = fn_80400B98(lbl_8053F284);
         else q = lbl_8054DA18(0x14, 0);
         if (q) {
             char* src = *(char**)(arg + 0x54) ? *(char**)(arg + 0x54) + 0x10 : arg + 0x18;
@@ -214,7 +215,7 @@ extern "C" void fn_803B2558(void** out, char* arg, Obj* b) {
         void* kp = b->v8();
         if (!kp) kp = &lbl_8054EE70;
         void* q;
-        if (lbl_8053F284[8]) q = fn_80400B98();
+        if (lbl_8053F284[8]) q = fn_80400B98(lbl_8053F284);
         else q = lbl_8054DA18(0x14, 0);
         if (q) {
             u32 key = *(u32*)kp;
@@ -270,7 +271,7 @@ extern "C" void fn_803B2740(void** out, char* arg, Obj* b) {
     found:;
     }
     void* p;
-    if (lbl_80540388[8]) p = fn_80400B98();
+    if (lbl_80540388[8]) p = fn_80400B98(lbl_80540388);
     else p = lbl_8054DA18(12, 0);
     if (p) {
         void* own = fn_803EA060(lbl_8054ECB0, &loc);
@@ -288,7 +289,7 @@ extern "C" void fn_803B2740(void** out, char* arg, Obj* b) {
 extern "C" void fn_803B28DC(void** out, char* arg, Obj* b) {
     void* p;
     if (lbl_8055122C == b->v1()) {
-        if (lbl_80540388[8]) p = fn_80400B98();
+        if (lbl_80540388[8]) p = fn_80400B98(lbl_80540388);
         else p = lbl_8054DA18(12, 0);
         if (p) {
             void* owner = *(void**)(arg + 0x40);
@@ -303,7 +304,7 @@ extern "C" void fn_803B28DC(void** out, char* arg, Obj* b) {
     } else {
         void* kp = b->v8();
         if (!kp) kp = &lbl_8054EE70;
-        if (lbl_80540388[8]) p = fn_80400B98();
+        if (lbl_80540388[8]) p = fn_80400B98(lbl_80540388);
         else p = lbl_8054DA18(12, 0);
         if (p) {
             u32 key = *(u32*)kp;
@@ -464,9 +465,9 @@ extern "C" void* fn_803B3020(void* self, short del) {
 }
 
 // 0x803B3084: forward self to fn_803B32AC with the string length
-extern "C" void* fn_803B3084(char* self, void* src) {
+extern "C" void fn_803B3084(char* self, void* src) {
     unsigned long len = ((*(u32*)self >> 31) == 0) ? (*(u8*)self & 0x7f) : *(u32*)(self + 4);
-    return fn_803B32AC(self, 0, len, src);
+    fn_803B32AC(self, 0, len, src);
 }
 
 // 0x803B30B0: string copy-assign (12-byte object: flag in the top bit of word 0), slow path via fn_803B3304

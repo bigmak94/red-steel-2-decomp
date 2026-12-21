@@ -43,7 +43,7 @@ extern "C" {
 void fn_8040C460(void*);                           // base constructor
 void fn_8040C4EC(void*);                           // base call (reset)
 void fn_8040C53C(void*, void*);                    // base copy
-void fn_8040C620(void*);                           // base call
+void fn_8040C620(void*, void*);                           // base call
 void* fn_80400B98(void*);                          // pool allocation (flag set)
 void fn_802A5A10(void* p);                         // operator delete
 int fn_802A61DC(float);                            // float to index helper
@@ -92,7 +92,7 @@ extern "C" void fn_8040FC48(Hnd* self, Hnd* src) {
 // 0x8040FC90: interpolates the position of self between X and Y (Ctx block c; base call first)
 // NONMATCHING: 98.1% float register allocation and the 'bne body; b end' layout of the mode == 0 test; logic verified
 extern "C" void fn_8040FC90(Hnd* self, Ctx* c) {
-    fn_8040C620(self);
+    fn_8040C620(self, c);
     Hnd* X;
     unsigned long Z;
     Hnd* Y;

@@ -313,13 +313,14 @@ extern "C" void* fn_803B67BC(void* self, short del) {
 }
 
 // 0x803B6824: rectangle helper: keeps the sizes of the rectangle (x1-x0, y1-y0) and moves it to (a, b)
-extern "C" void fn_803B6824(short* out, short a, short b) {
+extern "C" short* fn_803B6824(short* out, short a, short b) {
     short w = (short)(out[1] - out[0]);
     short h = (short)(out[3] - out[2]);
     out[0] = a;
     out[2] = b;
     out[1] = (short)(out[0] + w);
     out[3] = (short)(out[2] + h);
+    return out;
 }
 
 // 0x803B6870: address of static data

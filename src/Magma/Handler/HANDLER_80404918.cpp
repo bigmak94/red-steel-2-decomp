@@ -39,16 +39,16 @@ void fn_803B311C(void* dst, const unsigned short* src);
 void fn_803B32AC(void* self, short pos, long len, const unsigned short* text);
 long fn_803D05EC(void* self);
 long fn_803D0608(void* self, long del);
-long fn_803D06B4(void* self);
+void fn_803D06B4(void* self, void* other);
 long fn_80400FC8(void* self, void* p);
 void fn_80400E64(void* self, void* p);
-long fn_8040472C(void* self, float f, short s);
+long fn_8040472C(void* self, short s, float f);
 long fn_80404648(unsigned short ch);
 void fn_80404504(void* dst, const void* src);
 long fn_80405C04(void* self, void* key, long* out);
 long fn_80406188(void* self, void* key);
 void* fn_804075EC(void* self, const void* key);
-long fn_803E16B8(void* self, long pos, long a, long b, long c);
+void* fn_803E16B8(void* self, long pos, long a, long b, long c);
 short fn_80405760(unsigned char* self, long a4, long a5, short a6, short a7);
 short fn_8040586C(unsigned char* self, short a4, short a5);
 long fn_80405B04(void* self, void* key, long* out);
@@ -102,7 +102,8 @@ extern "C" short fn_80404B4C(long mode, short a, short b) {
 
 // 0x80404B90: (short)(c + fn_8040472C(self, (float)a, b))
 extern "C" short fn_80404B90(void* self, short a, short b, long c) {
-    long r = fn_8040472C(self, (float)a, b);
+    float f = (float)a;
+    long r = fn_8040472C(self, b, f);
     return (short)(c + r);
 }
 
@@ -440,8 +441,8 @@ extern "C" void fn_80405A94() {
 }
 
 // 0x80405A98: tail call of fn_803D06B4
-extern "C" long fn_80405A98(void* self) {
-    return fn_803D06B4(self);
+extern "C" void fn_80405A98(void* self, void* other) {
+    fn_803D06B4(self, other);
 }
 
 // 0x80405A9C: converts the byte string at s (SSO data at +1, heap at +8) and looks it up (fn_80405B04)

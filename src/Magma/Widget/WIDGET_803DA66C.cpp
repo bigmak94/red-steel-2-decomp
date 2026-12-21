@@ -154,7 +154,7 @@ extern "C" long fn_803DAB3C(void* self) {
 }
 
 // 0x803DAC44: event 4 built from the scalar argument; the walk asks each entry's s24(self, p)
-extern "C" long fn_803DAC44(void* self, unsigned long p) {
+extern "C" long fn_803DAC44(void* self, void* p) {
     Ev m;
     m.a = 0; m.b0 = 0; m.b1 = 0; m.d = 0xff; m.e = 0; m.f = -1;
     for (int i = 0; i < 7; i++) m.g[i] = 0;
@@ -172,7 +172,7 @@ extern "C" long fn_803DAC44(void* self, unsigned long p) {
 }
 
 // 0x803DADA0: event 3 built from the scalar argument; the walk asks each entry's s23(self, p)
-extern "C" long fn_803DADA0(void* self, unsigned long p) {
+extern "C" long fn_803DADA0(void* self, void* p) {
     Ev m;
     m.a = 0; m.b0 = 0; m.b1 = 0; m.d = 0xff; m.e = 0; m.f = -1;
     for (int i = 0; i < 7; i++) m.g[i] = 0;
