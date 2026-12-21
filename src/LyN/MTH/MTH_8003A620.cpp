@@ -299,7 +299,9 @@ inline __attribute__((always_inline)) float SlideCos(float a) {
 // u = t rotated by h (cos inline, sin from fn_8003834C), swapped for a negative h; p is inside when it is on the
 // inner side of both edges (perpendicular dot products >= -1e-7). For |h| > pi the slice is reflex: the sides are
 // negated (s = -1) and the answer inverted.
-// NONMATCHING: 98.7% FPR numbering of the sqrt temporaries and of the last ps_sub block (logic verified block by block)
+// NONMATCHING: 98.7% FPR numbering of the sqrt temporaries and of the last ps_sub block (logic verified block by block).
+// Also tried: the engine's sqrt asm idiom (rr/half/three register variables, as in IO_8007F684.cpp) gives the target's
+// operand order but other registers (98.1%); autoperm found nothing.
 extern "C" unsigned long fn_8003AE74(const MTH_tt_Vector2* p, const MTH_tt_Vector2* q, const MTH_tt_Vector2* r,
                                      float w, float h) {
     MTH_tt_Vector2 t, v, u;
@@ -387,15 +389,14 @@ extern "C" unsigned long fn_8003AE74(const MTH_tt_Vector2* p, const MTH_tt_Vecto
 #pragma pop
 
 // True when the point a lies on one side of the four edges of the quad (b, c, d, e): all four cross products share a sign.
-// NONMATCHING: 97.3% the final result tests are laid out as a single block (branch order)
 unsigned long MTH_u32_InsideQuad2D(const MTH_tt_Vector2* a, const MTH_tt_Vector2* b, const MTH_tt_Vector2* c,
                                    const MTH_tt_Vector2* d, const MTH_tt_Vector2* e) {
     float c1 = MTH_Vec2CrossProductPts(a, b, a, c);
     float c2 = MTH_Vec2CrossProductPts(a, c, a, d);
     float c3 = MTH_Vec2CrossProductPts(a, d, a, e);
     float c4 = MTH_Vec2CrossProductPts(a, e, a, b);
-    if (c1 >= -0.0000001f && c2 >= -0.0000001f && c3 >= -0.0000001f && c4 >= -0.0000001f) return 1;
-    if (c1 <= 0.0000001f && c2 <= 0.0000001f && c3 <= 0.0000001f && c4 <= 0.0000001f) return 1;
+    if ((c1 >= -0.0000001f && c2 >= -0.0000001f && c3 >= -0.0000001f && c4 >= -0.0000001f) ||
+        (c1 <= 0.0000001f && c2 <= 0.0000001f && c3 <= 0.0000001f && c4 <= 0.0000001f)) return 1;
     return 0;
 }
 
@@ -428,20 +429,21 @@ extern "C" double fn_802B8440(double x);                                        
 
 // Vector copy through f1 (first pair) and f0 (second pair), the register order of the engine's copies in this function.
 #define BR_VEC_COPY(d, s) { register MTH_tt_Vector3* _d = (d); register const MTH_tt_Vector3* _s = (s); asm { psq_l f1, 0(_s), 0, 0; psq_l f0, 8(_s), 1, 0; psq_st f1, 0(_d), 0, 0; psq_st f0, 8(_d), 1, 0 } }
+// Same copy with register float locals instead of fixed f0/f1 (keeps the compiler's own floats out of f0-f2).
+#define BR_VEC_COPY2(d, s) { register MTH_tt_Vector3* _d = (d); register const MTH_tt_Vector3* _s = (s); register float _c0, _c1; asm { psq_l _c1, 0(_s), 0, 0; psq_l _c0, 8(_s), 1, 0; psq_st _c1, 0(_d), 0, 0; psq_st _c0, 8(_d), 1, 0 } }
 
 // Blend of the directions a and b by t (clamped to [0, 1]): the direction turns by t of the angle between them and
 // the length interpolates between |a| and |b|. Null inputs pass the other one through.
-// NONMATCHING: 97.6% constants 0.0f/1.0f are loaded into f5/f7 instead of f0/f2 (register choice only)
 void MTH_Vec3BlendRotate(MTH_tt_Vector3* out, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b, float t) {
     if (t < 0.0f) t = 0.0f;
     if (t > 1.0f) t = 1.0f;
     int done = 0;
     if (MTH_b_Vec3NullEpsilon(a, 0.0000001f)) {
-        BR_VEC_COPY(out, b);
+        BR_VEC_COPY2(out, b);
         done = 1;
     }
     if (MTH_b_Vec3NullEpsilon(b, 0.0000001f)) {
-        BR_VEC_COPY(out, a);
+        BR_VEC_COPY2(out, a);
         done = 1;
     }
     if (!done) {
@@ -449,12 +451,13 @@ void MTH_Vec3BlendRotate(MTH_tt_Vector3* out, const MTH_tt_Vector3* a, const MTH
         MTH_Vec3CrossProduct(&tmp, a, b);
         if (MTH_b_Vec3NullEpsilon(&tmp, 0.00001f)) {
             if (MTH_f32_Vec3DotProduct(a, b) > 0.0f) {
-                BR_VEC_COPY(out, a);
+                BR_VEC_COPY2(out, a);
                 done = 1;
             } else {
                 fn_80017540(&tmp, 0.0f, a->z, -a->y);
                 if (MTH_b_Vec3NullEpsilon(&tmp, 0.001f)) {
                     fn_80017540(&tmp, -a->z, 0.0f, a->x);
+                    tmp.z = a->x;   // redundant store, present in the original (the call already sets z)
                 }
             }
         }
@@ -466,25 +469,26 @@ void MTH_Vec3BlendRotate(MTH_tt_Vector3* out, const MTH_tt_Vector3* a, const MTH
             register const MTH_tt_Vector3* av = a;
             register MTH_tt_Vector3* ov = out;
             register const float* mp = &m.m[0][0];
+            register float w0, w1, w2, w3, w4;
             asm {
-                psq_l f4, 0(av), 0, 0
-                psq_l f1, 0(mp), 0, 0
-                psq_l f3, 8(av), 1, 0
-                ps_muls0 f0, f1, f4
-                psq_l f1, 0x10(mp), 0, 0
-                ps_madds1 f2, f1, f4, f0
-                psq_l f1, 0x20(mp), 0, 0
-                ps_madds0 f0, f1, f3, f2
-                psq_st f0, 0(ov), 0, 0
-                psq_l f2, 8(mp), 1, 0
-                psq_l f0, 0x18(mp), 1, 0
-                ps_merge00 f1, f2, f0
-                psq_l f0, 0x28(mp), 1, 0
-                ps_mul f2, f4, f1
-                ps_mul f1, f3, f0
-                ps_sum0 f0, f2, f0, f2
-                ps_add f0, f1, f0
-                psq_st f0, 8(ov), 1, 0
+                psq_l w4, 0(av), 0, 0
+                psq_l w1, 0(mp), 0, 0
+                psq_l w3, 8(av), 1, 0
+                ps_muls0 w0, w1, w4
+                psq_l w1, 0x10(mp), 0, 0
+                ps_madds1 w2, w1, w4, w0
+                psq_l w1, 0x20(mp), 0, 0
+                ps_madds0 w0, w1, w3, w2
+                psq_st w0, 0(ov), 0, 0
+                psq_l w2, 8(mp), 1, 0
+                psq_l w0, 0x18(mp), 1, 0
+                ps_merge00 w1, w2, w0
+                psq_l w0, 0x28(mp), 1, 0
+                ps_mul w2, w4, w1
+                ps_mul w1, w3, w0
+                ps_sum0 w0, w2, w0, w2
+                ps_add w0, w1, w0
+                psq_st w0, 8(ov), 1, 0
             }
         }
     }
@@ -501,9 +505,8 @@ void MTH_Vec3BlendRotate(MTH_tt_Vector3* out, const MTH_tt_Vector3* a, const MTH
 }
 
 // Rotates v around axis by angle: the parallel part stays, the perpendicular part turns by the angle.
-// NONMATCHING: 99.8% register allocation differs (logic matches the asm)
 void MTH_Vec3Rotate(MTH_tt_Vector3* out, const MTH_tt_Vector3* v, float angle, const MTH_tt_Vector3* axis) {
-    MTH_tt_Vector3 proj, perp, t, n, w;
+    MTH_tt_Vector3 t, w, proj, n, perp;   // declaration order decides the stack slots
     float d = MTH_f32_Vec3DotProduct(axis, v);
     float k = d / fn_8001B77C((MTH_tt_Vector3*)axis);
     fn_80015FD4(&proj, axis, k);
@@ -615,7 +618,8 @@ float MTH_f32_Vec3Angle(const MTH_tt_Vector3* a, const MTH_tt_Vector3* b, const 
 
 // Clamps v into the cone of half-angle angle around axis (axis is normalised in place); inside the cone v is copied.
 // Outside, out = |v| * (cos(angle) * axis + sin(angle) * normalize((axis x v) x axis)).
-// NONMATCHING: 97.4% the target divides d / len before the cos call (same result; logic verified)
+// NONMATCHING: 97.4% the target divides d / len before the cos call, reading len from its saved register (same result;
+// logic verified). `d = d / len; cs = cos(angle); if (d > cs)` has the divide first but reads f1 directly (95%).
 void MTH_Vec3InCone(MTH_tt_Vector3* out, const MTH_tt_Vector3* v, MTH_tt_Vector3* axis, float angle) {
     MTH_tt_Vector3 t2, t1;
     fn_80033584(axis, axis);
