@@ -14,6 +14,7 @@ namespace Wml {
 template<class Real> class Math {
 public:
     static float IntervalRandom(float fMin, float fMax, float fSeed);
+    static float FAbs(float x);
     static float FastSin0(float x);
     static float FastSin1(float x);
     static float FastCos0(float x);
@@ -38,11 +39,15 @@ public:
 };
 }  // namespace Wml
 
-// NONMATCHING: 99.2% register allocation of the rand() to float conversion and the fmadds operand order
+// Inline helper (never emitted out of line): using it for the two fabs of IncompleteGammaS gives the target's fpr numbering.
+template<> inline float Wml::Math<float>::FAbs(float f) { return (float)__fabs(f); }
+
+// EQUIVALENT: runtime helper not yet named (target `bl fn_802A61DC` = __cvt_fp2unsigned for the seed cast; everything else is exact)
 // 8000FE10
 template<> float Wml::Math<float>::IntervalRandom(float fMin, float fMax, float fSeed) {
     if (fSeed > 0.0f) srand((unsigned int)fSeed);
-    return ((float)fn_802AE468() / 32767.0f) * (fMax - fMin) + fMin;
+    float fRatio = ((float)fn_802AE468()) / ((float)32767);
+    return fMin + (fMax - fMin) * fRatio;
 }
 
 // 8000FEA4
@@ -202,13 +207,16 @@ template<> float Wml::Math<float>::FastInvTan1(float x) {
     return p;
 }
 
-// NONMATCHING: 99.2% register allocation around the bit-cast and the Newton step
 // 800101B4
 template<> float Wml::Math<float>::FastInvSqrt(float v) {
-    long i = *(long*)&v;
-    i = 0x5F3759DF - (i >> 1);
-    float y = *(float*)&i;
-    return y * (1.5f - (y * ((0.5f * v) * y)));
+    float f = v;
+    int i;
+    float fHalf = 0.5f * f;
+    i = *(int*)&f;
+    i = 0x5f3759df - (i >> 1);
+    f = *(float*)&i;
+    f = f * (1.5f - fHalf * f * f);
+    return f;
 }
 
 // 800101FC
@@ -254,128 +262,122 @@ template<> float Wml::Math<float>::Erfc(float x) {
     return 2.0f - y;
 }
 
-// NONMATCHING: 95.5% register allocation and the position of the reciprocal in the large-argument branch
 // 8001044C
 template<> float Wml::Math<float>::ModBessel0(float x) {
-    float ax = x;
-    if (x < 0.0f) ax = -x;
-    if (ax <= 3.75f) {
+    if (x < 0.0f) x = -x;
+    float t, r;
+    int i;
+    if (x <= 3.75f) {
         float c[7] = {1.0f, 3.51562285f, 3.08994246f, 1.2067492f, 0.26597321f, 0.036076799f, 0.00458130008f};
-        float t = ax / 3.75f;
+        t = x / 3.75f;
         float t2 = t * t;
-        float p = c[6];
-        for (int k = 5; k >= 0; --k) {
-            p *= t2;
-            p += c[k];
+        r = c[6];
+        for (i = 5; i >= 0; --i) {
+            r *= t2;
+            r += c[i];
         }
-        return p;
+    } else {
+        float c[9] = {0.398942292f, 0.01328592f, 0.00225318992f, -0.00157564995f, 0.0091628097f,
+                      -0.0205770601f, 0.0263553709f, -0.0164763294f, 0.00392377004f};
+        t = x / 3.75f;
+        float u = 1.0f / t;
+        r = c[8];
+        for (i = 7; i >= 0; --i) {
+            r *= u;
+            r += c[i];
+        }
+        r *= (float)fn_802B844C(x);
+        r /= (float)sqrt(x);
     }
-    float c[9] = {0.398942292f, 0.01328592f, 0.00225318992f, -0.00157564995f, 0.0091628097f,
-                  -0.0205770601f, 0.0263553709f, -0.0164763294f, 0.00392377004f};
-    float t = ax / 3.75f;
-    float u = 1.0f / t;
-    float p = c[8];
-    for (int k = 7; k >= 0; --k) {
-        p *= u;
-        p += c[k];
-    }
-    p *= (float)fn_802B844C(ax);
-    return p / (float)sqrt(ax);
+    return r;
 }
 
-// NONMATCHING: 94.3% register allocation; the sign multiply is shared by both branches as in the target
 // 800105B0
 template<> float Wml::Math<float>::ModBessel1(float x) {
-    float ax;
     int sign;
     if (x > 0.0f) {
-        ax = x;
         sign = 1;
     } else if (x < 0.0f) {
-        ax = -x;
+        x = -x;
         sign = -1;
     } else {
         return 0.0f;
     }
-    float r;
-    if (ax <= 3.75f) {
+    float t, r;
+    int i;
+    if (x <= 3.75f) {
         float c[7] = {0.5f, 0.878905475f, 0.514988661f, 0.150849342f, 0.0265873298f, 0.00301532005f, 0.000324110006f};
-        float t = ax / 3.75f;
+        t = x / 3.75f;
         float t2 = t * t;
-        float p = c[6];
-        for (int k = 5; k >= 0; --k) {
-            p *= t2;
-            p += c[k];
+        r = c[6];
+        for (i = 5; i >= 0; --i) {
+            r *= t2;
+            r += c[i];
         }
-        r = p * ax;
+        r *= x;
     } else {
         float c[9] = {0.398942292f, -0.0398802385f, -0.00362018007f, 0.00163801003f, -0.0103155496f,
                       0.0228296705f, -0.0289531201f, 0.0178765394f, -0.00420058984f};
-        float t = ax / 3.75f;
+        t = x / 3.75f;
         float u = 1.0f / t;
-        float p = c[8];
-        for (int k = 7; k >= 0; --k) {
-            p *= u;
-            p += c[k];
+        r = c[8];
+        for (i = 7; i >= 0; --i) {
+            r *= u;
+            r += c[i];
         }
-        p *= (float)fn_802B844C(ax);
-        r = p / (float)sqrt(ax);
+        r *= (float)fn_802B844C(x);
+        r /= (float)sqrt(x);
     }
-    return r * (float)sign;
+    r *= (float)sign;
+    return r;
 }
 
-// NONMATCHING: 96.8% register allocation (eps and 1.0f loaded into different fprs) and the final x != 0 branch layout
 // 8001075C
 template<> float Wml::Math<float>::IncompleteGammaS(float a, float x) {
+    float lx;
     if (x > 0.0f) {
-        float f5 = a;
-        float f30 = 1.0f / a;
-        float f6 = f30;
-        for (int n = 0; n < 100; ++n) {
-            f5 = f5 + 1.0f;
-            f6 = f6 * (x / f5);
-            f30 = f30 + f6;
-            if ((float)__fabs(f6) < 3.00000011e-07f * (float)__fabs(f30)) {
-                float lx = (float)fn_802B8454(x);
+        float fAp = a;
+        float fSum = 1.0f / a, fDel = fSum;
+        for (int i = 1; i <= 100; i++) {
+            fAp += 1.0f;
+            fDel *= x / fAp;
+            fSum += fDel;
+            if (FAbs(fDel) < 3.00000011e-07f * FAbs(fSum)) {
+                lx = (float)fn_802B8454(x);
                 float lg = LogGamma(a);
-                float e = (a * lx) + (-x);
-                return f30 * (float)fn_802B844C(e - lg);
+                float fArg = (a * lx) + (-x);
+                return fSum * (float)fn_802B844C(fArg - lg);
             }
         }
     }
-    if (0.0f != x) return 3.40282205e38f;
-    return 0.0f;
+    if (x == 0.0f) return 0.0f;
+    return 3.40282205e38f;
 }
 
-// NONMATCHING: 90.7% register allocation in the continued-fraction recurrence (logic matches)
 // 8001086C
 template<> float Wml::Math<float>::IncompleteGammaCF(float a, float x) {
-    float p7 = 1.0f, p9 = 0.0f, p10 = 1.0f, p11 = 0.0f, p12 = 1.0f, p4 = 1.0f, p5 = 0.0f;
-    float p6 = x;
-    float eps = 3.00000011e-07f;
-    for (int n = 1; n <= 100; ++n) {
-        float fn = (float)n;
-        float d = fn - a;
-        float q = fn * p12;
-        float t7 = p7 * d + p6;
-        float t3 = p9 * d + p10;
-        p6 = q * p6;
-        p7 = p12 * t7;
-        p9 = p12 * t3;
-        float t10 = q * p10;
-        p6 = x * p7 + p6;
-        p10 = x * p9 + t10;
-        if (p5 != p6) {
-            p12 = p4 / p6;
-            float del = p10 * p12;
-            float r = (del - p11) / del;
-            if ((float)__fabs(r) < eps) {
-                float lx = (float)fn_802B8454(x);
+    float lx;
+    float fA0 = 1.0f, fA1 = x;
+    float fB0 = 0.0f, fB1 = 1.0f;
+    float fGold = 0.0f, fFac = 1.0f;
+    for (int i = 1; i <= 100; i++) {
+        float fI = (float)i;
+        float fImA = fI - a;
+        fA0 = (fA1 + fA0 * fImA) * fFac;
+        fB0 = (fB1 + fB0 * fImA) * fFac;
+        float fIF = fI * fFac;
+        fA1 = x * fA0 + fIF * fA1;
+        fB1 = x * fB0 + fIF * fB1;
+        if (fA1 != 0.0f) {
+            fFac = 1.0f / fA1;
+            float fG = fB1 * fFac;
+            if ((float)__fabs((fG - fGold) / fG) < 3.00000011e-07f) {
+                lx = (float)fn_802B8454(x);
                 float lg = LogGamma(a);
-                float e = (a * lx) + (-x);
-                return del * (float)fn_802B844C(e - lg);
+                float fArg = (a * lx) + (-x);
+                return fG * (float)fn_802B844C(fArg - lg);
             }
-            p11 = del;
+            fGold = fG;
         }
     }
     return 3.40282205e38f;
