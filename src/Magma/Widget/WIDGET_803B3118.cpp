@@ -135,16 +135,19 @@ extern "C" void fn_803B3304(void* self, long a, long b, unsigned char* s) {
     fn_8039A9F0(self, a, b, begin, begin + count, Tag());
 }
 
-// 0x803B3364: 16-bit memmove (forward when dst < src, else backward)
-// NONMATCHING: 55% logic verified (forward copy, backward copy from the end, same as the asm); the original's 8x unrolled copies use per-copy pointer increments that the plain loops here do not reproduce
+// character assignment of the string traits (evaluates its arguments right to left: source first)
+inline void Assign(unsigned short& a, const unsigned short& b) { a = b; }
+
+// 0x803B3364: 16-bit memmove, the string traits' move (forward when dst < src, backward when src < dst)
+// NONMATCHING: 99.1% one alignment nop before a loop (code position); logic verified
 extern "C" unsigned short* fn_803B3364(unsigned short* dst, const unsigned short* src, unsigned long n) {
     unsigned short* d0 = dst;
     if (dst < src) {
-        while (n--) *dst++ = *src++;
+        for (unsigned long i = 0; i < n; ++i) Assign(*dst++, *src++);
     } else if (src < dst) {
-        unsigned short* de = dst + n;
-        const unsigned short* se = src + n;
-        while (n--) *--de = *--se;
+        dst += n;
+        src += n;
+        for (; n != 0; --n) Assign(*--dst, *--src);
     }
     return d0;
 }

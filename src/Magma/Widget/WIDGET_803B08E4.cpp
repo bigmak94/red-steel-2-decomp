@@ -104,7 +104,7 @@ extern "C" {
 void fn_803C7B8C(void* self);                        // base constructor
 void fn_803A8E98(void* self);                        // sub-object constructor
 void fn_8039A7C4(void* self, short del);             // base destructor
-void fn_803C811C(void* self);                        // base copy helper
+void fn_803C811C(void* self, void* src);             // base copy helper
 void fn_803B30B0(void* dst, void* src);              // member copy
 long fn_803CA178(void* o);                           // tail-called virtual helper
 }
@@ -147,7 +147,7 @@ extern "C" void* fn_803B099C(void* self, short del) {
 
 // 0x803B0CF4: copy helper (base copy, member copy, two words)
 extern "C" void fn_803B0CF4(WD* self, WD* o) {
-    fn_803C811C(self);
+    fn_803C811C(self, o);
     fn_803B30B0(&self->w18, &o->w18);
     self->w40 = o->w40;
     self->w64 = o->w64;
@@ -538,60 +538,64 @@ long fn_80400FC8(void* reg, void* obj);                   // registry lookup
 void fn_80400E64(void* reg, void* obj);                   // registry remove
 }
 
-// 0x803B0A14: destructor of the widget class (vtable store, the three pointer vectors +0x4c/+0x50/+0x60,
-// the sub-object at +0x24, the first base at +0x14, the base destructor; registry or delete hook when del > 0)
-// NONMATCHING: 90.5% destructor vector loops and sub-object tail approximated
+// 0x803B0A14: destructor of the widget class (vtable store, the three pointer vectors +0x4c/+0x60/+0x50 with their
+// entries, the sub-object at +0x24, the string at +0x18, the base destructor; registry or delete hook when del > 0)
+struct PIter {                                   // vector iterator view
+    static void** Begin(PVec* v) { return v->data; }
+    static void** End(PVec* v) { return v->data + v->size; }
+};
+inline PVec* Vec4c(WD* w) { return (PVec*)w->w4c; }
+inline PVec* Vec60(WD* w) { return (PVec*)w->w60; }
+inline PVec* Vec50(WD* w) { return (PVec*)w->w50; }
+inline void** Sub(WD* w) { return &w->vt24; }
+struct VDel { virtual void v0(long del); };
+// inlined delete of a pointer vector: one null test per class level of the vector
+#define PVEC_DELETE(v) if (v) { if (v) { if (v) { if (v) { if (v) fn_803A0DE0(v, 0); } } } if (v) lbl_8054DA1C(v); }
 extern "C" void* fn_803B0A14(WD* self, short del) {
     if (self) {
         self->vt0 = lbl_804993A0;
-        PVec* v4c = (PVec*)self->w4c;
-        if (v4c) {
-            for (void** it = v4c->data; it != ((PVec*)self->w4c)->data + ((PVec*)self->w4c)->size; it++) {
+        if (self->w4c) {
+            PVec* v;
+            void** it;
+            for (it = PIter::Begin((PVec*)self->w4c); v = Vec4c(self), it != PIter::End(v); it++) {
                 void* e = *it;
                 if (e) {
                     if ((char*)e + 4) fn_8039A7C4((char*)e + 4, 0);
                     if (e) lbl_8054DA1C(e);
                 }
             }
-            v4c = (PVec*)self->w4c;
-            if (v4c) {
-                fn_803A0DE0(v4c, 0);
-                if (v4c) lbl_8054DA1C(v4c);
-            }
+            PVEC_DELETE(v)
         }
-        PVec* v60 = (PVec*)self->w60;
-        if (v60) {
-            for (void** it = v60->data; it != ((PVec*)self->w60)->data + ((PVec*)self->w60)->size; it++) {
+        if (self->w60) {
+            PVec* v;
+            void** it;
+            for (it = PIter::Begin((PVec*)self->w60); v = Vec60(self), it != PIter::End(v); it++) {
                 void* e = *it;
-                if (e) lbl_8054DA1C(e);
+                if (e) { if (e) lbl_8054DA1C(e); }
             }
-            v60 = (PVec*)self->w60;
-            if (v60) {
-                fn_803A0DE0(v60, 0);
-                if (v60) lbl_8054DA1C(v60);
-            }
+            PVEC_DELETE(v)
         }
-        PVec* v50 = (PVec*)self->w50;
-        if (v50) {
-            for (void** it = v50->data; it != ((PVec*)self->w50)->data + ((PVec*)self->w50)->size; it++) {
+        if (self->w50) {
+            PVec* v;
+            void** it;
+            for (it = PIter::Begin((PVec*)self->w50); v = Vec50(self), it != PIter::End(v); it++) {
                 void* e = *it;
-                if (e) lbl_8054DA1C(e);
+                if (e) { if (e) lbl_8054DA1C(e); }
             }
-            v50 = (PVec*)self->w50;
-            if (v50) {
-                fn_803A0DE0(v50, 0);
-                if (v50) lbl_8054DA1C(v50);
-            }
+            PVEC_DELETE(v)
         }
-        void* sub = (char*)self + 0x24;
+        void** sub = Sub(self);
         if (sub) {
-            self->vt24 = lbl_80498CC8;
-            void* p38 = *(void**)((char*)self + 0x38);
-            if (p38) ((void (*)(void*, long))VOFF(p38, 8))(p38, 1);
-            *(void**)((char*)self + 0x38) = 0;
+            sub[0] = lbl_80498CC8;
+            if (sub[5]) ((VDel*)sub[5])->v0(1);
+            sub[5] = 0;
             fn_803A969C(sub, 0);
         }
-        if ((char*)self + 0x14) fn_8039A7C4((char*)self + 0x14, 0);
+        char* text = (char*)&self->vt14;
+        if (text) {
+            text += 4;
+            if (text) fn_8039A7C4(text, 0);
+        }
         fn_803C7BBC(self, 0);
         if (del > 0 && self) {
             if (fn_80400FC8(lbl_80540728, self) != 0) fn_80400E64(lbl_80540728, self);
@@ -601,179 +605,207 @@ extern "C" void* fn_803B0A14(WD* self, short del) {
     return self;
 }
 
-// 0x803B15D8: per-frame widget draw. Decides from the transform (|x|, |y|, |z| against lbl_80551008) which of
-// three changes to send to the draw object (lbl_8054EB38: slots +0x14 begin, +0x1C/+0x24/+0x20 setters, +0x18
-// end), then draws through fn_803E3CE0/fn_803E3DBC and fn_803C93B4 with a colour scaled by the alpha bytes.
-struct DrawTr { char p0[8]; void* p8; char pc[0x14]; };   // arg0: +0x08 node, +0x2c flag pointer
-struct DrawNode {
-    char p0[0x10]; long w10; char p14[4]; float f18; long w1c; char p20[4];
-    short s24, s26; char p28[4]; float f2c; float f30;
+// 0x803B15D8: draws the widget. Pushes a matrix on the draw object (lbl_8054EB38) when the offset, rotation or scale
+// of the placement (+0x08) is not the identity, multiplies the current colour by the placement colour, draws the
+// container at +0x2c (fn_803C93B4) and pops both.
+struct MgmPoint { short x, y; MgmPoint() : x(0), y(0) {} MgmPoint(short a, short b) : x(a), y(b) {} };
+union MgmColor { unsigned int v;  unsigned char c[4]; };          // c[0] = alpha
+struct DrawNode {                                               // placement of a widget
+    char p00[0x10];
+    MgmColor color;                                             // 0x10: 0xFFFFFFFF = no colour change
+    char p14[4];
+    float angle;                                                // 0x18
+    MgmPoint pivot;                                             // 0x1c
+    char p20[4];
+    MgmPoint pos;                                               // 0x24
+    char p28[4];
+    float scaleX, scaleY;                                       // 0x2c, 0x30
+    MgmColor Color() const { return color; }
+    MgmPoint Pivot() const { return pivot; }
+    float Angle() const { return angle; }
+    float ScaleX() const { return scaleX; }
+    float ScaleY() const { return scaleY; }
 };
-struct Flt3 { float e0, e4, e8; };
-extern Flt3 lbl_80551008;
-extern void** lbl_8054EB38;
+struct DrawTr { char p00[8]; DrawNode* node; char p0c[0x20]; void* cont; DrawNode* Node() const { return node; } };
+struct DrawState {                                              // global draw state (lbl_8054EB28)
+    char p00[0xa4];
+    unsigned char colorTop;                                     // 0xa4
+    char pa5[3];
+    MgmColor colors[12];                                        // 0xa8
+    char pd8[0xb4];
+    unsigned char drawHidden;                                   // 0x18c: draw widgets with alpha 0 too
+    void Tint(const MgmColor& t) {
+        MgmColor* top = &colors[colorTop];
+        top->c[3] = (unsigned long)(top->c[3] * t.c[3]) / 255;
+        top->c[2] = (unsigned long)(top->c[2] * t.c[2]) / 255;
+        top->c[1] = (unsigned long)(top->c[1] * t.c[1]) / 255;
+        top->c[0] = (unsigned long)(top->c[0] * t.c[0]) / 255;
+    }
+    void PushColor() { colorTop++; colors[colorTop] = colors[colorTop - 1]; }
+};
+#define gDraw ((DrawState*)lbl_8054EB28)
+struct MatrixStack {
+    virtual void v0(); virtual void v1(); virtual void v2();
+    virtual void Push();                                        // 0x14
+    virtual void Pop();                                         // 0x18
+    virtual void Translate(float x, float y, float z);          // 0x1c
+    virtual void Scale(float x, float y, float z);              // 0x20
+    virtual void Rotate(float px, float py, float pz, float a); // 0x24
+};
+extern MatrixStack* lbl_8054EB38;
 extern "C" {
-void fn_803C93B4(long a, void* b);
+void fn_803C93B4(void* cont, void* owner);
 void fn_803E3CE0(void* g);
 void fn_803E3DBC(void* g);
 }
+extern __declspec(section ".sdata2") const float lbl_80551008[3];   // constant pool: 2^-23 (tolerance), 1.0, 0.0
+#define MGM_ONE lbl_80551008[1]
+#define MGM_ZERO lbl_80551008[2]
+inline float Eps() { return lbl_80551008[0]; }
 
-// NONMATCHING: 54.0% float/paired-single code and colour arithmetic approximated
-extern "C" void fn_803B15D8(DrawTr* arg0) {
-    long en = 1;
-    long v6 = 0;
-    if (*(void**)((char*)arg0 + 0x2c) != 0) {
-        DrawNode* nd = (DrawNode*)arg0->p8;
-        if (((unsigned char*)&nd->w10)[0] != 0) v6 = 1;
-    }
-    char* G = (char*)lbl_8054EB28;
-    if (v6 == 0 && *(unsigned char*)(G + 0x18c) == 0) en = 0;
-    if (en == 0) return;
+extern "C" void fn_803B15D8(DrawTr* self) {
+    bool visible = (self->cont && self->Node()->Color().c[0]) || gDraw->drawHidden;
+    if (!visible) return;
 
-    DrawNode* nd = (DrawNode*)arg0->p8;
-    float x = (float)nd->s24, y = (float)nd->s26;
-    long sx = (x > lbl_80551008.e0 || x < -lbl_80551008.e0);
-    long sy = (y > lbl_80551008.e0 || y < -lbl_80551008.e0);
-    long sz = (nd->f18 > lbl_80551008.e0 || nd->f18 < -lbl_80551008.e0);
-    long sw = (nd->f2c > lbl_80551008.e4 + lbl_80551008.e0 || nd->f2c < lbl_80551008.e4 - lbl_80551008.e0);
-    long sv = (nd->f30 > lbl_80551008.e4 + lbl_80551008.e0 || nd->f30 < lbl_80551008.e4 - lbl_80551008.e0);
-    long any = (sx || sy || sz || sw || sv);
-    (void)sy;
-
-    void** O = lbl_8054EB38;
+    DrawNode* nd = self->Node();
+    float x = nd->pos.x;
+    float y = nd->pos.y;
+    bool moved = x > Eps() || x < -Eps() || y > Eps() || y < -Eps();
+    bool turned = nd->Angle() > Eps() || nd->Angle() < -Eps();
+    bool scaled = nd->ScaleX() > MGM_ONE + Eps() || nd->ScaleX() < MGM_ONE - Eps()
+               || nd->ScaleY() > MGM_ONE + Eps() || nd->ScaleY() < MGM_ONE - Eps();
+    bool any = moved || turned || scaled;
     if (any) {
-        ((void (*)(void*))VOFF(*O, 0x14))(O);
-        if (sx || sy) ((void (*)(void*, void*, float, float, float))VOFF(*O, 0x1c))(O, &lbl_80551008, x, y, lbl_80551008.e8);
-        if (sz) ((void (*)(void*, void*, float, float, float))VOFF(*O, 0x24))(O, &lbl_80551008, (float)nd->w1c, nd->f18, lbl_80551008.e8);
-        if (sw || sv) ((void (*)(void*, void*, float, float, float))VOFF(*O, 0x20))(O, &lbl_80551008, nd->f2c, nd->f30, lbl_80551008.e4);
+        lbl_8054EB38->Push();
+        if (moved) lbl_8054EB38->Translate(x, y, MGM_ZERO);
+        if (turned) lbl_8054EB38->Rotate(nd->Pivot().x, nd->Pivot().y, MGM_ZERO, nd->Angle());
+        if (scaled) lbl_8054EB38->Scale(nd->ScaleX(), nd->ScaleY(), MGM_ONE);
     }
-    fn_803E3CE0(G);
-    long a = nd->w10;
-    long push = (a != -1);
-    if (push) {
-        unsigned long tmp = (unsigned long)nd->w10;
-        unsigned char* tb = (unsigned char*)&tmp;
-        *(unsigned char*)(G + 0xa4) = *(unsigned char*)(G + 0xa4) + 1;
-        unsigned char i = *(unsigned char*)(G + 0xa4);
-        *(unsigned long*)(G + 0xa8 + i * 4) = *(unsigned long*)(G + 0xa8 + (i - 1) * 4);
-        unsigned char* c = (unsigned char*)(G + 0xa8 + *(unsigned char*)(G + 0xa4) * 4);
-        c[3] = (unsigned char)((c[3] * tb[3]) / 255);
-        c[2] = (unsigned char)((c[2] * tb[2]) / 255);
-        c[1] = (unsigned char)((c[1] * tb[1]) / 255);
-        c[0] = (unsigned char)((c[0] * tb[0]) / 255);
+    fn_803E3CE0(gDraw);
+    bool tinted = self->Node()->color.v != 0xffffffff;
+    if (tinted) {
+        gDraw->PushColor();
+        gDraw->Tint(self->Node()->Color());
     }
-    fn_803C93B4((long)*(void**)((char*)arg0 + 0x2c), arg0);
-    if (push) *(unsigned char*)(G + 0xa4) = *(unsigned char*)(G + 0xa4) - 1;
-    fn_803E3DBC(G);
-    if (any) ((void (*)(void*))VOFF(*O, 0x18))(O);
+    fn_803C93B4(self->cont, self);
+    if (tinted) gDraw->colorTop--;
+    fn_803E3DBC(gDraw);
+    if (any) lbl_8054EB38->Pop();
 }
 
-// 0x803B1A48: bounding rectangle of the visible children of the container at +0x2c, merged into arg1
-// ({minX, maxX, minY, maxY} as shorts at +0/+2/+4/+6); with no children arg1 is moved by the caller's offsets.
-struct RRect { short a0, a2, a4, a6; };
-struct RChild { char p0[0x14]; void* p14; char p18[0x15]; unsigned char f2d; };
-struct RCont { char p0[0x24]; void** arr; long count; };
-struct RRef { void* obj; };                          // ref-counted handle; the count is at obj+4
-extern unsigned char lbl_8055128C;
-extern void* lbl_8054EE20;
+// 0x803B1A48: bounding rectangle {x0, x1, y0, y1} of the widget's text container (+0x2c). A container with an empty
+// rectangle of its own gives the union of the origin and of the rectangles of its visible children (property 47,
+// TEXT_FIT_BBOX "Fit Bounding Box To Text", set -> laid out by fn_803C58D0, else the bounds of the child's four
+// corners), with x1/y1 increased by |x0|/|y0| and x0/y0 = 0 when those are negative; otherwise the container's
+// rectangle moved to the origin.
+struct RRect {
+    short x0, x1, y0, y1;
+    RRect() { x0 = 0; x1 = 0; y0 = 0; y1 = 0; }
+    MgmPoint Origin() const { return MgmPoint(x0, y0); }
+    void Merge(const RRect& r) {
+        x0 = x0 < r.x0 ? x0 : r.x0;
+        x1 = x1 > r.x1 ? x1 : r.x1;
+        y0 = y0 < r.y0 ? y0 : r.y0;
+        y1 = y1 > r.y1 ? y1 : r.y1;
+    }
+    void Move(short dx, short dy) { x0 = x0 + dx; x1 = x1 + dx; y0 = y0 + dy; y1 = y1 + dy; }
+};
+struct RQuad { MgmPoint a, b, c, d; };                               // corners of a (rotated) rectangle
+// ref-counted value: vtable slot 0 = deleting destructor, slot 8 = address of the value
+struct RValue {
+    virtual void dtor(long del);
+    long refs;
+    virtual void f1(); virtual void f2(); virtual void f3(); virtual void f4();
+    virtual void f5(); virtual void f6(); virtual void f7();
+    virtual const bool* Flag();
+};
+struct RRef {
+    RValue* p;
+    ~RRef() { if (p) { if (p->refs <= 1) { if (p) p->dtor(1); } else p->refs = p->refs - 1; } }
+};
+extern char lbl_8054EE20;
+extern "C" void fn_803F3404(RRef* out, long id, void* defaults);      // default value of a property
+struct RQuery {                                                       // query for one property
+    RRef value; long id; long index; unsigned char flag;
+    RQuery(long i) {
+        {
+            RRef a;
+            fn_803F3404(&a, i, &lbl_8054EE20);
+            value.p = a.p;
+            if (value.p) value.p->refs = value.p->refs + 1;
+        }
+        id = i;
+        index = -1;
+        flag = 0;
+    }
+};
+struct RShape {
+    virtual void v0(); virtual void v1(); virtual void v2(); virtual void v3(); virtual void v4(); virtual void v5();
+    virtual void v6(); virtual void v7(); virtual void v8(); virtual void v9(); virtual void v10(); virtual void v11();
+    virtual void v12(); virtual void v13(); virtual void v14(); virtual void v15(); virtual void v16();
+    virtual void Corners(RQuad* out);                                   // 0x4c
+};
+struct RChild {
+    virtual void v0(); virtual void v1(); virtual void v2(); virtual void v3(); virtual void v4(); virtual void v5();
+    virtual void v6(); virtual void v7(); virtual void v8(); virtual void v9(); virtual void v10(); virtual void v11();
+    virtual RRef Property(const RQuery& q);                           // 0x38
+    char p04[0x10];
+    RShape* shape;                                                    // 0x14
+    char p18[0x15];
+    unsigned char flags;                                              // 0x2d: bit 0 = visible
+};
+struct RCont { char p00[0x24]; RChild** items; long count; RChild* Item(unsigned long i) const { return items[i]; } };
 extern "C" {
-long fn_802AAD6C();
-long fn_803A98B8(void* node, void** out);
+int fn_802AAD6C(int v);                                               // abs
+long fn_803A98B8(void* child, const RQuery& q);                       // bit 0 = the child has the property
 void fn_803B2118(void* self);
-void fn_803C58D0(void* obj, short* out, long zero);
-long fn_803CA070(void* cont);
-void fn_803CA0B0(void* cont, RRect* r);
-void fn_803F3404(void** out, long kind, void* cls);
+void fn_803C58D0(void* shape, RRect* out, void* arg);
+long fn_803CA070(void* cont);                                         // 1 when the container's rectangle is empty
+void fn_803CA0B0(void* cont, RRect* out);
 void fn_80403580(short* in, short* out);
 }
-
-static void rref_release(void* obj) {
-    if (!obj) return;
-    unsigned long* rc = (unsigned long*)((char*)obj + 4);
-    if (*rc <= 1) {
-        if (*rc != 1) ((void (*)(void*, long))VOFF(obj, 8))(obj, 1);
-    } else {
-        *rc = *rc - 1;
-    }
-}
-
-// NONMATCHING: 67.7% ref-counted temporaries and rect merge approximated
-extern "C" RRect* fn_803B1A48(WD* self, RRect* arg1, short extraY) {
-    RCont* cont = (RCont*)self->p2c;
+extern __declspec(section ".sdata2") const bool lbl_8055128C;   // 0: value of an unset flag property
+inline bool RFlag(const RRef& r) { const bool* v = r.p->Flag(); return !v ? lbl_8055128C : *v; }
+inline RCont* Cont(WD* w) { return (RCont*)w->p2c; }
+extern "C" RRect* fn_803B1A48(WD* self, RRect* out) {
+    RCont* cont = Cont(self);
     if (cont) {
-        if (fn_803CA070(cont) != 0) {
-            arg1->a0 = 0;
-            arg1->a2 = 0;
-            arg1->a4 = 0;
-            arg1->a6 = 0;
-            short r[4] = {0, 0, 0, 0};
-            long i = 0;
-            long off = 0;
-            unsigned char tag = lbl_8055128C;
-            (void)tag;
-            while (i < cont->count) {
-                RChild* ch = (RChild*)((void**)cont->arr)[off / 4];
-                if (ch->f2d & 1) {
+        if (fn_803CA070(cont)) {
+            out->x0 = 0;
+            out->x1 = 0;
+            out->y0 = 0;
+            out->y1 = 0;
+            RQuad quad;
+            RRect r;
+            long n = cont->count;
+            for (long i = 0; i < n; i++) {
+                RChild* ch = cont->Item(i);
+                if (ch->flags & 1) {
                     fn_803B1F64(self, (WKey*)ch);
-                    void* h1 = 0;
-                    fn_803F3404(&h1, 0x2f, &lbl_8054EE20);
-                    void* t1 = h1;
-                    if (t1) ((unsigned long*)((char*)t1 + 4))[0]++;
-                    rref_release(t1);
-                    void* sp40 = t1;
-                    void* h2 = 0;
-                    long hit = fn_803A98B8(ch, &sp40) & 1;
-                    void* t2 = 0;
-                    if (hit) {
-                        fn_803F3404(&h2, 0x2f, &lbl_8054EE20);
-                        t2 = h2;
-                        if (t2) ((unsigned long*)((char*)t2 + 4))[0]++;
-                        rref_release(t2);
-                        void* sp20 = 0;
-                        ((void (*)(void*, void*, void*))VOFF(*(void**)ch->p14, 0x38))(ch->p14, &sp20, &t2);
-                        rref_release(sp20);
-                        void* u = ((void* (*)(void*))VOFF(*(void**)sp20, 0x28))(sp20);
-                        hit = u ? 1 : 0;
-                    }
-                    rref_release(t2);
-                    rref_release(sp40);
-                    if (hit) {
-                        fn_803C58D0(ch->p14, r, 0);
-                        if (arg1->a0 > r[0]) arg1->a0 = arg1->a0 < r[0] ? arg1->a0 : r[0];
-                        if (arg1->a2 < r[1]) arg1->a2 = r[1];
-                        if (arg1->a4 > r[2]) arg1->a4 = r[2];
-                        if (arg1->a6 < r[3]) arg1->a6 = r[3];
+                    bool fit = (fn_803A98B8(ch, RQuery(47)) & 1) && RFlag(ch->Property(RQuery(47)));
+                    if (fit) {
+                        fn_803C58D0(ch->shape, &r, 0);
+                        out->Merge(r);
                     } else {
-                        RRect tmp;
-                        ((void (*)(void*, void*))VOFF(*(void**)ch->p14, 0x4c))(ch->p14, &tmp);
-                        fn_80403580((short*)&tmp, r);
-                        if (arg1->a0 > r[0]) arg1->a0 = arg1->a0 < r[0] ? arg1->a0 : r[0];
-                        if (arg1->a2 < r[1]) arg1->a2 = r[1];
-                        if (arg1->a4 > r[2]) arg1->a4 = r[2];
-                        if (arg1->a6 < r[3]) arg1->a6 = r[3];
+                        ch->shape->Corners(&quad);
+                        fn_80403580((short*)&quad, (short*)&r);
+                        out->Merge(r);
                     }
                     fn_803B2118(self);
                 }
-                i++;
-                off += 4;
             }
-            if (arg1->a0 < 0) {
-                arg1->a2 = arg1->a2 + (short)fn_802AAD6C();
-                arg1->a0 = 0;
+            if (out->x0 < 0) {
+                out->x1 = out->x1 + (short)fn_802AAD6C(out->x0);
+                out->x0 = 0;
             }
-            if (arg1->a4 < 0) {
-                arg1->a6 = arg1->a6 + (short)fn_802AAD6C();
-                arg1->a4 = 0;
+            if (out->y0 < 0) {
+                out->y1 = out->y1 + (short)fn_802AAD6C(out->y0);
+                out->y0 = 0;
             }
         } else {
-            fn_803CA0B0(cont, arg1);
-            short d0 = -arg1->a0;
-            short d1 = -extraY;
-            arg1->a0 = arg1->a0 + d0;
-            arg1->a2 = arg1->a2 + d0;
-            arg1->a4 = arg1->a4 + d1;
-            arg1->a6 = arg1->a6 + d1;
+            fn_803CA0B0(cont, out);
+            out->Move(-out->Origin().x, -out->Origin().y);
         }
     }
-    return arg1;
+    return out;
 }

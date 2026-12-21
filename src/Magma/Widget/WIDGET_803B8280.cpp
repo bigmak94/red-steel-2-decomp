@@ -28,12 +28,6 @@ MgmNode* fn_803B9180(MgmTree* t, MgmNode* y, unsigned char a, unsigned char b, M
 MgmNode* fn_803B9C24(MgmTree* t, MgmNode* y, unsigned char a, unsigned char b, MgmPair* p);
 void fn_803B9D4C(MgmTree* t);
 MgmTree* fn_803B9D98(MgmTree* t, MgmTree* other);
-void fn_803B917C(void* self);                                           // empty (blr), next packet
-void fn_803B9158(void* p);
-void fn_803B915C(void* self);
-void fn_803B9160(void* self, MgmNode* node, long flag);
-void* fn_803B9170(char* self);
-void fn_803B9178(void* p);
 void fn_803B8990(MgmTree* self, MgmNode* n);
 }
 
@@ -288,32 +282,25 @@ extern "C" void fn_803B8978(MgmCursor* c, MgmNode* node) {
     if (node != 0) c->aux = node->up;
 }
 
-// 0x803B8990: post-order delete of the subtree rooted at n (left, right, then n through the delete hook)
-// NONMATCHING: 75.2% the original is the same recursion unrolled ~4 levels along the left spine by the compiler; the
-// node deletes use mixed forms (915C/9158 + hook at the tail, 917C/9178/9170/9160 wrapper at inner levels)
+// Allocator accessors of the tree (empty-base pair: value allocator at +0, node allocator at +4). The address order
+// of the original (0x803B9158-0x803B917C, after the caller) is not kept here: they must be defined first to be inlined.
+extern "C" inline void* fn_803B9158(void* p) { return p; }
+extern "C" inline void* fn_803B915C(void* self) { return self; }
+extern "C" inline void fn_803B9160(void* alloc, MgmNode* node, long count) { lbl_8054DA1C(node); }
+extern "C" inline void* fn_803B9170(char* self) { return fn_803B9158(self + 4); }
+extern "C" inline void fn_803B9178(void* alloc, unsigned long* value) {}
+#ifdef RS2_NATIVE
+static                  // WIDGET_803B917C.cpp also defines this address (packet boundary): keep one global definition
+#else
+extern "C"
+#endif
+inline void* fn_803B917C(void* self) { return fn_803B915C(self); }
+
+// 0x803B8990: post-order delete of the subtree rooted at n (left, right, then n)
+// NONMATCHING: 99.4% registers saved with stmw/lmw instead of _savegpr_26/_restgpr_26; logic verified
 extern "C" void fn_803B8990(MgmTree* self, MgmNode* n) {
-    MgmNode* c = n->l;
-    if (c != 0) fn_803B8990(self, c);
-    c = n->r;
-    if (c != 0) fn_803B8990(self, c);
-    fn_803B915C(self);
-    fn_803B9158((char*)self + 4);
-    lbl_8054DA1C(n);
+    if (n->l) fn_803B8990(self, n->l);
+    if (n->r) fn_803B8990(self, n->r);
+    fn_803B9178(fn_803B917C(self), &n->key);
+    fn_803B9160(fn_803B9170((char*)self), n, 1);
 }
-
-// 0x803B9158 / 0x803B915C / 0x803B9178 / 0x803B917C: empty hooks (blr)
-extern "C" void fn_803B9158(void* p) {}
-extern "C" void fn_803B915C(void* self) {}
-
-// 0x803B9160: delete hook call (the second argument is the node; the flag is unused)
-extern "C" void fn_803B9160(void* self, MgmNode* node, long flag) {
-    lbl_8054DA1C(node);
-}
-
-// 0x803B9170: self + 4
-extern "C" void* fn_803B9170(char* self) {
-    return self + 4;
-}
-
-// 0x803B9178: empty hook (blr)
-extern "C" void fn_803B9178(void* p) {}
