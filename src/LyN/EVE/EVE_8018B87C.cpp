@@ -207,8 +207,8 @@ void MTH_Vec3AddEqual(MTH_tt_Vector3* d, const MTH_tt_Vector3* a);
 void MTH_TrMatrixSetRotation(MTH_tt_TrMatrix* d, const MTH_tt_Matrix44* m);
 extern "C" void* fn_800829C0(void* universe, unsigned long id);
 extern "C" void fn_801109FC(void* o, long a, long b);
-extern "C" float fn_800ECD38(float x);
-extern "C" float fn_80038310();
+extern "C" float fn_800ECD38(float x, float period);   // x wrapped into [0, period) (0 when the result falls outside)
+extern "C" float fn_80038310(float x);                 // sin(x)
 extern "C" void fn_80015FD4(MTH_tt_Vector3* dst, const MTH_tt_Vector3* src, float s);
 extern "C" float fn_8018D6BC(float x);
 extern "C" float fn_8018D758(float x);
@@ -358,7 +358,8 @@ void EVE::CameraEvent_Play(EVE_tt_Track* tr, EVE_tt_BaseEvent* ev, EVE_tt_ListPa
     }
 }
 
-// NONMATCHING: 98.1% logic verified block by block; saved GPRs numbered differently (params r24-r27 in the target), t copied at the join
+// NONMATCHING: 98.6% logic verified block by block; saved GPRs numbered differently (params r24-r27 in the target: lp r24 .. e r27, then e2 r28, b6 r29,
+// vrot r30, vpos r31; ours b6 r31, params r27-r30), d in f0 instead of f1
 // ---- EVE::CameraInterpEvent_Play (1364 bytes) ----
 void EVE::CameraInterpEvent_Play(EVE_tt_ListParams* lp, EVE_tt_Track* tr, EVE_tt_Param* p, EVE_tt_CameraEvent* e) {
     EVE_TrMat sp148;
@@ -418,7 +419,8 @@ void EVE::CameraInterpEvent_Play(EVE_tt_ListParams* lp, EVE_tt_Track* tr, EVE_tt
                 if (e->flags2 & 0x100) {
                     t = f32_InterpoleTimeTrl_camera(p, e);
                 } else {
-                    t = p->f00 / d;
+                    t = p->f00;
+                    t /= d;
                 }
             }
             if (b_GetNextEventPos_camera(lp, tr, p, e, e2, (MTH_tt_TrMatrix*)&sp148, &sp2C)) {
@@ -533,7 +535,7 @@ void* EVE::CameraOrderEvent_CreateOrder(unsigned long kind) {
 }
 
 
-// NONMATCHING: 99.4% logic and instruction stream identical; saved-register numbering differs (obj/&mat.r2 r27<->r28, angle f31 vs f29)
+// NONMATCHING: 99.7% logic and instruction stream identical; only the saved FPR numbering differs (target: fa f29, fb f30, angle f31; ours angle f29, fa f30, fb f31)
 // ---- fn_8018C1B0 (1392 bytes): CAMOrder_OrientTo::Play - turn the camera (or the event object) towards a target ----
 // Builds a look-at basis from the camera position to the target point (object position, object-space offset
 // or offset in a basis aimed at the object), keeps the current roll (angle around the local Y axis), and blends
@@ -544,6 +546,7 @@ extern "C" void fn_8018C1B0(CAMOrder_OrientTo* self, EVE_tt_ListParams* lp, EVE_
     EVE_M44 mat;
     MTH_tt_Vector3 v8;
     float angle;
+    register MTH_tt_Vector3* _d;   // &mat.r2 kept in one saved register (declared before obj: r28, obj r27)
     void* obj;
     float ratio;
     float d;
@@ -620,7 +623,7 @@ extern "C" void fn_8018C1B0(CAMOrder_OrientTo* self, EVE_tt_ListParams* lp, EVE_
         fn_80010CE0(&v8, EVE_ObjPos(obj), &tm.trans);
         fn_80033584(&mat.r1, &v8);
         {
-            register MTH_tt_Vector3* _d = &mat.r2;
+            _d = &mat.r2;
             register const MTH_tt_Vector3* _s = &lbl_80424200;
             register float hi, lo;
             asm {
@@ -634,7 +637,7 @@ extern "C" void fn_8018C1B0(CAMOrder_OrientTo* self, EVE_tt_ListParams* lp, EVE_
         if (d > 0.9999999f) {
             fn_8003A7FC(&mat.r2, &lbl_804241F4);
         } else if (d < -0.9999999f) {
-            register MTH_tt_Vector3* _d = &mat.r2;
+            _d = &mat.r2;
             register const MTH_tt_Vector3* _s = &lbl_804241F4;
             register float hi, lo;
             asm {
@@ -698,7 +701,7 @@ extern "C" void fn_8018C1B0(CAMOrder_OrientTo* self, EVE_tt_ListParams* lp, EVE_
     }
     fn_80010CE0(&v8, &v8, &tm.trans);
     {
-        register MTH_tt_Vector3* _d = &mat.r2;
+        _d = &mat.r2;
         register const MTH_tt_Vector3* _s = &lbl_80424200;
         register float hi, lo;
         asm {
@@ -713,7 +716,7 @@ extern "C" void fn_8018C1B0(CAMOrder_OrientTo* self, EVE_tt_ListParams* lp, EVE_
     if (d > 0.9999999f) {
         fn_8003A7FC(&mat.r2, &lbl_804241F4);
     } else if (d < -0.9999999f) {
-        register MTH_tt_Vector3* _d = &mat.r2;
+        _d = &mat.r2;
         register const MTH_tt_Vector3* _s = &lbl_804241F4;
         register float hi, lo;
         asm {
@@ -863,7 +866,7 @@ CAMOrder_Rumble* CAMOrder_Rumble::po_Duplicate() const {
     return p;
 }
 
-// NONMATCHING: 96.4% logic verified branch by branch; register allocation of the inputs and the per-axis loads differs
+// The wobble per axis is sin(wrap(2pi*phase, 2pi)): fn_800ECD38(x, period) feeds fn_80038310(x).
 // ---- CAMOrder_Rumble::Play (1172 bytes) ----
 void CAMOrder_Rumble::Play(EVE_tt_ListParams* lp, EVE_tt_Param* p, float fa, float fb, unsigned short us) {
     EVE_TrMat sp8;
@@ -917,27 +920,12 @@ void CAMOrder_Rumble::Play(EVE_tt_ListParams* lp, EVE_tt_Param* p, float fa, flo
         f50 = f32_RandInter(0.0f, 6.2831855f);
         f54 = f32_RandInter(0.0f, 6.2831855f);
     }
-    fn_800ECD38(6.2831855f * (fr31 * f34) + f4c);
-    ax = 0.017453292f * (f40 * fn_80038310());
-    {
-        float t3 = fr31 * f34;
-        fn_800ECD38(6.2831855f * (5.0f * t3));
-    }
-    ax = ax + ((float)f28 * (0.017453292f * (f40 * fn_80038310()))) / 100.0f;
-    fn_800ECD38(6.2831855f * (fr31 * f38) + f50);
-    ay = 0.017453292f * (f44 * fn_80038310());
-    {
-        float t3 = fr31 * f38;
-        fn_800ECD38(6.2831855f * (5.0f * t3));
-    }
-    ay = ay + ((float)f28 * (0.017453292f * (f44 * fn_80038310()))) / 100.0f;
-    fn_800ECD38(6.2831855f * (fr31 * f3c) + f54);
-    az = 0.017453292f * (f48 * fn_80038310());
-    {
-        float t3 = fr31 * f3c;
-        fn_800ECD38(6.2831855f * (5.0f * t3));
-    }
-    az = az + ((float)f28 * (0.017453292f * (f48 * fn_80038310()))) / 100.0f;
+    ax = 0.017453292f * (f40 * fn_80038310(fn_800ECD38(6.2831855f * (fr31 * f34) + f4c, 6.2831855f)));
+    ax += ((float)f28 * (0.017453292f * (f40 * fn_80038310(fn_800ECD38(6.2831855f * (5.0f * (fr31 * f34)), 6.2831855f))))) / 100.0f;
+    ay = 0.017453292f * (f44 * fn_80038310(fn_800ECD38(6.2831855f * (fr31 * f38) + f50, 6.2831855f)));
+    ay += ((float)f28 * (0.017453292f * (f44 * fn_80038310(fn_800ECD38(6.2831855f * (5.0f * (fr31 * f38)), 6.2831855f))))) / 100.0f;
+    az = 0.017453292f * (f48 * fn_80038310(fn_800ECD38(6.2831855f * (fr31 * f3c) + f54, 6.2831855f)));
+    az += ((float)f28 * (0.017453292f * (f48 * fn_80038310(fn_800ECD38(6.2831855f * (5.0f * (fr31 * f3c)), 6.2831855f))))) / 100.0f;
     if (fr31 < (float)f04 / 100.0f) {
         float s = (100.0f * fr31) / (float)f04;
         ax *= s;
@@ -991,7 +979,8 @@ extern "C" void fn_8018D108() {
 CAMOrder_Rumble::~CAMOrder_Rumble() {
 }
 
-// NONMATCHING: 97.8% logic verified block by block (random axes, sin/cos wobble, paired-single normalize copied from the target); float register numbering differs
+// NONMATCHING: 98.5% logic verified block by block (random axes, sin/cos wobble, paired-single normalize copied from the target); remaining diffs are
+// volatile FPR numbering: the normalize asm block (target vz f5 / res f1, ours swapped; hill-climbed over declaration orders) and the cos/sin tails.
 // ---- CAMOrder_Shake::Play (1376 bytes) ----
 void CAMOrder_Shake::Play(EVE_tt_ListParams* lp, EVE_tt_Param* p, float fa, float fb, unsigned short us) {
     EVE_TrMat tm;
@@ -1092,14 +1081,14 @@ void CAMOrder_Shake::Play(EVE_tt_ListParams* lp, EVE_tt_Param* p, float fa, floa
     } else {
         fr = (fa - 0.05f) / (fb - 0.05f);
         if (f04 & 1) {
-            float cs = fn_8018D6BC(fn_800ECD38(6.2831855f * (fr * f58)));
+            float cs = fn_8018D6BC(fn_800ECD38(6.2831855f * (fr * f58), 6.2831855f));
             float sq = (1.0f - fr) * (1.0f - fr);
             float g = cs * (f68 * sq);
             fn_80015FD4(&v8, &v8, g);
             MTH_Vec3AddEqual(&tm.trans, &v8);
         }
         if (f04 & 8) {
-            float x = fn_800ECD38(6.2831855f * ((1.0f - fr) * f64));
+            float x = fn_800ECD38(6.2831855f * ((1.0f - fr) * f64), 6.2831855f);
             float s = fn_8018D758(x);
             float y = 0.017453292f * (1.0f - fr) * f74;
             MTH_Matrix44RotateAroundLocalZAxis((MTH_tt_Matrix44*)&tm.r0, s * y);
@@ -1108,7 +1097,7 @@ void CAMOrder_Shake::Play(EVE_tt_ListParams* lp, EVE_tt_Param* p, float fa, floa
             float d = 1.0f - fr;
             if (d > 0.25f) {
                 float f29v = (d - 0.25f) / 0.75f;
-                float c = fn_8018D6BC(fn_800ECD38(6.2831855f * (f29v * f5C)));
+                float c = fn_8018D6BC(fn_800ECD38(6.2831855f * (f29v * f5C), 6.2831855f));
                 float sq = f29v * f29v;
                 float y = (-c) * (f6C * (0.017453292f * sq));
                 MTH_Matrix44RotateAroundLocalXAxis((MTH_tt_Matrix44*)&tm.r0, y);
@@ -1118,10 +1107,10 @@ void CAMOrder_Shake::Play(EVE_tt_ListParams* lp, EVE_tt_Param* p, float fa, floa
             float d = 1.0f - fr;
             if (d < 0.75f) {
                 float f29v = d / 0.75f;
-                float s = fn_8018D758(fn_800ECD38(6.2831855f * ((1.0f - f29v) * f60)));
+                float s = fn_8018D758(fn_800ECD38(6.2831855f * ((1.0f - f29v) * f60), 6.2831855f));
                 float sq = (1.0f - fr) * (f29v * f29v);
                 float y = 0.017453292f * sq;
-                float z = y * f70;
+                float z = f70 * y;
                 MTH_Matrix44RotateAroundLocalYAxis((MTH_tt_Matrix44*)&tm.r0, s * z);
             }
         }
@@ -1135,7 +1124,11 @@ void CAMOrder_Shake::Play(EVE_tt_ListParams* lp, EVE_tt_Param* p, float fa, floa
     fn_802A2920(fn_800829C0(lbl_8054DD84, us), (MTH_tt_TrMatrix*)&tm);
 }
 
-// NONMATCHING: 88.6% logic verified branch by branch; the target keeps the result in the c register (f5) and returns through one fmr, ours returns from each branch
+// NONMATCHING: 89.2% logic verified branch by branch. The target keeps ONE register for the Horner accumulator (the
+// first coefficient, f5, updated in place, one shared `fmr f1,f5; blr`); the compiler splits its live range
+// (opt_lifetimes) and returns from each branch instead. The exact match needs `#pragma opt_lifetimes off` around the
+// function (accumulator `r` initialised to the first coefficient and updated in place, see build/tmp/lead/notes/fix228.md);
+// no pragma is used here.
 // ---- f32_OptCos (156 bytes): cosine approximation on [0, 2pi) ----
 extern "C" float fn_8018D6BC(float x) {
     float r;
@@ -1147,27 +1140,32 @@ extern "C" float fn_8018D6BC(float x) {
     if (x <= pi) {
         if (x <= 1.5707964f) {
             t = x * x;
-            r = ((c * t) - d) * t + one;
+            r = c * t - d;
+            r = r * t + one;
         } else {
             t = 1.5707964f - (x - 1.5707964f);
             t = t * t;
-            r = ((c * t) - d) * t + one;
+            r = c * t - d;
+            r = r * t + one;
             r = -r;
         }
     } else if (x < 4.712389f) {
         t = x - pi;
         t = t * t;
-        r = ((c * t) - d) * t + one;
+        r = c * t - d;
+        r = r * t + one;
         r = -r;
     } else {
         t = 1.5707964f - (x - 4.712389f);
         t = t * t;
-        r = ((c * t) - d) * t + one;
+        r = c * t - d;
+        r = r * t + one;
     }
     return r;
 }
 
-// NONMATCHING: 87.3% logic verified branch by branch; same single-exit / result-register difference as f32_OptCos
+// NONMATCHING: 87.3% logic verified branch by branch; same accumulator live-range split as f32_OptCos (exact with
+// `#pragma opt_lifetimes off`, not used here, see build/tmp/lead/notes/fix228.md)
 // ---- f32_OptSin (172 bytes): sine approximation on [0, 2pi) ----
 extern "C" float fn_8018D758(float x) {
     float r;
