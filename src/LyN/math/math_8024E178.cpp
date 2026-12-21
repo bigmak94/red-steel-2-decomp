@@ -479,8 +479,8 @@ extern "C" void* fn_80276FD4(void* mgr);
 extern "C" void fn_802925D0(void* g);
 extern unsigned long lbl_8054FED8;
 extern unsigned long lbl_8054FEDC;
-// NONMATCHING: 98.4% register allocation; the compressed-normals bool is not materialised (subic/subfe) as in the target
-inline bool K3D_b_NormalsCompressed() { return (lbl_8054E178->f41C & 0x04000000UL) != 0; }
+// NONMATCHING: 98.8% register allocation (the target gives lck r31 and the parameters r28-r30, the has* flags r20-r23)
+inline bool K3D_b_NormalsCompressed() { return (lbl_8054E178->f41C & 0x04000000UL) ? true : false; }
 inline __attribute__((always_inline)) void K3D_VB_SetFlag2(K3D_VertexBuffer* vb, bool on) {
     if (on) {
         vb->f24 |= 2;
@@ -753,14 +753,14 @@ extern "C" void fn_8024EEC0(void* self, void* src) {
 }
 
 // ---- 0x8024EEFC: K3D_geometric::b_CanDrawBatch(K3D_material_atomic**)
-// NONMATCHING: 95.1% volatile register choice of the root/table pointers; *out stored before the subic
+// NONMATCHING: 99.3% the target keeps the K3D root pointer in r9 and the mask pointer in r6 (ours coalesces the root with the r6 argument register)
 bool K3D_geometric::b_CanDrawBatch(K3D_material_atomic** out) {
     unsigned long ok;
     unsigned long a;
     unsigned long* t;
-    unsigned long* m;
     unsigned long cnt;
     K3D_tplTbl_* tbl;
+    unsigned long* m;
     K3D_S_* s;
     s = lbl_8054E178;
     if (s->o104->f18 == 0) {
@@ -790,7 +790,7 @@ done:
     }
     K3D_material_atomic* r = (K3D_material_atomic*)fn_8022AAD8(tbl, idx8D, elems[idx8D].id, s->vi430);
     *out = r;
-    return r != 0;
+    return r ? true : false;
 }
 
 // ---- 0x8024EFE8: K3D_geometric::DrawElements(K3D_VisualInstance*, K3D_material*, K3D_renderer*)
@@ -928,7 +928,6 @@ extern "C" unsigned long fn_80276644(void* o);
 extern "C" void* memset_generic(void* p, int c, unsigned long n);
 extern "C" void* memcpy(void* d, const void* s, unsigned long n);
 
-// NONMATCHING: 97.6% register allocation of the unique count and the source index pointer (r28/r24 swapped)
 extern "C" void fn_8024F45C(GeoF_* g, K3D_IndexBufferSet* ibs, unsigned long* cnt) {
     unsigned long n31, kind;
     GeoHdr2_* hdr;
@@ -939,6 +938,8 @@ extern "C" void fn_8024F45C(GeoF_* g, K3D_IndexBufferSet* ibs, unsigned long* cn
         return;
     }
     {
+        unsigned short* src;
+        unsigned long n3c;
         unsigned long n28 = hdr->n0;
         void* t = fn_80007368(lbl_804A807C);
         unsigned short* remap = (unsigned short*)fn_800400DC(lbl_804A807C, n28 * 2, *(void**)((char*)t + 0x24));
@@ -958,13 +959,12 @@ extern "C" void fn_8024F45C(GeoF_* g, K3D_IndexBufferSet* ibs, unsigned long* cn
                 remap[i] = 0;
             }
         }
-        n28 = g->n3c;
-        unsigned short* src = hdr->src14;
-        unsigned long size = u32_GetIBSizeWithoutDegenerateTriangles(ibs, n31);
-        ibs->AllocIndexData(*cnt, size, kind, 0x18, 0);
+        n3c = g->n3c;
+        src = hdr->src14;
+        ibs->AllocIndexData(*cnt, u32_GetIBSizeWithoutDegenerateTriangles(ibs, n31), kind, 0x18, 0);
         K3D_IBFmt_* f = ibs->fmts[*cnt];
         CopyIBDataWithoutDegenerate(ibs, *cnt, f->data14, src, remap, n31);
-        f->count0 = n28;
+        f->count0 = n3c;
         (*cnt)++;
     }
 }
@@ -1059,20 +1059,26 @@ struct K3D_MeshComputeParam_Wii {                           // 0x64 bytes, zeroe
     K3D_MeshComputeParam_Wii() { memset_generic(this, 0, sizeof(*this)); }
     ~K3D_MeshComputeParam_Wii();
 };
-// NONMATCHING: 98.1% register allocation (hasNrm/nStreams not coalesced) and the color-stream bool is not
-// re-normalised before the stream count select; logic follows the asm block by block
+// NONMATCHING: 98.8% register allocation (the target keeps hasNrm and the stream count in one register)
+// logic follows the asm block by block
 void K3D_geometric::ComputeVertexBuffers(BIG_S* big) {
     unsigned long fl;
     K3D_VertexBuffer* vb;
+    unsigned long hasUV1;
     unsigned long kind;
     unsigned long hasNrm;
     unsigned long nStreams;
     unsigned long dyn;
     unsigned long hasPts;
-    unsigned long hasUV1;
-    K3D_IBFmt_* hdr;
     unsigned long nIdx;
     unsigned char* spC;
+    unsigned long hasUV2;
+    unsigned long col;
+    unsigned long use;
+    unsigned long nb;
+    K3D_IndexBufferSet* ibs;
+    K3D_IBFmt_* hdr;
+    HeapTags_* t;
     if ((f20 & 0x80) != 0) {
         return;
     }
@@ -1085,7 +1091,7 @@ void K3D_geometric::ComputeVertexBuffers(BIG_S* big) {
             if (hasPts == 0 && hasUV1 == 0 && (fl & 4) == 0 && (fl & 0x10) == 0) {
                 RemoveVertexBuffers();
             } else {
-                HeapTags_* t = (HeapTags_*)fn_80007368(lbl_804A807C);
+                t = (HeapTags_*)fn_80007368(lbl_804A807C);
                 t->cur24 = 1;
                 t->stack[++t->idx20] = 1;
                 hdr = *((K3D_IndexBufferSet*)o98)->fmts;
@@ -1101,7 +1107,7 @@ void K3D_geometric::ComputeVertexBuffers(BIG_S* big) {
                 if (hasUV1 != 0) {
                     f20 |= 0x1000;
                 }
-                unsigned long hasUV2 = fl & 4;
+                hasUV2 = fl & 4;
                 if (hasUV2 != 0) {
                     f20 |= 0x2000;
                 }
@@ -1255,9 +1261,15 @@ void K3D_geometric::ComputeVertexBuffers(BIG_S* big) {
                     vb->f24 |= 2;
                 }
                 fn_80245BF4(lbl_8054E178->mgr8E0, vb, 0);
-                bool col = lbl_8054E178->f19E70 != 0 && dyn == 0 && n3c != 0;
-                unsigned long nb = col ? nStreams + 1 : nStreams;
-                K3D_IndexBufferSet* ibs;
+                use = 1;
+                col = 0;
+                if (lbl_8054E178->f19E70 != 0 && dyn == 0 && n3c != 0) {
+                    col = 1;
+                }
+                if (col == 0) {
+                    use = 0;
+                }
+                nb = use ? nStreams + 1 : nStreams;
                 if ((f20 & 8) != 0) {
                     kind = 2;
                     void* p = fn_800400DC(lbl_804A807C, 0x38, (void*)((HeapTags_*)fn_80007368(lbl_804A807C))->cur24);
@@ -1638,9 +1650,9 @@ void K3D_geometric::GetDynamicColor1VertexBuffer(K3D_VertexBuffer* vb, K3D_Visua
 }
 
 // ---- 0x80250C3C: K3D_geometric::CleanGeometricData(): free the buffers that the current format no longer needs
-// NONMATCHING: 99.7% register allocation (node pointer r25, third element loop counter r24)
 void K3D_geometric::CleanGeometricData() {
     unsigned long mask = 0;
+    unsigned long i;
     if ((f20 & 0x40) != 0) {
         return;
     }
@@ -1709,7 +1721,7 @@ void K3D_geometric::CleanGeometricData() {
     K3D_geoElem_* el = elems;
     if (el != 0) {
         if ((mask & 0x40) == 0) {
-            for (unsigned long i = 0; i < n5C; i++) {
+            for (i = 0; i < n5C; i++) {
                 if (el[i].p8 != 0) {
                     fn_800403C4(lbl_804A807C, el[i].p8);
                     el[i].p8 = 0;
@@ -1717,7 +1729,7 @@ void K3D_geometric::CleanGeometricData() {
             }
         }
         if ((mask & 0x80) == 0) {
-            for (unsigned long i = 0; i < n5C; i++) {
+            for (i = 0; i < n5C; i++) {
                 if (el[i].pC != 0) {
                     fn_800403C4(lbl_804A807C, el[i].pC);
                     el[i].pC = 0;
@@ -1725,7 +1737,7 @@ void K3D_geometric::CleanGeometricData() {
             }
         }
         if ((mask & 0x100) == 0) {
-            for (unsigned long i = 0; i < n5C; i++) {
+            for (i = 0; i < n5C; i++) {
                 if (el[i].p10 != 0) {
                     fn_800403C4(lbl_804A807C, el[i].p10);
                     el[i].p10 = 0;
