@@ -205,6 +205,19 @@ class OBJ {
 public:
     long b_RayCast(MTH_tt_Vector3* a, MTH_tt_Vector3* b, ViD_tt_RayCast* rc, float f);
 };
+// The target calls OBJ::b_RayCast without setting its 4th (float) argument: the callee never reads f1, so the call is
+// declared here under the exact symbol with three arguments.
+extern "C" long b_RayCast__3OBJFP14MTH_tt_Vector3P14MTH_tt_Vector3P14ViD_tt_RayCastf(OBJ* o, MTH_tt_Vector3* a,
+                                                                                    MTH_tt_Vector3* b, ViD_tt_RayCast* rc);
+#define OBJ_b_RayCast3 b_RayCast__3OBJFP14MTH_tt_Vector3P14MTH_tt_Vector3P14ViD_tt_RayCastf
+
+// Virtual call through slot 0x78 of the cached candidate (vtable slot N is at 8 + 4*N): 28 filler virtuals.
+#define VF4(n) virtual void n##0(); virtual void n##1(); virtual void n##2(); virtual void n##3();
+class ViD_Cand {
+public:
+    VF4(a) VF4(b) VF4(c) VF4(d) VF4(e) VF4(f) VF4(g)
+    virtual long slot78();
+};
 
 // ---- MeshReaper and ray optim -----------------------------------------------------------------------------------
 
@@ -259,13 +272,14 @@ void ViD::InitRayCast(ViD_tt_RayCast* ray, unsigned long mask, MTH_tt_Vector3* d
 
 // ---- ray traversal: cached candidate, then the kd tree (ray optim off) or the flat object list (on) -------------
 
-// NONMATCHING: 90.1% the float argument of b_RayCast is ignored by OBJ::b_RayCast; the target passes a stale f1 (0.0f here), vtable load order and the end-vector interleave differ
+// NONMATCHING: 97.7% saved-register numbering only (the target keeps mod/hit/stop in r31/r30/r29 and the four parameters
+// in r28..r25; ours puts the parameters in the highest registers). Code, constants, stack slots and size are identical.
 extern "C" long fn_80077744(ViD* self, MTH_tt_Vector3* a, MTH_tt_Vector3* b, ViD_tt_RayCast* ray) {
+    void* mod = 0;
     long hit = 0;
     long stop = 0;
-    void* mod = 0;
     void* cand = ray->f48;
-    if (cand == 0 || !((long (*)(void*))(*(void**)(*(char**)cand + 0x78)))(cand) || (hit = 1, ray->f44 = ray->f48, !(ray->mask & 1))) {
+    if (cand == 0 || !((ViD_Cand*)cand)->slot78() || (hit = 1, ray->f44 = ray->f48, !(ray->mask & 1))) {
         ray->f48 = 0;
         ray->f4C = -1;
         ray->f50 = -1;
@@ -274,7 +288,7 @@ extern "C" long fn_80077744(ViD* self, MTH_tt_Vector3* a, MTH_tt_Vector3* b, ViD
         ray->f40 = -1;
         ray->f38 = 0;
         ray->f3C = 0;
-        if (AT(unsigned long, self, 0x712C) == 0) {
+        if (self->optim == 0) {
             self->UpdateDisplayRaycastMatrixChange();
             MTH_tt_Vector3 end;
             {
@@ -283,32 +297,33 @@ extern "C" long fn_80077744(ViD* self, MTH_tt_Vector3* a, MTH_tt_Vector3* b, ViD
                 register const MTH_tt_Vector3* _a = a;
                 register const MTH_tt_Vector3* _b = b;
                 register float _d = ray->dist;
-                register float _p0, _p1, _p2;
+                register float _t, _p;
                 asm {
-                    psq_l _p0, 0(_b), 0, 0
-                    ps_muls0 _p1, _p0, _d
-                    psq_l _p2, 0(_a), 0, 0
-                    ps_add _p2, _p1, _p2
-                    psq_st _p2, 0(_e), 0, 0
-                    psq_l _p0, 8(_b), 1, 0
-                    ps_muls0 _p0, _p0, _d
-                    psq_l _p1, 8(_a), 1, 0
-                    ps_add _p0, _p0, _p1
-                    psq_st _p0, 8(_e), 1, 0
+                    psq_l _t, 0(_b), 0, 0
+                    ps_muls0 _p, _t, _d
+                    psq_st _p, 0(_e), 0, 0
+                    psq_l _t, 8(_b), 1, 0
+                    ps_muls0 _d, _t, _d
+                    psq_st _d, 8(_e), 1, 0
+                    psq_l _t, 0(_a), 0, 0
+                    ps_add _t, _p, _t
+                    psq_st _t, 0(_e), 0, 0
+                    psq_l _t, 8(_a), 1, 0
+                    ps_add _d, _d, _t
+                    psq_st _d, 8(_e), 1, 0
                 }
             }
-            fn_80071E4C((char*)self + 0x7120, 0);
-            AT(unsigned long, self, 0x6D34) += 1;
-            MTH_tt_Vector3 bmin;
+            fn_80071E4C(&self->rayHits, 0);
+            self->kd.counter += 1;
             MTH_tt_Vector3 bmax;
+            MTH_tt_Vector3 bmin;
             MTH_Vec3Min(&bmin, a, &end);
             MTH_Vec3Max(&bmax, a, &end);
-            ((OBJKdTree*)((char*)self + 0x6D28))->ComputeRayCastIntersectionNode(
-                AT(TOOkdNode*, self, 0x6D28), *(TOOvector<OBJ*, unsigned long, 0>*)((char*)self + 0x7120),
+            self->kd.ComputeRayCastIntersectionNode((TOOkdNode*)self->kd.cells.data, self->rayHits,
                 a, &end, &bmin, &bmax);
-            unsigned long n = AT(unsigned long, self, 0x7124);
+            unsigned long n = self->rayHits.count;
             for (unsigned long i = 0; i < n && !stop; i++) {
-                OBJ* obj = ((OBJ**)AT(void*, self, 0x7120))[i];
+                OBJ* obj = ((OBJ**)self->rayHits.data)[i];
                 if (AT(unsigned long, obj, 0x14) & 0x10000) {
                     continue;
                 }
@@ -320,20 +335,19 @@ extern "C" long fn_80077744(ViD* self, MTH_tt_Vector3* a, MTH_tt_Vector3* b, ViD
                     }
                 }
                 for (unsigned long k = 0; k < count && !stop; k++) {
-                    OBJ* sub = obj;
                     if (k != 0) {
-                        sub = *(OBJ**)(AT(char*, mod, 0x24) + (k - 1) * AT(unsigned long, mod, 0x28));
-                        if (AT(unsigned long, sub, 0x14) & 0x10000) {
+                        obj = *(OBJ**)(AT(char*, mod, 0x24) + (k - 1) * AT(unsigned long, mod, 0x28));
+                        if (AT(unsigned long, obj, 0x14) & 0x10000) {
                             continue;
                         }
                     }
-                    if (AT(unsigned long, sub, 0x38) == 0) {
+                    if (AT(unsigned long, obj, 0x38) == 0) {
                         continue;
                     }
-                    if (!self->b_TestFilterObject(sub)) {
+                    if (!self->b_TestFilterObject(obj)) {
                         continue;
                     }
-                                        if (sub->b_RayCast(a, b, ray, 0.0f)) {
+                    if (OBJ_b_RayCast3(obj, a, b, ray)) {
                         hit = 1;
                         if (ray->mask & 1) {
                             stop = 1;
@@ -342,9 +356,9 @@ extern "C" long fn_80077744(ViD* self, MTH_tt_Vector3* a, MTH_tt_Vector3* b, ViD
                 }
             }
         } else {
-            unsigned long n = AT(unsigned long, self, 0x40C8);
+            unsigned long n = self->objN;
             for (unsigned long i = 0; i < n && !stop; i++) {
-                OBJ* obj = *(OBJ**)(AT(char*, self, 0x40BC) + i * AT(unsigned long, self, 0x40C0));
+                OBJ* obj = *(OBJ**)(self->objTab + i * self->objStride);
                 if (obj == 0 || (AT(unsigned long, obj, 0x14) & 0x10000)) {
                     continue;
                 }
@@ -356,20 +370,19 @@ extern "C" long fn_80077744(ViD* self, MTH_tt_Vector3* a, MTH_tt_Vector3* b, ViD
                     }
                 }
                 for (unsigned long k = 0; k < count && !stop; k++) {
-                    OBJ* sub = obj;
                     if (k != 0) {
-                        sub = *(OBJ**)(AT(char*, mod, 0x24) + (k - 1) * AT(unsigned long, mod, 0x28));
-                        if (AT(unsigned long, sub, 0x14) & 0x10000) {
+                        obj = *(OBJ**)(AT(char*, mod, 0x24) + (k - 1) * AT(unsigned long, mod, 0x28));
+                        if (AT(unsigned long, obj, 0x14) & 0x10000) {
                             continue;
                         }
                     }
-                    if (AT(unsigned long, sub, 0x38) == 0) {
+                    if (AT(unsigned long, obj, 0x38) == 0) {
                         continue;
                     }
-                    if (!self->b_TestFilterObject(sub)) {
+                    if (!self->b_TestFilterObject(obj)) {
                         continue;
                     }
-                                        if (sub->b_RayCast(a, b, ray, 0.0f)) {
+                    if (OBJ_b_RayCast3(obj, a, b, ray)) {
                         hit = 1;
                         if (ray->mask & 1) {
                             stop = 1;
@@ -818,14 +831,16 @@ unsigned long MTH_CountBits<4>(unsigned long x) {
 }
 
 // bounding box of the objects below a node, accumulated into this->min / this->max
-// NONMATCHING: 99.0% register allocation in the leaf loop
+// NONMATCHING: 99.0% register numbering in the leaf loop (target: leaf r30, j r29, obj r28; ours obj r30, leaf r29, j r28)
 template <>
 void TOOkdtree<OBJ, MTH_tt_Vector3, 0>::ComputeNodeAABB(const TOOkdNode* node) {
     unsigned long w = node->w0;
     if ((w & 3) == 3) {
         TOOkdLeaf<OBJ, 0>* leaf = (TOOkdLeaf<OBJ, 0>*)(w & ~3UL);
-        for (unsigned long j = 0; j < leaf->v.count; j++) {
-            OBJ* obj = ((OBJ**)leaf->v.data)[j];
+        unsigned long j;
+        OBJ* obj;
+        for (j = 0; j < leaf->v.count; j++) {
+            obj = ((OBJ**)leaf->v.data)[j];
             MTH_Vec3Min(&min, &min, KdMin(obj));
             MTH_Vec3Max(&max, &max, KdMax(obj));
         }
@@ -861,12 +876,10 @@ template <> void sort<TOOkdBoundary*, TOOBoundaryComparator&>(TOOkdBoundary* fir
 }
 
 namespace std {
-// NONMATCHING: 95.3% the -4 wrap constant is materialised once early (li before the first compare) instead of at each use
+// NONMATCHING: 96.5% the -4 wrap constant is hoisted into r25 (li before the loop) instead of being loaded at each use, so ours saves one more register
 template <>
-void sort<TOOkdBoundary*, TOOBoundaryComparator&>(TOOkdBoundary* first, TOOkdBoundary* last,
+void sort<TOOkdBoundary*, TOOBoundaryComparator&>(TOOkdBoundary* lo, TOOkdBoundary* hi,
                                                   TOOBoundaryComparator& comp) {
-    TOOkdBoundary* lo = first;
-    TOOkdBoundary* hi = last;
     for (;;) {
         long n = hi - lo;
         if (n <= 1) {

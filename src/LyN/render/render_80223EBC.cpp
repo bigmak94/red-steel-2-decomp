@@ -369,8 +369,9 @@ extern "C" void fn_8022477C(WB_* self, unsigned long a, unsigned long b) {
 
 // 0x802247E4: blend the layer's 4x4 texel pairs toward the colour col (4 bytes) by the mask byte of the
 // destination view; both views are set up and released around the loop. Written in place into the layer data.
-// NONMATCHING: 83% uchar->float conversion temp slots and scheduling in the blend loop (logic verified from asm)
-extern "C" void fn_802247E4(WB_* self, unsigned char* col) {
+// col is const: loads through a const pointer may move above the byte stores (the target reads all four colour
+// bytes before the first store); the (1.0f - dn) factor is written out in each statement (no named temp).
+extern "C" void fn_802247E4(WB_* self, const unsigned char* col) {
     K3D_texture* tex = self->sub20->tex48;
     fn_8021F5F0(&self->layer.v00, tex);
     fn_802206C8(&self->layer.v28, (char*)self->sub20 + 0x50);
@@ -378,24 +379,17 @@ extern "C" void fn_802247E4(WB_* self, unsigned char* col) {
     unsigned long h = self->layer.v28.v.h1 + 1;
     fn_8021F620(&self->layer.v00, lbl_8054E178, 1);
     fn_8021FA40(&self->layer.v28, lbl_8054E178, 1);
-    unsigned long n = h * w;
     unsigned char* src = (unsigned char*)self->layer.v00.data;
     unsigned char* dst = (unsigned char*)self->layer.v28.v.data;
-    for (unsigned long k = 0; k < n; k += 0x20, dst += 0x20) {
+    for (unsigned long k = 0; k < h * w; k += 0x20, dst += 0x20) {
         unsigned long o = 0;
         for (unsigned long j = 0; j < 2; src += 0x40, o += 4, j++) {
             for (unsigned long i = 0; i < 16; i++) {
-                unsigned char dv = (dst + o + (i >> 2) * 8)[i & 3];
-                float dn = (float)dv / 255.0f;
-                float omd = 1.0f - dn;
-                float c0 = (float)col[0] * dn;
-                float c3 = (float)col[3] * dn;
-                float c2 = (float)col[2] * dn;
-                float c1 = (float)col[1] * dn;
-                src[2 * i] = omd * (float)src[2 * i] + c0;
-                src[2 * i + 1] = omd * (float)src[2 * i + 1] + c3;
-                src[2 * i + 0x20] = omd * (float)src[2 * i + 0x20] + c2;
-                src[2 * i + 0x21] = omd * (float)src[2 * i + 0x21] + c1;
+                float dn = (float)(dst + o + (i >> 2) * 8)[i & 3] / 255.0f;
+                src[2 * i] = (1.0f - dn) * (float)src[2 * i] + (float)col[0] * dn;
+                src[2 * i + 1] = (1.0f - dn) * (float)src[2 * i + 1] + (float)col[3] * dn;
+                src[2 * i + 0x20] = (1.0f - dn) * (float)src[2 * i + 0x20] + (float)col[2] * dn;
+                src[2 * i + 0x21] = (1.0f - dn) * (float)src[2 * i + 0x21] + (float)col[1] * dn;
             }
         }
     }
@@ -586,7 +580,8 @@ void K3D_material_WiiBrush::Drawer::DoDrawTriangleFlat(const unsigned short* a, 
                             float sa;
                             float da;
                             da = 0.003921569f * (float)(unsigned char)(dst[0] >> TXL_SHIFT[even][1]);
-                            sa = col.c3 * 0.003921569f;
+                            sa = col.c3;
+                            sa *= 0.003921569f;
                             unsigned long ra = BlendA(da, sa);
                             inv = (ra == 0) ? 0.0f : 255.0f / (float)ra;
                             unsigned long keep = lbl_8054FE88[even];
@@ -673,7 +668,8 @@ void K3D_material_WiiBrush::Drawer::DoDrawTriangleFlat(const unsigned short* a, 
                             float inv;
                             float sa;
                             float da;
-                            sa = col.c3 * 0.003921569f;
+                            sa = col.c3;
+                            sa *= 0.003921569f;
                             da = 0.003921569f * (float)(unsigned char)(dst[0] >> TXL_SHIFT[even][1]);
                             unsigned long ra = BlendA(da, sa);
                             inv = (ra == 0) ? 0.0f : 255.0f / (float)ra;

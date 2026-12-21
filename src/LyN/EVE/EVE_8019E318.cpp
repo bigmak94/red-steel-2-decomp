@@ -472,8 +472,7 @@ extern "C" void fn_8019E704(void* self0, void* tr0) {
         self->AllocParticles((K3D_PArticleModel*)self->cfg214);
     }
     PAR_cfg_* cfg = self->cfg214;
-    if (cfg != 0 && cfg->table24c != 0) {
-    if (self->live1E4 == 0) {
+    if (cfg == 0 || cfg->table24c == 0 || self->live1E4 == 0) {
         return;
     }
     dt = lbl_8054DBB8;
@@ -880,7 +879,6 @@ extern "C" void fn_8019E704(void* self0, void* tr0) {
             fn_80015FD4(&e->v6C, &e->v6C, MTH_f32_CurveInterpolate__FPC12MTH_tt_Curvef(PMP(0x1E0), self->f254));
         }
     }
-    }
 }
 
 // ---- 0x8019FF64: pt_GetParticleMatrixAndInvertMatrix(MTH_tt_TrMatrix*)
@@ -914,8 +912,7 @@ void PAR_subsystem::GenerateFast() {
         self->AllocParticles((K3D_PArticleModel*)self->cfg214);
     }
     PAR_cfg_* cfg = self->cfg214;
-    if (cfg != 0 && cfg->table24c != 0) {
-    if (self->live1E4 == 0) {
+    if (cfg == 0 || cfg->table24c == 0 || self->live1E4 == 0) {
         return;
     }
     dt = lbl_8054DBB8;
@@ -1278,7 +1275,6 @@ void PAR_subsystem::GenerateFast() {
             e->v6C.z = f32_RandInter__Fff(PMF(0x134), PMF(0x140));
         }
     }
-    }
 }
 
 
@@ -1379,9 +1375,11 @@ void PAR_subsystem::SetInitSpeed(K3D_tt_Particule* p, MTH_tt_TrMatrix* m0, MTH_t
     MTH_tt_Vector3* A;
     MTH_tt_Vector3* B;
     MTH_tt_Vector3* C;
-    float f;
     float b;
+    float t;
     float a;
+    float f;
+    float u;
     float k;
     switch (PMW(0x50)) {
     case 8:
@@ -1466,11 +1464,11 @@ void PAR_subsystem::SetInitSpeed(K3D_tt_Particule* p, MTH_tt_TrMatrix* m0, MTH_t
             fn_80015FD4(&p->speed, B, f);
         } else {
             a = k * f32_RandInter__Fff(-PMF(0x104), PMF(0x104));
-            k = k * f32_RandInter__Fff(-PMF(0x108), PMF(0x108));
+            u = k * f32_RandInter__Fff(-PMF(0x108), PMF(0x108));
             b = fn_800ECD38(a, 6.2831855f);
-            a = fn_800ECD38(k, 6.2831855f);
+            t = fn_800ECD38(u, 6.2831855f);
             OptCosSin_0_2pi(b, &c1, &s1);
-            OptCosSin_0_2pi(a, &c2, &s2);
+            OptCosSin_0_2pi(t, &c2, &s2);
             fn_80015FD4(&p->speed, B, c2 * (f * c1));
             MTH_Vec3AddScale(&p->speed, &p->speed, A, c2 * (f * s1));
             MTH_Vec3AddScale(&p->speed, &p->speed, C, f * s2);
@@ -1489,7 +1487,7 @@ void PAR_subsystem::SetInitSpeed(K3D_tt_Particule* p, MTH_tt_TrMatrix* m0, MTH_t
         fn_80010CE0(&p->speed, &p->pos, &v3C);
         f = PSVECMag(&p->speed);
         k = f;
-        if (f) {
+        if (k) {
             k = f32_RandInter__Fff(PMF(0xFC), PMF(0x100)) / f;
         }
         if (PML(0x50) == 13) {
@@ -1547,9 +1545,11 @@ void PAR_subsystem::SetInitSpeedFast(K3D_tt_Particule* p, MTH_tt_TrMatrix* m0, M
     MTH_tt_Vector3* C;
     MTH_tt_Vector3* B;
     MTH_tt_Vector3* A;
-    float f;
     float b;
+    float t;
     float a;
+    float f;
+    float u;
     float k;
     switch (PMW(0x50)) {
     case 8:
@@ -1611,11 +1611,11 @@ void PAR_subsystem::SetInitSpeedFast(K3D_tt_Particule* p, MTH_tt_TrMatrix* m0, M
             fn_80015FD4(&p->speed, B, f);
         } else {
             a = k * f32_RandInter__Fff(-PMF(0x104), PMF(0x104));
-            k = k * f32_RandInter__Fff(-PMF(0x108), PMF(0x108));
+            u = k * f32_RandInter__Fff(-PMF(0x108), PMF(0x108));
             b = fn_800ECD38(a, 6.2831855f);
-            a = fn_800ECD38(k, 6.2831855f);
+            t = fn_800ECD38(u, 6.2831855f);
             OptCosSin_0_2pi(b, &c1, &s1);
-            OptCosSin_0_2pi(a, &c2, &s2);
+            OptCosSin_0_2pi(t, &c2, &s2);
             fn_80015FD4(&p->speed, B, c2 * (f * c1));
             MTH_Vec3AddScale(&p->speed, &p->speed, A, c2 * (f * s1));
             MTH_Vec3AddScale(&p->speed, &p->speed, C, f * s2);
@@ -1634,7 +1634,7 @@ void PAR_subsystem::SetInitSpeedFast(K3D_tt_Particule* p, MTH_tt_TrMatrix* m0, M
         fn_80010CE0(&p->speed, &p->pos, &v3C);
         f = PSVECMag(&p->speed);
         k = f;
-        if (f) {
+        if (k) {
             k = f32_RandInter__Fff(PMF(0xFC), PMF(0x100)) / f;
         }
         if (PML(0x50) == 13) {
@@ -1717,6 +1717,7 @@ void PAR_subsystem::CheckGeomVisualInstance() {
                 }
             }
             {
+                unsigned long c;
                 unsigned long size;
                 unsigned long hdr;
                 unsigned long align = pool->align;
@@ -1761,7 +1762,7 @@ void PAR_subsystem::CheckGeomVisualInstance() {
                 }
                 if (ok != 0) {
                     pool->data[pool->count] = page;
-                    unsigned long c = pool->count + 1;
+                    c = pool->count + 1;
                     if (c > pool->cap) {
                         fn_80168958(pool, c);
                     }
@@ -1795,7 +1796,6 @@ void LOA_AddRefToAddress(void* p, long n);
 K3D_MeshList::~K3D_MeshList() {
 }
 
-// NONMATCHING: 99.9% operand order of one add (cfg + i) (logic verified)
 // ---- 0x801A28C0: fn_801A28C0 (subsystem reset / re-link of the child sub-systems)
 extern "C" void fn_801A28C0(void* self0) {
     PAR_subsystem* self = (PAR_subsystem*)self0;
@@ -1842,7 +1842,7 @@ extern "C" void fn_801A28C0(void* self0) {
         if (mod == 0) {
             self->child204[i] = 0;
         } else {
-            unsigned char sid = ((unsigned char*)self->cfg214)[i + 0x90];
+            unsigned char sid = *(unsigned char*)((char*)self->cfg214 + i + 0x90);
             self->child204[i] = ((PAR*)mod)->po_SubSystem_GetByID(sid);
         }
     }
@@ -1969,7 +1969,6 @@ extern "C" unsigned long fn_801A2CDC(void* self0, unsigned short id, long k0) {
     return 0;
 }
 
-// NONMATCHING: 99.1% switch value kept in r0 by the target (register only; logic verified)
 // ---- 0x801A2F34: fn_801A2F34 (script float property setter; id selects the field, k = value >> 8 the phase)
 extern "C" void fn_801A2F34(void* self0, unsigned short id, long k0, float v) {
     PAR_subsystem* self = (PAR_subsystem*)self0;
@@ -2011,13 +2010,12 @@ extern "C" void fn_801A2F34(void* self0, unsigned short id, long k0, float v) {
     case 0xc8: case 0xc9: case 0xca: case 0xcb: case 0xcc: case 0xcd: case 0xce: case 0xcf:
     case 0xd0: case 0xd1: case 0xd2: case 0xd3: case 0xd4: case 0xd5: case 0xd6: case 0xd7:
         // per-constraint records (stride 0x44, index = low byte of k0)
-        *(float*)(cfg + (unsigned char)k0 * 0x44 + id * 4 - 0xb0) = v;
+        *(float*)(cfg - 0xb0 + (unsigned char)k0 * 0x44 + id * 4) = v;
         break;
     }
 #undef PAR_PHF
 }
 
-// NONMATCHING: 99.0% register allocation in the constraint case (logic verified)
 // ---- 0x801A31A8: fn_801A31A8 (script float property getter, counterpart of fn_801A2F34; k = value >> 8 the phase)
 extern "C" float fn_801A31A8(void* self0, unsigned short id, long k0) {
     PAR_subsystem* self = (PAR_subsystem*)self0;
@@ -2053,13 +2051,12 @@ extern "C" float fn_801A31A8(void* self0, unsigned short id, long k0) {
     case 0x6b: return PAR_PHF(0x84);
     case 0xc8: case 0xc9: case 0xca: case 0xcb: case 0xcc: case 0xcd: case 0xce: case 0xcf:
     case 0xd0: case 0xd1: case 0xd2: case 0xd3: case 0xd4: case 0xd5: case 0xd6: case 0xd7:
-        return *(float*)(cfg + (unsigned char)k0 * 0x44 + id * 4 - 0xb0);
+        return *(float*)(cfg - 0xb0 + (unsigned char)k0 * 0x44 + id * 4);
     }
 #undef PAR_PHF
     return 0.0f;
 }
 
-// NONMATCHING: 99.8% register allocation in the constraint case (logic verified)
 // ---- 0x801A341C: fn_801A341C (script vector property setter; id selects the field, k0 the record index)
 extern "C" void fn_801A341C(void* self0, unsigned short id, long k0, MTH_tt_Vector3* v) {
     PAR_subsystem* self = (PAR_subsystem*)self0;
@@ -2095,12 +2092,11 @@ extern "C" void fn_801A341C(void* self0, unsigned short id, long k0, MTH_tt_Vect
     case 0x12c: case 0x12d: case 0x12e: case 0x12f: case 0x130: case 0x131: case 0x132:
     case 0x133: case 0x134: case 0x135: case 0x136: case 0x137: case 0x138: case 0x139:
         // per-constraint vectors (stride 0x44, record = low byte of k0, 1-based)
-        PAR_M_VecCopy((MTH_tt_Vector3*)(cfg + ((unsigned char)k0 - 1) * 0x44 + (id - 0x12c) * 4 + 0x2b4), v);
+        PAR_M_VecCopy((MTH_tt_Vector3*)(cfg + 0x2b4 + ((unsigned char)k0 - 1) * 0x44 + (id - 0x12c) * 4), v);
         break;
     }
 }
 
-// NONMATCHING: 99.7% register allocation in the constraint case (logic verified)
 // ---- 0x801A35C8: fn_801A35C8 (child-record lookup by id; ids 0x12C..0x139 index a per-slot table)
 extern "C" char* fn_801A35C8(void* self0, unsigned short id, unsigned char idx) {
     char* cfg = *(char**)((char*)self0 + 0x214);
@@ -2119,7 +2115,7 @@ extern "C" char* fn_801A35C8(void* self0, unsigned short id, unsigned char idx) 
     case 0xc8: return cfg + 0x9c;
     case 0x12c: case 0x12d: case 0x12e: case 0x12f: case 0x130: case 0x131: case 0x132:
     case 0x133: case 0x134: case 0x135: case 0x136: case 0x137: case 0x138: case 0x139:
-        return cfg + (idx - 1) * 0x44 + (id - 0x12c) * 4 + 0x2b4;
+        return cfg + 0x2b4 + (idx - 1) * 0x44 + (id - 0x12c) * 4;
     }
     return 0;
 }

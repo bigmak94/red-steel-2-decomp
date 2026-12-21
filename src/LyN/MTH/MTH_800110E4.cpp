@@ -19,7 +19,7 @@ template<int N, class Real> class Vector {
 public:
     Vector() {}
     Vector(const Vector& rkV);
-    void Normalize();
+    Real Normalize();
     int CompareArrays(const Vector& rkV) const;
     Real Length() const;
     Real Dot(const Vector& rkV) const;
@@ -52,27 +52,26 @@ public:
 
 }  // namespace Wml
 
-// NONMATCHING: 98.9% fdivs result register (logic verified)
-// 800110E4
-template<int N, class Real> void Wml::Vector<N, Real>::Normalize() {
+// 800110E4 (returns the original length, or 0 for a degenerate vector: f1 is live at the return in the target)
+template<int N, class Real> Real Wml::Vector<N, Real>::Normalize() {
     Real fLength = Length();
     if (fLength > (Real)0.0000001) {
         Real fInvLength = (Real)1.0 / fLength;
         for (int i = 0; i < N; i++) m_afTuple[i] *= fInvLength;
     } else {
-        Real fZero = (Real)0.0;
-        for (int i = 0; i < N; i++) m_afTuple[i] = fZero;
+        fLength = (Real)0.0;
+        for (int i = 0; i < N; i++) m_afTuple[i] = (Real)0.0;
     }
+    return fLength;
 }
 
-// NONMATCHING: 98.8% operand order of the two lwzx loads and the cmplw (logic verified)
-// 80011164
+// 80011164 (the two named locals give the target's load order: this first, then rkV)
 template<int N, class Real> int Wml::Vector<N, Real>::CompareArrays(const Vector& rkV) const {
-    const unsigned long* a = (const unsigned long*)m_afTuple;
-    const unsigned long* b = (const unsigned long*)rkV.m_afTuple;
     for (int i = 0; i < N; i++) {
-        if (a[i] < b[i]) return -1;
-        if (a[i] > b[i]) return 1;
+        unsigned long uiTVal0 = *(unsigned long*)&m_afTuple[i];
+        unsigned long uiTVal1 = *(unsigned long*)&rkV.m_afTuple[i];
+        if (uiTVal0 < uiTVal1) return -1;
+        if (uiTVal0 > uiTVal1) return 1;
     }
     return 0;
 }

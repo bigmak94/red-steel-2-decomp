@@ -375,10 +375,11 @@ B30:
     }
     if (nfo.f14 == 0 && (ROOT_U32(0x1B2C0) != 0 || ROOT_U32(0x1B2C4) != 0)) {
         ROOT_U32(0x1B2C8) = 1;
+        unsigned long col;
         unsigned long t18 = lbl_8054FE44;
         fn_8033DF50(4, &t18);
         unsigned long m = nfo.f10 & 0x18;
-        unsigned long col = 0;
+        col = 0;
         nfo.f24 = m != 0;
         ((_GXColor*)&col)->r = nfo.c28.r;
         ((_GXColor*)&col)->g = nfo.c28.g;
@@ -486,22 +487,31 @@ void WGL_material_StartLevelTEVDiffuseLighting(const K3D_material_template_WiiBa
 extern "C" void fn_8023101C(const void* a, void* b, const void* c, unsigned long mode) {
     K3D_material_template_WiiBasicLevelDesc_* D = (K3D_material_template_WiiBasicLevelDesc_*)a;
     WGL_material_MultiLevelNfo* N = (WGL_material_MultiLevelNfo*)b;
-    K3D_material_template_WiiBasicLevelDesc_* base = (K3D_material_template_WiiBasicLevelDesc_*)c;
-    unsigned long var24 = N->f00;
+    long temp31;
+    long temp30;
+    unsigned long temp29;
+    unsigned long temp28;
+    unsigned long temp27;
+    long var26;
+    long var25;
+    unsigned long var24;
+    unsigned long temp23;
+    long var21;
+    var24 = N->f00;
     long sp1C = N->f2c;
     long sp18 = N->f30;
     long sp14 = N->f34;
-    long var26 = ((*(unsigned long*)D & 0xFFFFFF00UL) + 0x100UL) != 0;
+    var26 = ((*(unsigned long*)D & 0xFFFFFF00UL) + 0x100UL) != 0;
     unsigned long temp8 = D->f04;
     unsigned char temp9 = D->b44;
     N->f90 = 1;
-    long var25 = (D->b03 - 0xFF) != 0;
-    unsigned long temp23 = *(unsigned long*)&N->c28;
-    unsigned long temp29 = temp8 & 0x20000000UL;
-    unsigned long temp28 = temp8 & 0x10000000UL;
-    unsigned long temp27 = (temp8 >> 0x1E) & 1;
-    long temp31 = (temp9 - 0x1A) == 0;
-    long temp30 = (temp9 - 0x1C) == 0;
+    var25 = (D->b03 - 0xFF) != 0;
+    temp23 = *(unsigned long*)&N->c28;
+    temp29 = temp8 & 0x20000000UL;
+    temp28 = temp8 & 0x10000000UL;
+    temp27 = (temp8 >> 0x1E) & 1;
+    temp31 = (temp9 - 0x1A) == 0;
+    temp30 = (temp9 - 0x1C) == 0;
     for (unsigned long k = 4; k < 0x10; k += 4) {
         *(unsigned long*)((char*)N + 0x90 + k) = 4;
     }
@@ -542,7 +552,7 @@ extern "C" void fn_8023101C(const void* a, void* b, const void* c, unsigned long
         sp14 = 1;
     } else if (ROOT_U32(0x1B2C8) != 0 && ROOT_U32(0x1B2C4) != 0) {
         if (sp1C == 4) {
-            fn_8033FCC0(var24, 0xFF, 0xFF, 0);
+            fn_8033FCC0(var24, 0xFF, 0xFF, sp1C);
             fn_8033F820(var24, 0xF, 0xF, 0xF, sp18);
             fn_8033F860(var24, 7, 7, 7, sp14);
             fn_8033F8A0(var24, 0, 0, 0, 1, 1);
@@ -569,11 +579,12 @@ extern "C" void fn_8023101C(const void* a, void* b, const void* c, unsigned long
     }
     long spC = 0xE;
     long sp8 = 0x1E;
+    unsigned long wordD = *(unsigned long*)D;
     if (mode != 0) {
-        N->f64 = *(unsigned long*)D;
+        N->f64 = wordD;
         N->f6c = (unsigned short)(N->f6c | 0xF00);
     } else {
-        N->KColorSet(*(enum _GXTevKColorSel*)&spC, *(enum _GXTevKAlphaSel*)&sp8, 0, false);
+        N->KColorSet(*(enum _GXTevKColorSel*)&spC, *(enum _GXTevKAlphaSel*)&sp8, wordD, false);
     }
     GXSetTevKAlphaSel(var24, sp8);
     GXSetTevKColorSel(var24, spC);
@@ -593,21 +604,13 @@ extern "C" void fn_8023101C(const void* a, void* b, const void* c, unsigned long
         fn_8033F8A0(var24, 0, 0, 0, 1, 1);
         fn_8033F900(var24, 0, 0, 0, 1, 1);
         sp1C = 0xFF;
-        long cr0a = var26 == 0;
-        var26 = 0;
         sp18 = 2;
         sp14 = 1;
         N->f10 = N->f10 | 6;
         var24 = N->f00 + 1;
         N->f00 = var24;
-        if (cr0a == 0 && temp29 == 0) {
-            var26 = 1;
-        }
-        long cr0b = var25 == 0;
-        var25 = 0;
-        if (cr0b == 0 && temp28 == 0) {
-            var25 = 1;
-        }
+        var26 = (var26 != 0 && temp29 == 0);
+        var25 = (var25 != 0 && temp28 == 0);
         N->f2c = sp1C;
         N->f30 = sp18;
         N->f34 = sp14;
@@ -624,7 +627,7 @@ extern "C" void fn_8023101C(const void* a, void* b, const void* c, unsigned long
             }
             fn_8033F8A0(var24, 0, 0, 0, 1, 0);
             fn_8033F900(var24, 0, 0, 0, 1, 0);
-            unsigned long var3_2 = (D->f04 >> 0x10) & 3;
+            long var3_2 = (D->f04 >> 0x10) & 3;
             if (D->f4c->b10 == 0x1B) {
                 var3_2 = 2;
             }
@@ -643,23 +646,14 @@ extern "C" void fn_8023101C(const void* a, void* b, const void* c, unsigned long
                     break;
                 }
                 fn_80231C6C(var24, 0, N->GetSwapModeTable((enum _GXTevColorChan)var4, 1));
-                long v = lbl_8054E080;
-                unsigned long t0 = var24 + 1;
-                if ((unsigned long)v < t0) {
-                    v = (long)t0;
+                unsigned long m = lbl_8054E080;
+                if (m < var24 + 1) {
+                    m = var24 + 1;
                 }
-                lbl_8054E080 = v;
+                lbl_8054E080 = m;
             }
-            long cr0c = var26 == 0;
-            var26 = 0;
-            if (cr0c == 0 && temp29 == 0) {
-                var26 = 1;
-            }
-            long cr0d = var25 == 0;
-            var25 = 0;
-            if (cr0d == 0 && temp28 == 0) {
-                var25 = 1;
-            }
+            var26 = (var26 != 0 && temp29 == 0);
+            var25 = (var25 != 0 && temp28 == 0);
             var24 = N->f00 + 1;
             N->f00 = var24;
             sp1C = 0xFF;
@@ -667,40 +661,36 @@ extern "C" void fn_8023101C(const void* a, void* b, const void* c, unsigned long
             sp14 = 0;
         }
         if (temp27 != 0) {
-            unsigned long t0b = (D->f04 >> 0xC) & 3;
-            long var4b = 0;
-            switch (t0b) {
-            case 0:
-                break;
-            case 3:
-                var4b = 0;
-block_70:
-                fn_80231C6C(var24, 0, N->GetSwapModeTable((enum _GXTevColorChan)var4b, 0));
-                {
-                    long v2 = lbl_8054E080;
-                    unsigned long t1 = var24 + 1;
-                    if ((unsigned long)v2 < t1) {
-                        v2 = (long)t1;
-                    }
-                    lbl_8054E080 = v2;
+            long t0b = (D->f04 >> 0xC) & 3;
+            if (t0b != 0) {
+                long var4b;
+                switch (t0b) {
+                case 3:
+                    var4b = 0;
+                    break;
+                case 2:
+                    var4b = 1;
+                    break;
+                default:
+                    var4b = 2;
+                    break;
                 }
-                break;
-            case 2:
-                var4b = 1;
-                goto block_70;
-            default:
-                var4b = 2;
-                goto block_70;
+                fn_80231C6C(var24, 0, N->GetSwapModeTable((enum _GXTevColorChan)var4b, 0));
+                unsigned long m2 = lbl_8054E080;
+                if (m2 < var24 + 1) {
+                    m2 = var24 + 1;
+                }
+                lbl_8054E080 = m2;
             }
             if (D->f30 != 0) {
-                WGL_material_ApplyIndirectTexture(*D, *N, base);
+                WGL_material_ApplyIndirectTexture(*D, *N, (const K3D_material_template_WiiBasicLevelDesc_*)c);
             }
             K3D_texture* t48 = D->f48;
             long var3_5 = 0;
             if (t48 != 0 && t48->b10 != 0x11) {
                 var3_5 = 1;
             }
-            long var21 = 0xC;
+            var21 = 0xC;
             if (var3_5 != 0) {
                 var21 = 8;
             }
@@ -722,16 +712,8 @@ block_70:
             }
             fn_8033F8A0(var24, 0, 0, temp31, 1, 0);
             fn_8033F900(var24, 0, 0, temp30, 1, 0);
-            long cr0e = var26 == 0;
-            var26 = 0;
-            if (cr0e == 0 && temp29 == 0) {
-                var26 = 1;
-            }
-            long cr0f = var25 == 0;
-            var25 = 0;
-            if (cr0f == 0 && temp28 == 0) {
-                var25 = 1;
-            }
+            var26 = (var26 != 0 && temp29 == 0);
+            var25 = (var25 != 0 && temp28 == 0);
             var24 = N->f00 + 1;
             N->f00 = var24;
             sp1C = 0xFF;
@@ -796,11 +778,9 @@ extern "C" void fn_80231C6C(long idx, long a, long b) {
     fn_8033FB30(idx, ((long*)(R + 0xb0))[idx], ((long*)(R + 0xf0))[idx]);
 }
 
-// NONMATCHING: 92% register allocation (count re-read from memory matches, register choice differs)
 long WGL_material_MultiLevelNfo::GetSwapModeTable(enum _GXTevColorChan chan, unsigned long arg2) {
     char* R = (char*)this;
-    long count = *(long*)(R + 0x90);
-    for (long i = 1; i < count; i++) {
+    for (long i = 1; i < (long)this->f90; i++) {
         if (*(long*)(R + 0x90 + i * 4) == (long)chan && *(unsigned long*)(R + 0x9C + i * 4) == arg2) {
             return i;
         }
@@ -1313,7 +1293,6 @@ void WGL_material_Mul2X(WGL_material_MultiLevelNfo& nfo, bool b) {
     }
 }
 
-// NONMATCHING: 99% register allocation
 void WGL_material_StartLevelDepthDark(WGL_material_MultiLevelNfo& nfo) {
     if (nfo.f00 == 0) {
         nfo.f00 = 1;
@@ -1322,14 +1301,15 @@ void WGL_material_StartLevelDepthDark(WGL_material_MultiLevelNfo& nfo) {
     }
     if (ROOT_F32(0x98) > ROOT_F32(0x9C)) {
         unsigned long colour = ROOT_U32(0xA0);
+        unsigned long lo;
         long st;
         unsigned long rid = nfo.f08;
         unsigned long fid = nfo.f04;
         GXLoadTexObj(*(void**)((char*)lbl_8054E178 + 0x1ADF8), rid);
         WGL_DepthDark((enum _GXTexCoordID)fid, ROOT_F32(0x98), ROOT_F32(0x9C));
         nfo.f58 = nfo.f04;
-        if (nfo.fac == 2) {
-            unsigned long lo = colour & 0xFF;
+        if ((long)nfo.fac == 2) {
+            lo = colour & 0xFF;
             float k = (float)lo * lbl_8054F368;
             ABGR_u32_Mul(colour & 0xFFFFFF00, k);
             colour = (colour & 0xFFFFFF00) | lo;
@@ -1348,7 +1328,7 @@ void WGL_material_StartLevelDepthDark(WGL_material_MultiLevelNfo& nfo) {
     }
 }
 
-// NONMATCHING: 98% float load order and register allocation
+struct K3D_Root1AE28_ { char pad[0x1AE28]; unsigned long f1AE28; unsigned long f1AE2C; unsigned long f1AE30; };
 extern "C" void fn_80233668(const K3D_material_template_WiiBasicLevelDesc_& d, WGL_material_MultiLevelNfo& nfo) {
     void* p = *(void**)((char*)lbl_8054E178 + 0x430);
     if (p != 0 && *(unsigned long*)((char*)p + 0xE0) != 0) {
@@ -1372,8 +1352,9 @@ extern "C" void fn_80233668(const K3D_material_template_WiiBasicLevelDesc_& d, W
                 fn_8033F900(st, 0, 0, 0, 1, 0);
             } else {
                 ((K3D_S*)lbl_8054E178)->RSBlend((K3D_RS_AlphaBlend)1);
-                ROOT_U32(0x1AE30) = 0;
-                ROOT_U32(0x1AE28) = 1;
+                K3D_Root1AE28_* rt = (K3D_Root1AE28_*)lbl_8054E178;
+                rt->f1AE30 = 0;
+                rt->f1AE28 = 1;
                 ((K3D_S*)lbl_8054E178)->RSDepthApplyAlways();
                 GXSetTevKAlphaSel(st, 7 - fn_802A61DC(lbl_8054FBC0 * f31));
                 fn_8033F820(st, 0xF, 0xF, 0xF, 0);
@@ -1494,7 +1475,7 @@ extern "C" void fn_80233A58(K3D_material_WiiMultiTex* self) {
     ROOT_U32(0x424) = ROOT_U32(0x424) & 0xF0000FFF;
     unsigned long n = self->nLevels;
     if (n != 0 && st->f64 != 0) {
-        unsigned long r26 = c5C;
+        long r26 = c5C;
         long r25 = 0;
         long r24 = 0;
         long cnt = 0;
@@ -1504,7 +1485,8 @@ extern "C" void fn_80233A58(K3D_material_WiiMultiTex* self) {
             }
             cnt++;
         }
-#define LV (((K3D_material_template_WiiBasicLevelDesc_*)self->f20)[cnt])
+        off = cnt * 0x50;
+#define LV (*(K3D_material_template_WiiBasicLevelDesc_*)((char*)self->f20 + off))
 #define LVB ((DescBits_*)&LV.f04)
         if (LV.b45 == 2) {
             fn_8020B190(1, LV.b46, 0, 4, 0);
@@ -1519,8 +1501,8 @@ extern "C" void fn_80233A58(K3D_material_WiiMultiTex* self) {
             ((K3D_S*)lbl_8054E178)->SetSampler(LV.f4c, c5D);
             r25 = 1;
             r24 = LVB->b5;
-        } else if (LVB->b1 && LV.f48 != 0) {
-            ((K3D_S*)lbl_8054E178)->SetSampler(LV.f48, c5D);
+        } else if (LVB->b1 && ((K3D_material_template_WiiBasicLevelDesc_*)self->f20)[cnt].f48 != 0) {
+            ((K3D_S*)lbl_8054E178)->SetSampler(((K3D_material_template_WiiBasicLevelDesc_*)self->f20)[cnt].f48, c5D);
             r25 = 1;
             r24 = LVB->b4;
         }
@@ -1578,24 +1560,24 @@ extern "C" void fn_80233A58(K3D_material_WiiMultiTex* self) {
     fn_8021814C((unsigned char)c5E);
 }
 
-// NONMATCHING: 98% register allocation
 void K3D_material_WiiMultiTex::EndLevel() {
+    unsigned long i;
+    unsigned long off;
     char* N = (char*)lbl_8054E178 + 0x1B000;
+    unsigned long lv;
     ((K3D_material_template*)this)->UnapplyModifiers();
     if (ROOT_U32(0x104) != ROOT_U32(0x114) && *(long*)(N + 0xC) != 0) {
         WGL_SetNumIndStages(0);
-        for (unsigned long i = 0; i < *(unsigned long*)N; i++) {
+        for (i = 0; i < *(unsigned long*)N; i++) {
             GXSetTevDirect(i);
         }
-        for (unsigned long i = 0; i < *(unsigned long*)(N + 0xC); i++) {
+        for (i = 0; i < *(unsigned long*)(N + 0xC); i++) {
             GXSetIndTexCoordScale(i, 0, 0);
         }
-        unsigned long off = 0;
-        for (unsigned long lv = 0; lv < this->nLevels; lv++) {
+        for (lv = 0, off = 0; lv < this->nLevels; lv++, off += 4) {
             if (*(long*)(N + 0x80 + off) != 0) {
                 GXSetTexCoordScaleManually(*(unsigned long*)(N + 0x70 + off), 0, 0, 0);
             }
-            off += 4;
         }
     }
 }
@@ -1663,15 +1645,16 @@ extern "C" void fn_802340A4(K3D_material_WiiRefraction* self) {
         ROOT_U32(0x1B2C8) = 1;
         t18 = lbl_8054FE64;
         fn_8033DF50(4, &t18);
+        unsigned long m = N->f10 & 0x18;
         col = 0;
-        N->f24 = (N->f10 & 0x18) != 0;
+        N->f24 = m != 0;
         ((_GXColor*)&col)->r = N->c28.r;
         ((_GXColor*)&col)->g = N->c28.g;
         ((_GXColor*)&col)->b = N->c28.b;
         t14 = col;
         fn_8033DE70(4, &t14);
-        long r26 = (N->f10 & 0x18) != 0;
-        fn_8033E060(2, 0, 0, r26, 0, 0, 2);
+        long r26;
+        fn_8033E060(2, 0, 0, r26 = ((N->f10 & 0x18) != 0), 0, 0, 2);
         long r9 = 2;
         if (lbl_8054E100 != 0) {
             r9 = 1;

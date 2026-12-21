@@ -300,17 +300,17 @@ void LIG_ComputeDirectAttenuate_Wii(K3D_LightInstance* light, WII_tt_LightAttn_*
 void LIG_ComputeDirect_Wii(K3D_LightInstance* light, WII_tt_LightAttn_* out);
 void LIG_ComputeSpot_Wii(K3D_LightInstance* light, WII_tt_LightAttn_* out);
 
-// NONMATCHING: 97.8% callee-saved register order of k, sf and the &lbl_8054E108 temp (logic verified)
 // 0x8026A560: accumulates the lights of one object (per light: the emissive/colour objects in objs, then the
 // attenuation of the light at dist[k]) into four float channels and stores the packed ABGR result at self+0xA4.
 extern "C" void fn_8026A560(void* self, K3D_LightInstance** lights, float* dist, unsigned long nLights,
                             unsigned long nObj, K3D_LightInstance** objs, float* t) {
     unsigned long outw = 0;
     float sf[4] = {0.0f, 0.0f, 0.0f, 0.0f};
-    unsigned long j;
     unsigned long k = 0;
+    unsigned long j;
     if (nLights != 0) {
         for (; k < nLights; k++) {
+            unsigned char* col = (unsigned char*)&lbl_8054E108;   // hoisted into a callee-saved register
             lbl_8054E108 = 0xFFFFFFFF;
             for (j = 0; j < nObj; j++) {
                 K3D_LightInstance* o = objs[j];
@@ -357,7 +357,7 @@ extern "C" void fn_8026A560(void* self, K3D_LightInstance** lights, float* dist,
             }
             lbl_8054E108 = K3D_u32MulColor(fn_80026B40(*(unsigned long*)((char*)lights[k] + 0xC0)), lbl_8054E108);
             for (int i = 0; i < 4; i++) {
-                sf[i] = att * (float)((unsigned char*)&lbl_8054E108)[i] + sf[i];
+                sf[i] = att * (float)col[i] + sf[i];
             }
         }
     }

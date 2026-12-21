@@ -351,7 +351,7 @@ void K3D_Scene::RayCastSectorMesh(K3D_BSPTraverseContext& ctx, K3D_geometric* ge
     unsigned long matId = geo->GMatID(0, o1, o2) & 0xFFFF;
     K3D_Sector* sector = sectors.data[matId];
     unsigned long stamp;
-    if (matId != 0 && sector != 0 && sector->stamp04 != (stamp = ctx.stamp1C) && (sector->mask0A & ctx.mask00) != 0) {
+    if (matId != 0 && sector != 0 && (stamp = ctx.stamp1C, sector->stamp04 != stamp) && (sector->mask0A & ctx.mask00) != 0) {
         if (ctx.count18 < ctx.cap10) {
             sector->stamp04 = stamp;
             ctx.list14[ctx.count18].sector = sector;
@@ -423,17 +423,16 @@ void K3D_Scene::TestSectorMeshHash_BV(K3D_BSPTraverseContext& ctx) {
 }
 
 // ---- TraverseBSP_Point (8021D5A8) ---------------------------------------------------------------------
-// NONMATCHING: 97.5% logic exact; the leaf loop constant and count registers are swapped
+// The 0.0f threshold is a literal: the compiler hoists it into f31 after the loop inductions.
 void TraverseBSP_Point(const K3D_SectorBSP_Node* node, K3D_BSPTraverseContext& ctx) {
     if (node->leaf00 != 0) {
         unsigned long i;
         unsigned long n = node->u04.count;
-        float thr = lbl_8054F060;
         for (i = 0; i < n; i++) {
             K3D_Sector* s = node->u08.sectors[i];
             if (s->stamp04 != ctx.stamp1C && (s->mask0A & ctx.mask00) != 0) {
                 s->stamp04 = ctx.stamp1C;
-                if (s->bv->f_GetDistFromPoint(*(const MTH_tt_Vector3*)ctx.p04) < thr) {
+                if (s->bv->f_GetDistFromPoint(*(const MTH_tt_Vector3*)ctx.p04) < 0.0f) {
                     if (ctx.count18 >= ctx.cap10) {
                         return;
                     }
@@ -454,7 +453,6 @@ void TraverseBSP_Point(const K3D_SectorBSP_Node* node, K3D_BSPTraverseContext& c
 }
 
 // ---- TraverseBSP_BV (8021D6E8) ------------------------------------------------------------------------
-// NONMATCHING: 97.9% logic exact; lbl_8054F060 is loaded into f31 one slot earlier than in the target
 // GetDistFromBV fills (o1, o2): the sector is listed when o2 < 0 and flagged fully inside when o1 <= 0.
 void TraverseBSP_BV(const K3D_SectorBSP_Node* node, K3D_BSPTraverseContext& ctx) {
     float o1;
@@ -462,18 +460,17 @@ void TraverseBSP_BV(const K3D_SectorBSP_Node* node, K3D_BSPTraverseContext& ctx)
     if (node->leaf00 != 0) {
         unsigned long i;
         unsigned long n = node->u04.count;
-        float thr = lbl_8054F060;
         for (i = 0; i < n; i++) {
             K3D_Sector* s = node->u08.sectors[i];
             if (s->stamp04 != ctx.stamp1C && (s->mask0A & ctx.mask00) != 0) {
                 s->stamp04 = ctx.stamp1C;
                 s->bv->GetDistFromBV((const BV_BoundingVolume*)ctx.p04, *(const MTH_tt_TrMatrix*)ctx.p08, o1, o2);
-                if (o2 < thr) {
+                if (o2 < 0.0f) {
                     if (ctx.count18 >= ctx.cap10) {
                         return;
                     }
                     ctx.list14[ctx.count18].sector = s;
-                    ctx.list14[ctx.count18].extra = (o1 <= thr) ? 1 : 0;
+                    ctx.list14[ctx.count18].extra = (o1 <= 0.0f) ? 1 : 0;
                     ctx.count18++;
                 }
             }
@@ -609,10 +606,10 @@ extern "C" void fn_8021DB64(K3D_Scene* self, K3D_geometric* g, const MTH_tt_TrMa
 }
 
 // ---- K3D_Scene::DelSectorHashMesh (8021DC48) ----------------------------------------------------------
-// NONMATCHING: 97.4% logic exact; one extra load of the count in the target
+// The loop test re-reads the count (the target does not share that load with the one in the body): volatile read.
 void K3D_Scene::DelSectorHashMesh(K3D_geometric* g) {
     unsigned long i = 0;
-    while (i < meshes.count) {
+    while (i < *(volatile unsigned long*)&meshes.count) {
         K3D_SectorMesh* m = meshes.data[i];
         if (m->geo == g) {
             unsigned long last = meshes.count - 1;
@@ -775,7 +772,8 @@ extern "C" void GXInitTexObjLOD(void* obj, long minF, long magF, float minLod, f
                                 long biasClamp, long doEdge, long maxAniso);
 extern "C" void GXLoadTexObj(void* obj, long id);
 
-// NONMATCHING: 97.0% logic exact; the target keeps a 'x != x' test on the colour word and different register allocation
+// The fog colour is compared with its own copy (the second load is shared with the first, hence cmplw r3,r3).
+// The null test of the texture object pointer is a separate load from the one that fetches it: volatile read.
 extern "C" void fn_8021DEB0(void* arg0, void* arg1) {
     float sp78[16];
     float sp38[16];
@@ -793,15 +791,14 @@ extern "C" void fn_8021DEB0(void* arg0, void* arg1) {
     R4_GXState* st = lbl_8054E1C8;
     sp14 = *(unsigned long*)st->c1D4;
     if (st->w1D0 != 0 || st->f1D8 != lbl_8054F060 || st->f1DC != lbl_8054F060 || st->f1E0 != lbl_8054F060 ||
-        st->f1E4 != lbl_8054F060 || sp14 != sp14 || st->w00 != 0) {
+        st->f1E4 != lbl_8054F060 || *(unsigned long*)st->c1D4 != sp14 || st->w00 != 0) {
         sp18 = sp14;
         fn_8033FE50(0, &sp18, lbl_8054F060, lbl_8054F060, lbl_8054F060, lbl_8054F060);
         st->w1D0 = 0;
-        float zero = lbl_8054F060;
-        st->f1D8 = zero;
-        st->f1DC = zero;
-        st->f1E0 = zero;
-        st->f1E4 = zero;
+        st->f1D8 = 0.0f;
+        st->f1DC = 0.0f;
+        st->f1E0 = 0.0f;
+        st->f1E4 = 0.0f;
         unsigned char* src = (unsigned char*)&sp14;
         st->c1D4[0] = src[0];
         st->c1D4[1] = src[1];
@@ -843,8 +840,8 @@ extern "C" void fn_8021DEB0(void* arg0, void* arg1) {
     } else {
         char* a20 = *(char**)((char*)arg0 + 0x20);
         char* a48 = *(char**)(a20 + 0x48);
-        if (a48 != 0 && *(long*)(a48 + 4) != 0) {
-            texobj = *(void* volatile*)(a48 + 4);
+        if (a48 != 0 && *(volatile long*)(a48 + 4) != 0) {
+            texobj = *(void**)(a48 + 4);
             GXGetTexObjLODAll(texobj, &sp30, &sp2C, &sp28, &sp24, &sp20, &sp11, &sp10, &sp1C);
             GXInitTexObjLOD(texobj, 0, 0, lbl_8054F060, lbl_8054F060, lbl_8054F060, 0, 0, 0);
             GXLoadTexObj(texobj, 0);
@@ -938,6 +935,7 @@ extern "C" void GXInitTexObj(void* obj, void* img, unsigned short w, unsigned sh
 
 // NONMATCHING: 98.7% logic exact; the colour bytes are stored with extra clrlwi and the register allocation differs
 extern "C" void fn_8021E3C0(K3D_E3Obj* self) {
+    GXColor4 col;
     fn_8021DEB0(self, 0);
     float sp18[16];
     C_MTXOrtho(sp18, lbl_8054F060, lbl_8054F078, lbl_8054F060, lbl_8054F078, lbl_8054F260, lbl_8054F8FC);
@@ -954,8 +952,8 @@ extern "C" void fn_8021E3C0(K3D_E3Obj* self) {
     WGL_SetNumChans(0);
     fn_8033E060(4, 0, 0, 1, 0, 0, 2);
     fn_8033E060(5, 0, 0, 1, 0, 0, 2);
-    unsigned long a0c;
     unsigned long a10;
+    unsigned long a0c;
     a10 = 0;
     fn_8033DE70(4, &a10);
     a0c = 0;
@@ -966,7 +964,6 @@ extern "C" void fn_8021E3C0(K3D_E3Obj* self) {
         st->wF0 = 0;
         fn_8033FB30(0, *(volatile long*)&st->wB0, *(volatile long*)&st->wF0);
     }
-    GXColor4 col;
     col.a = 0xff;
     long r0 = (long)(lbl_8054F1B0 * self->fA0);
     long g0 = (long)(lbl_8054F1B0 * self->fA4);

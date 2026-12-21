@@ -163,6 +163,7 @@ class K3D_RenderList : public MEM_Allocator_S {
 public:
     virtual ~K3D_RenderList();                                // slot 0x08
     virtual int b_Create(unsigned long n);
+    virtual void vSort();                                     // slot 0x10 (K3D_RenderList_Sorted::Sort)
     TOOvector<K3D_GraphicInstance*, unsigned long, 0> inst;   // +0x04 (data, count, max)
     long idx10;                                               // +0x10
     K3D_RenderList();
@@ -494,12 +495,13 @@ K3D_RL_PoolOldGen::~K3D_RL_PoolOldGen() {
 }
 
 
-// NONMATCHING: 98% register allocation of the loop (logic verified)
 void K3D_RL_PoolOldGen::Clear() {
-    unsigned long i = 0;
-    unsigned long offS = 0;
-    unsigned long offA = 0;
-    for (; i < FLD(unsigned char, this, 0x434); i++) {
+    unsigned long offA, offS;
+    long i;
+    i = 0;
+    offA = 0;
+    offS = 0;
+    for (; i < FLD(unsigned char, this, 0x434); i++, offA += 0x394, offS += 0x14) {
         fn_80216AAC((char*)FLD(char*, this, 0x8) + offA + 4, 0);
         fn_80216AAC((char*)FLD(char*, this, 0x3A0) + offA + 4, 0);
         fn_80216AAC((char*)FLD(char*, this, 0x3DC) + offA + 4, 0);
@@ -508,8 +510,6 @@ void K3D_RL_PoolOldGen::Clear() {
         fn_80216AAC((char*)FLD(char*, this, 0x3C0) + offS + 4, 0);
         fn_80216AAC((char*)FLD(char*, this, 0x3B8) + offS + 4, 0);
         fn_80216AAC((char*)FLD(char*, this, 0x3F4) + offA + 4, 0);
-        offA += 0x394;
-        offS += 0x14;
     }
     fn_80216AAC((char*)this + 0x10, 0);
     fn_80216AAC((char*)this + 0x3A8, 0);
@@ -520,42 +520,27 @@ void K3D_RL_PoolOldGen::Clear() {
     fn_80216AAC((char*)this + 0x424, 0);
 }
 
-// NONMATCHING: 98% register allocation of the second loop (logic verified)
 void K3D_RL_PoolOldGen::PostProcess() {
-    unsigned char count = FLD(unsigned char, this, 0x434);
-    if (FLD(unsigned char, this, 0x435) != 0) {
-        unsigned long off = 0;
-        for (unsigned long i = 0; i < count; i++) {
-            void** e = (void**)(FLD(char*, this, 0x8) + off);
-            ((K3D_RL_VObjA*)e)->f2();
-            off += 0x394;
+    unsigned char count = m_count;
+    if (m_flag435 != 0) {
+        for (int i = 0; i < count; i++) {
+            m_ftbArr[i].vSort();
         }
     }
-    unsigned long offA = 0, offS = 0;
-    for (unsigned long i = 0; i < count; i++) {
-        void** e = (void**)(FLD(char*, this, 0x3A0) + offA);
-        ((K3D_RL_VObjA*)e)->f2();
-        e = (void**)(FLD(char*, this, 0x3DC) + offA);
-        ((K3D_RL_VObjA*)e)->f2();
-        e = (void**)(FLD(char*, this, 0x3F4) + offA);
-        ((K3D_RL_VObjA*)e)->f2();
-        unsigned long* s;
-        s = (unsigned long*)(FLD(char*, this, 0x3B8) + offS);
-        if (s[2] > 1) ((K3D_RL_VObjB*)s)->f2();
-        s = (unsigned long*)(FLD(char*, this, 0x3C0) + offS);
-        if (s[2] > 1) ((K3D_RL_VObjB*)s)->f2();
-        s = (unsigned long*)(FLD(char*, this, 0x3BC) + offS);
-        if (s[2] > 1) ((K3D_RL_VObjB*)s)->f2();
-        s = (unsigned long*)(FLD(char*, this, 0x3C4) + offS);
-        if (s[2] > 1) ((K3D_RL_VObjB*)s)->f2();
-        offA += 0x394;
-        offS += 0x14;
+    for (int i = 0; i < count; i++) {
+        m_btfArr[i].vSort();
+        m_btfArr2[i].vSort();
+        m_btfArr3[i].vSort();
+        if (m_arr3B8[i].inst.count > 1) m_arr3B8[i].vSort();
+        if (m_arr3C0[i].inst.count > 1) m_arr3C0[i].vSort();
+        if (m_arr3BC[i].inst.count > 1) m_arr3BC[i].vSort();
+        if (m_arr3C4[i].inst.count > 1) m_arr3C4[i].vSort();
     }
-    ((K3D_RL_VObjA*)((char*)this + 0xC))->f2();
-    ((K3D_RL_VObjA*)((char*)this + 0x3A4))->f2();
-    if (FLD(unsigned long, this, 0x3D0) > 1) ((K3D_RL_VObjA*)((char*)this + 0x3C8))->f2();
-    if (FLD(unsigned long, this, 0x3E8) > 1) ((K3D_RL_VObjA*)((char*)this + 0x3E0))->f2();
-    if (FLD(unsigned long, this, 0x400) > 1) ((K3D_RL_VObjA*)((char*)this + 0x3F8))->f2();
+    m_ftb.vSort();
+    m_shadow.vSort();
+    if (m_list3C8.inst.count > 1) m_list3C8.vSort();
+    if (m_list3E0.inst.count > 1) m_list3E0.vSort();
+    if (m_list3F8.inst.count > 1) m_list3F8.vSort();
 }
 
 // K3D_SymmetryData::Process: when the symmetry data is active, the instance returned by fn_80264B04 is appended
@@ -586,16 +571,21 @@ extern float lbl_8054F07C;
 extern float lbl_8054D240;
 extern float lbl_8054F060;
 extern "C" void fn_8028511C(void* pool, void* inst);
-typedef void (*ShadowQueryFn)(void* self, void* a, void* b, float* out, void** ref);
-#define SHADOW_QUERY(X) ((ShadowQueryFn)(*(void***)((char*)(X) + 4))[7])
+// Shadow-query object: one data word, then the vptr at +4 (non-virtual base holding the leading word).
+struct K3D_ShadowBase { long w0; };
+struct K3D_ShadowSrc : K3D_ShadowBase {
+    virtual void f0(); virtual void f1(); virtual void f2(); virtual void f3(); virtual void f4();
+    virtual void f5(void* a, void* b, float* out, void** ref);
+};
 #define POOL_ADD(addr, inst) do { K3D_GraphicInstance* _g = (K3D_GraphicInstance*)(inst); \
     ((TOOvector<K3D_GraphicInstance*, unsigned long, 0>*)(addr))->x_Add(_g); } while (0)
-// NONMATCHING: 97% float compare/branch layout, 4 bytes short (logic verified)
+// NONMATCHING: 99.7% only the float register numbers of the three shadow-query compares differ (stack slots and code are the target's)
 extern "C" void fn_8028511C(void* pool, void* inst) {
     unsigned long flags = FLD(unsigned long, inst, 0x10);
     unsigned long idx = FLD(unsigned char, inst, 0xD2);
     char* p = (char*)pool;
     char* in = (char*)inst;
+    void* o60; float a5c; void* o58; float a54; void* o50; float a4c;
     if (flags & 0x2000) {
         if (flags & 0x10000000) {
             POOL_ADD(p + 0x410, in);
@@ -604,11 +594,9 @@ extern "C" void fn_8028511C(void* pool, void* inst) {
         if (FLD(unsigned long, inst, 0x128) == 0) {
             if (idx >= FLD(unsigned char, pool, 0x434)) return;
             if (FLD(unsigned long, inst, 0xE0) != 0 && !(flags & 8)) {
-                void* X = FLD(void*, FLD(void*, inst, 0xB8), 0x14);
-                float a5c;
-                void* o60;
+                K3D_ShadowSrc* X = FLD(K3D_ShadowSrc*, FLD(void*, inst, 0xB8), 0x14);
                 float f31 = lbl_8054F1D8;
-                SHADOW_QUERY(X)(X, in + 0x28, (char*)lbl_804C1A18 + 0x40, &a5c, &o60);
+                X->f5(in + 0x28, (char*)lbl_804C1A18 + 0x40, &a5c, &o60);
                 a5c = -a5c;
                 float f2 = FLD(float, inst, 0x20);
                 FLD(float, inst, 0xE4) = lbl_8054F060;
@@ -616,8 +604,8 @@ extern "C" void fn_8028511C(void* pool, void* inst) {
                 if (a5c > f2 - f1) {
                     unsigned long r30 = idx * 0x394;
                     FLD(float, inst, 0xE4) = (f2 - a5c) / f1;
-                    ((K3D_SymmetryData*)(in + 0x140))->Process((K3D_RenderList*)(p + 0x3A0 + r30), (K3D_VisualInstance*)inst);
-                    POOL_ADD(p + 0x3A0 + r30 + 4, in);
+                    ((K3D_SymmetryData*)(in + 0x140))->Process((K3D_RenderList*)(FLD(char*, pool, 0x3A0) + r30), (K3D_VisualInstance*)inst);
+                    POOL_ADD(FLD(char*, pool, 0x3A0) + r30 + 4, in);
                     return;
                 }
             } else {
@@ -630,11 +618,9 @@ extern "C" void fn_8028511C(void* pool, void* inst) {
         } else {
             if (idx >= FLD(unsigned char, pool, 0x434)) return;
             if (FLD(unsigned long, inst, 0xE0) != 0 && !(flags & 8)) {
-                void* X = FLD(void*, FLD(void*, inst, 0xB8), 0x14);
-                float a54;
-                void* o58;
+                K3D_ShadowSrc* X = FLD(K3D_ShadowSrc*, FLD(void*, inst, 0xB8), 0x14);
                 float f31 = lbl_8054F07C;
-                SHADOW_QUERY(X)(X, in + 0x28, (char*)lbl_804C1A18 + 0x40, &a54, &o58);
+                X->f5(in + 0x28, (char*)lbl_804C1A18 + 0x40, &a54, &o58);
                 a54 = -a54;
                 float f1 = FLD(float, inst, 0x20);
                 if (a54 > f1 - f1 / f31) {
@@ -654,11 +640,9 @@ tail:
     if (flags & 8) {
         if (idx >= FLD(unsigned char, pool, 0x434)) return;
         if (FLD(unsigned long, inst, 0xE0) != 0) {
-            void* X = FLD(void*, FLD(void*, inst, 0xB8), 0x14);
+            K3D_ShadowSrc* X = FLD(K3D_ShadowSrc*, FLD(void*, inst, 0xB8), 0x14);
             float f31 = FLD(float, inst, 0x20);
-            float a4c;
-            void* o50;
-            SHADOW_QUERY(X)(X, in + 0x28, (char*)lbl_804C1A18 + 0x40, &a4c, &o50);
+            X->f5(in + 0x28, (char*)lbl_804C1A18 + 0x40, &a4c, &o50);
             a4c = -a4c;
             FLD(float, inst, 0xE4) = lbl_8054F060;
             float f1 = f31 / lbl_8054D240;

@@ -264,6 +264,7 @@ void TRG::Profiler_UpdateMecanic(float dt) {
     if (skid->u3c == 0) return;
     char* r31 = (char*)fn_8006D108(p18, 1, 1);
     float t = dt / 0.016666668f;
+    MTH_tt_Vector3* spd;
     unsigned long* p = (unsigned long*)skid->p88;
     unsigned long* end = p + skid->u80;
     TRG_MechPt_* rec;
@@ -273,16 +274,19 @@ void TRG::Profiler_UpdateMecanic(float dt) {
     pw[2] = (float)fn_802B845C((double)(1.0f - skid->v30.z), (double)t);
     rec = (TRG_MechPt_*)skid->p8c;
     MTH_tt_Vector3 sp8;
+    spd = &sp8;
     for (; p < end; p++) {
         if (*p != 0) {
-            TRG_ProfPt_* pt = (TRG_ProfPt_*)skid->p74;
-            TRG_MechPt_* recEnd = rec + skid->u70;
+            TRG_MechPt_* recEnd;
+            TRG_ProfPt_* pt;
+            pt = (TRG_ProfPt_*)skid->p74;
+            recEnd = rec + skid->u70;
             while (rec < recEnd) {
                 if (skid->uE4 != 0) {
                     MTH_Matrix44Vec3Transform__FP14MTH_tt_Vector3PC15MTH_tt_Matrix44PC14MTH_tt_Vector3(
                         &sp8, (MTH_tt_Matrix44*)(r31 + 0x40), &pt->v30);
                 } else {
-                    TRG_M_VecCopyR(&sp8, &pt->v30);
+                    TRG_M_VecCopyR(spd, &pt->v30);
                 }
                 rec->vel.z = skid->f2c * dt + rec->vel.z;
                 MTH_Vec3AddScale__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3f(&rec->vel, &rec->vel, &sp8, dt);
@@ -301,14 +305,14 @@ void TRG::Profiler_UpdateMecanic(float dt) {
     }
 }
 
-// NONMATCHING: 97.8% loop local register allocation (logic verified)
 void TRG::Profiler_ComputeMeshState() {
     if (skid->u3c == 0) return;
+    unsigned long prev;
     unsigned long n = 0;
-    unsigned long* p = (unsigned long*)skid->p88;
     unsigned long sum = 0;
+    unsigned long* p = (unsigned long*)skid->p88;
     unsigned long* end = p + skid->u80;
-    unsigned long prev = end[-1];
+    prev = end[-1];
     for (; p < end; p++) {
         if (*p != 0) {
             *p = (sum << 1) | 1;
@@ -533,31 +537,29 @@ void TRG::Profiler_SendtoGenerator() {
     }
 }
 
-// NONMATCHING: 98.1% register allocation (logic verified)
 void TRG::Profiler_CopyVarsToEditProfils(unsigned long which) {
-    unsigned long i = 0;
-    unsigned long off = 0;
-    for (; i < skid->uE8; i++, off += 0x48) {
+    unsigned long i;
+    for (i = 0; i < skid->uE8; i++) {
         if (which <= 1) {
-            __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3((MTH_tt_Vector3*)((char*)skid->pF4 + off + 0x0c), &skid->vF8);
+            __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&skid->pF4[i].v0c, &skid->vF8);
         }
         if (which == 0 || which == 2) {
-            __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3((MTH_tt_Vector3*)((char*)skid->pF4 + off + 0x18), &skid->v104);
+            __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&skid->pF4[i].v18, &skid->v104);
         }
         if (which == 0 || which == 3) {
-            __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3((MTH_tt_Vector3*)((char*)skid->pF4 + off + 0x24), &skid->v110);
+            __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&skid->pF4[i].v24, &skid->v110);
         }
         if (which == 0 || which == 4) {
-            __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3((MTH_tt_Vector3*)((char*)skid->pF4 + off + 0x30), &skid->v11c);
+            __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&skid->pF4[i].v30, &skid->v11c);
         }
         if (which == 0 || which == 5) {
-            ((TRG_ProfPt_*)((char*)skid->pF4 + off))->f3c = skid->f128;
+            skid->pF4[i].f3c = skid->f128;
         }
         if (which == 0 || which == 6) {
-            ((TRG_ProfPt_*)((char*)skid->pF4 + off))->i40 = skid->i12c;
+            skid->pF4[i].i40 = skid->i12c;
         }
         if (which == 0 || which == 7) {
-            ((TRG_ProfPt_*)((char*)skid->pF4 + off))->i44 = skid->i130;
+            skid->pF4[i].i44 = skid->i130;
         }
     }
     Profiler_SendtoGenerator();
@@ -573,8 +575,8 @@ void OptCosSin_0_2pi(float angle, float* c, float* s);
 // Profiler_CreateCircleProfil(kind): n = max(u18, 4) points on a circle of radius skid+0x14, appended to the
 // edit profile when kind != 0 (the old points are kept in temporaries and copied back after the rebuild).
 void TRG::Profiler_CreateCircleProfil(unsigned long kind) {
-    char* oldRec = 0;
     char* oldPts = 0;
+    char* oldRec = 0;
     unsigned long n = 4;
     if (skid->u18 > 4) n = skid->u18;
     unsigned long oldN = skid->uE8;
@@ -666,8 +668,11 @@ void TRG::Profiler_CreateCircleProfil(unsigned long kind) {
     Profiler_SendtoGenerator();
 }
 
-// NONMATCHING: 98.7% constant-pointer register allocation (logic verified)
 // OptCosSin_0_2pi(angle, cos_out, sin_out): sin/cos on [0, 2*pi), paired-single minimax polynomials.
+// Hand-written paired-single assembly in the original (no compiler prologue, fixed registers), so it is a
+// whole-function asm here. Plain C equivalent for the PC port (a = angle folded to [0, pi/2] by quadrant):
+//   x2 = a*a; sin = a * (1 - lo.x*x2 + hi.x*x2*x2); cos = 1 - lo.y*x2 + hi.y*x2*x2;
+//   with the sign of (sin, cos) = (+,+) for x <= pi/2, (+,-) for x <= pi, (-,-) for x <= 3pi/2, (-,+) above.
 // Quadrant fold onto [0, pi/2]: sin x = x * (1 - 0.16605 x^2 + 0.00761 x^4), cos x = 1 - 0.4967 x^2 + 0.03705 x^4.
 static const float sOCS_PiPair[2] = {3.1415927f, 1.5707964f};   // (pi, pi/2)
 static const float sOCS_Hi[2] = {0.00761f, 0.03705f};
@@ -680,77 +685,70 @@ static const float sOCS_3HalfPi = 4.712389f;
 static const float sOCS_MOne = -1.0f;
 static const float sOCS_One = 1.0f;
 
-void OptCosSin_0_2pi(float angle, float* c, float* s) {
-    register float af = angle;
-    register double x, pr, one, lo, hi;
-    register const float* pa;
-    register const float* pb;
-    register const float* pc;
-    register float* pcos = c;
-    register float* psin = s;
-    asm {
-        ps_merge00 x, af, af
-        la pa, sOCS_PiPair
-        psq_l pr, 0(pa), 0, 0
-        la pb, sOCS_Hi
-        la pa, sOCS_Lo
-        psq_l hi, 0(pb), 0, 0
-        ps_cmpu0 cr0, x, pr
-        psq_l lo, 0(pa), 0, 0
-        lfs one, sOCS_One
-        bgt gt_pi
-        ps_cmpu1 cr1, x, pr
-        bgt cr1, gt_halfpi
-        ps_mul pr, x, x
-        ps_msub hi, hi, pr, lo
-        ps_madd pr, hi, pr, one
-        ps_mul hi, pr, x
-        ps_merge01 hi, hi, pr
-        b done
-    gt_halfpi:
-        lfs pr, sOCS_HalfPi
-        ps_sub x, x, pr
-        ps_sub x, pr, x
-        ps_mul pr, x, x
-        ps_msub hi, hi, pr, lo
-        la pc, sOCS_Sgn1
-        psq_l lo, 0(pc), 0, 0
-        ps_madd pr, hi, pr, one
-        ps_mul hi, pr, x
-        ps_merge01 hi, hi, pr
-        ps_mul hi, hi, lo
-        b done
-    gt_pi:
-        lfs pr, sOCS_3HalfPi
-        ps_cmpu0 cr0, x, pr
-        bgt gt_3halfpi
-        lfs pr, sOCS_Pi
-        ps_sub x, x, pr
-        ps_mul pr, x, x
-        ps_msub hi, hi, pr, lo
-        lfs lo, sOCS_MOne
-        ps_madd pr, hi, pr, one
-        ps_mul hi, pr, x
-        ps_merge01 hi, hi, pr
-        ps_mul hi, hi, lo
-        b done
-    gt_3halfpi:
-        ps_sub x, x, pr
-        lfs pr, sOCS_HalfPi
-        ps_sub x, pr, x
-        ps_mul pr, x, x
-        ps_msub hi, hi, pr, lo
-        la pc, sOCS_Sgn2
-        psq_l lo, 0(pc), 0, 0
-        ps_madd pr, hi, pr, one
-        ps_mul hi, pr, x
-        ps_merge01 hi, hi, pr
-        ps_mul hi, hi, lo
-    done:
-        ps_merge10 x, hi, hi
-        psq_st hi, 0(psin), 1, 0
-        psq_st x, 0(pcos), 1, 0
-    }
+asm void OptCosSin_0_2pi(float angle, float* c, float* s) {
+    nofralloc
+    la r5, sOCS_PiPair
+    ps_merge00 f0, f1, f1
+    psq_l f1, 0(r5), 0, 0
+    la r6, sOCS_Hi
+    la r5, sOCS_Lo
+    psq_l f4, 0(r6), 0, 0
+    ps_cmpu0 cr0, f0, f1
+    psq_l f3, 0(r5), 0, 0
+    lfs f2, sOCS_One
+    bgt gt_pi
+    ps_cmpu1 cr1, f0, f1
+    bgt cr1, gt_halfpi
+    ps_mul f1, f0, f0
+    ps_msub f4, f4, f1, f3
+    ps_madd f1, f4, f1, f2
+    ps_mul f4, f1, f0
+    ps_merge01 f4, f4, f1
+    b done
+gt_halfpi:
+    lfs f1, sOCS_HalfPi
+    la r7, sOCS_Sgn1
+    ps_sub f0, f0, f1
+    ps_sub f0, f1, f0
+    ps_mul f1, f0, f0
+    ps_msub f4, f4, f1, f3
+    psq_l f3, 0(r7), 0, 0
+    ps_madd f1, f4, f1, f2
+    ps_mul f4, f1, f0
+    ps_merge01 f4, f4, f1
+    ps_mul f4, f4, f3
+    b done
+gt_pi:
+    lfs f1, sOCS_3HalfPi
+    ps_cmpu0 cr0, f0, f1
+    bgt gt_3halfpi
+    lfs f1, sOCS_Pi
+    ps_sub f0, f0, f1
+    ps_mul f1, f0, f0
+    ps_msub f4, f4, f1, f3
+    lfs f3, sOCS_MOne
+    ps_madd f1, f4, f1, f2
+    ps_mul f4, f1, f0
+    ps_merge01 f4, f4, f1
+    ps_mul f4, f4, f3
+    b done
+gt_3halfpi:
+    ps_sub f0, f0, f1
+    lfs f1, sOCS_HalfPi
+    la r7, sOCS_Sgn2
+    ps_sub f0, f1, f0
+    ps_mul f1, f0, f0
+    ps_msub f4, f4, f1, f3
+    psq_l f3, 0(r7), 0, 0
+    ps_madd f1, f4, f1, f2
+    ps_mul f4, f1, f0
+    ps_merge01 f4, f4, f1
+    ps_mul f4, f4, f3
+done:
+    ps_merge10 f0, f4, f4
+    psq_st f4, 0(r4), 1, 0
+    psq_st f0, 0(r3), 1, 0
+    blr
 }
 
 extern "C" void fn_80015FD4(MTH_tt_Vector3* d, const MTH_tt_Vector3* s, float k);     // d = s * k
@@ -763,8 +761,8 @@ extern "C" void fn_80010CE0(MTH_tt_Vector3* d, const MTH_tt_Vector3* a, const MT
 void TRG::Profiler_CreateLineProfil(unsigned long kind) {
     unsigned long oldN = skid->uE8;
     unsigned long oldRing = skid->uEC;
-    char* tmpPts = 0;
     char* tmpRec = 0;
+    char* tmpPts = 0;
     unsigned long dRing;
     if (kind != 0 && oldN != 0) {
         unsigned long nn = 2;
@@ -887,25 +885,22 @@ void TRG::Profiler_CreateEditProfil() {
     }
 }
 
-// NONMATCHING: 98.1% register allocation and stack layout of the local vectors (logic verified)
 void TRG::Profiler_SetDefaultPoint(unsigned long first, unsigned long count) {
     if (count > skid->uE8) return;
-    MTH_tt_Vector3 a;
-    MTH_tt_Vector3 c;
     MTH_tt_Vector3 b;
+    MTH_tt_Vector3 c;
+    MTH_tt_Vector3 a;
     fn_80017540(&a, -0.0f, 0.0f, 0.0f);
     fn_80017540(&b, 0.0f, 0.0f, 0.0f);
     fn_80017540(&c, 0.0f, 0.0f, 0.0f);
-    unsigned long off;
-    unsigned long i = first;
-    off = i * 0x48;
-    for (; i < count; i++, off += 0x48) {
-        __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3((MTH_tt_Vector3*)((char*)skid->pF4 + off + 0x0c), &a);
-        ((TRG_ProfPt_*)((char*)skid->pF4 + off))->i40 = -1;
-        ((TRG_ProfPt_*)((char*)skid->pF4 + off))->i44 = -1;
-        ((TRG_ProfPt_*)((char*)skid->pF4 + off))->f3c = -1000.0f;
-        __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3((MTH_tt_Vector3*)((char*)skid->pF4 + off + 0x24), &b);
-        __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3((MTH_tt_Vector3*)((char*)skid->pF4 + off + 0x18), &c);
+    unsigned long i;
+    for (i = first; i < count; i++) {
+        __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&skid->pF4[i].v0c, &a);
+        skid->pF4[i].i40 = -1;
+        skid->pF4[i].i44 = -1;
+        skid->pF4[i].f3c = -1000.0f;
+        __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&skid->pF4[i].v24, &b);
+        __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&skid->pF4[i].v18, &c);
     }
 }
 
