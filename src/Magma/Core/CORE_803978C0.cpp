@@ -119,7 +119,7 @@ extern "C" void* fn_8039790C(void* self, long del) {
 }
 
 // message/string dispatch on the request kind (a2 = 1 or 0x15, else error log)
-// NONMATCHING: 90.6% stack layout of the locals and the unused byte copy (0x8/0xC) differ
+// NONMATCHING: 90.6% stack layout of the locals and the unused tag byte copy (0x8/0xC) differ; logic verified
 extern "C" void fn_803979A8(long a0, long a1, long a2, long a3, long a4) {
     char sC8[0x10];
     char s60[0x80];
@@ -217,7 +217,7 @@ static inline long MGM_Convert2(void* obj, long key, long unused) {
 // The query blocks of fn_80397C0C: the default global is read inside the branch that needs it
 #define MGM_QUERY_WORD(G) {     void* tmp[4];     void* out;     fn_80396190(tmp, a2, -1, lbl_8054EE20, 0);     ((void (*)(void*, void*, void*))(*(void***)temp)[14])(&out, temp, tmp);     long v;     if (out != 0) {         void* p = ((void* (*)(void*))(*(void***)out)[10])(out);         v = (p != 0) ? *(long*)p : G;         fn_803961F8(&out, -1);     } else {         fn_803961F8(&out, -1);         v = G;     }     fn_803961F8(tmp, -1);     return v; }
 #define MGM_QUERY_BYTE(G) {     void* tmp[4];     void* out;     fn_80396190(tmp, a2, -1, lbl_8054EE20, 0);     ((void (*)(void*, void*, void*))(*(void***)temp)[14])(&out, temp, tmp);     unsigned long v;     if (out != 0) {         unsigned char* p = (unsigned char*)((void* (*)(void*))(*(void***)out)[10])(out);         v = (p != 0) ? *p : G;         fn_803961F8(&out, -1);     } else {         fn_803961F8(&out, -1);         v = G;     }     fn_803961F8(tmp, -1);     return v & 0xFF; }
-// NONMATCHING: 92.2% case blocks in the original order and the jump-table grouping; register numbers of the query blocks and the reload of the out-pointer compare differ
+// NONMATCHING: 92.2% case blocks in the original order and the jump-table grouping; register numbers of the query blocks and the reload of the out-pointer compare differ; logic verified
 extern "C" long fn_80397C0C(void* a0, long a1, long a2, long a3) {
     char s388[0x80];
     char s308[0x80];

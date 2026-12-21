@@ -47,8 +47,8 @@ extern void (*lbl_8054DA1C)(void*);                  // Magma delete hook (calle
 extern void* (*lbl_8054DA18)(unsigned long, long);   // Magma new hook
 extern char lbl_8049C548[];
 extern float lbl_805511D0;
-struct Consts { double unk0; double unk8; };
-extern Consts lbl_80448FA0;                          // table constants (1.0 and 2*pi-like)
+struct Consts { double unk0; double unk8; };   // {1.0, (double)(float)(pi/2)}
+extern Consts lbl_80448FA0;                          // table constants
 
 extern "C" {
 void fn_803E9FFC(void*, unsigned long value);
@@ -143,10 +143,10 @@ extern "C" void fn_803E4D48(void* self) {
     fn_803E4D50(self, 300);
 }
 
-// NONMATCHING: 92.0% the 8x unrolled loops and the paired-single FPR saves differ; the int-to-double constant is an anonymous label
-// 0x803E4D50: builds the six float tables of n+1 entries (0xC..0x20): i/n, (i/n)^2, sqrt(i/n), sin(i*2pi/n),
-// sqrt(1-(i/n-1)^2) and 1 - table[n-i-1]. Writes n into +4 first.
-// NONMATCHING: the paired-single register saves at the end and the unrolled loop shapes are not reproduced.
+// 0x803E4D50: builds the six float tables of n entries (pointers at 0xC..0x20), i = 0..n-1: i/n, (i/n)^2,
+// sqrt(i/n), sin(i*(pi/2)/n), sqrt(1-(i/n-1)^2) and 1 - table4[n-i-1]. Writes n into +4 first.
+// NONMATCHING: 92.0% the original does not fuse multiply-add here (fmul + fsub where ours has fmsub/fnmsub,
+// as with fp_contract off), which changes table 4 by rounding only; logic verified
 extern "C" void fn_803E4D50(void* self, unsigned long n) {
     struct Tabs { void* vt; unsigned long n; long pad; float* t[6]; };
     Tabs* s = (Tabs*)self;
@@ -171,7 +171,7 @@ extern "C" void fn_803E4D50(void* self, unsigned long n) {
         double d = (double)i * f29c - one;
         s->t[4][i] = (float)sqrt(one - d * d);
     }
-    for (unsigned long i = 0; i < n; i++) s->t[5][i] = lbl_805511D0 - s->t[4][n - i - 1];
+    for (unsigned long i = 0; i < n; i++) s->t[5][i] = 1.0f - s->t[4][n - i - 1];
 }
 
 // 0x803E5504: sets the vtable only

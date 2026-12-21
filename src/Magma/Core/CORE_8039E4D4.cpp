@@ -434,7 +434,7 @@ extern "C" void* fn_8039EE38(void* self, long del) {
     return self;
 }
 
-// NONMATCHING: 91.3% register and stack layout of the locals and initialisers (the logic of every branch is verified)
+// NONMATCHING: 91.3% register and stack layout of the locals and initialisers; logic verified
 // 0x8039EE98: sends the "Target / Command / Int Param / Float Param" record to the ViD callback; when the
 // callback reports a wide-string value (not 0 or 1) it is copied into a string, and a 0x10-byte record
 // {string, 0x15, -1, 1} is passed with the object of the lookup to its virtual slot 0x34. Returns 1.
@@ -473,7 +473,7 @@ extern "C" long fn_8039EE98(void** self) {
     if (p18 != 0) {
         long r31 = msg[0];
         if (r31 != 1 && r31 != 0) {
-            char s68[0xc], s80[0xc], s10[0x10];
+            char s68[0xc], s80[0x14], s10[0x10];
             unsigned long len;
             volatile unsigned char b8;   // uninitialised read (the asm loads a stack byte that is never written)
             unsigned char tag;

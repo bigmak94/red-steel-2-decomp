@@ -55,9 +55,9 @@ extern "C" void fn_8039A6DC(const Rep* s, char** data, unsigned long* size);
 extern "C" void fn_8039A9B8(const Rep* s, unsigned short** data, unsigned long* size);
 // NONMATCHING: 96.5% argument order of the error call; stack slot placement
 extern "C" void fn_8039A55C(Rep* self, unsigned long res);
-// NONMATCHING: 93.4% stack slot placement; size of the rounding path
+// NONMATCHING: 95.3% the byte count is not shared with the terminator store; store order; logic verified
 extern "C" void fn_8039A828(Rep* self, unsigned long res);
-// NONMATCHING: 85.6% in-place branch register allocation; tag temporaries
+// NONMATCHING: 94.2% register allocation, store order of the long-string header; logic verified
 extern "C" Rep* fn_8039A9F0(Rep* self, unsigned long pos, unsigned long n1, const unsigned short* j1, const unsigned short* j2, Tag tag);
 
 static inline Rep* AppendRange(Rep* self, unsigned long pos, char* first, char* last) {
@@ -183,28 +183,34 @@ extern "C" Rep* fn_8039AEE8(Rep* self, const Rep* a, const Rep* b) {
 }
 #pragma pop
 
-// NONMATCHING: 88.7% min() temporaries and stack slot placement
+// NONMATCHING: 95.8% the final (c == 0 / 1) select is branchless here; logic verified
 extern "C" int fn_8039ADDC(const Rep* a, const Rep* b) {
     unsigned long nb = fn_8039B080(b);
     unsigned long na = fn_8039B080(a);
     int r = (na == nb);
     if (r) {
+        char* da;
+        unsigned long sa2;
+        unsigned long nt;
+        unsigned long t2;
+        unsigned long sbt;
+        unsigned long sa;
         unsigned long sb;
         char* db;
         fn_8039A6DC(b, &db, &sb);
-        unsigned long sbt = sb;
-        unsigned long sa = fn_8039B080(a);
-        unsigned long sa2;
-        char* da;
+        sbt = sb;
+        const char* d2 = db;
+        sa = fn_8039B080(a);
         fn_8039A6DC(a, &da, &sa2);
-        unsigned long t2 = sa2;
-        unsigned long n = __min_ref(sa, t2);
-        unsigned long nt = n;
-        int c = memcmp(da, db, __min_ref(sbt, nt));
+        t2 = sa2;
+        nt = __min_ref(t2, sa);
+        int c = memcmp(da, d2, __min_ref(nt, sbt));
         if (c == 0) {
             if (nt < sbt) {
                 c = -1;
-            } else if (nt != sbt) {
+            } else if (nt == sbt) {
+                c = 0;
+            } else {
                 c = 1;
             }
         }
@@ -294,8 +300,9 @@ extern "C" void fn_8039A828(Rep* self, unsigned long res_arg) {
             now_long = 1;
             p = was_long ? (unsigned short*)self->w2 : (unsigned short*)((char*)self + 2);
         }
-        memmove(new_data, p, sz * 2);
-        new_data[sz] = 0;
+        long bytes = (long)(sz * 2) / 2 * 2;
+        memmove(new_data, p, bytes);
+        *(unsigned short*)((char*)new_data + bytes) = 0;
         if (was_long) {
             lbl_8054DA1C(p);
         }
@@ -341,7 +348,7 @@ extern "C" Rep* fn_8039A9F0(Rep* self, unsigned long pos, unsigned long n1, cons
         abort();
     }
     unsigned long rem = sz - pos;
-    unsigned long rlen = (rem < n1) ? rem : n1;
+    unsigned long rlen = __min_ref(n1, rem);
     unsigned long n2 = j2 - j1;
     if (n2 > 0x7FFFFFFE || sz - rlen > 0x7FFFFFFE - n2) {
         fprintf(__files + 0xa0, lbl_8044880C);
@@ -379,10 +386,8 @@ extern "C" Rep* fn_8039A9F0(Rep* self, unsigned long pos, unsigned long n1, cons
             unsigned long tsz = fn_8039B060(&tmp);
             Tag t;
             fn_8039A9F0(&tmp, 0, tsz, j1, j2, t);
-            unsigned short* t1;
             unsigned long junk;
-            fn_8039A9B8(&tmp, &t1, &junk);
-            j1 = t1;
+            fn_8039A9B8(&tmp, (unsigned short**)&j1, &junk);
         }
         if (tail != 0) {
             fn_802B1A00(p + pos + n2, p + pos + rlen, tail);
@@ -399,28 +404,34 @@ extern "C" Rep* fn_8039A9F0(Rep* self, unsigned long pos, unsigned long n1, cons
     return self;
 }
 
-// NONMATCHING: 88.7% min() temporaries and stack slot placement
+// NONMATCHING: 95.8% the final (c == 0 / 1) select is branchless here; logic verified
 extern "C" int fn_8039ACD0(const Rep* a, const Rep* b) {
     unsigned long nb = fn_8039B060(b);
     unsigned long na = fn_8039B060(a);
     int r = (na == nb);
     if (r) {
+        unsigned short* da;
+        unsigned long sa2;
+        unsigned long nt;
+        unsigned long t2;
+        unsigned long sbt;
+        unsigned long sa;
         unsigned long sb;
         unsigned short* db;
         fn_8039A9B8(b, &db, &sb);
-        unsigned long sbt = sb;
-        unsigned long sa = fn_8039B060(a);
-        unsigned long sa2;
-        unsigned short* da;
+        sbt = sb;
+        const unsigned short* d2 = db;
+        sa = fn_8039B060(a);
         fn_8039A9B8(a, &da, &sa2);
-        unsigned long t2 = sa2;
-        unsigned long n = __min_ref(sa, t2);
-        unsigned long nt = n;
-        int c = fn_802B1A30(da, db, __min_ref(sbt, nt));
+        t2 = sa2;
+        nt = __min_ref(t2, sa);
+        int c = fn_802B1A30(da, d2, __min_ref(nt, sbt));
         if (c == 0) {
             if (nt < sbt) {
                 c = -1;
-            } else if (nt != sbt) {
+            } else if (nt == sbt) {
+                c = 0;
+            } else {
                 c = 1;
             }
         }
@@ -429,21 +440,21 @@ extern "C" int fn_8039ACD0(const Rep* a, const Rep* b) {
     return r;
 }
 
-// NONMATCHING: 96.1% stack slot placement of the operands
+// NONMATCHING: 98.6% stack slot placement of the two tag bytes; logic verified
 extern "C" Rep* fn_8039AFA0(Rep* self, const Rep* a, const Rep* b) {
     fn_8039A7A4(self);
     unsigned long sa;
-    unsigned short* da;
-    fn_8039A9B8(a, &da, &sa);
     unsigned long sb;
+    unsigned short* da;
     unsigned short* db;
+    fn_8039A9B8(a, &da, &sa);
     fn_8039A9B8(b, &db, &sb);
     fn_8039A828(self, sa + sb);
     unsigned long sa2 = sa;
     unsigned short* db2 = db;
     unsigned long sb2 = sb;
     Tag t1;
-    fn_8039A9F0(self, 0, 0, da, da + sa2, t1);
+    self = fn_8039A9F0(self, 0, 0, da, da + sa2, t1);
     Tag t2;
     return fn_8039A9F0(self, sa2, 0, db2, db2 + sb2, t2);
 }
