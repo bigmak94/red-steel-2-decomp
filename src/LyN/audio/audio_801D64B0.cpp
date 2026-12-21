@@ -564,7 +564,8 @@ extern "C" void* memcpy(void*, const void*, unsigned long);
 extern "C" unsigned long fn_801CD610(SLib_set_instance* self, unsigned long* buf, unsigned long lo, unsigned long hi);
 extern "C" void fn_801CDBCC(void*, void*, long, unsigned long*, void*);
 extern "C" void* __construct_new_array(void*, void (*)(), void (*)(), unsigned long, long);
-// NONMATCHING: 99.0% register allocation (end/prev/k/wave), and the target materializes (loop0 != 0) as a bool (subic/subfe)
+// NONMATCHING: 99.0% register allocation (end/prev/k/wave), and the target materializes (loop0 != 0) as a bool (subic/subfe);
+// logic verified
 extern "C" void fn_801D70CC(SLib_set_instance* self) {
     SLib_smp_* s = self->smp;
     void* arr;

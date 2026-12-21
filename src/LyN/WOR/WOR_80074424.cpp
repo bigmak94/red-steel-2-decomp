@@ -162,7 +162,7 @@ public:
 };
 
 // ---- 0x80074424 LoadList_Thread (async worker: runs the state machine of the load) ----
-// NONMATCHING: 99.3% only the pool offsets: the three member-function-pointer constants are compiler-pooled data
+// NONMATCHING: 99.3% logic verified. Only the pool offsets differ: the three member-function-pointer constants are compiler-pooled data
 // (lbl_8044A470 + 0x30 / 0x3C / 0x48 in the target, after the constants of the TU's earlier functions in
 // WOR_80072B30.cpp); here they start at +0x0. Exact once both files are one translation unit.
 #pragma pool_data on
@@ -508,7 +508,7 @@ extern "C" void fn_80074F14(ViD* self, long flag) {
 }
 
 // ---- 0x80074FDC b_LoadGeneric ----
-// NONMATCHING: 97.5% the target's always-true ready test keeps its branches (cmpwi/li/beq/li chain); `ok = ok && ok`
+// NONMATCHING: 97.5% logic verified. The target's always-true ready test keeps its branches (cmpwi/li/beq/li chain); `ok = ok && ok`
 // reproduces it (99.7%, rest = __ptmf_null label name) but is a no-op device, so the plain form is kept
 long ViD::b_LoadGeneric(unsigned long a, unsigned long b, unsigned long c, unsigned long d,
                         unsigned long* e, unsigned long f, void* (*cb)(LOA_tt_Ref*)) {

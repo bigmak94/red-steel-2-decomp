@@ -255,6 +255,7 @@ extern "C" void fn_80130D2C(TRG* t) {
 // 20-byte head (p220 = skid; a98 = 0; `b` to the next instruction) and the body at 0x80130DC8 (called directly from
 // ViD_8012FCCC.cpp as fn_80130DC8). Compiled as two functions both halves are byte-exact; merged here they differ
 // only by the `b` and the zero register of the head (li r0) vs the body (li r5).
+#ifndef RS2_NATIVE
 extern "C" void fn_80130DB4(TRG* t) {
     t->p220 = t->skid;
     t->skid->a98 = 0;
@@ -279,6 +280,38 @@ extern "C" void fn_80130DB4(TRG* t) {
     }
     t->skid->a98 = 1;
 }
+#else
+// Same code split as the two functions the binary really holds: the body is called directly by the
+// ViD_8012FCCC.cpp natives (no reset of a98, so it does nothing on an already cleared trail).
+extern "C" void fn_80130DC8(TRG* t) {
+    if (t->skid->a98 != 0) return;
+    t->skid->f2c = 0.0f;
+    t->skid->a30 = (unsigned long)-1;
+    t->skid->a44 = (unsigned long)-1;
+    t->skid->a48 = 0;
+    t->skid->a38 = 0;
+    t->skid->a3c = 0;
+    t->skid->a80 = 0;
+    t->skid->a04 = (unsigned long)-1;
+    if (t->skid->a34 == 0) return;
+    if (t->skid->links == 0) return;
+    for (unsigned long i = 0; i < t->skid->a34; i++) {
+        TRG_tt_Skid_Link_* L = &t->skid->links[i];
+        L->a3c &= ~0x8UL;
+        L->f40 = 0.0f;
+        L->a48 = 0;
+        L->a4c = 0;
+        L->f50 = 0.0f;
+    }
+    t->skid->a98 = 1;
+}
+
+extern "C" void fn_80130DB4(TRG* t) {
+    t->p220 = t->skid;
+    t->skid->a98 = 0;
+    fn_80130DC8(t);
+}
+#endif
 
 // Initial values of a new trail (R4 hint: TRG::Skidmarks_SetDefault).
 extern "C" void fn_80130E90(TRG* t) {

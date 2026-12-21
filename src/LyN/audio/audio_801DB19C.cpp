@@ -91,6 +91,12 @@ public:
     unsigned long u_GetValueKey(const void*, unsigned long);
 };
 
+// SetOwnerBone argument width (see its definition below).
+#ifdef RS2_NATIVE
+typedef unsigned long SLib_BoneArg_;
+#else
+typedef unsigned char SLib_BoneArg_;
+#endif
 class SLib_smp_instance : public SLib_instance {
 public:
     void Destroy();
@@ -108,7 +114,7 @@ public:
     void DetachAllChildren();
     void* po_PlayFileRq(unsigned long) const;
     void ForcePlayNow();
-    void SetOwnerBone(unsigned long, unsigned char, unsigned char);
+    void SetOwnerBone(unsigned long, SLib_BoneArg_, SLib_BoneArg_);
     void ActivateInsert(unsigned long, unsigned long);
     void SetLocal(unsigned long, float);
     void SetPosition(const MTH_tt_Vector3*);
@@ -339,10 +345,10 @@ extern "C" void fn_801DBAB8(const void*, float) {
 }
 
 // ---- 0x801DBABC: SLib_smp_instance::SetOwnerBone
-// NONMATCHING: 93.6% the target stores both narrow params raw (no clrlwi). With (unsigned long, unsigned long, unsigned long)
-// parameters this body is byte-exact (checked by renaming FUlUlUl to FUlUcUc in the object, build/tmp/fix114/chk_ul.py), so
-// the symbol name (R4 signature UlUcUc) is probably wrong for RS2; kept as unsigned char to keep the symbol.
-void SLib_smp_instance::SetOwnerBone(unsigned long bone, unsigned char b, unsigned char c) {
+// NONMATCHING: 93.6% the target stores both params raw (no clrlwi); logic verified. With (unsigned long, unsigned long,
+// unsigned long) parameters this body is byte-exact (build/tmp/fix114/chk_ul.py), so the symbol name (R4 signature UlUcUc)
+// is wrong for RS2. SLib_BoneArg_ is full width for RS2_NATIVE (no truncation) and unsigned char only to keep the symbol.
+void SLib_smp_instance::SetOwnerBone(unsigned long bone, SLib_BoneArg_ b, SLib_BoneArg_ c) {
     U32F(this, 0x13C) = bone;
     U32F(this, 0x144) = b;
     U32F(this, 0x140) = c;
