@@ -255,7 +255,7 @@ void K3D_ShadowInstance::ReleaseTexture() {
     }
 }
 
-// NONMATCHING: 99.1% only the float register numbering of the extent add differs (asm block with fixed f0/f1/f4; compiler-allocated registers give 98.5%)
+// NONMATCHING: 99.1% only the float register numbering of the extent add differs (asm block with fixed f0/f1/f4; compiler-allocated registers give 98.5%); logic verified
 // 0x80265E0C
 void K3D_ShadowInstance::SetBox(BV_OOBox* b) {
     if ((BV_OOBox*)bv != b) {

@@ -117,24 +117,19 @@ long K3D_UVModifier_TileAnimationFixedDT::Update(float dt, unsigned long ul) {
     return 0;
 }
 
-// NONMATCHING: 96.3% FPR allocation: target holds 0.0f in f0, value f1, int-to-float magic in f4 (ours: zero f4, value f0, magic f1); same instructions and store order
+// NONMATCHING: 98.5% FPR numbering of the int-to-float values only; logic verified
 void K3D_UVModifier_TileAnimationFixedDT::Reinit() {
-    float sv;
-    float su;
-    float one;
-    float zero;
-    zero = 0.0f;
-    one = 1.0f;
-    mtx[3] = zero;
+    float one = 1.0f;
+    float su = one / (float)cols;
+    float sv = one / (float)rows;
+    mtx[3] = 0.0f;
     mtx[7] = one;
-    mtx[1] = zero;
-    mtx[2] = zero;
-    su = one / (float)cols;
+    mtx[1] = 0.0f;
+    mtx[2] = 0.0f;
     stepU = su;
     mtx[0] = su;
-    sv = one / (float)rows;
-    mtx[4] = zero;
-    mtx[6] = zero;
+    mtx[4] = 0.0f;
+    mtx[6] = 0.0f;
     countdown = period;
     stepV = sv;
     mtx[5] = sv;
