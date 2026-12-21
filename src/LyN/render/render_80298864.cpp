@@ -655,7 +655,8 @@ extern unsigned long lbl_8054E1D4;
 #define U16AT(p, o) (*(unsigned short*)((char*)(p) + (o)))
 #define U8AT(p, o) (*(unsigned char*)((char*)(p) + (o)))
 
-// NONMATCHING: 99.0% branch layout of the two XFB-swap ternaries (target keeps an empty then-branch + b) and one saved register; logic checked block by block
+// NONMATCHING: 99.0% branch layout of the two XFB-swap ternaries (target keeps an empty then-branch + b) and one saved register; logic verified
+// The XFB copy (GXCopyDisp) and the buffer swap after it only happen when lbl_8054D284 is set.
 extern "C" void fn_802988C8(K3D_S* self) {
     if (self->pendingClears != 0) {
         self->vslot7(0x10, 0);
@@ -737,11 +738,11 @@ extern "C" void fn_802988C8(K3D_S* self) {
         if (++lbl_8054D280 > 0xBFFF) {
             lbl_8054D280 = 0;
         }
-    }
-    GXCopyDisp((char*)lbl_8054E1E0 + 0x500 * U32AT(self, 0x87C), 1);
-    fn_8033C330();
-    if (lbl_8054E1DC != 0) {
-        lbl_8054E1E0 = (lbl_8054E1E0 == lbl_8054E1D8) ? lbl_8054E1DC : lbl_8054E1D8;
+        GXCopyDisp((char*)lbl_8054E1E0 + 0x500 * U32AT(self, 0x87C), 1);
+        fn_8033C330();
+        if (lbl_8054E1DC != 0) {
+            lbl_8054E1E0 = (lbl_8054E1E0 == lbl_8054E1D8) ? lbl_8054E1DC : lbl_8054E1D8;
+        }
     }
     self->frameCount = self->frameCount + 1;
     unsigned short m = lbl_8054D27A;
