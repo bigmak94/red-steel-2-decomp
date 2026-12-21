@@ -8,6 +8,7 @@ typedef unsigned char u8;
 struct VB { void** data; unsigned long size; unsigned long cap; };
 struct Pair { void* a; void* b; };
 struct L28 { char pad[0x15]; u8 flag; char rest[2]; };
+struct Collector { void* vptr; VB items; void* out; };   // 0x14 bytes (fn_803A6344 writes the word at +0x10)
 
 // virtual interface used through pointers (slot 3 = deleting dtor, slot 8 = id getter, slot 20 = item callback)
 struct WObj {
@@ -92,52 +93,57 @@ extern "C" void fn_803A6C2C(char* self, void* val) {
     }
 }
 
-// 0x803A6C94: rebuild the item list: each item of the pointer vector at +4 is re-added to a tree at +0x1C or +0x10
-// NONMATCHING: 84.9% not analysed further (rebuild loop, register/order differences)
+// 0x803A6C94: closes the pending group: the items of the pointer vector at +4 become a new vector `group` (each item goes
+// through a collector / walker pair built on the stack), the "pending" bit 0x40 of every item is cleared, the group is stored in
+// the map at +0x1C (a5 != 0, key = word +8 of the first item) or at +0x10 (key a4), and the pending vector is emptied
+// NONMATCHING: 95.3% stmw instead of _savegpr, two registers swapped (item iterator / &one), flag cleared with a mask (the
+// original has a bit-field; the mask is independent of the compiler's bit order); logic verified
+struct ItemA6C94 { char p0[8]; unsigned long id; unsigned long w0c; char p10[8]; u8 flags; };   // flags: 0x40 = pending
+struct ItemIter {
+    void** p;
+    ItemIter(void** q) : p(q) {}
+    bool operator!=(const ItemIter& o) const { return p != o.p; }
+    void* operator*() { return *p; }
+    ItemIter& operator++() { ++p; return *this; }
+};
 extern "C" void fn_803A6C94(char* self, unsigned long a4, unsigned long a5) {
-    unsigned long local8 = a4;
-    unsigned long local10;
-    void* local14;
-    u8 local0c;
-    VB local18;
-    L28 local28;
-    char local40[0x10];
-    u8 zero = 0;
-    void* node = lbl_8054DA18(12, 0);
-    if (node) fn_803A1D40(node);
+    VB* group = (VB*)lbl_8054DA18(sizeof(VB), 0);
+    if (group) fn_803A1D40(group);
     VB* v = (VB*)(self + 4);
-    for (void** c = (void**)v->data; c != (void**)v->data + v->size; c++) {
-        local14 = *c;
-        unsigned long r29 = ((unsigned long*)local14)[3];
-        unsigned long r28 = ((unsigned long*)local14)[2];
-        fn_803A6344(local40, node);
-        fn_8041513C(&local28, local40);
-        local28.flag = (((u8*)local14)[0x18] >> 5) & 1;
-        fn_803A1D40(&local18);
-        if (local18.size < local18.cap) {
-            local18.size = local18.size + 1;
-            local18.data[local18.size - 1] = local14;
+    for (ItemIter i(v->data); i != ItemIter(v->data + v->size); ++i) {
+        Collector collector;
+        L28 walker;
+        VB one;
+        void* item = *i;
+        unsigned long w0c = ((ItemA6C94*)item)->w0c;
+        unsigned long id = ((ItemA6C94*)item)->id;
+        fn_803A6344(&collector, group);
+        fn_8041513C(&walker, &collector);
+        walker.flag = (((ItemA6C94*)item)->flags >> 5) & 1;
+        fn_803A1D40(&one);
+        if (one.size < one.cap) {
+            one.size = one.size + 1;
+            one.data[one.size - 1] = item;
         } else {
-            local0c = 0;
-            fn_803A0C0C(&local18, &local14, &local0c);
+            u8 tag = 0;
+            fn_803A0C0C(&one, &item, &tag);
         }
-        fn_804151EC(&local28, r29, r28, &local18);
-        if (&local18) { if (&local18) { if (&local18) { if (&local18) fn_803A0DE0(&local18, 0); } } }
-        fn_80415168(&local28, -1);
-        fn_803A6394(local40, -1);
+        fn_804151EC(&walker, w0c, id, &one);
+        VB* po = &one;
+        if (po) { if (po) { if (po) { if (po) { if (po) fn_803A0DE0(po, 0); } } } }
+        fn_80415168(&walker, -1);
+        fn_803A6394(&collector, -1);
     }
-    for (void** c = (void**)v->data; c != (void**)v->data + v->size; c++) {
-        ((u8*)*c)[0x18] = (((u8*)*c)[0x18] & 0xBF) | (zero << 6);
+    for (void** c = v->data; c != v->data + v->size; c++) {
+        ((ItemA6C94*)*c)->flags &= 0xBF;
     }
     if (a5) {
-        local10 = ((unsigned long*)((void**)v->data)[0])[2];
-        void* slot = fn_803A6E64(self + 0x1c, &local10);
-        ((void**)slot)[1] = node;
+        unsigned long key = ((ItemA6C94*)v->data[0])->id;
+        ((void**)fn_803A6E64(self + 0x1c, &key))[1] = group;
     } else {
-        void* slot = fn_803A6E64(self + 0x10, &local8);
-        ((void**)slot)[1] = node;
+        ((void**)fn_803A6E64(self + 0x10, &a4))[1] = group;
     }
-    v->size = 0;
+    { long t = v->size; v->size = t - v->size; }
 }
 
 // 0x803A6E64: map insert-or-find returning the value slot (node + 0xC)
@@ -394,3 +400,24 @@ extern "C" void fn_803A763C(void** it) {
     }
 }
 #pragma pop
+
+// ---- 0x803A7690: std::map subtree erase (the pair value has no destructor to run) ----------------------------------------
+// Same function as fn_803B9374 (WIDGET_803B917C.cpp): the compiler inlines the recursion four levels deep and runs out of its
+// inline budget one step earlier at each deeper level, so the deepest levels show the raw helper calls. The helpers belong to
+// the next address range (strong copies in WIDGET_803A7E58.cpp); these inline (weak) copies must come BEFORE the erase function.
+// NONMATCHING: 99.4% only stmw/lmw instead of _savegpr_26/_restgpr_26; logic verified
+struct TreeNode { TreeNode* left; TreeNode* right; unsigned long parent; Pair value; };
+extern "C" inline void fn_803A7E58(void*) {}                              // empty allocator hook
+extern "C" inline void* fn_803A7E5C(void* t) { return t; }                // value allocator (at offset 0)
+extern "C" inline void fn_803A7E60(void* a, void* p, long) { fn_803A7E58(a); lbl_8054DA1C(p); }   // node deallocate
+extern "C" inline void* fn_803A7E70(void* t) { return (char*)t + 4; }     // node allocator
+extern "C" inline void fn_803A7E78(void*, Pair*) {}                       // destroy the value: nothing to do
+extern "C" inline void* fn_803A7E7C(void* t) { return fn_803A7E5C(t); }
+
+extern "C" void fn_803A7690(void* tree, void* nodev) {
+    TreeNode* node = (TreeNode*)nodev;
+    if (node->left) fn_803A7690(tree, node->left);
+    if (node->right) fn_803A7690(tree, node->right);
+    fn_803A7E78(fn_803A7E7C(tree), &node->value);
+    fn_803A7E60(fn_803A7E70(tree), node, 1);
+}

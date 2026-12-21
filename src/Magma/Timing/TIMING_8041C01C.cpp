@@ -366,141 +366,158 @@ extern "C" void fn_8041CEDC(Timing* self, Sub* sub, Node* node, Ctx* out) {
     else fn_8041CFE4(self, sub, &L, out);
 }
 
-// 0x8041CFE4: tile a rectangle with a sub-object
-// NONMATCHING: 85% target has extra self-copies of L.x0/L.x1 after the quad draw; h extended in the inner block
+// 0x8041CFE4: tile a rectangle with a sub-object (columns left to right, each one top to bottom; the last ones are cut)
+// NONMATCHING: 96.4% stmw instead of _savegpr, two registers swapped (y1 - y0 / its short copy h); logic verified
+static inline void MoveRect(Rect& r, short dx, short dy) {
+    r.x0 = (short)(r.x0 + dx);
+    r.x1 = (short)(r.x1 + dx);
+    r.y0 = (short)(r.y0 + dy);
+    r.y1 = (short)(r.y1 + dy);
+}
 extern "C" void fn_8041CFE4(Timing* self, Sub* sub, Rect* rect, Ctx* out) {
+    short w;
     short x0 = rect->x0;
     short y0 = rect->y0;
     Pt p = fn_8041D9E8(self, sub, out);
     short x1 = (short)(x0 + p.x);
-    if (x1 > rect->x1) x1 = rect->x1;
     short y1 = (short)(y0 + p.y);
+    if (x1 > rect->x1) x1 = rect->x1;
     if (y1 > rect->y1) y1 = rect->y1;
     Rect L;
     L.x0 = x0; L.x1 = x1; L.y0 = y0; L.y1 = y1;
-    if (x0 >= rect->x1) return;
-    short w = (short)(x1 - x0);
-    long h = y1 - y0;
     while (L.x0 < rect->x1) {
         if (L.x1 > rect->x1) L.x1 = rect->x1;
-        if (L.y0 < rect->y1) {
-            short hs = (short)h;
-            while (L.y0 < rect->y1) {
-                if (L.y1 > rect->y1) L.y1 = rect->y1;
-                fn_8041D164(self, sub, &L, 0, out);
-                L.y0 = (short)(L.y0 + hs);
-                L.y1 = (short)(L.y1 + hs);
-            }
+        while (L.y0 < rect->y1) {
+            if (L.y1 > rect->y1) L.y1 = rect->y1;
+            fn_8041D164(self, sub, &L, 0, out);
+            short h = y1 - y0;
+            MoveRect(L, 0, h);
         }
-        L.x0 = (short)(L.x0 + w);
-        L.x1 = (short)(L.x1 + w);
-        L.y0 = y0;
-        L.y1 = y1;
+        w = x1 - x0;
+        MoveRect(L, w, 0);
+        L.y0 = (short)y0;
+        L.y1 = (short)y1;
     }
 }
 
-// 0x8041D164: draw one quad of a sub-object through the GX layer
-// NONMATCHING: 61% large GX function: 9 saved FPRs instead of 8, register allocation, colour block order
+// 0x8041D164: draw one textured quad of a sub-object (rect in pixels; mode 0 = natural size, the texture is cropped when the
+// rect is smaller than the image; mode 1 = the whole image is stretched over the rect)
+struct Rgba { unsigned char c[4]; };
+struct RState {                                 // lbl_8054EB28 (render state: colour stack, layer stack, depths)
+    char p0[0xA4];
+    unsigned char nCol; char pA5[3]; Rgba col[12];              // 0xA4 top index, 0xA8 colours
+    unsigned char nLayer; char pD9[3]; long layer[24];          // 0xD8 top index, 0xDC layers (size to 0x13C not checked)
+    float z01, z2;                                              // 0x13C depth of layers 0 and 1, 0x140 of the others
+};
+static inline RState* RS() { return (RState*)lbl_8054EB28; }
+static inline Gx* GetGx() { return lbl_8054ECE0; }
+struct Uv { float u, v; };
+static inline void SwapUv(Uv& a, Uv& b) { Uv t; t = a; a = b; b = t; }
+static inline float LerpUv(float a, float b, float t) { float d = t * (b - a); return a + d; }
 extern "C" void fn_8041D164(Timing* self, Sub* sub, Rect* rect, long mode, Ctx* out) {
     Pt p = fn_8041D9E8(self, sub, out);
     short py = p.y;
+    float z;
     lbl_8054EB38->v3();
-    lbl_8054EB38->v5((float)rect->x0, (float)rect->y0, lbl_80551490[0]);
+    lbl_8054EB38->v5((float)rect->x0, (float)rect->y0, 0.0f);
     lbl_8054ECE0->v5();
-    long b104 = fn_8041B104(sub);
-    long b0e8 = fn_8041B0E8(sub);
-    lbl_8054ECE0->v3(b0e8, b104);
+    GetGx()->v3(fn_8041B0E8(sub), fn_8041B104(sub));
     lbl_8054ECE0->v4(2, 2);
-    unsigned long tv = *(unsigned long*)(lbl_8054EB28 + 0xDC + lbl_8054EB28[0xD8] * 4);
-    lbl_8054ECE0->v2(tv);
-    float f30 = (float)(short)(rect->x1 - rect->x0);
-    float f29 = (float)(short)(rect->y1 - rect->y0);
-    lbl_8054ECE0->v11(fn_8041B0D8(sub));
-    float f31;
-    {
-        unsigned long t2 = *(unsigned long*)(lbl_8054EB28 + 0xDC + lbl_8054EB28[0xD8] * 4);
-        f31 = (t2 == 0 || t2 == 1) ? *(float*)(lbl_8054EB28 + 0x13C) : *(float*)(lbl_8054EB28 + 0x140);
-    }
-    lbl_8054ECE0->v14(0, 0.0f, 0.0f, f31);
-    lbl_8054ECE0->v14(1, f30, 0.0f, f31);
-    lbl_8054ECE0->v14(2, f30, f29, f31);
-    lbl_8054ECE0->v14(3, 0.0f, f29, f31);
-    long u10 = self->node8->u10;
-    int push = (u10 != -1);
+    lbl_8054ECE0->v2(RS()->layer[RS()->nLayer]);
+    float w = (float)(rect->x1 - rect->x0);
+    float h = (float)(rect->y1 - rect->y0);
+    GetGx()->v11(fn_8041B0D8(sub));
+    RState* st = RS();
+    long layer = st->layer[st->nLayer];
+    if (!layer || layer == 1) z = st->z01;
+    else z = st->z2;
+    lbl_8054ECE0->v14(0, 0.0f, 0.0f, z);
+    lbl_8054ECE0->v14(1, w, 0.0f, z);
+    lbl_8054ECE0->v14(2, w, h, z);
+    lbl_8054ECE0->v14(3, 0.0f, h, z);
+    bool push = self->node8->u10 != -1;
     if (push) {
-        unsigned char* g = lbl_8054EB28;
-        unsigned char cnt0 = g[0xA4];
-        g[0xA4] = (unsigned char)(cnt0 + 1);
-        unsigned char cnt1 = g[0xA4];
-        *(unsigned long*)(g + 0xA8 + cnt1 * 4) = *(unsigned long*)(g + 0xA8 + (cnt1 - 1) * 4);
-        unsigned long u = (unsigned long)u10;
+        RState* g = RS();
+        g->nCol++;
+        g->col[g->nCol] = g->col[g->nCol - 1];
+        unsigned long u = (unsigned long)self->node8->u10;
         unsigned char* nb = (unsigned char*)&u;
-        unsigned char* col = lbl_8054EB28 + 0xA8 + lbl_8054EB28[0xA4] * 4;
-        col[3] = (unsigned char)((col[3] * nb[3]) / 255);
-        col[2] = (unsigned char)((col[2] * nb[2]) / 255);
-        col[1] = (unsigned char)((col[1] * nb[1]) / 255);
-        col[0] = (unsigned char)((col[0] * nb[0]) / 255);
+        unsigned char* col = RS()->col[RS()->nCol].c;
+        col[3] = (unsigned char)(((unsigned long)col[3] * nb[3]) / 255);
+        col[2] = (unsigned char)(((unsigned long)col[2] * nb[2]) / 255);
+        col[1] = (unsigned char)(((unsigned long)col[1] * nb[1]) / 255);
+        col[0] = (unsigned char)(((unsigned long)col[0] * nb[0]) / 255);
     }
-    for (long k = 0; k < 4; k++) {
-        lbl_8054ECE0->v15(k, lbl_8054EB28 + 0xA8 + lbl_8054EB28[0xA4] * 4);
-    }
+    lbl_8054ECE0->v15(0, &RS()->col[RS()->nCol]);
+    lbl_8054ECE0->v15(1, &RS()->col[RS()->nCol]);
+    lbl_8054ECE0->v15(2, &RS()->col[RS()->nCol]);
+    lbl_8054ECE0->v15(3, &RS()->col[RS()->nCol]);
     if (push) {
-        lbl_8054EB28[0xA4] = (unsigned char)(lbl_8054EB28[0xA4] - 1);
+        RS()->nCol--;
     }
-    long bd8 = fn_8041B0D8(sub);
-    (void)bd8;
-    float A = 0.0f, B = 0.0f, C = 0.0f, D = 0.0f;
-    float c3, d5;
-    A = fn_803CE74C(bd8)->a;
-    B = fn_803CE74C(bd8)->b;
-    c3 = fn_803CE74C(bd8)->c;
-    C = fn_803CE74C(bd8)->a + c3;
-    d5 = fn_803CE74C(bd8)->d;
-    D = fn_803CE74C(bd8)->b + d5;
-    float v0 = A, v1 = B, v2 = C, v3 = B, v4 = C, v5 = D, v6 = A, v7 = D;
-
-    if (out->f8 != 0) {
-        v0 = C; v1 = B; v2 = A; v3 = B; v4 = A; v5 = D; v6 = C; v7 = D;
+    long tex = fn_8041B0D8(sub);
+    Uv uv[4];                                   // corners: 0 top-left, 1 top-right, 2 bottom-right, 3 bottom-left
+    uv[0].u = 0.0f; uv[0].v = 0.0f;
+    uv[1].u = 0.0f; uv[1].v = 0.0f;
+    uv[2].u = 0.0f; uv[2].v = 0.0f;
+    uv[3].u = 0.0f; uv[3].v = 0.0f;
+    uv[0].u = fn_803CE74C(tex)->a;
+    uv[0].v = fn_803CE74C(tex)->b;
+    uv[2].u = fn_803CE74C(tex)->a + fn_803CE74C(tex)->c;
+    uv[2].v = fn_803CE74C(tex)->b + fn_803CE74C(tex)->d;
+    uv[1].u = uv[2].u;
+    uv[1].v = uv[0].v;
+    uv[3].u = uv[0].u;
+    uv[3].v = uv[2].v;
+    if (out->f8 != 0) {                         // mirror left / right
+        SwapUv(uv[0], uv[1]);
+        SwapUv(uv[2], uv[3]);
     }
-    if (out->f9 != 0) {
-        v0 = C; v1 = D; v2 = A; v3 = D; v4 = A; v5 = B; v6 = C; v7 = B;
+    if (out->f9 != 0) {                         // mirror top / bottom
+        SwapUv(uv[0], uv[3]);
+        SwapUv(uv[1], uv[2]);
     }
-    if (out->fA != 0) {
-        v0 = C; v1 = B; v2 = C; v3 = D; v4 = A; v5 = D; v6 = A; v7 = B;
+    if (out->fA != 0) {                         // quarter turn (after the mirrors)
+        Uv t;
+        t = uv[3];
+        uv[3] = uv[2];
+        uv[2] = uv[1];
+        uv[1] = uv[0];
+        uv[0] = t;
     }
     if (mode == 0) {
         if (out->fA == 0) {
-            short w = (short)(rect->x1 - rect->x0);
-            if (p.x > w) {
-                float s = (float)w / (float)p.x;
-                v2 = v0 + s * (v2 - v0);
-                v4 = v6 + s * (v4 - v6);
+            long rw = rect->x1 - rect->x0;
+            if (p.x > (short)rw) {
+                float s = (float)(short)rw / (float)p.x;
+                uv[1].u = LerpUv(uv[0].u, uv[1].u, s);
+                uv[2].u = LerpUv(uv[3].u, uv[2].u, s);
             }
-            short h = (short)(rect->y1 - rect->y0);
-            if (py > h) {
-                float s = (float)h / (float)py;
-                v5 = v3 + s * (v5 - v3);
-                v7 = v1 + s * (v7 - v1);
+            long rh = rect->y1 - rect->y0;
+            if (py > (short)rh) {
+                float s = (float)(short)rh / (float)py;
+                uv[2].v = LerpUv(uv[1].v, uv[2].v, s);
+                uv[3].v = LerpUv(uv[0].v, uv[3].v, s);
             }
         } else {
-            short w = (short)(rect->x1 - rect->x0);
-            if (py > w) {
-                float s = (float)w / (float)py;
-                v3 = v1 + s * (v3 - v1);
-                v5 = v7 + s * (v5 - v7);
+            long rw = rect->x1 - rect->x0;
+            if (py > (short)rw) {
+                float s = (float)(short)rw / (float)py;
+                uv[1].v = LerpUv(uv[0].v, uv[1].v, s);
+                uv[2].v = LerpUv(uv[3].v, uv[2].v, s);
             }
-            short h = (short)(rect->y1 - rect->y0);
-            if (p.x > h) {
-                float s = (float)h / (float)p.x;
-                v4 = v2 + s * (v4 - v2);
-                v6 = v0 + s * (v6 - v0);
+            long rh = rect->y1 - rect->y0;
+            if (p.x > (short)rh) {
+                float s = (float)(short)rh / (float)p.x;
+                uv[2].u = LerpUv(uv[1].u, uv[2].u, s);
+                uv[3].u = LerpUv(uv[0].u, uv[3].u, s);
             }
         }
     }
-    lbl_8054ECE0->v16(0, v0, v1);
-    lbl_8054ECE0->v16(1, v2, v3);
-    lbl_8054ECE0->v16(2, v4, v5);
-    lbl_8054ECE0->v16(3, v6, v7);
+    lbl_8054ECE0->v16(0, uv[0].u, uv[0].v);
+    lbl_8054ECE0->v16(1, uv[1].u, uv[1].v);
+    lbl_8054ECE0->v16(2, uv[2].u, uv[2].v);
+    lbl_8054ECE0->v16(3, uv[3].u, uv[3].v);
     lbl_8054ECE0->v12();
     lbl_8054ECE0->v6();
     lbl_8054EB38->v4();
