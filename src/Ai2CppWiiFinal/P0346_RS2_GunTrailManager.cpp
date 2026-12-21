@@ -53,7 +53,7 @@ public:
     long _GunTrailManager_Loop();
 };
 
-// NONMATCHING: 95.7% stack slot order of the sight/pos/v/w vector temporaries
+// NONMATCHING: 99.6% stack slot order of the sight/pos/v/w vector temporaries; logic verified
 long RS2_GunTrailManager::_GunTrailManager_Loop() {
     long idle = 1;
     for (long i = 0; i < 12; i++) {
@@ -65,13 +65,13 @@ long RS2_GunTrailManager::_GunTrailManager_Loop() {
             if (*(long*)(ent + 0x1b0) & 2) {
                 *(float*)(ent + 0x150) -= f26;
             } else {
+                vector* p = (vector*)((char*)m_initVars + i * 12 + 0xc0);
                 vector a;
                 OBJ_PosGet_C(*(OBJ**)ent, &a);
-                vector* p = (vector*)((char*)m_initVars + i * 12 + 0xc0);
                 float d = MTH_VecDistance_C(&a, p);
                 if (f26 > d) {
-                    OBJ_PosSet_C(*(OBJ**)((char*)m_initVars + i * 4), p);
-                    float d2 = MTH_VecDistance_C(p, (vector*)((char*)m_initVars + i * 12 + 0x30));
+                    OBJ_PosSet_C(*(OBJ**)((char*)m_initVars + i * 4), (vector*)((char*)m_initVars + i * 12 + 0xc0));
+                    float d2 = MTH_VecDistance_C((vector*)((char*)m_initVars + i * 12 + 0xc0), (vector*)((char*)m_initVars + i * 12 + 0x30));
                     if (d2 > 40.0f) {
                         *(float*)((char*)m_initVars + i * 4 + 0x150) = 40.0f;
                     } else {

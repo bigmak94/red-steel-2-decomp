@@ -591,9 +591,8 @@ long TrigTest_HorzDist(SCR* scr, object a, object b, object c, float d, long f) 
 }
 
 inline __attribute__((always_inline)) void UCopyV(vector& d, const vector& s) { d.x = s.x; d.y = s.y; d.z = s.z; }
-inline __attribute__((always_inline)) vector UMulF(const vector& v, float k) { vector r; r.x = v.x * k; r.y = v.y * k; r.z = v.z * k; return r; }
 inline __attribute__((always_inline)) void UDivSelf(vector& v, float k) { v.x = v.x / k; v.y = v.y / k; v.z = v.z / k; }
-// NONMATCHING: 95.0% logic verified; the scaled-bank temp's default ctor is an out-of-line __ct__6vectorFv call (original fully inline)
+// NONMATCHING: 96.5% stack slot order of the vector temporaries only; logic verified
 long TrigTest_PivotInCamembert(SCR* scr, object a, object b, object c, float f1, float f2, float f3, float f4, long f) {
     long r;
     vector d;
@@ -603,7 +602,12 @@ long TrigTest_PivotInCamembert(SCR* scr, object a, object b, object c, float f1,
     if (dot < f2 || dot > f3) {
         r = 0;
     } else {
-        d -= UMulF(BankOfObjC(c), dot);
+        MTH_tt_Vector3 m;
+        {
+            vector bk = BankOfObjC(c);
+            m.x = bk.x * dot; m.y = bk.y * dot; m.z = bk.z * dot;
+        }
+        d -= *(vector*)&m;
         float sq = MTH_VecSqrNorm_C((MTH_tt_Vector3*)&d);
         if (sq > f1 * f1) {
             r = 0;

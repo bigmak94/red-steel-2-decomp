@@ -1065,7 +1065,7 @@ void GEEA_Mover_libs::GEEA_Mover_Functions_UpdateZDECheck() {
     }
 }
 
-// NONMATCHING: 98% register numbering of the overlap loop (base/cnt/offset registers rotated)
+// NONMATCHING: 98.0% register numbering of the overlap loop; refs[i] kept in a register instead of reloaded; logic verified
 void GEEA_Mover_libs::GEEA_Mover_Functions_UpdateExplodeZDE() {
     SCR2CPP_Context ctx(m_scr);
     if (*(long*)((char*)m_initVars + 0x644) >= 0) {

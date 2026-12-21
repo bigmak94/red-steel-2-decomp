@@ -117,12 +117,13 @@ static void* lbl_1_bss_D2C;
 static void* lbl_1_bss_D30;
 
 // Packed view of the script state block copied by Track_Idle (0x68 bytes from +0x6C to +4).
-struct LmBlob26 { long s0; long arr[20]; long s21; long s22, s23, s24, s25; };
+struct LmArr21 { long v[21]; };
+struct LmBlob26 { long s0; LmArr21 arr; long s22, s23, s24, s25; };
 
 #define IVL(off) (*(long*)((char*)m_initVars + (off)))
 #define UNL(off) (*(long*)((char*)SCR_go_GetUniverseInit() + (off)))
 
-// NONMATCHING: 93% state block copy (0x68 bytes) is an index loop, original is a lwzu/stwu bdnz pointer loop
+// NONMATCHING: 99.5% register allocation / string base form only; logic verified
 // _RS2_LoadingManager_Track_Idle__18RS2_LoadingManagerFv
 long RS2_LoadingManager::_RS2_LoadingManager_Track_Idle() {
     char* sb = (char*)lbl_1_rodata_C518;
@@ -144,11 +145,11 @@ L94:
     SCR_SetMetaLabel(0);
     if ((unsigned long)IVL(0x290) != (unsigned long)IVL(0xc4)) RS2_LoadingManager_SecureCheckPoint();
     {
-        LmBlob26* src = (LmBlob26*)((char*)m_initVars + 0x6c);
         LmBlob26* dst = (LmBlob26*)((char*)m_initVars + 4);
+        LmBlob26* src = (LmBlob26*)((char*)m_initVars + 0x6c);
         dst->s0 = src->s0;
-        for (long k = 0; k < 20; k++) dst->arr[k] = src->arr[k];
-        dst->s21 = src->s21; dst->s22 = src->s22; dst->s23 = src->s23; dst->s24 = src->s24; dst->s25 = src->s25;
+        dst->arr = src->arr;
+        dst->s22 = src->s22; dst->s23 = src->s23; dst->s24 = src->s24; dst->s25 = src->s25;
     }
     DBG_TraceString_C(m_scr, 5, sb + 0x0);
     DBG_TraceKeyName_C(m_scr, 5, IVL(0x5c));

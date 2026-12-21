@@ -220,7 +220,7 @@ long RS2_LoadingManager_libs::RS2_LoadingManager_GetLoadedAIType(long idx) {
     return r;
 }
 
-// NONMATCHING: 91.1% debug strings use a pooled base register (needs pool_data), ctx/arr slot order, st[1] if-chain layout
+// NONMATCHING: 91.6% debug strings use a pooled base register (needs pool_data), frame/slot layout, signal pointer kept in a register; logic verified
 void RS2_LoadingManager_libs::RS2_LoadingManager_SetupMasks(unsigned long a, long b) {
     SCR2CPP_Context ctx(m_scr);
     for (long i = 0; i < 200; i++) {
@@ -261,16 +261,20 @@ void RS2_LoadingManager_libs::RS2_LoadingManager_SetupMasks(unsigned long a, lon
     }
     IVL(0x2c8) = st[2];
     ((long*)SCR_go_GetUniverseInit())[0x4e4d + IVL(0x2cc)] = 1;
-    if (st[1] == -1) {
+    switch (st[1]) {
+    case -1: {
         DBG_TraceColorSet_C(0xff);
         DBG_TraceString_C(m_scr, 5, (char*)(sbP0358 + 0x00));
         DBG_TraceColorSet_C(0);
         for (long k = 0; k < 0x46; k++) {
             ((long*)SCR_go_GetUniverseInit())[0x4e4d + k] = 1;
         }
-    } else if (st[1] == 0) {
+        break;
+    }
+    case 0:
         DBG_TraceString_C(m_scr, 5, (char*)(sbP0358 + 0x24));
-    } else {
+        break;
+    default:
         IVL(0x298) = st[1] & 0xff;
         IVL(0x29c) = (st[1] & 0xff00) >> 8;
         IVL(0x2a0) = (st[1] & 0xff0000) >> 16;
@@ -287,6 +291,7 @@ void RS2_LoadingManager_libs::RS2_LoadingManager_SetupMasks(unsigned long a, lon
             }
         }
         DBG_TraceEOL_C(m_scr, 5);
+        break;
     }
     ObjFromHandle o3((long)m_obj);
     long arr[6];

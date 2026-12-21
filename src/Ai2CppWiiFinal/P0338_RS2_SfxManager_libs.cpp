@@ -498,7 +498,7 @@ inline vector SfxVecBlend(MTH_tt_Vector3* a, MTH_tt_Vector3* b, float t) { vecto
 
 // AFX_Update: fades every AFX parameter from its start value toward its target (uses the
 // m_initVars block 0x9CD8..0x9D40: duration, elapsed, mode, curve, per-parameter start/cur/target).
-// NONMATCHING: 95% original keeps m_initVars (r29) and m_initVars+0x10000 (r30) in saved registers across TIME_GetDT_C and has an extra 0xC-byte unused stack slot (frame 0x60)
+// NONMATCHING: 99.8% register allocation in the colour-add compare only; logic verified
 void RS2_SfxManager_libs::SfxManager_AFX_Update() {
     SCR2CPP_Context ctx(m_scr);
     float t;
@@ -506,8 +506,7 @@ void RS2_SfxManager_libs::SfxManager_AFX_Update() {
         if (*(float*)((char*)m_initVars + 0x9CD8) == 0.0f) {
             t = 1.0f;
         } else {
-            float dt = TIME_GetDT_C();
-            float m = MTH_FloatMin_C(dt, *(float*)((char*)m_initVars + 0x9CD8) - *(float*)((char*)m_initVars + 0x9CDC));
+            float m = MTH_FloatMin_C(TIME_GetDT_C(), *(float*)((char*)m_initVars + 0x9CD8) - *(float*)((char*)m_initVars + 0x9CDC));
             *(float*)((char*)m_initVars + 0x9CDC) = *(float*)((char*)m_initVars + 0x9CDC) + m;
             if (*(long*)((char*)m_initVars + 0x9CE0) == 0) {
                 t = *(float*)((char*)m_initVars + 0x9CDC) / *(float*)((char*)m_initVars + 0x9CD8);

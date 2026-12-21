@@ -796,7 +796,7 @@ object RS2_EnemyManager_libs::EnemyManager_SuggestSpawnerEnemy(object o) {
     return res;
 }
 
-// NONMATCHING: 98.6% result zero-init not shared with the loop offset register (+1 li)
+// NONMATCHING: 98.6% result zero-init not shared with the loop offset register (+1 li); logic verified
 object RS2_EnemyManager_libs::EnemyManager_GetEnemyToSpawn(long type) {
     SCR2CPP_Context ctx(m_scr);
     object res;

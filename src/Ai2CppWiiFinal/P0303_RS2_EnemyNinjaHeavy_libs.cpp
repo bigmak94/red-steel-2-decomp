@@ -1507,30 +1507,30 @@ long RS2_EnemyNinjaHeavy_libs::Enemy_IsStateAllowReflexParry() {
     long r = Enemy_IsStateAllowParry();
     return r;
 }
-long // NONMATCHING: 88.7% goto layout, vector temporaries
+// NONMATCHING: 98.9% stack slots of the vector temporaries only; logic verified
+long
 RS2_EnemyNinjaHeavy_libs::Enemy_GetAnimDodge(long dir) {
     SCR2CPP_Context ctx(m_scr);
     long r;
     Enemy_GetAnim();
-    if (dir == 4) goto GD4;
-    if (dir == 5) goto GD5;
-    r = 0x19;
-    goto GDEND;
-GD4:
-    {
+    switch (dir) {
+    case 4: {
         vector h; OBJ_HorizonGet_C(m_obj, &h);
         vector n(-h.x, -h.y, -h.z);
         vector v(n.x * 3.0f, n.y * 3.0f, n.z * 3.0f);
         if (Enemy_CanDodgeDir(v, 0)) r = 0x19; else r = 0x1a;
+        break;
     }
-    goto GDEND;
-GD5:
-    {
+    case 5: {
         vector h; OBJ_HorizonGet_C(m_obj, &h);
         vector v(h.x * 3.0f, h.y * 3.0f, h.z * 3.0f);
-        if (Enemy_CanDodgeDir(v, 0)) r = 0x1a; else r = 0x19;
+        if (Enemy_CanDodgeDir(v, 0)) { r = 0x1a; break; }
+        r = 0x19;
+        break;
     }
-GDEND:
+    default:
+        r = 0x19;
+    }
     return r;
 }
 inline vector NH_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, &r); return r; }

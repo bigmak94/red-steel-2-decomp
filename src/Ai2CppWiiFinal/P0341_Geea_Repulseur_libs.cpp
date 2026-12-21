@@ -129,7 +129,7 @@ long Geea_Repulseur_libs::Geea_Repulseur_Initialize() {
     return ((GeeaRepIV*)m_initVars)->zde != 0;
 }
 
-// NONMATCHING: 98% register allocation / stack-slot order of the loop locals (logic matches)
+// NONMATCHING: 99.7% stack-slot order of the vector temporaries; logic verified
 void Geea_Repulseur_libs::Geea_Repulseur_Update() {
     SCR2CPP_Context ctx(m_scr);
     if (((Geea_Manager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C((OBJ*)lbl_1_bss_C70.m_handle, 0, 0)))->GeeaManager_GetEnemyActiveCount() > 0) {
@@ -138,15 +138,14 @@ void Geea_Repulseur_libs::Geea_Repulseur_Update() {
         ov[4] = 0; ov[5] = 0; ov[6] = 0; ov[7] = 0;
         float dt = TIME_GetDT_C();
         long n = ZDE_ZdeMdfGetAllOverlaps_C(((GeeaRepIV*)m_initVars)->zde, ov, 8, 1);
-        long off = 0;
         for (long i = 0; i < n; i++) {
-            OBJ* mdf = OBJ_GetModifier(m_scr, *(object*)&m_obj, *(object*)((char*)ov + off), lbl_1_bss_C74);
+            OBJ* mdf = OBJ_GetModifier(m_scr, *(object*)&m_obj, *(object*)&ov[i], lbl_1_bss_C74);
             if (mdf != 0) {
                 if (((GEEA_Mover_libs*)SCR_go_GetNativeObject((SCR*)mdf))->gm_f6()) {
                     vector pa;
                     OBJ_PosGet_C(m_obj, (MTH_tt_Vector3*)&pa);
                     vector pb;
-                    OBJ_PosGet_C(*(OBJ**)((char*)ov + off), (MTH_tt_Vector3*)&pb);
+                    OBJ_PosGet_C(ov[i], (MTH_tt_Vector3*)&pb);
                     vector d;
                     d = pb - pa;
                     if (((GeeaRepIV*)m_initVars)->f2C != 0) {
@@ -200,7 +199,6 @@ void Geea_Repulseur_libs::Geea_Repulseur_Update() {
                     }
                 }
             }
-            off += 4;
         }
     }
 }

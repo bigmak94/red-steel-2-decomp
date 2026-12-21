@@ -400,15 +400,13 @@ long TExec_PreLoadGroupWithStartPoint(SCR* scr, object o, ViD_tt_Stock_& stk) {
     return 1;
 }
 
-// NONMATCHING: 95.7% the object copy load is scheduled before the 0x13ce0 store in the original
+// NONMATCHING: 95.7% the object copy load is scheduled before the 0x13ce0 store in the original; logic verified
 long TExec_PreLoadGroupWiideo(SCR* scr, object o, ViD_tt_Stock_& stk) {
     if (*(long*)((char*)SCR_go_GetUniverseInit() + 0x13d10) != 0) {
         return 1;
     }
     *(long*)((char*)SCR_go_GetUniverseInit() + 0x13c58) = stk.w[1];
-    unsigned long* u = (unsigned long*)SCR_go_GetUniverseInit();
-    u[0x13df8 / 4] = stk.w[2];
-    Global_SetIsTransitingMaps(scr, o, 1);
+    *(long*)((char*)SCR_go_GetUniverseInit() + 0x13ce0) = stk.w[3];
     if (Global_HasLoadingVideo(scr, o, *(long*)((char*)SCR_go_GetUniverseInit() + 0x13c58))) {
         *(long*)((char*)SCR_go_GetUniverseInit() + 0x13cd0) = stk.w[2];
         *(long*)((char*)SCR_go_GetUniverseInit() + 0x13cd8) = 0;
@@ -421,19 +419,18 @@ long TExec_FlushLevel(SCR* scr, object o, ViD_tt_Stock_& stk) {
     return 1;
 }
 
-// NONMATCHING: 84.2% original places the "return 0" block between the two tests (block layout)
 long TExec_MergeActionKits(SCR* scr, object o, ViD_tt_Stock_& stk) {
-    if (stk.w[10] != 0) {
-        void* a = OBJ_MDFGet_C((OBJ*)stk.w[10], 0xf, stk.w[0]);
-        void* b = OBJ_MDFGet_C((OBJ*)stk.w[11], 0xf, stk.w[1]);
-        if (a != 0) {
-            if (b != 0) {
-                ACT_KitMerge_C((ACT*)a, (ACT*)b, 1);
-                return 1;
-            }
-        }
+    // the original tests stk.w[10] twice (it never tests stk.w[11])
+    if (!(OBJ*)stk.w[10] || !stk.w[10]) {
+        return 0;
     }
-    return 0;
+    void* a = OBJ_MDFGet_C((OBJ*)stk.w[10], 0xf, stk.w[0]);
+    void* b = OBJ_MDFGet_C((OBJ*)stk.w[11], 0xf, stk.w[1]);
+    if (a == 0 || b == 0) {
+        return 0;
+    }
+    ACT_KitMerge_C((ACT*)a, (ACT*)b, 1);
+    return 1;
 }
 
 long TExec_RumbleOnWiimote(SCR* scr, object o, ViD_tt_Stock_& stk) {

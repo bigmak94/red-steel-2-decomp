@@ -545,7 +545,7 @@ inline __attribute__((always_inline)) void BSL_DC_Copy(BSL_DC_POD* d, const BSL_
     d->w6C = tw6C;
     *(volatile long*)&d->w70 = tw70;
 }
-// NONMATCHING: 99.5% case 5 compiles to a plain bne where the original has `beq next; bne ok`. The base call
+// NONMATCHING: 99.6% case 5 compiles to a plain bne where the original has `beq next; bne ok` (same test); logic verified. The base call
 // copies S_DamageContext inline (all loads, then stores): emulated with a POD copy + direct call of the base symbol.
 void RS2_Breakable_StateLess_libs::Actor_TakeDamage(S_DamageContext c) {
     SCR2CPP_Context ctx(m_scr);
