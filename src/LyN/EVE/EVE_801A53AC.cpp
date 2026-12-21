@@ -340,7 +340,6 @@ void VIF::MeshList_AdaptSize(VIF_tt_Visual_* vis, unsigned long n) {
 }
 
 // ---- 801A597C ----
-// NONMATCHING: 99.3% only the registers of the two strength-reduced offsets (i * 0xa0 / k * 0x34) are swapped
 void VIF::MeshList_Check(VIF_tt_Visual_* vis) {
     char* mats;
     unsigned long i;
@@ -366,7 +365,7 @@ void VIF::MeshList_Check(VIF_tt_Visual_* vis) {
             r->owner = -1;
         } else {
             r->slot = k;
-            vis->recs[i].owner = i;
+            vis->recs[k].owner = i;
             vis->list->SetInstanceMatrix(k, (MTH_tt_TrMatrix*)r->m);
             *(unsigned long*)(mats + k * 0x34 + 0x30) = 0xFF7F7F7F;
             k++;
@@ -466,7 +465,7 @@ extern "C" void* fn_801201AC(void* list);
 extern "C" void fn_800FA860(void* skl);
 extern "C" float fn_80016250(float x);
 extern "C" void fn_80015FD4(void* out, const void* in, float s);
-extern "C" void AddToListObjectsMatrixChange__3ViDFP3OBJUl(void* vid, void* o);
+extern "C" void AddToListObjectsMatrixChange__3ViDFP3OBJUl(void* vid, void* o, unsigned long wholeHier);
 extern "C" void fn_80072608(void* vid, void* o);
 extern "C" void edgeAnimSpuInitialize(void* ctx, void* a, unsigned long z, void* b, unsigned long big, unsigned short c, unsigned short d, unsigned long e, unsigned long f);
 extern "C" void edgeAnimProcessBlendTree(void* ctx, unsigned short a, unsigned long b, unsigned long c, void* leaves, unsigned long n, void* blob, unsigned long e, unsigned long f, unsigned long g, unsigned long h);
@@ -632,7 +631,7 @@ extern "C" void fn_801A5DCC(void* arg0, EASkl_* skl, void* arg2, float farg0) {
         unsigned long v5 = (*(unsigned long*)(n + 0x8c) & 1) != 0;
         if (v5 == 0) v5 = (*(unsigned long*)((char*)o->p0 + 0x8c) & 1) != 0;
         if ((o->f18 & 0x400) == 0) {
-            AddToListObjectsMatrixChange__3ViDFP3OBJUl(lbl_8054DD84, o);
+            AddToListObjectsMatrixChange__3ViDFP3OBJUl(lbl_8054DD84, o, v5);
         } else if (v5 != 0) {
             o->f18 |= 0x200;
         }

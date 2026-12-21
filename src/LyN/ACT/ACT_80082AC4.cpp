@@ -43,7 +43,7 @@ extern "C" float fn_802A2B3C(char* view);
 extern "C" void fn_801109FC(unsigned char* ent, long a, long b);
 extern "C" void fn_801944E0(void* a, void* b, void* c, unsigned long d);
 extern "C" void* fn_800CA5F4(void* base, unsigned short idx, unsigned short k);
-extern "C" void fn_800887D0();
+extern "C" void fn_800887D0(char* self, unsigned long idx);
 extern "C" void fn_80088604(void* a, char* b, unsigned short c);
 extern "C" long fn_80088928(char* a, unsigned long b, void* c, float d);
 extern "C" void fn_800886B4(char* a, unsigned long b);
@@ -224,11 +224,10 @@ unsigned char* ViD::pu8_ViewLoad(ViD_tt_View* view, unsigned char* data) {
 extern "C" void fn_80083024(...) {}
 
 // ---- 0x80083074: (re)load an ACT entry from a template p5 (returns fn_80193658 result)
-// NONMATCHING: 99.9% only the temp of the slot address (target `add r6,r3,r0`, ours `add r3,r3,r0`)
 extern "C" long fn_80083074(char* self, unsigned long idx, void* p5) {
     unsigned char* e = ACT_Ent(self, idx);
     unsigned long changed = 0;
-    if (*(unsigned long*)(e + 0x38)) fn_800887D0();
+    if (*(unsigned long*)(e + 0x38)) fn_800887D0(self, idx);
     if (*(unsigned long*)(e + 0x30) & 4) {
         if (*(unsigned short*)(e + 0x28) == 0) fn_80088604(*(void**)(e + 0x2C), self, *(unsigned short*)(e + 0x2A));
         lbl_8054DDB0++;
@@ -381,12 +380,11 @@ extern "C" long fn_8008356C(char* self, unsigned short id, unsigned char a5, uns
 extern "C" void fn_80083738(void* p, unsigned long n) { memset(p, 0, n); }
 
 // ---- 0x80083744: entry init helper calling 8356C with a looked-up byte
-// NONMATCHING: 99.8% only the temp of the id range test (target clrlwi r5, ours r0)
 extern "C" long fn_80083744(char* self, unsigned short id, unsigned long a3, unsigned long a4, unsigned long a5, float f) {
     if (!*(void**)(self + 0x20)) return -1;
     if (id >= 0x200) return -1;
     unsigned char v = 0;
-    void* p = fn_800883DC(self, a4, a3, 0);
+    void* p = fn_800883DC(self, a4, id, 0);
     if (p) v = ((unsigned char*)p)[4];
     return fn_8008356C(self, id, a3 | 0x80, v, 0, a4, a5, 0, f);
 }

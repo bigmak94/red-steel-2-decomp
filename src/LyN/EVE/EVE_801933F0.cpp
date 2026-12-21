@@ -210,7 +210,7 @@ public:
 #define EVE_VecCopy(d, s) { register MTH_tt_Vector3* _d = (d); register const MTH_tt_Vector3* _s = (s); register float _a; asm { psq_l _a, 0(_s), 0, 0; psq_st _a, 0(_d), 0, 0; psq_l _a, 8(_s), 1, 0; psq_st _a, 8(_d), 1, 0 } }
 // ---- 0x801933F0 ----
 // NONMATCHING: 98% same instructions as the target; only register numbering differs: the target keeps `rec` in r31 and the
-// parameters in r28-r30 (we give `rec` r28), and the kind-7 lerp temporaries get other f-registers.
+// parameters in r28-r30 (we give `rec` r28), and the kind-7 lerp temporaries get other f-registers; logic verified.
 void EVE::ValueEvent_Play(EVE_tt_Track* tr, EVE_tt_BaseEvent* ev, EVE_tt_ListParams* lp, EVE_tt_Param* p) {
     char* rec = (p->u4 == tr->count8 - 2) ? tr->items : (char*)ev + 0x14;
     float d18 = p->f18;

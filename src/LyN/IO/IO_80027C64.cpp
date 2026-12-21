@@ -422,27 +422,23 @@ extern "C" void fn_80028138() {
         }
 
         m = IO_AT(long, s, 0x19C);
-        if (m == 2) {
-            if (IO_AT(long, s, 0x198) == 5 && IO_AT(unsigned char, s, 0x1519) == 0) {
-                IO_AT(unsigned char, s, 0x1518) = 0;
-                IO_AT(unsigned char, s, 0x1519) = 1;
-                fn_8036AC10(IO_AT(long, s, 0x08), 5);
-                if (lbl_8054DBF4 == 0) {
-                    lbl_8054DBF4 = (long)fn_800401B0(lbl_804A807C, fn_8036AD80(), 0x20, 0x12);
-                    KPADSetMplsWorkarea();
-                }
+        if (m == 2 && IO_AT(long, s, 0x198) == 5 && IO_AT(unsigned char, s, 0x1519) == 0) {
+            IO_AT(unsigned char, s, 0x1518) = 0;
+            IO_AT(unsigned char, s, 0x1519) = 1;
+            fn_8036AC10(IO_AT(long, s, 0x08), 5);
+            if (lbl_8054DBF4 == 0) {
+                lbl_8054DBF4 = (long)fn_800401B0(lbl_804A807C, fn_8036AD80(), 0x20, 0x12);
+                KPADSetMplsWorkarea();
             }
-        } else if (m == 0 || m == 3) {
-            if (IO_AT(long, s, 0x198) == 4 && IO_AT(unsigned char, s, 0x1519) == 0) {
-                IO_AT(unsigned char, s, 0x1518) = 0;
-                IO_AT(unsigned char, s, 0x1519) = 1;
-                fn_8036AC10(IO_AT(long, s, 0x08), 4);
-                if (lbl_8054DBF4 == 0) {
-                    lbl_8054DBF4 = (long)fn_800401B0(lbl_804A807C, fn_8036AD80(), 0x20, 0x12);
-                    KPADSetMplsWorkarea();
-                }
-                IO_AT(long, s, 0x19C) = 1;
+        } else if ((m == 0 || m == 3) && IO_AT(long, s, 0x198) == 4 && IO_AT(unsigned char, s, 0x1519) == 0) {
+            IO_AT(unsigned char, s, 0x1518) = 0;
+            IO_AT(unsigned char, s, 0x1519) = 1;
+            fn_8036AC10(IO_AT(long, s, 0x08), 4);
+            if (lbl_8054DBF4 == 0) {
+                lbl_8054DBF4 = (long)fn_800401B0(lbl_804A807C, fn_8036AD80(), 0x20, 0x12);
+                KPADSetMplsWorkarea();
             }
+            IO_AT(long, s, 0x19C) = 1;
         }
 
         if (lbl_8054DC00 != 0 && IO_AT(unsigned char, s, 0x1518) != 0) {
