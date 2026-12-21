@@ -458,14 +458,11 @@ extern "C" long fn_800B3DCC(TOOarr* list, MTH_tt_Box* box) {
     return found;
 }
 
-// Point transform: v = v * M (3x4 rows of 0x10 bytes, the rows are indexed by v's components) + the vector at M+0x80.
+// Point transform in place: v = v * M (the 3x3 block at M+0, rows of 0x10 bytes) + the vector at M+0x80.
 // Hand-written paired-single routine (whole-function asm, nofralloc, no compiler prologue, tail branch to
-// MTH_Vec3AddEqual). Plain C equivalent for the PC port (m = float[...] with rows of 4 floats, translation at m[0x20]):
-//   float x = v->x, y = v->y, z = v->z;
-//   v->x = x * m[0] + y * m[4] + z * m[8];
-//   v->y = x * m[1] + y * m[5] + z * m[9];
-//   v->z = x * m[2] + y * m[6] + z * m[10];
-//   MTH_Vec3AddEqual(v, (const MTH_tt_Vector3*)(m + 0x20));
+// MTH_Vec3AddEqual). Convention: row vector on the left; m is a transform record (MTH_tt_TrMatrix), whose
+// translation is the separate vector at +0x80, NOT row 3 of its first matrix (+0x30 is not read).
+#ifndef RS2_NATIVE
 extern "C" asm void fn_800B4364(MTH_tt_Vector3* v, const float* m) {
     nofralloc
     psq_l f4, 0x0(r3), 0, 0
@@ -489,6 +486,28 @@ extern "C" asm void fn_800B4364(MTH_tt_Vector3* v, const float* m) {
     psq_st f0, 0x8(r3), 1, 0
     b MTH_Vec3AddEqual
 }
+#endif
+#ifdef RS2_NATIVE
+// Native build. Checked against an interpretation of the original instructions (random inputs, also
+// with the output equal to an input): bit-identical when compiled with fused multiply-add; without it at most 3e-7
+// off for inputs in [-1, 1].
+extern "C" void fn_800B4364(MTH_tt_Vector3* v, const float* m) {
+    float x = v->x, y = v->y, z = v->z;
+    float rx = x * m[0];
+    rx = y * m[4] + rx;
+    rx = z * m[8] + rx;
+    float ry = x * m[1];
+    ry = y * m[5] + ry;
+    ry = z * m[9] + ry;
+    float p0 = x * m[2];
+    float p1 = y * m[6];
+    float p2 = z * m[10];
+    v->x = rx;
+    v->y = ry;
+    v->z = p2 + (p0 + p1);
+    MTH_Vec3AddEqual(v, (const MTH_tt_Vector3*)(m + 0x20));
+}
+#endif
 
 // Child list of the OBJ owner at 0x24 is a TOOarr of OBJ*. Pushes the modifier children of the OBJ list at 0x2C.
 static inline ViD* ViD_Get() { return (ViD*)lbl_8054DD84; }

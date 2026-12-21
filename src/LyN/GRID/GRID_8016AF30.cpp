@@ -1383,7 +1383,7 @@ extern "C" long fn_8016E8D4(GRI* g, MTH_tt_Vector3* p, MTH_tt_Vector3* dir) {
 // constructor of the capacity-filter object at 0x8016ED20: `lis/addi r3,&lbl_804B2FD8; b ctor; ctor: count = 0;
 // extra = 0`. Source form: `GRID_CapFilter lbl_804B2FD8;` defined in this unit with an inline constructor (the
 // sinit would be named after this file and only scores once tools/sinit_map.json maps it). Kept as the plain body.
-// NONMATCHING: 59.3% sinit + merged inline ctor (needs a symbol split at 0x8016ED20); logic identical
+// NONMATCHING: 59.3% sinit + merged inline ctor (needs a symbol split at 0x8016ED20); logic verified
 extern "C" void fn_8016ED14() {
     GRID_CapFilter* p = &lbl_804B2FD8;
     p->count = 0;

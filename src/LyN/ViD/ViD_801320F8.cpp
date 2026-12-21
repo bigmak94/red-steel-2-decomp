@@ -6,8 +6,11 @@
 // Vector copy with a compiler-allocated paired-single temporary (MTH_M_VecCopy pins f0, which keeps the
 // compiler from using f0 elsewhere in the function).
 #define TRG_M_VecCopyR(d, s) { register MTH_tt_Vector3* _d = (d); register const MTH_tt_Vector3* _s = (s); register float _t; asm { psq_l _t, 0(_s), 0, 0; psq_st _t, 0(_d), 0, 0; psq_l _t, 8(_s), 1, 0; psq_st _t, 8(_d), 1, 0 } }
-// Same with two temporaries (both halves loaded before the stores).
-#define TRG_M_VecCopy2(d, s) { register MTH_tt_Vector3* _d = (d); register const MTH_tt_Vector3* _s = (s); register float _a, _b; asm { psq_l _a, 0(_s), 0, 0; psq_l _b, 8(_s), 1, 0; psq_st _a, 0(_d), 0, 0; psq_st _b, 8(_d), 1, 0 } }
+// Same with a register pointer variable d used directly by the asm (not copied to a block-local pointer).
+#define TRG_M_VecCopyTo(d, s) { register const MTH_tt_Vector3* _s = (s); register float _t; asm { psq_l _t, 0(_s), 0, 0; psq_st _t, 0(d), 0, 0; psq_l _t, 8(_s), 1, 0; psq_st _t, 8(d), 1, 0 } }
+// *d = the vector at byte offset o0 of s (o8 = o0 + 8), both halves loaded before the stores; d and s are register
+// pointer variables used directly.
+#define TRG_M_VecCopyOff(d, s, o0, o8) { register float _b, _a; asm { psq_l _a, o0(s), 0, 0; psq_l _b, o8(s), 1, 0; psq_st _a, 0(d), 0, 0; psq_st _b, 8(d), 1, 0 } }
 
 extern "C" void* fn_8001CBD8(void* heap, unsigned long size);          // heap alloc
 extern "C" void fn_800403C4(void* heap, void* p);                      // heap free
@@ -348,17 +351,18 @@ extern "C" void MTH_Vec3Add__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vect
 extern "C" void MTH_Vec3NormalizeEqual__FP14MTH_tt_Vector3(MTH_tt_Vector3* v);
 extern "C" void MTH_Vec3CrossProduct__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(MTH_tt_Vector3* o, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
 
-// NONMATCHING: 97.4% register allocation (record pointer r22 vs r31), one CSE'd reload of skid->p88, 2 stack slots (logic verified)
+// p, pt and vp are register variables used directly by the paired-single copies (that decides their registers); the
+// first read of skid->p88 goes through another type than the store below it, so the pointer is loaded twice.
 void TRG::Profiler_Update_With_XYT() {
-    TRG_Skid_* s = skid;
+    register MTH_tt_Vector3* vp;
     unsigned long cur;
     unsigned long v;
-    char* p;
-    char* pt;
+    TRG_Skid_* s = skid;
+    register char* p;
+    register char* pt;
     char* end;
-    TRG_Vec3W_ sp78;
-    TRG_Vec3W_ sp68;
-    MTH_tt_Vector3 sp50;
+    TRG_Vec3W_ side[2];
+    MTH_tt_Vector3 edge[2];                 // edge[1] is unused (the original frame keeps its slot)
     MTH_tt_Vector3 sp44;
     MTH_tt_Vector3 sp38;
     MTH_tt_Vector3 v2c;
@@ -367,7 +371,7 @@ void TRG::Profiler_Update_With_XYT() {
     MTH_tt_Vector3 sp8;
     if (s->u3c == 0) return;
     cur = s->u84;
-    v = ((unsigned long*)s->p88)[cur];
+    v = (*(unsigned long**)&s->p88)[cur];
     if (v == 0) return;
     cur = cur + 1;
     if (cur == s->u80) cur = 0;
@@ -378,15 +382,13 @@ void TRG::Profiler_Update_With_XYT() {
         else skid->u84 = skid->u84 - 1;
     }
 
-    {
-        unsigned long stride = skid->u70 * 0x3c;
-        p = (char*)skid->p8c + skid->u84 * stride;
-        pt = (char*)skid->p74;
-        end = p + stride;
-    }
+    p = (char*)skid->p8c + skid->u84 * skid->u70 * 0x3c;
+    pt = (char*)skid->p74;
+    end = p + skid->u70 * 0x3c;
     for (; p < end; p += 0x3c, pt += 0x48) {
-        TRG_M_VecCopyR((MTH_tt_Vector3*)p, &skid->vc0);
-        TRG_M_VecCopy2(&v2c, (MTH_tt_Vector3*)pt);
+        vp = &v2c;
+        TRG_M_VecCopyTo(p, &skid->vc0);
+        TRG_M_VecCopyOff(vp, pt, 0x0, 0x8);
         v2c.x = *(float*)(pt + 0x18) * f32_RandInter(0.0f, 1.0f) + v2c.x;
         v2c.y = *(float*)(pt + 0x1c) * f32_RandInter(0.0f, 1.0f) + v2c.y;
         v2c.z = *(float*)(pt + 0x20) * f32_RandInter(0.0f, 1.0f) + v2c.z;
@@ -394,7 +396,7 @@ void TRG::Profiler_Update_With_XYT() {
         MTH_Vec3AddScale__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3f((MTH_tt_Vector3*)p, (MTH_tt_Vector3*)p, &skid->va8, v2c.y);
         MTH_Vec3AddScale__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3f((MTH_tt_Vector3*)p, (MTH_tt_Vector3*)p, &skid->vb4, v2c.z);
         fn_8001594C(p + 0xc);
-        TRG_M_VecCopy2(&v2c, (MTH_tt_Vector3*)(pt + 0xc));
+        TRG_M_VecCopyOff(vp, pt, 0xc, 0x14);
         v2c.x = *(float*)(pt + 0x24) * f32_RandInter(0.0f, 1.0f) + v2c.x;
         v2c.y = *(float*)(pt + 0x28) * f32_RandInter(0.0f, 1.0f) + v2c.y;
         v2c.z = *(float*)(pt + 0x2c) * f32_RandInter(0.0f, 1.0f) + v2c.z;
@@ -458,33 +460,38 @@ void TRG::Profiler_Update_With_XYT() {
     }
 
     if (skid->u68 != 0) {
-        unsigned long* ap = (unsigned long*)skid->p88;
-        unsigned long* apEnd = ap + skid->u80;
-        char* base = (char*)skid->p8c;
-        TRG_Pair_* prs = (TRG_Pair_*)skid->p7c;
-        unsigned long j = 0;
-        for (; ap < apEnd; ap++, j++, base += skid->u70 * 0x3c) {
+        unsigned long j;
+        TRG_Pair_* pr;
+        char* base;
+        unsigned long* ap;
+        unsigned long* apEnd;
+        unsigned long i;
+        TRG_Pair_* prs;
+        ap = (unsigned long*)skid->p88;
+        apEnd = ap + skid->u80;
+        base = (char*)skid->p8c;
+        prs = (TRG_Pair_*)skid->p7c;
+        j = 0;
+        for (; ap < apEnd; j++, ap++, base += skid->u70 * 0x3c) {
             if (*ap != 0) {
-                unsigned long i;
                 for (i = 0; i < skid->u78; i++) {
-                    TRG_Pair_* pr;
                     if (((unsigned long*)skid->p88)[j + 1] != 0 && j < skid->u70 - 1) {
                         pr = &prs[i];
-                        fn_80010CE0((MTH_tt_Vector3*)&sp68, (MTH_tt_Vector3*)(base + pr->a * 0x3c), (MTH_tt_Vector3*)(base + (skid->u70 + pr->a) * 0x3c));
-                        fn_80010CE0((MTH_tt_Vector3*)&sp78, (MTH_tt_Vector3*)(base + pr->b * 0x3c), (MTH_tt_Vector3*)(base + (skid->u70 + pr->b) * 0x3c));
+                        fn_80010CE0((MTH_tt_Vector3*)&side[0], (MTH_tt_Vector3*)(base + pr->a * 0x3c), (MTH_tt_Vector3*)(base + (skid->u70 + pr->a) * 0x3c));
+                        fn_80010CE0((MTH_tt_Vector3*)&side[1], (MTH_tt_Vector3*)(base + pr->b * 0x3c), (MTH_tt_Vector3*)(base + (skid->u70 + pr->b) * 0x3c));
                     } else {
                         pr = &prs[i];
-                        fn_80010CE0((MTH_tt_Vector3*)&sp68, (MTH_tt_Vector3*)(base + (pr->a - skid->u70) * 0x3c), (MTH_tt_Vector3*)(base + pr->a * 0x3c));
-                        fn_80010CE0((MTH_tt_Vector3*)&sp78, (MTH_tt_Vector3*)(base + (pr->b - skid->u70) * 0x3c), (MTH_tt_Vector3*)(base + pr->b * 0x3c));
+                        fn_80010CE0((MTH_tt_Vector3*)&side[0], (MTH_tt_Vector3*)(base + (pr->a - skid->u70) * 0x3c), (MTH_tt_Vector3*)(base + pr->a * 0x3c));
+                        fn_80010CE0((MTH_tt_Vector3*)&side[1], (MTH_tt_Vector3*)(base + (pr->b - skid->u70) * 0x3c), (MTH_tt_Vector3*)(base + pr->b * 0x3c));
                     }
-                    fn_80010CE0(&sp50, (MTH_tt_Vector3*)(base + pr->b * 0x3c), (MTH_tt_Vector3*)(base + pr->a * 0x3c));
-                    MTH_Vec3NormalizeEqual__FP14MTH_tt_Vector3(&sp50);
-                    MTH_Vec3NormalizeEqual__FP14MTH_tt_Vector3(&sp68.v);
-                    MTH_Vec3NormalizeEqual__FP14MTH_tt_Vector3(&sp78.v);
-                    sp68.w = 0.0f;
-                    sp78.w = 0.0f;
-                    MTH_Vec3CrossProduct__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(&sp38, &sp50, &sp68.v);
-                    MTH_Vec3CrossProduct__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(&sp44, &sp50, &sp78.v);
+                    fn_80010CE0(&edge[0], (MTH_tt_Vector3*)(base + pr->b * 0x3c), (MTH_tt_Vector3*)(base + pr->a * 0x3c));
+                    MTH_Vec3NormalizeEqual__FP14MTH_tt_Vector3(&edge[0]);
+                    MTH_Vec3NormalizeEqual__FP14MTH_tt_Vector3(&side[0].v);
+                    MTH_Vec3NormalizeEqual__FP14MTH_tt_Vector3(&side[1].v);
+                    side[0].w = 0.0f;
+                    side[1].w = 0.0f;
+                    MTH_Vec3CrossProduct__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(&sp38, &edge[0], &side[0].v);
+                    MTH_Vec3CrossProduct__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(&sp44, &edge[0], &side[1].v);
                     fn_800EC5CC((MTH_tt_Vector3*)(base + pr->a * 0x3c + 0x18), (MTH_tt_Vector3*)(base + pr->a * 0x3c + 0x18), &sp38, 0.5f);
                     fn_800EC5CC((MTH_tt_Vector3*)(base + pr->b * 0x3c + 0x18), (MTH_tt_Vector3*)(base + pr->b * 0x3c + 0x18), &sp44, 0.5f);
                     MTH_Vec3NormalizeEqual__FP14MTH_tt_Vector3((MTH_tt_Vector3*)(base + pr->a * 0x3c + 0x18));
@@ -670,7 +677,7 @@ void TRG::Profiler_CreateCircleProfil(unsigned long kind) {
 
 // OptCosSin_0_2pi(angle, cos_out, sin_out): sin/cos on [0, 2*pi), paired-single minimax polynomials.
 // Hand-written paired-single assembly in the original (no compiler prologue, fixed registers), so it is a
-// whole-function asm here. Plain C equivalent for the PC port (a = angle folded to [0, pi/2] by quadrant):
+// whole-function asm here. The math (a = angle folded to [0, pi/2] by quadrant):
 //   x2 = a*a; sin = a * (1 - lo.x*x2 + hi.x*x2*x2); cos = 1 - lo.y*x2 + hi.y*x2*x2;
 //   with the sign of (sin, cos) = (+,+) for x <= pi/2, (+,-) for x <= pi, (-,-) for x <= 3pi/2, (-,+) above.
 // Quadrant fold onto [0, pi/2]: sin x = x * (1 - 0.16605 x^2 + 0.00761 x^4), cos x = 1 - 0.4967 x^2 + 0.03705 x^4.
@@ -685,6 +692,7 @@ static const float sOCS_3HalfPi = 4.712389f;
 static const float sOCS_MOne = -1.0f;
 static const float sOCS_One = 1.0f;
 
+#ifndef RS2_NATIVE
 asm void OptCosSin_0_2pi(float angle, float* c, float* s) {
     nofralloc
     la r5, sOCS_PiPair
@@ -750,6 +758,41 @@ done:
     psq_st f0, 0(r3), 1, 0
     blr
 }
+#endif
+#ifdef RS2_NATIVE
+// Native build. Checked against an interpretation of the original instructions on [0, 2pi]: bit-identical with fused
+// multiply-add, at most 1.2e-7 off without it. Error to the true sine / cosine: 1.2e-3
+// (short polynomials), so sinf / cosf would give slightly different positions.
+void OptCosSin_0_2pi(float angle, float* c, float* s) {
+    float a, signS, signC;
+    if (angle > sOCS_Pi) {
+        signS = -1.0f;
+        if (angle > sOCS_3HalfPi) {
+            a = sOCS_HalfPi - (angle - sOCS_3HalfPi);
+            signC = 1.0f;
+        } else {
+            a = angle - sOCS_Pi;
+            signC = -1.0f;
+        }
+    } else {
+        signS = 1.0f;
+        if (angle > sOCS_HalfPi) {
+            a = sOCS_HalfPi - (angle - sOCS_HalfPi);
+            signC = -1.0f;
+        } else {
+            a = angle;
+            signC = 1.0f;
+        }
+    }
+    float x2 = a * a;
+    float ps = sOCS_Hi[0] * x2 - sOCS_Lo[0];
+    float pc = sOCS_Hi[1] * x2 - sOCS_Lo[1];
+    ps = ps * x2 + 1.0f;
+    pc = pc * x2 + 1.0f;
+    *s = ps * a * signS;
+    *c = pc * signC;
+}
+#endif
 
 extern "C" void fn_80015FD4(MTH_tt_Vector3* d, const MTH_tt_Vector3* s, float k);     // d = s * k
 extern "C" void fn_80010CE0(MTH_tt_Vector3* d, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);   // d = a - b

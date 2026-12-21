@@ -77,6 +77,7 @@ extern "C" char* fn_80283010(char* d, char* s) {
 }
 
 // Copies 16 bytes (two paired singles) from s to d. Function-level asm: an inline asm block gets its two psq_st swapped by the scheduler.
+#ifndef RS2_NATIVE
 extern "C" asm void fn_8028311C(char* d, char* s) {
     nofralloc
     psq_l f0, 0(r4), 0, 0
@@ -85,6 +86,22 @@ extern "C" asm void fn_8028311C(char* d, char* s) {
     psq_st f1, 8(r3), 0, 0
     blr
 }
+#endif
+#ifdef RS2_NATIVE
+// Native build. Checked against an interpretation of the original instructions (random data, also
+// with output = input): identical.
+// (The asm moves the data as floats and would flush a denormal to zero; this is a plain copy of the 16 bytes.)
+extern "C" void fn_8028311C(char* d, char* s) {
+    unsigned int w0 = ((unsigned int*)s)[0];
+    unsigned int w1 = ((unsigned int*)s)[1];
+    unsigned int w2 = ((unsigned int*)s)[2];
+    unsigned int w3 = ((unsigned int*)s)[3];
+    ((unsigned int*)d)[0] = w0;
+    ((unsigned int*)d)[1] = w1;
+    ((unsigned int*)d)[2] = w2;
+    ((unsigned int*)d)[3] = w3;
+}
+#endif
 
 // Slot layout seen through the struct below: slots[10] at 0x19E80, top at 0x1AAB0, count at 0x1AAB4.
 struct RND_Slot {

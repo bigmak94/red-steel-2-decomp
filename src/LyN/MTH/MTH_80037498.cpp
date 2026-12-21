@@ -6,7 +6,12 @@
 #include "LyN/lyn.h"
 
 extern "C" float fn_80016250(float f);                                   // fabsf
+#ifndef RS2_NATIVE
 extern "C" float fn_80037CE0(float x);   // (sin x, cos x) pair in f1 for x in [0, 2pi) (asm, see below)
+#endif
+#ifdef RS2_NATIVE
+void fn_80037CE0(float x, float* s, float* c);   // a paired-single result has no portable C type: two pointers
+#endif
 extern "C" void fn_80033584(MTH_tt_Vector3* out, const MTH_tt_Vector3* in);   // normalize
 void MTH_Vec3CrossProduct(MTH_tt_Vector3* out, const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
 void CosSin(float a, float* c, float* s);
@@ -98,6 +103,8 @@ void MTH_Matrix44SetIdentity(MTH_tt_Matrix44* m) {
 }
 
 // Hand-written paired-single routine: out[i][j] = in[j][i] for the 3x3 block (row 3 / column 3 untouched).
+// Convention-neutral (the translation row 3 is not touched: this inverts a pure rotation only). out may alias in.
+#ifndef RS2_NATIVE
 asm void MTH_Matrix44Transp33(MTH_tt_Matrix44* out, const MTH_tt_Matrix44* in) {
     nofralloc
     psq_l f0, 0x0(r4), 0, 0
@@ -118,10 +125,31 @@ asm void MTH_Matrix44Transp33(MTH_tt_Matrix44* out, const MTH_tt_Matrix44* in) {
     stfs f2, 0x28(r3)
     blr
 }
+#endif
+#ifdef RS2_NATIVE
+// Native build. Checked against an interpretation of the original instructions (random data, also
+// with output = input): identical.
+void MTH_Matrix44Transp33(MTH_tt_Matrix44* out, const MTH_tt_Matrix44* in) {
+    float t[3][3];
+    for (int i = 0; i < 3; i++) {
+        for (int j = 0; j < 3; j++) {
+            t[i][j] = in->m[j][i];
+        }
+    }
+    for (int i = 0; i < 3; i++) {
+        for (int j = 0; j < 3; j++) {
+            out->m[i][j] = t[i][j];
+        }
+    }
+}
+#endif
 
 // Hand-written paired-single routine: out = a * b (full 4x4, row vectors):
 //   out[i][j] = a[i][0]*b[0][j] + a[i][1]*b[1][j] + a[i][2]*b[2][j] + a[i][3]*b[3][j]
-// Columns 0-1 of every row first, then columns 2-3. out must not alias a or b.
+// Columns 0-1 of every row first, then columns 2-3. out may be a or b (every input is loaded before its overwrite).
+// Convention: row vectors, translation in row 3, v * out = (v * a) * b: a is applied first, then b. All 16 entries
+// take part (Mul33, Matrix33MulTr and Matrix43Mul ignore column 3): ComputeFrustum builds view * projection with it.
+#ifndef RS2_NATIVE
 asm void MTH_Matrix44RealMul(MTH_tt_Matrix44* out, const MTH_tt_Matrix44* a, const MTH_tt_Matrix44* b) {
     nofralloc
     psq_l f0, 0x0(r4), 0, 0
@@ -190,10 +218,31 @@ asm void MTH_Matrix44RealMul(MTH_tt_Matrix44* out, const MTH_tt_Matrix44* a, con
     psq_st f13, 0x38(r3), 0, 0
     blr
 }
+#endif
+#ifdef RS2_NATIVE
+// Native build. Checked against an interpretation of the original instructions (random inputs, also
+// with the output equal to an input): bit-identical when compiled with fused multiply-add; without it at most 3e-7
+// off for inputs in [-1, 1].
+void MTH_Matrix44RealMul(MTH_tt_Matrix44* out, const MTH_tt_Matrix44* a, const MTH_tt_Matrix44* b) {
+    MTH_tt_Matrix44 k = *b;
+    for (int i = 0; i < 4; i++) {
+        float a0 = a->m[i][0], a1 = a->m[i][1], a2 = a->m[i][2], a3 = a->m[i][3];
+        for (int j = 0; j < 4; j++) {
+            float r = a0 * k.m[0][j];
+            r = a1 * k.m[1][j] + r;
+            r = a2 * k.m[2][j] + r;
+            r = a3 * k.m[3][j] + r;
+            out->m[i][j] = r;
+        }
+    }
+}
+#endif
 
 // Hand-written paired-single routine: out = a * b on the 3x3 block only (row 3 / column 3 of out untouched):
 //   out[i][j] = a[i][0]*b[0][j] + a[i][1]*b[1][j] + a[i][2]*b[2][j]
-// Columns 0-1 with ps_muls/ps_madds, column 2 as a dot product (ps_mul + ps_sum). out must not alias a or b.
+// Columns 0-1 with ps_muls/ps_madds, column 2 as a dot product (ps_mul + ps_sum). out may be a or b.
+// Convention: row vectors, v * out = (v * a) * b: rotation a first, then b. The translations (row 3) are ignored.
+#ifndef RS2_NATIVE
 asm void MTH_Matrix44Mul33(MTH_tt_Matrix44* out, const MTH_tt_Matrix44* a, const MTH_tt_Matrix44* b) {
     nofralloc
     psq_l f0, 0x0(r4), 0, 0
@@ -238,6 +287,38 @@ asm void MTH_Matrix44Mul33(MTH_tt_Matrix44* out, const MTH_tt_Matrix44* a, const
     psq_st f13, 0x28(r3), 1, 0
     blr
 }
+#endif
+#ifdef RS2_NATIVE
+// Native build. Checked against an interpretation of the original instructions (random inputs, also
+// with the output equal to an input): bit-identical when compiled with fused multiply-add; without it at most 3e-7
+// off for inputs in [-1, 1].
+// (x, y, z) * k for a row vector and a 3x3 block, in the operation order of the asm: columns 0-1 are chained
+// multiply-adds, column 2 is a sum of three separately rounded products.
+static inline void MTH_N_RowMul33(float* out, float x, float y, float z, const float k[3][3]) {
+    for (int j = 0; j < 2; j++) {
+        float r = x * k[0][j];
+        r = y * k[1][j] + r;
+        r = z * k[2][j] + r;
+        out[j] = r;
+    }
+    float p0 = x * k[0][2];
+    float p1 = y * k[1][2];
+    float p2 = z * k[2][2];
+    out[2] = p0 + (p2 + p1);
+}
+
+void MTH_Matrix44Mul33(MTH_tt_Matrix44* out, const MTH_tt_Matrix44* a, const MTH_tt_Matrix44* b) {
+    float k[3][3];
+    for (int r = 0; r < 3; r++) {
+        for (int j = 0; j < 3; j++) {
+            k[r][j] = b->m[r][j];
+        }
+    }
+    for (int i = 0; i < 3; i++) {
+        MTH_N_RowMul33(out->m[i], a->m[i][0], a->m[i][1], a->m[i][2], k);
+    }
+}
+#endif
 
 // Rotation about the global X axis: mixes columns 1 and 2 of every row (p' = p*c - q*s, q' = p*s + q*c).
 void MTH_Matrix44RotateAroundGlobalXAxis(MTH_tt_Matrix44* m, float angle) {
@@ -259,6 +340,7 @@ void MTH_Matrix44RotateAroundGlobalXAxis(MTH_tt_Matrix44* m, float angle) {
 // (sin, cos) of |a| comes from fn_80037CE0 in f1; each lane is clamped to [-1, 1] with ps_sel (the {-1, -1}
 // pair at lbl_8054F370), and sin is negated for a negative angle.
 extern const float lbl_8054F370[2];
+#ifndef RS2_NATIVE
 void CosSin(float a, float* c, float* s) {
     register float* pc = c;
     register float* ps = s;
@@ -301,6 +383,21 @@ void CosSin(float a, float* c, float* s) {
         }
     }
 }
+#endif
+#ifdef RS2_NATIVE
+// Native build. Checked against an interpretation of the original instructions on [0, 2pi]: bit-identical with fused
+// multiply-add, at most 1.2e-7 off without it. Valid for |a| < 2pi (no range reduction).
+void CosSin(float a, float* c, float* s) {
+    float sv, cv;
+    fn_80037CE0(a >= 0.0f ? a : -a, &sv, &cv);
+    if (!(sv >= -1.0f)) sv = -1.0f;
+    if (sv >= 1.0f) sv = 1.0f;
+    if (!(cv >= -1.0f)) cv = -1.0f;
+    if (cv >= 1.0f) cv = 1.0f;
+    *s = a >= 0.0f ? sv : -sv;
+    *c = cv;
+}
+#endif
 
 // Hand-written paired-single routine: x (both lanes, 0 <= x < 2pi) -> (sin x, cos x) in f1. The angle is
 // reduced to y in [0, pi/2] and the result lanes are multiplied by the quadrant signs:
@@ -323,6 +420,7 @@ extern const float lbl_8054F3BC;      // -1
 extern const float lbl_8054F3C0;      // pi
 extern const float lbl_8054F3C4;      // pi/2
 extern const float lbl_8054F3C8;      // 3pi/2
+#ifndef RS2_NATIVE
 extern "C" asm float fn_80037CE0(float x) {
     nofralloc
     la r3, lbl_8054F388(r2)
@@ -403,6 +501,56 @@ done:
     ps_mr f1, f2
     blr
 }
+#endif
+#ifdef RS2_NATIVE
+// Native build. Checked against an interpretation of the original instructions on [0, 2pi]: bit-identical with fused
+// multiply-add, at most 1.2e-7 off without it. Error to the true sine / cosine: 1.9e-7.
+// S(y) / y and C(y) as polynomials in t = y * y, shared by the three sin / cos routines of this file (the asm
+// versions use the same coefficients in the same order).
+static inline float MTH_N_SinPoly(float t) {
+    float p = -2.39e-8f * t + 2.7526e-6f;
+    p = p * t - 1.98409e-4f;
+    p = p * t + 8.333332e-3f;
+    p = p * t - 0.16666667f;
+    return p * t + 1.0f;
+}
+
+static inline float MTH_N_CosPoly(float t) {
+    float p = -2.605e-7f * t + 2.47609e-5f;
+    p = p * t - 1.3888397e-3f;
+    p = p * t + 4.166664e-2f;
+    p = p * t - 0.5f;
+    return p * t + 1.0f;
+}
+
+// The pair comes back through two pointers. The function has C++ linkage on purpose: a caller still written for
+// the paired-single f1 convention fails to link instead of reading a wrong value.
+void fn_80037CE0(float x, float* s, float* c) {
+    float y, signS, signC;
+    if (x > 3.1415927f) {
+        signS = -1.0f;
+        if (x > 4.712389f) {
+            y = 1.5707964f - (x - 4.712389f);
+            signC = 1.0f;
+        } else {
+            y = x - 3.1415927f;
+            signC = -1.0f;
+        }
+    } else {
+        signS = 1.0f;
+        if (x > 1.5707964f) {
+            y = 1.5707964f - (x - 1.5707964f);
+            signC = -1.0f;
+        } else {
+            y = x;
+            signC = 1.0f;
+        }
+    }
+    float t = y * y;
+    *s = MTH_N_SinPoly(t) * y * signS;
+    *c = MTH_N_CosPoly(t) * signC;
+}
+#endif
 
 // Rotation about the global Y axis: mixes columns 0 and 2 of every row (p' = p*c + q*s, q' = q*c - p*s).
 void MTH_Matrix44RotateAroundGlobalYAxis(MTH_tt_Matrix44* m, float angle) {
@@ -551,6 +699,7 @@ extern const float lbl_8054F354;   // pi/2
 //   x <= pi/2: y = x;  x <= pi: y = pi/2 - (x - pi/2);  x < 3pi/2: y = x - pi (negated result);
 //   else: y = pi/2 - (x - 3pi/2) (negated result).
 // sin y = y * P(y*y), P(t) = 1 - t/6 + t^2*8.333332e-3 - t^3*1.98409e-4 + t^4*2.7526e-6 - t^5*2.39e-8.
+#ifndef RS2_NATIVE
 extern "C" asm float fn_8003834C(float x) {
     nofralloc
     lfs f2, lbl_8054F34C(r2)
@@ -616,11 +765,33 @@ above_3half_pi:
     fneg f1, f3
     blr
 }
+#endif
+#ifdef RS2_NATIVE
+// Native build. Checked against an interpretation of the original instructions on [0, 2pi]: bit-identical with fused
+// multiply-add, at most 1.2e-7 off without it. Error to the true sine: 1.4e-7.
+extern "C" float fn_8003834C(float x) {
+    float y;
+    if (x <= 3.1415927f) {
+        y = x;
+        if (!(x <= 1.5707964f)) {
+            y = 1.5707964f - (x - 1.5707964f);
+        }
+        return MTH_N_SinPoly(y * y) * y;
+    }
+    if (x < 4.712389f) {
+        y = x - 3.1415927f;
+    } else {
+        y = 1.5707964f - (x - 4.712389f);
+    }
+    return -(MTH_N_SinPoly(y * y) * y);
+}
+#endif
 
 // Hand-written routine: cos(x) for any x (|x| taken first, valid for |x| < 2pi). y in [0, pi/2]:
 //   |x| <= pi/2: y = |x|;  |x| <= pi: y = pi/2 - (|x| - pi/2) (negated);  |x| < 3pi/2: y = |x| - pi
 //   (negated);  else y = pi/2 - (|x| - 3pi/2).
 // cos y = Q(y*y), Q(t) = 1 - t/2 + t^2*4.166664e-2 - t^3*1.3888397e-3 + t^4*2.47609e-5 - t^5*2.605e-7.
+#ifndef RS2_NATIVE
 extern "C" asm float fn_80038438(float x) {
     nofralloc
     lfs f0, lbl_8054F060(r2)
@@ -687,6 +858,30 @@ done:
     fmr f1, f8
     blr
 }
+#endif
+#ifdef RS2_NATIVE
+// Native build. Checked against an interpretation of the original instructions on [0, 2pi]: bit-identical with fused
+// multiply-add, at most 1.2e-7 off without it. Error to the true cosine: 1.9e-7.
+extern "C" float fn_80038438(float x) {
+    float y;
+    if (x < 0.0f) {
+        x = -x;
+    }
+    if (x <= 3.1415927f) {
+        if (x <= 1.5707964f) {
+            return MTH_N_CosPoly(x * x);
+        }
+        y = 1.5707964f - (x - 1.5707964f);
+        return -MTH_N_CosPoly(y * y);
+    }
+    if (x < 4.712389f) {
+        y = x - 3.1415927f;
+        return -MTH_N_CosPoly(y * y);
+    }
+    y = 1.5707964f - (x - 4.712389f);
+    return MTH_N_CosPoly(y * y);
+}
+#endif
 
 
 

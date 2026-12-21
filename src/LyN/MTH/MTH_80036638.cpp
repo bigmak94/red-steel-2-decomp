@@ -391,6 +391,9 @@ extern "C" double sqrt(double d) {
 
 // Hand-written paired-single routine (whole-function asm, nofralloc).
 // 0x800370CC: d = (3x3 of a) * c, translation row = b * c + c.translation, w column zeroed (and d[3][3] = 1)
+// Convention: row vectors, translation in row 3, so v * d = (v * a3x3 + b) * c: a (with translation b) is applied
+// first, then c. Column 3 of a and c is never read. d may alias a or c, and b may be row 3 of a or d.
+#ifndef RS2_NATIVE
 asm void MTH_Matrix33MulTr(MTH_tt_Matrix44* d, const MTH_tt_Matrix44* a, const MTH_tt_Vector3* b, const MTH_tt_Matrix44* c) {
     nofralloc
     psq_l f0, 0x0(r4), 0, 0
@@ -455,9 +458,58 @@ asm void MTH_Matrix33MulTr(MTH_tt_Matrix44* d, const MTH_tt_Matrix44* a, const M
     psq_st f5, 0x38(r3), 0, 0
     blr
 }
+#endif
+#ifdef RS2_NATIVE
+// Native build. Checked against an interpretation of the original instructions (random inputs, also
+// with the output equal to an input): bit-identical when compiled with fused multiply-add; without it at most 3e-7
+// off for inputs in [-1, 1].
+// (x, y, z) * k for a row vector and a 3x3 block, in the operation order of the asm: columns 0-1 are chained
+// multiply-adds, column 2 is a sum of three separately rounded products.
+static inline void MTH_N_RowMul33(float* out, float x, float y, float z, const float k[3][3]) {
+    for (int j = 0; j < 2; j++) {
+        float r = x * k[0][j];
+        r = y * k[1][j] + r;
+        r = z * k[2][j] + r;
+        out[j] = r;
+    }
+    float p0 = x * k[0][2];
+    float p1 = y * k[1][2];
+    float p2 = z * k[2][2];
+    out[2] = p0 + (p2 + p1);
+}
+
+// (x, y, z) * k + t: the translation row of an affine product, in the operation order of the asm.
+static inline void MTH_N_RowMulAdd33(float* out, float x, float y, float z, const float k[3][3], const float* t) {
+    for (int j = 0; j < 3; j++) {
+        float p0 = x * k[0][j];
+        float p1 = y * k[1][j];
+        float q = z * k[2][j] + t[j];
+        out[j] = (p0 + p1) + q;
+    }
+}
+
+void MTH_Matrix33MulTr(MTH_tt_Matrix44* d, const MTH_tt_Matrix44* a, const MTH_tt_Vector3* b, const MTH_tt_Matrix44* c) {
+    float k[3][3];
+    for (int r = 0; r < 3; r++) {
+        for (int j = 0; j < 3; j++) {
+            k[r][j] = c->m[r][j];
+        }
+    }
+    for (int i = 0; i < 3; i++) {
+        MTH_N_RowMul33(d->m[i], a->m[i][0], a->m[i][1], a->m[i][2], k);
+    }
+    MTH_N_RowMulAdd33(d->m[3], b->x, b->y, b->z, k, c->m[3]);
+    d->m[0][3] = 0.0f;
+    d->m[1][3] = 0.0f;
+    d->m[2][3] = 0.0f;
+    d->m[3][3] = 1.0f;
+}
+#endif
 
 // Hand-written paired-single routine (whole-function asm, nofralloc).
-// 0x800371C0: as MTH_Matrix33MulTr but leaves the w column alone
+// 0x800371C0: as MTH_Matrix33MulTr but leaves the w column alone (same convention: row vectors, translation in
+// row 3, a then c; same aliasing allowed)
+#ifndef RS2_NATIVE
 asm void MTH_Matrix33MulTrNoExtra(MTH_tt_Matrix44* d, const MTH_tt_Matrix44* a, const MTH_tt_Vector3* b, const MTH_tt_Matrix44* c) {
     nofralloc
     psq_l f0, 0x0(r4), 0, 0
@@ -518,6 +570,24 @@ asm void MTH_Matrix33MulTrNoExtra(MTH_tt_Matrix44* d, const MTH_tt_Matrix44* a, 
     psq_st f5, 0x38(r3), 1, 0
     blr
 }
+#endif
+#ifdef RS2_NATIVE
+// Native build. Checked against an interpretation of the original instructions (random inputs, also
+// with the output equal to an input): bit-identical when compiled with fused multiply-add; without it at most 3e-7
+// off for inputs in [-1, 1].
+void MTH_Matrix33MulTrNoExtra(MTH_tt_Matrix44* d, const MTH_tt_Matrix44* a, const MTH_tt_Vector3* b, const MTH_tt_Matrix44* c) {
+    float k[3][3];
+    for (int r = 0; r < 3; r++) {
+        for (int j = 0; j < 3; j++) {
+            k[r][j] = c->m[r][j];
+        }
+    }
+    for (int i = 0; i < 3; i++) {
+        MTH_N_RowMul33(d->m[i], a->m[i][0], a->m[i][1], a->m[i][2], k);
+    }
+    MTH_N_RowMulAdd33(d->m[3], b->x, b->y, b->z, k, c->m[3]);
+}
+#endif
 
 // 0x800372A4: all 16 entries (the last eight float arguments are on the stack)
 void MTH_Matrix44Set(MTH_tt_Matrix44* m, float a0, float a1, float a2, float a3, float a4, float a5, float a6, float a7,

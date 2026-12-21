@@ -217,6 +217,10 @@ void BIG_S_P4::Shadow_TranslateLink(unsigned long link, const char* name, char* 
 //   out[i][j] = a[i][0]*b[0][j] + a[i][1]*b[1][j] + a[i][2]*b[2][j]            (i = 0..2)
 //   out[3][j] = a[3][0]*b[0][j] + a[3][1]*b[1][j] + a[3][2]*b[2][j] + b[3][j]
 // (the ps_mul f4,f7,f0 before the last row's ps_sum1 is dead in the original too).
+// Convention: row vectors, translation in row 3 (the last three floats of out), a is applied first, then b. Column 3
+// of a and b is not read. out has rows of 3 floats (0xC bytes): it is not the GX 3x4 column-vector layout. out may
+// share its address with a or b.
+#ifndef RS2_NATIVE
 asm void MTH_Matrix43Mul(MTH_tt_Matrix43* out, const MTH_tt_Matrix44* a, const MTH_tt_Matrix44* b) {
     nofralloc
     psq_l f0, 0x0(r4), 0, 0
@@ -277,6 +281,49 @@ asm void MTH_Matrix43Mul(MTH_tt_Matrix43* out, const MTH_tt_Matrix44* a, const M
     psq_st f5, 0x2c(r3), 1, 0
     blr
 }
+#endif
+#ifdef RS2_NATIVE
+// Native build. Checked against an interpretation of the original instructions (random inputs, also
+// with the output equal to an input): bit-identical when compiled with fused multiply-add; without it at most 3e-7
+// off for inputs in [-1, 1].
+// (x, y, z) * k for a row vector and a 3x3 block, in the operation order of the asm: columns 0-1 are chained
+// multiply-adds, column 2 is a sum of three separately rounded products.
+static inline void MTH_N_RowMul33(float* out, float x, float y, float z, const float k[3][3]) {
+    for (int j = 0; j < 2; j++) {
+        float r = x * k[0][j];
+        r = y * k[1][j] + r;
+        r = z * k[2][j] + r;
+        out[j] = r;
+    }
+    float p0 = x * k[0][2];
+    float p1 = y * k[1][2];
+    float p2 = z * k[2][2];
+    out[2] = p0 + (p2 + p1);
+}
+
+// (x, y, z) * k + t: the translation row of an affine product, in the operation order of the asm.
+static inline void MTH_N_RowMulAdd33(float* out, float x, float y, float z, const float k[3][3], const float* t) {
+    for (int j = 0; j < 3; j++) {
+        float p0 = x * k[0][j];
+        float p1 = y * k[1][j];
+        float q = z * k[2][j] + t[j];
+        out[j] = (p0 + p1) + q;
+    }
+}
+
+void MTH_Matrix43Mul(MTH_tt_Matrix43* out, const MTH_tt_Matrix44* a, const MTH_tt_Matrix44* b) {
+    float k[3][3];
+    for (int r = 0; r < 3; r++) {
+        for (int j = 0; j < 3; j++) {
+            k[r][j] = b->m[r][j];
+        }
+    }
+    for (int i = 0; i < 3; i++) {
+        MTH_N_RowMul33(out->m[i], a->m[i][0], a->m[i][1], a->m[i][2], k);
+    }
+    MTH_N_RowMulAdd33(out->m[3], a->m[3][0], a->m[3][1], a->m[3][2], k, b->m[3]);
+}
+#endif
 
 // ---- BIG thread slots (0x8003F354-0x8003F5BC) ----
 

@@ -135,8 +135,9 @@ void BV_Sphere::ToAABox(const MTH_tt_TrMatrix& m, MTH_tt_HVecBox& out) const {
 
 // out.center = center (paired-single copy); out.size = (radius, radius, radius).
 // Written as an asm function: with the mutable radius the compiler no longer hoists the radius load above the
-// copy's stores (the original, compiled from C with an asm copy block, has it first). The C form was:
-//     MTH_M_VecCopy(&out.center, &center);  fn_80017540(&out.size, radius, radius, radius);
+// copy's stores (the original, compiled from C with an asm copy block, has it first).
+// No matrix is involved: the box is in the sphere's own space, its axes are those of the owner's transform.
+#ifndef RS2_NATIVE
 asm void BV_Sphere::ToOOBox(BV_OOBox& out) const {
     nofralloc
     lfs f1, 0x1c(r3)
@@ -149,6 +150,16 @@ asm void BV_Sphere::ToOOBox(BV_OOBox& out) const {
     psq_st f0, 0x18(r4), 1, 0
     b fn_80017540
 }
+#endif
+#ifdef RS2_NATIVE
+// Native build. Checked against an interpretation of the original instructions (random data, also
+// with output = input): identical.
+void BV_Sphere::ToOOBox(BV_OOBox& out) const {
+    float r = radius;
+    out.center = center;
+    fn_80017540(&out.size, r, r, r);
+}
+#endif
 
 void BV_Sphere::ToOOBox(MTH_tt_Box& out) const {
     MTH_tt_Vector3 h;

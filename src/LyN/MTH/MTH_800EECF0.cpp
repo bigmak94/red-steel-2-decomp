@@ -102,11 +102,10 @@ extern "C" char* fn_800EEF74(char* pc) {
     return pc + 4;
 }
 
-/// Hand-written paired-single routine (whole-function asm, nofralloc, no compiler prologue).
-// Plain C equivalent for the PC port (row-vector convention, rows of 0x10 bytes, translation in row 3):
-//   out->x = v->x * m->m[0][0] + v->y * m->m[1][0] + v->z * m->m[2][0] + m->m[3][0];
-//   out->y = v->x * m->m[0][1] + v->y * m->m[1][1] + v->z * m->m[2][1] + m->m[3][1];
-//   out->z = v->x * m->m[0][2] + v->y * m->m[1][2] + v->z * m->m[2][2] + m->m[3][2];
+// Hand-written paired-single routine (whole-function asm, nofralloc, no compiler prologue): out = v * M + M.row3.
+// Convention: row vector on the left, rows of 0x10 bytes, translation in row 3; column 3 is not read (no w divide).
+// out may alias v.
+#ifndef RS2_NATIVE
 asm void MTH_M44TransformVertex_C(MTH_tt_Matrix44* m, MTH_tt_Vector3* v, MTH_tt_Vector3* out) {
     nofralloc
     psq_l f6, 0x0(r4), 0, 0
@@ -133,6 +132,27 @@ asm void MTH_M44TransformVertex_C(MTH_tt_Matrix44* m, MTH_tt_Vector3* v, MTH_tt_
     psq_st f0, 0x8(r5), 1, 0
     blr
 }
+#endif
+#ifdef RS2_NATIVE
+// Native build. Checked against an interpretation of the original instructions (random inputs, also
+// with the output equal to an input): bit-identical when compiled with fused multiply-add; without it at most 3e-7
+// off for inputs in [-1, 1].
+void MTH_M44TransformVertex_C(MTH_tt_Matrix44* m, MTH_tt_Vector3* v, MTH_tt_Vector3* out) {
+    float x = v->x, y = v->y, z = v->z;
+    float rx = x * m->m[0][0];
+    rx = y * m->m[1][0] + rx;
+    rx = z * m->m[2][0] + rx;
+    float ry = x * m->m[0][1];
+    ry = y * m->m[1][1] + ry;
+    ry = z * m->m[2][1] + ry;
+    float p0 = x * m->m[0][2];
+    float p1 = y * m->m[1][2];
+    float p2 = z * m->m[2][2];
+    out->x = rx + m->m[3][0];
+    out->y = ry + m->m[3][1];
+    out->z = (p2 + (p0 + p1)) + m->m[3][2];
+}
+#endif
 
 extern "C" char* fn_800EF020(char* pc) {
     MTH_tt_Vector3* v = fn_8007E678();

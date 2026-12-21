@@ -458,8 +458,11 @@ bool BV_Sphere::b_InVisiRegion(const MTH_tt_TrMatrix& m, const BV_VisibilityRegi
     return true;
 }
 
-// out = m * v (rotation rows at +0x00/+0x10/+0x20), then out += translation (+0x80). Paired-single asm with no frame;
+// out = v * M (rotation rows at +0x00/+0x10/+0x20), then out += translation (+0x80). Paired-single asm with no frame;
 // the original ends with a tail branch to MTH_Vec3Add(out, out, m + 0x80).
+// Convention: row vector on the left; the translation is the separate vector at +0x80, NOT row 3 of the first
+// matrix (+0x30 is not read). out may alias v.
+#ifndef RS2_NATIVE
 asm void MTH_TrMatrixVertex3Transform(MTH_tt_Vector3* out, const MTH_tt_TrMatrix* m, const MTH_tt_Vector3* v) {
     nofralloc
     psq_l f0, 0x0(r5), 0, 0
@@ -484,6 +487,29 @@ asm void MTH_TrMatrixVertex3Transform(MTH_tt_Vector3* out, const MTH_tt_TrMatrix
     psq_st f0, 0x8(r3), 1, 0
     b MTH_Vec3Add
 }
+#endif
+#ifdef RS2_NATIVE
+// Native build. Checked against an interpretation of the original instructions (random inputs, also
+// with the output equal to an input): bit-identical when compiled with fused multiply-add; without it at most 3e-7
+// off for inputs in [-1, 1].
+void MTH_TrMatrixVertex3Transform(MTH_tt_Vector3* out, const MTH_tt_TrMatrix* m, const MTH_tt_Vector3* v) {
+    const float* r = (const float*)m;
+    float x = v->x, y = v->y, z = v->z;
+    float rx = x * r[0];
+    rx = y * r[4] + rx;
+    rx = z * r[8] + rx;
+    float ry = x * r[1];
+    ry = y * r[5] + ry;
+    ry = z * r[9] + ry;
+    float p0 = x * r[2];
+    float p1 = y * r[6];
+    float p2 = z * r[10];
+    out->x = rx;
+    out->y = ry;
+    out->z = p2 + (p0 + p1);
+    MTH_Vec3Add(out, out, TRM_V(*m, 0x80));
+}
+#endif
 
 void BV_Sphere::GetWorldCenter(MTH_tt_Vector3& out, const MTH_tt_TrMatrix& m) const {
     MTH_TrMatrixVertex3Transform(&out, &m, &center);

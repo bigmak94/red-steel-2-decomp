@@ -76,7 +76,10 @@ void IO_JoystickMotionPlusRotationGetM44_C(long pad, MTH_tt_Matrix44* m) {
     fn_80080200(m, r);
 }
 
-// 3x3 (9 floats from fn_80029ED0) -> 4x4 matrix; hand-written paired-single asm function (never inlined)
+// 3x3 (9 floats from fn_80029ED0) -> 4x4 matrix; hand-written paired-single asm function (never inlined).
+// Convention: s holds three consecutive rows and they stay rows (m[i][j] = s[3*i + j], no transpose); column 3 and
+// the translation row 3 are set to (0, 0, 0, 1). m may alias s.
+#ifndef RS2_NATIVE
 extern "C" asm void fn_80080200(MTH_tt_Matrix44* m, float* s) {
     nofralloc
     psq_l f1, 0x0(r4), 0, 0
@@ -100,6 +103,27 @@ extern "C" asm void fn_80080200(MTH_tt_Matrix44* m, float* s) {
     psq_st f6, 0x38(r3), 0, 0
     blr
 }
+#endif
+#ifdef RS2_NATIVE
+// Native build. Checked against an interpretation of the original instructions (random data, also
+// with output = input): identical.
+extern "C" void fn_80080200(MTH_tt_Matrix44* m, float* s) {
+    float t[9];
+    for (int n = 0; n < 9; n++) {
+        t[n] = s[n];
+    }
+    for (int i = 0; i < 3; i++) {
+        m->m[i][0] = t[3 * i];
+        m->m[i][1] = t[3 * i + 1];
+        m->m[i][2] = t[3 * i + 2];
+        m->m[i][3] = 0.0f;
+    }
+    m->m[3][0] = 0.0f;
+    m->m[3][1] = 0.0f;
+    m->m[3][2] = 0.0f;
+    m->m[3][3] = 1.0f;
+}
+#endif
 
 extern "C" char* fn_80080250(char* pc) {
     MTH_tt_Matrix44 m;

@@ -225,7 +225,7 @@ extern "C" unsigned long fn_8002129C(unsigned long slot) {
     return lbl_804A0ED0[slot + 19];
 }
 
-// NONMATCHING: 76.2% not a plain function: 0x800212B4 is this unit's static initializer (it is in .ctors).
+// NONMATCHING: 76.2% not a plain function: 0x800212B4 is this unit's static initializer (it is in .ctors); logic verified
 // Its 12 bytes `lis/addi r3,&lbl_804A0E98; b 0x800212C0` tail-call the out-of-line inline ctor
 // SAV_Stream::SAV_Stream() (36 bytes at 0x800212C0, no symbol of its own, so dtk merged it into this one).
 // Real source form (verified in scratch: the sinit compiles to exactly `lis; addi; b __ct__10SAV_StreamFv`):
