@@ -61,7 +61,7 @@ struct VSrc {
 extern unsigned char lbl_8053F444[];           // singleton (12 bytes), flag byte at +8, vptr at +0
 extern unsigned char lbl_8053F428[];           // singleton (12 bytes), flag byte at +8
 extern char lbl_80497488[], lbl_8049C9E0[], lbl_80497434[], lbl_80497400[];   // vtables
-extern char lbl_80542558[];                    // static object returned by fn_803CACD8 / fn_803CACE4
+struct CDesc; extern CDesc lbl_80542558;                    // static object returned by fn_803CACD8 / fn_803CACE4
 extern long lbl_80551290;                      // default 32-bit value
 extern unsigned char lbl_8055128C;             // default flag byte
 extern short lbl_8054EE68[4];                  // default rectangle
@@ -252,8 +252,8 @@ extern "C" void* fn_803CAC54(PtrVec* self, short del) {
 }
 
 // 0x803CACD8 / 0x803CACE4: address of the static object
-extern "C" void* fn_803CACD8() { return lbl_80542558; }
-extern "C" void* fn_803CACE4() { return lbl_80542558; }
+extern "C" void* fn_803CACD8() { return &lbl_80542558; }
+extern "C" void* fn_803CACE4() { return &lbl_80542558; }
 
 // 0x803CACF0: deleting destructor of the registrar object (six nested null checks around one base-dtor call)
 extern "C" void* fn_803CACF0(void* self, short del) {
@@ -302,74 +302,98 @@ extern "C" void fn_803CADB0(PtrVec* self, long n, unsigned char* unused) {
     }
 }
 
-// NONMATCHING: 73.4% the record-table loads of lbl_8042DF28 are CSE-ed differently (base register) and the frame differs; the registrations and guards match
-// ---- 0x803CAE58: static initialiser of the Widget TU (class descriptor, registrars, record table, guards)
-struct CDesc { const char* name; void* idptr; void* p8; void* pC; unsigned char b10, b11, b12, b13, b14; };
-struct Vec3w { unsigned long x, y, z; };
-struct Rec28 {                                 // 0x28-byte record of lbl_805425A8
+// ---- types and data of the static initialiser 0x803CAE58
+extern "C" {
+void fn_804012AC(void*);
+void fn_80402030(void*);
+void fn_8040085C(void*, long, long, long, const char*);
+void fn_803F0E08(void*, void*);
+void __register_global_object(void*, void*, void*);
+void* fn_8039C75C(void*, short);
+void* fn_8039C80C(void*, short);
+void* fn_8039D274(void*, short);
+void* fn_8039D30C(void*, short);
+void* fn_803AFB3C(void*, short);
+void* fn_803C8DB4(void*, short);
+void* fn_803C8E14(void*, short);
+}
+extern char lbl_8049CAC8[], lbl_8049AA58[];
+// runs the constructor of an object that has its place in memory already
+#ifdef RS2_NATIVE
+#include <new>
+#define MGM_CT(T, obj) new (&(obj)) T
+#else
+#define MGM_CT(T, obj) (obj).__ct
+#endif
+struct CDesc {                                 // class descriptor
+    const char* name; void* idptr; void* p8; void* pC; unsigned char b10, b11, b12, b13, b14;
+    CDesc(const char* n, void* id, void* c) : name(n), idptr(id), p8(0), pC(c), b10(1), b11(0), b12(0), b13(0), b14(0) {}
+};
+typedef void (MgmPropertyHost::*PropPmf)(void*, void*);   // getter / setter slot, 12 bytes
+extern PropPmf lbl_8042DF28;                   // the null member pointer
+struct PropRec {                               // 0x28-byte property descriptor
     void* vt;                                  // 0x00
     unsigned long id;                          // 0x04 (0 = not registered)
-    unsigned long a;                           // 0x08
-    Vec3w v1;                                  // 0x0C
-    Vec3w v2;                                  // 0x18
+    unsigned long flags;                       // 0x08
+    PropPmf get;                               // 0x0C
+    PropPmf set;                               // 0x18
     unsigned char f;                           // 0x24
+    PropRec() : vt(lbl_8049AA58), id(0), flags(0), get(lbl_8042DF28), set(get), f(0) {}
+    PropRec(unsigned long i, unsigned long fl, const PropPmf& g, const PropPmf& s) : vt(lbl_8049AA58), id(i), flags(fl), get(g), set(s), f(0) {}
 };
-extern char lbl_8049AA78[], lbl_8054D918, lbl_8054ED38, lbl_80497EA0[], lbl_80498DE8[], lbl_8049B1A8[];
+// registry of the properties of a class: 116 words of buckets, then three flag bytes
+struct PropTableBase {
+    void* vt;                                  // 0x00
+    unsigned long w4, w8, wC;                  // 0x04
+    PropTableBase() : w4(0), w8(0), wC(0) { vt = lbl_8049CAC8; }
+};
+struct PropTable : PropTableBase {
+    unsigned long buckets[116];                // 0x10
+    unsigned char b1E0, b1E1, b1E2;            // 0x1E0
+    PropTable() : buckets(), b1E0(0), b1E1(0), b1E2(0) {}
+};
+// pool of fixed-size objects (constructor fn_8040085C); its first word is the vtable
+struct PoolObj {
+    void* vt;
+    char p04[8];                               // (real size unknown)
+    PoolObj(long size, long a, long b, const char* name) { fn_8040085C(this, size, a, b, name); }
+};
+extern char lbl_8054D918, lbl_8054ED38, lbl_80497EA0[], lbl_80498DE8[], lbl_8049B1A8[];
 extern char lbl_80497E88[], lbl_80497F70[], lbl_8049A988[], lbl_80542570[], lbl_8049AA48[], lbl_8054257C[];
-extern char lbl_8049AA58[];
 
-extern char lbl_8049CAC8[], lbl_805428CC[], lbl_805428D8[];
+extern char lbl_805428CC[], lbl_805428D8[];
 extern char lbl_805428E4[], lbl_805428F0[], lbl_805428FC[], lbl_80542908[], lbl_80542914[];
 extern char lbl_8049752C[], lbl_8049A874[], lbl_80497538[], lbl_80497468[], lbl_804977A0[], lbl_8049A880[];
 extern char lbl_804977C0[], lbl_80499198[];
 extern unsigned char lbl_8054EB9C, lbl_8054EB9D, lbl_8054EBAE, lbl_8054EBAF, lbl_8054EC9F, lbl_8054ED34, lbl_8054ED35;
 extern void* lbl_8054ED3C;
-extern Vec3w lbl_8042DF28;
-extern Vec3w lbl_8049A9B8;
-extern Vec3w lbl_8049A9AC;
-extern Vec3w lbl_8049A9D0;
-extern Vec3w lbl_8049A9C4;
-extern Vec3w lbl_8049A9DC;
-extern Vec3w lbl_8049A9F4;
-extern Vec3w lbl_8049A9E8;
-extern Vec3w lbl_8049AA0C;
-extern Vec3w lbl_8049AA00;
-extern Vec3w lbl_8049AA24;
-extern Vec3w lbl_8049AA18;
-extern Vec3w lbl_8049AA3C;
-extern Vec3w lbl_8049AA30;
-extern Rec28 lbl_805425A8[8];
+extern PropPmf lbl_8049A9B8;
+extern PropPmf lbl_8049A9AC;
+extern PropPmf lbl_8049A9D0;
+extern PropPmf lbl_8049A9C4;
+extern PropPmf lbl_8049A9DC;
+extern PropPmf lbl_8049A9F4;
+extern PropPmf lbl_8049A9E8;
+extern PropPmf lbl_8049AA0C;
+extern PropPmf lbl_8049AA00;
+extern PropPmf lbl_8049AA24;
+extern PropPmf lbl_8049AA18;
+extern PropPmf lbl_8049AA3C;
+extern PropPmf lbl_8049AA30;
+extern PropRec lbl_805425A8[8];
 extern void* lbl_8054EB84;
 extern void* lbl_8054EB88;
 extern void* lbl_8054ED30;
 extern void* lbl_8054EC98;
 extern void* lbl_80542588[3];   // (12 bytes: not small data, as in the original)
 extern unsigned char lbl_805424F0[], lbl_8053F428[];
-extern char lbl_805426E8[];
-extern void fn_8039C75C(void*, long);
-extern void fn_8039C80C(void*, long);
-extern void fn_8039D274(void*, long);
-extern void fn_8039D30C(void*, long);
-extern void fn_803AFB3C(void*, long);
-extern void fn_803C8DB4(void*, long);
-extern void fn_803C8E14(void*, long);
-extern "C" void fn_804012AC(void*);
-extern "C" {
-void fn_80402030(void*);
-void fn_804012E8(void*, long);
-void fn_8040085C(void*, long, long, long, void*);
-void fn_803F0E08(void*, void*);
-void __register_global_object(void*, void*, void*);
-}
+extern PropTable lbl_805426E8;
 
+// 0x803CAE58: class descriptor "Area", registrar, default rectangle {0, 100, 0, 100}, the eight property descriptors and their
+// registry, then the shared pools and registrars, each behind a guard flag.
+// NONMATCHING: 97.8% the original pools its string literals (base + offset); logic verified
 extern "C" void fn_803CAE58() {
-    const char* nm = lbl_8049AA78 + 0x14;
-    CDesc* d = (CDesc*)lbl_80542558;
-    d->name = nm;
-    d->idptr = &lbl_8054D918;
-    d->p8 = 0;
-    d->pC = &lbl_8054ED38;
-    d->b10 = 1; d->b11 = 0; d->b12 = 0; d->b13 = 0; d->b14 = 0;
+    MGM_CT(CDesc, lbl_80542558)("Area", &lbl_8054D918, &lbl_8054ED38);
     fn_804012AC(&lbl_8054ED3C);
     lbl_8054ED3C = lbl_80497EA0; fn_80402030(&lbl_8054ED3C);
     lbl_8054ED3C = lbl_80498DE8; fn_80402030(&lbl_8054ED3C);
@@ -382,82 +406,44 @@ extern "C" void fn_803CAE58() {
     lbl_8054ED40[1] = 100;
     lbl_8054ED40[2] = 0;
     lbl_8054ED40[3] = 100;
-    fn_8040085C(lbl_80542588, 0x54, 1, 0, 0);
+    MGM_CT(PoolObj, *(PoolObj*)lbl_80542588)(0x54, 1, 0, 0);
     lbl_80542588[0] = lbl_8049AA48;
     __register_global_object(lbl_80542588, (void*)fn_803CB58C, lbl_8054257C);
-    Rec28* R = lbl_805425A8;
-    R[0].vt = lbl_8049AA58; R[0].id = 0; R[0].a = 0;
-    Vec3w dv = lbl_8042DF28;
-    R[0].v1 = dv;
-    R[0].v2 = dv;
-    R[0].f = 0;
-    R[1].vt = lbl_8049AA58; R[1].id = 0x48; R[1].a = 2;
-    R[1].v1 = lbl_8049A9B8;
-    R[1].v2 = lbl_8049A9AC;
-    R[1].f = 0;
-    R[2].vt = lbl_8049AA58; R[2].id = 0x49; R[2].a = 2;
-    R[2].v1 = lbl_8049A9D0;
-    R[2].v2 = lbl_8049A9C4;
-    R[2].f = 0;
-    R[3].vt = lbl_8049AA58; R[3].id = 0x4A; R[3].a = 0;
-    R[3].v1 = lbl_8049A9DC;
-    R[3].v2 = dv;
-    R[3].f = 0;
-    R[4].vt = lbl_8049AA58; R[4].id = 0x4B; R[4].a = 2;
-    R[4].v1 = lbl_8049A9F4;
-    R[4].v2 = lbl_8049A9E8;
-    R[4].f = 0;
-    R[5].vt = lbl_8049AA58; R[5].id = 0x4C; R[5].a = 0;
-    R[5].v1 = lbl_8049AA0C;
-    R[5].v2 = lbl_8049AA00;
-    R[5].f = 0;
-    R[6].vt = lbl_8049AA58; R[6].id = 0x4D; R[6].a = 0;
-    R[6].v1 = lbl_8049AA24;
-    R[6].v2 = lbl_8049AA18;
-    R[6].f = 0;
-    R[7].vt = lbl_8049AA58; R[7].id = 0x4E; R[7].a = 0;
-    R[7].v1 = lbl_8049AA3C;
-    R[7].v2 = lbl_8049AA30;
-    R[7].f = 0;
-    unsigned long* q = (unsigned long*)lbl_805426E8;
-    q[1] = 0;
-    q[2] = 0;
-    q[3] = 0;
-    q[0] = (unsigned long)lbl_8049CAC8;
-    unsigned long* p = (unsigned long*)(lbl_805426E8 + 0xC);
-    long ctr = 0x3A;
-    do {
-        p[1] = 0;
-        p += 2;
-        p[2] = 0;
-        ctr -= 1;
-    } while (ctr != 0);
-    lbl_805426E8[0x1E0] = 0;
-    lbl_805426E8[0x1E1] = 0;
-    lbl_805426E8[0x1E2] = 0;
+    MGM_CT(PropRec, lbl_805425A8[0])();
+    MGM_CT(PropRec, lbl_805425A8[1])(0x48, 2, lbl_8049A9B8, lbl_8049A9AC);
+    MGM_CT(PropRec, lbl_805425A8[2])(0x49, 2, lbl_8049A9D0, lbl_8049A9C4);
+    PropPmf none;                               // no setter
+    none = lbl_805425A8[0].get;
+    MGM_CT(PropRec, lbl_805425A8[3])(0x4A, 0, lbl_8049A9DC, none);
+    MGM_CT(PropRec, lbl_805425A8[4])(0x4B, 2, lbl_8049A9F4, lbl_8049A9E8);
+    MGM_CT(PropRec, lbl_805425A8[5])(0x4C, 0, lbl_8049AA0C, lbl_8049AA00);
+    MGM_CT(PropRec, lbl_805425A8[6])(0x4D, 0, lbl_8049AA24, lbl_8049AA18);
+    MGM_CT(PropRec, lbl_805425A8[7])(0x4E, 0, lbl_8049AA3C, lbl_8049AA30);
+    PropTable* table = &lbl_805426E8;
+    MGM_CT(PropTable, *table)();
     unsigned long i = 0;
-    Rec28* r29 = lbl_805425A8;
-    Rec28* r28 = lbl_805425A8;
+    PropRec* test = lbl_805425A8;               // (two walking pointers, as in the original)
+    PropRec* rec = lbl_805425A8;
     do {
-        if (r29->id != 0) fn_803F0E08(lbl_805426E8, r28);
-        r29 += 1;
-        r28 += 1;
+        if (test->id != 0) fn_803F0E08(table, rec);
+        test += 1;
+        rec += 1;
         i += 1;
     } while (i < 8);
     if ((signed char)lbl_8054EB9C == 0) {
-        fn_8040085C(lbl_8053F428, 0xC, 0, 0x20, lbl_8049AA78 + 0x19);
+        MGM_CT(PoolObj, *(PoolObj*)lbl_8053F428)(0xC, 0, 0x20, "SpecificType<ClassType> recurrent AllocateChunk");
         *(void**)lbl_8053F428 = lbl_8049752C;
         __register_global_object(lbl_8053F428, (void*)fn_8039C75C, lbl_805428CC);
         lbl_8054EB9C = 1;
     }
     if ((signed char)lbl_8054ED34 == 0) {
-        fn_8040085C(lbl_805424F0, 0x10, 0, 0x20, lbl_8049AA78 + 0x19);
+        MGM_CT(PoolObj, *(PoolObj*)lbl_805424F0)(0x10, 0, 0x20, "SpecificType<ClassType> recurrent AllocateChunk");
         *(void**)lbl_805424F0 = lbl_8049A874;
         __register_global_object(lbl_805424F0, (void*)fn_803C8E14, lbl_805428D8);
         lbl_8054ED34 = 1;
     }
     if ((signed char)lbl_8054EB9D == 0) {
-        fn_8040085C(lbl_8053F444, 0xC, 0, 0x20, lbl_8049AA78 + 0x19);
+        MGM_CT(PoolObj, *(PoolObj*)lbl_8053F444)(0xC, 0, 0x20, "SpecificType<ClassType> recurrent AllocateChunk");
         *(void**)lbl_8053F444 = lbl_80497538;
         __register_global_object(lbl_8053F444, (void*)fn_8039C80C, lbl_805428E4);
         lbl_8054EB9D = 1;

@@ -19,7 +19,8 @@ struct IObj {
     virtual void v44(long on);                       // slot 44 (0xb8)
 };
 
-extern unsigned long lbl_80551170, lbl_805511A0, lbl_80551190, lbl_80551178, lbl_80550F28;
+extern const unsigned long lbl_805511A0;         // interface id (constant)
+extern unsigned long lbl_80551170, lbl_80551190, lbl_80551178, lbl_80550F28;
 extern unsigned long lbl_80551370, lbl_80551150, lbl_80550FC0, lbl_80550FA8;
 extern char lbl_8049B9B0[];                       // vtable of the class at 0x803DF570
 extern char lbl_8054D978, lbl_8054EDC0;           // small data objects (addresses taken)
@@ -37,7 +38,7 @@ void fn_803D7168(void* it, void* list);
 void fn_803D7ECC(void* obj, void* arg);
 void* fn_803DAA34(void* self);
 long fn_803B7E04(void* it);
-void** fn_803B7DF8(void* it);
+void* fn_803B7DF8(void* it);
 void fn_803B7DF0(void* it);
 void fn_804008CC(void* self, long del);
 void fn_804012E8(void* self, long del);
@@ -49,7 +50,6 @@ long fn_80400FC8(void* container, void* elem);
 void fn_80400E64(void* container, void* elem);
 void fn_803D9ECC(void* self, long del);
 void* __register_global_object(void* obj, void* dtor, void* chain);
-long fn_803DFEC4(Node* n, void* id);
 void* fn_803E037C(void* self);
 void* fn_803E0300(void* self, short del);
 void* fn_803E0294(void* self, short del);
@@ -94,93 +94,64 @@ extern "C" void fn_803DF65C(void* self, void* arg) {
     fn_803D7ECC(self, arg);
 }
 
-// 0x803DFEC4 is written before its caller 0x803DF6B8 (out of address order) and declared inline: the caller inlines it
-// (CodeWarrior inlines only a callee whose body is known and declared inline; its out-of-line copy is still emitted)
-// 0x803DFEC4: linked-list search for id in the node chain (node->obj, node->next). Nine compare steps per loop
-// pass (the compiler's unrolling), each exit to its own `return 0` block after the loop; the last step ends with an
-// explicit back-branch to the top.
-// NONMATCHING: 99.6% block order of the exit returns: the last step's back-branch is kept as an unconditional `b`
-extern "C" inline long fn_803DFEC4(Node* n, void* id) {
-top:
-    if (id == n->obj) return 1;
-    n = n->next;
-    if (n == 0) goto r0;
-    if (id == n->obj) return 1;
-    n = n->next;
-    if (n == 0) goto r1;
-    if (id == n->obj) return 1;
-    n = n->next;
-    if (n == 0) goto r2;
-    if (id == n->obj) return 1;
-    n = n->next;
-    if (n == 0) goto r3;
-    if (id == n->obj) return 1;
-    n = n->next;
-    if (n == 0) goto r4;
-    if (id == n->obj) return 1;
-    n = n->next;
-    if (n == 0) goto r5;
-    if (id == n->obj) return 1;
-    n = n->next;
-    if (n == 0) goto r6;
-    if (id == n->obj) return 1;
-    n = n->next;
-    if (n == 0) goto r7;
-    if (id == n->obj) return 1;
-    n = n->next;
-    if (n == 0) goto r8;
-    goto top;
-r0: return 0;
-r1: return 0;
-r2: return 0;
-r3: return 0;
-r4: return 0;
-r5: return 0;
-r6: return 0;
-r7: return 0;
-r8: return 0;
-}
+// The small helpers below are inline functions of the original: its copies stand after fn_803DF6B8 (0x803DFE30-0x803DFEC4)
+// child list iterator (8 bytes: fn_803D7168 fills it from the list at obj + 0x34)
+struct ChildIt { void* w0; void* w4; };
 
-// 0x803DF6B8: recursive walk over the child list (+0x34) of self: every child that exposes class lbl_805511A0
-// and is not on the ancestor chain is entered and walked in turn.
-// NONMATCHING: 58.9% the original inlines the recursion ~4 levels deep with 15 saved registers (1912 bytes); the logic (child walk, chain check, frame node {parent, chain}) is the same, the register/block layout of the inlined levels is not
-extern "C" void fn_803DF6B8(void* self, Node* chain) {
-    char it[0x18];
-    fn_803D7168(it, (char*)self + 0x34);
-    while (fn_803B7E04(it) == 0) {
-        IObj** slot = (IObj**)fn_803B7DF8(it);
-        IObj* v = slot ? (IObj*)(*slot)->GetInterface(lbl_805511A0) : 0;
-        if (v && fn_803DFEC4(chain, v) == 0) {
-            fn_803D7ECC(v, 0);
-            Node frame = {self, chain};
-            fn_803DF6B8(v, &frame);
-        }
-        fn_803B7DF0(it);
-    }
-}
-
-// 0x803DFE30: store two words into the object
-extern "C" void fn_803DFE30(void** self, void* a, void* b) {
-    self[0] = a;
-    self[1] = b;
+// 0x803DFE30: chain entry constructor {object, next}
+extern "C" inline void fn_803DFE30(Node* self, void* obj, Node* next) {
+    self->obj = obj;
+    self->next = next;
 }
 
 // 0x803DFE3C: GetInterface(lbl_805511A0) or 0
-extern "C" void* fn_803DFE3C(IObj* self) {
+extern "C" inline void* fn_803DFE3C(IObj* self) {
     if (self) return self->GetInterface(lbl_805511A0);
     return 0;
 }
 
-// 0x803DFE60: init the child-list iterator of obj (obj + 0x34)
-extern "C" void* fn_803DFE60(void* it, void* obj) {
-    fn_803D7168(it, (char*)obj + 0x34);
+// 0x803DFE94: init the iterator on the given list
+extern "C" inline void* fn_803DFE94(ChildIt* it, void* list) {
+    fn_803D7168(it, list);
     return it;
 }
 
-// 0x803DFE94: init the iterator on the given list
-extern "C" void* fn_803DFE94(void* it, void* list) {
-    fn_803D7168(it, list);
+// 0x803DFE60: init the child-list iterator of obj (obj + 0x34)
+extern "C" inline void* fn_803DFE60(ChildIt* it, void* obj) {
+    fn_803DFE94(it, (char*)obj + 0x34);
     return it;
+}
+
+// 0x803DFEC4: is id in the chain? (recursive; the compiler expands it eight levels deep)
+extern "C" inline bool fn_803DFEC4(Node* n, void* id) {
+    if (id == n->obj) return 1;
+    if (n->next) return fn_803DFEC4(n->next, id);
+    return 0;
+}
+
+// 0x803DF6B8: recursive walk over the children of self: every child that has the interface lbl_805511A0 and is not on the
+// ancestor chain (self and its ancestors) is updated with fn_803D7ECC(child, 0) and walked in turn.
+// The compiler expands the recursion six levels deep, which gives the 1912 bytes of the original.
+// NONMATCHING: 99.1% same instructions except the register save (_savegpr_17 / _restgpr_17 in the original, stmw / lmw
+// here) and the numbers of the saved registers; logic verified
+extern "C" void fn_803DF6B8(void* self, Node* chain) {
+    ChildIt it;
+    fn_803DFE60(&it, self);
+    while (!fn_803B7E04(&it)) {
+        void* child = fn_803DFE3C((IObj*)fn_803B7DF8(&it));
+        if (child) {
+            bool visited;
+            if (fn_803DFEC4(chain, child)) visited = true;
+            else visited = false;
+            if (!visited) {
+                fn_803D7ECC(child, 0);
+                Node entry;
+                fn_803DFE30(&entry, self, chain);
+                fn_803DF6B8(child, &entry);
+            }
+        }
+        fn_803B7DF0(&it);
+    }
 }
 
 // 0x803E0030: deleting destructor of the class registered in lbl_80544660 (remove from the container, else delete)

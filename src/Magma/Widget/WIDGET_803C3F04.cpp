@@ -10,13 +10,44 @@ struct Virt {                                      // virtual slots v0..v7, slot
 };
 
 extern "C" {
-long fn_80404F70(void* rec, short* pos, long arg2, short width, long one, short r8, short* counter, short count, float f1, float f2);
+long fn_80404F70(void* rec, WBlk* pos, void* obj, float f1, float f2, short width, long one, short r8, short* counter, short count);
 void* fn_80400B98(void* pool);                     // pool allocator
 void fn_802A5A10(void* p);                         // operator delete
 void fn_803C5BD0(void* self, long a, long b);
 float fn_80404684(void* font, float x);
-float fn_8040479C(void* font, short s, float x);
+float fn_8040479C(void* font, float x, short s);
 }
+struct WStyle { char p0[0x3C]; short line; short space; float size; };       // text style: line height, letter spacing, size
+struct WHolder { char p0[0x10]; void* font; };
+struct WText { char p0[8]; WStyle* style; char pC[0x34]; WHolder* holder; };
+struct WFont {                                     // virtual slot 0x58 = width of character i of a string
+    virtual void v0(); virtual void v1(); virtual void v2(); virtual void v3(); virtual void v4();
+    virtual void v5(); virtual void v6(); virtual void v7(); virtual void v8(); virtual void v9();
+    virtual void v10(); virtual void v11(); virtual void v12(); virtual void v13(); virtual void v14();
+    virtual void v15(); virtual void v16(); virtual void v17(); virtual void v18(); virtual void v19();
+    virtual long Width(WRec* s, long i);
+};
+// string record: extended flag, length, characters
+inline bool WR_EXT(WRec* r) { return r->w0 >> 31; }
+#define WR_LEN(r) (!WR_EXT(r) ? (long)(*(unsigned char*)(r) & 0x7F) : (long)(r)->w4)
+#define WR_DATA(r) (!WR_EXT(r) ? (unsigned short*)((char*)(r) + 2) : (unsigned short*)(r)->w8)
+#define WT_MAX(a, b) ((a) > (b) ? (a) : (b))
+// font scale and letter spacing of the current style (c, or the text's own style)
+inline __attribute__((always_inline)) float WT_Scale(WText* s, WStyle* c) {
+    if (!c) c = s->style;
+    void* f = 0;
+    if (s->holder) f = s->holder->font;
+    return fn_80404684(f, c->size);
+}
+inline __attribute__((always_inline)) float WT_Space(WText* s, WStyle* c) {
+    if (!c) c = s->style;
+    void* f = 0;
+    if (s->holder) f = s->holder->font;
+    return fn_8040479C(f, c->size, c->space);
+}
+// width in pixels: summed character widths times the font scale plus letter spacing
+#define WT_EXTENT(width, scale, count, space) ((float)((float)(width) * (scale)) + (float)((float)(count) * (space)))
+
 extern void* (*lbl_8054DA18)(unsigned long, long); // Magma operator new hook (size, flags)
 extern unsigned char lbl_80540388[], lbl_8053F428[], lbl_8053F2D8[];
 extern char lbl_80541C18[];
@@ -24,9 +55,10 @@ extern char lbl_80497488[], lbl_8049C9E0[], lbl_80499020[], lbl_80497190[], lbl_
 extern unsigned long lbl_80551280, lbl_80551254;
 extern unsigned char lbl_8055128C;
 
-// 0x803C3F04: counts the entries of a record whose running width stays below the limit (returns the count)
-// NONMATCHING: 77% logic verified (sixth argument of fn_80404F70 is the running counter); register allocation and the ternary layout differ
-extern "C" long fn_803C3F04(void* self, WRec* rec, long arg2, float f1, float f2) {
+// 0x803C3F04: number of lines of a string wrapped to the box width (text style +0x24..+0x26): calls the line breaker
+// fn_80404F70 until its cursor reaches the end. obj = text object with the character width virtual, f1 = scale, f2 = spacing
+// NONMATCHING: 83% the last argument (length) is computed after the others and the flag is kept in r10 instead of r3; logic verified
+extern "C" long fn_803C3F04(void* self, WRec* rec, void* obj, float f1, float f2) {
     char* lay = (char*)((void**)self)[2];
     WBlk blk;
     short sp8;
@@ -34,62 +66,47 @@ extern "C" long fn_803C3F04(void* self, WRec* rec, long arg2, float f1, float f2
     blk.x = -1; blk.y = -1; blk.c = 0; blk.z = 0; blk.d = 0;
     sp8 = 0;
     n = 0;
-    bool flag;
-    while ((flag = (unsigned long)rec->w0 >> 31, sp8 < (short)(!flag ? (*(unsigned char*)rec & 0x7F) : rec->w4))) {
-        fn_80404F70(rec, &blk.x, arg2, (short)(*(short*)(lay + 0x26) - *(short*)(lay + 0x24)), 1, sp8, &sp8,
-                    (short)(!flag ? (*(unsigned char*)rec & 0x7F) : rec->w4), f1, f2);
+    while (sp8 < (short)WR_LEN(rec)) {
+        fn_80404F70(rec, &blk, obj, f1, f2, (short)(*(short*)(lay + 0x26) - *(short*)(lay + 0x24)), 1, sp8, &sp8,
+                    (short)WR_LEN(rec));
         n += 1;
     }
     return n;
 }
 
-// 0x803C401C: word-wraps a character record into the line box o[0..3] (x0, line x, cursor x, end x)
-// NONMATCHING: 72% logic verified block by block (metric calls, newline/advance paths, end-of-record box); register allocation, stack temporaries and the layout of the re-evaluated font/cursor fields differ; r6 is an unused argument
-extern "C" void fn_803C401C(void* self, WRec* in, short* o, long unused6, void* cur_arg) {
-    char* S = (char*)self;
-    void* cur = cur_arg;
-    if (!cur) cur = *(void**)(S + 8);
-    void* holder = *(void**)(S + 0x40);
-    void* font = holder ? *(void**)((char*)holder + 0x10) : 0;
-    if (!font) {
+// 0x803C401C: measures a string: box o = {left, right, top, bottom}; right = max(right, left + widest line),
+// bottom = top + line count * line height. Without a font the box becomes empty. r6 is unused.
+extern "C" void fn_803C401C(void* self, WRec* in, short* o, long unused6, WStyle* cur) {
+    WText* S = (WText*)self;
+    long lines, width, count;
+    WFont* font;
+    long i;
+    float scale, space;
+    if (!cur) cur = S->style;
+    if (!S->holder || !(font = *(WFont**)&S->holder->font)) {
         o[1] = o[0];
         o[3] = o[2];
         return;
     }
-    long r30 = 1, r29 = 0, r28 = 0, r26 = 0, r21 = 0;
-    float f29 = fn_80404684(holder ? *(void**)((char*)holder + 0x10) : 0, *(float*)((char*)cur + 0x40));
-    float f30 = fn_8040479C(holder ? *(void**)((char*)holder + 0x10) : 0, *(short*)((char*)cur + 0x3E), *(float*)((char*)cur + 0x40));
-    bool flag;
-    while ((flag = (unsigned long)in->w0 >> 31, r26 < (flag ? (long)in->w4 : (*(unsigned char*)in & 0x7F)))) {
-        char* p = flag ? (char*)in->w8 : (char*)in + 2;
-        unsigned short c = *(unsigned short*)(p + r21);
-        if (c == 0xA) {
-            o[1] = (short)(o[1] > o[0] + (short)(int)((float)r29 * f29 + (float)r28 * f30) ? o[1] : o[0] + (short)(int)((float)r29 * f29 + (float)r28 * f30));
-            r30 += 1;
-            r29 = 0;
-            r28 = 0;
+    lines = 1;
+    width = 0;
+    count = 0;
+    scale = WT_Scale(S, cur);
+    space = WT_Space(S, cur);
+    for (i = 0; i < WR_LEN(in); i++, count++) {
+        if ((long)WR_DATA(in)[(unsigned long)i] == 0xA) {
+            o[1] = (short)WT_MAX(o[1], o[0] + (short)(int)WT_EXTENT(width, scale, count, space));
+            lines += 1;
+            width = 0;
+            count = 0;
         } else {
-            void* vt = *(void**)font;
-            long (*adv)(void*, WRec*, long) = *(long (**)(void*, WRec*, long))((char*)vt + 0x58);
-            r29 += adv(font, in, r26);
+            width += font->Width(in, i);
         }
-        r26 += 1;
-        r21 += 2;
-        r28 += 1;
     }
-    // end of the record: the metrics are re-evaluated from the fields (as in the original)
-    float g29 = fn_80404684(*(void**)(S + 0x40) ? *(void**)((char*)*(void**)(S + 0x40) + 0x10) : 0, *(float*)((char*)(cur ? cur : *(void**)(S + 8)) + 0x40));
-    float g30 = fn_8040479C((*(void**)(S + 0x40) ? *(void**)((char*)*(void**)(S + 0x40) + 0x10) : 0), *(short*)((char*)(cur ? cur : *(void**)(S + 8)) + 0x3E), *(float*)((char*)(cur ? cur : *(void**)(S + 8)) + 0x40));
-    long v;
-    if (o[1] > o[0] + (short)(int)((float)r29 * g29 + (float)r28 * g30)) {
-        v = o[1];
-    } else {
-        float h29 = fn_80404684((*(void**)(S + 0x40) ? *(void**)((char*)*(void**)(S + 0x40) + 0x10) : 0), *(float*)((char*)(cur ? cur : *(void**)(S + 8)) + 0x40));
-        float h30 = fn_8040479C((*(void**)(S + 0x40) ? *(void**)((char*)*(void**)(S + 0x40) + 0x10) : 0), *(short*)((char*)(cur ? cur : *(void**)(S + 8)) + 0x3E), *(float*)((char*)(cur ? cur : *(void**)(S + 8)) + 0x40));
-        v = o[0] + (short)(int)((float)r29 * h29 + (float)r28 * h30);
-    }
-    o[1] = (short)v;
-    o[3] = (short)(o[2] + (short)(r30 * *(short*)((char*)cur + 0x3C)));
+    // end of the record: the metrics are evaluated again for each use (a maximum macro in the original)
+    o[1] = (short)WT_MAX(o[1], o[0] + (short)(int)WT_EXTENT(width, WT_Scale(S, cur),
+        count, WT_Space(S, cur)));
+    o[3] = (short)(o[2] + (short)(lines * cur->line));
 }
 
 // 0x803C4404: scans a 16-bit character list (inline or by pointer) and reports whether the width fits
