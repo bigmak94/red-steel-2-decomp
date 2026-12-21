@@ -132,64 +132,15 @@ template <class T> struct TOOdynpool {
         unsigned long used;       // 0x08
         char* items;              // 0x0C
         T* po_AllocItem();
+        inline PoolHeader(T* buf, unsigned long cnt);       // builds the free list 0, 1, .., cnt-1, -1
+        static void* operator new(unsigned long, void* p) { return p; }
     };
     PoolHeader** pages;       // 0x00
     unsigned long count;      // 0x04
     unsigned long capacity;   // 0x08
     unsigned long perPage;    // 0x0C
     unsigned long align;      // 0x10
-    inline __attribute__((always_inline)) T* po_AllocItem() {
-    TOOdynpool<T>* pool = this;
-    unsigned long k;
-    for (k = 0; k < pool->count; k++) {
-        T* box = pool->pages[k]->po_AllocItem();
-        if (box) return box;
-    }
-    unsigned long align = pool->align;
-    unsigned long rem = 0x10 % align;
-    unsigned long pad = rem ? align - rem : 0;
-    unsigned long hdr = 0x10 + pad;
-    unsigned long size = hdr + pool->perPage * 0x28;
-    char* rec = (char*)fn_80007368(lbl_804A807C);
-    BVA_Page* blk = (BVA_Page*)fn_800401B0(lbl_804A807C, size, align, *(unsigned long*)(rec + 0x24));
-    if (blk) {
-        unsigned long perPage = pool->perPage;
-        blk->freeHead = 0;
-        blk->capacity = perPage;
-        blk->used = 0;
-        char* first = (char*)blk + hdr;
-        if (first) {
-            blk->items = first;
-        } else {
-            blk->items = (char*)blk + 0x10;
-        }
-        unsigned long i;
-        char* it = blk->items;
-        for (i = 0; i < perPage - 1; i++) {
-            *(unsigned long*)it = i + 1;
-            it += 0x28;
-        }
-        *(long*)it = -1;
-    }
-    long ok;
-    if (pool->pages == 0 || pool->count == pool->capacity) {
-        unsigned long cap = pool->capacity;
-        unsigned long newcap = (cap * 3) / 2 + 4;
-        if (newcap > cap * 2) newcap = cap * 2;
-        if (newcap < 4) newcap = 4;
-        ok = fn_80015C88(pool, newcap);
-    } else {
-        ok = 1;
-    }
-    if (ok) {
-        pool->pages[pool->count] = blk;
-        unsigned long n = pool->count + 1;
-        if (n > pool->capacity) fn_80015C88(pool, n);
-        pool->count = n;
-    }
-    unsigned long last = pool->count - 1;
-    return pool->pages[last]->po_AllocItem();
-}
+    inline T* po_Alloc();     // operator new of the pooled class
 };
 typedef TOOdynpool<BV_AABox>::PoolHeader BVA_Page;
 typedef TOOdynpool<BV_AABox> BVA_PoolRoot;
@@ -570,16 +521,92 @@ public:
     K3D_MeshList();
 };
 
+// BV_AABox::operator new = TOOdynpool<BV_AABox>::po_Alloc: an item from the first page with a free one, otherwise a
+// new page (header padded to the pool alignment + perPage items) on the K3D heap, its PoolHeader constructed in place
+// and appended to the page vector. The original nests inline functions (heap wrapper, PoolHeader constructor in
+// po_Alloc, po_Alloc in operator new); CodeWarrior inlines nested functions with branches/loops only inside an
+// always_inline region, which covers the helpers and the K3D_MeshList constructor below. This nested form gives the
+// original registers of `this` and the page-scan offset (the hand-expanded form cannot); same form as ComputeBV in
+// math_80250F54.cpp. Locals are declared up front in the order the allocator needs.
+#pragma push
+#pragma always_inline on
+inline void* K3D_HeapAlloc(void* heap, unsigned long size, unsigned long align) {
+    return fn_800401B0(heap, size, align, *(unsigned long*)((char*)fn_80007368(heap) + 0x24));
+}
+template <> inline TOOdynpool<BV_AABox>::PoolHeader::PoolHeader(BV_AABox* buf, unsigned long cnt) {
+    unsigned long k;
+    char* it;
+    freeHead = 0;
+    capacity = cnt;
+    used = 0;
+    if (buf != 0) {
+        items = (char*)buf;
+    } else {
+        items = (char*)(this + 1);
+    }
+    it = items;
+    for (k = 0; k < cnt - 1; k++) {
+        *(unsigned long*)it = k + 1;
+        it += 0x28;
+    }
+    *(long*)it = -1;
+}
+template <> inline BV_AABox* TOOdynpool<BV_AABox>::po_Alloc() {
+    unsigned long al;
+    unsigned long hdr;
+    unsigned long c;
+    unsigned long i;
+    void* page;
+    unsigned long size;
+    unsigned long rem;
+    PoolHeader* ph;
+    unsigned long last;
+    for (i = 0; i < count; i++) {
+        BV_AABox* p = pages[i]->po_AllocItem();
+        if (p != 0) {
+            return p;
+        }
+    }
+    al = align;
+    rem = 0x10 % al;
+    hdr = ((rem != 0) ? al - rem : 0) + 0x10;
+    size = hdr + perPage * 0x28;
+    page = K3D_HeapAlloc(lbl_804A807C, size, al);
+    ph = new (page) PoolHeader((BV_AABox*)((char*)page + hdr), perPage);
+    long ok;
+    if (pages == 0 || count == capacity) {
+        unsigned long want = (capacity * 3) / 2 + 4;
+        if (want > capacity * 2) {
+            want = capacity * 2;
+        }
+        if (want < 4) {
+            want = 4;
+        }
+        ok = fn_80015C88(this, want);
+    } else {
+        ok = 1;
+    }
+    if (ok != 0) {
+        pages[count] = ph;
+        c = count + 1;
+        if (c > capacity) {
+            fn_80015C88(this, c);
+        }
+        count = c;
+    }
+    last = count - 1;
+    return pages[last]->po_AllocItem();
+}
 // BV_AABox comes from its TOOdynpool (class operator new = the inlined pool allocation above).
 struct BV_AABox {
     BV_AABox();
-    static inline __attribute__((always_inline)) void* operator new(unsigned long) {
-        return lbl_8054DB38->po_AllocItem();
+    static inline void* operator new(unsigned long) {
+        return lbl_8054DB38->po_Alloc();
     }
 };
 
-// NONMATCHING: 98.6% saved-register numbering only (this is r30 and the zero/offset/page register r29, target r29 and r30;
-// align/size/count also permuted); the same pool-allocation quirk is open in ComputeBV and fn_800B8378. Logic verified.
+// NONMATCHING: 99.6% only the scratch registers of the PoolHeader constructor's arguments differ (perPage r4 / items r5,
+// target r5 / r4), as in ComputeBV (math_80250F54.cpp). Logic verified.
 K3D_MeshList::K3D_MeshList() {
     __ct__10K3D_visualFv(this);
     vt = (void**)__vt__12K3D_MeshList;
@@ -596,3 +623,4 @@ K3D_MeshList::K3D_MeshList() {
 
     bv = (BV_BoundingVolume*)new BV_AABox;
 }
+#pragma pop

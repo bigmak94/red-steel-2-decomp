@@ -84,12 +84,15 @@ public:
         unsigned long used;                                 // +0x08
         T* items;                                           // +0x0C
         T* po_AllocItem();
+        inline PoolHeader(T* buf, unsigned long cnt);       // builds the free list 0, 1, .., cnt-1, -1
+        static void* operator new(unsigned long, void* p) { return p; }
     };
     PoolHeader** data;                                      // +0x00
     unsigned long count;                                    // +0x04
     unsigned long max;                                      // +0x08
     unsigned long n;                                        // +0x0C items per page
     unsigned long align;                                    // +0x10
+    inline T* po_Alloc();                                   // operator new of the pooled class
 };
 extern TOOdynpool<BV_OOBox>* lbl_8054DB48;
 
@@ -474,86 +477,95 @@ void K3D_geometric::SynchroniseITindex() {
     n3c = nVerts;
 }
 
+// new BV_OOBox: TOOdynpool<BV_OOBox>::po_Alloc takes an item from the first page with a free one, otherwise
+// allocates a page (header padded to the pool alignment + n items) on the K3D heap, constructs its PoolHeader in
+// place and appends it to the page vector. The original nests inline functions here (heap allocation wrapper,
+// PoolHeader constructor inside po_Alloc); CodeWarrior inlines nested functions with branches/loops only inside an
+// always_inline region. This nested form (not the hand-expanded one) gives the original register numbering of
+// `this` against the page-scan offset; the locals are declared up front in the order the allocator needs.
+#pragma push
+#pragma always_inline on
+inline void* K3D_HeapAlloc(void* heap, unsigned long size, unsigned long align) {
+    return fn_800401B0(heap, size, align, *(void**)((char*)fn_80007368(heap) + 0x24));
+}
+template <> inline TOOdynpool<BV_OOBox>::PoolHeader::PoolHeader(BV_OOBox* buf, unsigned long cnt) {
+    unsigned long k;
+    BV_OOBox* it;
+    freeHead = 0;
+    n = cnt;
+    used = 0;
+    if (buf != 0) {
+        items = buf;
+    } else {
+        items = (BV_OOBox*)(this + 1);
+    }
+    it = items;
+    for (k = 0; k < cnt - 1; k++) {
+        *(unsigned long*)it = k + 1;
+        it++;
+    }
+    *(long*)it = -1;
+}
+template <> inline BV_OOBox* TOOdynpool<BV_OOBox>::po_Alloc() {
+    unsigned long al;
+    unsigned long hdr;
+    unsigned long c;
+    unsigned long i;
+    void* page;
+    unsigned long size;
+    unsigned long rem;
+    PoolHeader* ph;
+    unsigned long last;
+    for (i = 0; i < count; i++) {
+        BV_OOBox* p = data[i]->po_AllocItem();
+        if (p != 0) {
+            return p;
+        }
+    }
+    al = align;
+    rem = 0x10 % al;
+    hdr = ((rem != 0) ? al - rem : 0) + 0x10;
+    size = hdr + n * sizeof(BV_OOBox);
+    page = K3D_HeapAlloc(lbl_804A807C, size, al);
+    ph = new (page) PoolHeader((BV_OOBox*)((char*)page + hdr), n);
+    long ok;
+    if (data == 0 || count == max) {
+        unsigned long want = (max * 3) / 2 + 4;
+        if (want > max * 2) {
+            want = max * 2;
+        }
+        if (want < 4) {
+            want = 4;
+        }
+        ok = fn_800179D0(this, want);
+    } else {
+        ok = 1;
+    }
+    if (ok != 0) {
+        data[count] = ph;
+        c = count + 1;
+        if (c > max) {
+            fn_800179D0(this, c);
+        }
+        count = c;
+    }
+    last = count - 1;
+    return data[last]->po_AllocItem();
+}
 // 0x80251480: bounding box of the geometry (created from the BV pool on first use).
-// NONMATCHING: 99.4% register allocation only (this in r30 instead of r29; logic and block layout match)
+// NONMATCHING: 99.6% only the scratch registers of the PoolHeader constructor's arguments differ (n r4 / items r5,
+// target r5 / r4); `this` and the pool locals now have the original registers. Logic verified.
 void K3D_geometric::ComputeBV(MTH_tt_Vector3* a, MTH_tt_TrMatrix* b) {
     (void)a;
     (void)b;
     if (bv14 == 0) {
-        // new BV_OOBox from the BV_OOBox pool (TOOdynpool<BV_OOBox>::po_AllocItem, inlined).
-        TOOdynpool<BV_OOBox>* pool = lbl_8054DB48;
-        BV_OOBox* item;
-        for (unsigned long i = 0; i < pool->count; i++) {
-            BV_OOBox* p = pool->data[i]->po_AllocItem();
-            if (p != 0) {
-                item = p;
-                goto got;
-            }
-        }
-        {
-            // No free item: add a page of n items (header padded to the alignment).
-            unsigned long c;
-            unsigned long size;
-            unsigned long hdr;
-            unsigned long align;
-            align = pool->align;
-            unsigned long rem = 0x10 % align;
-            hdr = ((rem != 0) ? align - rem : 0) + 0x10;
-            size = hdr + pool->n * sizeof(BV_OOBox);
-            TOOdynpool<BV_OOBox>::PoolHeader* ph = (TOOdynpool<BV_OOBox>::PoolHeader*)fn_800401B0(
-                lbl_804A807C, size, align, *(void**)((char*)fn_80007368(lbl_804A807C) + 0x24));
-            if (ph != 0) {
-                // PoolHeader ctor: free list chained by index, -1 at the end.
-                BV_OOBox* mem = (BV_OOBox*)((char*)ph + hdr);
-                unsigned long n = pool->n;
-                ph->freeHead = 0;
-                ph->n = n;
-                ph->used = 0;
-                if (mem != 0) {
-                    ph->items = mem;
-                } else {
-                    ph->items = (BV_OOBox*)(ph + 1);
-                }
-                BV_OOBox* it = ph->items;
-                unsigned long k;
-                for (k = 0; k < n - 1; k++) {
-                    *(unsigned long*)it = k + 1;
-                    it++;
-                }
-                *(long*)it = -1;
-            }
-            // TOOvector<PoolHeader*>::Add
-            long ok;
-            if (pool->data == 0 || pool->count == pool->max) {
-                unsigned long want = (pool->max * 3) / 2 + 4;
-                if (want > pool->max * 2) {
-                    want = pool->max * 2;
-                }
-                if (want < 4) {
-                    want = 4;
-                }
-                ok = fn_800179D0(pool, want);
-            } else {
-                ok = 1;
-            }
-            if (ok != 0) {
-                pool->data[pool->count] = ph;
-                c = pool->count + 1;
-                if (c > pool->max) {
-                    fn_800179D0(pool, c);
-                }
-                pool->count = c;
-            }
-            unsigned long last = pool->count - 1;
-            item = pool->data[last]->po_AllocItem();
-        }
-    got:
-        bv14 = new (item) BV_OOBox;
+        bv14 = new (lbl_8054DB48->po_Alloc()) BV_OOBox;
     }
     if ((f0a & 1) == 0) {
         bv14->Fit(verts, nVerts);
     }
 }
+#pragma pop
 
 // 0x8025169C: normals, bounding box and (optionally) the octree of the geometry.
 void K3D_geometric::ComputeThings(unsigned long build, unsigned long unused) {

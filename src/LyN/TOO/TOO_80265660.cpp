@@ -43,8 +43,9 @@ struct K3D_ShadowInstance {
 };
 
 // TOO dyn pool: page = { free head, capacity, used, items (0x158-byte) }; list = { pages, count, capacity }.
-struct DynPoolPage_ { unsigned long freeHead; unsigned long capacity; unsigned long used; char* items; };
-struct DynPoolList_ { DynPoolPage_** pages; unsigned long count; unsigned long capacity; };
+struct DynPoolPage_ { unsigned long freeHead; unsigned long capacity; unsigned long used; char* items; inline bool b_FreeItem(void* p); };
+struct K3D_ShadowInstance;
+struct DynPoolList_ { DynPoolPage_** pages; unsigned long count; unsigned long capacity; inline void FreeItem(K3D_ShadowInstance* p); };
 extern DynPoolList_* lbl_8054DE44;
 
 struct K3D_PoolElem { virtual void Destroy(long flags); };
@@ -114,7 +115,106 @@ extern "C" void* fn_802656CC(void* self, void* vi) {
     return self;
 }
 
-// NONMATCHING: 99.2% scratch register numbering of the inlined pool-page free (logic verified; destroy-loop branch kept as in asm)
+// TOOdynpool<K3D_ShadowInstance>::FreeItem (the pool's free, with its "[TOOdynpool]ERR1002" message) calls the page's
+// own free (PoolHeader::b_FreeItem): two nested inline member functions. CodeWarrior inlines a function with branches
+// or loops only when forced, and a forced-inline function called from another one only inside an always_inline
+// region, hence the push/pop around the two helpers and their caller. The nesting (not the hand-expanded form) is
+// what gives the original register numbering; locals are declared up front in the order the allocator needs.
+#pragma push
+#pragma always_inline on
+// Page free: returns the item to the page's index-chained free list (kept sorted), false if not in this page.
+inline bool DynPoolPage_::b_FreeItem(void* p) {
+    unsigned long head;
+    unsigned long prev;
+    unsigned long cur;
+    unsigned long idx;
+    idx = (unsigned long)((char*)p - items) / 0x158u;
+    if (idx < capacity) {
+        head = freeHead;
+        if (head == -1UL || idx < head) {
+            *(unsigned long*)(items + idx * 0x158) = head;
+            freeHead = idx;
+        } else {
+            prev = head;
+            cur = *(unsigned long*)(items + head * 0x158);
+            while (cur != -1UL && cur < idx) {
+                prev = cur;
+                cur = *(unsigned long*)(items + cur * 0x158);
+            }
+            *(unsigned long*)(items + prev * 0x158) = idx;
+            *(unsigned long*)(items + idx * 0x158) = cur;
+        }
+        used = used - 1;
+        return true;
+    }
+    return false;
+}
+
+// Pool free: find the page holding p; when that page becomes empty, destroy its live items, free it and remove it
+// from the page vector (TOOvector RemoveAt + SetSize, shrinking the slot array).
+inline void DynPoolList_::FreeItem(K3D_ShadowInstance* p) {
+    DynPoolList_* list;
+    unsigned long i;
+    DynPoolPage_* pg2;
+    unsigned long fh;
+    unsigned long j;
+    unsigned long cnt;
+    unsigned long off;
+    unsigned long last;
+    void* np;
+    DynPoolPage_* pg;
+    bool freed;
+    i = 0;
+    list = this;
+    while (i < list->count) {
+        pg = list->pages[i];
+        freed = pg->b_FreeItem(p);
+        if (freed) {
+            if (pg->used != 0) {
+                return;
+            }
+            pg2 = list->pages[i];
+            if (pg2 != 0 && pg2->used != 0) {
+                fh = pg2->freeHead;
+                j = 0;
+                off = 0;
+                while (j < pg2->capacity) {
+                    if (fh == -1UL || j < fh) {
+                        ((K3D_PoolElem*)(pg2->items + off))->Destroy(-1);
+                    } else {
+                        fh = *(unsigned long*)(pg2->items + fh * 0x158);
+                    }
+                    j++;
+                    off += 0x158;
+                }
+                pg2->freeHead = 0;
+                pg2->used = 0;
+            }
+            fn_800403C4(lbl_804A807C, list->pages[i]);
+            last = list->count - 1;
+            if (i != last) {
+                memcpy(&list->pages[i], &list->pages[last], 4);
+            }
+            cnt = list->count - 1;
+            if (cnt > list->capacity && cnt != list->capacity) {
+                if (list->count > cnt) {
+                    list->count = cnt;
+                }
+                np = fn_80040610(lbl_804A807C, list->pages, cnt * 4, 0x10);
+                if (cnt == 0 || np != 0) {
+                    list->pages = (DynPoolPage_**)np;
+                    list->capacity = cnt;
+                }
+            }
+            list->count = cnt;
+            return;
+        } else {
+            i++;
+        }
+    }
+    fn_800068C0("[TOOdynpool]ERR1002: Pointer not in pools.\n");
+}
+
 extern "C" void* fn_802657CC(void* arg0, short arg1) {
     K3D_ShadowInstance* self = (K3D_ShadowInstance*)arg0;
     if (self != 0) {
@@ -129,83 +229,9 @@ extern "C" void* fn_802657CC(void* arg0, short arg1) {
         fn_80025044(self->pBC, -1);
         __dt__19K3D_GraphicInstanceFv(self, 0);
         if (arg1 > 0) {
-            unsigned long i = 0;
-            DynPoolList_* list = lbl_8054DE44;
-            while (i < list->count) {
-                DynPoolPage_* pg = list->pages[i];
-                unsigned long idx = (unsigned long)((char*)self - pg->items) / 0x158u;
-                bool freed = false;
-                if (idx < pg->capacity) {
-                    unsigned long head = pg->freeHead;
-                    if (head == -1UL || idx < head) {
-                        *(unsigned long*)(pg->items + idx * 0x158) = head;
-                        pg->freeHead = idx;
-                    } else {
-                        unsigned long prev = head;
-                        unsigned long cur = *(unsigned long*)(pg->items + head * 0x158);
-                        while (cur != -1UL && cur < idx) {
-                            prev = cur;
-                            cur = *(unsigned long*)(pg->items + cur * 0x158);
-                        }
-                        *(unsigned long*)(pg->items + prev * 0x158) = idx;
-                        *(unsigned long*)(pg->items + idx * 0x158) = cur;
-                    }
-                    pg->used = pg->used - 1;
-                    freed = true;
-                } else {
-                    freed = false;
-                }
-                if (freed) {
-                    if (pg->used != 0) {
-                        goto done;
-                    }
-                    unsigned long off;
-                    unsigned long cnt;
-                    unsigned long j;
-                    unsigned long fh;
-                    DynPoolPage_* pg2;
-                    pg2 = list->pages[i];
-                    if (pg2 != 0 && pg2->used != 0) {
-                        fh = pg2->freeHead;
-                        j = 0;
-                        off = 0;
-                        while (j < pg2->capacity) {
-                            if (fh == -1UL || j < fh) {
-                                ((K3D_PoolElem*)(pg2->items + off))->Destroy(-1);
-                            } else {
-                                fh = *(unsigned long*)(pg2->items + fh * 0x158);
-                            }
-                            j++;
-                            off += 0x158;
-                        }
-                        pg2->freeHead = 0;
-                        pg2->used = 0;
-                    }
-                    fn_800403C4(lbl_804A807C, list->pages[i]);
-                    unsigned long last = list->count - 1;
-                    if (i != last) {
-                        memcpy(&list->pages[i], &list->pages[last], 4);
-                    }
-                    cnt = list->count - 1;
-                    if (cnt > list->capacity && cnt != list->capacity) {
-                        if (list->count > cnt) {
-                            list->count = cnt;
-                        }
-                        void* np = fn_80040610(lbl_804A807C, list->pages, cnt * 4, 0x10);
-                        if (cnt == 0 || np != 0) {
-                            list->pages = (DynPoolPage_**)np;
-                            list->capacity = cnt;
-                        }
-                    }
-                    list->count = cnt;
-                    goto done;
-                } else {
-                    i++;
-                }
-            }
-            fn_800068C0("[TOOdynpool]ERR1002: Pointer not in pools.\n");
-done:;
+            lbl_8054DE44->FreeItem(self);
         }
     }
     return arg0;
 }
+#pragma pop

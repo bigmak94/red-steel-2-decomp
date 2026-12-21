@@ -142,8 +142,8 @@ struct K3D_VisualInstance {
 };
 
 struct K3D_VIRec_ { void* p; unsigned long x; };               // +0x178 record
-struct K3D_DynPoolBlock_ { unsigned long freeHead; unsigned long cap; unsigned long used; char* base; };   // 0x180-byte slots
-struct K3D_DynPoolDir_ { K3D_DynPoolBlock_** blocks; unsigned long count; unsigned long capacity; };        // "[TOOdynpool]"
+struct K3D_DynPoolBlock_ { unsigned long freeHead; unsigned long cap; unsigned long used; char* base; inline bool b_FreeItem(void* p); };   // 0x180-byte slots
+struct K3D_DynPoolDir_ { K3D_DynPoolBlock_** blocks; unsigned long count; unsigned long capacity; inline __attribute__((always_inline)) void FreeItem(void* p); };        // "[TOOdynpool]"
 struct K3D_PoolElem_ { virtual void Destroy(long flags); };                                                  // pooled element: deleting destructor in vtable slot +0x08
 
 extern "C" void ReleaseVertexFormat__23K3D_VertexFormatManagerFP16K3D_VertexFormat(void* mgr, void* fmt);
@@ -631,7 +631,108 @@ void K3D_VisualInstance::DestroyAllDynamicVB() {
     }
 }
 
-// NONMATCHING: 98.9% same code (884 bytes); only the callee-saved / scratch register numbering differs (recs loop, pool-page free)
+// TOOdynpool<K3D_VisualInstance>::FreeItem calls the page's own free (PoolHeader::b_FreeItem): two nested inline
+// member functions (same template as TOO_80265660.cpp, 0x180-byte items). Nested forced inlining needs the
+// always_inline region around the helpers and the caller (see the destructor below).
+#pragma push
+#pragma always_inline on
+inline bool K3D_DynPoolBlock_::b_FreeItem(void* p) {
+    unsigned long head;
+    unsigned long prev;
+    unsigned long cur;
+    unsigned long idx;
+    idx = (unsigned long)((char*)p - base) / 0x180u;
+    if (idx < cap) {
+        head = freeHead;
+        if (head == -1UL || idx < head) {
+            *(unsigned long*)(base + idx * 0x180) = head;
+            freeHead = idx;
+        } else {
+            prev = head;
+            cur = *(unsigned long*)(base + head * 0x180);
+            while (cur != -1UL && cur < idx) {
+                prev = cur;
+                cur = *(unsigned long*)(base + cur * 0x180);
+            }
+            *(unsigned long*)(base + prev * 0x180) = idx;
+            *(unsigned long*)(base + idx * 0x180) = cur;
+        }
+        used = used - 1;
+        return true;
+    }
+    return false;
+}
+
+inline void K3D_DynPoolDir_::FreeItem(void* p) {
+    K3D_DynPoolDir_* list;
+    unsigned long i;
+    K3D_DynPoolBlock_* pg2;
+    unsigned long fh;
+    unsigned long j;
+    unsigned long cnt;
+    unsigned long off;
+    unsigned long last;
+    void* np;
+    K3D_DynPoolBlock_* pg;
+    bool freed;
+    i = 0;
+    list = this;
+    while (i < list->count) {
+        pg = list->blocks[i];
+        freed = pg->b_FreeItem(p);
+        if (freed) {
+            if (pg->used != 0) {
+                return;
+            }
+            pg2 = list->blocks[i];
+            if (pg2 != 0 && pg2->used != 0) {
+                fh = pg2->freeHead;
+                j = 0;
+                off = 0;
+                while (j < pg2->cap) {
+                    if (fh == -1UL || j < fh) {
+                        ((K3D_PoolElem_*)(pg2->base + off))->Destroy(-1);
+                    } else {
+                        fh = *(unsigned long*)(pg2->base + fh * 0x180);
+                    }
+                    j++;
+                    off += 0x180;
+                }
+                pg2->freeHead = 0;
+                pg2->used = 0;
+            }
+            fn_800403C4(lbl_804A807C, list->blocks[i]);
+            last = list->count - 1;
+            if (i != last) {
+                memcpy(&list->blocks[i], &list->blocks[last], 4);
+            }
+            cnt = list->count - 1;
+            if (cnt > list->capacity && cnt != list->capacity) {
+                if (list->count > cnt) {
+                    list->count = cnt;
+                }
+                np = fn_80040610(lbl_804A807C, list->blocks, cnt * 4, 0x10);
+                if (cnt == 0 || np != 0) {
+                    list->blocks = (K3D_DynPoolBlock_**)np;
+                    list->capacity = cnt;
+                }
+            }
+            list->count = cnt;
+            return;
+        } else {
+            i++;
+        }
+    }
+    fn_800068C0("[TOOdynpool]ERR1002: Pointer not in pools.\n");
+}
+
+// The destructor sits in the always_inline region (for the nested pool free); its calls of the three member functions
+// defined above go through their linker names so that the region does not inline them (the original calls them).
+extern "C" void DestroyLightmap__18K3D_VisualInstanceFv(K3D_VisualInstance* v);
+extern "C" void DestroySortingPlane__18K3D_VisualInstanceFv(K3D_VisualInstance* v);
+extern "C" void DestroyAllDynamicVB__18K3D_VisualInstanceFv(K3D_VisualInstance* v);
+// NONMATCHING: 99.5% only the saved registers of the recs loop differ (offset r28 / zero copies r27, r31; target r27 / r31, r28);
+// the pool free matches with the nested inline form. Loop shapes and zero locals tried: no change.
 // 0x80266868 (R4 near: K3D_VisualInstance::~K3D_VisualInstance(), deleting flag in r4)
 extern "C" void* __dt__18K3D_VisualInstanceFv(void* self, short flag) {
     K3D_VisualInstance* v = (K3D_VisualInstance*)self;
@@ -640,9 +741,9 @@ extern "C" void* __dt__18K3D_VisualInstanceFv(void* self, short flag) {
     ReleaseVertexFormat__23K3D_VertexFormatManagerFP16K3D_VertexFormat(*(void**)(lbl_8054E178 + 0x19E58), (void*)v->n148);
     v->n148 = 0;
     if (v->gizmos != 0) UnlinkClientInstance__15K3D_GizmosArrayFP18K3D_VisualInstance(v->gizmos, self);
-    v->DestroyLightmap();
-    v->DestroySortingPlane();
-    v->DestroyAllDynamicVB();
+    DestroyLightmap__18K3D_VisualInstanceFv(v);
+    DestroySortingPlane__18K3D_VisualInstanceFv(v);
+    DestroyAllDynamicVB__18K3D_VisualInstanceFv(v);
     for (unsigned long i = 0; i < v->nRecs; i++) {
         K3D_VIRec_* rs = (K3D_VIRec_*)v->recs;
         *(unsigned long*)((char*)rs[i].p + 0x10) = 0;
@@ -664,91 +765,12 @@ extern "C" void* __dt__18K3D_VisualInstanceFv(void* self, short flag) {
     fn_8028642C((char*)self + 0x11C, -1);
     __dt__19K3D_GraphicInstanceFv(self, 0);
     if (flag > 0) {
-        unsigned long i = 0;
-        K3D_DynPoolDir_* list = lbl_8054DF60;
-        while (i < list->count) {
-            unsigned long cur;
-            unsigned long idx;
-            unsigned long head, prev;
-            K3D_DynPoolBlock_* pg;
-            bool freed;
-            pg = list->blocks[i];
-            idx = (unsigned long)((char*)self - pg->base) / 0x180u;
-            freed = false;
-            if (idx < pg->cap) {
-                head = pg->freeHead;
-                if (head == -1UL || idx < head) {
-                    *(unsigned long*)(pg->base + idx * 0x180) = head;
-                    pg->freeHead = idx;
-                } else {
-                    prev = head;
-                    cur = *(unsigned long*)(pg->base + head * 0x180);
-                    while (cur != -1UL && cur < idx) {
-                        prev = cur;
-                        cur = *(unsigned long*)(pg->base + cur * 0x180);
-                    }
-                    *(unsigned long*)(pg->base + prev * 0x180) = idx;
-                    *(unsigned long*)(pg->base + idx * 0x180) = cur;
-                }
-                pg->used = pg->used - 1;
-                freed = true;
-            } else {
-                freed = false;
-            }
-            if (freed) {
-                if (pg->used != 0) {
-                    goto done;
-                }
-                unsigned long j;
-                unsigned long off;
-                unsigned long cnt;
-                unsigned long fh;
-                K3D_DynPoolBlock_* pg2;
-                pg2 = list->blocks[i];
-                if (pg2 != 0 && pg2->used != 0) {
-                    fh = pg2->freeHead;
-                    j = 0;
-                    off = 0;
-                    while (j < pg2->cap) {
-                        if (fh == -1UL || j < fh) {
-                            ((K3D_PoolElem_*)(pg2->base + off))->Destroy(-1);
-                        } else {
-                            fh = *(unsigned long*)(pg2->base + fh * 0x180);
-                        }
-                        j++;
-                        off += 0x180;
-                    }
-                    pg2->freeHead = 0;
-                    pg2->used = 0;
-                }
-                fn_800403C4(lbl_804A807C, list->blocks[i]);
-                unsigned long last = list->count - 1;
-                if (i != last) {
-                    memcpy(&list->blocks[i], &list->blocks[last], 4);
-                }
-                cnt = list->count - 1;
-                if (cnt > list->capacity && cnt != list->capacity) {
-                    if (list->count > cnt) {
-                        list->count = cnt;
-                    }
-                    void* np = fn_80040610(lbl_804A807C, list->blocks, cnt * 4, 0x10);
-                    if (cnt == 0 || np != 0) {
-                        list->blocks = (K3D_DynPoolBlock_**)np;
-                        list->capacity = cnt;
-                    }
-                }
-                list->count = cnt;
-                goto done;
-            } else {
-                i++;
-            }
-        }
-        fn_800068C0("[TOOdynpool]ERR1002: Pointer not in pools.\n");
+        lbl_8054DF60->FreeItem(self);
     }
     }
-done:
     return self;
 }
+#pragma pop
 
 // 0x80266BDC (R4 near: K3D_VisualInstance::UpdateInternalDrawMask())
 void K3D_VisualInstance::UpdateInternalDrawMask() {
