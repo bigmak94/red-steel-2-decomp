@@ -233,8 +233,10 @@ extern char* lbl_8054E178;
 // the unit's random twist angle, c = b x e. Returns the twist angle.
 // The bend rotation (around d, by the unit's second random angle) is Rodrigues' formula with the inlined
 // paired-single OptCosSin_0_2pi (sin/cos polynomial on [0, 2pi)); a native port can use sinf/cosf.
-// NONMATCHING: 94.8% logic verified block by block; FPR allocation differs (target keeps the scale parameter in
-// its own register: 6 saved FPRs instead of 5)
+// NONMATCHING: 98.5% logic verified block by block. bendAng is a float (float compare with 0); the asm works on a
+// double copy (co). The 1.0 of the inlined OptCosSin is loaded into a fixed f31 here; the target keeps the scale
+// parameter in f31 too (ours gets f27). Every allocated form (a separate `one`, or scale reused as `one`) colours
+// twist/bendAng first and loses the 6-FPR frame (94.4-95.7%).
 float SPG_ComputePointVectors(K3D_veg* veg, K3D_VegUnit* unit, K3D_VertexGizmo* gz, MTH_tt_Vector3& a,
                               MTH_tt_Vector3& b, MTH_tt_Vector3& c, MTH_tt_Vector3& d, MTH_tt_Vector3& e,
                               MTH_tt_Vector3& f, float scale, unsigned long nzones, K3D_tt_GZone* zones)

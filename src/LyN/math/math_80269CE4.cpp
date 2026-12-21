@@ -397,9 +397,10 @@ extern "C" void fn_80010CE0(MTH_tt_Vector3* out, const MTH_tt_Vector3* a, const 
 extern "C" float PSVECMag(const MTH_tt_Vector3* v);   // SDK: f32 PSVECMag(const Vec*)
 float MTH_f32_Vec3DotProduct(const MTH_tt_Vector3* a, const MTH_tt_Vector3* b);
 
-// NONMATCHING: 93.6% the target stores *out straight from the call result (stfs) and rounds a separate copy (frsp) for the
-// division; here the two share one value. Also the FPR numbers of s/q/cap differ (logic verified block by block)
-// 0x8026A940 (light score by the kind in +0xB8; writes the distance to *out; returns the score, FLT_MAX = none).
+// NONMATCHING: 98.7% FPR numbers of s/q/ext/cap differ per case (logic verified block by block). The distance is
+// stored to *out and read back through *out (the forwarded store gives the target's separate frsp); kinds 10/11 leave
+// *out untouched when the radius is 0.
+// 0x8026A940 (light score by the kind in +0xB8; writes the distance to *out; returns the score, 3.402822e38 = none).
 // Kind 0/7: distance / type radius / scale; 4: radial with a dot-product falloff; 5: distance offset by a
 // radius; 6: largest of three extents; 10/11: distance over a stored radius; default: 1/scale, *out = 1.
 float f32_ComputeLightScore(K3D_LightInstance* L, const MTH_tt_Vector3* v, float* out) {
@@ -410,11 +411,10 @@ float f32_ComputeLightScore(K3D_LightInstance* L, const MTH_tt_Vector3* v, float
         float s = L->c8 * (float)(L->c1 + L->c2 + L->c3);
         if (s) {
             fn_80010CE0(&d, (const MTH_tt_Vector3*)((char*)L + 0xA8), v);
-            float dist = PSVECMag(&d);
-            *out = dist;
+            *out = PSVECMag(&d);
             float den = *(float*)((char*)L->d0 + 0x1C);
             if (0.0f != den) {
-                res = ((float)dist / den) / s;
+                res = (*out / den) / s;
             } else {
                 *out = 3.402822e38f;
             }
@@ -425,11 +425,10 @@ float f32_ComputeLightScore(K3D_LightInstance* L, const MTH_tt_Vector3* v, float
         float s = L->c8 * (float)(L->c1 + L->c2 + L->c3);
         if (s) {
             fn_80010CE0(&d, (const MTH_tt_Vector3*)((char*)L + 0xA8), v);
-            float dist = PSVECMag(&d);
-            *out = dist;
+            *out = PSVECMag(&d);
             float den = *(float*)((char*)L->d0 + 0x1C);
             if (den) {
-                float q = (float)dist / den;
+                float q = *out / den;
                 float dot = MTH_f32_Vec3DotProduct((const MTH_tt_Vector3*)((char*)L + 0x78), &d);
                 float m = (float)__fsel(-dot, 0.0, dot);
                 res = (q / s) * (1.0f - m);
@@ -443,9 +442,8 @@ float f32_ComputeLightScore(K3D_LightInstance* L, const MTH_tt_Vector3* v, float
         float s = L->c8 * (float)(L->c1 + L->c2 + L->c3);
         if (s) {
             fn_80010CE0(&d, (const MTH_tt_Vector3*)((char*)L + 0xA8), v);
-            float dist = PSVECMag(&d);
-            *out = dist;
-            float q = (float)dist - *(float*)((char*)L->d0 + 0x10);
+            *out = PSVECMag(&d);
+            float q = *out - *(float*)((char*)L->d0 + 0x10);
             float dot = MTH_f32_Vec3DotProduct((const MTH_tt_Vector3*)((char*)L + 0x78), &d);
             if (0.0f != *(float*)((char*)L->d0 + 0x10)) {
                 float m = (float)__fsel(-dot, 0.0, dot);
@@ -460,11 +458,10 @@ float f32_ComputeLightScore(K3D_LightInstance* L, const MTH_tt_Vector3* v, float
         float s = L->c8 * (float)(L->c1 + L->c2 + L->c3);
         if (s) {
             fn_80010CE0(&d, (const MTH_tt_Vector3*)((char*)L + 0xA8), v);
-            float dist = PSVECMag(&d);
-            *out = dist;
+            *out = PSVECMag(&d);
             float den = *(float*)((char*)L->d0 + 0x1C);
             if (den) {
-                res = ((float)dist / den) / s;
+                res = (*out / den) / s;
             } else {
                 *out = 3.402822e38f;
             }
@@ -481,10 +478,9 @@ float f32_ComputeLightScore(K3D_LightInstance* L, const MTH_tt_Vector3* v, float
             float c = *(float*)(D + 0x14);
             float mx = (float)__fsel(a - b, a, b);
             float ext = (float)__fsel(mx - c, mx, c);
-            float dist = PSVECMag(&d);
-            *out = dist;
+            *out = PSVECMag(&d);
             if (ext) {
-                res = ((float)dist / ext) / s;
+                res = (*out / ext) / s;
             } else {
                 *out = 3.402822e38f;
             }
@@ -501,11 +497,8 @@ float f32_ComputeLightScore(K3D_LightInstance* L, const MTH_tt_Vector3* v, float
         }
         if (cap) {
             fn_80010CE0(&d, (const MTH_tt_Vector3*)((char*)L + 0xA8), v);
-            float dist = PSVECMag(&d);
-            *out = dist;
-            res = (float)dist / cap;
-        } else {
-            *out = 3.402822e38f;
+            *out = PSVECMag(&d);
+            res = *out / cap;
         }
     break;
     }
@@ -519,18 +512,15 @@ float f32_ComputeLightScore(K3D_LightInstance* L, const MTH_tt_Vector3* v, float
         }
         if (cap) {
             fn_80010CE0(&d, (const MTH_tt_Vector3*)((char*)L + 0xA8), v);
-            float dist = PSVECMag(&d);
-            *out = dist;
-            res = (float)dist / cap;
-        } else {
-            *out = 3.402822e38f;
+            *out = PSVECMag(&d);
+            res = *out / cap;
         }
     break;
     }
     default: {
         float s = L->c8 * (float)(L->c1 + L->c2 + L->c3);
         if (s) {
-            res = (s != 0.0f) ? (float)__fres(s) : 0.0f;
+            res = (s == 0.0f) ? 0.0f : (float)__fres(s);
         }
         *out = 1.0f;
     }

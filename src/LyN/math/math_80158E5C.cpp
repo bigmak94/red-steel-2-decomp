@@ -173,23 +173,18 @@ extern "C" char* fn_80159348(char* pc) {
     return pc + 4;
 }
 
-// NONMATCHING: 91.1% loop register allocation
+// Copies up to cap ids of the sub-list of the entry with this key into out; returns the count, -1 if not found.
 extern "C" long fn_801593C4(COB* self, long key, unsigned long cap, unsigned long* out) {
-    COB_tt_Tbl_* t = self->tbl;
-    if (t == 0) return -1;
-    unsigned long off = 0;
-    for (unsigned long i = 0; i < t->n; i++) {
-        COB_tt_Ent_* e = (COB_tt_Ent_*)((char*)t->ents + off);
-        if (key == e->id) {
-            if (e->cnt < cap) cap = e->cnt;
+    if (self->tbl == 0) return -1;
+    for (unsigned long i = 0; i < self->tbl->n; i++) {
+        if (key == self->tbl->ents[i].id) {
+            if (self->tbl->ents[i].cnt < cap) cap = self->tbl->ents[i].cnt;
             for (unsigned long u = 0; u < cap; u++) {
-                char* ents = (char*)self->tbl->ents;
-                unsigned short* sub = *(unsigned short**)(ents + off + 0xA0);
-                out[u] = *(unsigned short*)(ents + sub[u] * 0xE4);
+                COB_tt_Ent_* ents = self->tbl->ents;
+                out[u] = ents[ents[i].sub[u]].id;
             }
             return cap;
         }
-        off += 0xE4;
     }
     return -1;
 }
