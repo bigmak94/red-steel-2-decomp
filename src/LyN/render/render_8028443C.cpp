@@ -194,7 +194,7 @@ public:
     };
     float f14;                       // +0x14: key scale (+1 front to back, -1 back to front)
     unsigned long u18;               // +0x18: sorting planes enabled
-    char pad1c[0x38c - 0x1c];        // +0x1C: plane nodes (0x2C each, K3D_PlaneNode at +0x1C + idx*0x2C)
+    K3D_PlaneNode nodes[20];         // +0x1C: plane nodes (0x2C each)
     unsigned short s38c;             // +0x38C: plane tree root
     unsigned short s38e;             // +0x38E: plane count
     K3D_GraphicInstance** base390;   // +0x390: output base of the sorting pass
@@ -204,7 +204,7 @@ public:
     void SortInfosFromPlane(unsigned short idx, ObjectInfo* lo, ObjectInfo* hi, K3D_GraphicInstance**& out);
 };
 
-#define PlaneNodeAt(self, idx) ((K3D_PlaneNode*)((char*)(self) + (idx) * 0x2c + 0x1c))
+#define PlaneNodeAt(self, idx) (&(self)->nodes[idx])
 
 // Sorts the instances of the list. Sorting-plane mode (+0x18 != 0): every instance whose bounding info has a plane
 // record (ref) becomes a node of the plane BSP (at most 20): its plane is the instance's box transformed to world
@@ -212,8 +212,8 @@ public:
 // are inserted below the first node of lower priority byte, else walked down by the side of the plane. The other
 // instances are collected as ObjectInfo (pos, key scaled by +0x14) and SortInfosFromPlane writes the final order
 // back into the instance vector.
-// NONMATCHING: 98% register allocation only (logic verified block by block; the declaration order at the top was
-// searched for the closest allocation)
+// NONMATCHING: 98.2% all registers and stack slots match; the scheduler puts `mr r4,r23` before the second psq_l of the
+// asm block where the target puts it after (logic verified block by block)
 void K3D_RenderList_Sorted::Sort() {
     MTH_tt_Vector3 p;
     MTH_tt_Vector3 c;
@@ -745,49 +745,44 @@ void K3D::RenderViewpoint(bool b) {
 
 // fn_8028595C: per-element pass over the pool (count byte at +0xD24): the element arrays of the pool at +0x8E8 are
 // updated through the sub-object interfaces; the opaque pass runs on the first element, the transparency pass after.
-// NONMATCHING: 98% register allocation of the loop (logic verified)
 extern "C" void fn_8028595C(K3D* self) {
-    long i = 0;
-    unsigned long offA = 0;
-    unsigned long offS = 0;
-    while (i < (long)FLD(unsigned char, self, 0xD24)) {
-        ((K3D_RL_VIface*)self->m_108)->f5(FLD(char*, self->m_pool, 0x8) + offA);
-        ((K3D_RL_VIface*)self->m_108)->f5(FLD(char*, self->m_pool, 0x3A0) + offA);
-        fn_80217BD4(self->m_12C, FLD(char*, self->m_pool, 0x8) + offA, 0);
+#define POOL ((K3D_RL_PoolOldGen*)self->m_pool)
+    for (int i = 0; i < (int)FLD(unsigned char, self, 0xD24); i++) {
+        ((K3D_RL_VIface*)self->m_108)->f5(&POOL->m_ftbArr[i]);
+        ((K3D_RL_VIface*)self->m_108)->f5(&POOL->m_btfArr[i]);
+        fn_80217BD4(self->m_12C, &POOL->m_ftbArr[i], 0);
         ((K3D_renderer_ApplyShadow*)FLD(void*, self, 0x114))->StartOpaquePass();
-        ((K3D_renderer_ApplyShadow*)FLD(void*, self, 0x114))->f5(FLD(char*, self->m_pool, 0x8) + offA);
+        ((K3D_renderer_ApplyShadow*)FLD(void*, self, 0x114))->f5(&POOL->m_ftbArr[i]);
         if (i == 0) {
-            ((K3D_RL_VIface*)FLD(void*, self, 0x128))->f5((char*)self->m_pool + 0x420);
+            ((K3D_RL_VIface*)FLD(void*, self, 0x128))->f5(&POOL->m_list420);
             STR2_Render((K3D_S*)self, 0, 0);
             fn_8027C67C(self->m_19E74, 0, 0);
         }
         if (self->m_FC != 0) self->vf23();
-        char* slot = FLD(char*, self->m_pool, 0x3C0) + offS;
-        if (FLD(unsigned long, slot, 0x8) != 0) ((K3D_RL_VIface*)FLD(void*, self, 0x124))->f5(slot);
-        slot = FLD(char*, self->m_pool, 0x3B8) + offS;
-        if (FLD(unsigned long, slot, 0x8) != 0) ((K3D_RL_VIface*)FLD(void*, self, 0x120))->f5(slot);
-        char* el = FLD(char*, self->m_pool, 0x3F4) + offA;
-        if (FLD(unsigned long, el, 0x8) != 0) ((K3D_RL_VIface*)FLD(void*, self, 0x11C))->f5(el);
-        ((K3D_RL_VIface*)self->m_10C)->f5(FLD(char*, self->m_pool, 0x3DC) + offA);
-        fn_80217BD4(self->m_12C, FLD(char*, self->m_pool, 0x8) + offA, 1);
+        K3D_RenderList* slot = &POOL->m_arr3C0[i];
+        if (slot->inst.count != 0) ((K3D_RL_VIface*)FLD(void*, self, 0x124))->f5(slot);
+        slot = &POOL->m_arr3B8[i];
+        if (slot->inst.count != 0) ((K3D_RL_VIface*)FLD(void*, self, 0x120))->f5(slot);
+        K3D_RenderList_BackToFront* el = &POOL->m_btfArr3[i];
+        if (el->inst.count != 0) ((K3D_RL_VIface*)FLD(void*, self, 0x11C))->f5(el);
+        ((K3D_RL_VIface*)self->m_10C)->f5(&POOL->m_btfArr2[i]);
+        fn_80217BD4(self->m_12C, &POOL->m_ftbArr[i], 1);
         ((K3D_renderer_ApplyShadow*)FLD(void*, self, 0x114))->StartTransparencyPass();
-        ((K3D_renderer_ApplyShadow*)FLD(void*, self, 0x114))->f5(FLD(char*, self->m_pool, 0x3DC) + offA);
+        ((K3D_renderer_ApplyShadow*)FLD(void*, self, 0x114))->f5(&POOL->m_btfArr2[i]);
         if (self->m_FC != 0) {
             self->m_FC = 0;
             self->vf24();
         }
-        unsigned long c26 = FLD(unsigned long, FLD(char*, self->m_pool, 0x3BC) + offS, 0x8);
-        unsigned long c25 = FLD(unsigned long, FLD(char*, self->m_pool, 0x3C4) + offS, 0x8);
+        unsigned long c26 = POOL->m_arr3BC[i].inst.count;
+        unsigned long c25 = POOL->m_arr3C4[i].inst.count;
         if (c26 != 0 || c25 != 0) {
             self->vf23();
-            if (c25 != 0) ((K3D_RL_VIface*)FLD(void*, self, 0x124))->f5(FLD(char*, self->m_pool, 0x3C4) + offS);
-            if (c26 != 0) ((K3D_RL_VIface*)FLD(void*, self, 0x120))->f5(FLD(char*, self->m_pool, 0x3BC) + offS);
+            if (c25 != 0) ((K3D_RL_VIface*)FLD(void*, self, 0x124))->f5(&POOL->m_arr3C4[i]);
+            if (c26 != 0) ((K3D_RL_VIface*)FLD(void*, self, 0x120))->f5(&POOL->m_arr3BC[i]);
             self->vf24();
         }
-        i++;
-        offA += 0x394;
-        offS += 0x14;
     }
+#undef POOL
 }
 
 // Viewpoint body (fn_80285C44): nesting counter, visibility pass, then the sub-object updates.
@@ -916,7 +911,7 @@ extern "C" void fn_8002CE84(void* dst, unsigned long** cur, long a, long b);
 extern "C" void fn_8002CC1C(unsigned long** cur, long a, long b);
 extern "C" signed char fn_8002C964(unsigned long** cur, long a, long b);
 extern "C" unsigned long fn_80026B40();
-extern "C" void fn_800312A4(void* obj, void* fn, long a, long b);
+extern "C" void fn_800312A4(unsigned long ref, void* out, void* cb, void* obj, long flag);
 extern "C" void fn_80083024(void* a, void* b, unsigned long n, ...);
 extern "C" void fn_8026EA58();
 extern char lbl_8042CD48[];
@@ -925,7 +920,6 @@ extern char lbl_8054FFE8;
 // K3D::SDW_pu32_LoadFromBuffer: reads a shadow instance record from the u32 stream at buf. The cursor is a local copy
 // advanced by the fn_8002CC/CE helpers; the record version (first word) gates the optional fields. Returns the cursor
 // after the record, or 0 when the version is above 10.
-// NONMATCHING: 99% one instruction placement differs (logic verified)
 unsigned long* K3D::SDW_pu32_LoadFromBuffer(K3D_ShadowInstance* inst, unsigned long* buf) {
     unsigned long* cur = buf;
     unsigned long n = fn_8002CCDC(&cur, 2, 0, 0);
@@ -947,7 +941,7 @@ unsigned long* K3D::SDW_pu32_LoadFromBuffer(K3D_ShadowInstance* inst, unsigned l
         if (c == 0) {
             FLD(unsigned long, inst, 0x11C) = 0;
         } else {
-            fn_800312A4((char*)inst + 0x11C, (void*)fn_8026EA58, 0, 0);
+            fn_800312A4(c, (char*)inst + 0x11C, (void*)fn_8026EA58, 0, 0);
         }
         fn_8002CE84((char*)inst + 0x13C, &cur, 2, 0);
         if (n < 2) {
