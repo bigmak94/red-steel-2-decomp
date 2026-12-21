@@ -313,7 +313,7 @@ struct K3D_geometric {
     int b_RayCast(MTH_tt_TrMatrix* m, MTH_tt_Vector3* origin, MTH_tt_Vector3* dir, INT_tt_RayCast* rc,
                   unsigned long* o1, unsigned long* o2, unsigned long* o3, unsigned long* o4,
                   unsigned long (*f1)(unsigned long), unsigned long (*f2)(unsigned long), unsigned long u, float t);
-    unsigned long GMatID(unsigned long a, unsigned long b, unsigned long c);
+    unsigned short GMatID(unsigned long a, unsigned long b, unsigned long c);
 };
 
 struct K3D_SectorMesh {
@@ -321,7 +321,6 @@ struct K3D_SectorMesh {
     K3D_geometric* geo;           // +0x90
 };
 
-// NONMATCHING: 98.0% logic exact; the ctx pointer and the shared zero swap r30/r31
 // Ray straight down (0, 0, -1) from pos; the hit triangle's material id is the sector index. The last (float)
 // argument of b_RayCast is an uninitialised local in the original (no load of f1 before the call).
 void K3D_Scene::RayCastSectorMesh(K3D_BSPTraverseContext& ctx, K3D_geometric* geo, MTH_tt_TrMatrix& mat,
@@ -343,12 +342,11 @@ void K3D_Scene::RayCastSectorMesh(K3D_BSPTraverseContext& ctx, K3D_geometric* ge
     unsigned long o2;
     unsigned long o3;
     unsigned long o4;
-    o4 = 0xFFFFFFFF;
-    o3 = 0xFFFFFFFF;
+    o3 = o4 = 0xFFFFFFFF;
     if (geo->b_RayCast(&mat, (MTH_tt_Vector3*)&pos, (MTH_tt_Vector3*)d, &rc, &o1, &o2, &o3, &o4, 0, 0, 0, t) == 0) {
         return;
     }
-    unsigned long matId = geo->GMatID(0, o1, o2) & 0xFFFF;
+    unsigned short matId = geo->GMatID(0, o1, o2);
     K3D_Sector* sector = sectors.data[matId];
     unsigned long stamp;
     if (matId != 0 && sector != 0 && (stamp = ctx.stamp1C, sector->stamp04 != stamp) && (sector->mask0A & ctx.mask00) != 0) {
@@ -933,7 +931,6 @@ extern "C" void GXSetTevKColorSel(long id, long sel);
 extern "C" void GXInitTexObj(void* obj, void* img, unsigned short w, unsigned short h, long fmt, long wrapS, long wrapT,
                              long mips);
 
-// NONMATCHING: 98.7% logic exact; the colour bytes are stored with extra clrlwi and the register allocation differs
 extern "C" void fn_8021E3C0(K3D_E3Obj* self) {
     GXColor4 col;
     fn_8021DEB0(self, 0);
@@ -965,12 +962,9 @@ extern "C" void fn_8021E3C0(K3D_E3Obj* self) {
         fn_8033FB30(0, *(volatile long*)&st->wB0, *(volatile long*)&st->wF0);
     }
     col.a = 0xff;
-    long r0 = (long)(lbl_8054F1B0 * self->fA0);
-    long g0 = (long)(lbl_8054F1B0 * self->fA4);
-    long b0 = (long)(lbl_8054F1B0 * self->fA8);
-    col.r = r0;
-    col.g = g0;
-    col.b = b0;
+    col.r = (unsigned char)(lbl_8054F1B0 * self->fA0);
+    col.g = (unsigned char)(lbl_8054F1B0 * self->fA4);
+    col.b = (unsigned char)(lbl_8054F1B0 * self->fA8);
     GXSetTevKColor(0, col);
     GXSetTevKColorSel(0, 0xC);
     GXSetVtxAttrFmt(0, 9, 1, 4, 0);
