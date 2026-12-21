@@ -120,9 +120,8 @@ extern "C" void fn_8038F72C(long unused, void* a, long b) {
     if (p) fn_8038FE70(p, a, b);
 }
 
-// NONMATCHING: 98.4% the original keeps the zero word and the base pointer in r6/r5 (register numbering only)
 // 0x8038F780: allocates 0x10 bytes, sets the vtable and clears three words after it
-extern "C" void fn_8038F780() {
+extern "C" void* fn_8038F780() {
     void* p = lbl_8054DA18(0x10, 0);
     if (p) {
         *(void**)p = lbl_8049E410;
@@ -130,6 +129,7 @@ extern "C" void fn_8038F780() {
         unsigned long* words = (unsigned long*)((char*)p + 4);
         for (long i = 0; i < 3; i++) words[i] = zero;
     }
+    return p;
 }
 
 // 0x8038F7E4: deleting destructor without base (delete hook only)

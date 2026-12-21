@@ -5,7 +5,7 @@
 
 #define FLD(p, off, T) (*(T*)((char*)(p) + (off)))
 struct WFlags { unsigned char f7 : 1, f6 : 1, f5 : 1, f4 : 1, f3 : 1, rest : 3; };   // first field = MSB (0x80)
-struct Pair8 { unsigned long a, b; };
+struct Pair8 { unsigned long a, b; Pair8() {} Pair8(const Pair8& x) : a(x.a), b(x.b) {} };
 #define VFN(obj, off) (((void**)*(void**)(obj))[(off) / 4])   // vtable word at byte offset `off` (raw index)
 // virtual slots: byte offset off = vtable index (off - 8) / 4 (v0 at vtable word 2)
 struct IVX { virtual void v0(); virtual void* v1(unsigned long a); virtual void v2(); virtual void v3(); virtual void v4(); virtual void v5(); virtual void v6(); virtual void v7(); virtual void* v8(); virtual void v9(); virtual void v10(); virtual void v11(); virtual void v12(); virtual void v13(); virtual void v14(); virtual void v15(); virtual void v16(); virtual void v17(); virtual void v18(); virtual void v19(); virtual void v20(); virtual void v21(); virtual void v22(); virtual void v23(); virtual void v24(); virtual void v25(); virtual void v26(); virtual void v27(); virtual void v28(); virtual void v29(); virtual void v30(); virtual void v31(); virtual void v32(); virtual void v33(); virtual void v34(); virtual void v35(); virtual void v36(); virtual void v37(); virtual void v38(); virtual void v39(); virtual void v40(void* a, long b); virtual void v41(); virtual Pair8 v42(); virtual void v43(); };
@@ -56,13 +56,10 @@ extern "C" void fn_803C6704(void** out, char* src) {
     if (p) FLD(p, 4, unsigned long) = FLD(p, 4, unsigned long) + 1;
 }
 
-// NONMATCHING: 99.8% vtable load register (r5 instead of r12) before the sret call
-// ---- 0x803C67E4: object from the value that src returns through its virtual slot 0xB0 (sret), then the
-// lookup helper; 0xC-byte object with two vtable steps
+// ---- 0x803C67E4: look up the pair returned by slot 0xB0 and wrap it in a reference-counted object.
 extern "C" void fn_803C67E4(void** out, void* src) {
-    Pair8 tmp;
-    ((void (*)(Pair8*, void*))VFN(src, 0xb0))(&tmp, src);
-    void* r31 = fn_803EA060(lbl_8054ECB0, &tmp);
+    Pair8 tmp = ((IVX*)src)->v42();
+    void* r31 = fn_803EA060(lbl_8054ECB0, (void*)&tmp);
     void* p;
     if (((unsigned char*)lbl_80540388)[8]) p = fn_80400B98(lbl_80540388);
     else p = lbl_8054DA18(0xc, 0);
@@ -175,14 +172,10 @@ extern "C" void fn_803C6C5C(void** out, char* src) {
     if (p) FLD(p, 4, unsigned long) = FLD(p, 4, unsigned long) + 1;
 }
 
-// NONMATCHING: 96.6% the destination address is kept in r0 and copied to r3 (extra mr)
-// ---- 0x803C6D18: init from the object returned by src's virtual slot 0x28 (sub-object copy), reset state
+// ---- 0x803C6D18: copy the string from slot 0x28 or use the default, then reset the widget.
 extern "C" void fn_803C6D18(char* self, char* src) {
     void* a = ((IVX*)src)->v8();
-    void* arg = a;
-    char* dst = self + 0x18;
-    if (!arg) arg = (void*)lbl_80549184;
-    fn_803B30B0(dst, arg);
+    fn_803B30B0(self + 0x18, !a ? (void*)lbl_80549184 : a);
     ((IVX*)self)->v43();
     FLD(self, 0x3a, short) = -1;
     FLD(self, 0x3c, short) = -1;

@@ -124,13 +124,12 @@ extern "C" void* fn_803C44BC() { return lbl_80541C18; }
 extern "C" void* fn_803C44C8() { return lbl_80541C18; }
 
 // 0x803C44D4: creates a 12-byte object from the pool (pool byte 8 set: pooled alloc) and stores it into *self
-// NONMATCHING: 96% pool allocation and the store order of the refcount differ slightly
 extern "C" void fn_803C44D4(void** self, WSrc* src) {
     void* p;
-    unsigned long w40 = src->w40;
     if (lbl_80540388[8]) p = fn_80400B98(lbl_80540388);
     else p = lbl_8054DA18(12, 0);
     if (p) {
+        unsigned long w40 = src->w40;
         WObj12* o = (WObj12*)p;
         o->vt = lbl_80497488;
         o->w4 = 0;

@@ -1,6 +1,8 @@
 // Magma widget class kit and static initialiser (packet D0693, speed mode = default "magma" profile).
 // Virtual call slot = (offset - 8) / 4 (two header words before the first virtual).
 
+#include "mgm_property_getter.h"
+
 extern "C" {
 void* fn_80400B98(void* singleton);                 // allocator for the singleton (called with &lbl_8053F428)
 void* fn_804008CC(void* self, short del);           // base-class destructor
@@ -67,7 +69,6 @@ struct MgmObj {
 };
 
 typedef void (MgmObj::*PmfVV)(long, long);
-struct PmfAt0c { char pad[0xc]; PmfVV pmf; };
 struct PmfAt18 { char pad[0x18]; PmfVV pmf; };
 
 // Entry table (7 entries of 0x28 bytes)
@@ -192,14 +193,13 @@ extern "C" void fn_803DD330(MgmObj* self, MgmObj* o) {
 }
 
 // 0x803DD398: flag of o->v8(), then fn_803D4148(self->v8(), &flag, self)
-// NONMATCHING: 96.7% the original copies the flag through clrlwi before the stb (not reproduced)
 extern "C" void fn_803DD398(MgmObj* self, void* unused, MgmObj* o) {
     void* p = o->v8();
     unsigned char f;
     if (p == 0) f = lbl_8054EE90;
-    else f = *(unsigned char*)p;
+    else f = (unsigned char)*(unsigned char*)p;
     void* q = self->v8();
-    unsigned char tmp = f;
+    unsigned char tmp = (unsigned char)f;
     fn_803D4148(q, &tmp, self);
 }
 
@@ -282,10 +282,9 @@ extern "C" unsigned long fn_803DDCBC(void* self) {
 // 0x803DDD28: byte at +0x24
 extern "C" unsigned char fn_803DDD28(void* self) { return *((unsigned char*)self + 0x24); }
 
-// 0x803DDD30: call the pmf at holder+0xc on self
-// NONMATCHING: 99.6% the original calls fn_802A61B4 (unnamed helper), this build calls __ptmf_scall
-extern "C" void fn_803DDD30(MgmObj* self, PmfAt0c* holder, long a, long b) {
-    (self->*(holder->pmf))(a, b);
+// 0x803DDD30: return the value from the property getter at +0x0C.
+extern "C" MgmPropertyValue fn_803DDD30(MgmPropertyDescriptor* property, MgmPropertyHost* host, void* arg) {
+    return (host->*property->get)(arg);
 }
 
 // 0x803DDD64: call the pmf at holder+0x18 on the second object

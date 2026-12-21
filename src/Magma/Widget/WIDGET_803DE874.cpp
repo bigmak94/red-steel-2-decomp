@@ -7,6 +7,16 @@
 struct Key { unsigned long w0; short x; short y; unsigned char b8; unsigned long wC; };
 
 // holder object: sub-object at +0x08, flag byte at +0x10 (bit 0x80 enables the keyed path)
+struct CoordTransform {
+    virtual void v0();  virtual void v1();  virtual void v2();  virtual void v3();
+    virtual void v4();  virtual void v5();  virtual void v6();  virtual void v7();
+    virtual void v8();  virtual void v9();  virtual void v10(); virtual void v11();
+    virtual void v12(); virtual void v13(); virtual void v14(); virtual void v15();
+    virtual void v16(); virtual void v17(); virtual void v18(); virtual void v19();
+    virtual void v20();
+    virtual void transform(short* xy);
+};
+
 struct Holder { char p0[8]; void* sub; char p10[4]; unsigned char flags; };
 
 // the widget: holder pointer at +0x14
@@ -154,15 +164,12 @@ extern "C" long fn_803DEB24(Self* self, Key* k, long arg) {
 }
 
 // 0x803DEC08: converts the two shorts of a key through the holder's sub-object (vtable slot 0x5C)
-// NONMATCHING: 99.6% the vtable pointer is loaded into another register (r5 instead of r12)
 extern "C" void fn_803DEC08(Self* self, Key* k) {
     Holder* hd = self->h;
     short t[2];
     t[0] = k->x;
     t[1] = k->y;
-    void* sub = hd->sub;
-    void (*fp)(void*, void*) = (void (*)(void*, void*))(*(void***)sub)[0x5c / 4];
-    fp(sub, t);
+    ((CoordTransform*)hd->sub)->transform(t);
     k->x = t[0];
     k->y = t[1];
 }
@@ -233,17 +240,20 @@ extern "C" void fn_803DEEE0(void* self, void* a, long b) {
 }
 
 // 0x803DEF38: two flag-byte copies of *p, one for each callee
-// NONMATCHING: 99.9% one stack slot differs
 extern "C" void fn_803DEF38(void* self, unsigned char* p) {
-    unsigned char a = *p;
-    fn_803DCBE0(self, &a);
+    struct KeyByte { unsigned char value; };
+    KeyByte a;
+    a.value = *p;
+    fn_803DCBE0(self, &a.value);
     void* o = fn_803B780C(((Self*)self)->h);
-    unsigned char b = *p;
-    fn_803D4690(o, &b);
+    KeyByte b;
+    b.value = *p;
+    fn_803D4690(o, &b.value);
 }
 
 // 0x803DEF94: append n zeroed pointers (the third argument is not read, as in the original)
-// NONMATCHING: 94.7% the original loads the vector pointer from r3 before the grow call (register copy order)
+#pragma push
+#pragma opt_propagation off
 extern "C" void fn_803DEF94(VecP* v, unsigned long n, void* unused) {
     if (n > (unsigned long)v->cap || (unsigned long)v->size > (unsigned long)v->cap - n) {
         unsigned long extra = (unsigned long)v->size + n - (unsigned long)v->cap;
@@ -256,6 +266,7 @@ extern "C" void fn_803DEF94(VecP* v, unsigned long n, void* unused) {
 grow:
     fn_803DF108(v, n);
 }
+#pragma pop
 
 // 0x803DF030: class id of this widget
 extern "C" unsigned long fn_803DF030() { return lbl_80551198; }

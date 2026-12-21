@@ -330,10 +330,9 @@ extern "C" unsigned long fn_8040F35C(char* self) {
 // 0x8040F3C8: unsigned byte field 0x24
 extern "C" unsigned char fn_8040F3C8(void* self) { return *(unsigned char*)((char*)self + 0x24); }
 
-// NONMATCHING: 99.6% the bl goes to __ptmf_scall4 (the 4-byte-this helper) where the original names fn_802A61B4
 // 0x8040F3D0: member-pointer call of the ptmf stored at +0xC of arg1, this = arg2, one arg (arg3).
 // The member function returns a 12-byte struct: r3 (the hidden result pointer) is passed through.
-// The helper fn_802A61B4 takes this from r4, so the struct return pointer really is r3.
+// The helper __ptmf_scall4 takes this from r4, so the struct return pointer really is r3.
 struct Cls4;
 typedef MgmTrip (Cls4::*PmfV4)(void*);
 struct HolderV4 { char pad[0xc]; PmfV4 pmf; };

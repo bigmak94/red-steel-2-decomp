@@ -1,3 +1,4 @@
+#include "mgm_property_getter.h"
 #pragma use_lmw_stmw off
 // Magma widget TU at 0x803CA618 (packet D0666): record factories (12-byte ref-counted objects with a
 // vtable chain), rect/size setters from a virtual getter, an item-list refresh, a pointer-vector clear with
@@ -77,7 +78,6 @@ void fn_803CADB0(PtrVec* self, long n, unsigned char* unused);
 void fn_804008CC(void* self, long del);        // base-class destructor (0x54-byte object)
 void fn_804012E8(void* self, long del);        // registrar base destructor
 void fn_802A5A10(void* p);                     // operator delete
-void fn_802A61B4(void* self, long c, long d);  // pointer-to-member call helper (pmf address in r12)
 void __ptmf_scall(long a, long b, long c, long d);
 void* fn_803CB58C(void* self, short del);
 long __ptmf_test(void* pmf);
@@ -180,14 +180,16 @@ extern "C" void fn_803CA910(Wg* self, Wg* src) {
     self->rect[3] = r[3];
 }
 
-// NONMATCHING: 99.4% register choice of the loop accumulator (the original keeps the flag in r29)
 // 0x803CAA2C: self.u44 = value (value = *(virtual 0x28 of src) or the default), refresh every item
 extern "C" void fn_803CAA2C(Wg* self, Wg* src) {
     unsigned long* p = (unsigned long*)((VSrc*)src)->v8();
     if (p == 0) p = (unsigned long*)&lbl_80551290;
     unsigned long v = *p;
     self->u44 = v;
-    long flag = 1;
+    long any;
+    long flag;
+    void** it;
+    flag = 1;
     unsigned long q = v / self->u18;
     if (self->u48 == (long)q) {
         flag = 0;
@@ -195,15 +197,14 @@ extern "C" void fn_803CAA2C(Wg* self, Wg* src) {
         self->u48 = -1;
     }
     if (flag) self->u48 = (long)q;
-    long any = 0;
-    void** it = self->items;
+    any = 0;
+    it = self->items;
     while (it != self->items + self->count) {
         any = ((any | fn_803D8DF8(*it, v, self->u18, flag, 0)) != 0);
         it = it + 1;
     }
 }
 
-// NONMATCHING: 99.4% register choice of the loop accumulator (the original keeps the flag in r28)
 // 0x803CAB08: as fn_803CAA2C with value = u18 * *(virtual 0x28 of src)
 extern "C" void fn_803CAB08(Wg* self, Wg* src) {
     long* p = (long*)((VSrc*)src)->v8();
@@ -211,7 +212,10 @@ extern "C" void fn_803CAB08(Wg* self, Wg* src) {
     if (p == 0) p = &lbl_80551290;
     unsigned long v = step * (unsigned long)*p;
     self->u44 = v;
-    long flag = 1;
+    long any;
+    long flag;
+    void** it;
+    flag = 1;
     unsigned long q = v / self->u18;
     if (self->u48 == (long)q) {
         flag = 0;
@@ -219,20 +223,18 @@ extern "C" void fn_803CAB08(Wg* self, Wg* src) {
         self->u48 = -1;
     }
     if (flag) self->u48 = (long)q;
-    long any = 0;
-    void** it = self->items;
+    any = 0;
+    it = self->items;
     while (it != self->items + self->count) {
         any = ((any | fn_803D8DF8(*it, v, self->u18, flag, 0)) != 0);
         it = it + 1;
     }
 }
 
-// NONMATCHING: 92.1% the original sets up `this` for the virtual call before the null test of the value (register allocation)
 // 0x803CABEC: self->vt[0x44](*value of src's virtual 0x28 or the default byte, 0)
 extern "C" void fn_803CABEC(void* self, Wg* src) {
     unsigned char* p = (unsigned char*)((VSrc*)src)->v8();
-    if (p == 0) p = &lbl_8055128C;
-    ((VSink*)self)->v15(*p, 0);
+    ((VSink*)self)->v15(*(!p ? &lbl_8055128C : p), 0);
 }
 
 // 0x803CAC54: deleting destructor of the vector: release all elements, free the buffer, delete if del > 0
@@ -502,13 +504,11 @@ extern "C" void* fn_803CB58C(void* self, short del) {
 // 0x803CB5F8: field at +4
 extern "C" long fn_803CB5F8(void* self) { return ((long*)self)[1]; }
 
-// NONMATCHING: 92% the word at +8 is loaded before the second pointer-to-member test (the original loads it after); logic verified
 // 0x803CB600: bit flags of the two pointer-to-member fields at +0xC and +0x18, OR the word at +8
 extern "C" long fn_803CB600(void* self) {
-    long m10 = -(__ptmf_test((char*)self + 0x18) != 0) & 0x10;
-    long t0c = __ptmf_test((char*)self + 0xC);
-    long bits = (-(t0c != 0) & 8) | m10;
-    return ((long*)self)[2] | bits;
+    unsigned long m1 = (unsigned long)(-(__ptmf_test((char*)self + 0x18) != 0)) & 0x10;
+    unsigned long m2 = (unsigned long)(-(__ptmf_test((char*)self + 0xC) != 0)) & 0x08;
+    return *(unsigned long*)((char*)self + 8) | (m2 | m1);
 }
 
 // 0x803CB66C: byte at +0x24
@@ -517,13 +517,11 @@ extern "C" unsigned char fn_803CB66C(void* self) { return ((unsigned char*)self)
 // Pointer-to-member holders: the pmf (8 bytes) at +0xC / +0x18 of the holder object.
 struct PmfTarget;
 typedef void (PmfTarget::*PmfLL)(long, long);
-struct PmfAt0c { char p[0xc]; PmfLL pmf; };
 struct PmfAt18 { char p[0x18]; PmfLL pmf; };
 
-// NONMATCHING: 99.6% the original calls fn_802A61B4 (the same pmf helper under another name); the compiler emits __ptmf_scall
-// 0x803CB674: (a->*obj->pmf)(c, d) with the pmf at +0xC of the second argument
-extern "C" void fn_803CB674(PmfTarget* a, PmfAt0c* obj, long c, long d) {
-    (a->*obj->pmf)(c, d);
+// 0x803CB674: return the value from the property getter at +0x0C.
+extern "C" MgmPropertyValue fn_803CB674(MgmPropertyDescriptor* property, MgmPropertyHost* host, void* arg) {
+    return (host->*property->get)(arg);
 }
 
 // 0x803CB6A8: (a->*obj->pmf)(b, c) with the pmf at +0x18 of the first argument

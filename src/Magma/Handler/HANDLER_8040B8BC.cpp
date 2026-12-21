@@ -1,5 +1,7 @@
-// Magma handler TU at 0x8040B8BC (packet D0755), speed mode (default "magma" profile, no include).
+// Magma handler TU at 0x8040B8BC (packet D0755), speed mode (default "magma" profile, no mode include).
 // Member-pointer and vtable calls use raw slot offsets: slot = (offset - 8) / 4 (CodeWarrior vtables have 2 header words).
+
+#include "mgm_property_getter.h"
 
 #define W(p, o) (*(unsigned long*)((char*)(p) + (o)))
 #define P(p, o) (*(void**)((char*)(p) + (o)))
@@ -357,10 +359,9 @@ extern "C" unsigned long fn_8040C380(void* self) {
 // 0x8040C3EC: a byte field at +0x24
 extern "C" unsigned char fn_8040C3EC(void* self) { return B(self, 0x24); }
 
-// 0x8040C3F4: call of the member function pointer at self+0xc with (b, c); this = arg1
-// NONMATCHING: 99.6% the original calls the helper fn_802A61B4 (pmf in r12), not the member-pointer call emitted here
-extern "C" long fn_8040C3F4(Cls* obj, MgmHandler* self, long b, long c) {
-    return (obj->*self->pmfC)(b, c);
+// 0x8040C3F4: return the value from the property getter at +0x0C.
+extern "C" MgmPropertyValue fn_8040C3F4(MgmPropertyDescriptor* property, MgmPropertyHost* host, void* arg) {
+    return (host->*property->get)(arg);
 }
 
 // 0x8040C428: call of the member function pointer at self+0x18 with (b, c); this = arg2

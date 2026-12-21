@@ -146,32 +146,31 @@ extern "C" void fn_803AF0A4(Buf* self, long n, Elem** src) {
 }
 
 // 0x803AF304: new capacity for an insert of `extra` elements
-// NONMATCHING: 99.7% register allocation of the growth temporaries
 extern "C" unsigned long fn_803AF304(Buf* self, unsigned long extra) {
     unsigned long cap = self->cap;
     if (extra > 0x3FFFFFFFUL - cap) fn_803A12E0();
     if (cap < 0x15555555UL) {
         unsigned long a = ((cap + 1) * 3) / 5;
-        unsigned long* m = a >= extra ? &a : &extra;
+        unsigned long* m = a < extra ? &extra : &a;
         return cap + *m;
     }
     if (cap < 0x2AAAAAAAUL) {
         unsigned long b = (cap + 1) >> 1;
-        unsigned long* m = b >= extra ? &b : &extra;
+        unsigned long* m = b < extra ? &extra : &b;
         return cap + *m;
     }
     return 0x3FFFFFFFUL;
 }
 
 // 0x803AF3DC: xy += o->v3(lbl_80550FE8) (x and y as shorts); returns self
-// NONMATCHING: 99.8% register allocation
 extern "C" void* fn_803AF3DC(void* self, Xy* xy, Shim* o) {
     Pt* p = o ? o->v3(lbl_80550FE8) : 0;
-    Xy r;
-    r.x = (short)(xy->x + p->x);
-    r.y = (short)(xy->y + p->y);
-    Xy s = r;
-    *xy = s;
+    union Packed { Xy value; unsigned long word; };
+    struct { Packed r, s; } tmp;
+    tmp.r.value.x = (short)(xy->x + p->x);
+    tmp.r.value.y = (short)(xy->y + p->y);
+    tmp.s.word = tmp.r.word;
+    *xy = tmp.s.value;
     return self;
 }
 
@@ -204,7 +203,8 @@ extern "C" void* fn_803AF47C(Buf* self, short del) {
 }
 
 // 0x803AF598: allocate storage for cap elements from the heap object, keep cap
-// NONMATCHING: 98.2% fprintf argument register order (the format string is built in r3 in the original)
+#pragma push
+#pragma opt_propagation off
 extern "C" void fn_803AF598(Buf* self, unsigned long cap, void* unused) {
     if (cap > 0x3FFFFFFFUL) {
         const char* msg = lbl_804991D8 + 0x73;
@@ -214,6 +214,7 @@ extern "C" void fn_803AF598(Buf* self, unsigned long cap, void* unused) {
     self->data = (Elem**)lbl_8054DA18(cap * 4, *(void**)lbl_80544948);
     self->cap = cap;
 }
+#pragma pop
 
 // 0x803AF620: drop the last k elements (release refs), size -= k
 extern "C" void fn_803AF620(Buf* self, unsigned long k, void* unused) {

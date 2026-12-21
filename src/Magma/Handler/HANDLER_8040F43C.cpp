@@ -1,5 +1,7 @@
-// Magma handler packet D0761 (0x8040F43C-0x8040FB58, speed mode = default "magma" profile, no include).
+// Magma handler packet D0761 (0x8040F43C-0x8040FB58, speed mode = default "magma" profile, no mode include).
 // Node: 0x14-byte object (vptr, +4, +8, +0xc object pointer, +0x10 value).
+
+#include "mgm_property_getter.h"
 
 struct Node { void* vptr; unsigned long f4; unsigned long f8; void* f0c; unsigned long f10; };
 struct T3 { unsigned long x, y, z; };
@@ -8,7 +10,6 @@ struct Obj40 { void* vptr; void* f4; unsigned long f8; void* f0c; unsigned char 
 
 struct PMF_Obj;                                    // target class of the pointers-to-member below
 typedef void (PMF_Obj::*PMF_ll)(long, long);
-struct HolderC { char pad[0xc]; PMF_ll pmf; };     // pmf at +0xc
 struct HolderD { char pad[0x18]; PMF_ll pmf; };    // pmf at +0x18
 
 extern char lbl_8049F150[], lbl_8049F1C8[], lbl_8049F1F0[], lbl_8049F210[], lbl_8049F1E0[], lbl_8049F1D4[];
@@ -39,7 +40,6 @@ void __register_global_object(void*, void*, void*);
 void fn_8039C6AC(void*);
 void fn_8039D1DC(void*);
 void fn_804091B0(void*);
-void fn_802A61B4(void*, long, long);               // pointer-to-member call helper (pmf in r12)
 }
 
 struct VirtA {
@@ -271,10 +271,9 @@ extern "C" unsigned long fn_8040FA78(Node* self) {
 // 0x8040FAE4: the byte at +0x24
 extern "C" unsigned char fn_8040FAE4(void* self) { return *((unsigned char*)self + 0x24); }
 
-// 0x8040FAEC: call of the pointer-to-member at holder+0xc on self with (a, b)
-// NONMATCHING: 99.6% the original calls the 4-byte helper fn_802A61B4 (__ptmf_scall4), this build calls __ptmf_scall
-extern "C" void fn_8040FAEC(PMF_Obj* self, HolderC* holder, long a, long b) {
-    (self->*(holder->pmf))(a, b);
+// 0x8040FAEC: return the value from the property getter at +0x0C.
+extern "C" MgmPropertyValue fn_8040FAEC(MgmPropertyDescriptor* property, MgmPropertyHost* host, void* arg) {
+    return (host->*property->get)(arg);
 }
 
 // 0x8040FB20: call of the pointer-to-member at holder+0x18 on obj with (a, b)

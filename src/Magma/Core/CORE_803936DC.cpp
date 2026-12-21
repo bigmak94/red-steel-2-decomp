@@ -372,7 +372,6 @@ extern "C" void* fn_8039436C(void* self) {
     return fn_803943A8(self, v);
 }
 
-// NONMATCHING: 98.3% register assignment of the loop counters
 // 0x803943A8: walks the pointer table at 0x78 (stride at 0x7C, count at 0x84); the first entry whose
 // object at +0x54 answers fn_803AE11C(obj, &v) with a non-null result is returned
 extern "C" void* fn_803AE11C(void* obj, unsigned long* v);
@@ -388,7 +387,7 @@ extern "C" void* fn_803943A8(void* self, unsigned long v) {
             void* r = fn_803AE11C(*(void**)((char*)e + 0x54), &tmp);
             if (r != 0) {
                 result = r;
-                break;
+                if (result) break;
             }
         }
     }

@@ -12,8 +12,12 @@ extern char lbl_8053FB90[];                       // static class descriptor
 struct C2  { virtual void p0(); virtual void p1(); virtual long s2(); };
 struct C4  { virtual void p0(); virtual void p1(); virtual void p2(); virtual void p3();
              virtual void s4(long, long, long, void*); };
+struct WidgetHandle {
+    void* ptr;
+    WidgetHandle(const WidgetHandle& other) : ptr(other.ptr) {}
+};
 struct C5  { virtual void p0(); virtual void p1(); virtual void p2(); virtual void p3(); virtual void p4();
-             virtual void s5(void*, void*, long, void*); };
+             virtual WidgetHandle s5(long, void*); };
 struct C6P { virtual void p0(); virtual void p1(); virtual void p2(); virtual void p3(); virtual void p4(); virtual void p5();
              virtual void* s6(); };
 struct C6A { virtual void p0(); virtual void p1(); virtual void p2(); virtual void p3(); virtual void p4(); virtual void p5();
@@ -50,14 +54,10 @@ extern "C" void fn_803A9708(void* self, long a, long b, long c) {
     x->s4(a, b, c, self);
 }
 
-// NONMATCHING: 99.7% the original loads x's vptr into r12 after the argument moves; the compiler uses r7 (the call is through
-// the vtable of x with this = self, which no C++ virtual call expresses)
-// 0x803A9784: x = arg1->v6(); then slot 5 of x's vtable called with this = self: (self, x, arg2, arg1)
-extern "C" void fn_803A9784(void* self, void* arg1, long arg2) {
-    void* x = ((C6P*)arg1)->s6();
-    typedef void (*Fn)(void*, void*, long, void*);
-    Fn fn = (Fn)VSLOT(x, 0x1c);
-    fn(self, x, arg2, arg1);
+// 0x803A9784: slot 5 on the source returns a handle through the caller-provided result pointer.
+extern "C" WidgetHandle fn_803A9784(void* obj, long arg) {
+    C5* source = (C5*)((C6P*)obj)->s6();
+    return source->s5(arg, obj);
 }
 
 // 0x803A97F8: x = self->v6(); unsigned out; x->v7(arg1, &out, self); return out

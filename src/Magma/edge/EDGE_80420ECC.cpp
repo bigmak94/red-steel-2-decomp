@@ -15,23 +15,35 @@ struct EdgeAnimPoseStack {
     unsigned long cur;       // 0x40
 };
 struct EdgeAnimPose { unsigned char* p[5]; };
-// NONMATCHING: 94.8% register allocation of the index and pointer chain; logic verified
 extern "C" int edgeAnimPoseStackGetPose(EdgeAnimPoseStack* s, EdgeAnimPose* out, unsigned long depth) {
-    unsigned long cur = s->cur;
-    unsigned char* data = s->data;
-    unsigned long stride = s->stride;
-    unsigned long idx;
+    unsigned long stride, cur;
+    unsigned long o3, o1, o0, o2;
+    unsigned char* data;
+    unsigned long idx, bytes;
+    unsigned char *base, *a, *b, *c;
+
+    cur = s->cur;
+    data = s->data;
+    stride = s->stride;
     if (cur >= depth) idx = cur - depth;
     else idx = s->cap + cur - depth;
-    unsigned long o0 = s->off0, o1 = s->off1, o3 = s->off3, o2 = s->off2;
-    unsigned char* base = data + stride * idx;
+
+    bytes = stride * idx;
+    o0 = s->off0;
+    o1 = s->off1;
+    o3 = s->off3;
+    o2 = s->off2;
+
+    base = data + bytes;
+    a = base + o0;
+    b = a + o1;
+    c = b + o3;
+    unsigned char* d = c + o2;
+
     out->p[0] = base;
-    unsigned char* a = base + o0;
-    unsigned char* b = a + o1;
-    unsigned char* c = b + o3;
     out->p[2] = a;
     out->p[1] = c;
-    out->p[3] = c + o2;
+    out->p[3] = d;
     out->p[4] = b;
     return 0;
 }
@@ -48,30 +60,18 @@ extern "C" void edgeAnimPoseStackPush(EdgeAnimPoseStack* s) {
     memcpy(s->hist + k * s->stride, s->data + nxt * s->stride, s->stride);
 }
 // Copies n quadwords (16 bytes each): 4 quadwords per unrolled pass, then the rest one at a time.
-// NONMATCHING: 91% loop shape (original uses bdnz with a 4x unrolled body and subic-free counter); logic verified
+#pragma push
+#pragma ppc_unroll_factor_limit 4
 extern "C" void _edgeAnimCopyQuadwords__FPvPCvUi(void* dst, const void* src, unsigned int n) {
-    unsigned long* d = (unsigned long*)dst;
-    const unsigned long* s = (const unsigned long*)src;
-    if (n == 0) return;
-    unsigned long groups = n >> 2;
-    if (groups != 0) {
-        do {
-            d[0] = s[0]; d[1] = s[1]; d[2] = s[2]; d[3] = s[3];
-            d[4] = s[4]; d[5] = s[5]; d[6] = s[6]; d[7] = s[7];
-            d[8] = s[8]; d[9] = s[9]; d[10] = s[10]; d[11] = s[11];
-            d[12] = s[12]; d[13] = s[13]; d[14] = s[14]; d[15] = s[15];
-            d += 16;
-            s += 16;
-        } while (--groups != 0);
-        n &= 3;
-        if (n == 0) return;
-    }
-    do {
+    unsigned int* d = (unsigned int*)dst;
+    const unsigned int* s = (const unsigned int*)src;
+    for (; n != 0; --n) {
         d[0] = s[0]; d[1] = s[1]; d[2] = s[2]; d[3] = s[3];
         d += 4;
         s += 4;
-    } while (--n != 0);
+    }
 }
+#pragma pop
 // Blend state of one blend call (arg 5): joint count at 0xc, user count at 0xe, user data offset at 0x28.
 struct EdgeAnimBlendState {
     unsigned char pad0[0xc];

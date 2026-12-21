@@ -167,9 +167,8 @@ extern "C" long fn_803B7560(void* a, unsigned char* b, void* c) {
 }
 
 // 0x803B75BC: insert (base + 5*key) into the map at +0x68
-// NONMATCHING: 92.9% byte key kept in a register then truncated after the 0xff test (layout)
 extern "C" void fn_803B75BC(W* self, unsigned char* k, long base) {
-    unsigned long t = *k;
+    unsigned char t = (unsigned char)*k;
     if (t == 0xff) t = 8;
     unsigned char c = t;
     long v = base + c * 5;
@@ -177,7 +176,8 @@ extern "C" void fn_803B75BC(W* self, unsigned char* k, long base) {
 }
 
 // 0x803B7608: insert with a second value; a is the value read from the pointer argument
-// NONMATCHING: 93.9% byte key layout as in 803B75BC; local slot order differs
+#pragma push
+#pragma optimization_level 2
 extern "C" void fn_803B7608(W* self, unsigned char* k, long base, long* p) {
     long v;
     long a = *p;
@@ -187,6 +187,7 @@ extern "C" void fn_803B7608(W* self, unsigned char* k, long base, long* p) {
     v = base + c * 5;
     fn_803B7F80(self->m68, &v, &a);
 }
+#pragma pop
 
 // 0x803B7660: walks the list at +0x6c and maps each entry into the map at +0x68; returns 0 on a failed lookup
 // NONMATCHING: 87.5% 8 saved registers: stmw prologue/epilogue instead of _savegpr_24/_restgpr_24 (flags); register numbering permuted (r27 self, r30 result, r29 p2c, r31 lbl in the original); logic verified block by block
@@ -250,14 +251,13 @@ extern "C" void* fn_803B7860() { return lbl_80540FA8; }
 extern "C" void* fn_803B786C() { return lbl_80540FA8; }
 
 // 0x803B7878: creates a node (static flag picks the allocator), stores it in *out, takes a reference
-// NONMATCHING: 99.9% branch sense of the default pointer test (lbl_8054EEA0)
 extern "C" void fn_803B7878(void** out, W* owner, VSrc* src) {
     unsigned long* p = (unsigned long*)src->v8();
     if (!p) p = &lbl_8054EEA0;
     unsigned long r30 = *p;
     Node8* n;
     unsigned char* g = (unsigned char*)lbl_80540388;
-    if (g[8] == 0) n = (Node8*)fn_80400B98();
+    if (g[8] != 0) n = (Node8*)fn_80400B98();
     else n = (Node8*)(*lbl_8054DA18)(0xc, 0);
     if (n) {
         long key = r30;
@@ -273,13 +273,12 @@ extern "C" void fn_803B7878(void** out, W* owner, VSrc* src) {
 }
 
 // 0x803B7978: inserts a value taken from two virtual getters into the map at +0x68
-// NONMATCHING: 96.8% branch sense of the default-value test (lbl_80551280)
 extern "C" void fn_803B7978(W* self, VSrc* owner, VSrc* src) {
     unsigned long* p1 = (unsigned long*)src->v8();
     if (!p1) p1 = &lbl_8054EEA0;
     unsigned long r31 = *p1;
     unsigned long* q = (unsigned long*)owner->v8();
-    unsigned long r5 = q ? *q : lbl_80551280;
+    unsigned long r5 = !q ? lbl_80551280 : *q;
     unsigned long tmp = r31;
     fn_803B7B5C(self->m68, &tmp, (void*)r5, 1);
 }
@@ -299,15 +298,12 @@ extern "C" void fn_803B7A80(void* self, unsigned long* key, void* p) {
 }
 
 // 0x803B7A84: map lookup/insert helper, returns the found value or 0
-// NONMATCHING: 99.9% branch layout of the c != 0xff test
 extern "C" long fn_803B7A84(void* owner, unsigned long* key) {
     long tmp;
     if (fn_803B8544(owner, key, &tmp)) return tmp;
     long found = 0;
     unsigned long n = *key;
-    unsigned char c;
-    if (n >= 0x28) c = 0xff;
-    else c = (unsigned char)(n / 5);
+    unsigned char c = n >= 0x28 ? 0xff : n / 5;
     if (c != 0xff) {
         unsigned char b = 0xff;
         if (fn_803B85DC(owner, &b, n % 5, &tmp)) found = 1;
@@ -316,7 +312,8 @@ extern "C" long fn_803B7A84(void* owner, unsigned long* key) {
 }
 
 // 0x803B7B5C: map store with flags (4 args: map, key, value, flag)
-// NONMATCHING: 96.6% 7 saved registers: stmw prologue/epilogue instead of _savegpr_25/_restgpr_25 (flags); logic verified
+#pragma push
+#pragma use_lmw_stmw off
 extern "C" void fn_803B7B5C(void* self, unsigned long* key, void* p5, long flag) {
     unsigned long n = *key;
     unsigned long t;
@@ -340,6 +337,7 @@ extern "C" void fn_803B7B5C(void* self, unsigned long* key, void* p5, long flag)
         else if (!p5) fn_803B8120(self, *key % 5, 1);
     }
 }
+#pragma pop
 
 // 0x803B7CD4: destroys the tree/node pointed to by p, then clears it
 extern "C" void fn_803B7CD4(void* p) {

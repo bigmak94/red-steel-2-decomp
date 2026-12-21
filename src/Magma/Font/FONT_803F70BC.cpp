@@ -100,17 +100,16 @@ extern "C" void* fn_803F727C(void* self, void* node) {
 // 0x803F729C: the end sentinel
 extern "C" void* fn_803F729C() { return lbl_80551230; }
 
-// NONMATCHING: 99.9% the two temporaries are stored at 0x10/0x8 instead of 0x8/0x10 (stack slot order)
 // 0x803F72A4: adds the value at +8 of obj->v3(lbl_80550ECC) to both words of the key p
 extern "C" void* fn_803F72A4(void* self, unsigned long* p, FI* obj) {
     void* r = obj ? obj->v3(lbl_80550ECC) : 0;
     unsigned long v = ((unsigned long*)r)[2];
-    Pair32 t;
-    t.a = p[0] + v;
-    t.b = p[1] + v;
-    Pair32 u = t;
-    p[0] = u.a;
-    p[1] = u.b;
+    struct { Pair32 t, u; } tmp;
+    tmp.t.a = p[0] + v;
+    tmp.t.b = p[1] + v;
+    tmp.u = tmp.t;
+    p[0] = tmp.u.a;
+    p[1] = tmp.u.b;
     return self;
 }
 
@@ -122,13 +121,14 @@ extern "C" void* fn_803F7330(void* self, unsigned short* p, FI* obj) {
 }
 
 // 0x803F73A4: (n ? n - 1 : 0xFF) as a byte, shifted into the top byte
-// NONMATCHING: 82% the original schedules the compare before the subtraction; every C form tried gives the other order
+#pragma push
+#pragma scheduling on
 extern "C" unsigned long fn_803F73A4(long n) {
-    unsigned long v;
-    if (n) v = n - 1;
-    else v = 0xff;
+    unsigned long v = n - 1;
+    if (!n) v = 0xff;
     return (unsigned char)v << 24;
 }
+#pragma pop
 
 // 0x803F73C0: table lookup by index 0..3 (else 0)
 extern "C" void* fn_803F73C0(long k) {

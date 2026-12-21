@@ -1,8 +1,10 @@
-// Magma "Handler" class kit, packet D0765 (speed mode = default "magma" profile, no include).
+// Magma "Handler" class kit, packet D0765 (speed mode = default "magma" profile, no mode include).
 // 0x80411158-0x80411CE8: field copies from a virtual getter (slot 8), class-id getters and QueryInterface, deleting
 // destructors (registrar and base-class levels), member-function-pointer calls, flag word, and the static initialiser
 // of this TU (class descriptor, registrar objects, the 0x28-byte entry table, the 0x1E4-byte manager and eight
 // init-once singletons).
+
+#include "mgm_property_getter.h"
 #define W(p, o) (*(unsigned long*)((char*)(p) + (o)))
 #define P(p, o) (*(void**)((char*)(p) + (o)))
 #define B(p, o) (*(unsigned char*)((char*)(p) + (o)))
@@ -359,10 +361,9 @@ extern "C" unsigned long fn_80411C08(void* self) {
 // 0x80411C74: a byte field at +0x24
 extern "C" unsigned char fn_80411C74(void* self) { return B(self, 0x24); }
 
-// 0x80411C7C: call of the member function pointer at self+0xc with (b, c); this = arg1 (the helper fn_802A61B4)
-// NONMATCHING: 99.6% the original calls the helper fn_802A61B4 (pmf in r12), not the member-pointer call emitted here
-extern "C" long fn_80411C7C(Cls* obj, HPmf* self, long b, long c) {
-    return (obj->*self->pmfC)(b, c);
+// 0x80411C7C: return the value from the property getter at +0x0C.
+extern "C" MgmPropertyValue fn_80411C7C(MgmPropertyDescriptor* property, MgmPropertyHost* host, void* arg) {
+    return (host->*property->get)(arg);
 }
 
 // 0x80411CB0: call of the member function pointer at self+0x18 with (b, c); this = arg2

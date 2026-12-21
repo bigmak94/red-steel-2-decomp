@@ -111,7 +111,6 @@ extern "C" void fn_803C8028() {}
 extern "C" void fn_803C802C() {}
 
 // 0x803C8030: centre x and a fixed fraction of y of the rect the child reports, packed as (x << 16) | y
-// NONMATCHING: 98.3% the original reloads b[0] and b[2] from memory in a different order (register allocation only)
 extern "C" long fn_803C8030(WidgetNode* self) {
     short a[8];
     a[0] = 0; a[1] = 0; a[2] = 0; a[3] = 0; a[4] = 0; a[5] = 0; a[6] = 0; a[7] = 0;
@@ -121,8 +120,9 @@ extern "C" long fn_803C8030(WidgetNode* self) {
     fn_80403580(a, b);
     short pt[2];
     pt[0] = (short)(b[0] + (short)(*(volatile short*)&b[1] - *(volatile short*)&b[0]) / 2);
-    short q = (short)(b[3] - *(volatile short*)&b[2]) / 4;
-    pt[1] = (short)(b[3] - q);
+    short y = b[2];
+    long q = (short)(b[3] - y) / 4;
+    pt[1] = (short)(*(volatile short*)&b[3] - q);
     return *(long*)pt;
 }
 

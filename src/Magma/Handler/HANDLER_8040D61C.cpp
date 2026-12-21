@@ -1,6 +1,8 @@
-// Magma handler packet D0758 (0x8040D61C-0x8040DDB8, speed mode = default "magma" profile, no include).
+// Magma handler packet D0758 (0x8040D61C-0x8040DDB8, speed mode = default "magma" profile, no mode include).
 // Handler node getters/copies, a 12-byte ref-counted handle, query-interface helpers, a deleting destructor,
 // two member-pointer thunks and the TU static initialiser (class descriptor + registrars + singletons).
+
+#include "mgm_property_getter.h"
 
 struct HNode {                 // 0x1C-byte handler node (see HANDLER_8040D020.cpp)
     void* vptr0;
@@ -298,12 +300,9 @@ extern "C" unsigned long fn_8040DCD8(char* self) {
 // 0x8040DD44: byte field at +0x24
 extern "C" unsigned char fn_8040DD44(void* self) { return *(unsigned char*)((char*)self + 0x24); }
 
-// 0x8040DD4C: member-pointer call of the function stored at holder+0xC, this = self, args (a, b)
-// NONMATCHING: 99.6% the member-pointer call is emitted as __ptmf_scall4 (bl fn_802A61B4) in the original
-extern "C" void* fn_8040DD4C(void* self, void* holder, void* a, void* b) {
-    PmfA& m = *(PmfA*)((char*)holder + 0xc);
-    void* r = (((PmfTarget*)self)->*m)(a, b);
-    return r;
+// 0x8040DD4C: return the value from the property getter at +0x0C.
+extern "C" MgmPropertyValue fn_8040DD4C(MgmPropertyDescriptor* property, MgmPropertyHost* host, void* arg) {
+    return (host->*property->get)(arg);
 }
 
 // 0x8040DD80: member-pointer call of the function stored at holder+0x18, this = arg2, args (a, b)

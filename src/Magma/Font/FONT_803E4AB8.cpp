@@ -51,8 +51,8 @@ struct Consts { double unk0; double unk8; };
 extern Consts lbl_80448FA0;                          // table constants (1.0 and 2*pi-like)
 
 extern "C" {
-void fn_803E9FFC(void*);
-void fn_803F83E0(void*);
+void fn_803E9FFC(void*, unsigned long value);
+void fn_803F83E0(void*, void* key);
 void fn_803A6F54(void*, void*);
 void fn_803AA40C(void*, void*);
 long fn_803AA370(void*);
@@ -89,13 +89,12 @@ extern "C" void* fn_803E4B28(void* self, long a, long b) {
     return ((IVb*)self)->v3(a, a, b);
 }
 
-// NONMATCHING: 99.5% register choice for the field loads (the target keeps the loaded field in r4)
 // 0x803E4B40: release of the object held in *pp (virtual slot 3 with 1), then *pp = 0
 extern "C" void fn_803E4B40(char* self, void** pp) {
     void* a54 = ((ObjF*)*pp)->f54;
-    if (a54) fn_803E9FFC(lbl_8054ECB0);
+    if (a54) fn_803E9FFC(lbl_8054ECB0, (unsigned long)a54);
     void* a58 = ((ObjF*)*pp)->f58;
-    if (a58) fn_803F83E0(lbl_8054EB40);
+    if (a58) fn_803F83E0(lbl_8054EB40, a58);
     fn_803A6F54(lbl_8054EDE4, *pp);
     fn_803AA40C(self + 0x80, *pp);
     if (*pp) ((IVa*)*pp)->v3(1);
@@ -117,14 +116,18 @@ extern "C" void fn_803E4C54(void** self) {
     for (int i = 1; i <= 8; i++) self[i] = 0;
 }
 
-// NONMATCHING: 96.5% the element loop is a pointer-free indexed form in the original (r31 = 4*i)
 // 0x803E4C88: scalar deleting destructor: vtable, then six owned pointers (when the first is set), then delete
+#pragma push
+#pragma opt_strength_reduction off
 extern "C" void* fn_803E4C88(void* self, short del) {
     if (self) {
         ((void**)self)[0] = lbl_8049C510;
         if (((void**)self)[1]) {
-            for (long i = 1; i < 7; i++) {
-                void* e = ((void**)self)[2 + i];
+            long offset;
+            long i = 1;
+            offset = 4;
+            for (; i < 7; offset += 4, i++) {
+                void* e = ((void**)((char*)self + offset))[2];
                 if (e) lbl_8054DA1C(e);
             }
         }
@@ -132,6 +135,7 @@ extern "C" void* fn_803E4C88(void* self, short del) {
     }
     return self;
 }
+#pragma pop
 
 // 0x803E4D48: tail call of fn_803E4D50 with n = 300
 extern "C" void fn_803E4D50(void* self, unsigned long n);
@@ -207,14 +211,13 @@ extern "C" void* fn_803E55C0(void** self) {
     return self;
 }
 
-// NONMATCHING: 99.9% the base-part null checks are scheduled differently
 // 0x803E5600: deleting destructor: base part at +4 (five nested null checks), then delete when del > 0
 extern "C" void* fn_803E5600(void* self, short del) {
     if (self) {
         void* m = (char*)self + 4;
         if (m) if (m) if (m) if (m) if (m) fn_803A0DE0(m, 0);
+        if (del > 0 && self) lbl_8054DA1C(self);
     }
-    if (del > 0 && self) lbl_8054DA1C(self);
     return self;
 }
 
@@ -268,8 +271,9 @@ extern "C" void* fn_803E568C(Reg* r28, IV* r29, unsigned long r30) {
     return r31;
 }
 
-// NONMATCHING: 94.1% the original loop leaves a nop after its entry branch (loop shape)
 // 0x803E58C8: finds the entry whose object is id in the registry (items at +4, count at +8) and bumps its count
+#pragma push
+#pragma optimize_for_size on
 extern "C" void fn_803E58C8(Reg* t, unsigned long id) {
     Entry** end = t->items + t->n;
     Entry** p = t->items;
@@ -282,6 +286,7 @@ extern "C" void fn_803E58C8(Reg* t, unsigned long id) {
         p = p + 1;
     }
 }
+#pragma pop
 
 // 0x803E590C: releases one reference of the entry whose object is id; the last one destroys and erases the entry
 extern "C" void fn_803E590C(Reg* t, unsigned long id) {

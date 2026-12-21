@@ -2,6 +2,8 @@
 // Vector at object+0x54 (data/size/cap), class-id getters, QueryInterface chains, deleting destructors,
 // two pointer-to-member wrappers and the static initialiser (class objects, registrars, chains).
 
+#include "mgm_property_getter.h"
+
 struct WIDGET_Vec { void* data; unsigned long size; unsigned long cap; };
 struct WIDGET_Obj { void* vptr; char pad[0x50]; WIDGET_Vec vec; };      // vec at 0x54
 
@@ -267,10 +269,9 @@ extern "C" unsigned long fn_803CC60C(char* self) {
 // 0x803CC678: byte at +0x24
 extern "C" unsigned char fn_803CC678(void* self) { return *((unsigned char*)self + 0x24); }
 
-// 0x803CC680: calls the pmf stored at holder+0xC on obj with (a, b)
-// NONMATCHING: 99.6% the original calls fn_802A61B4 (__ptmf_scall4, the 4-byte-pmf helper), this build calls __ptmf_scall
-extern "C" void fn_803CC680(PMF_T* obj, void* holder, long a, long b) {
-    (obj->*(*(PMF_T2*)((char*)holder + 0xC)))(a, b);
+// 0x803CC680: return the value from the property getter at +0x0C.
+extern "C" MgmPropertyValue fn_803CC680(MgmPropertyDescriptor* property, MgmPropertyHost* host, void* arg) {
+    return (host->*property->get)(arg);
 }
 
 // 0x803CC6B4: calls the pmf stored at self+0x18 on obj with (a, b) (runtime __ptmf_scall)

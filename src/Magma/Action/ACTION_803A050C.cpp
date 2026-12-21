@@ -38,17 +38,19 @@ struct Created {
     virtual void v12(); virtual void v13(); virtual void v14(); virtual void Release(long a, long b);   // slot 0x44
 };
 // 0x803A0580: factory for the class' default instance (the result is always dropped: returns 0)
-// NONMATCHING: 93.6% the original builds the MgmString with a real constructor call (name literal evaluated before `this`);
-// the out-of-line string ctor has no C++ name, so only the argument order differs
+#pragma push
+#pragma opt_propagation off
 extern "C" void* fn_803A0580(void* self) {
     Created* created = 0;
     MgmString name;
-    fn_8039FB8C(&name, lbl_80498068);
+    const char* text = lbl_80498068;
+    fn_8039FB8C(&name, text);
     fn_80405DA4(self, &name, (void**)&created);
     fn_8038F8CC(&name, 0);
     if (created) created->Release(1, 0);
     return 0;
 }
+#pragma pop
 
 // 0x803A0604: class id of the parent class
 extern "C" unsigned long fn_803A0604() { return lbl_80550F30; }

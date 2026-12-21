@@ -110,16 +110,20 @@ struct VS {
 extern "C" void fn_80414B5C(Node* self, void* ctx, Seq* seq);
 extern "C" void fn_80414BF8(Node* self, void* ctx, Seq* seq);
 
-// NONMATCHING: 95.5% register order of res/e (the original keeps res in r28 and e in r30)
 // 0x80414920: build the result object, then walk the sequence
 extern "C" void fn_80414920(Node* self, Seq* x) {
-    unsigned long tmp = x->n;
-    void* res = fn_803EAB9C(fn_803EA0CC(self), &tmp);
-    self->f1c = res;
+    unsigned long tmp;
+    unsigned long cnt;
+    void* e;
+    unsigned long i;
+    void* res;
+    tmp = x->n;
+    self->f1c = fn_803EAB9C(fn_803EA0CC(self), &tmp);
+    res = self->f1c;
     ((VR*)res)->v7(x);
-    unsigned long cnt = fn_804061C8(x);
-    for (unsigned long i = 0; i < cnt; i++) {
-        void* e = fn_804061E4(x, i);
+    cnt = fn_804061C8(x);
+    for (i = 0; i < cnt; i++) {
+        e = fn_804061E4(x, i);
         fn_80407120(self->f28);
         ((VV*)e)->v5(self);
         fn_804061EC(res, (char*)e + 4, self->f28);
@@ -208,8 +212,9 @@ extern "C" void* fn_80414D80(void* self, short del) {
     return self;
 }
 
-// NONMATCHING: 99.2% loop increment order (the original bumps the counter before the byte offset)
 // 0x80414DD0: for each element of ctx (0x10 array, 0x14 count): element->v4(self)
+#pragma push
+#pragma opt_strength_reduction off
 extern "C" void fn_80414DD0(void* self, CtxA* ctx) {
     long n = ctx->n;
     for (long i = 0; i < n; i++) {
@@ -218,7 +223,6 @@ extern "C" void fn_80414DD0(void* self, CtxA* ctx) {
     }
 }
 
-// NONMATCHING: 99.2% loop increment order (the original bumps the counter before the byte offset)
 // 0x80414E40: same over the 0x24 array / 0x28 count
 extern "C" void fn_80414E40(void* self, CtxB* ctx) {
     long n = ctx->n;
@@ -227,6 +231,7 @@ extern "C" void fn_80414E40(void* self, CtxB* ctx) {
         ((VV*)e)->v4(self);
     }
 }
+#pragma pop
 
 // 0x80414EB0..0x80414EE0: tail calls of virtual slot 0x54
 extern "C" void* fn_80414EB0(void* a) { return ((VZ*)a)->v19(); }

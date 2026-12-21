@@ -2,9 +2,10 @@
 // Zeroing helpers, pool-or-new object constructors (three vtables + fields), pointer-to-member thunks,
 // a deleting destructor through the pool, float pair helpers.
 
+#include "mgm_property_getter.h"
+
 struct PtmfObj;
 typedef void* (PtmfObj::*PtmfFn2)(void*, void*);
-struct PtmfHolderC { char pad[0xc]; PtmfFn2 pm; };
 struct PtmfHolder18 { char pad[0x18]; PtmfFn2 pm; };
 
 extern "C" {
@@ -12,7 +13,7 @@ void fn_803EFF80(void* self, long del);                  // base destructor
 int fn_80400FC8(void* pool, void* obj);                  // pool: nonzero if obj is in the pool
 void fn_80400E64(void* pool, void* obj);                 // pool: release obj
 void* fn_80400B98(void* pool);                           // pool allocator (new)
-void fn_803E58C8(void* a);
+void fn_803E58C8(void* registry, unsigned long id);
 void* fn_803D0548(void* a, void* b, void* c);
 }
 
@@ -68,21 +69,26 @@ extern "C" void fn_803D0098(void* self) {
 extern "C" void* fn_803D00AC() { return 0; }
 
 // 0x803D00B4: pool-or-new 0xc-byte object; field +8 from lbl_8054EEA8, then fn_803E58C8 if it is set
-// NONMATCHING: 95% the field is re-read from memory into r4 (the compiler forwards r0)
+#pragma push
+#pragma opt_propagation off
 extern "C" void* fn_803D00B4() {
     void* p;
     if (((unsigned char*)lbl_80543658)[8]) p = fn_80400B98(lbl_80543658);
     else p = lbl_8054DA18(12, 0);
     if (p) {
+        void* obj = p;
         *(void**)p = lbl_80497488;
         ((unsigned long*)p)[1] = 0;
         *(void**)p = lbl_8049C9E0;
         *(void**)p = lbl_8049AEF0;
-        ((volatile unsigned long*)p)[2] = lbl_8054EEA8;
-        if (((volatile unsigned long*)p)[2]) fn_803E58C8(lbl_8054ED70);
+        ((unsigned long*)p)[2] = lbl_8054EEA8;
+        unsigned long id = ((unsigned long*)p)[2];
+        if (id) fn_803E58C8(lbl_8054ED70, id);
+        p = obj;
     }
     return p;
 }
+#pragma pop
 
 // 0x803D0160 / 0x803D016C: address of the static block at lbl_805436D8
 extern "C" void* fn_803D0160() { return lbl_805436D8; }
@@ -116,10 +122,9 @@ extern "C" void fn_803D0194() {
 // 0x803D0228: byte flag at +0x24
 extern "C" unsigned char fn_803D0228(char* self) { return (unsigned char)self[0x24]; }
 
-// 0x803D0230: pointer-to-member call through the holder at +0xc (object = first argument)
-// NONMATCHING: 99.6% the original calls fn_802A61B4 (a different pmf helper), not __ptmf_scall
-extern "C" void* fn_803D0230(void* obj, PtmfHolderC* h, void* a, void* b) {
-    return (((PtmfObj*)obj)->*(h->pm))(a, b);
+// 0x803D0230: return the value from the property getter at +0x0C.
+extern "C" MgmPropertyValue fn_803D0230(MgmPropertyDescriptor* property, MgmPropertyHost* host, void* arg) {
+    return (host->*property->get)(arg);
 }
 
 // 0x803D0264: pointer-to-member call through the holder at +0x18 (object = second argument)

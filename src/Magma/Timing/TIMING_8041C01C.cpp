@@ -327,16 +327,18 @@ extern "C" void fn_8041CBB8(Timing* self, Sub* sub, Node* node, Ctx* out) {
 }
 
 // 0x8041CD30: draw a sub-object (mode 1 or tiled)
-// NONMATCHING: 99.6% register assignment of w and p.y only
 extern "C" void fn_8041CD30(Timing* self, Sub* sub, Node* node, Ctx* out) {
+    short w;
+    short py;
+    short h;
     if (fn_8041B0D8(sub) == 0) return;
     Pt p = fn_8041D9E8(self, sub, out);
-    short py = p.y;
+    py = p.y;
     Rect L;
     L.x0 = 0; L.x1 = 0; L.y0 = 0; L.y1 = 0;
-    short w = (short)(node->rc.x1 - node->rc.x0);
+    w = (short)(node->rc.x1 - node->rc.x0);
     L.x1 = w;
-    short h = (short)(node->rc.y1 - node->rc.y0);
+    h = (short)(node->rc.y1 - node->rc.y0);
     L.y1 = h;
     switch (sub->w14) {
     case 5: L.y1 = py; L.x0 = out->x0; L.x1 = (short)(w - out->x1); break;

@@ -59,17 +59,21 @@ RVL_Tpl::RVL_Tpl() { pal = 0; owned = 0; }
 
 void RVL_Tpl::Init(TPLPalette* p) { UnpackTexPalette(p); pal = p; }
 
-// NONMATCHING: 98.9% register allocation only (compressed/pad/file take r28/r29/r30 in another order)
 long RVL_Tpl::Init(char* name, bool compressed) {
-    void* f = fn_8003D048(name, 0);
+    unsigned long sz;
+    void* tmp;
+    void* f;
+    unsigned long pad;
+    unsigned long un;
+    f = fn_8003D048(name, 0);
     if (f == 0) { pal = 0; return -1; }
     unsigned long long len = fn_8003DDA4(f);
-    unsigned long sz = ((unsigned long*)&len)[1];
-    unsigned long pad = (sz + 31) & ~31UL;
+    sz = ((unsigned long*)&len)[1];
+    pad = (sz + 31) & ~31UL;
     if (compressed) {
-        void* tmp = fn_800401B0(lbl_804A807C, pad, 32, 2);
+        tmp = fn_800401B0(lbl_804A807C, pad, 32, 2);
         fn_8003D550(f, tmp, pad);
-        unsigned long un = CXGetUncompressedSize(tmp);
+        un = CXGetUncompressedSize(tmp);
         pal = (TPLPalette*)fn_800401B0(lbl_804A807C, un, 32, 2);
         CXUncompressLZ(tmp, pal);
         DCFlushRange(pal, un);

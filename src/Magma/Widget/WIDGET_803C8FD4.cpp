@@ -1,15 +1,16 @@
-// Magma widget group, packet D0664 (0x803C8FD4-0x803C9D10), speed mode (default "magma" profile, no include).
+// Magma widget group, packet D0664 (0x803C8FD4-0x803C9D10), speed mode (default "magma" profile, no mode include).
 // Widget object layout (from the constructor fn_803C9040): vtable at 0, second base vtable at 0x14, shorts at
 // 0x18..0x21, item vector at 0x24 {data,size,cap}, sub-object at 0x34, flags byte at 0x40, counters at 0x44/0x48,
 // byte at 0x4c, pointer to a {data,size,cap} vector at 0x50.
 // Virtual slots: byte offset 8 + 4*index in the vtable (CodeWarrior), so 0x54 = index 19 (see struct VT).
+
+#include "mgm_property_getter.h"
 #pragma use_lmw_stmw off
 
 
 struct Target { virtual void vf(); };   // virtual: member function pointers are 8 bytes
 typedef long (Target::*PmfLL)(long, long);
 typedef long (Target::*PmfOne)(void*);
-struct PmfHolderC { char pad[0xc]; PmfLL mf; };       // member function pointer at +0xc
 struct PmfHolderD { char pad[0x18]; PmfLL mf; };      // member function pointer at +0x18
 struct PmfBlock { PmfOne f; unsigned long pad; };     // 12-byte block copied from a static (lbl_8049A910/1C)
 
@@ -24,7 +25,7 @@ struct Obj {
     PtrVec items;             // 0x24
     unsigned long n30;        // 0x30
     char sub34[0xc];          // 0x34
-    unsigned char b40;        // 0x40
+    unsigned char b40 : 1;        // 0x40
     unsigned long n44;        // 0x44
     long n48;                 // 0x48
     unsigned char b4c;        // 0x4c
@@ -131,14 +132,14 @@ long fn_803C99C4(Obj*, long);
 long fn_803C9874(Obj*, long, long, long);
 }
 
-// 0x803C8FD4: call the member function pointer stored at +0xc of the holder
-// NONMATCHING: 99.6% the original calls fn_802A61B4 (not __ptmf_scall) for this member pointer call
-extern "C" long fn_803C8FD4(Target* t, PmfHolderC* h, long b, long c) { return (t->*h->mf)(b, c); }
+// 0x803C8FD4: return the value from the property getter at +0x0C.
+extern "C" MgmPropertyValue fn_803C8FD4(MgmPropertyDescriptor* property, MgmPropertyHost* host, void* arg) {
+    return (host->*property->get)(arg);
+}
 
 // 0x803C9008: same with the member function pointer at +0x18
 extern "C" long fn_803C9008(PmfHolderD* h, Target* t, long b, long c) { return (t->*h->mf)(b, c); }
 
-// NONMATCHING: 95.1% the flag bit at +0x40 is an ori here (the original uses rlwimi); the literal 1 is reloaded for the byte at +0x4c
 // 0x803C9040: constructor
 extern "C" Obj* fn_803C9040(Obj* self) {
     fn_8039FFA0(self);
@@ -151,7 +152,7 @@ extern "C" Obj* fn_803C9040(Obj* self) {
     fn_803A1D40(&self->items);
     self->n30 = 0;
     fn_804023B0(self->sub34, 0, 0, 0, 0);
-    self->b40 |= 0x80;
+    self->b40 = 1;
     self->n44 = 0;
     self->n48 = -1;
     self->b4c = 1;
@@ -171,7 +172,6 @@ extern "C" void* fn_803C9118(void* self, short del) {
     return self;
 }
 
-// NONMATCHING: 99.0% the size reset is a subf of the size in the original; the global lbl_80542588 is addressed the same way
 // 0x803C9168: destructor (releases the items, the sub-object, the base, then optionally deletes)
 extern "C" Obj* fn_803C9168(Obj* self, short del) {
     if (self) {
@@ -181,7 +181,8 @@ extern "C" Obj* fn_803C9168(Obj* self, short del) {
             if (*p) ((VT*)*p)->s3(1);
             ++p;
         }
-        self->items.size = 0;
+        long count = self->items.size;
+        self->items.size = count - self->items.size;
         fn_803CA1E4(self);
         char* a34 = self->sub34;
         if (a34) {
@@ -329,8 +330,9 @@ extern "C" long fn_803C9784(Flag* q) {
     return r;
 }
 
-// NONMATCHING: 97.3% the original stores the byte straight from the argument register (no clrlwi)
 // 0x803C97D8: set the byte at +0x4c, then forward (v, w) to the sub-object (pointer at +0x14) of each item
+#pragma push
+#pragma peephole on
 extern "C" void fn_803C97D8(Obj* self, unsigned long v, unsigned long w) {
     if (self->b4c != v) {
         self->b4c = v;
@@ -340,18 +342,17 @@ extern "C" void fn_803C97D8(Obj* self, unsigned long v, unsigned long w) {
         }
     }
 }
+#pragma pop
 
-// NONMATCHING: 96.9% argument registers of b/c and the loop-carried value are assigned in a different order
 // 0x803C9874: (self, a, b, c) update of the items
 extern "C" long fn_803C9874(Obj* self, long a, long b, long c) {
     void** p;
     long acc;
-    long t;
     self->n44 = a;
-    t = fn_803C99C4(self, b);
+    b = fn_803C99C4(self, b);
     acc = 0;
     for (p = self->items.data; p != self->items.data + self->items.size; ++p) {
-        acc = (acc | fn_803D8DF8(*p, a, self->s18, t, c)) != 0;
+        acc = (acc | fn_803D8DF8(*p, a, self->s18, b, c)) != 0;
     }
     return acc;
 }

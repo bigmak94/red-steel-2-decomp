@@ -10,6 +10,21 @@ extern unsigned char lbl_8055128C;                 // default byte value (fn_803
 extern void* (*lbl_8054DA18)(unsigned long, long); // Magma new hook, called through a pointer
 extern void (*lbl_8054DA1C)(void*);                // Magma delete hook, called through a pointer
 
+struct MGW_WidgetSlots {
+    virtual void slot0(); virtual void slot1(); virtual void slot2(); virtual void slot3();
+    virtual void slot4(); virtual void slot5(); virtual void slot6(); virtual void slot7();
+    virtual void* value(); virtual void slot9(); virtual void slot10(); virtual void slot11();
+    virtual void slot12(); virtual void slot13(); virtual void slot14(); virtual void slot15();
+    virtual void slot16(); virtual long enabled(); virtual void slot18(); virtual void slot19();
+    virtual long slot20(unsigned char*); virtual void slot21(); virtual void slot22(); virtual long slot23(unsigned char*);
+    virtual void slot24(); virtual void slot25(); virtual long slot26(unsigned char*); virtual void slot27();
+    virtual void slot28(); virtual void slot29(); virtual void slot30(); virtual void slot31();
+    virtual void slot32(); virtual void slot33(); virtual void slot34(); virtual void slot35();
+    virtual void slot36(); virtual void slot37(); virtual void* slot38(void*); virtual void slot39();
+    virtual void slot40(); virtual void slot41(); virtual void slot42(); virtual void slot43();
+    virtual void setFlag(unsigned long);
+};
+
 struct MGW_W {                                     // widget base: vptr, child at +0x14, state byte at +0x41
     void* vt;
     char p04[0x10];
@@ -50,38 +65,35 @@ extern "C" void* fn_803D7D38(void* self) {
 }
 
 // 0x803D7D7C: tail call of virtual slot 0xa0 on arg2 with (arg2, arg1)
-// NONMATCHING: 98.6% vtable pointer loaded into r5 instead of r3 (register choice)
 extern "C" void* fn_803D7D7C(void* a, void* b) {
-    return ((void*(*)(void*, void*))VT(b)[0xa0 / 4])(b, a);
+    return ((MGW_WidgetSlots*)b)->slot38(a);
 }
 
 // 0x803D7D98: empty function
 extern "C" void fn_803D7D98() {}
 
 // 0x803D7D9C: same tail call as fn_803D7D7C (second copy in the binary)
-// NONMATCHING: 98.6% vtable pointer loaded into r5 instead of r3 (register choice)
 extern "C" void* fn_803D7D9C(void* a, void* b) {
-    return ((void*(*)(void*, void*))VT(b)[0xa0 / 4])(b, a);
+    return ((MGW_WidgetSlots*)b)->slot38(a);
 }
 
 // 0x803D7DB8: state machine query over vtable slots 0x4c, 0x58, 0x70, 0x64; returns a code
-// NONMATCHING: 98.9% vtable pointer reloaded into r4/r5 instead of r3; branch layout otherwise exact
 extern "C" long fn_803D7DB8(void* self) {
     struct Flag4 { unsigned char b; char pad[3]; };
     Flag4 f14, f10, fc, f8;
     if (((MGW_W*)self)->b41 != 0) {
-        if (((long(*)(void*))VT(self)[0x4c / 4])(self) == 0) return 8;
+        if (((MGW_WidgetSlots*)self)->enabled() == 0) return 8;
         f14.b = 0xff;
-        if (((long(*)(void*, unsigned char*))VT(self)[0x58 / 4])(self, &f14.b) != 0) return 7;
+        if (((MGW_WidgetSlots*)self)->slot20(&f14.b) != 0) return 7;
         f10.b = 0xff;
-        if (((long(*)(void*, unsigned char*))VT(self)[0x70 / 4])(self, &f10.b) != 0) {
+        if (((MGW_WidgetSlots*)self)->slot26(&f10.b) != 0) {
             fc.b = 0xff;
-            long r = ((long(*)(void*, unsigned char*))VT(self)[0x64 / 4])(self, &fc.b);
+            long r = ((MGW_WidgetSlots*)self)->slot23(&fc.b);
             return ((unsigned long)(-r | r) >> 31) + 0xa;
         }
         f8.b = 0xff;
-        long r = ((long(*)(void*, unsigned char*))VT(self)[0x64 / 4])(self, &f8.b);
-        return r == 0 ? 6 : 9;
+        long r = ((MGW_WidgetSlots*)self)->slot23(&f8.b);
+        return r != 0 ? 9 : 6;
     }
     return fn_803DA024(self);
 }
@@ -95,11 +107,10 @@ extern "C" void* fn_803D7ECC(MGW_W* self, unsigned long v) {
 }
 
 // 0x803D7EFC: if slot 0x4c says yes, slot 0xb8 with (state == 0) then fn_803DAA34
-// NONMATCHING: 99.1% vtable pointer register choice (r4 vs r12)
 extern "C" long fn_803D7EFC(MGW_W* self) {
     long r;
-    if (((long(*)(void*))VT(self)[0x4c / 4])(self) != 0) {
-        ((void(*)(void*, unsigned long))VT(self)[0xb8 / 4])(self, self->b41 == 0);
+    if (((MGW_WidgetSlots*)self)->enabled() != 0) {
+        ((MGW_WidgetSlots*)self)->setFlag(self->b41 == 0);
         r = fn_803DAA34(self);
     } else {
         r = 0;
@@ -118,32 +129,30 @@ extern "C" void* fn_803D7FB0() { return lbl_80543D68; }
 extern "C" void* fn_803D7FBC() { return lbl_80543D68; }
 
 // 0x803D7FC8: create (or reuse) the ref-counted object and store it in *out, count + 1
-// NONMATCHING: 99.9% one branch displacement differs; object construction exact
 extern "C" void fn_803D7FC8(MGW_Ref** out, MGW_W* arg) {
     MGW_Ref* obj;
     if (lbl_8053F428[8] != 0) {
         obj = (MGW_Ref*)fn_80400B98(lbl_8053F428);
     } else {
         obj = (MGW_Ref*)lbl_8054DA18(0xc, 0);
-        if (obj) {
-            unsigned char b = arg->b41;
-            obj->vt = lbl_80497488;
-            obj->count = 0;
-            obj->vt = lbl_8049C9E0;
-            obj->vt = lbl_80497400;
-            obj->b8 = b;
-        }
+    }
+    if (obj) {
+        unsigned char b = arg->b41;
+        obj->vt = lbl_80497488;
+        obj->count = 0;
+        obj->vt = lbl_8049C9E0;
+        obj->vt = lbl_80497400;
+        obj->b8 = b;
     }
     *out = obj;
     if (obj) obj->count = obj->count + 1;
 }
 
 // 0x803D8080: forward the byte of a sub-object (or the default) to slot 0xb8
-// NONMATCHING: 98.8% vtable pointer register choice (r4/r5 vs r3)
 extern "C" void fn_803D8080(void* self, void* arg) {
-    void* p = ((void*(*)(void*))VT(arg)[0x28 / 4])(arg);
+    void* p = ((MGW_WidgetSlots*)arg)->value();
     unsigned char v = (p == 0) ? lbl_8055128C : *(unsigned char*)p;
-    ((void(*)(void*, unsigned long))VT(self)[0xb8 / 4])(self, v);
+    ((MGW_WidgetSlots*)self)->setFlag(v);
 }
 
 // 0x803D80E8: delete with the static object's hook (fn_80400FC8 / fn_80400E64 / lbl_8054DA1C)

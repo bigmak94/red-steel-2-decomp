@@ -100,8 +100,9 @@ extern "C" void fn_8039DF48(void* self) { fn_80398B50(self); }
 extern "C" void* fn_8039DF4C(void) { return lbl_8053F5F8; }
 extern "C" void* fn_8039DF58(void) { return lbl_8053F5F8; }
 
-// NONMATCHING: 98.3% register assignment of the copy loop (old data / src / dst order)
 // 0x8039DF64: push_back of a ref-counted pointer (copy with addref); reallocates when full
+#pragma push
+#pragma opt_propagation off
 extern "C" void fn_8039DF64(MgmRefVec* self, void* item) {
     if (self->size < self->cap) {
         void** p = self->data + self->size;
@@ -116,9 +117,11 @@ extern "C" void fn_8039DF64(MgmRefVec* self, void* item) {
     t.cap = 0;
     t.pcap = (char*)self + 8;
     t.start = 0;
+    void **src, **dst, **old;
     unsigned long newcap = fn_8039E114(self, self->size + 1 - self->cap);
     if (newcap > 0x3FFFFFFF) {
-        fprintf((char*)__files + 0xA0, lbl_80448858);
+        const char* message = lbl_80448858;
+        fprintf((char*)__files + 0xA0, message);
         abort();
     }
     t.data = (void**)lbl_8054DA18(newcap * 4, 0);
@@ -127,9 +130,9 @@ extern "C" void fn_8039DF64(MgmRefVec* self, void* item) {
     void** p = (void**)((char*)(t.data + t.start) + t.count * 4);
     if (p) fn_803962D8(p, item);
     t.count += 1;
-    void** old = self->data;
-    void** src = self->data + self->size;
-    void** dst = t.data + t.start;
+    old = self->data;
+    src = old + self->size;
+    dst = t.data + t.start;
     while (src > old) {
         dst -= 1;
         src -= 1;
@@ -144,14 +147,17 @@ extern "C" void fn_8039DF64(MgmRefVec* self, void* item) {
     fn_8039E290(&self->size, &t.count);
     fn_8039E1FC(&t, -1);
 }
+#pragma pop
 
-// NONMATCHING: 97.9% fprintf argument scheduling (__files+0xa0 and the string address)
 // 0x8039E114: length check and growth policy of the vector (returns the new length)
 // the max() of the two candidates is taken by reference: n and the candidates live on the stack
+#pragma push
+#pragma opt_propagation off
 extern "C" unsigned long fn_8039E114(MgmRefVec* self, unsigned long n) {
     unsigned long cap = self->cap;
     if (n > 0x3FFFFFFF - cap) {
-        fprintf((char*)__files + 0xA0, lbl_80448858);
+        const char* message = lbl_80448858;
+        fprintf((char*)__files + 0xA0, message);
         abort();
     }
     if (cap < 0x15555555) {
@@ -166,6 +172,7 @@ extern "C" unsigned long fn_8039E114(MgmRefVec* self, unsigned long n) {
     }
     return 0x3FFFFFFF;
 }
+#pragma pop
 
 // 0x8039E1FC: destroy the constructed range [data + start, + count), clear, optional free (del > 0)
 extern "C" void* fn_8039E1FC(MgmRefTmp* self, long del) {
@@ -190,14 +197,15 @@ extern "C" void fn_8039E290(void* a, void* b) {
     *(unsigned long*)b = t;
 }
 
-// NONMATCHING: 93.6% register assignment (self in r31 instead of r28)
 // 0x8039E2A4: destroy the elements, free the data block, optional free of self (del > 0)
 extern "C" void* fn_8039E2A4(MgmRefVec* self, long del) {
+    void** e;
+    unsigned long n;
     if (self) {
         if (self->data) {
-            unsigned long n = self->size;
-            void** e = self->data + n;
-            self->size = n - n;
+            n = self->size;
+            e = self->data + n;
+            self->size = self->size - n;
             while (n != 0) {
                 e -= 1;
                 fn_803961F8(e, -1);
@@ -228,7 +236,8 @@ extern "C" void* fn_8039E378(void* self, long del) {
 
 // 0x8039E3D8: build a 0x8C-byte callback record (kind 3, value from the object of "Slider"/"OptionalParam"
 // lookups) and send it through the ViD callback with id 0x19FFFF
-// NONMATCHING: 94.4% the p8 reload before the stores and the register of the 0x14 field (r3 vs r4)
+#pragma push
+#pragma opt_common_subs off
 extern "C" long fn_8039E3D8(void* self) {
     struct CbData {
         long zero;
@@ -261,3 +270,4 @@ extern "C" long fn_8039E3D8(void* self) {
     CallCallback__3ViDFUlPv(lbl_8054DD84, 0x19FFFF, &cb);
     return 1;
 }
+#pragma pop

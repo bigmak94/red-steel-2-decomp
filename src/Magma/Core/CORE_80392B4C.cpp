@@ -62,13 +62,16 @@ extern "C" void fn_80392B4C(char* self, long idx, float a, float b, float c) {
     *(float*)(e + 0x50) = c;
 }
 
-// NONMATCHING: 96% register allocation (mulli/lwz order)
 // 0x80392B64: store a word at element + 0x5c
+#pragma push
+#pragma opt_propagation off
 extern "C" void fn_80392B64(char* self, long idx, long* v) {
+    long val;
     long off = idx * 0x18;
-    long val = *v;
+    val = *v;
     *(long*)(self + off + 0x5c) = val;
 }
+#pragma pop
 
 // 0x80392B78: element + 0x54 = a, element + 0x58 = 1.0f - b
 extern "C" void fn_80392B78(char* self, long idx, float a, float b) {
@@ -79,9 +82,10 @@ extern "C" void fn_80392B78(char* self, long idx, float a, float b) {
 
 extern "C" void fn_80392B94() {}
 
-// NONMATCHING: 99.6% register choice of the table base and n*0x54 temporaries (r5/r6 swapped)
 // 0x80392B98: constructor of the named-resource record (0x5C bytes): vptr, index, name copied from the
 // record table lbl_8054DD80 -> +0x18E4 (stride 0x54), "No FAT" when the table is empty
+#pragma push
+#pragma opt_common_subs off
 extern "C" char* fn_80392B98(char* self, long n) {
     *(char**)self = lbl_804966A4;
     *(long*)(self + 0x50) = n;
@@ -110,6 +114,7 @@ extern "C" char* fn_80392B98(char* self, long n) {
     }
     return self;
 }
+#pragma pop
 
 // 0x80392C94: deleting-style free (heap) when del > 0
 extern "C" void* fn_80392C94(void* self, long del) {

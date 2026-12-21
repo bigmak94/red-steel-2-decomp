@@ -81,20 +81,21 @@ struct RVL_Anim {
 
 // lbl_8053EF80: four 0x40-byte slots (palette + GX texture + fade state).
 struct RVL_Slot {
-    unsigned long u00;                            // 0x00 start tick
-    unsigned long u04;                            // 0x04 last tick
-    long u08;                                     // 0x08 state
-    unsigned long u0c;                            // 0x0c request
-    unsigned long u10;                            // 0x10 active
+    enum { Idle, FadingIn, Holding, FadingOut };
+
+    unsigned long startTick;                      // 0x00
+    unsigned long lastTick;                       // 0x04
+    long state;                                   // 0x08
+    unsigned long requested;                      // 0x0c
+    unsigned long suppressed;                     // 0x10
     TPLPalette* pal;                              // 0x14
     char tex[0x20];                               // 0x18 GXTexObj
-    unsigned long u38;                            // 0x38
-    unsigned long u3c;                            // 0x3c
+    unsigned long holdMs;                         // 0x38
+    unsigned long fadeMs;                         // 0x3c
 };
 extern RVL_Slot lbl_8053EF80[4];
 extern "C" void fn_8038DB5C(long idx, unsigned long a, unsigned long b);
-// NONMATCHING: 98.8% float register order
-extern "C" void fn_8038D75C(long kind, unsigned long alpha);
+extern "C" void fn_8038D75C(long kind, unsigned char alpha);
 
 // ---------------------------------------------------------------------------------------------
 // NONMATCHING: 88.4% register allocation and loop strength reduction (original keeps the loop induction variables and table pointers in other registers); logic verified against the asm
@@ -210,132 +211,115 @@ extern "C" void fn_8038D210(RVL_Anim* self) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// NONMATCHING: 80.1% register allocation of the table base and fade loop (original keeps six callee-saved registers); logic verified block by block
+#pragma push
+#pragma opt_common_subs off
+// NONMATCHING: 86.2% table indexing, frame advance loop and unused final ScreenDisplay argument.
 extern "C" void fn_8038D258(RVL_Anim* self) {
-    char* base = lbl_80446E70;
+    struct SplashTables {
+        char pathsAndFlags[0xd8];
+        unsigned long frameCounts[4];
+        unsigned long nextFrame[4];
+        float frameDuration[4];
+        float skipDelay[4];
+        float duration[4];
+    };
+    const SplashTables* tables = (const SplashTables*)lbl_80446E70;
     if (self->u108 != 0) {
         return;
     }
     unsigned long idx = self->u104;
-    float f31 = ((float*)(base + 0xf8))[idx];
-    float f30 = ((float*)(base + 0x108))[idx];
-    float f29 = ((float*)(base + 0x118))[idx];
+    float frameDuration = tables->frameDuration[idx];
+    float skipDelay = tables->skipDelay[idx];
+    float duration = tables->duration[idx];
     unsigned long long now = OSGetTime();
     float dt = (float)(lbl_8054DBD0 * fn_802A67C8(now - self->tm));
     self->tm = now;
-    float f2 = self->f10 + dt;
-    float f1 = self->f14 + dt;
-    float f0 = self->f18 + dt;
-    self->f10 = f2;
-    self->f14 = f1;
-    self->f18 = f0;
+    float elapsed = self->f10 + dt;
+    float frameTime = self->f14 + dt;
+    float fadeTime = self->f18 + dt;
+    self->f10 = elapsed;
+    self->f14 = frameTime;
+    self->f18 = fadeTime;
     if (self->u1c == 0) {
-        if (f2 > f29 || (f2 > f30 && IO_b_JOystickIsAnyButtonPressedButMask__FUl12IO_SubSystem(0x40000, 1) != 0)) {
+        if (elapsed > duration || (elapsed > skipDelay && IO_b_JOystickIsAnyButtonPressedButMask__FUl12IO_SubSystem(0x40000, 1) != 0)) {
             self->u1c = 1;
             self->f18 = 0.0f;
         }
     }
-    unsigned long cnt = ((unsigned long*)(base + 0xd8))[self->u104];
-    if (cnt > 1) {
-        if (self->u1c == 0 && self->f14 > f31) {
+    unsigned long frameCount = tables->frameCounts[self->u104];
+    if (frameCount > 1) {
+        if (self->u1c == 0 && self->f14 > frameDuration) {
             self->f14 = 0.0f;
-            unsigned long nfc = ((unsigned long*)(base + 0xe8))[self->u_ec[4]];
-            self->u_ec[4] = nfc;
-            self->p_e8 = (_GXTexObj*)(((char*)self) + (nfc << 5) + 0x48);
+            unsigned long nextFrame = tables->nextFrame[self->u_ec[4]];
+            self->u_ec[4] = nextFrame;
+            self->p_e8 = (_GXTexObj*)self->tex[nextFrame];
         }
     }
     if (self->u1c != 0 && self->f18 > 0.51) {
-        unsigned long n = self->u104;
-        while (self->u_ec[n + 1] == 0 && n + 1 < 4) {
-            self->u104 = n + 1;
-            self->u100 += ((unsigned long*)(base + 0xd8))[n];
-            n = self->u104;
+        while (self->u_ec[self->u104 + 1] == 0 && self->u104 + 1 < 4) {
+            self->u100 += tables->frameCounts[self->u104++];
         }
-        if (n + 1 >= 4) {
+        if (self->u104 + 1 >= 4) {
             fn_8038D210(self);
             return;
         }
-        unsigned long c = ((unsigned long*)(base + 0xd8))[n];
-        unsigned long e = self->u100;
-        self->u100 = e + c;
-        unsigned long n2 = self->u104 + 1;
+        self->u100 += tables->frameCounts[self->u104++];
         self->u_ec[4] = self->u100;
-        self->p_e8 = (_GXTexObj*)(((char*)self) + (self->u100 << 5) + 0x48);
-        self->u104 = n2;
+        self->p_e8 = (_GXTexObj*)self->tex[self->u100];
         self->f14 = -0.5f;
         self->f10 = -0.5f;
-        if (n2 == 1) {
+        if (self->u104 == 1) {
             fn_8038DB5C(0, 0, 0);
         }
         self->u1c = 0;
     }
+    unsigned char alpha = 0xff;
     if (self->u1c != 0) {
-        float r = self->f18 / 0.5f;
-        float g = 1.0f - r;
-        float h = 255.0f * g;
-        unsigned long alpha = 0;
-        if (!(h >= 0.0f)) {
-            if (h < 256.0f) {
-                alpha = (unsigned long)(int)h & 0xff;
-            }
-        }
-        RVL_Screen::ScreenDisplay((_GXTexObj*)self->p_e8, alpha, 0, 0, 0);
-    } else {
-        unsigned long alpha = 0xff;
-        float f = self->f10;
-        if (f < 0.0f) {
-            alpha = (unsigned long)(int)(255.0f * ((0.5f + f) / 0.5f));
-        }
-        RVL_Screen::ScreenDisplay((_GXTexObj*)self->p_e8, alpha, 0, 0, 0);
+        float value = 255.0f * (1.0f - self->f18 / 0.5f);
+        bool inRange = value >= 0.0f && value < 256.0f;
+        alpha = inRange ? (unsigned char)value : 0;
+    } else if (self->f10 < 0.0f) {
+        alpha = (unsigned char)(255.0f * ((0.5f + self->f10) / 0.5f));
     }
+    RVL_Screen::ScreenDisplay(self->p_e8, alpha, 0, 0, 0);
 }
+#pragma pop
 
 // ---------------------------------------------------------------------------------------------
-// NONMATCHING: 95.7% register allocation of the slot pointer
 extern "C" void fn_8038D580(long idx) {
-    unsigned long z = 0;
-    RVL_Slot* s = (RVL_Slot*)((char*)lbl_8053EF80 + (idx << 6));
-    s->pal = (TPLPalette*)z;
-    s->u08 = z;
-    s->u0c = z;
-    s->u38 = 1000;
-    s->u3c = 250;
-    s->u10 = 1;
+    lbl_8053EF80[idx].pal = 0;
+    lbl_8053EF80[idx].state = RVL_Slot::Idle;
+    lbl_8053EF80[idx].requested = 0;
+    lbl_8053EF80[idx].holdMs = 1000;
+    lbl_8053EF80[idx].fadeMs = 250;
+    lbl_8053EF80[idx].suppressed = 1;
 }
 
-// NONMATCHING: 94.6% register allocation of the slot pointer
-extern "C" void fn_8038D5BC(long idx, unsigned long a) {
-    RVL_Slot* s = &lbl_8053EF80[idx];
-    s->pal = 0;
-    s->u08 = 0;
-    s->u0c = 0;
-    s->u38 = a;
-    s->u3c = 250;
-    s->u10 = 1;
+extern "C" void fn_8038D5BC(long idx, unsigned long holdMs) {
+    lbl_8053EF80[idx].pal = 0;
+    lbl_8053EF80[idx].state = RVL_Slot::Idle;
+    lbl_8053EF80[idx].requested = 0;
+    lbl_8053EF80[idx].holdMs = holdMs;
+    lbl_8053EF80[idx].fadeMs = 250;
+    lbl_8053EF80[idx].suppressed = 1;
 }
 
-// NONMATCHING: 95.8% register allocation and store order
-extern "C" void fn_8038D5F4(long idx, unsigned long a, unsigned long b) {
-    unsigned long z = 0;
-    RVL_Slot* s = (RVL_Slot*)((char*)lbl_8053EF80 + (idx << 6));
-    s->pal = (TPLPalette*)z;
-    s->u08 = z;
-    s->u0c = z;
-    s->u38 = a;
-    s->u10 = lbl_80495F78[idx] != 0;
-    s->u3c = b;
+extern "C" void fn_8038D5F4(long idx, unsigned long holdMs, unsigned long fadeMs) {
+    lbl_8053EF80[idx].pal = 0;
+    lbl_8053EF80[idx].state = RVL_Slot::Idle;
+    lbl_8053EF80[idx].requested = 0;
+    lbl_8053EF80[idx].holdMs = holdMs;
+    lbl_8053EF80[idx].suppressed = lbl_80495F78[idx] != 0;
+    lbl_8053EF80[idx].fadeMs = fadeMs;
 }
 
-// NONMATCHING: 98.9% off/slot pointer registers swapped (r30/r31); logic verified
 extern "C" void fn_8038D63C(long idx, char* name) {
-    unsigned long off = idx << 6;
-    RVL_Slot* s = &lbl_8053EF80[idx];
-    if (s->pal == 0) {
+    if (lbl_8053EF80[idx].pal == 0) {
         RVL_Tpl t;
         t.Init(name, false);
-        s->pal = t.pal;
+        lbl_8053EF80[idx].pal = t.pal;
     }
-    TPLGetGXTexObjFromPalette(s->pal, (_GXTexObj*)((char*)lbl_8053EF80 + off + 0x18), 0);
+    TPLGetGXTexObjFromPalette(lbl_8053EF80[idx].pal, (_GXTexObj*)lbl_8053EF80[idx].tex, 0);
 }
 
 extern "C" void fn_8038D6BC(long idx) {
@@ -347,117 +331,123 @@ extern "C" void fn_8038D6BC(long idx) {
 }
 
 extern "C" void fn_8038D710(long idx, unsigned long v) {
-    lbl_8053EF80[idx].u0c = v;
+    lbl_8053EF80[idx].requested = v;
 }
 
-// NONMATCHING: 94.8% branch layout of the two flag tests
 extern "C" long fn_8038D728(long idx) {
-    RVL_Slot* s = &lbl_8053EF80[idx];
-    return (s->u0c != 0) || (s->u08 != 0);
+    long active = 1;
+    if (lbl_8053EF80[idx].requested == 0 && lbl_8053EF80[idx].state == RVL_Slot::Idle) active = 0;
+    return active;
 }
 
 // ---------------------------------------------------------------------------------------------
-extern "C" void fn_8038D75C(long kind, unsigned long alpha) {
-    float f31 = 50.0f;
-    float f3 = 56.0f;
-    float f29;
+#pragma push
+#pragma opt_lifetimes off
+extern "C" void fn_8038D75C(long kind, unsigned char alpha) {
+    float top, bottom, left, right, size;
+    top = 50.0f;
+    size = 56.0f;
     if (kind == 3) {
-        f31 = 360.0f;
-        f29 = 530.0f;
+        top = 360.0f;
+        left = 530.0f;
     } else {
-        f29 = (10.0f + f3) * (float)kind + f31;
+        left = (10.0f + size) * (float)kind + top;
     }
-    float f30 = f31 + f3;
-    float f28 = f29 + f3;
+    bottom = top + size;
+    right = left + size;
     if (kind != 3) {
         char* g = lbl_8054E178;
         float ratio = (float)*(unsigned short*)((g + 0x20000) - 0x51BA) / (float)*(unsigned long*)(g + 0x874);
-        f31 = f31 * ratio;
-        f30 = f30 * ratio;
+        top = top * ratio;
+        bottom = bottom * ratio;
         if (SCGetAspectRatio() == 1) {
-            f29 = f29 / 1.3684211f;
-            f28 = f28 / 1.3684211f;
+            left = left / 1.3684211f;
+            right = right / 1.3684211f;
         }
     } else {
-        f28 = f29 + f3 / 1.334375f;
-        f30 = f31 + f3 / 1.0714285f;
+        float xDivisor = 1.334375f;
+        float yDivisor = 1.0714285f;
+        right = left + size / xDivisor;
+        bottom = top + size / yDivisor;
     }
     GXLoadTexObj((_GXTexObj*)lbl_8053EF80[kind].tex, 0);
     WGL_SetBlendMode__F12_GXBlendMode14_GXBlendFactor14_GXBlendFactor10_GXLogicOp(1, 4, 5, 5);
-    RVL_Screen::PaintScreen(true, f31, f30, f29, f28, 0xff, 0xff, 0xff, (unsigned char)alpha, true);
+    RVL_Screen::PaintScreen(true, top, bottom, left, right, 0xff, 0xff, 0xff, alpha, true);
     WGL_SetBlendMode__F12_GXBlendMode14_GXBlendFactor14_GXBlendFactor10_GXLogicOp(0, 1, 0, 5);
 }
+#pragma pop
 
 // ---------------------------------------------------------------------------------------------
-// NONMATCHING: 88.9% register allocation (original keeps six callee-saved registers and re-materialises the table base); logic verified block by block
+static inline void resetSlotTimer(long idx) {
+    lbl_8053EF80[idx].startTick = OSGetTick();
+    lbl_8053EF80[idx].lastTick = lbl_8053EF80[idx].startTick;
+}
+
+static inline unsigned long slotElapsedMs(long idx) {
+    unsigned long ticksPerMs = (*(unsigned long*)0x800000F8 >> 2) / 1000;
+    // Convert each tick count separately to preserve rounding at millisecond boundaries.
+    return (lbl_8053EF80[idx].lastTick / ticksPerMs) - (lbl_8053EF80[idx].startTick / ticksPerMs);
+}
+
 extern "C" void fn_8038D920(long idx) {
-    char* base = (char*)lbl_8053EF80;
-    unsigned long off = idx << 6;
-    RVL_Slot* s = (RVL_Slot*)(base + off);
-    if (s->u10 != 0) {
+    if (lbl_8053EF80[idx].suppressed != 0) {
         return;
     }
-    if (s->pal == 0) {
+    if (lbl_8053EF80[idx].pal == 0) {
         return;
     }
-    if (s->u08 == 0) {
-        if (s->u0c == 0) {
+    if (lbl_8053EF80[idx].state == RVL_Slot::Idle) {
+        if (lbl_8053EF80[idx].requested == 0) {
             return;
         }
-        s->u00 = OSGetTick();
-        s->u04 = s->u00;
-        s->u08 = 1;
+        resetSlotTimer(idx);
+        lbl_8053EF80[idx].state = RVL_Slot::FadingIn;
     }
-    RVL_Slot* s2 = &lbl_8053EF80[idx];
-    unsigned long tpm = (*(unsigned long*)0x800000F8 >> 2) / 1000;
-    unsigned long el = (s2->u04 / tpm) - (s2->u00 / tpm);
-    float f31 = 1.0f;
-    if (s->u08 == 1) {
-        if (el < s2->u3c) {
-            f31 = (float)el / (float)s2->u3c;
+    unsigned long elapsedMs = slotElapsedMs(idx);
+    float opacity = 1.0f;
+    if (lbl_8053EF80[idx].state == RVL_Slot::FadingIn) {
+        if (elapsedMs < lbl_8053EF80[idx].fadeMs) {
+            opacity = (float)elapsedMs / (float)lbl_8053EF80[idx].fadeMs;
         } else {
-            s->u08 = 2;
+            lbl_8053EF80[idx].state = RVL_Slot::Holding;
         }
     }
-    if (s->u08 == 2) {
-        RVL_Slot* s3 = (RVL_Slot*)((char*)lbl_8053EF80 + off);
-        f31 = 1.0f;
-        if (el > s3->u38 + s3->u3c && s3->u0c == 0) {
-            s->u08 = 3;
-            s3->u00 = OSGetTick();
-            s3->u04 = s3->u00;
-            tpm = (*(unsigned long*)0x800000F8 >> 2) / 1000;
-            el = (s3->u04 / tpm) - (s3->u00 / tpm);
+    if (lbl_8053EF80[idx].state == RVL_Slot::Holding) {
+        opacity = 1.0f;
+        if (elapsedMs > lbl_8053EF80[idx].holdMs + lbl_8053EF80[idx].fadeMs && lbl_8053EF80[idx].requested == 0) {
+            lbl_8053EF80[idx].state = RVL_Slot::FadingOut;
+            resetSlotTimer(idx);
+            elapsedMs = slotElapsedMs(idx);
         }
     }
-    if (s->u08 == 3) {
-        if (el < s2->u3c) {
-            f31 = 1.0f - (float)el / (float)s2->u3c;
+    if (lbl_8053EF80[idx].state == RVL_Slot::FadingOut) {
+        if (elapsedMs < lbl_8053EF80[idx].fadeMs) {
+            opacity = 1.0f - (float)elapsedMs / (float)lbl_8053EF80[idx].fadeMs;
         } else {
-            s->u08 = 0;
-            f31 = 0.0f;
+            lbl_8053EF80[idx].state = RVL_Slot::Idle;
+            opacity = 0.0f;
         }
     }
-    float v = 255.0f * f31;
-    fn_8038D75C(idx, (unsigned long)(int)v & 0xff);
-    if (s->u08 != 0) {
-        s2->u04 = OSGetTick();
+
+    fn_8038D75C(idx, (unsigned char)(255.0f * opacity));
+    if (lbl_8053EF80[idx].state != RVL_Slot::Idle) {
+        lbl_8053EF80[idx].lastTick = OSGetTick();
     }
 }
 
 // ---------------------------------------------------------------------------------------------
 extern "C" void fn_8038DB5C(long idx, unsigned long a, unsigned long b) {
     if (lbl_80495F78[idx] == 0 && b == 0) {
-        lbl_8053EF80[idx].u10 = 0;
+        lbl_8053EF80[idx].suppressed = 0;
         return;
     }
-    lbl_8053EF80[idx].u10 = a;
+    lbl_8053EF80[idx].suppressed = a;
     if (a == 0) {
         return;
     }
-    lbl_8053EF80[idx].u08 = 0;
-    lbl_8053EF80[idx].u00 = 0;
-    lbl_8053EF80[idx].u04 = 0;
+    lbl_8053EF80[idx].state = RVL_Slot::Idle;
+    lbl_8053EF80[idx].startTick = 0;
+    lbl_8053EF80[idx].lastTick = 0;
 }
 
 extern "C" void fn_8038DBC8(unsigned long a) {
@@ -474,7 +464,7 @@ extern "C" void fn_8038DC10() {
 
 extern "C" void fn_8038DC54() {
     for (long k = 0; k < 4; k++) {
-        lbl_8053F080[k] = lbl_8053EF80[k].u10;
+        lbl_8053F080[k] = lbl_8053EF80[k].suppressed;
     }
 }
 

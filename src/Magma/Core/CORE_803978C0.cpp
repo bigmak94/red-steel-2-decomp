@@ -63,6 +63,25 @@ extern "C" void fn_80025170(void* p);
 extern "C" void fn_800403C4(void* heap, void* p);
 extern "C" void fn_804012E8(void* p, long a);
 extern "C" void fn_802A5A10(void* p);
+struct PropertyRef {
+    void* obj;
+    PropertyRef(const PropertyRef& rhs) : obj(rhs.obj) {}
+};
+
+struct PropertySlots {
+    virtual void v0(); virtual void v1(); virtual void v2(); virtual void v3();
+    virtual void v4(); virtual void v5(); virtual void v6(); virtual void v7();
+    virtual void* value(); virtual void v9(); virtual void v10(); virtual void v11();
+    virtual PropertyRef lookup(void*);
+};
+
+struct MgmQueryNode {
+    virtual void v0();
+    virtual void v1();
+    virtual void v2();
+    virtual void* query(unsigned long);
+};
+
 extern "C" long fn_8039ADDC(void* a, void* b);
 extern "C" void fn_803962F8(void* p, long a, long b, void* c);
 extern "C" void* fn_803964D0(void* a, void* b);
@@ -381,22 +400,20 @@ extern "C" long fn_80397C0C(void* a0, long a1, long a2, long a3) {
 }
 
 // virtual call slot 0x38 (out-pointer result), then slot 0x28 on the result
-// NONMATCHING: 91.2% the object is moved to r4 before the slot-0x38 load; the local is not initialised
 extern "C" unsigned char fn_80398754(void* self, void* arg) {
-    void* sp8;
-    ((void (*)(void*, void*, void*))(*(void***)self)[14])(&sp8, self, arg);
-    if (sp8 != 0) {
-        unsigned char* t = (unsigned char*)((void* (*)(void*))VSLOT(sp8, 0x28))(sp8);
+    PropertyRef ref = ((PropertySlots*)self)->lookup(arg);
+    if (((const volatile PropertyRef&)ref).obj != 0) {
+        unsigned char* t = (unsigned char*)((PropertySlots*)ref.obj)->value();
         unsigned char v;
         if (t == 0) {
             v = lbl_8055128C;
         } else {
             v = *t;
         }
-        fn_803961F8(&sp8, -1);
+        fn_803961F8(&ref.obj, -1);
         return v;
     }
-    fn_803961F8(&sp8, -1);
+    fn_803961F8(&ref.obj, -1);
     return lbl_8055128C;
 }
 
@@ -452,23 +469,21 @@ block_16:
 }
 
 // same as fn_80398754 for a float
-// NONMATCHING: 91.8% same vtable-call shape as fn_80398754
 extern "C" float fn_803989C8(void* self, void* arg) {
-    void* sp8 = 0;
-    ((void (*)(void*, void*, void*))VSLOT(self, 0x38))(&sp8, self, arg);
-    if (sp8 != 0) {
-        float* t = (float*)((void* (*)(void*))VSLOT(sp8, 0x28))(sp8);
+    PropertyRef ref = ((PropertySlots*)self)->lookup(arg);
+    if (((const volatile PropertyRef&)ref).obj != 0) {
+        float* t = (float*)((PropertySlots*)ref.obj)->value();
         float v;
         if (t == 0) {
             v = lbl_8054EEAC;
         } else {
             v = *t;
         }
-        fn_803961F8(&sp8, -1);
+        fn_803961F8(&ref.obj, -1);
         return v;
     }
     float r = lbl_8054EEAC;
-    fn_803961F8(&sp8, -1);
+    fn_803961F8(&ref.obj, -1);
     return r;
 }
 
@@ -520,12 +535,12 @@ extern "C" long fn_80398B1C(long a, unsigned long b) {
     return r;
 }
 
-// NONMATCHING: 98.6% register choice for the loaded count (r5 in the original)
-extern "C" void fn_80398B30(void** p, void* v) {
+extern "C" void** fn_80398B30(void** p, void* v) {
     *p = v;
     if (v != 0) {
         *(unsigned long*)((char*)v + 4) += 1;
     }
+    return p;
 }
 
 // tail call: fn_80398B4C branches to fn_80398B50, so it is defined before it
@@ -569,16 +584,8 @@ extern "C" unsigned long fn_80398BDC(void) {
     return lbl_80550E88;
 }
 
-// NONMATCHING: 90.2% the vtable load comes from the wrong register (global loaded before the vptr)
-extern "C" long fn_80398C14(long a, void** b) {
-    long v;
-    if (b != 0) {
-        v = ((long (*)(void*, unsigned long))(*(void***)b)[5])(b, lbl_80550E88);
-    } else {
-        v = 0;
-    }
-    if (v == 0) {
-        return 0;
-    }
-    return fn_8039ADDC((void*)(v + 8), (char*)a + 8);
+extern "C" long fn_80398C14(void* self, void* src) {
+    void* obj = src ? ((MgmQueryNode*)src)->query(lbl_80550E88) : 0;
+    if (!obj) return 0;
+    return fn_8039ADDC((char*)obj + 8, (char*)self + 8);
 }

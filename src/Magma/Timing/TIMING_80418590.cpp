@@ -3,6 +3,7 @@
 // Key (0x10 bytes): {ref; a; b; c}, passed as the second argument of slot 73.
 struct RefObj { virtual void release(long del); long rc; };
 struct Key { RefObj* ref; long a; long b; unsigned char c; };
+struct ValuePair { void* a; void* b; ValuePair() {} ValuePair(const ValuePair& v) : a(v.a), b(v.b) {} };
 struct VObj {
     virtual void s0();
     virtual void s1();
@@ -46,7 +47,7 @@ struct VObj {
     virtual void s39();
     virtual void s40();
     virtual void s41();
-    virtual void s42();
+    virtual ValuePair s42();
     virtual void s43();
     virtual void s44();
     virtual void s45();
@@ -98,13 +99,10 @@ static inline void rc_dec(RefObj* p) { if (p) { if (p->rc <= 1) { if (p) p->rele
 
 extern "C" {
 
-// NONMATCHING: 99.5% the vtable slot 42 of arg1 is called through a function pointer; the target loads it from the argument register directly
 void fn_80418590(VObj* self, void* arg1) {
-    void* sp8;
     self->s6();
-    void (*f)(void*, void*) = *(void (**)(void*, void*))((char*)*(void**)arg1 + 0xb0);
-    f(&sp8, arg1);
-    self->s74(&sp8);
+    ValuePair value = ((VObj*)arg1)->s42();
+    self->s74((void*)&value);
 }
 
 // four key blocks, each with its own temporaries

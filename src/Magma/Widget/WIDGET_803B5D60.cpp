@@ -210,13 +210,12 @@ extern "C" void fn_803B6328(void** out, FacArg* arg) {
 }
 
 // 0x803B63E8: factory, same shape as fn_803B6328 (allocator lbl_8053F2BC)
-// NONMATCHING: 99.9% one instruction of the value computation differs (same shape as fn_803B6328, which is exact)
 extern "C" void fn_803B63E8(void** out, FacArg* arg) {
     RefObj* p;
     if (lbl_8053F2BC[8] != 0) p = (RefObj*)fn_80400B98(lbl_8053F2BC);
     else p = (RefObj*)lbl_8054DA18(12, 0);
     if (p != 0) {
-        long v = (long)(((unsigned long)arg->w18 << 8) & 0xF8000000) >> 28;
+        long v = (long)(((unsigned long)arg->w18 << 12) & 0xF8000000) >> 28;
         p->vt = lbl_80497488;
         p->rc = 0;
         p->vt = lbl_8049C9E0;

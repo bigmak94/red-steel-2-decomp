@@ -204,18 +204,17 @@ extern "C" void* fn_803EC390(void* self, unsigned long id) {
     return 0;
 }
 
-extern "C" void* fn_803EC3D4(void* self, short del);
+extern "C" void* fn_803EC3D4(void* self, long del);
 // ---- 0x803EC440: deleting destructor of the secondary base (this - 4), a tail call in the original
-// NONMATCHING: 50% the original passes `del` through without the extsh; the compiler extends the short argument
-extern "C" void* fn_803EC440(void* self, short del) {
+extern "C" void* fn_803EC440(void* self, long del) {
     return fn_803EC3D4((char*)self - 4, del);
 }
 
 // ---- 0x803EC3D4: scalar deleting destructor (base call, then delete hook)
-extern "C" void* fn_803EC3D4(void* self, short del) {
+extern "C" void* fn_803EC3D4(void* self, long del) {
     if (self) {
         fn_803F87A8(self, 0);
-        if (del > 0 && self) lbl_8054DA1C(self);
+        if ((short)del > 0 && self) lbl_8054DA1C(self);
     }
     return self;
 }

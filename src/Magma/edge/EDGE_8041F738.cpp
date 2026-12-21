@@ -57,64 +57,72 @@ void _edgeAnimDecompressRotation(SIMD::Quaternion* q, const unsigned char* p) {
     }
 }
 
-// NONMATCHING: 48% stack/register allocation (target keeps only r29-r31 live; the job-state stores are reordered)
 // Layout of the SPU job state (fields at the offsets the code writes).
 struct EdgeAnimSpuState {
-    unsigned long n;      // 0x00
-    unsigned long d0;     // 0x04
-    unsigned long d1;     // 0x08
-    unsigned long d2;     // 0x0c
-    unsigned long p;      // 0x10
-    unsigned long ri;     // 0x14
-    unsigned long d3;     // 0x18
-    unsigned long quot;   // 0x1c
-    unsigned long t20;    // 0x20
-    unsigned long t24;    // 0x24
-    unsigned long div;    // 0x28
-    unsigned long xr;     // 0x2c
-    unsigned long gr;     // 0x30
-    unsigned long f3;     // 0x34
-    unsigned long c38;    // 0x38
-    unsigned long z3c;    // 0x3c
-    unsigned long qm1;    // 0x40
+    unsigned long n;             // 0x00
+    unsigned long d0;            // 0x04
+    unsigned long d1;            // 0x08
+    unsigned long d2;            // 0x0c
+    unsigned long bufferBytes;   // 0x10
+    unsigned long extraBytes;    // 0x14
+    unsigned long d3;            // 0x18
+    unsigned long slotCount;     // 0x1c
+    unsigned long t20;           // 0x20
+    unsigned long t24;           // 0x24
+    unsigned long slotBytes;     // 0x28
+    unsigned long matrixBytes;   // 0x2c
+    unsigned long scalarBytes;   // 0x30
+    unsigned long alignedF;      // 0x34
+    unsigned long c38;           // 0x38
+    unsigned long z3c;           // 0x3c
+    unsigned long lastSlot;      // 0x40
 };
 struct EdgeAnimSpuPair { unsigned long a, b; };
 
+// NONMATCHING: 80.5% scheduling and register allocation for aligned sizes and buffer addresses.
 extern "C" void edgeAnimSpuInitialize(EdgeAnimSpuState* s, const EdgeAnimSpuPair* tab, unsigned long n,
-                                      unsigned long d, unsigned long e, unsigned long f, unsigned long g,
+                                      unsigned long base, unsigned long remaining, unsigned long f, unsigned long g,
                                       unsigned long h, unsigned long i) {
-    unsigned long xm = ((f + 4) & ~3UL) * 0x30;
-    unsigned long ri = (i + 15) & ~15UL;
-    unsigned long p = (((h + 15) & ~15UL) + 0x100);
-    unsigned long pp = p + ri;
-    unsigned long xr = (xm + 15) & ~15UL;
-    unsigned long gr = (((g + 4) << 2) & ~15UL) + 15 & ~15UL;
-    unsigned long f3 = (f + 3) & ~3UL;
-    unsigned long g3 = (g + 3) & ~3UL;
-    unsigned long div = xr + gr + ((f3 + g3 + 15) & ~15UL) + 16;
-    unsigned long quot = (e - pp - pp - pp) / div;
-    unsigned long d1 = d + pp;
-    unsigned long d2 = d1 + pp;
-    s->d0 = d;
-    s->d1 = d1;
-    s->d2 = d2;
-    s->p = p;
-    s->ri = ri;
-    s->div = div;
+    unsigned long bufferBytes = ((h + 15) & ~15UL) + 0x100;
+    unsigned long extraBytes = (i + 15) & ~15UL;
+    unsigned long stride = bufferBytes + extraBytes;
+    unsigned long matrixSize = ((f + 4) & ~3UL) * 0x30;
+    unsigned long scalarSize = ((g + 4) << 2) & ~15UL;
+    unsigned long matrixBytes = (matrixSize + 15) & ~15UL;
+    unsigned long scalarBytes = (scalarSize + 15) & ~15UL;
+    unsigned long alignedF = (f + 3) & ~3UL;
+    unsigned long alignedG = (g + 3) & ~3UL;
+    unsigned long slotBytes = matrixBytes + scalarBytes + ((alignedF + alignedG + 15) & ~15UL) + 16;
+
+    // Reserve three equal buffers before dividing the remaining space into slots.
+    s->d0 = base;
+    base += stride;
+    remaining -= stride;
+    s->d1 = base;
+    base += stride;
+    remaining -= stride;
+    s->d2 = base;
+    base += stride;
+    remaining -= stride;
+
+    unsigned long slotCount = remaining / slotBytes;
+    s->bufferBytes = bufferBytes;
+    s->extraBytes = extraBytes;
+    s->slotBytes = slotBytes;
     s->c38 = 16;
-    s->xr = xr;
-    s->gr = gr;
-    s->f3 = f3;
-    s->d3 = d2 + pp;
-    s->quot = quot;
+    s->matrixBytes = matrixBytes;
+    s->scalarBytes = scalarBytes;
+    s->alignedF = alignedF;
+    s->d3 = base;
+    s->slotCount = slotCount;
     s->n = n;
     if (n < 6) {
         s->t20 = tab[n].b;
-        s->t24 = tab[n].a / div;
+        s->t24 = tab[n].a / slotBytes;
     } else {
         s->t20 = 0;
         s->t24 = 0;
     }
     s->z3c = 0;
-    s->qm1 = s->quot - 1;
+    s->lastSlot = s->slotCount - 1;
 }

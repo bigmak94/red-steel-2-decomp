@@ -187,7 +187,6 @@ inline void Walk(void* self, PMFI* ppm, void* arg2, void* arg3) {
 
 // 0x803D0F24: returns (by value, through the hidden result pointer that stays in r3) the result of calling the
 // pointer-to-member stored at holder+0xC on obj with one argument (runtime __ptmf_scall4: the object is in r4)
-// EQUIVALENT: runtime helper not yet named (fn_802A61B4 = __ptmf_scall4); the only difference is the callee name
 struct Ret12 { long a, b, c; };
 struct RTarget { Ret12 method(long); };
 typedef Ret12 (RTarget::*PMFR)(long);

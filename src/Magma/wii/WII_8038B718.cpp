@@ -4,11 +4,24 @@
 
 // Task object (vptr at +0x88). Offsets from the code: name +0x40, flags +0x80, busy +0x84, vptr +0x88,
 // sscanf results +0x8c/+0x90, state +0x94, previous state +0x98, +0x9c/+0xa0 = sub-state pair.
-struct WII_Task {
+struct WII_TaskHeader {
     char path[0x40];                  // 0x0 (printed with %s as the directory)
     char name[0x40];
     unsigned long flags80;
     unsigned char busy;
+};
+
+// Dispatch uses the vtable after the common task header. Initializers write it directly.
+struct WII_TaskInterface : WII_TaskHeader {
+    virtual void slot0() = 0;
+    virtual void slot1() = 0;
+    virtual void slot2() = 0;
+    virtual void slot3() = 0;
+    virtual void slot4() = 0;
+    virtual void* slot5() = 0;
+};
+
+struct WII_Task : WII_TaskHeader {
     void* vptr;
     long a8c, a90;
     long state;
@@ -82,12 +95,10 @@ extern unsigned long lbl_804A0ED0[];        // size table
 extern char lbl_804A8028[];
 
 // 0x8038B718: calls the virtual slot 0x1c of the current task (tail call)
-// NONMATCHING: 98.8% the original loads the vptr straight into r12 (register allocation only)
 extern "C" void* fn_8038B718(WII_Mgr* m) {
-    WII_Task* t = m->cur;
-    if (!t) return t;
-    void* (*f)(WII_Task*) = (void* (*)(WII_Task*))((void**)t->vptr)[7];
-    return f(t);
+    WII_TaskInterface* task = (WII_TaskInterface*)m->cur;
+    if (!task) return task;
+    return task->slot5();
 }
 
 // 0x8038B738: set the current task

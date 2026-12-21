@@ -54,7 +54,7 @@ struct VB {
     virtual void s38();
     virtual void s39();
     virtual void s40();
-    virtual long s41(long);
+    virtual long s41();
     virtual void s42();
     virtual void s43();
     virtual void s44();
@@ -176,12 +176,11 @@ extern "C" long fn_803B0DB0(WD* self) {
 #define VOFF(obj, off) (*(void**)((char*)(*(void**)(obj)) + (off)))
 
 // 0x803B0DC8: dispatch on the pointer at +0x28 with +0x2c, the first argument clamped by slot 41 of self (slot 5 call)
-// NONMATCHING: 97.8% extra constant load (li r4,0) hoisted above the p2c test; clamp shape
 extern "C" long fn_803B0DC8(WD* self, long a1, long a2, long a3) {
     long r = 0;
     long v = 0;
     if (self->p2c) {
-        v = ((VB*)self)->s41(0);
+        v = ((VB*)self)->s41();
         if (v != 0) {
             if (v > 0 || (unsigned long)a1 >= (unsigned long)(-v)) a1 += v;
         }
@@ -194,12 +193,11 @@ extern "C" long fn_803B0DC8(WD* self, long a1, long a2, long a3) {
 extern "C" long fn_803B0E7C(void*) { return 0; }
 
 // 0x803B0E84: as fn_803B0DC8 with slot 6 of the +0x28 object
-// NONMATCHING: 97.8% extra constant load (li r4,0) hoisted above the p2c test; clamp shape
 extern "C" long fn_803B0E84(WD* self, long a1, long a2, long a3) {
     long r = 0;
     long v = 0;
     if (self->p2c) {
-        v = ((VB*)self)->s41(0);
+        v = ((VB*)self)->s41();
         if (v != 0) {
             if (v > 0 || (unsigned long)a1 >= (unsigned long)(-v)) a1 += v;
         }
@@ -215,13 +213,15 @@ extern void* lbl_8054ECB0;
 extern "C" long fn_803EA060(void* a, void* b);
 
 // 0x803B10CC: copies the pair at p to +0x58/+0x5c, then +0x54 from fn_803EA060 (or 0), +0x44..+0x48 = -1
-// NONMATCHING: 99.1% register allocation of the pair values
 extern "C" void fn_803B10CC(WD* self, unsigned long* p) {
-    unsigned long a = p[0];
+    long z;
+    unsigned long b;
+    unsigned long a;
+    a = p[0];
     self->w58 = a;
-    unsigned long b = p[1];
+    b = p[1];
     self->w5c = b;
-    long z = 0;
+    z = 0;
     if (a == 0 || b == 0) z = 1;
     if (z == 0) self->w54 = fn_803EA060(lbl_8054ECB0, p);
     else self->w54 = 0;
@@ -231,16 +231,18 @@ extern "C" void fn_803B10CC(WD* self, unsigned long* p) {
 }
 
 // 0x803B114C: as fn_803B10CC, but only when flag != 0; the pair is taken from the caller
-// NONMATCHING: 99.1% register allocation of the pair values
 extern "C" void fn_803B114C(WD* self, unsigned long* p, long flag) {
-    unsigned long a = p[0];
+    long z;
+    unsigned long a;
+    unsigned long b;
+    a = p[0];
     self->w58 = a;
-    unsigned long b = p[1];
+    b = p[1];
     self->w5c = b;
     if (flag) {
         self->w58 = a;
         self->w5c = b;
-        long z = 0;
+        z = 0;
         if (a == 0 || b == 0) z = 1;
         if (z == 0) self->w54 = fn_803EA060(lbl_8054ECB0, &self->w58);
         else self->w54 = 0;
@@ -264,7 +266,8 @@ void fn_803B22A0(void* self, unsigned long* key);
 
 // 0x803B0F40: find the entry with key *arg1 in the pointer vector at +0x4c (create the vector and the entry
 // if missing, store the value, then notify fn_803B22A0). Not exact: register and vector-insert shape.
-// NONMATCHING: 99.0% vector search loop and push-back shape
+#pragma push
+#pragma optimization_level 2
 extern "C" void fn_803B0F40(WD* self, unsigned long* key, long val) {
     if (self->w4c == 0) {
         void* v = lbl_8054DA18(0xc, 0);
@@ -307,6 +310,7 @@ extern "C" void fn_803B0F40(WD* self, unsigned long* key, long val) {
     unsigned long k = *key;
     fn_803B22A0(self, &k);
 }
+#pragma pop
 
 struct PPair { long a, b; };                 // 8-byte result pair
 struct PEnt2 { unsigned long key; char sub4[4]; long v8; long vC; };   // entry of the +0x50 vector
@@ -319,20 +323,24 @@ void fn_803B21D8(void* self, unsigned long* key);
 
 // 0x803B1364: result pair = (entry.v8, entry.vC) of the entry with key *key in the +0x50 vector, else (0, 0);
 // key 0 gives the pair (+0x58, +0x5c)
-// NONMATCHING: 98.4% branch layout of the lookup loop
 extern "C" void fn_803B1364(PPair* out, WD* self, unsigned long* key) {
-    unsigned long k = *key;
+    unsigned long k;
+    PVec* vec;
+    void** end;
+    PEnt2* e;
+    void** it;
+    k = *key;
     if (k == 0) {
         out->a = self->w58;
         out->b = self->w5c;
         return;
     }
-    PVec* vec = (PVec*)self->w50;
+    vec = (PVec*)self->w50;
     if (vec) {
-        void** it = vec->data;
-        void** end = vec->data + vec->size;
+        it = vec->data;
+        end = vec->data + vec->size;
         while (it != end) {
-            PEnt2* e = (PEnt2*)*it;
+            e = (PEnt2*)*it;
             if (e->key == k) {
                 out->a = e->v8;
                 out->b = e->vC;
@@ -391,7 +399,8 @@ struct PKV { unsigned long key; long val; };             // 8-byte entry of the 
 struct PEnt3 { unsigned long key; void* p4; char pad[0x10]; };   // entry of the +0x50 vector (0x18 bytes)
 
 // 0x803B13E4: set the value of the entry with key *arg1 in the +0x60 vector, else create the entry and push it
-// NONMATCHING: 98.8% vector search and insert shape
+#pragma push
+#pragma optimization_level 2
 extern "C" void fn_803B13E4(WD* self, unsigned long* key, long val) {
     if (self->w60 == 0) {
         void* v = lbl_8054DA18(0xc, 0);
@@ -424,6 +433,7 @@ extern "C" void fn_803B13E4(WD* self, unsigned long* key, long val) {
     unsigned char flag = 0;
     fn_803A0C0C(c, &ent, &flag);
 }
+#pragma pop
 
 // 0x803B1524: find the entry with key *arg1 in the +0x50 vector (returns entry->p4 + 0x10) or in the +0x4c
 // vector (returns entry + 4); *arg2 = entry + 0x10 for both. 0 when absent.

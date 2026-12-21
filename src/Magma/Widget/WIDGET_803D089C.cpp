@@ -205,14 +205,11 @@ extern "C" void* fn_803D0D80(void* self, short del) {
 // 0x803D0DEC: word at +4
 extern "C" void* fn_803D0DEC(void* self) { return ((void**)self)[1]; }
 
-// NONMATCHING: 92.6% register allocation of the flag merge (the original keeps the word at +8 in r3, the OR in r0; same as WIDGET_803AD0CC)
 // 0x803D0DF4: word at +8 | 0x10 if the pmf at +0x18 is set | 0x08 if the pmf at +0xC is set
 extern "C" unsigned long fn_803D0DF4(void* self) {
-    long m1 = (__ptmf_test((char*)self + 0x18) != 0 ? -1 : 0) & 0x10;
-    long m2 = (__ptmf_test((char*)self + 0xC) != 0 ? -1 : 0) & 0x08;
-    long m = m2 | m1;
-    unsigned long w = ((unsigned long*)self)[2];
-    return w | m;
+    unsigned long m1 = (unsigned long)(-(__ptmf_test((char*)self + 0x18) != 0)) & 0x10;
+    unsigned long m2 = (unsigned long)(-(__ptmf_test((char*)self + 0xC) != 0)) & 0x08;
+    return *(unsigned long*)((char*)self + 8) | (m2 | m1);
 }
 
 // 0x803D0E60 / 0x803D0E6C: address of the static block lbl_805439D0

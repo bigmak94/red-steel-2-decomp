@@ -117,7 +117,27 @@ extern "C" unsigned long fn_8041A2AC(Seq* self, unsigned long n) {
     return 0x0CCCCCCCul;
 }
 
-// NONMATCHING: 94.8% the redundant null test on the record pointer is kept, cr1 reuse differs in the release
+// The two loops inline the same record and reference destructors.
+static inline void ReleaseReference(RefObj** ref) {
+    if (ref) {
+        RefObj* o = *ref;
+        if (o) {
+            if (o->rc <= 1) {
+                if (o) o->v0(1);
+            } else {
+                o->rc--;
+            }
+        }
+    }
+}
+
+static inline void DestroyRecord(Rec* p) {
+    if (p) {
+        RefObj** ref = &p->ref;
+        if (ref) ReleaseReference(ref);
+    }
+}
+
 // 0x8041A384: destructor of Seq: releases the live records from the top, frees the data, deletes when del > 0
 extern "C" Seq* fn_8041A384(Seq* self, short del) {
     if (self) {
@@ -125,16 +145,7 @@ extern "C" Seq* fn_8041A384(Seq* self, short del) {
         Rec* p = (Rec*)((char*)lo + self->count * 0x14);
         while (p > lo) {
             p = (Rec*)((char*)p - 0x14);
-            if (p) {
-                RefObj** pr = &p->ref;
-                if (pr) {
-                    RefObj* o = *pr;
-                    if (o) {
-                        if (o->rc <= 1) o->v0(1);
-                        else o->rc = o->rc - 1;
-                    }
-                }
-            }
+            DestroyRecord(p);
         }
         self->count = 0;
         if (self && self->data) {
@@ -147,46 +158,41 @@ extern "C" Seq* fn_8041A384(Seq* self, short del) {
     return self;
 }
 
-// NONMATCHING: 91.4% fprintf argument evaluation order (the string address is computed first in the original)
 // 0x8041A4A8: reserve(n): allocates n records (length error above 0x0CCCCCCC)
+#pragma push
+#pragma opt_propagation off
 extern "C" void fn_8041A4A8(Seq* self, unsigned long n) {
     if (n > 0xCCCCCCCul) {
-        fprintf((void*)(__files + 0xA0), lbl_804A040C);
+        const char* message = lbl_804A040C;
+        fprintf((void*)(__files + 0xA0), message);
         abort();
     }
     self->data = (Rec*)lbl_8054DA18(n * 0x14, *(long*)lbl_80544948);
     self->cap = n;
 }
+#pragma pop
 
-// NONMATCHING: 91.4% cr1 reuse of the object null test after the refcount compare (branch layout)
 // 0x8041A52C: pops n records from the top of Seq (the third argument is unused)
 extern "C" void fn_8041A52C(Seq* self, long n, unsigned char* out) {
     Rec* p = (Rec*)((char*)self->data + self->count * 0x14);
     self->count = self->count - n;
     while (n != 0) {
         p = (Rec*)((char*)p - 0x14);
-        if (p) {
-            RefObj** pr = &p->ref;
-            if (pr) {
-                RefObj* o = *pr;
-                if (o) {
-                    if (o->rc <= 1) o->v0(1);
-                    else o->rc = o->rc - 1;
-                }
-            }
-        }
+        DestroyRecord(p);
         n = n - 1;
     }
 }
 
-// NONMATCHING: 99.5% induction variables of the element loop are swapped in the original (index before offset)
 // 0x8041A5DC: virtual call slot 3 on self, then slot 4 (with self) on the list's extra object and each list element
+#pragma push
+#pragma opt_strength_reduction off
 extern "C" void fn_8041A5DC(Tm* self, ListA* arg) {
     self->v3();
     Tm* e = arg->e58;
     if (e) e->v4(self);
     for (long i = 0; i < arg->n14; i++) arg->arr10[i]->v4(self);
 }
+#pragma pop
 
 // 0x8041A68C: calls slot 4 (with self) on every element of the list (count and element by fn_803F8624/fn_803F862C)
 extern "C" void fn_8041A68C(void* self, void* list) {
@@ -195,12 +201,14 @@ extern "C" void fn_8041A68C(void* self, void* list) {
     }
 }
 
-// NONMATCHING: 99.4% induction variables of the element loop are swapped in the original (index before offset)
 // 0x8041A704: virtual slot 56 on self, then slot 4 (with self) on each element of the list
+#pragma push
+#pragma opt_strength_reduction off
 extern "C" void fn_8041A704(Tm* self, ListB* arg) {
     self->v56();
     for (long i = 0; i < arg->n28; i++) arg->arr[i]->v4(self);
 }
+#pragma pop
 
 // 0x8041A794 / 0x8041A7A4 / 0x8041A7C4: tail calls of slot 19 (identical bodies)
 extern "C" void fn_8041A794(Tm* self) { self->v19(); }
@@ -271,18 +279,16 @@ extern "C" void fn_8041A974(NewObj** out, Tm* self) {
     if (o) o->rc = o->rc + 1;
 }
 
-// NONMATCHING: 94.0% layout of the ternary (default value loaded on the fall-through path in the original)
 // 0x8041AA2C: w18 = first word of arg->v8() (lbl_80551288 when that is null)
 extern "C" void fn_8041AA2C(Tm* self, Tm* arg) {
     void* p = arg->v8();
-    self->w18 = p ? *(unsigned long*)p : lbl_80551288;
+    self->w18 = !p ? lbl_80551288 : *(unsigned long*)p;
 }
 
-// NONMATCHING: 96.4% an extra dead test of self (same pointer) that the original keeps
-// 0x8041AA80: scalar deleting destructor (same shape as fn_8041A89C)
+// 0x8041AA80: scalar deleting destructor with a null check in the inlined base destructor
 extern "C" void* fn_8041AA80(void* self, short del) {
     if (self) {
-        fn_803D0608(self, 0);
+        if (self) fn_803D0608(self, 0);
         if (del > 0 && self) lbl_8054DA1C(self);
     }
     return self;

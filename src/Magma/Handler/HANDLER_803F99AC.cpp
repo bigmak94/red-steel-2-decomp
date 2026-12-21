@@ -12,6 +12,43 @@ extern char lbl_8049E130[];                        // vtable
 extern void (*lbl_8054DA1C)(void*);                // Magma delete hook, called through a pointer
 
 // The serialiser object used by the stream helpers: its member at +4 is a stream (slot 4 = read/write n bytes)
+struct HandlerSlots {
+    virtual void slot0(); virtual void slot1(); virtual void slot2(); virtual void slot3();
+    virtual void slot4(); virtual void slot5(); virtual void slot6(); virtual void slot7();
+    virtual void slot8(); virtual void slot9(); virtual void slot10(); virtual void slot11();
+    virtual void slot12(); virtual void slot13(); virtual void slot14(); virtual void slot15();
+    virtual void slot16(); virtual void slot17(); virtual void slot18(); virtual void slot19();
+    virtual void slot20(); virtual void slot21(); virtual void slot22(); virtual void slot23();
+    virtual void slot24(); virtual void slot25(); virtual void slot26(); virtual void slot27();
+    virtual void slot28(); virtual void slot29(); virtual void slot30(); virtual void slot31();
+    virtual void slot32(); virtual void slot33(); virtual void slot34(); virtual void slot35();
+    virtual void slot36(); virtual void slot37(); virtual void slot38(); virtual void slot39();
+    virtual void slot40(); virtual void slot41(); virtual void slot42(); virtual void slot43();
+    virtual void slot44(); virtual void slot45(); virtual void slot46(); virtual void slot47();
+    virtual void slot48(); virtual void slot49(); virtual void slot50(); virtual void slot51();
+    virtual void slot52(); virtual void slot53(); virtual void slot54(); virtual void slot55();
+    virtual void slot56(); virtual void slot57(); virtual void slot58(); virtual void slot59();
+    virtual void slot60(); virtual void slot61(); virtual void slot62(); virtual void slot63();
+    virtual void slot64(); virtual void slot65(); virtual void slot66(); virtual void slot67();
+    virtual void slot68(); virtual void slot69(); virtual void slot70(); virtual void slot71();
+    virtual void slot72(); virtual void slot73(); virtual void slot74();
+};
+
+struct StreamFactory {
+    virtual void slot0(); virtual void slot1(); virtual void slot2(); virtual void slot3();
+    virtual void slot4(); virtual void slot5(); virtual void slot6(); virtual void slot7();
+    virtual void slot8(); virtual void slot9(); virtual void* create(long); virtual void slot11();
+    virtual void* reader();
+};
+
+struct StreamHandle {
+    virtual void release(long); virtual void slot1(); virtual void* status(); virtual void close();
+};
+
+struct StreamSource {
+    virtual void slot0(); virtual void slot1(); virtual void slot2(); virtual void* value();
+};
+
 struct Stream {
     virtual void v0(); virtual void v1(); virtual void v2(); virtual void v3();
     virtual void v4(void* buf, long n);
@@ -110,7 +147,6 @@ extern "C" void fn_803F9D38(Ser* self, void* buf, long n) {
     self->st->v4(buf, n);
 }
 
-// NONMATCHING: 98.8% the two loop registers (index r30, pointer r31) are swapped in the original
 // 0x803F9D58: n times, this->v4(p) with p advanced by 2 (slot 4 takes one argument here)
 struct Vb4 {
     virtual void v0(); virtual void v1(); virtual void v2(); virtual void v3();
@@ -118,8 +154,8 @@ struct Vb4 {
 };
 extern "C" void fn_803F9D58(Vb4* self, unsigned char* p, unsigned long n) {
     if (n != 0) {
-        unsigned long i;
         unsigned char* q;
+        unsigned long i;
         for (i = 0, q = p; i < n; i++) {
             self->v4(q);
             q += 2;
@@ -183,56 +219,54 @@ void memset(void*, int, unsigned long);
 }
 extern void* (*lbl_8054DA18)(unsigned long, long);  // Magma new hook
 
-// NONMATCHING: 99% register allocation of the vtable loads (lwz r5 vs r12)
 // 0x803F9F10: builds the owned objects (memset of +0x34, factory, new + constructor, handler setup)
 extern "C" void* fn_803F9F10(void* self, void* arg2) {
     char* b = (char*)self;
     memset(b + 0x34, 0, 0xff);
     void* f = fn_803EA0CC();
-    *(void**)(b + 0x18) = ((void* (*)(void*, long))(*(void***)f)[0x30 / 4])(f, 1);
+    *(void**)(b + 0x18) = ((StreamFactory*)f)->create(1);
     void* n = lbl_8054DA18(0x10, 0);
     if (n) n = fn_804006D0(n, arg2, *(void**)(b + 0x18));
     *(void**)(b + 0x1C) = n;
-    void* r = VCALLR(*(void**)(b + 0x1C), 0x10);
+    void* r = (*(StreamHandle**)(b + 0x1C))->status();
     if (r) {
         void* g = fn_803EA0CC();
-        void* t = VCALLR(g, 0x38);
+        void* t = ((StreamFactory*)g)->reader();
         *(void**)(b + 0x20) = t;
         ((void**)t)[1] = *(void**)(b + 0x1C);
         long r31 = fn_803FA130(self);
         if (r31) {
-            VCALL0(self, 0x130);
+            ((HandlerSlots*)self)->slot74();
             return (void*)r31;
         }
         goto a020;
     }
     {
         void* o = *(void**)(b + 0x1C);
-        if (o) VCALL1(o, 0x8, 1);
+        if (o) ((Vb0*)o)->v0(1);
         *(void**)(b + 0x1C) = 0;
         return (void*)2;
     }
 a020:
     {
         void* a = *(void**)(b + 0xC);
-        void* c = VCALLR(arg2, 0x14);
+        void* c = ((StreamSource*)arg2)->value();
         fn_803AD9AC(a, c);
         return 0;
     }
 }
 
-// NONMATCHING: 99% vtable loads use r5/r4 instead of r12
 // 0x803FA064: reset/clear of the handler's three owned objects and the buffer at +0x34
 extern "C" void fn_803FA064(void* self) {
     char* b = (char*)self;
-    if (*(void**)(b + 0x20)) VCALL1(*(void**)(b + 0x20), 0x8, 1);
+    if (*(void**)(b + 0x20)) ((Vb0*)*(void**)(b + 0x20))->v0(1);
     *(void**)(b + 0x20) = 0;
     if (*(void**)(b + 0x1C)) {
-        VCALL0(*(void**)(b + 0x1C), 0x14);
-        if (*(void**)(b + 0x1C)) VCALL1(*(void**)(b + 0x1C), 0x8, 1);
+        (*(StreamHandle**)(b + 0x1C))->close();
+        if (*(void**)(b + 0x1C)) ((Vb0*)*(void**)(b + 0x1C))->v0(1);
         *(void**)(b + 0x1C) = 0;
     }
-    if (*(void**)(b + 0x18)) VCALL1(*(void**)(b + 0x18), 0x8, 1);
+    if (*(void**)(b + 0x18)) ((Vb0*)*(void**)(b + 0x18))->v0(1);
     *(void**)(b + 0x18) = 0;
     memset(b + 0x34, 0, 0xff);
 }

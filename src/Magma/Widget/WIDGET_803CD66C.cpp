@@ -2,9 +2,10 @@
 // Registrar destructor (7 nested checks), class descriptor getters, QueryInterface chains, a static initialiser
 // with two class registrars and a 58-entry zeroing loop, deleting destructor, pointer-to-member helpers.
 
+#include "mgm_property_getter.h"
+
 struct PtmfObj;
 typedef void* (PtmfObj::*PtmfFn2)(void*, void*);
-struct PtmfHolderC { char pad[0xc]; PtmfFn2 pm; };
 struct PtmfHolder18 { char pad[0x18]; PtmfFn2 pm; };
 
 struct ClassDesc {                                                    // static class descriptor (0x15 bytes)
@@ -219,10 +220,9 @@ extern "C" unsigned long fn_803CDB88(char* self) {
 // 0x803CDBF4: byte at +0x24
 extern "C" unsigned char fn_803CDBF4(void* self) { return *((unsigned char*)self + 0x24); }
 
-// NONMATCHING: 99.6% original calls the pointer-to-member helper fn_802A61B4, not __ptmf_scall
-// 0x803CDBFC: call a pointer-to-member at holder+0xc on obj with two arguments (tail)
-extern "C" void* fn_803CDBFC(void* obj, PtmfHolderC* h, void* a, void* b) {
-    return (((PtmfObj*)obj)->*(h->pm))(a, b);
+// 0x803CDBFC: return the value from the property getter at +0x0C.
+extern "C" MgmPropertyValue fn_803CDBFC(MgmPropertyDescriptor* property, MgmPropertyHost* host, void* arg) {
+    return (host->*property->get)(arg);
 }
 
 // 0x803CDC30: call a pointer-to-member at holder+0x18 on obj with two arguments (tail)

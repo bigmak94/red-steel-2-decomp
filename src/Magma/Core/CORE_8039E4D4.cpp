@@ -197,24 +197,22 @@ extern "C" void* fn_8039E710() {
     return lbl_8054EBB0;
 }
 
-// NONMATCHING: 99.9% the key and the one-word slot swap stack slots 0x8/0xC (same logic, layout only)
 // 0x8039E78C: find the key among the A-side pointers; if absent, insert it into both sides (refcount 1)
 // and count it. Returns 1 when found (or inserted), 0 otherwise.
 extern "C" long fn_8039E78C(void* self, void* key) {
     MgmTab* t = (MgmTab*)self;
-    void* k = key;
     unsigned long i;
     unsigned long n = t->countA;
 
     for (i = 0; i < n; i++) {
-        if (*(void**)((char*)t->dataA + i * t->strideA) == k) {
+        if (*(void**)((char*)t->dataA + i * t->strideA) == key) {
             return 1;
         }
     }
     {
         unsigned long one = 1;
         long ok = 0;
-        if (fn_80025230(&t->dataA, &k) != -1) {
+        if (fn_80025230(&t->dataA, &key) != -1) {
             if (fn_80025230(&t->dataB, &one) != -1) {
                 ok = 1;
             }

@@ -657,17 +657,17 @@ unsigned long RVL_Home::HomeMenu(unsigned long p) {
 }
 
 // ---- 0x80387A7C (inferred: RVL_Home::HomeMenuHandleProhibited()) ----
-// NONMATCHING: 99.9% only the first branch differs: `ble` instead of `beq` after the materialised (lbl != 0) flag
-// (a `pr == 0` / `pr != 0` test is folded into a direct compare by the compiler, `pr > 0` keeps the flag; no source form found
-// that gives the signed `cmpwi r0,0; beq` exactly)
+#pragma push
+#pragma opt_propagation off
 extern "C" void fn_80387A7C() {
     if (lbl_8054EA98 != 0) return;
     long pr = lbl_8054EAA8 != 0;
-    if (!(pr > 0 && RVL_Home::bIsAnyHomeJustPressed() != 0)) {
+    if (!(pr && RVL_Home::bIsAnyHomeJustPressed() != 0)) {
         if (fn_8038D728(0) == 0) return;
     }
+    unsigned long* u;
     unsigned long open = 0;
-    unsigned long* u = lbl_8054EB00;
+    u = lbl_8054EB00;
     if (u != 0) {
         if (u[0x104 / 4] >= 1) open = 1;
     } else {
@@ -679,6 +679,7 @@ extern "C" void fn_80387A7C() {
         fn_8038D920(0);
     }
 }
+#pragma pop
 
 // ---- 0x80387B1C ----
 long RVL_Home::bIsAnyHomeJustPressed() {

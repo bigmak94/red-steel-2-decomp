@@ -5,7 +5,9 @@ extern char lbl_8049DF68[];                        // vtable of the handler clas
 extern void* lbl_8054EDE4;                         // global object pointer used by the handler helpers
 extern void (*lbl_8054DA1C)(void*);                // Magma operator delete hook (called through a pointer)
 
-struct Tmp8 { long a; long b; };                   // 8-byte result returned through a pointer
+struct ResultHeader { void* vt; long count; };
+struct ObjectResult : ResultHeader { void* object; };
+struct StringResult : ResultHeader { char text[256]; };
 
 struct HandlerCounted {                            // object layout written by fn_803F96C8
     void* vptr;                                    // 0x00
@@ -16,16 +18,16 @@ struct HandlerCounted {                            // object layout written by f
     long f14;                                      // 0x14
 };
 
-// an object whose slot 4 (vtable offset 0x18 = (0x18-8)/4) is called with a Tmp8 result
+// an object whose slot 4 (vtable offset 0x18 = (0x18-8)/4) is called with a ResultHeader result
 struct IObjSlot4 {
     virtual void v0(); virtual void v1(); virtual void v2(); virtual void v3();
-    virtual void v4(Tmp8* out);
+    virtual void v4(ResultHeader* out);
 };
 
 extern "C" {
-void fn_80416BE8(Tmp8* out);                       // returns a value through the pointer
-void fn_80416734(Tmp8* out);
-void fn_804174BC(Tmp8* out, void* obj);
+void fn_80416BE8(ObjectResult* out, void* obj);
+void fn_80416734(StringResult* out);
+void fn_804174BC(ObjectResult* out, void* obj);
 void fn_803A6C94(void* global, void* obj, long zero);
 void* fn_803A6C2C(void* global, void* obj);
 }
@@ -75,18 +77,16 @@ extern "C" void* fn_803F97BC(void* self, short del) {
     return self;
 }
 
-// 0x803F980C: adds the second word of two Tmp8 values, produced by fn_80416BE8 and fn_80416734, to the counters
-// NONMATCHING: 99.6% original has a 0x130-byte frame (the two temporaries sit at r1+8 and r1+0x18 but a larger
-// unused stack area is reserved); the instructions and the calls are identical
+// 0x803F980C: accumulate the counts reported through the object and string results.
 extern "C" void fn_803F980C(HandlerCounted* self, IObjSlot4* obj) {
-    Tmp8 t1;
-    fn_80416BE8(&t1);
-    obj->v4(&t1);
-    self->n4 = self->n4 + t1.b;
-    Tmp8 t2;
-    fn_80416734(&t2);
-    obj->v4(&t2);
-    self->n8 = self->n8 + t2.b;
+    StringResult text;
+    ObjectResult object;
+    fn_80416BE8(&object, obj);
+    obj->v4(&object);
+    self->n4 = self->n4 + object.count;
+    fn_80416734(&text);
+    obj->v4(&text);
+    self->n8 = self->n8 + text.count;
 }
 
 extern "C" void* fn_803F98A0(void* self, short del) {
@@ -99,10 +99,10 @@ extern "C" void* fn_803F98A0(void* self, short del) {
 // 0x803F98F0: calls two helpers on the global object, then adds the second word of the result to counter n4
 extern "C" void fn_803F98F0(HandlerCounted* self, IObjSlot4* obj) {
     fn_803A6C94(lbl_8054EDE4, obj, 0);
-    Tmp8 t;
+    ObjectResult t;
     fn_804174BC(&t, obj);
     obj->v4(&t);
-    self->n4 = self->n4 + t.b;
+    self->n4 = self->n4 + t.count;
 }
 
 // 0x803F9964: increments counter n4

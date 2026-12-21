@@ -39,18 +39,15 @@ void fn_803A83F4(void* a, void* b, void* c);
 void fn_803ADFFC(void* a, void* b);
 void fn_802A5A10(void* p);
 void fn_803A763C(void** iter);
-void fn_803A7690(void* p);
+void fn_803A7690(void* tree, void* node);
 void fn_803A7154(void* self, void* body, long del);
 void fn_803A7090(void* self, unsigned long key, long del);
 }
-// NONMATCHING: 94.0% not analysed further (the original zeroes the size with subf)
 extern "C" void* fn_803A75C0(void* p, short del);
 extern "C" void* fn_803A7410(void* p, short del);
 extern "C" void* fn_803A705C(void* m, unsigned long* key, void* x, void* y);
 extern "C" void* fn_803A6EF4(void* m, unsigned long* key, void** out1, u8* f6, u8* f7);
-// NONMATCHING: 93.0% not analysed further
 extern "C" void fn_803A6FDC(void** out, char* m, unsigned long* key);
-// NONMATCHING: 96.9% not analysed further (one instruction too many)
 extern "C" void* fn_803A6E64(char* m, unsigned long* key);
 
 extern void (*lbl_8054DA1C)(void*);                // Magma delete hook
@@ -149,15 +146,18 @@ extern "C" void* fn_803A6E64(char* m, unsigned long* key) {
     u8 f6, f7;
     unsigned long pair[2];
     void* y = fn_803A6EF4(m, key, &out1, &f6, &f7);
-    if (out1 && ((unsigned long*)out1)[3] >= *key) return (char*)out1 + 0xc;
-    pair[0] = *key;
-    pair[1] = lbl_8054D860;
-    void* n = fn_803A7E80(m, y, f6, f7, pair);
-    return (char*)n + 0xc;
+    unsigned long* result;
+    if (out1 == 0 || *(result = (unsigned long*)out1 + 3) < *key) {
+        pair[0] = *key;
+        pair[1] = lbl_8054D860;
+        result = (unsigned long*)fn_803A7E80(m, y, f6, f7, pair) + 3;
+    }
+    return result;
 }
 
 // 0x803A6EF4: lower_bound walk; returns the last node visited (or the header m+4)
-// NONMATCHING: 93.3% register allocation of y/x only
+#pragma push
+#pragma opt_common_subs off
 extern "C" void* fn_803A6EF4(void* m, unsigned long* key, void** out1, u8* f6, u8* f7) {
     *out1 = 0;
     void* y = (char*)m + 4;
@@ -178,36 +178,34 @@ extern "C" void* fn_803A6EF4(void* m, unsigned long* key, void** out1, u8* f6, u
     }
     return y;
 }
+#pragma pop
 
 // 0x803A6F54: erase by key
-// NONMATCHING: 99.8% one register/stack detail (iter copy `it` gives the original frame)
 extern "C" void fn_803A6F54(char* self, unsigned long key) {
-    unsigned long local8 = key;
     void* iter;
-    void* local0c;
-    void* local10;
-    fn_803A6FDC(&iter, self + 0x10, &local8);
+    void* next;
+    void* current;
+    unsigned long searchKey = key;
+    fn_803A6FDC(&iter, self + 0x10, &searchKey);
     void* it = iter;
     if (it != self + 0x14) {
         fn_803A7154(self, ((void**)it)[4], 0);
-        local0c = it;
-        fn_803A7FA8(&local10, self + 0x10, &local0c);
+        current = it;
+        fn_803A7FA8(&next, self + 0x10, &current);
     }
-    fn_803A7090(self, local8, 0);
+    fn_803A7090(self, searchKey, 0);
 }
 
 // 0x803A6FDC: find(key) -> node or the end sentinel m+4
 extern "C" void fn_803A6FDC(void** out, char* m, unsigned long* key) {
     void* y = fn_803A705C(m, key, ((void**)m)[1], m + 4);
-    if (y != m + 4 && *key >= ((unsigned long*)y)[3]) {
-        *out = y;
-    } else {
-        *out = m + 4;
-    }
+    if (y == m + 4 || *key < ((unsigned long*)y)[3]) *out = m + 4;
+    else *out = y;
 }
 
 // 0x803A705C: lower_bound on a tree (root x, header y)
-// NONMATCHING: 92.3% one extra nop after the entry branch (loop spelling not found)
+#pragma push
+#pragma optimize_for_size on
 extern "C" void* fn_803A705C(void* m, unsigned long* key, void* x, void* y) {
     while (x) {
         if (((unsigned long*)x)[3] >= *key) {
@@ -219,6 +217,7 @@ extern "C" void* fn_803A705C(void* m, unsigned long* key, void* x, void* y) {
     }
     return y;
 }
+#pragma pop
 
 // 0x803A7090: erase every item whose id (virtual slot 8) equals key
 // NONMATCHING: 97.1% not analysed further
@@ -240,9 +239,7 @@ extern "C" void fn_803A7090(void* selfv, unsigned long key, long del) {
 }
 
 // 0x803A7154: destroy the items of a body {data, size}: re-added with fn_803A7398 (del) or fn_803A7248, then the body
-// NONMATCHING: 98.4% register order of the body/self pointers
-extern "C" void fn_803A7154(void* selfv, void* bodyv, long delv) {
-    char* self = (char*)selfv;
+extern "C" void fn_803A7154(void* self, void* bodyv, long delv) {
     void** body = (void**)bodyv;
     long del = delv;
     void** cur = (void**)body[0];
@@ -308,11 +305,11 @@ extern "C" void fn_803A7398(void* selfv, void* a, void* b) {
     }
 }
 
-// NONMATCHING: 99.6% not analysed further
 // 0x803A7410: destructor of a tree-like member (frees the tree when non-empty), deleting when del > 0
 extern "C" void* fn_803A7410(void* self, short del) {
     if (self) {
-        if (((void**)self)[1]) fn_803A7690(self);
+        void* root = ((void**)self)[1];
+        if (root) fn_803A7690(self, root);
         if (del > 0) fn_802A5A10(self);
     }
     return self;
@@ -325,7 +322,8 @@ extern "C" void fn_803A7474(void* self, void* pair, void* flag) {
 }
 
 // 0x803A74C0: rebuild the 8-byte pair vector at self: copy into a new buffer (fn_803A83F4), then swap and free
-// NONMATCHING: 88.6% not analysed further
+#pragma push
+#pragma function_align 4
 extern "C" void fn_803A74C0(void* selfv, void* x) {
     VB* me = (VB*)selfv;
     VB t;
@@ -334,14 +332,17 @@ extern "C" void fn_803A74C0(void* selfv, void* x) {
     t.cap = 0;
     u8 flag = 0;
     fn_803A83F4(&t, x, &flag);
-    Pair* s = (Pair*)me->data;
-    Pair* se = s + me->size;
-    Pair* d = (Pair*)t.data + t.size;
-    for (; s < se; s++, d++) {
+    Pair *se, *d, *s;
+    s = (Pair*)me->data;
+    se = s + me->size;
+    d = (Pair*)t.data + t.size;
+    while (s < se) {
         if (d) {
             d->a = s->a;
             d->b = s->b;
         }
+        s++;
+        d++;
         t.size = t.size + 1;
     }
     me->size = 0;
@@ -353,16 +354,20 @@ extern "C" void fn_803A74C0(void* selfv, void* x) {
     t.data = od;
     me->size = t.size;
     t.size = 0;
-    if (t.data) lbl_8054DA1C(t.data);
+    if (t.data) {
+        t.size = 0;
+        lbl_8054DA1C(t.data);
+    }
 }
+#pragma pop
 
 // 0x803A75C0: clear a tree-like member: frees its data (hook) and the object when del > 0
-extern "C" void* fn_803A75C0(void* selfv, short del) {
-    char* self = (char*)selfv;
+extern "C" void* fn_803A75C0(void* self, short del) {
     if (self) {
         void* d = ((void**)self)[0];
         if (d) {
-            ((unsigned long*)self)[1] = 0;
+            long count = ((unsigned long*)self)[1];
+            ((unsigned long*)self)[1] = count - ((unsigned long*)self)[1];
             lbl_8054DA1C(d);
         }
         if (del > 0) fn_802A5A10(self);
@@ -371,7 +376,8 @@ extern "C" void* fn_803A75C0(void* selfv, short del) {
 }
 
 // 0x803A763C: tree iterator increment (in-order successor, the parent bit is in the low bit of +8)
-// NONMATCHING: 90.5% extra nop after each entry branch (loop spelling not found)
+#pragma push
+#pragma optimize_for_size on
 extern "C" void fn_803A763C(void** it) {
     void* n = *it;
     void* r = ((void**)n)[1];
@@ -387,3 +393,4 @@ extern "C" void fn_803A763C(void** it) {
         *it = p;
     }
 }
+#pragma pop

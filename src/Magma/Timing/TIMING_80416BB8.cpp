@@ -235,7 +235,8 @@ extern "C" void fn_80416E08(void* self, void* obj) {
 }
 
 // 0x80416F14: call slot 4 of every element of the pointer array at arg+0x18 (count at arg+0x1C)
-// NONMATCHING: 99.3% the index and the pointer step are allocated in the opposite order (register allocation)
+#pragma push
+#pragma opt_strength_reduction off
 extern "C" void fn_80416F14(void* self, void* arg) {
     fn_8041A7D4(self);
     for (int i = 0; i < FLD(int, arg, 0x1c); i++) {
@@ -243,6 +244,7 @@ extern "C" void fn_80416F14(void* self, void* arg) {
         ((VA*)e)->s4(self);
     }
 }
+#pragma pop
 
 // 0x80416F98: walk the object list of obj (count = obj+0x30->f4); decrement or release each entry
 extern "C" void fn_80416F98(void* self, void* obj) {
@@ -275,7 +277,8 @@ extern "C" void fn_804170AC(void* self, void* obj) {
 }
 
 // 0x80417108: release the sub-objects of obj (+0x24 list, +0x38, +0x40 slot)
-// NONMATCHING: 98.5% the zero constant of the flag is allocated to r0 instead of r31 (register allocation)
+#pragma push
+#pragma peephole on
 extern "C" void fn_80417108(void* self, void* obj) {
     fn_804173D8(self, (char*)obj + 0x24);
     void* p = FLD(void*, obj, 0x38);
@@ -304,6 +307,7 @@ extern "C" void fn_80417108(void* self, void* obj) {
         }
     }
 }
+#pragma pop
 
 // 0x80417224: tail call of slot 13
 extern "C" void fn_80417224(void* self) { ((VN*)self)->s13(); }
@@ -375,7 +379,8 @@ extern "C" void fn_804174BC(void* self, void* a) {
 }
 
 // 0x804174D8: slot 56 of self, slot 4 of arg+0x14, then slot 4 of each element of arg+0x18 (count arg+0x1C)
-// NONMATCHING: 99.5% the index and the pointer step are allocated in the opposite order (register allocation)
+#pragma push
+#pragma opt_strength_reduction off
 extern "C" void fn_804174D8(void* self, void* arg) {
     ((VN*)self)->s56();
     void* e = FLD(void*, arg, 0x14);
@@ -385,6 +390,7 @@ extern "C" void fn_804174D8(void* self, void* arg) {
         ((VA*)x)->s4(self);
     }
 }
+#pragma pop
 
 // 0x80417580: tail call of slot 56
 extern "C" void fn_80417580(void* self) { ((VN*)self)->s56(); }

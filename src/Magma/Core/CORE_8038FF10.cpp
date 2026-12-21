@@ -136,7 +136,8 @@ extern "C" MgmCore* fn_8038FF70() {
 }
 
 // 0x8038FFB4: constructor (vtable, sub-arrays, flags, then the virtual v54)
-// NONMATCHING: 99.7% register allocation of the zeroing loop (the original keeps the end pointer in r0)
+#pragma push
+#pragma opt_propagation off
 extern "C" MgmCore* fn_8038FFB4(MgmCore* self) {
     *(void**)self = lbl_804964D8;
     fn_80025028(&self->a08);
@@ -147,11 +148,15 @@ extern "C" MgmCore* fn_8038FFB4(MgmCore* self) {
     fn_80025028(&self->a78);
     fn_80025028(&self->a8c);
     fn_80025028(&self->aa0);
-    char* e = (char*)self + 0xd4;
-    char* q = (char*)self + 0xb4;
+    char* e;
+    long zero;
+    char* q;
+    q = (char*)self + 0xb4;
+    e = (char*)self + 0xd4;
+    zero = 0;
     do {
-        *(short*)q = 0;
-        *(short*)(q + 2) = 0;
+        *(short*)q = zero;
+        *(short*)(q + 2) = zero;
         q += 4;
     } while (q < e);
     fn_80025028(&self->a158);
@@ -179,6 +184,7 @@ extern "C" MgmCore* fn_8038FFB4(MgmCore* self) {
     self->v54();
     return self;
 }
+#pragma pop
 
 // 0x80390174: deleting destructor (vtable slot 0)
 // NONMATCHING: 96.0% stack frame / register choice of the sub-object loop (the original recomputes self+offset after each call)
@@ -258,11 +264,13 @@ extern "C" void* fn_80390434(void* self, long del) {
 }
 
 // 0x80390488: reset of the per-slot tables and the default float / flag values
-// NONMATCHING: 97.9% register allocation of the zeroing loop and the float constants
 extern "C" void fn_80390488(MgmCore* self) {
-    long z = 0;
-    for (long i = 0; i < 8; i++) {
-        char* b = (char*)self + i * 4;
+    char* b;
+    long i;
+    long z;
+    z = 0;
+    for (i = 0; i < 8; i++) {
+        b = (char*)self + i * 4;
         *(short*)(b + 0xb4) = z;
         *(short*)(b + 0xb6) = z;
         *(long*)(b + 0xf4) = z;
@@ -426,7 +434,6 @@ extern "C" void fn_803908C0(MgmCore* self, const char* p) {
     }
 }
 
-// NONMATCHING: 99.9% compare operand order in the duplicate test
 // 0x80390A34: parses a list of numbers separated by ';' into a08 (unknown numbers report ERR1003)
 extern "C" void fn_80390A34(MgmCore* self, const char* p) {
     if (!p) return;
@@ -444,7 +451,8 @@ extern "C" void fn_80390A34(MgmCore* self, const char* p) {
         } else {
             long found = 0;
             for (long j = 0; j < self->a08.n; j++) {
-                if (*(long*)((char*)self->a08.data + j * self->a08.esize) == local) {
+                long value = *(long*)((char*)self->a08.data + j * self->a08.esize);
+                if (value == local) {
                     found = 1;
                     break;
                 }

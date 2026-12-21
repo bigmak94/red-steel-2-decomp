@@ -199,8 +199,8 @@ extern "C" unsigned char* fn_80416A50(unsigned char* self, void* arg) {
 }
 
 // 0x80416B0C: fill the bytes at self+1 with *self, count = fn_80402010() (a byte global)
-// NONMATCHING: 95.5% the original loop tests the count before the decrement, so the compiler's branch layout
-// differs by one nop after the first branch
+#pragma push
+#pragma optimization_level 2
 extern "C" void fn_80416B0C(unsigned char* self) {
     unsigned char* p = self + 1;
     unsigned char n = fn_80402010();
@@ -209,6 +209,7 @@ extern "C" void fn_80416B0C(unsigned char* self) {
         p++;
     }
 }
+#pragma pop
 
 // 0x80416B64: store val at self + obj->byte[0x14] + 1 (obj from its virtual slot 3)
 extern "C" void fn_80416B64(unsigned char* self, void* obj, unsigned char val) {

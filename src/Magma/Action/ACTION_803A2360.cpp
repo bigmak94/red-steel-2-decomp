@@ -244,12 +244,12 @@ extern "C" unsigned char* fn_803A2AD0(Vec* v, unsigned char* pos, unsigned char*
 }
 
 // 0x803A2BD0: scalar deleting destructor of the byte vector
-// NONMATCHING: 94.8% the target zeroes the size with subf r0,r0,r0 (register choice differs)
 extern "C" Vec* fn_803A2BD0(Vec* self, short del) {
     if (self) {
         unsigned char* d = self->data;
         if (d) {
-            self->size = 0;
+            long count = self->size;
+            self->size = count - self->size;
             lbl_8054DA1C(d);
         }
         if (del > 0) fn_802A5A10(self);
@@ -273,13 +273,13 @@ extern "C" void* fn_803A2C74(void* self, unsigned long id) {
 }
 
 // 0x803A2C94: grow path of fn_803A2AD0: copy the head, leave a gap of n bytes, copy the tail, free the old buffer
-// NONMATCHING: 98.9% register choice of the memmove arguments (logic verified)
 extern "C" unsigned char* fn_803A2C94(Vec* v, unsigned char* old, unsigned long off, long n, unsigned long cap) {
     (void)cap;
     if (old != 0) {
         unsigned char* nd = v->data;
         memmove(nd, old, off);
-        unsigned char* dst = nd + off + n;
+        unsigned char* dst = nd + off;
+        dst += n;
         unsigned char* src = old + off;
         unsigned char* end = old + v->size;
         memmove(dst, src, end - src);
@@ -332,21 +332,19 @@ extern "C" void fn_803A2D24(Vec* self, unsigned long n, unsigned char* value) {
 }
 
 // 0x803A2F08: capacity growth policy: returns cap + max(grow, n) (the new capacity for n more elements)
-// NONMATCHING: 99.8% stack slot assignment of the temporaries (logic verified)
 extern "C" unsigned long fn_803A2F08(Vec* v, unsigned long n) {
-    unsigned long sn = n;
     unsigned long cap = v->cap;
     if (n > (unsigned long)(-1 - cap)) {
         fn_803A12E0();
     }
     if (cap < 0x55555555U) {
         unsigned long t = ((cap + 1) * 4 - (cap + 1)) / 5;
-        unsigned long* p = (t < sn) ? &sn : &t;
+        unsigned long* p = (t < n) ? &n : &t;
         return cap + *p;
     }
     if (cap < 0xAAAAAAAAU) {
         unsigned long t = (cap + 1) >> 1;
-        unsigned long* p = (t < sn) ? &sn : &t;
+        unsigned long* p = (t < n) ? &n : &t;
         return cap + *p;
     }
     return (unsigned long)-1;
@@ -360,14 +358,12 @@ extern "C" void fn_803A2FD4(Vec* v, unsigned long n, unsigned char* out) {
 }
 
 // 0x803A3028: destructor of the byte vector without the del-free of a fresh buffer (del > 0 frees self)
-// NONMATCHING: 95.9% the size is zeroed in a different place (extra store in the null branch)
 extern "C" void* fn_803A3028(Vec* self, short del) {
     if (self) {
         self->size = 0;
-        unsigned char* d = self->data;
-        if (d) {
+        if (self && self->data) {
             self->size = 0;
-            lbl_8054DA1C(d);
+            lbl_8054DA1C(self->data);
         }
         if (del > 0) fn_802A5A10(self);
     }

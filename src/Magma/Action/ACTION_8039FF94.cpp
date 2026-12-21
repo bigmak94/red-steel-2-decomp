@@ -177,12 +177,17 @@ extern "C" long fn_803A01C0(void* self, Iface* other) { return other->v57(self);
 // 0x803A01DC: empty virtual
 extern "C" void fn_803A01DC() {}
 
-// NONMATCHING: 99.1% register allocation of the count and the byte offset of the loop (same instructions)
 // 0x803A01E0: for each item of the child array: item->v9(arg)
 extern "C" void fn_803A01E0(Obj* self, void* arg) {
     if (self->child) {
-        unsigned long n = ((ItemArr*)self->child)->count;
-        for (unsigned long i = 0; i < n; i++) ((ItemArr*)self->child)->items[i]->v9(arg);
+        unsigned long n, offset, i;
+        n = ((ItemArr*)self->child)->count;
+        i = 0;
+        offset = 0;
+        for (; i < n; offset += sizeof(void*), i++) {
+            Iface* item = *(Iface**)((char*)((ItemArr*)self->child)->items + offset);
+            item->v9(arg);
+        }
     }
 }
 

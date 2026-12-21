@@ -22,6 +22,8 @@ extern char lbl_80497488[], lbl_8049C9E0[], lbl_8049CB70[];     // vtables
 extern char lbl_80549110[];                                      // static object (address returned)
 extern unsigned long lbl_80551228, lbl_80551238;                 // 4-byte globals (ids)
 
+struct FontReceiver;
+typedef void (FontReceiver::*FontCallback)(void*, void*, long);
 struct E12 { unsigned long a, b, c; };                          // 12-byte value copied as a struct
 struct VNode { virtual void v0(); virtual void* v1(); virtual void v2(); virtual void* v3(void*); };   // slots 0..3 of a node
 
@@ -78,10 +80,9 @@ extern "C" void fn_803F5254(char* self, Ent16* src, long count) {
     }
 }
 
-// NONMATCHING: 90.9% the first word of the 12-byte copy goes through r0 (original uses r3); logic verified
 // 0x803F52D0: replace entries of a 12-byte list equal to self (ptmf compare), then copy src into self
-extern "C" void fn_803F52D0(E12* self, E12* src) {
-    E12* e = self + 1;
+extern "C" void fn_803F52D0(FontCallback* self, FontCallback* src) {
+    FontCallback* e = self + 1;
     unsigned char n = fn_80402010();
     while (n-- != 0) {
         bool same = __ptmf_cmpr(e, self) == 0;
@@ -100,10 +101,9 @@ extern "C" void fn_803F5384(char* self, Ent16* src, long count) {
     }
 }
 
-// NONMATCHING: 90.9% same as fn_803F52D0 (register choice of the 12-byte copy)
 // 0x803F5400: same as fn_803F5400
-extern "C" void fn_803F5400(E12* self, E12* src) {
-    E12* e = self + 1;
+extern "C" void fn_803F5400(FontCallback* self, FontCallback* src) {
+    FontCallback* e = self + 1;
     unsigned char n = fn_80402010();
     while (n-- != 0) {
         bool same = __ptmf_cmpr(e, self) == 0;
@@ -113,21 +113,19 @@ extern "C" void fn_803F5400(E12* self, E12* src) {
     *self = *src;
 }
 
-// NONMATCHING: 91.9% the entry address is computed in r4 in the original (register allocation only)
 // 0x803F54B4: node = vcall slot 1 of node; entry = self + 12 * p[0x14]; entry+0xc..0x14 = src[0..2]
 extern "C" void fn_803F54B4(char* self, void* node, unsigned long* src) {
     char* p = (char*)((VNode*)node)->v1();
     unsigned long idx = ((unsigned char*)p)[0x14];
-    E12* e = (E12*)(self + 12 * idx);
-    *(E12*)((char*)e + 0xc) = *(E12*)src;
+    FontCallback* e = (FontCallback*)(self + 12 * idx);
+    *(FontCallback*)((char*)e + 0xc) = *(FontCallback*)src;
 }
 
-// NONMATCHING: 91.9% same as fn_803F54B4 (register allocation only)
 // 0x803F5520: same as fn_803F54B4
 extern "C" void fn_803F5520(char* self, void* node, unsigned long* src) {
     char* p = (char*)((VNode*)node)->v1();
     char* e = self + (unsigned long)((unsigned char*)p)[0x14] * 12;
-    *(E12*)(e + 0xc) = *(E12*)src;
+    *(FontCallback*)(e + 0xc) = *(FontCallback*)src;
 }
 
 extern "C" void* fn_8039BDBC(void*, short);

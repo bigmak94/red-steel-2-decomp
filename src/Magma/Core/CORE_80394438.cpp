@@ -208,14 +208,13 @@ extern "C" void fn_80394900(Mgr* m, unsigned long idx, float a, float b) {
     m->a0f4[idx] = 1;
 }
 
-// NONMATCHING: 97.5% the index copy is placed one instruction later (register/copy scheduling)
-// 0x803949DC: flag bits 0x1000 for slots 1, 2, 4
-extern "C" void fn_803949DC(Mgr* m, unsigned long idx) {
+// 0x803949DC: flag bits 0x1000 for modes 1, 2, 4
+extern "C" void fn_803949DC(Mgr* m, unsigned long idx, long k) {
     char* base = lbl_80447A40;
-    unsigned long k = idx;
-    if (idx > 7) { fn_80175DB4(base + 0x364, base + 0x3a0, k); return; }
-    if (k - 1 <= 1 || k == 4) {
-        m->a0d4[idx] = ((m->a0d4[idx] | k) & 0xfff) | 0x1000;
+    if (idx > 7) { fn_80175DB4(base + 0x364, base + 0x3a0, idx); return; }
+    if ((unsigned long)(k - 1) <= 1 || k == 4) {
+        unsigned long value = m->a0d4[idx];
+        m->a0d4[idx] = ((value | k) & 0xfff) | 0x1000;
         m->a0f4[idx] = 1;
     } else {
         char buf[0x80];
@@ -224,14 +223,13 @@ extern "C" void fn_803949DC(Mgr* m, unsigned long idx) {
     }
 }
 
-// NONMATCHING: 97.6% the index copy is placed one instruction later (register/copy scheduling)
-// 0x80394A84: flag bits 0x2000 for slots 1, 2, 4; clears a local record
+// 0x80394A84: flag bits 0x2000 for modes 1, 2, 4; clears a local record
 extern char lbl_80550E80[8];
-extern "C" void fn_80394A84(Mgr* m, unsigned long idx) {
-    unsigned long k = idx;
-    if (idx > 7) { fn_80175DB4(lbl_80447DA4, lbl_80550E80, k); return; }
-    if (k - 1 <= 1 || k == 4) {
-        m->a0d4[idx] = ((m->a0d4[idx] | k) & 0xfff) | 0x2000;
+extern "C" void fn_80394A84(Mgr* m, unsigned long idx, long k) {
+    if (idx > 7) { fn_80175DB4(lbl_80447DA4, lbl_80550E80, idx); return; }
+    if ((unsigned long)(k - 1) <= 1 || k == 4) {
+        unsigned long value = m->a0d4[idx];
+        m->a0d4[idx] = ((value | k) & 0xfff) | 0x2000;
         m->a0f4[idx] = 1;
     } else {
         char buf[0x80];
@@ -434,20 +432,23 @@ extern "C" long fn_8039520C(Mgr* m) {
     return -1;
 }
 
-// NONMATCHING: 98.4% the target keeps the index in r4 and the pointer in r3 (register roles swapped)
 // 0x80395258: the part of the path after the last backslash
 extern "C" char* fn_80395258(void* unused, char* s) {
-    long n = fn_8003C0FC(s);
+    char* p;
+    long i;
+    signed char c;
+    long n;
+    n = fn_8003C0FC(s);
     if (n == 0) return s;
-    long i = n - 1;
-    char* p = s + i;
-    signed char c = *p;
+    i = n - 1;
+    p = s + i;
+    c = *p;
     while (c != 0 && i >= 0) {
         if (c == '\\') break;
         c = *--p;
         i--;
     }
-    return s + i + 1;
+    return s + (i + 1);
 }
 
 // 0x803952D8: frees the element arrays of the object and clears the two MgmArr

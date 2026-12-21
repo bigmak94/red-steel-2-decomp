@@ -2,6 +2,8 @@
 // The static initialiser 0x803E08A4 registers the class descriptors, the registrar (4 levels), two member objects
 // (0x1C and 0x28-entry tables) and the 0x3A-word zeroed Big object at lbl_80544720.
 
+#include "mgm_property_getter.h"
+
 struct ClassDesc {                                  // static class descriptor (0x15 bytes)
     const char* name; void* idptr; void* p8; void* pC;
     unsigned char b10, b11, b12, b13, b14;
@@ -99,13 +101,13 @@ extern "C" void* fn_803E04BC(void* self, short del) {
     return self;
 }
 
-// NONMATCHING: 99.8% register choice of the first subobject test (target reuses r3, this build uses r0)
 // 0x803E0534: scalar deleting destructor with subobjects at +0xC/+0x10, then a base destructor, then a
 // table removal (or the delete hook)
 extern "C" void* fn_803E0534(void* self, short del) {
     if (self) {
-        if ((char*)self + 0xC) {
-            if ((char*)self + 0x10) fn_8039A7C4((char*)self + 0x10, 0);
+        char* member = (char*)self + 0xC;
+        if (member) {
+            if (member + 4) fn_8039A7C4(member + 4, 0);
         }
         fn_803D0608(self, 0);
         if (del > 0 && self) {
@@ -155,11 +157,10 @@ extern "C" void fn_803E0688(void** out, char* arg) {
     if (p != 0) *(unsigned long*)(p + 4) += 1;
 }
 
-// NONMATCHING: 95.0% register allocation around the default-name test (target computes self+0x10 into r3 before the test)
 // 0x803E0754: calls v8() on the argument, then sets the text of self+0x10 (default name when null)
 extern "C" void fn_803E0754(char* self, VS8* arg) {
     const char* s = arg->v8();
-    fn_803B30B0(self + 0x10, s ? s : lbl_80549184);
+    fn_803B30B0(self + 0x10, !s ? lbl_80549184 : s);
 }
 
 // 0x803E07AC: scalar deleting destructor with a four-level registrar base (the registrar dtor of this TU)
@@ -308,23 +309,19 @@ extern "C" void* fn_803E0BC8(void* self, short del) {
 // 0x803E0C34: word at +4
 extern "C" void* fn_803E0C34(void* self) { return *(void**)((char*)self + 4); }
 
-// NONMATCHING: 92.6% register allocation of the flag merge (target keeps the word at +8 in r3, the OR in r0)
 // 0x803E0C3C: word at +8 | 0x10 if the pmf at +0x18 is set | 0x08 if the pmf at +0xC is set
 extern "C" unsigned long fn_803E0C3C(void* self) {
-    long m1 = (__ptmf_test((char*)self + 0x18) != 0 ? -1 : 0) & 0x10;
-    long m2 = (__ptmf_test((char*)self + 0xC) != 0 ? -1 : 0) & 0x08;
-    long m = m2 | m1;
-    unsigned long w = *(unsigned long*)((char*)self + 8);
-    return w | m;
+    unsigned long m1 = (unsigned long)(-(__ptmf_test((char*)self + 0x18) != 0)) & 0x10;
+    unsigned long m2 = (unsigned long)(-(__ptmf_test((char*)self + 0xC) != 0)) & 0x08;
+    return *(unsigned long*)((char*)self + 8) | (m2 | m1);
 }
 
 // 0x803E0CA8: byte at +0x24
 extern "C" unsigned char fn_803E0CA8(void* self) { return ((unsigned char*)self)[0x24]; }
 
-// NONMATCHING: 99% the original calls runtime thunk fn_802A61B4 (the 4-byte-pmf helper), this build calls __ptmf_scall
-// 0x803E0CB0: calls the pmf stored at holder+0xC on self with (a, b)
-extern "C" void fn_803E0CB0(PMF_Target* self, void* holder, long a, long b) {
-    (self->*(*(PMF*)((char*)holder + 0xC)))(a, b);
+// 0x803E0CB0: return the value from the property getter at +0x0C.
+extern "C" MgmPropertyValue fn_803E0CB0(MgmPropertyDescriptor* property, MgmPropertyHost* host, void* arg) {
+    return (host->*property->get)(arg);
 }
 
 // 0x803E0CE4: calls the pmf stored at holder+0x18 on self with (a, b)

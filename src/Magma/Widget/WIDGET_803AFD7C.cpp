@@ -1,6 +1,8 @@
 // Magma widget helpers (packet D0630): lazy-created 0x1C objects, a zeroing helper, pmf dispatch, a virtual
 // forwarder and a deleting destructor. Speed mode = the default "magma" profile (no extra header).
 
+#include "mgm_property_getter.h"
+
 struct PMF_Target { void method(long, long); };
 typedef void (PMF_Target::*PMF)(long, long);
 
@@ -74,10 +76,9 @@ extern "C" void fn_803AFE44() {
 // 0x803AFECC: byte at +0x24
 extern "C" unsigned char fn_803AFECC(void* self) { return *(unsigned char*)((char*)self + 0x24); }
 
-// NONMATCHING: 99.6% the original calls fn_802A61B4 (__ptmf_scall4, the 4-byte-pmf helper), this build calls __ptmf_scall
-// 0x803AFED4: calls the pmf stored at holder+0xC on self with (a, b) (runtime __ptmf_scall4)
-extern "C" void fn_803AFED4(PMF_Target* self, void* holder, long a, long b) {
-    (self->*(*(PMF*)((char*)holder + 0xC)))(a, b);
+// 0x803AFED4: return the value from the property getter at +0x0C.
+extern "C" MgmPropertyValue fn_803AFED4(MgmPropertyDescriptor* property, MgmPropertyHost* host, void* arg) {
+    return (host->*property->get)(arg);
 }
 
 // 0x803AFF08: calls the pmf stored at self+0x18 on obj with (a, b) (runtime __ptmf_scall)

@@ -1,6 +1,8 @@
-// Magma handler TU at 0x804090A0 (packet D0751), speed mode (default "magma" profile, no include).
+// Magma handler TU at 0x804090A0 (packet D0751), speed mode (default "magma" profile, no mode include).
 // Deleting destructors (nested "if (self)" copies from the compiler-generated base chain), class-id compare chains,
 // a pool/registry removal, member-pointer calls (__ptmf_test / __ptmf_scall) and small accessors.
+
+#include "mgm_property_getter.h"
 
 extern char lbl_8054AB04[], lbl_8054AAC0[];          // registry object (0x1C bytes), address-returning static
 extern unsigned long lbl_80551380, lbl_805513C8, lbl_805513D0, lbl_80551420, lbl_80550FC0, lbl_80550FA8;
@@ -56,7 +58,6 @@ long fn_80400FC8(void*, void*);                      // registry: returns nonzer
 void fn_80400E64(void*, void*);                      // registry: remove self
 int __ptmf_test(void*);
 void* __ptmf_scall(void*, void*, void*, void*);
-void fn_802A61B4(void*, void*, void*, void*);
 long fn_803B6824(void*, long, long);
 }
 
@@ -170,10 +171,9 @@ extern "C" unsigned char fn_80409DBC(void* self) { return *((unsigned char*)self
 struct PMF_Target { void method(long, long); };
 typedef void (PMF_Target::*PMF)(long, long);
 
-// 0x80409DC4: call of the pointer-to-member at +0xC of arg2 on this = arg1 with (a, b)
-// NONMATCHING: 99.6% the original calls the 4-byte helper fn_802A61B4 (__ptmf_scall4), this build calls through the pmf
-extern "C" void fn_80409DC4(PMF_Target* self, void* obj, long a, long b) {
-    (self->*(*(PMF*)((char*)obj + 0xC)))(a, b);
+// 0x80409DC4: return the value from the property getter at +0x0C.
+extern "C" MgmPropertyValue fn_80409DC4(MgmPropertyDescriptor* property, MgmPropertyHost* host, void* arg) {
+    return (host->*property->get)(arg);
 }
 
 // 0x80409DF8: call of the pointer-to-member at +0x18 of arg1 on obj = arg2 with (a, b)

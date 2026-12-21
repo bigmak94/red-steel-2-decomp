@@ -4,8 +4,10 @@
 
 class RVL_GameName {
 public:
-    static char* pszGetGameNandBannerComment();
+    static const char* pszGetGameName();
     static char* pszGetGameNandBannerTitle();
+    static char* pszGetGameNandBannerComment();
+    static void Init();
 };
 
 extern "C" {
@@ -28,15 +30,10 @@ long fn_80388FA4(long);
 }
 char* STD_strcat(char*, const char*);
 
-extern double lbl_80550DC0;
-extern double lbl_8054F058;
-extern char lbl_80446D70[];
-extern float lbl_8054F280;
-extern float lbl_8054F8A0;
-extern char lbl_80550DC8;
 extern char lbl_804A8028[0x48];
 extern long lbl_8054D7C8;
-extern char lbl_804A0ED0[0xA0];
+struct NcdTable { long h; long f4[6]; long f1C[6]; long f34[6]; long f4C[6]; };
+extern NcdTable lbl_804A0ED0;
 
 struct NandEntry {
     long status;                    // 0x00: last result (written by most helpers)
@@ -50,24 +47,20 @@ struct NandEntry {
     unsigned char f91;              // 0x91
 };
 
-// NONE OF THE BLOCK COUNTS BELOW ARE CONFIRMED BY A LINK: they compute ceil(size / 16384) (NAND block) and
-// ceil(size / 131072) (NAND sector).
-// NONMATCHING: 91.5% float subtract rounding (frsp) and operand order
-extern "C" long fn_8038B13C(void* unused, unsigned long n) {
-    union { unsigned long w[2]; double d; } u;
-    u.w[1] = n;
-    u.w[0] = 0x43300000;
-    float q = u.d - lbl_8054F058;
-    return (long)(float)ceil(q / lbl_8054F280);
+// NAND space is checked in 16 KiB blocks and 128 KiB units.
+static const long kBlockSize = 16384;
+static const long kBannerSize = 0xF0A0;
+
+static inline long blocksForBytes(unsigned long size) {
+    return (long)(float)ceil((float)size / kBlockSize);
 }
 
-// NONMATCHING: 91.5% float subtract rounding (frsp) and operand order
+extern "C" long fn_8038B13C(void* unused, unsigned long n) {
+    return blocksForBytes(n);
+}
+
 extern "C" long fn_8038B18C(void* unused, unsigned long n) {
-    union { unsigned long w[2]; double d; } u;
-    u.w[1] = n;
-    u.w[0] = 0x43300000;
-    float q = u.d - lbl_8054F058;
-    return (long)(float)ceil(q / lbl_8054F8A0);
+    return (long)(float)ceil((float)n / 131072.0f);
 }
 
 extern "C" long fn_8038B1DC(long* out, const char* path) {
@@ -80,65 +73,63 @@ extern "C" long fn_8038B1DC(long* out, const char* path) {
     return tmp != 0;
 }
 
-// NONMATCHING: 97.6% early-return branch layout (beq + b to epilogue)
-extern "C" void fn_8038B230(NandEntry* self, long a, long b) {
+extern "C" long fn_8038B230(NandEntry* self, long blocks, long entries) {
     char buf[0x80];
     unsigned long out;
     unsigned long tmp;
     long r;
-    sprintf(buf, lbl_80446D70, self->dir);
+    sprintf(buf, "%s/banner.bin", self->dir);
     r = fn_80388584(buf, &tmp);
     self->status = r;
-    if (r == 0) {
-        if (tmp != 0) {
-            long k = ((long)((long)(float)ceil(lbl_80550DC0) << 14)) / 16384;
-            b -= 1;
-            a -= k;
-        }
-        self->status = fn_803890A8(a, b, &out);
+    if (r != 0) {
+        return r;
     }
+    if (tmp != 0) {
+        // An existing banner already accounts for one directory entry and its storage.
+        long bannerBytes = blocksForBytes(kBannerSize) * kBlockSize;
+        entries--;
+        blocks -= bannerBytes / kBlockSize;
+    }
+    self->status = fn_803890A8(blocks, entries, &out);
+    return self->status;
 }
 
-// NONMATCHING: 92.1% stack slot order and loop layout
-extern "C" void fn_8038B2E8(long* out, unsigned long size) {
-    long st = 1;
+extern "C" long fn_8038B2E8(long* out, unsigned long size) {
     unsigned long o;
+    long st = 1;
     char buf[0x40];
-    union { unsigned long w[2]; double d; } u;
     long count = 0;
     char* base = lbl_804A8028;
     if (base[4] != 0) {
-        const char* p = base + 4;
         fn_80388454(buf);
+        const char* p = base + 4;
         char* s;
         while ((s = fn_8003C0BC(p, '/')) != 0) {
-            STD_strcat(buf, &lbl_80550DC8);
+            STD_strcat(buf, "/");
             fn_8003C26C(buf, p, (unsigned long)(s - p));
             long r = fn_803891EC(buf, &st);
             *out = r;
             if (r != 0) {
-                return;
+                return r;
             }
             if (st == 0) {
                 count++;
             }
             p = s + 1;
         }
-        STD_strcat(buf, &lbl_80550DC8);
+        STD_strcat(buf, "/");
         STD_strcat(buf, p);
         long r = fn_803891EC(buf, &st);
         *out = r;
         if (r != 0) {
-            return;
+            return r;
         }
         if (st == 0) {
             count++;
         }
     }
-    u.w[1] = size;
-    u.w[0] = 0x43300000;
-    float q = u.d - lbl_8054F058;
-    *out = fn_803890A8((long)(float)ceil(q / lbl_8054F280), count + 1, &o);
+    *out = fn_803890A8(blocksForBytes(size), count + 1, &o);
+    return *out;
 }
 
 extern "C" long fn_8038B43C(long* p) {
@@ -149,19 +140,19 @@ extern "C" void fn_8038B444(long* p, long v) {
     *p = v;
 }
 
-// NONMATCHING: 94.9% store to status placed after the compare
-extern "C" long fn_8038B44C(NandEntry* self) {
+extern "C" bool fn_8038B44C(NandEntry* self) {
     char buf[0x80];
     unsigned long tmp;
     memset(buf, 0, 0x80);
-    sprintf(buf, lbl_80446D70, self->dir);
+    sprintf(buf, "%s/banner.bin", self->dir);
     fn_80388584(buf, &tmp);
     if (tmp == 0) {
         char* comment = RVL_GameName::pszGetGameNandBannerComment();
         char* title = RVL_GameName::pszGetGameNandBannerTitle();
-        return (self->status = fn_80388460(self->p8c, title, comment, self->f68)) == 0;
+        self->status = fn_80388460(self->p8c, title, comment, self->f68);
+        return self->status == 0;
     }
-    return 1;
+    return true;
 }
 
 extern "C" long fn_8038B4E8() {
@@ -219,9 +210,8 @@ extern "C" void fn_8038B6D0(NandEntry* self, unsigned char v) {
     self->f88 = v;
 }
 
-// NONMATCHING: 97.5% address arithmetic order (base + index, then offset)
 extern "C" long fn_8038B6D8(void* unused, long i) {
-    return *(unsigned long*)(lbl_804A0ED0 + ((unsigned long)i << 2) + 0x34) != 0;
+    return lbl_804A0ED0.f34[i] != 0;
 }
 
 extern "C" void fn_8038B6F8(NandEntry* self, unsigned char v) {

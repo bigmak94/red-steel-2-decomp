@@ -152,9 +152,9 @@ extern "C" void* fn_803F862C(Keyed* self, unsigned long idx) {
     return self->vec.data[idx];
 }
 
-// NONMATCHING: 93.3% the compiler emits an extra nop between the entry branch and the loop body (the original has none);
-// six loop shapes (for/while/do, return element or pointer, break) all give the same 64-byte layout
 // 0x803F863C: first element of Keyed's vector whose key equals *key (or 0)
+#pragma push
+#pragma optimize_for_size on
 extern "C" void* fn_803F863C(Keyed* self, unsigned long* key) {
     void** end = self->vec.data + self->vec.count;
     for (void** p = self->vec.data; p != end; p++) {
@@ -163,6 +163,7 @@ extern "C" void* fn_803F863C(Keyed* self, unsigned long* key) {
     }
     return 0;
 }
+#pragma pop
 
 // 0x803F8678: push an item onto Keyed's vector
 extern "C" void fn_803F8678(Keyed* self, void* item) {
@@ -177,8 +178,9 @@ extern "C" void fn_803F8678(Keyed* self, void* item) {
     }
 }
 
-// NONMATCHING: 97.5% the loop head loads data and count in the other register order; count reset by register copy
 // 0x803F86E0: calls virtual slot 0x14 (arg 1) on every child, then empties Keyed's vector
+#pragma push
+#pragma opt_propagation off
 extern "C" void fn_803F86E0(Keyed* self) {
     void** p = self->vec.data;
     while (p != self->vec.data + self->vec.count) {
@@ -188,6 +190,7 @@ extern "C" void fn_803F86E0(Keyed* self) {
     unsigned long t = self->vec.count;
     self->vec.count = t - self->vec.count;
 }
+#pragma pop
 
 // 0x803F875C: 4-byte global
 extern "C" unsigned long fn_803F875C() {

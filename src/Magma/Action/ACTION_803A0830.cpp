@@ -1,3 +1,5 @@
+#pragma use_lmw_stmw off
+#pragma function_align 4
 // Magma pointer-vector container class (packet D0596, speed mode = default "magma" profile).
 // The owner class is polymorphic (vtable lbl_804980E0: slot 0 = class id, slot 3 = deleting dtor, slots 4/5 =
 // double dispatch, 7-10 = add/remove/swap/loop over children) and owns a pointer vector at +4.
@@ -50,7 +52,6 @@ extern char lbl_8053F710[];                                  // registry map of 
 extern void (*lbl_8054DA1C)(void*);                          // Magma delete hook (called through a pointer)
 extern unsigned long lbl_80550F38;                           // class id of the owner class
 
-// NONMATCHING: 95% prologue: the target saves r27-r31 with `bl _savegpr_27`, this build emits `stmw` (lmw flag of the magma profile)
 // 0x803A0830: deleting destructor of the owner (slot 3)
 extern "C" void* fn_803A0830(MgmPtrOwner* self, short del) {
     if (self) {
@@ -85,7 +86,6 @@ extern "C" void fn_803A09A8(MgmPtrOwner* self, MgmPtrOwner* other) { other->v57(
 extern "C" void fn_803A09C4() {}
 extern "C" void fn_803A09C8(MgmPtrOwner* self, MgmPtrOwner* other) { other->v58(self); }
 
-// NONMATCHING: 90.6% prologue: target `bl _savegpr_26` (5+ saved registers), this build emits `stmw r26`
 // 0x803A09E4: loop over children, call slot 16 on those with the flag set
 extern "C" long fn_803A09E4(MgmPtrOwner* self, void* a, void* b) {
     unsigned long n = self->arr.count;
@@ -132,23 +132,17 @@ extern "C" void fn_803A0B10(MgmPtrOwner* h, void* item) {
     }
 }
 
-// NONMATCHING: 94.3% register allocation of the two search loops (count reload order)
-// 0x803A0B74: swap the slots of a and b
+static inline long childIndex(MgmPtrOwner* h, void* target) {
+    unsigned char n = (unsigned char)h->arr.count;
+    for (unsigned char i = 0; i < n; i++) {
+        if (h->arr.data[i] == target) return i;
+    }
+    return -1;
+}
+
 extern "C" void fn_803A0B74(MgmPtrOwner* h, void* a, void* b) {
-    unsigned long cnt = h->arr.count;
-    long ia, ib;
-    unsigned char n = (unsigned char)cnt;
-    unsigned char i;
-    for (i = 0; i < n; i++) {
-        if (h->arr.data[i] == a) { ia = i; goto found_b; }
-    }
-    ia = -1;
-found_b:
-    for (i = 0; i < n; i++) {
-        if (h->arr.data[i] == b) { ib = i; goto found_c; }
-    }
-    ib = -1;
-found_c:
+    long ia = childIndex(h, a);
+    long ib = childIndex(h, b);
     h->arr.data[ia] = b;
     h->arr.data[ib] = a;
 }
@@ -167,29 +161,37 @@ extern "C" void** fn_803A0C58(MgmPtrVec* a, void** pos, unsigned char* flag) {
     return pos;
 }
 
-// NONMATCHING: 86.7% register allocation: target keeps item in r28 and pos in r29 (this build: item r31, pos r28, so old/cap/idx shift by one); prologue `_savegpr_27` vs `stmw` as 0830. Control flow and calls verified block by block (grow path: fn_803A11A0 x2, fn_803A1278, fn_803A0E7C; fast path: memmove with count+1)
-// 0x803A0CCC: insert *item at pos, returns the slot
+#pragma push
+#pragma opt_propagation off
+// NONMATCHING: 98.6% position and source pointer registers differ across the two insert paths.
 extern "C" void** fn_803A0CCC(MgmPtrVec* a, void** pos, void** item, unsigned char* flag) {
     if (a->count >= a->cap) {
         fn_803A11A0(a, 1);
     } else {
         void** end = a->data + a->count;
+        // If the source is inside the range being shifted, follow it to its new slot.
         if (pos <= item && item < end) item++;
         a->count = a->count + 1;
+        void** newEnd = end + 1;
         long n = end - pos;
-        memmove(end + 1 - n, pos, n * 4);
+        memmove(newEnd - n, pos, n * sizeof(void*));
         *pos = *item;
-        return pos;
+        goto done;
     }
-    void** old = a->data;
-    long oldcap = a->cap;
-    long idx = pos - old;
-    void* buf = fn_803A11A0(a, 1);
-    unsigned char f = 0;
-    fn_803A1278(a, buf, &f);
-    a->data[idx] = *item;
-    return fn_803A0E7C(a, old, idx, 1, oldcap);
+    {
+        void** old = a->data;
+        long oldcap = a->cap;
+        long idx = pos - old;
+        void* buf = fn_803A11A0(a, 1);
+        unsigned char f = 0;
+        fn_803A1278(a, buf, &f);
+        a->data[idx] = *item;
+        pos = fn_803A0E7C(a, old, idx, 1, oldcap);
+    }
+done:
+    return pos;
 }
+#pragma pop
 
 // 0x803A0DE0: destructor of the pointer vector (frees the storage, deletes self when del > 0)
 extern "C" void* fn_803A0DE0(MgmPtrVec* self, short del) {

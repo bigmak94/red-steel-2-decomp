@@ -22,7 +22,7 @@ struct F4 { float f0, f4, f8, fc; };               // two 2-float pairs (rect-li
 
 extern "C" {
 void* fn_80400B98(void*);                           // allocator path (static object)
-void fn_803E58C8(void*);
+void fn_803E58C8(void* registry, unsigned long id);
 void fn_803F0E08(void*, void*);
 void fn_8040085C(void*, long, long, long, const char*);
 void fn_804008CC(void*, long);
@@ -81,25 +81,27 @@ extern unsigned long lbl_80550FC0, lbl_80550FA8;
 // 0x803CF448: empty function
 extern "C" void fn_803CF448() {}
 
-// NONMATCHING: 95.6% the join copy of the object (mr r31) is placed differently
 // 0x803CF44C: acquire a 12-byte object from the static pool or the new hook; *out = object, refcount +1
+#pragma push
+#pragma opt_propagation off
 extern "C" void fn_803CF44C(void** out, Node8* src) {
     Node8* p;
     if (((unsigned char*)lbl_80543658)[8]) p = (Node8*)fn_80400B98(lbl_80543658);
     else p = (Node8*)lbl_8054DA18(12, 0);
-    Node8* o = 0;
     if (p) {
-        o = p;
+        Node8* obj = p;
         p->vt = lbl_80497488;
         *(long*)((char*)p + 4) = 0;
         p->vt = lbl_8049C9E0;
         p->vt = lbl_8049AEF0;
         p->n8 = src->n8;
-        if (p->n8) fn_803E58C8(lbl_8054ED70);
+        if (p->n8) fn_803E58C8(lbl_8054ED70, p->n8);
+        p = obj;
     }
-    *out = o;
-    if (o) *(long*)((char*)o + 4) = *(long*)((char*)o + 4) + 1;
+    *out = p;
+    if (p) *(long*)((char*)p + 4) = *(long*)((char*)p + 4) + 1;
 }
+#pragma pop
 
 // 0x803CF528: true if other->QueryInterface(lbl_80551140) has the same +8 value as this
 extern "C" bool fn_803CF528(Node8* self, Iface* other) {

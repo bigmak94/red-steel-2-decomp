@@ -184,22 +184,16 @@ extern "C" void fn_8040FEF8(void** out, Hnd* src) {
 }
 
 // 0x8040FFB0: float position from the object's slot 0x28 (fallback lbl_8054EEAC when it returns 0)
-// NONMATCHING: 94% branch layout of the null test (the original falls through to the fallback load)
 extern "C" void fn_8040FFB0(Hnd* self, Getter* g) {
     void* p = g->Get();
-    float v;
-    if (p) v = *(float*)p;
-    else v = lbl_8054EEAC;
+    float v = !p ? lbl_8054EEAC : *(float*)p;
     self->f30 = v;
 }
 
 // 0x80410004: short position from the object's slot 0x28 (fallback lbl_80551290 when it returns 0)
-// NONMATCHING: 94% branch layout of the null test (same as fn_8040FFB0)
 extern "C" void fn_80410004(Hnd* self, Getter* g) {
     void* p = g->Get();
-    long v;
-    if (p) v = *(long*)p;
-    else v = lbl_80551290;
+    long v = !p ? lbl_80551290 : *(long*)p;
     self->s34 = (short)v;
 }
 

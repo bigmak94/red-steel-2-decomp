@@ -43,7 +43,7 @@ void* fn_8039FB8C(MgmString*, const char*);
 void* fn_803FEDFC(void*, MgmString*);
 void fn_8038F8CC(MgmString*, long);
 void fn_803AAD70(void*, void*);
-void fn_803FF4BC(void*);
+void fn_803FF4BC(void* vec, unsigned long capacity);
 void* fn_803EA0CC(void);
 void fn_803E0F08(void*, void*);
 void* fn_803EABA4(void*, unsigned long);
@@ -75,15 +75,12 @@ extern "C" void fn_803FD5CC(Ifc* self, void* p) {
 }
 
 // 0x803FD630: float at p+0x18, shorts at p+0x1c / p+0x1e
-// NONMATCHING: 95.2% register allocation of the short/float stores
 extern "C" void fn_803FD630(Ifc* self, void* p) {
     float f;
     short s2, s1;
     self->v27(p);
     s1 = 0; s2 = 0;
-    RD(self)->v7(&f);
-    RD(self)->v3(&s1);
-    RD(self)->v3(&s2);
+    RD(self)->v7(&f)->v3(&s1)->v3(&s2);
     FLD(float, p, 0x18) = f;
     FLD(short, p, 0x1c) = s1;
     FLD(short, p, 0x1e) = s2;
@@ -137,13 +134,14 @@ extern "C" void fn_803FD8E0(Ifc* self, void* p) {
     FLD(short, p, 0x3e) = s10;
 }
 
+struct ReadFlags { bool a:1, b:1, c:1; };
+
 union FlagByte {
     unsigned char c;
     struct { unsigned char a:1, b:1, c:1, rest:5; } bits;
 };
 
 // 0x803FD9EC: word p+0x54, bytes p+0x58/0x59, four floats p+0x30..0x3c, flag bits in p+0x40, four words p+0x44..
-// NONMATCHING: 95.1% flag-byte read-modify-write and pointer loop register allocation
 extern "C" void fn_803FD9EC(Ifc* self, void* p) {
     long x;
     unsigned char b12, b11, b10, b9, b8;
@@ -151,8 +149,6 @@ extern "C" void fn_803FD9EC(Ifc* self, void* p) {
     long t;
     char* q;
     long i;
-    FlagByte fl;
-    unsigned char bt;
     self->v31(p);
     RD(self)->v2(&x)->v5(&b12)->v5(&b11);
     FLD(long, p, 0x54) = x;
@@ -164,20 +160,14 @@ extern "C" void fn_803FD9EC(Ifc* self, void* p) {
     FLD(float, p, 0x30) = f18;
     FLD(float, p, 0x34) = f14;
     RD(self)->v8(&b10)->v8(&b9)->v8(&b8);
-    bt = ((signed char)b10 == 1);
-    fl.c = FLD(unsigned char, p, 0x40);
-    fl.bits.a = bt;
-    FLD(unsigned char, p, 0x40) = fl.c;
-    bt = ((signed char)b9 == 1);
-    fl.bits.b = bt;
-    FLD(unsigned char, p, 0x40) = fl.c;
-    bt = ((signed char)b8 == 1);
-    fl.bits.c = bt;
-    FLD(unsigned char, p, 0x40) = fl.c;
-    q = (char*)p + 0x44;
+    ReadFlags* bits = (ReadFlags*)((char*)p + 0x40);
+    bits->a = ((signed char)b10 == 1);
+    bits->b = ((signed char)b9 == 1);
+    bits->c = ((signed char)b8 == 1);
+    q = (char*)p;
     for (i = 0; i < 4; i++) {
         RD(self)->v2(&t);
-        *(long*)q = t;
+        *(long*)(q + 0x44) = t;
         q += 4;
     }
 }
@@ -249,7 +239,6 @@ extern "C" void fn_803FDDA0(Ifc* self, void* p) {
 extern "C" long fn_803FDEBC(unsigned char a) { return fn_80402018(a); }
 
 // 0x803FDEC4: count-prefixed list: count at v4, element index at v6, element list append through fn_803AAD70
-// NONMATCHING: 99.7% compare operand order (cmplw)
 extern "C" void fn_803FDEC4(Ifc* self, void* p) {
     unsigned short n;
     unsigned char b;
@@ -259,8 +248,8 @@ extern "C" void fn_803FDEC4(Ifc* self, void* p) {
     RD(self)->v4(&n);
     if (n) {
         RD(self)->v6(&b);
-        FLD(long, p, 0x10) = fn_803FDFB0(FLD(unsigned char, self, b + 0x34));
-        if (n > FLD(unsigned long, p, 0xc)) fn_803FF4BC((char*)p + 4);
+        FLD(long, p, 0x10) = fn_803FDFB0(((unsigned char*)self + b)[0x34]);
+        if (n > FLD(unsigned long, p, 0xc)) fn_803FF4BC((char*)p + 4, n);
         for (i = 0; i < n; i++) {
             RD(self)->v2(&v);
             y = v;
@@ -314,7 +303,8 @@ extern "C" void fn_803FE140(Ifc* self, void* p) {
 }
 
 // 0x803FE1C0: builds a MgmString from the formatted id (lbl_8049E39C+1 = "%d"-style literal), looks it up, stores the result if non-null
-// NONMATCHING: 94.4% load of the format argument scheduled before the literal address
+#pragma push
+#pragma opt_propagation off
 extern "C" void fn_803FE1C0(Ifc* self, void* p) {
     MgmString s;
     void* r;
@@ -328,6 +318,7 @@ extern "C" void fn_803FE1C0(Ifc* self, void* p) {
     fn_8038F8CC(&s, 0);
     if (r) FLD(void*, p, 0x10) = r;
 }
+#pragma pop
 
 // 0x803FE250: for each of the n entries of the reader: take a handle from fn_803EA0CC, let it visit self, and register it with fn_803E0F08
 extern "C" void fn_803FE250(Ifc* self, void* arg) {
@@ -381,7 +372,6 @@ extern "C" void fn_803FE428(Ifc* self, void* p) {
 extern "C" void fn_803FE49C(Ifc* self, void* p) { self->v3(p); }
 
 // 0x803FE4AC: if a flag is set, look up the entry of the reader's index (byte table at +0x34) and visit it
-// NONMATCHING: 99.8% add operand order
 extern "C" void fn_803FE4AC(Ifc* self, void* p) {
     unsigned char b9, b8;
     unsigned long k;
@@ -390,7 +380,7 @@ extern "C" void fn_803FE4AC(Ifc* self, void* p) {
     RD(self)->v8(&b9);
     if ((signed char)b9 != 0) {
         RD(self)->v6(&b8);
-        k = fn_803FE57C(FLD(unsigned char, self, b8 + 0x34));
+        k = fn_803FE57C(((unsigned char*)self + b8)[0x34]);
         o = fn_803EABA4(fn_803EA0CC(), k);
         ((Ifc*)o)->v4(self);
         fn_803A00A8(p, o);

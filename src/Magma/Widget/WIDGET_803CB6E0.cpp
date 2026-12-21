@@ -252,8 +252,9 @@ extern "C" void fn_803CBCB8(MgmW* self, unsigned long idx, unsigned long p5, uns
     fn_803C9874(self, r31, p5, 1);
 }
 
-// NONMATCHING: 96.0% one extra nop before the loop body (the original has none)
 // 0x803CBD54: smallest scaled vector value above 'limit' (or 'limit' when none)
+#pragma push
+#pragma function_align 4
 extern "C" unsigned long fn_803CBD54(MgmW* self, unsigned long limit) {
     unsigned long best = limit;
     int found = 0;
@@ -272,6 +273,7 @@ extern "C" unsigned long fn_803CBD54(MgmW* self, unsigned long limit) {
     }
     return best;
 }
+#pragma pop
 
 // 0x803CBDB8: deleting-style destructor helper (operator delete when del > 0)
 extern "C" void* fn_803CBDB8(void* self, short del) {

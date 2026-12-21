@@ -377,7 +377,8 @@ extern "C" short fn_8040586C(unsigned char* self, short a4, short a5) {
 }
 
 // 0x804058C8: 1 + number of line-break markers (0x0a) in a zero-terminated run
-// NONMATCHING: 96.6% marker count loop: one extra nop from loop layout
+#pragma push
+#pragma optimize_for_size on
 extern "C" short fn_804058C8(unsigned char* self) {
     short n = 1;
     unsigned short* p;
@@ -390,6 +391,7 @@ extern "C" short fn_804058C8(unsigned char* self) {
     }
     return n;
 }
+#pragma pop
 
 // 0x8040593C: constructor of the class (base constructor, vtable store, field zeroed)
 extern "C" void* fn_8040593C(void* self) {

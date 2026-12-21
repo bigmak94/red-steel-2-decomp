@@ -3,6 +3,8 @@
 // fills the class descriptor and two static objects, a constructor with bit-fields and a pointer-to-member pair at
 // 0x0c and 0x18 (called through __ptmf_test / __ptmf_scall).
 
+#include "mgm_property_getter.h"
+
 struct ClassDesc {                                 // static class descriptor (0x15 bytes)
     const char* name; void* idptr; void* p8; void* pC;
     unsigned char b10, b11, b12, b13, b14;
@@ -223,12 +225,12 @@ extern "C" unsigned long fn_8041AF6C(Tmr* self) {
 // 0x8041AFD8: byte at 0x24
 extern "C" unsigned char fn_8041AFD8(Tmr* self) { return self->b24; }
 
-// 0x8041AFE0: calls the member pointer at 0x0c of self with this = x and the two arguments
-// NONMATCHING: 99.6% the call goes to the unnamed fn_802A61B4 in the original, the member-pointer call emits __ptmf_scall
 struct Callee;
 typedef void (Callee::*PMF2)(long, long);
-extern "C" void fn_8041AFE0(void* x, Tmr* self, long a, long b) {
-    (((Callee*)x)->*(*(PMF2*)self->pm0c))(a, b);
+
+// 0x8041AFE0: return the value from the property getter at +0x0C.
+extern "C" MgmPropertyValue fn_8041AFE0(MgmPropertyDescriptor* property, MgmPropertyHost* host, void* arg) {
+    return (host->*property->get)(arg);
 }
 
 // 0x8041B014: calls the member pointer at 0x18 of self with this = obj and the two arguments

@@ -2,9 +2,12 @@
 // Recursive sibling-chain search (unrolled by the inliner), class-id getters, QueryInterface-style casts,
 // member-pointer tests, a Magma class static initialiser with a memset loop.
 
+#include "mgm_property_getter.h"
+
 #define VSLOT(obj, off) ((*(void***)(obj))[(off) / 4])
 #define VCALLP(obj, off) (((void*(*)(void*))VSLOT(obj, off))(obj))   // virtual call returning an object pointer
 
+struct WidgetNode { virtual void* descriptor(); };
 struct Obj18 { void* vptr; void* p4; void* p8; void* pC; unsigned char b10, b11, b12, b13, b14; };
 extern Obj18 lbl_8053FB40;                        // static object (0x18 bytes), its own vtable
 extern unsigned long lbl_80550FC0, lbl_80550FA8;  // class ids
@@ -87,9 +90,8 @@ extern "C" void* fn_803A9A84(void* self, void* arg) {
 }
 
 // 0x803A9D64: test of one node (out of line in the original: not inlined into the search above)
-// NONMATCHING: 99% (the vtable load uses r4 instead of r12)
 extern "C" long fn_803A9D64(void* self, void* arg) {
-    return fn_8040132C(VCALLP(self, 0x8), arg);
+    return fn_8040132C(((WidgetNode*)self)->descriptor(), arg);
 }
 
 // 0x803A9DA4: class id getter
@@ -224,9 +226,9 @@ extern "C" unsigned long fn_803AA254(char* self) {
 // 0x803AA2C0: byte at +0x24
 extern "C" unsigned long fn_803AA2C0(void* self) { return ((unsigned char*)self)[0x24]; }
 
-// 0x803AA2C8 / 0x803AA2FC: call through the member-function pointer stored in self (at +0xc / +0x18) on a
-// 0x803AA2C8 NONMATCHING: 99% the original calls runtime thunk fn_802A61B4, the member-pointer call here uses __ptmf_scall
-class PMVClass { public: virtual void vf(); };
-typedef void (PMVClass::*PMFV)(long, long);
-extern "C" void fn_803AA2C8(PMVClass* a, char* self, long x, long y) { (a->*(*(PMFV*)(self + 0xc)))(x, y); }
+
+// 0x803AA2C8: return the value from the property getter at +0x0C.
+extern "C" MgmPropertyValue fn_803AA2C8(MgmPropertyDescriptor* property, MgmPropertyHost* host, void* arg) {
+    return (host->*property->get)(arg);
+}
 extern "C" void fn_803AA2FC(char* self, PMClass* a, long x, long y) { (a->*(*(PMF*)(self + 0x18)))(x, y); }

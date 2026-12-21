@@ -133,7 +133,8 @@ extern "C" void fn_803A5B7C() {
 }
 
 // 0x803A5BB8: create a 0x14-byte object, base constructor, then its vptr
-// NONMATCHING: 99.8% the null test uses a copy in r31 (cmpwi r31) where we test r3
+#pragma push
+#pragma optimization_level 2
 extern "C" void* fn_803A5BB8() {
     void* p = lbl_8054DA18(0x14, 0);
     if (p) {
@@ -142,9 +143,11 @@ extern "C" void* fn_803A5BB8() {
     }
     return p;
 }
+#pragma pop
 
 // 0x803A5C10: as above with vptr lbl_80498AE0
-// NONMATCHING: 99.8% the null test uses a copy in r31 (cmpwi r31) where we test r3
+#pragma push
+#pragma optimization_level 2
 extern "C" void* fn_803A5C10() {
     void* p = lbl_8054DA18(0x14, 0);
     if (p) {
@@ -153,6 +156,7 @@ extern "C" void* fn_803A5C10() {
     }
     return p;
 }
+#pragma pop
 
 // 0x803A5C68: append a {key, callback} node (key copied from a MgmString built from name)
 // (the in-capacity path is an inlined push_back: count++ then data[count - 1] = p through an index parameter)

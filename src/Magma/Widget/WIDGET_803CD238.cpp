@@ -49,8 +49,8 @@ struct PosSource {
 // created widget object: vtable words at +0, reference count at +4, position at +8
 struct Created { void* vptr; long ref; Vec2s pos; };
 
-// negation of a position through a temporary (the compiler keeps the word copy)
-static inline Vec2s neg(Vec2s v) { Vec2s r; r.x = -v.x; r.y = -v.y; return r; }
+// Position copies transfer both signed coordinates in one word.
+union PackedPosition { Vec2s value; unsigned long word; };
 
 // 0x803CD238: refresh: display->v3(); display->v5(x, y, 0.0f); fn_803C93AC(self); display->v4()
 extern "C" void fn_803CD238(MgmWidget* self) {
@@ -75,14 +75,17 @@ extern "C" void fn_803CD300(void* a, Target* b) { b->v24(a); }
 extern "C" void fn_803CD31C() {}
 
 // 0x803CD320: self refreshed by a double negation of the source position
-// NONMATCHING: 99.7% stack slot order of the two temporaries
 extern "C" void fn_803CD320(MgmWidget* self, MgmWidget* src) {
     fn_803C92AC(self);
-    Vec2s a; a.x = -src->pos.x; a.y = -src->pos.y;
-    Vec2s b = a;
-    Vec2s c; c.x = -b.x; c.y = -b.y;
-    Vec2s d = c;
-    self->pos.x = d.x; self->pos.y = d.y;
+    struct { PackedPosition restored, negated, result, copy; } tmp;
+    tmp.negated.value.x = -src->pos.x;
+    tmp.negated.value.y = -src->pos.y;
+    tmp.copy.word = tmp.negated.word;
+    tmp.restored.value.x = -tmp.copy.value.x;
+    tmp.restored.value.y = -tmp.copy.value.y;
+    tmp.result.word = tmp.restored.word;
+    self->pos.x = tmp.result.value.x;
+    self->pos.y = tmp.result.value.y;
 }
 
 // 0x803CD3B8: scalar deleting destructor without base (delete when del > 0)
@@ -99,7 +102,6 @@ extern "C" void* fn_803CD408() { return lbl_80542F00; }
 
 // 0x803CD414: factory: allocate a created object (pool or hook), copy the negated position, store it in *out,
 // bump its reference count and return it
-// NONMATCHING: 99.9% stack slot order of the negated temporary and its copy
 extern "C" Created* fn_803CD414(Created** out, MgmWidget* src) {
     Created* p;
     if (lbl_805403B0[8]) {
@@ -108,13 +110,16 @@ extern "C" Created* fn_803CD414(Created** out, MgmWidget* src) {
         p = (Created*)lbl_8054DA18(12, 0);
     }
     if (p) {
-        Vec2s a; a.x = -src->pos.x; a.y = -src->pos.y;
-        Vec2s b = a;
+        struct { PackedPosition negated, copy; } tmp;
+        tmp.negated.value.x = -src->pos.x;
+        tmp.negated.value.y = -src->pos.y;
+        tmp.copy.word = tmp.negated.word;
         p->vptr = lbl_80497488;
         p->ref = 0;
         p->vptr = lbl_8049C9E0;
         p->vptr = lbl_80499054;
-        p->pos.x = b.x; p->pos.y = b.y;
+        p->pos.x = tmp.copy.value.x;
+        p->pos.y = tmp.copy.value.y;
     }
     *out = p;
     if (p) p->ref = p->ref + 1;
@@ -122,16 +127,17 @@ extern "C" Created* fn_803CD414(Created** out, MgmWidget* src) {
 }
 
 // 0x803CD4FC: position = -(source position), where the source is obj->v8() (or the default value)
-// NONMATCHING: 96.3% stack slot order of the negated temporary and its copy
 extern "C" void fn_803CD4FC(MgmWidget* self, PosSource* obj) {
     const Vec2s* s = obj->v8();
     unsigned long w;
-    if (!s) w = lbl_8054EE74;
-    else w = *(unsigned long*)s;
+    w = !s ? lbl_8054EE74 : *(unsigned long*)s;
     Vec2s v = *(Vec2s*)&w;
-    Vec2s n; n.x = -v.x; n.y = -v.y;
-    Vec2s m = n;
-    self->pos.x = m.x; self->pos.y = m.y;
+    PackedPosition result, negated;
+    negated.value.x = -v.x;
+    negated.value.y = -v.y;
+    result.word = negated.word;
+    self->pos.x = result.value.x;
+    self->pos.y = result.value.y;
 }
 
 // 0x803CD588: scalar deleting destructor (base destructor, then pool removal or the delete hook)

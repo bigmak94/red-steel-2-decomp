@@ -209,10 +209,9 @@ extern "C" void fn_803D645C(void** out, W* a, Slots* it) {
 }
 
 // 0x803D6580: flag bit 0x40 = low bit of the byte behind a virtual call (slot 0x28), or the default byte
-// NONMATCHING: 94.6% branch sense of the null test (the target falls through to the default byte)
 extern "C" void fn_803D6580(W* self, Slots* it) {
     void* p = it->v8();
-    unsigned char b = p ? *(unsigned char*)p : lbl_8055128C;
+    unsigned char b = !p ? lbl_8055128C : *(unsigned char*)p;
     self->fb.a6 = b;
 }
 
@@ -251,12 +250,13 @@ extern "C" W* fn_803D66C4(W* self, short del) {
 }
 
 // 0x803D679C: deleting destructor (nested null checks around the base dtor)
-// NONMATCHING: 99.8% the inner null-check branches target a different block
 extern "C" void* fn_803D679C(void* self, short del) {
-    if (self) { if (self) { if (self) { if (self) { if (self) { if (self) { if (self) {
-        fn_804012E8(self, 0);
-    } } } } } } }
-    if (del > 0) fn_802A5A10(self);
+    if (self) {
+        // Each inlined base destructor checks its receiver.
+        if (self) if (self) if (self) if (self) if (self) if (self)
+            fn_804012E8(self, 0);
+        if (del > 0) fn_802A5A10(self);
+    }
     return self;
 }
 

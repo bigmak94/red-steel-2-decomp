@@ -50,16 +50,17 @@ extern "C" void* fn_803B7DF0(void* self) { return fn_803A763C((char*)self + 4); 
 extern "C" void* fn_803B7DF8(void* self) { return *(void**)(*(char**)((char*)self + 4) + 0x10); }
 
 // 0x803B7E04: iterator at its end (no tree, or node == tree + 4)
-// NONMATCHING: 99.1% compare operand order (cmplw r0,r4 in the target)
+#pragma push
+#pragma opt_propagation off
 extern "C" unsigned long fn_803B7E04(MIt* it) {
     unsigned long r = 1;
-    char* p = it->tree;
-    if (p != 0) {
-        p += 4;
-        if (p != (char*)it->node) r = 0;
+    if (it->tree) {
+        char* end = it->tree + 4;
+        if ((char*)it->node != end) r = 0;
     }
     return r;
 }
+#pragma pop
 
 // 0x803B7E30: copy the first word of src, then the base constructor fn_803B8948
 extern "C" void* fn_803B7E30(void* self, void** src) {
@@ -78,11 +79,11 @@ extern "C" void* fn_803B7E74(void* self) { return fn_803A763C((char*)self + 4); 
 extern "C" void fn_803B7E7C(void** dst, char* src) { *dst = *(void**)(*(char**)(src + 4) + 0x10); }
 
 // 0x803B7E8C: iterator at its end (same test as fn_803B7E04)
-// NONMATCHING: 97.3% register assignment (result in r4 in the target)
 extern "C" unsigned long fn_803B7E8C(MIt* it) {
     unsigned long r = 1;
-    if (it->tree != 0) {
-        char* end = it->tree + 4;
+    char* tree = it->tree;
+    if (tree != 0) {
+        char* end = tree + 4;
         if ((char*)it->node != end) r = 0;
     }
     return r;

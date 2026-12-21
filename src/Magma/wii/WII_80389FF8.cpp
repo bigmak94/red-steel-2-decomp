@@ -446,7 +446,8 @@ extern "C" void fn_8038AA64(void* s, void* p) {
     WL(s, 0x7c) = 0;
 }
 
-// NONMATCHING: 92% register allocation (target keeps 6 saved registers, row pointer in r26)
+#pragma push
+#pragma opt_propagation off
 extern "C" long fn_8038AC58(void* s, void* p) {
     unsigned long off;
     long n;
@@ -472,6 +473,7 @@ extern "C" long fn_8038AC58(void* s, void* p) {
     }
     return (long)WL(s, 0x50);
 }
+#pragma pop
 
 extern "C" unsigned long fn_8038ADD4(void* s) { return WL(s, 0x5c); }
 extern "C" unsigned long fn_8038ADDC(void* s) { return WL(s, 0x60); }

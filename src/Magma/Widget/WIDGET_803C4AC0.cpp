@@ -321,7 +321,6 @@ extern "C" unsigned long fn_803C540C(void* self) {
 // 0x803C5478: byte at +0x24
 extern "C" unsigned char fn_803C5478(void* self) { return *((unsigned char*)self + 0x24); }
 
-// NONMATCHING: 99.6% the original calls the unnamed alternate entry fn_802A61B4 of the ptmf thunk (we get __ptmf_scall4)
 // 0x803C5480: returns a struct (hidden result pointer = r3, passed through): (obj->*self->pmf_0xC)(d)
 extern "C" BigRet fn_803C5480(void* self, Pmf1Obj* obj, long d) {
     return (obj->*(*(PMF1R*)((char*)self + 0xC)))(d);

@@ -1,5 +1,7 @@
-// Magma handler TU at 0x8040652C (packet D0747), speed mode (default "magma" profile, no include).
+// Magma handler TU at 0x8040652C (packet D0747), speed mode (default "magma" profile, no mode include).
 // Member-pointer and vtable calls use raw slot offsets: slot word = offset / 4 (the vtable header words are included).
+
+#include "mgm_property_getter.h"
 
 #define W(p, o) (*(unsigned long*)((char*)(p) + (o)))
 #define P(p, o) (*(void**)((char*)(p) + (o)))
@@ -45,8 +47,9 @@ void* fn_80406CD0(void*, short);
 void* __ptmf_scall(void*, void*, void*, void*);
 }
 
-// NONMATCHING: 99.9% the sub-object null check is folded into the store address (stw 0(r3) instead of 8(r30))
 // 0x8040652C: deleting destructor of the class with vtable lbl_8049E768 (sub-object at +8)
+#pragma push
+#pragma opt_common_subs off
 extern "C" void* fn_8040652C(void* self, short del) {
     if (self) {
         P(self, 0) = lbl_8049E768;
@@ -63,6 +66,7 @@ extern "C" void* fn_8040652C(void* self, short del) {
     }
     return self;
 }
+#pragma pop
 
 // 0x804065F0: leaves the current state (+0xC), calls the state's virtual (slot 5, arg 1) on +0x10, then resets
 // vtable of a Magma handler state object: the call through word 5 (offset 0x14) is v3
@@ -221,8 +225,9 @@ struct HdlVirt2 {
     virtual void* v8();
 };
 
-// NONMATCHING: 99.4% load order of the two pair halves differs (register choice)
 // 0x8040683C: builds a pair (ret->+8, r31->+8) and passes it to fn_80407154(self+8, pair)
+#pragma push
+#pragma opt_propagation off
 extern "C" void fn_8040683C(char* self, void* arg) {
     void** pp = (void**)((HdlVirt2*)arg)->v8();
     if (!pp) pp = (void**)&lbl_80551280;
@@ -232,12 +237,14 @@ extern "C" void fn_8040683C(char* self, void* arg) {
     else r31 = 0;
     void* ret = ((HdlVirt2*)r31)->v8();
     struct Pair { unsigned long a; unsigned long b; } pr;
+    unsigned long b;
     unsigned long a = W(ret, 8);
-    unsigned long b = W(r31, 8);
+    b = W(r31, 8);
     pr.a = a;
     pr.b = b;
     fn_80407154(self + 8, &pr);
 }
+#pragma pop
 
 // 0x804068E8: deleting destructor (base call with arg 0, then delete when del > 0)
 extern "C" void* fn_804068E8(void* self, short del) {
@@ -400,13 +407,10 @@ extern "C" unsigned long fn_80406D44(void* self) {
 // 0x80406DB0: byte flag at +0x24
 extern "C" unsigned long fn_80406DB0(void* self) { return B(self, 0x24); }
 
-// NONMATCHING: 99.6% the original calls the helper fn_802A61B4 (the 4-byte pmf thunk), this build calls __ptmf_scall
-// 0x80406DB8: member-pointer call of the ptmf stored at +0xC of arg2, this = arg1, args (arg3, arg4)
-struct Cls0;
-typedef void* (Cls0::*PmfV0)(void*, void*);
-struct HolderV0 { char pad[0xc]; PmfV0 pmf; };
-extern "C" void* fn_80406DB8(void* self, void* obj, void* a, void* b) {
-    return (((Cls0*)self)->*((HolderV0*)obj)->pmf)(a, b);
+
+// 0x80406DB8: return the value from the property getter at +0x0C.
+extern "C" MgmPropertyValue fn_80406DB8(MgmPropertyDescriptor* property, MgmPropertyHost* host, void* arg) {
+    return (host->*property->get)(arg);
 }
 
 // 0x80406DEC: member-pointer call of the ptmf stored at +0x18 of arg1, this = arg2, args (arg3, arg4)

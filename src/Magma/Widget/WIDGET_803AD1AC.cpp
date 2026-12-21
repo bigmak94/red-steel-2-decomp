@@ -142,7 +142,8 @@ extern "C" void fn_803AD1F8(MgmPVec* v, long n, void** value) {
 }
 
 // 0x803AD458: allocate a pointer array of n elements (vec->data, vec->cap); size untouched
-// NONMATCHING: 98.2% argument order of the fprintf call (the original evaluates the message address first)
+#pragma push
+#pragma opt_propagation off
 extern "C" void fn_803AD458(MgmPVec* v, unsigned long n, unsigned char* flag) {
     if (n > 0x3FFFFFFF) {
         char* msg = lbl_80498FD0 + 0x39;
@@ -152,13 +153,12 @@ extern "C" void fn_803AD458(MgmPVec* v, unsigned long n, unsigned char* flag) {
     v->data = (void**)lbl_8054DA18(n * 4, *(long*)lbl_80544948);
     v->cap = n;
 }
+#pragma pop
 
 // 0x803AD4E0: static id
 extern "C" unsigned long fn_803AD4E0() { return lbl_80550FB8; }
 
 // 0x803AD4E8: constructor (base ctor, members, sub-object, virtual call on the handle)
-// NONMATCHING: 96.6% the original clears the two vector sizes as load + subf r0,r0,r0 + store; volatile reads
-// approximate it (the subtract itself is folded away)
 extern "C" W803* fn_803AD4E8(W803* self) {
     fn_8040593C(self);
     self->vptr = lbl_80499088;
@@ -177,8 +177,10 @@ extern "C" W803* fn_803AD4E8(W803* self) {
     self->s46 = 0x1E0;
     self->s48 = 0;
     self->s4a = 0;
-    { unsigned long t = *(volatile unsigned long*)&self->v10.size; self->v10.size = t - t; }
-    { unsigned long t = *(volatile unsigned long*)&self->v1c.size; self->v1c.size = t - t; }
+    long count10 = self->v10.size;
+    self->v10.size = count10 - self->v10.size;
+    long count1c = self->v1c.size;
+    self->v1c.size = count1c - self->v1c.size;
     self->p54 = 0;
     self->p58 = 0;
     void* o = fn_803EA0CC();
@@ -355,17 +357,20 @@ extern "C" void fn_803ADB34(W803* self, void** src) {
 extern "C" unsigned long fn_803ADC0C() { return lbl_805511E8; }
 
 // 0x803ADC14: find by id: the widget's own lookup first, else a scan of the +0x28 vector for an element with id at +8
-// NONMATCHING: 99.4% the scan end and the id are swapped between r4 and r5
 extern "C" void* fn_803ADC14(W803* self, void* key) {
     void* r = fn_803ADD7C(self, key);
     if (r) return r;
     unsigned long id;
     fn_80404504(&id, key);
-    void** end = self->v28.data + self->v28.size;
-    void** p = self->v28.data;
+    void** end;
+    unsigned long value;
+    void** p;
+    end = self->v28.data + self->v28.size;
+    p = self->v28.data;
+    value = id;
     while (p != end) {
         void* e = *p;
-        if (((unsigned long*)e)[2] == id) return e;
+        if (((unsigned long*)e)[2] == value) return e;
         p++;
     }
     return 0;

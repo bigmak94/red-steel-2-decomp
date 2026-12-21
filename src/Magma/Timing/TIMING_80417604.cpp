@@ -139,13 +139,12 @@ extern "C" void fn_804176F4(Obj* self, Ev* arg) {
 }
 
 // 0x80417744
-// NONMATCHING: 99.8% branch layout of the early exit (same instructions)
 extern "C" void fn_80417744(Obj* self, Ev* arg) {
     void* r = fn_803DE54C(arg);
     if (r) {
         fn_803D11B8(r, arg);
-        self->v36(arg);
     }
+    self->v36(arg);
 }
 
 // 0x804177A8
@@ -177,13 +176,12 @@ extern "C" void fn_80417848(Obj* self, void* arg) {
 extern "C" void fn_804178FC(Obj* self, char* arg) { fn_80417904(self, arg + 0xc); }
 
 // 0x80417904
-// NONMATCHING: 99.8% branch layout of the early exit (same instructions)
 extern "C" void fn_80417904(Obj* self, void* arg) {
     if (fn_803AA9CC(arg)) {
         void* tmp;
         fn_803AA9FC((void**)&tmp, arg, 0);
-        if (fn_803AADF0(arg, *(void**)((char*)self + 8)) == 0) ++*(int*)((char*)self + 4);
     }
+    if (fn_803AADF0(arg, *(void**)((char*)self + 8)) == 0) ++*(int*)((char*)self + 4);
 }
 
 // 0x80417978: constructor-like: base init, vptr, flag byte at +0x10, returns self
@@ -206,12 +204,11 @@ extern "C" void fn_80418434(Obj* self, void* arg);
 extern "C" void fn_80417A20(Obj* self, void* arg) { fn_80418434(self, arg); }
 
 // 0x80417A24
-// NONMATCHING: 99.8% branch layout of the early exit (same instructions)
 extern "C" void fn_80417A24(Obj* self, Obj* arg) {
     if (((unsigned char*)self)[0x10]) {
         arg->v15();
-        fn_804194A0(self, arg);
     }
+    fn_804194A0(self, arg);
 }
 
 // 0x80417A84: base constructor (vptr + three zero words)

@@ -2,6 +2,8 @@
 // Class kit of one widget class (class-id getters, QueryInterface chains, deleting destructors, a registrar
 // destructor, member-pointer call wrappers) and the TU static initialiser at 0x803D83C8.
 
+#include "mgm_property_getter.h"
+
 struct ClassDesc { const char* name; void* idptr; void* p8; void* pC; unsigned char b10, b11, b12, b13, b14; };
 
 // member-table entry of the 0x28-byte objects in lbl_80543D18: vptr, two words, two member pointers (12 bytes each), flag
@@ -233,13 +235,12 @@ extern "C" unsigned long fn_803D87A8(void* self) {
 // 0x803D8814: byte member at offset 0x24
 extern "C" unsigned char fn_803D8814(void* self) { return *((unsigned char*)self + 0x24); }
 
-// 0x803D881C / 0x803D8850: member-pointer call wrappers. The original loads the member pointer address into r12 and
-// calls the runtime's pointer-to-member stub (fn_802A61B4 / __ptmf_scall); the C++ form below is the closest expression.
 struct MgmPmfHost;
 typedef void (MgmPmfHost::*MgmPmf3)(void*, void*);
-// NONMATCHING: 99.6% same shape as fn_803BA748 (pmf at holder+0xc, the original calls the stub fn_802A61B4, this build __ptmf_scall)
-extern "C" void fn_803D881C(MgmPmfHost* host, char* holder, void* a, void* b) {
-    (host->*(*(MgmPmf3*)(holder + 0xc)))(a, b);
+
+// 0x803D881C: return the value from the property getter at +0x0C.
+extern "C" MgmPropertyValue fn_803D881C(MgmPropertyDescriptor* property, MgmPropertyHost* host, void* arg) {
+    return (host->*property->get)(arg);
 }
 // 0x803D8850: pmf at obj+0x18 called on host with (a, b); same form as fn_803BA77C
 extern "C" void fn_803D8850(char* obj, MgmPmfHost* host, void* a, void* b) {

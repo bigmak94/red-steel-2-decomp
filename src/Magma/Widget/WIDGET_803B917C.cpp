@@ -246,9 +246,9 @@ extern "C" void fn_803B9F0C(MgmTreeNode** it) {
 }
 
 // 0x803B9F60: copy the tree `src` into `dst`: a temporary tree receives the root copy and the two sides, then it is
-// swapped with dst and destroyed (the old contents of dst). The colour test is an `int` compared with > 0: that keeps
-// the (x & 1) != 0 normalisation (neg/or/srwi) of the original; the original tests it with beq, ours with ble.
-// NONMATCHING: 99.9% one branch opcode (ble instead of beq on the 0/1 colour value); logic verified
+// swapped with dst and destroyed (the old contents of dst).
+#pragma push
+#pragma opt_propagation off
 extern "C" void fn_803B9F60(MgmTree2* dst, MgmTree2* src) {
     if (src->root != 0) {
         MgmNodeGuard guard(&dst->root, (MgmTreeNode*)lbl_8054DA18(0x14, lbl_80544948[0]));
@@ -267,8 +267,8 @@ extern "C" void fn_803B9F60(MgmTree2* dst, MgmTree2* src) {
         n->right = 0;
         n->left = 0;
         n->parent = (unsigned long)&t.root | (n->parent & 1);
-        int red = (src->root->parent & 1) != 0;
-        if (red > 0) n->parent |= 1;
+        long red = (src->root->parent & 1) != 0;
+        if (red) n->parent |= 1;
         else n->parent &= ~1ul;
         MgmTreeNode* node = guard.release();
         t.root = node;
@@ -280,9 +280,11 @@ extern "C" void fn_803B9F60(MgmTree2* dst, MgmTree2* src) {
         fn_803B80BC(&t, -1);
     }
 }
+#pragma pop
 
 // 0x803BA0E0: copy the subtree of `src` on one side (which != 0: left child, else right child) under `parent`
-// NONMATCHING: 100.0% one branch opcode (ble instead of beq on the 0/1 colour value, see fn_803B9F60); logic verified
+#pragma push
+#pragma opt_propagation off
 extern "C" void fn_803BA0E0(MgmTree2* t, MgmTreeNode* parent, MgmTreeNode* src, bool which) {
     MgmNodeGuard guard(&t->root, (MgmTreeNode*)lbl_8054DA18(0x14, lbl_80544948[0]));
     MgmTreeNode* n = guard.p;
@@ -308,13 +310,14 @@ extern "C" void fn_803BA0E0(MgmTree2* t, MgmTreeNode* parent, MgmTreeNode* src, 
         parent = node;
         src = src->right;
     }
-    int red = (src->parent & 1) != 0;
-    if (red > 0) parent->parent |= 1;
+    long red = (src->parent & 1) != 0;
+    if (red) parent->parent |= 1;
     else parent->parent &= ~1ul;
     t->count = t->count + 1;
     if (src->right != 0) fn_803BA0E0(t, parent, src, 0);
     if (src->left != 0) fn_803BA0E0(t, parent, src, 1);
 }
+#pragma pop
 
 // 0x803BA288: swap two trees (header fields and the root's parent link, which points back at the header)
 extern "C" void fn_803BA288(MgmTree2* a, MgmTree2* b) {
@@ -466,13 +469,12 @@ extern "C" unsigned char fn_803BA740(void* self) { return *((unsigned char*)self
 
 // 0x803BA748 / 0x803BA77C: property accessors: call the pointer-to-member stored in the descriptor (getter at +0xc, setter
 // at +0x18) on `host`. A member function that returns a struct by value takes the hidden return pointer in r3 and `this`
-// in r4: the runtime then uses the second stub fn_802A61B4 (it adjusts r4) instead of __ptmf_scall (which adjusts r3).
+// in r4: the runtime then uses the second stub __ptmf_scall4 (it adjusts r4) instead of __ptmf_scall (which adjusts r3).
 struct MgmPmfHost;
 struct MgmRet12 { unsigned long w0, w1, w2; };
 typedef MgmRet12 (MgmPmfHost::*MgmPmfGet)(void*);
 typedef void (MgmPmfHost::*MgmPmf3)(void*, void*);
 // 0x803BA748: getter call: returns the 12-byte result of (host->*get)(x) in the caller's buffer
-// EQUIVALENT: the compiler calls its runtime stub __ptmf_scall4 for this form; the DOL names that stub fn_802A61B4
 extern "C" MgmRet12 fn_803BA748(char* obj, MgmPmfHost* host, void* x) {
     return (host->*(*(MgmPmfGet*)(obj + 0xc)))(x);
 }

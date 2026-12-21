@@ -36,7 +36,6 @@ extern "C" void fn_803A943C(Entry* dst, const Entry* src) {
 
 // 0x803A9450: resolve an id pair. *outA = the entry (p itself if p->id matches, else the manager's lookup),
 // *outB = the result of fn_803AE11C for the second id. Returns 0/1 (see the asm: stored *outB is a boolean value).
-// NONMATCHING: 96.4% register/store order of the id copy (the original copies the id after the *outA test)
 extern "C" long fn_803A9450(Entry* self, void** outA, void** outB, Entry* p) {
     *outA = 0;
     *outB = 0;
@@ -50,8 +49,11 @@ extern "C" long fn_803A9450(Entry* self, void** outA, void** outB, Entry* p) {
     }
     if (*outA == 0) return 0;
     if (self->id == 0) return 1;
-    unsigned long key2 = self->id;
-    void* r = *outA ? fn_803AE11C(*outA, &key2) : 0;
+    void* r;
+    if (*outA) {
+        unsigned long key2 = self->id;
+        r = fn_803AE11C(*outA, &key2);
+    } else r = 0;
     *outB = r;
     return r != 0;
 }

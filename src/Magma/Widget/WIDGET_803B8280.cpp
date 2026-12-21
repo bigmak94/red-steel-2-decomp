@@ -27,7 +27,7 @@ MgmNode* fn_803B88A4(MgmTree* t, unsigned long* key, MgmNode** out, unsigned cha
 MgmNode* fn_803B9180(MgmTree* t, MgmNode* y, unsigned char a, unsigned char b, MgmPair* p);
 MgmNode* fn_803B9C24(MgmTree* t, MgmNode* y, unsigned char a, unsigned char b, MgmPair* p);
 void fn_803B9D4C(MgmTree* t);
-void fn_803B9D98(MgmTree* t);
+MgmTree* fn_803B9D98(MgmTree* t, MgmTree* other);
 void fn_803B917C(void* self);                                           // empty (blr), next packet
 void fn_803B9158(void* p);
 void fn_803B915C(void* self);
@@ -58,8 +58,9 @@ extern "C" void fn_803B82FC(MgmNode** out, MgmTree* t, unsigned long* key) {
     else *out = it;
 }
 
-// NONMATCHING: 92.3% branch layout (target loops with blt to the right-hand step, one extra nop)
 // 0x803B837C: lower_bound(key) in the subtree n (res = the default result)
+#pragma push
+#pragma optimize_for_size on
 extern "C" MgmNode* fn_803B837C(MgmTree* t, unsigned long* key, MgmNode* n, MgmNode* res) {
     while (n) {
         if (n->key >= *key) {
@@ -71,6 +72,7 @@ extern "C" MgmNode* fn_803B837C(MgmTree* t, unsigned long* key, MgmNode* n, MgmN
     }
     return res;
 }
+#pragma pop
 
 // 0x803B83B0: (*h)[key] = value, creating the map (0x0C bytes) if needed
 extern "C" void fn_803B83B0(MgmTree** h, unsigned long* key, long value) {
@@ -83,20 +85,19 @@ extern "C" void fn_803B83B0(MgmTree** h, unsigned long* key, long value) {
     p->value = (void*)value;
 }
 
-// NONMATCHING: 96.9% register/branch layout of the found path
 // 0x803B843C: operator[] (inserts the key with value lbl_8054D8DC when missing); returns the pair
 extern "C" MgmPair* fn_803B843C(MgmTree* t, unsigned long* key) {
     MgmNode* x;
     unsigned char a, b;
     MgmNode* y = fn_803B84CC(t, key, &x, &a, &b);
-    if (x != 0) {
-        MgmPair* pr = (MgmPair*)((char*)x + 0xC);
-        if (pr->key >= *key) return pr;
+    MgmPair* result;
+    if (!x || (result = (MgmPair*)((char*)x + 0xC))->key < *key) {
+        MgmPair p;
+        p.key = *key;
+        p.value = (void*)lbl_8054D8DC;
+        result = (MgmPair*)((char*)fn_803B9180(t, y, a, b, &p) + 0xC);
     }
-    MgmPair p;
-    p.key = *key;
-    p.value = (void*)lbl_8054D8DC;
-    return (MgmPair*)((char*)fn_803B9180(t, y, a, b, &p) + 0xC);
+    return result;
 }
 
 // 0x803B84CC: insertion point for key: returns the parent y (or end), *out = last node with key <= node key,
@@ -178,20 +179,19 @@ extern "C" long fn_803B85DC(MgmTree** h, unsigned char* typ, long base, long* ou
     return 0;
 }
 
-// NONMATCHING: 99.8% one branch placement
-// 0x803B868C: (re)allocate or release the map in *h depending on the flag
-extern "C" void** fn_803B868C(void** h, long* flag) {
+// 0x803B868C: copy the source map or release the destination when the source is null
+extern "C" void** fn_803B868C(void** h, MgmTree** source) {
     MgmTree* t = (MgmTree*)*h;
-    if (t != 0 && *flag == 0) {
+    if (t != 0 && *source == 0) {
         fn_803B7D5C(h);
-    } else if (t == 0 && *flag != 0) {
+    } else if (t == 0 && *source != 0) {
         MgmTree* n = (MgmTree*)lbl_8054DA18(0x10, 0);
         if (n) fn_803B8750(n);
         *h = n;
     } else if (t != 0) {
         fn_803B9D4C(t);
     }
-    if (*flag != 0) fn_803B9D98((MgmTree*)*h);
+    if (*source != 0) fn_803B9D98((MgmTree*)*h, *source);
     return h;
 }
 
@@ -221,21 +221,24 @@ extern "C" void fn_803B8750(MgmTree* t) {
     t->hdr12 = (MgmNode*)&t->root;
 }
 
-// NONMATCHING: 95.0% register/branch layout of the found path (same as 0x803B843C)
 // 0x803B8814: operator[] with value 0 (inserted when missing); returns the pair
+#pragma push
+#pragma opt_propagation off
 extern "C" MgmPair* fn_803B8814(MgmTree* t, unsigned long* key) {
     MgmNode* x;
     unsigned char a, b;
     MgmNode* y = fn_803B88A4(t, key, &x, &a, &b);
-    if (x != 0) {
-        MgmPair* pr = (MgmPair*)((char*)x + 0xC);
-        if (pr->key >= *key) return pr;
+    MgmPair* result;
+    if (!x || (result = (MgmPair*)((char*)x + 0xC))->key < *key) {
+        void* value = 0;
+        MgmPair p;
+        p.key = *key;
+        p.value = value;
+        result = (MgmPair*)((char*)fn_803B9C24(t, y, a, b, &p) + 0xC);
     }
-    MgmPair p;
-    p.key = *key;
-    p.value = (void*)0;
-    return (MgmPair*)((char*)fn_803B9C24(t, y, a, b, &p) + 0xC);
+    return result;
 }
+#pragma pop
 
 // 0x803B88A4: same search as 0x803B84CC (second instance)
 extern "C" MgmNode* fn_803B88A4(MgmTree* t, unsigned long* key, MgmNode** out, unsigned char* a, unsigned char* b) {

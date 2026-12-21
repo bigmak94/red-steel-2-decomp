@@ -3,6 +3,8 @@
 // wide-string helper set (SSO string: word0 bit 31 = heap flag, inline data at +2, heap length at +4 and pointer
 // at +8), the table-driven member-pointer helpers, a 16-bit memmove, and the TU's static initialiser.
 
+#include "mgm_property_getter.h"
+
 struct T3 { unsigned long a, b, c; };
 struct Ent { void* vp; unsigned long f4; unsigned long f8; T3 t1; T3 t2; unsigned char c; unsigned char pad[3]; };
 struct Obj0 { void* vp; void* p4; unsigned long z8; void* p0c; unsigned char b10, b11, b12, b13, b14; };
@@ -15,7 +17,8 @@ void fn_804012E8(void* self, long del);           // registrar base destructor
 void fn_804008CC(void* self, long del);           // base-class destructor
 void fn_8040085C(void*, long, long, long, long);  // array / pool constructor
 void fn_8039A828(void* self, unsigned long n);    // string reserve
-void fn_8039A9F0(void* self, long a, long b, const unsigned short* first, const unsigned short* last, unsigned char* tag);
+struct Tag { Tag() {} };
+void fn_8039A9F0(void* self, long a, long b, const unsigned short* first, const unsigned short* last, Tag tag);
 void fn_803F0E08(void* obj, void* entry);
 void* __register_global_object(void* obj, void* dtor, void* chain);
 void fn_803B2FB8(void*);                          // dtor of the registrar object (another packet)
@@ -50,14 +53,11 @@ extern "C" void fn_803B3118() {}
 
 extern "C" unsigned long fn_803B3284(const unsigned short* s);
 // 0x803B311C: assigns a wide string (length by scan) to a 12-byte string object, returns self
-// NONMATCHING: 97% the original reads an uninitialised stack byte (lbz 0x8(r1) copied to 0xc); the compiler drops that read
 extern "C" unsigned long* fn_803B311C(unsigned long* self, const unsigned short* p) {
     self[0] = 0; self[1] = 0; self[2] = 0;
     unsigned long n = fn_803B3284(p);
     fn_8039A828(self, n);
-    unsigned char tag;
-    unsigned char tag2 = tag;
-    fn_8039A9F0(self, 0, 0, p, p + n, &tag2);
+    fn_8039A9F0(self, 0, 0, p, p + n, Tag());
     return self;
 }
 
@@ -102,24 +102,26 @@ extern "C" void* fn_803B326C(char* self, long flag) {
 }
 
 // 0x803B3284: length of a zero-terminated wide string
-// NONMATCHING: 90% the original's loop has no stray nop after the entry branch
+#pragma push
+#pragma optimize_for_size on
 extern "C" unsigned long fn_803B3284(const unsigned short* s) {
     unsigned long n;
     for (n = 0; *s != lbl_8054D8AC; n++) s++;
     return n;
 }
+#pragma pop
 
 // 0x803B32AC: assigns a wide string range (length by scan) with the tag byte
-// NONMATCHING: 90% the original reads an uninitialised stack byte (lbz 0x8(r1) copied to 0xc); the compiler drops that read
+#pragma push
+#pragma function_align 4
 extern "C" void fn_803B32AC(void* self, long a, long b, const unsigned short* s) {
     unsigned long n = fn_803B3284(s);
-    unsigned char tag;
-    unsigned char tag2 = tag;
-    fn_8039A9F0(self, a, b, s, s + n, &tag2);
+    fn_8039A9F0(self, a, b, s, s + n, Tag());
 }
+#pragma pop
+
 
 // 0x803B3304: assigns the content of a wide string object (inline or heap representation)
-// NONMATCHING: 95% the original reads an uninitialised stack byte (lbz 0x8(r1) copied to 0xc); the compiler drops that read
 extern "C" void fn_803B3304(void* self, long a, long b, unsigned char* s) {
     const unsigned short* begin;
     unsigned long count;
@@ -130,9 +132,7 @@ extern "C" void fn_803B3304(void* self, long a, long b, unsigned char* s) {
         begin = *(const unsigned short**)(s + 8);
         count = *(unsigned long*)(s + 4);
     }
-    unsigned char tag;
-    unsigned char tag2 = tag;
-    fn_8039A9F0(self, a, b, begin, begin + count, &tag2);
+    fn_8039A9F0(self, a, b, begin, begin + count, Tag());
 }
 
 // 0x803B3364: 16-bit memmove (forward when dst < src, else backward)
@@ -300,13 +300,13 @@ extern "C" long fn_803B3B9C(char* self) {
 // 0x803B3C08: byte at +0x24
 extern "C" unsigned long fn_803B3C08(void* self) { return ((unsigned char*)self)[0x24]; }
 
-// 0x803B3C10 / 0x803B3C44: calls through the member-function pointers stored in the holder object
-// NONMATCHING: 99% the original calls the runtime thunk fn_802A61B4 for fn_803B3C10 (the call here uses __ptmf_scall)
-class PMVClass { public: virtual void vf(); };
-typedef void (PMVClass::*PMFV)(long, long);
 class PMClass;
 typedef void (PMClass::*PMF)(long, long);
-extern "C" void fn_803B3C10(PMVClass* a, char* self, long x, long y) { (a->*(*(PMFV*)(self + 0xc)))(x, y); }
+
+// 0x803B3C10: return the value from the property getter at +0x0C.
+extern "C" MgmPropertyValue fn_803B3C10(MgmPropertyDescriptor* property, MgmPropertyHost* host, void* arg) {
+    return (host->*property->get)(arg);
+}
 extern "C" void fn_803B3C44(char* self, PMClass* a, long x, long y) { (a->*(*(PMF*)(self + 0x18)))(x, y); }
 
 // 0x803B3C7C: class id value

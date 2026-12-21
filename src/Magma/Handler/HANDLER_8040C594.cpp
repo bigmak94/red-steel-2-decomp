@@ -1,7 +1,9 @@
-// Magma "Handler" TU, packet D0756 (speed mode = default "magma" profile, no include).
+// Magma "Handler" TU, packet D0756 (speed mode = default "magma" profile, no mode include).
 // 0x8040C594-0x8040CFEC: node offset helpers (shorts at 0x24/0x26/0x28/0x2a), a 12-byte ref-counted record builder
 // (vptr, refcount, x, y), QueryInterface-style tables, a ptmf-test flags function, a ptmf-call thunk pair,
 // a static initialiser (0x8040CB2C) and the deleting destructor of the 0x78-byte handler block (0x8040CECC).
+
+#include "mgm_property_getter.h"
 
 struct Pt { short x, y; };                          // 2D point / offset pair (x at 0, y at 2)
 
@@ -102,14 +104,18 @@ extern "C" void fn_8040C5F4(Obj* self, Pt* pos) {
     fn_8040D110(self, pos);
 }
 
-// NONMATCHING: 95% register assignment of b/bf (original keeps b in r29, bf in r30) and the _savegpr_27 prologue (we emit stmw)
 // 0x8040C620: per-field blend of two child nodes; each field 0x24/0x26/0x28/0x2a is taken from
 // child A, or blended (fn_8040A0D4) when child B has its bit set; the outer flag bit of arg skips a field
+#pragma push
+#pragma use_lmw_stmw off
 extern "C" void fn_8040C620(Obj* self, Obj* arg) {
     fn_8040D374(self);
-    Obj* a = (Obj*)arg->w8;
-    Obj* b = (Obj*)arg->wC;
-    unsigned long bf = b->w8;
+    Obj* a;
+    unsigned long bf;
+    Obj* b;
+    a = (Obj*)arg->w8;
+    b = (Obj*)arg->wC;
+    bf = b->w8;
     short av, bv;
     short v;
     if (~arg->w10 & 0x100) {
@@ -137,6 +143,7 @@ extern "C" void fn_8040C620(Obj* self, Obj* arg) {
         self->s2a = v;
     }
 }
+#pragma pop
 
 // 0x8040C764: tail call of virtual slot 31 on b with a
 extern "C" void* fn_8040C764(void* a, Virt* b) { return b->v31(a); }
@@ -156,15 +163,18 @@ extern "C" void* fn_8040C7E0() { return lbl_8054B678; }
 // 0x8040C7EC: the same address (second copy)
 extern "C" void* fn_8040C7EC() { return lbl_8054B678; }
 
-// NONMATCHING: 92% the record is built on the stack in a different order (copy placed before the constructor stores, register choice)
+static inline Pt makePoint(short x, short y) {
+    Pt v = { x, y };
+    return v;
+}
+
 // 0x8040C7F8: create a 12-byte record from the node offsets (x = s24, y = s28) and store it in *out
 extern "C" void fn_8040C7F8(void** out, Obj* src) {
     Rec* r;
     if (lbl_805403B0[8]) r = (Rec*)fn_80400B98();
     else r = (Rec*)lbl_8054DA18(12, 0);
-    Pt t = {src->s24, src->s28};
-    Pt u = t;
     if (r) {
+        Pt u = makePoint(src->s24, src->s28);
         r->vptr = lbl_80497488;
         r->refs = 0;
         r->vptr = lbl_8049C9E0;
@@ -176,15 +186,13 @@ extern "C" void fn_8040C7F8(void** out, Obj* src) {
     if (r) r->refs = r->refs + 1;
 }
 
-// NONMATCHING: 93% same record builder as fn_8040C7F8: register choice around the constructor stores
 // 0x8040C8D0: the same record with the differences of the second pair (x = s26 - s24, y = s2a - s28)
 extern "C" void fn_8040C8D0(void** out, Obj* src) {
     Rec* r;
     if (lbl_805403B0[8]) r = (Rec*)fn_80400B98();
     else r = (Rec*)lbl_8054DA18(12, 0);
-    Pt t = {(short)(src->s26 - src->s24), (short)(src->s2a - src->s28)};
-    Pt u = t;
     if (r) {
+        Pt u = makePoint((short)(src->s26 - src->s24), (short)(src->s2a - src->s28));
         r->vptr = lbl_80497488;
         r->refs = 0;
         r->vptr = lbl_8049C9E0;
@@ -196,20 +204,19 @@ extern "C" void fn_8040C8D0(void** out, Obj* src) {
     if (r) r->refs = r->refs + 1;
 }
 
-// NONMATCHING: 95% the default-point select is a conditional in the original (register/branch layout)
 // 0x8040C9C0: add the point returned by arg's slot 8 (or the default point) to the node's point 0x24
 extern "C" void fn_8040C9C0(Obj* self, Virt* arg) {
     void* p = arg->v8();
-    fn_803C1CC0(&self->s24, p ? p : (void*)&lbl_8054EE74);
+    fn_803C1CC0(&self->s24, !p ? (void*)&lbl_8054EE74 : p);
 }
 
-// NONMATCHING: 91% the null test on the virtual result is ordered differently (register allocation)
 // 0x8040CA14: node pair 0x26/0x2a = node pair 0x24/0x28 + the point from arg's slot 8 (or the default point)
 extern "C" void fn_8040CA14(Obj* self, Virt* arg) {
     Pt* p = (Pt*)arg->v8();
     if (!p) p = &lbl_8054EE74;
+    short y = p->y;
     self->s26 = (short)(self->s24 + p->x);
-    self->s2a = (short)(self->s28 + p->y);
+    self->s2a = (short)(self->s28 + y);
 }
 
 // 0x8040CA84 / 0x8040CA90: address of the class descriptor (two copies)
@@ -347,12 +354,12 @@ extern "C" unsigned long fn_8040CF40(Obj* self) {
 // 0x8040CFAC: returns the byte at +0x24
 extern "C" unsigned char fn_8040CFAC(void* self) { return *((unsigned char*)self + 0x24); }
 
-// NONMATCHING: 99.6% the ptmf call is one instruction off (register of the ptmf address)
-// 0x8040CFB4: call the member function pointer at obj+0xC with this = a and (b, c)
 struct PtmfHost;
 typedef void (PtmfHost::*PtmfVV)(void*, void*);
-extern "C" void fn_8040CFB4(void* a, char* obj, void* b, void* c) {
-    (((PtmfHost*)a)->*(*(PtmfVV*)(obj + 0xc)))(b, c);
+
+// 0x8040CFB4: return the value from the property getter at +0x0C.
+extern "C" MgmPropertyValue fn_8040CFB4(MgmPropertyDescriptor* property, MgmPropertyHost* host, void* arg) {
+    return (host->*property->get)(arg);
 }
 
 // 0x8040CFE8: call the member function pointer at obj+0x18 with this = a and (b, c)

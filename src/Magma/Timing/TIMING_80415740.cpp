@@ -87,7 +87,8 @@ void fn_80415DE8(Buf* d, long n, Elem16* val, unsigned char* flag);
 extern "C" void fn_80415740(unsigned long* dst, unsigned long* src) { *dst = *src; }
 
 // 0x8041574C: first element (16 bytes) of v whose first word equals *key, else the end pointer
-// NONMATCHING: 93% the loop is laid out with an extra nop (the end pointer is kept in another register)
+#pragma push
+#pragma optimize_for_size on
 extern "C" Elem16* fn_8041574C(Buf* v, unsigned long* key) {
     Elem16* end = v->data + v->size;
     for (Elem16* p = v->data; p != end; p++) {
@@ -95,6 +96,7 @@ extern "C" Elem16* fn_8041574C(Buf* v, unsigned long* key) {
     }
     return end;
 }
+#pragma pop
 
 // 0x80415788: calls virtual 4 of every object of the table with self
 // The original saves five registers with `bl _savegpr_27`; the magma profile emits stmw/lmw for that, so the
@@ -198,43 +200,49 @@ extern "C" void fn_80415A6C(Buf* v, long n, unsigned char* flag) {
 }
 
 // 0x80415B78: insert n copies of *val at the end (reallocates; the old buffer is destroyed through the temporary)
-// NONMATCHING: 93% register allocation of cap/need and the order of the string argument in the error path
-static const unsigned long& ulmax(const unsigned long& a, const unsigned long& b) { return (a < b) ? b : a; }
+static inline const unsigned long& ulmax(const unsigned long& a, const unsigned long& b) { return (a < b) ? b : a; }
+
+#pragma push
+#pragma opt_propagation off
 extern "C" void fn_80415B78(Buf* v, long n, Elem16* val) {
     Buf t;
+    unsigned long need, b, a, newcap;
+    struct Flag { unsigned char value; char pad[3]; } f1, f2, f3;
     t.data = 0;
     t.size = 0;
     t.cap = 0;
     t.owner = &v->cap;
     t.off = 0;
     unsigned long cap = v->cap;
-    unsigned long need = v->size + n - cap;
+    need = v->size + n - cap;
     if (need > 0x0FFFFFFFul - cap) {
-        fprintf(__files + 0xa0, lbl_8049FB98);
+        const char* message = lbl_8049FB98;
+        fprintf(__files + 0xa0, message);
         abort();
     }
-    unsigned long newcap;
     if (cap < 0x05555555ul) {
-        unsigned long g = 3 * (cap + 1) / 5;
-        newcap = cap + ulmax(g, need);
+        a = 3 * (cap + 1) / 5;
+        newcap = cap + ulmax(a, need);
     } else if (cap < 0x0AAAAAAAul) {
-        unsigned long g = (cap + 1) >> 1;
-        newcap = cap + ulmax(g, need);
+        b = (cap + 1) >> 1;
+        newcap = cap + ulmax(b, need);
     } else {
         newcap = 0x0FFFFFFFul;
     }
-    unsigned char f1 = 0;
-    fn_80416058(&t, newcap, &f1);
+    f1.value = 0;
+    fn_80416058(&t, newcap, &f1.value);
     t.off = v->size;
-    unsigned char f2 = 0;
-    fn_80415DE8(&t, n, val, &f2);
-    unsigned char f3 = 0;
-    fn_80415D48(&t, v->data, v->data + v->size, &f3);
+    f2.value = 0;
+    fn_80415DE8(&t, n, val, &f2.value);
+    Elem16* end = v->data + v->size;
+    f3.value = 0;
+    fn_80415D48(&t, v->data, end, &f3.value);
     unsigned long tc = v->cap; v->cap = t.cap; t.cap = tc;
     Elem16* td = v->data; v->data = t.data; t.data = td;
     unsigned long ts = v->size; v->size = t.size; t.size = ts;
     fn_80415F7C(&t, -1);
 }
+#pragma pop
 
 // 0x80415D48: copies [first, last) backwards to the front of the temporary (before its off offset)
 extern "C" void fn_80415D48(Buf* d, Elem16* first, Elem16* last, unsigned char* flag) {

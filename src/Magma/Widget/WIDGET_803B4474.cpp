@@ -1,3 +1,4 @@
+#pragma use_lmw_stmw off
 // Magma widget class kit and state machine (packet D0636, speed mode = default "magma" profile).
 // Object layout (MgmWidget): vptr 0x00, 0x28/0x2C interface pointers, 0x68 u32, 0x70 byte flag, 0x74 u32.
 // Vtable lbl_804996E0 (class kit of the widget class): virtual slot i is called at offset 8 + 4*i.
@@ -69,7 +70,7 @@ struct MgmRes {                                     // result of the p2C lookup
 extern "C" {
 void fn_803B3C84(void* self);                       // base constructor
 void fn_803B3CE4(void* self);                       // base method (tail-called by fn_803B44C0)
-void fn_803B3FCC(void* self);
+long fn_803B3FCC(void* self, long start, long count, long flags);
 void fn_803C7FE8(void* self);
 void fn_803C7FF0(void* self);
 void fn_803C7FF8(void* self);
@@ -107,7 +108,6 @@ extern "C" void fn_803B44E0() {}
 extern "C" void fn_803B44E4(void* a, Iface* b) { b->v15(a); }
 
 // 0x803B4500: loop over the state table, then the two pending checks
-// NONMATCHING: 95.9% prologue/epilogue: original uses _savegpr_27/_restgpr_27, magma profile (use_lmw_stmw on) emits stmw/lmw; body matches
 extern "C" long fn_803B4500(MgmWidget* self, Iface* a, MgmCtx* ctx, MgmRec* rec) {
     fn_803C7FE8(self);
     long i = 0;
@@ -136,7 +136,6 @@ extern "C" long fn_803B4500(MgmWidget* self, Iface* a, MgmCtx* ctx, MgmRec* rec)
 }
 
 // 0x803B4638: like fn_803B4500 for the other pair of states
-// NONMATCHING: 95.1% same prologue/epilogue difference as fn_803B4500 (body matches)
 extern "C" long fn_803B4638(MgmWidget* self, Iface* a, MgmCtx* ctx, MgmRec* rec) {
     fn_803C7FF0(self);
     long r31 = fn_803B4A70(self, 4, ctx);
@@ -166,16 +165,16 @@ extern "C" long fn_803B473C(void* self, Iface* a, MgmCtx* ctx) {
     return 0;
 }
 
-// 0x803B47B4: a->v19(&b8, 0) and, if the record is not flagged, a->v26(&b8) == 0 sets flag 0x04
-// NONMATCHING: 100.0% the two byte locals sit at 0x9/0x8 instead of 0xc/0x8 (stack slot allocation)
+// Pass each virtual call its own copy of the input byte.
 extern "C" long fn_803B47B4(void* self, Iface* a, MgmCtx* ctx, MgmRec* rec) {
     fn_803C8000(self);
     if (ctx->w0 & 1) {
-        unsigned char sp1 = ctx->b8;
-        a->v19(&sp1, 0);
+        struct Input { unsigned char value; } first, second;
+        first.value = ctx->b8;
+        a->v19(&first.value, 0);
         if (!rec->flags12.f80) {
-            unsigned char sp2 = ctx->b8;
-            if (a->v26(&sp2) == 0) rec->flags12.f04 = 1;
+            second.value = ctx->b8;
+            if (a->v26(&second.value) == 0) rec->flags12.f04 = 1;
         }
         return 1;
     }
@@ -205,30 +204,26 @@ extern "C" void fn_803B4940(MgmWidget* self, Iface* a) { fn_803B4950(self, a, 0)
 extern "C" void fn_803B4948(MgmWidget* self, Iface* a) { fn_803B4950(self, a, 1); }
 
 // 0x803B4950: looks up a sub-object through p2C, then copies its state into self
-// NONMATCHING: 92.7% saved pointers r30/r31 swapped (register allocation) plus the prologue difference of fn_803B4500
 extern "C" void fn_803B4950(MgmWidget* self, Iface* a, long flag) {
-    MgmRes* r30;
-    if (self->p2C != 0) r30 = (MgmRes*)self->p2C->v1(lbl_80551100);
-    else r30 = 0;
-    if (r30 != 0) {
-        void* r31 = self->p28->v8();
-        void* r4 = a->v28();
-        fn_803CBCB8(r30, r4, flag, r31);
-        self->u68 = r30->w44;
-        self->u74 = fn_803CBD54(r30, r30->w44);
-        self->b70 = r30->b4c;
+    MgmRes* res;
+    if (self->p2C != 0) res = (MgmRes*)self->p2C->v1(lbl_80551100);
+    else res = 0;
+    if (res != 0) {
+        fn_803CBCB8(res, a->v28(), flag, self->p28->v8());
+        self->u68 = res->w44;
+        self->u74 = fn_803CBD54(res, res->w44);
+        self->b70 = res->b4c;
     }
 }
 
-// 0x803B4A1C: clears the pending flag when the range [u68, u68+n) reaches u74, then fn_803B3FCC
-// NONMATCHING: 99.3% the end value is kept in r4 instead of r7 (register choice)
-extern "C" long fn_803B4A1C(MgmWidget* self, void* unused, unsigned long n) {
+// 0x803B4A1C: clears the pending flag when the range [u68, u68+count) reaches u74, then fn_803B3FCC
+extern "C" long fn_803B4A1C(MgmWidget* self, long start, long count, long flags) {
     if (self->b70 != 0) {
         unsigned long end = self->u74;
         if (self->u68 < end) {
-            if (n + self->u68 >= end) self->b70 = 0;
+            if (count + self->u68 >= end) self->b70 = 0;
         }
     }
-    fn_803B3FCC(self);
+    fn_803B3FCC(self, start, count, flags);
     return 1;
 }

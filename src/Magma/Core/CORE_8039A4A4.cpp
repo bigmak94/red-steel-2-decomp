@@ -22,9 +22,7 @@ struct Rep {
 static inline const unsigned long& __min_ref(const unsigned long& a, const unsigned long& b) {
     return (b < a) ? b : a;
 }
-struct Tag {
-    unsigned char c;
-};
+struct Tag { Tag() {} };
 
 extern "C" void fn_802A5A10(void* p);
 extern "C" void* fn_80400B98(void* pool);
@@ -61,6 +59,11 @@ extern "C" void fn_8039A55C(Rep* self, unsigned long res);
 extern "C" void fn_8039A828(Rep* self, unsigned long res);
 // NONMATCHING: 85.6% in-place branch register allocation; tag temporaries
 extern "C" Rep* fn_8039A9F0(Rep* self, unsigned long pos, unsigned long n1, const unsigned short* j1, const unsigned short* j2, Tag tag);
+
+static inline Rep* AppendRange(Rep* self, unsigned long pos, char* first, char* last) {
+    return fn_80393778(self, pos, 0, first, last, Tag());
+}
+
 extern "C" void fn_8039A7A4(Rep* s);
 extern "C" Rep* fn_8039A7C4(Rep* self, int del);
 extern "C" unsigned long fn_8039B060(const Rep* s);
@@ -79,7 +82,6 @@ extern "C" int fn_8039A4B8(const Rep* s, const Rep* v) {
     return s->w2 == (void*)v->w0;
 }
 
-// NONMATCHING: 99.9% register allocation of the copy
 extern "C" Rep* fn_8039A4D0(Rep* self, const Rep* src) {
     unsigned long w0 = src->w0;
     if (!(w0 >> 31)) {
@@ -89,8 +91,7 @@ extern "C" Rep* fn_8039A4D0(Rep* self, const Rep* src) {
     } else {
         fn_803933D8(self);
         fn_8039A55C(self, src->w1);
-        Tag tag;
-        fn_80393778(self, 0, 0, (const char*)src->w2, (const char*)src->w2 + src->w1, tag);
+        fn_80393778(self, 0, 0, (const char*)src->w2, (const char*)src->w2 + src->w1, Tag());
     }
     return self;
 }
@@ -162,24 +163,25 @@ extern "C" void fn_8039A6DC(const Rep* s, char** data, unsigned long* size) {
 }
 #pragma scheduling on
 
-// NONMATCHING: 96.2% stack slot placement of the operands
+#pragma push
+#pragma opt_common_subs off
 extern "C" Rep* fn_8039AEE8(Rep* self, const Rep* a, const Rep* b) {
     fn_803933D8(self);
-    unsigned long sa;
+    unsigned long sa, sb;
     char* da;
     fn_8039A6DC(a, &da, &sa);
-    unsigned long sb;
     char* db;
     fn_8039A6DC(b, &db, &sb);
     fn_8039A55C(self, sa + sb);
-    unsigned long sa2 = sa;
-    char* db2 = db;
-    unsigned long sb2 = sb;
-    Tag t1;
-    fn_80393778(self, 0, 0, da, da + sa2, t1);
-    Tag t2;
-    return fn_80393778(self, sa2, 0, db2, db2 + sb2, t2);
+    char* db2;
+    unsigned long sb2;
+    unsigned long sa2;
+    sb2 = sb;
+    db2 = db;
+    self = AppendRange(self, 0, da, da + (sa2 = sa));
+    return AppendRange(self, sa2, db2, db2 + sb2);
 }
+#pragma pop
 
 // NONMATCHING: 88.7% min() temporaries and stack slot placement
 extern "C" int fn_8039ADDC(const Rep* a, const Rep* b) {
@@ -232,7 +234,6 @@ extern "C" unsigned long fn_8039B080(const Rep* s) {
 }
 
 // ---- 16-bit (wchar_t) ----
-// NONMATCHING: 99.9% register allocation of the copy
 extern "C" Rep* fn_8039A714(Rep* self, const Rep* src) {
     unsigned long w0 = src->w0;
     if (!(w0 >> 31)) {
@@ -242,8 +243,7 @@ extern "C" Rep* fn_8039A714(Rep* self, const Rep* src) {
     } else {
         fn_8039A7A4(self);
         fn_8039A828(self, src->w1);
-        Tag tag;
-        fn_8039A9F0(self, 0, 0, (const unsigned short*)src->w2, (const unsigned short*)src->w2 + src->w1, tag);
+        fn_8039A9F0(self, 0, 0, (const unsigned short*)src->w2, (const unsigned short*)src->w2 + src->w1, Tag());
     }
     return self;
 }

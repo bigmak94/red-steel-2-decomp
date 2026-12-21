@@ -87,7 +87,8 @@ extern "C" void* fn_803EC728(void* x, VtIface* y) { return y->v48(x); }
 extern "C" void fn_803EC744() {}
 
 // 0x803EC748: copies five bytes of the input record into the object (the first is the byte sum)
-// NONMATCHING: 99.1% the two byte loads are scheduled in the other order (same registers)
+#pragma push
+#pragma scheduling on
 extern "C" void fn_803EC748(void* self, unsigned long x, unsigned char* p) {
     FontRec* r = (FontRec*)self;
     unsigned char p3 = p[3];
@@ -98,6 +99,7 @@ extern "C" void fn_803EC748(void* self, unsigned long x, unsigned char* p) {
     r->d = p2;
     r->e = p3;
 }
+#pragma pop
 
 // 0x803EC77C / 0x803EC7B4: QueryInterface by class id (this or 0)
 extern "C" void* fn_803EC77C(void* self, unsigned long id) {

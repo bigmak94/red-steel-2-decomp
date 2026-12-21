@@ -86,8 +86,9 @@ extern "C" void* fn_803AA40C(Holder* self, void* key) {
     return 0;
 }
 
-// NONMATCHING: 93.3% loop layout: the original keeps the element pointer in r3 with an extra branch-target shape
 // 0x803AA4A8: first element whose +8 word equals *key, or 0
+#pragma push
+#pragma optimize_for_size on
 extern "C" void* fn_803AA4A8(Holder* self, unsigned long* key) {
     void** end = self->vec.data + self->vec.size;
     void** p = self->vec.data;
@@ -97,6 +98,7 @@ extern "C" void* fn_803AA4A8(Holder* self, unsigned long* key) {
     }
     return 0;
 }
+#pragma pop
 
 // 0x803AA4E4: first element whose visitor (slot 5) accepts the tagged argument of sub->k3()
 extern "C" void* fn_803AA4E4(Holder* self, VT* visitor) {
@@ -112,13 +114,13 @@ extern "C" void* fn_803AA4E4(Holder* self, VT* visitor) {
     return 0;
 }
 
-extern "C" void* fn_803AA6B8(Holder* self, short del);
+extern "C" void* fn_803AA6B8(PtrVec* self, short del);
 
 // 0x803AA5A4: deleting destructor (sub-object, vector, base, delete hook)
 extern "C" void* fn_803AA5A4(Holder* self, short del) {
     if (self) {
         if ((char*)self + 0x10) { if ((char*)self + 0x10) { if ((char*)self + 0x10) { if ((char*)self + 0x10) {
-            fn_803AA6B8((Holder*)((char*)self + 0x10), 0);
+            fn_803AA6B8((PtrVec*)((char*)self + 0x10), 0);
         } } } }
         if (&self->vec) { if (&self->vec) { if (&self->vec) { if (&self->vec) { if (&self->vec) {
             fn_803A0DE0(&self->vec, 0);
@@ -146,14 +148,13 @@ extern "C" void* fn_803AA68C(void* self, unsigned long id) {
     return 0;
 }
 
-// NONMATCHING: 94.8% the original reads self->+4 and stores 0 computed by subf (x - x) that the compiler folds here
 // 0x803AA6B8: deleting-style destructor of the element (owned pointer +0, delete hook)
-extern "C" void* fn_803AA6B8(Holder* self, short del) {
+extern "C" void* fn_803AA6B8(PtrVec* self, short del) {
     if (self) {
-        if (self->hdr) {
-            unsigned long z = (unsigned long)self->vec.data;
-        self->vec.data = (void**)(z - z);
-            lbl_8054DA1C(self->hdr);
+        if (self->data) {
+            long count = self->size;
+            self->size = count - self->size;
+            lbl_8054DA1C(self->data);
         }
         if (del > 0) fn_802A5A10(self);
     }

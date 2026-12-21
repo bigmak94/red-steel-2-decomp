@@ -4,7 +4,7 @@
 // Leaf: flags at +6. Command: type word + pointer (type 2 = leaf, 3 = branch, 4 = extra word, 0 = end).
 struct EdgeAnimCommand {
     unsigned long type;
-    void* ptr;
+    const void* ptr;
 };
 struct EdgeAnimBlendBranch {
     unsigned char pad0[2];
@@ -22,103 +22,85 @@ struct EdgeAnimBlendLeaf {
 extern "C" void edgeAnimProcessCommandList(void* ctx, EdgeAnimCommand* cmds, unsigned long a6, unsigned long a7,
                                            unsigned long a8, unsigned long a9, unsigned long a10, unsigned long zero);
 
-// NONMATCHING: 88.1% register allocation and branch layout of the record stores; logic verified against the asm
+template <class T>
+static inline void appendCommand(EdgeAnimCommand*& cursor, unsigned long type, const T* record) {
+    cursor->type = type;
+    cursor->ptr = record;
+    cursor++;
+    if (static_cast<const T*>(cursor[-1].ptr)->flags & 1) {
+        cursor->type = 4;
+        cursor++;
+    }
+}
+
+// Keep the first leaf index and the command type in separate registers.
+#pragma push
+#pragma opt_propagation off
+// Visit both children before emitting the branch command.
 EdgeAnimCommand* _edgeAnimRecursiveProcessBlendTree(
     EdgeAnimCommand* cur, EdgeAnimCommand* end, unsigned int idx, const EdgeAnimBlendBranch* branches,
     const EdgeAnimBlendLeaf* leaves) {
-    EdgeAnimCommand* out = cur;
     const EdgeAnimBlendBranch* br = branches + (idx & 0xFFFFBFFFu);
     if (cur >= end) return cur;
     unsigned short h1 = br->a;
     if (h1 & 0x4000) {
-        out = _edgeAnimRecursiveProcessBlendTree(cur, end, h1 & 0xFFFFBFFFu, branches, leaves);
+        cur = _edgeAnimRecursiveProcessBlendTree(cur, end, h1 & 0xFFFFBFFFu, branches, leaves);
     } else if (h1 & 0x8000) {
         const EdgeAnimBlendLeaf* lf = leaves + (h1 & 0x7FFFu);
-        out->type = 2;
-        out->ptr = (void*)lf;
-        out++;
-        if (lf->flags & 1) {
-            out->type = 4;
-            out++;
-        }
+        appendCommand(cur, 2, lf);
     }
-    if (out >= end) return out;
+    if (cur >= end) return cur;
     unsigned short h2 = br->b;
     if (h2 & 0x4000) {
-        out = _edgeAnimRecursiveProcessBlendTree(out, end, h2 & 0xFFFFBFFFu, branches, leaves);
+        cur = _edgeAnimRecursiveProcessBlendTree(cur, end, h2 & 0xFFFFBFFFu, branches, leaves);
     } else if (h2 & 0x8000) {
         const EdgeAnimBlendLeaf* lf = leaves + (h2 & 0x7FFFu);
-        out->type = 2;
-        out->ptr = (void*)lf;
-        out++;
-        if (lf->flags & 1) {
-            out->type = 4;
-            out++;
-        }
+        appendCommand(cur, 2, lf);
     }
-    if (out >= end) return out;
-    out->type = 3;
-    out->ptr = (void*)br;
-    out++;
-    if (br->flags & 1) {
-        out->type = 4;
-        out++;
-    }
-    return out;
+    if (cur >= end) return cur;
+    appendCommand(cur, 3, br);
+    return cur;
 }
+#pragma pop
 
-// NONMATCHING: 92.6% stack buffer is __alloca (MWCC builtin, sized (2n+2) commands like the original); leaf
-// record store order and the constant register differ (scheduling)
 extern "C" void edgeAnimProcessBlendTree(void* ctx, unsigned long root, const EdgeAnimBlendBranch* branches,
                                          unsigned long nBranches, const EdgeAnimBlendLeaf* leaves,
                                          unsigned long nLeaves, unsigned long a6, unsigned long a7,
                                          unsigned long a8, unsigned long a9, unsigned long a10) {
     unsigned long count = nLeaves + nBranches;
     unsigned long n = count * 2 + 2;
-    EdgeAnimCommand* buf = (EdgeAnimCommand*)__alloca(n * 8);
+    EdgeAnimCommand* buf = (EdgeAnimCommand*)__alloca(n * sizeof(EdgeAnimCommand));
     EdgeAnimCommand* end = buf + n;
     EdgeAnimCommand* cur = buf;
     unsigned short idx = (unsigned short)(root & 0x3FFF);
     if (root & 0x4000) {
         cur = _edgeAnimRecursiveProcessBlendTree(buf, end, idx, branches, leaves);
     } else if (root & 0x8000) {
-        cur->type = 2;
         const EdgeAnimBlendLeaf* lf = leaves + idx;
-        cur->ptr = (void*)lf;
-        cur++;
-        if (lf->flags & 1) {
-            cur->type = 4;
-            cur++;
-        }
+        appendCommand(cur, 2, lf);
     }
     if (cur < end) cur->type = 0;
     edgeAnimProcessCommandList(ctx, buf, a6, a7, a8, a9, a10, 0);
 }
 
 extern float lbl_8054D098[8];
-extern float lbl_805514A0;
-extern float lbl_805514A4;
-extern float lbl_805514A8;
-extern float lbl_805514AC;
-extern float lbl_805514B0;
 
-// NONMATCHING: 91.9% load/store order and base register (same instructions)
+// Keep one base register for all eight stores in this static initializer.
+#pragma push
+#pragma opt_propagation off
+#pragma peephole off
 extern "C" void fn_80421F14(void) {
     float* p = lbl_8054D098;
-    float v0 = lbl_805514A0;
-    float v1 = lbl_805514A4;
-    float v4 = lbl_805514B0;
-    float v2 = lbl_805514A8;
-    float v3 = lbl_805514AC;
-    p[0] = v0;
-    p[1] = v1;
-    p[2] = v2;
-    p[3] = v3;
-    p[4] = v4;
-    p[5] = v4;
-    p[6] = v1;
-    p[7] = v1;
+    p[0] = 0.0f;
+    p[1] = 1.0f;
+    p[2] = 2.0f;
+    p[3] = 0.99f;
+    p[4] = 0.5f;
+    p[5] = 0.5f;
+    p[6] = 1.0f;
+    p[7] = 1.0f;
 }
+#pragma pop
 
 // NONMATCHING: 0.0% paired-single codegen (original uses ps_madd/ps_sel and rsqrte/ps_res estimates; the C
 // version compiles to ~2x the size). Logic verified: the slerp branch matches a reference slerp to ~6e-8 over 20000

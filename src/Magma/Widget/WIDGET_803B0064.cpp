@@ -1,7 +1,9 @@
-// Magma widget group, packet D0631 (0x803B0064-0x803B08E4), speed mode (default "magma" profile, no include).
+// Magma widget group, packet D0631 (0x803B0064-0x803B08E4), speed mode (default "magma" profile, no mode include).
 // Class-id/descriptor getters, a refcounted 12-byte object factory (pool or hook allocation), registrar and
 // deleting-destructor shapes, pmf dispatch and the static initialiser of the TU (class descriptor, a 0x1E3-byte
 // object with a 0x3A-word zero loop, a 3-entry 0x28-byte table, three registrars).
+
+#include "mgm_property_getter.h"
 #pragma use_lmw_stmw off
 
 // Vtable view: slot k is the word at byte offset 8 + 4k (CodeWarrior vtables have two header words).
@@ -148,10 +150,9 @@ extern "C" void* fn_803B0308(void* self, short del) {
 extern "C" void* fn_803B036C() { return &lbl_80540418; }
 extern "C" void* fn_803B0378() { return &lbl_80540418; }
 
-// NONMATCHING: 99.6% the original calls fn_802A61B4 (__ptmf_scall4 for the 4-byte pmf at +0xC); this build calls __ptmf_scall
-// 0x803B0878: calls the pmf stored at holder+0xC on self with (a, b)
-extern "C" void fn_803B0878(PMF_Target* self, void* holder, long a, long b) {
-    (self->*(*(PMF*)((char*)holder + 0xC)))(a, b);
+// 0x803B0878: return the value from the property getter at +0x0C.
+extern "C" MgmPropertyValue fn_803B0878(MgmPropertyDescriptor* property, MgmPropertyHost* host, void* arg) {
+    return (host->*property->get)(arg);
 }
 
 static inline void copy_tri_split(Tri* d, const Tri* s) {
@@ -278,15 +279,11 @@ extern "C" void* fn_803B0790(void* self, short del) {
 // 0x803B07FC: word at +4
 extern "C" unsigned long fn_803B07FC(void* self) { return *(unsigned long*)((char*)self + 4); }
 
-// NONMATCHING: 92.6% the original loads the word at +8 after the +0xC mask; speed mode keeps the load first in every form tried
 // 0x803B0804: word at +8 | 0x10 if the pmf at +0x18 is set | 0x08 if the pmf at +0xC is set
 extern "C" unsigned long fn_803B0804(void* self) {
-    long m1 = (__ptmf_test((char*)self + 0x18) != 0 ? -1 : 0) & 0x10;
-    long t2 = (__ptmf_test((char*)self + 0xC) != 0 ? -1 : 0);
-    long m2 = t2 & 0x08;
-    long m = m2 | m1;
-    unsigned long w = *(unsigned long*)((char*)self + 8);
-    return w | m;
+    unsigned long m1 = (unsigned long)(-(__ptmf_test((char*)self + 0x18) != 0)) & 0x10;
+    unsigned long m2 = (unsigned long)(-(__ptmf_test((char*)self + 0xC) != 0)) & 0x08;
+    return *(unsigned long*)((char*)self + 8) | (m2 | m1);
 }
 
 // 0x803B0870: byte at +0x24

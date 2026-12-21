@@ -51,9 +51,10 @@ extern "C" void fn_803D6A88(void* self, long idx) {
     fn_803D69A8(self, idx, &flag);
 }
 
-// NONMATCHING: 99.7% loop flag register allocation (the final compare is cmplw with operands swapped)
 // 0x803D6AB4: find the value v in the container (iterator walk over the block map); 1 if found
 struct Iter { char* m; char* cur; };
+#pragma push
+#pragma opt_propagation off
 extern "C" unsigned long fn_803D6AB4(void* self, unsigned long v) {
     Iter it;
     fn_803D7168(&it, self);
@@ -68,12 +69,14 @@ cond:
     {
         int r = 1;
         if (it.m != 0) {
-            if (it.m + 4 != it.cur) r = 0;
+            char* end = it.m + 4;
+            if (it.cur != end) r = 0;
         }
         if (r == 0) goto body;
     }
     return 0;
 }
+#pragma pop
 
 // 0x803D6B4C: ++index, then the tail call
 extern "C" void* fn_803D6B4C(Ref* self) {
@@ -176,14 +179,13 @@ extern "C" void* fn_803D6D58(Ref* self) {
     return fn_803D73B0(self);
 }
 
-// NONMATCHING: 94.0% fprintf argument order (original loads the message literal first) and the flag/temp slot layout
 // 0x803D6D64: insert n copies of val at the back of the container (grow into a temporary, swap, destroy)
 struct Flag { unsigned char b; char pad[3]; };
+#pragma push
+#pragma opt_propagation off
 extern "C" void fn_803D6D64(Deq* self, unsigned long n, void* val) {
     Deq tmp;
-    unsigned long need;
-    unsigned long a;
-    unsigned long b;
+    unsigned long need, b, a;
     unsigned long newcap;
     Flag flag1, flag2, flag3;
     unsigned long start;
@@ -197,15 +199,16 @@ extern "C" void fn_803D6D64(Deq* self, unsigned long n, void* val) {
     start = self->start;
     need = (unsigned long)self->size + n - start;
     if (need > 0x0FFFFFFFUL - start) {
-        fprintf((char*)__files + 0xa0, lbl_8049B3E0);
+        const char* message = lbl_8049B3E0;
+        fprintf((char*)__files + 0xa0, message);
         abort();
     }
     if (start < 0x05555555UL) {
         a = (3UL * (start + 1)) / 5;
-        newcap = start + *(a >= need ? &a : &need);
+        newcap = start + *(a < need ? &need : &a);
     } else if (start < 0x0AAAAAAAUL) {
         b = (start + 1) >> 1;
-        newcap = start + *(b >= need ? &b : &need);
+        newcap = start + *(b < need ? &need : &b);
     } else {
         newcap = 0x0FFFFFFFUL;
     }
@@ -215,8 +218,9 @@ extern "C" void fn_803D6D64(Deq* self, unsigned long n, void* val) {
     tmp.front = self->size;
     flag2.b = 0;
     fn_803D6FD4(&tmp, n, val, &flag2.b);
+    char* end = (char*)self->base + (self->size << 4);
     flag3.b = 0;
-    fn_803D6F34(&tmp, self->base, (char*)self->base + (self->size << 4), &flag3.b);
+    fn_803D6F34(&tmp, self->base, end, &flag3.b);
 
     {
         unsigned long s = self->start;
@@ -235,6 +239,7 @@ extern "C" void fn_803D6D64(Deq* self, unsigned long n, void* val) {
     }
     fn_803D7454(&tmp, -1);
 }
+#pragma pop
 
 // 0x803D6F34: copy [begin, end) backwards onto the front of the container
 extern "C" void fn_803D6F34(Deq* self, void* begin, void* end, unsigned char* flag) {
@@ -261,8 +266,9 @@ extern "C" void fn_803D6FD4(Deq* self, unsigned long n, void* val, unsigned char
     }
 }
 
-// NONMATCHING: 95.1% same fprintf argument-order difference as fn_803D6D64
 // 0x803D7074: new capacity for a request of n elements (abort if it exceeds max_size)
+#pragma push
+#pragma opt_propagation off
 extern "C" unsigned long fn_803D7074(Deq* self, unsigned long n) {
     unsigned long start = self->start;
     unsigned long a;
@@ -274,10 +280,11 @@ extern "C" unsigned long fn_803D7074(Deq* self, unsigned long n) {
     }
     if (start < 0x05555555UL) {
         a = (3UL * (start + 1)) / 5;
-        return start + *(a >= n ? &a : &n);
+        return start + *(a < n ? &n : &a);
     } else if (start < 0x0AAAAAAAUL) {
         b = (start + 1) >> 1;
-        return start + *(b >= n ? &b : &n);
+        return start + *(b < n ? &n : &b);
     }
     return 0x0FFFFFFFUL;
 }
+#pragma pop

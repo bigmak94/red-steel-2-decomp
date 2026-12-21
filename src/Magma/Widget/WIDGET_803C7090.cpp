@@ -1,6 +1,8 @@
 // Magma widget packet D0660 (WIDGET_803C7090.cpp): widget class kit (class-id getters, QueryInterface-style casts,
 // scalar deleting destructor, pointer-to-member callbacks), a static initialiser (fn_803C71B4) and small accessors.
-// Speed mode = the default "magma" profile (no include).
+// Speed mode = the default "magma" profile (no mode include).
+
+#include "mgm_property_getter.h"
 
 struct MgmTarget;                                   // incomplete class: its pointer-to-member is 12 bytes
 typedef void (MgmTarget::*MgmPmf)(long, long);
@@ -365,10 +367,9 @@ extern "C" unsigned long fn_803C7AAC(MgmWidget* self) {
 // 0x803C7B18: the byte at 0x24
 extern "C" unsigned char fn_803C7B18(MgmWidget* self) { return self->b24; }
 
-// NONMATCHING: 99.6% the original calls fn_802A61B4 (a second copy of __ptmf_scall), the compiler emits __ptmf_scall
-// 0x803C7B20: call the member pointer at +0xC on arg 1 (this = arg 0)
-extern "C" void fn_803C7B20(MgmTarget* obj, MgmWidget* self, long b, long c) {
-    (obj->*MGM_PMF(self, 0xc))(b, c);
+// 0x803C7B20: return the value from the property getter at +0x0C.
+extern "C" MgmPropertyValue fn_803C7B20(MgmPropertyDescriptor* property, MgmPropertyHost* host, void* arg) {
+    return (host->*property->get)(arg);
 }
 
 // 0x803C7B54: call the member pointer at +0x18 on arg 1

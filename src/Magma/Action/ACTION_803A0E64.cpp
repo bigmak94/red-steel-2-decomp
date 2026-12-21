@@ -1,4 +1,5 @@
 #pragma use_lmw_stmw off
+#pragma function_align 4
 // Magma "Action" TU (packet D0597, speed mode = default "magma" profile, no include).
 // 0x803A0E64-0x803A15D4: a single-id QueryInterface, a vector<4-byte> helper set (begin/size/capacity with
 // MSL-style growth and a split buffer), the length_error/allocation helpers, a deleting destructor pair and
@@ -65,16 +66,22 @@ extern "C" void* fn_803A0E64(void* self, unsigned long id) {
 extern "C" void fn_803A0E78(void) {
 }
 
+#pragma push
+#pragma opt_propagation off
 // 0x803A0E7C: relocation helper. Moves the first `index` elements of the old buffer to the front of this
 // vector, leaves a gap of `count` elements at `index`, moves the rest behind it, frees the old buffer
 // (if any) and returns the position of the gap.
-// NONMATCHING: 92.8% register allocation and the order of the two memmove address computations
+// NONMATCHING: 99.0% register assignment of the start address, index offset and prefix size.
 extern "C" void* fn_803A0E7C(Vec4* v, unsigned long* old, unsigned long index, unsigned long count) {
     if (old) {
-        unsigned char* start = (unsigned char*)v->data;
+        unsigned long* start = v->data;
         unsigned long nb = (old + index) - old;
-        memmove(start, old, nb * 4);
-        memmove(start + nb * 4 + count * 4, old + index, ((old + v->size) - (old + index)) * 4);
+        memmove(start, old, nb * sizeof(*old));
+        unsigned long* dst = start + nb;
+        dst += count;
+        unsigned long* src = old + index;
+        unsigned long* end = old + v->size;
+        memmove(dst, src, (end - src) * sizeof(*old));
         lbl_8054DA1C(old);
     }
     v->size += count;
@@ -83,8 +90,7 @@ extern "C" void* fn_803A0E7C(Vec4* v, unsigned long* old, unsigned long index, u
 
 // 0x803A0F38: append `n` copies of *value; the buffer is always reallocated (MSL growth), the old elements
 // are moved to the new buffer and the old buffer is released through the split buffer destructor.
-// NONMATCHING: 91.7% loop shape of the 8x unrolled fill (no bdnz/mtctr), count/register order of the copy
-extern "C" void fn_803A0F38(Vec4* v, unsigned long n, unsigned long* value) {
+extern "C" void fn_803A0F38(Vec4* v, unsigned long n, const unsigned long* value) {
     Split s;
     unsigned long need;
     unsigned long b;
@@ -92,8 +98,9 @@ extern "C" void fn_803A0F38(Vec4* v, unsigned long n, unsigned long* value) {
     unsigned long cap;
     unsigned char flag;
     unsigned long* fill;
-    unsigned long* old;
     unsigned long count;
+    unsigned long* old;
+    unsigned long bytes;
     unsigned long newcap;
     unsigned long* p;
 
@@ -121,32 +128,17 @@ extern "C" void fn_803A0F38(Vec4* v, unsigned long n, unsigned long* value) {
     fn_803A139C(&s, newcap, &flag);
     s.oldsize = v->size;
     fill = s.data + s.oldsize + s.size;
-    if (n != 0) {
-        unsigned long k = n >> 3;
-        unsigned long t;
-        unsigned long* q = fill;
-        if (k != 0) {
-            do {
-                unsigned long x = *value;
-                q[0] = x; q[1] = x; q[2] = x; q[3] = x;
-                q[4] = x; q[5] = x; q[6] = x; q[7] = x;
-                q += 8;
-            } while (--k != 0);
-        }
-        t = n & 7;
-        if (t != 0) {
-            do {
-                unsigned long x = *value;
-                *q++ = x;
-            } while (--t != 0);
-        }
+    for (unsigned long i = n; i != 0; --i) {
+        *fill++ = *value;
     }
     s.size += n;
     old = v->data;
-    count = (old + v->size) - old;
+    unsigned long* end = old + v->size;
+    count = end - old;
     s.oldsize -= count;
-    memcpy(s.data + s.oldsize, old, count * 4);
-    memset(old, 0, count * 4);
+    bytes = count * sizeof(*old);
+    memcpy(s.data + s.oldsize, old, bytes);
+    memset(old, 0, bytes);
     s.size += count;
     v->size = 0;
     {
@@ -194,18 +186,17 @@ extern "C" void fn_803A1278(Vec4* v, unsigned long n) {
 }
 
 // 0x803A12E0: length_error (no return)
-// NONMATCHING: 81.0% argument evaluation order of the fprintf call (string address is computed first in the original)
 extern "C" void fn_803A12E0(void) {
-    fprintf((void*)(__files + 0xA0), lbl_80498134);
+    const char* message = lbl_80498134;
+    fprintf((void*)(__files + 0xA0), message);
     abort();
 }
 
 // 0x803A131C: destructor of the split buffer (del > 0: also free the object)
-// NONMATCHING: 96.9% an extra redundant branch on the flags of the first null test in the original
 extern "C" void* fn_803A131C(Split* s, short del) {
     if (s) {
         s->size = 0;
-        if (s->data) {
+        if (s && s->data) {
             s->size = 0;
             lbl_8054DA1C(s->data);
         }
@@ -215,16 +206,17 @@ extern "C" void* fn_803A131C(Split* s, short del) {
 }
 
 // 0x803A139C: allocation of n elements for the split buffer (the third argument is unused here)
-// NONMATCHING: 91.4% argument evaluation order of the fprintf call (string address is computed first in the original)
 extern "C" void fn_803A139C(Split* s, unsigned long n, void*) {
     if (n > 0x3FFFFFFF) {
-        fprintf((void*)(__files + 0xA0), lbl_80498134);
+        const char* message = lbl_80498134;
+        fprintf((void*)(__files + 0xA0), message);
         abort();
     }
     s->data = (unsigned long*)lbl_8054DA18(n * 4, *(long*)lbl_80544948);
     s->cap = n;
 }
 
+#pragma pop
 // 0x803A1420: static initialiser of the TU (class descriptor, two registrar objects)
 extern "C" void fn_803A1420() {
     lbl_8053F6E0.name = lbl_80498134 + 0x14;

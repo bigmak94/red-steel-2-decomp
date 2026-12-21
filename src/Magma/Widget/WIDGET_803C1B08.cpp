@@ -1,6 +1,8 @@
-// Magma widget group, packet D0654 (0x803C1B08-0x803C2B90), speed mode (default "magma" profile, no include).
+// Magma widget group, packet D0654 (0x803C1B08-0x803C2B90), speed mode (default "magma" profile, no mode include).
 // Two sub-groups: small accessors / QueryInterface-style casts / ptmf-slot helpers (0x803C1B08-0x803C2B90) and the
 // static initialiser at 0x803C1E00 (class-descriptor table + six registrations).
+
+#include "mgm_property_getter.h"
 
 extern "C" {
 void fn_803A8FF4(void*, unsigned long);
@@ -361,10 +363,9 @@ extern "C" unsigned char fn_803C2B1C(char* self) {
     return self[0x24];
 }
 
-// 0x803C2B24: (self->*ptmf stored at obj+0xc)(a, b)
-// NONMATCHING: 99.6% the original calls fn_802A61B4 (virtual ptmf helper), this emits __ptmf_scall
-extern "C" void fn_803C2B24(void* self, char* obj, long a, long b) {
-    (((PMDummy*)self)->*(*(PM2*)(obj + 0xc)))(a, b);
+// 0x803C2B24: return the value from the property getter at +0x0C.
+extern "C" MgmPropertyValue fn_803C2B24(MgmPropertyDescriptor* property, MgmPropertyHost* host, void* arg) {
+    return (host->*property->get)(arg);
 }
 
 // 0x803C2B58: (obj->*ptmf stored at self+0x18)(a, b)

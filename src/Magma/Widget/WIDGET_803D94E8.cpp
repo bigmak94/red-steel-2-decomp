@@ -150,13 +150,15 @@ extern "C" void* fn_803D973C(void* self, short del) {
 extern "C" void* fn_803D97C0() { return (void*)&lbl_80543F68; }
 extern "C" void* fn_803D97CC() { return (void*)&lbl_80543F68; }
 
-// NONMATCHING: 99.6% register allocation of the data/count loads (the original loads the data word into r6 first)
 // 0x803D97D8: release the last n entries of the holder (each entry's subobject at +4 is released when its count is 1)
+#pragma push
+#pragma opt_propagation off
 extern "C" void fn_803D97D8(void* holder, long n, unsigned char* unused) {
+    long count;
     void** p;
     long i = n;
     void** data = *(void***)holder;
-    long count = *((long*)holder + 1);
+    count = *((long*)holder + 1);
     p = (void**)((char*)data + count * 4);
     *((long*)holder + 1) = count - n;
     while (i != 0) {
@@ -175,6 +177,7 @@ extern "C" void fn_803D97D8(void* holder, long n, unsigned char* unused) {
         i--;
     }
 }
+#pragma pop
 
 static inline void copy_tri_split(Tri* d, const Tri* s) {
     unsigned long a = s->a;
@@ -315,8 +318,6 @@ extern "C" long fn_803D9D58(char* self) {
 // 0x803D9DC4: byte at +0x24
 extern "C" unsigned char fn_803D9DC4(void* self) { return *(unsigned char*)((char*)self + 0x24); }
 
-// NONMATCHING: 99.6% the original calls fn_802A61B4 (the pmf thunk with the object in r4 and the struct return
-// pointer in r3); this build calls __ptmf_scall4
 // 0x803D9DCC: calls the pmf stored at self+0xC on obj with a, the result returned through the hidden pointer
 extern "C" Ret12 fn_803D9DCC(char* self, PMF_Ret* obj, long a) {
     return (obj->*(*(PMFR*)(self + 0xC)))(a);

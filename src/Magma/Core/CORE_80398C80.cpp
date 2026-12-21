@@ -64,8 +64,9 @@ extern "C" void fn_80398C80(void* self, void* item) {
     fn_80398B30(self, p);
 }
 
-// NONMATCHING: 95% register allocation: the target keeps self+8 in r31 and recomputes it at each call
 // 0x80398CD4: string a = self+8 + (src's +8 string), b = a, self+8 = b, destroy both
+#pragma push
+#pragma opt_common_subs off
 extern "C" void fn_80398CD4(void* self, void* src) {
     MgmStr b;
     MgmStr a;
@@ -76,6 +77,7 @@ extern "C" void fn_80398CD4(void* self, void* src) {
     fn_8038F8CC(&b, 0);
     fn_8038F8CC(&a, -1);
 }
+#pragma pop
 
 // 0x80398D68: class id getter
 extern "C" void* fn_80398D68() { return lbl_80550E88; }

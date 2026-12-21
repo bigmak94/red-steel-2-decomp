@@ -1,6 +1,8 @@
 // Magma handler class kit (packet D0743, speed mode = default "magma" profile).
 // Class descriptor lbl_8054A170, handler object lbl_8054A1C0, registrar lbl_8054EF3C (dtor fn_804040C8).
 
+#include "mgm_property_getter.h"
+
 struct ClassDesc {                                  // static class descriptor (0x15 bytes)
     const char* name; void* idptr; void* p8; void* pC;
     unsigned char b10, b11, b12, b13, b14;
@@ -73,10 +75,8 @@ extern "C" void* fn_804040C8(void* self, short del) {
 }
 
 // 0x80404134: reset of the handler's owned pointer, then a call with a local byte
-// NONMATCHING: 86.7% the zero stored to f4 is CSE'd into a callee-saved register (original: subf r0,r0,r0 per use)
 extern "C" void fn_80404134(MgmHandler* self, long, long x) {
-    long t = *(volatile long*)&self->f4;
-    self->f4 = t - t;
+    self->f4 -= ((MgmHandler*)self)->f4;
     void* p = self->f0;
     if (p) {
         lbl_8054DA1C(p);
@@ -164,20 +164,18 @@ extern "C" void fn_80404258() {
 extern "C" long fn_804043FC(MgmHandler* self) { return self->f4; }
 
 // 0x80404404: f8 OR-ed with two flags from member-function-pointer tests
-// NONMATCHING: 99.6% the flag masks are scheduled differently
 extern "C" unsigned long fn_80404404(MgmHandler* self) {
     unsigned long a = (unsigned long)(-(__ptmf_test(&self->pmf18) != 0)) & 0x10;
     unsigned long b = (unsigned long)(-(__ptmf_test(&self->pmfC) != 0)) & 0x8;
-    return self->f8 | (a | b);
+    return self->f8 | (b | a);
 }
 
 // 0x80404470: a byte field of the handler
 extern "C" unsigned char fn_80404470(MgmHandler* self) { return self->f24; }
 
-// 0x80404478: call of the member function pointer at self+0xc with (b, c)
-// NONMATCHING: 99.6% the original calls the helper fn_802A61B4, not __ptmf_scall
-extern "C" long fn_80404478(Cls* obj, MgmHandler* self, long b, long c) {
-    return (obj->*self->pmfC)(b, c);
+// 0x80404478: return the value from the property getter at +0x0C.
+extern "C" MgmPropertyValue fn_80404478(MgmPropertyDescriptor* property, MgmPropertyHost* host, void* arg) {
+    return (host->*property->get)(arg);
 }
 
 // 0x804044AC: call of the member function pointer at self+0x18 with (b, c)

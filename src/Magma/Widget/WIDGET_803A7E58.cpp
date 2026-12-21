@@ -86,10 +86,11 @@ extern "C" void fn_803A7E60(void* a, void* b) { lbl_8054DA1C(b); }
 // 0x803A7E70: address of the field at +4
 extern "C" void* fn_803A7E70(char* p) { return p + 4; }
 
-// NONMATCHING: 96.1% fprintf argument order (the original computes the message address before the stderr address; same in every length-error site of Magma)
 // 0x803A7E80: tree insert of a new node under `parent` (left or right child); value copied from *value; returns the node
 // Guard: the allocation is owned by a local until the node is linked (released by the time the function returns).
 // The guard holds {&tree->root, node}: the first word is stored by the constructor and never read again.
+#pragma push
+#pragma opt_propagation off
 extern "C" TreeNode* fn_803A7E80(Tree* t, TreeNode* parent, unsigned long left, unsigned long lm, const Pair8* value) {
     struct NodeGuard {
         TreeNode** hdr;
@@ -99,7 +100,8 @@ extern "C" TreeNode* fn_803A7E80(Tree* t, TreeNode* parent, unsigned long left, 
         TreeNode* release() { TreeNode* r = p; p = 0; return r; }
     };
     if (t->count == 0xFFFFFFFF) {
-        length_error(lbl_80498C88);
+        const char* message = lbl_80498C88;
+        length_error(message);
     }
     NodeGuard guard(&t->root, (TreeNode*)lbl_8054DA18(0x14, lbl_80544948[0]));
     Pair8* dst = (Pair8*)((char*)guard.p + 0xC);
@@ -116,6 +118,7 @@ extern "C" TreeNode* fn_803A7E80(Tree* t, TreeNode* parent, unsigned long left, 
     if (lm) t->leftmost = node;
     return node;
 }
+#pragma pop
 
 // 0x803A7FA8: erase the node *it from the tree; *out receives the successor, *it is advanced first when the node is leftmost
 extern "C" void fn_803A7FA8(TreeNode** out, Tree* t, TreeNode** it) {
@@ -427,16 +430,19 @@ extern "C" void* fn_803A8CB0(VecTmp* self, short del) {
     return self;
 }
 
-// NONMATCHING: 98.2% fprintf argument order (the original computes the message address before the stderr address)
 // 0x803A8D30: allocate n elements of 8 bytes (fprintf + abort on overflow); the third argument is not used
+#pragma push
+#pragma opt_propagation off
 extern "C" void fn_803A8D30(Vec* out, unsigned long n, unsigned char* flag) {
     if (n > 0x1FFFFFFF) {
-        length_error(lbl_80498C88 + 0x1A);
+        const char* message = lbl_80498C88 + 0x1A;
+        length_error(message);
     }
     void* p = lbl_8054DA18(n * 8, lbl_80544948[0]);
     out->data = p;
     out->cap = n;
 }
+#pragma pop
 
 // 0x803A8DB8: deleting destructor helper (delete when del > 0)
 extern "C" void* fn_803A8DB8(void* self, short del) {

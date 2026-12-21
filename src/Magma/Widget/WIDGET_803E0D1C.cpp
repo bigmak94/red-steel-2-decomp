@@ -11,7 +11,7 @@ struct VT53 {
     virtual void* v6();
     virtual void* v7();
     virtual void* v8();
-    virtual void* v9();
+    virtual void v9(void*);
     virtual void* v10();
     virtual void* v11();
     virtual void* v12();
@@ -142,16 +142,19 @@ extern "C" void* fn_803E0E4C(char* self, long index) {
 }
 
 // 0x803E0E5C: find the element whose id (+8) equals *key; 0 if none
-// NONMATCHING: 90.7% loop register assignment (iterator in r6, original r7); logic exact
+#pragma push
+#pragma function_align 4
 extern "C" void* fn_803E0E5C(char* self, unsigned long* key) {
+    void** end;
     void** p = *(void***)(self + 0xc);
-    void** end = p + *(unsigned long*)(self + 0x10);
+    end = p + *(unsigned long*)(self + 0x10);
     while (p != end) {
         if (*(unsigned long*)((char*)*p + 8) == *key) return *p;
         p++;
     }
     return 0;
 }
+#pragma pop
 
 // 0x803E0E98: same search with a local key constructed by fn_804044E4
 // NONMATCHING: 91.1% the found element is reloaded from the array in the original (CSE here); logic exact
@@ -167,9 +170,8 @@ extern "C" void* fn_803E0E98(char* self) {
 }
 
 // 0x803E0F08: append value to the array (grow helper when full), then value->v9(self)
-// NONMATCHING: 99.5% stack slot of the flag local (original 0x8, here 0xc)
-extern "C" void fn_803E0F08(char* self, void* value) {
-    void* v = value;
+extern "C" void fn_803E0F08(char* self, void* v) {
+    unsigned char flag;
     unsigned long n = *(unsigned long*)(self + 0x10);
     unsigned long cap = *(unsigned long*)(self + 0x14);
     if (n < cap) {
@@ -179,24 +181,33 @@ extern "C" void fn_803E0F08(char* self, void* value) {
         unsigned long idx = m - 1;
         arr[idx] = v;
     } else {
-        unsigned char flag = 0;
+        flag = 0;
         fn_803A0C0C(self + 0xc, &v, &flag);
     }
-    ((void(*)(void*, void*))vfn(v, 0x2c))(v, self);
+    ((VT53*)v)->v9(self);
 }
 
 // 0x803E0F94: call virtual slot 3 (arg 1) on every non-null element, then count = 0
-// NONMATCHING: 97.2% register order of the loop check and the count reset (original reuses the loaded count)
+struct FontElement {
+    virtual void v0();
+    virtual void v1();
+    virtual void v2();
+    virtual void release(long);
+};
+
+#pragma push
+#pragma opt_propagation off
 extern "C" void fn_803E0F94(char* self) {
     void** p = *(void***)(self + 0xc);
-    unsigned long n;
-    while (p != *(void***)(self + 0xc) + (n = *(unsigned long*)(self + 0x10))) {
+    while (p != *(void***)(self + 0xc) + *(unsigned long*)(self + 0x10)) {
         void* obj = *p;
-        if (obj) ((void(*)(void*, long))vfn(obj, 0x14))(obj, 1);
+        if (obj) ((FontElement*)obj)->release(1);
         p++;
     }
-    *(unsigned long*)(self + 0x10) = n - n;
+    unsigned long n = *(unsigned long*)(self + 0x10);
+    *(unsigned long*)(self + 0x10) = n - *(unsigned long*)(self + 0x10);
 }
+#pragma pop
 
 // 0x803E1010: the class id stored at lbl_805511B0
 extern "C" unsigned long fn_803E1010() { return lbl_805511B0; }

@@ -1,10 +1,10 @@
 // Magma core, packet D0586 (0x8039D3F4-0x8039D6D4): constant tests, tail calls to fn_80398B50, address getters of
 // five 0x18-byte class-id objects, three "allocate a 12-byte node and init it from a global" helpers, and three
-// counted loops (4, 27, 2 iterations) that build a 12-byte temporary from the loop counter and push it into self.
+// counted loops (4, 27, 2 iterations) that build a node reference from the loop counter and push it into self.
 // Flags mode: core (-O4,s + peephole + scheduling).
 #include "mgm_mode_core.h"
 
-struct MgmTmp { unsigned long w[3]; };            // 12-byte temporary (zeroed by fn_80398B50, built by fn_80398B30)
+struct MgmNodeRef { void* node; };
 
 extern char lbl_8053F478[0x18];
 extern char lbl_8053F490[0x18];
@@ -17,8 +17,8 @@ extern unsigned long lbl_80551254;
 extern unsigned long lbl_80551258;
 
 extern "C" {
-void fn_80398B50(void* self);                     // zero the 12-byte temporary
-void fn_80398B30(void* self, void* item);         // build the temporary from an item
+void fn_80398B50(void* self);                     // reset the list
+void fn_80398B30(void* self, void* item);         // retain the node
 void fn_803961F8(void* self, long n);             // release the temporary (n = -1)
 void fn_8039DF64(void* self, void* item);         // push an item into the list at self
 void* fn_8039B334(unsigned long size);            // allocation of 12 bytes (heap alloc)
@@ -67,12 +67,11 @@ extern "C" void fn_8039D470(void) {
 extern "C" long fn_8039D4A4(void) { return 1; }
 
 // 0x8039D4AC: for i in 0..3: build a temporary from alloc(12) initialised from i, push it, release it
-// NONMATCHING: 99.8% stack slots of the counter (0xc) and the temporary (0x8) swapped
 extern "C" void fn_8039D4AC(void* self) {
     void* p;
     long i;
-    MgmTmp sp8;
     long v;
+    MgmNodeRef ref;
     fn_80398B50(self);
     i = 0;
     do {
@@ -81,9 +80,9 @@ extern "C" void fn_8039D4AC(void* self) {
             v = i;
             p = fn_80396E70(p, (unsigned long*)&v);
         }
-        fn_80398B30(&sp8, p);
-        fn_8039DF64(self, &sp8);
-        fn_803961F8(&sp8, -1);
+        fn_80398B30(&ref, p);
+        fn_8039DF64(self, &ref);
+        fn_803961F8(&ref, -1);
         i += 1;
     } while (i < 4);
 }
@@ -102,12 +101,11 @@ extern "C" void fn_8039D540(void) {
 extern "C" long fn_8039D574(void) { return 1; }
 
 // 0x8039D57C: for i in 0..26: build a temporary from alloc(12) initialised from i, push it, release it
-// NONMATCHING: 99.8% stack slots of the counter (0xc) and the temporary (0x8) swapped
 extern "C" void fn_8039D57C(void* self) {
     void* p;
     long i;
-    MgmTmp sp8;
     long v;
+    MgmNodeRef ref;
     fn_80398B50(self);
     i = 0;
     do {
@@ -116,9 +114,9 @@ extern "C" void fn_8039D57C(void* self) {
             v = i;
             p = fn_80396DA0(p, (unsigned long*)&v);
         }
-        fn_80398B30(&sp8, p);
-        fn_8039DF64(self, &sp8);
-        fn_803961F8(&sp8, -1);
+        fn_80398B30(&ref, p);
+        fn_8039DF64(self, &ref);
+        fn_803961F8(&ref, -1);
         i += 1;
     } while (i < 27);
 }
@@ -137,12 +135,11 @@ extern "C" void fn_8039D610(void) {
 extern "C" long fn_8039D644(void) { return 1; }
 
 // 0x8039D64C: for i in 0..1: build a temporary from alloc(12) initialised from i, push it, release it
-// NONMATCHING: 99.8% stack slots of the counter (0xc) and the temporary (0x8) swapped
 extern "C" void fn_8039D64C(void* self) {
     void* p;
     long i;
-    MgmTmp sp8;
     long v;
+    MgmNodeRef ref;
     fn_80398B50(self);
     i = 0;
     do {
@@ -151,9 +148,9 @@ extern "C" void fn_8039D64C(void* self) {
             v = i;
             p = fn_80396CD0(p, (unsigned long*)&v);
         }
-        fn_80398B30(&sp8, p);
-        fn_8039DF64(self, &sp8);
-        fn_803961F8(&sp8, -1);
+        fn_80398B30(&ref, p);
+        fn_8039DF64(self, &ref);
+        fn_803961F8(&ref, -1);
         i += 1;
     } while (i < 2);
 }

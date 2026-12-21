@@ -105,18 +105,27 @@ extern "C" void fn_803AE938(Buf* self, long n) {
 
 // 0x803AE9E0: erase(first): shift the elements after `first` down by one, release the replaced
 // ones and the last slot; returns first
-// NONMATCHING: 99.3% register allocation of the loop variables (end/q/nv in r26/r27/r29 in the original)
 extern "C" Elem** fn_803AE9E0(Buf* self, Elem** first) {
-    Elem** end = self->data + self->size;
-    long count = end - first;
+    Elem** q;
+    Elem* e;
+    Obj* o;
+    Elem** base;
+    Elem* ov;
+    Elem** p;
+    Elem* nv;
+    Elem** slot;
+    long count;
+    Elem** end;
+    end = self->data + self->size;
+    count = end - first;
     if (count - 1 != 0) {
-        Elem** p = first;
-        for (Elem** q = first + 1; q < end; q++, p++) {
-            Elem* nv = *q;
-            Elem* ov = *p;
+        p = first;
+        for (q = first + 1; q < end; q++, p++) {
+            nv = *q;
+            ov = *p;
             if (nv != ov) {
                 if (ov) {
-                    Obj* o = &ov->obj;
+                    o = &ov->obj;
                     if (o->rc <= 1) {
                         if (o) o->v0(1);
                     } else {
@@ -128,13 +137,13 @@ extern "C" Elem** fn_803AE9E0(Buf* self, Elem** first) {
             }
         }
     }
-    Elem** base = self->data;
+    base = self->data;
     self->size = self->size - 1;
-    Elem** slot = base + self->size;
+    slot = base + self->size;
     if (slot) {
-        Elem* e = *slot;
+        e = *slot;
         if (e) {
-            Obj* o = &e->obj;
+            o = &e->obj;
             if (o->rc <= 1) {
                 if (o) o->v0(1);
             } else {

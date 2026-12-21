@@ -122,20 +122,22 @@ extern "C" void* fn_803F7AC4(char* self, short del) {
     return self;
 }
 
-// NONMATCHING: 97.9% the original zeroes +4 with `lwz r0; subf r0,r0,r0` (x - x); a plain x - x folds to li 0, the volatile read keeps the load
 // 0x803F7B2C: releases the owned pointer at +0 (through the delete hook), then operator delete when del > 0
+#pragma push
+#pragma opt_propagation off
 extern "C" void* fn_803F7B2C(char* self, short del) {
     if (self) {
         void* p = *(void**)self;
         if (p) {
-            unsigned long t = *(volatile unsigned long*)(self + 4);
-            *(unsigned long*)(self + 4) = t - t;
+            unsigned long t = *(unsigned long*)(self + 4);
+            *(unsigned long*)(self + 4) = t - *(unsigned long*)(self + 4);
             lbl_8054DA1C(p);
         }
         if (del > 0) fn_802A5A10(self);
     }
     return self;
 }
+#pragma pop
 
 // 0x803F7BA8: returns the word of lbl_80550FD0
 extern "C" void* fn_803F7BA8() { return (void*)lbl_80550FD0; }

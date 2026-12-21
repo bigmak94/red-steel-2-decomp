@@ -839,7 +839,6 @@ extern "C" long fn_803D5CDC(void* self0, unsigned long key) {
 // 0x803D5D88: find the entry for key (arg1 + the offset of fn_803CA0D4 when no override at arg0+0x58) with fn_803D4E00, accept it
 // only when it equals the record's pinned entry (+0x7C, when set), and replace the cached entry at record+0x78: virtual slot 0xA8
 // (leave) on the old object, slot 0xA4 (enter) on the new one, each with the key struct and a default change record
-// NONMATCHING: 99.8% logic verified against the asm; one load target register differs
 struct VEnt {                                            // vtable view: slot k at byte offset 8 + 4k
     virtual void v0(); virtual void v1(); virtual void v2(); virtual void v3(); virtual void v4(); virtual void
     v5(); virtual void v6(); virtual void v7(); virtual void v8(); virtual void v9(); virtual void v10(); virtual
@@ -861,15 +860,17 @@ extern "C" void fn_803D5D88(void* arg0, short* arg1, unsigned char* arg2, long a
     void* r = fn_803D4E00(arg0, &pt.x, K(*arg2));
     void* var30 = r;
     if (*(void**)(rec + 0x7C) != 0 && r != *(void**)(rec + 0x7C)) var30 = 0;
-    if (var30 != *(void**)(rec + 0x78)) {
-        unsigned char kc = *arg2;
+    unsigned char kc;
+    void* current = *(void**)(rec + 0x78);
+    if (var30 != current) {
+        kc = *arg2;
         KeyS key;
         key.a = 0;
         key.x = pt.x;
         key.y = pt.y;
         key.c = kc;
         key.d = arg3;
-        if (*(void**)(rec + 0x78) != 0) {
+        if (current != 0) {
             Rec t;
             REC_INIT0(t);
             (*(VEnt**)(rec + 0x78))->v40(&key, &t);

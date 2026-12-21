@@ -71,7 +71,7 @@ long fn_803D6C0C(void*);
 void* fn_803D6BF4(void*);
 void fn_803D6BE4(void*);
 void fn_803D6310(void**, void*, long);
-void* fn_803D3A90(unsigned char*);
+void* fn_803D3A90(void* owner, unsigned char* id);
 long fn_803A00FC(void*, long, void*);
 long fn_803D11C0(void*, void*, long);
 long fn_803D1558(void*, void*, long);
@@ -147,18 +147,19 @@ extern "C" long fn_803DDF30(void* self) {
 }
 
 // 0x803DDFD0: iterate the list, true if an item's v20(*p) is nonzero
-// NONMATCHING: 100.0% (rounded; not byte-exact) iterator loop, register order of the item test
 extern "C" long fn_803DDFD0(void* self, unsigned char* p) {
-    unsigned char a = *p;
-    if (fn_803DA2C4(self, &a) == 0) return 0;
+    Byte4 a;
+    a.c = *p;
+    if (fn_803DA2C4(self, &a.c) == 0) return 0;
     void* o = fn_803DE554(self);
     if (o != 0) {
         long it[2];
         fn_803D6C4C(it, o);
         while (fn_803D6C0C(it) == 0) {
             Obj* item = (Obj*)fn_803D6BF4(it);
-            unsigned char b = *p;
-            if (item->v20(&b) != 0) return 1;
+            Byte4 b;
+            b.c = *p;
+            if (item->v20(&b.c) != 0) return 1;
             fn_803D6BE4(it);
         }
     }
@@ -166,18 +167,19 @@ extern "C" long fn_803DDFD0(void* self, unsigned char* p) {
 }
 
 // 0x803DE094: as 0x803DDFD0 with a DA3FC test and item slot 0x64
-// NONMATCHING: 100.0% (rounded; not byte-exact) iterator loop, register order of the item test
 extern "C" long fn_803DE094(void* self, unsigned char* p) {
-    unsigned char a = *p;
-    if (fn_803DA3FC(self, &a) == 0) return 0;
+    Byte4 a;
+    a.c = *p;
+    if (fn_803DA3FC(self, &a.c) == 0) return 0;
     void* o = fn_803DE554(self);
     if (o != 0) {
         long it[2];
         fn_803D6C4C(it, o);
         while (fn_803D6C0C(it) == 0) {
             Obj* item = (Obj*)fn_803D6BF4(it);
-            unsigned char b = *p;
-            if (item->v23(&b) != 0) return 1;
+            Byte4 b;
+            b.c = *p;
+            if (item->v23(&b.c) != 0) return 1;
             fn_803D6BE4(it);
         }
     }
@@ -185,18 +187,19 @@ extern "C" long fn_803DE094(void* self, unsigned char* p) {
 }
 
 // 0x803DE158: as 0x803DE094 with DA534 and item slot 0x70
-// NONMATCHING: 100.0% (rounded; not byte-exact) iterator loop, register order of the item test
 extern "C" long fn_803DE158(void* self, unsigned char* p) {
-    unsigned char a = *p;
-    if (fn_803DA534(self, &a) == 0) return 0;
+    Byte4 a;
+    a.c = *p;
+    if (fn_803DA534(self, &a.c) == 0) return 0;
     void* o = fn_803DE554(self);
     if (o != 0) {
         long it[2];
         fn_803D6C4C(it, o);
         while (fn_803D6C0C(it) == 0) {
             Obj* item = (Obj*)fn_803D6BF4(it);
-            unsigned char b = *p;
-            if (item->v26(&b) != 0) return 1;
+            Byte4 b;
+            b.c = *p;
+            if (item->v26(&b.c) != 0) return 1;
             fn_803D6BE4(it);
         }
     }
@@ -204,7 +207,6 @@ extern "C" long fn_803DE158(void* self, unsigned char* p) {
 }
 
 // 0x803DE21C: self->v23(*p) == 0: self->v22(*p,1); element test; DA824
-// NONMATCHING: 99.9% stack slot / branch layout of the byte temporaries
 extern "C" long fn_803DE21C(void* self, unsigned char* p) {
     Byte4 a;
     a.c = *p;
@@ -212,10 +214,11 @@ extern "C" long fn_803DE21C(void* self, unsigned char* p) {
         Byte4 b;
         b.c = *p;
         ((Obj*)self)->v22(&b.c, 1);
-        if (fn_803DE54C(self) != 0) {
+        void* owner = fn_803DE54C(self);
+        if (owner != 0) {
             Byte4 c;
             c.c = *p;
-            Obj* t = (Obj*)fn_803D3A90(&c.c);
+            Obj* t = (Obj*)fn_803D3A90(owner, &c.c);
             if (t != 0) {
                 Byte4 d;
                 d.c = *p;
@@ -228,7 +231,6 @@ extern "C" long fn_803DE21C(void* self, unsigned char* p) {
 }
 
 // 0x803DE2EC: self->v23(*p) != 0: self->v22(*p,0); element test; DA92C
-// NONMATCHING: 99.9% stack slot / branch layout of the byte temporaries
 extern "C" long fn_803DE2EC(void* self, unsigned char* p) {
     Byte4 a;
     a.c = *p;
@@ -236,10 +238,11 @@ extern "C" long fn_803DE2EC(void* self, unsigned char* p) {
         Byte4 b;
         b.c = *p;
         ((Obj*)self)->v22(&b.c, 0);
-        if (fn_803DE54C(self) != 0) {
+        void* owner = fn_803DE54C(self);
+        if (owner != 0) {
             Byte4 c;
             c.c = *p;
-            Obj* t = (Obj*)fn_803D3A90(&c.c);
+            Obj* t = (Obj*)fn_803D3A90(owner, &c.c);
             if (t != 0) {
                 Byte4 d;
                 d.c = *p;

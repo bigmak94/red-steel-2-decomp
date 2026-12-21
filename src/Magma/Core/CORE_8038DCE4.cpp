@@ -80,6 +80,20 @@ extern "C" long fn_8038F25C(void* self, long a4, long a5);
 extern "C" long fn_8038F308(void* self, long key);
 extern "C" long fn_8038F37C(void* self, long key);
 
+struct BufferManager {
+    virtual void slot0(); virtual void slot1(); virtual void slot2(); virtual void slot3();
+    virtual void slot4(); virtual void slot5(); virtual void slot6(); virtual void slot7();
+    virtual void slot8(); virtual void slot9(); virtual void slot10(); virtual void slot11();
+    virtual void slot12(); virtual void slot13(); virtual void slot14(); virtual void slot15();
+    virtual void slot16(); virtual void slot17(); virtual void slot18(); virtual void slot19();
+    virtual void slot20(); virtual void slot21(); virtual void slot22(); virtual void slot23(void* data);
+};
+
+struct AsyncCallback {
+    virtual void slot0(); virtual void slot1(); virtual void slot2(); virtual void slot3();
+    virtual void slot4(); virtual void slot5(); virtual void slot6(); virtual void slot7(long value);
+};
+
 struct Buf {
     long a;
     void* p;
@@ -113,12 +127,11 @@ extern "C" void fn_8038DDA0(Buf* self) {
     }
 }
 
-// NONMATCHING: 97.2% virtual call slot order / register allocation
 extern "C" void fn_8038DDF0(Buf* self) {
     if (fn_80031E0C()) {
-        if (self->pad == 2) {
+        if ((unsigned long)self->pad == 2) {
             void* o = fn_8038FAE0();
-            ((void (*)(void*, void*))VSLOT(o, 0x64))(o, (void*)self->a);
+            ((BufferManager*)o)->slot23((void*)self->a);
         }
         fn_8038DD34(self, 1);
     }
@@ -217,10 +230,9 @@ extern "C" void* fn_8038E074(void* self, long del) {
 }
 
 // Tail call through the virtual slot 0x24 of lbl_8054DD84 (HasAsync callback)
-// NONMATCHING: 98.3% tail-call register use
 extern "C" void fn_8038E288(void) {
     void* o = lbl_8054DD84;
-    ((void (*)(void*, long))VSLOT(o, 0x24))(o, 0);
+    ((AsyncCallback*)o)->slot7(0);
 }
 
 // NONMATCHING: 93.7% loop bound caching and register assignment in the 4 loops
@@ -277,7 +289,7 @@ extern "C" void fn_8038E2A0(void* self) {
     if (self) ((void (*)(void*, long))VSLOT(self, 8))(self, 1);
 }
 
-// NONMATCHING: 88.7% loader: stream read order and locals (size 1712 vs 1684); logic from asm
+// NONMATCHING: 89.8% stream read order and local variable allocation in the loader
 extern "C" void* fn_8038E500(void* self) {
     unsigned long hu;
     char buf[0x40];
@@ -328,7 +340,7 @@ extern "C" void* fn_8038E500(void* self) {
         fn_8002D720(buf, &h, 0x40, 2, 0);
         if (el) fn_8038EC20(el);
         AT(unsigned long, el, 0) = r29b;
-        fn_8003C164(AT(char*, el, 8), buf, 0x40);
+        fn_8003C164(el + 8, buf, 0x40);
         AT(long, el, 4) = 0;
         if (r29b) {
             void* o = fn_8038FAE0();
@@ -369,7 +381,7 @@ extern "C" void* fn_8038E500(void* self) {
                 fn_8002D720(buf, &h, 0x40, 2, 0);
             if (el) fn_8038EC20(el);
             AT(unsigned long, el, 0) = r25;
-            fn_8003C164(AT(char*, el, 8), buf, 0x40);
+            fn_8003C164(el + 8, buf, 0x40);
             if (r25) {
                 long r23 = AT(long, AT(char*, n, 0x3c) + i * AT(long, n, 0x40), 0);
                 void* o = fn_8038FAE0();
@@ -409,15 +421,24 @@ extern "C" void* fn_8038F4E4(void* self, long del) {
     return self;
 }
 
-// NONMATCHING: 96.2% copy load/store scheduling
+#pragma push
+#pragma opt_propagation off
 extern "C" void fn_8038F2C8(Elem* d, const Elem* s) {
-    long a = s->f0;
-    long b = s->f4;
-    unsigned long c = s->w8;
-    unsigned long e = s->wc;
-    unsigned short h = s->h10;
-    unsigned char z = s->flag;
-    d->vt = lbl_80495FAC;
+    unsigned char z;
+    unsigned short h;
+    unsigned long e;
+    unsigned long c;
+    long b;
+    long a;
+    void* vt;
+    vt = lbl_80495FAC;
+    a = s->f0;
+    b = s->f4;
+    c = s->w8;
+    e = s->wc;
+    h = s->h10;
+    z = s->flag;
+    d->vt = vt;
     d->f0 = a;
     d->f4 = b;
     d->w8 = c;
@@ -425,6 +446,7 @@ extern "C" void fn_8038F2C8(Elem* d, const Elem* s) {
     d->h10 = h;
     d->flag = z;
 }
+#pragma pop
 
 extern "C" long fn_8038F308(void* self, long key) {
     long n = AT(long, self, 0x1c);
@@ -477,7 +499,8 @@ extern "C" void fn_8038F3F0(void* unused, void** a, void** b, void** c, void** d
 }
 
 // Constructor of the 0x18-byte name class (name up to 10 bytes); vtable lbl_80495FAC at 0x14
-// NONMATCHING: 94.3% name copy scheduling
+#pragma push
+#pragma opt_common_subs off
 extern "C" void* fn_8038EB94(void* self, long a4, long a5, const char* name) {
     AT(long, self, 0) = a4;
     AT(void*, self, 0x14) = lbl_80495FAC;
@@ -486,10 +509,11 @@ extern "C" void* fn_8038EB94(void* self, long a4, long a5, const char* name) {
     AT(char, self, 0x12) = 0;
     if (name) {
         if (fn_8003C0FC(name) > 10) fn_8006D598(lbl_80495FB8, 10);
-        fn_8003C164(AT(char*, self, 8), name, 10);
+        fn_8003C164((char*)self + 8, name, 10);
     }
     return self;
 }
+#pragma pop
 
 extern "C" void fn_8038EC20(void* self) {
     AT(void*, self, 0x4c) = lbl_80495FA0;
@@ -499,7 +523,8 @@ extern "C" void fn_8038EC20(void* self) {
     AT(char, self, 0x48) = 0;
 }
 
-// NONMATCHING: 94.3% name copy scheduling
+#pragma push
+#pragma opt_common_subs off
 extern "C" void* fn_8038EC44(void* self, long a4, const char* name) {
     AT(long, self, 0) = a4;
     AT(void*, self, 0x4c) = lbl_80495FA0;
@@ -508,10 +533,11 @@ extern "C" void* fn_8038EC44(void* self, long a4, const char* name) {
     AT(char, self, 0x48) = 0;
     if (name) {
         if (fn_8003C0FC(name) > 0x40) fn_8006D598(lbl_80496034, 0x40);
-        fn_8003C164(AT(char*, self, 8), name, 0x40);
+        fn_8003C164((char*)self + 8, name, 0x40);
     }
     return self;
 }
+#pragma pop
 
 // NONMATCHING: 95.7% loop body order (size 464 vs 468)
 extern "C" void fn_8038ECD0(void* self) {

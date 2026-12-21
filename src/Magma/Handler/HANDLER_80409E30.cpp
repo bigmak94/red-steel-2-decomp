@@ -13,6 +13,7 @@ struct Hnd {                                       // handler object as used by 
     short a24;                                     // 0x24
     short a26;                                     // 0x26
 };
+struct HndOffset { short x, y; };
 struct Ctx {                                       // argument block of fn_8040A0D4 / fn_8040A010
     float scale;                                   // 0x00
     long mode;                                     // 0x04
@@ -90,19 +91,17 @@ extern "C" void fn_80409F3C(Hnd* self, Hnd* src) {
     self->a26 = src->a26;
 }
 
-// NONMATCHING: 99.8% register allocation of the short sums
 // 0x80409F84: adds this handler's position pair to src (after the base call)
-extern "C" void fn_80409F84(Hnd* self, Hnd* src) {
+extern "C" void fn_80409F84(Hnd* self, HndOffset* src) {
     fn_8040D0EC(self, src);
-    src->a24 = src->a24 + self->a24;
-    src->a26 = src->a26 + self->a26;
+    src->x = src->x + self->a24;
+    src->y = src->y + self->a26;
 }
 
-// NONMATCHING: 99.6% register allocation (tail call)
 // 0x80409FE4: subtracts this handler's position pair from src, then tail-calls the base
-extern "C" void fn_80409FE4(Hnd* self, Hnd* src) {
-    src->a24 = src->a24 - self->a24;
-    src->a26 = src->a26 - self->a26;
+extern "C" void fn_80409FE4(Hnd* self, HndOffset* src) {
+    src->x = src->x - self->a24;
+    src->y = src->y - self->a26;
     fn_8040D110(self, src);
 }
 

@@ -2,6 +2,8 @@
 // Class-id getters, QueryInterface chains, deleting and registrar destructors, a factory, pointer-to-member helpers
 // and the static initialiser of the TU (class descriptor, two registrars, a 2-entry setup table, a zeroed object).
 
+#include "mgm_property_getter.h"
+
 struct ClassDesc {                                                    // static class descriptor (0x15 bytes)
     const char* name; void* idptr; void* p8; void* pC;
     unsigned char b10, b11, b12, b13, b14;
@@ -17,7 +19,6 @@ struct SetupEnt {
 
 struct PtmfObj;
 typedef void* (PtmfObj::*PtmfFn2)(void*, void*);
-struct PtmfHolderC { char pad[0xc]; PtmfFn2 pm; };
 struct PtmfHolder18 { char pad[0x18]; PtmfFn2 pm; };
 
 struct Req { char pad[0x10]; unsigned long f10; };
@@ -272,10 +273,9 @@ extern "C" unsigned long fn_803CE2FC(char* self) {
 // 0x803CE368: byte at +0x24
 extern "C" unsigned char fn_803CE368(void* self) { return *((unsigned char*)self + 0x24); }
 
-// NONMATCHING: 99.6% original calls the pointer-to-member helper fn_802A61B4, not __ptmf_scall
-// 0x803CE370: call a pointer-to-member at holder+0xc on obj with two arguments (tail)
-extern "C" void* fn_803CE370(void* obj, PtmfHolderC* h, void* a, void* b) {
-    return (((PtmfObj*)obj)->*(h->pm))(a, b);
+// 0x803CE370: return the value from the property getter at +0x0C.
+extern "C" MgmPropertyValue fn_803CE370(MgmPropertyDescriptor* property, MgmPropertyHost* host, void* arg) {
+    return (host->*property->get)(arg);
 }
 
 // 0x803CE3A4: call a pointer-to-member at holder+0x18 on obj with two arguments (tail)

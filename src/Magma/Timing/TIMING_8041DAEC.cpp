@@ -1,5 +1,7 @@
 // Magma timing (packet D0789, speed mode = default "magma" profile, no mode header).
 
+#include "mgm_property_getter.h"
+
 struct TmObj { void* vt; unsigned long refs; unsigned char flag; };
 struct TmHolder { TmObj* obj; };
 struct TmSrc { char pad[0x100]; unsigned char b100; unsigned char b101; };
@@ -270,14 +272,13 @@ extern "C" unsigned long fn_8041E344(char* self) {
 // 0x8041E3B0: byte at +0x24
 extern "C" unsigned char fn_8041E3B0(char* self) { return *(unsigned char*)(self + 0x24); }
 
-// 0x8041E3B8 / 0x8041E3EC: pointer-to-member-function calls stored in the object (args shifted, result passed through)
 struct TmCallee;
 typedef long (TmCallee::*TmPmfLL)(long, long);
-struct TmPmfAt0c { char pad[0xc]; TmPmfLL pmf; };
 struct TmPmfAt18 { char pad[0x18]; TmPmfLL pmf; };
-// NONMATCHING: 99.6% the original calls the runtime helper fn_802A61B4 for the member-pointer call; the C++ form emits __ptmf_scall
-extern "C" long fn_8041E3B8(void* obj, TmPmfAt0c* self, long a, long b) {
-    return (((TmCallee*)obj)->*(self->pmf))(a, b);
+
+// 0x8041E3B8: return the value from the property getter at +0x0C.
+extern "C" MgmPropertyValue fn_8041E3B8(MgmPropertyDescriptor* property, MgmPropertyHost* host, void* arg) {
+    return (host->*property->get)(arg);
 }
 extern "C" long fn_8041E3EC(TmPmfAt18* self, void* obj, long a, long b) {
     return (((TmCallee*)obj)->*(self->pmf))(a, b);

@@ -188,14 +188,14 @@ extern "C" long fn_8038C734(WII_Task* t) {
     }
 }
 
-// NONMATCHING: 97.3% register/store order of the vptr (target stores the vptr between prev and state)
 // 0x8038C7F8: constructor of task class B
 extern "C" void fn_8038C7F8(WII_Task* t) {
+    long st;
     void* vt = lbl_80495EC0;
-    long st = 0x26;
+    st = 0x26;
+    t->vptr = vt;
     t->prev = st;
     t->state = st;
-    t->vptr = vt;
     t->s9c = 0;
     t->sa0 = 0;
 }

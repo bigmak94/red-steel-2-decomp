@@ -51,17 +51,17 @@ void fn_802A5A10(void* p);
 }
 
 // 0x803C9D10: remove-or-notify of a child (found = child's id matches; otherwise the child's v9 gets this)
-// NONMATCHING: 97.1% the original puts `li r4,0` after the null test (the compiler hoists it here)
 extern "C" void fn_803C9D10(Obj* self, Obj* x) {
     Obj* p = x->v8();
-    long found = 0;
     if (p) {
+        long found;
         found = 0;
         if (p != self) {
             if (p->id == self->f30) found = 1;
         }
+        if (found) return;
     }
-    if (!found) x->v9(self);
+    x->v9(self);
 }
 
 // 0x803C9DA0: find x in the child list; if present, detach it (fn_803A0C58), notify, return 1
@@ -91,7 +91,8 @@ extern "C" void fn_803C9E5C(Obj* self, Obj* x) {
 }
 
 // 0x803C9EE4: index of key in the item array, -1 if absent
-// NONMATCHING: 97.5% register assignment of the loop (items and byte offset swapped)
+#pragma push
+#pragma opt_strength_reduction off
 extern "C" long fn_803C9EE4(Obj* self, Obj* key) {
     long n = self->count;
     for (long i = 0; i < n; i++) {
@@ -99,9 +100,11 @@ extern "C" long fn_803C9EE4(Obj* self, Obj* key) {
     }
     return -1;
 }
+#pragma pop
 
 // 0x803C9F28: first item whose id equals key->a, or 0
-// NONMATCHING: 93.3% one extra instruction in the loop (candidate: a different loop shape)
+#pragma push
+#pragma optimize_for_size on
 extern "C" Obj* fn_803C9F28(Obj* self, Key* key) {
     Obj** end = self->items + self->count;
     Obj** p = self->items;
@@ -111,20 +114,26 @@ extern "C" Obj* fn_803C9F28(Obj* self, Key* key) {
     }
     return 0;
 }
+#pragma pop
 
 // 0x803C9F64: first item whose id equals a Key built by fn_804044E4, or 0
-// NONMATCHING: 94.8% loop register assignment and an extra instruction
+#pragma push
+#pragma function_align 4
 extern "C" Obj* fn_803C9F64(Obj* self) {
     Key k;
     fn_804044E4(&k);
-    Obj** end = self->items + self->count;
-    Obj** p = self->items;
-    unsigned long id = k.a;
+    Obj** end;
+    unsigned long id;
+    Obj** p;
+    end = self->items + self->count;
+    p = self->items;
+    id = k.a;
     for (; p != end; p++) {
         if ((*p)->id == id) return *p;
     }
     return 0;
 }
+#pragma pop
 
 // 0x803C9FD0: first item for which fn_803D9310(item, key) is nonzero (returns that value), else 0
 extern "C" long fn_803C9FD0(Obj* self) {
@@ -174,7 +183,9 @@ extern "C" void fn_803CA0DC(Obj* self, short* in) {
 }
 
 // 0x803CA100: set the flag bit; if the third argument is nonzero, pass the bit to every item
-// NONMATCHING: 97.3% the original passes the bit register unchanged to fn_803D93E0 (no clrlwi of the unsigned char copy)
+#pragma push
+#pragma opt_strength_reduction off
+#pragma peephole on
 extern "C" void fn_803CA100(Obj* self, unsigned char bit, long recurse) {
     self->fl.top = bit;
     if (recurse) {
@@ -184,6 +195,7 @@ extern "C" void fn_803CA100(Obj* self, unsigned char bit, long recurse) {
         }
     }
 }
+#pragma pop
 
 // 0x803CA178: the flag bit
 extern "C" unsigned long fn_803CA178(Obj* self) {
@@ -201,12 +213,13 @@ extern "C" void fn_803CA184(Obj* self, short v) {
 }
 
 // 0x803CA1E4: release the owned object at +0x50
-// NONMATCHING: 99.8% one conditional branch target differs (the original's redundant test chain is reproduced by nesting)
 extern "C" void fn_803CA1E4(Obj* self) {
     void* f = self->f50;
     if (f) {
-        if (f) { if (f) { if (f) fn_803CAC54(f, 0); } }
-        if (f) lbl_8054DA1C(f);
+        if (f) {
+            if (f) { if (f) fn_803CAC54(f, 0); }
+            if (f) lbl_8054DA1C(f);
+        }
         self->f50 = 0;
     }
 }

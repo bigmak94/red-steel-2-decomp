@@ -38,7 +38,7 @@ struct MgmIface {                                  // Magma handler object / chi
 };
 
 extern "C" {
-void fn_803A283C(void* p);
+void fn_803A283C(void* p, unsigned long count);
 void* fn_803EA0CC();
 void* fn_803EAB9C(void* obj, long* id);
 void fn_803A207C(MgmIface* arg, long a, long b);
@@ -47,14 +47,13 @@ void fn_804009EC(void* self, long n, long m);
 }
 
 // 0x803FE584
-// NONMATCHING: 99.8% the loop counter `n` is allocated to r3 instead of r4 (declaration order does not change it)
 extern "C" void fn_803FE584(MgmIface* self, MgmIface* arg) {
     long n;
     arg->v6();
     n = 0;
     self->child->v2(&n);
     if (n != 0) {
-        if ((unsigned long)n > (unsigned long)arg->fC) fn_803A283C(&arg->f4);
+        if ((unsigned long)n > (unsigned long)arg->fC) fn_803A283C(&arg->f4, n);
         for (unsigned long i = 0; i < (unsigned long)n; i++) {
             long id;
             self->child->v2(&id);

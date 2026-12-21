@@ -1,3 +1,4 @@
+#pragma use_lmw_stmw off
 // Magma Action class kit (packet D0608): constructor, deleting destructor, a table lookup helper,
 // class-id getters, QueryInterface-style casts, static initialiser, registrar destructor, descriptor getters.
 // Magma speed mode = the default "magma" profile (no extra header).
@@ -64,7 +65,6 @@ struct Tbl_ { char pad0[0x18]; Obj_** arr; char pad1[0x10]; long f2c; };
 struct Lhs_ { char pad[0x10]; void* f10; };
 struct Rec_ { char pad[0x14]; long f14; };
 
-// NONMATCHING: 95.7% prologue/epilogue use stmw/lmw instead of _savegpr_25/_restgpr_25 (magma profile lmw flag, not logic)
 extern "C" unsigned long fn_803A4E04(void* self, Rec_* a, unsigned char* out) {
     Obj_* r29 = 0;
     *out = 0;

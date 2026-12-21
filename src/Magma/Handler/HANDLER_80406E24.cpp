@@ -458,7 +458,8 @@ extern "C" void* fn_80407598(MgmList* self, unsigned long i) {
 }
 
 // 0x804075A8: 1 if an element with this key exists, else 0
-// NONMATCHING: 94.1% one extra nop after the loop guard (loop shape)
+#pragma push
+#pragma function_align 4
 extern "C" long fn_804075A8(MgmList* self, unsigned long* key) {
     for (unsigned long i = 0; i < self->vec.count; i++) {
         MgmElem* e = (MgmElem*)self->vec.data[i];
@@ -466,14 +467,21 @@ extern "C" long fn_804075A8(MgmList* self, unsigned long* key) {
     }
     return 0;
 }
+#pragma pop
 
 // 0x804075EC: the variant of the element with this key, or 0
-// NONMATCHING: 97.8% register allocation of the data pointer and the byte offset
 extern "C" MgmVar* fn_804075EC(MgmList* self, unsigned long* key) {
-    unsigned long idx = 0;
+    unsigned long off;
+    unsigned long idx;
+    void** data;
+    MgmElem* e;
+    idx = 0;
+    off = 0;
     for (unsigned long i = 0; i < self->vec.count; i++) {
-        MgmElem* e = (MgmElem*)self->vec.data[i];
+        data = (void**)self->vec.data;
+        e = *(MgmElem**)((char*)data + off);
         if (e->key == *key) return &((MgmElem*)self->vec.data[idx])->var;
+        off += sizeof(void*);
         idx++;
     }
     return 0;

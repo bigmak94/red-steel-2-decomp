@@ -141,13 +141,12 @@ extern "C" void fn_803C83F4(unsigned long* self, unsigned long* arg, long mode) 
     }
 }
 
-// NONMATCHING: 99.7% the original materialises the result 1 before the mask test (branch and register order differ)
 // 0x803C8484: 0 if self is null or the mask is 0, 1 if the mask hits self+0xC, else 4
 extern "C" long fn_803C8484(unsigned long* self, unsigned long* arg) {
     if (self) {
         unsigned long m = fn_8040326C(arg[1], arg[2]);
         if (m == 0) return 0;
-        return (m & self[3]) ? 1 : 4;
+        return !(m & self[3]) ? 4 : 1;
     }
     return 0;
 }

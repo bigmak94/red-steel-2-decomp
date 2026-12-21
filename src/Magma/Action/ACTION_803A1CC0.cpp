@@ -1,7 +1,65 @@
-// Magma action TU (packet D0599, speed mode = default "magma" profile): address getters, class constructor,
-// pointer-vector destructor, virtual dispatch wrappers, byte-vector helpers.
+// Magma actions (D0599). Each slot holds byte indices into the group's child array.
+// The virtual declarations below describe only the slots used here.
 
-#define VFN(obj, off) (((void**)*(void**)(obj))[(off) / 4])   // virtual slot at byte offset `off` of the vtable
+#pragma use_lmw_stmw off
+#pragma function_align 4
+
+struct ActionBytes {
+    unsigned char* data;
+    unsigned long size, capacity;
+
+    unsigned char* end() const { return data + size; }
+};
+
+struct ActionChild {
+    virtual void v0();  virtual void v1();  virtual void v2();  virtual void v3();
+    virtual void v4();  virtual void v5();  virtual void v6();  virtual void v7();
+    virtual void v8();  virtual void v9();  virtual void v10(); virtual void v11();
+    virtual void v12(); virtual void v13(); virtual void v14(); virtual void v15();
+    virtual void v16(unsigned long a, unsigned long b);
+    virtual unsigned long v17();
+    virtual unsigned long v18();
+    virtual unsigned long v19();
+    char pad[0xC];
+    unsigned char enabled;
+};
+
+struct ActionVisitor {
+    virtual void v0(); virtual void v1(); virtual void v2(); virtual void v3(); virtual void v4();
+    virtual void v5(); virtual void v6(); virtual void v7(); virtual void v8(); virtual void v9();
+    virtual void v10(); virtual void v11(); virtual void v12(); virtual void v13(); virtual void v14();
+    virtual void v15(); virtual void v16(); virtual void v17(); virtual void v18(); virtual void v19();
+    virtual void v20(); virtual void v21(); virtual void v22(); virtual void v23(); virtual void v24();
+    virtual void v25(); virtual void v26(); virtual void v27(); virtual void v28(); virtual void v29();
+    virtual void v30(); virtual void v31(); virtual void v32(); virtual void v33(); virtual void v34();
+    virtual void v35(); virtual void v36(); virtual void v37(); virtual void v38(); virtual void v39();
+    virtual void v40(); virtual void v41(); virtual void v42(); virtual void v43(); virtual void v44();
+    virtual void v45(); virtual void v46(); virtual void v47(); virtual void v48(); virtual void v49();
+    virtual void v50(); virtual void v51(); virtual void v52(); virtual void v53(); virtual void v54();
+    virtual void v55(); virtual void v56(); virtual void v57();
+    virtual unsigned long v58(void*);
+    virtual unsigned long v59(void*);
+};
+
+struct ActionGroup {
+    virtual void v0();  virtual void v1();  virtual void v2();  virtual void v3();
+    virtual void v4();  virtual void v5();  virtual void v6();  virtual void v7();
+    virtual void v8();  virtual void v9();  virtual void v10(); virtual void v11();
+    virtual void v12();
+    virtual unsigned long v13(unsigned long, int);
+    virtual void v14();
+    virtual unsigned long v15(unsigned long, int);
+    virtual unsigned long v16();
+    virtual void v17();
+    virtual unsigned long v18();
+    virtual void v19();
+    virtual unsigned long v20(ActionChild*, unsigned long, unsigned long);
+
+    ActionChild** children;
+    unsigned long childCount, childCapacity;
+    ActionBytes** slots;
+    unsigned long slotCount, slotCapacity;
+};
 
 extern char lbl_8053F7F8[0x20];                    // address-only data
 extern char lbl_8053F730[0x20];                    // address-only data
@@ -24,7 +82,7 @@ void fn_80400E64(void* alloc, void* p);            // allocator: free
 void* fn_80400B98(void* alloc);                    // allocator: new
 void fn_803A283C(void* vec, unsigned long n);      // vector reserve
 void fn_803A0C0C(void* vec, void** value, unsigned char* flag);   // vector push with growth
-void fn_803A297C(void* self, unsigned long a, unsigned long b);
+void fn_803A297C(ActionBytes* vec, unsigned long capacity);
 void fn_803A2930(void* vec, unsigned char* value, unsigned char* flag);   // byte vector push with growth
 void fn_803A2AD0(void* vec, void* begin, unsigned char* value, unsigned char* flag);   // byte vector insert
 }
@@ -58,24 +116,28 @@ extern "C" void fn_803A1D54(void* p) {
     q[0] = 0; q[1] = 0; q[2] = 0;
 }
 
+static inline void destroySlot(void* p) {
+    if (p) {
+        if (p) { if (p) { if (p) fn_803A2BD0(p, 0); } }
+        if (p) {
+            if (fn_80400FC8(lbl_8053F7D8, p)) fn_80400E64(lbl_8053F7D8, p);
+            else lbl_8054DA1C(p);
+        }
+    }
+}
+
 // 0x803A1D68: destructor (deletes the elements of the pointer vector at +0x10, destroys the members, base dtor)
-// NONMATCHING: 93% nested-if layout and the count reset (subf) differ
-extern "C" void* fn_803A1D68(char* self, short del) {
+extern "C" void* fn_803A1D68(ActionGroup* self, short del) {
     if (self) {
         *(char**)self = lbl_80498228;
-        unsigned long n = *(unsigned long*)(self + 0x14);
+        unsigned long n = self->slotCount;
         for (unsigned long i = 0; i < n; i++) {
-            void* p = ((void**)*(void**)(self + 0x10))[i];
-            if (p) {
-                if (p) { if (p) { if (p) fn_803A2BD0(p, 0); } }
-                if (p) {
-                    if (fn_80400FC8(lbl_8053F7D8, p)) fn_80400E64(lbl_8053F7D8, p);
-                    else lbl_8054DA1C(p);
-                }
-            }
+            destroySlot(self->slots[i]);
         }
-        *(unsigned long*)(self + 0x14) = *(unsigned long*)(self + 0x14) - *(unsigned long*)(self + 0x14);
-        char* v = self + 0x10;
+        // Erasing the entire range subtracts its length from the vector size.
+        long count = self->slotCount;
+        self->slotCount = count - self->slotCount;
+        ActionBytes*** v = &self->slots;
         if (v) { if (v) { if (v) { if (v) { if (v) fn_803A0DE0(v, 0); } } } }
         fn_803A0830(self, 0);
         if (del > 0 && self) {
@@ -87,42 +149,44 @@ extern "C" void* fn_803A1D68(char* self, short del) {
 }
 
 // 0x803A1EC4: tail call of virtual slot 0xF0 on the second argument, the first one is passed on
-// NONMATCHING: 98% register copy order of the arguments
-extern "C" unsigned long fn_803A1EC4(void* a, void* b) {
-    return ((unsigned long (*)(void*, void*))VFN(b, 0xf0))(b, a);
+extern "C" unsigned long fn_803A1EC4(void* a, ActionVisitor* b) {
+    return b->v58(a);
 }
 
 // 0x803A1EE0: empty function
 extern "C" void fn_803A1EE0() {}
 
 // 0x803A1EE4: tail call of virtual slot 0xF4 (same shape as fn_803A1EC4)
-// NONMATCHING: 98% register copy order of the arguments
-extern "C" unsigned long fn_803A1EE4(void* a, void* b) {
-    return ((unsigned long (*)(void*, void*))VFN(b, 0xf4))(b, a);
+extern "C" unsigned long fn_803A1EE4(void* a, ActionVisitor* b) {
+    return b->v59(a);
 }
 
 // 0x803A1F00: fills the pointer vector at +0x10 with n new 12-byte objects (n = virtual slot 0x48 of self)
-// NONMATCHING: 89% prologue (target saves r27-r31 with _savegpr_27, this uses stmw r26) and the stack slot order of p; the allocator address is recomputed instead of kept in a register
-extern "C" void fn_803A1F00(char* self) {
-    unsigned long n = ((unsigned long (*)(void*))VFN(self, 0x48))(self);
-    if (n > *(unsigned long*)(self + 0x18)) fn_803A283C(self + 0x10, n);
-    for (unsigned long i = 0; i < n; i++) {
-        void* p;
-        if (((unsigned char*)lbl_8053F7D8)[8]) p = fn_80400B98(lbl_8053F7D8);
-        else p = lbl_8054DA18(12, 0);
-        if (p) {
-            unsigned long* q = (unsigned long*)p;
-            q[0] = 0; q[1] = 0; q[2] = 0;
+extern "C" void fn_803A1F00(ActionGroup* self) {
+    unsigned char* allocator;
+    unsigned long n = self->v16();
+    if (n > self->slotCapacity) fn_803A283C(&self->slots, n);
+    unsigned long i = 0;
+    allocator = (unsigned char*)lbl_8053F7D8;
+    for (; i < n; i++) {
+        void* storage;
+        if (allocator[8]) storage = fn_80400B98(allocator);
+        else storage = lbl_8054DA18(sizeof(ActionBytes), 0);
+        ActionBytes* slot = (ActionBytes*)storage;
+        if (slot) {
+            slot->data = 0;
+            slot->size = 0;
+            slot->capacity = 0;
         }
-        unsigned long c = *(unsigned long*)(self + 0x14);
-        if (c < *(unsigned long*)(self + 0x18)) {
+        void* p = slot;
+        unsigned long c = self->slotCount;
+        if (c < self->slotCapacity) {
             unsigned long nc = c + 1;
-            *(unsigned long*)(self + 0x14) = nc;
-            void** d = *(void***)(self + 0x10);
-            d[nc - 1] = p;
+            self->slotCount = nc;
+            self->slots[nc - 1] = (ActionBytes*)p;
         } else {
             unsigned char z = 0;
-            fn_803A0C0C(self + 0x10, &p, &z);
+            fn_803A0C0C(&self->slots, &p, &z);
         }
     }
 }
@@ -130,117 +194,101 @@ extern "C" void fn_803A1F00(char* self) {
 // 0x803A2004: constant
 extern "C" long fn_803A2004() { return 3; }
 
-// 0x803A200C: element i of the pointer vector at +0x10, its field +4
-extern "C" void* fn_803A200C(char* self, unsigned long i) {
-    char* e = ((char**)*(char**)(self + 0x10))[i];
-    return *(void**)(e + 4);
+extern "C" unsigned long fn_803A200C(ActionGroup* self, unsigned long i) {
+    return self->slots[i]->size;
 }
 
-// 0x803A2020: byte x of the data of element y of the vector at +0x10
-extern "C" unsigned char fn_803A2020(char* self, unsigned long x, unsigned long y) {
-    char* e = ((char**)*(char**)(self + 0x10))[y];
-    char* d = *(char**)e;
-    return (unsigned char)d[x];
+extern "C" unsigned char fn_803A2020(ActionGroup* self, unsigned long x, unsigned long y) {
+    return self->slots[y]->data[x];
 }
 
 // 0x803A2038: element (virtual slot 0x50 result) of the pointer array at +4
-// NONMATCHING: 99% register allocation of the indirect load
-extern "C" void* fn_803A2038(char* self) {
-    unsigned long i = ((unsigned long (*)(void*))VFN(self, 0x50))(self);
-    return ((void**)*(void**)(self + 4))[i];
+extern "C" void* fn_803A2038(ActionGroup* self) {
+    unsigned long i = self->v18();
+    return self->children[i];
 }
 
 // 0x803A207C: range check against the element, tail call of fn_803A297C
-// NONMATCHING: 97% branch layout of the range check
-extern "C" void fn_803A207C(char* self, unsigned long a, unsigned long b) {
-    char* e = ((char**)*(char**)(self + 0x10))[b];
-    if (a <= *(unsigned long*)(e + 8)) return;
-    fn_803A297C(self, a, b);
+extern "C" void fn_803A207C(ActionGroup* self, unsigned long capacity, unsigned long index) {
+    ActionBytes* slot = self->slots[index];
+    if (capacity <= slot->capacity) return;
+    fn_803A297C(slot, capacity);
+}
+
+static inline void dispatchChild(ActionGroup* self, ActionChild* child, unsigned long k, unsigned long a, unsigned long b) {
+    if (child->enabled && self->v20(child, k, a) == 0)
+        child->v16(a, b);
 }
 
 // 0x803A209C: loop over the byte table of element k, virtual dispatch on the object of each byte
-// NONMATCHING: 90% saved registers (target uses _savegpr_24, this uses stmw) and the loop registers
-extern "C" unsigned long fn_803A209C(char* self, unsigned long k, unsigned long a, unsigned long b) {
-    unsigned long n = *(unsigned long*)(((char**)*(char**)(self + 0x10))[k] + 4);
+#pragma push
+#pragma optimization_level 2
+extern "C" unsigned long fn_803A209C(ActionGroup* self, unsigned long k, unsigned long a, unsigned long b) {
+    unsigned long n = self->slots[k]->size;
     for (unsigned long i = 0; i < n; i++) {
-        char* e = ((char**)*(char**)(self + 0x10))[k];
-        unsigned char idx = (unsigned char)((unsigned char*)*(char**)e)[i];
-        char* obj = ((char**)*(char**)(self + 4))[idx];
-        if (((unsigned char*)obj)[0x10]) {
-            if (((unsigned long (*)(void*, void*, unsigned long, unsigned long))VFN(self, 0x58))(self, obj, k, a) == 0)
-                ((void (*)(void*, unsigned long, unsigned long))VFN(obj, 0x48))(obj, a, b);
-        }
+        dispatchChild(self, self->children[self->slots[k]->data[i]], k, a, b);
     }
     return 0;
 }
+#pragma pop
 
 // 0x803A216C: switch on kind, tail call of a virtual getter (slots 0x4C / 0x50 / 0x54)
-// NONMATCHING: 98% the vtable load comes from r4 instead of r3 after `mr r3,r4`
-extern "C" unsigned long fn_803A216C(void*, void* obj, unsigned long kind) {
+extern "C" unsigned long fn_803A216C(void*, ActionChild* obj, unsigned long kind) {
     switch (kind) {
-    case 0: return ((unsigned long (*)(void*))VFN(obj, 0x4c))(obj);
-    case 1: return ((unsigned long (*)(void*))VFN(obj, 0x50))(obj);
-    case 2: return ((unsigned long (*)(void*))VFN(obj, 0x54))(obj);
+    case 0: return obj->v17();
+    case 1: return obj->v18();
+    case 2: return obj->v19();
     default: return 0;
     }
 }
 
-// 0x803A21CC: index of target in the pointer array (count byte at +8), tail call of virtual slot 0x3C
-// NONMATCHING: 99.5% operand order of the compare (cmplw r0,r5 in the original) and r12 as the vtable temp
-extern "C" unsigned long fn_803A21CC(char* self, unsigned long r4, unsigned long target) {
-    unsigned long n = *(unsigned long*)(self + 8) & 0xff;
-    int idx;
-    unsigned long j;
-    for (j = 0; j < n; j++) {
-        unsigned long v = ((unsigned long*)*(char**)(self + 4))[(unsigned char)j];
-        if (v == target) { idx = (unsigned char)j; goto done; }
+static inline int childIndex(ActionGroup* self, ActionChild* target) {
+    unsigned char n = (unsigned char)self->childCount;
+    for (unsigned char i = 0; i < n; i++) {
+        if (self->children[i] == target) return i;
     }
-    idx = -1;
-done:
-    return ((unsigned long (*)(void*, unsigned long, int))VFN(self, 0x3c))(self, r4, idx);
+    return -1;
 }
 
-// 0x803A2220: insert byte c into the byte vector of element k (sorted position n), grow when full
-// NONMATCHING: 41% loop shape (the original reloads begin/size in the loop condition, this hoists them), frame 0x10 vs 0x20, register order; logic verified block by block
-extern "C" void fn_803A2220(char* self, unsigned long k, unsigned long c) {
+extern "C" unsigned long fn_803A21CC(ActionGroup* self, unsigned long arg, ActionChild* target) {
+    return self->v13(arg, childIndex(self, target));
+}
+
+#pragma push
+#pragma opt_loop_invariants off
+// Append when c is at least as large as every index. Otherwise insert at the front.
+// NONMATCHING: 99.1% slot offset and iterator registers are swapped, as are the final add operands.
+extern "C" void fn_803A2220(ActionGroup* self, unsigned long k, unsigned long c) {
+    unsigned char appended, inserted;
+    struct Flag { unsigned char f; } insertFlag, appendFlag;
+    unsigned char* p;
+    ActionBytes* slot;
     unsigned long n = 0;
-    char* e = ((char**)*(char**)(self + 0x10))[k];
-    unsigned char* p = *(unsigned char**)e;
-    while (p != *(unsigned char**)e + *(unsigned long*)(e + 4)) {
+    slot = self->slots[k];
+    for (p = self->slots[k]->data; p != slot->end(); ++p) {
         if (*p > c) break;
         n++;
-        p++;
     }
-    if (n < *(unsigned long*)(e + 4)) {
-        unsigned char v = (unsigned char)c;
-        char* e2 = ((char**)*(char**)(self + 0x10))[k];
-        unsigned char z = 0;
-        fn_803A2AD0(e2, *(void**)e2, &v, &z);
-    } else {
-        signed char v = (signed char)c;
-        char* e3 = ((char**)*(char**)(self + 0x10))[k];
-        if (*(unsigned long*)(e3 + 4) < *(unsigned long*)(e3 + 8)) {
-            *(unsigned long*)(e3 + 4) = *(unsigned long*)(e3 + 4) + 1;
-            unsigned char* d = *(unsigned char**)e3;
-            d[*(unsigned long*)(e3 + 4) - 1] = v;
+    if (n >= slot->size) {
+        appended = (unsigned char)c;
+        ActionBytes* dst = self->slots[k];
+        if (dst->size < dst->capacity) {
+            dst->size++;
+            ((signed char*)dst->end())[-1] = (signed char)appended;
         } else {
-            unsigned char z = 0;
-            fn_803A2930(e3, (unsigned char*)&v, &z);
+            appendFlag.f = 0;
+            fn_803A2930(dst, &appended, &appendFlag.f);
         }
+    } else {
+        inserted = (unsigned char)c;
+        ActionBytes* dst = self->slots[k];
+        unsigned char* begin = dst->data;
+        insertFlag.f = 0;
+        fn_803A2AD0(dst, begin, &inserted, &insertFlag.f);
     }
 }
+#pragma pop
 
-// 0x803A230C: index of target in the pointer array (count byte at +8), tail call of virtual slot 0x44
-// NONMATCHING: 99.5% operand order of the compare (cmplw r0,r5 in the original) and r12 as the vtable temp
-extern "C" unsigned long fn_803A230C(char* self, unsigned long r4, unsigned long target) {
-    unsigned long n = *(unsigned long*)(self + 8) & 0xff;
-    int idx;
-    unsigned long j;
-    for (j = 0; j < n; j++) {
-        unsigned long v = ((unsigned long*)*(char**)(self + 4))[(unsigned char)j];
-        if (v == target) { idx = (unsigned char)j; goto done; }
-    }
-    idx = -1;
-done:
-    return ((unsigned long (*)(void*, unsigned long, int))VFN(self, 0x44))(self, r4, idx);
+extern "C" unsigned long fn_803A230C(ActionGroup* self, unsigned long arg, ActionChild* target) {
+    return self->v15(arg, childIndex(self, target));
 }

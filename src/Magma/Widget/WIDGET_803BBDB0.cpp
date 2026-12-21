@@ -2,6 +2,8 @@
 // Class kits of the widget registrations: flag setters, deleting destructors, QueryInterface-style casts, the
 // static initialiser 0x803BC050 (registers four widget class kits and the 4-entry table at lbl_80541298).
 
+#include "mgm_property_getter.h"
+
 typedef int (*PmfTest)(void*);
 
 extern "C" {
@@ -141,23 +143,23 @@ extern "C" void* fn_803BC4D8(void* self, short del) {
 extern "C" void* fn_803BC544(void* self) { return *(void**)((unsigned char*)self + 4); }
 
 // ---- 0x803BC54C: ((self+8) | (ptmf@0x18 set ? 0x10 : 0) | (ptmf@0xC set ? 0x08 : 0))
-// NONMATCHING: 92% register allocation of the two pmf-null tests
 extern "C" unsigned long fn_803BC54C(void* self) {
-    unsigned long a = (__ptmf_test((unsigned char*)self + 0x18) != 0) ? 0x10 : 0;
-    unsigned long b = (__ptmf_test((unsigned char*)self + 0x0C) != 0) ? 0x08 : 0;
-    return *(unsigned long*)((unsigned char*)self + 8) | a | b;
+    unsigned long m1 = (unsigned long)(-(__ptmf_test((char*)self + 0x18) != 0)) & 0x10;
+    unsigned long m2 = (unsigned long)(-(__ptmf_test((char*)self + 0xC) != 0)) & 0x08;
+    return *(unsigned long*)((char*)self + 8) | (m2 | m1);
 }
 
 // ---- 0x803BC5B8: byte at +0x24
 extern "C" unsigned char fn_803BC5B8(void* self) { return *((unsigned char*)self + 0x24); }
 
-// ---- 0x803BC5C0 / 0x803BC5F4: pointer-to-member-function calls (pmf at +0xC / +0x18 of the holder)
-// NONMATCHING: 99.6% fn_803BC5C0 only (the pmf call's register setup; fn_803BC5F4 exact)
 class PmfTarget;
 typedef long (PmfTarget::*PmfCall2)(long, long);
-struct PmfHolderC { char pad[0xc]; PmfCall2 pmf; };
 struct PmfHolder18 { char pad[0x18]; PmfCall2 pmf; };
-extern "C" long fn_803BC5C0(PmfTarget* a, PmfHolderC* obj, long b, long c) { return (a->*(obj->pmf))(b, c); }
+
+// 0x803BC5C0: return the value from the property getter at +0x0C.
+extern "C" MgmPropertyValue fn_803BC5C0(MgmPropertyDescriptor* property, MgmPropertyHost* host, void* arg) {
+    return (host->*property->get)(arg);
+}
 extern "C" long fn_803BC5F4(PmfHolder18* self, PmfTarget* a, long b, long c) { return (a->*(self->pmf))(b, c); }
 
 // ---- 0x803BC050: static initialiser. Registers the widget kits and fills the 4-entry table.

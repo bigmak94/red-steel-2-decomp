@@ -94,7 +94,8 @@ extern "C" long fn_803F0544(char* self, long arg1, void* arg2) {
 }
 
 // 0x803F0630: as fn_803F0544 but stores the callback result (cb(arg3, arg1)) through arg2
-// NONMATCHING: 94.6% prologue uses stmw r27 where the original calls _savegpr_27
+#pragma push
+#pragma use_lmw_stmw off
 extern "C" long fn_803F0630(char* self, long arg1, long* arg2, void* arg3) {
     if (((SA*)self)->v8() == 0) {
         void* r31;
@@ -116,6 +117,7 @@ extern "C" long fn_803F0630(char* self, long arg1, long* arg2, void* arg3) {
     }
     return 0;
 }
+#pragma pop
 
 #pragma use_lmw_stmw off
 struct SV8 { virtual void v0(); virtual void v1(); virtual void v2(); virtual void v3(); virtual void v4(); virtual void v5(); virtual void v6(); virtual void v7(); virtual void* v8(); };
@@ -199,34 +201,36 @@ extern "C" void* fn_803F0A54(char* self, char* key) {
 }
 
 // 0x803F0A68: returns the first test value if nonzero, else creates an object and returns its v11(arg1, obj)
-// NONMATCHING: 97.6% one instruction off in the epilogue layout
 extern "C" long fn_803F0A68(char* self, long arg1, void* arg2) {
     long c = ((SA*)self)->v8();
-    if (c != 0) return c;
-    void* r31;
-    void* (*fac)(void*) = *(void* (**)(void*))(self + 4);
-    if (fac) r31 = fac(arg2);
-    else r31 = 0;
-    if (r31 != 0) {
-        void* t = ((SA*)r31)->v6();
-        return ((SF*)t)->v9(arg1, r31);
+    if (c == 0) {
+        void* r31;
+        void* (*fac)(void*) = *(void* (**)(void*))(self + 4);
+        if (fac) r31 = fac(arg2);
+        else r31 = 0;
+        if (r31 != 0) {
+            void* t = ((SA*)r31)->v6();
+            return ((SF*)t)->v9(arg1, r31);
+        }
+        return 0;
     }
-    return 0;
+    return c;
 }
 
 // 0x803F0B20: as fn_803F0A68 with v12 returning a pointer; returns arg2 when the test is nonzero
-// NONMATCHING: 91.5% register allocation of the factory result
 extern "C" void* fn_803F0B20(char* self, long arg1, void* arg2) {
-    if (((SA*)self)->v8() != 0) return arg2;
-    void* r31;
-    void* (*fac)(void*) = *(void* (**)(void*))(self + 4);
-    if (fac) r31 = fac(arg2);
-    else r31 = 0;
-    if (r31 != 0) {
-        void* t = ((SA*)r31)->v6();
-        return ((SG*)t)->v10(arg1, r31);
+    if (((SA*)self)->v8() == 0) {
+        void* r31;
+        void* (*fac)(void*) = *(void* (**)(void*))(self + 4);
+        if (fac) r31 = fac(arg2);
+        else r31 = 0;
+        if (r31 != 0) {
+            void* t = ((SA*)r31)->v6();
+            return ((SG*)t)->v10(arg1, r31);
+        }
+        return 0;
     }
-    return 0;
+    return arg2;
 }
 
 // NONMATCHING: 86.4% state kept in a stack slot in the target (ours in a register); constant hoisting differs
@@ -278,21 +282,22 @@ extern "C" void fn_803F0BE0(char* a, char* b) {
 }
 
 #pragma use_lmw_stmw on
-// NONMATCHING: 92.8% the search pointer is set up as self + 4*i (target adds 0x10 to the loaded pointer)
 // 0x803F0D70: index of the first nonzero word at self[0x10 + 4 * i] for i in (idx, 0x74), else 0x74
+#pragma push
+#pragma function_align 4
 extern "C" unsigned long fn_803F0D70(char* self, unsigned long idx) {
     unsigned long i = idx + 1;
     char* p = self + (i << 2);
-    for (; i < 0x74; i++, p += 4) {
+    for (; i < 0x74; p += 4, i++) {
         if (*(unsigned long*)(p + 0x10)) return i;
     }
     return 0x74;
 }
+#pragma pop
 
-// NONMATCHING: 99.3% register order around the virtual call
 // 0x803F0DB4: nonzero if the slot self[0x10 + 4 * obj->v1()] is set
 extern "C" long fn_803F0DB4(char* self, void* obj) {
-    return *(unsigned long*)(self + 0x10 + (((long (*)(void*))((*(void***)obj)[3]))(obj) << 2)) != 0;
+    return *(unsigned long*)(self + 0x10 + (((SH*)obj)->v1() << 2)) != 0;
 }
 
 // 0x803F0E08: stores obj in the slot self[0x10 + 4 * obj->v1()] and bumps the flag bytes
@@ -355,12 +360,11 @@ extern "C" void fn_803F0EC8() {
 extern "C" void fn_803F1054() { fn_803F33AC(); }
 
 // 0x803F32C0: deleting destructor (vptr lbl_8049CC0C; the two owned pointers at +0x18/+0x1C get v0(1))
-// NONMATCHING: 98.7% register order of the loop pointer
 extern "C" char* fn_803F32C0(char* self, short del) {
     if (self) {
         *(char**)self = lbl_8049CC0C;
         for (unsigned long i = 0; i < 2; i++) {
-            SI* o = *(SI**)(self + 0x18 + i * 4);
+            SI* o = *(SI**)(self + i * 4 + 0x18);
             if (o) o->v0(1);
         }
         if (del > 0 && self) lbl_8054DA1C(self);

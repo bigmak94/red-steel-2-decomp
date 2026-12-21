@@ -2,6 +2,17 @@
 // Float-position handler (x/y at +0x2c/+0x30 behind a second vtable at +0x28), blend and copy helpers, a
 // ref-counted 12/16-byte handle object, and a virtual-slot dispatch chain.
 
+struct HandlerSource {
+    virtual void slot0(); virtual void slot1(); virtual void slot2(); virtual void slot3();
+    virtual void slot4(); virtual void slot5(); virtual void slot6(); virtual void slot7();
+    virtual float* position(); virtual void slot9(); virtual void slot10(); virtual void slot11();
+    virtual void slot12(); virtual void slot13(); virtual void slot14(); virtual void slot15();
+    virtual void slot16(); virtual void slot17(); virtual void slot18(); virtual void slot19();
+    virtual void slot20(); virtual void slot21(); virtual void slot22(); virtual void slot23();
+    virtual void slot24(); virtual void slot25(); virtual void slot26(); virtual void slot27();
+    virtual void slot28(); virtual void slot29(); virtual void* slot30(void* arg);
+};
+
 struct Ref { void* vptr; long rc; };                     // ref-counted object: vptr at 0, count at 4
 struct HObj {                                            // handler object (floats at 0x2c / 0x30)
     void* vptr; unsigned long w4; unsigned long flags; char pad[0x1C];
@@ -157,14 +168,11 @@ extern "C" void fn_8040E134(HObj* self, short* v) {
 }
 
 // 0x8040E234 / 0x8040E250: tail-call virtual slot 0x80 of the second argument with (second, first)
-// NONMATCHING: 98.6% vtable load register (r5 instead of r12)
 extern "C" void* fn_8040E234(void* a, void* b) {
-    void* o = b;
-    return ((void* (*)(void*, void*))(*(void***)o)[32])(o, a);
+    return ((HandlerSource*)b)->slot30(a);
 }
 extern "C" void* fn_8040E250(void* a, void* b) {
-    void* o = b;
-    return ((void* (*)(void*, void*))(*(void***)o)[32])(o, a);
+    return ((HandlerSource*)b)->slot30(a);
 }
 
 // 0x8040E26C: deleting destructor (operator delete when del > 0)
@@ -178,15 +186,15 @@ extern "C" void* fn_8040E2B0() { return lbl_8054BC20; }
 extern "C" void* fn_8040E2BC() { return lbl_8054BC20; }
 
 // 0x8040E2C8: make a 16-byte ref-counted handle copying the position of src; store into *out (addref)
-// NONMATCHING: 99.4% stack copy of the position pair (one extra register move)
 extern "C" void fn_8040E2C8(Ref** out, HObj* src) {
     Ref* p;
     if (lbl_80543720[8]) p = (Ref*)fn_80400B98();
     else p = (Ref*)lbl_8054DA18(16, 0);
     if (p) {
         float tmp[2];
+        float fx;
         float fy = src->fy;
-        float fx = src->fx;
+        fx = src->fx;
         tmp[0] = fx;
         tmp[1] = fy;
         p->vptr = lbl_80497488;
@@ -261,10 +269,8 @@ extern "C" void* fn_8040E77C(void* self) {
 }
 
 // 0x8040E784: copy the position pair from the virtual slot 0x28 result (or lbl_8054EE80 when null)
-// NONMATCHING: 99.3% vtable load register (r4 instead of r3)
 extern "C" void fn_8040E784(HObj* self, void* other) {
-    void* o = other;
-    float* p = ((float* (*)(void*))(*(void***)o)[10])(o);
+    float* p = ((HandlerSource*)other)->position();
     if (!p) p = lbl_8054EE80;
     self->fx = p[0];
     self->fy = p[1];

@@ -5,6 +5,8 @@
 
 struct Bits8 { unsigned char top : 1; unsigned char rest : 7; };   // first field = MSB
 
+struct WidgetKey { unsigned char value; };
+
 // virtual slot k is the word at byte offset 8 + 4k (CodeWarrior vtables have two header words)
 struct VI {
     virtual void s0(); virtual void s1(); virtual void s2(); virtual void s3();
@@ -80,16 +82,15 @@ extern "C" WIDG_D690* fn_803D9E40(WIDG_D690* self) {
 }
 
 // 0x803D9ECC: deleting destructor
-// NONMATCHING: 98.5% two extra branch copies in the p-branch (the source null checks) not reproduced
 extern "C" WIDG_D690* fn_803D9ECC(WIDG_D690* self, short del) {
     if (self) {
         self->vt = lbl_8049B6C8;
         void* p = self->f30;
         if (p) {
             if (p) {
-                fn_803DD418(p, 0);
-                if (p) lbl_8054DA1C(p);
+                if (p) fn_803DD418(p, 0);
             }
+            if (p) lbl_8054DA1C(p);
         }
         self->f30 = 0;
         char* q = (char*)&self->w34;
@@ -118,19 +119,22 @@ extern "C" void fn_803DA004() {}
 extern "C" long fn_803DA008(void* a, VI* b) { return b->s36(a); }
 
 // 0x803DA024: query over slots 17, 20, 26, 23
-// NONMATCHING: 99.9% register/branch detail of the final conditional
 extern "C" long fn_803DA024(WIDG_D690* self) {
     VI* v = (VI*)self;
     if (!v->s17()) return 2;
-    unsigned char b14 = 0xff;
-    if (v->s20(&b14)) return 1;
-    unsigned char b10 = 0xff;
-    if (v->s26(&b10)) {
-        unsigned char bc = 0xff;
-        return 4 + (v->s23(&bc) != 0);
+    WidgetKey b14;
+    b14.value = 0xff;
+    if (v->s20(&b14.value)) return 1;
+    WidgetKey b10;
+    b10.value = 0xff;
+    if (v->s26(&b10.value)) {
+        WidgetKey bc;
+        bc.value = 0xff;
+        return 4 + (v->s23(&bc.value) != 0);
     }
-    unsigned char b8 = 0xff;
-    return v->s23(&b8) != 0 ? 3 : 0;
+    WidgetKey b8;
+    b8.value = 0xff;
+    return v->s23(&b8.value) != 0 ? 3 : 0;
 }
 
 // 0x803DA124: reads a flag byte, compares the helper result with self
@@ -141,17 +145,19 @@ extern "C" long fn_803DA124(WIDG_D690* self, unsigned char* p) {
 }
 
 // 0x803DA178: flag-dependent dispatch to fn_803D4BE4
-// NONMATCHING: 99.9% register allocation of the byte temporaries
 extern "C" void fn_803DA178(WIDG_D690* self, unsigned char* p, long flag) {
     VI* v = (VI*)self;
     if (flag) {
-        unsigned char b = *p;
-        fn_803D4BE4(v->s8(), &b, self, 1);
+        WidgetKey b;
+        b.value = *p;
+        fn_803D4BE4(v->s8(), &b.value, self, 1);
     } else {
-        unsigned char c = *p;
-        if (v->s15(&c)) {
-            unsigned char b = *p;
-            fn_803D4BE4(v->s8(), &b, 0, 1);
+        WidgetKey c;
+        c.value = *p;
+        if (v->s15(&c.value)) {
+            WidgetKey b;
+            b.value = *p;
+            fn_803D4BE4(v->s8(), &b.value, 0, 1);
         }
     }
 }
@@ -166,13 +172,15 @@ extern "C" void fn_803DA23C(WIDG_D690* self, void* p) {
 }
 
 // 0x803DA28C: sets the top flag bit and forwards to the sub-object's slot 37
-// NONMATCHING: 92.5% the bit store is taken from the argument without the clrlwi the original does not emit
+#pragma push
+#pragma peephole on
 extern "C" void fn_803DA28C(WIDG_D690* self, unsigned long v) {
     if (self->b40.top == v) return;
     self->b40.top = v;
     VI* sub = (VI*)self->f14;
     sub->s37(self);
 }
+#pragma pop
 
 // 0x803DA2C4: flag byte 0x3D through fn_803DC940
 extern "C" void fn_803DA2C4(WIDG_D690* self, unsigned char* p) {
@@ -187,12 +195,15 @@ extern "C" void fn_803DA2F4(WIDG_D690* self, unsigned char* p, long v) {
 }
 
 // 0x803DA328: number of set bits of 0x3D
-// NONMATCHING: 97.5% the count variable takes the other register (declaration order)
 extern "C" long fn_803DA328(WIDG_D690* self) {
-    long n = 0;
+    long n;
     unsigned long i;
-    for (i = 0; i < 8; i++) {
-        if (self->b3d & (1 << i)) n++;
+    unsigned char bits;
+    n = 0;
+    i = 0;
+    bits = self->b3d;
+    for (; i < 8; i++) {
+        if (bits & (1 << i)) n++;
     }
     return n;
 }
@@ -210,12 +221,15 @@ extern "C" void fn_803DA42C(WIDG_D690* self, unsigned char* p, long v) {
 }
 
 // 0x803DA460: number of set bits of 0x3E
-// NONMATCHING: 97.5% the count variable takes the other register (declaration order)
 extern "C" long fn_803DA460(WIDG_D690* self) {
-    long n = 0;
+    long n;
     unsigned long i;
-    for (i = 0; i < 8; i++) {
-        if (self->b3e & (1 << i)) n++;
+    unsigned char bits;
+    n = 0;
+    i = 0;
+    bits = self->b3e;
+    for (; i < 8; i++) {
+        if (bits & (1 << i)) n++;
     }
     return n;
 }
@@ -233,12 +247,15 @@ extern "C" void fn_803DA564(WIDG_D690* self, unsigned char* p, long v) {
 }
 
 // 0x803DA598: number of set bits of 0x3F
-// NONMATCHING: 97.5% the count variable takes the other register (declaration order)
 extern "C" long fn_803DA598(WIDG_D690* self) {
-    long n = 0;
+    long n;
     unsigned long i;
-    for (i = 0; i < 8; i++) {
-        if (self->b3f & (1 << i)) n++;
+    unsigned char bits;
+    n = 0;
+    i = 0;
+    bits = self->b3f;
+    for (; i < 8; i++) {
+        if (bits & (1 << i)) n++;
     }
     return n;
 }

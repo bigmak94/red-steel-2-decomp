@@ -56,7 +56,7 @@ long fn_803ADC14(long, const char*);
 long fn_803AA4E4(void*, void*);
 long fn_803AE2D0(long, long*);
 long fn_803AE228(long, long*);
-void fn_803F7EF4(void***, char*);
+void fn_803F7EF4(PtrVec* vec, unsigned long capacity, unsigned char* flag);
 void fn_8039FB8C(MgmStr*, const char*);            // MgmString::MgmString(const char*)
 void fn_8038F8CC(MgmStr*, long);                   // MgmString::~MgmString
 IFac* fn_803EA0CC();
@@ -157,20 +157,25 @@ extern "C" long fn_803FF024(MgmHandler* self, MgmStr* name) {
 }
 
 // 0x803FF0C4: same text update as fn_803FEDFC, but a leading flag test and a different result function (fn_803AE2D0)
-// NONMATCHING: 99.2% register allocation (self/result/temp order in r28-r31)
 extern "C" long fn_803FF0C4(MgmHandler* self) {
-    long result = 0;
-    char ok;
     long a;
+    long aa;
     long n;
+    long m;
+    long result;
+    long r30;
+    char ok;
+    const char* c;
+    char* buf;
+    long c2;
+    result = 0;
     self->m20->v8(&ok);
     if (ok != 0) {
         self->m20->v2(&a);
-        long aa = a;
+        aa = a;
         self->m20->v2(&n);
-        long r30;
         if (n != 0) {
-            long m = n + 1;
+            m = n + 1;
             if (m < 0x400) m = 0x400;
             if (m > self->m28) {
                 if (self->m24) lbl_8054DA1C(self->m24);
@@ -178,7 +183,7 @@ extern "C" long fn_803FF0C4(MgmHandler* self) {
                 self->m28 = m;
             }
             self->m2C = 0;
-            char* buf = self->m24;
+            buf = self->m24;
             buf[n] = 0;
             self->m20->v9(buf, n);
             self->m2C = 1;
@@ -187,7 +192,6 @@ extern "C" long fn_803FF0C4(MgmHandler* self) {
             if (self->m30 == 0) {
                 self->m30 = fn_803EA0CC()->v11(1);
             }
-            const char* c;
             if ((s.w0 >> 31) == 0) c = (const char*)&s + 1;
             else c = s.p8;
             self->m30->v2(self->m10, c);
@@ -197,7 +201,7 @@ extern "C" long fn_803FF0C4(MgmHandler* self) {
             r30 = self->m0C;
         }
         if (r30 != 0) {
-            long c2 = aa;
+            c2 = aa;
             result = fn_803AE2D0(r30, &c2);
         }
         if (r30 == 0 || result == 0) {
@@ -208,20 +212,25 @@ extern "C" long fn_803FF0C4(MgmHandler* self) {
 }
 
 // 0x803FF2C0: same text update as fn_803FEDFC, but a leading flag test and a different result function (fn_803AE228)
-// NONMATCHING: 99.2% register allocation (self/result/temp order in r28-r31)
 extern "C" long fn_803FF2C0(MgmHandler* self) {
-    long result = 0;
-    char ok;
     long a;
+    long aa;
     long n;
+    long m;
+    long result;
+    long r30;
+    char ok;
+    const char* c;
+    char* buf;
+    long c2;
+    result = 0;
     self->m20->v8(&ok);
     if (ok != 0) {
         self->m20->v2(&a);
-        long aa = a;
+        aa = a;
         self->m20->v2(&n);
-        long r30;
         if (n != 0) {
-            long m = n + 1;
+            m = n + 1;
             if (m < 0x400) m = 0x400;
             if (m > self->m28) {
                 if (self->m24) lbl_8054DA1C(self->m24);
@@ -229,7 +238,7 @@ extern "C" long fn_803FF2C0(MgmHandler* self) {
                 self->m28 = m;
             }
             self->m2C = 0;
-            char* buf = self->m24;
+            buf = self->m24;
             buf[n] = 0;
             self->m20->v9(buf, n);
             self->m2C = 1;
@@ -238,7 +247,6 @@ extern "C" long fn_803FF2C0(MgmHandler* self) {
             if (self->m30 == 0) {
                 self->m30 = fn_803EA0CC()->v11(1);
             }
-            const char* c;
             if ((s.w0 >> 31) == 0) c = (const char*)&s + 1;
             else c = s.p8;
             self->m30->v2(self->m10, c);
@@ -248,7 +256,7 @@ extern "C" long fn_803FF2C0(MgmHandler* self) {
             r30 = self->m0C;
         }
         if (r30 != 0) {
-            long c2 = aa;
+            c2 = aa;
             result = fn_803AE228(r30, &c2);
         }
         if (r30 == 0 || result == 0) {
@@ -259,40 +267,44 @@ extern "C" long fn_803FF2C0(MgmHandler* self) {
 }
 
 // 0x803FF4BC: copy the pointers into a new buffer (fn_803F7EF4 allocates it), swap it in, free the old one
-// NONMATCHING: 93.7% stack-slot and init order of the locals, loop guard placed inside the copy
-extern "C" void fn_803FF4BC(PtrVec* self) {
-    volatile long ncap = 0;
-    volatile long count = 0;
-    void** nd = 0;
-    char ok = 0;
-    fn_803F7EF4(&nd, &ok);
-    void** src = self->data;
-    void** end = self->data + self->size;
-    void** dst = nd + count;
-    unsigned long ctr = ((unsigned long)end + 3 - (unsigned long)src) >> 2;
-    if (src < end) {
-        do {
-            if (dst) *dst = *src;
-            src++;
-            dst++;
-            count = count + 1;
-            ctr--;
-        } while (ctr != 0);
+#pragma push
+#pragma optimize_for_size on
+extern "C" void fn_803FF4BC(PtrVec* self, unsigned long capacity) {
+    PtrVec tmp;
+    tmp.data = 0;
+    tmp.size = 0;
+    tmp.cap = 0;
+    unsigned char flag = 0;
+    fn_803F7EF4(&tmp, capacity, &flag);
+
+    void** end;
+    void** dst;
+    void** src;
+    src = self->data;
+    end = src + self->size;
+    dst = tmp.data + tmp.size;
+    while (src < end) {
+        if (dst) *dst = *src;
+        ++src;
+        ++dst;
+        ++tmp.size;
     }
+
     self->size = 0;
-    long tc = self->cap;
-    self->cap = ncap;
-    ncap = tc;
-    void** td = self->data;
-    self->data = nd;
-    nd = td;
-    self->size = count;
-    count = 0;
-    if (nd) {
-        count = 0;
-        lbl_8054DA1C(nd);
+    long oldCap = self->cap;
+    self->cap = tmp.cap;
+    tmp.cap = oldCap;
+    void** oldData = self->data;
+    self->data = tmp.data;
+    tmp.data = oldData;
+    self->size = tmp.size;
+    tmp.size = 0;
+    if (tmp.data) {
+        tmp.size = 0;
+        lbl_8054DA1C(tmp.data);
     }
 }
+#pragma pop
 
 // 0x803FF5B4: static initialiser of the TU (12-byte object: vptr at 0, byte field at 8; guard byte lbl_8054EBE8)
 extern "C" void fn_803FF5B4() {

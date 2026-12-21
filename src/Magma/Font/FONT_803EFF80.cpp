@@ -63,9 +63,9 @@ extern "C" void* fn_803F0054() { return lbl_80551228; }
 // 0x803F005C: empty
 extern "C" void fn_803F005C() {}
 
-// NONMATCHING: 96.3% the target computes the name argument (lbl_8049CA78+0xE) before the allocator address; the
-// register allocation of the two argument materialisations differs, the logic is identical
 // 0x803F0060: static initialiser of the MGM:Font TU (registrars, allocator, font node, chain objects)
+#pragma push
+#pragma opt_propagation off
 extern "C" void fn_803F0060() {
     lbl_80547618.p0 = lbl_8049CA78;
     lbl_80547618.p4 = 0;
@@ -108,6 +108,7 @@ extern "C" void fn_803F0060() {
         lbl_8054EE31 = 1;
     }
 }
+#pragma pop
 
 // 0x803F0208: destructor of the second registrar object (two levels)
 extern "C" void* fn_803F0208(void* self, short del) {

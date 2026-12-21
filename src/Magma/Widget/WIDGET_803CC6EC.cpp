@@ -2,6 +2,8 @@
 // Vector at object+0x54 (data/size/cap), class-id getters, QueryInterface chains, deleting destructors,
 // a six-push constructor and two static initialisers (class descriptor 0x803CCC84/0x803CCC90 and the registrars).
 
+#include "mgm_property_getter.h"
+
 struct WIDGET_Vec { unsigned long* data; unsigned long size; unsigned long cap; };
 struct WIDGET_Obj { void* vptr; char pad[0x50]; WIDGET_Vec vec; };      // vec at 0x54
 
@@ -27,7 +29,6 @@ struct Iface23 {
 
 struct PtmfObj;
 typedef void* (PtmfObj::*PtmfFn2)(void*, void*);
-struct PtmfHolderC { char pad[0xc]; PtmfFn2 pm; };
 struct PtmfHolder18 { char pad[0x18]; PtmfFn2 pm; };
 
 extern char lbl_8049ABD8[];
@@ -335,10 +336,9 @@ extern "C" unsigned long fn_803CD158(char* self) {
 // 0x803CD1C4: byte at +0x24
 extern "C" unsigned char fn_803CD1C4(void* self) { return *((unsigned char*)self + 0x24); }
 
-// 0x803CD1CC: call a pointer-to-member at holder+0xc on obj with two arguments (tail)
-// NONMATCHING: 99.6% the original calls the runtime helper fn_802A61B4 for this pointer-to-member call; the compiler emits __ptmf_scall
-extern "C" void* fn_803CD1CC(void* obj, PtmfHolderC* h, void* a, void* b) {
-    return (((PtmfObj*)obj)->*(h->pm))(a, b);
+// 0x803CD1CC: return the value from the property getter at +0x0C.
+extern "C" MgmPropertyValue fn_803CD1CC(MgmPropertyDescriptor* property, MgmPropertyHost* host, void* arg) {
+    return (host->*property->get)(arg);
 }
 
 // 0x803CD200: call a pointer-to-member at holder+0x18 on obj with two arguments

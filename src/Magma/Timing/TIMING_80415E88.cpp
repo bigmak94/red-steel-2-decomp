@@ -47,33 +47,36 @@ struct TStats {
     unsigned long c[65];
 };
 
-// NONMATCHING: 95% fprintf literal/stream argument order (the original loads the literal first)
 // 0x80415E88: capacity growth helper (returns the new capacity needed for n more elements)
+#pragma push
+#pragma opt_propagation off
 extern "C" unsigned long fn_80415E88(Vec16* v, unsigned long n) {
     unsigned long sp10;
     unsigned long spC;
     unsigned long sp8 = n;
     unsigned long cap = v->capacity;
     if (n > 0x0FFFFFFFUL - cap) {
-        fprintf((char*)__files + 0xa0, lbl_8049FB98);
+        const char* message = lbl_8049FB98;
+        fprintf((char*)__files + 0xa0, message);
         abort();
     }
     if (cap < 0x05555555UL) {
         sp10 = ((cap + 1) * 4 - (cap + 1)) / 5;
         unsigned long* p;
-        if (sp10 >= sp8) p = &sp10;
-        else p = &sp8;
+        if (sp10 < sp8) p = &sp8;
+        else p = &sp10;
         return cap + *p;
     }
     if (cap < 0x0AAAAAAAUL) {
         spC = (cap + 1) >> 1;
         unsigned long* p;
-        if (spC >= sp8) p = &spC;
-        else p = &sp8;
+        if (spC < sp8) p = &sp8;
+        else p = &spC;
         return cap + *p;
     }
     return 0x0FFFFFFFUL;
 }
+#pragma pop
 
 // 0x80415F7C: destroy all live elements, free the buffer, optionally delete the object
 extern "C" void* fn_80415F7C(Vec16* v, short del) {
@@ -95,16 +98,19 @@ extern "C" void* fn_80415F7C(Vec16* v, short del) {
     return v;
 }
 
-// NONMATCHING: 91.4% fprintf literal/stream argument order (the original loads the literal first)
 // 0x80416058: allocate n elements (16 bytes each) and set the capacity
+#pragma push
+#pragma opt_propagation off
 extern "C" void fn_80416058(Vec16* v, unsigned long n) {
     if (n > 0x0FFFFFFFUL) {
-        fprintf((char*)__files + 0xa0, lbl_8049FB98);
+        const char* message = lbl_8049FB98;
+        fprintf((char*)__files + 0xa0, message);
         abort();
     }
     v->data = (char*)lbl_8054DA18(n * 16, *(void**)lbl_80544948);
     v->capacity = n;
 }
+#pragma pop
 
 // 0x804160DC: remove `count` elements from the end (the third argument is not used)
 extern "C" void fn_804160DC(Vec16* v, unsigned long count, void* unused) {
@@ -130,7 +136,6 @@ extern "C" void* fn_8041615C(void* self, short del) {
     return self;
 }
 
-// NONMATCHING: 99.3% the original increments the index before the byte offset
 // 0x804161AC: call slot 4 of every item of the owner (owner at +4, items at owner+0x24, count at owner+0x28)
 struct TNode {
     void* vptr;
@@ -141,6 +146,8 @@ struct TOwner {
     TVirt** items;
     long count;
 };
+#pragma push
+#pragma opt_strength_reduction off
 extern "C" void fn_804161AC(TNode* self) {
     long n = self->owner->count;
     for (long i = 0; i < n; i++) {
@@ -148,11 +155,11 @@ extern "C" void fn_804161AC(TNode* self) {
         item->v4(self);
     }
 }
+#pragma pop
 
 // 0x80416230: empty virtual (returns at once)
 extern "C" void fn_80416230() {}
 
-// NONMATCHING: 99.9% branch layout of the (value >= 0x28) select
 // 0x80416234: visits the element's sub-records, calling fn_803DC798 for each
 extern "C" long fn_803C9F28(unsigned long, unsigned long*);
 extern "C" void fn_803D7168(unsigned long*, long);
@@ -172,12 +179,7 @@ extern "C" void fn_80416234(TVirt* self, void* arg1) {
         unsigned long spC = fn_803B7DF8(it)[2];
         unsigned long temp_r29 = *fn_803B7DE4(it) % 5;
         unsigned long* temp_r3 = fn_803B7DE4(it);
-        unsigned char sp8;
-        if (*temp_r3 >= 0x28) {
-            sp8 = 0xFF;
-        } else {
-            sp8 = *temp_r3 / 5;
-        }
+        unsigned char sp8 = *temp_r3 >= 0x28 ? 0xFF : *temp_r3 / 5;
         fn_803DC798(arg1, &sp8, temp_r29, &spC);
         fn_803B7DF0(it);
     }
@@ -191,11 +193,11 @@ extern "C" void fn_80416344(TVirt* self, void* a) { self->v36(a); }
 // 0x80416354: tail call of virtual slot 38
 extern "C" void fn_80416354(TVirt* self, void* a) { self->v38(a); }
 
-// NONMATCHING: 99.6% register choice for the trailing zero store
 // 0x80416364: statistics constructor (vptr, zeroed counters)
-extern "C" void fn_80416364(TStats* s) {
+extern "C" TStats* fn_80416364(TStats* s) {
     s->vptr = lbl_8049FCE0;
     for (unsigned long i = 0; i < 65; i++) s->c[i] = 0;
+    return s;
 }
 
 // 0x80416424: statistics scalar deleting destructor

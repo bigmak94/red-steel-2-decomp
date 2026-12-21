@@ -3,6 +3,8 @@
 // getter (slot 8), class-id getters / QueryInterface, a static initialiser (class descriptor, two registrar objects,
 // one static object with a 0x3A-iteration zero loop and seven 0x28-byte records), and two pointer-to-member thunks.
 
+#include "mgm_property_getter.h"
+
 struct TopByte { signed long top : 8; unsigned long rest : 24; };     // word at 0x10, top byte signed
 struct Flags11 {                                    // byte at 0x11, bit 0x80 first
     unsigned char f80 : 1; unsigned char f40 : 1; unsigned char f20 : 1; unsigned char f10 : 1;
@@ -66,46 +68,40 @@ extern "C" void fn_8041B5C8(void** out, void* src) {
 // 0x8041B684: word at 0x0c = *(word) of the virtual result of obj, or lbl_80551280 when it is null
 extern unsigned long lbl_80551280, lbl_80551254;
 extern unsigned char lbl_8055128C;
-// NONMATCHING: 94.0% null test of the virtual result: the original falls through to the lbl_ load (bne), this build branches the other way
 extern "C" void fn_8041B684(void* self, VSrc* o) {
     unsigned long* p = (unsigned long*)o->v8();
-    unsigned long v; if (!p) v = lbl_80551280; else v = *p;
+    unsigned long v = !p ? lbl_80551280 : *p;
     *(unsigned long*)((char*)self + 0xc) = v;
 }
 
 // 0x8041B6D8: top byte of the word at 0x10 = low byte of the word of the virtual result (or lbl_80551254)
-// NONMATCHING: 94.6% null test of the virtual result: branch layout (bne/beq) differs
 extern "C" void fn_8041B6D8(void* self, VSrc* o) {
     unsigned long* p = (unsigned long*)o->v8();
-    unsigned long v; if (!p) v = lbl_80551254; else v = *p;
+    unsigned long v = !p ? lbl_80551254 : *p;
     ((TopByte*)((char*)self + 0x10))->top = v;
 }
 
 // 0x8041B734: bit 0x80 of the byte at 0x11 = low bit of the byte of the virtual result (or lbl_8055128C)
-// NONMATCHING: 94.6% null test of the virtual result: branch layout (bne/beq) differs
 extern "C" void fn_8041B734(void* self, VSrc* o) {
     unsigned char* p = (unsigned char*)o->v8();
-    unsigned char v; if (!p) v = lbl_8055128C; else v = *p;
+    unsigned char v = !p ? lbl_8055128C : *p;
     ((Flags11*)((char*)self + 0x11))->f80 = v;
 }
 
 // 0x8041B790 / 0x8041B7EC / 0x8041B848: bits 0x40 / 0x20 / 0x10 of the byte at 0x11, same source
-// NONMATCHING: 94.6% null test of the virtual result: branch layout (bne/beq) differs
 extern "C" void fn_8041B790(void* self, VSrc* o) {
     unsigned char* p = (unsigned char*)o->v8();
-    unsigned char v; if (!p) v = lbl_8055128C; else v = *p;
+    unsigned char v = !p ? lbl_8055128C : *p;
     ((Flags11*)((char*)self + 0x11))->f40 = v;
 }
-// NONMATCHING: 94.6% null test of the virtual result: branch layout (bne/beq) differs
 extern "C" void fn_8041B7EC(void* self, VSrc* o) {
     unsigned char* p = (unsigned char*)o->v8();
-    unsigned char v; if (!p) v = lbl_8055128C; else v = *p;
+    unsigned char v = !p ? lbl_8055128C : *p;
     ((Flags11*)((char*)self + 0x11))->f20 = v;
 }
-// NONMATCHING: 94.6% null test of the virtual result: branch layout (bne/beq) differs
 extern "C" void fn_8041B848(void* self, VSrc* o) {
     unsigned char* p = (unsigned char*)o->v8();
-    unsigned char v; if (!p) v = lbl_8055128C; else v = *p;
+    unsigned char v = !p ? lbl_8055128C : *p;
     ((Flags11*)((char*)self + 0x11))->f10 = v;
 }
 
@@ -290,10 +286,9 @@ extern "C" unsigned long fn_8041BF3C(char* self) {
 // 0x8041BFA8: byte at +0x24
 extern "C" unsigned char fn_8041BFA8(char* self) { return *(unsigned char*)(self + 0x24); }
 
-// NONMATCHING: 99.6% the pmf call goes through the 4-byte-pmf helper (fn_802A61B4) in the original; same shape as fn_803F8240
-// 0x8041BFB0: calls the pmf stored at holder+0xC on self with (a, b)
-extern "C" void fn_8041BFB0(PMF_Target* self, void* holder, long a, long b) {
-    (self->*(*(PMF*)((char*)holder + 0xC)))(a, b);
+// 0x8041BFB0: return the value from the property getter at +0x0C.
+extern "C" MgmPropertyValue fn_8041BFB0(MgmPropertyDescriptor* property, MgmPropertyHost* host, void* arg) {
+    return (host->*property->get)(arg);
 }
 
 // 0x8041BFE4: calls the pmf stored at self+0x18 on obj with (a, b) (runtime __ptmf_scall)

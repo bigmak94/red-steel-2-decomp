@@ -162,15 +162,19 @@ extern "C" void fn_803ECA20(Ent** a, Reg* b, void* c, void* d, unsigned long e, 
     }
 }
 
-// NONMATCHING: 98.1% (not exact) register allocation of the search loop (the original keeps the data pointer in r6)
 // 0x803ECB34: finds the item with hash key (refcount +1) in the vector; *out = 0 when none
 extern "C" void fn_803ECB34(Ent** out, Reg* r, void* key) {
     unsigned long h;
+    Ent** end;
+    Ent* e;
+    unsigned long id;
+    Ent** p;
     fn_80404504(&h, key);
-    Ent** end = r->items.data + r->items.size;
-    for (Ent** p = r->items.data; p != end; p++) {
-        Ent* e = *p;
-        if (e->key == h) {
+    end = r->items.data + r->items.size;
+    id = h;
+    for (p = r->items.data; p != end; p++) {
+        e = *p;
+        if (e->key == id) {
             *out = e;
             if (*out) (*out)->sub.ref++;
             return;
@@ -303,7 +307,6 @@ extern "C" void fn_803ED094(Glyph* self) {
     self->f[2] = z; self->f[3] = z;
 }
 
-// NONMATCHING: 98.3% the truncated count is kept in a new register (original reuses r31)
 // 0x803ED0C8: replaces the glyph array with n new glyphs and clears the 256-entry table
 extern "C" void fn_803ED0C8(FontMgr* self, unsigned short n) {
     if (self->arr28) {
@@ -312,9 +315,10 @@ extern "C" void fn_803ED0C8(FontMgr* self, unsigned short n) {
     }
     self->arr28 = 0;
     self->n24 = n;
-    if (n) {
-        void* blk = lbl_8054DA18(n * 0x20 + 0x10, 0);
-        self->arr28 = (Glyph*)__construct_new_array(blk, (void*)fn_803ED064, 0, 0x20, n);
+    unsigned long count = n;
+    if (count) {
+        void* blk = lbl_8054DA18(count * 0x20 + 0x10, 0);
+        self->arr28 = (Glyph*)__construct_new_array(blk, (void*)fn_803ED064, 0, 0x20, count);
     }
     fn_803ED47C(self->tab2c);
 }

@@ -1,7 +1,9 @@
-// Magma widget group, packet D0641 (0x803B687C-0x803B7138), speed mode (default "magma" profile, no include).
+// Magma widget group, packet D0641 (0x803B687C-0x803B7138), speed mode (default "magma" profile, no mode include).
 // Class-id getters and QueryInterface chains, a static-data helper block, the static initialiser of the TU
 // (class object at 0x80540B58, a 0x20 object, a 6-entry 0x28-byte table, a 0x1E3-byte object with a zero loop,
 // and eight registrars), a deleting destructor, a pmf test helper and two pmf dispatchers.
+
+#include "mgm_property_getter.h"
 #pragma use_lmw_stmw off
 
 struct Vec3w { unsigned long x, y, z; };             // 12-byte constant block copied by the initialiser
@@ -286,24 +288,19 @@ extern "C" void* fn_803B6FE4(void* self, short del) {
 // 0x803B7050: word at +4
 extern "C" void* fn_803B7050(void* self) { return ((void**)self)[1]; }
 
-// NONMATCHING: 92% the original loads the word at +8 after the flag tests; speed mode keeps the load first in every form tried
 // 0x803B7058: word at +8 | 0x10 if the pmf at +0x18 is set | 0x08 if the pmf at +0xC is set
 extern "C" unsigned long fn_803B7058(void* self) {
-    long m1 = (__ptmf_test((char*)self + 0x18) != 0 ? -1 : 0) & 0x10;
-    long t2 = (__ptmf_test((char*)self + 0xC) != 0 ? -1 : 0);
-    long m2 = t2 & 0x08;
-    long m = m2 | m1;
-    unsigned long w = *(unsigned long*)((char*)self + 8);
-    return w | m;
+    unsigned long m1 = (unsigned long)(-(__ptmf_test((char*)self + 0x18) != 0)) & 0x10;
+    unsigned long m2 = (unsigned long)(-(__ptmf_test((char*)self + 0xC) != 0)) & 0x08;
+    return *(unsigned long*)((char*)self + 8) | (m2 | m1);
 }
 
 // 0x803B70C4: byte at +0x24
 extern "C" unsigned char fn_803B70C4(void* self) { return *(unsigned char*)((char*)self + 0x24); }
 
-// NONMATCHING: 99.6% the original calls fn_802A61B4 (__ptmf_scall4 for the 4-byte pmf at +0xC); this build calls __ptmf_scall
-// 0x803B70CC: calls the pmf stored at self+0xC on obj with (a, b)
-extern "C" void fn_803B70CC(PMF_Target* obj, void* self, long a, long b) {
-    (obj->*(*(PMF*)((char*)self + 0xC)))(a, b);
+// 0x803B70CC: return the value from the property getter at +0x0C.
+extern "C" MgmPropertyValue fn_803B70CC(MgmPropertyDescriptor* property, MgmPropertyHost* host, void* arg) {
+    return (host->*property->get)(arg);
 }
 
 // 0x803B7100: calls the pmf stored at self+0x18 on obj with (a, b) (runtime __ptmf_scall)

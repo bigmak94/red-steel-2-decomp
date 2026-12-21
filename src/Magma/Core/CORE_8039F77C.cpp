@@ -35,20 +35,23 @@ void fn_80405B9C(void* self, void* name, float* out);
 void fn_80405C9C(void* self, void* name, void* obj);
 void fn_80406088(void* self, void* name, unsigned char* out);
 void CallCallback__3ViDFUlPv(void* self, unsigned long id, void* data);
-void fn_8039FC20(void* a, long zero, unsigned long v);
+void* fn_8039FC20(void* self, unsigned long pos, unsigned long count, const void* src);
 void* memset(void* p, long c, unsigned long n);
 void* fn_8039F97C(void* self);
 void* fn_8039F9C0(void* self, short del);
 }
 
-// NONMATCHING: 85.3% the vtable address is built in r4 in the original (r3 here; the return value is only reloaded from r31)
 // 0x8039F77C: constructor (base ctor, vtable)
+#pragma push
+#pragma scheduling on
+#pragma peephole on
 extern "C" void* fn_8039F77C(void* self) {
     fn_8039F97C(self);
     char* vt = lbl_80497CF8;
     *(char**)self = vt;
     return self;
 }
+#pragma pop
 
 // Size-mode functions of this mixed TU (stmw / _savegpr_29 prologues, compare hoisted): core flags for the next two.
 #pragma optimize_for_size on
@@ -153,13 +156,14 @@ extern "C" void* fn_8039FAAC(void* self, short del) {
     return self;
 }
 
-// NONMATCHING: 91.2% the original keeps b in r6 for a dead copy and holds the flag bool in r7 with b0 in r5 (register allocation; same size 104)
+// NONMATCHING: 96.2% the compiler emits a trailing blr after the tail call
 // 0x8039FB20: copies the 12-byte value b into a when neither has the flag bit; otherwise tail-calls fn_8039FC20
 extern "C" void fn_8039FB20(Rec12* a, Rec12* b) {
+    unsigned long b0;
     unsigned long fl = a->w0 >> 31;
     bool fa = fl != 0;
     if (!fa) {
-        unsigned long b0 = b->w0;
+        b0 = b->w0;
         if (!((b0 >> 31) != 0)) {
             unsigned long b1 = b->w1;
             a->w0 = b0;
@@ -169,7 +173,7 @@ extern "C" void fn_8039FB20(Rec12* a, Rec12* b) {
         }
     }
     unsigned long v = fa ? a->w1 : (((unsigned char*)a)[0] & 0x7f);
-    fn_8039FC20(a, 0, v);
+    fn_8039FC20(a, 0, v, b);
 }
 
 // 0x8039FB88: empty virtual stub

@@ -136,7 +136,8 @@ extern "C" void* fn_80413470(void* self, void* p4, void* p5) {
 }
 
 // 0x804134CC: deleting destructor: sub-object at +0x28 (vptr, fn_804071E8), then the delete hook if del > 0
-// NONMATCHING: 96.6% the original keeps the member address (self+0x28) in r5 for the later call and stores the vptr through self; here it is folded into r3
+#pragma push
+#pragma opt_common_subs off
 extern "C" void* fn_804134CC(void* self, short del) {
     if (self) {
         void* sub = (char*)self + 0x28;
@@ -148,6 +149,7 @@ extern "C" void* fn_804134CC(void* self, short del) {
     }
     return self;
 }
+#pragma pop
 
 // 0x80413550: zero the words 0x0c..0x24, then tail call fn_80407120(self + 0x28)
 extern "C" void fn_80413550(void* self) {
@@ -177,16 +179,18 @@ extern "C" long fn_80413578(void* a, void* b) {
 
 // 0x804135F0: if a->0x8->0x10: a->0x24 = 0; v5 of that object with a; fn_803A00A8(a->4, a->0x24);
 //             then v9 with a->4 on every element of the array (data at 0x4, count at 0x8) of a->0x24
-// NONMATCHING: 99.4% loop registers: the original keeps the element count in r31 and the byte offset in r30
 extern "C" void fn_804135F0(void* a) {
     void* t = F(a, 0x8, void*);
     if (F(t, 0x10, void*)) {
         F(a, 0x24, long) = 0;
         ((VT*)F(t, 0x10, void*))->v5(a);
         fn_803A00A8(F(a, 0x4, void*), F(a, 0x24, void*));
-        unsigned long n = F(F(a, 0x24, void*), 0x8, unsigned long);
-        for (unsigned long i = 0; i < n; i++) {
-            void* e = ((void**)F(F(a, 0x24, void*), 0x4, void*))[i];
+        unsigned long n, offset, i;
+        n = F(F(a, 0x24, void*), 0x8, unsigned long);
+        i = 0;
+        offset = 0;
+        for (; i < n; offset += sizeof(void*), i++) {
+            void* e = *(void**)((char*)F(F(a, 0x24, void*), 0x4, void*) + offset);
             ((VT*)e)->v9(F(a, 0x4, void*));
         }
     }
@@ -303,7 +307,10 @@ extern "C" void fn_804139F8(void* d, void* a, void* b) {
 
 // 0x80413B04: for each of the n = fn_804061C8(c) children e of c: fn_80407120(a + 0x28), v5 of e with a,
 //             fn_804061EC(b, e + 4, a + 0x28)
-// NONMATCHING: 83.7% the original recomputes a+0x28 at each call (six saved registers, _savegpr_26); here it is hoisted (seven registers, stmw)
+#pragma push
+#pragma use_lmw_stmw off
+#pragma opt_common_subs off
+#pragma optimize_for_size on
 extern "C" void fn_80413B04(void* a, void* b, void* c) {
     unsigned long n = fn_804061C8(c);
     for (unsigned long i = 0; i < n; i++) {
@@ -313,6 +320,7 @@ extern "C" void fn_80413B04(void* a, void* b, void* c) {
         fn_804061EC(b, (char*)e + 4, (char*)a + 0x28);
     }
 }
+#pragma pop
 
 // 0x80413B9C: kind = b->0xc. Kinds 0x11 / 0x12 / 0x15 create a 0x18-byte object (vtables 0x80498D10, 0x80498DA0,
 // 0x8049DC20 via the allocator selected by lbl_8053FDD0.on or the Magma hook), store it at a->0x30 with kind at

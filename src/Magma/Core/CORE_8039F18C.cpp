@@ -85,17 +85,16 @@ struct MgmV {
     virtual void v15(long a, long b);    // 0x44
 };
 
-// NONMATCHING: 99.0% the zero stored to the int and the pointer comes from r31 in the original (register choice only)
 // 0x8039F228: builds a 0x8C-byte record {result, type 6, long, int, ..., float} from four named properties,
 // asks the ViD callback 0x19FFFF for the index in 'result', then forwards the element through the virtuals
 extern "C" long fn_8039F228(void** self, void* arg1) {
+    long r31 = 0;
     long i14 = 0;
     float f10 = lbl_8054F060;
     void* pC = 0;
     long l8;
     long msg[0x8c / 4];
     char sa48[0xc], s3c[0xc], s30[0xc], s24[0xc], s18[0xc];
-    long r31 = 0;
 
     memset(msg, 0, 0x8c);
     fn_803933D8(sa48);

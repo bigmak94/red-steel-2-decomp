@@ -3,6 +3,23 @@
 // Owner: the font manager object (vtable at 0, subobjects at +0x04 and +0x80, fields at 0x74..0x9C).
 // Virtual calls go through the vtable: slot offset NN (0x08 = first virtual) is vtable[NN/4].
 
+struct FontService {
+    virtual void release(long); virtual void init();
+    virtual void setup(void*, void*); virtual void* slot3(void*, void*, void*);
+    virtual void slot4(); virtual void slot5(); virtual void shutdown();
+};
+
+struct FontFactory {
+    virtual void slot0(); virtual void slot1(); virtual void slot2(); virtual void slot3();
+    virtual void slot4(); virtual void slot5(); virtual void slot6(); virtual void slot7();
+    virtual void slot8(); virtual void slot9(); virtual void slot10();
+    virtual FontService* create(long);
+};
+
+struct FontProvider {
+    virtual void slot0(); virtual void services(void**, void**, void**, void**);
+};
+
 struct FontObj {
     void* vt;                  // 0x00
     unsigned char b04;         // 0x04
@@ -25,15 +42,12 @@ struct FontObj {
     unsigned char b18C;        // 0x18C
 };
 
-typedef void* (*PVL)(void*, long);
 typedef void* (*PV)(void*);
 typedef void (*FV)(void*);
 typedef void (*FVL)(void*, long);
 typedef void (*FVP)(void*, void*);
-typedef void (*FVPP)(void*, void*, void*);
 typedef void (*FVPPPP)(void*, void*, void*, void*, void*);
 typedef void* (*PVPP)(void*, void*, void*);
-typedef void* (*PVPPP)(void*, void*, void*, void*);
 typedef void* (*PVP)(void*, void*);
 typedef void (*FVPPL)(void*, void*, void*);
 typedef void (*FVLL)(void*, long, long);
@@ -177,7 +191,8 @@ extern "C" void fn_803E3CE0(FontObj* self) {
 }
 
 // 0x803E3DBC: FontObj step back (undo one push)
-// NONMATCHING: 92% the target compares v twice (signed) and keeps it in r0; here the range test folds to subi/cmplwi
+#pragma push
+#pragma opt_optimizecontrolflow off
 extern "C" void fn_803E3DBC(FontObj* self) {
     self->bD8--;
     self->f144 = self->f144 / K(2);
@@ -191,6 +206,7 @@ extern "C" void fn_803E3DBC(FontObj* self) {
     }
     self->b178 = 1;
 }
+#pragma pop
 
 // 0x803E3E2C: FontObj set current state
 // NONMATCHING: 96% the old table value is reloaded for the store (one register differs)
@@ -241,11 +257,10 @@ extern "C" void fn_803E3F6C(void* p) {
 }
 
 // 0x803E3F7C: Owner deleting destructor (virtual base call, subobject destructors, delete hook)
-// NONMATCHING: 98% redundant null-check nests of the inlined subobject destructors
 extern "C" char* fn_803E3F7C(char* self, short del) {
     if (self) {
         *(void**)self = lbl_8049C4C0;
-        VFN(self, 0x20, FV)(self);
+        ((FontService*)self)->shutdown();
         fn_803E4678(self);
         fn_803E4488(self);
         char* s = self + 0x80;
@@ -277,7 +292,8 @@ extern "C" void fn_803E40D4(char* self) {
 }
 
 // 0x803E4114: create the font subsystem objects (new hook + constructors + virtual init)
-// NONMATCHING: 97% register allocation of the object pointer across the constructor calls
+#pragma push
+#pragma opt_propagation off
 extern "C" void fn_803E4114() {
     fn_804011BC();
     fn_80402098();
@@ -285,40 +301,43 @@ extern "C" void fn_803E4114() {
     void* p = lbl_8054DA18(0x190, 0);
     if (p) p = fn_803E3AD0((FontObj*)p);
     lbl_8054EB28 = p;
-    VFN(p, 0x0C, FV)(p);
+    ((FontService*)p)->init();
     p = lbl_8054DA18(4, 0);
     if (p) p = fn_804128B0(p);
     lbl_8054EC58 = p;
-    VFN(p, 0x0C, FV)(p);
+    ((FontService*)p)->init();
     p = lbl_8054DA18(0x10, 0);
     if (p) p = fn_803E9EC8(p);
     lbl_8054ECB0 = p;
-    VFN(p, 0x0C, FV)(p);
+    ((FontService*)p)->init();
     p = lbl_8054DA18(0x10, 0);
     if (p) p = fn_803F82AC(p);
     lbl_8054EB40 = p;
-    VFN(p, 0x0C, FV)(p);
+    ((FontService*)p)->init();
     p = lbl_8054DA18(0x34, 0);
     if (p) p = fn_803A6A1C(p);
     lbl_8054EDE4 = p;
-    VFN(p, 0x0C, FV)(p);
+    ((FontService*)p)->init();
     p = lbl_8054DA18(0x10, 0);
     if (p) p = fn_803E55C0(p);
     lbl_8054ED70 = p;
-    VFN(p, 0x0C, FV)(p);
-    void* r31 = lbl_8054DA18(0x10, 0);
-    if (r31) {
-        fn_803E4368(r31);
-        fn_803E4350((char*)r31 + 4);
+    ((FontService*)p)->init();
+    p = lbl_8054DA18(0x10, 0);
+    void* service = p;
+    if (service != 0) {
+        fn_803E4368(service);
+        *(void**)service = lbl_8049C4F0;
+        fn_803E4350((char*)service + 4);
     }
-    lbl_8054EDE8 = r31;
-    VFN(r31, 0x0C, FV)(r31);
+    lbl_8054EDE8 = service;
+    ((FontService*)service)->init();
     p = lbl_8054DA18(0x10, 0);
     if (p) p = fn_803A58BC(p);
     lbl_8054EB30 = p;
-    VFN(p, 0x0C, FV)(p);
+    ((FontService*)p)->init();
     fn_803A5A00(lbl_8054EB30);
 }
+#pragma pop
 
 // 0x803E4308: Owner-less scalar deleting destructor (raw operator delete)
 extern "C" void* fn_803E4308(void* self, short del) {
@@ -346,28 +365,27 @@ extern "C" void fn_803E4368(void* p) {
 }
 
 // 0x803E4378: install the four state objects reported by the first sub-object
-// NONMATCHING: 83% vtable-load register (r4 instead of r12) and the local zero-initialisation order
 extern "C" void fn_803E4378(void* unused, void* o) {
     void* a = 0;
     void* b = 0;
     void* c = 0;
     void* d = 0;
-    VFN(o, 0x0C, FVPPPP)(o, &a, &b, &c, &d);
+    ((FontProvider*)o)->services(&a, &b, &c, &d);
     fn_803EA0D4(a);
     lbl_8054ECE0 = b;
-    VFN(b, 0x0C, FV)(b);
+    ((FontService*)b)->init();
     lbl_8054EB38 = c;
-    VFN(c, 0x0C, FV)(c);
+    ((FontService*)c)->init();
     void* p = lbl_8054DA18(0x24, 0);
     if (p) p = fn_803E4C54(p);
     lbl_8054EDE0 = p;
-    VFN(p, 0x0C, FV)(p);
+    ((FontService*)p)->init();
     p = lbl_8054DA18(0x14, 0);
     if (p) p = fn_803EC8C4(p);
     lbl_8054EC90 = p;
-    VFN(p, 0x0C, FV)(p);
+    ((FontService*)p)->init();
     lbl_8054ECC8 = d;
-    VFN(d, 0x0C, FV)(d);
+    ((FontService*)d)->init();
 }
 
 // 0x803E4484: empty
@@ -375,23 +393,22 @@ extern "C" void fn_803E4484() {
 }
 
 // 0x803E4488: release the eight global objects (deleting call through vtable slot 0), then the tables
-// NONMATCHING: 99% not diagnosed (one register/order difference in the release sequence)
 extern "C" void fn_803E4488(void* unused) {
-    if (lbl_8054EB30) VFN(lbl_8054EB30, 0x08, FVL)(lbl_8054EB30, 1);
+    if (lbl_8054EB30) ((FontService*)lbl_8054EB30)->release(1);
     lbl_8054EB30 = 0;
-    if (lbl_8054EDE4) VFN(lbl_8054EDE4, 0x08, FVL)(lbl_8054EDE4, 1);
+    if (lbl_8054EDE4) ((FontService*)lbl_8054EDE4)->release(1);
     lbl_8054EDE4 = 0;
-    if (lbl_8054EB40) VFN(lbl_8054EB40, 0x08, FVL)(lbl_8054EB40, 1);
+    if (lbl_8054EB40) ((FontService*)lbl_8054EB40)->release(1);
     lbl_8054EB40 = 0;
-    if (lbl_8054EB28) VFN(lbl_8054EB28, 0x08, FVL)(lbl_8054EB28, 1);
+    if (lbl_8054EB28) ((FontService*)lbl_8054EB28)->release(1);
     lbl_8054EB28 = 0;
-    if (lbl_8054EC58) VFN(lbl_8054EC58, 0x08, FVL)(lbl_8054EC58, 1);
+    if (lbl_8054EC58) ((FontService*)lbl_8054EC58)->release(1);
     lbl_8054EC58 = 0;
-    if (lbl_8054ECB0) VFN(lbl_8054ECB0, 0x08, FVL)(lbl_8054ECB0, 1);
+    if (lbl_8054ECB0) ((FontService*)lbl_8054ECB0)->release(1);
     lbl_8054ECB0 = 0;
-    if (lbl_8054ED70) VFN(lbl_8054ED70, 0x08, FVL)(lbl_8054ED70, 1);
+    if (lbl_8054ED70) ((FontService*)lbl_8054ED70)->release(1);
     lbl_8054ED70 = 0;
-    if (lbl_8054EDE8) VFN(lbl_8054EDE8, 0x08, FVL)(lbl_8054EDE8, 1);
+    if (lbl_8054EDE8) ((FontService*)lbl_8054EDE8)->release(1);
     lbl_8054EDE8 = 0;
     fn_803F1054();
     fn_804022EC();
@@ -409,31 +426,33 @@ extern "C" char* fn_803E45F0(char* self, short del) {
 }
 
 // 0x803E4678: release the five later global objects, then fn_803EA0DC
-// NONMATCHING: 99% not diagnosed (one register/order difference in the release sequence)
 extern "C" void fn_803E4678(void* unused) {
-    if (lbl_8054ECC8) VFN(lbl_8054ECC8, 0x08, FVL)(lbl_8054ECC8, 1);
+    if (lbl_8054ECC8) ((FontService*)lbl_8054ECC8)->release(1);
     lbl_8054ECC8 = 0;
-    if (lbl_8054EC90) VFN(lbl_8054EC90, 0x08, FVL)(lbl_8054EC90, 1);
+    if (lbl_8054EC90) ((FontService*)lbl_8054EC90)->release(1);
     lbl_8054EC90 = 0;
-    if (lbl_8054EDE0) VFN(lbl_8054EDE0, 0x08, FVL)(lbl_8054EDE0, 1);
+    if (lbl_8054EDE0) ((FontService*)lbl_8054EDE0)->release(1);
     lbl_8054EDE0 = 0;
-    if (lbl_8054EB38) VFN(lbl_8054EB38, 0x08, FVL)(lbl_8054EB38, 1);
+    if (lbl_8054EB38) ((FontService*)lbl_8054EB38)->release(1);
     lbl_8054EB38 = 0;
-    if (lbl_8054ECE0) VFN(lbl_8054ECE0, 0x08, FVL)(lbl_8054ECE0, 1);
+    if (lbl_8054ECE0) ((FontService*)lbl_8054ECE0)->release(1);
     lbl_8054ECE0 = 0;
     fn_803EA0DC();
 }
 
 // 0x803E4760: call through two virtual objects, then release the temporary
-// NONMATCHING: 91% virtual-call temporary register and argument order
+#pragma push
+#pragma use_lmw_stmw off
 extern "C" void* fn_803E4760(void* self, void* a, void* b, void* c) {
-    void* g = fn_803EA0CC();
-    void* o = VFN(g, 0x34, PVL)(g, 1);
-    VFN(o, 0x10, FVPP)(o, a, b);
-    void* r = VFN(self, 0x14, PVPPP)(self, a, o, c);
-    if (o) VFN(o, 0x08, FVL)(o, 1);
+    void* r;
+    FontFactory* g = (FontFactory*)fn_803EA0CC();
+    FontService* o = g->create(1);
+    o->setup(a, b);
+    r = ((FontService*)self)->slot3(a, o, c);
+    if (o) o->release(1);
     return r;
 }
+#pragma pop
 
 // 0x803E4818: resolve a named member through the global object (large virtual-call routine)
 // NONMATCHING: 95% branch layout of the early returns in the virtual-call chain

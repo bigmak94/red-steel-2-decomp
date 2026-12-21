@@ -25,7 +25,7 @@ void* fn_803DF570(void* self);
 void fn_803A5D40(long arg);
 void fn_803E2984(unsigned long* stack, long n);
 void fn_803A1CEC(void* self);                             // base constructor of the font classes
-void fn_803A1D54(void* self, unsigned long x);
+void fn_803A1D54(void* self);
 void* fn_803EA1BC(void* a, void* b);
 void fn_803C2B98(void* self);
 void fn_803B5334(void* self);
@@ -129,14 +129,13 @@ extern "C" void* fn_803EABA4(void* self, unsigned long arg) {
 
 
 // 0x803EAD70: font class
-// NONMATCHING: 96.7% the original reuses the lis register of the vtable address as the second argument (r4 = 0x804A0000) with a member at +4 (vptr store, then a constructor call on +4)
 extern "C" void* fn_803EAD70() {
     void* p;
     if (lbl_8053F710.on != 0) p = fn_80400B98(&lbl_8053F710);
     else p = lbl_8054DA18(0x10, 0);
     if (p != 0) {
         *(void**)p = lbl_804980E0;
-        fn_803A1D54((char*)p + 4, (unsigned long)lbl_804980E0 & 0xFFFF0000);
+        fn_803A1D54((char*)p + 4);
     }
     return p;
 }

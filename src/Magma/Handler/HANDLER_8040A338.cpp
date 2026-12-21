@@ -1,7 +1,9 @@
-// Magma handler packet D0753 (0x8040A338-0x8040A9BC): speed mode (default "magma" profile, no include).
+// Magma handler packet D0753 (0x8040A338-0x8040A9BC): speed mode (default "magma" profile, no mode include).
 // Part of the handler TU that ends with the static initialiser fn_8040A560: a short-pair copy from an
 // interface result, three deleting destructors (nested "if (this)" chains around the base destructors),
 // class-id getters and QueryInterface chains, pointer-to-member flag test and thunks, the initialiser.
+
+#include "mgm_property_getter.h"
 
 extern "C" {
 void fn_803A969C(void* self, long del);                       // base destructor (3-level chain)
@@ -248,10 +250,9 @@ extern "C" unsigned long fn_8040A914(char* self) {
 // ---- 0x8040A980: byte at +0x24 ---------------------------------------------------------------------------
 extern "C" unsigned char fn_8040A980(char* self) { return *(unsigned char*)(self + 0x24); }
 
-// ---- 0x8040A988: call the member-function pointer stored at holder+0xc with this = self ------------------
-// NONMATCHING: 99.6% the original calls the runtime helper fn_802A61B4 (not __ptmf_scall as fn_8040A9BC does)
-extern "C" void* fn_8040A988(Tgt* self, char* holder, void* a, void* b) {
-    return (self->*(*(Cb2*)(holder + 0xc)))(a, b);
+// 0x8040A988: return the value from the property getter at +0x0C.
+extern "C" MgmPropertyValue fn_8040A988(MgmPropertyDescriptor* property, MgmPropertyHost* host, void* arg) {
+    return (host->*property->get)(arg);
 }
 
 // ---- 0x8040A9BC: call the member-function pointer stored at self+0x18 with this = obj ---------------------

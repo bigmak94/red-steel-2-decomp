@@ -1,7 +1,9 @@
 // Magma "MGM:Font" node helpers, reference-holder assignment and two font class kits (packet D0716, 0x803F4D50-0x803F50E0).
 // Speed mode = default "magma" profile (no extra header).
 
-#define VFN(obj, off) (((void**)*(void**)(obj))[(off) / 4])   // virtual slot at byte offset `off` of the vtable
+struct FontNode {
+    virtual void slot0(); virtual void slot1(); virtual void slot2(); virtual char* query(void*);
+};
 
 extern char lbl_80548EEC[0x1c];                    // allocator object (flag byte at +8)
 extern char lbl_80548EC4[0x1c];                    // allocator object (flag byte at +8)
@@ -59,10 +61,9 @@ extern "C" void fn_803F4D88(void** self, char* src) {
     }
 }
 
-// NONMATCHING: 92.8% the node copy (mr r3,r4) is hoisted above the null test; the original copies it inside the branch
 // 0x803F4E40: id test on a node: calls slot 0x14 of node with lbl_80551240, then compares the +8 fields
 extern "C" long fn_803F4E40(char* self, void* node) {
-    char* r = node ? (char*)((void* (*)(void*, void*))VFN(node, 0x14))(node, lbl_80551240) : 0;
+    char* r = node ? ((FontNode*)node)->query(lbl_80551240) : 0;
     if (r == 0) return 0;
     return *(unsigned long*)(r + 8) == *(unsigned long*)(self + 8);
 }
@@ -123,10 +124,9 @@ extern "C" void fn_803F4F34(void** self, char* src) {
     }
 }
 
-// NONMATCHING: 92.8% the node copy (mr r3,r4) is hoisted above the null test; the original copies it inside the branch
 // 0x803F4FEC: id test on a node, same as fn_803F4E40 with lbl_8055123C
 extern "C" long fn_803F4FEC(char* self, void* node) {
-    char* r = node ? (char*)((void* (*)(void*, void*))VFN(node, 0x14))(node, lbl_8055123C) : 0;
+    char* r = node ? ((FontNode*)node)->query(lbl_8055123C) : 0;
     if (r == 0) return 0;
     return *(unsigned long*)(r + 8) == *(unsigned long*)(self + 8);
 }

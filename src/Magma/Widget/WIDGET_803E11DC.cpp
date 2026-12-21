@@ -24,9 +24,7 @@ struct Rep {
     void* w2;
 };
 
-struct Tag {
-    unsigned char c;
-};
+struct Tag { Tag() {} };
 
 // CodeWarrior va_list (MSL stdarg.h layout) filled by the __builtin_va_info intrinsic.
 struct STD_va_list_struct {
@@ -44,6 +42,14 @@ static inline const unsigned long& __min_ref(const unsigned long& a, const unsig
 
 // keyed table entry {value, name} and group {count, entries} (19 groups at lbl_80448EA8)
 struct KeyEnt { long val; const char* name; };
+
+struct WidgetSource {
+    virtual void v0(); virtual void v1();
+    virtual void* lookup(unsigned long id);
+    virtual void v3(); virtual void v4(); virtual void v5();
+    virtual void v6(); virtual void v7();
+    virtual void* owner();
+};
 
 // virtual slot access: byte offset of the function inside the vtable (two header words before the first)
 #define VFN(obj, off) (((void**)(*(void***)(obj)))[(off) / 4])
@@ -66,7 +72,7 @@ int fprintf(void* stream, const char* fmt, ...);
 void abort();
 unsigned long strlen(const char* s);
 int stricmp(const char* a, const char* b);
-void* fn_80393778(Rep* self, unsigned long pos, unsigned long cnt, const void* first, const void* last, Tag* c);
+void* fn_80393778(Rep* self, unsigned long pos, unsigned long cnt, const void* first, const void* last, Tag tag);
 void fn_8039A828(Rep* self, unsigned long n);
 void fn_8039A55C(Rep* self, unsigned long res);
 void fn_8039A7C4(Rep* self, long del);
@@ -121,7 +127,6 @@ extern "C" const char* fn_803E128C(Rep* self) {
 }
 
 // 0x803E1308: wide string assign from a narrow C string (each byte widened to 16 bits)
-// NONMATCHING: 90.0% loop register allocation (offset and base pointer)
 extern "C" void fn_803E1308(Rep* self, const char* s) {
     unsigned long n = strlen(s);
     fn_803E14A4(self, n, 0);
@@ -131,18 +136,15 @@ extern "C" void fn_803E1308(Rep* self, const char* s) {
         char ch = s[i];
         unsigned short c = (unsigned char)ch;
         char* base;
-        if (!(self->w0 >> 31)) {
-            base = short_data;
-        } else {
-            base = (char*)self->w2;
-        }
+        base = !(self->w0 >> 31) ? short_data : (char*)self->w2;
         *(unsigned short*)(base + off) = c;
         off += 2;
     }
 }
 
 // 0x803E13AC: wide string from a 16-bit C string (copy through a temporary)
-// NONMATCHING: 91.1% loop register allocation in the 16-bit copy
+#pragma push
+#pragma function_align 4
 extern "C" void fn_803E13AC(Rep* out, const unsigned short* s) {
     if (lbl_8054D990) {
         Rep t;
@@ -151,26 +153,23 @@ extern "C" void fn_803E13AC(Rep* out, const unsigned short* s) {
         fn_8039A7C4(&t, 0);
     } else {
         unsigned long n = 0;
-        for (const unsigned short* p = s; *p; p++) n++;
+        const unsigned short* p = s;
+        while (*p) { ++p; ++n; }
         Rep t;
         fn_803E14A4(&t, n, 0);
         unsigned long off = 0;
         char* short_data = (char*)&t + 2;
-        for (unsigned long i = 0; i < n; i++) {
+        for (unsigned long i = 0; i < n; i++, off += 2) {
             unsigned short c = s[i];
             char* base;
-            if (!(t.w0 >> 31)) {
-                base = short_data;
-            } else {
-                base = (char*)t.w2;
-            }
+            base = !(t.w0 >> 31) ? short_data : (char*)t.w2;
             *(unsigned short*)(base + off) = c;
-            off += 2;
         }
         fn_8039A714(out, &t);
         fn_8039A7C4(&t, 0);
     }
 }
+#pragma pop
 
 // 0x803E14A4: assign(n copies of c) (clear, reserve, replace)
 extern "C" Rep* fn_803E14A4(Rep* self, unsigned long n, unsigned short c) {
@@ -187,12 +186,9 @@ extern "C" long fn_803E1514(Rep* self, const char* s, long pos) {
     return fn_803E1CB0(self, s, pos, strlen(s));
 }
 
-// 0x803E1570: replace the range of a wide string with the narrow C string s (tag by value)
-// NONMATCHING: 99.7% register allocation of the tag copy
-extern "C" void fn_803E1570(Rep* self, unsigned long pos, unsigned long cnt, const char* s, Tag tag) {
-    Tag t = tag;
-    unsigned long len = strlen(s);
-    fn_80393778(self, pos, cnt, s, s + len, &t);
+// 0x803E1570: replace the range of a narrow string with the C string s
+extern "C" void fn_803E1570(Rep* self, unsigned long pos, unsigned long cnt, const char* s) {
+    fn_80393778(self, pos, cnt, s, s + strlen(s), Tag());
 }
 
 // 0x803E15EC: assign(src, pos, n) of a narrow string (substring copy)
@@ -283,7 +279,8 @@ extern "C" void fn_803E16B8(Rep* self, unsigned long pos, unsigned long n1, unsi
 }
 
 // 0x803E1CB0: find_last_of(s, pos, n) over a narrow string (returns -1 if absent)
-// NONMATCHING: 95.0% two extra nops at the loop heads
+#pragma push
+#pragma optimize_for_size on
 extern "C" long fn_803E1CB0(Rep* self, const char* s, unsigned long pos, unsigned long n) {
     unsigned long len;
     char* data;
@@ -308,12 +305,15 @@ extern "C" long fn_803E1CB0(Rep* self, const char* s, unsigned long pos, unsigne
     }
     return -1;
 }
+#pragma pop
 
 // 0x803E1D50: replace(pos1, n1, src, pos2, n2) of a narrow string
-// NONMATCHING: 96.2% fprintf argument order and tag copy placement
+// NONMATCHING: 96.4% first character pointer and tag argument register order
+#pragma push
+#pragma opt_propagation off
 extern "C" void fn_803E1D50(Rep* self, unsigned long pos1, unsigned long n1, const Rep* src, unsigned long pos2, unsigned long n2) {
-    unsigned long len;
     char* data;
+    unsigned long len;
     if (!(src->w0 >> 31)) {
         data = (char*)src + 1;
         len = src->sf.size;
@@ -322,16 +322,16 @@ extern "C" void fn_803E1D50(Rep* self, unsigned long pos1, unsigned long n1, con
         len = src->w1;
     }
     if (pos2 > len) {
-        fprintf((void*)(__files + 0xa0), lbl_8049BC98 + 0x1c);
+        const char* message = lbl_8049BC98 + 0x1c;
+        fprintf((void*)(__files + 0xa0), message);
         abort();
     }
     char* first = data + pos2;
     unsigned long rem = len - pos2;
     n2 = __min_ref(n2, rem);
-    Tag tag2;
-    Tag tag = tag2;
-    fn_80393778(self, pos1, n1, first, first + n2, &tag);
+    fn_80393778(self, pos1, n1, first, first + n2, Tag());
 }
+#pragma pop
 
 // 0x803E1E30: iterate the child list of a holder and release each element
 extern "C" void fn_803E1E30(void* self) {
@@ -344,16 +344,15 @@ extern "C" void fn_803E1E30(void* self) {
 }
 
 // 0x803E1E80: the first widget of the manager vector (or self) that the object o reports
-// NONMATCHING: 99.4% register allocation in the vector walk
-extern "C" void* fn_803E1E80(void* self, void* o) {
+extern "C" void* fn_803E1E80(void* self, WidgetSource* o) {
     if (self) {
-        if (((void* (*)(void*))VFN(o, 0x28))(o) == self) return self;
+        if (o->owner() == self) return self;
     }
     char* h = lbl_8054EB10 + 0x80;
     for (long i = 0; i < fn_803AA370(h); i++) {
         void* p = fn_803AA378(h, i);
         if (p != self) {
-            if (((void* (*)(void*))VFN(o, 0x28))(o) == p) return p;
+            if (o->owner() == p) return p;
         }
     }
     return 0;
@@ -417,32 +416,33 @@ extern "C" void* fn_803E1F44(void* self, void* o) {
 }
 
 // 0x803E20F8: same search as fn_803E1E80 (second copy of the TU's helper)
-// NONMATCHING: 99.4% register allocation in the vector walk
-extern "C" void* fn_803E20F8(void* self, void* o) {
+extern "C" void* fn_803E20F8(void* self, WidgetSource* o) {
     if (self) {
-        if (((void* (*)(void*))VFN(o, 0x28))(o) == self) return self;
+        if (o->owner() == self) return self;
     }
     char* h = lbl_8054EB10 + 0x80;
     for (long i = 0; i < fn_803AA370(h); i++) {
         void* p = fn_803AA378(h, i);
         if (p != self) {
-            if (((void* (*)(void*))VFN(o, 0x28))(o) == p) return p;
+            if (o->owner() == p) return p;
         }
     }
     return 0;
 }
 
 // 0x803E21BC: value of the entry named `name` in table group idx (-1 if absent)
-// NONMATCHING: 96.9% register allocation in the table walk
+#pragma push
+#pragma opt_common_subs off
 extern "C" long fn_803E21BC(unsigned long idx, const char* name) {
     char* base = lbl_80448EA8;
-    long n = *(long*)(base + idx * 8);
     KeyEnt* e = *(KeyEnt**)(base + idx * 8 + 4);
+    long n = *(long*)(base + idx * 8);
     for (long i = 0; i < n; i++, e++) {
         if (stricmp(name, e->name) == 0) return e->val;
     }
     return -1;
 }
+#pragma pop
 
 // 0x803E224C: tail call of 0x8040117C
 extern "C" void fn_803E224C(void* a, void* b) {
@@ -473,11 +473,10 @@ extern "C" void fn_803E2338(void** out, void* a, void* b) {
 }
 
 // 0x803E2370: the object's own lookup (vtable slot 0x10) or the static lookup
-// NONMATCHING: 99.6% register allocation of the result
-extern "C" void fn_803E2370(void** out, void* a, void* b) {
+extern "C" void fn_803E2370(void** out, WidgetSource* a, void* b) {
     void* r;
     if (a) {
-        r = ((void* (*)(void*, unsigned long))VFN(a, 0x10))(a, lbl_80551178);
+        r = a->lookup(lbl_80551178);
     } else {
         r = 0;
     }

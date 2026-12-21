@@ -1,5 +1,7 @@
 // Magma widget class kit (packet D0625): virtual-slot helpers, class-id getters and QueryInterface, deleting
 // destructors, ptmf dispatch and the static initialiser of the TU. Speed mode = the default "magma" profile.
+
+#include "mgm_property_getter.h"
 struct MgmW {                                       // widget base as used here: slot 0x28 = v8
     virtual void v0(); virtual void v1(); virtual void v2(); virtual void v3();
     virtual void v4(); virtual void v5(); virtual void v6(); virtual void v7();
@@ -131,23 +133,19 @@ extern "C" void* fn_803AD058(void* self, short del) {
 // 0x803AD0C4: word at +4
 extern "C" void* fn_803AD0C4(void* self) { return *(void**)((char*)self + 4); }
 
-// NONMATCHING: 92.6% register allocation of the flag merge (target keeps the word at +8 in r3, the OR in r0)
 // 0x803AD0CC: word at +8 | 0x10 if the pmf at +0x18 is set | 0x08 if the pmf at +0xC is set
 extern "C" unsigned long fn_803AD0CC(void* self) {
-    long m1 = (__ptmf_test((char*)self + 0x18) != 0 ? -1 : 0) & 0x10;
-    long m2 = (__ptmf_test((char*)self + 0xC) != 0 ? -1 : 0) & 0x08;
-    long m = m2 | m1;
-    unsigned long w = *(unsigned long*)((char*)self + 8);
-    return w | m;
+    unsigned long m1 = (unsigned long)(-(__ptmf_test((char*)self + 0x18) != 0)) & 0x10;
+    unsigned long m2 = (unsigned long)(-(__ptmf_test((char*)self + 0xC) != 0)) & 0x08;
+    return *(unsigned long*)((char*)self + 8) | (m2 | m1);
 }
 
 // 0x803AD138: byte at +0x24
 extern "C" unsigned char fn_803AD138(void* self) { return *(unsigned char*)((char*)self + 0x24); }
 
-// NONMATCHING: 99.6% the original calls fn_802A61B4 (__ptmf_scall4, the 4-byte-pmf helper), this build calls __ptmf_scall
-// 0x803AD140: calls the pmf stored at holder+0xC on self with (a, b) (runtime __ptmf_scall4)
-extern "C" void fn_803AD140(PMF_Target* self, void* holder, long a, long b) {
-    (self->*(*(PMF*)((char*)holder + 0xC)))(a, b);
+// 0x803AD140: return the value from the property getter at +0x0C.
+extern "C" MgmPropertyValue fn_803AD140(MgmPropertyDescriptor* property, MgmPropertyHost* host, void* arg) {
+    return (host->*property->get)(arg);
 }
 
 // 0x803AD174: calls the pmf stored at self+0x18 on obj with (a, b) (runtime __ptmf_scall)

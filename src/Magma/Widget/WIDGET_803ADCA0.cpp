@@ -108,11 +108,11 @@ extern "C" void fn_803ADCA0(MgmW* self, const char* name, long val) {
 }
 
 // 0x803ADD7C: finds the V34 element whose name matches; returns its value or 0
-// NONMATCHING: 99.0% register assignment of the vector pointer and the string pointer (logic identical)
 extern "C" long fn_803ADD7C(MgmW* self, const char* name) {
     MgmString s;
+    MgmString* sp;
     void** p = self->v34.data;
-    MgmString* sp = &s;
+    sp = &s;
     while (p != self->v34.data + self->v34.n) {
         fn_8039FB8C(&s, name);
         long found = fn_8039ADDC(*p, &s);
@@ -131,7 +131,8 @@ extern "C" void fn_803ADE18(MgmW* self, void* v) {
 }
 
 // 0x803ADE8C: appends an object to V1C, calls v->v9(self) and registers v->v0() in the subobject
-// NONMATCHING: 93.9% vector push: target keeps n+1 in a register and indexes with (n+1)-1
+#pragma push
+#pragma opt_treetransformation off
 extern "C" void fn_803ADE8C(MgmW* self, MgmObj* v) {
     if (self->v1c.n < self->v1c.cap) {
         self->v1c.n++;
@@ -143,12 +144,15 @@ extern "C" void fn_803ADE8C(MgmW* self, MgmObj* v) {
     v->v9(self);
     fn_80402454(self->sub6c, v->v0(), 1);
 }
+#pragma pop
 
 // 0x803ADF3C: class id getter
 extern "C" unsigned long fn_803ADF3C() { return lbl_80551130; }
 
 // 0x803ADF44: appends an object to V10, calls v->v9(self), registers v->v0() and refreshes the minimum key
-// NONMATCHING: 94.1% vector push: same index form as fn_803ADE8C
+#pragma push
+#pragma optimize_for_size on
+#pragma opt_treetransformation off
 extern "C" void fn_803ADF44(MgmW* self, MgmObj* v) {
     if (self->v10.n < self->v10.cap) {
         self->v10.n++;
@@ -161,6 +165,7 @@ extern "C" void fn_803ADF44(MgmW* self, MgmObj* v) {
     fn_80402454(self->sub6c, v->v0(), 1);
     fn_803AE0CC(self);
 }
+#pragma pop
 
 // 0x803ADFFC: removes key from V10 (if present), calls key->v9(0), unregisters, refreshes; returns key or 0
 extern "C" MgmObj* fn_803ADFFC(MgmW* self, MgmObj* key) {
@@ -179,7 +184,9 @@ extern "C" MgmObj* fn_803ADFFC(MgmW* self, MgmObj* key) {
 }
 
 // 0x803AE0CC: refreshes +0x68 with the smallest u16 key of the V10 elements (-1 when empty)
-// NONMATCHING: 91.7% loop head: an extra nop and the compare layout of the || test
+#pragma push
+#pragma function_align 4
+#pragma scheduling on
 extern "C" void fn_803AE0CC(MgmW* self) {
     self->i68 = -1;
     for (unsigned long i = 0; i < self->v10.n; i++) {
@@ -187,6 +194,7 @@ extern "C" void fn_803AE0CC(MgmW* self) {
         if (self->i68 > e || self->i68 == -1) self->i68 = e;
     }
 }
+#pragma pop
 
 // 0x803AE11C: manager callback, then the V10 element whose key equals *key (or 0)
 extern "C" MgmObj* fn_803AE11C(MgmW* self, unsigned long* key) {
@@ -198,56 +206,81 @@ extern "C" MgmObj* fn_803AE11C(MgmW* self, unsigned long* key) {
 }
 
 // 0x803AE1A4: as fn_803AE11C with a key built by fn_804044E4
-// NONMATCHING: 96.4% register assignment of the end pointer against the key
+#pragma push
+#pragma function_align 4
 extern "C" MgmObj* fn_803AE1A4(MgmW* self) {
     unsigned long k;
     fn_804044E4(&k);
     if (lbl_8054EB10->cb) lbl_8054EB10->cb(lbl_8054EB10);
-    void** end = self->v10.data + self->v10.n;
-    for (void** p = self->v10.data; p != end; p++)
-        if (((MgmObj*)*p)->key == k) return (MgmObj*)*p;
+    void** end;
+    unsigned long id;
+    void** p;
+    end = self->v10.data + self->v10.n;
+    p = self->v10.data;
+    id = k;
+    for (; p != end; p++)
+        if (((MgmObj*)*p)->key == id) return (MgmObj*)*p;
     return 0;
 }
+#pragma pop
 
 // 0x803AE228: the V1C element whose key equals *key (or 0)
-// NONMATCHING: 93.3% an extra nop at the loop head (return inside a for loop)
+#pragma push
+#pragma optimize_for_size on
 extern "C" MgmObj* fn_803AE228(MgmW* self, unsigned long* key) {
     void** end = self->v1c.data + self->v1c.n;
     for (void** p = self->v1c.data; p != end; p++)
         if (((MgmObj*)*p)->key == *key) return (MgmObj*)*p;
     return 0;
 }
+#pragma pop
 
 // 0x803AE264: as fn_803AE228 with a key built by fn_804044E4
-// NONMATCHING: 95.6% register assignment of the end pointer against the key
+#pragma push
+#pragma function_align 4
 extern "C" MgmObj* fn_803AE264(MgmW* self) {
     unsigned long k;
     fn_804044E4(&k);
-    void** end = self->v1c.data + self->v1c.n;
-    for (void** p = self->v1c.data; p != end; p++)
-        if (((MgmObj*)*p)->key == k) return (MgmObj*)*p;
+    void** end;
+    unsigned long id;
+    void** p;
+    end = self->v1c.data + self->v1c.n;
+    p = self->v1c.data;
+    id = k;
+    for (; p != end; p++)
+        if (((MgmObj*)*p)->key == id) return (MgmObj*)*p;
     return 0;
 }
+#pragma pop
 
 // 0x803AE2D0: the V5C element whose key equals *key (or 0)
-// NONMATCHING: 93.3% an extra nop at the loop head (return inside a for loop)
+#pragma push
+#pragma optimize_for_size on
 extern "C" MgmObj* fn_803AE2D0(MgmW* self, unsigned long* key) {
     void** end = self->v5c.data + self->v5c.n;
     for (void** p = self->v5c.data; p != end; p++)
         if (((MgmObj*)*p)->key == *key) return (MgmObj*)*p;
     return 0;
 }
+#pragma pop
 
 // 0x803AE30C: as fn_803AE2D0 with a key built by fn_804044E4
-// NONMATCHING: 95.6% register assignment of the end pointer against the key
+#pragma push
+#pragma function_align 4
 extern "C" MgmObj* fn_803AE30C(MgmW* self) {
     unsigned long k;
     fn_804044E4(&k);
-    void** end = self->v5c.data + self->v5c.n;
-    for (void** p = self->v5c.data; p != end; p++)
-        if (((MgmObj*)*p)->key == k) return (MgmObj*)*p;
+    void** end;
+    unsigned long id;
+    void** p;
+    end = self->v5c.data + self->v5c.n;
+    p = self->v5c.data;
+    id = k;
+    for (; p != end; p++)
+        if (((MgmObj*)*p)->key == id) return (MgmObj*)*p;
     return 0;
 }
+#pragma pop
 
 // 0x803AE378: scalar deleting destructor (no base class)
 extern "C" void* fn_803AE378(void* self, short del) {
@@ -262,14 +295,14 @@ extern "C" void* fn_803AE3BC() { return lbl_80540198; }
 extern "C" void* fn_803AE3C8() { return lbl_80540198; }
 
 // 0x803AE3D4: creates a ref-counted object from pool lbl_805403B0 (fields +0x44/+0x46), stores it in *out
-// NONMATCHING: 99.8% load order of the two short fields
 extern "C" void fn_803AE3D4(MgmRefS** out, MgmW* src) {
     MgmRefS* r;
     if (lbl_805403B0[8]) r = (MgmRefS*)fn_80400B98();
     else r = (MgmRefS*)lbl_8054DA18(12, 0);
     if (r) {
-        short b = src->s46;
-        short a = src->s44;
+        short b, a;
+        a = src->s44;
+        b = src->s46;
         r->vptr = lbl_80497488;
         r->count = 0;
         r->vptr = lbl_8049C9E0;
@@ -282,14 +315,14 @@ extern "C" void fn_803AE3D4(MgmRefS** out, MgmW* src) {
 }
 
 // 0x803AE494: as fn_803AE3D4 with the fields at +0x48/+0x4a
-// NONMATCHING: 99.8% load order of the two short fields
 extern "C" void fn_803AE494(MgmRefS** out, MgmW* src) {
     MgmRefS* r;
     if (lbl_805403B0[8]) r = (MgmRefS*)fn_80400B98();
     else r = (MgmRefS*)lbl_8054DA18(12, 0);
     if (r) {
-        short b = src->s4a;
-        short a = src->s48;
+        short b, a;
+        a = src->s48;
+        b = src->s4a;
         r->vptr = lbl_80497488;
         r->count = 0;
         r->vptr = lbl_8049C9E0;
@@ -335,12 +368,10 @@ extern "C" void fn_803AE664(MgmW* self, MgmObj* obj) {
 }
 
 // 0x803AE6BC: value = *(void**)obj->v8() (or lbl_80551280); calls fn_803CE88C over V1C, stores it at +0x50
-// NONMATCHING: 96.7% branch sense of the default-value select
 extern "C" void fn_803AE6BC(MgmW* self, MgmObj* obj) {
     void* t = obj->v8();
     void* v;
-    if (t) v = *(void**)t;
-    else v = lbl_80551280;
+    v = !t ? lbl_80551280 : *(void**)t;
     for (void** p = self->v1c.data; p != self->v1c.data + self->v1c.n; p++)
         fn_803CE88C(*p, v, self->p50);
     self->p50 = v;

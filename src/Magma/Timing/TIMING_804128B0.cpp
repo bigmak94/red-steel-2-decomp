@@ -159,18 +159,27 @@ extern "C" void fn_80412C90(TSelf* self, TObj* obj) {
     for (unsigned long i = 0; i < n; i++) ((TObj**)TM_P(obj, 4))[i]->v4(self);
 }
 
-// NONMATCHING: 99% loop register allocation (counter and offset swapped)
 // 0x80412D18: obj->v5(self->w4); for i < obj->+8: obj->+4[i]->v4(self); fn_804164C4(self->w4, obj->v16())
 extern "C" void fn_80412D18(TSelf* self, TObj* obj) {
+    unsigned long i;
+    unsigned long n;
+    unsigned long offset;
+    TObj* child;
     obj->v5(self->w4);
-    unsigned long n = *(unsigned long*)((char*)obj + 8);
-    for (unsigned long i = 0; i < n; i++) ((TObj**)TM_P(obj, 4))[i]->v4(self);
+    n = *(unsigned long*)((char*)obj + 8);
+    i = 0;
+    offset = 0;
+    for (; i < n; offset += sizeof(void*), i++) {
+        child = *(TObj**)((char*)TM_P(obj, 4) + offset);
+        child->v4(self);
+    }
     fn_804164C4(self->w4, obj->v16());
 }
 
-// NONMATCHING: 99.6% register allocation of the loop
 // 0x80412DC0: obj->v5(self->w4); fn_80412A9C(self, obj); t = obj->+0x10, if (t && t->+8) t->v4(self);
 //             obj->+0x14->v4(self); for i < obj->+0x1c (signed): obj->+0x18[i]->v4(self)
+#pragma push
+#pragma opt_strength_reduction off
 extern "C" void fn_80412DC0(TSelf* self, TObj* obj) {
     obj->v5(self->w4);
     fn_80412A9C(self, obj);
@@ -180,9 +189,11 @@ extern "C" void fn_80412DC0(TSelf* self, TObj* obj) {
     long n = TM_L(obj, 0x1c);
     for (long i = 0; i < n; i++) ((TObj**)TM_P(obj, 0x18))[i]->v4(self);
 }
+#pragma pop
 
-// NONMATCHING: 99.6% same logic as fn_80412DC0 (other register allocation)
 // 0x80412E98: same logic as fn_80412DC0
+#pragma push
+#pragma opt_strength_reduction off
 extern "C" void fn_80412E98(TSelf* self, TObj* obj) {
     obj->v5(self->w4);
     fn_80412A9C(self, obj);
@@ -193,6 +204,7 @@ extern "C" void fn_80412E98(TSelf* self, TObj* obj) {
     long n = TM_L(obj, 0x1c);
     for (i = 0; i < n; i++) ((TObj**)TM_P(obj, 0x18))[i]->v4(self);
 }
+#pragma pop
 
 // 0x80412F70, 0x80412F74, 0x80412F78: tail calls fn_8041304C
 extern "C" void fn_80412F70(void* a, void* b) { fn_8041304C(a, b); }

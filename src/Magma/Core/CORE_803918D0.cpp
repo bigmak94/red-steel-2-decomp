@@ -120,15 +120,16 @@ extern "C" Mtx* fn_80391DF4(Mtx* a, Mtx* b) {
 }
 
 // 0x80391E68: copy a V2
-// NONMATCHING: 97.6% store order (original stores x first, scheduler emits y first)
+#pragma push
+#pragma scheduling off
 extern "C" void fn_80391E68(V2* d, V2* s) { float sx = s->x; float sy = s->y; d->x = sx; d->y = sy; }
+#pragma pop
 
 // 0x80391E7C: set a V3
 extern "C" void fn_80391E7C(V3* v, float x, float y, float z) { v->x = x; v->y = y; v->z = z; }
 
 extern "C" void fn_80391F58(V2* a, V2* b);
 // 0x80391E8C: a = b * c (matrix product; translation composed)
-// NONMATCHING: 99.8% frame size (0x30 in the original, one more V2 temporary)
 extern "C" void fn_80391E8C(Mtx* a, Mtx* b, Mtx* c) {
     fn_80391C6C(a);
     for (int i = 0; i < 3; i++)
@@ -138,18 +139,20 @@ extern "C" void fn_80391E8C(Mtx* a, Mtx* b, Mtx* c) {
                 s += b->m[i][k] * c->m[k][j];
             a->m[i][j] = s;
         }
-    V2 t;
-    fn_80391E68(&t, (V2*)&c->tx);
-    fn_80391F58(&t, (V2*)&b->tx);
-    fn_80391E68((V2*)&a->tx, &t);
+    V3 t;
+    fn_80391E68((V2*)&t, (V2*)&c->tx);
+    fn_80391F58((V2*)&t, (V2*)&b->tx);
+    fn_80391E68((V2*)&a->tx, (V2*)&t);
 }
 
 // 0x80391F58: a *= b componentwise (V2)
 extern "C" void fn_80391F58(V2* a, V2* b) { float bx = b->x; float by = b->y; a->x *= bx; a->y *= by; }
 
 // 0x80391F7C: set column 2 of rows 0 and 1 (x -> m[0][2], y -> m[1][2])
-// NONMATCHING: 97.6% store order (same scheduling difference as fn_80391E68)
+#pragma push
+#pragma scheduling off
 extern "C" void fn_80391F7C(Mtx* a, V2* b) { float bx = b->x; float by = b->y; a->m[0][2] = bx; a->m[1][2] = by; }
+#pragma pop
 
 // 0x80391F90: scale the 2x2 part by b (column-wise), then the translation by b (tail call)
 // NONMATCHING: 97.2% register allocation of the operand loads (logic verified)

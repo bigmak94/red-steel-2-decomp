@@ -61,8 +61,9 @@ struct Gn {
 #define FLD(p, t, o) (*(t*)((char*)(p) + (o)))
 #define RD(h) (*(Rd**)((char*)(h) + 0x20))          // reader object of a handler (+0x20)
 
+struct ByteKey { unsigned char value; };
 struct Pair2s { short a, b; };
-struct B8 { unsigned char b7 : 1, b6 : 1, b5 : 1, b4 : 1, b3 : 1, b2 : 1, b1 : 1, b0 : 1; };
+struct B8 { bool b7 : 1, b6 : 1, b5 : 1, b4 : 1, b3 : 1, b2 : 1, b1 : 1, b0 : 1; };
 struct W2C { unsigned long hi : 12; unsigned long m : 3; unsigned long lo : 17; };
 struct Top8 { unsigned long a : 8; unsigned long rest : 24; };
 struct GlobCb { char pad[0x9c]; void (*fn)(); };   // global manager: callback at +0x9C
@@ -224,7 +225,6 @@ extern "C" void fn_803FBFCC(void* arg0, void* arg1) {
 }
 
 // 0x803FC350: copy the flags of a handler record (arg0) into arg1
-// NONMATCHING: 96.5% per-bit read-modify-write of the flag byte (original keeps the byte in one register)
 extern "C" void fn_803FC350(void* arg0, void* arg1) {
     ((Hn*)arg0)->s6();
     FLD(arg1, long, 0x40) = fn_803FF0C4(arg0);
@@ -275,7 +275,6 @@ extern "C" void fn_803FC5A0(void* arg0, void* arg1) {
 }
 
 // 0x803FC668: copy the reader values into arg1 and forward to the four sub-objects
-// NONMATCHING: 99.2% one clrlwi in the flag byte
 extern "C" void fn_803FC668(void* arg0, void* arg1) {
     ((Hn*)arg0)->s5();
     long sp20, sp1C, sp18, sp14, sp10;
@@ -404,19 +403,19 @@ extern "C" void fn_803FCC80(void* arg0, void* arg1) {
 extern "C" void fn_803FCEBC(Gn* self) { self->s13(); }
 
 // 0x803FCECC: counted list of (kind, flag, value) entries read from the reader
-// NONMATCHING: 99.8% stack-slot layout of the loop locals
-extern "C" void fn_803FCECC(void* arg0, long arg1) {
-    ((Hn*)arg0)->s13();
-    long sp18;
-    RD(arg0)->s2(&sp18);
-    for (unsigned long var_r31 = 0; var_r31 < (unsigned long)sp18; var_r31++) {
-        unsigned char spD;
-        unsigned char spC;
-        long sp14;
-        RD(arg0)->s6(&spD)->s6(&spC)->s2(&sp14);
-        long sp10 = sp14;
-        unsigned char sp8 = spD;
-        fn_803B7608(arg1, &sp8, spC, &sp10);
+extern "C" void fn_803FCECC(void* handler, long record) {
+    ((Hn*)handler)->s13();
+    long count;
+    RD(handler)->s2(&count);
+    for (unsigned long i = 0; i < (unsigned long)count; i++) {
+        unsigned char keyByte;
+        unsigned char kind;
+        long value;
+        RD(handler)->s6(&keyByte)->s6(&kind)->s2(&value);
+        long copy = value;
+        ByteKey key;
+        key.value = keyByte;
+        fn_803B7608(record, &key.value, kind, &copy);
     }
 }
 
@@ -426,66 +425,68 @@ extern "C" void fn_803FCFBC(Gn* self) { self->s15(); }
 extern "C" void fn_803FCFCC(Gn* self) { self->s16(); }
 
 // 0x803FCFDC: list of entries from the reader, then one flag
-// NONMATCHING: 99.8% stack-slot layout of the loop locals
-extern "C" void fn_803FCFDC(void* arg0, long arg1) {
-    ((Hn*)arg0)->s19();
-    long sp18;
-    RD(arg0)->s2(&sp18);
-    for (unsigned long var_r31 = 0; var_r31 < (unsigned long)sp18; var_r31++) {
-        unsigned char spD;
-        long sp14;
-        RD(arg0)->s6(&spD)->s2(&sp14);
-        long sp10 = sp14;
-        unsigned char sp8 = spD;
-        fn_803D4DA8(arg1, &sp8, &sp10);
+extern "C" void fn_803FCFDC(void* handler, long record) {
+    ((Hn*)handler)->s19();
+    unsigned char keyByte, enabled;
+    long count;
+    RD(handler)->s2(&count);
+    for (unsigned long i = 0; i < (unsigned long)count; i++) {
+        long value;
+        RD(handler)->s6(&keyByte)->s2(&value);
+        long copy = value;
+        ByteKey key;
+        key.value = keyByte;
+        fn_803D4DA8(record, &key.value, &copy);
     }
-    unsigned char spC;
-    RD(arg0)->s8(&spC);
-    fn_803D613C(arg1, (signed char)spC != 0);
-    fn_803E1E30(arg1);
+    RD(handler)->s8(&enabled);
+    fn_803D613C(record, (signed char)enabled != 0);
+    fn_803E1E30(record);
 }
 
 
 // 0x803FD0E0: read six 32-bit values into arg1's table at +0x54
-// NONMATCHING: 98.9% loop counter register order (r30/r31)
-extern "C" void fn_803FD0E0(void* arg0, void* arg1) {
-    ((Hn*)arg0)->s19();
-    long var_r30 = 0;
-    long var_r31 = 0;
+extern "C" void fn_803FD0E0(void* handler, void* record) {
+    ((Hn*)handler)->s19();
+    long offset;
+    long i = 0;
+    offset = 0;
     do {
-        long sp8;
-        RD(arg0)->s1(&sp8);
-        *(long*)((char*)FLD(arg1, void*, 0x54) + var_r31) = sp8;
-        var_r30 += 1;
-        var_r31 += 4;
-    } while (var_r30 < 6);
+        long value;
+        RD(handler)->s1(&value);
+        *(long*)((char*)FLD(record, void*, 0x54) + offset) = value;
+        i += 1;
+        offset += 4;
+    } while (i < 6);
 }
 
 // 0x803FD170: read twelve 32-bit values into arg1's table at +0x54
-// NONMATCHING: 98.9% loop counter register order (r30/r31)
-extern "C" void fn_803FD170(void* arg0, void* arg1) {
-    ((Hn*)arg0)->s19();
-    long var_r30 = 0;
-    long var_r31 = 0;
+extern "C" void fn_803FD170(void* handler, void* record) {
+    ((Hn*)handler)->s19();
+    long offset;
+    long i = 0;
+    offset = 0;
     do {
-        long sp8;
-        RD(arg0)->s1(&sp8);
-        *(long*)((char*)FLD(arg1, void*, 0x54) + var_r31) = sp8;
-        var_r30 += 1;
-        var_r31 += 4;
-    } while (var_r30 < 0xC);
+        long value;
+        RD(handler)->s1(&value);
+        *(long*)((char*)FLD(record, void*, 0x54) + offset) = value;
+        i += 1;
+        offset += 4;
+    } while (i < 0xC);
+}
+
+static inline Pair2s makePoint(short x, short y) {
+    Pair2s v = { x, y };
+    return v;
 }
 
 // 0x803FD200: two negated shorts from the reader into arg1 (+0x58, +0x5A)
-// NONMATCHING: 99.8% stack-slot layout of the pair temporaries
 extern "C" void fn_803FD200(void* arg0, void* arg1) {
     ((Hn*)arg0)->s19();
-    short sp10 = 0, sp12 = 0;
-    RD(arg0)->s3(&sp10)->s3(&sp12);
-    Pair2s p;
-    p.a = -sp10;
-    p.b = -sp12;
-    Pair2s q = p;
+    Pair2s input;
+    input.a = 0;
+    input.b = 0;
+    RD(arg0)->s3(&input.a)->s3(&input.b);
+    Pair2s q = makePoint(-input.a, -input.b);
     FLD(arg1, short, 0x58) = q.a;
     FLD(arg1, short, 0x5A) = q.b;
 }
@@ -523,23 +524,24 @@ extern "C" void fn_803FD2B4(void* arg0, void* arg1) {
 }
 
 // 0x803FD488: counted list of (key, value) pairs then one byte (fn_803DC740)
-// NONMATCHING: 98.9% stack-slot layout of the locals
-extern "C" void fn_803FD488(void* arg0, long arg1) {
-    ((Hn*)arg0)->s25();
-    long sp1C;
-    RD(arg0)->s2(&sp1C);
-    for (unsigned long var_r31 = 0; var_r31 < (unsigned long)sp1C; var_r31++) {
-        unsigned char sp12, sp11;
-        long sp18;
-        RD(arg0)->s6(&sp12)->s6(&sp11)->s2(&sp18);
-        long sp14 = sp18;
-        unsigned char spC = sp12;
-        fn_803DC798(arg1, &spC, sp11, &sp14);
+extern "C" void fn_803FD488(void* handler, long record) {
+    ((Hn*)handler)->s25();
+    unsigned char keyByte, kind;
+    unsigned char finalByte;
+    long count;
+    RD(handler)->s2(&count);
+    for (unsigned long i = 0; i < (unsigned long)count; i++) {
+        long value;
+        RD(handler)->s6(&keyByte)->s6(&kind)->s2(&value);
+        long copy = value;
+        ByteKey key;
+        key.value = keyByte;
+        fn_803DC798(record, &key.value, kind, &copy);
     }
-    long sp10;
-    RD(arg0)->s8(&sp10);
-    unsigned char sp8 = (unsigned char)(signed char)sp10;
-    fn_803DC740(arg1, &sp8);
+    RD(handler)->s8(&finalByte);
+    ByteKey last;
+    last.value = (unsigned char)(signed char)finalByte;
+    fn_803DC740(record, &last.value);
 }
 
 // 0x803FD59C / 0x803FD5AC: forward to a fixed slot (tail calls)

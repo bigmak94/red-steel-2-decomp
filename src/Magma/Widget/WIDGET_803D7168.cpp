@@ -1,7 +1,9 @@
-// Magma widget group, packet D0685 (0x803D7168-0x803D7D30), speed mode (default "magma" profile, no include).
+// Magma widget group, packet D0685 (0x803D7168-0x803D7D30), speed mode (default "magma" profile, no mode include).
 // Cursor copy, index walks over an owner's item table (virtual test per item), class-id checks, a 16-byte
 // slot vector (clear / pop / allocate), deleting destructor, pmf dispatch, a keyed search over a list and the
 // static initialiser of the TU (class descriptor, registrars, a 0x3A-pair zero loop, a 3-entry table, guards).
+
+#include "mgm_property_getter.h"
 #pragma use_lmw_stmw off
 
 struct PMF_Target { void method(long, long); };
@@ -83,11 +85,11 @@ extern "C" void fn_803D7168(Cur* self, void** src) {
     if (n) self->val = *(long*)((char*)n + 8);
 }
 
-// NONMATCHING: 96.9% the original loads the count before the event pointer (the compare and the item call match)
 // 0x803D7184: index walk from the current index, first item whose v1 accepts lbl_80551190; index -1 when none
 extern "C" void fn_803D7184(Iter* self) {
-    void* ev = lbl_80551190;
+    void* ev;
     long n = self->owner->count;
+    ev = lbl_80551190;
     while (self->index < n) {
         Item* it = self->owner->items[self->index];
         long r = it ? it->v1(ev) : 0;
@@ -97,12 +99,11 @@ extern "C" void fn_803D7184(Iter* self) {
     self->index = -1;
 }
 
-// NONMATCHING: 96.8% same load order as fn_803D7184 (the original loads the count before the event pointer)
 // 0x803D7228: as fn_803D7184 but the walk starts at index 0
 extern "C" void fn_803D7228(Iter* self) {
     self->index = 0;
-    void* ev = lbl_80551190;
     long n = self->owner->count;
+    void* ev = lbl_80551190;
     while (self->index < n) {
         Item* it = self->owner->items[self->index];
         long r = it ? it->v1(ev) : 0;
@@ -134,11 +135,11 @@ extern "C" void* fn_803D7360(void* self, unsigned long id) {
     return 0;
 }
 
-// NONMATCHING: 96.9% same load order as fn_803D7184 (the original loads the count before the event pointer)
 // 0x803D73B0: forward walk from the current index with v2; index -1 when none
 extern "C" void fn_803D73B0(Iter* self) {
-    void* ev = lbl_80551190;
+    void* ev;
     long n = self->owner->count;
+    ev = lbl_80551190;
     while (self->index < n) {
         Item* it = self->owner->items[self->index];
         long r = it ? it->v2(ev) : 0;
@@ -179,8 +180,9 @@ extern "C" void fn_803D75B4(Vec16* self, long n, unsigned char* unused) {
     }
 }
 
-// NONMATCHING: 91.4% the original evaluates the format literal before the stream address in fprintf (the same code otherwise)
 // 0x803D7530: allocates n elements (n must be below 0x10000000) and stores the capacity
+#pragma push
+#pragma opt_propagation off
 extern "C" void fn_803D7530(Vec16* self, unsigned long n) {
     if (n > 0x0FFFFFFFul) {
         const char* msg = lbl_8049B3E0;
@@ -190,6 +192,7 @@ extern "C" void fn_803D7530(Vec16* self, unsigned long n) {
     self->base = (Slot16*)lbl_8054DA18(n << 4, lbl_80544948[0]);
     self->cap = n;
 }
+#pragma pop
 
 // 0x803D7A8C: deleting destructor (base destructor, delete through the Magma hook when del > 0)
 extern "C" void* fn_803D7A8C(void* self, short del) {
@@ -203,8 +206,9 @@ extern "C" void* fn_803D7A8C(void* self, short del) {
 // 0x803D7AF8: word at +4
 extern "C" long fn_803D7AF8(void* self) { return *(long*)((char*)self + 4); }
 
-// NONMATCHING: 92.6% the original loads the word at +8 after the +0xC mask; speed mode keeps the load first in every form tried
 // 0x803D7B00: word at +8 | 0x10 if the pmf at +0x18 is set | 0x08 if the pmf at +0xC is set
+#pragma push
+#pragma opt_propagation off
 extern "C" unsigned long fn_803D7B00(void* self) {
     long m1 = (__ptmf_test((char*)self + 0x18) != 0 ? -1 : 0) & 0x10;
     long t2 = (__ptmf_test((char*)self + 0xC) != 0 ? -1 : 0);
@@ -212,14 +216,14 @@ extern "C" unsigned long fn_803D7B00(void* self) {
     unsigned long w = *(unsigned long*)((char*)self + 8);
     return w | (m2 | m1);
 }
+#pragma pop
 
 // 0x803D7B6C: byte at +0x24
 extern "C" unsigned char fn_803D7B6C(void* self) { return *(unsigned char*)((char*)self + 0x24); }
 
-// NONMATCHING: 99.6% the original calls fn_802A61B4 (__ptmf_scall4 for the 4-byte pmf at +0xC); this build calls __ptmf_scall
-// 0x803D7B74: calls the pmf stored at holder+0xC on self with (a, b)
-extern "C" void fn_803D7B74(PMF_Target* self, void* holder, long a, long b) {
-    (self->*(*(PMF*)((char*)holder + 0xC)))(a, b);
+// 0x803D7B74: return the value from the property getter at +0x0C.
+extern "C" MgmPropertyValue fn_803D7B74(MgmPropertyDescriptor* property, MgmPropertyHost* host, void* arg) {
+    return (host->*property->get)(arg);
 }
 
 // 0x803D7BA8: calls the pmf stored at self+0x18 on obj with (a, b)

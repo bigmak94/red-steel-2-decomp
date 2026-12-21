@@ -215,7 +215,8 @@ extern "C" void fn_803EBE20() {
 }
 
 // ---- 0x803EBE60: allocate 0x10, init with flag 1, then set the vtable
-// NONMATCHING: 99.8% the cmpwi uses r3 instead of a copy in r31 (register allocation of the result)
+#pragma push
+#pragma optimization_level 2
 extern "C" void* fn_803EBE60() {
     void* p = lbl_8054DA18(0x10, 0);
     if (p) {
@@ -225,6 +226,7 @@ extern "C" void* fn_803EBE60() {
     }
     return p;
 }
+#pragma pop
 
 // ---- 0x803EBEC4: allocate 8, init
 extern "C" void fn_803EBEC4() {
@@ -269,7 +271,8 @@ extern "C" void fn_803EC00C() {
 }
 
 // ---- 0x803EC064: allocate 0x20c, construct the sub-objects, set the vtable, return the block
-// NONMATCHING: 99.8% the cmpwi uses r3 instead of a copy in r31 (register allocation of the result)
+#pragma push
+#pragma optimization_level 2
 extern "C" void* fn_803EC064() {
     void* p = lbl_8054DA18(0x20c, 0);
     if (p) {
@@ -281,3 +284,4 @@ extern "C" void* fn_803EC064() {
     }
     return p;
 }
+#pragma pop

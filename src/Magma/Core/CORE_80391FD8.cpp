@@ -238,24 +238,35 @@ extern "C" void fn_803922CC(void* self) {
 // 0x803922DC: set the translation of the top matrix to the transformed point (x, y)
 // NONMATCHING: 90.6% the element base is kept in a different register (addi scheduled late)
 struct MtxElem { long hdr; Mtx m; };
+#pragma push
+#pragma opt_propagation off
 extern "C" void fn_803922DC(MtxStack* s, float x, float y) {
-    Mtx* M = &((MtxElem*)((char*)s + s->count * 0x30))->m;
-    MtxElem* E = (MtxElem*)((char*)M - 4);
-    float a = y * E->m.m[0][1];
-    float b = y * E->m.m[1][1];
-    a = x * E->m.m[0][0] + a;
-    b = x * E->m.m[1][0] + b;
-    float px = E->m.m[0][2] + a;
-    float py = E->m.m[1][2] + b;
+    MtxElem* E = (MtxElem*)((char*)s + s->count * 0x30);
+    Mtx* M = &E->m;
+    float b;
+    float ox;
+    float a;
+    float oy;
+    a = y * E->m.m[0][1];
+    b = y * E->m.m[1][1];
+    float ax = x * E->m.m[0][0] + a;
+    float by = x * E->m.m[1][0] + b;
+    ox = E->m.m[0][2];
+    oy = E->m.m[1][2];
+    float px = ox + ax;
+    float py = oy + by;
     V3 t;
     fn_80391E7C(&t, px, py, E->m.m[2][2]);
     fn_80391F7C(M, (V2*)&t);
 }
+#pragma pop
 
 // 0x80392358: top = top * scale(x, y)
-// NONMATCHING: 99.6% scheduling of the vertex-store / operand loads
+#pragma push
+#pragma opt_propagation off
 extern "C" void fn_80392358(MtxStack* s, float x, float y, float z) {
-    Mtx* M = MTXSLOT(s, s->count);
+    char* slot = (char*)s + s->count * 0x30;
+    Mtx* M = (Mtx*)(slot + 4);
     V3 v;
     v.x = x; v.y = y; v.z = z;
     MtxSlot t;
@@ -265,6 +276,7 @@ extern "C" void fn_80392358(MtxStack* s, float x, float y, float z) {
     fn_80391E8C(&r.m, M, &t.m);
     fn_80391DF4(M, &r.m);
 }
+#pragma pop
 
 // 0x803923C8: virtual slot 8 before and after: top = top * rotation(d deg), slot 8 with (x, y, z)
 // NONMATCHING: 36.6% prologue save order (original saves LR, then the angle, then the arguments)
@@ -310,7 +322,6 @@ extern "C" void* fn_80392534(void* self, long del) {
 }
 
 // 0x803925A4: state mode -> flag value; unknown mode reports an error
-// NONMATCHING: 95.3% case 0 stores 0 then 1 in the original (the dead store is removed here)
 extern "C" void fn_803925A4(void* self, long mode) {
     char* g = (char*)lbl_8054EB28;
     if (*(unsigned char*)(g + 0x178) != 0) {
@@ -318,8 +329,7 @@ extern "C" void fn_803925A4(void* self, long mode) {
         switch (mode) {
         case 0:
             *(long*)((char*)self + 0x14) = 0;
-            *(long*)((char*)self + 0x14) = 1;
-            break;
+            // fall through
         case 2:
             *(long*)((char*)self + 0x14) = 1;
             break;
@@ -331,7 +341,7 @@ extern "C" void fn_803925A4(void* self, long mode) {
             break;
         default:
             *(long*)((char*)self + 0x14) = 0;
-            fn_8003C590(buf, lbl_80447658);
+            fn_8003C590(buf, lbl_80447658, mode);
             fn_800D196C(buf);
             break;
         }

@@ -3,6 +3,8 @@
 // getters, the TU class descriptor, registrar object and static initialiser, a deleting destructor and the
 // pointer-to-member call thunks.
 
+#include "mgm_property_getter.h"
+
 struct Vec4 {                                      // vector of 4-byte elements: data, size, capacity
     unsigned long* data;
     unsigned long size;
@@ -53,7 +55,6 @@ int fprintf(void* stream, const char* fmt, ...);
 void abort(void);
 void* memmove(void* dst, const void* src, unsigned long n);
 int __ptmf_test(void*);
-void fn_802A61B4(void* self, long c, long d);      // pointer-to-member call helper (__ptmf_scall4, pmf in r12)
 void* __ptmf_scall(void*, void*, void*, void*);    // pointer-to-member call helper
 unsigned long fn_803AC158(Vec4* v, long n);        // grow: returns the new capacity
 void fn_803F7C80(Vec4* v, unsigned long* first, unsigned long* last, unsigned char* flag);
@@ -85,7 +86,8 @@ extern "C" void fn_803F7C08(FontRec* self, FontRec* src) {
 
 // 0x803F7C80: vector assign from the range [first, last) (4-byte elements). Reuses the buffer when it is large
 // enough, otherwise grows it (fn_803AC158) and resets it (fn_803F7E78), then copies the remaining elements.
-// NONMATCHING: 98.9% the size update `size -= size - n` and the register use of n differ slightly
+#pragma push
+#pragma function_align 4
 extern "C" void fn_803F7C80(Vec4* v, unsigned long* first, unsigned long* last, unsigned char* flag) {
     long n = last - first;
     unsigned long newcap;
@@ -120,6 +122,7 @@ extern "C" void fn_803F7C80(Vec4* v, unsigned long* first, unsigned long* last, 
         v->size++;
     }
 }
+#pragma pop
 
 // 0x803F7DE8: address of the static class descriptor
 extern "C" void* fn_803F7DE8() { return &lbl_805491B8; }
@@ -164,7 +167,8 @@ extern "C" void fn_803F7E78(Vec4* v, long n, unsigned long cap) {
 }
 
 // 0x803F7EF4: vector allocation of `count` 4-byte elements (new hook); length_error for count > 0x3FFFFFFF
-// NONMATCHING: 91.4% argument evaluation order of the fprintf call (string address is computed first in the original)
+#pragma push
+#pragma opt_propagation off
 extern "C" void fn_803F7EF4(Vec4* v, unsigned long count, unsigned char* flag) {
     if (count > 0x3FFFFFFF) {
         const char* msg = lbl_8049DC90;
@@ -175,6 +179,7 @@ extern "C" void fn_803F7EF4(Vec4* v, unsigned long count, unsigned char* flag) {
     v->data = (unsigned long*)lbl_8054DA18(count * 4, *(long*)lbl_80544948);
     v->cap = count;
 }
+#pragma pop
 
 // NONMATCHING: 91.7% the original zeroes the 0x1D0-byte block with a counted bdnz loop (speed mode unrolls a for loop, a do-while keeps subi/bne)
 // 0x803F7F78: static initialiser of the TU (class descriptor, registrar object, two objects, zeroed block, one check)
@@ -255,10 +260,9 @@ extern "C" unsigned long fn_803F81CC(char* self) {
 // 0x803F8238: byte at +0x24
 extern "C" unsigned char fn_803F8238(char* self) { return *(unsigned char*)(self + 0x24); }
 
-// NONMATCHING: 99% the original calls fn_802A61B4 (__ptmf_scall4, the 4-byte-pmf helper), this build calls __ptmf_scall
-// 0x803F8240: calls the pmf stored at holder+0xC on self with (a, b)
-extern "C" void fn_803F8240(PMF_Target* self, void* holder, long a, long b) {
-    (self->*(*(PMF*)((char*)holder + 0xC)))(a, b);
+// 0x803F8240: return the value from the property getter at +0x0C.
+extern "C" MgmPropertyValue fn_803F8240(MgmPropertyDescriptor* property, MgmPropertyHost* host, void* arg) {
+    return (host->*property->get)(arg);
 }
 
 // 0x803F8274: calls the pmf stored at self+0x18 on obj with (a, b) (runtime __ptmf_scall)
