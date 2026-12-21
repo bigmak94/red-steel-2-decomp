@@ -420,13 +420,27 @@ inline __attribute__((always_inline)) bool SKIN_StitchEqual(K3D_geometric_tt_One
     return true;
 }
 
-// NONMATCHING: 95.5% register allocation (saved-GPR order) and one CSE'd ponds+i in the append branch (logic verified)
+// Stitch merge test (inlined in the original): equal bones (a zero weight may differ in bone) and weights within eps.
+inline __attribute__((always_inline)) bool SKIN_StitchMerge(SKIN_stitch_* c, SKIN_stitch_* nn, unsigned char n, float eps) {
+    for (unsigned long k = 0; k < n; k++) {
+        if (c->b[k] != nn->b[k]) {
+            if (c->w[k] != 0.0f || nn->w[k] != 0.0f) return false;
+        }
+    }
+    for (unsigned long k = 0; k < n; k++) {
+        if (!f32_IsEqualEpsilon(c->w[k], nn->w[k], eps)) return false;
+    }
+    return true;
+}
+
+// NONMATCHING: 99.0% saved-GPR order of the loop-1 variables (target i r29, s r28, k r27, n26 r26) (logic verified)
 // ---- 0x802588AC: GOM_skin::GenerateStitchList(flags, ponderations): builds the stitch table (4 weights + 4 bones per
 // entry) of the vertices. Phases: unique stitches per vertex (weights within epsilon), optional merge of weights
 // per stitch (0x80000), optional normalization by the stitch use count (0x80000 path), and for 0x100000: thresholding
 // (f18), bone sort, compaction, merge of close stitches (f10/f14), averaging (0x200000), and the final trim ----
 void GOM_skin::GenerateStitchList(unsigned long flags, K3D_geometric_tt_OneVertexPonderation<8>* ponds) {
     bool given = (ponds != 0);
+    unsigned long full;
     if (ponds == 0) {
         ponds = ComputeVerticesPonderation(n26);
     }
@@ -455,13 +469,14 @@ void GOM_skin::GenerateStitchList(unsigned long flags, K3D_geometric_tt_OneVerte
         if (s != -1) {
             idx30[i] = (unsigned short)s;
         } else {
-            memcpy((char*)stitch28 + n2c * 0x14, ponds + i, 0x10);
-            memcpy((char*)stitch28 + n2c * 0x14 + 0x10, (char*)(ponds + i) + 0x20, 4);
+            memcpy((char*)stitch28 + n2c * 0x14, (char*)ponds + i * 0x28, 0x10);
+            memcpy((char*)stitch28 + n2c * 0x14 + 0x10, (char*)ponds + i * 0x28 + 0x20, 4);
             idx30[i] = n2c++;
         }
     }
 
-    if ((flags & 0x100000) == 0) {
+    full = flags & 0x100000;
+    if (full == 0) {
         SKIN_stitch_* old = stitch28;
         stitch28 = (SKIN_stitch_*)fn_8001CBD8(lbl_804A807C, n20 * 0x14);
         memcpy(stitch28, old, n20 * 0x14);
@@ -496,14 +511,14 @@ void GOM_skin::GenerateStitchList(unsigned long flags, K3D_geometric_tt_OneVerte
     if (!given) {
         fn_80040488(lbl_804A807C, ponds);
     }
-    if ((flags & 0x100000) == 0) {
+    if (full == 0) {
         return;
     }
 
     SKIN_stitch_* old = stitch28;
     unsigned short* map = (unsigned short*)fn_80040290(lbl_804A807C, n2c * 2);
     unsigned short oldN = n2c;
-    if (f18 != 0.0f) {
+    if (f18) {
         for (unsigned long i = 0; i < oldN; i++) {
             SKIN_stitch_* c = (SKIN_stitch_*)((char*)old + i * 0x14);
             float sum = 0.0f;
@@ -516,7 +531,7 @@ void GOM_skin::GenerateStitchList(unsigned long flags, K3D_geometric_tt_OneVerte
                 }
                 sum += c->w[k];
             }
-            if (sum != 0.0f) {
+            if (sum) {
                 float inv = f32_MyInv(sum);
                 for (unsigned long k = 0; k < n26; k++) {
                     c->w[k] = c->w[k] * inv;
@@ -542,35 +557,21 @@ void GOM_skin::GenerateStitchList(unsigned long flags, K3D_geometric_tt_OneVerte
         }
     }
 
-    stitch28 = (SKIN_stitch_*)fn_8001CBD8(lbl_804A807C, oldN * 0x14);
+    stitch28 = (SKIN_stitch_*)fn_8001CBD8(lbl_804A807C, n2c * 0x14);
     n2c = 1;
     memcpy(stitch28, old, 0x14);
     map[0] = 0;
 
-    float eps = (flags & 0x400000) ? f14 : f10;
+    float eps = f10;
+    if (flags & 0x400000) {
+        eps = f14;
+    }
     for (unsigned long i = 1; i < oldN; i++) {
         SKIN_stitch_* c = (SKIN_stitch_*)((char*)old + i * 0x14);
         unsigned long jj = 0;
         while (jj < n2c) {
             SKIN_stitch_* nn = (SKIN_stitch_*)((char*)stitch28 + jj * 0x14);
-            bool match = true;
-            for (unsigned long k = 0; k < n26; k++) {
-                if (c->b[k] != nn->b[k]) {
-                    if (c->w[k] != 0.0f || nn->w[k] != 0.0f) {
-                        match = false;
-                        break;
-                    }
-                }
-            }
-            if (match) {
-                for (unsigned long k = 0; k < n26; k++) {
-                    if (!f32_IsEqualEpsilon(c->w[k], nn->w[k], eps)) {
-                        match = false;
-                        break;
-                    }
-                }
-            }
-            if (match) {
+            if (SKIN_StitchMerge(c, nn, n26, eps)) {
                 map[i] = (unsigned short)jj;
                 break;
             } else {
@@ -591,8 +592,8 @@ void GOM_skin::GenerateStitchList(unsigned long flags, K3D_geometric_tt_OneVerte
     if ((flags & 0x200000) != 0) {
         for (unsigned long i = 0; i < n2c; i++) {
             SKIN_stitch_* c = (SKIN_stitch_*)((char*)stitch28 + i * 0x14);
-            memset(c->w, 0, 0x10);
             unsigned long cnt2 = 0;
+            memset(c->w, 0, 0x10);
             for (unsigned long j = 0; j < oldN; j++) {
                 if (map[j] == i) {
                     SKIN_stitch_* o = (SKIN_stitch_*)((char*)old + j * 0x14);
@@ -608,7 +609,7 @@ void GOM_skin::GenerateStitchList(unsigned long flags, K3D_geometric_tt_OneVerte
         }
     }
 
-    if (f18 != 0.0f) {
+    if (f18) {
         for (unsigned long i = 0; i < n2c; i++) {
             SKIN_stitch_* c = (SKIN_stitch_*)((char*)stitch28 + i * 0x14);
             for (unsigned long k = 0; k < n26; k++) {

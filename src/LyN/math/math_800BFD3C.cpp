@@ -172,8 +172,6 @@ public:
 
 // d = a - b with paired-single ops (the inline PSVECSubtract of the SDK)
 #define NET_M_VecSub(d, a, b) { register MTH_tt_Vector3* _d = (d); register const MTH_tt_Vector3* _a = (a); register const MTH_tt_Vector3* _b = (b); asm { psq_l f1, 0(_a), 0, 0; psq_l f0, 0(_b), 0, 0; ps_sub f0, f1, f0; psq_st f0, 0(_d), 0, 0; psq_l f1, 8(_a), 1, 0; psq_l f0, 8(_b), 1, 0; ps_sub f0, f1, f0; psq_st f0, 8(_d), 1, 0 } }
-// squared length of a vector with the paired-single sum order of PSVECSquareMag: (z*z + x*x) + y*y
-#define NET_M_SqMag(r, v) { register const MTH_tt_Vector3* _v = (v); register float _z; register float _p; asm { psq_l f1, 0(_v), 0, 0; lfs _z, 8(_v); ps_mul f1, f1, f1; ps_madd _z, _z, _z, f1; ps_sum0 _p, _z, f1, f1 } r = _p; }
 
 typedef NET* (*NET_LoadCb)(void*);
 extern "C" long fn_800312A4(unsigned long id, void** out, NET_LoadCb cb, void* obj, long z);
@@ -192,14 +190,14 @@ NET_tt_Link_* NET::pt_SearchLinkObjObj(OBJ* a, OBJ* b) {
 }
 
 // ---- 0x800BFDB4: duplicates the graph into a new NET of the same class (virtual factory at slot 25)
-// NONMATCHING: 99.4% loop-variable registers differ (logic verified)
 NET* NET::po_Duplicate(OBJ* obj, unsigned long a, MDF* mdf) {
     NET* dup = po_GetNewInstance(obj, mdf);
     dup->m48 = m48;
     for (unsigned long i = 0; i < nodes.count; i++) {
+        unsigned long j;
         NET_tt_Node_* node = Elem(i);
         unsigned long ni = dup->u32_AddObj(node->obj);
-        for (unsigned long j = 0; j < node->links.count; j++) {
+        for (j = 0; j < node->links.count; j++) {
             NET_tt_Link_* l = (NET_tt_Link_*)((char*)node->links.data + j * node->links.stride);
             NET_tt_Link_* nl = dup->pt_AddLink(ni, l->rank);
             memcpy(nl, l, 0x34);
@@ -368,7 +366,7 @@ extern "C" void fn_800C04AC(NET* self) {
 }
 
 // ---- 0x800C0634: index of the leaf node whose box contains pt (searching the box tree), or -1
-// NONMATCHING: 98.2% register allocation of the leaf loop and self/pt differ (logic verified)
+// NONMATCHING: 98.7% saved registers: the target keeps idx*0x2c in r31, pt in r30, self in r29 (logic verified)
 extern "C" long fn_800C0634(NET* self, MTH_tt_Vector3* pt, unsigned long idx) {
     MTH_tt_Box ob;
     if (self->boxes == 0) {
@@ -378,8 +376,9 @@ extern "C" long fn_800C0634(NET* self, MTH_tt_Vector3* pt, unsigned long idx) {
         return -1;
     }
     NET_Box_* b = &self->boxes[idx];
-    if ((unsigned long)b->leaf != 0xFFFFFFFF) {
-        NET_Leaf_* lf = &self->leaves[b->leaf];
+    unsigned long leaf = b->leaf;
+    if (leaf != 0xFFFFFFFF) {
+        NET_Leaf_* lf = &self->leaves[leaf];
         for (unsigned long k = 0; k < lf->count; k++) {
             NET_tt_Node_* node = self->Elem(lf->list[k]);
             if (node == 0) {
@@ -444,15 +443,15 @@ int NET::IsLinkOk(NET_tt_Link_* link) {
 }
 
 // ---- 0x800C0904: loader callback: reads one NET record from the resource and returns the new instance
-// NONMATCHING: 99.1% callee-saved register assignment of inst/i/node (logic verified)
+// NONMATCHING: 99.3% callee-saved registers: inst and node are swapped (target inst r31, node r26) (logic verified)
 extern "C" NET* fn_800C0904(void* ref) {
     long cur;
     unsigned long size;
-    NET* inst;
+    unsigned long i;
     unsigned long j;
     unsigned long n;
     unsigned long nl;
-    unsigned long i;
+    NET* inst;
     NET_tt_Node_* node;
     cur = fn_8003101C(lbl_8054DD80, ref, &size, 0, 0, -1);
     if (cur == 0) {
@@ -516,19 +515,18 @@ void NET::AfterLoading() {
 // ---- 0x800C0BF8: links the NETs of the same group in the universe whose nodes lie within 0.1 of each other
 // Note: the original reuses one index for the zone loop and both phase loops (the zone index is clobbered by
 // the phase loops: after a matching NET the zone scan resumes from the other NET's node count).
-// NONMATCHING: 96.1% zone index / iterator / &d register permutation (logic and block layout verified)
+// NONMATCHING: 97.7% zone index / iterator / &d register permutation (target: &d r29, j r28, i r27, k r24) and `mr r26,r3` placed before the null test; the 0.1f tolerance is a literal (hoisted after i = 0 like the target); declaration-order search found nothing
 void NET::ComputingPass() {
     unsigned long i;
     unsigned long j;
     unsigned long k;
     MTH_tt_Vector3 d;
     NET* other;
-    float tol;
+    void* zone;
     if (m48 != 0) {
         if ((w04 & 0x40) == 0) {
-            tol = 0.1f;
             for (i = 0; i < *(unsigned long*)((char*)lbl_8054DD84 + 0x10); i++) {
-                void* zone = ((void**)((char*)lbl_8054DD84 + 0x18))[i];
+                zone = ((void**)((char*)lbl_8054DD84 + 0x18))[i];
                 if (zone == 0) {
                     continue;
                 }
@@ -567,7 +565,7 @@ void NET::ComputingPass() {
                             MTH_tt_Vector3* pj = pt_GetTranslation__3OBJFUl(oj, 1);
                             MTH_tt_Vector3* pi = pt_GetTranslation__3OBJFUl(oi->obj, 1);
                             NET_M_VecSub(&d, pi, pj);
-                            if (PSVECMag(&d) < tol) {
+                            if (PSVECMag(&d) < 0.1f) {
                                 if (other->pt_SearchLinkNodeNode(i, j) == 0) {
                                     NET_tt_Link_* l = other->pt_AddLink(i, j);
                                     l->flags |= 1;
@@ -588,8 +586,8 @@ void NET::ComputingPass() {
 }
 
 // ---- 0x800C0E78: adds a path node for obj with its box, linking it to every node whose box touches it
-// (boxes overlap within 0.01 and fewer than 2 or more than 3 faces coincide)
-// NONMATCHING: 98.9% load of the 0.01 constant scheduled one instruction earlier (logic verified)
+// (boxes overlap within 0.01 and fewer than 2 or more than 3 faces coincide; the tolerance is a literal, so it is
+// hoisted into the loop preheader after j = 0 like the target)
 void NET::AddPathNode(OBJ* obj, MTH_tt_Box* box) {
     NET_tt_Node_* nj;
     long cnt;
@@ -601,7 +599,6 @@ void NET::AddPathNode(OBJ* obj, MTH_tt_Box* box) {
     MTH_tt_Vector3 t1;
     MTH_tt_Vector3 t4;
     MTH_tt_Vector3 t3;
-    float tol;
     idx = u32_SearchObj(obj);
     if (idx == 0xFFFFFFFF) {
         idx = u32_AddObj(obj);
@@ -611,7 +608,6 @@ void NET::AddPathNode(OBJ* obj, MTH_tt_Box* box) {
     NET_M_VecCopyR(&node->hi, &box->hi);
     MTH_Vec3Add__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(&t1, &box->lo, pt_GetTranslation__3OBJFUl(obj, 1));
     MTH_Vec3Add__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(&t2, &box->hi, pt_GetTranslation__3OBJFUl(obj, 1));
-    tol = 0.01f;
     for (j = 0; j < nodes.count; j++) {
         if (j == idx) {
             continue;
@@ -619,17 +615,17 @@ void NET::AddPathNode(OBJ* obj, MTH_tt_Box* box) {
         nj = Elem(j);
         MTH_Vec3Add__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(&t3, &nj->lo, pt_GetTranslation__3OBJFUl(nj->obj, 1));
         MTH_Vec3Add__FP14MTH_tt_Vector3PC14MTH_tt_Vector3PC14MTH_tt_Vector3(&t4, &nj->hi, pt_GetTranslation__3OBJFUl(nj->obj, 1));
-        if (t3.x > tol + t2.x || t4.x < t1.x - tol || t3.y > tol + t2.y || t4.y < t1.y - tol ||
-            t3.z > tol + t2.z || t4.z < t1.z - tol) {
+        if (t3.x > 0.01f + t2.x || t4.x < t1.x - 0.01f || t3.y > 0.01f + t2.y || t4.y < t1.y - 0.01f ||
+            t3.z > 0.01f + t2.z || t4.z < t1.z - 0.01f) {
             ok = 0;
         } else {
             cnt = 0;
-            if (fn_80016250(t3.x - t2.x) < tol) cnt++;
-            if (fn_80016250(t3.y - t2.y) < tol) cnt++;
-            if (fn_80016250(t3.z - t2.z) < tol) cnt++;
-            if (fn_80016250(t4.x - t1.x) < tol) cnt++;
-            if (fn_80016250(t4.y - t1.y) < tol) cnt++;
-            if (fn_80016250(t4.z - t1.z) < tol) cnt++;
+            if (fn_80016250(t3.x - t2.x) < 0.01f) cnt++;
+            if (fn_80016250(t3.y - t2.y) < 0.01f) cnt++;
+            if (fn_80016250(t3.z - t2.z) < 0.01f) cnt++;
+            if (fn_80016250(t4.x - t1.x) < 0.01f) cnt++;
+            if (fn_80016250(t4.y - t1.y) < 0.01f) cnt++;
+            if (fn_80016250(t4.z - t1.z) < 0.01f) cnt++;
             ok = (unsigned long)(cnt - 2) > 1;
         }
         if (ok) {
@@ -642,11 +638,18 @@ void NET::AddPathNode(OBJ* obj, MTH_tt_Box* box) {
 }
 
 // ---- 0x800C1134: index of the node nearest to pos (squared distance), among the nodes the filter accepts
-// NONMATCHING: 95.8% idx and &d registers swapped (logic verified)
+// The squared length is the paired-single sum order of PSVECSquareMag, (z*z + x*x) + y*y; the asm operands are
+// declared at function scope first (declaration order decides the saved registers of idx, i and the hoisted &d).
 unsigned long NET::u32_NearestNodeOfPos(MTH_tt_Vector3* pos) {
-    float best = 3.40282205e38f;
+    register const MTH_tt_Vector3* _v;
+    register float _z;
+    register float _p;
+    MTH_tt_Vector3 d;
+    unsigned long i;
     unsigned long idx = 0xFFFFFFFF;
-    for (unsigned long i = 0; i < nodes.count; i++) {
+    float best = 3.40282205e38f;
+    float dist;
+    for (i = 0; i < nodes.count; i++) {
         NET_tt_Node_* n = Elem(i);
         if (n->obj == 0) {
             continue;
@@ -654,13 +657,13 @@ unsigned long NET::u32_NearestNodeOfPos(MTH_tt_Vector3* pos) {
         if (b_TestFilterObject__3ViDFPv(lbl_8054DD84, n->obj) == 0) {
             continue;
         }
-        float dist;
-        MTH_tt_Vector3 d;
         fn_80010CE0(&d, pt_GetTranslation__3OBJFUl(n->obj, 1), pos);
-        NET_M_SqMag(dist, &d);
+        _v = &d;
+        asm { psq_l f1, 0(_v), 0, 0; lfs _z, 8(_v); ps_mul f1, f1, f1; ps_madd _z, _z, _z, f1; ps_sum0 _p, _z, f1, f1 }
+        dist = _p;
         if (dist < best) {
-            best = dist;
             idx = i;
+            best = dist;
         }
     }
     return idx;
@@ -731,34 +734,34 @@ extern "C" long fn_800C12BC(NET* self, unsigned long elem, long flag) {
 // ---- 0x800C1378: A* search from seed to target over the node graph, writes the path (node indices) into out
 // Records are (f, g, h) triples: f = g + h, g = cost from the seed, h = Manhattan distance to the target (0 when flag).
 #define NET_M_Manhattan(a, b) (fn_80016250((a)->x - (b)->x) + fn_80016250((a)->y - (b)->y) + fn_80016250((a)->z - (b)->z))
-// NONMATCHING: 94.6% register allocation (nodeLog spilled in the target, bi here); logic verified block by block
+// NONMATCHING: 99.6% saved registers of the array count, found/path length and openNode (declaration order found by search); logic verified block by block
 extern "C" long fn_800C1378(NET* self, unsigned long* out, unsigned long maxCount, unsigned long seed, unsigned long target, bool flag) {
     MTH_tt_Vector3 d;
     NET_IdSet_ closed;
     NET_IdSet_ seen;
-    OBJ* tobj;
-    long idx;
-    unsigned long cnt;
+    unsigned long j;
+    NET_tt_Link_* l;
+    MTH_tt_Vector3* pn;
     unsigned long hit;
     unsigned long s;
-    MTH_tt_Vector3* pn;
-    NET_tt_Node_* nn;
-    NET_tt_Link_* l;
-    unsigned long j;
+    unsigned long* nodeLog;
+    unsigned long* parentLog;
+    unsigned long n;
+    unsigned long cnt;
     unsigned long node;
     NET_tt_Node_* cur;
     MTH_tt_Vector3* sp;
-    unsigned long openCount;
+    long idx;
     long k;
-    unsigned long bi;
     unsigned long found;
-    unsigned long* openNode;
-    unsigned long* nodeLog;
-    long* openParent;
-    unsigned long* parentLog;
-    MTH_tt_Vector3* open;
+    unsigned long bi;
+    unsigned long openCount;
+    OBJ* tobj;
     MTH_tt_Vector3* recs;
-    unsigned long n;
+    NET_tt_Node_* nn;
+    MTH_tt_Vector3* open;
+    long* openParent;
+    unsigned long* openNode;
     MTH_tt_Vector3* goal;
     float h;
     float hn;
