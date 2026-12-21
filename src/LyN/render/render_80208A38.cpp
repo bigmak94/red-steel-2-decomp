@@ -940,7 +940,7 @@ extern "C" float fn_8027FF98(void*);
 extern "C" float fn_8027FF90(void*);
 extern "C" void fn_80006778(long, float, float, float, float);
 extern "C" void fn_8033FC30(long, long, unsigned long);
-extern "C" void fn_80267E68();
+extern "C" void fn_80267E68(void* k3d);
 
 // Cached GXSetZTexture (the inlined WGL_SetZTexture): re-sent only when a field differs or a flag is pending.
 inline __attribute__((always_inline)) void SO_SetZTexture_(unsigned long op, unsigned long bias) {
@@ -973,7 +973,7 @@ extern "C" void StartObject__18K3D_renderer_BasicFv(void* self) {
     }
     SO_SetZTexture_(0, ((SO_State_*)lbl_8054E1C8)->f1f0);
     *(unsigned long*)((char*)lbl_8054E178 + 0x4d8) = 0;
-    if (*(unsigned long*)((char*)lbl_8054E178 + 0x430) != 0) fn_80267E68();
+    if (*(unsigned long*)((char*)lbl_8054E178 + 0x430) != 0) fn_80267E68((void*)lbl_8054E178);
 }
 
 extern "C" long fn_8020AC0C() { return 1; }

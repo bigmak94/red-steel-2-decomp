@@ -211,7 +211,7 @@ extern "C" void fn_8029B41C(void* k3d, unsigned long id);
 extern "C" long fn_80291F24(void* afx, void* a, void* b, unsigned short x, unsigned short y, unsigned short w,
                             unsigned short h);
 extern "C" void fn_8033FC30(long en, long func, unsigned long upd);
-extern "C" void fn_80267E68();
+extern "C" void fn_80267E68(void* k3d);
 extern "C" void fn_80036CC0(void* dst, const void* src);             // copies 16 floats (a 4x4 matrix)
 extern "C" void fn_80017540(void* out, float x, float y, float z);   // out = (x, y, z)
 extern "C" void MTH_Matrix44SetIdentity__FP15MTH_tt_Matrix44(MTH_tt_Matrix44* m);
@@ -900,7 +900,7 @@ void K3D_renderer_WiiWater::StartObject() {
         WGL_SetZTextureCached_(z);
     }
     FLD(long, lbl_8054E178, 0x4d8) = 0;
-    if (FLD(long, lbl_8054E178, 0x430) != 0) fn_80267E68();
+    if (FLD(long, lbl_8054E178, 0x430) != 0) fn_80267E68((void*)lbl_8054E178);
 }
 
 extern "C" void fn_8020E3A0() { }               // RestoreGlobals

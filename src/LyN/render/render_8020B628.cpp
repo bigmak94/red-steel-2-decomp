@@ -244,7 +244,7 @@ void fn_80340080(unsigned long* fogColor);
 void fn_80340370(long);
 void fn_803403A0(long);
 void fn_80340410(unsigned long);
-void fn_80267E68();
+void fn_80267E68(void* k3d);
 void fn_80006778(long, float, float, float, float);
 float fn_8027FF98(void*);
 float fn_8027FF90(void*);
@@ -322,7 +322,7 @@ void K3D_renderer_WiiGlow::StartObject() {
         WGL_SetZTextureCached_(z);
     }
     FLD(long, lbl_8054E178, 0x4d8) = 0;
-    if (FLD(long, lbl_8054E178, 0x430) != 0) fn_80267E68();
+    if (FLD(long, lbl_8054E178, 0x430) != 0) fn_80267E68((void*)lbl_8054E178);
     if (fullScreen == 0) {
         hasGlow = 0;
         fn_8020B588(this);
@@ -501,7 +501,7 @@ void K3D_renderer_WiiRefraction::StartObject() {
         WGL_SetZTextureCached_(z);
     }
     FLD(long, lbl_8054E178, 0x4d8) = 0;
-    if (FLD(long, lbl_8054E178, 0x430) != 0) fn_80267E68();
+    if (FLD(long, lbl_8054E178, 0x430) != 0) fn_80267E68((void*)lbl_8054E178);
 }
 
 extern "C" void fn_8020C248() {
