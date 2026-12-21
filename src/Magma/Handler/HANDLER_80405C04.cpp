@@ -21,7 +21,7 @@ extern "C" {
 Node* fn_80406188(Handler* self, const unsigned long* key);   // find key in the handler's map (0 if none)
 void* fn_804075A8(Bag* map, const unsigned long* key);
 void* fn_804075EC(Bag* map, const unsigned long* key);
-void* fn_80407598(Bag* map);
+void* fn_80407598(Bag* map, unsigned long i);
 void* fn_80407420(Bag* map, const unsigned long* key, void* val);
 void* fn_804072B0(void* m);                        // map constructor (on the new 0x10-byte object)
 void* fn_80400B98(void* pool);                     // pool allocator
@@ -38,7 +38,7 @@ void fn_804012E8(void* self, long del);            // registrar base destructor
 void fn_802A5A10(void* p);                         // operator delete
 void* __register_global_object(void* obj, void* dtor, void* chain);
 void* fn_8039FD64(void* self, short del);          // scalar deleting destructor (CORE_8039FB8C.cpp)
-void* fn_804061E4(void* self, long zero);
+void* fn_804061E4(void* self, long i);
 void* fn_804064C0(void* self, short del);
 int fn_80405D04(Handler* self, const unsigned long* key, void* out);
 int fn_80405E0C(Handler* self, const unsigned long* key, void** out);
@@ -209,9 +209,9 @@ extern "C" unsigned long fn_804061C8(Handler* self) {
     return self->map->v.size;
 }
 
-// 0x804061E4: first node of the handler's map (tail call)
-extern "C" void* fn_804061E4(void* self, long zero) {
-    return fn_80407598(((Handler*)self)->map);
+// 0x804061E4: node i of the handler's map (tail call)
+extern "C" void* fn_804061E4(void* self, long i) {
+    return fn_80407598(((Handler*)self)->map, i);
 }
 
 // 0x804061EC: insert into the map (created on first use)

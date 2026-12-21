@@ -73,11 +73,11 @@ void fn_803A0C0C(void* vec, void* valptr, unsigned char* flag);   // vector slow
 void fn_803A0C58(void* vec, void** pos, unsigned char* flag);     // vector erase at pos
 void fn_80402454(void* sub, void* v, long flag);
 void fn_80402514(void* sub, void* v, long flag);
-void* fn_80400B98();                                        // pool allocation
+void* fn_80400B98(void* pool);                              // pool allocation
 long fn_80400FC8(void* pool, void* obj);
 void fn_80400E64(void* pool, void* obj);
 void fn_803EFF80(void* self, long del);                     // base-class destructor
-void fn_804044E4(unsigned long* out);
+void fn_804044E4(unsigned long* out, char* name);
 void fn_802A5A10(void* p);                                  // operator delete
 }
 extern "C" void fn_803AE0CC(MgmW* self);
@@ -208,9 +208,9 @@ extern "C" MgmObj* fn_803AE11C(MgmW* self, unsigned long* key) {
 // 0x803AE1A4: as fn_803AE11C with a key built by fn_804044E4
 #pragma push
 #pragma function_align 4
-extern "C" MgmObj* fn_803AE1A4(MgmW* self) {
+extern "C" MgmObj* fn_803AE1A4(MgmW* self, char* name) {
     unsigned long k;
-    fn_804044E4(&k);
+    fn_804044E4(&k, name);
     if (lbl_8054EB10->cb) lbl_8054EB10->cb(lbl_8054EB10);
     void** end;
     unsigned long id;
@@ -238,9 +238,9 @@ extern "C" MgmObj* fn_803AE228(MgmW* self, unsigned long* key) {
 // 0x803AE264: as fn_803AE228 with a key built by fn_804044E4
 #pragma push
 #pragma function_align 4
-extern "C" MgmObj* fn_803AE264(MgmW* self) {
+extern "C" MgmObj* fn_803AE264(MgmW* self, char* name) {
     unsigned long k;
-    fn_804044E4(&k);
+    fn_804044E4(&k, name);
     void** end;
     unsigned long id;
     void** p;
@@ -267,9 +267,9 @@ extern "C" MgmObj* fn_803AE2D0(MgmW* self, unsigned long* key) {
 // 0x803AE30C: as fn_803AE2D0 with a key built by fn_804044E4
 #pragma push
 #pragma function_align 4
-extern "C" MgmObj* fn_803AE30C(MgmW* self) {
+extern "C" MgmObj* fn_803AE30C(MgmW* self, char* name) {
     unsigned long k;
-    fn_804044E4(&k);
+    fn_804044E4(&k, name);
     void** end;
     unsigned long id;
     void** p;
@@ -297,7 +297,7 @@ extern "C" void* fn_803AE3C8() { return lbl_80540198; }
 // 0x803AE3D4: creates a ref-counted object from pool lbl_805403B0 (fields +0x44/+0x46), stores it in *out
 extern "C" void fn_803AE3D4(MgmRefS** out, MgmW* src) {
     MgmRefS* r;
-    if (lbl_805403B0[8]) r = (MgmRefS*)fn_80400B98();
+    if (lbl_805403B0[8]) r = (MgmRefS*)fn_80400B98(lbl_805403B0);
     else r = (MgmRefS*)lbl_8054DA18(12, 0);
     if (r) {
         short b, a;
@@ -317,7 +317,7 @@ extern "C" void fn_803AE3D4(MgmRefS** out, MgmW* src) {
 // 0x803AE494: as fn_803AE3D4 with the fields at +0x48/+0x4a
 extern "C" void fn_803AE494(MgmRefS** out, MgmW* src) {
     MgmRefS* r;
-    if (lbl_805403B0[8]) r = (MgmRefS*)fn_80400B98();
+    if (lbl_805403B0[8]) r = (MgmRefS*)fn_80400B98(lbl_805403B0);
     else r = (MgmRefS*)lbl_8054DA18(12, 0);
     if (r) {
         short b, a;
@@ -337,7 +337,7 @@ extern "C" void fn_803AE494(MgmRefS** out, MgmW* src) {
 // 0x803AE554: ref-counted object from pool lbl_80540388 with the pointer at +0x50
 extern "C" void fn_803AE554(MgmRefP** out, MgmW* src) {
     MgmRefP* r;
-    if (lbl_80540388[8]) r = (MgmRefP*)fn_80400B98();
+    if (lbl_80540388[8]) r = (MgmRefP*)fn_80400B98(lbl_80540388);
     else r = (MgmRefP*)lbl_8054DA18(12, 0);
     if (r) {
         void* p = src->p50;

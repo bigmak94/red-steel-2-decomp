@@ -132,10 +132,10 @@ extern char lbl_804A0070[];                        // vtable of the timing objec
 extern void* lbl_8054ECB0;                         // global object pointer (small data)
 
 extern "C" {
-void fn_8041A5DC(void*);
+void fn_8041A5DC(void*, void*);
 int fn_803ADA3C(void*);
 void* fn_803ADA44(void*, int);
-void fn_8041A7D4(void*);
+void fn_8041A7D4(void*, void*);
 void* fn_8041C720(void*, int);
 void fn_803C5BD0(void*, int, int);
 int fn_803E20F8(void*, void*);
@@ -178,7 +178,7 @@ extern "C" void fn_80416BE8(void* self, void* a) {
 
 // 0x80416C04: notify every element of list `obj` (count from fn_803ADA3C)
 extern "C" void fn_80416C04(void* self, void* obj) {
-    fn_8041A5DC(self);
+    fn_8041A5DC(self, obj);
     int n = fn_803ADA3C(obj);
     for (int i = 0; i < n; i++) {
         void* e = fn_803ADA44(obj, i);
@@ -238,7 +238,7 @@ extern "C" void fn_80416E08(void* self, void* obj) {
 #pragma push
 #pragma opt_strength_reduction off
 extern "C" void fn_80416F14(void* self, void* arg) {
-    fn_8041A7D4(self);
+    fn_8041A7D4(self, arg);
     for (int i = 0; i < FLD(int, arg, 0x1c); i++) {
         void* e = ((void**)FLD(void*, arg, 0x18))[i];
         ((VA*)e)->s4(self);

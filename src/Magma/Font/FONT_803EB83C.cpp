@@ -15,7 +15,7 @@ void fn_803D0F90(void* p);
 void fn_803E0464(void* p);
 void fn_803E0D1C(void* p);
 void fn_803E2984(void* p, long n);
-void* fn_803EA1BC(void* self);
+void* fn_803EA1BC(void* self, long arg);
 void fn_803AC52C(void* p, void* arg);
 void fn_803F04C4(void* p);
 void fn_803EC0E4(void* p);
@@ -43,7 +43,7 @@ struct VtSlots {
     virtual void v4(); virtual void v5(); virtual void v6(); virtual void v7();
     virtual void v8(); virtual void v9(); virtual void v10(); virtual void v11();
     virtual void v12(); virtual void v13(); virtual void v14(); virtual void v15();
-    virtual void v16(void* a);
+    virtual void* v16(void* a);
     virtual long v17();
     virtual long v18(); virtual long v19(); virtual long v20(); virtual long v21(); virtual long v22();
 };
@@ -182,9 +182,9 @@ extern "C" void fn_803EBC80() {
 }
 
 // ---- 0x803EBCD8: virtual call on self (slot 0x48) with the result of fn_803EA1BC(self)
-extern "C" void fn_803EBCD8(void* self) {
-    void* a = fn_803EA1BC(self);
-    ((VtSlots*)self)->v16(a);
+extern "C" void* fn_803EBCD8(void* self, long arg) {
+    void* a = fn_803EA1BC(self, arg);
+    return ((VtSlots*)self)->v16(a);
 }
 
 // ---- 0x803EBD1C: flagged instance, else allocate 0x20; arg is the second parameter (r4)

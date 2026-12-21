@@ -49,7 +49,7 @@ void fn_804012E8(void*, long);                      // registrar base destructor
 void fn_80402030(void*);                            // registration step
 void fn_80402BC4(void*, long, unsigned char*);
 void fn_802A5A10(void*);                            // operator delete
-void fn_803F0E08(void*);
+void fn_803F0E08(void*, void*);
 int __ptmf_test(void*);
 void* __register_global_object(void* obj, void* dtor, void* chain);
 }
@@ -157,7 +157,7 @@ extern "C" void fn_80404258() {
     lbl_8054A1C0.b1e0 = 0;
     lbl_8054A1C0.b1e1 = 0;
     lbl_8054A1C0.b1e2 = 0;
-    if (lbl_8054A198.f4) fn_803F0E08(&lbl_8054A1C0);
+    if (lbl_8054A198.f4) fn_803F0E08(&lbl_8054A1C0, &lbl_8054A198);
 }
 
 // 0x804043FC: a field of the handler

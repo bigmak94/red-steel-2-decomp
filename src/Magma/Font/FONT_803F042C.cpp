@@ -173,7 +173,11 @@ extern "C" long fn_803F071C(char* a, char* b, void* cc, void* d, void* e) {
 // With an attached object (a->v(0x28)) the value comes from its v(0x18), reduced to one component by fn_803F47C4 when
 // an index is given; otherwise from the object of the factory at +4; a null reference when there is none.
 struct SV8k { virtual void v0(); virtual void v1(); virtual void v2(); virtual void v3(); virtual void v4(); virtual void v5(); virtual void v6(); virtual void v7(); virtual void* v8(void*); };
+#ifdef RS2_NATIVE
+extern "C" void fn_803F47C4(void** out, void* src, long n); // writes a counted reference to *out
+#else
 extern "C" ValueRef fn_803F47C4(void* src, long n);
+#endif
 extern "C" ValueRef fn_803F08D0(char* a, char* b, void* d) {
     void* c = ((SV8k*)a)->v8(b);
     if (c == 0) {
@@ -183,7 +187,13 @@ extern "C" ValueRef fn_803F08D0(char* a, char* b, void* d) {
     } else {
         if (*(long*)(b + 8) != -1) {
             ValueRef whole = ((SRef4*)c)->v4(d, *(void**)b);
+#ifdef RS2_NATIVE
+            ValueRef part((void*)0);
+            fn_803F47C4(&part.p, whole.p, *(long*)(b + 8));
+            return part;
+#else
             return fn_803F47C4(whole.p, *(long*)(b + 8));
+#endif
         }
         return ((SRef4*)c)->v4(d, *(void**)b);
     }

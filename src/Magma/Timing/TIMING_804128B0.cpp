@@ -55,7 +55,7 @@ void fn_80412C90(TSelf* a, TObj* b);
 }
 
 // 0x804128B0: vptr = lbl_8049F6C0
-extern "C" void fn_804128B0(void* self) { *(void**)self = lbl_8049F6C0; }
+extern "C" void* fn_804128B0(void* self) { *(void**)self = lbl_8049F6C0; return self; }
 
 // 0x804128C0: scalar deleting destructor without a base call
 extern "C" void* fn_804128C0(void* self, short del) {

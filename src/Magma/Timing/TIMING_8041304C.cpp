@@ -35,7 +35,7 @@ extern char lbl_80498D10[], lbl_80498DA0[], lbl_8049DC20[];   // vtables of the 
 extern Flag8 lbl_8053FDD0;                         // allocator selector (byte at 0x8)
 
 extern "C" {
-void* fn_80400B98();                                // pool allocation (no arguments)
+void* fn_80400B98(void* pool);                      // pool allocation
 void fn_803A00A8(void* a, void* b);
 void fn_80412A9C(void* self, void* obj);
 void fn_804071E8(void* p);
@@ -328,7 +328,7 @@ extern "C" void fn_80413B04(void* a, void* b, void* c) {
 // Other kinds: fn_80406E24(a + 0x28, b + 8) and nothing else.
 #define TIMING_MAKE(K)                                                                  \
     {                                                                                   \
-        if (lbl_8053FDD0.on) obj = fn_80400B98();                                       \
+        if (lbl_8053FDD0.on) obj = fn_80400B98(&lbl_8053FDD0);                                       \
         else obj = lbl_8054DA18(0x18, 0);                                               \
         if (obj) {                                                                      \
             F(obj, 0x0, void*) = lbl_80498D10;                                          \

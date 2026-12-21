@@ -91,7 +91,7 @@ void fn_802A5A10(void* p);                         // operator delete
 void fn_803A12E0(void);                            // length_error: fprintf(stderr, ...) + abort
 void fn_8041B04C(void* self);                      // Timing base constructor
 void fn_803D0608(void* self, long del);            // base destructor of the Timing class
-void* fn_80400B98(void);                           // pool allocator of the 0xc-byte objects
+void* fn_80400B98(void* pool);                     // pool allocator of the 0xc-byte objects
 unsigned long fn_803F8624(void* list);             // count of a list
 Tm* fn_803F862C(void* list, unsigned long i);      // element i of a list
 void fn_8041A52C(Seq* self, long n, unsigned char* out);
@@ -266,7 +266,7 @@ extern "C" void* fn_8041A968() { return lbl_8054C860; }
 // 0x8041A974: makes a 0xc-byte refcounted object (pool or new hook), stores it in *out and takes a reference
 extern "C" void fn_8041A974(NewObj** out, Tm* self) {
     NewObj* o;
-    if (lbl_8053F3F0[8] != 0) o = (NewObj*)fn_80400B98();
+    if (lbl_8053F3F0[8] != 0) o = (NewObj*)fn_80400B98(lbl_8053F3F0);
     else o = (NewObj*)lbl_8054DA18(0xc, 0);
     if (o) {
         o->vptr = (void*)lbl_80497488;

@@ -69,11 +69,12 @@ extern "C" void fn_804006AC(HObj* self, long a, long b) {
 }
 
 // 0x804006D0: constructor (vtable 8049E508)
-extern "C" void fn_804006D0(HSmall* self, long a, long b) {
+extern "C" HSmall* fn_804006D0(HSmall* self, long a, long b) {
     self->vptr = lbl_8049E508;
     self->f4 = a;
     self->f8 = b;
     self->f0c = 0;
+    return self;
 }
 
 // 0x804006F0: scalar deleting destructor without a base call

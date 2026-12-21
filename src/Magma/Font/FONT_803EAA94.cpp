@@ -22,7 +22,7 @@ void* fn_80400B98(void* gate);                           // allocate through the
 void* fn_803D7D38(void* self);
 void fn_803D9484(void* self, long arg);
 void* fn_803DF570(void* self);
-void fn_803A5D40(long arg);
+void* fn_803A5D40(long arg, void** key);
 void fn_803E2984(unsigned long* stack, long n);
 void fn_803A1CEC(void* self);                             // base constructor of the font classes
 void fn_803A1D54(void* self);
@@ -83,7 +83,7 @@ extern "C" void* fn_803EAB18(void* self, long arg) {
 }
 
 // 0x803EAB9C: tail call with a static argument
-extern "C" void fn_803EAB9C() { fn_803A5D40(lbl_8054EB30); }
+extern "C" void* fn_803EAB9C(void* unused, void** key) { return fn_803A5D40(lbl_8054EB30, key); }
 
 // 0x803EABA4: token dispatch over a stack {tok, a, v[15], n, 1, -1}: the top token v[n-1] selects virtual slot
 // 0x8C..0xAC of self; no match refills the stack with fn_803E2984 and loops. Returns 0 when the stack is empty.

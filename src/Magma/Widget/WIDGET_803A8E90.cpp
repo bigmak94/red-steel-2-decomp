@@ -13,8 +13,8 @@ struct Widget;
 
 extern "C" {
 void* fn_803A9394(void* p);                        // constructor of the 12-byte sub-object, returns it
-void* fn_80412914(void* p);                        // helper taking a global value, returns a pointer
-void fn_803A8FF4(Widget* self, void* unused);        // stores fn_80412914(lbl_8054EC58) in the widget
+void* fn_80412914(void* p, void* id);              // class-id lookup on the global value, returns a pointer
+void fn_803A8FF4(Widget* self, void* id);            // stores fn_80412914(lbl_8054EC58, id) in the widget
 }
 
 struct MgmVirt {                                   // dispatch object: slot 40 is used (0xa8 = 8 + 4*40)
@@ -94,8 +94,8 @@ extern "C" void fn_803A8F74(Widget* self, WSrc* a, WSrc* b) {
     }
 }
 
-// 0x803A8FF4: stores the result of a call on the global lbl_8054EC58 in the widget (second argument unused)
-extern "C" void fn_803A8FF4(Widget* self, void* unused) { self->p4 = fn_80412914(lbl_8054EC58); }
+// 0x803A8FF4: stores the result of a call on the global lbl_8054EC58 in the widget (second argument: class id)
+extern "C" void fn_803A8FF4(Widget* self, void* id) { self->p4 = fn_80412914(lbl_8054EC58, id); }
 
 // 0x803A9028: class id getter
 extern "C" unsigned long fn_803A9028() { return lbl_80550FA8; }

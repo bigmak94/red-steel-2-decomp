@@ -23,7 +23,7 @@ extern unsigned long lbl_80550FC0, lbl_80550FA8;   // class ids
 extern void (*lbl_8054DA1C)(void*);                // operator delete hook of Magma (called through a pointer)
 
 extern "C" {
-void fn_803F8ECC(void* self);                      // base-class constructor
+void fn_803F8ECC(void* self, long flag);           // base-class constructor
 void fn_803F8EF0(void* self, long del);            // base-class destructor
 void fn_804012AC(void*);                           // registrar base constructor
 void fn_80402030(void*);                           // per-level registration step
@@ -53,8 +53,8 @@ struct Slot44 {
 struct TwoVptr { void* vptr0; void* vptr1; };
 
 // 0x803F8764: constructor (base ctor, then the primary and the secondary vtable)
-extern "C" void* fn_803F8764(void* self) {
-    fn_803F8ECC(self);
+extern "C" void* fn_803F8764(void* self, long flag) {
+    fn_803F8ECC(self, flag);
     TwoVptr* t = (TwoVptr*)self;
     t->vptr0 = lbl_8049DD10;
     t->vptr1 = lbl_8049DD10 + 0x44;

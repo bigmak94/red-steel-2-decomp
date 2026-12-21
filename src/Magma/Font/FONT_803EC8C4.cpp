@@ -250,8 +250,8 @@ extern "C" void fn_803ECE84(Reg* self) {
 }
 
 // 0x803ECF04: looks up the entry for e and drops it (result unused)
-extern "C" void fn_803ECF04(void* self, unsigned long e) {
-    fn_803EC1E0(fn_803EA0CC(), e);
+extern "C" Ent* fn_803ECF04(void* self, unsigned long e) {
+    return fn_803EC1E0(fn_803EA0CC(), e);
 }
 
 // 0x803ECF38: calls slot 4 of the singleton

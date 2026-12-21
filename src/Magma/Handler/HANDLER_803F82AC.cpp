@@ -38,7 +38,7 @@ void fn_803A0C0C(MgmPtrVec* a, void** item, unsigned char* flag);   // push with
 void fn_803A0C58(MgmPtrVec* a, void** pos, unsigned char* flag);    // erase at pos
 void fn_803D05EC(void* self);                     // base-class constructor of Keyed
 void fn_803D0608(void* self, short del);          // base-class destructor of Keyed
-void fn_80404504(unsigned long* key);             // builds a key value on the stack
+void fn_80404504(unsigned long* key, char* name); // builds a key value on the stack
 void fn_803F86E0(Keyed* self);                    // clears the child list, defined below
 void* fn_803F8480(Owner* self, unsigned long* key);
 void* fn_803F863C(Keyed* self, unsigned long* key);
@@ -90,10 +90,10 @@ extern "C" void fn_803F83E0(Owner* self, void* key) {
 }
 
 // 0x803F8444: builds a key on the stack and looks it up in Owner's children
-extern "C" void fn_803F8444(Owner* self) {
+extern "C" void* fn_803F8444(Owner* self, char* name) {
     unsigned long key[3];
-    fn_80404504(key);
-    fn_803F8480(self, key);
+    fn_80404504(key, name);
+    return fn_803F8480(self, key);
 }
 
 // 0x803F8480: first child of Owner whose vector holds the key (returns the child or 0)
