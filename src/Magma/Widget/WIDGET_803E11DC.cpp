@@ -51,9 +51,6 @@ struct WidgetSource {
     virtual void* owner();
 };
 
-// virtual slot access: byte offset of the function inside the vtable (two header words before the first)
-#define VFN(obj, off) (((void**)(*(void***)(obj)))[(off) / 4])
-
 extern char lbl_80544978[];                        // 8 KB debug print buffer
 extern char lbl_8049BC98[];                        // string table (literals at +0x10 / +0x12 / +0x1C)
 extern char lbl_80448EA8[];                        // keyed table: {count, entries} groups of 8 bytes
@@ -62,7 +59,7 @@ extern unsigned char lbl_8054D990;                 // flag byte: wide assign pat
 extern char* lbl_8054EB10;                         // Magma manager singleton (widget vector at +0x80)
 extern char __files[];                             // MSL file table (stderr at +0xA0)
 extern unsigned short lbl_8054D992, lbl_8054D994;   // wide NUL constants
-extern unsigned long lbl_80544948;                  // allocator tag
+extern unsigned long lbl_80544948[12];              // allocator object (its first word is passed)
 extern void* (*lbl_8054DA18)(unsigned long, unsigned long);   // allocator
 extern void (*lbl_8054DA1C)(void*);                // delete hook
 
@@ -87,16 +84,16 @@ void* fn_803AA378(void* holder, long idx);
 long fn_803AA370(void* holder);
 void fn_803ADB0C(void** out, void* src, unsigned long idx);
 void fn_80404504(unsigned long* key, const char* name);
-void fn_8040117C(void* a, void* b);
-void fn_803E32F4(void* self, void* dst, unsigned long x, unsigned long y);
+void fn_8040117C();
+void fn_803E32F4(void* out, void* a, const Rep* name, void* ctx, void* used);
 void* fn_803AE1A4(void* a, void* b, void* c);
 void* fn_803C9F64(void* a, void* b, void* c);
 void* fn_803AE264(void* a, void* b);
 void* fn_803AE30C(void* a, void* b);
 void* fn_803D9354(void* w, void* b);
 long fn_803C9FD0(void* a, void* b);
-void fn_803E16B8(Rep* self, unsigned long pos, unsigned long n1, unsigned long n2, unsigned short c);
-void fn_803B3364(unsigned short* dst, unsigned short* src, long n);
+Rep* fn_803E16B8(Rep* self, unsigned long pos, unsigned long n1, unsigned long n2, unsigned short c);
+unsigned short* fn_803B3364(unsigned short* dst, const unsigned short* src, unsigned long n);
 Rep* fn_803E15EC(Rep* self, const Rep* src, unsigned long pos, unsigned long n, const void* extra);
 void fn_803E1D50(Rep* self, unsigned long pos1, unsigned long n1, const Rep* src, unsigned long pos2, unsigned long n2);
 long fn_803E1CB0(Rep* self, const char* s, unsigned long pos, unsigned long n);
@@ -104,12 +101,30 @@ long fn_803E1514(Rep* self, const char* s, long pos);
 Rep* fn_803E14A4(Rep* self, unsigned long n, unsigned short c);
 }
 
-// 0x803E11DC: debug printf into lbl_80544978 (vsnprintf, last byte cleared)
-extern "C" void fn_803E11DC(const char* fmt, ...) {
+// range / length error of the string code: message to stderr, then abort
+static inline void string_error(const char* message) {
+    fprintf((void*)(__files + 0xa0), message);
+    abort();
+}
+
+// char_traits<wchar_t> assign / copy / assign(n copies)
+static inline void wassign(unsigned short& a, const unsigned short& b) { a = b; }
+
+static inline void wcopy(unsigned short* dst, const unsigned short* src, unsigned long n) {
+    for (unsigned long i = 0; i < n; i++) wassign(*dst++, *src++);
+}
+
+static inline void wfill(unsigned short* dst, unsigned long n, unsigned short c) {
+    for (unsigned long i = 0; i < n; i++) wassign(*dst++, c);
+}
+
+// 0x803E11DC: printf into the static buffer lbl_80544978 (vsnprintf, last byte cleared); returns the buffer
+extern "C" char* fn_803E11DC(const char* fmt, ...) {
     STD_va_list ap;
     __builtin_va_info(&ap);
     vsnprintf(lbl_80544978, 0x2000, fmt, &ap[0]);
     lbl_80544978[0x1fff] = 0;
+    return lbl_80544978;
 }
 
 // 0x803E1284: tail call of 0x803E15EC (the source is passed a second time)
@@ -214,15 +229,18 @@ extern "C" Rep* fn_803E15EC(Rep* self, const Rep* src, unsigned long pos, unsign
     return self;
 }
 
-// 0x803E16B8: MSL basic_string<wchar_t>::replace(pos, n1, n2 copies of c) on the 16-bit Rep (do_replace)
-// NONMATCHING: 59.0% the original's 8x-unrolled copy loops keep a mr/addi pointer temporary per copy (~400 bytes more code); pointer-folded loops here (same logic)
-// (same logic: range checks, grow to the next 8-aligned capacity with the allocator lbl_8054DA18, prefix/fill/tail
-// copies, free the old block through lbl_8054DA1C, in-place memmove fn_803B3364 otherwise)
-extern "C" void fn_803E16B8(Rep* self, unsigned long pos, unsigned long n1, unsigned long n2, unsigned short c) {
-    bool isLong = (self->w0 >> 31) != 0;
+// 0x803E16B8: MSL basic_string<wchar_t>::replace(pos, n1, n2 copies of c) on the 16-bit Rep: range checks, grow to the
+// next multiple of 8 with the allocator lbl_8054DA18 and free the old block through lbl_8054DA1C, or edit in place
+// NONMATCHING: 99.5% register allocation of five locals, address order in the two error calls (pooled strings); logic verified
+extern "C" Rep* fn_803E16B8(Rep* self, unsigned long pos, unsigned long n1, unsigned long n2, unsigned short c) {
+    bool isLong = self->f.isLong != 0;
+    unsigned long kept;
     unsigned short* data;
     unsigned long len;
     unsigned long cap;
+    unsigned long m1;
+    unsigned short* nd;
+    unsigned long newlen;
     if (!isLong) {
         data = (unsigned short*)((char*)self + 2);
         len = self->sf.size;
@@ -230,52 +248,45 @@ extern "C" void fn_803E16B8(Rep* self, unsigned long pos, unsigned long n1, unsi
     } else {
         data = (unsigned short*)self->w2;
         len = self->w1;
-        cap = self->w0 & 0x7FFFFFFF;
+        cap = self->f.cap;
     }
     if (pos > len) {
-        const char* fmt = lbl_8049BC98 + 0x1C;
-        fprintf((void*)(__files + 0xa0), fmt);
-        abort();
+        string_error(lbl_8049BC98 + 0x1C);
     }
-    unsigned long rlen = len - pos;
-    unsigned long m1 = (rlen < n1) ? rlen : n1;
-    if (n2 > 0x7FFFFFFE || (len - m1) > 0x7FFFFFFE - n2) {
-        const char* fmt2 = lbl_8049BC98 + 0x37;
-        fprintf((void*)(__files + 0xa0), fmt2);
-        abort();
+    unsigned long rem = len - pos;
+    m1 = __min_ref(n1, rem);
+    if (n2 > 0x7FFFFFFE || (kept = len - m1) > 0x7FFFFFFE - n2) {
+        string_error(lbl_8049BC98 + 0x37);
     }
-    unsigned long newlen = len - m1 + n2;
+    newlen = n2 + kept;
     unsigned long tail = len - (pos + m1);
     if (newlen >= cap) {
-        unsigned long newcap = (cap + 7) & ~7UL;
-        while (newcap < newlen + 1) newcap = (newcap * 2 + 7) & ~7UL;
-        unsigned short* nd = (unsigned short*)lbl_8054DA18(newcap * 2, lbl_80544948);
-        unsigned short* d = nd;
-        unsigned short* sp = data;
-        for (unsigned long i = 0; i < pos; i++) *d++ = *sp++;
-        for (unsigned long i = 0; i < n2; i++) *d++ = c;
-        sp = data + pos + m1;
-        for (unsigned long i = 0; i < tail; i++) *d++ = *sp++;
+        cap = (cap + 7) & ~7UL;
+        while (cap < newlen + 1) cap = (cap * 2 + 7) & ~7UL;
+        nd = (unsigned short*)lbl_8054DA18(cap * 2, lbl_80544948[0]);
+        if (pos) wcopy(nd, data, pos);
+        wfill((unsigned short*)((char*)nd + pos * 2), n2, c);
+        if (tail) wcopy(nd + pos + n2, data + pos + m1, tail);
         nd[newlen] = lbl_8054D992;
         if (isLong) {
             lbl_8054DA1C(data);
         } else {
-            self->w0 |= 0x80000000;
+            self->f.isLong = 1;
         }
         self->w2 = nd;
         self->w1 = newlen;
-        self->w0 = (self->w0 & ~0x7FFFFFFF) | (newcap & 0x7FFFFFFF);
+        self->f.cap = cap;
     } else {
-        if (tail != 0) fn_803B3364(data + pos + n2, data + pos + m1, tail);
-        for (unsigned long i = 0; i < n2; i++) data[pos + i] = c;
+        if (tail) fn_803B3364(data + pos + n2, data + pos + m1, tail);
+        wfill(data + pos, n2, c);
         data[newlen] = lbl_8054D994;
         if (!isLong) {
-            unsigned char* b0 = (unsigned char*)self;
-            *b0 = (unsigned char)((*b0 & 0x80) | (newlen & 0x7F));
+            self->sf.size = newlen;
         } else {
             self->w1 = newlen;
         }
     }
+    return self;
 }
 
 // 0x803E1CB0: find_last_of(s, pos, n) over a narrow string (returns -1 if absent)
@@ -358,58 +369,42 @@ extern "C" void* fn_803E1E80(void* self, WidgetSource* o) {
     return 0;
 }
 
-// 0x803E1F44: remove o from the list of self (or of the manager vector elements), releasing the nodes
-// visited; returns the owner or 0
-// NONMATCHING: 92.3% register allocation of the flag and loop counters
+struct RefSub { virtual void destroy(long del); };
+
+// drops one reference to a child object (count at +0x10, subobject with the deleting destructor at +0xC)
+static inline void release_child(void* p) {
+    if (p) {
+        if (*(long*)((char*)p + 0x10) <= 1) {
+            RefSub* sub = (RefSub*)((char*)p + 0xc);
+            if (sub) sub->destroy(1);
+        } else {
+            --*(long*)((char*)p + 0x10);
+        }
+    }
+}
+
+// true if o is one of the children of w (fn_803ADB0C returns child i with its count incremented)
+static inline bool has_child(void* w, void* o) {
+    for (long i = 0; i < *(long*)((char*)w + 0x2c); i++) {
+        void* child;
+        fn_803ADB0C(&child, w, i);
+        bool same = child == o;
+        release_child(child);
+        if (same) return true;
+    }
+    return false;
+}
+
+// 0x803E1F44: the widget that has o among its children: self, else the first one of the manager vector (0 if none)
 extern "C" void* fn_803E1F44(void* self, void* o) {
     if (self) {
-        long found = 0;
-        for (long i = 0; i < *(long*)((char*)self + 0x2c); i++) {
-            void* tmp;
-            fn_803ADB0C(&tmp, self, i);
-            char* t = (char*)tmp;
-            long same = (tmp == o);
-            if (tmp) {
-                long rc = *(long*)(t + 0x10);
-                if (rc <= 1) {
-                    char* sub = t + 0xc;
-                    if (sub) ((void (*)(void*, long))VFN(sub, 0x8))(sub, 1);
-                } else {
-                    *(long*)(t + 0x10) = rc - 1;
-                }
-            }
-            if (same) {
-                found = 1;
-                break;
-            }
-        }
-        if (found) return self;
+        if (has_child(self, o)) return self;
     }
     char* h = lbl_8054EB10 + 0x80;
     for (long k = 0; k < fn_803AA370(h); k++) {
         void* p = fn_803AA378(h, k);
         if (p != self) {
-            long found2 = 0;
-            for (long j = 0; j < *(long*)((char*)p + 0x2c); j++) {
-                void* tmp;
-                fn_803ADB0C(&tmp, p, j);
-                char* t = (char*)tmp;
-                long same = (tmp == o);
-                if (tmp) {
-                    long rc = *(long*)(t + 0x10);
-                    if (rc <= 1) {
-                        char* sub = t + 0xc;
-                        ((void (*)(void*, long))VFN(sub, 0x8))(sub, 1);
-                    } else {
-                        *(long*)(t + 0x10) = rc - 1;
-                    }
-                }
-                if (same) {
-                    found2 = 1;
-                    break;
-                }
-            }
-            if (found2) return p;
+            if (has_child(p, o)) return p;
         }
     }
     return 0;
@@ -445,13 +440,14 @@ extern "C" long fn_803E21BC(unsigned long idx, const char* name) {
 #pragma pop
 
 // 0x803E224C: tail call of 0x8040117C
-extern "C" void fn_803E224C(void* a, void* b) {
-    fn_8040117C(a, b);
+extern "C" void fn_803E224C() {
+    fn_8040117C();
 }
 
-// 0x803E2250: copy the key of the name held by self into dst+8
-extern "C" void fn_803E2250(Rep* self, void* dst, unsigned long a, unsigned long b) {
-    fn_803E32F4(self, dst, b, a);
+// 0x803E2250: builds in self a name not yet used, from `base` (fn_803E32F4; `used` = optional array of taken names),
+// and stores its key in dst+8
+extern "C" void fn_803E2250(Rep* self, void* dst, void* ctx, const Rep* base, void* used) {
+    fn_803E32F4(self, dst, base, ctx, used);
     unsigned long key;
     const char* name;
     if ((self->w0 >> 31) == 0) { name = (const char*)self + 1; } else { name = (const char*)self->w2; }
