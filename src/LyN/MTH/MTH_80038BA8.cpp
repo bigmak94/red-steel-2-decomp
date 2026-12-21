@@ -175,26 +175,23 @@ void MTH_Matrix44Blend(MTH_tt_Matrix44* out, const MTH_tt_Matrix44* a, const MTH
 }
 
 // Reflection matrix for the plane (x, y, z, w): m = I - 2 n n^T with the translation column -2 w n.
-// NONMATCHING: 93.6% register allocation of the store sequence differs
+// The plane components are read straight from pl (no named locals: locals flip the operand order of every product),
+// and the four constant stores are grouped at the end in the order 3, 7, 11, 15.
 extern "C" void fn_80039174(MTH_tt_Matrix44* m, const float* pl) {
     float* p = (float*)m;
-    float k = -2.0f;
-    float x = pl[0];
-    float y = pl[1];
-    float z = pl[2];
-    p[0] = (k * x) * x + 1.0f;
-    p[1] = (k * y) * x;
-    p[2] = (k * z) * x;
-    p[4] = (k * x) * y;
-    p[5] = (k * y) * y + 1.0f;
-    p[6] = (k * z) * y;
-    p[8] = (k * x) * z;
-    p[9] = (k * y) * z;
-    p[10] = (k * z) * z + 1.0f;
+    p[0] = ((-2.0f) * pl[0]) * pl[0] + 1.0f;
+    p[1] = ((-2.0f) * pl[1]) * pl[0];
+    p[2] = ((-2.0f) * pl[2]) * pl[0];
+    p[4] = ((-2.0f) * pl[0]) * pl[1];
+    p[5] = ((-2.0f) * pl[1]) * pl[1] + 1.0f;
+    p[6] = ((-2.0f) * pl[2]) * pl[1];
+    p[8] = ((-2.0f) * pl[0]) * pl[2];
+    p[9] = ((-2.0f) * pl[1]) * pl[2];
+    p[10] = ((-2.0f) * pl[2]) * pl[2] + 1.0f;
+    p[12] = ((-2.0f) * pl[0]) * pl[3];
+    p[13] = ((-2.0f) * pl[1]) * pl[3];
+    p[14] = ((-2.0f) * pl[2]) * pl[3];
     p[3] = 0.0f;
-    p[12] = (k * x) * pl[3];
-    p[13] = (k * y) * pl[3];
-    p[14] = (k * z) * pl[3];
     p[7] = 0.0f;
     p[11] = 0.0f;
     p[15] = 1.0f;
@@ -267,55 +264,61 @@ void MTH_Matrix44OrthoOffCenterLH(MTH_tt_Matrix44* m, float l, float r, float b,
 void MTH_Matrix44SetIdentity(MTH_tt_Matrix44* m);
 
 // General 4x4 inverse by 2x2 sub-determinants (adjugate / determinant); a singular input gives the identity.
-// NONMATCHING: 68.5% instruction scheduling and FPR allocation of the cofactor sequence differ (the target splits the
-// stores into o[0..11] then o[12..15] and spills differently); every product, sum and store checked against the asm
+// t11..t31 are the 18 shared 2x2 minors of columns 1..3 (name = target FPR of the minor), r7..r10 the four 3x3
+// cofactors of column 0 (also outputs 0..3), det the expansion along column 0. out and mm must not overlap
+// (mm is read while out is written; the original has the same restriction).
+// NONMATCHING: 76.3% instruction scheduling and FPR allocation of the cofactor sequence differ (the target spills only
+// three products and issues o[12..15] after o[11]). Logic verified: every one of the 16 stores and the determinant
+// compare have the same expression tree as the target (symbolic trace of both listings), results bit-identical to the
+// previous version on 20000 random matrices. The declaration/statement order below (minors and outputs interleaved
+// out of numeric order) is the best found by a permutation search: the scheduler's choices follow it. -inv is written
+// inline (a named `ninv` local scores about one point lower).
 void MTH_Matrix44InvertReal(MTH_tt_Matrix44* out, const MTH_tt_Matrix44* mm) {
     const float* a = (const float*)mm;
     float* o = (float*)out;
     float t11 = a[10] * a[15] - a[11] * a[14];
     float t12 = a[6] * a[15] - a[7] * a[14];
+    float t24 = a[1] * a[11] - a[3] * a[9];
+    float t20 = a[5] * a[10] - a[6] * a[9];
+    float t30 = a[2] * a[11] - a[3] * a[10];
+    float t28 = a[9] * a[15] - a[11] * a[13];
+    float t29 = a[2] * a[7] - a[3] * a[6];
+    float t26 = a[5] * a[11] - a[7] * a[9];
+    float t18 = a[1] * a[10] - a[2] * a[9];
+    float t27 = a[5] * a[15] - a[7] * a[13];
+    float t19 = a[1] * a[14] - a[2] * a[13];
+    float t22 = a[9] * a[14] - a[10] * a[13];
+    float t23 = a[1] * a[7] - a[3] * a[5];
+    float t25 = a[1] * a[15] - a[3] * a[13];
     float t13 = a[6] * a[11] - a[7] * a[10];
     float t31 = a[2] * a[15] - a[3] * a[14];
-    float t30 = a[2] * a[11] - a[3] * a[10];
-    float t29 = a[2] * a[7] - a[3] * a[6];
-    float t28 = a[9] * a[15] - a[11] * a[13];
-    float t27 = a[5] * a[15] - a[7] * a[13];
-    float t26 = a[5] * a[11] - a[7] * a[9];
-    float t25 = a[1] * a[15] - a[3] * a[13];
-    float t24 = a[1] * a[11] - a[3] * a[9];
-    float t23 = a[1] * a[7] - a[3] * a[5];
-    float t22 = a[9] * a[14] - a[10] * a[13];
     float t21 = a[5] * a[14] - a[6] * a[13];
-    float t20 = a[5] * a[10] - a[6] * a[9];
-    float t19 = a[1] * a[14] - a[2] * a[13];
-    float t18 = a[1] * a[10] - a[2] * a[9];
-    float t17 = a[1] * a[6] - a[2] * a[5];
-    float r7 = a[1] * t11 - a[9] * t31 + a[13] * t30;
     float r9 = a[1] * t12 - a[5] * t31 + a[13] * t29;
+    float r7 = a[1] * t11 - a[9] * t31 + a[13] * t30;
     float r10 = a[1] * t13 - a[5] * t30 + a[9] * t29;
     float r8 = a[5] * t11 - a[9] * t12 + a[13] * t13;
+    float t17 = a[1] * a[6] - a[2] * a[5];
     float det = a[0] * r8 - a[4] * r7 + a[8] * r9 - a[12] * r10;
     if (0.0f == det) {
         MTH_Matrix44SetIdentity(out);
         return;
     }
     float inv = 1.0f / det;
-    float ninv = -inv;
     o[0] = inv * r8;
-    o[1] = ninv * r7;
     o[2] = inv * r9;
-    o[3] = ninv * r10;
-    o[4] = ninv * (a[4] * t11 - a[8] * t12 + a[12] * t13);
+    o[4] = -inv * (a[4] * t11 - a[8] * t12 + a[12] * t13);
+    o[3] = -inv * r10;
     o[5] = inv * (a[0] * t11 - a[8] * t31 + a[12] * t30);
-    o[6] = ninv * (a[0] * t12 - a[4] * t31 + a[12] * t29);
+    o[6] = -inv * (a[0] * t12 - a[4] * t31 + a[12] * t29);
     o[7] = inv * (a[0] * t13 - a[4] * t30 + a[8] * t29);
+    o[9] = -inv * (a[0] * t28 - a[8] * t25 + a[12] * t24);
     o[8] = inv * (a[4] * t28 - a[8] * t27 + a[12] * t26);
-    o[9] = ninv * (a[0] * t28 - a[8] * t25 + a[12] * t24);
     o[10] = inv * (a[0] * t27 - a[4] * t25 + a[12] * t23);
-    o[11] = ninv * (a[0] * t26 - a[4] * t24 + a[8] * t23);
-    o[12] = ninv * (a[4] * t22 - a[8] * t21 + a[12] * t20);
+    o[11] = -inv * (a[0] * t26 - a[4] * t24 + a[8] * t23);
+    o[12] = -inv * (a[4] * t22 - a[8] * t21 + a[12] * t20);
     o[13] = inv * (a[0] * t22 - a[8] * t19 + a[12] * t18);
-    o[14] = ninv * (a[0] * t21 - a[4] * t19 + a[12] * t17);
+    o[14] = -inv * (a[0] * t21 - a[4] * t19 + a[12] * t17);
+    o[1] = -inv * r7;
     o[15] = inv * (a[0] * t20 - a[4] * t18 + a[8] * t17);
 }
 
@@ -461,35 +464,38 @@ void MTH_QuaternionBlend(MTH_tt_Matrix44* m, const MTH_tt_Quaternion* a, const M
 
 // Rotation matrix (3x3 part, zero translation) from a unit quaternion: 1 - 2(y^2 + z^2) is built as
 // (0.5 - 2y*y) + (0.5 - 2z*z). Products used twice are locals (no fmadds); 2z and 0.5 - 2y*y written inline
-// (CSE'd) give the closest register allocation.
-// NONMATCHING: 93.0% FPR numbering of a few temporaries differs; every value checked against the asm
+// (CSE'd) give the closest register allocation. The statement order below is the best of a permutation search
+// (the locals are declared first and assigned in this order, as the scheduler's register choice follows it).
+// NONMATCHING: 96.2% FPR numbering of the temporaries differs (y2 lands in f10 instead of f6, xx/yy/zz/xy/zw shifted);
+// same instructions, every value checked against the asm; no single statement move improves it
 void MTH_QuaternionToMatrix44(MTH_tt_Matrix44* m, const MTH_tt_Quaternion* q) {
     float* p = (float*)m;
-    float x2 = 2.0f * q->x;
-    float y2 = 2.0f * q->y;
-    float xx = 0.5f - x2 * q->x;
-    float zz = 0.5f - (2.0f * q->z) * q->z;
-    float xy = x2 * q->y;
-    float zw = (2.0f * q->z) * q->w;
-    float xz = x2 * q->z;
-    float yw = y2 * q->w;
-    float yz = y2 * q->z;
-    float xw = x2 * q->w;
+    float x2, y2, xx, zz, xy, zw, xz, yw, yz, xw;
+    x2 = 2.0f * q->x;
+    y2 = 2.0f * q->y;
+    xx = 0.5f - x2 * q->x;
+    zz = 0.5f - (2.0f * q->z) * q->z;
+    xy = x2 * q->y;
+    zw = (2.0f * q->z) * q->w;
     p[0] = (0.5f - y2 * q->y) + zz;
-    p[4] = xy - zw;
+    xz = x2 * q->z;
+    yw = y2 * q->w;
     p[8] = xz + yw;
-    p[1] = xy + zw;
-    p[5] = xx + zz;
+    xw = x2 * q->w;
+    yz = y2 * q->z;
     p[9] = yz - xw;
     p[2] = xz - yw;
+    p[4] = xy - zw;
+    p[1] = xy + zw;
     p[6] = yz + xw;
+    p[5] = xx + zz;
     p[10] = xx + (0.5f - y2 * q->y);
     p[3] = 0.0f;
-    p[7] = 0.0f;
-    p[11] = 0.0f;
     p[14] = 0.0f;
     p[13] = 0.0f;
     p[12] = 0.0f;
+    p[7] = 0.0f;
+    p[11] = 0.0f;
     p[15] = 1.0f;
 }
 
@@ -547,7 +553,8 @@ void MTH_Matrix44ToQuaternion(MTH_tt_Quaternion* q, const MTH_tt_Matrix44* mm) {
 
 // Unpacks a 64-bit smallest-three quaternion: 2 bits select the largest component, three 20-bit fields follow.
 // The (float) cast around k * x keeps the subtraction a separate fsubs (no fmsubs contraction).
-// NONMATCHING: 98.6% FPRs of the int->float magic constant and 0.7071 swapped in each branch (k/o locals help)
+// NONMATCHING: 98.6% FPRs of the three live constants differ in each branch: target magic double f6, k f5, o f4; ours f4, f5, f6
+// (tried: declaration order of k/o, literals, file-scope constants, inline helper, split statements, operand order)
 extern "C" void fn_80039E34(MTH_tt_Quaternion* q, const unsigned long* p) {
     unsigned long hi = p[0];
     unsigned long sel = hi & 0xC0000000;
@@ -635,7 +642,7 @@ void MTH_QuaternionUncompress48(MTH_tt_Quaternion* q, const MTH_tt_Quaternion48*
 
 // Unpacks a 32-bit smallest-three quaternion: 2 bits select the largest component, three 10-bit fields follow.
 // The three stored fields come first; the implied component is 1 - a^2 - b^2 - c^2 (summed left to right).
-// NONMATCHING: 98.5% FPRs of the int->float magic constant and 0.7071 swapped in each branch (k/o locals help)
+// NONMATCHING: 98.5% same constant-register order as fn_80039E34 (target magic f6, k f5, o f4; ours f4, f5, f6)
 extern "C" void fn_8003A260(MTH_tt_Quaternion* q, const unsigned long* p) {
     unsigned long v = *p;
     unsigned long sel = v & 0xC0000000;
