@@ -118,9 +118,9 @@ extern "C" unsigned long* fn_8018A2FC(EVE_tt_Track* tr, unsigned short idx, unsi
 extern "C" void fn_800403C4(void* heap, void* p);
 // Script track item (stride 8): p0 unused here, p4 = heap block {count, data...}.
 struct EVE_tt_SItem { unsigned long* p0; unsigned long* p4; };
-struct SCR_tt_Model;
+struct SCR_tt_Model_;
 struct SCR {
-    static void ResolveNodes(unsigned long* a, SCR_tt_Model* m, unsigned long u);
+    static void ResolveNodes(unsigned long* a, SCR_tt_Model_* m, unsigned long u);
 };
 extern "C" void fn_8003A4CC(void* dst, short* v);
 short Priv_Readi16(void** p, unsigned char n, const char* c);
@@ -201,43 +201,53 @@ void EVE::MorphingEvent_Play(EVE_tt_ListTracks* lt, EVE_tt_Track* tr, EVE_tt_Bas
 }
 
 // ---- 8018EDA4 ----
-// NONMATCHING: 97% register allocation of the two expression loops (target keeps the modifier and ctx in r29/r31); logic verified
+// NONMATCHING: 99.3% register allocation only (the target keeps the modifier / expression count in r29, the loop counter r28, next r27, ev r26); logic verified
 void EVE::MorphingEvent_PlayAct(EVE_tt_ListParams* lp, EVE_tt_Track* tr, EVE_tt_Param* p,
                                 EVE_tt_MORPHevent* ev, float t) {
+    unsigned long n;
     EVE_tt_MORPHevent* next;
+    unsigned long k;
+    EVE_tt_Modifier* mod;
+    MorphContext* ctx;
     if (p->u4 == tr->count8 - 2) {
         if (tr->flagsA & 0x200) next = (EVE_tt_MORPHevent*)tr->items;
         else next = ev;
     } else {
         next = ev + 1;
     }
-    EVE_tt_Modifier* mod = p->c0c;
-    MorphContext* ctx = mod->ctxE4;
+    mod = p->c0c;
     float w = ev->f34 * (1.0f - t);
-    for (unsigned long k = 0; k < 6; k++) {
+    ctx = mod->ctxE4;
+    for (k = 0; k < 6; k++) {
         if (ev->ids4[k] != 0xFFFFFFFF) ctx->b_AddExpression(0, ev->ids4[k], w * ev->w1c[k]);
     }
     w = next->f34 * t;
-    unsigned long n = mod->ctxE4->n10;
-    for (unsigned long k = 0; k < 6; k++) {
+    n = mod->ctxE4->n10;
+    for (k = 0; k < 6; k++) {
         if (next->ids4[k] != 0xFFFFFFFF) {
             unsigned long i = 0;
-            while (i < n && ctx->ids14[i] != next->ids4[k]) i++;
+            while (i < n && next->ids4[k] != ctx->ids14[i]) i++;
             if (i == n) ctx->b_AddExpression(0, next->ids4[k], w * next->w1c[k]);
-            else ctx->w214[i] = w * next->w1c[k] + ctx->w214[i];
+            else { float a = ctx->w214[i]; ctx->w214[i] = a + w * next->w1c[k]; }
         }
     }
 }
 
 // ---- 8018EF34 ----
-// NONMATCHING: 98% register allocation of the search loop (target keeps the count snapshot in r12); logic verified
 void EVE::MorphingEvent_PlayVertex(EVE_tt_ListParams* lp, EVE_tt_Track* tr, EVE_tt_Param* p,
                                    EVE_tt_MORPHevent* ev, float t) {
-    GOM_morph* gom = (GOM_morph*)EVE::MorphingEvent_po_GetModifier(p, tr);
-    if (gom == 0) return;
-    MORPH_tt_Instance* inst = (MORPH_tt_Instance*)gom->pt_SearchInstance((K3D_VisualInstance*)((char*)p->c0c + 0x20), 0);
-    if (inst == 0) return;
     EVE_tt_MORPHevent* next;
+    GOM_morph* gom;
+    MORPH_tt_Instance* inst;
+    unsigned long m;
+    unsigned long k;
+    unsigned long j;
+    unsigned long n;
+    unsigned long n1;
+    gom = (GOM_morph*)EVE::MorphingEvent_po_GetModifier(p, tr);
+    if (gom == 0) return;
+    inst = (MORPH_tt_Instance*)gom->pt_SearchInstance((K3D_VisualInstance*)((char*)p->c0c + 0x20), 0);
+    if (inst == 0) return;
     if (p->u4 == tr->count8 - 2) {
         if (tr->flagsA & 0x200) next = (EVE_tt_MORPHevent*)tr->items;
         else next = ev;
@@ -247,28 +257,28 @@ void EVE::MorphingEvent_PlayVertex(EVE_tt_ListParams* lp, EVE_tt_Track* tr, EVE_
     unsigned long ids[12];
     float ws[12];
     memset_generic(ids, -1, 0x30);
-    unsigned long n = 0;
+    n = 0;
     float w = ev->f34 * (1.0f - t);
-    for (unsigned long k = 0; k < 6; k++) {
+    for (k = 0; k < 6; k++) {
         if (ev->ids4[k] != 0xFFFFFFFF) {
             ids[n] = ev->ids4[k];
             ws[n] = w * ev->w1c[k];
             n++;
         }
     }
-    unsigned long n1 = n;
+    n1 = n;
     w = next->f34 * t;
-    for (unsigned long k = 0; k < 6; k++) {
+    for (k = 0; k < 6; k++) {
         if (next->ids4[k] != 0xFFFFFFFF) {
-            unsigned long j = 0;
+            j = 0;
             while (j < n1 && ids[j] != next->ids4[k]) j++;
             if (j == n1) {
-                unsigned long m = n;
+                m = n;
                 n++;
                 ids[m] = next->ids4[k];
                 ws[m] = w * next->w1c[k];
             } else {
-                ws[j] = w * next->w1c[k] + ws[j];
+                ws[j] += w * next->w1c[k];
             }
         }
     }
@@ -277,8 +287,8 @@ void EVE::MorphingEvent_PlayVertex(EVE_tt_ListParams* lp, EVE_tt_Track* tr, EVE_
 }
 
 // ---- 8018F120 ----
-// NONMATCHING: 98% register allocation of the search loop; logic verified. The blended arrays are built, but SKL receives ev+4 / ev+0x1c as the asm does
-// The blended arrays are built in ids/ws as in PlayVertex, but the call hands SKL the event's own arrays (ev+4, ev+0x1c).
+// The blended arrays are built in ids/ws as in PlayVertex, but the call hands SKL the event's own arrays (ev+4, ev+0x1c),
+// exactly as the target does (the original never passes its blended arrays on).
 void EVE::MorphingEvent_PlayBone(EVE_tt_ListParams* lp, EVE_tt_Track* tr, EVE_tt_Param* p,
                                  EVE_tt_MORPHevent* ev, float t) {
     EVE_tt_MORPHevent* next;
@@ -290,29 +300,34 @@ void EVE::MorphingEvent_PlayBone(EVE_tt_ListParams* lp, EVE_tt_Track* tr, EVE_tt
     }
     unsigned long ids[12];
     float ws[12];
+    unsigned long m;
+    unsigned long k;
+    unsigned long j;
+    unsigned long n;
+    unsigned long n1;
     memset_generic(ids, -1, 0x30);
-    unsigned long n = 0;
+    n = 0;
     float w = ev->f34 * (1.0f - t);
-    for (unsigned long k = 0; k < 6; k++) {
+    for (k = 0; k < 6; k++) {
         if (ev->ids4[k] != 0xFFFFFFFF) {
             ids[n] = ev->ids4[k];
             ws[n] = w * ev->w1c[k];
             n++;
         }
     }
-    unsigned long n1 = n;
+    n1 = n;
     w = next->f34 * t;
-    for (unsigned long k = 0; k < 6; k++) {
+    for (k = 0; k < 6; k++) {
         if (next->ids4[k] != 0xFFFFFFFF) {
-            unsigned long j = 0;
+            j = 0;
             while (j < n1 && ids[j] != next->ids4[k]) j++;
             if (j == n1) {
-                unsigned long m = n;
+                m = n;
                 n++;
                 ids[m] = next->ids4[k];
                 ws[m] = w * next->w1c[k];
             } else {
-                ws[j] = w * next->w1c[k] + ws[j];
+                ws[j] += w * next->w1c[k];
             }
         }
     }
@@ -506,7 +521,6 @@ extern "C" void fn_8018F940(EVE_tt_Track* tr, unsigned short idx, MTH_tt_Quatern
 }
 
 // ---- 8018FA44 ----
-// NONMATCHING: 99% register allocation of the cursor readers; logic verified
 // Script-track item loader: reads the item's values from the stream cursor *sp8 (advanced by each reader).
 extern "C" unsigned long* fn_8018FA44(EVE_tt_LoadCtx* ctx, EVE_tt_Track* tr, unsigned short idx,
                                       unsigned long* cur, unsigned short* ps) {
@@ -521,33 +535,32 @@ extern "C" unsigned long* fn_8018FA44(EVE_tt_LoadCtx* ctx, EVE_tt_Track* tr, uns
         short* p29 = 0;
         unsigned long* p28 = 0;
         unsigned short fl = fn_80088C34(tr, (EVE_tt_BaseEvent*)fn_80196688(tr, idx));
-        unsigned long u = tr->u18;
-        if (u & 0x08000000) {
+        if (tr->u18 & 0x08000000) {
             p30 = (unsigned long*)(tr->data4 + idx * 8);
-        } else if (u & 0x04000000) {
+        } else if (tr->u18 & 0x04000000) {
             p29 = (short*)(tr->data4 + idx * 6);
         } else {
-            if (u & 0x02000000) p28 = (unsigned long*)(tr->data4 + idx * 4);
+            if (tr->u18 & 0x02000000) p28 = (unsigned long*)(tr->data4 + idx * 4);
             else p31 = (MTH_tt_Quaternion*)(tr->data4 + idx * 0x10);
         }
         if (fl & 0x800) {
-            if (u & 0x08000000) {
+            if (tr->u18 & 0x08000000) {
                 p30[0] = 0xC8000080;
                 p30[1] = 0x80000;
-            } else if (u & 0x04000000) {
+            } else if (tr->u18 & 0x04000000) {
                 p29[0] = -0x4000;
                 p29[1] = -0x4000;
                 p29[2] = 0x4000;
-            } else if (u & 0x02000000) {
+            } else if (tr->u18 & 0x02000000) {
                 *p28 = 0xE0080200;
             } else {
                 fn_8018FEAC(p31, 0.0f, 0.0f, 0.0f, 1.0f);
             }
-        } else if (u & 0x08000000) {
+        } else if (tr->u18 & 0x08000000) {
             p30[0] = fn_8002CD98(&sp8, 2, 0);
             p30[1] = fn_8002CD98(&sp8, 2, 0);
         } else {
-            unsigned long t4 = u & 0x04000000;
+            unsigned long t4 = tr->u18 & 0x04000000;
             if (t4 != 0 || (fl & 0x400) != 0) {
                 if (t4 != 0) {
                     p29[0] = Priv_Readi16((void**)&sp8, 2, 0);
@@ -561,7 +574,7 @@ extern "C" unsigned long* fn_8018FA44(EVE_tt_LoadCtx* ctx, EVE_tt_Track* tr, uns
                     MTH_QuaternionUncompress48(p31, (const MTH_tt_Quaternion48*)q);
                 }
                 lbl_8054DF90 += 1;
-            } else if (u & 0x02000000) {
+            } else if (tr->u18 & 0x02000000) {
                 *p28 = fn_8002CD98(&sp8, 2, 0);
             } else {
                 fn_8002D0AC(p31, &sp8, 2, 0);
@@ -580,10 +593,9 @@ extern "C" unsigned long* fn_8018FA44(EVE_tt_LoadCtx* ctx, EVE_tt_Track* tr, uns
                 psq_st f0, 8(dst), 0, 0;
             }
         } else {
-            unsigned short u2 = *(unsigned short*)(item + 2);
-            if (u2 & 0x800) {
+            if (*(unsigned short*)(item + 2) & 0x800) {
                 fn_8018FEAC((MTH_tt_Quaternion*)(item + 8), 0.0f, 0.0f, 0.0f, 1.0f);
-            } else if (u2 & 0x400) {
+            } else if (*(unsigned short*)(item + 2) & 0x400) {
                 if (ver >= 0xE) {
                     short q[3];
                     q[0] = fn_8002CC1C(&sp8, 2, 0);
@@ -608,6 +620,7 @@ extern "C" unsigned long* fn_8018FA44(EVE_tt_LoadCtx* ctx, EVE_tt_Track* tr, uns
     }
     return sp8;
 }
+
 
 // ---- 8018FEAC ----
 extern "C" void fn_8018FEAC(MTH_tt_Quaternion* q, float a, float b, float c, float d) {
@@ -914,7 +927,7 @@ identity:
 }
 
 // ---- 8019080C ----
-// NONMATCHING: 99% register allocation and scheduling of the short conversions; logic verified
+// NONMATCHING: 99.2% register allocation only (the shared zero of the 0x08000000 branch is r0 here and r4 in the target, which moves the short conversions to r3 and reorders the sth stores); logic and float constants verified
 // Script-track item writer (counterpart of fn_8018FA44): stores the item's values into the stream cursor.
 extern "C" unsigned long* fn_8019080C(EVE_tt_LoadCtx* ctx, EVE_tt_Track* tr, unsigned short idx,
                                       unsigned long* cur, unsigned short* ps) {
@@ -1050,16 +1063,15 @@ extern "C" unsigned long* fn_80190D94(void* lt, EVE_tt_Track* tr, unsigned short
 }
 
 // ---- 80190E7C ----
-// NONMATCHING: 99% loop register allocation; logic verified
 void EVE::ScriptTrack_Resolve(EVE_tt_ListTracks* lt, EVE_tt_Track* tr) {
+    unsigned short i;
     EVE_tt_SItem* it = (EVE_tt_SItem*)tr->items;
-    for (unsigned short i = 0; i < tr->count8; i++, it++) {
+    for (i = 0; i < tr->count8; it++, i++) {
         if (it->p4 != 0) SCR::ResolveNodes((unsigned long*)((char*)it->p4 + 4), 0, 0);
     }
 }
 
 // ---- 80190EE4 ----
-// NONMATCHING: 98% register allocation of the script-VM save/restore loads; logic verified
 // Script event: saves the script-VM frame (depth at +0, frames of 0x238 bytes at +4, state at +0x23804..+0x23814),
 // runs the event's opcode chain through the table lbl_804B2904 (record: +4 = function, +8 = tag), then restores it.
 extern char* lbl_8054DDF0;
@@ -1070,16 +1082,27 @@ extern "C" void fn_80040488(void* heap, void* p);
 typedef unsigned long* (*EVE_tt_OpFn)(unsigned long* v);
 
 void EVE::ScriptEvent_Play(EVE_tt_Track* tr, EVE_tt_BaseEvent* ev, EVE_tt_ListParams* lp, EVE_tt_Param* p) {
-    unsigned long* block = *(unsigned long**)((char*)ev + 4);
-    if (block == 0) return;
-    unsigned long* var24 = 0;
+    unsigned long r31, r30, r29, r28, r27;
+    unsigned long depth;
+    unsigned long* block;
+    unsigned long* var24;
+    char* base;
+    unsigned long a;
+    unsigned long n;
+    unsigned long count;
+    unsigned long stride;
+    unsigned long b;
+    unsigned long flag;
     char sp8[0x238 * 5];
-    unsigned long depth = *(unsigned long*)lbl_8054DDF0;
-    unsigned long r31 = *(unsigned long*)(lbl_8054DDF0 + 0x23814);
-    unsigned long r30 = *(unsigned long*)(lbl_8054DDF0 + 0x2380C);
-    unsigned long r29 = *(unsigned long*)(lbl_8054DDF0 + 0x23810);
-    unsigned long r28 = *(unsigned long*)(lbl_8054DDF0 + 0x23804);
-    unsigned long r27 = *(unsigned long*)(lbl_8054DDF0 + 0x23808);
+    block = *(unsigned long**)((char*)ev + 4);
+    if (block == 0) return;
+    var24 = 0;
+    depth = *(unsigned long*)lbl_8054DDF0;
+    r31 = *(unsigned long*)(lbl_8054DDF0 + 0x23814);
+    r30 = *(unsigned long*)(lbl_8054DDF0 + 0x2380C);
+    r29 = *(unsigned long*)(lbl_8054DDF0 + 0x23810);
+    r28 = *(unsigned long*)(lbl_8054DDF0 + 0x23804);
+    r27 = *(unsigned long*)(lbl_8054DDF0 + 0x23808);
     if (depth + 1 < 5) {
         memcpy(sp8, lbl_8054DDF0 + 4, (depth + 1) * 0x238);
     } else {
@@ -1095,17 +1118,17 @@ void EVE::ScriptEvent_Play(EVE_tt_Track* tr, EVE_tt_BaseEvent* ev, EVE_tt_ListPa
     *(unsigned long*)(lbl_8054DDF0 + 0x23804) = pv8;
     memset(lbl_8054DDF0 + 4, 0, 0x238);
     unsigned long* v3 = block + 1;
-    unsigned long n = (*(unsigned long**)((char*)ev + 4))[0];   // reloaded after the memset call
-    unsigned long flag = 0;
+    n = (*(unsigned long**)((char*)ev + 4))[0];   // reloaded after the memset call
+    flag = 0;
     if (n > 3) {
-        unsigned long a = v3[2];
-        unsigned long count = *(unsigned long*)(lbl_804B2904 + 0xc);
+        a = v3[2];
+        count = *(unsigned long*)(lbl_804B2904 + 0xc);
         if (a < count) {
-            unsigned long stride = *(unsigned long*)(lbl_804B2904 + 4);
-            char* base = *(char**)lbl_804B2904;
+            stride = *(unsigned long*)(lbl_804B2904 + 4);
+            base = *(char**)lbl_804B2904;
             if (*(unsigned long*)(base + a * stride + 8) == 0x080C0000) {
                 if (n > 6) {
-                    unsigned long b = v3[5];
+                    b = v3[5];
                     if (b < count && *(unsigned long*)(base + b * stride + 8) == 0x080D0000 && v3[4] == 0) {
                         v3 += 6;
                         flag = 1;

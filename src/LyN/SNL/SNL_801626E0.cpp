@@ -442,19 +442,22 @@ extern "C" void fn_80163488(Flexi_Base* self) {
 inline char* FLEXI_BLKRAW(Flexi_Base* s, unsigned long i) { return *(char**)(s->aux + 0x40) + i * 0x90; }
 inline float* FLEXI_BLK(Flexi_Base* s, unsigned long i) { return (float*)(FLEXI_BLKRAW(s, i) + 0x80); }
 inline float* FLEXI_V38(Flexi_Base* s, unsigned long i) { return (float*)(*(char**)(s->aux + 0x38) + i * 0xC); }
-// NONMATCHING: 98.8% logic verified block by block; register allocation only (refvec / loop counters and two clamp address temporaries)
+// NONMATCHING: 99.1% logic verified block by block; register allocation only (section C loop counter vs the hoisted &sp8, two clamp address temporaries r3/r5)
 extern "C" void fn_801636BC(Flexi_Base* self) {
     if (self->n == 0) return;
     if (self->recs == 0) return;
     if (*(char**)(self->recs + 0x90) == 0) return;
     if (lbl_8054DBB8 < lbl_8054F1F4) return;
+    unsigned long i;
+    char* a;
+    char* prev;
+    char* r27;
     MTH_tt_Vector3 sp14;
     MTH_tt_Vector3 sp8;
     MTH_tt_Matrix44 sp20;
-    char* r27;
 
     // A: copy each linked record's matrix into its block.
-    for (unsigned long i = 1; i < self->n; i++) {
+    for (i = 1; i < self->n; i++) {
         char* X = *(char**)(self->recs + i * 0x94 + 0x90);
         if (X != 0) {
             char* M = (char*)fn_8006D108(X, 1, 1);
@@ -465,7 +468,7 @@ extern "C" void fn_801636BC(Flexi_Base* self) {
 
     // B: running offset sp14 = aux pos * DBB8, added into aux+0x38 and the blocks' vectors copied to aux+0x3C.
     fn_80015FD4(&sp14, self->aux, lbl_8054DBB8);
-    for (unsigned long i = 1; i < self->n; i++) {
+    for (i = 1; i < self->n; i++) {
         MTH_Vec3AddEqual((MTH_tt_Vector3*)(*(char**)(self->aux + 0x38) + i * 0xC), &sp14);
         FLEXI_VCOPY1((MTH_tt_Vector3*)(*(char**)(self->aux + 0x3C) + i * 0xC),
                       (MTH_tt_Vector3*)(*(char**)(self->aux + 0x40) + i * 0x90 + 0x80));
@@ -489,7 +492,7 @@ extern "C" void fn_801636BC(Flexi_Base* self) {
     fn_80015FD4(&sp14, r27, *(float*)(self->aux + 0xC));
     float f31 = *(float*)(self->aux + 0x14);
     float f30 = (f31 * *(float*)(self->aux + 0x10)) / (float)self->n;
-    for (unsigned long i = 1; i < self->n; i++) {
+    for (i = 1; i < self->n; i++) {
         FLEXI_VCOPY1(&sp8, (MTH_tt_Vector3*)r27);
         fn_80015FD4(&sp8, &sp8, -f31);
         MTH_Vec3AddEqual((MTH_tt_Vector3*)(*(char**)(self->aux + 0x38) + i * 0xC), &sp8);
@@ -497,7 +500,7 @@ extern "C" void fn_801636BC(Flexi_Base* self) {
     }
 
     // D: clamp each point against the limits and accumulate into the blocks. The flags word is re-read at every test.
-    for (unsigned long i = 1; i < self->n; i++) {
+    for (i = 1; i < self->n; i++) {
         if (((FLEXI_FLAGS(self) & 0x10000) != 0 && FLEXI_BLK(self, i)[0] >= *(float*)(self->aux + 0x1C)) ||
             ((FLEXI_FLAGS(self) & 0x10000) == 0 && FLEXI_BLK(self, i)[0] <= *(float*)(self->aux + 0x1C))) {
             FLEXI_BLK(self, i)[0] = *(float*)(self->aux + 0x1C);
@@ -526,16 +529,16 @@ extern "C" void fn_801636BC(Flexi_Base* self) {
     fn_80163488(self);
 
     // F: point differences against the blocks' vectors, scaled by 1/DBB8 and aux+0x18.
-    for (unsigned long i = 1; i < self->n; i++) {
+    for (i = 1; i < self->n; i++) {
         fn_80010CE0(FLEXI_V38(self, i), *(char**)(self->aux + 0x40) + i * 0x90 + 0x80, *(char**)(self->aux + 0x3C) + i * 0xC);
         fn_80015FD4(FLEXI_V38(self, i), FLEXI_V38(self, i), 1.0f / lbl_8054DBB8);
         fn_80015FD4(FLEXI_V38(self, i), FLEXI_V38(self, i), *(float*)(self->aux + 0x18));
     }
 
     // G: orient each block from the chain: a = X0 matrix + 0x80 (first call), prev = X0 matrix (second call).
-    char* a = (char*)fn_8006D108(*(char**)(self->recs + 0x90), 1, 1) + 0x80;
-    char* prev = (char*)fn_8006D108(*(char**)(self->recs + 0x90), 1, 1);
-    for (unsigned long i = 1; i < self->n; i++) {
+    a = (char*)fn_8006D108(*(char**)(self->recs + 0x90), 1, 1) + 0x80;
+    prev = (char*)fn_8006D108(*(char**)(self->recs + 0x90), 1, 1);
+    for (i = 1; i < self->n; i++) {
         fn_80010CE0(&sp14, a, FLEXI_BLKRAW(self, i) + 0x80);
         switch (*(unsigned char*)(self->aux + 0x44)) {
         case 0:
@@ -563,7 +566,7 @@ extern "C" void fn_801636BC(Flexi_Base* self) {
     }
 
     // I: install each linked record's block on its link object.
-    for (unsigned long i = 1; i < self->n; i++) {
+    for (i = 1; i < self->n; i++) {
         OBJ* X = *(OBJ**)(self->recs + i * 0x94 + 0x90);
         if (X != 0) {
             X->SetMatrix((MTH_tt_TrMatrix*)(*(char**)(self->aux + 0x40) + i * 0x90), 1, 1);
