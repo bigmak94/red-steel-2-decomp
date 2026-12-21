@@ -203,13 +203,15 @@ float MTH_f32_BoxSqDistToOutPoint(const MTH_tt_Box* b, const MTH_tt_Vector3* p) 
     return s;
 }
 
-// NONMATCHING: 95.8% register allocation of the squared terms (x min first, then y/z); logic matches
+// NONMATCHING: 96.2% FPR allocation of the six squares (the target keeps x-hi in f8 and z-hi in f3, squares in place);
+// logic matches the asm, no float constants. Tried: in-place vs separate difference temps, statement orders, nested
+// forced-inline min helpers, random search over order/forms.
 // 80032E2C: squared distance from an inside point to the nearest box face (minimum of the six)
 float MTH_f32_BoxSqDistToInPoint(const MTH_tt_Box* b, const MTH_tt_Vector3* p) {
-    float dxl = p->x - b->lo.x;
-    float xl = dxl * dxl;
-    float dxh = p->x - b->hi.x;
-    float xh = dxh * dxh;
+    float xl = p->x - b->lo.x;
+    xl *= xl;
+    float xh = p->x - b->hi.x;
+    xh *= xh;
     float m = MTH_MinF(xl, xh);
     float dyl = p->y - b->lo.y;
     float yl = dyl * dyl;
@@ -314,26 +316,35 @@ extern "C" void fn_8003DF10(void* base, unsigned long n, unsigned long size, lon
 extern "C" void* memcpy(void* d, const void* s, unsigned long n);
 extern "C" void __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(MTH_tt_Vector3* d, const MTH_tt_Vector3* s);
 
-// NONMATCHING: 93.8% register allocation of the loops and the collinear-pass spills; logic matches the asm
+// NONMATCHING: 99.8% only the saved-register numbers of the projection loop differ (target: &pl.n in r31, i*12 in r26;
+// ours r26 / r25); logic and float constants match the asm. The plane temporaries sp18 / dv are real 16-byte planes (the
+// target keeps sp18.d in memory), per-loop counters are separate variables, and the sort loop takes `q` after the
+// first `&arg0[i]` use so that the address is recomputed like the target.
 void MTH_ConvertPointListToPolygon(MTH_tt_Vector3* arg0, unsigned short* arg1, const MTH_tt_Vector3* arg2, unsigned short arg3, float farg0) {
-    unsigned short n;
-    unsigned short i;
     unsigned short j;
-    MTH_tt_Vector3 dv;
-    MTH_tt_Plane pl;
+    unsigned short i;
+    unsigned short is;
+    char* alloc;
+    unsigned short ic;
+    unsigned short ia;
+    unsigned short ip;
+    unsigned short n;
+    unsigned short ik;
     MTH_tt_Vector3 cen;
     MTH_tt_Vector3 acc;
+    MTH_tt_Vector3 tmp;
     MTH_tt_Vector3 u;
     MTH_tt_Vector3 v;
-    MTH_tt_Vector3 tmp;
-    char* alloc;
+    MTH_tt_Plane pl;
+    MTH_tt_Plane sp18;
+    MTH_tt_Plane dv;
 
     memcpy(arg0, arg2, arg3 * 12);
     n = arg3;
     for (i = 0; i < n; i++) {
         for (j = i + 1; j < n;) {
-            fn_80010CE0(&dv, &arg0[i], &arg0[j]);
-            if (PSVECMag(&dv) < farg0) {
+            fn_80010CE0(&dv.n, &arg0[i], &arg0[j]);
+            if (PSVECMag(&dv.n) < farg0) {
                 if ((int)(j + 1) < (int)n) {
                     char* d = (char*)&arg0[j];
                     fn_802AB9F8(d, d + 12, (n - j - 1) * 12);
@@ -350,12 +361,12 @@ void MTH_ConvertPointListToPolygon(MTH_tt_Vector3* arg0, unsigned short* arg1, c
     }
 
     fn_8001594C(&cen);
-    for (i = 0; i < n; i++) MTH_Vec3AddEqual(&cen, &arg0[i]);
+    for (ic = 0; ic < n; ic++) MTH_Vec3AddEqual(&cen, &arg0[ic]);
     fn_80015FD4(&cen, &cen, 1.0f / (float)n);
 
     fn_8001594C(&acc);
-    for (i = 0; i < n; i++) {
-        MTH_PlaneSetFrom3Points(&pl, &cen, &arg0[i], &arg0[(i + 1) % n]);
+    for (ia = 0; ia < n; ia++) {
+        MTH_PlaneSetFrom3Points(&pl, &cen, &arg0[ia], &arg0[(ia + 1) % n]);
         if (MTH_f32_Vec3DotProduct(&acc, &pl.n) >= 0.0f) MTH_Vec3AddEqual(&acc, &pl.n);
         else fn_80010CE0(&acc, &acc, &pl.n);
     }
@@ -363,27 +374,24 @@ void MTH_ConvertPointListToPolygon(MTH_tt_Vector3* arg0, unsigned short* arg1, c
     __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&pl.n, &acc);
     pl.d = -MTH_f32_Vec3DotProduct(&acc, &cen);
 
-    if (n != 0) {
-        for (i = 0; i < n; i++) {
-            float t = -(pl.d + MTH_f32_Vec3DotProduct(&pl.n, &arg0[i]));
-            register float sr = t;
-            register const MTH_tt_Vector3* ra = &arg0[i];
-            register const MTH_tt_Vector3* rb = &pl.n;
-            register MTH_tt_Vector3* rd = &arg0[i];
-            register float axy;
-            register float bxy;
-            register float az;
-            register float bz;
-            asm {
-                psq_l axy, 0(ra), 0, 0
-                psq_l bxy, 0(rb), 0, 0
-                lfs az, 8(ra)
-                lfs bz, 8(rb)
-                ps_madds0 axy, bxy, sr, axy
-                fmadds az, bz, sr, az
-                psq_st axy, 0(rd), 0, 0
-                stfs az, 8(rd)
-            }
+    for (ip = 0; ip < n; ip++) {
+        float t = -(pl.d + MTH_f32_Vec3DotProduct(&pl.n, &arg0[ip]));
+        register float sr = t;
+        register MTH_tt_Vector3* ra = &arg0[ip];
+        register const MTH_tt_Vector3* rb = &pl.n;
+        register float bz;
+        register float az;
+        register float bxy;
+        register float axy;
+        asm {
+            psq_l axy, 0(ra), 0, 0
+            psq_l bxy, 0(rb), 0, 0
+            lfs az, 8(ra)
+            lfs bz, 8(rb)
+            ps_madds0 axy, bxy, sr, axy
+            fmadds az, bz, sr, az
+            psq_st axy, 0(ra), 0, 0
+            stfs az, 8(ra)
         }
     }
 
@@ -392,10 +400,11 @@ void MTH_ConvertPointListToPolygon(MTH_tt_Vector3* arg0, unsigned short* arg1, c
     fn_80033584(&u, &u);
     MTH_Vec3CrossProduct(&v, &u, &pl.n);
     fn_80033584(&v, &v);
-    for (i = 0; i < n; i++) {
-        MTH_tt_Vector3* e = (MTH_tt_Vector3*)(alloc + i * 16);
-        __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(e, &arg0[i]);
-        fn_80010CE0(&tmp, &arg0[i], &cen);
+    for (is = 0; is < n; is++) {
+        __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3((MTH_tt_Vector3*)(alloc + is * 16), &arg0[is]);
+        MTH_tt_Vector3* e = (MTH_tt_Vector3*)(alloc + is * 16);
+        MTH_tt_Vector3* q = &arg0[is];
+        fn_80010CE0(&tmp, q, &cen);
         fn_80033584(&tmp, &tmp);
         if (MTH_f32_Vec3DotProduct(&tmp, &v) >= 0.0f) {
             ((float*)e)[3] = -1.0f - MTH_f32_Vec3DotProduct(&tmp, &u);
@@ -404,22 +413,24 @@ void MTH_ConvertPointListToPolygon(MTH_tt_Vector3* arg0, unsigned short* arg1, c
         }
     }
     fn_8003DF10(alloc, n, 0x10, &MTH_PolySort);
-    for (i = 0; i < n; i++) __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&arg0[i], (MTH_tt_Vector3*)(alloc + i * 16));
+    for (is = 0; is < n; is++) __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&arg0[is], (MTH_tt_Vector3*)(alloc + is * 16));
     fn_800403C4(lbl_804A807C, alloc);
 
-    for (i = 0; n > i; i++) {
-        MTH_tt_Vector3 sp18;
-        unsigned short t = (i + 1) % n;
-        fn_80010CE0(&u, &arg0[(i + 2) % n], &arg0[i]);
+    for (ik = 0; n > ik; ik++) {
+        unsigned short t = (ik + 1) % n;
+        unsigned short t2 = (ik + 2) % n;
+        fn_80010CE0(&u, &arg0[t2], &arg0[ik]);
         MTH_Vec3CrossProduct(&v, &u, &pl.n);
         fn_80033584(&v, &v);
-        __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&sp18, &v);
-        float k = -MTH_f32_Vec3DotProduct(&v, &arg0[i]);
-        if (k + MTH_f32_Vec3DotProduct(&sp18, &arg0[t]) <= 0.0f) {
-            char* d = (char*)&arg0[t];
-            if ((int)(t + 1) < (int)n) fn_802AB9F8(d, d + 12, (n - t - 1) * 12);
+        __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&sp18.n, &v);
+        sp18.d = -MTH_f32_Vec3DotProduct(&v, &arg0[ik]);
+        if (sp18.d + MTH_f32_Vec3DotProduct(&sp18.n, &arg0[t]) <= 0.0f) {
+            if ((int)(t + 1) < (int)n) {
+                char* d = (char*)&arg0[t];
+                fn_802AB9F8(d, d + 12, (n - t - 1) * 12);
+            }
             n--;
-            i = 0;
+            ik = 0;
         }
     }
     *arg1 = n;
@@ -496,8 +507,10 @@ struct MTH_PolyEdgeRaw { unsigned long w[8]; };      // 32-byte edge copied as w
 // [-2, 2] in the edge frame n1/n2); faces of more than 3 points are sorted around their centroid and cleaned of
 // collinear points; every new face edge closes its reverse edge or opens a new one. Output: unique vertices,
 // per-face vertex counts and the flattened index list (counts written to *outNbPts / *outNbIdx / *outNbFaces).
-// NONMATCHING: 98.6% two field reloads (pts.count in the inline add, faces.count in the inline remove) are CSE'd
-// in this build, which shifts the register allocation; logic verified instruction by instruction
+// NONMATCHING: 98.8% saved-register numbering only, plus `bl fn_802A61DC` for the float -> unsigned conversion (the
+// target name of __cvt_fp2unsigned, not yet in symbols.txt). The volatile reads of pts.count / faces.count reproduce the
+// target's reloads inside the inlined TOOvector add / remove (the compiler would CSE them); float constants verified equal;
+// logic verified instruction by instruction.
 #pragma push
 #pragma always_inline on
 void MTH_ConvertPointListToPolyhedron(MTH_tt_Vector3* outPts, unsigned short* outNbPts, unsigned short* outIdx,
@@ -549,7 +562,7 @@ void MTH_ConvertPointListToPolyhedron(MTH_tt_Vector3* outPts, unsigned short* ou
         if (j >= pts.count) {
             const MTH_tt_Vector3* src = &in[i];
             bool ok;
-            if (pts.data == 0 || pts.count == pts.max) {
+            if (pts.data == 0 || *(volatile unsigned long*)&pts.count == pts.max) {
                 unsigned long n = (pts.max * 3) / 2 + 4;
                 if (n > pts.max * 2) n = pts.max * 2;
                 if (n < 4) n = 4;
@@ -804,7 +817,7 @@ void MTH_ConvertPointListToPolyhedron(MTH_tt_Vector3* outPts, unsigned short* ou
     unsigned long total = 0;
     while (faces.count != 0) {
         MTH_PolyFace* fc = faces.data[0];
-        if (0 < faces.count) {
+        if (0 < *(volatile unsigned long*)&faces.count) {
             fn_802AB9F8((char*)faces.data, (char*)(faces.data + 1), (faces.count - 1) * 4);
             fn_80034E34(&faces, faces.count - 1);
         }
@@ -837,12 +850,11 @@ void MTH_ConvertPointListToPolyhedron(MTH_tt_Vector3* outPts, unsigned short* ou
 }
 #pragma pop
 
-// NONMATCHING: 99.8% register allocation of the pts/data loads; logic matches
 // 800345A0: PolyEdge::Construct: a = pts[b]-pts[a] normalised, n1 = normalise(v - pts[a] - dot * t), n2 = n1 x t
 void MTH_PolyEdge::Construct(TOOvector<MTH_tt_Vector3, unsigned long, 0>& pts, unsigned long a, unsigned long b, const MTH_tt_Vector3& v) {
-    MTH_tt_Vector3 t1;
     MTH_tt_Vector3 t2;
     MTH_tt_Vector3 t3;
+    MTH_tt_Vector3 t1;
     this->a = a;
     this->b = b;
     fn_80010CE0(&t1, &pts.data[b], &pts.data[a]);

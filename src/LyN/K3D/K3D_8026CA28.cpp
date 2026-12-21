@@ -36,7 +36,6 @@ extern void* lbl_8054DD1C;                                               // samp
 extern void* lbl_8054E178;                                               // K3D render state (+0xF8 byte)
 extern void* lbl_804C1950[6];                                            // procedural texture slots
 extern float lbl_8054F078;                                               // 1.0f
-extern float lbl_8054FF40;
 
 // TOOvector {data, count (slots), maxSize}: 12 bytes (as in CFG_800317FC.cpp)
 template <class T, class U, int N>
@@ -436,38 +435,42 @@ unsigned char K3D_texture::u8_GetNumMipMapLevel() {
     return n;
 }
 
+static inline __attribute__((always_inline)) unsigned short K3D_BitsPerTexel(unsigned char fmt) {
+    switch (fmt) {
+    case 16: return 0x20;
+    case 0: return 0x20;
+    case 20: return 0x10;
+    case 1: return 0x10;
+    case 2: return 0x20;
+    case 22: return 0x40;
+    case 3: return 0x40;
+    case 4: return 0x20;
+    case 5: return 0x40;
+    case 6: return 0x80;
+    case 7: return 0x10;
+    case 8: return 0x20;
+    case 9: return 0x4;
+    case 27: return 0x4;
+    case 10: return 0x8;
+    case 11: return 0x8;
+    case 12: return 0x10;
+    case 13: return 0x20;
+    case 14: return 0x10;
+    case 15: return 0x20;
+    case 17: return 0x8;
+    case 18: return 0x8;
+    case 19: return 0x10;
+    case 23: return 0x10;
+    default: return 0;
+    }
+}
+
 // K3D_texture::u32_GetMemNeeded(unsigned short w, unsigned short h, unsigned char fmt, unsigned long mip):
 // bytes of one mip level (static). fmt selects the bits per texel (switch below); fmt 9..11 and 27 are block-coded.
-// NONMATCHING: 96% the target re-extends bpp (clrlwi 16) at every use in the non-block path (logic verified)
+// bits per texel come from an always_inline switch helper: the inlined result is not known to be zero-extended, so
+// the non-block path re-extends bpp (clrlwi 16) at every use like the target
 unsigned long K3D_texture::u32_GetMemNeeded(unsigned short w, unsigned short h, unsigned char fmt, unsigned long mip) {
-    unsigned short bpp;
-    switch (fmt) {
-    case 16: bpp = 0x20; break;
-    case 0: bpp = 0x20; break;
-    case 20: bpp = 0x10; break;
-    case 1: bpp = 0x10; break;
-    case 2: bpp = 0x20; break;
-    case 22: bpp = 0x40; break;
-    case 3: bpp = 0x40; break;
-    case 4: bpp = 0x20; break;
-    case 5: bpp = 0x40; break;
-    case 6: bpp = 0x80; break;
-    case 7: bpp = 0x10; break;
-    case 8: bpp = 0x20; break;
-    case 9: bpp = 0x4; break;
-    case 27: bpp = 0x4; break;
-    case 10: bpp = 0x8; break;
-    case 11: bpp = 0x8; break;
-    case 12: bpp = 0x10; break;
-    case 13: bpp = 0x20; break;
-    case 14: bpp = 0x10; break;
-    case 15: bpp = 0x20; break;
-    case 17: bpp = 0x8; break;
-    case 18: bpp = 0x8; break;
-    case 19: bpp = 0x10; break;
-    case 23: bpp = 0x10; break;
-    default: bpp = 0; break;
-    }
+    unsigned short bpp = K3D_BitsPerTexel(fmt);
     long f = fmt;
     if ((f >= 9 && f <= 11) || f == 0x1B) {
         long pitch = (mip != 0) ? 8 : 4;
@@ -477,12 +480,13 @@ unsigned long K3D_texture::u32_GetMemNeeded(unsigned short w, unsigned short h, 
         return (bpp * (unsigned long)(bw * bh)) << 1;
     }
     if (mip != 0) {
-        bpp = (fmt == 0x15) ? 8 : bpp;
+        if (fmt == 0x15) bpp = 8;
         unsigned long minW = (bpp == 8) ? 8 : 4;
         w = (w < minW) ? ((bpp == 8) ? 8 : 4) : w;
         h = (h < 4) ? 4 : h;
     }
-    return (bpp * w * h) >> 3;
+    long n = bpp * w;
+    return (n * h) >> 3;
 }
 
 // K3D_texture::u32_GetMemNeededMipMapLevel(unsigned long level, unsigned long mip): size of one mip level.
@@ -785,7 +789,7 @@ void K3D_texture::LoadDesc(unsigned long*& cur, unsigned long ver, unsigned long
         if (ver >= 0xA) u2C = fn_8002C964(&cur, 2, 0);
         if (ver >= 0xB) {
             float f = fn_8002CE54(&cur, 2, 0);
-            u0E = lbl_8054FF40 * f;
+            u0E = 8192.0f * f;
         }
     }
     CreateSamplerState();
