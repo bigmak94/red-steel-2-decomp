@@ -298,8 +298,8 @@ void DYN::ComputeInitialSpeedToReachAPointInTime(const MTH_tt_Vector3* a, const 
 }
 #undef DYN_INITSPEED_AXIS
 
-// NONMATCHING: 95.4% fp register allocation of the two Newton loops (10 saved FPRs, ours 9) and one branch layout
-// (`ble body; b skip` for the a.z/b.z test), logic verified
+// NONMATCHING: 98.3% fp register allocation of the two Newton loops (r, v and the coefficients are coloured in
+// another order than the original), logic verified
 // ---- 0x800A009C: solves the gain that reaches b with the z component constrained (Newton on exp), then the
 // initial speed for it. d.z == 0 -> out = 0 and returns 1/2. Returns 0 on the solved path.
 extern "C" float fn_80016250(float x);            // fabs
@@ -320,6 +320,7 @@ long DYN::MinimumImpulseWithZ(const MTH_tt_Vector3* a, const MTH_tt_Vector3* b, 
     MTH_tt_Vector3 dv, pa, pb, tmp, solved, dd;
     fn_80010CE0(&tmp, b, a);
     if (a->z > b->z) {
+        g = g;                      // empty in the original; keeps the `ble body; b skip` layout
     } else {
         g += b->z - a->z;
     }
@@ -338,15 +339,15 @@ long DYN::MinimumImpulseWithZ(const MTH_tt_Vector3* a, const MTH_tt_Vector3* b, 
         DYN_M_VecCopy(&pa, DYN_NC(a));
         DYN_M_VecCopy(&pb, DYN_NC(b));
     }
-    float r, v, cz, A, E, C, B, D;
+    float r, cz, v, A, E, B, C, D;
     cz = c->z;
     if (cz) {
-        A = dd.z / cz;
-        B = (-T * dd.z) / (cz * cz);
-        C = (-dd.z) / cz;
-        D = ((T * dd.z) / (cz * cz)) - g;
         r = 1000.0f;
         v = 0.5f;
+        A = dd.z / cz;
+        D = ((T * dd.z) / (cz * cz)) - g;
+        B = (-T * dd.z) / (cz * cz);
+        C = (-dd.z) / cz;
         while (fn_80016250(r) > 0.1f) {
             float e = (float)fn_802B844C((cz * v) / T);
             r = B * e + (A * v + D);
@@ -357,13 +358,13 @@ long DYN::MinimumImpulseWithZ(const MTH_tt_Vector3* a, const MTH_tt_Vector3* b, 
             v -= r / (C * e2 + A);
         }
         float e1 = (float)fn_802B844C((cz * v) / T);
-        E = dd.z / cz;
         float t = A * (1.0f - e1);
+        E = dd.z / cz;
         float P = E - t;
         float Q = pa.z - pb.z;
         float tz = T / cz;
-        B = tz * P;
         C = Q - tz * P;
+        B = tz * P;
         D = -P;
         r = 1000.0f;
         v = 10.0f;
@@ -393,7 +394,7 @@ long DYN::MinimumImpulseWithZ(const MTH_tt_Vector3* a, const MTH_tt_Vector3* b, 
     return 0;
 }
 
-// NONMATCHING: 93.7% fp register allocation and scheduling of the Newton coefficients (all 18 saved FPRs + 4
+// NONMATCHING: 95.0% fp register allocation and scheduling of the Newton coefficients (all 18 saved FPRs + 4
 // spills in both), logic verified
 // ---- 0x800A0524: 3D variant of MinimumImpulseWithZ: solves the gain v (Newton on a polynomial in exp(-cz/T * v),
 // threshold 0.01) or, with cz == 0, v = sqrt(|-2 T |dv| / |dd||); then the initial speed for it. The z terms of
@@ -434,30 +435,30 @@ long DYN::MinimumImpulse(const MTH_tt_Vector3* a, const MTH_tt_Vector3* b, float
     float zero = 0.0f;
     float v;
     if (cz != zero) {
+        float f3 = dd.z / cz;
         float f20 = cz / T;
         float f6 = dd.z / T;
         float f9 = f6 * f6;
-        float f3 = dd.z / cz;
-        float f1 = 2.0f * f3;
         float f3k = 2.0f * f20;
         float f2 = ((-cz) * dv.z) / T;
+        float f1 = 2.0f * f3;
         float f8 = f1 * f6;
         float f7 = f1 * f2;
-        float f0 = 2.0f * f2;
-        float f6n = f0 * f6;
         float f30 = -f20;
         f1 = -2.0f * f8 - f20 * f7;
-        f1 = f6n + f1;
-        f0 = 2.0f * f9 + f30 * f8;
         float f25 = f3k * f9;
-        float f26 = f3k * f6n + f0;
-        float f27 = f3k * (f2 * f2) + f1;
-        float s114 = f8 - f6n;
-        float s110 = f26 - f20 * f27;
+        float f0 = 2.0f * f2;
+        float f6n = f0 * f6;
         float f24 = f20 * f7 + f8;
+        f1 = f6n + f1;
+        float s114 = f8 - f6n;
+        f0 = 2.0f * f9 + f30 * f8;
         float f23 = f20 * f8;
-        float s10c = 2.0f * f25 - f20 * f26;
+        float f27 = f3k * (f2 * f2) + f1;
         float f28 = -2.0f * f9;
+        float f26 = f3k * f6n + f0;
+        float s110 = f26 - f20 * f27;
+        float s10c = 2.0f * f25 - f20 * f26;
         float s108 = f30 * f25;
         float f22 = f23 - f3k * f24;
         float f21 = (-2.0f * f20) * f23;
@@ -491,7 +492,7 @@ long DYN::MinimumImpulse(const MTH_tt_Vector3* a, const MTH_tt_Vector3* b, float
     return 0;
 }
 
-// NONMATCHING: 99.5% fp register choice (f29/f31 swapped), logic verified
+// NONMATCHING: 99.6% fp register choice (f29/f31 swapped: the call result and the 0x44 value), logic verified
 // ---- 0x800A0A3C: per-frame update of the object's ellipse/contact vector at self+0x310 (friction-like damping
 // of the contact velocity, plus a slide term when the contact is above the 0x318 threshold).
 extern float lbl_8054DBB8;                  // frame step (runtime value)
@@ -527,7 +528,7 @@ extern "C" void fn_800A0A3C(char* self, char* cob) {
     if (nd < 0.0f) {
         f31 = 1.0f;
     }
-    DYN_M_VecCopy2(&t68, &n);
+    DYN_M_VecCopy2r(&t68, &n);
     fn_80015FD4(&t68, &t68, nd);
     MTH_Vec3Add(&t5c, (const MTH_tt_Vector3*)(self + 0x310), &t68);
     fn_80015FD4(&t50, &t68, f31);
@@ -708,7 +709,8 @@ extern "C" void fn_800A0D10(char* self) {
             MTH_Vec3Add(&v58, &v58, (const MTH_tt_Vector3*)(cm + 0x80));
             fn_80010CE0(&v4c, &v58, &v64);
             dist = PSVECMag(&v4c);
-            if (dist > 0.03f * lbl_8054DBB8 || (*(unsigned long*)(self + 0x31c) & 0x40) != 0) {
+            // 0.030000001f = 0x3CF5C290: the target constant is one ulp above the float nearest to 0.03
+            if (dist > 0.030000001f * lbl_8054DBB8 || (*(unsigned long*)(self + 0x31c) & 0x40) != 0) {
                 allStill = 0;
                 break;
             }
@@ -1409,7 +1411,7 @@ long DYN::b_EllipseTriangle(long a, MTH_tt_Vector3* p0, MTH_tt_Vector3* p1, MTH_
     vel = (MTH_tt_Vector3*)((char*)this + 0x7c);
     vel *= *(float*)((char*)this + 0x88);
     if (Wml::FindIntersection(tri, Wml::Vector3<float>(0.0f, 0.0f, 0.0f), *(Wml::Sphere3<float>*)((char*)this + 0x264),
-                              vel, tfirst, 3.4028235e38f, quantity, pts) &&
+                              vel, tfirst, 3.402822e38f, quantity, pts) &&
         tfirst <= 1.0f) {
         if (quantity == 666) {
             fl |= 1;
@@ -1506,7 +1508,6 @@ extern "C" long fn_800A30AC(float f) {
 }
 
 
-// NONMATCHING: 99.9% frame size / fp register order, logic verified
 // ---- 0x800A313C: swept sphere (shape type 0) against triangle p0 p1 p2 (Wml::FindIntersection with the DYN
 // sphere at +0x264 moving along +0x7C * +0x88). Quantity 666 = touching at the start (vertex), 667 = already
 // penetrating (pushed out along n); otherwise one report per contact point. Returns 0 only for an invalid push.
@@ -1622,7 +1623,6 @@ extern "C" long fn_800A313C(DYN* self, long a, MTH_tt_Vector3* p0, MTH_tt_Vector
     return 1;
 }
 
-// NONMATCHING: 99.8% frame layout of the Wml locals, logic verified
 // ---- 0x800A360C: swept box (shape type 1, Wml box at +0x274) against triangle p0 p1 p2; one report per contact
 // point (one point at the end of the move when FindIntersection returns none). Returns 0 when there is no contact.
 extern "C" long fn_800A360C(DYN* self, long a, MTH_tt_Vector3* p0, MTH_tt_Vector3* p1, MTH_tt_Vector3* p2,
