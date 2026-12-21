@@ -19,7 +19,6 @@ extern char lbl_8049C588[];                         // vtable of the font class
 extern char lbl_8049C570[];                         // "vector length error" message
 extern char __files[];                              // stderr (MSL)
 extern char lbl_80544948[0x30];                     // allocator object of the new hook (its first word is passed)
-extern void (*lbl_8054DA1C)(void*);                 // Magma delete hook
 extern void* (*lbl_8054DA18)(unsigned long size, long flags);   // Magma new hook
 extern "C" void fn_803A12E0(void);                  // length error of the 8-byte vector (no message)
 extern "C" void fn_802A5A10(void* p);
@@ -54,17 +53,6 @@ struct It20 {                                       // iterator of the element v
     bool operator!=(const It20& o) { return !(*this == o); }
     bool operator<(const It20& o) { return p < o.p; }
 };
-struct It8 {                                        // the same for the 8-byte entries
-    E8* p;
-    It8(E8* q) { p = q; }
-    It8(const It8& o) { p = o.p; }
-    E8& operator*() { return *p; }
-    E8* operator->() { return p; }
-    It8& operator++() { p = p + 1; return *this; }
-    bool operator==(const It8& o) { return p == o.p; }
-    bool operator!=(const It8& o) { return !(*this == o); }
-    bool operator<(const It8& o) { return p < o.p; }
-};
 struct Vec20 { Elem* data; long size; VecCap cp;
     inline It20 itbegin() { return It20(data); }
     inline It20 itend() { return It20(data + size); }
@@ -74,10 +62,29 @@ struct Vec20 { Elem* data; long size; VecCap cp;
     inline Elem* begin() { return data; }
     inline Elem* end() { return data + size; }
 };
-struct Vec8 { E8* data; long size; VecCap cp;
-    inline It8 itbegin() { return It8(data); }
-    inline It8 itend() { return It8(data + size); }
-    inline Alloc* alloc() { return &cp; }
+struct PodTag { };                                  // tag that selects the plain-data overloads (true_type / false_type)
+struct CapPair {                                    // capacity and (empty) allocator of the 8-byte vector in one word
+    unsigned long cap;
+    inline unsigned long& first() { return cap; }
+    inline Alloc& second() { return *(Alloc*)this; }
+};
+struct Vec8;
+extern "C" void fn_803E9C0C(Vec8* v, unsigned long n, PodTag tag);
+extern void (*lbl_8054DA1C)(void*);                 // Magma delete hook
+inline void destroy8(Alloc& a) { }
+inline void deallocate8(Alloc& a, E8* p) { lbl_8054DA1C(p); }
+struct Vec8 { E8* data; long size; CapPair cp;
+    inline Alloc& allocator() { return cp.second(); }
+    inline unsigned long& capacityRef() { return cp.first(); }
+    inline void destroyAll(PodTag) { size = 0; }
+    inline void destroyAll() { destroyAll(PodTag()); }
+    inline void destroyLast(long n, PodTag) { size = size - n; }
+    inline void destroyLast(long n) { destroyLast(n, PodTag()); }
+    inline void clear() { destroyLast(size); }
+    inline void allocate(unsigned long n) { fn_803E9C0C(this, n, PodTag()); }
+    inline void allocate(unsigned long n, PodTag tag) { fn_803E9C0C(this, n, tag); }
+    inline void allocateFor(unsigned long n) { allocate(n, PodTag()); }
+    inline Alloc* alloc() { return (Alloc*)&cp; }
     inline unsigned long* capref() { return &cp.cap; }
     inline const unsigned long& capacity() { return cp.cap; }
     inline E8* begin() { return data; }
@@ -121,7 +128,6 @@ extern "C" unsigned long fn_803E9848(Vec20* self, unsigned long n);
 extern "C" void fn_803E91C4(Vec20* self, unsigned long n, Elem* value);
 extern "C" Elem* fn_803E85E4(Vec20* v, Elem* it, unsigned char* unused);
 extern "C" void fn_803E9A08(Vec20* v, unsigned long n, unsigned char* flag);
-extern "C" void fn_803E9C0C(Vec8* v, unsigned long n, unsigned char* flag);
 extern "C" void fn_803E9DAC(SBuf* v, unsigned long n, unsigned char* flag);
 extern "C" void* fn_803E9CC8(SBuf* self, short del);
 
@@ -280,95 +286,67 @@ extern "C" Elem* fn_803E85E4(Vec20* v, Elem* it, unsigned char* unused) {
     return it;
 }
 
-struct Tmp8 { Alloc* a; Vec8 v; };                 // temporary vector: allocator reference, then data / size / cap
-inline void copy8(Alloc* a, const E8& v, E8* p) { new (p) E8(v); }
+// Temporary vector of the 8-byte entries: takes over the old storage in the swaps and frees it in its destructor.
+template <class T> inline T& moveRef(T& x) { return x; }
+template <class T> inline void swapValues(T& a, T& b) { T t = moveRef(a); a = moveRef(b); b = t; }
+inline void construct8(Alloc& a, E8* p, const E8& v) { new (p) E8(v); }
+struct TmpVec8 : Vec8 {
+    TmpVec8() { data = 0; size = 0; cp.cap = 0; }
+    ~TmpVec8() {
+        if (data) {
+            clear();
+            destroy8(allocator());
+            deallocate8(allocator(), data);
+        }
+    }
+    inline void append(E8* first, E8* last, PodTag) {
+        for (E8* dst = data + size; first < last; ++first, ++dst, ++size) construct8(allocator(), dst, moveRef(*first));
+    }
+    inline void append(E8* first, E8* last) { append(first, last, PodTag()); }
+};
 
-// 0x803E8670: reserve(n) of the 8-byte entry vector (twin of fn_803E82E0; storage from fn_803E9C0C)
-// NONMATCHING: 65.5% the original walks the entries with iterator objects whose copies live in the frame (about 180 bytes more code)
+// 0x803E8670: reserve(n) of the 8-byte entry vector (twin of fn_803E82E0; storage from fn_803E9C0C): builds a temporary
+// vector with room for n entries, copies the old entries into it, then swaps the storage (the temporary frees the old one)
 extern "C" void fn_803E8670(Vec8* self, unsigned long n) {
-    Tmp8 tmp;
-    Tag4 t0;
-    Tag4 t1;
-    tmp.a = self->alloc();
-    tmp.v.data = 0;
-    tmp.v.size = 0;
-    tmp.v.cp.cap = 0;
-    t0.v = 0;
-    t1.v = t0.v;
-    fn_803E9C0C(&tmp.v, n, &t1.v);
-    It8 last = self->itend();
-    It8 it = self->itbegin();
-    It8 dst = It8(tmp.v.data + tmp.v.size);
-    for (; it < last; ++it, ++dst, tmp.v.size = tmp.v.size + 1) {
-        copy8(tmp.v.alloc(), *it, dst.p);
-    }
-    self->size = 0;
-    unsigned long c1 = *self->capref();
-    *self->capref() = *tmp.v.capref();
-    *tmp.v.capref() = c1;
-    E8* d1 = self->data;
-    self->data = tmp.v.data;
-    tmp.v.data = d1;
-    long s1 = self->size;
-    self->size = tmp.v.size;
-    tmp.v.size = s1;
-    if (tmp.v.data) {
-        long n2 = tmp.v.size;
-        tmp.v.size = tmp.v.size - n2;
-        lbl_8054DA1C(tmp.v.data);
-    }
+    Alloc& a = self->allocator();
+    TmpVec8 tmp;
+    tmp.allocate(n);
+    tmp.append(self->begin(), self->end());
+    self->destroyAll();
+    swapValues(self->capacityRef(), tmp.capacityRef());
+    swapValues(self->data, tmp.data);
+    swapValues(self->size, tmp.size);
 }
 
-inline unsigned long max_by(unsigned long x) { return x ? x : 1; }
-inline unsigned long max_a8(Alloc* a) { return 0x1FFFFFFF; }
+// max_size of the 8-byte entry vector (never 0)
+inline Alloc& allocatorOf(Vec8* v) { return v->allocator(); }
+inline const unsigned long& capacityOf(Vec8* v) { return v->cp.first(); }
+inline unsigned long allocMaxSize8(Alloc& a) { unsigned long x = 0x1FFFFFFF; return x ? x : 1; }
+inline unsigned long maxSize8(Vec8* v) { return allocMaxSize8(allocatorOf(v)); }
 
 // 0x803E892C: MSL vector growth for the 8-byte entry vector (same rule as fn_803E9848, max_size 0x1FFFFFFF);
 // the length error path calls fn_803A12E0 (no message)
-// NONMATCHING: 95.9% the original binds the max_size temporary without a second copy
 extern "C" unsigned long fn_803E892C(Vec8* self, unsigned long n) {
-    unsigned long m = max_by(max_a8(self->alloc()));
-    unsigned long cap = self->capacity();
-    if (n > m - cap) {
-        fn_803A12E0();
-    }
+    unsigned long m = maxSize8(self);
+    unsigned long cap = capacityOf(self);
+    if (n > m - cap) fn_803A12E0();
     unsigned long third = m / 3;
-    if (cap < third) {
-        return cap + umax(((cap + 1) * 3) / 5, n);
-    }
-    if (cap < third * 2) {
-        return cap + umax((cap + 1) / 2, n);
-    }
+    if (cap < third) return cap + umax(((cap + 1) * 3) / 5, n);
+    if (cap < third * 2) return cap + umax((cap + 1) / 2, n);
     return m;
 }
 
-inline void touch(const unsigned long& r) { }       // takes the address of n (the parameter lives in the frame)
-inline void dealloc8(Alloc* a, E8* p, const unsigned long& cap) { lbl_8054DA1C(p); }
-
 // 0x803E8AC4: reset the entry vector to an empty vector with capacity n: size = 0, free the storage through the
 // delete hook (data = cap = 0), then allocate n entries with fn_803E9C0C
-// NONMATCHING: 98.9% register numbers
 extern "C" void fn_803E8AC4(Vec8* self, void* unused, unsigned long n) {
-    Tag4 u0;
-    Tag4 u1;
-    Tag4 t0;
-    Tag4 t1;
-    Tag4 u2;
-    unsigned char* fp;
-    long old = self->size;
-    t0.v = 0;
-    t1.v = t0.v;
-    self->size = self->size - old;
+    self->clear();
     if (self->data) {
-        dealloc8(self->alloc(), self->data, self->capacity());
+        destroy8(self->allocator());
+        deallocate8(self->allocator(), self->data);
         self->data = 0;
-        *self->capref() = 0;
+        self->capacityRef() = 0;
     }
-    u0.v = 0;
-    u1.v = u0.v;
-    u2.v = u1.v;
-    touch(n);
-    fp = &u2.v;
-    fn_803E9C0C(self, n, fp);
+    self->allocateFor(n);
 }
 
 // 0x803E8B80: erase one 8-byte entry of the vector; returns the iterator
@@ -381,71 +359,52 @@ extern "C" E8* fn_803E8B80(Vec8* v, E8* it) {
 
 extern "C" E8* fn_803E9AC4(Vec8* self, E8* first, unsigned long before, unsigned long count, unsigned long oldcap);
 // the growth rule of fn_803E892C as an inline helper (its out-of-line copy is emitted before, the callers expand it)
-inline unsigned long max_a8c() { return 0x1FFFFFFF; }
-inline unsigned long max_c8(Alloc* a) { return max_b(max_a8c()); }          // max_size with the temporary bound by reference
 inline unsigned long grow8(Vec8* self, unsigned long n) {
-    unsigned long m = max_c8(self->alloc());
-    unsigned long cap = self->capacity();
-    if (n > m - cap) {
-        fn_803A12E0();
-    }
+    unsigned long m = maxSize8(self);
+    unsigned long cap = capacityOf(self);
+    if (n > m - cap) fn_803A12E0();
     unsigned long third = m / 3;
-    if (cap < third) {
-        return cap + umax(((cap + 1) * 3) / 5, n);
-    }
-    if (cap < third * 2) {
-        return cap + umax((cap + 1) / 2, n);
-    }
+    if (cap < third) return cap + umax(((cap + 1) * 3) / 5, n);
+    if (cap < third * 2) return cap + umax((cap + 1) / 2, n);
     return m;
 }
-inline E8* copy_back8(E8* first, E8* last, E8* result) {     // std::copy_backward
-    while (last > first) {
-        *--result = *--last;
-    }
+inline E8* copyBackwardLoop8(E8* first, E8* last, E8* result) {     // std::copy_backward
+    while (last > first) *--result = *--last;
     return result;
 }
-inline bool pod_grow(Vec8* v) {                     // the growth query of the dead in-place path (value unused)
-    Tag4 a1;
-    Tag4 a0;
-    a0.v = 0;
-    a1.v = a0.v;
-    unsigned long nc = grow8(v, 1);
-    bool r = false;
-    return r;
+inline E8* copyBackward8(E8* first, E8* last, E8* result) { return copyBackwardLoop8(first, last, result); }
+inline void shiftUp8(E8* first, E8* last, E8* result) { copyBackward8(first, last, result); }
+inline const E8* addressOf(const E8& x) { return &x; }
+// Growing the block in place: this allocator never can (the new capacity is computed, then not used).
+inline bool growInPlace(Vec8* v, unsigned long n, unsigned long& newCap, PodTag) { newCap = grow8(v, n); return false; }
+inline bool growInPlace(Vec8* v, unsigned long n, unsigned long& newCap) { return growInPlace(v, n, newCap, PodTag()); }
+inline bool growInPlace(Vec8* v) { unsigned long newCap; return growInPlace(v, 1, newCap); }
+// New block with room for one more entry (the old one stays with the caller), x stored at its index.
+inline void growAndStore(Vec8* v, long idx, const E8& x) {
+    unsigned long newCap = grow8(v, 1);
+    unsigned long newSize = v->size + 1;            // not used
+    v->allocateFor(newCap);
+    v->data[idx] = x;
 }
 
 // 0x803E8BFC: vector<E8>::insert(pos, x) for the 8-byte entries: in place when size < capacity (shift the tail up by
 // one, x is re-addressed when it lives inside the shifted range), otherwise the growth rule (fn_803E892C inlined),
 // a new block through fn_803E9C0C, x is stored at the insertion index and fn_803E9AC4 moves the old entries over
-// NONMATCHING: 95.2% the original keeps one temporary level less in the growth chain and a 4-byte frame slot for the false flag
-inline void alloc_tag8(Vec8* v, unsigned long n, unsigned char* t) { fn_803E9C0C(v, n, t); }
 extern "C" E8* fn_803E8BFC(Vec8* self, E8* pos, const E8& x) {
-    if (self->size < self->capacity() || pod_grow(self)) {
+    if (self->size < capacityOf(self) || growInPlace(self)) {
         E8* last = self->end();
-        const E8* v = &x;
-        if (pos <= v) {
-            if (v < last) v = v + 1;
-        }
-        last = last + 1;
-        self->size = self->size + 1;
-        copy_back8(pos, last - 1, last);
+        const E8* v = addressOf(x);
+        if (pos <= v && v < last) ++v;
+        ++last;
+        ++self->size;
+        shiftUp8(pos, last - 1, last);
         *pos = *v;
     } else {
-    E8* oldd = self->begin();
-    unsigned long oldcap = self->capacity();
-    long idx = pos - self->data;
-    unsigned long nc = grow8(self, 1);
-    unsigned long sz1 = self->size + 1;
-    Tag4 t0;
-    Tag4 t1;
-    Tag4 t2;
-    t0.v = 0;
-    t1.v = t0.v;
-    t2.v = t1.v;
-    alloc_tag8(self, nc, &t2.v);
-    E8* dst = self->data + idx;
-    *dst = x;
-    pos = fn_803E9AC4(self, oldd, idx, 1, oldcap);
+        E8* oldData = self->data;
+        unsigned long oldCap = capacityOf(self);
+        long idx = pos - self->data;
+        growAndStore(self, idx, x);
+        pos = fn_803E9AC4(self, oldData, idx, 1, oldCap);
     }
     return pos;
 }
@@ -586,7 +545,7 @@ extern "C" E8* fn_803E9AC4(Vec8* self, E8* first, unsigned long before, unsigned
 
 // 0x803E9C0C: allocate storage for n 8-byte entries (cap = n); same as fn_803E9A08 for the object vector
 // NONMATCHING: 97.6% register numbers
-extern "C" void fn_803E9C0C(Vec8* self, unsigned long n, unsigned char* flag) {
+extern "C" void fn_803E9C0C(Vec8* self, unsigned long n, PodTag tag) {
     unsigned long m;
     m = max8(self->alloc());
     if (n > m) {

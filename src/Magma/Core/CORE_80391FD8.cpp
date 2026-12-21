@@ -91,95 +91,101 @@ void fn_80391F90(Mtx* a, V2* b);
 // 0x80391FD8: rotation matrix of angle a (radians): reduce mod 2 pi, sin/cos by quadrant polynomials.
 // m00 = c, m01 = -s, m10 = s, m11 = c, m22 = tx = ty = 1 (0x8, 0x14, 0x18, 0x1c untouched)
 // The quadrant polynomials are paired-single code in the original (ps_madd/ps_msub with sin lane 0, cos lane 1).
-// NONMATCHING: 77% paired-single quadrant block written in asm (logic verified per quadrant); prologue, constant-load placement and branch layout differ
 extern "C" void fn_80391FD8(Mtx* m, float a) {
-    float q = a / lbl_8054F350;
-    long n = (long)q;
-    if (a < 0.0f) n--;
-    float t = a - lbl_8054F350 * (float)n;
-    if (t <= 0.0f) t = lbl_8054F060;
-    else if (t >= lbl_8054F350) t = lbl_8054F060;
+    long n = (long)(a / 6.2831855f);
+    n = a >= 0.0f ? n : n - 1;
+    a -= 6.2831855f * (float)n;
+    if (a <= 0.0f || a >= 6.2831855f) a = 0.0f;
 
-    float s, c;
-    {
-        register float tt = t;
-        register float rs, rc;
-        register char* pE8 = (char*)lbl_8054F3E8;
-        register char* pF0 = (char*)lbl_8054F3F0;
-        register char* pF8 = (char*)lbl_8054F3F8;
-        register float k1 = lbl_8054F400;
-        asm {
-            ps_merge00 f3, tt, tt
-            psq_l f0, 0(pE8), 0, 0
-            psq_l f1, 0(pF0), 0, 0
-            ps_cmpu0 cr0, f3, f0
-            psq_l f2, 0(pF8), 0, 0
-            bgt fn_80391FD8_hi
-            ps_cmpu1 cr1, f3, f0
-            bgt cr1, fn_80391FD8_mid
-            ps_mul f0, f3, f3
-            ps_msub f1, f1, f0, f2
-            ps_madd f0, f1, f0, k1
-            ps_mul f1, f0, f3
-            ps_merge01 f1, f1, f0
-            b fn_80391FD8_end
+#ifdef RS2_NATIVE
+    // sin and cos of a in [0, 2 pi): bring a to the first quadrant, then the polynomials (p * x^2 - q) * x^2 + 1.
+    float x = a, sinSign = 1.0f, cosSign = 1.0f;
+    if (a > lbl_8054F3E8[0]) {                   // pi
+        if (a > lbl_8054F410) {                  // 3 pi / 2
+            x = lbl_8054F40C - (a - lbl_8054F410);
+            sinSign = -1.0f;
+        } else {
+            x = a - lbl_8054F408;
+            sinSign = -1.0f;
+            cosSign = -1.0f;
         }
-        {
-            register char* pD8 = (char*)lbl_8054F3D8;
-            register float kHPI = lbl_8054F40C;
-            register float k1b = lbl_8054F400;
-            asm {
-            fn_80391FD8_mid:
-                ps_sub f3, f3, kHPI
-                ps_sub f3, kHPI, f3
-                ps_mul f0, f3, f3
-                ps_msub f1, f1, f0, f2
-                psq_l f2, 0(pD8), 0, 0
-                ps_madd f0, f1, f0, k1b
-                ps_mul f1, f0, f3
-                ps_merge01 f1, f1, f0
-                ps_mul f1, f1, f2
-                b fn_80391FD8_end
-            }
-        }
-        {
-            register float kTHPI = lbl_8054F410;
-            register float kPI = lbl_8054F408;
-            register float kM1 = lbl_8054F404;
-            register float kHPI2 = lbl_8054F40C;
-            register float k1c = lbl_8054F400;
-            register char* pE0 = (char*)lbl_8054F3E0;
-            asm {
-            fn_80391FD8_hi:
-                ps_cmpu0 cr0, f3, kTHPI
-                bgt fn_80391FD8_top
-                ps_sub f3, f3, kPI
-                ps_mul f0, f3, f3
-                ps_msub f1, f1, f0, f2
-                ps_madd f0, f1, f0, k1c
-                ps_mul f1, f0, f3
-                ps_merge01 f1, f1, f0
-                ps_mul f1, f1, kM1
-                b fn_80391FD8_end
-            fn_80391FD8_top:
-                ps_sub f3, f3, kTHPI
-                ps_sub f3, kHPI2, f3
-                ps_mul f0, f3, f3
-                ps_msub f1, f1, f0, f2
-                psq_l f2, 0(pE0), 0, 0
-                ps_madd f0, f1, f0, k1c
-                ps_mul f1, f0, f3
-                ps_merge01 f1, f1, f0
-                ps_mul f1, f1, f2
-            fn_80391FD8_end:
-                frsp rs, f1
-                ps_merge10 f3, f1, f1
-                frsp rc, f3
-            }
-        }
-        s = rs;
-        c = rc;
+    } else if (a > lbl_8054F3E8[1]) {            // pi / 2
+        x = lbl_8054F40C - (a - lbl_8054F40C);
+        cosSign = -1.0f;
     }
+    float xx = x * x;
+    float s = ((lbl_8054F3F0[0] * xx - lbl_8054F3F8[0]) * xx + lbl_8054F400) * x * sinSign;
+    float c = ((lbl_8054F3F0[1] * xx - lbl_8054F3F8[1]) * xx + lbl_8054F400) * cosSign;
+#else
+    register float ang = a;
+    register float t, p, q, x;
+    register float s, c;
+    register char* tab;
+    register char* tab2;
+    asm {
+        la tab, lbl_8054F3E8                     // {pi, pi / 2}
+        ps_merge00 x, ang, ang
+        psq_l t, 0(tab), 0, 0
+        la tab, lbl_8054F3F0
+        la tab2, lbl_8054F3F8
+        psq_l p, 0(tab), 0, 0
+        ps_cmpu0 cr0, x, t
+        psq_l q, 0(tab2), 0, 0
+        lfs f5, lbl_8054F400                     // 1
+        bgt hi
+        ps_cmpu1 cr1, x, t
+        bgt cr1, mid
+        ps_mul t, x, x                           // first quadrant
+        ps_msub p, p, t, q
+        ps_madd t, p, t, f5
+        ps_mul p, t, x
+        ps_merge01 p, p, t
+        b end
+    mid:                                         // second quadrant
+        lfs t, lbl_8054F40C                      // pi / 2
+        la r7, lbl_8054F3D8                      // {1, -1}
+        ps_sub x, x, t
+        ps_sub x, t, x
+        ps_mul t, x, x
+        ps_msub p, p, t, q
+        psq_l q, 0(r7), 0, 0
+        ps_madd t, p, t, f5
+        ps_mul p, t, x
+        ps_merge01 p, p, t
+        ps_mul p, p, q
+        b end
+    hi:
+        lfs t, lbl_8054F410                      // 3 pi / 2
+        ps_cmpu0 cr0, x, t
+        bgt top
+        lfs t, lbl_8054F408                      // third quadrant: pi
+        ps_sub x, x, t
+        ps_mul t, x, x
+        ps_msub p, p, t, q
+        lfs q, lbl_8054F404                      // -1
+        ps_madd t, p, t, f5
+        ps_mul p, t, x
+        ps_merge01 p, p, t
+        ps_mul p, p, q
+        b end
+    top:                                         // fourth quadrant
+        ps_sub x, x, t
+        lfs t, lbl_8054F40C                      // pi / 2
+        la r7, lbl_8054F3E0                      // {-1, 1}
+        ps_sub x, t, x
+        ps_mul t, x, x
+        ps_msub p, p, t, q
+        psq_l q, 0(r7), 0, 0
+        ps_madd t, p, t, f5
+        ps_mul p, t, x
+        ps_merge01 p, p, t
+        ps_mul p, p, q
+    end:
+        frsp s, p
+        ps_merge10 x, p, p
+        frsp c, x
+    }
+#endif
     m->m[1][0] = s;
     m->m[0][1] = -s;
     m->m[0][0] = c;
