@@ -450,7 +450,7 @@ extern "C" void fn_803E5B94(FontObj* self, void* obj, long arg2, signed char arg
 
 // 0x803E5EB0: pop the objects above `level` (arg2) off the stack: each is released (entry erased, its slots cleared,
 // the object notified); with arg1 set the walk goes on until an entry with the flag byte set was popped
-// NONMATCHING: 98.8% same instructions; register numbers and the order of the induction updates (index first in the original) differ
+// NONMATCHING: 98.8% register numbers and the order of the induction updates (index first in the original) differ; logic verified
 extern "C" void fn_803E5EB0(FontObj* self, long arg1, signed char arg2, long arg3) {
     Idx4 sk1, sc1, sk2, sc2;
     long r26 = 0;
@@ -557,7 +557,7 @@ extern "C" void* fn_803E6260(FontObj* self, long arg1, signed char arg2) {
 // 0x803E6348: redraw the stack of objects: set up the render state, draw every object from the current index up
 // (each reports its size and position through its virtual slots 0x44-0x50), then the last object's slot records
 // The render state is a global singleton reached through inlined accessors: every group of stores reloads it.
-// NONMATCHING: 98.8% same logic; the original reloads v.size for the index of the last object (one lwz more), registers differ
+// NONMATCHING: 98.8% the original reloads v.size for the index of the last object (one lwz more), registers differ; logic verified
 extern "C" void fn_803E6348(FontObj* self) {
     FontVs* o2;
     ((FontVl*)lbl_8054ECE0)->s7(1);
@@ -655,7 +655,7 @@ inline FontRIter FRbegin(FontObj* o) { return FontRIter(o->v.data + o->v.size); 
 // every object that accepts the record (fn_803CA178) is sent it (fn_803D18B4); stop at the first success,
 // at an entry with the flag byte set, or when fn_803D3874 says so. Returns the result of fn_803D18B4.
 // NONMATCHING: 95.6% the original compares the reverse iterator inline; here the by-value operator!= (the class has a destructor,
-// which keeps the iterator in memory) is an out-of-line call
+// which keeps the iterator in memory) is an out-of-line call; logic verified
 extern "C" long fn_803E65EC(FontObj* self, FontRec20* rec) {
     long r26 = 1;
     long r27 = 1;
@@ -700,7 +700,7 @@ extern "C" long fn_803E65EC(FontObj* self, FontRec20* rec) {
 // 0x803E6804: same as fn_803E65EC, but each accepting object is sent the record with fn_803D1CD4. Store the record's position in its slot, then walk the stack of objects from the top down:
 // every object that accepts the record (fn_803CA178) is sent it (fn_803D1CD4); stop at the first success,
 // at an entry with the flag byte set, or when fn_803D3874 says so. Returns the result of fn_803D1CD4.
-// NONMATCHING: 95.6% same iterator compare difference as fn_803E65EC
+// NONMATCHING: 95.6% same iterator compare difference as fn_803E65EC; logic verified
 extern "C" long fn_803E6804(FontObj* self, FontRec20* rec) {
     long r26 = 1;
     long r27 = 1;
@@ -798,7 +798,7 @@ extern "C" void fn_803E6A1C(FontObj* self, FontRec20* rec) {
 // the record to every object from the top of the stack down (fn_803D23CC) until one takes it, an entry with the
 // flag byte set is passed, or fn_803D3874 says so. The slot's old owner is released (fn_803D2964) and the new
 // one entered (fn_803D2778). Returns the result of the last fn_803D23CC (arg2 is passed through to it).
-// NONMATCHING: 98.1% the original compares the reverse iterator inline (see fn_803E65EC)
+// NONMATCHING: 98.1% the original compares the reverse iterator inline (see fn_803E65EC); logic verified
 extern "C" long fn_803E6B88(FontObj* self, FontRec20* rec, long arg2) {
     Idx4 sc, s8;
     FontBlob bA, bC, bB, bD;

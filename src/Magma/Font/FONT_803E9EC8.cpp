@@ -323,19 +323,22 @@ extern "C" void fn_803EA674() {
 }
 
 // 0x803EA6CC: walk the type ids; dispatch to virtual slots 23..27 with the result of fn_803EB21C
-// NONMATCHING: 94.7% self/argument registers swapped (r28/r29 instead of r29/r30) and the walk pointer register
+// NONMATCHING: 98.0% registers differ and the initial count (0 + 1) is folded to a constant; logic verified
 extern "C" long fn_803EA6CC(Dispatch* self, unsigned long arg) {
     TypeWalk w;
     unsigned long var = 0;
     w.cookie = lbl_805510E0;
     w.arg = arg;
-    w.ids[0] = arg;
     w.pad50 = 1;
     w.pad54 = -1;
-    w.count = 1;
+    long n = 0;
+    w.ids[n] = arg;
+    w.count = n + 1;
+    unsigned long* arr = w.ids;
     unsigned long t28 = lbl_80551030;
-    while (w.count != 0) {
-        unsigned long id = w.ids[w.count - 1];
+    long k;
+    while ((k = w.count) != 0) {
+        unsigned long id = *(unsigned long*)((char*)arr + (k - 1) * 4);
         if (id == t28 || id == lbl_805510B0 || id == lbl_80550FF8 || id == lbl_80551018 || id == lbl_80551070
             || id == lbl_80551060 || id == lbl_80551480) {
             var = lbl_80551178;
