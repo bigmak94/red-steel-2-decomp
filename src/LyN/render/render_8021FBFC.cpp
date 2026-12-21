@@ -218,7 +218,7 @@ inline __attribute__((always_inline)) float RdrPick(RdrSolve* tp) {
 extern "C" void* fn_8021FF4C(RdrObj* self, RdrSrc* src);
 extern "C" void fn_802201A0(RdrObj* self);
 extern "C" void fn_802206C8(RdrCfg* self, RdrCfgSrc* src);
-extern "C" RdrEnt* fn_80220754(RdrObj* self, unsigned long* arg);
+extern "C" RdrEnt* fn_80220754(RdrObj* self, const unsigned long* arg);
 extern "C" void* fn_802208A0(void* self, short flags);
 extern "C" void fn_80220940(RdrObj* self, unsigned short* ids);
 extern "C" unsigned long fn_802209E0(RdrObj* self, unsigned long n, unsigned long acc);
@@ -493,8 +493,8 @@ extern "C" void fn_802206C8(RdrCfg* self, RdrCfgSrc* src) {
 }
 
 // ---- 0x80220754: append an entry to the record list; returns the entry ----------------------------------------
-// NONMATCHING: 94.6% record growth and entry init order; register allocation of the arg load
-extern "C" RdrEnt* fn_80220754(RdrObj* self, unsigned long* arg) {
+// The id is read through a const pointer, so its load may move above the count store (as in the target).
+extern "C" RdrEnt* fn_80220754(RdrObj* self, const unsigned long* arg) {
     RdrRec* rec = &self->p50[self->n54 - 1];
     if (rec->count == rec->cap) {
         unsigned long cnt = self->n54 + 1;
@@ -509,17 +509,14 @@ extern "C" RdrEnt* fn_80220754(RdrObj* self, unsigned long* arg) {
         rec->cap = 0x80;
         rec->count = 0;
     }
-    unsigned long cnt = rec->count;
-    RdrEnt* e = (RdrEnt*)((char*)rec->ptr + cnt * 0x60);
-    rec->count = cnt + 1;
-    unsigned long v = arg[0];
-    self->p4C[v] = e;
-    e->p34 = ((unsigned short**)self->p178->p00)[v];
+    RdrEnt* e = &((RdrEnt*)rec->ptr)[rec->count++];
+    self->p4C[*arg] = e;
+    e->p34 = ((unsigned short**)self->p178->p00)[*arg];
     e->b00 = 0x18;
     e->b10 = 2;
     e->b30 = 2;
     e->b20 = 2;
-    e->u58[0] = (unsigned short)(v * 3);
+    e->u58[0] = (unsigned short)(*arg * 3);
     e->u58[1] = (unsigned short)(e->u58[0] + 1);
     e->u58[2] = (unsigned short)(e->u58[0] + 2);
     return e;

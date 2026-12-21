@@ -237,14 +237,14 @@ extern char* lbl_8054E178;
 // its own register: 6 saved FPRs instead of 5)
 float SPG_ComputePointVectors(K3D_veg* veg, K3D_VegUnit* unit, K3D_VertexGizmo* gz, MTH_tt_Vector3& a,
                               MTH_tt_Vector3& b, MTH_tt_Vector3& c, MTH_tt_Vector3& d, MTH_tt_Vector3& e,
-                              MTH_tt_Vector3& f, register float scale, unsigned long nzones, K3D_tt_GZone* zones)
+                              MTH_tt_Vector3& f, float scale, unsigned long nzones, K3D_tt_GZone* zones)
 {
     MTH_tt_Vector3 force;
     MTH_tt_Vector3 tmp;
     MTH_tt_Vector3 cr;
     float wind;
     float twist;
-    register double bendAng;
+    float bendAng;
 
     if (1.0f - fn_80016250(a.y) < 0.0001f) {
         MTH_Vec3CrossProduct(&d, &a, &lbl_80424200);
@@ -274,10 +274,9 @@ float SPG_ComputePointVectors(K3D_veg* veg, K3D_VegUnit* unit, K3D_VertexGizmo* 
 
     wind = 0.0f;
     if (veg->zoneA != (unsigned long)-1) {
-        float k = 0.1f * scale + 1.0f;
         for (unsigned long i = 0; i < nzones; i++) {
             ((K3D*)lbl_8054E178)->GZone_GetForce(&force, &zones[i], &gz->pos);
-            force.x *= k;
+            force.x *= 0.1f * scale + 1.0f;
             wind += force.x;
         }
     }
@@ -293,78 +292,79 @@ float SPG_ComputePointVectors(K3D_veg* veg, K3D_VegUnit* unit, K3D_VertexGizmo* 
     MTH_Vec3NormalizeEqual(&e);
 
     if (bendAng) {
+        register double co = bendAng;
         register double k, sc, c2, y;
         asm {
             la r3, sCS_Lim
-            ps_merge00 bendAng, bendAng, bendAng
+            ps_merge00 co, co, co
             psq_l k, 0(r3), 0, 0
             la r3, sCS_Hi
             la r4, sCS_Lo
             psq_l sc, 0(r3), 0, 0
-            ps_cmpu0 cr0, bendAng, k
+            ps_cmpu0 cr0, co, k
             psq_l c2, 0(r4), 0, 0
-            lfs scale, sCS_One
+            lfs f31, sCS_One
             bgt gt_pi
-            ps_cmpu1 cr1, bendAng, k
+            ps_cmpu1 cr1, co, k
             bgt cr1, gt_halfpi
-            ps_mul k, bendAng, bendAng
+            ps_mul k, co, co
             ps_msub sc, sc, k, c2
-            ps_madd k, sc, k, scale
-            ps_mul sc, k, bendAng
+            ps_madd k, sc, k, f31
+            ps_mul sc, k, co
             ps_merge01 sc, sc, k
             b done
         gt_halfpi:
             lfs k, sCS_HalfPi
             la r7, sCS_SgnQ2
-            ps_sub y, bendAng, k
+            ps_sub y, co, k
             ps_sub y, k, y
             ps_mul k, y, y
             ps_msub sc, sc, k, c2
             psq_l c2, 0(r7), 0, 0
-            ps_madd k, sc, k, scale
+            ps_madd k, sc, k, f31
             ps_mul sc, k, y
             ps_merge01 sc, sc, k
             ps_mul sc, sc, c2
             b done
         gt_pi:
             lfs k, sCS_3HalfPi
-            ps_cmpu0 cr0, bendAng, k
+            ps_cmpu0 cr0, co, k
             bgt gt_3halfpi
             lfs k, sCS_Pi
-            ps_sub y, bendAng, k
+            ps_sub y, co, k
             ps_mul k, y, y
             ps_msub sc, sc, k, c2
             lfs c2, sCS_MOne
-            ps_madd k, sc, k, scale
+            ps_madd k, sc, k, f31
             ps_mul sc, k, y
             ps_merge01 sc, sc, k
             ps_mul sc, sc, c2
             b done
         gt_3halfpi:
-            ps_sub y, bendAng, k
+            ps_sub y, co, k
             lfs k, sCS_HalfPi
             la r7, sCS_SgnQ4
             ps_sub y, k, y
             ps_mul k, y, y
             ps_msub sc, sc, k, c2
             psq_l c2, 0(r7), 0, 0
-            ps_madd k, sc, k, scale
+            ps_madd k, sc, k, f31
             ps_mul sc, k, y
             ps_merge01 sc, sc, k
             ps_mul sc, sc, c2
         done:
-            ps_merge10 bendAng, sc, sc
+            ps_merge10 co, sc, sc
         }
         // sc = sin, bendAng = cos: rotate e and a around d (Rodrigues).
         float len = fn_8001B77C(&d);
-        fn_80015FD4(&tmp, &e, bendAng);
+        fn_80015FD4(&tmp, &e, co);
         float dot = MTH_f32_Vec3DotProduct(&d, &e) / len;
-        MTH_Vec3AddScale(&tmp, &tmp, &d, (1.0f - (float)bendAng) * dot);
+        MTH_Vec3AddScale(&tmp, &tmp, &d, (1.0f - (float)co) * dot);
         MTH_Vec3CrossProduct(&cr, &e, &d);
         MTH_Vec3AddScale(&e, &tmp, &cr, (float)sc * fn_80032FAC(len));
-        fn_80015FD4(&tmp, &a, bendAng);
+        fn_80015FD4(&tmp, &a, co);
         dot = MTH_f32_Vec3DotProduct(&d, &a) / len;
-        MTH_Vec3AddScale(&tmp, &tmp, &d, (1.0f - (float)bendAng) * dot);
+        MTH_Vec3AddScale(&tmp, &tmp, &d, (1.0f - (float)co) * dot);
         MTH_Vec3CrossProduct(&cr, &a, &d);
         MTH_Vec3AddScale(&f, &tmp, &cr, (float)sc * fn_80032FAC(len));
     } else {

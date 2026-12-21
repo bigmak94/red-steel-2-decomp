@@ -218,6 +218,8 @@ struct TOOkdTreeCell {
 struct TOOkdBoundary {
     float pos;                    // +0
     unsigned long id;             // +4
+    TOOkdBoundary() {}
+    TOOkdBoundary(float p, unsigned long i) : pos(p), id(i) {}
 };
 struct TOOBoundaryComparator { unsigned char b; };   // one (unused) byte, zeroed by the caller
 // The cell vector (alignment 32) has its own SetSize elsewhere: declared only, never instantiated here.
@@ -291,7 +293,7 @@ public:
                    TOOvector<TOOkdLeaf<T, N>*, unsigned long, 0>& leaves);
     void ComputeAABBIntersectionNode(const TOOkdNode* node, TOOvector<TOOkdLeaf<T, N>*, unsigned long, 0>& leaves,
                                      const V* mn, const V* mx);
-    bool bTryToDivideLeafRecursively(TOOkdNode* node, V mn, V mx);
+    bool bTryToDivideLeafRecursively(TOOkdNode* node, const V mn, const V mx);
     inline __attribute__((always_inline)) void DivideAllInl() { bTryToDivideLeafRecursively(root, min, max); }
 };
 
@@ -383,7 +385,7 @@ typedef TOOvector<K3D_Sector_Link, unsigned long, 0> LinkVec_;
 
 extern "C" void fn_80219644(KdLeafInfoVec_* v, unsigned long n);
 extern "C" void fn_80219684(TOOkdtree<K3D_Object_Link_Surface, MTH_tt_Vector2, 4>* tree, KdLeafInfoVec_* info,
-                            TOOkdNode* node, const RawBox4* box);
+                            const TOOkdNode* node, RawBox4* box);
 
 // ---- TOOkdLeaf ctor (80218 -> 802191E0) ---------------------------------------------------------------
 
@@ -445,7 +447,7 @@ void K3D_Sector_KDTree::UpdateSubSectorTable() {
     MTH_tt_Vector2 box[2];
     box[0] = tree.min;
     box[1] = tree.max;
-    fn_80219684(&tree, &info, tree.root, (const RawBox4*)box);
+    fn_80219684(&tree, &info, tree.root, (RawBox4*)box);
     for (unsigned long i = 0; i < info.count; i++) {
         leaves.data[i].min = info.data[i].min;
         leaves.data[i].max = info.data[i].max;
@@ -492,10 +494,10 @@ extern "C" void fn_80219644(KdLeafInfoVec_* v, unsigned long n) {
 }
 
 // fn_80219684: collects the leaves under a node whose box is clipped at the split plane (recursive)
-// NONMATCHING: 94.6% instruction scheduling of the two child box copies (logic verified); the word-by-word
-// copy of the first child box is only there to get closer to the target's load/store order.
+// The box is a non-const reference in the original (R4: GetLeavesAABB(..., TOOkdAABB<V>&)) and the node a const
+// pointer: the second half of the box is then reloaded after the first stores, and the split load moves up.
 extern "C" void fn_80219684(TOOkdtree<K3D_Object_Link_Surface, MTH_tt_Vector2, 4>* tree, KdLeafInfoVec_* info,
-                            TOOkdNode* node, const RawBox4* box) {
+                            const TOOkdNode* node, RawBox4* box) {
     unsigned long w = node->w0;
     unsigned long axis = w & 3;
     if (axis == 3) {
@@ -522,15 +524,10 @@ extern "C" void fn_80219684(TOOkdtree<K3D_Object_Link_Surface, MTH_tt_Vector2, 4
     TOOkdNode* a;
     TOOkdNode* b;
     tree->ComputeChildPointers(node, &a, &b);
-    RawBox4 b2;
-    ((unsigned long*)&b2)[0] = ((const unsigned long*)box)[0];
-    float split = *(float*)node;
-    ((unsigned long*)&b2)[1] = ((const unsigned long*)box)[1];
-    ((unsigned long*)&b2)[2] = ((const unsigned long*)box)[2];
-    ((unsigned long*)&b2)[3] = ((const unsigned long*)box)[3];
+    RawBox4 b2 = *box;
     RawBox4 b1 = *box;
-    float* p2 = &b2.f[2];
-    p2[axis] = split;                            // child a: max[axis] = split
+    float split = *(const float*)node;
+    b2.f[2 + axis] = split;                      // child a: max[axis] = split
     b1.f[axis] = split;                          // child b: min[axis] = split
     fn_80219684(tree, info, a, &b2);
     fn_80219684(tree, info, b, &b1);
@@ -689,10 +686,12 @@ extern "C" void fn_8021A080(void* v, unsigned long n) {
 // Splits a leaf in two along the axis (x or y) that leaves the most values strictly on each side (sweep over
 // the sorted min/max boundaries of its values), then recurses into both halves. Returns false when the leaf is
 // too small or no split is good enough.
-// NONMATCHING: 93.0% general-register numbering and the stack slot of the child box m (target 0x48, before the
-// boundary temps); every call, constant, compare and store verified against the asm.
+// NONMATCHING: 97.9% general-register numbering (the target has leaf r26, n r25, bestScore r22, axis r20, ...)
+// and one missing `mr`: the target loads the cell header straight into mask's register (r26) and computes
+// `first` from a copy. Logic verified. mn/mx are `const V` (mangling unchanged): their loads may then move above
+// the child-node stores, as in the target; the split candidates are constructor temporaries (stack slots below m).
 template <class T, class V, int N>
-bool TOOkdtree<T, V, N>::bTryToDivideLeafRecursively(TOOkdNode* node, V mn, V mx) {
+bool TOOkdtree<T, V, N>::bTryToDivideLeafRecursively(TOOkdNode* node, const V mn, const V mx) {
     // (locals declared up front in the target's register order)
     unsigned long idx;
     TOOkdLeaf<T, N>* leaf;
@@ -726,19 +725,15 @@ bool TOOkdtree<T, V, N>::bTryToDivideLeafRecursively(TOOkdNode* node, V mn, V mx
     bestScore = 0;
     bestAxis = 0;
     for (axis = 0; axis < 2; axis++) {
-        if (((float*)&mx)[axis] - ((float*)&mn)[axis] < minExtent) continue;
+        float a0 = ((float*)&mn)[axis];
+        float a1 = ((float*)&mx)[axis];
+        if (a1 - a0 < minExtent) continue;
         fn_80078FC4(&bounds, 0);
         for (i = 0; i < n; i++) {
             T* v = leaf->data[i];
             s = ((float*)&v->max)[axis];
-            TOOkdBoundary b0;
-            b0.pos = ((float*)&v->min)[axis];
-            b0.id = i * 2;
-            bounds.push_back(b0);
-            TOOkdBoundary b1;
-            b1.pos = s;
-            b1.id = i * 2 + 1;
-            bounds.push_back(b1);
+            bounds.push_back(TOOkdBoundary(((float*)&v->min)[axis], i * 2));
+            bounds.push_back(TOOkdBoundary(s, i * 2 + 1));
         }
         TOOBoundaryComparator cmp = {0};
         std::sort<TOOkdBoundary*, TOOBoundaryComparator&>(bounds.data, bounds.data + bounds.count, cmp);
@@ -824,9 +819,9 @@ bool TOOkdtree<T, V, N>::bTryToDivideLeafRecursively(TOOkdNode* node, V mn, V mx
                 if (ch >= pos) CellAt(c).hdr = (h & 0xF) | ((ch + 2) << 4);
             }
         }
-        CellAt(cell).hdr = mask | (first << 4);
         p0 = CellAt(pos).nodes;
         p1 = CellAt(pos + 1).nodes;
+        CellAt(cell).hdr = mask | (first << 4);
     }
     c0 = p0;
     c1 = p1;
