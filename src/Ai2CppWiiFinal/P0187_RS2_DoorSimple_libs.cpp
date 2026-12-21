@@ -128,7 +128,7 @@ void RS2_DoorSimple_libs::DoorSimple_EndClosed() {
     MDF_ControlApplySet_C((MDF*)m_scr, 0);
 }
 
-// NONMATCHING: 97.9% extra duplicated beq on the handle test (loop head variants tried)
+// NONMATCHING: 97.9% extra duplicated beq on the handle test (loop head variants tried); logic verified
 long RS2_DoorSimple_libs::DoorSimple_IsVisualClosed() {
     SCR2CPP_Context ctx(m_scr);
     for (int i = 0; i < 4; i++) {
@@ -142,7 +142,7 @@ long RS2_DoorSimple_libs::DoorSimple_IsVisualClosed() {
     return 1;
 }
 
-// NONMATCHING: 97.9% same extra duplicated beq as IsVisualClosed
+// NONMATCHING: 97.9% same extra duplicated beq as IsVisualClosed; logic verified
 long RS2_DoorSimple_libs::DoorSimple_IsClosed() {
     SCR2CPP_Context ctx(m_scr);
     for (int i = 0; i < 4; i++) {

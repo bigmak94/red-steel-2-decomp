@@ -373,7 +373,7 @@ void RS2_SafePlaceMissionBoard_libs::SafePlaceMissionBoard_SetQuestVisuals() {
     }
 }
 
-// NONMATCHING: 97.4% rounding of the state-to-row term (r26) and loop register allocation
+// NONMATCHING: 97.4% row term spelled differently (equals (state >= 5) + 1) and loop register allocation; logic verified
 void RS2_SafePlaceMissionBoard_libs::SafePlaceMissionBoard_ChangeQuestLinksOutMat(long a) {
     SCR2CPP_Context ctx(m_scr);
     long off = a * 4;

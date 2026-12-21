@@ -484,7 +484,6 @@ void RS2_Tutorial_libs::RS2_Tutorial_CheckInterruptingState() {
 
 object DummyTuto_ToolHelperGet_unused_guard_never_called();
 
-// NONMATCHING: 95.4% stack slots of the two object temporaries are swapped and the Actor_IsActive branch sense is inverted
 long RS2_Tutorial_libs::RS2_Tutorial_InitDummy() {
     SCR2CPP_Context ctx(m_scr);
     if (VARS_L(0x24) != 0) {
@@ -494,21 +493,19 @@ long RS2_Tutorial_libs::RS2_Tutorial_InitDummy() {
         goto RET1;
     }
     if (IV_L(0x88) == 0) {
-        object d = ((RS2_TutorialManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(lbl_1_bss_798, 0, 0)))->RS2_TutorialManager_GetTrainingDummy();
-        IV_L(0x88) = (long)d.m_handle;
+        IV_L(0x88) = (long)((RS2_TutorialManager_libs*)SCR_go_GetNativeObject((SCR*)OBJ_MDFGet_C(lbl_1_bss_798, 0, 0)))->RS2_TutorialManager_GetTrainingDummy().m_handle;
     }
-    if (IV_L(0x88) == 0) {
-        goto RET0;
-    }
-    if (VARS_L(0x24) == 0) {
-        VARS_L(0x24) = (long)OBJ_MDFGet_C((OBJ*)IV_L(0x88), 0, 0);
-    }
-    if (((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject((SCR*)VARS_L(0x24)))->Actor_IsActive() != 0) {
+    if (IV_L(0x88) != 0) {
+        if (VARS_L(0x24) == 0) {
+            VARS_L(0x24) = (long)OBJ_MDFGet_C((OBJ*)IV_L(0x88), 0, 0);
+        }
+        if (((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject((SCR*)VARS_L(0x24)))->Actor_IsActive() == 0) {
+            return 0;
+        }
         object t = ((RS2_Tutorial_Dummy_libs*)SCR_go_GetNativeObject((SCR*)VARS_L(0x24)))->DummyTuto_ToolHelperGet();
         ((RS2_Hud_libs*)SCR_go_GetNativeObject(UNIV_SCR(0x13e84)))->Hud_RegisterForTooltip(t, 0);
         goto RET1;
     }
-RET0:
     return 0;
 RET1:
     return 1;

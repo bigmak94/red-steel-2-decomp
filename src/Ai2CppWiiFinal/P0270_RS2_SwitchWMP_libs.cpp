@@ -598,7 +598,6 @@ void RS2_SwitchWMP_libs::SwitchWMP_UpdateLight(float x) {
     }
 }
 
-// NONMATCHING: 83.0% loop and float temp allocation
 void RS2_SwitchWMP_libs::SwitchWMP_BlendLightning(float a, float b) {
     SCR2CPP_Context ctx(m_scr);
     if (a > b) {
@@ -606,9 +605,7 @@ void RS2_SwitchWMP_libs::SwitchWMP_BlendLightning(float a, float b) {
         b = a;
         a = t;
     }
-    long ia = (long)a;
-    long ib = (long)b;
-    for (long i = ia; i < ib; i++) {
+    for (long i = (long)a; i < (long)b; i++) {
         SwitchWMP_UpdateLight((float)i);
     }
 }
@@ -708,7 +705,7 @@ void RS2_SwitchWMP_libs::SwitchWMP_TriggerOnEnding() {
     }
 }
 
-// NONMATCHING: 81.7% branch layout around the light state machine
+// was: inverted hold-time test (a light was validated while the hold timer was below the delay, not once it reached it)
 void RS2_SwitchWMP_libs::SwitchWMP_Update() {
     SCR2CPP_Context ctx(m_scr);
     float w = SwitchWMP_GetWMPFrame();
@@ -722,16 +719,12 @@ void RS2_SwitchWMP_libs::SwitchWMP_Update() {
             SWV_F(0x3a4) = 0.5f;
             SwitchWMP_PlaySound(1);
             SWV_L(0x3f4) = 1;
-        } else if (SWI_F(0xe34) < SWV_F(0x4)) {
+        } else if (SWI_F(0xe34) >= SWV_F(0x4)) {
             long cur = *(long*)((char*)m_vars + SWV_L(0x3d4) * 4 + 0x400);
             SwitchWMP_ValidateLight(cur);
             SWV_L(0x3f4) = 0;
             SWV_L(0x3d4) = SWV_L(0x3d4) + 1;
-            if (SWV_L(0x3d4) < SWV_L(0x14)) {
-                SwitchWMP_PlaySound(2);
-                SwitchWMP_ActivateLight(*(long*)((char*)m_vars + SWV_L(0x3d4) * 4 + 0x400));
-                SWI_L(0xe28) = 1;
-            } else {
+            if (SWV_L(0x3d4) >= SWV_L(0x14)) {
                 SwitchWMP_PlaySound(3);
                 SWV_L(0x3fc) = 5;
                 SWV_F(0x3dc) = 0.0f;
@@ -739,9 +732,13 @@ void RS2_SwitchWMP_libs::SwitchWMP_Update() {
                 SWI_L(0xe2c) = 1;
                 SwitchWMP_Sfx_Deactivate();
                 return;
+            } else {
+                SwitchWMP_PlaySound(2);
+                SwitchWMP_ActivateLight(*(long*)((char*)m_vars + SWV_L(0x3d4) * 4 + 0x400));
+                SWI_L(0xe28) = 1;
             }
         } else {
-            SWI_F(0xe34) = SWI_F(0xe34) + TIME_GetDT_C();
+            SWI_F(0xe34) += TIME_GetDT_C();
         }
     } else if (!SwitchWMP_IsValid(w)) {
         if (SwitchWMP_ShouldPlaySound_NewPos(w) != 0) {

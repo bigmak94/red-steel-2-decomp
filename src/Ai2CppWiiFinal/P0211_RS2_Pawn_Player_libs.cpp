@@ -1236,7 +1236,7 @@ void RS2_Pawn_Player_libs::PawnPlr_Reset() {
     PawnPlr_LaunchNormalTrack();
     PawnPlr_StopAdditiveTrack();
 }
-// NONMATCHING: 97.2% local vector stack-slot order and a vector-temp pointer reuse differ
+// NONMATCHING: 97.2% local vector stack-slot order and a vector-temp pointer reuse differ; logic verified
 void RS2_Pawn_Player_libs::PawnPlr_AttachWMPKatana() {
     MTH_tt_Matrix44 mat;
     SCR2CPP_Context ctx(m_scr);
