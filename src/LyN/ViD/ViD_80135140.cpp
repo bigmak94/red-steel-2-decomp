@@ -142,9 +142,11 @@ struct TRG {
 };
 
 
+// Same copy as MTH_M_VecCopy, but through register float temporaries: the compiler's own floats may then use f0.
+#define TRG_VCOPY(d, s) { register MTH_tt_Vector3* _d = (d); register const MTH_tt_Vector3* _s = (s); register float _t0, _t1;     asm { psq_l _t0, 0(_s), 0, 0; psq_st _t0, 0(_d), 0, 0; psq_l _t1, 8(_s), 1, 0; psq_st _t1, 8(_d), 1, 0 } }
+
 #define PP_AT(base, off) ((TRG_PPt_*)((char*)(base) + (off)))
 
-// NONMATCHING: 99% register allocation and float constant register choice
 void TRG::Profiler_Preset_Reactor() {
     char* r31 = fn_8006D108(obj, 1, 1);
     if (skid->u138 != 0) {
@@ -173,14 +175,13 @@ void TRG::Profiler_Preset_Reactor() {
         skid->u6c = 0;
     }
     if (skid->uE4 != 0) {
-        MTH_M_VecCopy(&skid->vc0, (MTH_tt_Vector3*)(r31 + 0x80));
-        MTH_M_VecCopy(&skid->v9c, (MTH_tt_Vector3*)(r31 + 0x40));
-        MTH_M_VecCopy(&skid->va8, (MTH_tt_Vector3*)(r31 + 0x50));
-        MTH_M_VecCopy(&skid->vb4, (MTH_tt_Vector3*)(r31 + 0x60));
+        TRG_VCOPY(&skid->vc0, (MTH_tt_Vector3*)(r31 + 0x80));
+        TRG_VCOPY(&skid->v9c, (MTH_tt_Vector3*)(r31 + 0x40));
+        TRG_VCOPY(&skid->va8, (MTH_tt_Vector3*)(r31 + 0x50));
+        TRG_VCOPY(&skid->vb4, (MTH_tt_Vector3*)(r31 + 0x60));
     }
 }
 
-// NONMATCHING: 99% register allocation and float constant register choice
 void TRG::Profiler_Preset_Default() {
     char* r31 = fn_8006D108(obj, 1, 1);
     if (skid->u138 != 0) {
@@ -210,16 +211,16 @@ void TRG::Profiler_Preset_Default() {
         skid->u6c = 1;
     }
     if (skid->uE4 != 0) {
-        MTH_M_VecCopy(&skid->vc0, (MTH_tt_Vector3*)(r31 + 0x80));
-        MTH_M_VecCopy(&skid->v9c, (MTH_tt_Vector3*)(r31 + 0x40));
-        MTH_M_VecCopy(&skid->va8, (MTH_tt_Vector3*)(r31 + 0x50));
-        MTH_M_VecCopy(&skid->vb4, (MTH_tt_Vector3*)(r31 + 0x60));
+        TRG_VCOPY(&skid->vc0, (MTH_tt_Vector3*)(r31 + 0x80));
+        TRG_VCOPY(&skid->v9c, (MTH_tt_Vector3*)(r31 + 0x40));
+        TRG_VCOPY(&skid->va8, (MTH_tt_Vector3*)(r31 + 0x50));
+        TRG_VCOPY(&skid->vb4, (MTH_tt_Vector3*)(r31 + 0x60));
     }
 }
 
-// NONMATCHING: 99% one extra li (zero store not CSE'd with the counter register)
+// The point loop is indexed by element: the compiler derives the 0x48 byte offset itself and shares the zero of the
+// stores above with its start value.
 void TRG::Profiler_Duplicate(TRG* other) {
-    long off = 0;
     skid->u28 = 0;
     skid->p74 = 0;
     skid->p7c = 0;
@@ -228,18 +229,16 @@ void TRG::Profiler_Duplicate(TRG* other) {
     skid->pF4 = 0;
     skid->p134 = 0;
     Profiler_CreateEditProfil();
-    unsigned long i = 0;
-    while (i < skid->uE8) {
-        __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&PP_AT(skid->pF4, off)->v00, &PP_AT(other->skid->pF4, off)->v00);
-        __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&PP_AT(skid->pF4, off)->v0c, &PP_AT(other->skid->pF4, off)->v0c);
-        __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&PP_AT(skid->pF4, off)->v24, &PP_AT(other->skid->pF4, off)->v24);
-        __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&PP_AT(skid->pF4, off)->v18, &PP_AT(other->skid->pF4, off)->v18);
-        __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&PP_AT(skid->pF4, off)->v30, &PP_AT(other->skid->pF4, off)->v30);
-        i += 1;
-        PP_AT(skid->pF4, off)->f3c = PP_AT(other->skid->pF4, off)->f3c;
-        PP_AT(skid->pF4, off)->i40 = PP_AT(other->skid->pF4, off)->i40;
-        PP_AT(skid->pF4, off)->i44 = PP_AT(other->skid->pF4, off)->i44;
-        off += 0x48;
+    unsigned long i;
+    for (i = 0; i < skid->uE8; i++) {
+        __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&skid->pF4[i].v00, &other->skid->pF4[i].v00);
+        __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&skid->pF4[i].v0c, &other->skid->pF4[i].v0c);
+        __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&skid->pF4[i].v24, &other->skid->pF4[i].v24);
+        __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&skid->pF4[i].v18, &other->skid->pF4[i].v18);
+        __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(&skid->pF4[i].v30, &other->skid->pF4[i].v30);
+        skid->pF4[i].f3c = other->skid->pF4[i].f3c;
+        skid->pF4[i].i40 = other->skid->pF4[i].i40;
+        skid->pF4[i].i44 = other->skid->pF4[i].i44;
     }
     unsigned long j = 0;
     long k = 0;
@@ -277,7 +276,7 @@ struct TRG_Vtx_ {
     unsigned short h00, h02, h04, h06, h08, h0A, h0C, h0E, h10, h12, h14, h16;
 };
 
-// NONMATCHING: 98.2% register allocation only (copy loop lim/out r23/r24, *p88 temp in the index loop); logic verified
+// NONMATCHING: 98.9% register allocation only (copy loop end/out pointer r24/r23 swapped, scratch registers of the step-loop head and *p88 temp in the index loop); logic verified
 void TRG::Profiler_Render() {
     char* self = (char*)this;
     switch (skid->u00) {
@@ -305,8 +304,8 @@ void TRG::Profiler_Render() {
                 *(unsigned long*)(r31 + 0x4C) = skid->u98;
                 *(unsigned long*)(r31 + 0x5C) = 1;
                 *(unsigned long*)(r31 + 0x44) = 1;
-                char* r28 = *(char**)(r31 + 0x28);
-                char* r27 = *(char**)(r31 + 0x34);
+                MTH_tt_Vector3* r28 = *(MTH_tt_Vector3**)(r31 + 0x28);
+                MTH_tt_Vector3* r27 = *(MTH_tt_Vector3**)(r31 + 0x34);
                 unsigned long* r26 = skid->p88;
                 unsigned long* r25 = skid->p88 + skid->n80;
                 long* r23 = *(long**)(*(char**)(r31 + 0x48) + 0xC);
@@ -314,12 +313,10 @@ void TRG::Profiler_Render() {
                     if (*r26 != 0) {
                         char* lim = r30 + skid->n70 * 0x3C;
                         while (r30 < lim) {
-                            __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3((MTH_tt_Vector3*)r28, (MTH_tt_Vector3*)r30);
-                            r28 += 0xC;
-                            __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3((MTH_tt_Vector3*)r27, (MTH_tt_Vector3*)(r30 + 0x18));
-                            r27 += 0xC;
-                            *r23 = *(long*)(r30 + 0x34);
-                            r23 += 1;
+                            __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(r28, (MTH_tt_Vector3*)r30);
+                            r28++;
+                            __as__14MTH_tt_Vector3FRC14MTH_tt_Vector3(r27++, (MTH_tt_Vector3*)(r30 + 0x18));
+                            *r23++ = *(long*)(r30 + 0x34);
                             r30 += 0x3C;
                         }
                     } else {
@@ -500,7 +497,7 @@ void TRG::Profiler_IFVSetv(long id, MTH_tt_Vector3* v) {
     }
 }
 
-// NONMATCHING: 97% register allocation (this kept in r29 instead of r30)
+// Both record loops are indexed by element (the compiler derives the byte offsets: 0x48 and 0x10 strides).
 unsigned long* TRG::Profiler_LoadFromBuffer(unsigned long* buf, unsigned long count) {
     unsigned long* sp8 = buf;
     if (count >= 0xA) {
@@ -524,31 +521,25 @@ unsigned long* TRG::Profiler_LoadFromBuffer(unsigned long* buf, unsigned long co
             skid->uEC = fn_8002CCDC(&sp8, 2, 0, 0);
             skid->uE8 = fn_8002CCDC(&sp8, 2, 0, 0);
             Profiler_CreateEditProfil();
-            unsigned long j = 0;
-            long off = 0;
-            while (j < skid->uE8) {
-                fn_8002CE84(&PP_AT(skid->pF4, off)->v00, &sp8, 2, 0);
-                fn_8002CE84(&PP_AT(skid->pF4, off)->v0c, &sp8, 2, 0);
-                fn_8002CE84(&PP_AT(skid->pF4, off)->v24, &sp8, 2, 0);
-                fn_8002CE84(&PP_AT(skid->pF4, off)->v18, &sp8, 2, 0);
-                fn_8002CE84(&PP_AT(skid->pF4, off)->v30, &sp8, 2, 0);
-                PP_AT(skid->pF4, off)->f3c = fn_8002CE54(&sp8, 2, 0);
+            unsigned long j;
+            for (j = 0; j < skid->uE8; j++) {
+                fn_8002CE84(&skid->pF4[j].v00, &sp8, 2, 0);
+                fn_8002CE84(&skid->pF4[j].v0c, &sp8, 2, 0);
+                fn_8002CE84(&skid->pF4[j].v24, &sp8, 2, 0);
+                fn_8002CE84(&skid->pF4[j].v18, &sp8, 2, 0);
+                fn_8002CE84(&skid->pF4[j].v30, &sp8, 2, 0);
+                skid->pF4[j].f3c = fn_8002CE54(&sp8, 2, 0);
                 fn_8002CCDC(&sp8, 2, 0, 0);
-                j += 1;
-                PP_AT(skid->pF4, off)->i40 = fn_80026B40();
+                skid->pF4[j].i40 = fn_80026B40();
                 fn_8002CCDC(&sp8, 2, 0, 0);
-                PP_AT(skid->pF4, off)->i44 = fn_80026B40();
-                off += 0x48;
+                skid->pF4[j].i44 = fn_80026B40();
             }
-            unsigned long k = 0;
-            long rec = 0;
-            while (k < skid->uEC) {
-                ((TRG_RRec_*)((char*)skid->p134 + rec))->u0 = fn_8002CCDC(&sp8, 2, 0, 0);
-                ((TRG_RRec_*)((char*)skid->p134 + rec))->u4 = fn_8002CCDC(&sp8, 2, 0, 0);
-                ((TRG_RRec_*)((char*)skid->p134 + rec))->f8 = fn_8002CE54(&sp8, 2, 0);
-                k += 1;
-                ((TRG_RRec_*)((char*)skid->p134 + rec))->fC = fn_8002CE54(&sp8, 2, 0);
-                rec += 0x10;
+            unsigned long k;
+            for (k = 0; k < skid->uEC; k++) {
+                skid->p134[k].u0 = fn_8002CCDC(&sp8, 2, 0, 0);
+                skid->p134[k].u4 = fn_8002CCDC(&sp8, 2, 0, 0);
+                skid->p134[k].f8 = fn_8002CE54(&sp8, 2, 0);
+                skid->p134[k].fC = fn_8002CE54(&sp8, 2, 0);
             }
         }
     }
