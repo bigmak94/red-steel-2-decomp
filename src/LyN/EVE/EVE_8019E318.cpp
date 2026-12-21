@@ -350,7 +350,7 @@ long PAR_subsystem::KillParticule(K3D_tt_Particule* p) {
     return 0;
 }
 
-// NONMATCHING: 98.0% register allocation only (this/n/off registers rotated; logic verified)
+// NONMATCHING: 98.1% register allocation only (target: this r27 / loop offset r26, ours the reverse; order of the two hoisted constants r24/r31; logic verified)
 // ---- 0x8019E42C: BigGenerate()
 void PAR_subsystem::BigGenerate() {
     if (cfg214 == 0) {
@@ -360,8 +360,10 @@ void PAR_subsystem::BigGenerate() {
         return;
     }
     K3D_tt_Particule* e;
-    char* buf = 0;
-    unsigned long n = 0;
+    char* buf;
+    unsigned long n;
+    n = 0;
+    buf = 0;
     if (n1FC != 0) {
         // take the pending transfer records (stride 0x160) queued by other sub-systems
         buf = (char*)PAR_HeapAlloc(n1FC * 0x160);
@@ -440,7 +442,7 @@ void PAR_subsystem::BigGenerateFast() {
     GenerateFast();
 }
 
-// NONMATCHING: 99.8% register allocation in the emission-rate block and an early-return branch shape (logic verified)
+// NONMATCHING: 99.8% the fade block (cfg+0x274/0x278) keeps the distance in f2 / range start in f1, ours the reverse (variants of the compare operand order and named floats tried; logic verified)
 // ---- 0x8019E704: generation body (R4: PAR_subsystem::Generate(PAR_tt_Transfert*)).
 // tr != 0: one particle spawned from a transfer record (position / speed / rotation inherited by cfg flags).
 // cfg+0x48 spawn shape: 0 point, 1 box (cfg+0x44 = face axis, 0 = volume), 2 circle, 3/4 half spheres,
@@ -893,7 +895,7 @@ extern "C" MTH_tt_TrMatrix* fn_8019FF64(PAR_subsystem* self, MTH_tt_TrMatrix* m)
     return (MTH_tt_TrMatrix*)((char*)self + 0x94);
 }
 
-// NONMATCHING: 99.7% same residuals as fn_8019E704 (logic verified)
+// NONMATCHING: 99.8% same fade-block float register pair as fn_8019E704 (logic verified)
 // ---- 0x8019FFD8: GenerateFast() (Generate without transfer records, curves or rotation-sign logic)
 void PAR_subsystem::GenerateFast() {
     PAR_subsystem* self = this;
@@ -1278,7 +1280,7 @@ void PAR_subsystem::GenerateFast() {
 }
 
 
-// NONMATCHING: 99.1% one compare emitted signed in the target (cmpwi 1 vs cmplwi; logic verified)
+// NONMATCHING: 99.1% one compare emitted signed in the target (cmpwi 1 vs cmplwi; unsigned/signed/enum/short switch subjects and an if chain tried; logic verified)
 // ---- 0x801A15B4: GetGenCenter(MTH_tt_TrMatrix*, MTH_tt_Vector3*)
 void PAR_subsystem::GetGenCenter(MTH_tt_TrMatrix* m, MTH_tt_Vector3* out) {
     PAR_cfg_* cfg = cfg214;
@@ -1355,7 +1357,7 @@ void PAR_subsystem::SpeedGetAxis(MTH_tt_TrMatrix* m, MTH_tt_Vector3* a, MTH_tt_V
     }
 }
 
-// NONMATCHING: 97.9% float register allocation (target keeps the curve factor in f28, 4 FPRs saved; logic verified block by block)
+// NONMATCHING: 99.7% scratch pointer of the case-14 vector copy is r26 (target r27); SetInitSpeedFast with the same code is [OK] (logic verified)
 // ---- 0x801A1854: SetInitSpeed(K3D_tt_Particule*, MTH_tt_TrMatrix*, MTH_tt_TrMatrix*, MTH_tt_Vector3*, unsigned long)
 // Mode cfg->mode50 selects the source frame (jump table): 0-5 SpeedGetAxis, 6 random, 7/13 GetGenCenter, 8 object vertex, 9/10 view, 14 matrix.
 
@@ -1528,7 +1530,6 @@ end:
     p->f68 = PSVECMag(&p->speed);
 }
 
-// NONMATCHING: 97.4% float register allocation as in SetInitSpeed (logic verified)
 // ---- 0x801A1F0C: SetInitSpeedFast (SetInitSpeed without the curve offsets, the speed curve and the owner-motion inheritance)
 void PAR_subsystem::SetInitSpeedFast(K3D_tt_Particule* p, MTH_tt_TrMatrix* m0, MTH_tt_TrMatrix* m1, MTH_tt_Vector3* v, unsigned long n) {
     PAR_subsystem* self = this;
@@ -1676,7 +1677,7 @@ struct DynPool_ { void** data; unsigned long count; unsigned long cap; unsigned 
 struct PoolBlk_ { unsigned long link; unsigned long perChunk; unsigned long used; char* items; };
 extern void* lbl_8054DF60;                  // K3D_VisualInstance pool (DynPool_)
 
-// NONMATCHING: 99.1% register allocation in the inlined pool allocator (logic verified)
+// NONMATCHING: 99.2% saved-register numbering of the inlined pool allocator: this is r30 (target r29) against the loop offset / heap base / page (logic verified)
 // ---- 0x801A2460: CheckGeomVisualInstance()
 void PAR_subsystem::CheckGeomVisualInstance() {
     if (!(cfg214 != 0 && cfg214->src14 != 0) || (cfg214 != 0 && cfg214->f54 != 2 && p3F8 != 0)) {
