@@ -237,7 +237,7 @@ struct GOMLink_ {
 // The cursor is the parameter itself (its address is passed to the readers); `f20` is read as a member after the
 // calls (the target reloads it); `tmp` is a 16-byte scratch (the frame is 0x50).
 // NONMATCHING: 95.8% same tables, calls and branches; register allocation differs (`version` gets r26 and the
-// two skip counters r25/r27 instead of r25 / r26 / r27, the loop counters shift accordingly)
+// two skip counters r25/r27 instead of r25 / r26 / r27, the loop counters shift accordingly); logic verified
 void* K3D_geometric::pu32_LoadFromBuffer(unsigned long* buf) {
     unsigned long n26 = 0;                                  // r26
     unsigned long n27 = 0;                                  // r27
