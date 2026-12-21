@@ -618,7 +618,6 @@ void SLib_set_instance::DetachOneChild(SLib_instance* c) {
     }
 }
 
-// NONMATCHING: 98.0% register numbers only (the zero stored by the loop is a copy of the byte offset in r30, offset in r31)
 // 0x801CBBE4: detaches every child and frees the children array.
 void SLib_set_instance::DetachAllChildren() {
     char* self = (char*)this;
@@ -626,12 +625,12 @@ void SLib_set_instance::DetachAllChildren() {
         DetachOneChild__13SLib_instanceFP13SLib_instance(self, RD(void*, self, 0x230));
         RD(void*, self, 0x230) = 0;
     } else if (RD(void*, self, 0x234)) {
-        unsigned long off, i;
-        for (i = 0, off = 0; i < fn_801CF12C(self); i++, off += 4) {
-            void* x = *(void**)((char*)RD(void*, self, 0x234) + off);
+        unsigned long i;
+        for (i = 0; i < fn_801CF12C(self); i++) {
+            void* x = ((void**)RD(void*, self, 0x234))[i];
             if (x) {
                 DetachOneChild__13SLib_instanceFP13SLib_instance(self, x);
-                *(void**)((char*)RD(void*, self, 0x234) + off) = 0;
+                ((void**)RD(void*, self, 0x234))[i] = 0;
             }
         }
         fn_800403C4(lbl_804A807C, RD(void*, self, 0x234));

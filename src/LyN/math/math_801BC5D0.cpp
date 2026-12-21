@@ -75,8 +75,8 @@ long SLib::GetGroupInsert(unsigned long n, long k) {
 }
 
 // Engine functions 0x801BC674 (inverse of mai table): log10 of x by binary search on maf_InvLog10.
-// NONMATCHING: 90% logic exact; the target has an extra dead `b` + `blr` pair before the tail and different table-base register order
-// (a dead `if (hi - lo > 1) return x;` still gives a conditional `bgtlr`; goto/ternary forms drop the pair)
+// NONMATCHING: 90.3% merged symbol: the target ends in `b 0x801BC72C; blr` and 0x801BC72C is a separate 24-byte
+// linear interpolation (x, x0, y0, x1, y1), written inline below; logic verified
 extern "C" float fn_801BC674(float x) {
     long lo = 0;
     long hi = 0x1FF;

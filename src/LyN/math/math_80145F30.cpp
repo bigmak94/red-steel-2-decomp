@@ -1114,7 +1114,7 @@ extern "C" void* memcpy(void* d, const void* s, unsigned long n);
 // (SCR::CallEGLTrigger with a stock record); the cheapest one is kept, and the search stops when the script sets
 // result = 1. The best spot (raised by 0.1) becomes the record's end node and the path is searched with fn_80146294.
 // NONMATCHING: 97.0% register allocation and spill slots; the corner vertex index W->vidx[node->u0C] is not reloaded after
-// the two vertex scans (the target re-reads it; logic follows the asm). Note: the spot test converts the node position with 0.01 for x/y/z when
+// the two vertex scans (the target re-reads the unchanged value); logic verified. Note: the spot test converts the node position with 0.01 for x/y/z when
 // adding it back but with 100.0 for z when subtracting it (as in the original code).
 extern "C" void fn_80148E8C(COB* self, unsigned long* idxp, unsigned short layerIdx, unsigned short maxSteps,
                             COB_tt_Vector3* pos, unsigned long nTargets, MTH_tt_Vector3* targets, SCR_tt_Signal_* sig,
