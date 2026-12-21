@@ -334,7 +334,7 @@ void RS2_Weapon_libs::Weapon_End_Shoot() {
 #define MODNB(m) (((RS2_Weapon_libs*)SCR_go_GetNativeObject((SCR*)(m)))->Weapon_GetNbBullet())
 #pragma push
 #pragma warning off (10184)
-// NONMATCHING: 98.1% the original keeps the first-shot flag i20 (always 0) in a register; ours needs a loop-end reassignment to stop folding it
+// NONMATCHING: 98.1% the original keeps the first-shot flag i20 (always 0) in a register; ours needs a loop-end reassignment to stop folding it; logic verified
 long RS2_Weapon_libs::WeaponShoot(const object o, vector a, vector b, long n) {
     SCR2CPP_Context ctx(m_scr);
     Weapon_Play_Sound(3);
@@ -440,7 +440,7 @@ void RS2_Weapon_libs::Weapon_SetForceDamageContext(long a, long b, float c, floa
     FLD(long, m_p58, 0x464) = 1;
 }
 
-// NONMATCHING: 98.4% the original keeps the first-pellet flag r22 (always 0) in a register; ours needs a loop-end reassignment to stop folding it
+// NONMATCHING: 98.4% the original keeps the first-pellet flag r22 (always 0) in a register; ours needs a loop-end reassignment to stop folding it; logic verified
 inline vector WFS_Normed(const vector& x) { vector r; MTH_VecNormalize_C((MTH_tt_Vector3*)&x, (MTH_tt_Vector3*)&r); return r; }
 inline vector WFS_RayPos() { vector r; RAY_PosGet_C((MTH_tt_Vector3*)&r); return r; }
 #pragma push

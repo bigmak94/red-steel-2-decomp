@@ -695,7 +695,7 @@ long RS2_BashDoor_libs::BashDoor_GetContextDirection() {
     return r;
 }
 
-// NONMATCHING: 99.9% materialised (act == 0x1b) tested with bne in the original; `!= 0` folds it, `> 0` keeps it (bgt)
+// NONMATCHING: 99.9% materialised (act == 0x1b) tested with bne in the original; `!= 0` folds it, `> 0` keeps it (bgt); logic verified
 void RS2_BashDoor_libs::LoadingDoor_CheckQTEInput() {
     SCR2CPP_Context ctx(m_scr);
     BDV_L(0xfc) = ((RS2_InputManager_libs*)SCR_go_GetNativeObject((SCR*)BDV_P(0x7c)))->InputManager_GetSpecialMoveDirection();

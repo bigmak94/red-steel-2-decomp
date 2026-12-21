@@ -114,49 +114,26 @@ void RS2_Camera3rd_libs::Cam3rd_UpdateTilt() {
     CF(0xcc) = MTH_FloatLimit_C(CF(0xcc), -1.0f, 1.0f);
 }
 
+inline vector C3_Pos(void* o) { vector v; OBJ_PosGet_C((OBJ*)o, &v); return v; }
+inline vector C3_Bank(void* o) { vector v; OBJ_BankingGet_C((OBJ*)o, &v); return v; }
+inline vector C3_Sight(void* o) { vector v; OBJ_SightGet_C((OBJ*)o, &v); return v; }
+inline vector C3_Rot(vector* a, float ang, vector* b) { vector v; MTH_VecRotate_C(a, ang, b, &v); return v; }
+inline vector C3_Up() { return vector(0.0f, 1.0f, 0.0f); }
+inline vector* C3_Ref(const vector& v) { return (vector*)&v; }   // temporary passed as an engine pointer argument
+inline vector C3_Cross(vector* a, vector* b) { vector v; MTH_VecCrossProduct_C(a, b, &v); return v; }
 // Cam3rd_UpdateRail__18RS2_Camera3rd_libsFv
-// NONMATCHING: 82% out-of-line vector ctor __ct__6vectorFfff is inlined here; temp/copy layout differs
 void RS2_Camera3rd_libs::Cam3rd_UpdateRail() {
     SCR2CPP_Context ctx(m_scr);
-    vector p9c = vector(CF(0x28), CF(0x28), CF(0x28));
-    vector pa8;
-    OBJ_PosGet_C((OBJ*)CP(0x4c), &pa8);
-    object o14 = *(object*)&m_obj;
-    float dt = TIME_GetDT_C();
-    CV(0x50) = vAvgUpdate(m_scr, o14, *(MTH_tt_Matrix44*)((char*)m_vars + 0xd4), pa8, p9c, dt);
-    vector v78;
-    OBJ_BankingGet_C((OBJ*)CP(0x4c), &v78);
-    object o10 = *(object*)&m_obj;
-    float a10 = DegToRad(m_scr, o10, CF(0x0));
-    vector v84;
-    OBJ_SightGet_C((OBJ*)CP(0x4c), &v84);
-    vector vcc;
-    MTH_VecRotate_C(&v84, a10, &v78, &vcc);
-    vector v60;
-    OBJ_BankingGet_C((OBJ*)CP(0x4c), &v60);
-    vector v6c(0.0f, 1.0f, 0.0f);
-    float ang = MTH_VecAngle_C(&v6c, &vcc, &v60);
-    object oc = *(object*)&m_obj;
-    float dt2 = TIME_GetDT_C();
-    float r = fAvgAngleUpdate(m_scr, oc, CV(0x114), ang, CF(0x2c), dt2);
-    vector v3c;
-    OBJ_BankingGet_C((OBJ*)CP(0x4c), &v3c);
-    vector v48(0.0f, 1.0f, 0.0f);
-    vector v54;
-    MTH_VecRotate_C(&v48, -r, &v3c, &v54);
-    CV(0x5c) = v54;
-    vector v30;
-    OBJ_BankingGet_C((OBJ*)CP(0x4c), &v30);
-    CV(0x68) = v30;
-    vector v24;
-    MTH_VecCrossProduct_C(&CV(0x5c), &CV(0x68), &v24);
-    CV(0x74) = v24;
-    object o8 = *(object*)&m_obj;
-    float c = MTH_FloatCurve_C((MTH_tt_Curve*)CP(0x30), CF(0xcc));
-    float a8 = DegToRad(m_scr, o8, c);
-    vector v18;
-    MTH_VecRotate_C(&CV(0x5c), a8, &CV(0x74), &v18);
-    CV(0x5c) = v18;
+    CV(0x50) = vAvgUpdate(m_scr, *(object*)&m_obj, *(MTH_tt_Matrix44*)((char*)m_vars + 0xd4), C3_Pos(CP(0x4c)),
+                          vector(CF(0x28), CF(0x28), CF(0x28)), TIME_GetDT_C());
+    vector vcc = C3_Rot(C3_Ref(C3_Sight(CP(0x4c))), DegToRad(m_scr, *(object*)&m_obj, CF(0x0)), C3_Ref(C3_Bank(CP(0x4c))));
+    float ang = MTH_VecAngle_C(C3_Ref(C3_Up()), &vcc, C3_Ref(C3_Bank(CP(0x4c))));
+    float r = fAvgAngleUpdate(m_scr, *(object*)&m_obj, CV(0x114), ang, CF(0x2c), TIME_GetDT_C());
+    CV(0x5c) = C3_Rot(C3_Ref(C3_Up()), -r, C3_Ref(C3_Bank(CP(0x4c))));
+    CV(0x68) = C3_Bank(CP(0x4c));
+    CV(0x74) = C3_Cross(&CV(0x5c), &CV(0x68));
+    float a8 = DegToRad(m_scr, *(object*)&m_obj, MTH_FloatCurve_C((MTH_tt_Curve*)CP(0x30), CF(0xcc)));
+    CV(0x5c) = C3_Rot(&CV(0x5c), a8, &CV(0x74));
 }
 
 // Cam3rd_UpdateSecureCamera__18RS2_Camera3rd_libsFv

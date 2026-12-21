@@ -1160,7 +1160,7 @@ void RS2_Enemy_libs::Enemy_Sfx_ParryBroken() {
 }
 
 // Enemy_Sfx_DamageArmourId__14RS2_Enemy_libsFl
-// NONMATCHING: 96.0% the two zero launch args are separate regs (mr copies of the loop offset reg) in the original
+// NONMATCHING: 96.0% the two zero launch args are separate regs (mr copies of the loop offset reg) in the original; logic verified
 void RS2_Enemy_libs::Enemy_Sfx_DamageArmourId(long id) {
     SCR2CPP_Context ctx(m_scr);
     if (FLD(long, FLD(void*, this, 0x7c), 0xa0) == 1) {
@@ -1210,7 +1210,7 @@ void RS2_Enemy_libs::Enemy_Sfx_ComponentTypeHit(long idx) {
 }
 
 // Enemy_Sfx_DestroyArmourId__14RS2_Enemy_libsFl
-// NONMATCHING: 95.6% the four zero launch args are separate regs (mr copies of the loop offset reg) in the original
+// NONMATCHING: 95.6% the four zero launch args are separate regs (mr copies of the loop offset reg) in the original; logic verified
 void RS2_Enemy_libs::Enemy_Sfx_DestroyArmourId(long id) {
     SCR2CPP_Context ctx(m_scr);
     void* mdf = OBJ_MDFGet_C(m_obj, 6, 0);

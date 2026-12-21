@@ -474,9 +474,15 @@ public:
     virtual void Actor_DamageContext_Reset(S_DamageContext&);
 };
 
-class RS2_Pawn_libs : public RS2_Actor_Enhanced_libs {
+class RS2_Actor_Enhanced : public RS2_Actor_Enhanced_libs {
 public:
-    char padPawn44[0x78 - 0x44];
+    char padEnh44[0x50 - 0x44];   // the model class's own m_vars/m_initVars/m_staticVars
+    virtual ~RS2_Actor_Enhanced();
+};
+
+class RS2_Pawn_libs : public RS2_Actor_Enhanced {
+public:
+    char padPawn50[0x6c - 0x50];
     object Pawn_GetImpactAreaObject(long);
     virtual vector Actor_GetLookAtPos();
     virtual vector Actor_GetPointingZoneCenter();
@@ -504,6 +510,7 @@ public:
 
 class RS2_Pawn : public RS2_Pawn_libs {
 public:
+    char padPawnModel[0x78 - 0x6c];   // the model class's own m_vars/m_initVars/m_staticVars
     virtual Quest_LIB* Cast_Quest_LIB();
     virtual Ingredient_LIB* Cast_Ingredient_LIB();
     virtual Message_LIB* Cast_Message_LIB();

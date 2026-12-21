@@ -73,6 +73,9 @@ struct l;
 
 class RS2_Enemy_libs : public SCR2CPP_BaseModel {
 public:
+    char m_pad8[0x70];
+    char* m_78;
+    char* m_7c;
     virtual ~RS2_Enemy_libs();
     virtual void Actor_IsActive();
     virtual void Actor_IsDead();
@@ -1533,44 +1536,43 @@ public:
 void RS2_Enemy_libs::Enemy_ProcessProtectSucceed() {
     SCR2CPP_Context ctx(m_scr);
     if (Enemy_ShouldCounterAfterProtect() != 0) {
-        FLD(long, FLD(void*, this, 0x7c), 0x108) = 0x10;
-        ((RS2_ProtectNotify_VT_P0039*)SCR_go_GetNativeObject((SCR*)FLD(void*, FLD(void*, this, 0x78), 0x59c)))->Protect_NotifyState(0x10);
-        FLD(long, FLD(void*, this, 0x7c), 0x2e1c) = 0;
-        FLD(long, FLD(void*, this, 0x7c), 0x2e68) = 0;
-        FLD(long, FLD(void*, this, 0x7c), 0x2e54) = 0;
-        FLD(long, FLD(void*, this, 0x7c), 0x2e2c) = 0;
-        FLD(long, FLD(void*, this, 0x7c), 0x2e30) = 0;
+        FLD(long, m_7c, 0x108) = 0x10;
+        ((RS2_ProtectNotify_VT_P0039*)SCR_go_GetNativeObject((SCR*)FLD(void*, m_78, 0x59c)))->Protect_NotifyState(0x10);
+        FLD(long, m_7c, 0x2e1c) = 0;
+        FLD(long, m_7c, 0x2e68) = 0;
+        FLD(long, m_7c, 0x2e54) = 0;
+        FLD(long, m_7c, 0x2e2c) = 0;
+        FLD(long, m_7c, 0x2e30) = 0;
     } else {
-        FLD(long, FLD(void*, this, 0x7c), 0x108) = 4;
-        ((RS2_ProtectNotify_VT_P0039*)SCR_go_GetNativeObject((SCR*)FLD(void*, FLD(void*, this, 0x78), 0x59c)))->Protect_NotifyState(4);
-        FLD(long, FLD(void*, this, 0x7c), 0x2e1c) = 1;
-        long a0 = FLD(long, FLD(void*, this, 0x7c), 0xa0);
+        FLD(long, m_7c, 0x108) = 4;
+        ((RS2_ProtectNotify_VT_P0039*)SCR_go_GetNativeObject((SCR*)FLD(void*, m_78, 0x59c)))->Protect_NotifyState(4);
+        FLD(long, m_7c, 0x2e1c) = 1;
+        long a0 = FLD(long, m_7c, 0xa0);
         if (a0 == 2 || a0 == 13) {
-            FLD(long, FLD(void*, this, 0x7c), 0x2e68) += 1;
+            FLD(long, m_7c, 0x2e68) += 1;
         } else {
-            FLD(long, FLD(void*, this, 0x7c), 0x2e54) += 1;
+            FLD(long, m_7c, 0x2e54) += 1;
         }
-        if (FLD(long, FLD(void*, this, 0x7c), 0xb0) >= 4) {
-            FLD(long, FLD(void*, this, 0x7c), 0x2e30) = FLD(long, FLD(void*, this, 0x7c), 0x2e2c);
-            FLD(long, FLD(void*, this, 0x7c), 0x2e2c) += 1;
+        if (FLD(long, m_7c, 0xb0) >= 4) {
+            FLD(long, m_7c, 0x2e30) = FLD(long, m_7c, 0x2e2c);
+            FLD(long, m_7c, 0x2e2c) += 1;
         } else {
-            long x = FLD(long, FLD(void*, this, 0x7c), 0x2e2c);
-            if (x > 0 && x <= FLD(long, FLD(void*, this, 0x7c), 0x2e30)) {
-                FLD(long, FLD(void*, this, 0x7c), 0x2e30) = x;
-                FLD(long, FLD(void*, this, 0x7c), 0x2e2c) = x - 1;
+            if (FLD(long, m_7c, 0x2e2c) > 0 && FLD(long, m_7c, 0x2e2c) <= FLD(long, m_7c, 0x2e30)) {
+                FLD(long, m_7c, 0x2e30) = FLD(long, m_7c, 0x2e2c);
+                FLD(long, m_7c, 0x2e2c) -= 1;
             } else {
-                FLD(long, FLD(void*, this, 0x7c), 0x2e30) = x;
+                FLD(long, m_7c, 0x2e30) = FLD(long, m_7c, 0x2e2c);
             }
         }
     }
-    if (FLD(long, FLD(void*, this, 0x7c), 0xb0) < 4) {
-        long a0 = FLD(long, FLD(void*, this, 0x7c), 0xa0);
+    if (FLD(long, m_7c, 0xb0) < 4) {
+        long a0 = FLD(long, m_7c, 0xa0);
         if (a0 == 1 || a0 == 5) {
-            ((RS2_ProtectNotify_VT_P0039*)SCR_go_GetNativeObject((SCR*)FLD(void*, FLD(void*, this, 0x78), 0x59c)))->Protect_ObjCall(ObjMe());
+            ((RS2_ProtectNotify_VT_P0039*)SCR_go_GetNativeObject((SCR*)FLD(void*, m_78, 0x59c)))->Protect_ObjCall(ObjMe());
         }
     }
-    FLD(float, FLD(void*, this, 0x7c), 0x2edc) = TIME_Get_C();
-    FLD(long, FLD(void*, this, 0x7c), 0x2e7c) = 0;
+    FLD(float, m_7c, 0x2edc) = TIME_Get_C();
+    FLD(long, m_7c, 0x2e7c) = 0;
     Enemy_GotoState_Protect();
 }
 
