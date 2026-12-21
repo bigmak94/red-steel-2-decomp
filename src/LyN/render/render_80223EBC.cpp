@@ -156,7 +156,7 @@ struct Prim_ {                               // span primitive: vertex index tri
 };
 
 // 0x80223EBC: copy the primitive's word list into a record, derive the tint from the three bytes at +6..+8.
-// NONMATCHING: 98% register allocation of the tint conversions (logic verified)
+// NONMATCHING: 98.5% register allocation of the tint conversions (logic verified; temp/zero registers r3-r6 permuted)
 extern "C" void fn_80223EBC(WB_* self, Src28_* src) {
     SB_ s;
     fn_8022C5A0(&s);
@@ -165,9 +165,11 @@ extern "C" void fn_80223EBC(WB_* self, Src28_* src) {
         s.arr[i] = src->w2C[i];
     }
     fn_80223A54(self, &self->f17C, &s, &self->layer.v14.w1, &self->layer.v14.h1);
-    float t0 = (float)src->b6 * lbl_8054F368;
-    float t1 = (float)src->b7 * lbl_8054F368;
-    float t2 = (float)src->b8 * lbl_8054F368;
+    float k = lbl_8054F368;
+    float t2, t1, t0;
+    t0 = (float)src->b6 * k;
+    t1 = (float)src->b7 * k;
+    t2 = (float)src->b8 * k;
     s.cnt = 0;
     self->layer.tint[0] = t0;
     self->layer.tint[1] = t1;
@@ -501,8 +503,8 @@ void K3D_material_WiiBrush::DrawerR2L::DrawTriangleFlat(const unsigned short* a,
 // every texel is drawn once (bit in layer.bits54). Two variants by the layer's data58 texel buffer:
 // with data58 the four bilinear texels are blended into the v00 texel words; without it the (tinted) colour is
 // blended into the v00 words and the blend ratio goes to the alpha channel.
-// NONMATCHING: 91% logic verified block by block (both variants); register allocation of the span bounds and
-// scheduling of the texel address computation differ
+// NONMATCHING: 91.8% logic verified block by block (both variants); register allocation of the span bounds (xl r3 / xr r0
+// in the target) and scheduling of the texel address computation and of sa/da differ
 void K3D_material_WiiBrush::Drawer::DoDrawTriangleFlat(const unsigned short* a, unsigned short& b, unsigned long c,
                                                        const unsigned short* d, unsigned short& e, unsigned long f,
                                                        const unsigned short& g, const unsigned short& h,
