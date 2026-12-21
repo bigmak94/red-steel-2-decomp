@@ -589,7 +589,6 @@ void SCR::CheckVarRefs(SCR_tt_Model_* m) {
     m->vars->f4 += d7;
 }
 
-// NONMATCHING: 98.2% elems/element pointer register choice (logic verified)
 // ---- 0x800DB590: GetAutoVarsCount(SCR_tt_Var_*, unsigned long*) ----
 void GetAutoVarsCount(SCR_tt_Var_* v, unsigned long* out) {
     for (unsigned long i = 0; i < v->count; i++) {
@@ -598,14 +597,13 @@ void GetAutoVarsCount(SCR_tt_Var_* v, unsigned long* out) {
                 GetAutoVarsCount(v->elems[i].sub, out);
             }
         }
-        unsigned long t = v->elems[i].tag;
+        unsigned long t = *(unsigned long*)((char*)v->elems + i * 0x2C);
         if (t == 0x210000 || t == 0x690000 || t == 0x4C0000 || t == 0x370000 || t == 0x4A0000) {
             (*out)++;
         }
     }
 }
 
-// NONMATCHING: 98.6% elems/element pointer register choice (logic verified)
 // ---- 0x800DB680: FillAutoVars(SCR_tt_Var_*, SCR_tt_AutoVar_*, unsigned long) ----
 void FillAutoVars(SCR_tt_Var_* v, SCR_tt_AutoVar_* av, unsigned long base) {
     for (unsigned long i = 0; i < v->count; i++) {
@@ -615,7 +613,7 @@ void FillAutoVars(SCR_tt_Var_* v, SCR_tt_AutoVar_* av, unsigned long base) {
                 FillAutoVars(v->elems[i].sub, av, pos + j * v->elems[i].sub->stride);
             }
         }
-        unsigned long t = v->elems[i].tag;
+        unsigned long t = *(unsigned long*)((char*)v->elems + i * 0x2C);
         if (t == 0x210000 || t == 0x690000 || t == 0x4C0000 || t == 0x370000 || t == 0x4A0000) {
             SCR_tt_AutoVarEntry_* slot = &av->arr[av->count];
             slot->tag = t;
@@ -626,7 +624,6 @@ void FillAutoVars(SCR_tt_Var_* v, SCR_tt_AutoVar_* av, unsigned long base) {
     }
 }
 
-// NONMATCHING: 99.3% saved/scratch register numbers only (logic verified block by block)
 // ---- 0x800DB7C0: SCR::AfterLoading() ----
 void SCR::AfterLoading() {
     unsigned long total;
@@ -762,9 +759,8 @@ void SCR::AfterLoading() {
     fe4 = 0;
     for (m = f24; m != 0; m = m->child) {
         for (k = 0; k < m->nRules; k++) {
-            R = (SCR_tt_RuleList_*)m->rules[k];
-            if (R != 0) {
-                fe4 += R->count;
+            if (m->rules[k] != 0) {
+                fe4 += ((SCR_tt_RuleList_*)m->rules[k])->count;
             }
         }
     }
@@ -776,10 +772,10 @@ void SCR::AfterLoading() {
         for (m = f24; m != 0; m = m->child) {
             for (i = 0; i < m->nRules; i++) {
                 if (m->rules[i] != 0) {
-                    for (unsigned long j = 0, off = 0; j < ((SCR_tt_RuleList_*)m->rules[i])->count; j++, off += 0x34) {
+                    for (unsigned long j = 0; j < ((SCR_tt_RuleList_*)m->rules[i])->count; j++) {
                         *(float*)((char*)fe0 + e * 0x18 + 0xC) = 0.0f;
-                        *(char**)((char*)fe0 + e * 0x18 + 4) = ((SCR_tt_RuleList_*)m->rules[i])->entries + off;
-                        *(unsigned long*)((char*)fe0 + e * 0x18 + 8) = *(unsigned long*)(((SCR_tt_RuleList_*)m->rules[i])->entries + off + 0x1C);
+                        *(char**)((char*)fe0 + e * 0x18 + 4) = ((SCR_tt_RuleList_*)m->rules[i])->entries + j * 0x34;
+                        *(unsigned long*)((char*)fe0 + e * 0x18 + 8) = *(unsigned long*)(((SCR_tt_RuleList_*)m->rules[i])->entries + j * 0x34 + 0x1C);
                         *(unsigned long*)((char*)fe0 + e * 0x18) = 0;
                         *(unsigned long*)((char*)fe0 + e * 0x18 + 0x10) = e;
                         *(unsigned long*)(*(char**)((char*)fe0 + e * 0x18 + 4) + 0x10) = e;
@@ -792,9 +788,8 @@ void SCR::AfterLoading() {
     ff0 = 0;
     for (m = f24; m != 0; m = m->child) {
         for (k = 0; k < m->nRules; k++) {
-            R = (SCR_tt_RuleList_*)m->rules[k];
-            if (R != 0) {
-                ff0 += R->count2;
+            if (m->rules[k] != 0) {
+                ff0 += ((SCR_tt_RuleList_*)m->rules[k])->count2;
             }
         }
     }
@@ -806,8 +801,8 @@ void SCR::AfterLoading() {
         for (m = f24; m != 0; m = m->child) {
             for (i = 0; i < m->nRules; i++) {
                 if (m->rules[i] != 0) {
-                    for (unsigned long j = 0, off = 0; j < ((SCR_tt_RuleList_*)m->rules[i])->count2; j++, off += 0x14) {
-                        *(char**)((char*)fec + idx * 8) = ((SCR_tt_RuleList_*)m->rules[i])->table + off;
+                    for (unsigned long j = 0; j < ((SCR_tt_RuleList_*)m->rules[i])->count2; j++) {
+                        *(char**)((char*)fec + idx * 8) = ((SCR_tt_RuleList_*)m->rules[i])->table + j * 0x14;
                         *(long*)((char*)fec + idx * 8 + 4) = -1;
                         *(unsigned long*)(*(char**)((char*)fec + idx * 8) + 0xC) = idx;
                         idx++;
