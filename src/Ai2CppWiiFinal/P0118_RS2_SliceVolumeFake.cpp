@@ -155,7 +155,7 @@ inline float SVF_Distance(const vector& a, const vector& b) { return MTH_VecDist
 inline void SVF_SightSet(OBJ* o, const vector& s, const vector& b) { OBJ_SightSet_C(o, (MTH_tt_Vector3*)&s, (MTH_tt_Vector3*)&b); }
 
 inline long SVF_IsSet(const object& o) { return (long)o.m_handle != 0; }
-// NONMATCHING: 98.9% second loop: acc handle and ok flag saved registers swapped (r30/r27)
+// NONMATCHING: 98.9% second loop: acc handle and ok flag saved registers swapped (r30/r27); logic verified
 long RS2_SliceVolumeFake::_SliceVolumeFake_AccessoriesUpdate() {
     long nAcc = MTH_IntRand_C(2, 4);
     long i;

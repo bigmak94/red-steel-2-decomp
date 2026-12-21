@@ -285,7 +285,7 @@ inline __attribute__((always_inline)) vector TT_VSub(const vector& a, const vect
 inline float TT_AngleOf(const vector& a, const vector& b, const vector& c) { return MTH_VecAngle_C((MTH_tt_Vector3*)&a, (MTH_tt_Vector3*)&b, (MTH_tt_Vector3*)&c); }
 inline vector TT_To2D(MTH_tt_Vector3& p) { vector r; CAM_View3Dto2D_C(0, &p, (MTH_tt_Vector3*)&r); return r; }
 
-// NONMATCHING: 99.1% only the float registers of the 2D-projection copy (x/y/z vs the 0.0f constant) are numbered differently
+// NONMATCHING: 99.1% only the float registers of the 2D-projection copy (x/y/z vs the 0.0f constant) are numbered differently; logic verified
 void RS2_Hud_libs::Hud_TutorialTooltips_Update() {
     SCR2CPP_Context ctx(m_scr);
     if (IV->s0b0 == 1 && IV->f7a0 != 0 && IV->a7a4 == 0) {

@@ -484,7 +484,7 @@ void RS2_Tutorial_Dummy_libs::DummyTuto_InitImpactAreas() {
 
 static inline void DT_SightSet(OBJ* o, const vector& s, const vector& b) { OBJ_SightSet_C(o, (MTH_tt_Vector3*)&s, (MTH_tt_Vector3*)&b); }
 
-// NONMATCHING: 99.8% register only: lbl_1_bss_4F4 value gets r31 instead of r28 (sharing r28/r29 locals tried, no fix)
+// NONMATCHING: 99.8% register only: lbl_1_bss_4F4 value gets r31 instead of r28 (sharing r28/r29 locals tried, no fix); logic verified
 
 void RS2_Tutorial_Dummy_libs::DummyTuto_Init() {
     SCR2CPP_Context ctx(m_scr);

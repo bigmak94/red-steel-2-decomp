@@ -851,7 +851,7 @@ void RS2_Hud_libs::RS2_Hud_IngredientTooltips_Off() {
     IVL(0x8a4) = 0;
 }
 
-// NONMATCHING: 98.9% only the float registers of the 2D-projection copy (x/y/z vs the 0.0f constant) differ (same as P0114 TutorialTooltips_Update)
+// NONMATCHING: 98.9% only the float registers of the 2D-projection copy (x/y/z vs the 0.0f constant) differ (same as P0114 TutorialTooltips_Update); logic verified
 struct IT_V3 { float x, y, z; IT_V3(float a, float b, float c) : x(a), y(b), z(c) {} };
 inline vector IT_PosOf(OBJ* o) { vector r; OBJ_PosGet_C(o, (MTH_tt_Vector3*)&r); return r; }
 inline vector IT_SightOf(OBJ* o) { vector r; OBJ_SightGet_C(o, (MTH_tt_Vector3*)&r); return r; }
