@@ -28,7 +28,7 @@ void fn_8038DC54();
 void fn_8038DBC8(long);
 void fn_8038DC10();
 void fn_8038DC90();
-void fn_8038CDBC(long);
+void fn_8038CDBC(void* ctx, unsigned long flag);    // ctx = lbl_8054EB00
 void fn_80073E84(long);
 void WPADControlMotor(long chan, long mode);
 long fn_80272450(void* p);
@@ -135,7 +135,7 @@ void RVL_DvdError::TimeOutAlarmHandler(OSAlarm* alarm, OSContext* ctx) {
     fn_802CAED0(lbl_8052FBC0);
 }
 
-// NONMATCHING: 97.6% register allocation of the GQR constants and the heap pointer (r0 vs r3/r4)
+// NONMATCHING: 97.6% register allocation of the GQR constants and the heap pointer (r0 vs r3/r4); logic verified
 // DvdError thread: GQRs for paired-single loads/stores, then wait on the semaphore, run the error screen, re-arm the 50 ms alarm.
 extern "C" void fn_80387DA0(void* arg) {
     char* base = lbl_804A807C;
@@ -180,7 +180,7 @@ void RVL_DvdError::InitDvdError() {
     OSSetAlarm(lbl_8052FBD0, (long long)(ms * 200), RVL_DvdError::TimeOutAlarmHandler);
 }
 
-// NONMATCHING: 92.7% same frame and call sequence; register allocation of the status, r19/r21 and table pointers differs (block order and branches verified)
+// NONMATCHING: 92.7% same frame and call sequence; register allocation of the status, r19/r21 and table pointers differs; logic verified
 // DVD error screen: runs while the drive is not ready and the error flag is set.
 extern float lbl_8054F060;
 extern "C" void fn_80387F30() {
@@ -206,7 +206,7 @@ extern "C" void fn_80387F30() {
         else r21 = *(void**)((char*)lbl_8054E178 + 0x19E50);
         if (r21 != 0 && (fn_80272450(r21) != 0 || fn_802724AC(r21) != 0)) r19 = fn_80272138(r21);
         else r19 = 0;
-        if (lbl_8054EB00 != 0) fn_8038CDBC(1);
+        if (lbl_8054EB00 != 0) fn_8038CDBC(lbl_8054EB00, 1);
         r18 = 0;
         if (lbl_8054EAC4 == 0) {
             unsigned long t = OSGetTick();
@@ -281,7 +281,7 @@ extern "C" void fn_80387F30() {
         fn_80073E84(0);
         lbl_8054E004->s8(9, 0);
         if (r21 != 0 && r19 != 0) fn_80272228(r21);
-        if (lbl_8054EB00 != 0) fn_8038CDBC(0);
+        if (lbl_8054EB00 != 0) fn_8038CDBC(lbl_8054EB00, 0);
         fn_8038DC90();
         lbl_8054DCE4 = 0;
         status = DVDGetDriveStatus();

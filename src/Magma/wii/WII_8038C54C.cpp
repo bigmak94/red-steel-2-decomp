@@ -383,7 +383,7 @@ extern "C" void fn_8038CDBC(WII_Ctx* c, unsigned long v) {
     c->w108 = v;
 }
 
-// NONMATCHING: 97.8% register choice of the heap pointer and GQR temporaries (target uses r3/r4, not r0)
+// NONMATCHING: 97.8% register choice of the heap pointer and GQR temporaries (target uses r3/r4, not r0); logic verified
 // 0x8038CE0C: sleep-thread body: registers the thread, sets the GX quantize registers, loops while running
 extern "C" void fn_8038CE0C(void*) {
     char* hp = lbl_804A807C;

@@ -228,7 +228,7 @@ extern "C" void fn_803886E4(long a, long b, long c, long d) {
 }
 
 // state machine: queue a request (state 10 = idle), then run the state machine
-// NONMATCHING: 99.5% self-branch of the wait loop to the function start (symbol form differs)
+// NONMATCHING: 99.5% self-branch of the wait loop to the function start (symbol form differs); logic verified
 extern "C" long fn_80388720(long a, long b, long c, long d) {
     while (lbl_8054D7C8 != 0xA) {
     }

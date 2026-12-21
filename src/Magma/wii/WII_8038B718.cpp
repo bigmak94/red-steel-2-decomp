@@ -102,7 +102,7 @@ extern "C" void* fn_8038B718(WII_Mgr* m) {
 }
 
 // 0x8038B738: set the current task
-extern "C" void fn_8038B738(WII_Mgr* m, WII_Task* t) { m->cur = t; }
+extern "C" void fn_8038B738(WII_Mgr* m, WII_Task* t);   // defined after fn_8038C00C (called, not inlined)
 
 // 0x8038B750: set the sub-state, then notify through the callback with the message block of the state
 extern "C" void fn_8038B750(WII_Task* t, long v) {
@@ -381,7 +381,7 @@ extern "C" void fn_8038BF9C(WII_Task* t, const char* s, long a3, long a4) {
 }
 
 // 0x8038C00C: second task state machine (virtual slot 0x10 of class B); returns 0 when finished
-// NONMATCHING: 99.0% register allocation of the ncdMutex/buffer bases (r29/r30) and of the 0x16 locals (r28/r29)
+// NONMATCHING: 99.5% register allocation of the ncdMutex/buffer bases (r29/r30) and of the 0x16 locals (r28/r29); logic verified
 extern "C" long fn_8038C00C(WII_Task* t) {
     unsigned long s = t->state;
     switch (s) {
@@ -505,6 +505,8 @@ extern "C" long fn_8038C00C(WII_Task* t) {
     }
     return 1;
 }
+
+extern "C" void fn_8038B738(WII_Mgr* m, WII_Task* t) { m->cur = t; }
 
 // 0x8038C4C4: empty virtual
 extern "C" void fn_8038C4C4() {}

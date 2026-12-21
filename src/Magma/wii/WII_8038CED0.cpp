@@ -98,7 +98,7 @@ extern "C" void fn_8038DB5C(long idx, unsigned long a, unsigned long b);
 extern "C" void fn_8038D75C(long kind, unsigned char alpha);
 
 // ---------------------------------------------------------------------------------------------
-// NONMATCHING: 88.4% register allocation and loop strength reduction (original keeps the loop induction variables and table pointers in other registers); logic verified against the asm
+// NONMATCHING: 89.3% register allocation and loop strength reduction (original keeps the loop induction variables and table pointers in other registers); logic verified against the asm
 extern "C" void fn_8038CED0(RVL_Anim* self) {
     char* base = lbl_80446E70;
     lbl_8054DCE8 = 0;
@@ -126,7 +126,7 @@ extern "C" void fn_8038CED0(RVL_Anim* self) {
             sum += t_d8[i];
             continue;
         }
-        STD_strcat(buf, s);
+        STD_strcat(buf, lbl_80495EF8[i][idx]);
         STD_strcat(buf, lbl_80495EE8[i]);
         unsigned long cur;
         if (i == 0) {
